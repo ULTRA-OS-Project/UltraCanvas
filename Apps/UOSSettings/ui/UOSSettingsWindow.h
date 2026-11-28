@@ -31,6 +31,7 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.16.0 - Language > Formats (formats_, formatsExample_, ShowFormatsExample)
 // Version: 0.15.0 - Language > Translations moved out: the localisation editor is
 //                  UOS-Localisation, started from the Language page
 // Version: 0.14.0 - Appearance > Look: the look, accent, font, size, scale and contrast every application
@@ -185,6 +186,9 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> translator_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> languageStatus_;
     std::vector<std::string> languageTags_;   // the dropdown's rows: "system", then the tags
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> formats_;     // numbers, dates and times: the system's or the language's
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> formatsExample_;
+    void ShowFormatsExample();
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> emojiStyle_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> emojiStatus_;
 

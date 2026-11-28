@@ -1560,6 +1560,10 @@ std::string UltraLocalisation::FormatNumber(double value, int decimals, bool gro
     return NumberText(value, decimals, grouped, FormatsFor(language));
 }
 
+std::string UltraLocalisation::FormatNumber(double value, int decimals, bool grouped, const LocaleFormats& formats) {
+    return NumberText(value, decimals, grouped, formats);
+}
+
 std::string UltraLocalisation::FormatInteger(long long value) {
     const LocaleFormats f = CurrentFormats();
     const unsigned long long magnitude = value < 0 ? 0ull - static_cast<unsigned long long>(value)
@@ -1576,16 +1580,26 @@ std::string UltraLocalisation::FormatPercent(double fraction, int decimals) {
     return out;
 }
 
-std::string UltraLocalisation::FormatFileSize(unsigned long long bytes) {
+std::string UltraLocalisation::FormatFileSize(unsigned long long bytes, int decimals) {
     using LocalisationDetail::Substitute;
-    if (bytes < 1024) return Substitute(TrC("file size", "{0} B"), {FormatInteger(static_cast<long long>(bytes))});
+    const LocaleFormats formats = CurrentFormats();
+    if (bytes < 1024) {
+        const std::string number = decimals >= 0 ? NumberText(static_cast<double>(bytes), decimals, true, formats)
+                                                 : FormatInteger(static_cast<long long>(bytes));
+        return Substitute(TrC("file size", "{0} B"), {number});
+    }
     double value = static_cast<double>(bytes) / 1024.0;
     int unit = 0;   // KB, MB, GB, TB, PB
     while (value >= 1024.0 && unit < 4) { value /= 1024.0; ++unit; }
-    // One decimal below a hundred, none on a whole number: "1,5 MB", "96 MB", "512 KB".
-    const double tenths = std::round(value * 10.0) / 10.0;
-    const bool whole = value >= 100.0 || tenths == std::floor(tenths);
-    const std::string number = NumberText(whole ? std::round(value) : tenths, whole ? 0 : 1, true, CurrentFormats());
+    std::string number;
+    if (decimals >= 0) {
+        number = NumberText(value, decimals, true, formats);
+    } else {
+        // One decimal below a hundred, none on a whole number: "1,5 MB", "96 MB", "512 KB".
+        const double tenths = std::round(value * 10.0) / 10.0;
+        const bool whole = value >= 100.0 || tenths == std::floor(tenths);
+        number = NumberText(whole ? std::round(value) : tenths, whole ? 0 : 1, true, formats);
+    }
     switch (unit) {
         case 0: return Substitute(TrC("file size", "{0} KB"), {number});
         case 1: return Substitute(TrC("file size", "{0} MB"), {number});

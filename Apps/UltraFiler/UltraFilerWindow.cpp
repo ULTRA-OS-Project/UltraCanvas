@@ -65,6 +65,7 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.53.1 - a conflict's sizes as the person's formats write them (FormatFileSize)
 // Version: 1.53.0 - Edit in ArtCreator: a drawing's context menu starts ArtCreator with it
 // Version: 1.52.0 - Edit in UltraPaint: a picture's context menu starts UltraPaint with it
 //                  (BuildOpenMenuItems, on every folder display's openMenuProvider)
@@ -5234,20 +5235,9 @@ struct RemoteUploadConflicts {
 
 namespace {
 
-// "28 B", "512.0 KB", "40.0 MB": the sizes the status bar shows.
-std::string SizeForConflict(uint64_t bytes) {
-    if (bytes < 1024) return std::to_string(bytes) + " B";
-    const char* units[] = {"KB", "MB", "GB", "TB"};
-    double value = static_cast<double>(bytes) / 1024.0;
-    std::size_t unit = 0;
-    while (value >= 1024.0 && unit + 1 < sizeof(units) / sizeof(units[0])) {
-        value /= 1024.0;
-        ++unit;
-    }
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "%.1f %s", value, units[unit]);
-    return buf;
-}
+// "28 B", "512 KB", "40 MB" as the person's formats write them: the sizes the
+// status bar shows.
+std::string SizeForConflict(uint64_t bytes) { return UltraLocalisation::FormatFileSize(bytes); }
 
 // "40.0 MB, modified 17 Oct 2026 20:10" for the conflict question's two lines.
 std::string DescribeForConflict(uint64_t size, std::time_t modified) {

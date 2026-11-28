@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.21.0 - Language > Formats: numbers, dates and times from the system's regional settings or the
+//                   language (Language.conf's formats=), with an example of each
 // Version: 0.20.0 - Language > Translations is gone: the localisation editor is
 //                  UOS-Localisation, a program of its own, which the Language
 //                  page's "Translate applications..." button starts
@@ -68,6 +70,8 @@
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasWindow.h"
 
+#include <ctime>
+#include <optional>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -1614,7 +1618,6 @@ void UOSSettingsWindow::BuildLanguagePage() {
     translatorRow->SetMargin(10, 0, 0, 0);
     auto translatorCaption = MakeLabel("uos-lang-translator-label", Tr("Translator:"));
     translatorRow->AddChild(translatorCaption);
-    FitCaptionColumn({languageCaption, translatorCaption});
     translator_ = std::make_shared<UltraCanvasTextInput>("uos-lang-translator", 0, 0, 300, 28);
     translator_->SetPlaceholder(Tr("Your name, for the catalogues you edit"));
     translator_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -1631,6 +1634,39 @@ void UOSSettingsWindow::BuildLanguagePage() {
     };
     translatorRow->AddChild(translator_);
     page->AddChild(translatorRow);
+
+    // Numbers, dates and times: the operating system's regional settings, or
+    // the chosen language's (Language.conf's formats=).
+    auto formatsRow = std::make_shared<UltraCanvasContainer>("uos-lang-formats-row");
+    formatsRow->layout.SetFlexRow().SetFlexGap(12)
+                      .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    formatsRow->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    formatsRow->size.height = CSSLayout::Dimension::Px(32);
+    formatsRow->SetMargin(10, 0, 0, 0);
+    auto formatsCaption = MakeLabel("uos-lang-formats-label", Tr("Formats:"));
+    formatsRow->AddChild(formatsCaption);
+    FitCaptionColumn({languageCaption, translatorCaption, formatsCaption});
+    formats_ = std::make_shared<UltraCanvasDropdown>("uos-lang-formats", 0, 0, 300, 28);
+    formats_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    formats_->AddItem(Tr("The system's regional settings"), "system");
+    formats_->AddItem(Tr("The language's"), "language");
+    formats_->SetTooltip(Tr("How numbers, dates and times are written: 1,234.5 or 1.234,5, 11/28/2026 or 28.11.2026"));
+    formats_->onSelectionChanged = [this](int index, const DropdownItem&) {
+        if (refreshing_ || index < 0) return;
+        LanguageSettings settings = LanguageSettings::Load(PathToUtf8(UltraCanvasSettingsFolder()));
+        settings.formats = index == 1 ? "language" : "system";
+        if (languageStatus_) {
+            languageStatus_->SetText(settings.Save(PathToUtf8(UltraCanvasSettingsFolder()))
+                    ? Tr("Saved. Applications started from now on use these formats.")
+                    : TrF("Could not write {0}.", LanguageSettings::FilePath(PathToUtf8(UltraCanvasSettingsFolder()))));
+        }
+        ShowFormatsExample();
+    };
+    formatsRow->AddChild(formats_);
+    formatsExample_ = MakeLabel("uos-lang-formats-example", "", TextFontSize(), MutedTextColor());
+    formatsExample_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    formatsRow->AddChild(formatsExample_);
+    page->AddChild(formatsRow);
 
     // The translations themselves are edited in UOS-Localisation, a program
     // of its own (until 0.20 the Translations page here): started in the
@@ -1707,7 +1743,31 @@ void UOSSettingsWindow::RefreshLanguagePage() {
     }
     language_->SetSelectedIndex(selected, false);
     if (translator_) translator_->SetText(settings.translator);
+    if (formats_) formats_->SetSelectedIndex(settings.formats == "language" ? 1 : 0, false);
     refreshing_ = false;
+    ShowFormatsExample();
+}
+
+// What the chosen formats make of a number, today's date and the time now.
+void UOSSettingsWindow::ShowFormatsExample() {
+    if (!formatsExample_) return;
+    const LanguageSettings settings = LanguageSettings::Load(PathToUtf8(UltraCanvasSettingsFolder()));
+    const std::string language = settings.language.empty() || settings.language == "system"
+                                     ? UltraLocalisation::CurrentLanguage() : settings.language;
+    std::optional<UltraLocalisation::LocaleFormats> formats;
+    if (settings.formats != "language") formats = UltraLocalisation::SystemFormats();
+    if (!formats) formats = UltraLocalisation::LanguageFormats(language);
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+#if defined(_WIN32)
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    formatsExample_->SetText(TrF("For example {0}, {1}, {2}",
+            UltraLocalisation::FormatNumber(1234.5, 1, true, *formats),
+            UltraLocalisation::FormatDatePattern(local, formats->shortDate, *formats),
+            UltraLocalisation::FormatDatePattern(local, formats->shortTime, *formats)));
 }
 
 // ===== DEVICES > TRUSTED CERTIFICATES =====

@@ -292,6 +292,8 @@ namespace UltraCanvas {
         // (Spanish and Polish not below 10 000, Hindi in lakhs).
         static std::string FormatNumber(double value, int decimals = -1, bool grouped = true,
                                         std::string_view language = {});
+        // The same in given formats (a settings page's example).
+        static std::string FormatNumber(double value, int decimals, bool grouped, const LocaleFormats& formats);
         // A whole number, grouped: "1.234.567".
         static std::string FormatInteger(long long value);
         // 0.125 as "12,5 %", "12.5%", "%12,5": a fraction, `decimals` places
@@ -300,7 +302,9 @@ namespace UltraCanvas {
         // "28 B", "512 KB", "1,5 MB", "96 MB", "2,3 GB": units of 1024, one
         // decimal below 100 units and none on a whole one; the unit names the
         // standard set's "file size|{0} KB" entries ("1,5 Mo" in French).
-        static std::string FormatFileSize(unsigned long long bytes);
+        // With `decimals`, every size that many places ("100,9 KB", "28,0 B"),
+        // for a column whose numbers line up.
+        static std::string FormatFileSize(unsigned long long bytes, int decimals = -1);
         // A moment in local time, or a calendar time as given.
         static std::string FormatDate(std::time_t when, DateStyle style = DateStyle::Short);
         static std::string FormatDate(const std::tm& when, DateStyle style = DateStyle::Short);

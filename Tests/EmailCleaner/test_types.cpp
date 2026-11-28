@@ -1,7 +1,9 @@
 // Tests/EmailCleaner/test_types.cpp
 // Address parsing, RFC 5322 dates, UTC bucketing and the timetable grid.
+// Version: 0.1.1 - FormatBytes in English's formats, whatever the machine's, and a size with a decimal
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "test_framework.h"
 
 #include "EmailCleanerTypes.h"
@@ -143,7 +145,10 @@ TEST(MetricValuePicksTheRightField) {
 }
 
 TEST(FormatBytesIsHumanReadable) {
+    // English's formats, whatever this machine's regional settings are.
+    UltraCanvas::UltraLocalisation::SetFormatSource(UltraCanvas::UltraLocalisation::FormatSource::Language);
     REQUIRE_EQ(FormatBytes(512), std::string("512 B"));
-    REQUIRE_EQ(FormatBytes(2048), std::string("2.0 KB"));
-    REQUIRE_EQ(FormatBytes(3ll * 1024 * 1024), std::string("3.0 MB"));
+    REQUIRE_EQ(FormatBytes(2048), std::string("2 KB"));
+    REQUIRE_EQ(FormatBytes(3ll * 1024 * 1024), std::string("3 MB"));
+    REQUIRE_EQ(FormatBytes(1536ll * 1024), std::string("1.5 MB"));
 }

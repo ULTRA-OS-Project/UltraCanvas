@@ -151,8 +151,11 @@ before adding cross-module code.
   readers and writers in 0.9.42 - which is why the rule is now checked rather
   than remembered: `scripts/check_locale_numbers.py` blocks a new one, and
   `scripts/locale_numbers_baseline.txt` lists the sites still to fix. A number
-  a person typed or reads follows their locale on purpose and says so at the
-  site with `// locale-ok: <why>`.
+  a person typed or reads follows their locale on purpose: write it with
+  `UltraLocalisation::FormatNumber` / `FormatInteger` / `FormatPercent` /
+  `FormatFileSize` / `FormatDate` / `FormatTime` and read it with
+  `ParseNumber` (the person's regional settings, `Docs/Modules/UltraLocalisation/README.md`),
+  or say so at the site with `// locale-ok: <why>`.
 - **Every file the user loads or saves goes through `UltraCanvasFileLoader`.**
   An application built on UltraCanvas opens, saves, imports and exports
   through FileLoader: its dialogs (`OpenFileDialog`, `SaveFileDialog`), its
