@@ -3,6 +3,8 @@
 // with the vendored yyjson engine directly, as UltraWin's QMP client does,
 // so the archive stands without the core; the format is the one
 // UltraCanvasLocalisationProposal.md §4 shows.
+// Version: 1.3.0 - the operating system's formats (GetLocaleInfoEx, CFLocale, nl_langinfo_l, Intl) or CLDR's for
+//                  the language; FormatInteger, FormatPercent, FormatFileSize, FormatDate / Time / DateTime
 // Version: 1.2.0 - DecimalSeparator, GroupSeparator, FormatNumber, ParseNumber (CLDR symbols); TrF's double in them
 // Version: 1.1.0 - the plural rules of Breton, Scottish Gaelic, Manx, Cornish, Tachelhit, Tamazight, Filipino, Colognian, the Sami languages, Hebrew's many, pt-PT
 // Version: 1.0.0
@@ -26,6 +28,18 @@
 #include <shared_mutex>
 #include <sstream>
 #include <unordered_map>
+
+#if defined(__APPLE__)
+#include <CoreFoundation/CoreFoundation.h>
+#include <cstring>
+#elif defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#include <cstdlib>
+#elif defined(__unix__) && !defined(__ANDROID__) && !defined(_WIN32)
+#include <cstdlib>
+#include <langinfo.h>
+#include <locale.h>
+#endif
 
 namespace UltraCanvas {
 
@@ -326,6 +340,7 @@ LanguageSettings LanguageSettings::Parse(const std::string& text) {
             const std::string key = line.substr(0, eq), value = line.substr(eq + 1);
             if (key == "language" && !value.empty()) s.language = value == "system" ? value : CanonicalTag(value);
             else if (key == "translator") s.translator = value;
+            else if (key == "formats" && (value == "system" || value == "language")) s.formats = value;
         }
         line.clear();
     }
@@ -335,6 +350,7 @@ LanguageSettings LanguageSettings::Parse(const std::string& text) {
 std::string LanguageSettings::Serialize() const {
     std::string out = "language=" + (language.empty() ? std::string("system") : language) + "\n";
     if (!translator.empty()) out += "translator=" + translator + "\n";
+    if (formats == "language") out += "formats=language\n";
     return out;
 }
 
@@ -450,6 +466,12 @@ std::string UltraLocalisation::ChooseLanguage(const std::vector<std::string>& sy
 }
 
 bool UltraLocalisation::Initialize(const std::string& application, const std::vector<std::string>& systemLanguages) {
+    // Numbers, dates and times: the regional settings, or the language's.
+    std::string settings;
+    { State& st = S(); std::shared_lock lock(st.mutex); settings = st.settings; }
+    std::string formats = GetEnvUtf8("ULTRACANVAS_FORMATS");
+    if (formats != "system" && formats != "language") formats = LanguageSettings::Load(settings).formats;
+    SetFormatSource(formats == "language" ? FormatSource::Language : FormatSource::System);
     return Load(ChooseLanguage(systemLanguages), application);
 }
 
@@ -581,6 +603,8 @@ bool UltraLocalisation::ReadCatalogue(const std::string& path, LocalisationCatal
 }
 
 void UltraLocalisation::Reset() {
+    SetFormatSource(FormatSource::System);
+    OverrideSystemFormats(std::nullopt);
     State& st = S();
     std::unique_lock lock(st.mutex);
     st.shipped.clear();
@@ -780,7 +804,7 @@ std::string ArgText(double value) {
 
 }  // namespace LocalisationDetail
 
-// ===== NUMBERS IN THE LANGUAGE =====
+// ===== NUMBERS, DATES, TIMES AND SIZES =====
 
 namespace {
 
@@ -788,94 +812,233 @@ constexpr const char* kNoBreakSpace = "\xC2\xA0";         // U+00A0
 constexpr const char* kNarrowNoBreakSpace = "\xE2\x80\xAF";  // U+202F
 constexpr const char* kApostrophe = "\xE2\x80\x99";      // U+2019
 
-struct NumberSymbols {
-    const char* decimal = ".";
-    const char* group = ",";
-    int minimumGrouping = 1;   // CLDR minimumGroupingDigits: 2 leaves 1234 ungrouped
-    bool indian = false;       // 12,34,567: threes, then twos
-};
-
+// "de_DE.UTF-8@euro" -> "de-de"; empty -> the interface language.
 std::string NormalisedTag(std::string_view language) {
     std::string tag = language.empty() ? UltraLocalisation::CurrentLanguage() : std::string(language);
+    const size_t dot = tag.find_first_of(".@");
+    if (dot != std::string::npos) tag.resize(dot);
     for (char& c : tag) {
         if (c == '_') c = '-';
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
-    const size_t dot = tag.find_first_of(".@");   // "de_DE.UTF-8"
-    if (dot != std::string::npos) tag.resize(dot);
     return tag;
 }
 
-// CLDR's latin-digit symbols for the languages UltraCanvas ships and their
-// neighbours; a language not listed writes as English does.
-NumberSymbols SymbolsFor(std::string_view language) {
-    const std::string tag = NormalisedTag(language);
-    const std::string base = tag.substr(0, tag.find('-'));
-    auto region = [&](std::initializer_list<const char*> tags) {
-        for (const char* t : tags) if (tag == t || tag.rfind(std::string(t) + "-", 0) == 0) return true;
-        return false;
-    };
-    if (region({"de-ch", "de-li", "it-ch"})) return {".", kApostrophe, 1, false};
-    if (region({"es-mx", "es-us", "es-419"})) return {".", ",", 1, false};
-    if (region({"pt-pt", "pt-ao", "pt-mz"})) return {",", kNoBreakSpace, 2, false};
-    if (region({"en-in"})) return {".", ",", 1, true};
-    static const std::unordered_map<std::string, NumberSymbols> table = {
-        // decimal comma, grouping dot
-        {"de", {",", ".", 1, false}}, {"nl", {",", ".", 1, false}}, {"it", {",", ".", 1, false}},
-        {"es", {",", ".", 2, false}}, {"pt", {",", ".", 1, false}}, {"id", {",", ".", 1, false}},
-        {"da", {",", ".", 1, false}}, {"tr", {",", ".", 1, false}}, {"el", {",", ".", 1, false}},
-        {"ro", {",", ".", 1, false}}, {"vi", {",", ".", 1, false}}, {"ca", {",", ".", 1, false}},
-        {"sl", {",", ".", 2, false}}, {"hr", {",", ".", 1, false}}, {"sr", {",", ".", 1, false}},
-        {"is", {",", ".", 1, false}}, {"gl", {",", ".", 1, false}}, {"eu", {",", ".", 1, false}},
-        // decimal comma, grouping space
-        {"fr", {",", kNarrowNoBreakSpace, 1, false}},
-        {"ru", {",", kNoBreakSpace, 1, false}}, {"uk", {",", kNoBreakSpace, 1, false}},
-        {"cs", {",", kNoBreakSpace, 1, false}}, {"sk", {",", kNoBreakSpace, 1, false}},
-        {"pl", {",", kNoBreakSpace, 2, false}}, {"fi", {",", kNoBreakSpace, 1, false}},
-        {"nb", {",", kNoBreakSpace, 1, false}}, {"nn", {",", kNoBreakSpace, 1, false}},
-        {"no", {",", kNoBreakSpace, 1, false}}, {"sv", {",", kNoBreakSpace, 1, false}},
-        {"hu", {",", kNoBreakSpace, 1, false}}, {"bg", {",", kNoBreakSpace, 2, false}},
-        {"lt", {",", kNoBreakSpace, 1, false}}, {"lv", {",", kNoBreakSpace, 1, false}},
-        {"et", {",", kNoBreakSpace, 2, false}},
-        // grouping in lakhs
-        {"hi", {".", ",", 1, true}}, {"bn", {".", ",", 1, true}}, {"mr", {".", ",", 1, true}},
-    };
-    const auto it = table.find(base);
-    return it != table.end() ? it->second : NumberSymbols{};
+bool TagIs(const std::string& tag, std::initializer_list<const char*> tags) {
+    for (const char* t : tags)
+        if (tag == t || tag.rfind(std::string(t) + "-", 0) == 0) return true;
+    return false;
 }
 
-std::string GroupDigits(const std::string& digits, const NumberSymbols& symbols) {
+// CLDR's Gregorian, latin-digit formats for the languages UltraCanvas ships
+// and their neighbours (the patterns as CLDR writes them, a two-digit year
+// widened to four); a language not listed writes as English does.
+UltraLocalisation::LocaleFormats CldrFormats(std::string_view language) {
+    using F = UltraLocalisation::LocaleFormats;
+    const std::string tag = NormalisedTag(language);
+    const std::string base = tag.substr(0, tag.find('-'));
+    F f;
+    f.tag = tag.empty() ? "en" : tag;
+    auto numbers = [&f](const char* decimal, const char* group, int minimumGrouping = 1) {
+        f.decimal = decimal;
+        f.group = group;
+        f.minimumGrouping = minimumGrouping;
+    };
+    auto dates = [&f](const char* shortDate, const char* mediumDate, const char* longDate, const char* fullDate) {
+        f.shortDate = shortDate;
+        f.mediumDate = mediumDate;
+        f.longDate = longDate;
+        f.fullDate = fullDate;
+    };
+    auto clock24 = [&f](const char* shortTime = "HH:mm", const char* mediumTime = "HH:mm:ss") {
+        f.shortTime = shortTime;
+        f.mediumTime = mediumTime;
+    };
+    auto clock12 = [&f](const char* am, const char* pm, const char* shortTime = "h:mm a",
+                        const char* mediumTime = "h:mm:ss a") {
+        f.shortTime = shortTime;
+        f.mediumTime = mediumTime;
+        f.am = am;
+        f.pm = pm;
+    };
+    const std::string pct = std::string("#") + kNoBreakSpace + "%";   // "12,5 %"
+    if (base == "en") {
+        if (TagIs(tag, {"en-gb", "en-ie", "en-au", "en-nz", "en-za", "en-in", "en-150", "en-001"})) {
+            dates("dd/MM/yyyy", "d MMM yyyy", "d MMMM yyyy", "EEEE d MMMM yyyy");
+            if (TagIs(tag, {"en-gb", "en-ie", "en-150", "en-001", "en-za"})) clock24();
+            if (TagIs(tag, {"en-in"})) f.indian = true;
+            if (TagIs(tag, {"en-za"})) numbers(",", kNoBreakSpace);
+        } else if (TagIs(tag, {"en-ca"})) {
+            dates("yyyy-MM-dd", "MMM d, yyyy", "MMMM d, yyyy", "EEEE, MMMM d, yyyy");
+        }
+    } else if (base == "de") {
+        numbers(",", ".");
+        if (TagIs(tag, {"de-ch", "de-li"})) numbers(".", kApostrophe);
+        f.percent = TagIs(tag, {"de-ch", "de-li"}) ? "#%" : pct;
+        dates("dd.MM.yyyy", "dd.MM.yyyy", "d. MMMM yyyy", "EEEE, d. MMMM yyyy");
+        clock24();
+    } else if (base == "fr") {
+        numbers(",", kNarrowNoBreakSpace);
+        f.percent = std::string("#") + kNarrowNoBreakSpace + "%";
+        if (TagIs(tag, {"fr-ca"})) { numbers(",", kNoBreakSpace); f.percent = pct; }
+        dates(TagIs(tag, {"fr-ca"}) ? "yyyy-MM-dd" : TagIs(tag, {"fr-ch"}) ? "dd.MM.yyyy" : "dd/MM/yyyy",
+              "d MMM yyyy", "d MMMM yyyy", "EEEE d MMMM yyyy");
+        clock24();
+    } else if (base == "es") {
+        if (TagIs(tag, {"es-mx", "es-us", "es-419"})) numbers(".", ",");
+        else numbers(",", ".", 2);
+        f.percent = TagIs(tag, {"es-mx", "es-us", "es-419"}) ? "#%" : pct;
+        dates("d/M/yyyy", "d MMM yyyy", "d 'de' MMMM 'de' yyyy", "EEEE, d 'de' MMMM 'de' yyyy");
+        clock24("H:mm", "H:mm:ss");
+    } else if (base == "it") {
+        numbers(",", ".");
+        if (TagIs(tag, {"it-ch"})) numbers(".", kApostrophe);
+        dates("dd/MM/yyyy", "d MMM yyyy", "d MMMM yyyy", "EEEE d MMMM yyyy");
+        clock24();
+    } else if (base == "pt") {
+        if (TagIs(tag, {"pt-pt", "pt-ao", "pt-mz"})) numbers(",", kNoBreakSpace, 2);
+        else numbers(",", ".");
+        dates("dd/MM/yyyy", "d 'de' MMM 'de' yyyy", "d 'de' MMMM 'de' yyyy", "EEEE, d 'de' MMMM 'de' yyyy");
+        clock24();
+    } else if (base == "nl") {
+        numbers(",", ".");
+        dates("dd-MM-yyyy", "d MMM yyyy", "d MMMM yyyy", "EEEE d MMMM yyyy");
+        clock24();
+    } else if (base == "ru" || base == "uk") {
+        numbers(",", kNoBreakSpace);
+        f.percent = pct;
+        const bool ru = base == "ru";
+        dates("dd.MM.yyyy", ru ? "d MMM yyyy 'г.'" : "d MMM yyyy 'р.'", ru ? "d MMMM yyyy 'г.'" : "d MMMM yyyy 'р.'",
+              ru ? "EEEE, d MMMM yyyy 'г.'" : "EEEE, d MMMM yyyy 'р.'");
+        clock24();
+    } else if (base == "pl") {
+        numbers(",", kNoBreakSpace, 2);
+        dates("dd.MM.yyyy", "d MMM yyyy", "d MMMM yyyy", "EEEE, d MMMM yyyy");
+        clock24();
+    } else if (base == "cs" || base == "sk") {
+        numbers(",", kNoBreakSpace);
+        f.percent = pct;
+        dates("dd.MM.yyyy", "d. M. yyyy", "d. MMMM yyyy", "EEEE d. MMMM yyyy");
+        clock24("H:mm", "H:mm:ss");
+    } else if (base == "da") {
+        numbers(",", ".");
+        f.percent = pct;
+        dates("dd.MM.yyyy", "d. MMM yyyy", "d. MMMM yyyy", "EEEE 'den' d. MMMM yyyy");
+        clock24("HH.mm", "HH.mm.ss");
+    } else if (base == "fi") {
+        numbers(",", kNoBreakSpace);
+        f.percent = pct;
+        dates("d.M.yyyy", "d.M.yyyy", "d. MMMM yyyy", "EEEE d. MMMM yyyy");
+        clock24("H.mm", "H.mm.ss");
+    } else if (base == "nb" || base == "nn" || base == "no") {
+        numbers(",", kNoBreakSpace);
+        f.percent = pct;
+        dates("dd.MM.yyyy", "d. MMM yyyy", "d. MMMM yyyy", "EEEE d. MMMM yyyy");
+        clock24();
+    } else if (base == "sv") {
+        numbers(",", kNoBreakSpace);
+        f.percent = pct;
+        dates("yyyy-MM-dd", "d MMM yyyy", "d MMMM yyyy", "EEEE d MMMM yyyy");
+        clock24();
+    } else if (base == "hu") {
+        numbers(",", kNoBreakSpace);
+        dates("yyyy. MM. dd.", "yyyy. MMM d.", "yyyy. MMMM d.", "yyyy. MMMM d., EEEE");
+        clock24("H:mm", "H:mm:ss");
+    } else if (base == "tr") {
+        numbers(",", ".");
+        f.percent = "%#";
+        dates("dd.MM.yyyy", "d MMM yyyy", "d MMMM yyyy", "d MMMM yyyy EEEE");
+        clock24();
+    } else if (base == "el") {
+        numbers(",", ".");
+        dates("d/M/yyyy", "d MMM yyyy", "d MMMM yyyy", "EEEE d MMMM yyyy");
+        clock12("π.μ.", "μ.μ.");
+    } else if (base == "ro") {
+        numbers(",", ".");
+        f.percent = pct;
+        dates("dd.MM.yyyy", "d MMM yyyy", "d MMMM yyyy", "EEEE, d MMMM yyyy");
+        clock24();
+    } else if (base == "ca") {
+        numbers(",", ".");
+        dates("d/M/yyyy", "d MMM yyyy", "d MMMM 'de' yyyy", "EEEE, d MMMM 'de' yyyy");
+        clock24("H:mm", "H:mm:ss");
+    } else if (base == "ja") {
+        dates("yyyy/MM/dd", "yyyy/MM/dd", "yyyy年M月d日", "yyyy年M月d日EEEE");
+        clock24("H:mm", "H:mm:ss");
+    } else if (base == "zh") {
+        const bool hant = TagIs(tag, {"zh-hant", "zh-tw", "zh-hk", "zh-mo"});
+        dates("yyyy/M/d", "yyyy年M月d日", "yyyy年M月d日", "yyyy年M月d日 EEEE");
+        if (hant) clock12("上午", "下午", "ah:mm", "ah:mm:ss");
+        else clock24();
+    } else if (base == "ko") {
+        dates("yyyy. M. d.", "yyyy. M. d.", "yyyy년 M월 d일", "yyyy년 M월 d일 EEEE");
+        clock12("오전", "오후", "a h:mm", "a h:mm:ss");
+    } else if (base == "ar") {
+        dates("d/M/yyyy", "dd/MM/yyyy", "d MMMM yyyy", "EEEE، d MMMM yyyy");
+        clock12("ص", "م");
+    } else if (base == "he") {
+        dates("d.M.yyyy", "d בMMM yyyy", "d בMMMM yyyy", "EEEE, d בMMMM yyyy");
+        clock24("H:mm", "H:mm:ss");
+    } else if (base == "hi" || base == "bn" || base == "mr") {
+        f.indian = true;
+        dates("d/M/yyyy", "d MMM yyyy", "d MMMM yyyy", "EEEE, d MMMM yyyy");
+        clock12("am", "pm");
+    } else if (base == "th") {
+        dates("d/M/yyyy", "d MMM yyyy", "d MMMM yyyy", "EEEEที่ d MMMM yyyy");
+        clock24();
+    } else if (base == "vi") {
+        numbers(",", ".");
+        dates("dd/MM/yyyy", "d MMM, yyyy", "d MMMM, yyyy", "EEEE, d MMMM, yyyy");
+        clock24();
+    } else if (base == "id" || base == "ms") {
+        if (base == "id") numbers(",", ".");
+        dates("dd/MM/yyyy", "d MMM yyyy", "d MMMM yyyy", "EEEE, d MMMM yyyy");
+        clock24("HH.mm", "HH.mm.ss");
+    } else if (base == "sl" || base == "hr" || base == "sr" || base == "bs") {
+        numbers(",", ".", base == "sl" ? 2 : 1);
+        dates("d. M. yyyy", "d. MMM yyyy", "d. MMMM yyyy", "EEEE, d. MMMM yyyy");
+        clock24();
+    } else if (base == "bg" || base == "lt" || base == "lv" || base == "et") {
+        numbers(",", kNoBreakSpace, base == "bg" || base == "et" ? 2 : 1);
+        f.percent = pct;
+        dates("dd.MM.yyyy", "d MMM yyyy", "d MMMM yyyy", "EEEE, d MMMM yyyy");
+        clock24();
+    } else if (base == "is" || base == "gl" || base == "eu") {
+        numbers(",", ".");
+        f.percent = base == "eu" ? std::string("%") + kNoBreakSpace + "#" : pct;
+        dates("d.M.yyyy", "d MMM yyyy", "d MMMM yyyy", "EEEE, d MMMM yyyy");
+        clock24();
+    }
+    return f;
+}
+
+std::string GroupDigits(const std::string& digits, const UltraLocalisation::LocaleFormats& f) {
     const size_t n = digits.size();
-    if (n < static_cast<size_t>(3 + symbols.minimumGrouping)) return digits;
+    if (f.group.empty() || n < static_cast<size_t>(3 + std::max(1, f.minimumGrouping))) return digits;
     std::vector<size_t> cuts;   // where a separator goes, counted from the left
     size_t at = n;
     size_t width = 3;
     while (at > width) {
         at -= width;
         cuts.push_back(at);
-        if (symbols.indian) width = 2;
+        if (f.indian) width = 2;
     }
     std::string out;
     size_t from = 0;
     for (auto cut = cuts.rbegin(); cut != cuts.rend(); ++cut) {
         out.append(digits, from, *cut - from);
-        out += symbols.group;
+        out += f.group;
         from = *cut;
     }
     out.append(digits, from, std::string::npos);
     return out;
 }
 
-}  // namespace
-
-std::string UltraLocalisation::DecimalSeparator(std::string_view language) { return SymbolsFor(language).decimal; }
-std::string UltraLocalisation::GroupSeparator(std::string_view language) { return SymbolsFor(language).group; }
-
-std::string UltraLocalisation::FormatNumber(double value, int decimals, bool grouped, std::string_view language) {
+std::string NumberText(double value, int decimals, bool grouped, const UltraLocalisation::LocaleFormats& f) {
     if (std::isnan(value)) return "NaN";
     if (std::isinf(value)) return value < 0 ? "-\xE2\x88\x9E" : "\xE2\x88\x9E";   // -∞, ∞
     // The digits in the classic locale, whatever LC_NUMERIC says, then the
-    // language's symbols put in.
+    // formats' symbols put in.
     std::ostringstream text;
     text.imbue(std::locale::classic());
     text.setf(std::ios::fixed);
@@ -890,19 +1053,628 @@ std::string UltraLocalisation::FormatNumber(double value, int decimals, bool gro
         if (decimals < 0)
             while (!fraction.empty() && fraction.back() == '0') fraction.pop_back();
     }
-    const NumberSymbols symbols = SymbolsFor(language);
-    std::string out = grouped ? GroupDigits(digits, symbols) : digits;
-    if (!fraction.empty()) out += symbols.decimal + fraction;
+    std::string out = grouped ? GroupDigits(digits, f) : digits;
+    if (!fraction.empty()) out += (f.decimal.empty() ? std::string(".") : f.decimal) + fraction;
     const bool zero = std::all_of(digits.begin(), digits.end(), [](char c) { return c == '0'; }) &&
                       std::all_of(fraction.begin(), fraction.end(), [](char c) { return c == '0'; });
     if (value < 0 && !zero) out.insert(0, "-");   // never "-0"
     return out;
 }
 
+// ----- the operating system's formats -----
+
+// A Windows (LOCALE_SSHORTDATE ...) or POSIX (nl_langinfo's D_FMT ...)
+// pattern in TR35's letters.
+std::string PatternFromWindows(const std::string& w) {
+    std::string out;
+    for (size_t i = 0; i < w.size();) {
+        const char c = w[i];
+        if (c == '\'') {   // quoted text is quoted alike
+            const size_t end = w.find('\'', i + 1);
+            const size_t stop = end == std::string::npos ? w.size() : end + 1;
+            out.append(w, i, stop - i);
+            i = stop;
+            continue;
+        }
+        size_t run = 1;
+        while (i + run < w.size() && w[i + run] == c) ++run;
+        if (c == 'd' && run >= 4) out += "EEEE";
+        else if (c == 'd' && run == 3) out += "EEE";
+        else if (c == 't') out += "a";
+        else if (c == 'g') {}   // the era
+        else if (c == 'y' && run == 1) out += "y";
+        else out.append(run, c);
+        i += run;
+    }
+    return out;
+}
+
+std::string PatternFromStrftime(const std::string& p) {
+    std::string out;
+    std::string literal;
+    auto flush = [&]() {
+        if (literal.empty()) return;
+        bool plain = true;
+        for (char c : literal) if (std::isalpha(static_cast<unsigned char>(c)) || c == '\'') plain = false;
+        if (plain) out += literal;
+        else {
+            out += '\'';
+            for (char c : literal) { out += c; if (c == '\'') out += '\''; }
+            out += '\'';
+        }
+        literal.clear();
+    };
+    for (size_t i = 0; i < p.size(); ++i) {
+        if (p[i] != '%' || i + 1 >= p.size()) { literal += p[i]; continue; }
+        char k = p[++i];
+        while ((k == 'E' || k == 'O' || k == '-' || k == '_' || k == '0' || k == '^' || k == '#') && i + 1 < p.size())
+            k = p[++i];   // modifiers
+        const char* token = nullptr;
+        switch (k) {
+            case 'd': token = "dd"; break;
+            case 'e': token = "d"; break;
+            case 'm': token = "MM"; break;
+            case 'b': case 'h': token = "MMM"; break;
+            case 'B': token = "MMMM"; break;
+            case 'y': token = "yy"; break;
+            case 'Y': case 'C': token = "yyyy"; break;
+            case 'a': token = "EEE"; break;
+            case 'A': token = "EEEE"; break;
+            case 'H': token = "HH"; break;
+            case 'k': token = "H"; break;
+            case 'I': token = "hh"; break;
+            case 'l': token = "h"; break;
+            case 'M': token = "mm"; break;
+            case 'S': token = "ss"; break;
+            case 'p': case 'P': token = "a"; break;
+            case 'T': token = "HH:mm:ss"; break;
+            case 'R': token = "HH:mm"; break;
+            case 'r': token = "hh:mm:ss a"; break;
+            case 'D': token = "MM/dd/yy"; break;
+            case 'F': token = "yyyy-MM-dd"; break;
+            case '%': literal += '%'; break;
+            case 'n': case 't': literal += ' '; break;
+            default: break;   // a zone, a week number: left out
+        }
+        if (token) { flush(); out += token; }
+    }
+    flush();
+    return out;
+}
+
+// A medium time without its seconds: "HH:mm:ss" -> "HH:mm", "h.mm.ss a" -> "h.mm a".
+std::string WithoutSeconds(const std::string& pattern) {
+    const size_t s = pattern.find('s');
+    if (s == std::string::npos) return pattern;
+    size_t from = s;
+    while (from > 0 && !std::isalpha(static_cast<unsigned char>(pattern[from - 1])) && pattern[from - 1] != '\'') --from;
+    size_t to = s;
+    while (to < pattern.size() && pattern[to] == 's') ++to;
+    return pattern.substr(0, from) + pattern.substr(to);
+}
+
+// "#,##0 %" (a platform's percent pattern) -> "# %".
+std::string PercentShape(const std::string& pattern) {
+    const size_t first = pattern.find_first_of("#0");
+    const size_t last = pattern.find_last_of("#0");
+    if (first == std::string::npos || pattern.find('%') == std::string::npos) return "#%";
+    return pattern.substr(0, first) + "#" + pattern.substr(last + 1);
+}
+
+#if defined(_WIN32)
+}  // namespace
+}  // namespace UltraCanvas
+// Declared here rather than by including <windows.h> (as UltraCanvasPathUtf8.h
+// does for GetEnvironmentVariableW): windows.h's macros would rename this
+// file's own names. The declarations are windows.h's (LCTYPE is unsigned long).
+extern "C" __declspec(dllimport) int __stdcall GetUserDefaultLocaleName(wchar_t* lpLocaleName, int cchLocaleName);
+extern "C" __declspec(dllimport) int __stdcall GetLocaleInfoEx(const wchar_t* lpLocaleName, unsigned long LCType,
+                                                               wchar_t* lpLCData, int cchData);
+namespace UltraCanvas {
+namespace {
+
+std::optional<UltraLocalisation::LocaleFormats> ReadPlatformFormats() {
+    constexpr unsigned long kDecimal = 0x0E, kThousand = 0x0F, kGrouping = 0x10, kShortDate = 0x1F,
+                            kLongDate = 0x20, kAm = 0x28, kPm = 0x29, kPositivePercent = 0x75,
+                            kShortTime = 0x79, kTimeFormat = 0x1003, kReturnNumber = 0x20000000;
+    wchar_t name[85] = {};
+    if (GetUserDefaultLocaleName(name, 85) <= 0) return std::nullopt;
+    const std::string tag = PathUtf8Detail::Utf16ToUtf8(std::wstring(name));
+    UltraLocalisation::LocaleFormats f = CldrFormats(tag);
+    f.tag = tag;
+    auto info = [](unsigned long type) {
+        wchar_t buffer[128] = {};
+        const int n = GetLocaleInfoEx(nullptr, type, buffer, 128);   // nullptr: the user's default
+        return n > 1 ? PathUtf8Detail::Utf16ToUtf8(std::wstring(buffer, static_cast<size_t>(n - 1))) : std::string();
+    };
+    if (std::string v = info(kDecimal); !v.empty()) f.decimal = v;
+    f.group = info(kThousand);   // empty: no grouping
+    const std::string grouping = info(kGrouping);   // "3;0", "3;2;0", "0;0"
+    f.indian = grouping.rfind("3;2", 0) == 0;
+    if (grouping.rfind("0", 0) == 0) f.group.clear();
+    if (std::string v = info(kShortDate); !v.empty()) f.shortDate = PatternFromWindows(v);
+    if (std::string v = info(kLongDate); !v.empty()) {
+        // Windows' long date is ours with or without the weekday.
+        const std::string pattern = PatternFromWindows(v);
+        if (pattern.find("EEEE") != std::string::npos) f.fullDate = pattern;
+        else f.longDate = pattern;
+    }
+    if (std::string v = info(kTimeFormat); !v.empty()) f.mediumTime = PatternFromWindows(v);
+    if (std::string v = info(kShortTime); !v.empty()) f.shortTime = PatternFromWindows(v);
+    else f.shortTime = WithoutSeconds(f.mediumTime);
+    if (std::string v = info(kAm); !v.empty()) f.am = v;
+    if (std::string v = info(kPm); !v.empty()) f.pm = v;
+    unsigned long percent = 0;
+    if (GetLocaleInfoEx(nullptr, kPositivePercent | kReturnNumber, reinterpret_cast<wchar_t*>(&percent),
+                        static_cast<int>(sizeof(percent) / sizeof(wchar_t))) > 0) {
+        static const char* const shapes[] = {"# %", "#%", "%#", "% #"};
+        if (percent < 4) f.percent = shapes[percent];
+    }
+    return f;
+}
+
+#elif defined(__APPLE__)
+
+std::string FromCF(CFStringRef s) {
+    if (!s) return {};
+    const CFIndex length = CFStringGetLength(s);
+    const CFIndex size = CFStringGetMaximumSizeForEncoding(length, kCFStringEncodingUTF8) + 1;
+    std::string out(static_cast<size_t>(size), '\0');
+    if (!CFStringGetCString(s, out.data(), size, kCFStringEncodingUTF8)) return {};
+    out.resize(std::strlen(out.c_str()));
+    return out;
+}
+
+std::optional<UltraLocalisation::LocaleFormats> ReadPlatformFormats() {
+    CFLocaleRef locale = CFLocaleCopyCurrent();
+    if (!locale) return std::nullopt;
+    const std::string tag = FromCF(CFLocaleGetIdentifier(locale));
+    UltraLocalisation::LocaleFormats f = CldrFormats(tag);
+    f.tag = NormalisedTag(tag);
+    if (std::string v = FromCF(static_cast<CFStringRef>(CFLocaleGetValue(locale, kCFLocaleDecimalSeparator))); !v.empty())
+        f.decimal = v;
+    f.group = FromCF(static_cast<CFStringRef>(CFLocaleGetValue(locale, kCFLocaleGroupingSeparator)));
+    auto pattern = [locale](CFDateFormatterStyle date, CFDateFormatterStyle time) {
+        CFDateFormatterRef formatter = CFDateFormatterCreate(nullptr, locale, date, time);
+        if (!formatter) return std::string();
+        std::string p = FromCF(CFDateFormatterGetFormat(formatter));
+        CFRelease(formatter);
+        return p;
+    };
+    if (std::string v = pattern(kCFDateFormatterShortStyle, kCFDateFormatterNoStyle); !v.empty()) f.shortDate = v;
+    if (std::string v = pattern(kCFDateFormatterMediumStyle, kCFDateFormatterNoStyle); !v.empty()) f.mediumDate = v;
+    if (std::string v = pattern(kCFDateFormatterLongStyle, kCFDateFormatterNoStyle); !v.empty()) f.longDate = v;
+    if (std::string v = pattern(kCFDateFormatterFullStyle, kCFDateFormatterNoStyle); !v.empty()) f.fullDate = v;
+    if (std::string v = pattern(kCFDateFormatterNoStyle, kCFDateFormatterShortStyle); !v.empty()) f.shortTime = v;
+    if (std::string v = pattern(kCFDateFormatterNoStyle, kCFDateFormatterMediumStyle); !v.empty()) f.mediumTime = v;
+    if (CFDateFormatterRef formatter = CFDateFormatterCreate(nullptr, locale, kCFDateFormatterNoStyle, kCFDateFormatterShortStyle)) {
+        for (const auto& [key, field] : {std::pair{kCFDateFormatterAMSymbol, &f.am}, std::pair{kCFDateFormatterPMSymbol, &f.pm}}) {
+            CFTypeRef value = CFDateFormatterCopyProperty(formatter, key);
+            if (value) {
+                if (CFGetTypeID(value) == CFStringGetTypeID())
+                    if (std::string v = FromCF(static_cast<CFStringRef>(value)); !v.empty()) *field = v;
+                CFRelease(value);
+            }
+        }
+        CFRelease(formatter);
+    }
+    if (CFNumberFormatterRef number = CFNumberFormatterCreate(nullptr, locale, kCFNumberFormatterPercentStyle)) {
+        f.percent = PercentShape(FromCF(CFNumberFormatterGetFormat(number)));
+        CFRelease(number);
+    }
+    CFRelease(locale);
+    return f;
+}
+
+#elif defined(__EMSCRIPTEN__)
+}  // namespace
+}  // namespace UltraCanvas
+// The browser's formats through Intl, one field a line: the locale, the
+// decimal and group separators, the percent shape, four date and two time
+// patterns (from formatToParts on 2 Jan 2006 03:04:05), AM, PM. Null without Intl.
+EM_JS(char*, uc_localisation_js_formats, (), {
+    try {
+        const q = String.fromCharCode(39);
+        const quote = (text) => text.length ? q + text.split(q).join(q + q) + q : "";
+        const nf = new Intl.NumberFormat();
+        let dec = ".", grp = "";
+        for (const p of nf.formatToParts(1234567.5)) {
+            if (p.type === "decimal") dec = p.value;
+            if (p.type === "group") grp = p.value;
+        }
+        const pct = new Intl.NumberFormat(undefined, {style: "percent"}).formatToParts(0.5)
+            .map((p) => p.type === "integer" ? "#" : p.value).join("");
+        const when = new Date(2006, 0, 2, 3, 4, 5);
+        const pattern = (opts, longMonth) => new Intl.DateTimeFormat(undefined, opts).formatToParts(when).map((p) => {
+            const numeric = !isNaN(Number(p.value));
+            switch (p.type) {
+                case "day": return p.value.length === 2 ? "dd" : "d";
+                case "month": return numeric ? (p.value.length === 2 ? "MM" : "M") : (longMonth ? "MMMM" : "MMM");
+                case "year": return p.value.length === 2 ? "yy" : "yyyy";
+                case "weekday": return "EEEE";
+                case "hour": return p.value.length === 2 ? "HH" : "H";
+                case "minute": return "mm";
+                case "second": return "ss";
+                case "dayPeriod": return "a";
+                case "literal": return quote(p.value);
+                default: return "";
+            }
+        }).join("");
+        const twelve = (opts) => {
+            const parts = new Intl.DateTimeFormat(undefined, opts).formatToParts(when);
+            return parts.some((p) => p.type === "dayPeriod");
+        };
+        const time = (opts) => {
+            const p = pattern(opts, false);
+            return twelve(opts) ? p.split("HH").join("hh").split("H").join("h") : p;
+        };
+        const period = (hour) => {
+            const p = new Intl.DateTimeFormat(undefined, {hour: "numeric", hour12: true})
+                .formatToParts(new Date(2006, 0, 2, hour)).find((x) => x.type === "dayPeriod");
+            return p ? p.value : "";
+        };
+        const fields = [nf.resolvedOptions().locale, dec, grp, pct,
+            pattern({dateStyle: "short"}, false), pattern({dateStyle: "medium"}, false),
+            pattern({dateStyle: "long"}, true), pattern({dateStyle: "full"}, true),
+            time({timeStyle: "short"}), time({timeStyle: "medium"}), period(3), period(15)];
+        return stringToNewUTF8(fields.join("\n"));
+    } catch (e) {
+        return 0;
+    }
+});
+namespace UltraCanvas {
+namespace {
+
+std::optional<UltraLocalisation::LocaleFormats> ReadPlatformFormats() {
+    char* text = uc_localisation_js_formats();
+    if (!text) return std::nullopt;
+    std::vector<std::string> fields;
+    std::string field;
+    for (const char* c = text; *c; ++c) {
+        if (*c == '\n') { fields.push_back(field); field.clear(); }
+        else field += *c;
+    }
+    fields.push_back(field);
+    std::free(text);
+    if (fields.size() < 12 || fields[0].empty()) return std::nullopt;
+    UltraLocalisation::LocaleFormats f = CldrFormats(fields[0]);
+    f.tag = NormalisedTag(fields[0]);
+    if (!fields[1].empty()) f.decimal = fields[1];
+    f.group = fields[2];
+    if (fields[3].find('#') != std::string::npos) f.percent = fields[3];
+    std::string* patterns[] = {&f.shortDate, &f.mediumDate, &f.longDate, &f.fullDate, &f.shortTime, &f.mediumTime};
+    for (size_t i = 0; i < 6; ++i) if (!fields[4 + i].empty()) *patterns[i] = fields[4 + i];
+    if (!fields[10].empty()) f.am = fields[10];
+    if (!fields[11].empty()) f.pm = fields[11];
+    return f;
+}
+
+#elif defined(__unix__) && !defined(__ANDROID__)
+
+// The POSIX variables for a category: LC_ALL, the category's, LANG.
+std::string PosixLocaleName(const char* category) {
+    for (const char* name : {"LC_ALL", category, "LANG"}) {
+        const char* value = std::getenv(name);
+        if (value && *value) return value;
+    }
+    return {};
+}
+
+bool IsPlainC(const std::string& name) {
+    return name.empty() || name == "C" || name == "POSIX" || name.rfind("C.", 0) == 0;
+}
+
+std::optional<UltraLocalisation::LocaleFormats> ReadPlatformFormats() {
+    const std::string numericName = PosixLocaleName("LC_NUMERIC");
+    const std::string timeName = PosixLocaleName("LC_TIME");
+    if (IsPlainC(numericName) && IsPlainC(timeName)) return std::nullopt;
+    // The numbers from the numeric locale's language, the dates from the
+    // time locale's; then what the installed locales say over them.
+    UltraLocalisation::LocaleFormats f = CldrFormats(IsPlainC(numericName) ? "en" : numericName);
+    if (!IsPlainC(timeName)) {
+        const UltraLocalisation::LocaleFormats t = CldrFormats(timeName);
+        f.shortDate = t.shortDate; f.mediumDate = t.mediumDate; f.longDate = t.longDate; f.fullDate = t.fullDate;
+        f.shortTime = t.shortTime; f.mediumTime = t.mediumTime; f.am = t.am; f.pm = t.pm;
+    }
+    f.tag = NormalisedTag(IsPlainC(numericName) ? timeName : numericName);
+    if (!IsPlainC(numericName)) {
+        if (locale_t numeric = newlocale(LC_NUMERIC_MASK, numericName.c_str(), static_cast<locale_t>(nullptr))) {
+            if (const char* v = nl_langinfo_l(RADIXCHAR, numeric); v && *v) f.decimal = v;
+            if (const char* v = nl_langinfo_l(THOUSEP, numeric)) f.group = v;
+            freelocale(numeric);
+        }
+    }
+    if (!IsPlainC(timeName)) {
+        if (locale_t time = newlocale(LC_TIME_MASK, timeName.c_str(), static_cast<locale_t>(nullptr))) {
+            if (const char* v = nl_langinfo_l(D_FMT, time); v && *v) f.shortDate = PatternFromStrftime(v);
+            const char* t = nl_langinfo_l(T_FMT, time);
+            if (t && *t) {
+                f.mediumTime = PatternFromStrftime(t);
+                f.shortTime = WithoutSeconds(f.mediumTime);
+            }
+            if (const char* v = nl_langinfo_l(AM_STR, time); v && *v) f.am = v;
+            if (const char* v = nl_langinfo_l(PM_STR, time); v && *v) f.pm = v;
+            freelocale(time);
+        }
+    }
+    return f;
+}
+
+#else
+
+std::optional<UltraLocalisation::LocaleFormats> ReadPlatformFormats() { return std::nullopt; }
+
+#endif
+
+struct FormatState {
+    std::mutex mutex;
+    UltraLocalisation::FormatSource source = UltraLocalisation::FormatSource::System;
+    bool read = false;
+    std::optional<UltraLocalisation::LocaleFormats> system;
+    bool overridden = false;
+};
+
+FormatState& Formats() {
+    static FormatState state;
+    return state;
+}
+
+// The interface language's month and weekday names, from the standard set;
+// month-of is the month in a date ("28 ноября"), the month on its own where
+// the language has no such form.
+std::string MonthName(int month, bool abbreviated, bool inDate) {
+    static const char* const full[] = {"January", "February", "March", "April", "May", "June", "July",
+                                       "August", "September", "October", "November", "December"};
+    static const char* const shortNames[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                             "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    if (month < 0 || month > 11) return {};
+    if (abbreviated) {
+        switch (month) {
+            case 0: return TrC("month-short", "Jan");   case 1: return TrC("month-short", "Feb");
+            case 2: return TrC("month-short", "Mar");   case 3: return TrC("month-short", "Apr");
+            case 4: return TrC("month-short", "May");   case 5: return TrC("month-short", "Jun");
+            case 6: return TrC("month-short", "Jul");   case 7: return TrC("month-short", "Aug");
+            case 8: return TrC("month-short", "Sep");   case 9: return TrC("month-short", "Oct");
+            case 10: return TrC("month-short", "Nov");  default: return TrC("month-short", "Dec");
+        }
+    }
+    (void)shortNames;
+    if (inDate) {
+        std::string of;
+        switch (month) {
+            case 0: of = TrC("month-of", "January"); break;     case 1: of = TrC("month-of", "February"); break;
+            case 2: of = TrC("month-of", "March"); break;       case 3: of = TrC("month-of", "April"); break;
+            case 4: of = TrC("month-of", "May"); break;         case 5: of = TrC("month-of", "June"); break;
+            case 6: of = TrC("month-of", "July"); break;        case 7: of = TrC("month-of", "August"); break;
+            case 8: of = TrC("month-of", "September"); break;   case 9: of = TrC("month-of", "October"); break;
+            case 10: of = TrC("month-of", "November"); break;   default: of = TrC("month-of", "December"); break;
+        }
+        // A language whose set lacks the form has the month on its own.
+        if (UltraLocalisation::OriginOf(std::string("month-of|") + full[month]) != LocalisationOrigin::Source) return of;
+    }
+    switch (month) {
+        case 0: return TrC("month", "January");    case 1: return TrC("month", "February");
+        case 2: return TrC("month", "March");      case 3: return TrC("month", "April");
+        case 4: return TrC("month", "May");        case 5: return TrC("month", "June");
+        case 6: return TrC("month", "July");       case 7: return TrC("month", "August");
+        case 8: return TrC("month", "September");  case 9: return TrC("month", "October");
+        case 10: return TrC("month", "November");  default: return TrC("month", "December");
+    }
+}
+
+// tm_wday: 0 is Sunday.
+std::string WeekdayName(int weekday, bool abbreviated) {
+    if (weekday < 0 || weekday > 6) return {};
+    if (abbreviated) {
+        switch (weekday) {
+            case 1: return TrC("weekday", "Mo");  case 2: return TrC("weekday", "Tu");
+            case 3: return TrC("weekday", "We");  case 4: return TrC("weekday", "Th");
+            case 5: return TrC("weekday", "Fr");  case 6: return TrC("weekday", "Sa");
+            default: return TrC("weekday", "Su");
+        }
+    }
+    switch (weekday) {
+        case 1: return TrC("weekday-long", "Monday");    case 2: return TrC("weekday-long", "Tuesday");
+        case 3: return TrC("weekday-long", "Wednesday"); case 4: return TrC("weekday-long", "Thursday");
+        case 5: return TrC("weekday-long", "Friday");    case 6: return TrC("weekday-long", "Saturday");
+        default: return TrC("weekday-long", "Sunday");
+    }
+}
+
+std::string Padded(int value, size_t width) {
+    std::string digits = std::to_string(value < 0 ? -value : value);
+    if (digits.size() < width) digits.insert(0, width - digits.size(), '0');
+    return value < 0 ? "-" + digits : digits;
+}
+
+std::tm LocalTime(std::time_t when) {
+    std::tm out{};
+#if defined(_WIN32)
+    localtime_s(&out, &when);
+#else
+    localtime_r(&when, &out);
+#endif
+    return out;
+}
+
+}  // namespace
+
+void UltraLocalisation::SetFormatSource(FormatSource source) {
+    FormatState& st = Formats();
+    std::lock_guard lock(st.mutex);
+    st.source = source;
+}
+
+UltraLocalisation::FormatSource UltraLocalisation::GetFormatSource() {
+    FormatState& st = Formats();
+    std::lock_guard lock(st.mutex);
+    return st.source;
+}
+
+UltraLocalisation::LocaleFormats UltraLocalisation::LanguageFormats(std::string_view language) {
+    return CldrFormats(language.empty() ? std::string_view("en") : language);
+}
+
+std::optional<UltraLocalisation::LocaleFormats> UltraLocalisation::SystemFormats() {
+    FormatState& st = Formats();
+    std::lock_guard lock(st.mutex);
+    if (!st.read && !st.overridden) {
+        st.system = ReadPlatformFormats();
+        st.read = true;
+    }
+    return st.system;
+}
+
+void UltraLocalisation::RefreshSystemFormats() {
+    FormatState& st = Formats();
+    std::lock_guard lock(st.mutex);
+    if (st.overridden) return;
+    st.read = false;
+    st.system.reset();
+}
+
+void UltraLocalisation::OverrideSystemFormats(std::optional<LocaleFormats> formats) {
+    FormatState& st = Formats();
+    std::lock_guard lock(st.mutex);
+    st.overridden = formats.has_value();
+    st.system = std::move(formats);
+    st.read = st.overridden;
+}
+
+UltraLocalisation::LocaleFormats UltraLocalisation::CurrentFormats() {
+    if (GetFormatSource() == FormatSource::System)
+        if (std::optional<LocaleFormats> system = SystemFormats()) return *system;
+    return CldrFormats(CurrentLanguage());
+}
+
+namespace {
+UltraLocalisation::LocaleFormats FormatsFor(std::string_view language) {
+    return language.empty() ? UltraLocalisation::CurrentFormats() : CldrFormats(language);
+}
+}  // namespace
+
+std::string UltraLocalisation::DecimalSeparator(std::string_view language) { return FormatsFor(language).decimal; }
+std::string UltraLocalisation::GroupSeparator(std::string_view language) { return FormatsFor(language).group; }
+
+std::string UltraLocalisation::FormatNumber(double value, int decimals, bool grouped, std::string_view language) {
+    return NumberText(value, decimals, grouped, FormatsFor(language));
+}
+
+std::string UltraLocalisation::FormatInteger(long long value) {
+    const LocaleFormats f = CurrentFormats();
+    const unsigned long long magnitude = value < 0 ? 0ull - static_cast<unsigned long long>(value)
+                                                   : static_cast<unsigned long long>(value);
+    const std::string digits = GroupDigits(std::to_string(magnitude), f);
+    return value < 0 ? "-" + digits : digits;
+}
+
+std::string UltraLocalisation::FormatPercent(double fraction, int decimals) {
+    const LocaleFormats f = CurrentFormats();
+    const std::string number = NumberText(fraction * 100.0, decimals, true, f);
+    std::string out = f.percent.find('#') == std::string::npos ? std::string("#%") : f.percent;
+    out.replace(out.find('#'), 1, number);
+    return out;
+}
+
+std::string UltraLocalisation::FormatFileSize(unsigned long long bytes) {
+    using LocalisationDetail::Substitute;
+    if (bytes < 1024) return Substitute(TrC("file size", "{0} B"), {FormatInteger(static_cast<long long>(bytes))});
+    double value = static_cast<double>(bytes) / 1024.0;
+    int unit = 0;   // KB, MB, GB, TB, PB
+    while (value >= 1024.0 && unit < 4) { value /= 1024.0; ++unit; }
+    // One decimal below a hundred, none on a whole number: "1,5 MB", "96 MB", "512 KB".
+    const double tenths = std::round(value * 10.0) / 10.0;
+    const bool whole = value >= 100.0 || tenths == std::floor(tenths);
+    const std::string number = NumberText(whole ? std::round(value) : tenths, whole ? 0 : 1, true, CurrentFormats());
+    switch (unit) {
+        case 0: return Substitute(TrC("file size", "{0} KB"), {number});
+        case 1: return Substitute(TrC("file size", "{0} MB"), {number});
+        case 2: return Substitute(TrC("file size", "{0} GB"), {number});
+        case 3: return Substitute(TrC("file size", "{0} TB"), {number});
+        default: return Substitute(TrC("file size", "{0} PB"), {number});
+    }
+}
+
+std::string UltraLocalisation::FormatDatePattern(const std::tm& when, std::string_view pattern,
+                                                 const LocaleFormats& formats) {
+    const bool hasDay = pattern.find('d') != std::string_view::npos;
+    std::string out;
+    for (size_t i = 0; i < pattern.size();) {
+        const char c = pattern[i];
+        if (c == '\'') {
+            if (i + 1 < pattern.size() && pattern[i + 1] == '\'') { out += '\''; i += 2; continue; }
+            size_t j = i + 1;
+            for (; j < pattern.size(); ++j) {
+                if (pattern[j] != '\'') { out += pattern[j]; continue; }
+                if (j + 1 < pattern.size() && pattern[j + 1] == '\'') { out += '\''; ++j; continue; }
+                break;
+            }
+            i = j + 1;
+            continue;
+        }
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) { out += c; ++i; continue; }
+        size_t run = 1;
+        while (i + run < pattern.size() && pattern[i + run] == c) ++run;
+        i += run;
+        const int hour = when.tm_hour;
+        switch (c) {
+            case 'y': case 'Y': case 'u':
+                out += run == 2 ? Padded((when.tm_year + 1900) % 100, 2) : std::to_string(when.tm_year + 1900);
+                break;
+            case 'M': case 'L':
+                if (run <= 2) out += Padded(when.tm_mon + 1, run);
+                else out += MonthName(when.tm_mon, run == 3, c == 'M' && hasDay);
+                break;
+            case 'd': out += Padded(when.tm_mday, std::min<size_t>(run, 2)); break;
+            case 'E': case 'c': case 'e':
+                if ((c == 'c' || c == 'e') && run <= 2) out += std::to_string(when.tm_wday == 0 ? 7 : when.tm_wday);
+                else out += WeekdayName(when.tm_wday, run < 4);
+                break;
+            case 'H': out += Padded(hour, std::min<size_t>(run, 2)); break;
+            case 'k': out += Padded(hour == 0 ? 24 : hour, std::min<size_t>(run, 2)); break;
+            case 'h': out += Padded(hour % 12 == 0 ? 12 : hour % 12, std::min<size_t>(run, 2)); break;
+            case 'K': out += Padded(hour % 12, std::min<size_t>(run, 2)); break;
+            case 'm': out += Padded(when.tm_min, std::min<size_t>(run, 2)); break;
+            case 's': out += Padded(when.tm_sec, std::min<size_t>(run, 2)); break;
+            case 'a': case 'b': case 'B': out += hour < 12 ? formats.am : formats.pm; break;
+            default: break;   // an era, a zone, a week: left out
+        }
+    }
+    // What a left-out field leaves: a doubled or an end space.
+    std::string tidy;
+    for (char c : out) {
+        if (c == ' ' && (tidy.empty() || tidy.back() == ' ')) continue;
+        tidy += c;
+    }
+    while (!tidy.empty() && tidy.back() == ' ') tidy.pop_back();
+    return tidy;
+}
+
+std::string UltraLocalisation::FormatDate(const std::tm& when, DateStyle style) {
+    const LocaleFormats f = CurrentFormats();
+    const std::string& pattern = style == DateStyle::Short ? f.shortDate : style == DateStyle::Medium ? f.mediumDate
+                               : style == DateStyle::Long ? f.longDate : f.fullDate;
+    return FormatDatePattern(when, pattern, f);
+}
+
+std::string UltraLocalisation::FormatDate(std::time_t when, DateStyle style) { return FormatDate(LocalTime(when), style); }
+
+std::string UltraLocalisation::FormatTime(const std::tm& when, TimeStyle style) {
+    const LocaleFormats f = CurrentFormats();
+    return FormatDatePattern(when, style == TimeStyle::Short ? f.shortTime : f.mediumTime, f);
+}
+
+std::string UltraLocalisation::FormatTime(std::time_t when, TimeStyle style) { return FormatTime(LocalTime(when), style); }
+
+std::string UltraLocalisation::FormatDateTime(std::time_t when, DateStyle date, TimeStyle time) {
+    const std::tm local = LocalTime(when);
+    return FormatDate(local, date) + " " + FormatTime(local, time);
+}
+
 bool UltraLocalisation::ParseNumber(std::string_view text, double& out, std::string_view language) {
-    const NumberSymbols symbols = SymbolsFor(language);
-    const char decimal = symbols.decimal[0];
-    const char groupChar = symbols.group[1] == '\0' ? symbols.group[0] : '\0';   // "." or "," when it is one
+    const LocaleFormats symbols = FormatsFor(language);
+    const char decimal = symbols.decimal.size() == 1 ? symbols.decimal[0] : '.';
+    const char groupChar = symbols.group.size() == 1 ? symbols.group[0] : '\0';   // "." or "," when it is one
     // Spaces and apostrophes of grouping out, U+2212 to "-".
     std::string s;
     for (size_t i = 0; i < text.size();) {

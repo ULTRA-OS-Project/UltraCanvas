@@ -5,6 +5,8 @@
 // the settings-folder override, the fallback walk, the base sets from a
 // catalogue and from code, Language.conf and the language choice, the
 // plural rules, the change handlers, and the catalogue's own round trip.
+// Version: 1.3.0 - whole numbers, percent, file sizes, dates and times; formats= in Language.conf; the system's
+//                  formats (an override, the POSIX variables)
 // Version: 1.2.0 - numbers in the language: separators, grouping, FormatNumber, ParseNumber; TrF's double
 // Version: 1.1.0 - the added plural rules
 // Version: 1.0.0
@@ -18,6 +20,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -76,6 +79,12 @@ int main() {
         LanguageSettings s = LanguageSettings::Parse("language=de_at\r\ntranslator=Erika\n");
         Check(s.language == "de-AT" && s.translator == "Erika", "Language.conf parsed, tag canonical");
         Check(LanguageSettings::Parse("").language == "system", "no file is the system's language");
+        Check(s.formats == "system" && LanguageSettings::Parse("formats=language\n").formats == "language"
+              && LanguageSettings::Parse("formats=banana\n").formats == "system", "formats=: the system's by default");
+        LanguageSettings language = s;
+        language.formats = "language";
+        Check(LanguageSettings::Parse(language.Serialize()) == language && s.Serialize().find("formats") == std::string::npos,
+              "formats= round trip, written only when not the default");
         Check(LanguageSettings::Parse(s.Serialize()) == s, "Language.conf round trip");
         Check(s.Save(PathToUtf8(settings)), "Language.conf saved");
         Check(LanguageSettings::Load(PathToUtf8(settings)) == s, "Language.conf loaded");
@@ -96,11 +105,16 @@ int main() {
     Write(shipped / "de" / "UltraVideo.json", "{ \"@language\": \"de\", \"Fade out the audio\": \"Ton ausblenden\", \"Delete\": \"Clip entfernen\" }");
     Write(shipped / "fr" / "Standard.json", "{ \"@language\": \"fr\", \"@name\": \"Français\", \"Save\": \"Enregistrer\","
           " \"{n} file\": { \"one\": \"{n} fichier\", \"other\": \"{n} fichiers\" } }");
-    Write(shipped / "pl" / "Standard.json", "{ \"{n} file\": { \"one\": \"{n} plik\", \"few\": \"{n} pliki\", \"many\": \"{n} plików\" } }");
+    Write(shipped / "pl" / "Standard.json", "{ \"{n} file\": { \"one\": \"{n} plik\", \"few\": \"{n} pliki\", \"many\": \"{n} plików\" },"
+          " \"month|November\": \"Listopad\", \"month-of|November\": \"listopada\", \"month|March\": \"Marzec\","
+          " \"weekday-long|Saturday\": \"sobota\", \"file size|{0} MB\": \"{0} MB\" }");
     Write(shipped / "ja" / "Standard.json", "{ \"{n} file\": \"{n} 個のファイル\" }");
     Write(settings / "locale" / "de" / "UltraVideo.json", "{ \"Fade out the audio\": \"Audio ausblenden\" }");
 
     UltraLocalisation::Reset();
+    // The language's formats, whatever this machine's regional settings are
+    // (the system's are checked below, through OverrideSystemFormats).
+    UltraLocalisation::SetFormatSource(UltraLocalisation::FormatSource::Language);
     UltraLocalisation::SetFolders(PathToUtf8(shipped) + "/", PathToUtf8(settings));
     Check(UltraLocalisation::ShippedFolder() == PathToUtf8(shipped), "the shipped folder, separator dropped");
 
@@ -175,6 +189,96 @@ int main() {
         v = 9.0;
         Check(!L::ParseNumber("", v) && !L::ParseNumber("-", v) && !L::ParseNumber("1,2.3,4", v) && !L::ParseNumber("12a", v)
               && !L::ParseNumber(",", v) && v == 9.0, "not a number: false, untouched");
+    }
+
+    // ===== WHOLE NUMBERS, PERCENT, SIZES =====
+    {
+        using L = UltraLocalisation;
+        const std::string nbsp = "\xC2\xA0", nnbsp = "\xE2\x80\xAF";
+        Check(L::FormatInteger(1234567) == "1.234.567" && L::FormatInteger(-1234) == "-1.234" && L::FormatInteger(999) == "999",
+              "German whole numbers");
+        Check(L::FormatPercent(0.125) == "12,5" + nbsp + "%" && L::FormatPercent(0.5, 0) == "50" + nbsp + "%", "German percent");
+        Check(L::FormatFileSize(28) == "28 B" && L::FormatFileSize(512 * 1024) == "512 KB"
+              && L::FormatFileSize(1536 * 1024) == "1,5 MB" && L::FormatFileSize(96ull << 20) == "96 MB"
+              && L::FormatFileSize(150ull << 20) == "150 MB" && L::FormatFileSize(2469606195ull) == "2,3 GB",
+              "file sizes: one decimal below a hundred, none on a whole number");
+        UltraLocalisation::Load("fr", "");
+        Check(L::FormatInteger(1234567) == "1" + nnbsp + "234" + nnbsp + "567" && L::FormatPercent(0.125) == "12,5" + nnbsp + "%",
+              "French groups and percent");
+        UltraLocalisation::Load("en", "");
+        Check(L::FormatInteger(1234567) == "1,234,567" && L::FormatPercent(0.125) == "12.5%"
+              && L::FormatFileSize(1536 * 1024) == "1.5 MB", "English");
+        Check(L::LanguageFormats("tr").percent == "%#" && L::LanguageFormats("es").minimumGrouping == 2, "Turkish percent, Spanish grouping");
+    }
+
+    // ===== DATES AND TIMES =====
+    {
+        using L = UltraLocalisation;
+        std::tm when{};
+        when.tm_year = 2026 - 1900; when.tm_mon = 10; when.tm_mday = 28; when.tm_wday = 6;
+        when.tm_hour = 14; when.tm_min = 5; when.tm_sec = 9;
+        std::tm morning = when;
+        morning.tm_hour = 0;
+        Check(L::FormatDate(when) == "11/28/2026" && L::FormatDate(when, L::DateStyle::Medium) == "Nov 28, 2026"
+              && L::FormatDate(when, L::DateStyle::Long) == "November 28, 2026"
+              && L::FormatDate(when, L::DateStyle::Full) == "Saturday, November 28, 2026", "English dates");
+        Check(L::FormatTime(when) == "2:05 PM" && L::FormatTime(when, L::TimeStyle::Medium) == "2:05:09 PM"
+              && L::FormatTime(morning) == "12:05 AM", "English times, midnight is 12 AM");
+        UltraLocalisation::Load("de", "");
+        Check(L::FormatDate(when) == "28.11.2026" && L::FormatTime(when) == "14:05" && L::FormatTime(morning) == "00:05",
+              "German date and time");
+        UltraLocalisation::Load("pl", "");
+        Check(L::FormatDate(when, L::DateStyle::Long) == "28 listopada 2026" && L::FormatDate(when, L::DateStyle::Full) == "sobota, 28 listopada 2026",
+              "Polish: the month as a date says it");
+        L::LocaleFormats f = L::LanguageFormats("pl");
+        Check(L::FormatDatePattern(when, "LLLL yyyy", f) == "Listopad 2026", "the month on its own (LLLL)");
+        std::tm march = when;
+        march.tm_mon = 2;
+        Check(L::FormatDatePattern(march, "d MMMM", f) == "28 Marzec", "no month-of entry: the month itself");
+        Check(L::FormatDatePattern(when, "yy-MM-dd'T'HH:mm 'o''clock' G", f) == "26-11-28T14:05 o'clock",
+              "two-digit year, quoted text, an apostrophe, an era left out");
+        Check(L::FormatDatePattern(when, "K:mm a, k", L::LanguageFormats("en")) == "2:05 PM, 14", "K and k hours");
+        UltraLocalisation::Load("ko", "");
+        Check(L::FormatTime(when) == "오후 2:05", "Korean: the day period first");
+        UltraLocalisation::Load("en", "");
+    }
+
+    // ===== THE SYSTEM'S FORMATS =====
+    {
+        using L = UltraLocalisation;
+        L::LocaleFormats swiss = L::LanguageFormats("de-CH");
+        swiss.tag = "de-ch";
+        swiss.shortDate = "yyyy-MM-dd";   // the person changed it in their Region settings
+        L::OverrideSystemFormats(swiss);
+        L::SetFormatSource(L::FormatSource::System);
+        Check(L::FormatNumber(1234.5, 1) == "1\xE2\x80\x99" "234.5" && L::DecimalSeparator() == ".",
+              "the system's formats, not the interface language's");
+        std::tm when{};
+        when.tm_year = 2026 - 1900; when.tm_mon = 10; when.tm_mday = 28;
+        Check(L::FormatDate(when) == "2026-11-28" && L::FormatDate(when, L::DateStyle::Long) == "28. November 2026",
+              "the system's date shape, the interface language's month name");
+        L::SetFormatSource(L::FormatSource::Language);
+        Check(L::FormatNumber(1234.5, 1) == "1,234.5", "FormatSource::Language: the language's");
+        L::OverrideSystemFormats(std::nullopt);
+        L::SetFormatSource(L::FormatSource::System);
+#if defined(__linux__) && !defined(__ANDROID__)
+        // The POSIX variables: a C locale states nothing; a named one states its
+        // language's formats, refined by the installed locale when there is one.
+        const char* saved = std::getenv("LC_ALL");
+        const std::string savedValue = saved ? saved : "";
+        setenv("LC_ALL", "C", 1);
+        L::RefreshSystemFormats();
+        Check(!L::SystemFormats().has_value() && L::FormatNumber(2.5) == "2.5", "the C locale: the language's formats");
+        setenv("LC_ALL", "de_DE.UTF-8", 1);
+        L::RefreshSystemFormats();
+        const std::optional<L::LocaleFormats> german = L::SystemFormats();
+        Check(german && german->tag == "de-de" && german->decimal == "," && L::FormatDate(when) == "28.11.2026",
+              "LC_ALL=de_DE.UTF-8: German formats");
+        if (saved) setenv("LC_ALL", savedValue.c_str(), 1); else unsetenv("LC_ALL");
+        L::RefreshSystemFormats();
+#endif
+        L::SetFormatSource(L::FormatSource::Language);
+        UltraLocalisation::Load("de", "UltraVideo");   // as the checks below expect
     }
 
     Check(TrN("{n} file", "{n} files", 1) == "1 Datei" && TrN("{n} file", "{n} files", 5) == "5 Dateien", "German plural");
