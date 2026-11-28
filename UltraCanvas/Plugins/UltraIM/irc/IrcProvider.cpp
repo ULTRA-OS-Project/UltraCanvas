@@ -1,5 +1,6 @@
 // Plugins/UltraIM/irc/IrcProvider.cpp
 // IRC - the channels and private messages of an IRC network as UltraIM conversations
+// Version: 0.1.1 - SignOut sets Disconnected before it answers the pending joins and whois
 // Version: 0.1.0
 // Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
@@ -517,11 +518,13 @@ void IrcProvider::SignOut() {
             SendLine("QUIT :Leaving");
             conn_.Close();
         }
-        DropPending(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Signed out"));
         registered_ = ready_ = false;
         chats_.clear();
         resumeQueries_.clear();
+        // The state first, then the answers: a caller told "Signed out"
+        // reads Disconnected, not the state before it.
         QueueState(UltraIMConnectionState::Disconnected);
+        DropPending(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Signed out"));
     });
 }
 
