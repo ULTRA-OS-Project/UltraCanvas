@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.1.9 - SignOut sets Disconnected before it answers the pending contact adds, outside the lock
 // Version: 0.1.8 - the profile picture: SetOwnPicture, SharePicture, HandlePictureBody; the contacts' pictures
 //                  filled in on every conversation and message the host is given
 // Version: 0.1.7 - TransferProgress while a picture, video or file goes out or comes in
@@ -1162,18 +1163,21 @@ void DirectProvider::SignOut() {
         relay.swap(relay_);
     }
     if (relay) relay->Stop();
+    std::vector<PendingAdd> unanswered;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         attempts_.clear();
         presence_.clear();
         lanKeys_.clear();
-        for (auto& pending : pendingAdds_) {
-            if (pending.onResult) pending.onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Signed out"), {});
-        }
-        pendingAdds_.clear();
+        unanswered.swap(pendingAdds_);
     }
     keyRing_.Clear();
+    // The state first, then the answers, outside the lock: a caller told
+    // "Signed out" reads Disconnected, and may call back into the provider.
     SetState(UltraIMConnectionState::Disconnected);
+    for (auto& pending : unanswered) {
+        if (pending.onResult) pending.onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Signed out"), {});
+    }
 }
 
 // ============================================================================
