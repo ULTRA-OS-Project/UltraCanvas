@@ -321,6 +321,22 @@ void ArtCreatorWindow::RegisterCommands() {
     check("snap.page", Tr("Snap"), Tr("Snap to Page"), "snap-page.svg",
           [this]() { return !canvas || canvas->GetSnapOptions().toPage; },
           [this](bool on) { if (!canvas) return; VectorSnapOptions s = canvas->GetSnapOptions(); s.toPage = on; canvas->SetSnapOptions(s); RefreshCommandStates(); });
+    commands.Register(Heading("heading.look", Tr("Look")));
+    auto lookChoice = [this](const char* id, const std::string& label, ArtCreatorSettings::Look look) {
+        MenuCommand cmd(id, Tr("View"), label);
+        cmd.type = MenuItemType::Radio;
+        cmd.radioGroup = 2;
+        cmd.isChecked = [this, look]() { return settings.look == look; };
+        cmd.onToggle = [this, look](bool) {
+            settings.Update([look](ArtCreatorSettings& s) { s.look = look; });
+            ApplyLookChoice();
+            RefreshCommandStates();
+        };
+        commands.Register(cmd);
+    };
+    lookChoice("view.look-desktop", Tr("As the desktop"), ArtCreatorSettings::Look::Desktop);
+    lookChoice("view.look-light", Tr("Light"), ArtCreatorSettings::Look::Light);
+    lookChoice("view.look-dark", Tr("Dark"), ArtCreatorSettings::Look::Dark);
     action("view.clear-guides", Tr("View"), Tr("Clear Guides"), "clear-guides.svg", "", [this]() { if (canvas) canvas->ClearGuides(); });
     {
         MenuCommand sizes("view.icon-size", Tr("View"), Tr("Icon Size"));
@@ -348,7 +364,9 @@ void ArtCreatorWindow::RegisterCommands() {
             box->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
             auto caption = std::make_shared<UltraCanvasLabel>(id + ".caption", 0, 0, 0, 24, Tr("Quality"));
             caption->SetFontSize(11);
+            // As wide as the caption reads in the language in force.
             caption->SetElementSize(Size2Df(48, 24));
+            caption->size.width = CSSLayout::Dimension::Auto();
             box->AddChild(caption);
             qualitySlider = CreateHorizontalSlider(id + ".slider", 0, 0, 90, 24, 0, 2);
             qualitySlider->SetStep(1);
@@ -362,7 +380,13 @@ void ArtCreatorWindow::RegisterCommands() {
             box->AddChild(qualitySlider);
             qualityLabel = std::make_shared<UltraCanvasLabel>(id + ".value", 0, 0, 0, 24, DisplayQualityName(now));
             qualityLabel->SetFontSize(11);
+            // As wide as its name reads (at least the English names' room,
+            // so the slider does not move between them).
             qualityLabel->SetElementSize(Size2Df(84, 24));
+            qualityLabel->size.width = CSSLayout::Dimension::Auto();
+            CSSLayout::BoxConstraints limits = qualityLabel->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+            limits.minWidth = CSSLayout::Dimension::Px(84.0f);
+            qualityLabel->boxConstraints = limits;
             box->AddChild(qualityLabel);
             return box;
         };
@@ -452,6 +476,7 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
                        Item("view.rulers"), Item("view.grid"), Item("view.guides"), Sep(),
                        Item("snap.grid"), Item("snap.guides"), Item("snap.objects"), Item("snap.page"), Item("view.clear-guides"), Sep(),
                        Item("view.icon-size"), Sep(),
+                       Item("heading.look"), Item("view.look-desktop"), Item("view.look-light"), Item("view.look-dark"), Sep(),
                        Item("view.toolbars"), Item("view.customise") }),
         Submenu("Help", { Item("help.about") }),
     };
@@ -589,10 +614,14 @@ void ArtCreatorWindow::ApplyToolbarLayout() {
     // Flat buttons with rounded corners, as the panels' icon bars.
     for (const auto& item : toolbar->GetItems()) {
         if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(item)) {
+            const UltraCanvasTheme& look = UltraCanvasTheme::Current();
             ButtonStyle flat = b->GetStyle();
             flat.cornerRadius = 6.0f;
-            flat.pressedColor = Color(0, 0, 0, 30);
+            flat.pressedColor = look.dark ? Color(255, 255, 255, 40) : Color(0, 0, 0, 30);
             b->SetStyle(flat);
+            // The icons are drawn dark grey: under a dark look, in the ink.
+            b->SetUseIconAsMask(look.dark);
+            if (look.dark) b->SetIconMaskColor(look.roles.ink);
         }
     }
 }
@@ -609,13 +638,16 @@ void ArtCreatorWindow::ApplyPaletteLayout() {
         b->SetElementSize(Size2Df(kToolButtonPx, kToolButtonPx));
         // Flat: no box around a tool; a soft grey under the pointer and the
         // active tool on a light blue, both rounded.
+        const UltraCanvasTheme& look = UltraCanvasTheme::Current();
         ButtonStyle flat = b->GetStyle();
         flat.normalColor = Colors::Transparent;
         flat.borderWidth = 0;
         flat.cornerRadius = 6.0f;
-        flat.hoverColor = Color(0, 0, 0, 18);
-        flat.pressedColor = Color(0, 103, 192, 46);
+        flat.hoverColor = look.dark ? Color(255, 255, 255, 24) : Color(0, 0, 0, 18);
+        flat.pressedColor = look.dark ? Color(80, 150, 255, 70) : Color(0, 103, 192, 46);
         b->SetStyle(flat);
+        b->SetUseIconAsMask(look.dark);
+        if (look.dark) b->SetIconMaskColor(look.roles.ink);
     }
     palette->RefreshCommandStates();
 }

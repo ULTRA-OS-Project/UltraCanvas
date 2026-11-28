@@ -101,6 +101,16 @@ UltraCanvasVectorCanvas::UltraCanvasVectorCanvas(const std::string& elemId,
     SetMouseCursor(UCMouseCursor::Arrow);
     selection = std::make_shared<VectorEdit::VectorSelection>();
     HookSelection();
+    ApplyThemeIfFollowing();
+}
+
+void UltraCanvasVectorCanvas::ApplyTheme(const UltraCanvasTheme& theme) {
+    if (!pasteboardByHand) pasteboardColor = theme.ForThisLook(Color(226, 228, 232, 255));
+    rulerGround = theme.ForThisLook(Color(245, 245, 247, 255));
+    rulerLine = theme.ForThisLook(Color(150, 150, 155, 255));
+    rulerTick = theme.ForThisLook(Color(90, 90, 95, 255));
+    rulerText = theme.ForThisLook(Color(60, 60, 65, 255));
+    RequestRedraw();
 }
 
 UltraCanvasVectorCanvas::~UltraCanvasVectorCanvas() {
@@ -817,7 +827,7 @@ void UltraCanvasVectorCanvas::DrawRulers(IRenderContext* ctx) {
     if (!showRulers) return;
     const Rect2Df b = GetLocalBounds();
     const double rs = rulerSize;
-    const Color bg(245, 245, 247, 255), line(150, 150, 155, 255), tick(90, 90, 95, 255), text(60, 60, 65, 255);
+    const Color bg = rulerGround, line = rulerLine, tick = rulerTick, text = rulerText;
     ctx->SetFillPaint(bg);
     ctx->FillRectangle(Rect2Dd(0, 0, b.width, rs));
     ctx->FillRectangle(Rect2Dd(0, 0, rs, b.height));

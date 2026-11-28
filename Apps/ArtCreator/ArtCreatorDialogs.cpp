@@ -185,7 +185,7 @@ ArtCreatorPageDialog::ArtCreatorPageDialog(const ArtCreatorPageResult& initial, 
     sizeRow->AddChild(widthSpin);
     auto times = CreateLabel("acp-x", 0, 0, 10, kFieldH, "x");
     times->SetAlignment(TextAlignment::Center);
-    times->SetTextColor(Colors::SectionCardCaption);
+    times->SetTextColor(UltraCanvasTheme::Current().ForThisLook(Colors::SectionCardCaption));
     times->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     sizeRow->AddChild(times);
     heightSpin = CreateDecimalSpinner("acp-h", 0, 0, spinW, kFieldH, 1.0, 100000.0, initial.height, 1.0, 2);

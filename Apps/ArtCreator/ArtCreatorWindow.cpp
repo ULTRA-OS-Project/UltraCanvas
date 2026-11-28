@@ -171,13 +171,18 @@ namespace {
     // `title`, its content a column, as wide as what is visible beside the
     // scrollbar and as tall as its content. The caption is smaller than the
     // card's own: it only names the section, the content is what matters.
+    // A card of the right panel in the look in force.
+    GroupBoxVisualStyle PanelCardStyle() {
+        GroupBoxVisualStyle style = GroupBoxVisualStyle::SectionCard(UltraCanvasTheme::Current());
+        style.titleFont.fontSize = 9.0f;
+        style.titleVerticalPadding = 2.0f;
+        return style;
+    }
+
     std::shared_ptr<UltraCanvasGroupBox> PanelCard(const std::string& id, const std::string& title) {
         auto card = CreateGroupBox(id, 0, 0, kRightInner, 0, title);
         card->SetFrameStyle(GroupBoxFrameStyle::Header);
-        GroupBoxVisualStyle style = GroupBoxVisualStyle::SectionCard();
-        style.titleFont.fontSize = 9.0f;
-        style.titleVerticalPadding = 2.0f;
-        card->SetVisualStyle(style);
+        card->SetVisualStyle(PanelCardStyle());
         card->layout.SetFlexColumn().SetFlexGap(3).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
         card->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Start);
         return card;
@@ -233,7 +238,9 @@ namespace {
 // ===========================================================================
 
 ArtCreatorWindow::ArtCreatorWindow() : selection(std::make_shared<VectorSelection>()), history(&noHistory) {}
-ArtCreatorWindow::~ArtCreatorWindow() = default;
+ArtCreatorWindow::~ArtCreatorWindow() {
+    if (themeHandler) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
+}
 
 std::string ArtCreatorWindow::IconPath(const std::string& file) const {
     return NormalizePath(GetResourcesDir() + "media/icons/artcreator/" + file);
@@ -268,6 +275,7 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     window->SetBackgroundColor(Color(236, 236, 238, 255));
 
     settings.Load();   // no file yet: the defaults stand
+    ApplyLookChoice();  // before anything is built, so it is built in that look
     tools = CreateArtTools();
     // Every command once; the menus, toolbars and keys are built from them,
     // in the arrangement the user left (or the program's).
@@ -315,6 +323,12 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     };
 
     InstallShortcuts();
+
+    // A change of the look - the desktop's, or View > Look - reaches the
+    // colours ArtCreator chose itself; the framework's elements follow it
+    // on their own.
+    ApplyLook();
+    themeHandler = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
 
     window->onWindowClosing = [this]() -> bool {
         CommitTextEdit();
@@ -741,7 +755,7 @@ void ArtCreatorWindow::BuildToolbar() {
     app.showIconLabels = false;
     app.style = ToolbarStyle::Flat;
     app.hoverBackgroundColor = Color(0, 0, 0, 18);
-    toolbar->SetAppearance(app);
+    toolbar->SetAppearance(ToolbarAppearance::FromTheme(UltraCanvasTheme::Current(), app));
     // What does not fit a narrow window goes into the chevron's menu.
     toolbar->SetOverflowMode(ToolbarOverflowMode::Menu);
     // The buttons come from the commands, in the toolbar's groups; a right
@@ -2564,6 +2578,55 @@ void ArtCreatorWindow::SelectTool(ArtToolId id) {
     if (statusHint) statusHint->SetText(t->name + ": " + t->hint);
     RebuildToolOptions();
     canvas->Refresh();
+}
+
+void ArtCreatorWindow::ApplyLookChoice() {
+    auto* app = UltraCanvasApplication::GetInstance();
+    if (!app) return;
+    const ThemePolicy wanted = settings.look == ArtCreatorSettings::Look::Light ? ThemePolicy::Light
+                             : settings.look == ArtCreatorSettings::Look::Dark  ? ThemePolicy::Dark
+                                                                                 : ThemePolicy::FollowHost;
+    // Only on a change: SetThemePolicy builds the theme again and every
+    // window re-styles with it.
+    if (app->GetThemePolicy() != wanted) app->SetThemePolicy(wanted);
+}
+
+void ArtCreatorWindow::ApplyLook() {
+    if (!window) return;
+    const UltraCanvasTheme& look = UltraCanvasTheme::Current();
+    window->SetBackgroundColor(ArtLook(Color(236, 236, 238, 255)));
+    const Color barGround = ArtLook(Color(228, 228, 232, 255));
+    if (transformBar) transformBar->SetBackgroundColor(barGround);
+    if (statusBar) statusBar->SetBackgroundColor(barGround);
+    if (textBar) textBar->SetBackgroundColor(barGround);
+    if (toolbar) {
+        toolbar->SetAppearance(ToolbarAppearance::FromTheme(look, toolbar->GetAppearance()));
+        ApplyToolbarLayout();
+    }
+    if (palette) {
+        palette->SetAppearance(ToolbarAppearance::FromTheme(look, palette->GetAppearance()));
+        ApplyPaletteLayout();
+    }
+    if (rightPanel) {
+        rightPanel->SetBackgroundColor(GroupBoxVisualStyle::SectionPageColor(look));
+        for (const auto& child : rightPanel->GetChildren())
+            if (auto card = std::dynamic_pointer_cast<UltraCanvasGroupBox>(child)) card->SetVisualStyle(PanelCardStyle());
+    }
+    if (colorPicker) {
+        colorPicker->SetStyle(ColorPickerStyle::FromTheme(look));
+        colorPicker->SetUIScale(0.78f);
+    }
+    // The canvases of the tabs not shown are not in the window's tree.
+    for (const auto& d : drawings)
+        if (d && d->canvas && d->canvas->GetFollowTheme()) d->canvas->ApplyTheme(look);
+    // The option panels are built in the look in force; until a drawing is
+    // shown they are not built at all.
+    if (canvas && document && toolContext.canvas) {
+        RebuildToolOptions();
+        RebuildLinePanel();
+        RebuildLayerPanel();
+    }
+    window->RequestRedraw();
 }
 
 void ArtCreatorWindow::RebuildToolOptions() {

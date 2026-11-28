@@ -396,6 +396,16 @@ private:
     void SetDisplayQuality(int level);
     static std::string DisplayQualityName(VectorDisplayQuality quality);
     void RebuildToolOptions();
+    // ----- the look -----
+    // Every colour ArtCreator chose itself, in the look in force (ArtLook):
+    // the window ground, the bars, the toolbar and palette buttons, the
+    // right panel and its cards, the colour picker, the option panels. The
+    // framework's elements follow the theme by themselves; the drawing's
+    // page stays white. Run at start and on every theme change.
+    void ApplyLook();
+    // View > Look: the application's theme policy from settings.look.
+    void ApplyLookChoice();
+    int themeHandler = 0;   // UltraCanvasTheme::AddChangeHandler's id
     // Shows the cards that belong to the active tool and hides the rest:
     // Tool Options when the tool has any, Gradient with the Fill tool, Line with
     // the tools that draw lines, and with the Selector or Shape Editor while

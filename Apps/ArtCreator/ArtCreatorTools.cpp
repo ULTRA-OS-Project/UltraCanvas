@@ -136,7 +136,7 @@ void AddCaption(UltraCanvasContainer& panel, const std::string& id, const std::s
     auto lbl = CreateLabel(id, 0, 0, 0, 18, text);
     lbl->SetFontSize(11);
     lbl->SetFontWeight(FontWeight::Bold);
-    lbl->SetTextColor(Colors::SectionCardCaption);
+    lbl->SetTextColor(ArtLook(Colors::SectionCardCaption));
     if (!panel.GetChildren().empty()) lbl->SetMargin(5, 0, 0, 0);
     lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     panel.AddChild(lbl);
@@ -175,8 +175,8 @@ std::vector<std::shared_ptr<UltraCanvasButton>> AddIconBar(UltraCanvasContainer&
     // The card's own white behind the buttons.
     auto* card = dynamic_cast<UltraCanvasGroupBox*>(&panel);
     app.backgroundColor = card ? card->GetVisualStyle().backgroundColor : Colors::SectionCardBackground;
-    app.hoverBackgroundColor = Colors::ListRowHover;
-    app.activeBackgroundColor = Colors::ListRowSelected;
+    app.hoverBackgroundColor = ArtLook(Colors::ListRowHover);
+    app.activeBackgroundColor = ArtLook(Colors::ListRowSelected);
     bar->SetAppearance(app);
     // 1 px above and below the buttons rather than the toolbar's 3: the
     // section around the bar already gives it room.
@@ -199,8 +199,12 @@ std::vector<std::shared_ptr<UltraCanvasButton>> AddIconBar(UltraCanvasContainer&
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         ButtonStyle flat = b->GetStyle();
         flat.cornerRadius = 6.0f;
-        flat.pressedColor = Colors::ListRowSelected;
+        flat.pressedColor = ArtLook(Colors::ListRowSelected);
         b->SetStyle(flat);
+        // The icons are drawn dark grey: under a dark look, in the ink.
+        const UltraCanvasTheme& look = UltraCanvasTheme::Current();
+        b->SetUseIconAsMask(look.dark);
+        if (look.dark) b->SetIconMaskColor(look.roles.ink);
         buttons.push_back(b);
     }
     panel.AddChild(bar);
@@ -215,7 +219,7 @@ std::shared_ptr<UltraCanvasContainer> AddSection(UltraCanvasContainer& panel, co
     // buttons in it are what reads first.
     st.titleFont.fontSize = 9.5f;
     st.titleFont.fontWeight = FontWeight::Normal;
-    st.titleColor = Colors::SectionCardCaption;
+    st.titleColor = ArtLook(Colors::SectionCardCaption);
     st.contentPadding = 6.0f;
     // A rounded frame on a light fill, the caption in the top line at the
     // right.

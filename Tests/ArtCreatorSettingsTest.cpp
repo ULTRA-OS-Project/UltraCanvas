@@ -15,6 +15,7 @@
 //
 // The settings folder is pointed at a scratch folder first, so the user's own
 // settings are never read or written. Headless.
+// Version: 1.3.0 - the look (desktop / light / dark)
 // Version: 1.2.0 - the text bar's recent fonts
 // Version: 1.1.0 - the rotation keys; Update keeps another window's changes; no
 //                  temporary file is left behind
@@ -184,6 +185,23 @@ int main() {
         s.Load();
         TEST("spaces, tabs and Windows line ends around a value are read past",
              s.pickerDesign == ColorPickerWheelStyle::HueLightnessField && !s.pickerChannelsOpen);
+    }
+
+    // ===== The look round trips =====
+    {
+        std::filesystem::remove(path);
+        ArtCreatorSettings s;
+        TEST("the look follows the desktop at first", s.look == ArtCreatorSettings::Look::Desktop);
+        s.look = ArtCreatorSettings::Look::Dark;
+        s.Save();
+        ArtCreatorSettings loaded;
+        loaded.Load();
+        TEST("a dark look comes back", loaded.look == ArtCreatorSettings::Look::Dark);
+        loaded.look = ArtCreatorSettings::Look::Light;
+        loaded.Save();
+        ArtCreatorSettings again;
+        again.Load();
+        TEST("and a light one", again.look == ArtCreatorSettings::Look::Light);
     }
 
     // ===== The rotation keys round trip =====
