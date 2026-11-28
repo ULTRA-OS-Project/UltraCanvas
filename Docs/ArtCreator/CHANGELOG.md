@@ -1,3 +1,66 @@
+#### 2026-11-28 *0.8.22*
+- **Pictures dropped on the page go into the drawing, where they were
+  dropped.** A PNG, JPEG or any other picture this build reads is placed at a
+  pixel a point (shrunk to the page when larger), centred on the drop point;
+  several dropped at once step down and to the right. A drawing dropped still
+  opens in a tab of its own. With the Fill tool, a picture dropped on a shape
+  fills it instead (Xara's drop onto an object).
+- **File > Import... (Ctrl+Shift+I) brings a picture or a drawing into the
+  drawing open now,** in the middle of the page - Open still gives a drawing a
+  tab of its own. It is in the new **Bitmap** menu too.
+- **Bitmap fills.** The Fill tool's *Fill type* has *Bitmap*: *Choose
+  picture...* picks the picture (the selection takes it at once), a click on a
+  shape fills it with one copy covering the shape, and a drag across a shape
+  lays the picture's top edge from the press to the release, its shape kept.
+  The selected shape's tile shows as a frame with three handles: the square
+  moves the tile, the two circles stretch, turn and skew it (shift keeps the
+  picture's shape). *Fit to shape* and *Actual size* lay it again. Selecting a
+  bitmap-filled shape makes its picture the one the tool paints with. The fill
+  repeats beyond the tile, follows the shape when it is moved, scaled or
+  turned, and is kept by XAR and SVG (framework, *Bitmap fills*).
+- **The Bitmap menu.** *Fill with Picture...* fills the selected shapes with a
+  chosen picture; *Replace Picture...* swaps the selected picture for another
+  (same width and place); *Save Picture As...* writes the selected picture's
+  own bytes to a file; *Trace Bitmap* and *Trace Bitmap in Black and White*
+  turn the selected picture into shapes with the Vectorizer plug-in (VTracer),
+  laid exactly over it as a group; *Convert to Bitmap* and *Convert to Bitmap
+  at 300 dpi* draw the selection into one picture that takes its place.
+- **The status bar gives a selected picture's pixels and resolution** - "(480
+  x 480 px, 172 dpi)" - beside its size on the page.
+- **Pictures and bitmap fills survive a save as XAR,** ArtCreator's own
+  format: they were dropped, and a bitmap fill saved as flat black
+  (framework, *XAR writes pictures and bitmap fills*).
+
+#### 2026-11-28 *0.8.21*
+- **ArtCreator opens PDF files, on the PDF's page format.** File > Open, a
+  file dropped on the window and the command line take a `.pdf` (in a build
+  with MuPDF): the page becomes the drawing's page - its size and orientation
+  as a PDF viewer shows it - and its shapes, text and pictures become objects
+  to edit. A PDF of several pages opens its first, and the status bar names
+  what could not be carried over (framework, *A PDF opens as an editable
+  drawing, on its own page format*).
+
+#### 2026-11-28 *0.8.20*
+- **A program that starts ArtCreator with a file can ask whether it was
+  read.** `ArtCreatorWindow::ObjectCountOf` gives the number of objects in
+  the drawing opened from a file, or says that no tab holds it - what
+  MobilePC logs after handing ArtCreator a drawing. Nothing changes in
+  ArtCreator itself.
+
+#### 2026-11-27 *0.8.19*
+- **The text bar's font list is the framework's font picker.** It lists the
+  fonts the drawing's texts use under *In this document*, the fonts chosen last
+  under *Recent* (kept in ArtCreator's settings, `text.recentfonts`), then every
+  installed font, each drawn in itself with its format's icon; a family with
+  Light, Condensed or Black styles opens them beside it, and the one chosen
+  sets the font with Bold and Italic. One Escape closes one list or submenu
+  (framework, *One Escape closed two menus*).
+
+#### 2026-11-26 *0.8.18*
+- **The newer texts in every language.** Entries added since the
+  catalogue was last translated showed in English; all 29 languages now
+  have them (machine drafts, reviewed by -).
+
 #### 2026-11-14 *0.8.17*
 - **The side panel's page follows the look**: dark under a dark theme, under the framework's section cards that now are dark there too.
 

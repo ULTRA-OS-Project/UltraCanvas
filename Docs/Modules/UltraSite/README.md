@@ -177,7 +177,7 @@ is in every page and counts towards its script budget: about 2.5 KB
 compressed.
 
 Set it with `navigation = Navigation::Swap`; UltraPress with
-`"navigation": "swap"` in `site.json` or `ultrapress docs --navigation
+`"navigation": "swap"` in `site.json` or `UltraPress docs --navigation
 swap`; the UltraStore web store with the setting `web.navigation`
 `swap`.
 

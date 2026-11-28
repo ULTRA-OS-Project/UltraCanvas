@@ -146,10 +146,26 @@ struct TreeNodeIcon {
     int width = 16;        // Icon width
     int height = 16;       // Icon height
     bool visible = true;   // Visibility flag
+    bool drawnInTextColor = false;  // one-colour line icon: drawn in the row's text colour
 
     TreeNodeIcon() = default;
     TreeNodeIcon(const std::string& path, int w = 16, int h = 16);
 };
+```
+
+A black line icon (an outline with no colours of its own - a cloud, a
+server) drawn as it is stays black, which vanishes on a dark theme. Set
+`drawnInTextColor` and the tree draws it as a mask in the row's text colour:
+the selection text colour on the selected row, else a node's own `textColor`
+where it has one, else the theme's ink. Leave it off for a coloured icon - every colour
+in it would become the ink.
+
+```cpp
+TreeNodeData data;
+data.nodeId = "cloud";
+data.text = "Cloud Storage";
+data.leftIcon = TreeNodeIcon("media/icons/cloud.svg", 16, 16);
+data.leftIcon.drawnInTextColor = true;   // light on a dark theme, dark on a light one
 ```
 
 ### TreeNodeData Structure
@@ -894,9 +910,11 @@ Sets various color properties for the tree view. `SetBackgroundColor` is
 inherited from `UltraCanvasUIElement`.
 
 `SetSelectionTextColor` is the text of a selected row (every cell of it in
-Columns mode); `Colors::Transparent`, the default, keeps the row's own text
-colour, and a node or cell coloured by hand keeps its colour either way. A
-light theme sets the colour that reads on the accent (`onAccent`); a dark
+Columns mode, a node or cell coloured by hand included, so the whole row
+reads on the selection). `Colors::Transparent`, the default, picks white -
+or black on a selection too light for white text (under 3:1); the default
+blue selection gets white. `SelectedRowTextColor()` returns the colour in
+use. A light theme sets the colour that reads on the accent (`onAccent`); a dark
 one selects with the soft accent and ink on it (below).
 
 `SetExpandButtonColor` controls the background fill of the `+`/`-` node icon
@@ -1104,7 +1122,7 @@ user went to, an entry that is only there because a search found it - can
 read as secondary with `TreeNodeData::dimmed`. Its label is drawn in the
 tree's dimmed text colour (`SetDimmedTextColor`; under a theme its muted ink,
 so it follows a switch to dark), not the text colour. A `textColor` of the
-node's own and the selection text on a selected row still take precedence.
+node's own still takes precedence, and on a selected row the selection text.
 
 ```cpp
 TreeNodeData config("/home/me/.config", ".config");

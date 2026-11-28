@@ -1,5 +1,6 @@
 // UltraCanvasVectorConverter.h  
 // Vector Graphics Format Converter Interface for UltraCanvas
+// Version: 1.1.0 - VectorFormat::ODG
 // Version: 1.0.0
 // Last Modified: 2025-01-20
 // Author: UltraCanvas Framework
@@ -46,7 +47,10 @@ enum class VectorFormat {
     PostScript,    // PostScript
     
     // Internal format
-    UltraCanvas    // Native UltraCanvas format
+    UltraCanvas,   // Native UltraCanvas format
+
+    // Appended last so the values above keep their numbers.
+    ODG            // OpenDocument Drawing (LibreOffice Draw)
 };
 
 // ===== CONVERSION OPTIONS =====
@@ -325,9 +329,15 @@ public:
     std::string GetMimeType() const override { return "application/pdf"; }
     
     FormatCapabilities GetCapabilities() const override;
-    // Reading PDF is the MuPDF-based PDF plugin's job; this converter only
-    // writes. The Import methods warn and return null.
+    // Reading goes through the MuPDF-based PDF plugin
+    // (ImportPDFAsVectorDocument: the first page, on its own page format), so
+    // only a build with MuPDF reads PDF; without it the Import methods warn
+    // and return null.
+#ifdef ULTRACANVAS_PDF_MUPDF
+    bool CanImport() const override { return true; }
+#else
     bool CanImport() const override { return false; }
+#endif
     bool CanExport() const override { return true; }
 
     std::shared_ptr<VectorStorage::VectorDocument> Import(

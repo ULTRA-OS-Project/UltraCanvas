@@ -5,6 +5,19 @@
 // tinyxml2 with the conventional ODF namespace prefixes (office:, text:,
 // style:, fo:, draw:, table:, xlink:) — the same approach as the existing
 // ODS spreadsheet loader.
+// Version: 1.16.0 - an OpenDocument text template (.ott) is written as one: its template media type
+// Version: 1.15.1 - chart objects written and read by UltraCanvasOdfChart (core, shared with the .odp writer)
+// Version: 1.15.0 - a password-protected .odt opened with its password (UltraCanvasOdfEncryption.h)
+// Version: 1.14.0 - chart objects: radar, bubble and stock charts; smoothed lines (chart:interpolation)
+// Version: 1.13.0 - charts as chart objects ("Object N/content.xml", chart:chart): written and read
+// Version: 1.12.3 - a heading's own font, size and spacing read and written
+// Version: 1.12.2 - a turned picture in the line (as-char with draw:transform) read and written
+// Version: 1.12.1 - a cell paragraph's own proportional line height (70%); a file by Word sets it on every line
+// Version: 1.12.0 - table cells: a paragraph per line, line heights, nested tables read as tables, the font a
+//                   picture in a line stands in, a negative table indent; Writer's proportional line
+//                   height in cells; settings items of our own
+// Version: 1.11.0 - fo:break-before="column" read and written; a table nested in a cell written as a table;
+//                   as-char drawings stand in the line
 // Version: 1.10.0 - a turned picture (draw:transform) read and written; drawn shapes in table cells
 //                   read, and written in the line (as-char) where text stops above and below them
 // Version: 1.9.0 - paragraph spacing in cells, the kerning, line-gap and cell-spacing settings read and written
@@ -22,13 +35,15 @@
 // Version: 1.3.0 - fo:letter-spacing: a run's (and a named text style's) letter spacing, read
 //                  and written
 // Version: 1.2.0
-// Last Modified: 2026-11-04
+// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
 #include "UltraCanvasMathToLatex.h"
 #include "UltraCanvasWordFormatInternal.h"
+#include "UltraCanvasOdfChart.h"
 #include "UltraCanvasZipPackage.h"
+#include "UltraCanvasOdfEncryption.h"
 #include "UltraCanvasTextUtils.h"
 
 #include "tinyxml2.h"
@@ -37,6 +52,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <limits>
 #include <vector>
 #include <cstring>
@@ -79,6 +95,7 @@ struct OdtTextProps {
     int rightToLeft = -1;                           // style:writing-mode rl-*: 1, lr-*: 0, unset: -1
     bool bottomBorder = false;                      // paragraph styles only
     bool pageBreakBefore = false;                   // paragraph styles only
+    bool columnBreakBefore = false;                 // fo:break-before="column", the style's own
     int headingLevel = 0;                           // derived from heading style names
     std::string characterStyle;                     // the named text style a span has (model id)
     // Paragraph geometry (paragraph styles only). NaN = not set by this style.
@@ -222,11 +239,28 @@ void ProtectInterElementWhitespace(std::string& xml) {
 
 class OdtReader {
 public:
-    bool Load(const std::string& filePath, UCRichDocument& doc, std::string& error) {
+    bool Load(const std::string& filePath, UCRichDocument& doc, std::string& error,
+              const std::string& password = std::string()) {
         doc_ = &doc;
-        if (!zip_.Open(filePath)) {
-            error = "The file is not a valid OpenDocument text file (.odt): " + filePath;
-            return false;
+        // A password-protected .odt is decrypted into an ordinary package
+        // in memory first.
+        std::vector<uint8_t> decrypted;
+        switch (DecryptOdfPackageFile(filePath, password, decrypted, error)) {
+            case OfficeDecryptStatus::NotEncrypted:
+                if (!zip_.Open(filePath)) {
+                    error = "The file is not a valid OpenDocument text file (.odt): " + filePath;
+                    return false;
+                }
+                break;
+            case OfficeDecryptStatus::Decrypted:
+                if (!zip_.OpenFromMemory(std::move(decrypted))) {
+                    error = "The decrypted OpenDocument text file is not valid: " + filePath;
+                    return false;
+                }
+                break;
+            default:
+                error += ": " + filePath;
+                return false;
         }
         std::string contentXml;
         if (!zip_.ReadEntry("content.xml", contentXml)) {
@@ -551,6 +585,7 @@ private:
     };
     std::map<std::string, TablePlacement> tablePlacements_;    // table style -> width, position
     std::vector<std::string> columnDefaultCellStyles_;         // of the table being read
+    bool cellLineMultiples_ = false;                           // a cell's proportional line height is every line's
     std::map<std::string, std::string> fontFamilies_;          // font-face name -> family
     bool tabsRelativeToIndent_ = true;                         // Writer's default
     // Numbering runs per LIST, not per text:list element: a list that
@@ -874,6 +909,12 @@ private:
     // (Writer's own default) or from the page margin (Word's convention,
     // kept in documents Writer imported from Word).
     void LoadSettings() {
+        // A file Word wrote sets a proportional line height on every line
+        // of a cell, as Word does (Writer's own files: see CollectCellRuns).
+        std::string metaXml;
+        if (zip_.ReadEntry("meta.xml", metaXml) && metaXml.find("MicrosoftWord") != std::string::npos) {
+            cellLineMultiples_ = true;
+        }
         std::string settingsXml;
         if (!zip_.ReadEntry("settings.xml", settingsXml)) return;
         // A boolean config item's value, or `otherwise` when the file does
@@ -892,6 +933,11 @@ private:
         // in table cells. A file without them (Word's export) has both.
         doc_->fontLineGap = setting("AddExternalLeading", true);
         doc_->paragraphSpacingInCells = setting("AddParaSpacingToTableCells", true);
+        doc_->breakAfterSlash = setting("UltraCanvasBreakAfterSlash", true);
+        // A multiple of the font's line on every line of a cell is Word's
+        // way (and this writer's file says so); Writer sets a one-line
+        // paragraph at 122% as it does at 100%.
+        cellLineMultiples_ = setting("UltraCanvasCellLineMultiples", cellLineMultiples_);
     }
 
     // Applies a paragraph style's geometry to a block, in the model's terms.
@@ -972,6 +1018,7 @@ private:
             std::string border = Attr(pp, "fo:border-bottom");
             props.bottomBorder = !border.empty() && border != "none";
             props.pageBreakBefore = std::string(Attr(pp, "fo:break-before")) == "page";
+            props.columnBreakBefore = std::string(Attr(pp, "fo:break-before")) == "column";
         }
     }
 
@@ -1276,6 +1323,8 @@ private:
         OdtTextProps pendingBreakProps;        // the style of the text whose line break is pending
         OdtTextProps lastCellParagraph;
         float cellSpaceAbovePt = 0.0f, cellSpaceBelowPt = 0.0f;   // the first paragraph's space before, the last's after
+        float cellLineHeightPt = 0.0f, cellLineSpacing = 0.0f;    // the first paragraph's line height, or multiple
+        bool cellLineHeightAtLeast = false;
         bool endsInCollapsibleSpace = false;   // last text ended in XML whitespace
         std::vector<std::string> bookmarks;    // text:bookmark(-start) names met
     };
@@ -1451,6 +1500,46 @@ private:
         return true;
     }
 
+    // An embedded chart object ("Object 1/content.xml" holding a
+    // chart:chart): its class, its series' ranges in the chart's own table
+    // and their styles become the frame's chart (RichTextFrame::chart), with
+    // the same chart as drawn shapes beside it. A class this model has no
+    // kind for is left to the object's replacement picture.
+    bool ParseChartObject(tinyxml2::XMLElement* frame, InlineContext& ctx) {
+        auto* object = frame->FirstChildElement("draw:object");
+        if (!object) return false;
+        std::string href = Attr(object, "xlink:href");
+        if (href.rfind("./", 0) == 0) href = href.substr(2);
+        if (href.empty()) return false;
+        std::string contentXml;
+        if (!zip_.ReadEntry(href + "/content.xml", contentXml)) return false;
+        RichChart data;
+        if (!ReadOdfChartObject(contentXml, data)) return false;   // UltraCanvasOdfChart
+
+        RichTextRun run;
+        run.text = RichTextRun::kObjectReplacement;
+        run.imageWidthPt = ParseLengthPt(Attr(frame, "svg:width"));
+        run.imageHeightPt = ParseLengthPt(Attr(frame, "svg:height"));
+        RichTextFrame content;
+        content.name = Attr(frame, "draw:name");
+        if (content.name.empty()) content.name = "Chart";
+        RichShape group;
+        if (!UCRichDocument::ChartAsShapes(data, run.imageWidthPt, run.imageHeightPt, doc_->frames, group)) return false;
+        content.shapes.push_back(std::move(group));
+        content.drawingWidthPt = run.imageWidthPt;
+        content.drawingHeightPt = run.imageHeightPt;
+        content.chart = std::move(data);
+        run.imageAltText = content.name;
+        if (std::string(Attr(frame, "text:anchor-type")) == "as-char") run.imageWrap = RichTextRun::ImageWrap::Inline;
+        else ApplyFloatPlacement(frame, run);
+        run.frameIndex = static_cast<int>(doc_->frames.size());
+        doc_->frames.push_back(std::move(content));
+        run.lineBreakBefore = ctx.pendingLineBreak;
+        ctx.pendingLineBreak = false;
+        ctx.runs.push_back(std::move(run));
+        return true;
+    }
+
     bool ParseImageFrame(tinyxml2::XMLElement* frame, InlineContext& ctx) {
         auto* image = frame->FirstChildElement("draw:image");
         if (!image) return false;
@@ -1492,6 +1581,11 @@ private:
                         if (run.floatVerticalAlign == RichTextRun::FloatVerticalAlign::Top) run.imageOffsetYPt = box.yPt;
                     }
                 }
+            } else if (frame->Attribute("draw:transform")) {
+                // Turned in the line: the turn alone (its place is the line's).
+                RichShape box;
+                ReadShapeBox(frame, box);
+                run.imageRotationDeg = box.rotationDeg;
             }
             run.lineBreakBefore = ctx.pendingLineBreak;
             ctx.pendingLineBreak = false;
@@ -1516,7 +1610,17 @@ private:
     void ParseFrame(tinyxml2::XMLElement* frame, const OdtTextProps& props,
                     const std::string& linkTarget, InlineContext& ctx) {
         if (ParseFormulaObject(frame, props, linkTarget, ctx)) return;
-        if (ParseImageFrame(frame, ctx)) return;
+        if (ParseChartObject(frame, ctx)) return;
+        const size_t runsBefore = ctx.runs.size();
+        if (ParseImageFrame(frame, ctx)) {
+            // A picture in the line stands in a line of the font around it.
+            for (size_t r = runsBefore; r < ctx.runs.size(); ++r) {
+                if (!ctx.runs[r].IsInlineImage() || ctx.runs[r].IsFloatingImage()) continue;
+                if (props.fontSizePt > 0.0f) ctx.runs[r].fontSizePt = props.fontSizePt;
+                if (!props.fontFamily.empty()) ctx.runs[r].fontFamily = props.fontFamily;
+            }
+            return;
+        }
         if (auto* textBox = frame->FirstChildElement("draw:text-box")) {
             if (ctx.framesAsRuns && frameDepth_ == 0) ParseTextFrame(frame, textBox, ctx);
             else ctx.textBoxes.push_back(textBox);
@@ -2000,7 +2104,7 @@ private:
         shape.yPt -= boxY;
         frame.shapes.push_back(std::move(shape));
         if (std::string(Attr(element, "text:anchor-type")) == "as-char") {
-            run.imageWrap = RichTextRun::ImageWrap::TopAndBottom;
+            run.imageWrap = RichTextRun::ImageWrap::Inline;         // a drawing standing in the line
         } else {
             ApplyFloatPlacement(element, run);
             // The box, not the element's svg:x / svg:y (a line, a group and
@@ -2257,7 +2361,8 @@ private:
             || block.type == RichBlockType::CodeBlock) {
             runBase = OdtTextProps{};
         }
-        if (block.type == RichBlockType::Paragraph || block.type == RichBlockType::ListItem) {
+        if (block.type == RichBlockType::Paragraph || block.type == RichBlockType::ListItem
+            || block.type == RichBlockType::Heading) {
             block.paragraphFontSizePt = paraProps.fontSizePt;
             block.paragraphFontFamily = paraProps.fontFamily;
         }
@@ -2275,6 +2380,7 @@ private:
         if (inTableOfContents_ && block.type == RichBlockType::Paragraph) MakeContentsEntry(block, styleName);
 
         bool pageBreak = inMainFlow_ && paraProps.pageBreakBefore;
+        block.columnBreakBefore = inMainFlow_ && frameDepth_ == 0 && paraProps.columnBreakBefore;
         // One break, not two, where a page break is followed by the empty
         // paragraph that starts another page style (as the writer spells a
         // section of its own header and footer after a page break).
@@ -2430,8 +2536,23 @@ private:
                     return (!counts || std::isnan(margin)) ? 0.0f : std::max(0.0f, margin);
                 };
                 if (ctx.cellParagraphs > 0) {
-                    if (ctx.pendingLineBreak) AppendEmptyLine(ctx, ctx.lastCellParagraph);
-                    const float between = room(ctx.lastCellParagraph.marginBottom) + room(paragraph.marginTop);
+                    if (ctx.pendingLineBreak) {
+                        AppendEmptyLine(ctx, ctx.lastCellParagraph);
+                    } else if (ctx.runs.empty()) {
+                        // An empty first paragraph: the cell's first line,
+                        // in its own font.
+                        RichTextRun first;
+                        ApplyPropsToRun(first, ctx.lastCellParagraph);
+                        ctx.runs.push_back(std::move(first));
+                    }
+                    float between = room(ctx.lastCellParagraph.marginBottom) + room(paragraph.marginTop);
+                    // Writer sets a paragraph of proportional line height
+                    // (122%) that much higher lines - all but the first in
+                    // its cell: the room is above the paragraph's line.
+                    if (!cellLineMultiples_ && !std::isnan(paragraph.lineSpacing) && paragraph.lineSpacing > 1.01f) {
+                        const float size = paragraph.fontSizePt > 0.0f ? paragraph.fontSizePt : 12.0f;
+                        between += (paragraph.lineSpacing - 1.0f) * size * 1.15f;
+                    }
                     if (between > 0.5f) {
                         RichTextRun spacer;
                         spacer.lineBreakBefore = true;
@@ -2441,11 +2562,59 @@ private:
                     ctx.pendingLineBreak = true;
                 } else {
                     ctx.cellSpaceAbovePt = room(paragraph.marginTop);
+                    // The cell's lines take its first paragraph's height.
+                    if (!std::isnan(paragraph.lineHeightPt) && paragraph.lineHeightPt > 0.0f) {
+                        ctx.cellLineHeightPt = paragraph.lineHeightPt;
+                        ctx.cellLineHeightAtLeast = paragraph.lineHeightAtLeast;
+                    }
                 }
                 ctx.cellSpaceBelowPt = room(paragraph.marginBottom);
                 ctx.cellParagraphs++;
                 ctx.lastCellParagraph = paragraph;
+                const size_t runsBefore = ctx.runs.size();
                 ParseInlineNodes(elem, paragraph, "", ctx);
+                // A paragraph's own line multiple is its runs': tighter
+                // lines (70%) always, wider ones where every line takes them.
+                if (!std::isnan(paragraph.lineSpacing) && paragraph.lineSpacing > 0.0f
+                    && (std::isnan(paragraph.lineHeightPt) || paragraph.lineHeightPt <= 0.0f)
+                    && (paragraph.lineSpacing < 0.99f || (paragraph.lineSpacing > 1.01f && cellLineMultiples_))) {
+                    for (size_t r = runsBefore; r < ctx.runs.size(); ++r) {
+                        if (!ctx.runs[r].IsInlineImage() && !ctx.runs[r].IsTextFrame()) ctx.runs[r].lineSpacing = paragraph.lineSpacing;
+                    }
+                } else if (ctx.cellLineHeightPt > 0.0f && ctx.cellParagraphs > 1
+                           && (std::isnan(paragraph.lineHeightPt) || paragraph.lineHeightPt <= 0.0f)) {
+                    // Not of the height in points the cell's first sets: its own font's lines.
+                    for (size_t r = runsBefore; r < ctx.runs.size(); ++r) {
+                        if (!ctx.runs[r].IsInlineImage() && !ctx.runs[r].IsTextFrame()) ctx.runs[r].lineSpacing = 1.0f;
+                    }
+                }
+            } else if (tag == "table:table" && frameDepth_ == 0) {
+                // A table in the cell: a frame of its own standing in the
+                // cell's line, as wide as the table says.
+                RichTextFrame nested;
+                nested.nestedTable = true;
+                const size_t start = doc_->blocks.size();
+                ParseTable(elem);
+                nested.blocks.assign(std::make_move_iterator(doc_->blocks.begin() + static_cast<std::ptrdiff_t>(start)),
+                                     std::make_move_iterator(doc_->blocks.end()));
+                doc_->blocks.resize(start);
+                if (nested.blocks.empty()) continue;
+                if (ctx.cellParagraphs > 0) {
+                    if (ctx.pendingLineBreak) AppendEmptyLine(ctx, ctx.lastCellParagraph);
+                    ctx.pendingLineBreak = true;
+                }
+                ctx.cellParagraphs++;
+                ctx.cellSpaceBelowPt = 0.0f;
+                ctx.lastCellParagraph = OdtTextProps{};
+                RichTextRun run;
+                run.text = RichTextRun::kObjectReplacement;
+                run.imageWrap = RichTextRun::ImageWrap::TopAndBottom;
+                run.imageWidthPt = std::max(0.0f, nested.blocks.front().tableWidthPt);
+                run.frameIndex = static_cast<int>(doc_->frames.size());
+                doc_->frames.push_back(std::move(nested));
+                run.lineBreakBefore = ctx.pendingLineBreak;
+                ctx.pendingLineBreak = false;
+                ctx.runs.push_back(std::move(run));
             } else if (tag == "text:list" || tag == "text:list-item"
                        || tag == "text:list-header" || tag == "table:table"
                        || tag == "table:table-row" || tag == "table:table-cell"
@@ -2461,6 +2630,11 @@ private:
         RichTextRun run;
         ApplyPropsToRun(run, props);
         run.lineBreakBefore = true;
+        // Not of the height in points the cell's first paragraph sets: a
+        // line of its own font.
+        if (ctx.cellLineHeightPt > 0.0f && (std::isnan(props.lineHeightPt) || props.lineHeightPt <= 0.0f)) {
+            run.lineSpacing = 1.0f;
+        }
         ctx.runs.push_back(std::move(run));
         ctx.pendingLineBreak = false;
     }
@@ -2580,6 +2754,9 @@ private:
                     }
                 }
                 cell.runs = std::move(ctx.runs);
+                cell.lineHeightPt = ctx.cellLineHeightPt;
+                cell.lineHeightAtLeast = ctx.cellLineHeightAtLeast;
+                cell.lineSpacing = ctx.cellLineSpacing;
                 // The first paragraph's space before and the last one's
                 // after are room inside the cell, as Writer keeps them.
                 if (ctx.cellSpaceAbovePt > 0.0f) cell.paddingTopPt = std::max(0.0f, cell.paddingTopPt) + ctx.cellSpaceAbovePt;
@@ -2974,8 +3151,11 @@ public:
             error = "Cannot create file: " + filePath;
             return false;
         }
-        // ODF requires the mimetype entry first and uncompressed.
-        static const char* kMimeType = "application/vnd.oasis.opendocument.text";
+        // ODF requires the mimetype entry first and uncompressed. A template
+        // (.ott) is the same package under its own media type.
+        mimeType_ = IsWordTemplateExtension(filePath) ? "application/vnd.oasis.opendocument.text-template"
+                                                      : "application/vnd.oasis.opendocument.text";
+        const std::string kMimeType = mimeType_;
         // Body and page furniture first: writing them collects the automatic
         // styles that content.xml and styles.xml each declare.
         std::string body = WriteBlocks(doc.blocks);
@@ -2998,6 +3178,12 @@ public:
             error = "Failed to write document package: " + zip_.GetLastError();
             return false;
         }
+        for (size_t i = 0; i < chartObjects_.size(); ++i) {
+            if (!zip_.AddEntry("Object " + std::to_string(i + 1) + "/content.xml", chartObjects_[i])) {
+                error = "Failed to write a chart: " + zip_.GetLastError();
+                return false;
+            }
+        }
         for (size_t i = 0; i < doc.media.size(); ++i) {
             if (!zip_.AddEntry(PictureHref(i), doc.media[i].data.data(),
                                doc.media[i].data.size())) {
@@ -3015,6 +3201,7 @@ public:
 private:
     UCZipPackageWriter zip_;
     const UCRichDocument* doc_ = nullptr;
+    std::string mimeType_ = "application/vnd.oasis.opendocument.text";   // "...text-template" for an .ott
     int noteCounter_ = 0;                 // text:note ids, ftn1 / edn2 ...
     int tocCount_ = 0;
     const std::vector<RichDocBlock>* blocks_ = nullptr;   // the blocks being written (body or furniture)
@@ -3061,6 +3248,13 @@ private:
         size_t spaceRun = 0;
         auto flushSpaces = [&]() {
             if (spaceRun == 0) return;
+            // A run of nothing but spaces is all text:s: a plain space
+            // after another run's space, or after a picture, is collapsed away.
+            if (out.empty() && spaceRun == text.size()) {
+                out += "<text:s text:c=\"" + std::to_string(spaceRun) + "\"/>";
+                spaceRun = 0;
+                return;
+            }
             out += ' ';
             if (spaceRun > 1) {
                 out += "<text:s text:c=\"" + std::to_string(spaceRun - 1) + "\"/>";
@@ -3122,6 +3316,31 @@ private:
             }
         } else {
             xml << " text:anchor-type=\"as-char\"";
+            if (std::fmod(static_cast<double>(run.imageRotationDeg), 360.0) != 0.0) {
+                // Turned in the line: its size as before the turn and a
+                // draw:transform, as a turned shape. Anchored as a character
+                // it stands on the baseline - down counts from there, so the
+                // top of the box round the turned picture is its height
+                // above. (Writer turns it only as a drawing object, which a
+                // graphic style with a stroke and fill makes it; as a plain
+                // picture it clips the turned picture to its old box.)
+                RichShape box;
+                box.widthPt = widthPt;
+                box.heightPt = heightPt;
+                box.rotationDeg = run.imageRotationDeg;
+                constexpr double kRad = 3.14159265358979323846 / 180.0;
+                const double c = std::abs(std::cos(run.imageRotationDeg * kRad)), sn = std::abs(std::sin(run.imageRotationDeg * kRad));
+                const float boundWidth = static_cast<float>(widthPt * c + heightPt * sn);
+                const float boundHeight = static_cast<float>(widthPt * sn + heightPt * c);
+                if (graphicStylesXml_.find("\"grTurned\"") == std::string::npos) {
+                    graphicStylesXml_ += "<style:style style:name=\"grTurned\" style:family=\"graphic\">"
+                                         "<style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\""
+                                         " style:vertical-pos=\"top\" style:vertical-rel=\"baseline\"/></style:style>\n";
+                }
+                xml << " draw:style-name=\"grTurned\""
+                    << ShapeBoxAttributes(box, (boundWidth - widthPt) * 0.5f, (boundHeight - heightPt) * 0.5f - boundHeight) << ">";
+                turned = true;
+            }
         }
         if (!turned) xml << " svg:width=\"" << Pt(widthPt) << "\" svg:height=\"" << Pt(heightPt) << "\">";
         xml
@@ -3481,11 +3700,33 @@ private:
 
     // A drawing, anchored to its paragraph and placed as its run says: a lone
     // shape (with the frame's words), else a group of its shapes.
+    // A chart as ODF has one: an object of its own in the package
+    // ("Object N/content.xml": a chart:chart with its series, and the table
+    // their ranges point into), shown by a draw:frame.
+    std::vector<std::string> chartObjects_;       // "Object <n>/content.xml", n from 1
+    static std::string BuildChartObjectXml(const RichChart& chart, float widthPt, float heightPt) {
+        return WriteOdfChartObject(chart, widthPt, heightPt);   // UltraCanvasOdfChart, shared with the .odp writer
+    }
+
     void WriteDrawing(std::ostringstream& xml, const RichTextRun& run, const RichTextFrame& frame) {
         // In a table cell a drawing text stops above and goes on below
         // stands in the line (so every view sets it): anchored as a
         // character, on the baseline.
-        const bool inLine = writingCell_ && run.imageWrap == RichTextRun::ImageWrap::TopAndBottom;
+        const bool inLine = run.imageWrap == RichTextRun::ImageWrap::Inline
+                         || (writingCell_ && run.imageWrap == RichTextRun::ImageWrap::TopAndBottom);
+        if (frame.chart.IsChart() && !frame.chart.series.empty() && run.imageWidthPt > 0.0f && run.imageHeightPt > 0.0f) {
+            // A chart stays a chart: an object of its own, not its shapes.
+            chartObjects_.push_back(BuildChartObjectXml(frame.chart, run.imageWidthPt, run.imageHeightPt));
+            xml << "<draw:frame draw:style-name=\"" << FloatingFrameStyle(run, nullptr, " draw:ole-draw-aspect=\"1\"", inLine) << "\"";
+            if (!frame.name.empty()) xml << " draw:name=\"" << EscapeXml(frame.name) << "\"";
+            xml << (inLine ? " text:anchor-type=\"as-char\"" : " text:anchor-type=\"paragraph\"");
+            if (!inLine && run.imageFloatAlign == RichTextAlign::Default) xml << " svg:x=\"" << Pt(run.imageOffsetXPt) << "\"";
+            if (!inLine && run.floatVerticalAlign == RichTextRun::FloatVerticalAlign::Top) xml << " svg:y=\"" << Pt(run.imageOffsetYPt) << "\"";
+            xml << " svg:width=\"" << Pt(run.imageWidthPt) << "\" svg:height=\"" << Pt(run.imageHeightPt) << "\">"
+                << "<draw:object xlink:href=\"./Object " << chartObjects_.size()
+                << "\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/></draw:frame>";
+            return;
+        }
         const float x = inLine ? 0.0f : run.imageFloatAlign == RichTextAlign::Default ? run.imageOffsetXPt : 0.0f;
         const float y = inLine ? 0.0f
                       : run.floatVerticalAlign == RichTextRun::FloatVerticalAlign::Top ? run.imageOffsetYPt : 0.0f;
@@ -3700,6 +3941,16 @@ private:
     void WriteRun(std::ostringstream& xml, const RichTextRun& run) {
         if (run.lineBreakBefore) xml << "<text:line-break/>";
         if (run.IsInlineImage()) {
+            // In the line it stands in a line of its run's font: a span says which.
+            if (!run.IsFloatingImage() && run.fontSizePt > 0.0f) {
+                RichTextRun font;
+                font.fontSizePt = run.fontSizePt;
+                font.fontFamily = run.fontFamily;
+                xml << "<text:span text:style-name=\"" << TextStyleNameFor(font) << "\">";
+                WriteInlineImage(xml, run);
+                xml << "</text:span>";
+                return;
+            }
             WriteInlineImage(xml, run);
             return;
         }
@@ -3746,6 +3997,7 @@ private:
             && (block.type == RichBlockType::Paragraph || block.type == RichBlockType::Heading)) {
             const std::string parent = StyleIdToOdfName(block.styleId);
             if (block.HasParagraphGeometry() || block.align != RichTextAlign::Default || block.rightToLeft
+                || block.columnBreakBefore
                 || block.paragraphFontSizePt > 0.0f || !block.paragraphFontFamily.empty()) {
                 return GeometryStyleFor(block, parent);
             }
@@ -3757,7 +4009,7 @@ private:
             default: break;
         }
         if (block.HasParagraphGeometry() || block.paragraphFontSizePt > 0.0f || !block.paragraphFontFamily.empty()
-            || block.rightToLeft) {
+            || block.rightToLeft || block.columnBreakBefore) {
             return GeometryStyleFor(block);
         }
         return AlignedStyle(block.align);
@@ -3777,6 +4029,7 @@ private:
         std::ostringstream props;
         if (const char* align = AlignValue(block.align)) props << " fo:text-align=\"" << align << "\"";
         if (block.rightToLeft) props << " style:writing-mode=\"rl-tb\"";
+        if (block.columnBreakBefore) props << " fo:break-before=\"column\"";
         if (block.leftIndentPt != 0.0f) props << " fo:margin-left=\"" << Pt(block.leftIndentPt) << "\"";
         if (block.rightIndentPt != 0.0f) props << " fo:margin-right=\"" << Pt(block.rightIndentPt) << "\"";
         if (block.firstLineIndentPt != 0.0f) props << " fo:text-indent=\"" << Pt(block.firstLineIndentPt) << "\"";
@@ -3884,17 +4137,39 @@ private:
 
     // A cell's paragraph: aligned, `above` points below the one before it,
     // and otherwise without space before or after.
-    std::string CellParagraphStyle(RichTextAlign align, float above) {
-        const char* value = AlignValue(align);
-        const std::string name = std::string("PCell") + (value ? value : "") + (above > 0.0f ? Pt(above) : std::string());
-        if (columnStyles_.find("\"" + name + "\"") == std::string::npos) {
-            columnStyles_ += "<style:style style:name=\"" + name + "\" style:family=\"paragraph\""
-                             " style:parent-style-name=\"Standard\"><style:paragraph-properties"
-                           + (value ? std::string(" fo:text-align=\"") + value + "\"" : std::string())
-                           + " fo:margin-top=\"" + Pt(above) + "\" fo:margin-bottom=\"0pt\"/></style:style>\n";
+    // The style of one line of a cell: the cell's alignment and line height,
+    // the room above it, and - for a line without words - the font it is a
+    // line of (`mark`).
+    std::string CellParagraphStyle(const RichTableCell& cell, float above, const RichTextRun* mark, float multiple) {
+        const char* value = AlignValue(cell.align);
+        std::string props = (value ? std::string(" fo:text-align=\"") + value + "\"" : std::string())
+                          + " fo:margin-top=\"" + Pt(above) + "\" fo:margin-bottom=\"0pt\"";
+        if (multiple > 0.0f && cell.lineHeightPt > 0.0f) {
+            // Its own multiple, not the cell's height in points.
+            props += " fo:line-height=\"" + std::to_string(std::lround(multiple * 100.0f)) + "%\"";
+            if (std::abs(multiple - 1.0f) > 0.01f) usesCellLineMultiples_ = true;
+        } else if (cell.lineHeightPt > 0.0f) {
+            props += std::string(cell.lineHeightAtLeast ? " style:line-height-at-least=\"" : " fo:line-height=\"")
+                   + Pt(cell.lineHeightPt) + "\"";
+        } else if (multiple > 0.0f || cell.lineSpacing > 0.0f) {
+            props += " fo:line-height=\"" + std::to_string(std::lround((multiple > 0.0f ? multiple : cell.lineSpacing) * 100.0f))
+                   + "%\"";
+            usesCellLineMultiples_ = true;
         }
+        std::string text;
+        if (mark && mark->fontSizePt > 0.0f) text += " fo:font-size=\"" + Pt(mark->fontSizePt) + "\"";
+        if (mark && !mark->fontFamily.empty()) text += " fo:font-family=\"" + EscapeXml(mark->fontFamily) + "\"";
+        const std::string key = props + "|" + text;
+        auto known = cellParagraphStyles_.find(key);
+        if (known != cellParagraphStyles_.end()) return known->second;
+        const std::string name = "PCell" + std::to_string(cellParagraphStyles_.size() + 1);
+        cellParagraphStyles_[key] = name;
+        columnStyles_ += "<style:style style:name=\"" + name + "\" style:family=\"paragraph\""
+                         " style:parent-style-name=\"Standard\"><style:paragraph-properties" + props + "/>"
+                       + (text.empty() ? std::string() : "<style:text-properties" + text + "/>") + "</style:style>\n";
         return name;
     }
+    std::map<std::string, std::string> cellParagraphStyles_;   // by their properties
 
     static const char* AlignedStyle(RichTextAlign align) {
         switch (align) {
@@ -3960,7 +4235,7 @@ private:
             const char* align = block.tableAlign == RichTextAlign::Center ? "center"
                               : block.tableAlign == RichTextAlign::Right ? "right" : "left";
             props << " table:align=\"" << align << "\"";
-            if (block.tableIndentPt > 0.0f && std::string(align) == "left") {
+            if (block.tableIndentPt != 0.0f && std::string(align) == "left") {
                 props << " fo:margin-left=\"" << Pt(block.tableIndentPt) << "\"";
             }
             if (block.spaceBeforePt >= 0.0f) props << " fo:margin-top=\"" << Pt(block.spaceBeforePt) << "\"";
@@ -4038,23 +4313,55 @@ private:
                 writingCell_ = true;
                 std::vector<RichTextRun> piece;
                 float above = 0.0f;
+                bool afterTable = false;          // a nested table was the last thing written
                 auto flush = [&]() {
-                    xml << "<text:p text:style-name=\"" << CellParagraphStyle(cell.align, above) << "\">";
+                    // A paragraph without words is a line of its font,
+                    // which its style states.
+                    bool words = false;
+                    for (const RichTextRun& run : piece) words = words || !run.text.empty();
+                    const RichTextRun* mark = !words && !piece.empty() ? &piece.front() : nullptr;
+                    float multiple = 0.0f;        // the line's own, before the cell's
+                    for (const RichTextRun& run : piece) {
+                        if (run.lineSpacing > 0.0f) { multiple = run.lineSpacing; break; }
+                    }
+                    xml << "<text:p text:style-name=\"" << CellParagraphStyle(cell, above, mark, multiple) << "\">";
                     WriteRuns(xml, piece);
                     xml << "</text:p>";
                     piece.clear();
+                    above = 0.0f;
                 };
+                // Every line of the cell is a paragraph; a table nested in
+                // the cell is written as that table, between them.
+                bool open = true;                 // a paragraph is begun: a line break ends it
+                bool written = false;
                 for (const RichTextRun& run : cell.runs) {
                     if (run.lineBreakBefore && run.text.empty() && run.emptyLineHeightPt > 0.0f) {
-                        flush();
+                        if (open) { flush(); written = true; }
                         above = run.emptyLineHeightPt;
+                        open = false;             // the break after a spacer is the new paragraph's start
                         continue;
                     }
+                    const RichTextFrame* nested = run.IsTextFrame() ? doc_->FrameFor(run) : nullptr;
+                    if (nested && nested->nestedTable) {
+                        if (open && (!piece.empty() || (run.lineBreakBefore && written))) { flush(); written = true; }
+                        piece.clear();
+                        for (const RichDocBlock& inner : nested->blocks) {
+                            if (inner.type == RichBlockType::Table) WriteTable(xml, inner, ++tableCount_);
+                        }
+                        writingCell_ = true;
+                        written = true;
+                        open = false;
+                        afterTable = true;
+                        continue;
+                    }
+                    if (run.lineBreakBefore && open) { flush(); written = true; }
                     piece.push_back(run);
-                    // The break after a spacer is the new paragraph's start.
-                    if (piece.size() == 1 && above > 0.0f) piece.front().lineBreakBefore = false;
+                    piece.back().lineBreakBefore = false;
+                    open = true;
+                    afterTable = false;
                 }
-                flush();
+                if (open || !written) flush();
+                (void)afterTable;
                 writingCell_ = false;
                 xml << "</table:table-cell>";
                 for (int s = 1; s < columnSpan; ++s) {
@@ -4292,7 +4599,12 @@ private:
                     if (!block.styleId.empty() && doc_->FindStyle(block.styleId)) {
                         body << "<text:h text:style-name=\"" << EscapeXml(ParagraphStyleFor(block)) << "\"";
                     } else {
-                        body << "<text:h text:style-name=\"Heading_20_" << std::clamp(block.headingLevel, 1, 6) << "\"";
+                        // Its own font, size, spacing and indents on top of
+                        // the heading style, where it has any.
+                        const std::string level = "Heading_20_" + std::to_string(std::clamp(block.headingLevel, 1, 6));
+                        const bool own = block.HasParagraphGeometry() || block.align != RichTextAlign::Default
+                            || block.columnBreakBefore || block.paragraphFontSizePt > 0.0f || !block.paragraphFontFamily.empty();
+                        body << "<text:h text:style-name=\"" << (own ? GeometryStyleFor(block, level) : level) << "\"";
                     }
                     body << " text:outline-level=\"" << std::clamp(block.headingLevel, 1, 6) << "\">";
                     WriteBookmarks(body, block);
@@ -4471,7 +4783,10 @@ private:
     // header starts, the header's height and spacing following it.
     // settings.xml: the compatibility options the document's layout was made
     // with, when they are not the ones a reader assumes.
-    bool HasSettings() const { return !doc_->fontLineGap || !doc_->paragraphSpacingInCells; }
+    bool HasSettings() const {
+        return !doc_->fontLineGap || !doc_->paragraphSpacingInCells || !doc_->breakAfterSlash || usesCellLineMultiples_;
+    }
+    bool usesCellLineMultiples_ = false;          // a cell written with a line multiple (RichTableCell::lineSpacing)
     std::string BuildSettingsXml() const {
         auto item = [](const char* name, bool value) {
             return std::string("<config:config-item config:name=\"") + name + "\" config:type=\"boolean\">"
@@ -4483,6 +4798,12 @@ private:
                "<office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">"
              + item("AddExternalLeading", doc_->fontLineGap)
              + item("AddParaSpacingToTableCells", doc_->paragraphSpacingInCells)
+             + "</config:config-item-set>"
+               // What Writer has no setting for, in a set of its own (Writer
+               // keeps to its own sets and leaves this one alone).
+               "<config:config-item-set config:name=\"ultracanvas:layout-settings\">"
+             + item("UltraCanvasBreakAfterSlash", doc_->breakAfterSlash)
+             + item("UltraCanvasCellLineMultiples", usesCellLineMultiples_)
              + "</config:config-item-set></office:settings></office:document-settings>\n";
     }
 
@@ -4688,7 +5009,7 @@ private:
             << "xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" "
             << "manifest:version=\"1.3\">\n"
             << "<manifest:file-entry manifest:full-path=\"/\" "
-               "manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>\n"
+               "manifest:media-type=\"" << mimeType_ << "\"/>\n"
             << "<manifest:file-entry manifest:full-path=\"content.xml\" "
                "manifest:media-type=\"text/xml\"/>\n"
             << "<manifest:file-entry manifest:full-path=\"styles.xml\" "
@@ -4701,6 +5022,12 @@ private:
                 << "\" manifest:media-type=\"" << EscapeXml(doc_->media[i].mimeType)
                 << "\"/>\n";
         }
+        for (size_t i = 0; i < chartObjects_.size(); ++i) {
+            xml << "<manifest:file-entry manifest:full-path=\"Object " << (i + 1)
+                << "/\" manifest:media-type=\"application/vnd.oasis.opendocument.chart\"/>\n"
+                << "<manifest:file-entry manifest:full-path=\"Object " << (i + 1)
+                << "/content.xml\" manifest:media-type=\"text/xml\"/>\n";
+        }
         xml << "</manifest:manifest>\n";
         return xml.str();
     }
@@ -4709,10 +5036,10 @@ private:
 } // namespace
 
 bool UCWordDocumentIO::LoadOdt(const std::string& filePath, UCRichDocument& outDocument,
-                               std::string& outError) {
+                               std::string& outError, const std::string& password) {
     outDocument = UCRichDocument{};
     OdtReader reader;
-    if (!reader.Load(filePath, outDocument, outError)) return false;
+    if (!reader.Load(filePath, outDocument, outError, password)) return false;
     outDocument.ReadCheckboxPrefixes();
     return true;
 }

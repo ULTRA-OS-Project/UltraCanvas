@@ -41,6 +41,9 @@ Test-only endpoints (POST, JSON):
                                            sentMessage) to the sender's linked
                                            device here
     /_test/state       {}                  the accounts, groups and links
+    /_test/send_delay  {seconds}           "send" answers that much later (the
+                                           message delivered at once), so the
+                                           recipient's receipt comes first
 
 Runs until it is killed.
 """
@@ -55,7 +58,9 @@ import sys
 import threading
 import time
 import uuid as uuidlib
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+
+from local_http_server import LocalHTTPServer    # no name lookup at start (see there)
 
 LOCK = threading.Lock()
 CHANGED = threading.Condition(LOCK)
@@ -63,7 +68,7 @@ ACCOUNTS = {}          # number -> {"uuid", "name", "username", "linked", "queue
 GROUPS = {}            # group id (base64) -> {"name", "members": [numbers], "admins": set, "revision"}
 LINKS = {}             # device link uri -> {"number": None | str, "expired": bool}
 ATTACHMENTS = {}       # attachment id -> path on disk
-CONFIG = {"dir": None, "attachments": None}
+CONFIG = {"dir": None, "attachments": None, "version": "0.13.24"}
 _LAST_MS = [0]
 
 
@@ -278,6 +283,11 @@ def send_from(sender, params, sync_copy=False):
 # The JSON-RPC methods
 # ---------------------------------------------------------------------------
 
+def m_version(params):
+    # signal-cli's own number (--fake-version plays another one).
+    return {"version": CONFIG["version"]}
+
+
 def m_listAccounts(params):
     return [{"number": n, "aci": a["uuid"]} for n, a in ACCOUNTS.items() if a["linked"]]
 
@@ -335,9 +345,16 @@ def m_receive(params):
     return out
 
 
+SEND_DELAY = {"seconds": 0.0}     # /_test/send_delay: "send" answers this much later
+
+
 def m_send(params):
     number, _ = account_of(params)
-    return send_from(number, params)
+    result = send_from(number, params)
+    # Delivered already; the answer late - the recipient's receipt can come first.
+    if SEND_DELAY["seconds"] > 0:
+        time.sleep(SEND_DELAY["seconds"])
+    return result
 
 
 def m_remoteDelete(params):
@@ -541,6 +558,11 @@ def t_phone_send(body):
         return 400, {"error": str(e)}
 
 
+def t_send_delay(body):
+    SEND_DELAY["seconds"] = float(body.get("seconds") or 0)
+    return 200, {}
+
+
 def t_state(body):
     return 200, {
         "accounts": {n: {"uuid": a["uuid"], "linked": a["linked"], "queued": len(a["queue"])}
@@ -551,7 +573,7 @@ def t_state(body):
 
 
 TEST = {"/_test/scan": t_scan, "/_test/expire": t_expire, "/_test/phone_send": t_phone_send,
-        "/_test/state": t_state}
+        "/_test/state": t_state, "/_test/send_delay": t_send_delay}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -611,7 +633,10 @@ def main():
     parser.add_argument("command", nargs="?", default=None)
     parser.add_argument("--http", default=None)
     parser.add_argument("--receive-mode", default=None)
+    parser.add_argument("--fake-version", default=None)
     args, _ = parser.parse_known_args()
+    if args.fake_version:
+        CONFIG["version"] = args.fake_version
 
     numbers = [n.strip() for n in args.accounts.split(",") if n.strip()]
     names = [n.strip() for n in args.names.split(",") if n.strip()]
@@ -643,12 +668,15 @@ def main():
     if args.http:
         h, _, p = args.http.rpartition(":")
         host, port = (h or "127.0.0.1"), int(p)
-    server = ThreadingHTTPServer((host, port), Handler)
+    server = LocalHTTPServer((host, port), Handler)
     server.daemon_threads = True
     url = "http://127.0.0.1:%d" % server.server_address[1]
     if args.config:
+        # Also what a Java runtime would have been given (JAVA_TOOL_OPTIONS):
+        # the provider passes signal-cli its proxy there.
         with open(os.path.join(args.config, "fake-daemon.json"), "w") as f:
-            json.dump({"url": url, "pid": os.getpid()}, f)
+            json.dump({"url": url, "pid": os.getpid(),
+                       "java_tool_options": os.environ.get("JAVA_TOOL_OPTIONS", "")}, f)
     print(json.dumps({"url": url}), flush=True)
     server.serve_forever()
 

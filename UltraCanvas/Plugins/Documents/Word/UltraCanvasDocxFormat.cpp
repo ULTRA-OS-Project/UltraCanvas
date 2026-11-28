@@ -2,6 +2,24 @@
 // Word 2007+ (.docx, OOXML WordprocessingML) reader and writer for
 // UCRichDocument. DOCX is an OPC ZIP package: [Content_Types].xml, _rels
 // relationship parts, word/document.xml plus styles/numbering/media parts.
+// Version: 1.20.1 - a picture alone in its paragraph keeps the paragraph's indents, alignment and spacing,
+//                   read and written
+// Version: 1.20.0 - a Word template (.dotx) is written as one: its main part's template content type
+// Version: 1.19.0 - the theme and font table are kept from the file read and written back (UCRichDocument::keptParts)
+// Version: 1.18.1 - a chart part is written by UltraCanvasDrawingML (WriteDrawingMLChart) too
+// Version: 1.18.0 - a chart part and a DrawingML colour are read by UltraCanvasDrawingML (core, shared
+//                   with the PowerPoint reader)
+// Version: 1.17.0 - charts: radar, bubble and stock charts; smoothed lines (c:smooth)
+// Version: 1.16.0 - the chart's drawn shapes are made by UCRichDocument::ChartAsShapes (shared with ODT)
+// Version: 1.15.0 - a chart's data is read into RichTextFrame::chart and written back as a chart part (word/charts)
+// Version: 1.14.0 - charts: a scatter chart's points over a value axis of their own
+// Version: 1.13.1 - charts: pies, bars lying down, stacked and per-cent columns
+// Version: 1.13.0 - charts (c:chartSpace) drawn as shapes; nil paragraph borders; numbering levels without
+//                   number or bullet; a font named with its alternatives
+// Version: 1.12.1 - a cell paragraph's own line multiple read and written
+// Version: 1.12.0 - w:tblLayout (autofit or fixed) read and written
+// Version: 1.11.0 - tables nested in cells, column breaks, a cell's line height and multiple, negative w:tblInd,
+//                   a cell's lines written as paragraphs, shapes and turned pictures in the line
 // Version: 1.10.0 - theme fonts (asciiTheme / hAnsiTheme), capitals (w:caps) from a run or its paragraph's
 //                   style, a turned picture (a:xfrm rot) read and written, round2SameRect's outline
 // Version: 1.9.0 - paragraph spacing in cells read and written; w:kern as the document's kerning
@@ -27,6 +45,7 @@
 #include "UltraCanvasMathToLatex.h"
 #include "UltraCanvasWordFormatInternal.h"
 #include "UltraCanvasZipPackage.h"
+#include "UltraCanvasDrawingML.h"
 #include "UltraCanvasOfficeEncryption.h"
 #include "UltraCanvasTextUtils.h"
 
@@ -259,6 +278,7 @@ public:
     bool Load(const std::string& filePath, const std::string& password, UCRichDocument& doc,
               std::string& error) {
         doc_ = &doc;
+        doc_->breakAfterSlash = false;             // Word keeps "a/b" whole
         // A password-protected document is a compound file holding the
         // package encrypted (UltraCanvasOfficeEncryption.h), not a ZIP.
         std::vector<uint8_t> package;
@@ -291,6 +311,7 @@ public:
         partFolder_ = mainPart_.substr(0, mainPart_.find_last_of('/') + 1);
         LoadRelationships();
         LoadTheme();
+        LoadFontTable();
         LoadStyles();
         LoadSettings();
         LoadNumbering();
@@ -867,11 +888,19 @@ private:
     std::string themeMajorFont_, themeMinorFont_;
     std::string FontFamilyOf(tinyxml2::XMLElement* fonts) const {
         if (!fonts) return "";
-        std::string family = Attr(fonts, "w:ascii");
+        // Writer names a font with its alternatives ("Liberation Sans;Arial"):
+        // the first is the font.
+        auto first = [](std::string name) {
+            const size_t more = name.find(';');
+            if (more != std::string::npos) name.erase(more);
+            while (!name.empty() && name.back() == ' ') name.pop_back();
+            return name;
+        };
+        std::string family = first(Attr(fonts, "w:ascii"));
         if (!family.empty()) return family;
         std::string theme = Attr(fonts, "w:asciiTheme");
         if (theme.empty()) theme = Attr(fonts, "w:hAnsiTheme");
-        if (theme.empty()) return Attr(fonts, "w:hAnsi");
+        if (theme.empty()) return first(Attr(fonts, "w:hAnsi"));
         return theme.rfind("major", 0) == 0 ? themeMajorFont_ : themeMinorFont_;
     }
 
@@ -1180,6 +1209,7 @@ private:
         std::vector<RichTextRun> runs;
         std::vector<RichDocBlock> trailingImages;
         bool pendingLineBreak = false;
+        bool columnBreak = false;              // a column break (w:br w:type="column") was read
         RichTextRun pendingBreakFormat;        // the format of the run whose break is pending
         bool paragraphCaps = false;            // the paragraph's style sets its text in capitals (w:caps)
         // Complex field (w:fldChar begin / w:instrText / separate / end): the
@@ -1478,12 +1508,69 @@ private:
     // The theme's colour scheme (word/theme/theme1.xml): "accent1" -> "4472C4".
     std::map<std::string, std::string> themeColors_;
 
+    // A part the model has no place for, kept so that saving the document as
+    // a .docx writes it back (UCRichDocument::keptParts): not one in the
+    // Strict namespaces (the writer writes Transitional ones), nor one that
+    // refers to other parts by relationship, which would not be there.
+    void KeepPart(const std::string& xml, const std::string& name, const std::string& contentType,
+                  const std::string& relationshipType) {
+        if (xml.empty() || xml.find("purl.oclc.org/ooxml") != std::string::npos) return;
+        for (const char* reference : {"r:id=\"", "r:embed=\"", "r:link=\"", "r:pict=\""}) {
+            if (xml.find(reference) != std::string::npos) return;
+        }
+        doc_->keptParts.push_back({"docx", name, contentType, relationshipType, xml});
+    }
+
+    // The font table (word/fontTable.xml): each font's family, pitch and
+    // alternatives, which Word substitutes from. Fonts embedded in the file
+    // are left out - the model does not keep their parts - and the table
+    // keeps the rest.
+    void LoadFontTable() {
+        for (const auto& [id, rel] : relationships_) {
+            if (rel.type.size() < 10 || rel.type.compare(rel.type.size() - 10, 10, "/fontTable") != 0) continue;
+            std::string xml;
+            if (!zip_.ReadEntry(ResolvePartPath(rel.target), xml)) return;
+            KeepPart(WithoutEmbeddedFonts(xml), "word/fontTable.xml",
+                     "application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml",
+                     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable");
+            return;
+        }
+    }
+
+    // `xml` without its w:embedRegular / w:embedBold / w:embedItalic /
+    // w:embedBoldItalic elements (whatever the prefix): each names an
+    // embedded font's part by relationship.
+    static std::string WithoutEmbeddedFonts(const std::string& xml) {
+        std::string out;
+        out.reserve(xml.size());
+        size_t at = 0;
+        while (at < xml.size()) {
+            const size_t open = xml.find('<', at);
+            if (open == std::string::npos) { out.append(xml, at, std::string::npos); break; }
+            out.append(xml, at, open - at);
+            const size_t close = xml.find('>', open);
+            if (close == std::string::npos) { out.append(xml, open, std::string::npos); break; }
+            size_t nameEnd = open + 1;
+            while (nameEnd < close && xml[nameEnd] != ' ' && xml[nameEnd] != '/' && xml[nameEnd] != '\t'
+                   && xml[nameEnd] != '\n' && xml[nameEnd] != '\r') ++nameEnd;
+            const std::string tag = xml.substr(open + 1, nameEnd - open - 1);
+            const size_t colon = tag.find(':');
+            const std::string local = colon == std::string::npos ? tag : tag.substr(colon + 1);
+            if (local.rfind("embed", 0) == 0 && local != "embedTrueTypeFonts" && local != "embedSystemFonts") {
+                if (xml[close - 1] == '/') { at = close + 1; continue; }   // <w:embedRegular .../>
+                const size_t end = xml.find("</" + tag + ">", close);      // <w:embedRegular ...></w:embedRegular>
+                at = end == std::string::npos ? close + 1 : end + tag.size() + 3;
+                continue;
+            }
+            out.append(xml, open, close + 1 - open);
+            at = close + 1;
+        }
+        return out;
+    }
+
     void LoadTheme() {
         // Office's own scheme, for a package without a theme.
-        themeColors_ = {{"dk1", "000000"}, {"lt1", "FFFFFF"}, {"dk2", "44546A"}, {"lt2", "E7E6E6"},
-                        {"accent1", "4472C4"}, {"accent2", "ED7D31"}, {"accent3", "A5A5A5"},
-                        {"accent4", "FFC000"}, {"accent5", "5B9BD5"}, {"accent6", "70AD47"},
-                        {"hlink", "0563C1"}, {"folHlink", "954F72"}};
+        themeColors_ = DrawingMLDefaultThemeColors();
         std::string path = partFolder_ + "theme/theme1.xml";
         for (const auto& [id, rel] : relationships_) {
             if (rel.type.size() >= 6 && rel.type.compare(rel.type.size() - 6, 6, "/theme") == 0) {
@@ -1492,6 +1579,8 @@ private:
         }
         std::string xml;
         if (!zip_.ReadEntry(path, xml)) return;
+        KeepPart(xml, "word/theme/theme1.xml", "application/vnd.openxmlformats-officedocument.theme+xml",
+                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme");
         tinyxml2::XMLDocument theme;
         if (theme.Parse(xml.c_str()) != tinyxml2::XML_SUCCESS || !theme.RootElement()) return;
         NormalizeOoxmlPrefixes(theme);
@@ -1516,94 +1605,7 @@ private:
     // as "#RRGGBB", its tint, shade and luminance changes applied; `placeholder`
     // is the colour a style reference passes in (a:schemeClr val="phClr").
     std::string DrawingColor(tinyxml2::XMLElement* holder, const std::string& placeholder = "") const {
-        if (!holder) return "";
-        tinyxml2::XMLElement* colour = nullptr;
-        std::string hex;
-        for (auto* child = holder->FirstChildElement(); child && hex.empty(); child = child->NextSiblingElement()) {
-            const std::string tag = child->Name() ? child->Name() : "";
-            colour = child;
-            if (tag == "a:srgbClr") hex = Attr(child, "val");
-            else if (tag == "a:sysClr") hex = Attr(child, "lastClr");
-            else if (tag == "a:scrgbClr") {
-                auto channel = [&](const char* name) {
-                    const float linear = std::clamp(child->FloatAttribute(name, 0.0f) / 100000.0f, 0.0f, 1.0f);
-                    const float value = linear <= 0.0031308f ? linear * 12.92f
-                                                             : 1.055f * std::pow(linear, 1.0f / 2.4f) - 0.055f;
-                    return static_cast<int>(std::lround(value * 255.0f));
-                };
-                char buffer[8];
-                std::snprintf(buffer, sizeof buffer, "%02X%02X%02X", channel("r"), channel("g"), channel("b"));
-                hex = buffer;
-            } else if (tag == "a:schemeClr") {
-                std::string name = Attr(child, "val");
-                if (name == "phClr") {
-                    hex = placeholder.size() == 7 ? placeholder.substr(1) : "";
-                    continue;
-                }
-                if (name == "bg1") name = "lt1";
-                else if (name == "tx1") name = "dk1";
-                else if (name == "bg2") name = "lt2";
-                else if (name == "tx2") name = "dk2";
-                auto found = themeColors_.find(name);
-                if (found != themeColors_.end()) hex = found->second;
-            } else if (tag == "a:prstClr") {
-                static const std::map<std::string, std::string> named = {
-                    {"black", "000000"}, {"white", "FFFFFF"}, {"red", "FF0000"}, {"green", "008000"},
-                    {"blue", "0000FF"}, {"yellow", "FFFF00"}, {"gray", "808080"}, {"orange", "FFA500"}};
-                auto found = named.find(Attr(child, "val"));
-                if (found != named.end()) hex = found->second;
-            }
-        }
-        if (hex.size() != 6 || !colour) return "";
-        float rgb[3];
-        for (int i = 0; i < 3; ++i) {
-            rgb[i] = static_cast<float>(std::strtol(hex.substr(static_cast<size_t>(i) * 2, 2).c_str(), nullptr, 16)) / 255.0f;
-        }
-        for (auto* change = colour->FirstChildElement(); change; change = change->NextSiblingElement()) {
-            const std::string tag = change->Name() ? change->Name() : "";
-            const float amount = change->FloatAttribute("val", 100000.0f) / 100000.0f;
-            if (tag == "a:shade") {
-                for (float& c : rgb) c *= amount;
-            } else if (tag == "a:tint") {
-                for (float& c : rgb) c = c + (1.0f - c) * (1.0f - amount);
-            } else if (tag == "a:lumMod" || tag == "a:lumOff") {
-                // In HSL: lightness times lumMod, plus lumOff.
-                const float hi = std::max({rgb[0], rgb[1], rgb[2]}), lo = std::min({rgb[0], rgb[1], rgb[2]});
-                float l = (hi + lo) * 0.5f;
-                float sat = 0.0f, hue = 0.0f;
-                if (hi > lo) {
-                    const float d = hi - lo;
-                    sat = l > 0.5f ? d / (2.0f - hi - lo) : d / (hi + lo);
-                    if (hi == rgb[0]) hue = (rgb[1] - rgb[2]) / d + (rgb[1] < rgb[2] ? 6.0f : 0.0f);
-                    else if (hi == rgb[1]) hue = (rgb[2] - rgb[0]) / d + 2.0f;
-                    else hue = (rgb[0] - rgb[1]) / d + 4.0f;
-                    hue /= 6.0f;
-                }
-                l = std::clamp(tag == "a:lumMod" ? l * amount : l + amount, 0.0f, 1.0f);
-                auto toRgb = [](float p, float q, float t) {
-                    if (t < 0.0f) t += 1.0f;
-                    if (t > 1.0f) t -= 1.0f;
-                    if (t < 1.0f / 6.0f) return p + (q - p) * 6.0f * t;
-                    if (t < 0.5f) return q;
-                    if (t < 2.0f / 3.0f) return p + (q - p) * (2.0f / 3.0f - t) * 6.0f;
-                    return p;
-                };
-                if (sat <= 0.0f) {
-                    rgb[0] = rgb[1] = rgb[2] = l;
-                } else {
-                    const float q = l < 0.5f ? l * (1.0f + sat) : l + sat - l * sat;
-                    const float p2 = 2.0f * l - q;
-                    rgb[0] = toRgb(p2, q, hue + 1.0f / 3.0f);
-                    rgb[1] = toRgb(p2, q, hue);
-                    rgb[2] = toRgb(p2, q, hue - 1.0f / 3.0f);
-                }
-            }
-        }
-        char out[8];
-        std::snprintf(out, sizeof out, "#%02X%02X%02X", static_cast<int>(std::lround(std::clamp(rgb[0], 0.0f, 1.0f) * 255.0f)),
-                      static_cast<int>(std::lround(std::clamp(rgb[1], 0.0f, 1.0f) * 255.0f)),
-                      static_cast<int>(std::lround(std::clamp(rgb[2], 0.0f, 1.0f) * 255.0f)));
-        return out;
+        return DrawingMLColor(holder, themeColors_, placeholder);
     }
 
     // A wps:wsp that is a plain text box: a rectangle with words, drawn as a
@@ -2091,7 +2093,7 @@ private:
         }
         frame.shapes.push_back(std::move(shape));
         if (drawing->FirstChildElement("wp:inline")) {
-            run.imageWrap = RichTextRun::ImageWrap::TopAndBottom;   // in the line: on lines of its own
+            run.imageWrap = RichTextRun::ImageWrap::Inline;         // a drawing standing in the line
         } else {
             ApplyAnchorPlacement(drawing->FirstChildElement("wp:anchor"), run);
         }
@@ -2525,6 +2527,55 @@ private:
         }
     }
 
+    // ===== CHARTS =====
+    // A chart (DrawingML c:chartSpace in its own part): drawn from the
+    // values the file keeps with it, as a drawing of shapes - columns or
+    // lines for its series, a value axis with its grid, the categories under
+    // it and a legend. Columns for a column chart (side by side, stacked or
+    // stacked to 100%), bars lying down for a bar chart, lines for a line or
+    // area chart, slices for a pie or doughnut; any other kind is drawn as
+    // columns of its series.
+    bool ParseChart(tinyxml2::XMLElement* drawing, tinyxml2::XMLElement* graphicData, InlineContext& ctx) {
+        auto* reference = FindDescendant(graphicData, "c:chart");
+        if (!reference) return false;
+        auto relation = relationships_.find(Attr(reference, "r:id"));
+        if (relation == relationships_.end()) return false;
+        std::string xml;
+        if (!zip_.ReadEntry(ResolvePartPath(relation->second.target), xml)) return false;
+        // The chart's data, for the view's chart engine...
+        RichChart data;
+        if (!ReadDrawingMLChart(xml, themeColors_, data)) return false;
+
+        RichTextRun run;
+        run.text = RichTextRun::kObjectReplacement;
+        if (auto* extent = FindDescendant(drawing, "wp:extent")) {
+            run.imageWidthPt = static_cast<float>(ParseEmu(Attr(extent, "cx"))) / kEmuPerPoint;
+            run.imageHeightPt = static_cast<float>(ParseEmu(Attr(extent, "cy"))) / kEmuPerPoint;
+        }
+        if (run.imageWidthPt < 40.0f || run.imageHeightPt < 40.0f) return false;
+        const float width = run.imageWidthPt, height = run.imageHeightPt;
+        // ...and the same chart as drawn shapes, for whoever has none.
+        RichShape group;
+        if (!UCRichDocument::ChartAsShapes(data, width, height, doc_->frames, group)) return false;
+
+        RichTextFrame frame;
+        if (auto* docPr = FindDescendant(drawing, "wp:docPr")) frame.name = Attr(docPr, "name");
+        if (frame.name.empty()) frame.name = "Chart";
+        frame.shapes.push_back(std::move(group));
+        frame.drawingWidthPt = width;
+        frame.drawingHeightPt = height;
+        frame.chart = std::move(data);
+        if (drawing->FirstChildElement("wp:inline")) run.imageWrap = RichTextRun::ImageWrap::Inline;
+        else ApplyAnchorPlacement(drawing->FirstChildElement("wp:anchor"), run);
+        run.imageAltText = frame.name;
+        run.frameIndex = static_cast<int>(doc_->frames.size());
+        doc_->frames.push_back(std::move(frame));
+        run.lineBreakBefore = ctx.pendingLineBreak;
+        ctx.pendingLineBreak = false;
+        ctx.runs.push_back(std::move(run));
+        return true;
+    }
+
     void ParseDrawing(tinyxml2::XMLElement* drawing, InlineContext& ctx) {
         if (std::string(drawing->Name() ? drawing->Name() : "") == "w:pict") {
             // VML: a text box, else drawn shapes.
@@ -2542,6 +2593,7 @@ private:
             else ParseDrawingShapes(drawing, graphicData, ctx);
             return;
         }
+        if (uri.find("/chart") != std::string::npos && ParseChart(drawing, graphicData, ctx)) return;
         auto* blip = FindDescendant(drawing, "a:blip");
         if (!blip) {
             ParseTextBox(drawing, ctx);
@@ -2573,6 +2625,12 @@ private:
             run.imageWidthPt = widthPt;
             run.imageHeightPt = heightPt;
             run.imageAltText = altText;
+            // Turned in the line too.
+            if (auto* spPr = FindDescendant(drawing, "pic:spPr")) {
+                if (auto* xfrm = spPr->FirstChildElement("a:xfrm")) {
+                    run.imageRotationDeg = static_cast<float>(xfrm->IntAttribute("rot", 0)) / 60000.0f;
+                }
+            }
             run.lineBreakBefore = ctx.pendingLineBreak;
             ctx.pendingLineBreak = false;
             ctx.runs.push_back(std::move(run));
@@ -2646,6 +2704,8 @@ private:
             } else if (tag == "w:br") {
                 if (std::string(Attr(child, "w:type")) == "page") {
                     pendingPageBreak_ = true;
+                } else if (std::string(Attr(child, "w:type")) == "column") {
+                    ctx.columnBreak = true;        // its paragraph starts the next column
                 } else {
                     // A second break in a row is an empty line - in the font
                     // of the break that began it, not of the one that ends
@@ -2684,7 +2744,14 @@ private:
                 run.text = "-";
                 ctx.runs.push_back(std::move(run));
             } else if (tag == "w:drawing" || tag == "w:pict") {
+                const size_t before = ctx.runs.size();
                 ParseDrawing(child, ctx);
+                // A picture in the line stands in a line of its run's font.
+                for (size_t r = before; r < ctx.runs.size(); ++r) {
+                    if (!ctx.runs[r].IsInlineImage()) continue;
+                    ctx.runs[r].fontSizePt = props.fontSizePt;
+                    ctx.runs[r].fontFamily = props.fontFamily;
+                }
             } else if (tag == "mc:AlternateContent") {
                 // A shape in a run: Word's DrawingML (wps) when it is the
                 // choice, else its VML fallback - never both.
@@ -2800,7 +2867,9 @@ private:
         ApplyGeometry(block, p->FirstChildElement("w:pPr"));
         if (auto* pPr = p->FirstChildElement("w:pPr")) {
             if (auto* pBdr = pPr->FirstChildElement("w:pBdr")) {
-                hasBottomBorder = pBdr->FirstChildElement("w:bottom") != nullptr;
+                // A line that is drawn: "nil" and "none" are none (Writer
+                // writes them on every paragraph).
+                hasBottomBorder = ReadBorder(pBdr->FirstChildElement("w:bottom")).border.IsVisible();
             }
             if (auto* pStyle = pPr->FirstChildElement("w:pStyle")) {
                 std::string styleId = Attr(pStyle, "w:val");
@@ -2829,7 +2898,23 @@ private:
             if (auto* numPr = pPr->FirstChildElement("w:numPr")) {
                 auto* ilvl = numPr->FirstChildElement("w:ilvl");
                 auto* numId = numPr->FirstChildElement("w:numId");
-                if (numId && std::string(Attr(numId, "w:val")) != "0") {
+                // A level without a number or a bullet (w:numFmt "none" and
+                // an empty w:lvlText - the outline numbering Writer gives
+                // every heading) makes no list item of its paragraph.
+                bool silentLevel = false;
+                if (numId) {
+                    auto abstractOf = numIdToAbstract_.find(Attr(numId, "w:val"));
+                    if (abstractOf != numIdToAbstract_.end()) {
+                        auto labels = abstractLabels_.find(abstractOf->second);
+                        if (labels != abstractLabels_.end()) {
+                            auto label = labels->second.find(ilvl ? std::atoi(Attr(ilvl, "w:val")) : 0);
+                            silentLevel = label != labels->second.end()
+                                && label->second.format == RichNumberFormat::NoNumber
+                                && label->second.numberTemplate.empty() && label->second.bulletText.empty();
+                        }
+                    }
+                }
+                if (numId && std::string(Attr(numId, "w:val")) != "0" && !silentLevel) {
                     block.type = RichBlockType::ListItem;
                     block.listLevel = ilvl ? std::atoi(Attr(ilvl, "w:val")) : 0;
                     block.orderedList = false;
@@ -2931,6 +3016,7 @@ private:
             if (!name.empty() && name != "_GoBack") block.bookmarks.push_back(name);
         }
         ParseInlineContainer(p, "", ctx);
+        block.columnBreakBefore = ctx.columnBreak;
         // A field's result may come in several runs ("Figure " "3"); the
         // model's field is one run, whose text an update replaces whole.
         for (size_t r = 1; r < ctx.runs.size();) {
@@ -2953,10 +3039,19 @@ private:
             block.type = RichBlockType::HorizontalRule;
         }
 
-        // A picture on a line of its own is a standalone image, not a run.
+        // A picture on a line of its own is a standalone image, not a run -
+        // in its paragraph's place: the paragraph's indents, alignment and
+        // spacing stay with it, as the ODT reader keeps them. A letterhead's
+        // logo set out into the margin (a negative left indent) was drawn at
+        // the margin, and a picture paragraph's space after was the view's.
         RichDocBlock promoted;
         if (block.type == RichBlockType::Paragraph
             && WordFormatInternal::ParagraphIsOneInlineImage(block.runs, promoted)) {
+            promoted.align = block.align;
+            promoted.leftIndentPt = block.leftIndentPt;
+            promoted.rightIndentPt = block.rightIndentPt;
+            promoted.spaceBeforePt = block.spaceBeforePt;
+            promoted.spaceAfterPt = block.spaceAfterPt;
             doc_->blocks.push_back(std::move(promoted));
             for (auto& image : ctx.trailingImages) doc_->blocks.push_back(std::move(image));
             return;
@@ -3028,6 +3123,13 @@ private:
         std::map<std::pair<size_t, size_t>, RichDocBlock> paragraphFrames; // (row, cell) -> first paragraph
         // Word's default cell margins (0.19 cm at the sides), then the table's.
         float tableMargins[4] = {0.0f, 0.0f, 5.4f, 5.4f};
+        // Columns give way to their content unless the layout is fixed.
+        block.tableAutoFit = true;
+        if (auto* tblPr = tbl->FirstChildElement("w:tblPr")) {
+            if (auto* tableLayout = tblPr->FirstChildElement("w:tblLayout")) {
+                block.tableAutoFit = std::string(Attr(tableLayout, "w:type")) != "fixed";
+            }
+        }
         if (auto* tblPr = tbl->FirstChildElement("w:tblPr")) {
             ReadCellMargins(tblPr->FirstChildElement("w:tblCellMar"), tableMargins);
         }
@@ -3126,8 +3228,54 @@ private:
                 emptyLine.lineBreakBefore = true;
                 int paragraphCount = 0;
                 float spaceAboveFirst = 0.0f, spaceAfterLast = 0.0f;
-                for (auto* p = tc->FirstChildElement("w:p"); p;
-                     p = p->NextSiblingElement("w:p")) {
+                // The empty paragraph a cell must end with after a table in
+                // it is no line: Word gives the cell's end mark no height there.
+                bool afterNestedTable = false, emptyAfterTable = false;
+                for (auto* p = tc->FirstChildElement(); p; p = p->NextSiblingElement()) {
+                    const std::string childTag = p->Name() ? p->Name() : "";
+                    if (childTag == "w:tbl") {
+                        // A table in the cell: a frame of its own standing
+                        // in the cell's line, as wide as the table says.
+                        RichTextFrame nested;
+                        nested.nestedTable = true;
+                        const size_t start = doc_->blocks.size();
+                        ParseTable(p);
+                        nested.blocks.assign(std::make_move_iterator(doc_->blocks.begin() + static_cast<std::ptrdiff_t>(start)),
+                                             std::make_move_iterator(doc_->blocks.end()));
+                        doc_->blocks.resize(start);
+                        if (nested.blocks.empty()) continue;
+                        if (!firstParagraph) {
+                            if (ctx.pendingLineBreak) ctx.runs.push_back(emptyLine);
+                            if (spaceAfterLast > 0.5f) {
+                                RichTextRun spacer;
+                                spacer.lineBreakBefore = true;
+                                spacer.emptyLineHeightPt = spaceAfterLast;
+                                ctx.runs.push_back(std::move(spacer));
+                            }
+                            ctx.pendingLineBreak = true;
+                        }
+                        firstParagraph = false;
+                        spaceAfterLast = 0.0f;
+                        paragraphCount++;
+                        afterNestedTable = true;
+                        emptyAfterTable = false;
+                        RichTextRun run;
+                        run.text = RichTextRun::kObjectReplacement;
+                        run.imageWrap = RichTextRun::ImageWrap::TopAndBottom;
+                        run.imageWidthPt = std::max(0.0f, nested.blocks.front().tableWidthPt);
+                        run.frameIndex = static_cast<int>(doc_->frames.size());
+                        doc_->frames.push_back(std::move(nested));
+                        run.lineBreakBefore = ctx.pendingLineBreak;
+                        ctx.pendingLineBreak = false;
+                        ctx.runs.push_back(std::move(run));
+                        continue;
+                    }
+                    if (childTag != "w:p") continue;
+                    // The trailer this writer puts after a table is no line.
+                    if (afterNestedTable && IsTrailerParagraph(p->FirstChildElement("w:pPr"))) {
+                        afterNestedTable = false;
+                        continue;
+                    }
                     // The room between two paragraphs - the one's space after
                     // and the other's before - is a line of that height
                     // between them; above the first and below the last it
@@ -3136,7 +3284,16 @@ private:
                     ApplyGeometry(spacing, p->FirstChildElement("w:pPr"));
                     const float before = std::max(0.0f, spacing.spaceBeforePt);
                     if (!firstParagraph) {
-                        if (ctx.pendingLineBreak) ctx.runs.push_back(emptyLine);
+                        if (ctx.pendingLineBreak) {
+                            ctx.runs.push_back(emptyLine);
+                        } else if (ctx.runs.empty()) {
+                            // An empty first paragraph: the cell's first
+                            // line, in its mark's font (a 2 pt one is a
+                            // hair of room above the text).
+                            RichTextRun first = emptyLine;
+                            first.lineBreakBefore = false;
+                            ctx.runs.push_back(std::move(first));
+                        }
                         if (spaceAfterLast + before > 0.5f) {
                             RichTextRun spacer;
                             spacer.lineBreakBefore = true;
@@ -3155,6 +3312,14 @@ private:
                     // first paragraph's, and its frame where the cell has none.
                     if (firstParagraph) {
                         cell.align = ParagraphAlignment(p);
+                        // Lines of a set height (not a trailer's hair of one).
+                        if (spacing.lineHeightPt >= 4.0f) {
+                            cell.lineHeightPt = spacing.lineHeightPt;
+                            cell.lineHeightAtLeast = spacing.lineHeightAtLeast;
+                        } else if (spacing.lineHeightPt <= 0.0f && spacing.lineSpacing > 0.0f
+                                   && std::abs(spacing.lineSpacing - 1.0f) > 0.01f) {
+                            cell.lineSpacing = spacing.lineSpacing;
+                        }
                         RichDocBlock paragraph;
                         ApplyGeometry(paragraph, p->FirstChildElement("w:pPr"));
                         if (paragraph.HasParagraphFrame()) paragraphFrames[{rowIndex, row.cells.size()}] = paragraph;
@@ -3162,6 +3327,20 @@ private:
                     firstParagraph = false;
                     const size_t runsBefore = ctx.runs.size();
                     ParseInlineContainer(p, "", ctx);
+                    emptyAfterTable = afterNestedTable && ctx.runs.size() == runsBefore;
+                    // A paragraph set tighter or wider than the cell's first
+                    // says so on its runs.
+                    if (spacing.lineHeightPt <= 0.0f) {
+                        const float own = spacing.lineSpacing > 0.0f ? spacing.lineSpacing : 1.0f;
+                        const float cells = cell.lineSpacing > 0.0f ? cell.lineSpacing : 1.0f;
+                        // (Or not of the height in points the cell's first sets.)
+                        if (std::abs(own - cells) > 0.01f || cell.lineHeightPt > 0.0f) {
+                            for (size_t r = runsBefore; r < ctx.runs.size(); ++r) {
+                                if (!ctx.runs[r].IsInlineImage() && !ctx.runs[r].IsTextFrame()) ctx.runs[r].lineSpacing = own;
+                            }
+                        }
+                    }
+                    afterNestedTable = false;
                     // A cell keeps runs, not paragraphs: text without a size
                     // or font of its own takes its paragraph style's here.
                     RichDocBlock styled;
@@ -3172,9 +3351,14 @@ private:
                         if (run.fontFamily.empty()) run.fontFamily = styled.paragraphFontFamily;
                     }
                     emptyLine.fontSizePt = styled.paragraphFontSizePt;
+                    // An empty paragraph that does not share the cell's line
+                    // height in points is a line of its own font.
+                    emptyLine.lineSpacing = (cell.lineHeightPt > 0.0f && spacing.lineHeightPt <= 0.0f)
+                        ? (spacing.lineSpacing > 0.0f ? spacing.lineSpacing : 1.0f) : 0.0f;
                     emptyLine.fontFamily = styled.paragraphFontFamily;
-                    // An empty paragraph's line is its mark's font.
-                    if (ctx.runs.size() == runsBefore) {
+                    // An empty paragraph's line is its mark's font - and so
+                    // is the empty line a break at a paragraph's end leaves.
+                    if (ctx.runs.size() == runsBefore || ctx.pendingLineBreak) {
                         auto* pPr = p->FirstChildElement("w:pPr");
                         Geometry mark;
                         ReadStyleFont(pPr ? pPr->FirstChildElement("w:rPr") : nullptr, mark);
@@ -3183,7 +3367,7 @@ private:
                     }
                 }
                 if (ctx.pendingLineBreak) {
-                    ctx.runs.push_back(emptyLine);
+                    if (!emptyAfterTable) ctx.runs.push_back(emptyLine);
                     ctx.pendingLineBreak = false;
                 }
                 // An empty cell is as tall as a line of its paragraph's
@@ -3361,6 +3545,8 @@ private:
         page.marginRightPt = twips(margins, "w:right");
         page.headerTopPt = twips(margins, "w:header");
         page.footerBottomPt = twips(margins, "w:footer");
+        // Word's text starts right below a header taller than the margin.
+        page.furnitureSpacingPt = 0.0f;
         // A negative top/bottom margin means "exactly, whatever the header".
         page.marginTopPt = std::abs(page.marginTopPt);
         page.marginBottomPt = std::abs(page.marginBottomPt);
@@ -3505,6 +3691,9 @@ public:
     bool Save(const std::string& filePath, const UCRichDocument& doc, const std::string& password,
               std::string& error) {
         doc_ = &doc;
+        // A template (.dotx) is the same package with its main part's
+        // content type saying so.
+        template_ = IsWordTemplateExtension(filePath);
         // With a password the package is built in memory and encrypted into
         // the file (UltraCanvasOfficeEncryption.h); nothing unencrypted is
         // written to disk.
@@ -3532,10 +3721,22 @@ public:
             error = "Failed to write document settings: " + zip_.GetLastError();
             return false;
         }
+        for (size_t i = 0; i < chartParts_.size(); ++i) {
+            if (!zip_.AddEntry("word/charts/chart" + std::to_string(i + 1) + ".xml", chartParts_[i])) {
+                error = "Failed to write a chart: " + zip_.GetLastError();
+                return false;
+            }
+        }
         for (const FurniturePart& part : furnitureParts_) {
             if (!zip_.AddEntry("word/" + part.name, part.xml)
                 || !zip_.AddEntry("word/_rels/" + part.name + ".rels", BuildPartRelsXml())) {
                 error = "Failed to write a header or footer: " + zip_.GetLastError();
+                return false;
+            }
+        }
+        for (const RichDocKeptPart& part : KeptParts()) {
+            if (!zip_.AddEntry(part.name, part.data)) {
+                error = "Failed to write " + part.name + ": " + zip_.GetLastError();
                 return false;
             }
         }
@@ -3556,6 +3757,7 @@ public:
 private:
     UCZipPackageWriter zip_;
     const UCRichDocument* doc_ = nullptr;
+    bool template_ = false;   // a .dotx: the main part is a template
     // Drawing ids only have to be unique within the document. Inline pictures
     // count from a high base so they cannot collide with the block images,
     // which number from 1.
@@ -3566,6 +3768,22 @@ private:
     bool usesLists_ = false;
     std::vector<std::string> listDefinitions_;   // w:abstractNum per list run
     int currentListNumId_ = 1;
+
+    // The parts kept from the .docx the document was read from (its theme
+    // and font table), each under a name the writer does not write itself.
+    std::vector<RichDocKeptPart> KeptParts() const {
+        std::vector<RichDocKeptPart> parts;
+        for (const RichDocKeptPart& part : doc_->keptParts) {
+            if (part.format != "docx" || part.name.rfind("word/", 0) != 0) continue;
+            if (part.name == "word/document.xml" || part.name == "word/styles.xml" || part.name == "word/numbering.xml"
+                || part.name == "word/settings.xml" || part.name.rfind("word/media/", 0) == 0
+                || part.name.rfind("word/charts/", 0) == 0 || part.name.rfind("word/_rels/", 0) == 0) continue;
+            bool repeated = false;
+            for (const RichDocKeptPart& kept : parts) repeated = repeated || kept.name == part.name;
+            if (!repeated) parts.push_back(part);
+        }
+        return parts;
+    }
 
     std::string MediaPartName(size_t mediaIndex) const {
         const RichDocMedia& m = doc_->media[mediaIndex];
@@ -3797,7 +4015,13 @@ private:
                 if (run.lineBreakBefore) xml << "<w:br/>";
                 WriteTextBox(xml, run);
             } else if (run.IsInlineImage()) {
+                // The font its line is measured with (a small icon in 4 pt
+                // text keeps a low line).
+                if (run.fontSizePt > 0.0f) {
+                    xml << "<w:rPr><w:sz w:val=\"" << std::lround(run.fontSizePt * 2.0f) << "\"/></w:rPr>";
+                }
                 if (run.lineBreakBefore) xml << "<w:br/>";
+                pictureRotationDeg_ = run.imageRotationDeg;
                 WriteDrawing(xml, run.mediaIndex, run.imageWidthPt, run.imageHeightPt,
                              run.imageAltText, ++inlineDrawingId_,
                              run.IsFloatingImage() ? &run : nullptr);
@@ -3933,6 +4157,7 @@ private:
         pendingSectPr_.clear();
         std::string pPrStr = pPr.str();
         if (!pPrStr.empty()) xml << "<w:pPr>" << pPrStr << "</w:pPr>";
+        if (block.columnBreakBefore) xml << "<w:r><w:br w:type=\"column\"/></w:r>";
         for (const std::string& name : block.bookmarks) {
             const int id = ++bookmarkId_;
             xml << "<w:bookmarkStart w:id=\"" << id << "\" w:name=\"" << EscapeXml(name)
@@ -3978,7 +4203,13 @@ private:
         if (block.mediaIndex < 0 || block.mediaIndex >= static_cast<int>(doc_->media.size())) {
             return;
         }
-        xml << "<w:p><w:r>";
+        // Its paragraph's place: indents, spacing and alignment.
+        std::ostringstream pPr;
+        WriteGeometry(pPr, block);
+        if (const char* jc = JcValue(block.align)) pPr << "<w:jc w:val=\"" << jc << "\"/>";
+        xml << "<w:p>";
+        if (!pPr.str().empty()) xml << "<w:pPr>" << pPr.str() << "</w:pPr>";
+        xml << "<w:r>";
         WriteDrawingElement(xml, block, drawingId);
         xml << "</w:r></w:p>\n";
     }
@@ -3992,6 +4223,12 @@ private:
         using Origin = RichTextRun::FloatOrigin;
         using VAlign = RichTextRun::FloatVerticalAlign;
         const Wrap wrap = floating.imageWrap;
+        if (wrap == Wrap::Inline) {
+            // Standing in the line: no place of its own.
+            xml << "<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"" << cx
+                << "\" cy=\"" << cy << "\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>";
+            return;
+        }
         const long long gap = static_cast<long long>(9.0f * kEmuPerPoint);      // Word's 0.32 cm
         const char* across = floating.floatHorizontalFrom == Origin::Page ? "page"
                            : floating.floatVerticalFrom == Origin::Paragraph ? "column" : "margin";
@@ -4072,7 +4309,8 @@ private:
             << "\" bIns=\"" << inset << "\" anchor=\"" << BodyAnchor(frame->textAnchor) << "\">"
             // A box with a height keeps it; one without grows to its text.
             << (run.imageHeightPt > 0.0f ? "<a:noAutofit/>" : "<a:spAutoFit/>") << "</wps:bodyPr></wps:wsp>"
-            << "</a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent>";
+            << "</a:graphicData></a:graphic>" << (run.imageWrap == RichTextRun::ImageWrap::Inline ? "</wp:inline>" : "</wp:anchor>")
+            << "</w:drawing></mc:Choice></mc:AlternateContent>";
     }
 
     // ===== DRAWN SHAPES =====
@@ -4265,11 +4503,31 @@ private:
 
     // A drawing as Word draws one: a lone shape as a wps shape (its frame's
     // words in its text box); several shapes, or a group, as a wpg group.
+    // A chart's part (word/charts/chartN.xml): UltraCanvasDrawingML writes it,
+    // as it writes the PowerPoint writer's.
+    static std::string BuildChartPartXml(const RichChart& chart) { return WriteDrawingMLChart(chart); }
+    std::vector<std::string> chartParts_;         // word/charts/chart<n>.xml, n from 1 (relationship rIdChart<n>)
+
     void WriteDrawingFrame(std::ostringstream& xml, const RichTextRun& run, const RichTextFrame& frame) {
         const int drawingId = ++inlineDrawingId_;
         const long long cx = std::max(0LL, Emu(run.imageWidthPt));
         const long long cy = std::max(0LL, Emu(run.imageHeightPt));
         const std::string name = frame.name.empty() ? "Drawing " + std::to_string(drawingId) : frame.name;
+        if (frame.chart.IsChart() && !frame.chart.series.empty()) {
+            // A chart stays a chart: a part of its own, referred to from
+            // the drawing (not the shapes it is also held as).
+            chartParts_.push_back(BuildChartPartXml(frame.chart));
+            xml << "<w:drawing>";
+            WriteAnchorPlacement(xml, run, drawingId, cx, cy);
+            xml << "<wp:docPr id=\"" << drawingId << "\" name=\"" << EscapeXml(name) << "\"/><wp:cNvGraphicFramePr/>"
+                << "<a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">"
+                   "<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">"
+                   "<c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\""
+                   " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rIdChart"
+                << chartParts_.size() << "\"/></a:graphicData></a:graphic>"
+                << (run.imageWrap == RichTextRun::ImageWrap::Inline ? "</wp:inline>" : "</wp:anchor>") << "</w:drawing>";
+            return;
+        }
         const bool lone = frame.shapes.size() == 1 && frame.shapes.front().kind != RichShape::Kind::Group
                        && frame.shapes.front().mediaIndex < 0;
         xml << "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\""
@@ -4312,9 +4570,11 @@ private:
             for (const RichShape& shape : only ? only->children : frame.shapes) WriteGroupMember(xml, shape, 0.0f, 0.0f, 0);
             xml << "</wpg:wgp>";
         }
-        xml << "</a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent>";
+        xml << "</a:graphicData></a:graphic>" << (run.imageWrap == RichTextRun::ImageWrap::Inline ? "</wp:inline>" : "</wp:anchor>")
+            << "</w:drawing></mc:Choice></mc:AlternateContent>";
     }
 
+    float pictureRotationDeg_ = 0.0f;             // of the in-line picture about to be written
     void WriteDrawingElement(std::ostringstream& xml, const RichDocBlock& block, int drawingId,
                              const RichTextRun* floating = nullptr) {
         float widthPt = block.imageWidthPt;
@@ -4350,9 +4610,9 @@ private:
             << "<pic:blipFill><a:blip r:embed=\"rIdImg" << (block.mediaIndex + 1)
             << "\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>"
             << "<pic:spPr><a:xfrm";
-        if (floating && floating->imageRotationDeg != 0.0f) {
-            xml << " rot=\"" << std::lround(static_cast<double>(floating->imageRotationDeg) * 60000.0) << "\"";
-        }
+        const float turned = floating ? floating->imageRotationDeg : pictureRotationDeg_;
+        pictureRotationDeg_ = 0.0f;
+        if (turned != 0.0f) xml << " rot=\"" << std::lround(static_cast<double>(turned) * 60000.0) << "\"";
         xml << "><a:off x=\"0\" y=\"0\"/><a:ext cx=\"" << cx
             << "\" cy=\"" << cy << "\"/></a:xfrm>"
             << "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>"
@@ -4433,12 +4693,14 @@ private:
         }
         if (block.tableAlign == RichTextAlign::Center) xml << "<w:jc w:val=\"center\"/>";
         else if (block.tableAlign == RichTextAlign::Right) xml << "<w:jc w:val=\"right\"/>";
-        if (block.tableIndentPt > 0.0f) xml << "<w:tblInd w:w=\"" << Twips(block.tableIndentPt) << "\" w:type=\"dxa\"/>";
+        if (block.tableIndentPt != 0.0f) xml << "<w:tblInd w:w=\"" << Twips(block.tableIndentPt) << "\" w:type=\"dxa\"/>";
         xml << "<w:tblBorders>";
         for (const char* side : {"top", "left", "bottom", "right", "insideH", "insideV"}) {
             xml << "<w:" << side << " " << tableLine;
         }
-        xml << "</w:tblBorders></w:tblPr><w:tblGrid>";
+        xml << "</w:tblBorders>";
+        if (!block.tableAutoFit) xml << "<w:tblLayout w:type=\"fixed\"/>";
+        xml << "</w:tblPr><w:tblGrid>";
         // Known proportions become twips across the table's width (9000 twips,
         // 6.25in, when it has none of its own).
         const std::vector<float>& widths = block.tableColumnWidths;
@@ -4514,7 +4776,22 @@ private:
                 std::vector<RichTextRun> piece;
                 float above = 0.0f;
                 auto flush = [&]() {
-                    xml << "<w:p><w:pPr><w:spacing w:before=\"" << std::lround(above * 20.0f) << "\" w:after=\"0\"/>";
+                    xml << "<w:p><w:pPr><w:spacing w:before=\"" << std::lround(above * 20.0f) << "\" w:after=\"0\"";
+                    // The line's own multiple goes before the cell's height
+                    // in points, and that before the cell's multiple.
+                    float own = 0.0f;
+                    for (const RichTextRun& run : piece) {
+                        if (run.lineSpacing > 0.0f) { own = run.lineSpacing; break; }
+                    }
+                    if (own > 0.0f) {
+                        xml << " w:line=\"" << std::lround(own * 240.0f) << "\" w:lineRule=\"auto\"";
+                    } else if (cell.lineHeightPt > 0.0f) {
+                        xml << " w:line=\"" << std::lround(cell.lineHeightPt * 20.0f) << "\" w:lineRule=\""
+                            << (cell.lineHeightAtLeast ? "atLeast" : "exact") << "\"";
+                    } else if (cell.lineSpacing > 0.0f) {
+                        xml << " w:line=\"" << std::lround(cell.lineSpacing * 240.0f) << "\" w:lineRule=\"auto\"";
+                    }
+                    xml << "/>";
                     if (const char* jc = JustificationFor(cell.align)) xml << "<w:jc w:val=\"" << jc << "\"/>";
                     // A paragraph without words is a line of its mark's font.
                     bool words = false;
@@ -4534,18 +4811,39 @@ private:
                     WriteRuns(xml, piece);
                     xml << "</w:p>";
                     piece.clear();
+                    above = 0.0f;
                 };
+                // Every line of the cell is a paragraph (an empty one keeps
+                // its font in its mark); a table nested in the cell is
+                // written as that table, between them.
+                bool open = true;                 // a paragraph is begun: a line break ends it
+                bool written = false;
                 for (const RichTextRun& run : runs) {
                     if (run.lineBreakBefore && run.text.empty() && run.emptyLineHeightPt > 0.0f) {
-                        flush();
+                        if (open) { flush(); written = true; }
                         above = run.emptyLineHeightPt;
+                        open = false;             // the break after a spacer is the new paragraph's start
                         continue;
                     }
+                    const RichTextFrame* nested = run.IsTextFrame() ? doc_->FrameFor(run) : nullptr;
+                    if (nested && nested->nestedTable) {
+                        if (open && (!piece.empty() || (run.lineBreakBefore && written))) { flush(); written = true; }
+                        piece.clear();
+                        for (const RichDocBlock& inner : nested->blocks) {
+                            if (inner.type == RichBlockType::Table) WriteTable(xml, inner);
+                            else WriteParagraph(xml, inner);
+                        }
+                        paragraphBase_ = ParagraphBase(RichDocBlock{});
+                        written = true;
+                        open = false;
+                        continue;
+                    }
+                    if (run.lineBreakBefore && open) { flush(); written = true; }
                     piece.push_back(run);
-                    // The break after a spacer is the new paragraph's start.
-                    if (piece.size() == 1 && above > 0.0f) piece.front().lineBreakBefore = false;
+                    piece.back().lineBreakBefore = false;
+                    open = true;
                 }
-                flush();
+                if (open || !written) flush();
                 xml << "</w:tc>";
             }
             xml << "</w:tr>\n";
@@ -4861,7 +5159,8 @@ private:
         }
         xml << "<Override PartName=\"/word/document.xml\" "
                "ContentType=\"application/vnd.openxmlformats-officedocument."
-               "wordprocessingml.document.main+xml\"/>\n"
+            << (template_ ? "wordprocessingml.template.main+xml" : "wordprocessingml.document.main+xml")
+            << "\"/>\n"
             << "<Override PartName=\"/word/styles.xml\" "
                "ContentType=\"application/vnd.openxmlformats-officedocument."
                "wordprocessingml.styles+xml\"/>\n";
@@ -4869,6 +5168,14 @@ private:
             xml << "<Override PartName=\"/word/numbering.xml\" "
                    "ContentType=\"application/vnd.openxmlformats-officedocument."
                    "wordprocessingml.numbering+xml\"/>\n";
+        }
+        for (const RichDocKeptPart& part : KeptParts()) {
+            xml << "<Override PartName=\"/" << EscapeXml(part.name) << "\" ContentType=\""
+                << EscapeXml(part.contentType) << "\"/>\n";
+        }
+        for (size_t i = 0; i < chartParts_.size(); ++i) {
+            xml << "<Override PartName=\"/word/charts/chart" << (i + 1) << ".xml\" "
+                   "ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>\n";
         }
         for (const FurniturePart& part : furnitureParts_) {
             xml << "<Override PartName=\"/word/" << part.name << "\" "
@@ -4936,6 +5243,11 @@ private:
                    "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" "
                    "Target=\"settings.xml\"/>\n";
         }
+        const std::vector<RichDocKeptPart> kept = KeptParts();
+        for (size_t i = 0; i < kept.size(); ++i) {
+            xml << "<Relationship Id=\"rIdKept" << (i + 1) << "\" Type=\"" << EscapeXml(kept[i].relationshipType)
+                << "\" Target=\"" << EscapeXml(kept[i].name.substr(5)) << "\"/>\n";
+        }
         for (size_t i = 0; i < furnitureParts_.size(); ++i) {
             xml << "<Relationship Id=\"rIdPart" << (i + 1)
                 << "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
@@ -4955,6 +5267,11 @@ private:
 
     std::string MediaAndLinkRelationships() const {
         std::ostringstream xml;
+        for (size_t i = 0; i < chartParts_.size(); ++i) {
+            xml << "<Relationship Id=\"rIdChart" << (i + 1)
+                << "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" "
+                << "Target=\"charts/chart" << (i + 1) << ".xml\"/>\n";
+        }
         for (size_t i = 0; i < doc_->media.size(); ++i) {
             std::string target = MediaPartName(i).substr(5);   // strip "word/"
             xml << "<Relationship Id=\"rIdImg" << (i + 1)

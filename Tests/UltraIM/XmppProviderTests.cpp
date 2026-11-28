@@ -19,17 +19,23 @@
 // and direct TLS signed in and talking with a WebSocket client, an untrusted
 // certificate refused both ways, a server without STARTTLS taken only on
 // this computer, the endpoint kept and signed in to again, a drop over TCP
-// reconnecting.
+// reconnecting, a quiet server pinged and answering (the connection kept), a
+// server fallen silent with its socket open found by the unanswered ping.
+// With nothing but a web proxy set in the system, a server on another
+// machine reached through it (a CONNECT tunnel, STARTTLS inside it).
 // Skips without python3, unless ULTRAIM_TEST_XMPP_REQUIRED is set; the TLS
 // part needs openssl as well.
+// Version: 0.3.1 - XMPP over TCP through the system's web proxy
+// Version: 0.3.0 - the XMPP ping over TCP: answered, and unanswered (a silent server)
 // Version: 0.2.0 - the TCP binding: splitter, endpoints, SRV order, STARTTLS / direct TLS end to end
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "XmppProvider.h"
 #include "XmppTcp.h"
 
+#include "ConnectProxy.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraIM/UltraIMCore.h"
 #include "UltraNet/UltraNetCore.h"
@@ -957,7 +963,8 @@ std::unique_ptr<Client_> NewTcpClient(const fs::path& dir, const std::string& ca
     fast.requestTimeoutMs = 10000;
     fast.reconnectFirstMs = 300;
     fast.reconnectMaxMs = 2000;
-    fast.pingIntervalMs = 250;      // the whitespace keepalive, often
+    fast.pingIntervalMs = 250;      // the whitespace keepalive and the XMPP ping, often
+    fast.pingTimeoutMs = 1500;
     c->p->SetTimings(fast);
     if (!caFile.empty()) {
         UltraNetTlsOptions tls;
@@ -1077,6 +1084,33 @@ void TestTcp(const FakeServer& server, const fs::path& base, const std::string& 
     CHECK(f.SendText(erinJid, "after the tcp drop", Client("w-3")));
     CHECK(erin->events.WaitFor([](const UltraIMEvent& ev) { return IsReceived(ev, "after the tcp drop"); }));
 
+    // ---- a quiet server is pinged and answers: the connection stays -----------------------------
+    // (Pings go out after 250 ms without a word from the server; unanswered for
+    // 1.5 s, the connection would count as gone.)
+    erin->events.Clear();
+    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    CHECK(erin->events.Count([](const UltraIMEvent& ev) {
+        return ev.type == UltraIMEventType::ConnectionStateChange &&
+               ev.connectionState != UltraIMConnectionState::Connected;
+    }) == 0);
+    CHECK(e.GetConnectionState() == UltraIMConnectionState::Connected);
+
+    // ---- a server that falls silent (the socket still open): the unanswered ping ends it ---------
+    erin->events.Clear();
+    Post(server.url, "/_test/silence", "{\"user\": \"erin\"}");
+    UltraIMEvent lost;
+    CHECK(erin->events.WaitFor([](const UltraIMEvent& ev) {
+        return ev.type == UltraIMEventType::ConnectionStateChange &&
+               ev.connectionState == UltraIMConnectionState::Reconnecting;
+    }, &lost, 10));
+    CHECK(lost.errorText.find("ping") != std::string::npos);
+    CHECK(erin->events.WaitFor([](const UltraIMEvent& ev) {
+        return ev.type == UltraIMEventType::ConnectionStateChange &&
+               ev.connectionState == UltraIMConnectionState::Connected;
+    }, nullptr, 20));
+    CHECK(f.SendText(erinJid, "after the silence", Client("w-4")));
+    CHECK(erin->events.WaitFor([](const UltraIMEvent& ev) { return IsReceived(ev, "after the silence"); }));
+
     // ---- no STARTTLS offered: only to this computer (the "host:port" form) ---------------------
     Post(server.url, "/_test/starttls", "{\"offer\": false}");
     {
@@ -1092,6 +1126,30 @@ void TestTcp(const FakeServer& server, const fs::path& base, const std::string& 
     erin->p->Shutdown();
     CHECK(e.GetConnectionState() == UltraIMConnectionState::Disconnected);
 }
+
+#if defined(__linux__)
+// A server on another machine, with nothing but a web proxy set in the
+// system: XMPP over TCP goes through that (a CONNECT tunnel, STARTTLS inside
+// it, the certificate still verified for the domain), as the other networks
+// do, and no longer directly past it.
+void TestTcpThroughTheSystemsWebProxy(const FakeServer& server, const fs::path& base, const std::string& caFile) {
+    ConnectProxy proxy;
+    CHECK(proxy.Start());
+    SystemWebProxy system(proxy.port);
+    // A name that exists nowhere: only the proxy can reach it (it carries
+    // the connection to the fake server here).
+    const std::string target = "xmpp.proxied.test:" + std::to_string(server.tcp);
+    auto gina = NewTcpClient(base / "gina-proxied", caFile);
+    const UltraIMResult r = SignIn(*gina->p, Password("xmpp://" + target, "gina"));
+    CHECK(r.success);
+    CHECK(gina->p->GetConnectionState() == UltraIMConnectionState::Connected);
+    CHECK(gina->p->GetEndpoint() == "xmpp://" + target);
+    CHECK(gina->p->GetBoundJid().rfind("gina@example.org/ChatCube-", 0) == 0);
+    const std::vector<std::string> targets = proxy.Targets();
+    CHECK(!targets.empty() && targets.front() == target);
+    gina->p->Shutdown();
+}
+#endif
 
 // Without a certificate: plain TCP to this computer, no TLS to verify.
 void TestTcpPlain(const FakeServer& server, const fs::path& base) {
@@ -1138,6 +1196,9 @@ int main() {
     TestEndToEnd(server.url, base);
     if (haveOpenssl) {
         TestTcp(server, base, cert);
+#if defined(__linux__)
+        TestTcpThroughTheSystemsWebProxy(server, base, cert);
+#endif
     } else {
         std::printf("  TLS over TCP: %s (no openssl)\n", required ? "FAIL" : "SKIP");
         if (required) ++g_failures;
