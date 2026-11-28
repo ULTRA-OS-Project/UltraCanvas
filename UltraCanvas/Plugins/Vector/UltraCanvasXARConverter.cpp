@@ -16,11 +16,11 @@
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "DataFormats/UltraCanvasVectorPathOps.h"
 #include "UltraCanvasVectorFillRule.h"
-#ifdef ULTRACANVAS_HAS_XAR_PLUGIN
-#include "XAR/UltraCanvasXARPlugin.h"
 #include "UltraCanvasImage.h"   // UCImage: a bitmap fill's picture size, pictures written as PNG
 #include "UltraCanvasClipboardDib.h"   // RgbaImage
 #include "UltraCanvasFileLoader.h"     // LoadFile: a picture kept as a path
+#ifdef ULTRACANVAS_HAS_XAR_PLUGIN
+#include "XAR/UltraCanvasXARPlugin.h"
 #endif
 #include <fstream>
 #include <cstdint>
