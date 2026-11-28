@@ -394,7 +394,7 @@ private:
     // Display quality from the toolbar slider: 0 outlines, 1 fills and
     // lines, 2 antialiased (VectorDisplayQuality).
     void SetDisplayQuality(int level);
-    static const char* DisplayQualityName(VectorDisplayQuality quality);
+    static std::string DisplayQualityName(VectorDisplayQuality quality);
     void RebuildToolOptions();
     // Shows the cards that belong to the active tool and hides the rest:
     // Tool Options when the tool has any, Gradient with the Fill tool, Line with

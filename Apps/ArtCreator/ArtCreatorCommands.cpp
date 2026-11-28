@@ -22,6 +22,7 @@
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -63,22 +64,21 @@ namespace {
     // of a group in its fold-out bar.
     struct PaletteGroup {
         const char* id;
-        const char* label;
+        std::string label;
         std::vector<ArtToolId> tools;
     };
-    const std::vector<PaletteGroup>& PaletteGroups() {
+    std::vector<PaletteGroup> PaletteGroups() {
         using T = ArtToolId;
-        static const std::vector<PaletteGroup> groups = {
-            { "select",  "Select",  { T::Selector, T::ShapeEditor } },
-            { "draw",    "Draw",    { T::Pen, T::Freehand, T::Line } },
-            { "shapes",  "Shapes",  { T::Rectangle, T::Ellipse, T::QuickShape } },
-            { "text",    "Text",    { T::Text } },
-            { "fill",    "Fill",    { T::Fill, T::Transparency } },
-            { "effects", "Effects", { T::Shadow, T::Feather, T::Contour, T::Bevel } },   // drawn around a shape
-            { "combine", "Combine", { T::Blend, T::Mould } },                             // shapes into new ones
-            { "view",    "View",    { T::Zoom, T::Push } },
+        return {
+            { "select",  Tr("Select"),  { T::Selector, T::ShapeEditor } },
+            { "draw",    Tr("Draw"),    { T::Pen, T::Freehand, T::Line } },
+            { "shapes",  Tr("Shapes"),  { T::Rectangle, T::Ellipse, T::QuickShape } },
+            { "text",    Tr("Text"),    { T::Text } },
+            { "fill",    Tr("Fill"),    { T::Fill, T::Transparency } },
+            { "effects", Tr("Effects"), { T::Shadow, T::Feather, T::Contour, T::Bevel } },   // drawn around a shape
+            { "combine", Tr("Combine"), { T::Blend, T::Mould } },                             // shapes into new ones
+            { "view",    Tr("View"),    { T::Zoom, T::Push } },
         };
-        return groups;
     }
 
     bool FileExists(const std::string& path) {
@@ -89,7 +89,7 @@ namespace {
     // The menus' headings ("Align to selection") as commands of their own,
     // so the layouts can hold them.
     MenuCommand Heading(const std::string& id, const std::string& label) {
-        MenuCommand c(id, "Headings", label);
+        MenuCommand c(id, Tr("Headings"), label);
         c.prototype = [label]() { return MenuItemData::Header(label); };
         return c;
     }
@@ -97,13 +97,21 @@ namespace {
     // A command as a bare id in a layout.
     MenuLayoutNode Item(const char* id) { return MenuLayoutNode::Command(id); }
     MenuLayoutNode Sep() { return MenuLayoutNode::Separator(); }
+    // The default menus' titles, named here for the catalogue
+    // (extract_ui_strings reads Tr sites). The arrangement keeps a title in
+    // English - a saved arrangement finds its menus by them - and the menu
+    // shows it through Tr as it is built (MaterializeLayout).
+    [[maybe_unused]] std::vector<std::string> MenuTitlesForCatalogue() {
+        return { Tr("File"), Tr("Edit"), Tr("Arrange"), Tr("Object"), Tr("Bitmap"), Tr("Layer"), Tr("View"), Tr("Help") };
+    }
+
     MenuLayoutNode Submenu(const char* label, std::vector<MenuLayoutNode> children) {
         MenuLayoutNode m = MenuLayoutNode::Group(label);
         m.children = std::move(children);
         return m;
     }
 
-    ToolbarLayoutGroup Group(const char* id, const char* label, std::vector<std::string> commands,
+    ToolbarLayoutGroup Group(const char* id, const std::string& label, std::vector<std::string> commands,
                              std::vector<std::string> hidden = {}, bool visible = true) {
         ToolbarLayoutGroup g = ToolbarLayoutGroup::Make(id, label, commands);
         g.hidden = std::move(hidden);
@@ -132,7 +140,7 @@ void ArtCreatorWindow::RegisterCommands() {
     commands.SetIconResolver([this](const std::string& name, int px) { return ResolveCommandIcon(name, px); });
 
     const auto hasSelection = [this]() { return selection && !selection->Empty(); };
-    auto action = [this](const char* id, const char* category, const char* label, const char* icon,
+    auto action = [this](const char* id, const std::string& category, const std::string& label, const char* icon,
                          const char* shortcut, std::function<void()> run,
                          std::function<bool()> enabled = nullptr) {
         MenuCommand c(id, category, label);
@@ -153,7 +161,7 @@ void ArtCreatorWindow::RegisterCommands() {
         c.isEnabled = std::move(enabled);
         commands.Register(c);
     };
-    auto check = [this](const char* id, const char* category, const char* label, const char* icon,
+    auto check = [this](const char* id, const std::string& category, const std::string& label, const char* icon,
                         std::function<bool()> isOn, std::function<void(bool)> set) {
         MenuCommand c(id, category, label);
         c.type = MenuItemType::Checkbox;
@@ -164,166 +172,165 @@ void ArtCreatorWindow::RegisterCommands() {
     };
 
     // ----- File -----
-    action("file.new", "File", "New...", "new.svg", "Ctrl+N", [this]() { CmdNew(); });
-    action("file.new-window", "File", "New Window", "new-window.svg", "Ctrl+Alt+N", [this]() { CmdNewWindow(); });
+    action("file.new", Tr("File"), Tr("New..."), "new.svg", "Ctrl+N", [this]() { CmdNew(); });
+    action("file.new-window", Tr("File"), Tr("New Window"), "new-window.svg", "Ctrl+Alt+N", [this]() { CmdNewWindow(); });
     {
-        MenuCommand newIcon("file.new-icon", "File", "New Icon");
+        MenuCommand newIcon("file.new-icon", Tr("File"), Tr("New Icon"));
         newIcon.iconName = "new-icon.svg";
         newIcon.prototype = [this]() {
-            return MenuItemData::Submenu("New Icon", ResolveCommandIcon("new-icon.svg", 16), [this]() {
+            return MenuItemData::Submenu(Tr("New Icon"), ResolveCommandIcon("new-icon.svg", 16), [this]() {
                 std::vector<MenuItemData> sizes;
                 for (int n : ArtIconSizes())
-                    sizes.push_back(MenuItemData::Action(std::to_string(n) + " x " + std::to_string(n) + " px",
+                    sizes.push_back(MenuItemData::Action(TrF("{0} x {0} px", n),
                                                          [this, n]() { CmdNewIcon(n); }));
                 return sizes;
             });
         };
         commands.Register(newIcon);
     }
-    action("file.open", "File", "Open...", "open.svg", "Ctrl+O", [this]() { CmdOpen(); });
-    action("file.close-tab", "File", "Close Tab", "close-tab.svg", "Ctrl+W", [this]() { CmdCloseTab(); });
-    action("file.save", "File", "Save", "save.svg", "Ctrl+S", [this]() { CmdSave(); });
-    action("file.save-as", "File", "Save As...", "save-as.svg", "Ctrl+Shift+S", [this]() { CmdSaveAs(); });
-    action("file.import", "File", "Import...", "import.svg", "Ctrl+Shift+I", [this]() { CmdImport(); });
-    action("file.export", "File", "Export...", "export.svg", "Ctrl+E", [this]() { CmdExport(); });
-    action("file.document-setup", "File", "Document Setup...", "document-setup.svg", "", [this]() { CmdDocumentSetup(); });
-    action("file.quit", "File", "Quit", "quit.svg", "Ctrl+Q", [this]() { CmdQuit(); });
+    action("file.open", Tr("File"), Tr("Open..."), "open.svg", "Ctrl+O", [this]() { CmdOpen(); });
+    action("file.close-tab", Tr("File"), Tr("Close Tab"), "close-tab.svg", "Ctrl+W", [this]() { CmdCloseTab(); });
+    action("file.save", Tr("File"), Tr("Save"), "save.svg", "Ctrl+S", [this]() { CmdSave(); });
+    action("file.save-as", Tr("File"), Tr("Save As..."), "save-as.svg", "Ctrl+Shift+S", [this]() { CmdSaveAs(); });
+    action("file.import", Tr("File"), Tr("Import..."), "import.svg", "Ctrl+Shift+I", [this]() { CmdImport(); });
+    action("file.export", Tr("File"), Tr("Export..."), "export.svg", "Ctrl+E", [this]() { CmdExport(); });
+    action("file.document-setup", Tr("File"), Tr("Document Setup..."), "document-setup.svg", "", [this]() { CmdDocumentSetup(); });
+    action("file.quit", Tr("File"), Tr("Quit"), "quit.svg", "Ctrl+Q", [this]() { CmdQuit(); });
 
     // ----- Edit -----
     {
-        MenuCommand undo("edit.undo", "Edit", "Undo");
+        MenuCommand undo("edit.undo", Tr("Edit"), Tr("Undo"));
         undo.iconName = "undo.svg";
         undo.shortcut = "Ctrl+Z";
         undo.onClick = [this]() { CmdUndo(); };
         undo.isEnabled = [this]() { return history->CanUndo(); };
-        undo.dynamicLabel = [this]() { return history->CanUndo() ? "Undo " + history->UndoLabel() : std::string("Undo"); };
+        undo.dynamicLabel = [this]() { return history->CanUndo() ? TrF("Undo {0}", history->UndoLabel()) : Tr("Undo"); };
         commands.Register(undo);
-        MenuCommand redo("edit.redo", "Edit", "Redo");
+        MenuCommand redo("edit.redo", Tr("Edit"), Tr("Redo"));
         redo.iconName = "redo.svg";
         redo.shortcut = "Ctrl+Y";
         redo.onClick = [this]() { CmdRedo(); };
         redo.isEnabled = [this]() { return history->CanRedo(); };
-        redo.dynamicLabel = [this]() { return history->CanRedo() ? "Redo " + history->RedoLabel() : std::string("Redo"); };
+        redo.dynamicLabel = [this]() { return history->CanRedo() ? TrF("Redo {0}", history->RedoLabel()) : Tr("Redo"); };
         commands.Register(redo);
     }
-    action("edit.cut", "Edit", "Cut", "cut.svg", "Ctrl+X", [this]() { CmdCut(); }, hasSelection);
-    action("edit.copy", "Edit", "Copy", "copy.svg", "Ctrl+C", [this]() { CmdCopy(); }, hasSelection);
-    action("edit.paste", "Edit", "Paste", "paste.svg", "Ctrl+V", [this]() { CmdPaste(); });
-    action("edit.duplicate", "Edit", "Duplicate", "duplicate.svg", "Ctrl+D", [this]() { CmdDuplicate(); }, hasSelection);
-    action("edit.delete", "Edit", "Delete", "delete.svg", "Del", [this]() { CmdDelete(); }, hasSelection);
-    action("edit.select-all", "Edit", "Select All", "select-all.svg", "Ctrl+A", [this]() { CmdSelectAll(); });
-    action("edit.select-none", "Edit", "Select None", "select-none.svg", "Ctrl+Shift+A", [this]() { CmdSelectNone(); }, hasSelection);
+    action("edit.cut", Tr("Edit"), Tr("Cut"), "cut.svg", "Ctrl+X", [this]() { CmdCut(); }, hasSelection);
+    action("edit.copy", Tr("Edit"), Tr("Copy"), "copy.svg", "Ctrl+C", [this]() { CmdCopy(); }, hasSelection);
+    action("edit.paste", Tr("Edit"), Tr("Paste"), "paste.svg", "Ctrl+V", [this]() { CmdPaste(); });
+    action("edit.duplicate", Tr("Edit"), Tr("Duplicate"), "duplicate.svg", "Ctrl+D", [this]() { CmdDuplicate(); }, hasSelection);
+    action("edit.delete", Tr("Edit"), Tr("Delete"), "delete.svg", "Del", [this]() { CmdDelete(); }, hasSelection);
+    action("edit.select-all", Tr("Edit"), Tr("Select All"), "select-all.svg", "Ctrl+A", [this]() { CmdSelectAll(); });
+    action("edit.select-none", Tr("Edit"), Tr("Select None"), "select-none.svg", "Ctrl+Shift+A", [this]() { CmdSelectNone(); }, hasSelection);
 
     // ----- Arrange -----
-    action("arrange.to-front", "Arrange", "Bring to Front", "to-front.svg", "Ctrl+F", [this]() { CmdReorder(ZOrderMove::ToFront); }, hasSelection);
-    action("arrange.forward", "Arrange", "Bring Forward", "forward.svg", "Ctrl+Shift+F", [this]() { CmdReorder(ZOrderMove::Forward); }, hasSelection);
-    action("arrange.backward", "Arrange", "Send Backward", "backward.svg", "Ctrl+Shift+B", [this]() { CmdReorder(ZOrderMove::Backward); }, hasSelection);
-    action("arrange.to-back", "Arrange", "Send to Back", "to-back.svg", "Ctrl+B", [this]() { CmdReorder(ZOrderMove::ToBack); }, hasSelection);
-    action("arrange.group", "Arrange", "Group", "group.svg", "Ctrl+G", [this]() { CmdGroup(); }, hasSelection);
-    action("arrange.ungroup", "Arrange", "Ungroup", "ungroup.svg", "Ctrl+U", [this]() { CmdUngroup(); }, hasSelection);
-    action("arrange.mirror-h", "Arrange", "Mirror Horizontally", "mirror-h.svg", "", [this]() { CmdMirror(true); }, hasSelection);
-    action("arrange.mirror-v", "Arrange", "Mirror Vertically", "mirror-v.svg", "", [this]() { CmdMirror(false); }, hasSelection);
-    commands.Register(Heading("heading.align-selection", "Align to selection"));
-    action("align.left", "Align", "Left Edges", "align-left.svg", "", [this]() { CmdAlign(AlignMode::Left, false); }, hasSelection);
-    action("align.hcentre", "Align", "Horizontal Centres", "align-hcentre.svg", "", [this]() { CmdAlign(AlignMode::HorizontalCenter, false); }, hasSelection);
-    action("align.right", "Align", "Right Edges", "align-right.svg", "", [this]() { CmdAlign(AlignMode::Right, false); }, hasSelection);
-    action("align.top", "Align", "Top Edges", "align-top.svg", "", [this]() { CmdAlign(AlignMode::Top, false); }, hasSelection);
-    action("align.vcentre", "Align", "Vertical Centres", "align-vcentre.svg", "", [this]() { CmdAlign(AlignMode::VerticalCenter, false); }, hasSelection);
-    action("align.bottom", "Align", "Bottom Edges", "align-bottom.svg", "", [this]() { CmdAlign(AlignMode::Bottom, false); }, hasSelection);
-    commands.Register(Heading("heading.align-page", "Align to page"));
-    action("align.page", "Align", "Centre on Page", "align-page.svg", "", [this]() {
+    action("arrange.to-front", Tr("Arrange"), Tr("Bring to Front"), "to-front.svg", "Ctrl+F", [this]() { CmdReorder(ZOrderMove::ToFront); }, hasSelection);
+    action("arrange.forward", Tr("Arrange"), Tr("Bring Forward"), "forward.svg", "Ctrl+Shift+F", [this]() { CmdReorder(ZOrderMove::Forward); }, hasSelection);
+    action("arrange.backward", Tr("Arrange"), Tr("Send Backward"), "backward.svg", "Ctrl+Shift+B", [this]() { CmdReorder(ZOrderMove::Backward); }, hasSelection);
+    action("arrange.to-back", Tr("Arrange"), Tr("Send to Back"), "to-back.svg", "Ctrl+B", [this]() { CmdReorder(ZOrderMove::ToBack); }, hasSelection);
+    action("arrange.group", Tr("Arrange"), Tr("Group"), "group.svg", "Ctrl+G", [this]() { CmdGroup(); }, hasSelection);
+    action("arrange.ungroup", Tr("Arrange"), Tr("Ungroup"), "ungroup.svg", "Ctrl+U", [this]() { CmdUngroup(); }, hasSelection);
+    action("arrange.mirror-h", Tr("Arrange"), Tr("Mirror Horizontally"), "mirror-h.svg", "", [this]() { CmdMirror(true); }, hasSelection);
+    action("arrange.mirror-v", Tr("Arrange"), Tr("Mirror Vertically"), "mirror-v.svg", "", [this]() { CmdMirror(false); }, hasSelection);
+    commands.Register(Heading("heading.align-selection", Tr("Align to selection")));
+    action("align.left", Tr("Align"), Tr("Left Edges"), "align-left.svg", "", [this]() { CmdAlign(AlignMode::Left, false); }, hasSelection);
+    action("align.hcentre", Tr("Align"), Tr("Horizontal Centres"), "align-hcentre.svg", "", [this]() { CmdAlign(AlignMode::HorizontalCenter, false); }, hasSelection);
+    action("align.right", Tr("Align"), Tr("Right Edges"), "align-right.svg", "", [this]() { CmdAlign(AlignMode::Right, false); }, hasSelection);
+    action("align.top", Tr("Align"), Tr("Top Edges"), "align-top.svg", "", [this]() { CmdAlign(AlignMode::Top, false); }, hasSelection);
+    action("align.vcentre", Tr("Align"), Tr("Vertical Centres"), "align-vcentre.svg", "", [this]() { CmdAlign(AlignMode::VerticalCenter, false); }, hasSelection);
+    action("align.bottom", Tr("Align"), Tr("Bottom Edges"), "align-bottom.svg", "", [this]() { CmdAlign(AlignMode::Bottom, false); }, hasSelection);
+    commands.Register(Heading("heading.align-page", Tr("Align to page")));
+    action("align.page", Tr("Align"), Tr("Centre on Page"), "align-page.svg", "", [this]() {
         CmdAlign(AlignMode::HorizontalCenter, true);
         CmdAlign(AlignMode::VerticalCenter, true);
     }, hasSelection);
-    commands.Register(Heading("heading.distribute", "Distribute"));
-    action("distribute.hcentres", "Distribute", "Horizontal Centres Evenly", "distribute-h.svg", "", [this]() { CmdDistribute(DistributeMode::HorizontalCenters); }, hasSelection);
-    action("distribute.vcentres", "Distribute", "Vertical Centres Evenly", "distribute-v.svg", "", [this]() { CmdDistribute(DistributeMode::VerticalCenters); }, hasSelection);
-    action("distribute.hgaps", "Distribute", "Equal Horizontal Gaps", "space-h.svg", "", [this]() { CmdDistribute(DistributeMode::HorizontalGaps); }, hasSelection);
-    action("distribute.vgaps", "Distribute", "Equal Vertical Gaps", "space-v.svg", "", [this]() { CmdDistribute(DistributeMode::VerticalGaps); }, hasSelection);
-    commands.Register(Heading("heading.combine", "Combine shapes"));
-    action("combine.add", "Combine", "Add Shapes", "combine-add.svg", "", [this]() { CmdCombine(CombineOp::Add); }, hasSelection);
-    action("combine.subtract", "Combine", "Subtract Shapes", "combine-subtract.svg", "", [this]() { CmdCombine(CombineOp::Subtract); }, hasSelection);
-    action("combine.intersect", "Combine", "Intersect Shapes", "combine-intersect.svg", "", [this]() { CmdCombine(CombineOp::Intersect); }, hasSelection);
-    action("combine.slice", "Combine", "Slice Shapes", "combine-slice.svg", "", [this]() { CmdCombine(CombineOp::Slice); }, hasSelection);
-    action("arrange.clipview", "Arrange", "Apply ClipView", "clipview.svg", "Ctrl+K", [this]() { CmdApplyClipView(); }, hasSelection);
-    action("arrange.release", "Arrange", "Remove ClipView, Blend or Mould", "release.svg", "", [this]() { CmdRemoveContainer(); }, hasSelection);
-    action("arrange.convert", "Arrange", "Convert to Editable Shapes", "shape-editor.svg", "Ctrl+Shift+C", [this]() { CmdConvertToPath(); }, hasSelection);
-    action("arrange.snap-pixels", "Arrange", "Snap to Pixels", "snap-pixels.svg", "Ctrl+Shift+P", [this]() { CmdSnapToPixels(); }, hasSelection);
+    commands.Register(Heading("heading.distribute", Tr("Distribute")));
+    action("distribute.hcentres", Tr("Distribute"), Tr("Horizontal Centres Evenly"), "distribute-h.svg", "", [this]() { CmdDistribute(DistributeMode::HorizontalCenters); }, hasSelection);
+    action("distribute.vcentres", Tr("Distribute"), Tr("Vertical Centres Evenly"), "distribute-v.svg", "", [this]() { CmdDistribute(DistributeMode::VerticalCenters); }, hasSelection);
+    action("distribute.hgaps", Tr("Distribute"), Tr("Equal Horizontal Gaps"), "space-h.svg", "", [this]() { CmdDistribute(DistributeMode::HorizontalGaps); }, hasSelection);
+    action("distribute.vgaps", Tr("Distribute"), Tr("Equal Vertical Gaps"), "space-v.svg", "", [this]() { CmdDistribute(DistributeMode::VerticalGaps); }, hasSelection);
+    commands.Register(Heading("heading.combine", Tr("Combine shapes")));
+    action("combine.add", Tr("Combine"), Tr("Add Shapes"), "combine-add.svg", "", [this]() { CmdCombine(CombineOp::Add); }, hasSelection);
+    action("combine.subtract", Tr("Combine"), Tr("Subtract Shapes"), "combine-subtract.svg", "", [this]() { CmdCombine(CombineOp::Subtract); }, hasSelection);
+    action("combine.intersect", Tr("Combine"), Tr("Intersect Shapes"), "combine-intersect.svg", "", [this]() { CmdCombine(CombineOp::Intersect); }, hasSelection);
+    action("combine.slice", Tr("Combine"), Tr("Slice Shapes"), "combine-slice.svg", "", [this]() { CmdCombine(CombineOp::Slice); }, hasSelection);
+    action("arrange.clipview", Tr("Arrange"), Tr("Apply ClipView"), "clipview.svg", "Ctrl+K", [this]() { CmdApplyClipView(); }, hasSelection);
+    action("arrange.release", Tr("Arrange"), Tr("Remove ClipView, Blend or Mould"), "release.svg", "", [this]() { CmdRemoveContainer(); }, hasSelection);
+    action("arrange.convert", Tr("Arrange"), Tr("Convert to Editable Shapes"), "shape-editor.svg", "Ctrl+Shift+C", [this]() { CmdConvertToPath(); }, hasSelection);
+    action("arrange.snap-pixels", Tr("Arrange"), Tr("Snap to Pixels"), "snap-pixels.svg", "Ctrl+Shift+P", [this]() { CmdSnapToPixels(); }, hasSelection);
     // ----- Bitmaps -----
     const auto hasPicture = [this]() { return SelectedPicture() != nullptr; };
     const auto canTrace = [this]() { return CanTraceBitmap(); };
-    action("bitmap.trace", "Bitmap", "Trace Bitmap", "trace-bitmap.svg", "", [this]() { CmdTraceBitmap(false); }, canTrace);
-    action("bitmap.trace-mono", "Bitmap", "Trace Bitmap in Black and White", "trace-bitmap.svg", "", [this]() { CmdTraceBitmap(true); }, canTrace);
-    action("bitmap.convert", "Bitmap", "Convert to Bitmap", "to-bitmap.svg", "", [this]() { CmdConvertToBitmap(96.0); }, hasSelection);
-    action("bitmap.convert-300", "Bitmap", "Convert to Bitmap at 300 dpi", "to-bitmap.svg", "", [this]() { CmdConvertToBitmap(300.0); }, hasSelection);
-    action("bitmap.fill", "Bitmap", "Fill with Picture...", "fill-picture.svg", "", [this]() { CmdFillWithPicture(); }, hasSelection);
-    action("bitmap.replace", "Bitmap", "Replace Picture...", "replace-picture.svg", "", [this]() { CmdReplacePicture(); }, hasPicture);
-    action("bitmap.save", "Bitmap", "Save Picture As...", "save-picture.svg", "", [this]() { CmdSavePicture(); }, hasPicture);
+    action("bitmap.trace", Tr("Bitmap"), Tr("Trace Bitmap"), "trace-bitmap.svg", "", [this]() { CmdTraceBitmap(false); }, canTrace);
+    action("bitmap.trace-mono", Tr("Bitmap"), Tr("Trace Bitmap in Black and White"), "trace-bitmap.svg", "", [this]() { CmdTraceBitmap(true); }, canTrace);
+    action("bitmap.convert", Tr("Bitmap"), Tr("Convert to Bitmap"), "to-bitmap.svg", "", [this]() { CmdConvertToBitmap(96.0); }, hasSelection);
+    action("bitmap.convert-300", Tr("Bitmap"), Tr("Convert to Bitmap at 300 dpi"), "to-bitmap.svg", "", [this]() { CmdConvertToBitmap(300.0); }, hasSelection);
+    action("bitmap.fill", Tr("Bitmap"), Tr("Fill with Picture..."), "fill-picture.svg", "", [this]() { CmdFillWithPicture(); }, hasSelection);
+    action("bitmap.replace", Tr("Bitmap"), Tr("Replace Picture..."), "replace-picture.svg", "", [this]() { CmdReplacePicture(); }, hasPicture);
+    action("bitmap.save", Tr("Bitmap"), Tr("Save Picture As..."), "save-picture.svg", "", [this]() { CmdSavePicture(); }, hasPicture);
 
     // ----- Object -----
-    action("object.no-fill", "Object", "No Fill", "no-fill.svg", "", [this]() { CmdRemoveFill(); }, hasSelection);
-    action("object.no-line", "Object", "No Line", "no-line.svg", "", [this]() { CmdRemoveLine(); }, hasSelection);
-    commands.Register(Heading("heading.line-points", "Line width in points"));
-    action("line.pt-hairline", "Line width", "Hairline (0.25 pt)", "line-hairline.svg", "", [this]() { CmdLineWidth(0.25f); }, hasSelection);
-    action("line.pt-05", "Line width", "0.5 pt", "line-05.svg", "", [this]() { CmdLineWidth(0.5f); }, hasSelection);
-    action("line.pt-1", "Line width", "1 pt", "line-1.svg", "", [this]() { CmdLineWidth(1.0f); }, hasSelection);
-    action("line.pt-2", "Line width", "2 pt", "line-2.svg", "", [this]() { CmdLineWidth(2.0f); }, hasSelection);
-    action("line.pt-4", "Line width", "4 pt", "line-4.svg", "", [this]() { CmdLineWidth(4.0f); }, hasSelection);
-    action("line.pt-8", "Line width", "8 pt", "line-8.svg", "", [this]() { CmdLineWidth(8.0f); }, hasSelection);
-    commands.Register(Heading("heading.line-pixels", "Line width in pixels"));
-    action("line.px-1", "Line width", "1 px", "line-1.svg", "", [this]() { CmdLineWidthPixels(1); }, hasSelection);
-    action("line.px-2", "Line width", "2 px", "line-2.svg", "", [this]() { CmdLineWidthPixels(2); }, hasSelection);
-    action("line.px-3", "Line width", "3 px", "line-3.svg", "", [this]() { CmdLineWidthPixels(3); }, hasSelection);
-    action("line.px-4", "Line width", "4 px", "line-4.svg", "", [this]() { CmdLineWidthPixels(4); }, hasSelection);
+    action("object.no-fill", Tr("Object"), Tr("No Fill"), "no-fill.svg", "", [this]() { CmdRemoveFill(); }, hasSelection);
+    action("object.no-line", Tr("Object"), Tr("No Line"), "no-line.svg", "", [this]() { CmdRemoveLine(); }, hasSelection);
+    commands.Register(Heading("heading.line-points", Tr("Line width in points")));
+    action("line.pt-hairline", Tr("Line width"), Tr("Hairline (0.25 pt)"), "line-hairline.svg", "", [this]() { CmdLineWidth(0.25f); }, hasSelection);
+    action("line.pt-05", Tr("Line width"), Tr("0.5 pt"), "line-05.svg", "", [this]() { CmdLineWidth(0.5f); }, hasSelection);
+    action("line.pt-1", Tr("Line width"), Tr("1 pt"), "line-1.svg", "", [this]() { CmdLineWidth(1.0f); }, hasSelection);
+    action("line.pt-2", Tr("Line width"), Tr("2 pt"), "line-2.svg", "", [this]() { CmdLineWidth(2.0f); }, hasSelection);
+    action("line.pt-4", Tr("Line width"), Tr("4 pt"), "line-4.svg", "", [this]() { CmdLineWidth(4.0f); }, hasSelection);
+    action("line.pt-8", Tr("Line width"), Tr("8 pt"), "line-8.svg", "", [this]() { CmdLineWidth(8.0f); }, hasSelection);
+    commands.Register(Heading("heading.line-pixels", Tr("Line width in pixels")));
+    action("line.px-1", Tr("Line width"), Tr("1 px"), "line-1.svg", "", [this]() { CmdLineWidthPixels(1); }, hasSelection);
+    action("line.px-2", Tr("Line width"), Tr("2 px"), "line-2.svg", "", [this]() { CmdLineWidthPixels(2); }, hasSelection);
+    action("line.px-3", Tr("Line width"), Tr("3 px"), "line-3.svg", "", [this]() { CmdLineWidthPixels(3); }, hasSelection);
+    action("line.px-4", Tr("Line width"), Tr("4 px"), "line-4.svg", "", [this]() { CmdLineWidthPixels(4); }, hasSelection);
 
     // ----- Layer -----
-    action("layer.new", "Layer", "New Layer", "layer-add.svg", "Ctrl+Shift+N", [this]() { CmdLayerAdd(); });
-    action("layer.delete", "Layer", "Delete Layer", "layer-delete.svg", "", [this]() { CmdLayerDelete(); });
-    action("layer.up", "Layer", "Move Layer Up", "layer-up.svg", "", [this]() { CmdLayerMove(1); });
-    action("layer.down", "Layer", "Move Layer Down", "layer-down.svg", "", [this]() { CmdLayerMove(-1); });
-    action("layer.show", "Layer", "Show Layer", "layer-show.svg", "", [this]() { CmdLayerToggle(true); });
-    action("layer.hide", "Layer", "Hide Layer", "layer-hide.svg", "", [this]() { CmdLayerToggle(false); });
+    action("layer.new", Tr("Layer"), Tr("New Layer"), "layer-add.svg", "Ctrl+Shift+N", [this]() { CmdLayerAdd(); });
+    action("layer.delete", Tr("Layer"), Tr("Delete Layer"), "layer-delete.svg", "", [this]() { CmdLayerDelete(); });
+    action("layer.up", Tr("Layer"), Tr("Move Layer Up"), "layer-up.svg", "", [this]() { CmdLayerMove(1); });
+    action("layer.down", Tr("Layer"), Tr("Move Layer Down"), "layer-down.svg", "", [this]() { CmdLayerMove(-1); });
+    action("layer.show", Tr("Layer"), Tr("Show Layer"), "layer-show.svg", "", [this]() { CmdLayerToggle(true); });
+    action("layer.hide", Tr("Layer"), Tr("Hide Layer"), "layer-hide.svg", "", [this]() { CmdLayerToggle(false); });
 
     // ----- View -----
-    action("view.zoom-in", "View", "Zoom In", "zoom-in.svg", "+", [this]() { if (canvas) canvas->ZoomIn(); });
-    action("view.zoom-out", "View", "Zoom Out", "zoom-out.svg", "-", [this]() { if (canvas) canvas->ZoomOut(); });
-    action("view.fit-page", "View", "Fit Page", "zoom-page.svg", "Ctrl+0", [this]() { if (canvas) canvas->ZoomToPage(); });
-    action("view.fit-width", "View", "Fit Page Width", "zoom-width.svg", "Ctrl+2", [this]() { if (canvas) canvas->ZoomToPageWidth(); });
-    action("view.fit-drawing", "View", "Fit Drawing", "fit-drawing.svg", "", [this]() { if (canvas) canvas->ZoomToDrawing(); });
-    action("view.fit-selection", "View", "Fit Selection", "fit-selection.svg", "", [this]() { if (canvas) canvas->ZoomToSelection(); }, hasSelection);
-    action("view.actual", "View", "Actual Size", "zoom-100.svg", "Ctrl+1", [this]() { if (canvas) canvas->ZoomToActual(); });
-    check("view.rulers", "View", "Rulers", "rulers.svg",
+    action("view.zoom-in", Tr("View"), Tr("Zoom In"), "zoom-in.svg", "+", [this]() { if (canvas) canvas->ZoomIn(); });
+    action("view.zoom-out", Tr("View"), Tr("Zoom Out"), "zoom-out.svg", "-", [this]() { if (canvas) canvas->ZoomOut(); });
+    action("view.fit-page", Tr("View"), Tr("Fit Page"), "zoom-page.svg", "Ctrl+0", [this]() { if (canvas) canvas->ZoomToPage(); });
+    action("view.fit-width", Tr("View"), Tr("Fit Page Width"), "zoom-width.svg", "Ctrl+2", [this]() { if (canvas) canvas->ZoomToPageWidth(); });
+    action("view.fit-drawing", Tr("View"), Tr("Fit Drawing"), "fit-drawing.svg", "", [this]() { if (canvas) canvas->ZoomToDrawing(); });
+    action("view.fit-selection", Tr("View"), Tr("Fit Selection"), "fit-selection.svg", "", [this]() { if (canvas) canvas->ZoomToSelection(); }, hasSelection);
+    action("view.actual", Tr("View"), Tr("Actual Size"), "zoom-100.svg", "Ctrl+1", [this]() { if (canvas) canvas->ZoomToActual(); });
+    check("view.rulers", Tr("View"), Tr("Rulers"), "rulers.svg",
           [this]() { return !canvas || canvas->GetShowRulers(); },
           [this](bool on) { if (canvas) canvas->SetShowRulers(on); RefreshCommandStates(); });
-    check("view.grid", "View", "Grid", "grid.svg",
+    check("view.grid", Tr("View"), Tr("Grid"), "grid.svg",
           [this]() { return canvas && canvas->GetGrid().visible; },
           [this](bool on) { if (!canvas) return; VectorGridSpec g = canvas->GetGrid(); g.visible = on; canvas->SetGrid(g); RefreshCommandStates(); });
-    check("view.guides", "View", "Guides", "guides.svg",
+    check("view.guides", Tr("View"), Tr("Guides"), "guides.svg",
           [this]() { return !canvas || canvas->GetShowGuides(); },
           [this](bool on) { if (canvas) canvas->SetShowGuides(on); RefreshCommandStates(); });
-    check("snap.grid", "Snap", "Snap to Grid", "snap-grid.svg",
+    check("snap.grid", Tr("Snap"), Tr("Snap to Grid"), "snap-grid.svg",
           [this]() { return canvas && canvas->GetSnapOptions().toGrid; },
           [this](bool on) { if (!canvas) return; VectorSnapOptions s = canvas->GetSnapOptions(); s.toGrid = on; canvas->SetSnapOptions(s); RefreshCommandStates(); });
-    check("snap.guides", "Snap", "Snap to Guides", "snap-guides.svg",
+    check("snap.guides", Tr("Snap"), Tr("Snap to Guides"), "snap-guides.svg",
           [this]() { return !canvas || canvas->GetSnapOptions().toGuides; },
           [this](bool on) { if (!canvas) return; VectorSnapOptions s = canvas->GetSnapOptions(); s.toGuides = on; canvas->SetSnapOptions(s); RefreshCommandStates(); });
-    check("snap.objects", "Snap", "Snap to Objects", "snap-objects.svg",
+    check("snap.objects", Tr("Snap"), Tr("Snap to Objects"), "snap-objects.svg",
           [this]() { return !canvas || canvas->GetSnapOptions().toObjects; },
           [this](bool on) { if (!canvas) return; VectorSnapOptions s = canvas->GetSnapOptions(); s.toObjects = on; canvas->SetSnapOptions(s); RefreshCommandStates(); });
-    check("snap.page", "Snap", "Snap to Page", "snap-page.svg",
+    check("snap.page", Tr("Snap"), Tr("Snap to Page"), "snap-page.svg",
           [this]() { return !canvas || canvas->GetSnapOptions().toPage; },
           [this](bool on) { if (!canvas) return; VectorSnapOptions s = canvas->GetSnapOptions(); s.toPage = on; canvas->SetSnapOptions(s); RefreshCommandStates(); });
-    action("view.clear-guides", "View", "Clear Guides", "clear-guides.svg", "", [this]() { if (canvas) canvas->ClearGuides(); });
+    action("view.clear-guides", Tr("View"), Tr("Clear Guides"), "clear-guides.svg", "", [this]() { if (canvas) canvas->ClearGuides(); });
     {
-        MenuCommand sizes("view.icon-size", "View", "Icon Size");
+        MenuCommand sizes("view.icon-size", Tr("View"), Tr("Icon Size"));
         sizes.iconName = "new-icon.svg";
         sizes.prototype = [this]() {
-            return MenuItemData::Submenu("Icon Size", ResolveCommandIcon("new-icon.svg", 16), [this]() {
+            return MenuItemData::Submenu(Tr("Icon Size"), ResolveCommandIcon("new-icon.svg", 16), [this]() {
                 std::vector<MenuItemData> items;
-                items.push_back(MenuItemData::Action(iconSize > 0 ? "Off" : "Off (now)", [this]() { SetIconSize(0); }));
+                items.push_back(MenuItemData::Action(iconSize > 0 ? Tr("Off") : Tr("Off (now)"), [this]() { SetIconSize(0); }));
                 for (int n : ArtIconSizes()) {
-                    std::string label = std::to_string(n) + " x " + std::to_string(n) + " px";
-                    if (n == iconSize) label += " (now)";
+                    std::string label = n == iconSize ? TrF("{0} x {0} px (now)", n) : TrF("{0} x {0} px", n);
                     items.push_back(MenuItemData::Action(label, [this, n]() { SetIconSize(n); }));
                 }
                 return items;
@@ -334,12 +341,12 @@ void ArtCreatorWindow::RegisterCommands() {
     {
         // Display quality: outlines only, fills and lines, or antialiased -
         // a slider between its caption and its value, as one toolbar item.
-        MenuCommand quality("view.quality", "View", "Display Quality");
+        MenuCommand quality("view.quality", Tr("View"), Tr("Display Quality"));
         quality.makeToolbarWidget = [this](const std::string& id) -> std::shared_ptr<UltraCanvasUIElement> {
             auto box = std::make_shared<UltraCanvasContainer>(id, 0, 0, 0, 0);
             box->layout.SetFlexRow().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Center);
             box->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-            auto caption = std::make_shared<UltraCanvasLabel>(id + ".caption", 0, 0, 0, 24, "Quality");
+            auto caption = std::make_shared<UltraCanvasLabel>(id + ".caption", 0, 0, 0, 24, Tr("Quality"));
             caption->SetFontSize(11);
             caption->SetElementSize(Size2Df(48, 24));
             box->AddChild(caption);
@@ -348,7 +355,7 @@ void ArtCreatorWindow::RegisterCommands() {
             const VectorDisplayQuality now = canvas ? canvas->GetDisplayQuality() : VectorDisplayQuality::Normal;
             qualitySlider->SetValue(static_cast<float>(now));
             qualitySlider->SetValueDisplay(SliderValueDisplay::NoDisplay);
-            qualitySlider->SetTooltip("Display quality: outlines / fills and lines / antialiased");
+            qualitySlider->SetTooltip(Tr("Display quality: outlines / fills and lines / antialiased"));
             qualitySlider->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
             qualitySlider->onValueChanging = [this](float v) { SetDisplayQuality(static_cast<int>(std::lround(v))); };
             qualitySlider->onValueChanged = [this](float v) { SetDisplayQuality(static_cast<int>(std::lround(v))); };
@@ -364,10 +371,10 @@ void ArtCreatorWindow::RegisterCommands() {
     {
         // View > Toolbars: the toolbar's groups to show or hide, as its
         // right-click menu offers them.
-        MenuCommand bars("view.toolbars", "View", "Toolbars");
+        MenuCommand bars("view.toolbars", Tr("View"), Tr("Toolbars"));
         bars.iconName = "toolbar.svg";
         bars.prototype = [this]() {
-            return MenuItemData::Submenu("Toolbars", ResolveCommandIcon("toolbar.svg", 16), [this]() {
+            return MenuItemData::Submenu(Tr("Toolbars"), ResolveCommandIcon("toolbar.svg", 16), [this]() {
                 if (!toolbar || !toolbarLayout) return std::vector<MenuItemData>();
                 return ToolbarContextMenuItems(*toolbar, toolbarLayout, commands, "",
                                                [this]() { ApplyToolbarLayout(); SaveLayouts(); },
@@ -376,15 +383,15 @@ void ArtCreatorWindow::RegisterCommands() {
         };
         commands.Register(bars);
     }
-    action("view.customise", "View", "Customise Menus and Toolbars...", "settings.svg", "", [this]() { OpenCustomise(); });
+    action("view.customise", Tr("View"), Tr("Customise Menus and Toolbars..."), "settings.svg", "", [this]() { OpenCustomise(); });
 
     // ----- Help -----
-    action("help.about", "Help", "About ArtCreator", "about.svg", "", [this]() { CmdAbout(); });
+    action("help.about", Tr("Help"), Tr("About ArtCreator"), "about.svg", "", [this]() { CmdAbout(); });
 
     // ----- Tools: one of them is the active tool -----
     for (const auto& t : tools) {
         const ArtToolId id = t->id;
-        MenuCommand c(ToolCommandId(id), "Tools", t->name);
+        MenuCommand c(ToolCommandId(id), Tr("Tools"), t->name);
         c.type = MenuItemType::Radio;
         c.radioGroup = 1;
         c.iconName = t->iconFile;
@@ -455,30 +462,30 @@ ToolbarLayout ArtCreatorWindow::DefaultToolbarLayout() {
     ToolbarLayout bar;
     bar.name = "ac-toolbar";
     bar.groups = {
-        Group("file", "File", { "file.new", "file.open", "file.save", "file.save-as", "file.export" },
+        Group("file", Tr("File"), { "file.new", "file.open", "file.save", "file.save-as", "file.export" },
               { "file.save-as", "file.export" }),
-        Group("history", "History", { "edit.undo", "edit.redo" }),
-        Group("zoom", "Zoom", { "view.zoom-out", "view.zoom-in", "view.fit-page", "view.fit-width", "view.actual",
+        Group("history", Tr("History"), { "edit.undo", "edit.redo" }),
+        Group("zoom", Tr("Zoom"), { "view.zoom-out", "view.zoom-in", "view.fit-page", "view.fit-width", "view.actual",
                                 "view.fit-drawing", "view.fit-selection" },
               { "view.fit-drawing", "view.fit-selection" }),
-        Group("arrange", "Arrange", { "arrange.group", "arrange.ungroup", "arrange.to-front", "arrange.to-back",
+        Group("arrange", Tr("Arrange"), { "arrange.group", "arrange.ungroup", "arrange.to-front", "arrange.to-back",
                                       "arrange.forward", "arrange.backward" },
               { "arrange.forward", "arrange.backward" }),
-        Group("mirror", "Mirror", { "arrange.mirror-h", "arrange.mirror-v" }),
-        Group("quality", "Quality", { "view.quality" }),
+        Group("mirror", Tr("Mirror"), { "arrange.mirror-h", "arrange.mirror-v" }),
+        Group("quality", Tr("Quality"), { "view.quality" }),
         // Offered, off until the user turns them on.
-        Group("edit", "Edit", { "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete" }, {}, false),
-        Group("align", "Align", { "align.left", "align.hcentre", "align.right", "align.top", "align.vcentre",
+        Group("edit", Tr("Edit"), { "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete" }, {}, false),
+        Group("align", Tr("Align"), { "align.left", "align.hcentre", "align.right", "align.top", "align.vcentre",
                                   "align.bottom", "align.page" }, {}, false),
-        Group("distribute", "Distribute", { "distribute.hcentres", "distribute.vcentres", "distribute.hgaps",
+        Group("distribute", Tr("Distribute"), { "distribute.hcentres", "distribute.vcentres", "distribute.hgaps",
                                             "distribute.vgaps" }, {}, false),
-        Group("combine", "Combine", { "combine.add", "combine.subtract", "combine.intersect", "combine.slice",
+        Group("combine", Tr("Combine"), { "combine.add", "combine.subtract", "combine.intersect", "combine.slice",
                                       "arrange.clipview", "arrange.release" }, {}, false),
-        Group("layer", "Layer", { "layer.new", "layer.delete", "layer.up", "layer.down" }, {}, false),
-        Group("line", "Line", { "object.no-fill", "object.no-line", "line.pt-hairline", "line.pt-1", "line.pt-2",
+        Group("layer", Tr("Layer"), { "layer.new", "layer.delete", "layer.up", "layer.down" }, {}, false),
+        Group("line", Tr("Line"), { "object.no-fill", "object.no-line", "line.pt-hairline", "line.pt-1", "line.pt-2",
                                 "line.pt-4" }, {}, false),
-        Group("guides", "Guides", { "view.rulers", "view.grid", "view.guides", "view.clear-guides" }, {}, false),
-        Group("snap", "Snap", { "snap.grid", "snap.guides", "snap.objects", "snap.page", "arrange.snap-pixels" },
+        Group("guides", Tr("Guides"), { "view.rulers", "view.grid", "view.guides", "view.clear-guides" }, {}, false),
+        Group("snap", Tr("Snap"), { "snap.grid", "snap.guides", "snap.objects", "snap.page", "arrange.snap-pixels" },
               {}, false),
     };
     return bar;
@@ -627,8 +634,8 @@ void ArtCreatorWindow::OpenCustomise(const std::string& selectNode) {
     auto editor = std::make_shared<UltraCanvasCommandConfigWidget>("ac-customise");
     editor->SetRegistry(&commands);
     editor->SetLayoutSet(menuLayout);
-    editor->AddToolbar(*toolbarLayout, DefaultToolbarLayout(), "Toolbar");
-    editor->AddToolbar(*paletteLayout, DefaultPaletteLayout(), "Tool palette");
+    editor->AddToolbar(*toolbarLayout, DefaultToolbarLayout(), Tr("Toolbar"));
+    editor->AddToolbar(*paletteLayout, DefaultPaletteLayout(), Tr("Tool palette"));
     // The palette takes tools, and only tools.
     editor->SetCatalogueFilter("ac-palette", [](const MenuCommand& c) { return c.id.rfind("tool.", 0) == 0; });
     auto apply = [this](const CommandLayoutSet& set) {
@@ -647,7 +654,7 @@ void ArtCreatorWindow::OpenCustomise(const std::string& selectNode) {
     };
     // The window goes when the editor's Save or Cancel closes it.
     editor->onCancel = []() {};
-    customiseWindow = ShowCommandConfigDialog(window.get(), editor, "Customise Menus and Toolbars");
+    customiseWindow = ShowCommandConfigDialog(window.get(), editor, Tr("Customise Menus and Toolbars"));
     if (!customiseWindow) return;
     customiseWindow->onWindowClosed = [this]() { customiseWindow.reset(); };
     if (!selectNode.empty()) editor->SelectLayoutNode(selectNode);

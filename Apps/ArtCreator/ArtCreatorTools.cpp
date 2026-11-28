@@ -319,13 +319,13 @@ void WrapInContainer(const std::shared_ptr<VectorGroup>& container, const std::s
 }
 
 const std::vector<std::string>& ColourBlendNames() {
-    static const std::vector<std::string> names = { "Fade", "Rainbow", "Alt rainbow", "Constant" };
+    static const std::vector<std::string> names = { Tr("Fade"), Tr("Rainbow"), Tr("Alt rainbow"), Tr("Constant") };
     return names;
 }
 
 const std::vector<std::string>& BevelKindNames() {
-    static const std::vector<std::string> names = { "Flat", "Round", "Half round", "Frame", "Mesa 1", "Mesa 2", "Smooth 1", "Smooth 2",
-                                                    "Point 1", "Point 2a", "Point 2b", "Ruffle 2a", "Ruffle 2b", "Ruffle 3a", "Ruffle 3b" };
+    static const std::vector<std::string> names = { Tr("Flat"), Tr("Round"), Tr("Half round"), Tr("Frame"), Tr("Mesa 1"), Tr("Mesa 2"), Tr("Smooth 1"), Tr("Smooth 2"),
+                                                    Tr("Point 1"), Tr("Point 2a"), Tr("Point 2b"), Tr("Ruffle 2a"), Tr("Ruffle 2b"), Tr("Ruffle 3a"), Tr("Ruffle 3b") };
     return names;
 }
 
@@ -337,17 +337,17 @@ const std::vector<std::string>& BevelKindNames() {
 namespace ArtLineGallery {
 
 const std::vector<std::string>& ArrowheadNames() {
-    static const std::vector<std::string> names = { "None", "Triangle", "Open arrow", "Circle", "Square", "Diamond", "Bar",
-                                                    "Xara straight", "Xara angled", "Xara rounded", "Xara spot", "Xara diamond",
-                                                    "Xara feather", "Xara feather 2", "Xara hollow diamond" };
+    static const std::vector<std::string> names = { Tr("None"), Tr("Triangle"), Tr("Open arrow"), Tr("Circle"), Tr("Square"), Tr("Diamond"), Tr("Bar"),
+                                                    Tr("Xara straight"), Tr("Xara angled"), Tr("Xara rounded"), Tr("Xara spot"), Tr("Xara diamond"),
+                                                    Tr("Xara feather"), Tr("Xara feather 2"), Tr("Xara hollow diamond") };
     return names;
 }
 const std::vector<std::string>& ProfileNames() {
-    static const std::vector<std::string> names = { "Constant", "Taper to end", "Taper from start", "Taper both ends", "Bulge" };
+    static const std::vector<std::string> names = { Tr("Constant"), Tr("Taper to end"), Tr("Taper from start"), Tr("Taper both ends"), Tr("Bulge") };
     return names;
 }
 const std::vector<std::string>& BrushNames() {
-    static const std::vector<std::string> names = { "None", "Dots", "Dashes", "Hearts" };
+    static const std::vector<std::string> names = { Tr("None"), Tr("Dots"), Tr("Dashes"), Tr("Hearts") };
     return names;
 }
 
@@ -502,8 +502,8 @@ namespace {
 
 class SelectorTool : public ArtTool {
 public:
-    SelectorTool() : ArtTool(ArtToolId::Selector, "Selector", "selector.svg", 'V',
-                             "Click to select, drag to move, drag a handle to scale; click again for rotate / skew") {}
+    SelectorTool() : ArtTool(ArtToolId::Selector, Tr("Selector"), "selector.svg", 'V',
+                             Tr("Click to select, drag to move, drag a handle to scale; click again for rotate / skew")) {}
 
     UCMouseCursor Cursor() const override { return UCMouseCursor::Arrow; }
 
@@ -520,7 +520,7 @@ public:
             startAngle = handleAngle;
             if (canvas->GetHandleMode() == VectorHandleMode::Rotate) BeginSkew(canvas, h);
             ctx.history->BeginEdit(canvas->GetHandleMode() == VectorHandleMode::Rotate
-                                   ? (h == VectorHandle::Center ? "Move Centre" : "Rotate") : "Scale");
+                                   ? (h == VectorHandle::Center ? Tr("Move Centre") : Tr("Rotate")) : Tr("Scale"));
             canvas->SetDraggedHandle(h);
             return;
         }
@@ -531,7 +531,7 @@ public:
             else if (!ctx.selection->Contains(target)) ctx.selection->Set(target);
             else if (h == VectorHandle::Body) toggleModePending = true;
             moving = !ctx.selection->Empty();
-            if (moving) ctx.history->BeginEdit("Move");
+            if (moving) ctx.history->BeginEdit(Tr("Move"));
         } else {
             if (!e.shift) ctx.selection->Clear();
             canvas->SetHandleMode(VectorHandleMode::Scale);
@@ -632,7 +632,7 @@ public:
         if ((dx != 0 || dy != 0) && !ctx.selection->Empty()) {
             // a screen pixel, or in icon mode one of the icon's pixels
             const double s = ctx.iconPixel > 0 ? ctx.iconPixel : ctx.canvas->PixelsToDoc(1.0);
-            ctx.history->Record("Nudge", [&]() { TranslateElements(ctx.selection->Elements(), dx * s, dy * s); }, true);
+            ctx.history->Record(Tr("Nudge"), [&]() { TranslateElements(ctx.selection->Elements(), dx * s, dy * s); }, true);
             return true;
         }
         return false;
@@ -655,52 +655,52 @@ public:
         const auto menuIcon = [&icon](const char* file) { return icon((std::string("16/") + file).c_str()); };
         // Which handles a click on the selection shows; a second click on it
         // switches them too, and the switch follows (SyncModeSwitch).
-        auto handles = AddSection(panel, "ac-sel-handles", "Handles");
+        auto handles = AddSection(panel, "ac-sel-handles", Tr("Handles"));
         // Rotate mode's edge handles skew; the switch only names the corners'.
-        modeSwitch = AddSwitch(*handles, "ac-sel-mode", { "Scale", "Rotate" },
+        modeSwitch = AddSwitch(*handles, "ac-sel-mode", { Tr("Scale"), Tr("Rotate") },
                                ctx.canvas->GetHandleMode() == VectorHandleMode::Rotate ? 1 : 0,
                                [&ctx](int i) { ctx.canvas->SetHandleMode(i == 1 ? VectorHandleMode::Rotate : VectorHandleMode::Scale); },
                                { menuIcon("scale.svg"), menuIcon("rotate.svg") });
         // How Rotate shows its handle: a ring of degrees round the centre,
         // or a stem from it to just beyond the frame. Kept in the settings.
-        AddCaption(*handles, "ac-sel-rothandle-cap", "Rotation handle");
-        AddSwitch(*handles, "ac-sel-rothandle", { "Dial", "Stem" },
+        AddCaption(*handles, "ac-sel-rothandle-cap", Tr("Rotation handle"));
+        AddSwitch(*handles, "ac-sel-rothandle", { Tr("Dial"), Tr("Stem") },
                   ctx.canvas->GetRotationHandleStyle() == VectorRotationHandleStyle::Stem ? 1 : 0,
                   [&ctx](int i) {
                       const auto style = i == 1 ? VectorRotationHandleStyle::Stem : VectorRotationHandleStyle::Dial;
                       if (ctx.setRotationHandleStyle) ctx.setRotationHandleStyle(style);
                       else ctx.canvas->SetRotationHandleStyle(style);
                   });
-        auto arrange = AddSection(panel, "ac-sel-arrange", "Arrange");
+        auto arrange = AddSection(panel, "ac-sel-arrange", Tr("Arrange"));
         arrangeButtons = AddIconBar(*arrange, "ac-sel-z", {
-            { icon("to-front.svg"), "Bring to front", [&ctx]() { Reorder(ctx, ZOrderMove::ToFront, "Bring to Front"); } },
-            { icon("forward.svg"), "Bring forward", [&ctx]() { Reorder(ctx, ZOrderMove::Forward, "Bring Forward"); } },
-            { icon("backward.svg"), "Send backward", [&ctx]() { Reorder(ctx, ZOrderMove::Backward, "Send Backward"); } },
-            { icon("to-back.svg"), "Send to back", [&ctx]() { Reorder(ctx, ZOrderMove::ToBack, "Send to Back"); } },
+            { icon("to-front.svg"), Tr("Bring to front"), [&ctx]() { Reorder(ctx, ZOrderMove::ToFront, Tr("Bring to Front")); } },
+            { icon("forward.svg"), Tr("Bring forward"), [&ctx]() { Reorder(ctx, ZOrderMove::Forward, Tr("Bring Forward")); } },
+            { icon("backward.svg"), Tr("Send backward"), [&ctx]() { Reorder(ctx, ZOrderMove::Backward, Tr("Send Backward")); } },
+            { icon("to-back.svg"), Tr("Send to back"), [&ctx]() { Reorder(ctx, ZOrderMove::ToBack, Tr("Send to Back")); } },
         });
-        auto alignBox = AddSection(panel, "ac-sel-align", "Align");
+        auto alignBox = AddSection(panel, "ac-sel-align", Tr("Align"));
         auto align = AddIconBar(*alignBox, "ac-sel-al", {
-            { icon("align-left.svg"), "Align left edges", [&ctx]() { Align(ctx, AlignMode::Left); } },
-            { icon("align-hcentre.svg"), "Align horizontal centres", [&ctx]() { Align(ctx, AlignMode::HorizontalCenter); } },
-            { icon("align-right.svg"), "Align right edges", [&ctx]() { Align(ctx, AlignMode::Right); } },
+            { icon("align-left.svg"), Tr("Align left edges"), [&ctx]() { Align(ctx, AlignMode::Left); } },
+            { icon("align-hcentre.svg"), Tr("Align horizontal centres"), [&ctx]() { Align(ctx, AlignMode::HorizontalCenter); } },
+            { icon("align-right.svg"), Tr("Align right edges"), [&ctx]() { Align(ctx, AlignMode::Right); } },
             { "", "", nullptr },
-            { icon("align-top.svg"), "Align top edges", [&ctx]() { Align(ctx, AlignMode::Top); } },
-            { icon("align-vcentre.svg"), "Align vertical centres", [&ctx]() { Align(ctx, AlignMode::VerticalCenter); } },
-            { icon("align-bottom.svg"), "Align bottom edges", [&ctx]() { Align(ctx, AlignMode::Bottom); } },
+            { icon("align-top.svg"), Tr("Align top edges"), [&ctx]() { Align(ctx, AlignMode::Top); } },
+            { icon("align-vcentre.svg"), Tr("Align vertical centres"), [&ctx]() { Align(ctx, AlignMode::VerticalCenter); } },
+            { icon("align-bottom.svg"), Tr("Align bottom edges"), [&ctx]() { Align(ctx, AlignMode::Bottom); } },
             { "", "", nullptr },
-            { icon("align-page.svg"), "Centre on page", [&ctx]() { CentreOnPage(ctx); } },
+            { icon("align-page.svg"), Tr("Centre on page"), [&ctx]() { CentreOnPage(ctx); } },
         });
         // The page centres a single object too; the edges need two.
         pageButton = align.back();
         align.pop_back();
         alignButtons = align;
-        auto distribute = AddSection(panel, "ac-sel-distribute", "Distribute");
+        auto distribute = AddSection(panel, "ac-sel-distribute", Tr("Distribute"));
         distributeButtons = AddIconBar(*distribute, "ac-sel-di", {
-            { icon("distribute-h.svg"), "Horizontal centres evenly", [&ctx]() { Distribute(ctx, DistributeMode::HorizontalCenters); } },
-            { icon("distribute-v.svg"), "Vertical centres evenly", [&ctx]() { Distribute(ctx, DistributeMode::VerticalCenters); } },
+            { icon("distribute-h.svg"), Tr("Horizontal centres evenly"), [&ctx]() { Distribute(ctx, DistributeMode::HorizontalCenters); } },
+            { icon("distribute-v.svg"), Tr("Vertical centres evenly"), [&ctx]() { Distribute(ctx, DistributeMode::VerticalCenters); } },
             { "", "", nullptr },
-            { icon("space-h.svg"), "Equal horizontal gaps", [&ctx]() { Distribute(ctx, DistributeMode::HorizontalGaps); } },
-            { icon("space-v.svg"), "Equal vertical gaps", [&ctx]() { Distribute(ctx, DistributeMode::VerticalGaps); } },
+            { icon("space-h.svg"), Tr("Equal horizontal gaps"), [&ctx]() { Distribute(ctx, DistributeMode::HorizontalGaps); } },
+            { icon("space-v.svg"), Tr("Equal vertical gaps"), [&ctx]() { Distribute(ctx, DistributeMode::VerticalGaps); } },
         });
         UpdateButtons(ctx);
     }
@@ -728,7 +728,7 @@ private:
 
     // As the Arrange menu's: inside one history edit, the selection found
     // again in the snapshot afterwards.
-    static void Reorder(ArtToolContext& ctx, ZOrderMove move, const char* label) {
+    static void Reorder(ArtToolContext& ctx, ZOrderMove move, const std::string& label) {
         if (ctx.selection->Empty()) return;
         auto ids = ctx.selection->Ids();
         ctx.history->Record(label, [&]() { ReorderElements(ctx.selection->Elements(), move); });
@@ -738,7 +738,7 @@ private:
     static void Align(ArtToolContext& ctx, AlignMode mode) {
         if (ctx.selection->Count() < 2) return;
         auto ids = ctx.selection->Ids();
-        ctx.history->Record("Align", [&]() { AlignElements(ctx.selection->Elements(), mode); });
+        ctx.history->Record(Tr("Align"), [&]() { AlignElements(ctx.selection->Elements(), mode); });
         ReselectByIds(ctx, ids);
     }
 
@@ -747,7 +747,7 @@ private:
         if (ctx.selection->Empty() || !doc) return;
         auto ids = ctx.selection->Ids();
         const Rect2Dd page(0, 0, doc->Size.width, doc->Size.height);
-        ctx.history->Record("Centre on Page", [&]() {
+        ctx.history->Record(Tr("Centre on Page"), [&]() {
             AlignElements(ctx.selection->Elements(), AlignMode::HorizontalCenter, page);
             AlignElements(ctx.selection->Elements(), AlignMode::VerticalCenter, page);
         });
@@ -757,7 +757,7 @@ private:
     static void Distribute(ArtToolContext& ctx, DistributeMode mode) {
         if (ctx.selection->Count() < 3) return;
         auto ids = ctx.selection->Ids();
-        ctx.history->Record("Distribute", [&]() { DistributeElements(ctx.selection->Elements(), mode); });
+        ctx.history->Record(Tr("Distribute"), [&]() { DistributeElements(ctx.selection->Elements(), mode); });
         ReselectByIds(ctx, ids);
     }
 
@@ -855,9 +855,10 @@ private:
         if (!ctx.setStatus) return;
         double shown = std::remainder(handleAngle, 360.0);
         if (std::fabs(shown) < 0.05) shown = 0;
-        char buf[96];
-        std::snprintf(buf, sizeof(buf), "Rotate: %.1f\xC2\xB0 (%+.1f\xC2\xB0)", shown, handleAngle - startAngle);
-        ctx.setStatus(buf);
+        char angle[32], turn[32];
+        std::snprintf(angle, sizeof(angle), "%.1f", shown);
+        std::snprintf(turn, sizeof(turn), "%+.1f", handleAngle - startAngle);
+        ctx.setStatus(TrF("Rotate: {0}\xC2\xB0 ({1}\xC2\xB0)", angle, turn));
     }
 
     static constexpr double kRadToDeg = 180.0 / M_PI;
@@ -913,8 +914,8 @@ private:
 
 class ShapeEditorTool : public ArtTool {
 public:
-    ShapeEditorTool() : ArtTool(ArtToolId::ShapeEditor, "Shape Editor", "shape-editor.svg", 'F',
-                                "Drag nodes and handles; click a line to select it, double-click it to add a node") {}
+    ShapeEditorTool() : ArtTool(ArtToolId::ShapeEditor, Tr("Shape Editor"), "shape-editor.svg", 'F',
+                                Tr("Drag nodes and handles; click a line to select it, double-click it to add a node")) {}
 
     void Activate(ArtToolContext& ctx) override { Load(ctx); }
     void Deactivate(ArtToolContext&) override { path = nullptr; bezier = UltraCanvasBezierPath(); selectedNodes.clear(); }
@@ -938,8 +939,8 @@ public:
         if (selectedNodes.size() == 1) {
             const auto [si, ni] = selectedNodes.front();
             const BezierNode& n = bezier.subpaths[si].nodes[ni];
-            if (n.handleOutActive && std::hypot(n.handleOut.x - local.x, n.handleOut.y - local.y) <= tol) { dragMode = DragMode::HandleOut; Begin(ctx, "Move Handle"); return; }
-            if (n.handleInActive && std::hypot(n.handleIn.x - local.x, n.handleIn.y - local.y) <= tol) { dragMode = DragMode::HandleIn; Begin(ctx, "Move Handle"); return; }
+            if (n.handleOutActive && std::hypot(n.handleOut.x - local.x, n.handleOut.y - local.y) <= tol) { dragMode = DragMode::HandleOut; Begin(ctx, Tr("Move Handle")); return; }
+            if (n.handleInActive && std::hypot(n.handleIn.x - local.x, n.handleIn.y - local.y) <= tol) { dragMode = DragMode::HandleIn; Begin(ctx, Tr("Move Handle")); return; }
         }
         if (auto node = bezier.HitTestNode(local, tol)) {
             if (e.shift) {
@@ -949,7 +950,7 @@ public:
                 selectedNodes = {*node};
             }
             dragMode = DragMode::Nodes;
-            Begin(ctx, "Move Node");
+            Begin(ctx, Tr("Move Node"));
             ctx.canvas->Refresh();
             return;
         }
@@ -958,7 +959,7 @@ public:
             segmentT = seg->t;
             selectedNodes.clear();
             dragMode = DragMode::Segment;
-            Begin(ctx, "Drag Line");
+            Begin(ctx, Tr("Drag Line"));
             ctx.canvas->Refresh();
             return;
         }
@@ -1009,7 +1010,7 @@ public:
         const Point2Dd local = path->GlobalToLocal(e.doc);
         if (bezier.HitTestNode(local, tol)) return;
         if (auto seg = bezier.HitTestOutline(local, tol)) {
-            Begin(ctx, "Add Node");
+            Begin(ctx, Tr("Add Node"));
             const int idx = bezier.subpaths[seg->subpath].InsertNodeAt(seg->segment, seg->t);
             selectedNodes = {{seg->subpath, idx}};
             Store();
@@ -1061,20 +1062,20 @@ public:
     }
 
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
-        AddCaption(panel, "ac-se-cap", "Selected nodes");
+        AddCaption(panel, "ac-se-cap", Tr("Selected nodes"));
         AddButtonRow(panel, "ac-se-type", {
-            {"Corner", [this, &ctx]() { SetType(ctx, BezierNodeType::Corner); }},
-            {"Smooth", [this, &ctx]() { SetType(ctx, BezierNodeType::Smooth); }},
-            {"Symmetric", [this, &ctx]() { SetType(ctx, BezierNodeType::Symmetric); }},
+            {Tr("Corner"), [this, &ctx]() { SetType(ctx, BezierNodeType::Corner); }},
+            {Tr("Smooth"), [this, &ctx]() { SetType(ctx, BezierNodeType::Smooth); }},
+            {Tr("Symmetric"), [this, &ctx]() { SetType(ctx, BezierNodeType::Symmetric); }},
         });
         AddButtonRow(panel, "ac-se-ops", {
-            {"Delete node", [this, &ctx]() { DeleteSelectedNodes(ctx); }},
-            {"Line / curve", [this, &ctx]() { ToggleSegmentCurve(ctx); }},   // the UI font has no "⇄"
+            {Tr("Delete node"), [this, &ctx]() { DeleteSelectedNodes(ctx); }},
+            {Tr("Line / curve"), [this, &ctx]() { ToggleSegmentCurve(ctx); }},   // the UI font has no "⇄"
         });
-        AddCaption(panel, "ac-se-cap2", "Path");
+        AddCaption(panel, "ac-se-cap2", Tr("Path"));
         AddButtonRow(panel, "ac-se-path", {
-            {"Close / open", [this, &ctx]() { ToggleClosed(ctx); }},
-            {"Reverse", [this, &ctx]() { if (!path) return; Begin(ctx, "Reverse"); for (auto& s : bezier.subpaths) s.Reverse(); Store(); End(ctx); }},
+            {Tr("Close / open"), [this, &ctx]() { ToggleClosed(ctx); }},
+            {Tr("Reverse"), [this, &ctx]() { if (!path) return; Begin(ctx, Tr("Reverse")); for (auto& s : bezier.subpaths) s.Reverse(); Store(); End(ctx); }},
         });
     }
 
@@ -1094,7 +1095,7 @@ private:
         if (e->Type != VectorElementType::Path) {
             if (!OutlineOf(*e)) { if (ctx.canvas) ctx.canvas->Refresh(); return; }
             const std::string id = e->Id;
-            ctx.history->Record("Convert to Editable Shape", [&]() { ConvertToPath(e); });
+            ctx.history->Record(Tr("Convert to Editable Shape"), [&]() { ConvertToPath(e); });
             auto doc = ctx.getDocument ? ctx.getDocument() : nullptr;
             e = doc ? doc->FindElementById(id) : nullptr;
             if (e) ctx.selection->Set(e);   // re-enters through OnSelectionChanged
@@ -1134,7 +1135,7 @@ private:
 
     void SetType(ArtToolContext& ctx, BezierNodeType type) {
         if (!path || selectedNodes.empty()) return;
-        Begin(ctx, "Node Type");
+        Begin(ctx, Tr("Node Type"));
         for (const auto& [si, ni] : selectedNodes) bezier.subpaths[si].SetNodeType(ni, type);
         Store();
         End(ctx);
@@ -1142,7 +1143,7 @@ private:
 
     void DeleteSelectedNodes(ArtToolContext& ctx) {
         if (!path || selectedNodes.empty()) return;
-        Begin(ctx, "Delete Node");
+        Begin(ctx, Tr("Delete Node"));
         auto nodes = selectedNodes;
         std::sort(nodes.begin(), nodes.end(), [](const auto& a, const auto& b) { return a.first != b.first ? a.first < b.first : a.second > b.second; });
         for (const auto& [si, ni] : nodes) bezier.subpaths[si].RemoveNode(ni);
@@ -1158,7 +1159,7 @@ private:
         auto& sp = bezier.subpaths[selectedSegment.first];
         const int seg = selectedSegment.second;
         if (seg < 0 || seg >= sp.SegmentCount()) return;
-        Begin(ctx, "Line / Curve");
+        Begin(ctx, Tr("Line / Curve"));
         BezierNode& a = sp.nodes[seg];
         BezierNode& b = sp.nodes[(seg + 1) % sp.nodes.size()];
         if (sp.SegmentIsLine(seg)) {
@@ -1174,7 +1175,7 @@ private:
 
     void ToggleClosed(ArtToolContext& ctx) {
         if (!path || bezier.subpaths.empty()) return;
-        Begin(ctx, "Close / Open Path");
+        Begin(ctx, Tr("Close / Open Path"));
         for (auto& s : bezier.subpaths) s.closed = !s.closed;
         Store();
         End(ctx);
@@ -1196,8 +1197,8 @@ private:
 
 class PenTool : public ArtTool {
 public:
-    PenTool() : ArtTool(ArtToolId::Pen, "Pen", "pen.svg", 'P',
-                        "Click for corners, drag for curves; click the first node to close, Enter or double-click to finish") {}
+    PenTool() : ArtTool(ArtToolId::Pen, Tr("Pen"), "pen.svg", 'P',
+                        Tr("Click for corners, drag for curves; click the first node to close, Enter or double-click to finish")) {}
 
     void Deactivate(ArtToolContext& ctx) override { Finish(ctx, false); }
 
@@ -1263,9 +1264,9 @@ public:
 
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddCheckbox(panel, "ac-pen-fill", "Fill with the fill colour", o.shapeFill, [&o](bool v) { o.shapeFill = v; });
-        AddCheckbox(panel, "ac-pen-stroke", "Line with the line colour", o.shapeStroke, [&o](bool v) { o.shapeStroke = v; });
-        AddSliderRow(panel, "ac-pen-width", "Line width", 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddCheckbox(panel, "ac-pen-fill", Tr("Fill with the fill colour"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
+        AddCheckbox(panel, "ac-pen-stroke", Tr("Line with the line colour"), o.shapeStroke, [&o](bool v) { o.shapeStroke = v; });
+        AddSliderRow(panel, "ac-pen-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
     }
 
 private:
@@ -1278,7 +1279,7 @@ private:
             p->Path = bp.ToPathData();
             ApplyNewShapeStyle(*p, ctx);
             if (!drawing.closed) p->Style.Fill.reset();
-            AddNewElement(ctx, "Pen", p);
+            AddNewElement(ctx, Tr("Pen"), p);
         }
         drawing = UltraCanvasBezierSubpath();
         if (ctx.canvas) ctx.canvas->Refresh();
@@ -1295,7 +1296,7 @@ private:
 
 class FreehandTool : public ArtTool {
 public:
-    FreehandTool() : ArtTool(ArtToolId::Freehand, "Freehand", "freehand.svg", 'N', "Draw a line by hand; it is smoothed on release") {}
+    FreehandTool() : ArtTool(ArtToolId::Freehand, Tr("Freehand"), "freehand.svg", 'N', Tr("Draw a line by hand; it is smoothed on release")) {}
 
     void OnPress(ArtToolContext&, const VectorPointerEvent& e) override { points.clear(); points.push_back(e.doc); }
     void OnDrag(ArtToolContext& ctx, const VectorPointerEvent& e) override { points.push_back(e.doc); ctx.canvas->Refresh(); }
@@ -1310,7 +1311,7 @@ public:
         p->Path = bp.ToPathData();
         ApplyNewShapeStyle(*p, ctx);
         if (!close) p->Style.Fill.reset();
-        AddNewElement(ctx, "Freehand", p);
+        AddNewElement(ctx, Tr("Freehand"), p);
     }
     void DrawOverlay(ArtToolContext&, IRenderContext* ctx, const VectorViewTransform& v) override {
         if (points.size() < 2) return;
@@ -1321,9 +1322,9 @@ public:
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddSliderRow(panel, "ac-fh-smooth", "Smoothing", 0, 12, o.freehandSmoothing, 0.5f, false, [&o](float v) { o.freehandSmoothing = v; });
-        AddSliderRow(panel, "ac-fh-width", "Line width", 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
-        AddCheckbox(panel, "ac-fh-fill", "Fill a closed stroke", o.shapeFill, [&o](bool v) { o.shapeFill = v; });
+        AddSliderRow(panel, "ac-fh-smooth", Tr("Smoothing"), 0, 12, o.freehandSmoothing, 0.5f, false, [&o](float v) { o.freehandSmoothing = v; });
+        AddSliderRow(panel, "ac-fh-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddCheckbox(panel, "ac-fh-fill", Tr("Fill a closed stroke"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
     }
 private:
     std::vector<Point2Dd> points;
@@ -1355,9 +1356,9 @@ public:
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddCheckbox(panel, "ac-shape-fill", "Fill with the fill colour", o.shapeFill, [&o](bool v) { o.shapeFill = v; });
-        AddCheckbox(panel, "ac-shape-stroke", "Line with the line colour", o.shapeStroke, [&o](bool v) { o.shapeStroke = v; });
-        AddSliderRow(panel, "ac-shape-width", "Line width", 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddCheckbox(panel, "ac-shape-fill", Tr("Fill with the fill colour"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
+        AddCheckbox(panel, "ac-shape-stroke", Tr("Line with the line colour"), o.shapeStroke, [&o](bool v) { o.shapeStroke = v; });
+        AddSliderRow(panel, "ac-shape-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
         ExtraOptions(ctx, panel);
     }
 protected:
@@ -1371,7 +1372,7 @@ protected:
 
 class LineTool : public DragShapeTool {
 public:
-    LineTool() : DragShapeTool(ArtToolId::Line, "Straight Line", "line.svg", 'L', "Drag a straight line; shift constrains to 45°") {}
+    LineTool() : DragShapeTool(ArtToolId::Line, Tr("Straight Line"), "line.svg", 'L', Tr("Drag a straight line; shift constrains to 45°")) {}
 protected:
     Point2Dd EndPoint() const {
         if (!shift) return current;
@@ -1386,27 +1387,27 @@ protected:
         ApplyNewShapeStyle(*l, ctx);
         l->Style.Fill.reset();
         if (!l->Style.Stroke.has_value()) { StrokeData st; st.Fill = ctx.lineColor ? ctx.lineColor() : Colors::Black; st.Width = std::max(0.5f, ctx.options->strokeWidth); l->Style.Stroke = st; }
-        AddNewElement(ctx, "Line", l);
+        AddNewElement(ctx, Tr("Line"), l);
     }
     void Preview(ArtToolContext&, IRenderContext* ctx, const VectorViewTransform& v) override {
         ctx->DrawLine(v.DocToView(start), v.DocToView(EndPoint()));
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddSliderRow(panel, "ac-line-width", "Line width", 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddSliderRow(panel, "ac-line-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
     }
 };
 
 class RectangleTool : public DragShapeTool {
 public:
-    RectangleTool() : DragShapeTool(ArtToolId::Rectangle, "Rectangle", "rectangle.svg", 'R', "Drag a rectangle; shift for a square, ctrl from the centre") {}
+    RectangleTool() : DragShapeTool(ArtToolId::Rectangle, Tr("Rectangle"), "rectangle.svg", 'R', Tr("Drag a rectangle; shift for a square, ctrl from the centre")) {}
 protected:
     void Create(ArtToolContext& ctx) override {
         auto r = std::make_shared<VectorRect>();
         r->Bounds = Box();
         r->RadiusX = r->RadiusY = ctx.options->cornerRadius;
         ApplyNewShapeStyle(*r, ctx);
-        AddNewElement(ctx, "Rectangle", r);
+        AddNewElement(ctx, Tr("Rectangle"), r);
     }
     void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
         const Rect2Dd r = v.DocToView(Box());
@@ -1415,13 +1416,13 @@ protected:
     }
     void ExtraOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) override {
         ArtToolOptions& o = *ctx.options;
-        AddSliderRow(panel, "ac-rect-radius", "Corner radius", 0, 100, o.cornerRadius, 1, true, [&o](float v) { o.cornerRadius = v; });
+        AddSliderRow(panel, "ac-rect-radius", Tr("Corner radius"), 0, 100, o.cornerRadius, 1, true, [&o](float v) { o.cornerRadius = v; });
     }
 };
 
 class EllipseTool : public DragShapeTool {
 public:
-    EllipseTool() : DragShapeTool(ArtToolId::Ellipse, "Ellipse", "ellipse.svg", 'E', "Drag an ellipse; shift for a circle, ctrl from the centre") {}
+    EllipseTool() : DragShapeTool(ArtToolId::Ellipse, Tr("Ellipse"), "ellipse.svg", 'E', Tr("Drag an ellipse; shift for a circle, ctrl from the centre")) {}
 protected:
     void Create(ArtToolContext& ctx) override {
         const Rect2Dd b = Box();
@@ -1430,7 +1431,7 @@ protected:
         e->RadiusX = static_cast<float>(b.width / 2);
         e->RadiusY = static_cast<float>(b.height / 2);
         ApplyNewShapeStyle(*e, ctx);
-        AddNewElement(ctx, "Ellipse", e);
+        AddNewElement(ctx, Tr("Ellipse"), e);
     }
     void Preview(ArtToolContext&, IRenderContext* ctx, const VectorViewTransform& v) override {
         ctx->DrawEllipse(v.DocToView(Box()));
@@ -1439,7 +1440,7 @@ protected:
 
 class QuickShapeTool : public DragShapeTool {
 public:
-    QuickShapeTool() : DragShapeTool(ArtToolId::QuickShape, "Quick Shape", "quickshape.svg", 'Q', "Drag from the centre outwards for a polygon or a star; shift stands it upright") {}
+    QuickShapeTool() : DragShapeTool(ArtToolId::QuickShape, Tr("Quick Shape"), "quickshape.svg", 'Q', Tr("Drag from the centre outwards for a polygon or a star; shift stands it upright")) {}
 protected:
     std::vector<Point2Dd> Points(const ArtToolOptions& o) const {
         std::vector<Point2Dd> pts;
@@ -1461,7 +1462,7 @@ protected:
         auto p = std::make_shared<VectorPolygon>();
         p->Points = Points(*ctx.options);
         ApplyNewShapeStyle(*p, ctx);
-        AddNewElement(ctx, ctx.options->quickShapeStar ? "Star" : "Polygon", p);
+        AddNewElement(ctx, ctx.options->quickShapeStar ? Tr("Star") : Tr("Polygon"), p);
     }
     void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
         ctx->DrawLinePath(ToView(v, Points(*tctx.options)), true);
@@ -1470,10 +1471,10 @@ protected:
         ArtToolOptions& o = *ctx.options;
         // Polygon: a regular n-gon (8 corners is an octagon). Star: n points,
         // every other corner pulled in to the inner radius.
-        AddDropdown(panel, "ac-qs-kind", "Shape", {"Polygon", "Star"}, o.quickShapeStar ? 1 : 0,
+        AddDropdown(panel, "ac-qs-kind", Tr("Shape"), {Tr("Polygon"), Tr("Star")}, o.quickShapeStar ? 1 : 0,
                     [&o](int i) { o.quickShapeStar = i == 1; });
-        AddSliderRow(panel, "ac-qs-sides", "Corners", 3, 24, static_cast<float>(o.quickShapeSides), 1, true, [&o](float v) { o.quickShapeSides = static_cast<int>(v); });
-        AddSliderRow(panel, "ac-qs-inner", "Depth", 0.1f, 0.95f, o.quickShapeInner, 0.05f, false, [&o](float v) { o.quickShapeInner = v; });
+        AddSliderRow(panel, "ac-qs-sides", Tr("Corners"), 3, 24, static_cast<float>(o.quickShapeSides), 1, true, [&o](float v) { o.quickShapeSides = static_cast<int>(v); });
+        AddSliderRow(panel, "ac-qs-inner", Tr("Depth"), 0.1f, 0.95f, o.quickShapeInner, 0.05f, false, [&o](float v) { o.quickShapeInner = v; });
     }
 };
 
@@ -1483,7 +1484,7 @@ protected:
 
 class TextTool : public ArtTool {
 public:
-    TextTool() : ArtTool(ArtToolId::Text, "Text", "text.svg", 'T',
+    TextTool() : ArtTool(ArtToolId::Text, Tr("Text"), "text.svg", 'T',
                          Tr("Click on the page and type, or click a text to edit it; the bar above sets its font, "
                             "size, style, alignment and spacing. Escape, Ctrl+Enter or a click outside finishes")) {}
     UCMouseCursor Cursor() const override { return UCMouseCursor::Text; }
@@ -1506,8 +1507,8 @@ public:
 
 class FillTool : public ArtTool {
 public:
-    FillTool() : ArtTool(ArtToolId::Fill, "Fill", "fill.svg", 'G',
-                         "Drag across a shape for a gradient from the fill colour, or a bitmap fill with Bitmap; drag the handles to adjust") {}
+    FillTool() : ArtTool(ArtToolId::Fill, Tr("Fill"), "fill.svg", 'G',
+                         Tr("Drag across a shape for a gradient from the fill colour, or a bitmap fill with Bitmap; drag the handles to adjust")) {}
 
     void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
         target = nullptr;
@@ -1519,8 +1520,8 @@ public:
         if (auto sel = SingleSelected(ctx)) {
             Point2Dd a, b;
             if (GradientEnds(*sel, a, b)) {
-                if (std::hypot(e.doc.x - b.x, e.doc.y - b.y) <= tol) { target = sel; draggingEnd = 1; ctx.history->BeginEdit("Fill"); return; }
-                if (std::hypot(e.doc.x - a.x, e.doc.y - a.y) <= tol) { target = sel; draggingEnd = 0; ctx.history->BeginEdit("Fill"); return; }
+                if (std::hypot(e.doc.x - b.x, e.doc.y - b.y) <= tol) { target = sel; draggingEnd = 1; ctx.history->BeginEdit(Tr("Fill")); return; }
+                if (std::hypot(e.doc.x - a.x, e.doc.y - a.y) <= tol) { target = sel; draggingEnd = 0; ctx.history->BeginEdit(Tr("Fill")); return; }
             }
             Point2Dd c[3];
             if (BitmapCorners(*sel, c[0], c[1], c[2])) {
@@ -1530,7 +1531,7 @@ public:
                         draggingCorner = i;
                         for (int k = 0; k < 3; ++k) cornersAtPress[k] = c[k];
                         startDoc = e.snapped;
-                        ctx.history->BeginEdit("Bitmap fill");
+                        ctx.history->BeginEdit(Tr("Bitmap fill"));
                         return;
                     }
                 }
@@ -1556,13 +1557,13 @@ public:
                 return;
             }
             target = el;
-            ctx.history->BeginEdit("Bitmap fill");
+            ctx.history->BeginEdit(Tr("Bitmap fill"));
             ArtApplyBitmapFill(*target, ctx.options->fillPicture);
             ctx.canvas->Refresh();
             return;
         }
         target = el;
-        ctx.history->BeginEdit("Fill");
+        ctx.history->BeginEdit(Tr("Fill"));
         if (ctx.options->fillKind == 0) {
             if (ctx.fillColor) target->Style.Fill = ctx.fillColor();
             ctx.canvas->Refresh();
@@ -1706,7 +1707,7 @@ public:
                         c->options->fillPicture = picture;
                         // The selection takes it at once.
                         if (c->selection && !c->selection->Empty()) {
-                            c->history->Record("Bitmap fill", [&]() {
+                            c->history->Record(Tr("Bitmap fill"), [&]() {
                                 for (auto& e : c->selection->Elements())
                                     if (e && !IsGroupType(e->Type) && e->Type != VectorElementType::Image) ArtApplyBitmapFill(*e, picture);
                             });
@@ -1724,8 +1725,8 @@ public:
             AddCaption(panel, "ac-fill-cap", Tr("Stops: the Gradient card below"));
         }
         AddButtonRow(panel, "ac-fill-ops", {
-            {Tr("No fill"), [&ctx]() { if (ctx.selection->Empty()) return; ctx.history->Record("No Fill", [&]() { for (auto& e : ctx.selection->Elements()) e->Style.Fill.reset(); }); }},
-            {Tr("Flat fill"), [&ctx]() { if (ctx.selection->Empty()) return; ctx.history->Record("Flat Fill", [&]() { for (auto& e : ctx.selection->Elements()) e->Style.Fill = ctx.fillColor ? ctx.fillColor() : Colors::Black; }); }},
+            {Tr("No fill"), [&ctx]() { if (ctx.selection->Empty()) return; ctx.history->Record(Tr("No Fill"), [&]() { for (auto& e : ctx.selection->Elements()) e->Style.Fill.reset(); }); }},
+            {Tr("Flat fill"), [&ctx]() { if (ctx.selection->Empty()) return; ctx.history->Record(Tr("Flat Fill"), [&]() { for (auto& e : ctx.selection->Elements()) e->Style.Fill = ctx.fillColor ? ctx.fillColor() : Colors::Black; }); }},
         });
     }
 
@@ -1738,7 +1739,7 @@ private:
     // a point a pixel from its corner.
     static void RefitSelection(ArtToolContext& ctx, bool actualSize) {
         if (!ctx.selection || ctx.selection->Empty()) return;
-        ctx.history->Record(actualSize ? "Bitmap fill actual size" : "Bitmap fill fit", [&]() {
+        ctx.history->Record(actualSize ? Tr("Bitmap fill actual size") : Tr("Bitmap fill fit"), [&]() {
             for (auto& e : ctx.selection->Elements()) {
                 if (!e) continue;
                 ArtPicture p = ArtBitmapFillPicture(*e);
@@ -1846,8 +1847,8 @@ private:
 
 class TransparencyTool : public ArtTool {
 public:
-    TransparencyTool() : ArtTool(ArtToolId::Transparency, "Transparency", "transparency.svg", 'Y',
-                                 "Click a shape and drag right for flat transparency, or drag across it for a ramp; the mix is in the options") {}
+    TransparencyTool() : ArtTool(ArtToolId::Transparency, Tr("Transparency"), "transparency.svg", 'Y',
+                                 Tr("Click a shape and drag right for flat transparency, or drag across it for a ramp; the mix is in the options")) {}
 
     void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
         auto hit = ctx.canvas->HitTest(e.doc, 4.0);
@@ -1857,7 +1858,7 @@ public:
         startX = e.view.x;
         startDoc = e.snapped;
         startOpacity = target->Style.Opacity;
-        ctx.history->BeginEdit("Transparency");
+        ctx.history->BeginEdit(Tr("Transparency"));
         moved = false;
     }
     void OnDrag(ArtToolContext& ctx, const VectorPointerEvent& e) override {
@@ -1911,13 +1912,13 @@ public:
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddDropdown(panel, "ac-tr-shape", "Shape", { "Flat", "Linear", "Radial", "Conical" }, o.transparencyShape, [&o](int i) { o.transparencyShape = i; });
-        AddDropdown(panel, "ac-tr-mix", "Mix", { "Mix", "Stained glass", "Bleach", "Contrast", "Saturation", "Darken", "Lighten", "Brightness", "Luminosity", "Hue" },
+        AddDropdown(panel, "ac-tr-shape", Tr("Shape"), { Tr("Flat"), Tr("Linear"), Tr("Radial"), Tr("Conical") }, o.transparencyShape, [&o](int i) { o.transparencyShape = i; });
+        AddDropdown(panel, "ac-tr-mix", Tr("Mix"), { Tr("Mix"), Tr("Stained glass"), Tr("Bleach"), Tr("Contrast"), Tr("Saturation"), Tr("Darken"), Tr("Lighten"), Tr("Brightness"), Tr("Luminosity"), Tr("Hue") },
                     o.transparencyMix, [&ctx, &o](int i) {
             o.transparencyMix = i;
             if (ctx.selection->Empty()) return;
             auto ids = ctx.selection->Ids();
-            ctx.history->Record("Transparency Mix", [&]() {
+            ctx.history->Record(Tr("Transparency Mix"), [&]() {
                 for (auto& e : ctx.selection->Elements()) {
                     if (!e->Style.Transparency.has_value()) {
                         TransparencyData d;
@@ -1931,11 +1932,11 @@ public:
             }, true);
             ReselectByIds(ctx, ids);
         });
-        AddSliderRow(panel, "ac-tr-amount", "Level", 0, 100, o.transparency, 1, true, [&ctx, &o](float v) {
+        AddSliderRow(panel, "ac-tr-amount", Tr("Level"), 0, 100, o.transparency, 1, true, [&ctx, &o](float v) {
             o.transparency = v;
             if (ctx.selection->Empty()) return;
             auto ids = ctx.selection->Ids();
-            ctx.history->Record("Transparency", [&]() {
+            ctx.history->Record(Tr("Transparency"), [&]() {
                 for (auto& e : ctx.selection->Elements()) {
                     if (e->Style.Transparency.has_value() && e->Style.Transparency->IsGradient())
                         e->Style.Transparency->Stops.back().Level = v / 100.0f;   // the ramp's far end
@@ -1945,10 +1946,10 @@ public:
             ReselectByIds(ctx, ids);
         });
         AddButtonRow(panel, "ac-tr-ops", {
-            {"Opaque", [&ctx]() {
+            {Tr("Opaque"), [&ctx]() {
                 if (ctx.selection->Empty()) return;
                 auto ids = ctx.selection->Ids();
-                ctx.history->Record("Opaque", [&]() { for (auto& e : ctx.selection->Elements()) { e->Style.Opacity = 1.0f; e->Style.Transparency.reset(); } });
+                ctx.history->Record(Tr("Opaque"), [&]() { for (auto& e : ctx.selection->Elements()) { e->Style.Opacity = 1.0f; e->Style.Transparency.reset(); } });
                 ReselectByIds(ctx, ids);
                 if (ctx.refreshOptions) ctx.refreshOptions();
             }},
@@ -1997,8 +1998,8 @@ private:
 
 class ShadowTool : public ArtTool {
 public:
-    ShadowTool() : ArtTool(ArtToolId::Shadow, "Shadow", "shadow.svg", 'W',
-                           "Click a shape for a shadow, then drag to place it; kind, blur and darkness are in the options") {}
+    ShadowTool() : ArtTool(ArtToolId::Shadow, Tr("Shadow"), "shadow.svg", 'W',
+                           Tr("Click a shape for a shadow, then drag to place it; kind, blur and darkness are in the options")) {}
 
     void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
         auto hit = ctx.canvas->HitTest(e.doc, 4.0);
@@ -2006,7 +2007,7 @@ public:
         target = hit->topLevel ? hit->topLevel : hit->element;
         ctx.selection->Set(target);
         startDoc = e.doc;
-        ctx.history->BeginEdit("Shadow");
+        ctx.history->BeginEdit(Tr("Shadow"));
         if (!target->Effects.Shadow.has_value()) target->Effects.Shadow = FromOptions(*ctx.options);
         startOffset = target->Effects.Shadow->Offset;
         ctx.canvas->Refresh();
@@ -2046,27 +2047,27 @@ public:
             }, true);
             ReselectByIds(ctx, ids);
         };
-        AddDropdown(panel, "ac-sh-kind", "Kind", { "Wall", "Floor", "Glow" }, o.shadowKind, [&o, update](int i) {
+        AddDropdown(panel, "ac-sh-kind", Tr("Kind"), { Tr("Wall"), Tr("Floor"), Tr("Glow") }, o.shadowKind, [&o, update](int i) {
             o.shadowKind = i;
-            update("Shadow Kind", [i](ShadowEffect& s) { s.Kind = static_cast<ShadowKind>(i); });
+            update(Tr("Shadow Kind"), [i](ShadowEffect& s) { s.Kind = static_cast<ShadowKind>(i); });
         });
-        AddSliderRow(panel, "ac-sh-blur", "Blur", 0, 40, o.shadowBlur, 0.5f, false, [&o, update](float v) {
+        AddSliderRow(panel, "ac-sh-blur", Tr("Blur"), 0, 40, o.shadowBlur, 0.5f, false, [&o, update](float v) {
             o.shadowBlur = v;
-            update("Shadow Blur", [v](ShadowEffect& s) { s.Blur = v; });
+            update(Tr("Shadow Blur"), [v](ShadowEffect& s) { s.Blur = v; });
         });
-        AddSliderRow(panel, "ac-sh-dark", "Darkness", 0, 100, o.shadowDarkness, 1, true, [&o, update](float v) {
+        AddSliderRow(panel, "ac-sh-dark", Tr("Darkness"), 0, 100, o.shadowDarkness, 1, true, [&o, update](float v) {
             o.shadowDarkness = v;
-            update("Shadow Darkness", [v](ShadowEffect& s) { s.Darkness = v / 100.0f; });
+            update(Tr("Shadow Darkness"), [v](ShadowEffect& s) { s.Darkness = v / 100.0f; });
         });
         AddButtonRow(panel, "ac-sh-ops", {
-            {"Line colour", [&ctx, update]() {
+            {Tr("Line colour"), [&ctx, update]() {
                 const Color c = ctx.lineColor ? ctx.lineColor() : Colors::Black;
-                update("Shadow Colour", [c](ShadowEffect& s) { s.Colour = Color(c.r, c.g, c.b, 255); });
+                update(Tr("Shadow Colour"), [c](ShadowEffect& s) { s.Colour = Color(c.r, c.g, c.b, 255); });
             }},
-            {"Remove", [&ctx]() {
+            {Tr("Remove"), [&ctx]() {
                 if (ctx.selection->Empty()) return;
                 auto ids = ctx.selection->Ids();
-                ctx.history->Record("Remove Shadow", [&]() { for (auto& e : ctx.selection->Elements()) e->Effects.Shadow.reset(); });
+                ctx.history->Record(Tr("Remove Shadow"), [&]() { for (auto& e : ctx.selection->Elements()) e->Effects.Shadow.reset(); });
                 ReselectByIds(ctx, ids);
             }},
         });
@@ -2086,8 +2087,8 @@ private:
 
 class FeatherTool : public ArtTool {
 public:
-    FeatherTool() : ArtTool(ArtToolId::Feather, "Feather", "feather.svg", 'K',
-                            "Click a shape to feather its edges, then drag right for a wider fade") {}
+    FeatherTool() : ArtTool(ArtToolId::Feather, Tr("Feather"), "feather.svg", 'K',
+                            Tr("Click a shape to feather its edges, then drag right for a wider fade")) {}
 
     void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
         auto hit = ctx.canvas->HitTest(e.doc, 4.0);
@@ -2095,7 +2096,7 @@ public:
         target = hit->topLevel ? hit->topLevel : hit->element;
         ctx.selection->Set(target);
         startX = e.view.x;
-        ctx.history->BeginEdit("Feather");
+        ctx.history->BeginEdit(Tr("Feather"));
         if (!target->Effects.Feather.has_value()) target->Effects.Feather = FeatherEffect{ctx.options->featherRadius};
         startRadius = target->Effects.Feather->Radius;
         ctx.canvas->Refresh();
@@ -2122,18 +2123,18 @@ public:
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddSliderRow(panel, "ac-fe-radius", "Radius", 0, 60, o.featherRadius, 0.5f, false, [&ctx, &o](float v) {
+        AddSliderRow(panel, "ac-fe-radius", Tr("Radius"), 0, 60, o.featherRadius, 0.5f, false, [&ctx, &o](float v) {
             o.featherRadius = v;
             if (ctx.selection->Empty()) return;
             auto ids = ctx.selection->Ids();
-            ctx.history->Record("Feather", [&]() { for (auto& e : ctx.selection->Elements()) e->Effects.Feather = FeatherEffect{v}; }, true);
+            ctx.history->Record(Tr("Feather"), [&]() { for (auto& e : ctx.selection->Elements()) e->Effects.Feather = FeatherEffect{v}; }, true);
             ReselectByIds(ctx, ids);
         });
         AddButtonRow(panel, "ac-fe-ops", {
-            {"Remove", [&ctx]() {
+            {Tr("Remove"), [&ctx]() {
                 if (ctx.selection->Empty()) return;
                 auto ids = ctx.selection->Ids();
-                ctx.history->Record("Remove Feather", [&]() { for (auto& e : ctx.selection->Elements()) e->Effects.Feather.reset(); });
+                ctx.history->Record(Tr("Remove Feather"), [&]() { for (auto& e : ctx.selection->Elements()) e->Effects.Feather.reset(); });
                 ReselectByIds(ctx, ids);
             }},
         });
@@ -2153,8 +2154,8 @@ private:
 // an inward one. The colour comes from the line colour when applied.
 class ContourTool : public ArtTool {
 public:
-    ContourTool() : ArtTool(ArtToolId::Contour, "Contour", "contour.svg", 'C',
-                            "Click a shape for a contour; drag right for an outward width, left for inward; steps and colours in the options") {}
+    ContourTool() : ArtTool(ArtToolId::Contour, Tr("Contour"), "contour.svg", 'C',
+                            Tr("Click a shape for a contour; drag right for an outward width, left for inward; steps and colours in the options")) {}
 
     static ContourEffect FromOptions(const ArtToolContext& ctx) {
         const ArtToolOptions& o = *ctx.options;
@@ -2172,7 +2173,7 @@ public:
         target = hit->topLevel ? hit->topLevel : hit->element;
         ctx.selection->Set(target);
         startX = e.view.x;
-        ctx.history->BeginEdit("Contour");
+        ctx.history->BeginEdit(Tr("Contour"));
         if (!target->Effects.Contour.has_value()) target->Effects.Contour = FromOptions(ctx);
         startWidth = target->Effects.Contour->Width;
         ctx.canvas->Refresh();
@@ -2214,31 +2215,31 @@ public:
             }, true);
             ReselectByIds(ctx, ids);
         };
-        AddSliderRow(panel, "ac-co-steps", "Steps", 1, 30, static_cast<float>(o.contourSteps), 1, true, [&o, update](float v) {
+        AddSliderRow(panel, "ac-co-steps", Tr("Steps"), 1, 30, static_cast<float>(o.contourSteps), 1, true, [&o, update](float v) {
             o.contourSteps = static_cast<int>(std::lround(v));
-            update("Contour Steps", [v](ContourEffect& c) { c.Steps = static_cast<int>(std::lround(v)); });
+            update(Tr("Contour Steps"), [v](ContourEffect& c) { c.Steps = static_cast<int>(std::lround(v)); });
         });
-        AddSliderRow(panel, "ac-co-width", "Width", -60, 60, o.contourWidth, 0.5f, false, [&o, update](float v) {
+        AddSliderRow(panel, "ac-co-width", Tr("Width"), -60, 60, o.contourWidth, 0.5f, false, [&o, update](float v) {
             o.contourWidth = v;
-            update("Contour Width", [v](ContourEffect& c) { c.Width = v; });
+            update(Tr("Contour Width"), [v](ContourEffect& c) { c.Width = v; });
         });
-        AddDropdown(panel, "ac-co-blend", "Colours", ColourBlendNames(), o.contourBlend, [&o, update](int i) {
+        AddDropdown(panel, "ac-co-blend", Tr("Colours"), ColourBlendNames(), o.contourBlend, [&o, update](int i) {
             o.contourBlend = i;
-            update("Contour Colours", [i](ContourEffect& c) { c.Blend = static_cast<ColourBlendKind>(i); });
+            update(Tr("Contour Colours"), [i](ContourEffect& c) { c.Blend = static_cast<ColourBlendKind>(i); });
         });
         AddButtonRow(panel, "ac-co-ops", {
-            {"Line colour", [&ctx, update]() {
+            {Tr("Line colour"), [&ctx, update]() {
                 const Color c = ctx.lineColor ? ctx.lineColor() : Colors::Black;
-                update("Contour Colour", [c](ContourEffect& e) { e.Colour = Color(c.r, c.g, c.b, 255); });
+                update(Tr("Contour Colour"), [c](ContourEffect& e) { e.Colour = Color(c.r, c.g, c.b, 255); });
             }},
-            {"Fill colour", [&ctx, update]() {
+            {Tr("Fill colour"), [&ctx, update]() {
                 const Color c = ctx.fillColor ? ctx.fillColor() : Colors::White;
-                update("Contour Colour", [c](ContourEffect& e) { e.Colour = Color(c.r, c.g, c.b, 255); });
+                update(Tr("Contour Colour"), [c](ContourEffect& e) { e.Colour = Color(c.r, c.g, c.b, 255); });
             }},
-            {"Remove", [&ctx]() {
+            {Tr("Remove"), [&ctx]() {
                 if (ctx.selection->Empty()) return;
                 auto ids = ctx.selection->Ids();
-                ctx.history->Record("Remove Contour", [&]() { for (auto& e : ctx.selection->Elements()) e->Effects.Contour.reset(); });
+                ctx.history->Record(Tr("Remove Contour"), [&]() { for (auto& e : ctx.selection->Elements()) e->Effects.Contour.reset(); });
                 ReselectByIds(ctx, ids);
             }},
         });
@@ -2253,8 +2254,8 @@ private:
 // Click a shape for a bevel; drag right for a wider rim.
 class BevelTool : public ArtTool {
 public:
-    BevelTool() : ArtTool(ArtToolId::Bevel, "Bevel", "bevel.svg", 'J',
-                          "Click a shape for a bevel, drag right for a wider rim; profile, light and contrast in the options") {}
+    BevelTool() : ArtTool(ArtToolId::Bevel, Tr("Bevel"), "bevel.svg", 'J',
+                          Tr("Click a shape for a bevel, drag right for a wider rim; profile, light and contrast in the options")) {}
 
     static BevelEffect FromOptions(const ArtToolOptions& o) {
         BevelEffect b;
@@ -2272,7 +2273,7 @@ public:
         target = hit->topLevel ? hit->topLevel : hit->element;
         ctx.selection->Set(target);
         startX = e.view.x;
-        ctx.history->BeginEdit("Bevel");
+        ctx.history->BeginEdit(Tr("Bevel"));
         if (!target->Effects.Bevel.has_value()) target->Effects.Bevel = FromOptions(*ctx.options);
         startIndent = target->Effects.Bevel->Indent;
         ctx.canvas->Refresh();
@@ -2317,35 +2318,35 @@ public:
             }, true);
             ReselectByIds(ctx, ids);
         };
-        AddDropdown(panel, "ac-bv-kind", "Profile", BevelKindNames(), o.bevelKind, [&o, update](int i) {
+        AddDropdown(panel, "ac-bv-kind", Tr("Profile"), BevelKindNames(), o.bevelKind, [&o, update](int i) {
             o.bevelKind = i;
-            update("Bevel Profile", [i](BevelEffect& b) { b.Kind = static_cast<BevelKind>(i); });
+            update(Tr("Bevel Profile"), [i](BevelEffect& b) { b.Kind = static_cast<BevelKind>(i); });
         });
-        AddSliderRow(panel, "ac-bv-indent", "Width", 0.5f, 60, o.bevelIndent, 0.5f, false, [&o, update](float v) {
+        AddSliderRow(panel, "ac-bv-indent", Tr("Width"), 0.5f, 60, o.bevelIndent, 0.5f, false, [&o, update](float v) {
             o.bevelIndent = v;
-            update("Bevel Width", [v](BevelEffect& b) { b.Indent = v; });
+            update(Tr("Bevel Width"), [v](BevelEffect& b) { b.Indent = v; });
         });
-        AddSliderRow(panel, "ac-bv-light", "Light", 0, 360, o.bevelLight, 5, true, [&o, update](float v) {
+        AddSliderRow(panel, "ac-bv-light", Tr("Light"), 0, 360, o.bevelLight, 5, true, [&o, update](float v) {
             o.bevelLight = v;
-            update("Bevel Light", [v](BevelEffect& b) { b.LightAngle = v; });
+            update(Tr("Bevel Light"), [v](BevelEffect& b) { b.LightAngle = v; });
         });
-        AddSliderRow(panel, "ac-bv-tilt", "Tilt", 5, 85, o.bevelTilt, 5, true, [&o, update](float v) {
+        AddSliderRow(panel, "ac-bv-tilt", Tr("Tilt"), 5, 85, o.bevelTilt, 5, true, [&o, update](float v) {
             o.bevelTilt = v;
-            update("Bevel Tilt", [v](BevelEffect& b) { b.Tilt = v; });
+            update(Tr("Bevel Tilt"), [v](BevelEffect& b) { b.Tilt = v; });
         });
-        AddSliderRow(panel, "ac-bv-contrast", "Contrast", 0, 100, o.bevelContrast, 1, true, [&o, update](float v) {
+        AddSliderRow(panel, "ac-bv-contrast", Tr("Contrast"), 0, 100, o.bevelContrast, 1, true, [&o, update](float v) {
             o.bevelContrast = v;
-            update("Bevel Contrast", [v](BevelEffect& b) { b.Contrast = v / 100.0f; });
+            update(Tr("Bevel Contrast"), [v](BevelEffect& b) { b.Contrast = v / 100.0f; });
         });
-        AddCheckbox(panel, "ac-bv-outer", "Outer bevel", o.bevelOuter, [&o, update](bool on) {
+        AddCheckbox(panel, "ac-bv-outer", Tr("Outer bevel"), o.bevelOuter, [&o, update](bool on) {
             o.bevelOuter = on;
-            update("Bevel Side", [on](BevelEffect& b) { b.Outer = on; });
+            update(Tr("Bevel Side"), [on](BevelEffect& b) { b.Outer = on; });
         });
         AddButtonRow(panel, "ac-bv-ops", {
-            {"Remove", [&ctx]() {
+            {Tr("Remove"), [&ctx]() {
                 if (ctx.selection->Empty()) return;
                 auto ids = ctx.selection->Ids();
-                ctx.history->Record("Remove Bevel", [&]() { for (auto& e : ctx.selection->Elements()) e->Effects.Bevel.reset(); });
+                ctx.history->Record(Tr("Remove Bevel"), [&]() { for (auto& e : ctx.selection->Elements()) e->Effects.Bevel.reset(); });
                 ReselectByIds(ctx, ids);
             }},
         });
@@ -2361,8 +2362,8 @@ private:
 // blend adds the other shape to it.
 class BlendTool : public ArtTool {
 public:
-    BlendTool() : ArtTool(ArtToolId::Blend, "Blend", "blend.svg", 'B',
-                          "Drag from one shape to another to blend them; steps and colours in the options") {}
+    BlendTool() : ArtTool(ArtToolId::Blend, Tr("Blend"), "blend.svg", 'B',
+                          Tr("Drag from one shape to another to blend them; steps and colours in the options")) {}
 
     void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
         auto hit = ctx.canvas->HitTest(e.doc, 4.0);
@@ -2384,7 +2385,7 @@ public:
         ElementPtr to = (hit && hit->element) ? (hit->topLevel ? hit->topLevel : hit->element) : nullptr;
         if (!from || !to || from == to) { from = nullptr; ctx.canvas->Refresh(); return; }
         std::string id;
-        ctx.history->Record("Blend", [&]() {
+        ctx.history->Record(Tr("Blend"), [&]() {
             auto fromBlend = std::dynamic_pointer_cast<VectorBlend>(from);
             auto toBlend = std::dynamic_pointer_cast<VectorBlend>(to);
             if (fromBlend && !toBlend) {
@@ -2440,19 +2441,19 @@ public:
             }, true);
             ReselectByIds(ctx, ids);
         };
-        AddSliderRow(panel, "ac-bl-steps", "Steps", 0, 50, static_cast<float>(o.blendSteps), 1, true, [&o, update](float v) {
+        AddSliderRow(panel, "ac-bl-steps", Tr("Steps"), 0, 50, static_cast<float>(o.blendSteps), 1, true, [&o, update](float v) {
             o.blendSteps = static_cast<int>(std::lround(v));
-            update("Blend Steps", [v](VectorBlend& b) { b.Steps = static_cast<int>(std::lround(v)); });
+            update(Tr("Blend Steps"), [v](VectorBlend& b) { b.Steps = static_cast<int>(std::lround(v)); });
         });
-        AddDropdown(panel, "ac-bl-colour", "Colours", ColourBlendNames(), o.blendColour, [&o, update](int i) {
+        AddDropdown(panel, "ac-bl-colour", Tr("Colours"), ColourBlendNames(), o.blendColour, [&o, update](int i) {
             o.blendColour = i;
-            update("Blend Colours", [i](VectorBlend& b) { b.ColourEffect = static_cast<ColourBlendKind>(i); });
+            update(Tr("Blend Colours"), [i](VectorBlend& b) { b.ColourEffect = static_cast<ColourBlendKind>(i); });
         });
         AddButtonRow(panel, "ac-bl-ops", {
-            {"Remove blend", [&ctx]() {
+            {Tr("Remove blend"), [&ctx]() {
                 if (ctx.selection->Empty()) return;
                 std::vector<std::string> ids;
-                ctx.history->Record("Remove Blend", [&]() {
+                ctx.history->Record(Tr("Remove Blend"), [&]() {
                     for (auto& e : UngroupElements(ctx.selection->Elements())) ids.push_back(e->Id);
                 });
                 ReselectByIds(ctx, ids);
@@ -2470,8 +2471,8 @@ private:
 // options say) and drag the mould's corner and curve handles.
 class MouldTool : public ArtTool {
 public:
-    MouldTool() : ArtTool(ArtToolId::Mould, "Mould", "mould.svg", 'M',
-                          "Click a shape to mould it, then drag the corners (and an envelope's curve handles); kind in the options") {}
+    MouldTool() : ArtTool(ArtToolId::Mould, Tr("Mould"), "mould.svg", 'M',
+                          Tr("Click a shape to mould it, then drag the corners (and an envelope's curve handles); kind in the options")) {}
 
     // A handle: corner k (0..3) or control point c (0..7: side c/2, its
     // first or second control).
@@ -2558,7 +2559,7 @@ public:
                     if (std::hypot(h.doc.x - e.doc.x, h.doc.y - e.doc.y) <= tol) {
                         active = m;
                         handle = h;
-                        ctx.history->BeginEdit("Mould Shape");
+                        ctx.history->BeginEdit(Tr("Mould Shape"));
                         return;
                     }
             }
@@ -2569,7 +2570,7 @@ public:
         // Wrap the shape (or the whole selection it belongs to) in a mould.
         std::vector<ElementPtr> members = ctx.selection && ctx.selection->Contains(el) ? ctx.selection->Elements() : std::vector<ElementPtr>{el};
         std::string id;
-        ctx.history->Record("Mould", [&]() {
+        ctx.history->Record(Tr("Mould"), [&]() {
             const auto ordered = SortByDrawingOrder(members);
             auto parent = ParentOf(ordered.back());
             if (!parent) return;
@@ -2648,11 +2649,11 @@ public:
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddDropdown(panel, "ac-mo-kind", "Kind", { "Envelope", "Perspective" }, o.mouldKind, [&ctx, &o](int i) {
+        AddDropdown(panel, "ac-mo-kind", Tr("Kind"), { Tr("Envelope"), Tr("Perspective") }, o.mouldKind, [&ctx, &o](int i) {
             o.mouldKind = i;
             if (ctx.selection->Empty()) return;
             auto ids = ctx.selection->Ids();
-            ctx.history->Record("Mould Kind", [&]() {
+            ctx.history->Record(Tr("Mould Kind"), [&]() {
                 for (auto& e : ctx.selection->Elements())
                     if (auto m = std::dynamic_pointer_cast<VectorMould>(e)) {
                         m->Kind = i == 1 ? MouldKind::Perspective : MouldKind::Envelope;
@@ -2688,20 +2689,20 @@ public:
             ReselectByIds(ctx, ids);
         });
         AddButtonRow(panel, "ac-mo-ops", {
-            {"Reset shape", [&ctx]() {
+            {Tr("Reset shape"), [&ctx]() {
                 if (ctx.selection->Empty()) return;
                 auto ids = ctx.selection->Ids();
-                ctx.history->Record("Reset Mould", [&]() {
+                ctx.history->Record(Tr("Reset Mould"), [&]() {
                     for (auto& e : ctx.selection->Elements())
                         if (auto m = std::dynamic_pointer_cast<VectorMould>(e))
                             m->Shape = VectorMould::IdentityShape(m->Kind, m->EffectiveSourceBounds());
                 });
                 ReselectByIds(ctx, ids);
             }},
-            {"Remove mould", [&ctx]() {
+            {Tr("Remove mould"), [&ctx]() {
                 if (ctx.selection->Empty()) return;
                 std::vector<std::string> ids;
-                ctx.history->Record("Remove Mould", [&]() {
+                ctx.history->Record(Tr("Remove Mould"), [&]() {
                     for (auto& e : UngroupElements(ctx.selection->Elements())) ids.push_back(e->Id);
                 });
                 ReselectByIds(ctx, ids);
@@ -2715,7 +2716,7 @@ private:
 
 class ZoomTool : public ArtTool {
 public:
-    ZoomTool() : ArtTool(ArtToolId::Zoom, "Zoom", "zoom.svg", 'Z', "Click to zoom in, shift-click to zoom out, drag a rectangle to zoom to it") {}
+    ZoomTool() : ArtTool(ArtToolId::Zoom, Tr("Zoom"), "zoom.svg", 'Z', Tr("Click to zoom in, shift-click to zoom out, drag a rectangle to zoom to it")) {}
     UCMouseCursor Cursor() const override { return UCMouseCursor::LookingGlass; }
     void OnPress(ArtToolContext&, const VectorPointerEvent& e) override { start = e.doc; current = start; startView = e.view; dragging = true; }
     void OnDrag(ArtToolContext& ctx, const VectorPointerEvent& e) override { current = e.doc; ctx.canvas->Refresh(); }
@@ -2743,7 +2744,7 @@ private:
 
 class PushTool : public ArtTool {
 public:
-    PushTool() : ArtTool(ArtToolId::Push, "Push", "push.svg", 'H', "Drag to move the view (or hold space with any tool)") {}
+    PushTool() : ArtTool(ArtToolId::Push, Tr("Push"), "push.svg", 'H', Tr("Drag to move the view (or hold space with any tool)")) {}
     UCMouseCursor Cursor() const override { return UCMouseCursor::Hand; }
     void Activate(ArtToolContext& ctx) override { ctx.canvas->SetPanMode(true); }
     void Deactivate(ArtToolContext& ctx) override { ctx.canvas->SetPanMode(false); }
