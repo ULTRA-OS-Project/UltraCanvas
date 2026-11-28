@@ -1645,8 +1645,7 @@ void UOSSettingsWindow::BuildLanguagePage() {
     formatsRow->SetMargin(10, 0, 0, 0);
     auto formatsCaption = MakeLabel("uos-lang-formats-label", Tr("Formats:"));
     formatsRow->AddChild(formatsCaption);
-    FitCaptionColumn({languageCaption, translatorCaption, formatsCaption});
-    formats_ = std::make_shared<UltraCanvasDropdown>("uos-lang-formats", 0, 0, 300, 28);
+    formats_ = std::make_shared<UltraCanvasDropdown>("uos-lang-formats", 0, 0, 360, 28);
     formats_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     formats_->AddItem(Tr("The system's regional settings"), "system");
     formats_->AddItem(Tr("The language's"), "language");
@@ -1663,10 +1662,20 @@ void UOSSettingsWindow::BuildLanguagePage() {
         ShowFormatsExample();
     };
     formatsRow->AddChild(formats_);
+    page->AddChild(formatsRow);
+    // The example on a line of its own, under the field.
+    auto exampleRow = std::make_shared<UltraCanvasContainer>("uos-lang-formats-example-row");
+    exampleRow->layout.SetFlexRow().SetFlexGap(12)
+                      .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    exampleRow->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    exampleRow->size.height = CSSLayout::Dimension::Px(20);
+    auto exampleCaption = MakeLabel("uos-lang-formats-example-caption", "");
+    exampleRow->AddChild(exampleCaption);
     formatsExample_ = MakeLabel("uos-lang-formats-example", "", TextFontSize(), MutedTextColor());
     formatsExample_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    formatsRow->AddChild(formatsExample_);
-    page->AddChild(formatsRow);
+    exampleRow->AddChild(formatsExample_);
+    page->AddChild(exampleRow);
+    FitCaptionColumn({languageCaption, translatorCaption, formatsCaption, exampleCaption});
 
     // The translations themselves are edited in UOS-Localisation, a program
     // of its own (until 0.20 the Translations page here): started in the
@@ -1676,7 +1685,7 @@ void UOSSettingsWindow::BuildLanguagePage() {
                         .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     translateRow->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     translateRow->size.height = CSSLayout::Dimension::Px(36);
-    translateRow->SetMargin(14, 0, 0, 0);
+    translateRow->SetMargin(6, 0, 0, 0);
     auto translate = std::make_shared<UltraCanvasButton>("uos-lang-translate", 0, 0, 220, 28,
                                                          Tr("Translate applications..."));
     translate->SetFontSize(TextFontSize());
@@ -1703,7 +1712,7 @@ void UOSSettingsWindow::BuildLanguagePage() {
                "one start."),
             Tr("The translator's name goes into the catalogues UOS-Localisation, the "
                "translation editor, saves, so a draft says who reviewed it.")});
-    notes->SetMargin(14, 0, 0, 0);
+    notes->SetMargin(8, 0, 0, 0);
     page->AddChild(notes);
 
     pages[kPageLanguage] = page;
