@@ -1,3 +1,151 @@
+#### 2026-11-28 *0.9.617*
+- **Bitmap fills: pattern fills are drawn.** `VectorRenderer` drew a
+  `PatternData` fill or stroke (or a reference to a `VectorPattern`) as
+  nothing. It now draws one tile of the pattern's content offscreen at the
+  resolution it is painted at (at most 4096 pixels a side, and no finer than
+  twice a picture's own pixels) and repeats it, through the pattern's
+  `PatternRect`, units, `ViewBox` and `Transform`; tiles are cached by content
+  and size (`ClearCaches` empties them). `VectorStorage` gains the helpers a
+  bitmap fill is made with: `MakeBitmapFill` (a picture as a pattern holding
+  one `VectorImage`, the tile given as a rectangle or as three corners -
+  turned, skewed or mirrored), `BitmapFillImage`, `PatternOf`,
+  `PatternTileCorners` and `SetPatternTileCorners`. A user-space fill lives in
+  the element's own space, so it follows the element's `Transform` as it is
+  moved, scaled or turned. `Tests/VectorBitmapFillTest.cpp` covers it.
+- **SVG reads `<pattern>` fills.** The reader skipped them (the shape kept an
+  unresolved `url(#...)` and drew nothing); it now reads the tile,
+  `patternUnits`, `viewBox`, `patternTransform`, the content and the `href`
+  chain into `PatternData`, so a bitmap fill written as `<pattern><image/>
+  </pattern>` reads back as one. The writer adds `preserveAspectRatio="none"`
+  to a pattern with a `viewBox`, as the model stretches it.
+- **XAR writes pictures and bitmap fills, and reads them properly.** The
+  writer skipped every picture and filled a bitmap fill flat black; it now
+  writes `TAG_DEFINEBITMAP_JPEG` / `_PNG` (PNG with Xara's transparency byte,
+  straight colour), `TAG_NODE_BITMAP` on the picture's parallelogram and
+  `TAG_BITMAPFILL`. The reader turns bitmap and contone fills into bitmap fills
+  on the fill's parallelogram instead of flat grey, keeps a turned or skewed
+  bitmap's turn as its `Transform` instead of placing it upright, tints a
+  contone bitmap, hands a PNG on with its transparency the right way round,
+  and gives a picture its `data:` source so it draws (`XARBitmapToPng` in the
+  XAR plugin).
+- **`UltraCanvasVectorCanvas::onFilesDroppedAt`:** dropped files with the
+  document point under the drop, called instead of `onFilesDropped` when set.
+
+#### 2026-11-28 *0.9.616*
+- **A context menu no longer takes a scrollbar while the window has room for
+  it.** A menu opened at a point went below the point or ended at it, and with
+  room on neither side it was cut short with a scrollbar - one entry more
+  (UltraFiler's "Open path" in search results) was enough. It now moves up as
+  far as it must and shows whole; only a menu taller than the window scrolls.
+  `UltraCanvasMenu::HasScrollbar()` tells which.
+- **Progress window: the time left no longer jumps between seconds and
+  hours.** It came from the last three seconds' byte speed, which over many
+  small files swings with each file's size. It is now the whole run's average:
+  how far the work is - the share of items and of bytes done, half each - and
+  the active time that took (`CombinedProgress`, `EstimateSecondsLeft`).
+  `Tests/ProgressTimeLeftTest` replays a copy of 44 000 files.
+- **Filer widget: a copy of several entries shows its totals.** It counts the
+  entries before the first is touched (`CountPasteTotals`), so the window's
+  Items and Size read "done / total"; a skipped entry comes off them.
+- **Filer widget: `onClipboardSet(entries, cut)`** fires when Copy or Cut puts
+  entries on the clipboard, so a host can confirm it.
+- **Filer widget: a vector document's thumbnail is the preview it carries.**
+  Xara, CorelDRAW, OpenDocument drawings and PostScript files show the picture
+  their authoring program stored in them; the Vector plugin draws the file only
+  when it has none. It used to draw first, and showed what its converter makes
+  of the file - a Xara drawing without its text and shading, a CorelDRAW line
+  drawing as a black block. Thumbnail cache generation 5, so a cached tile is
+  made again.
+
+#### 2026-11-28 *0.9.615*
+- **A PDF opens as an editable drawing, on its own page format.**
+  `UltraCanvasFileLoader::LoadVectorDocument` read no PDF at all - the Vector
+  plugin's PDF converter only wrote - so a drawing program could not open one.
+  With MuPDF in the build, `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`,
+  `Plugins/Documents/UltraCanvasPDFVectorImport.cpp`) runs a page through a
+  MuPDF device that builds the `VectorDocument`: `Size` and `ViewBox` are the
+  page as a viewer shows it (crop box, `/Rotate`, `/UserUnit`), and paths,
+  text (lines of positioned words; outlines for a font without character
+  codes), pictures (JPEG and PNG streams embedded unchanged, the rest as PNG
+  with their soft masks as alpha), clip paths, clipping text, transparency
+  groups and tiling patterns carry over; shadings become pictures, and soft
+  masks and the pages after the first are reported. `PDFVectorConverter`
+  imports through it (`CanImport()` with MuPDF).
+- **Open-only vector formats.** `VectorPreviewProvider::ImportExtensions`
+  names formats opened for editing but never previewed as drawings, with
+  `CanImportVectorExtension` / `ImportableVectorExtensions` beside
+  `CanPreviewVectorExtension`; `LoadVectorDocument`, `CanLoadVectorDocument`
+  and `GetVectorLoadExtensions` use them. PDF is the one: the media viewer,
+  the Filer and the graphics registry go on showing a PDF through the PDF
+  plugin, as a document with pages.
+
+#### 2026-11-28 *0.9.614*
+- **Hexagon cells in the heat map.** `HeatmapCellShape::Hexagon`
+  (`UltraCanvasHeatmapChartElement`) and `ChartHeatmapCellShape::Hexagon`
+  (`UltraCanvasEngineHeatmapChart`) draw a matrix as regular pointy-top
+  hexagons in an offset grid - odd rows shifted right by half a cell - as
+  large as fit the chart, so the hexagons keep their shape whatever its
+  proportions. Gaps, borders, values, row order, masks and the colour bar
+  apply as for the other shapes; the row and column labels are left out, and
+  the cell under the pointer is the hexagon drawn there. Demo: **Charts >
+  Heat map > Interactive Heatmap**, *Cell shape: Hexagon*. Test:
+  `HeatmapHexagonRenderTest`.
+- **Radial cluster map (Phase 1).** `UltraCanvasMindMap` gains the `Balloon`
+  structure: every topic carries its children on a ring around itself, so a
+  large tree grows as clusters of clusters. Fans opening away from the parent
+  (`balloonFanSweep`) or full rings (`MindMapBalloonRing`); ring radii from
+  the wedges the children's subtrees cover, so no two nodes of the map
+  overlap; main topics pushed out by `balloonTrunkLength`; a topic below the
+  centre can be laid out in another structure, a one-sided one mirrored to
+  grow away from the centre. New marks: the `Ring` connector (a thin ring
+  through a hub's children, an arc for a fan), `MindMapStyle::sizeByDepth`
+  and `connectorWidthByDepth`, and the `Triangle` node shape (also in the SVG
+  export). Labels in circles and triangles are centred, and a circle's label
+  no longer breaks a word. `ToJson` / `FromJson` carry the new options and
+  `depthLightenStep`. Demo: **Diagrams > Mind Map > Radial cluster**, an
+  invented family emergency plan of about 150 topics, and `Balloon` in the
+  gallery tab. Tests: `MindMapLayoutTest` (balloon geometry, overlaps,
+  determinism, overrides), the new `MindMapRenderTest`. Guide:
+  `UltraCanvasMindMapExamples.md`; design:
+  `UltraCanvasRadialClusterMapProposal.md`.
+- **Ridgeline chart, Phase 2.** Several series per row (`RidgelineRow::more`,
+  `model.series`) drawn over each other in their own colours, with a legend
+  that switches one off; a wrapping x axis (`model.period`, a circular
+  density, statistics on the wrapped values: a median bedtime of 00:40); a
+  tail cut (`density.tailCut`); binned curves, the histogram look
+  (`density.binned`, `bins`); marks at the mean, median or quartiles
+  (`SetMarks`) and the middle half shaded (`SetQuantileBands`); the other
+  rows fading while one is hovered (`SetHighlightOnHover`); `onRowClick`.
+  The model goes to and from JSON (`ExportRidgelineJson`,
+  `ImportRidgelineJson`) and its data to and from CSV (`ExportRidgelineCsv`,
+  `ImportRidgelineCsv`). The value column writes x values through the x
+  formatter. Demo: the Sleep sample (two series on a 24-hour axis from
+  18:00), marks, shading, tail trim, histogram, fading, a click readout,
+  Open / Save JSON and Import / Export CSV through `UltraCanvasFileLoader`.
+- **Spiral chart (Phase 1).** `UltraCanvasSpiralChart` (chart engine) winds a
+  time series along a spiral, one turn per period, so a daily, weekly or
+  yearly rhythm lines up from the centre outward: a ribbon coloured by value
+  (with a colour bar), a band whose width is the value, or a line; spokes and
+  labels for the parts of a period, a label at each turn's start, and a
+  tooltip per sample through a time formatter. `SetPeriod` rewinds the
+  spiral. The UI-free `UltraCanvasSpiralModel` holds the samples and the
+  period and maps a time to its place (`Position`), with the value range,
+  the samples' spans and gaps and the nearest sample. Demo: **Charts >
+  Spiral Chart** (temperatures, a year a turn; website visits, a week a
+  turn) with a period slider. Tests: `SpiralModelTest`,
+  `SpiralChartRenderTest`. Guide: `UltraCanvasSpiralChart.md`.
+- **Demo: Ternary Chart marked Fully Implemented.** With all three phases of
+  `UltraCanvasTernaryChart` in place, the component browser lists **Charts >
+  Ternary Chart** with the green *Fully Implemented* tick instead of
+  *Partially Implemented*.
+
+#### 2026-11-28 *0.9.613*
+- **The MobilePC emulator test opens a drawing.** Besides starting
+  UltraPaint and UltraFiler on the second display, it now has ArtCreator
+  open an SVG the APK carries and fails unless the drawing was read with its
+  shapes - the first check, on every run, that the Vector plug-in reads
+  files on Android (`scripts/android-mobilepc-smoke.sh`).
+
 #### 2026-11-27 *0.9.612*
 - **One Escape closed two menus.** With a submenu open (or any popup over
   another: a styles list beside a font list, a palette editor over the

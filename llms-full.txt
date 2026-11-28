@@ -35232,7 +35232,7 @@ if (filer->DetailViewEnabledFor(entry)) { /* open the pane */ }
 | `FilerPreviewType` | Menu label | Applies to | What is shown |
 |---|---|---|---|
 | `Bitmaps` | Bitmaps | png, jpeg, gif, webp, avif, heif, tiff, qoi, ico, bmp | the image, decoded through the shared `UCImage` cache |
-| `VectorGraphics` | Vector graphics | svg, svgz, eps, epsf, ps, ai, cdr, cdt, cmx, ccx, xar, web, wix, emf, wmf, dxf, dwg, dwt, dws, sv$, odg, otg, fodg | svg / svgz rasterize through the built-in SVG renderer and eps / ps through libvips where that build has a PostScript loader; the formats a registered Vector plugin reads (dxf and the DWG family — dwg, dwt, dws, sv$ — plus emf, wmf, xar, the OpenDocument drawings odg, otg and fodg, and an ai whose artwork is in its Illustrator private data) are **drawn from the drawing itself**, read through the vector preview seam and rendered at the tile's size; Xara (xar, web, wix), the ZIP-based CorelDRAW documents (cdr, cdt from X4 on), the OpenDocument drawing packages (odg, otg - where no Vector plugin is registered) and the PostScript formats (eps, epsf, ps) show the **preview bitmap the file carries inside itself** — see [Embedded preview bitmaps](#embedded-preview-bitmaps) — and a PDF-compatible `.ai`, which the vector reader declines because its artwork is in its PDF page, is rendered as the PDF it is. The rest (ccx, cmx, older RIFF cdr, an EPS written without a preview, and everything in an application that registered no Vector plugin) keeps its glyph |
+| `VectorGraphics` | Vector graphics | svg, svgz, eps, epsf, ps, ai, cdr, cdt, cmx, ccx, xar, web, wix, emf, wmf, dxf, dwg, dwt, dws, sv$, odg, otg, fodg | svg / svgz rasterize through the built-in SVG renderer and eps / ps through libvips where that build has a PostScript loader; then a file that **carries a preview bitmap of its own** shows it — Xara (xar, web, wix), the ZIP-based CorelDRAW documents (cdr, cdt from X4 on), the OpenDocument drawing packages (odg, otg) and the PostScript formats (eps, epsf, ps), see [Embedded preview bitmaps](#embedded-preview-bitmaps): the authoring program's own picture, ahead of the Vector plugin's drawing of the file, which is only as faithful as its converter; the formats a registered Vector plugin reads (dxf and the DWG family — dwg, dwt, dws, sv$ — plus emf, wmf, fodg, an ai whose artwork is in its Illustrator private data, and a xar or odg saved without a preview) are **drawn from the drawing itself**, read through the vector preview seam and rendered at the tile's size; and a PDF-compatible `.ai`, which the vector reader declines because its artwork is in its PDF page, is rendered as the PDF it is. The rest (ccx, cmx, older RIFF cdr, an EPS written without a preview, and everything in an application that registered no Vector plugin) keeps its glyph |
 | `Models3D` | 3D | stl always; obj, ply, 3ds, dae, fbx, x3d/x3dv/wrl/vrml, abc, ms3d, x, blend, step/stp/p21 once `RegisterModelFormatsPlugin()` has been called (plus 3mf, gltf, glb as a file category, with no reader yet) | a shaded three-quarter view of the mesh, rasterized in software — no GL context is involved, the preview projects and shades the triangles itself. A model above `kModelPreviewTriangleCap` triangles keeps its glyph rather than stalling a worker, and so does one in a format this build has no reader for |
 | `PDF` | PDF | pdf | the first page, rendered by the PDF plugin (`ULTRACANVAS_PLUGIN_PDF`) and outlined as a sheet of paper |
 | `Text` | Text | txt, log, ini, conf, json, xml, yaml, and every source-text extension the syntax highlighter knows (`SyntaxTokenizer::GetLanguageExtensions()`: Swift, Rust, SQL, Go, Kotlin, Java, PHP, Lua, Ruby, C#, CSS, Pascal, R, Scala, MATLAB (.m), VBA (.vba, .cls, .frm), the assemblers, ...; .bas is BASIC; the shared extensions .cls (VBA / LaTeX), .m (MATLAB / Objective-C) and .pl (Perl / Prolog) are named after what their first lines say, else after the first-named default, and their switch names both languages; binary members of a language's list - .mat, .mlx, .svgz - excluded; the widget's table and registered plugins claim an extension first) | a miniature page holding the first lines of the file; each extension has its own switch under Text, and a source file's type is named after its language ("Swift Text") |
@@ -36754,10 +36754,13 @@ chips (*ULTRA OS → Projekte*, *Downloads → Trash*), the file being handled, 
 a strip of **speed, time left, items and size** (a delete: items only; packing
 and unpacking: bytes only), with **Pause / Resume** beside Cancel. The worker
 counts what is done as it goes - one atomic add per file - and the totals come
-only from the counting it does anyway: a copy or delete of one entry counts it
-before starting on it, so "26 731 / 37 650" shows; several entries show what is
-done alone, since knowing their total would mean walking every tree first;
-moving to the Trash knows its total from the start (one move per entry). Pause
+only from counting the work needs: a copy or delete of one entry counts it
+before starting on it, so "26 731 / 37 650" shows; a copy of several entries
+counts all of them before the first is touched (the copy would walk each tree
+anyway; it is walked once), and an entry it then skips comes off the totals; a
+move or delete of several entries shows what is done alone, since a move is
+mostly instant renames and knowing their total would mean walking every tree
+first; moving to the Trash knows its total from the start (one move per entry). Pause
 holds the worker between files and between the chunks of a big file, and an
 archive job between its blocks; Cancel still gets through while paused.
 
@@ -37909,6 +37912,7 @@ reports what the system hides, not what the host asked for.
 | `onViewTypeChanged(viewType)` | View switched (API or Display > Type) |
 | `onSortChanged(field, ascending)` | Sort changed (API, menu or header click) |
 | `onColumnWidthsChanged()` | A column splitter drag ended, or a width was set from code |
+| `onClipboardSet(entries, cut)` | Copy / Cut put entries on the clipboard (Ctrl+C, Ctrl+X, the menus) - for a confirmation on the host's status line |
 | `confirmDelete(entries) -> bool` | Before deleting — return false to abort |
 | `infoProvider(entry) -> string` | Per entry at scan time (e.g. media duration) |
 | `displayNameProvider(entry) -> string` | Per entry while it is drawn — return the name to draw instead of the file name, `""` to keep it (see [Entry names](#entry-names)) |
@@ -45009,6 +45013,22 @@ heatmap->SetCellCornerRadius(4.0);  // px (RoundedRectangle; <=0 => auto)
 | `Rectangle` | Default matrix look. |
 | `RoundedRectangle` | Calendar / contribution-graph style. |
 | `Circle` | Dot heatmap. |
+| `Hexagon` | Hexagonal heatmap (a self-organising-map look): regular pointy-top hexagons in an offset grid, odd rows shifted right by half a cell. |
+
+`Hexagon` keeps the hexagons regular whatever the chart's shape, so the grid
+is as large as fits and centred, not stretched to the plot. It always draws
+cells (never the image mode), leaves out the row and column labels and the
+plot frame (they do not line up with a hex grid), and finds the hexagon under
+the pointer for the tooltip. `SetCellGap` shrinks each hexagon and
+`SetShowCellBorders(true)` draws the white outlines of the usual look:
+
+```cpp
+heatmap->SetCellShape(UltraCanvas::HeatmapCellShape::Hexagon);
+heatmap->SetShowCellBorders(true, UltraCanvas::Color(255, 255, 255, 255), 1.5f);
+```
+
+The engine heatmap has the same shape, `ChartHeatmapCellShape::Hexagon`, with
+hover and tooltips through its hit regions.
 
 ## Triangular masking
 
@@ -54646,7 +54666,8 @@ FILE: Docs/UltraCanvas/UltraCanvasMenuExamples.md
 - **Icons & Shortcuts**: Support for item icons, keyboard shortcuts and tooltips
 - **Event System**: Callbacks for menu open/close, item selection and hover
 - **Submenu Management**: Automatic positioning and cascade control
-- **Long Menus**: A menu taller than the window gets a scrollbar
+- **Placement**: A menu opened at a point (a context menu) goes below it, else ends at it; with room on neither side it moves up as far as it must to show whole
+- **Long Menus**: Only a menu taller than the window gets a scrollbar (`HasScrollbar()`)
 
 ## Class Structure
 
@@ -55780,6 +55801,7 @@ FILE: Docs/UltraCanvas/UltraCanvasMindMapExamples.md
   - [Per-branch structure](#per-branch-structure)
   - [Animated re-layout](#animated-re-layout)
   - [Manual placement](#manual-placement)
+  - [Radial cluster map (Balloon)](#radial-cluster-map-balloon)
 - [Styling](#styling)
   - [Style by level](#style-by-level)
   - [Branch colour cascade](#branch-colour-cascade)
@@ -55888,6 +55910,7 @@ map->SetStructure(MindMapStructure::Balanced);
 | `LogicRight` / `LogicLeft` | The whole tree grows to one side |
 | `OrgChartDown` / `OrgChartUp` | Top-down / bottom-up hierarchy |
 | `Radial` | Branches distributed over a full circle, one ring per generation |
+| `Balloon` | Every topic's children in a ring around it: clusters of clusters (see [Radial cluster map](#radial-cluster-map-balloon)) |
 | `Manual` | Authored positions honoured; anything unset is auto-placed |
 
 In `Balanced`, which side an `Auto` main topic lands on is decided by the balance
@@ -55946,7 +55969,8 @@ map->GetTopic(branchId)->structureOverride = MindMapStructure::OrgChartDown;
 The overridden branch is laid out locally first, and the main pass then reserves
 exactly the space its bounding box needs, so an overridden branch never collides
 with its siblings. Overrides apply to **depth-1 branches**; a nested override is
-ignored.
+ignored — except in a `Balloon` map, where any topic below the centre can be
+laid out in another structure (see below).
 
 ### Animated re-layout
 
@@ -55972,6 +55996,75 @@ Authored positions are stored on the topic and ignored by every other
 structure, so a map can be switched back and forth without losing them. In
 `Manual`, topics without an authored position keep the position the base pass
 computed.
+
+### Radial cluster map (Balloon)
+
+The `Balloon` structure draws a large tree around one centre as clusters of
+clusters: every topic carries its children on a ring around **itself**, not
+around the centre, so a deep branch simply makes a bigger cluster instead of
+crowding one ring per generation.
+
+```cpp
+MindMapLayoutOptions options = map->GetLayoutOptions();
+options.structure = MindMapStructure::Balloon;
+options.balloonRing = MindMapBalloonRing::Fan;   // or Full
+options.balloonFanSweep = 300.0;                 // degrees, Fan only
+options.balloonGap = 8.0;                        // between neighbouring subtrees
+options.balloonTrunkLength = 60.0;               // main topics pushed out from the centre
+map->SetLayoutOptions(options);
+
+MindMapStyle& look = map->Style();
+look.connectorStyle = MindMapConnectorStyle::Ring;     // a ring through each hub's children
+look.sizeByDepth = {130.0, 84.0, 54.0, 36.0};           // node diameters by depth
+look.connectorWidthByDepth = {11.0, 4.0, 2.0};          // thick trunks, thin twigs
+look.depthLightenStep = 0.2;                            // paler with depth
+```
+
+- **The rings.** A topic's children sit at one distance from it. The distance
+  is the smallest at which no child's subtree comes near the topic and the
+  wedges the children's subtrees cover, seen from the topic, fit in the ring's
+  sweep — so **siblings never overlap, at any depth** (`MindMapLayoutTest`
+  checks a tree of ragged clusters for overlaps in both ring kinds).
+- **Fan or full ring.** A `Fan` (the default) opens away from the parent over
+  `balloonFanSweep` degrees and keeps the side the trunk comes in from clear;
+  a `Full` ring uses the whole circle, the parent's direction falling between
+  its last and first child. The centre always uses a full ring, starting at
+  `radialStartAngle` and spanning `radialSweep`.
+- **Order.** Children keep their order, clockwise; the layout is
+  deterministic.
+- **Trunks.** `balloonTrunkLength` pushes every main topic further out from the
+  centre; each cluster moves with its topic, unchanged.
+- **A list inside a balloon.** A topic below the centre with a
+  `structureOverride` (say `LogicRight`) is laid out in that structure and
+  takes the room of the circle around it. A one-sided structure is mirrored to
+  grow away from the centre, so a list never runs back over its own trunk.
+- **Sizes by depth.** `MindMapStyle::sizeByDepth` makes a topic at depth *d*
+  at least `sizeByDepth[d]` wide and high (deeper topics take the last entry).
+  A circle's label wraps inside it — never narrower than its longest word —
+  and a longer label grows the circle. A per-topic style override is left as
+  set. Labels in circles and triangles are centred.
+- **Widths by depth.** `MindMapStyle::connectorWidthByDepth[d]` is the width
+  of a connector from depth *d* to *d + 1*; a `TaperedBranch` runs from entry
+  *d* to entry *d + 1*. Empty means `connectorWidth` (and the taper widths).
+- **Rings.** `MindMapConnectorStyle::Ring` draws a thin circle through each
+  balloon topic's children — an arc for a fan, open towards the parent — and
+  a straight spoke to each child. The centre's trunks, and any part laid out
+  in another structure, stay straight.
+- **Conditions.** `MindMapNodeShape::Triangle` (point up, label in its lower
+  part) marks small conditions such as "needs fuel"; dashed
+  [relationships](#relationships) make cross-references.
+- **Files.** `ToJson` / `FromJson` carry the Balloon options, the start angle
+  and sweep, `sizeByDepth`, `connectorWidthByDepth` and `depthLightenStep`;
+  the SVG export draws triangles (rings in SVG come with Phase 2 of the
+  [proposal](UltraCanvasRadialClusterMapProposal.md)).
+
+A map of a few hundred topics is poster-sized: fit it to show the whole, and
+let the reader zoom in. Set the viewport's lower zoom limit if the default
+(0.1) is not low enough for the first fit:
+
+```cpp
+map->Viewport().SetZoomRange(0.04, map->Viewport().GetMaxZoom());
+```
 
 ---
 
@@ -56018,7 +56111,8 @@ map->ClearTopicStyle(topicId);          // back to the cascade
 ### Shapes
 
 `RoundedRect`, `Rect`, `Pill`, `Circle`, `Ellipse`, `Diamond`, `Hexagon`,
-`Cloud`, `Bang`, `Underline` and `NoShape` (text only).
+`Cloud`, `Bang`, `Underline`, `NoShape` (text only) and `Triangle` (point up,
+the label centred in its lower part, the box grown so the label fits).
 
 > `NoShape` is spelled that way rather than `None` because X11's `Xlib.h`
 > defines `None` as a macro. The same applies to
@@ -56065,6 +56159,7 @@ map->SetConnectorStyle(MindMapConnectorStyle::TaperedBranch);
 | `Elbow` | Orthogonal, sharp corners |
 | `RoundedElbow` | Orthogonal with rounded corners |
 | `TaperedBranch` | Organic branch, thick at the parent and thin at the child |
+| `Ring` | A thin ring through each balloon topic's children, straight spokes (see [Radial cluster map](#radial-cluster-map-balloon)) |
 
 Connectors always terminate on the node's **perimeter**, computed per shape
 (ellipse, diamond and rectangle each have their own intersection), so a line
@@ -56075,6 +56170,7 @@ map->Style().connectorColorMode = MindMapConnectorColorMode::InheritFromBranch;
 map->Style().endDecoration = MindMapEndDecoration::Dot;   // or Arrow, Square
 map->Style().taperStartWidth = 7.0;
 map->Style().taperEndWidth = 1.5;
+map->Style().connectorWidthByDepth = {8.0, 3.0, 1.5};   // by the parent's depth
 ```
 
 ### Attachment and labels
@@ -56386,8 +56482,12 @@ and often span the visible region.
 
 ## Demo
 
-`Apps/DemoApp/UltraCanvasMindMapExamples.cpp` — six tabs: an editable map, a
-logic chart with ordinal badges, a radial map, cross-branch relationships, a
+`Apps/DemoApp/UltraCanvasMindMapExamples.cpp` — seven tabs: an editable map, a
+logic chart with ordinal badges, a radial map, a radial cluster map (an
+invented family emergency plan of about 150 topics in the `Balloon` structure,
+with rings, sizes and widths by depth, triangles for conditions, a dashed
+cross-reference, one branch kept as a list, and buttons for fans or full rings
+and the connector), cross-branch relationships, a
 presentation layout (aligned columns and rows, connector badges, shadows,
 background layer, callout cards, connector labels, note/link/marker
 indicators), and a gallery for switching theme, structure and connector style at
@@ -65577,6 +65677,7 @@ dlg->Close();
 | `IsCancelled()` | True once the user asked to cancel. |
 | `IsPaused()` | True while Pause is pressed. |
 | `IsInBackground()` | True once "Run in background" closed the window. |
+| `CombinedProgress(figures, ringFraction)`, `EstimateSecondsLeft(seconds, fromProgress, progress)` | How far the work is (items and bytes half each), and the time left at the run's average so far - what the window shows as *Time left*. |
 | `FormatDuration(seconds)`, `FormatBytes(bytes)` | "9 s", "2 min", "1 h 5 min"; "742 MB", "1.2 GB" - as the window shows them. |
 | `Close()` | Takes the window down. Safe to call twice, and safe after the user closed it. |
 
@@ -65619,11 +65720,15 @@ dlg->SetProgress(job.fraction);
 ```
 
 Everything the window shows is fixed when it opens, so its height never changes
-while it is up. **Time left** is worked out from the bytes where their total is
-known, from the items where theirs is, else from how fast the ring moves;
-**speed** is bytes (or, without `bytes`, items) per second. Both are averaged
-over the last three seconds and appear after the first second ("—" until then);
-a pause starts the averaging over.
+while it is up. **Time left** is worked out from the whole run so far: how far
+the work is - the share of the items done and the share of the bytes, half each
+where both totals are known (`CombinedProgress`), else the one known, else the
+ring - and the time that took, paused time left out (`EstimateSecondsLeft`). It
+appears after two seconds of work. It is not taken from the last seconds' speed:
+over many small files that speed swings with each file's size, and the estimate
+jumped between seconds and hours. **Speed** is bytes (or, without `bytes`,
+items) per second over the last three seconds, shown after the first second
+("—" until then); a pause starts it over.
 
 It is built to cost the work nothing measurable. The ring follows every
 `SetProgress`; the texts change at most four times a second and are plain
@@ -71411,7 +71516,7 @@ spread, and whether they have one hump or two.
 ```
 
 - Design: [`UltraCanvasRidgelineChartProposal.md`](UltraCanvasRidgelineChartProposal.md)
-  (this is Phase 1 of three)
+  (Phases 1 and 2 of three)
 
 ## Contents
 
@@ -71420,8 +71525,13 @@ spread, and whether they have one hump or two.
 - [Rows from values: the density](#rows-from-values-the-density)
 - [Rows from curves](#rows-from-curves)
 - [Scale, order and statistics](#scale-order-and-statistics)
+- [Several series per row](#several-series-per-row)
+- [A wrapping axis](#a-wrapping-axis)
+- [Tails and histograms](#tails-and-histograms)
 - [Appearance](#appearance)
+- [Marks and bands](#marks-and-bands)
 - [Reading the chart](#reading-the-chart)
+- [Files](#files)
 - [Demo](#demo)
 - [Tests](#tests)
 
@@ -71537,6 +71647,66 @@ A supplied curve's statistics are those of the distribution it draws: its
 weighted mean, its median and quartiles by area. `count` is 0. Rows without
 data sort last, and `Validate()` names them.
 
+## Several series per row
+
+Two or more series share each row, drawn over each other in series order -
+2019 against 2020, bedtimes against wake-up times. `series` names them and
+gives them their colours (alpha 0 = the theme's palette); a row holds the
+first series' data in `values` / `curve` and the others in `more`:
+
+```cpp
+model.series = {{"2019", Color(0, 0, 0, 0)}, {"2020", Color(230, 120, 30, 255)}};
+RidgelineRow row;
+row.name = "Berlin";
+row.SetValues(0, {31, 28, 35, 40});        // 2019
+row.SetValues(1, {22, 25, 19, 27});        // 2020
+model.rows.push_back(row);
+RidgelineRowStatistics later = model.Statistics(0, 1);
+```
+
+With two or more series every curve takes its series' colour (the
+colourings below are for one series), and a legend right of the plot names
+them; a click on an entry hides that series, as `SetSeriesVisible` does.
+The tooltip reads every shown series. Sorting and the value column use each
+row's first series with data. `RidgelineScale::RowPeak` scales a row's
+series together, so they keep their ratio to one another.
+
+## A wrapping axis
+
+Times of day, angles and months run in a circle. With a `period`, the axis
+runs one period from `xMin`, values outside it are moved by whole periods
+into it, and a density wraps across the ends instead of being cut there:
+
+```cpp
+model.xMin = 18.0;                 // 18:00 ...
+model.period = 24.0;               // ... to 18:00 the next day
+// A bedtime recorded as 0.5 (00:30) is drawn at 24.5, next to 23:30.
+double onAxis = model.Wrap(0.5);   // 24.5
+```
+
+Statistics are taken on the wrapped values, so the median bedtime of a
+group that goes to bed around midnight is 24.67 (00:40) and not a mean of
+23:30 and 00:30 that lands at noon. Bounds are not used with a period.
+
+## Tails and histograms
+
+A density never quite reaches zero, so every curve runs along its baseline
+to the edges. `density.tailCut` ends each curve where it falls below that
+share of its peak (0.02 is usually enough); a supplied curve's statistics
+are taken before the cut.
+
+`density.binned` counts the values in `density.bins` equal bins over the x
+range instead of smoothing them: a stepped outline whose area is 1, as the
+density's is, so the scales work unchanged. Whole-number data looks best
+with one bin per value, centred on it:
+
+```cpp
+model.density.binned = true;
+model.density.bins = 11;
+model.xMin = -0.5;                 // 0 .. 10, each answer its own bin
+model.xMax = 10.5;
+```
+
 ## Appearance
 
 ```cpp
@@ -71561,6 +71731,16 @@ The chart's title is the model's, and its subtitle is drawn under it. Lines
 across the plot (an average, a target) are the engine's limiters on axis 1
 (`AddLimiter`).
 
+## Marks and bands
+
+```cpp
+chart->SetMarks(RidgelineMarkMedian | RidgelineMarkQuartiles);   // or RidgelineMarkMean
+chart->SetQuantileBands(true);       // the middle half (Q1 to Q3) shaded darker
+```
+
+A mark is a rule from the baseline up to the curve at the statistic;
+quartile marks are thinner. Both are drawn for every shown series.
+
 ## Reading the chart
 
 ```cpp
@@ -71573,29 +71753,66 @@ double height = chart->RowHeightAt(2, 5.0);  // the curve above it at x = 5
 
 The tooltip, and `DescribeRow`, give the row, the x under the pointer, the
 curve's unscaled height there, and the row's count, mean and median (for a
-curve: where it peaks and its middle half). A hovered row's name turns bold
-and a thin rule marks the x on its curve.
+curve: where it peaks and its middle half), for every shown series. A
+hovered row's name turns bold and a thin rule marks the x on its curve.
+
+```cpp
+chart->SetHighlightOnHover(true);    // the other rows fade while one is hovered
+chart->onRowClick = [](int row) { /* pressed and released on the same row */ };
+```
+
+## Files
+
+The whole model goes to and from JSON, the data alone to and from CSV. The
+functions take and return text; the files themselves go through
+`UltraCanvasFileLoader`, as every user file does:
+
+```cpp
+std::string json = ExportRidgelineJson(model);
+UltraCanvasRidgelineModel loaded;
+std::string error;
+if (!ImportRidgelineJson(json, loaded, &error)) { /* error says why */ }
+
+std::string csv = ExportRidgelineCsv(model);      // row,series,value  or  row,series,x,y
+ImportRidgelineCsv("group,value\nA,1\nA,2.5\nB,3\n", model, &error);   // replaces the rows
+```
+
+A CSV line holds one value or one curve point; the row column may be called
+row, name, group or category, the series column is optional, and numbers
+are dot-decimal in every locale. Importing keeps every setting of the model
+and the colour of a series it already has. Both readers refuse a file they
+cannot read in full, leave the model untouched, and say which line or field
+is wrong.
 
 ## Demo
 
-**Charts > Ridgeline Chart** shows two invented samples:
+**Charts > Ridgeline Chart** shows three invented samples:
 `UltraCanvasRidgelineModel::WordRatings()`, how 300 people might rate 33
 words from *Abysmal* to *Perfect* on a scale of 0 to 10, coloured red to
-green by the average score; and `DailyActivities()`, when in the day people
-might do 16 activities, from 03:00 to 03:00, each to its own peak. The
-overlap, scale, order and colouring can be changed, and the row under the
-pointer is read out.
+green by the average score; `DailyActivities()`, when in the day people
+might do 16 activities, from 03:00 to 03:00, each to its own peak; and
+`Sleep()`, when people of seven age groups go to bed and wake up, two
+series on a 24-hour axis that wraps at 18:00. The overlap, scale, order,
+colouring, marks, middle-half shading, tail trim, histogram look and
+fading can be changed; the row under the pointer is read out and a click
+keeps a row's numbers. **Open JSON**, **Save JSON**, **Import CSV** and
+**Export CSV** go through `UltraCanvasFileLoader`.
 
 ## Tests
 
 `Tests/RidgelineModelTest.cpp` checks the quantiles, both bandwidth rules,
 the density (its area, a single value's peak, reflection at bounds, binning
 against the exact sum), the x range, the three scales, statistics from
-values and from curves, sorting, validation and the samples.
+values and from curves, sorting, validation and the samples; several series,
+the wrapping axis (a circular density with area 1 that meets itself at the
+ends), the tail cut, binned curves, and the JSON and CSV round trips with
+their refusals.
 `Tests/RidgelineChartRenderTest.cpp` draws the chart and checks the rows'
 colours on their baselines, the lower row in front where rows overlap, the
 tallest curve reaching the top, the hit strips and tooltips, the value
-column, the colourings and hover.
+column, the colourings and hover; two series in their colours with the
+legend switching one off, marks, the middle-half shading, the fading on
+hover, row clicks, the histogram steps and a clock-time axis.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasSTLElement.md
@@ -78640,6 +78857,152 @@ count->SetFollowTheme(true);
   larger than 512 entries are not listed (the arrows / typing remain available).
   The list opens under the field, or above it when there is no room below -
   never over the field (`UltraCanvasMenu::OpenMenuAnchored`).
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasSpiralChart.md
+==============================================================================
+
+# UltraCanvasSpiralChart
+
+A spiral plot: a time series wound along a spiral, one turn per period - a
+day, a week, a year. Times one period apart land on the same ray, one ring
+further out, so a rhythm lines up from the centre outward: every winter on
+one side, every weekday morning in one place.
+
+```cpp
+#include "Plugins/Charts/Engine/Charts/UltraCanvasSpiralChart.h"
+```
+
+- Design: [`UltraCanvasSpiralChartProposal.md`](UltraCanvasSpiralChartProposal.md)
+  (this is Phase 1 of three)
+
+## Contents
+
+- [Overview](#overview)
+- [Quick start](#quick-start)
+- [The spiral's geometry](#the-spirals-geometry)
+- [Displays](#displays)
+- [Labels and look](#labels-and-look)
+- [Reading the chart](#reading-the-chart)
+- [Demo](#demo)
+- [Tests](#tests)
+
+## Overview
+
+| Part | What it is |
+|---|---|
+| `UltraCanvasSpiralModel` | UI-free: the samples, the period, where a time lands on the spiral, the value range |
+| `UltraCanvasSpiralChart` | The chart on the chart engine: the ribbon, band or line along the spiral, spokes, labels, a colour bar, hover |
+
+Time is a plain number in any unit - days, hours, seconds - and a formatter
+turns it into text for the tooltip. The model maps a time to an angle and a
+radius; the chart draws everything on the spiral itself.
+
+## Quick start
+
+```cpp
+UltraCanvasSpiralModel model;
+model.title = "Visits per hour";
+model.period = 24.0;                                    // hours: a day per turn
+model.sectorLabels = {"00:00", "06:00", "12:00", "18:00"};
+for (int hour = 0; hour < 24 * 14; ++hour) {
+    model.samples.push_back({static_cast<double>(hour), 50.0 + 40.0 * std::sin(hour * 0.26), ""});
+}
+
+auto chart = CreateSpiralChart("visits", 0, 0, 640, 640);
+chart->SetModel(model);
+chart->SetDisplay(SpiralDisplay::Ribbon);
+chart->SetColormap(HeatmapColormap::Inferno);
+```
+
+## The spiral's geometry
+
+A time `t` is `u = (t - start) / period` turns along: its whole part is the
+ring (0 innermost), its fraction the angle. With `n` rings and an inner
+radius `r0`, each ring is `(1 - r0) / (n + 1)` wide, so the first turn's
+inner edge is at `r0` and the last turn's outer edge at the outer radius:
+
+```cpp
+model.start = 0.0;            // the time the first turn starts at (unset = the first sample)
+model.innerRadius = 0.18;     // the empty middle, 0..0.6
+model.startAngle = 90.0;      // degrees where every turn starts: 12 o'clock
+model.clockwise = true;
+SpiralPosition p = model.Position(400.0);        // angle (radians) and radius (0..1)
+SpiralPosition edge = model.Position(400.0, -0.5);   // the ring's inner edge
+int rings = model.TurnCount();
+```
+
+A sample covers the time to the next sample, so pieces neither gap nor
+overlap; where the next sample is more than three typical steps away, the
+sample covers one typical step and the rest stays empty. A value of NaN is
+a missing sample.
+
+The period is what the chart is for: wound to the right period, a cycle
+lines up on one ray; wound to a wrong one, it drifts into a slant.
+`chart->SetPeriod(p)` rewinds the spiral (the demo's slider does).
+
+## Displays
+
+| `SpiralDisplay` | Each sample is |
+|---|---|
+| `Ribbon` (default) | a piece of ribbon coloured by its value through `SetColormap`, with a colour bar under the spiral |
+| `Band` | a band from its ring's inner edge, as wide as its value (in `SetColor`) |
+| `Line` | a point on a line, as far out from the ring's inner edge as its value |
+
+Values are scaled to the data's range, or to `model.valueMin` /
+`model.valueMax` when set; a value outside them is clamped.
+
+## Labels and look
+
+```cpp
+model.sectorLabels = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};   // evenly around a turn, with spokes
+model.turnLabels = {"2021", "2022", "2023"};          // at each turn's start
+model.valueName = "Temperature";                      // the tooltip's and the colour bar's
+chart->SetColormap(HeatmapColormap::RdBu, true);      // reversed: low blue, high red
+chart->SetRibbonWidth(0.9f);                          // share of the ring the ribbon fills
+chart->SetShowGuide(true);                            // the rings' edge and the spokes
+chart->SetShowColorBar(true);
+chart->SetValueDecimals(1);
+```
+
+Sector labels sit outside the spiral, in the middle of their sector. A turn
+label sits on the start ray in its ring, on a light patch, and only while
+the ring is tall enough for it.
+
+## Reading the chart
+
+```cpp
+chart->SetTimeFormatter([](double day) { return "day " + std::to_string(static_cast<int>(day)); });
+chart->onSampleHover = [&chart](int index) {     // -1 when the pointer leaves the spiral
+    if (index >= 0) std::string text = chart->DescribeSample(index);
+};
+Point2Dd where = chart->ScreenPoint(400.0, 0.0);  // a time on screen, as of the last render
+```
+
+Each sample's piece of its ring, whatever the display, is its hit region:
+the tooltip gives the time through the formatter, the value and the
+sample's note, and the hovered piece is outlined.
+
+## Demo
+
+**Charts > Spiral Chart** shows two invented samples:
+`UltraCanvasSpiralModel::DailyTemperature()`, three years of daily
+temperatures, a year per turn, coloured blue to red; and `HourlyVisits()`,
+four weeks of hourly visits to a shop's website, a week per turn, with a
+sale on the third Thursday. The period slider rewinds the spiral (try 24
+hours on the visits); the display, the colours, the direction and the guide
+can be changed, and the sample under the pointer is read out.
+
+## Tests
+
+`Tests/SpiralModelTest.cpp` checks the geometry (turns, rings, angles,
+direction, start angle, the inner and outer edges), the value range, the
+samples' spans and gaps, the nearest sample, validation and both samples.
+`Tests/SpiralChartRenderTest.cpp` draws the chart and checks the spiral's
+circle, every January blue and every July red on opposite rays, each day's
+hit region and tooltip, the band's widths, the line, the colour bar's room,
+a new period (a day a turn puts 10:00 of every day on one ray) and hover.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasSplashScreen.md
@@ -92410,6 +92773,7 @@ Each takes its data through setters and renders itself; most have a
 | Mixes of three parts that add up to 100 % - vote shares, soil texture, alloys - as points in a triangle (ternary plot) | `UltraCanvasTernaryChart` | `Plugins/Charts/Engine/Charts/UltraCanvasTernaryChart.h` |
 | A picture's histogram: how many pixels have each level of red, green and blue (overlaid or one channel) or luminosity, beside a photo | `UltraCanvasHistogramChart` | `Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.h` |
 | How a value is spread in each of many groups, as overlapping curves one row each - ratings per word, times of day per activity (a ridgeline chart or joyplot) | `UltraCanvasRidgelineChart` | `Plugins/Charts/Engine/Charts/UltraCanvasRidgelineChart.h` |
+| A time series wound one period per turn, so a daily, weekly or yearly rhythm lines up (a spiral plot) | `UltraCanvasSpiralChart` | `Plugins/Charts/Engine/Charts/UltraCanvasSpiralChart.h` |
 | Many measures per item: radar, or parallel coordinates | `UltraCanvasRadarChartElement`, `UltraCanvasParallelCoordinateChartElement` | `Plugins/Charts/UltraCanvasRadarChartElement.h`, `Plugins/Charts/UltraCanvasParallelCoordinateChart.h` |
 | Angle / radius space: polar series, radial bars, activity rings, ringed infographic | `UltraCanvasPolarChart`, `UltraCanvasRadialBarChart`, `UltraCanvasCircularProgressChart`, `UltraCanvasCircularInfoGraphic` | matching `Plugins/Charts/*.h` |
 | A matrix of values as colour: heatmap, hexbin, contribution calendar | `UltraCanvasHeatmapChartElement`, `UltraCanvasHexbinChartElement`, `UltraCanvasCalendarHeatmapElement` | `Plugins/Charts/UltraCanvasHeatmapChart.h`, `Plugins/Charts/UltraCanvasHexbinChart.h`, `Plugins/Charts/UltraCanvasCalendarHeatmap.h` |
@@ -93313,7 +93677,9 @@ What the element does by itself:
   with a `VectorPointerEvent` (`doc`, `snapped`, `snap`, `view`, button,
   modifiers, pressure, `insidePage`), `onToolKey`, `onDrawOverlay` in view
   coordinates after the handles and before the rulers, `onViewChanged`,
-  `onFilesDropped`; `SetToolCursor`, `SetPanMode`.
+  `onFilesDropped`, and `onFilesDroppedAt(files, docPoint)` - the same with
+  the document point under the drop, called instead when set (a drawing
+  program places a dropped picture there); `SetToolCursor`, `SetPanMode`.
 - **Display quality** — `SetDisplayQuality(VectorDisplayQuality)`:
   `Outline` draws every shape's outline as a one-pixel line and fills
   nothing (no clips, effects or transparency either, so a shape hidden under
@@ -93366,11 +93732,11 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 
 | Format | Class | Read | Write | Fidelity notes |
 |---|---|---|---|---|
-| SVG | `SVGConverter` | ✓ | ✓ | Lossless both ways — the storage model is SVG-shaped. Gradients keep all stops, `gradientTransform` and `spreadMethod`, transforms stay attributes, `fill-rule` is kept per shape (see *Fill rule* below), text keeps spans. Reading also takes `<clipPath>` / `clip-path` (as `VectorClipPath` definitions) and `<image>`s that are themselves SVG (`data:image/svg+xml`), which become editable groups rather than pixels. |
-| XAR | `XARConverter` | ✓ (XAR plugin) | ✓ | Spec-correct record grammar; native shape records when axis-aligned, paths otherwise; linear / radial / conical gradients with every stop (multistage records), flat and gradient transparency with Xara's mixes, line transparency, shadows (`TAG_SHADOWCONTROLLER`), feathers (`TAG_FEATHER`), dash patterns, text stories; clip views, contours, blends, moulds and bevels as Xara's own controller records (`TAG_CLIPVIEWCONTROLLER`, `TAG_CONTOURCONTROLLER`, `TAG_BLEND` with its blenders, `TAG_MOULD_ENVELOPE` / `_PERSPECTIVE` with the shape and sources, `TAG_BEVEL`) read back as the model's containers and effects; Xara's stock arrowheads as `TAG_ARROWHEAD` (start) / `TAG_ARROWTAIL` (end) line attributes with their reference and FIXED16 size, as Xara writes them, every other arrowhead, width profiles and brushes baked into plain shapes under a group carrying a `TAG_USERVALUE` marker (`UltraCanvas.LineGallery`) the reader rebuilds the stroke from. Reading is the XAR plugin's `XARDocument` (compressed files too) translated into the model — with `ULTRACANVAS_PLUGIN_XAR` off the converter only writes and `CanImport()` is false. Live effects, Xara brushes and pages are read as their contents or dropped, and reported; `TAG_DEFINEARROW` is a tag Xara never writes, and a reference to one reads as the straight arrow. |
+| SVG | `SVGConverter` | ✓ | ✓ | Lossless both ways — the storage model is SVG-shaped. Gradients keep all stops, `gradientTransform` and `spreadMethod`, transforms stay attributes, `fill-rule` is kept per shape (see *Fill rule* below), text keeps spans. Reading also takes `<clipPath>` / `clip-path` (as `VectorClipPath` definitions) and `<image>`s that are themselves SVG (`data:image/svg+xml`), which become editable groups rather than pixels. `<pattern>` fills are read (tile, `patternUnits`, `viewBox`, `patternTransform`, content, the `href` chain) and written, so a bitmap fill - `<pattern><image/></pattern>` - goes both ways; see *Bitmap fills* below. |
+| XAR | `XARConverter` | ✓ (XAR plugin) | ✓ | Spec-correct record grammar; native shape records when axis-aligned, paths otherwise; linear / radial / conical gradients with every stop (multistage records), flat and gradient transparency with Xara's mixes, line transparency, shadows (`TAG_SHADOWCONTROLLER`), feathers (`TAG_FEATHER`), dash patterns, text stories; clip views, contours, blends, moulds and bevels as Xara's own controller records (`TAG_CLIPVIEWCONTROLLER`, `TAG_CONTOURCONTROLLER`, `TAG_BLEND` with its blenders, `TAG_MOULD_ENVELOPE` / `_PERSPECTIVE` with the shape and sources, `TAG_BEVEL`) read back as the model's containers and effects; Xara's stock arrowheads as `TAG_ARROWHEAD` (start) / `TAG_ARROWTAIL` (end) line attributes with their reference and FIXED16 size, as Xara writes them, every other arrowhead, width profiles and brushes baked into plain shapes under a group carrying a `TAG_USERVALUE` marker (`UltraCanvas.LineGallery`) the reader rebuilds the stroke from. Reading is the XAR plugin's `XARDocument` (compressed files too) translated into the model — with `ULTRACANVAS_PLUGIN_XAR` off the converter only writes and `CanImport()` is false. Pictures go both ways as `TAG_DEFINEBITMAP_JPEG` / `_PNG` with `TAG_NODE_BITMAP` (a turned or skewed one keeps its turn as the image's `Transform`; a contone one is tinted), and bitmap and contone fills as `TAG_BITMAPFILL` - bitmap fills in the model, on the fill's parallelogram. Xara stores a PNG's transparency where PNG keeps opacity; the reader turns it round and the writer stores it Xara's way. Fractal and noise fills read as their first colour. Live effects, Xara brushes and pages are read as their contents or dropped, and reported; `TAG_DEFINEARROW` is a tag Xara never writes, and a reference to one reads as the straight arrow. |
 | EPS | `EPSConverter` | – | ✓ | PostScript program restricted to operators the EPS plugin's interpreter knows. Opacity flattens toward white; gradients blend end stops. Reading via the EPS plugin. |
 | CDR | `CDRConverter` | ✓ (CDR plugin) | ✓ | Writing: version-7 RIFF targeting libcdr's parser layouts (no public spec exists). Solid fills, outline state, fill opacity; text/bitmaps skipped. Reading: the CDR plugin's libcdr parse, turned into SVG by librevenge's generator and read by `SVGConverter`, first page only. libcdr is the patched copy in `third_party/libcdr` (see its README): it keeps bitmap transparency masks (drop shadows, cut-out overlays) and draws PowerClip contents clipped to their frames — both lost by upstream libcdr 0.1.7 and by LibreOffice. With only a system libcdr available the plugin links that instead; the converter then restores the masks itself from the file's raw bitmap records, and PowerClip contents stay missing. Built on Linux, macOS and Windows (MSYS2 CLANG64/CLANGARM64: librevenge, lcms2, ICU and Boost from MSYS2 packages). Without `ULTRACANVAS_PLUGIN_CDR`, or when librevenge is missing, `CanImport()` is false. |
-| PDF | `PDFVectorConverter` | – | ✓ | Hand-assembled PDF 1.4: base-14 fonts, ExtGState opacity, dashes, verified xref. Reading via the MuPDF PDF plugin. |
+| PDF | `PDFVectorConverter` | ✓ ‡ | ✓ | Hand-assembled PDF 1.4: base-14 fonts, ExtGState opacity, dashes, verified xref. Reading (‡ only with MuPDF, `ULTRACANVAS_PDF_MUPDF`) goes through the PDF plugin: `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`) runs the first page through a MuPDF device that builds the document - the page format (crop box, `/Rotate`, `/UserUnit`) as `Size` and `ViewBox`, paths with fill and stroke merged, text as lines of positioned words (outlines when a font has no character codes), JPEG/PNG streams embedded unchanged and every other picture as PNG, clip paths and clipping text, transparency groups, tiling patterns repeated over their area; shadings as pictures, soft masks reported and dropped. Opened for editing only: `pdf` is the provider's `ImportExtensions`, not a previewed or graphics-registry format, so viewers keep their own PDF view. |
 | EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
 | WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
 | AI | `AIConverter` | ✓ | ✓ | Writing: modern `.ai` is PDF-based, so the output is the PDF writer's under the `.ai` extension — valid for Illustrator and every PDF consumer. Reading (`UltraCanvasAIReader.cpp`): a `.ai` saved *without* "Create PDF Compatible File" has an empty PDF page and keeps all of its artwork in the private `/AIPrivateData` streams, so a PDF engine renders it blank. The reader decodes those streams (ASCIIHex / ASCII85 / Flate) and interprets Illustrator's art language — path construction, painting with closepath on the lowercase operators, clipping (`W`), compound paths (`*u`/`*U`), groups, named layers, the graphics state, the grey/CMYK/RGB/spot colour operators and the AI9 transparency operator `Xy`. Legacy (v8 and earlier) EPS-based `.ai` files carry the same language in the open and read through the same parser; Illustrator's y-down ruler space and PostScript's y-up space both map onto the document page. Gradients and text are reported, not imported. A PDF-compatible `.ai` has no private data and is declined, so the caller falls back to the PDF plugin. **Render trap:** Ghostscript, poppler, ImageMagick and every PDF viewer show such a file as a blank page, correctly — never use them as the reference for a private-data `.ai`; see [UltraCanvasAIExamples](UltraCanvasAIExamples.md#render-trap-do-not-check-an-ai-against-a-pdf-renderer). |
@@ -93385,6 +93751,20 @@ Unsupported features never change meaning silently: each converter reports its f
 ## The document model
 
 `VectorStorage::VectorDocument` (`DataFormats/UltraCanvasVectorStorage.h`, in the core library — with `DataFormats/UltraCanvasVectorRenderer.h`, `DataFormats/UltraCanvasVectorPathOps.h` and the `UltraCanvasVectorElement` viewer, so a drawing can be held and drawn without this plugin) is the hub every converter meets: `Layers` → groups → elements, each element with an optional `Fill`/`Stroke` style, an optional `Matrix3x3` transform (double precision, row-major — `FromValues(a, b, c, d, e, f)` means x' = a·x + b·y + e, so SVG/PostScript `matrix()` values pass as `FromValues(a, c, b, d, e, f)`) and `GetBoundingBox()` in its parent's space. Group and document boxes are the union of their children with empty boxes skipped, then transformed; `HitTestDocument` carries the point through each ancestor's inverse transform so children of a transformed group (a block insert, a mirrored entity) are found where they are drawn.
+
+**Bitmap fills.** A picture as a fill is a `PatternData` whose `Content` is one `VectorImage` covering its `ViewBox` (the picture's pixels) - SVG's `<pattern><image/></pattern>`. `MakeBitmapFill(source, mimeType, pixelWidth, pixelHeight, tile)` makes one with the tile as a rectangle in the element's own space, and the overload taking `topLeft`, `topRight`, `bottomLeft` with it as a parallelogram (a unit tile and the parallelogram as the pattern's `Transform`, which is how Xara's three fill points are held); `PatternTileCorners` reads any pattern's first tile back as those corners and `SetPatternTileCorners` moves it. `BitmapFillImage` gives a bitmap fill's picture (null for any other pattern) and `PatternOf` a fill's pattern. The renderer draws every pattern - a bitmap fill or a vector one - by drawing one tile offscreen at the resolution it is painted at (at most 4096 pixels a side, and a picture no finer than twice its own pixels) and repeating it in every direction; the tile is cached by content and size. In user-space units the tile lives in the element's own space, so it moves, scales and turns with the element's `Transform`.
+
+<!-- doc-check: const std::string source; -->
+```cpp
+using namespace UltraCanvas::VectorStorage;
+auto rect = std::make_shared<VectorRect>();
+rect->Bounds = Rect2Dd(0, 0, 200, 100);
+// a 64 x 64 picture, one copy every 50 units, repeated over the rectangle
+rect->Style.Fill = MakeBitmapFill(source, "image/png", 64, 64, Rect2Dd(0, 0, 50, 50));
+// the same picture turned a quarter: its top edge running down the page
+rect->Style.Fill = MakeBitmapFill(source, "image/png", 64, 64,
+                                  Point2Dd(50, 0), Point2Dd(50, 50), Point2Dd(0, 0));
+```
 
 **Gradients.** A linear or radial gradient's own `Transform` is SVG's `gradientTransform`: its geometry stays in gradient space and the renderer places the pattern by user = box × `Transform` × point, the box being the element's bounding box for `ObjectBoundingBox` units (so a radial gradient there stretches with a non-square box) and nothing for `UserSpaceOnUse`. That is how an elliptical gradient is held: a unit circle stretched and turned, as the ODG reader reads LibreOffice's ellipsoid. `SpreadMethod` (pad / reflect / repeat) is drawn too. An `ObjectBoundingBox` radial gradient *without* a `Transform` keeps the renderer's older reading - the circle of the box's longer side - which the readers that build one rely on.
 
@@ -100723,6 +101103,18 @@ UltraCanvasFileLoader::SaveVectorDocument(*doc, "drawing.xar", error);   // form
 opts.AddFilter("Drawings", UltraCanvasFileLoader::GetVectorLoadExtensions());
 ```
 
+A PDF opens the same way when the build has MuPDF: `LoadVectorDocument("poster.pdf", ...)`
+gives its first page as a drawing whose `Size` and `ViewBox` are the page as a
+viewer shows it - the crop box, turned by `/Rotate`, scaled by `/UserUnit` - so
+a drawing program opens it on the PDF's own page format, not on a default
+sheet. Paths, text (a line per text object, a word per span, at the PDF's
+positions), pictures (JPEG and PNG streams embedded unchanged), clips, groups
+and tiling patterns carry over; shadings become pictures, and what cannot
+(soft masks, the pages after the first) is reported in `notes`. `pdf` is in
+`GetVectorLoadExtensions()` and `CanLoadVectorDocument()`, but not among the
+vector *previews* (`CanPreviewVectorExtension`): the media viewer and the
+Filer keep showing a PDF as the document it is.
+
 `UCImage` also opens `.svg` (through librsvg), but as pixels — right for a
 viewer, useless to an editor. Use `LoadVectorDocument` whenever the drawing
 is to be changed or written back.
@@ -101178,7 +101570,7 @@ the Vector plugin's drawing reader.
 
 | Format | Extension(s) | Load | Save | Provider |
 |--------|--------------|:----:|:----:|----------|
-| PDF | `.pdf` | ✅ ‡ | ✅ ‡ | MuPDF |
+| PDF | `.pdf` | ✅ ‡ | ✅ ‡ | MuPDF; also as an editable `VectorDocument` through `LoadVectorDocument` (a page on its own page format, with the Vector plugin) |
 | Word (OOXML) | `.docx` | ✅ ¶ | ✅ ¶ | built-in (miniz + tinyxml2) |
 | Word template (OOXML) | `.dotx` | ✅ ¶ | ✅ ¶ | built-in: a `.docx` package whose main part is a template |
 | Word macro-enabled template | `.dotm` | ✅ | — | built-in: read as a template; macros neither run nor kept |
@@ -118519,28 +118911,40 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
-FILE: Docs/UltraPaint/changelog.d/text-bar-font-picker.md
+FILE: Docs/ArtCreator/changelog.d/bitmaps.md
 ==============================================================================
 
-- **The text bar's font list is the framework's font picker.** It lists the
-  fonts the image's text layers use under *In this document*, the fonts chosen
-  last under *Recent* (kept in UltraPaint's settings, `text.recentfonts`), then
-  every installed font, each drawn in itself with its format's icon; a family
-  with Light, Condensed or Black styles opens them beside it, and the one
-  chosen sets the font with Bold and Italic. One Escape closes one list
-  (framework, *One Escape closed two menus*).
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/text-bar-font-picker.md
-==============================================================================
-
-- **The text bar's font list is the framework's font picker.** It lists the
-  fonts the drawing's texts use under *In this document*, the fonts chosen last
-  under *Recent* (kept in ArtCreator's settings, `text.recentfonts`), then every
-  installed font, each drawn in itself with its format's icon; a family with
-  Light, Condensed or Black styles opens them beside it, and the one chosen
-  sets the font with Bold and Italic. One Escape closes one list or submenu
-  (framework, *One Escape closed two menus*).
+- **Pictures dropped on the page go into the drawing, where they were
+  dropped.** A PNG, JPEG or any other picture this build reads is placed at a
+  pixel a point (shrunk to the page when larger), centred on the drop point;
+  several dropped at once step down and to the right. A drawing dropped still
+  opens in a tab of its own. With the Fill tool, a picture dropped on a shape
+  fills it instead (Xara's drop onto an object).
+- **File > Import... (Ctrl+Shift+I) brings a picture or a drawing into the
+  drawing open now,** in the middle of the page - Open still gives a drawing a
+  tab of its own. It is in the new **Bitmap** menu too.
+- **Bitmap fills.** The Fill tool's *Fill type* has *Bitmap*: *Choose
+  picture...* picks the picture (the selection takes it at once), a click on a
+  shape fills it with one copy covering the shape, and a drag across a shape
+  lays the picture's top edge from the press to the release, its shape kept.
+  The selected shape's tile shows as a frame with three handles: the square
+  moves the tile, the two circles stretch, turn and skew it (shift keeps the
+  picture's shape). *Fit to shape* and *Actual size* lay it again. Selecting a
+  bitmap-filled shape makes its picture the one the tool paints with. The fill
+  repeats beyond the tile, follows the shape when it is moved, scaled or
+  turned, and is kept by XAR and SVG (framework, *Bitmap fills*).
+- **The Bitmap menu.** *Fill with Picture...* fills the selected shapes with a
+  chosen picture; *Replace Picture...* swaps the selected picture for another
+  (same width and place); *Save Picture As...* writes the selected picture's
+  own bytes to a file; *Trace Bitmap* and *Trace Bitmap in Black and White*
+  turn the selected picture into shapes with the Vectorizer plug-in (VTracer),
+  laid exactly over it as a group; *Convert to Bitmap* and *Convert to Bitmap
+  at 300 dpi* draw the selection into one picture that takes its place.
+- **The status bar gives a selected picture's pixels and resolution** - "(480
+  x 480 px, 172 dpi)" - beside its size on the page.
+- **Pictures and bitmap fills survive a save as XAR,** ArtCreator's own
+  format: they were dropped, and a bitmap fill saved as flat black
+  (framework, *XAR writes pictures and bitmap fills*).
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -122703,18 +123107,6 @@ headless, the player part skips itself without GStreamer plugins).
 ## Not yet
 
 The proposal's roadmap (§11) has the order.
-
-==============================================================================
-FILE: Docs/UltraVideo/changelog.d/text-bar-font-picker.md
-==============================================================================
-
-- **The text bar's font list is the framework's font picker.** It lists the
-  fonts the project's titles use under *In this document*, the fonts chosen
-  last under *Recent* (kept in UltraVideo's `settings.json`,
-  `text.recentFonts`), then every installed font, each drawn in itself with
-  its format's icon; a family with Light, Condensed or Black styles opens them
-  beside it, and the one chosen sets the font with Bold and Italic. One Escape
-  closes one list (framework, *One Escape closed two menus*).
 
 ==============================================================================
 FILE: Docs/UltraPress/README.md
