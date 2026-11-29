@@ -64,6 +64,9 @@ struct ArtPicture {
 // Fills `element` with the picture, one copy covering its outline's box
 // (centred, the picture's shape kept), repeated beyond it.
 void ArtApplyBitmapFill(VectorStorage::VectorElement& element, const ArtPicture& picture);
+// Fills `element` with a fractal cloud from the fill colour to white, one
+// square tile covering its outline's box.
+void ArtApplyFractalFill(VectorStorage::VectorElement& element, uint32_t seed, float graininess, const Color& colour);
 // The element's bitmap fill as a picture (empty when it has none).
 ArtPicture ArtBitmapFillPicture(const VectorStorage::VectorElement& element);
 
@@ -77,7 +80,9 @@ struct ArtToolOptions {
     bool  quickShapeStar = true;
     float quickShapeInner = 0.5f;      // star inner radius as a fraction
     float freehandSmoothing = 2.0f;    // simplification tolerance in screen pixels
-    int   fillKind = 1;                // 0 flat, 1 linear, 2 radial, 3 bitmap
+    int   fillKind = 1;                // 0 flat, 1 linear, 2 radial, 3 bitmap, 4 fractal cloud
+    uint32_t fractalSeed = 1;          // the fractal fill's and fractal transparency's cloud
+    float fractalGraininess = 1.0f;    // 0..10, Xara's
     ArtPicture fillPicture;            // what the bitmap fill paints (not kept between runs)
     float transparency = 0.0f;         // 0..100 %
     int   transparencyShape = 0;       // 0 flat, 1 linear, 2 radial, 3 conical (VectorStorage::TransparencyShape)

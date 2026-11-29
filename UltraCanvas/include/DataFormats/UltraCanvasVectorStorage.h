@@ -1,5 +1,7 @@
 // UltraCanvasVectorStorage.h
 // Internal Vector Graphics Storage System for UltraCanvas
+// Version: 2.4.0 - FractalParameters (PatternData::Fractal): a fractal cloud fill; TransparencyShape::Picture
+//                 (TransparencyData::Picture): a picture's brightness as the transparency; IsPicture, IsMasked
 // Version: 2.3.0 - MakeBitmapFill / BitmapFillImage: a picture as a repeating pattern fill
 // Version: 2.2.0 - VectorStyle::ShapeFillRule: a shape filled even-odd
 // Version: 2.1.0 - VectorTextStyle::FillColor: a span of a text in its own colour
@@ -262,12 +264,36 @@ namespace UltraCanvas {
 
 // ===== PATTERN & FILL =====
 
+        // A fractal cloud (Xara's fractal fill): a tileable plasma generated
+        // from a seed, its grey running from StartColour (dark) to EndColour
+        // (light). Graininess is the roughness (Xara's 0..10, 1 a soft
+        // cloud), Gravity pulls the values toward the dark (< 0) or the light
+        // (> 0) end, Squash stretches the cloud across (> 0) or down (< 0).
+        // Resolution is the tile's pixels a side.
+        struct FractalParameters {
+            uint32_t Seed = 1;
+            float Graininess = 1.0f;
+            float Gravity = 0.0f;
+            float Squash = 0.0f;
+            int Resolution = 256;
+            Color StartColour = Color(0, 0, 0, 255);
+            Color EndColour = Color(255, 255, 255, 255);
+            bool operator==(const FractalParameters& o) const {
+                return Seed == o.Seed && Graininess == o.Graininess && Gravity == o.Gravity && Squash == o.Squash &&
+                       Resolution == o.Resolution && StartColour == o.StartColour && EndColour == o.EndColour;
+            }
+        };
+
         struct PatternData {
             std::shared_ptr<VectorGroup> Content;
             Rect2Dd ViewBox;
             Rect2Dd PatternRect;
             GradientUnits Units = GradientUnits::ObjectBoundingBox;
             std::optional<Matrix3x3> Transform;
+            // Set when the picture in Content was generated as a fractal
+            // cloud from these: a tool can make it again, a writer that has
+            // fractal fills (XAR) writes the fractal instead of the pixels.
+            std::optional<FractalParameters> Fractal;
         };
         using FillData = std::variant<std::monostate, Color, GradientData, PatternData, std::string>;
 
@@ -354,7 +380,10 @@ namespace UltraCanvas {
             Mix, StainedGlass, Bleach, Contrast, Saturation, Darken, Lighten,
             Brightness, Luminosity, Hue
         };
-        enum class TransparencyShape { Flat, Linear, Radial, Conical };
+        // Picture: a picture's brightness gives the level - black the first
+        // stop's, white the last's - laid as TransparencyData::Picture, a
+        // bitmap fill pattern (a fractal cloud among them).
+        enum class TransparencyShape { Flat, Linear, Radial, Conical, Picture };
 
         // Level 0 is opaque, 1 fully transparent - Xara's convention, the
         // inverse of alpha.
@@ -376,8 +405,16 @@ namespace UltraCanvas {
             Point2Dd End{1, 0};
             std::vector<TransparencyStop> Stops;   // gradients: at least two
             TransparencyMix Mix = TransparencyMix::Mix;
+            // Shape Picture: the picture, as a bitmap fill pattern.
+            std::optional<PatternData> Picture;
 
-            bool IsGradient() const { return Shape != TransparencyShape::Flat && Stops.size() >= 2; }
+            bool IsGradient() const {
+                return (Shape == TransparencyShape::Linear || Shape == TransparencyShape::Radial ||
+                        Shape == TransparencyShape::Conical) && Stops.size() >= 2;
+            }
+            bool IsPicture() const { return Shape == TransparencyShape::Picture && Picture.has_value() && Stops.size() >= 2; }
+            // Drawn through a mask (a ramp or a picture), not one level.
+            bool IsMasked() const { return IsGradient() || IsPicture(); }
             // The level at fraction t of the ramp (Flat: Level).
             float LevelAt(double t) const;
         };

@@ -2867,7 +2867,13 @@ namespace UltraCanvas {
         currentContext.fill.endPoint2 = ReadCoord(d, off);
         if (off + 4 <= total) currentContext.fill.startColor = ResolveColorRef(ReadInt32(d, off));
         if (off + 4 <= total) currentContext.fill.endColor = ResolveColorRef(ReadInt32(d, off));
-        // Best-effort: skip fractal-specific parameters
+        // Seed, graininess, gravity, squash (FIXED16), resolution, tileable.
+        if (off + 4 <= total) currentContext.fill.fractalSeed = ReadInt32(d, off);
+        if (off + 4 <= total) currentContext.fill.graininess = static_cast<float>(ReadInt32(d, off)) / 65536.0f;
+        if (off + 4 <= total) currentContext.fill.gravity = static_cast<float>(ReadInt32(d, off)) / 65536.0f;
+        if (off + 4 <= total) currentContext.fill.squash = static_cast<float>(ReadInt32(d, off)) / 65536.0f;
+        if (off + 4 <= total) currentContext.fill.resolution = static_cast<uint32_t>(ReadInt32(d, off));
+        if (off + 1 <= total) currentContext.fill.tileable = ReadByte(d, off) != 0;
         currentContext.hasFill = true;
     }
 
@@ -2989,6 +2995,12 @@ namespace UltraCanvas {
             uint8_t mix = ReadByte(d, off);
             currentContext.transparency.mix = static_cast<XARTransparencyMix>(std::min<uint8_t>(mix, 10));
         }
+        if (off + 4 <= total) currentContext.transparency.fractalSeed = ReadInt32(d, off);
+        if (off + 4 <= total) currentContext.transparency.graininess = static_cast<float>(ReadInt32(d, off)) / 65536.0f;
+        if (off + 4 <= total) currentContext.transparency.gravity = static_cast<float>(ReadInt32(d, off)) / 65536.0f;
+        if (off + 4 <= total) currentContext.transparency.squash = static_cast<float>(ReadInt32(d, off)) / 65536.0f;
+        if (off + 4 <= total) currentContext.transparency.resolution = static_cast<uint32_t>(ReadInt32(d, off));
+        if (off + 1 <= total) currentContext.transparency.tileable = ReadByte(d, off) != 0;
         currentContext.hasTransparency = true;
     }
 

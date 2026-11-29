@@ -1,5 +1,6 @@
 // UltraCanvasVectorRenderer.h
 // Vector Graphics Rendering for UltraCanvas
+// Version: 2.4.0 - a Picture transparency (a picture's brightness as the level) drawn as a mask
 // Version: 2.3.0 - pattern fills and strokes (PatternData, a VectorPattern reference): the tile
 //                 drawn at device resolution and repeated - bitmap fills among them
 // Version: 2.2.0 - FillCurrentPath: the fill under the style's fill rule
@@ -181,6 +182,19 @@ namespace UltraCanvas {
         // device resolution it is painted at (at most 4096 pixels a side)
         // and repeated; nullptr when the pattern has no tile to draw.
         std::shared_ptr<IPaintPattern> MakePatternPaint(const VectorStorage::PatternData& pattern, const Rect2Dd& bounds, float opacity);
+        // The tile MakePatternPaint repeats, drawn offscreen: `tile` receives
+        // where it lies before the pattern's Transform, `T` that Transform.
+        std::shared_ptr<UCPixmap> PatternTilePixmap(const VectorStorage::PatternData& pattern, const Rect2Dd& bounds,
+                                                    float opacity, Rect2Dd& tile, VectorStorage::Matrix3x3& T);
+        // A Picture transparency's mask: the picture's brightness turned into
+        // the level between the first and last stop, as alpha, repeated.
+        std::shared_ptr<IPaintPattern> PictureTransparencyMask(const VectorStorage::TransparencyData& t, const Rect2Dd& bounds);
+        struct MaskTile {
+            std::shared_ptr<UCPixmap> picture;   // held, so its address is not reused while cached
+            std::shared_ptr<UCPixmap> mask;
+            float dark = 0, light = 0;
+        };
+        std::unordered_map<const UCPixmap*, MaskTile> maskCache;
         struct PatternTile {
             std::shared_ptr<VectorStorage::VectorGroup> content;   // held, so its address is not reused while cached
             std::shared_ptr<UCPixmap> pixmap;

@@ -306,6 +306,17 @@ private:
     // The selection drawn into one picture at `dpi` (72 is a pixel a point),
     // which takes its place.
     void CmdConvertToBitmap(double dpi);
+    // Bitmap > Picture Effects: the effects dialog over the selected
+    // pictures, shown on them while it is open, one undo step on Apply.
+    void CmdPictureEffects();
+    // Bitmap > Crop Picture to Shape: the selected picture cut to the
+    // selected shape's outline, at the picture's own resolution; the shape
+    // goes.
+    void CmdCropPictureToShape();
+    bool CanCropPicture() const;
+    std::vector<std::shared_ptr<VectorStorage::VectorImage>> SelectedPictures() const;
+    // The open effects dialog (one at a time).
+    std::shared_ptr<UltraCanvasWindow> effectsDialog;
     bool CanTraceBitmap() const;
     // Picture sizes in pixels for the status bar, by image object.
     std::map<const VectorStorage::VectorImage*, std::pair<size_t, Size2Di>> pictureSizes;

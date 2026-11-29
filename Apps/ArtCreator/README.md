@@ -93,8 +93,8 @@ Mould*, *View* (Zoom, Push).
 | E | Ellipse | Drag; shift for a circle, ctrl from the centre |
 | Q | Quick Shape | Drag from the centre. Options: Shape (Polygon — a regular n-gon, 8 corners for an octagon — or Star), Corners (3–24), Depth (how far a star's inner corners are pulled in). Shift stands it upright: a star's point up, an even polygon on a flat side |
 | T | Text | Click on the page and type there, in the text's font, size and colour at the canvas's zoom; click a text (or double-click it with the Selector) to edit it where it lies. Enter starts a new line. The **text bar** (the framework's `UltraCanvasTextFormatBar`) replaces the transform bar while the tool is active: Font (the framework's font list: the drawing's fonts under *In this document*, the ones chosen last under *Recent* - kept in ArtCreator's settings - then every installed family, each shown in itself with its format's icon; type to find one; a family with Light, Condensed or Black styles shows them beside it, and one chosen is the family with Bold and Italic), Size, Bold, Italic, Underline, Strikethrough, Align left / centre / right, Line spacing (%) and Letter spacing (pt). While typing, Font to Strikethrough apply to the selected words, or to the whole text with none selected; the rest always to the whole text. With no text being typed, the bar applies to the selected texts. Escape, Ctrl+Enter or a click outside finishes |
-| G | Fill | Drag across a shape for a linear (or radial) gradient from the fill colour; drag the gradient's ends to adjust; flat / no fill buttons. *Bitmap* fills with a picture (*Choose picture...*): a click covers the shape with one copy, a drag lays the picture's top edge from press to release; the tile's square handle moves it, its two round ones stretch, turn and skew it (shift keeps the picture's shape); *Fit to shape*, *Actual size*. A picture dropped on a shape with this tool fills it |
-| Y | Transparency | Click a shape and drag right for a flat level, or drag across it for a linear / radial / conical ramp; the mix (stained glass, bleach, contrast, ...) and the level are in the options |
+| G | Fill | Drag across a shape for a linear (or radial) gradient from the fill colour; drag the gradient's ends to adjust; flat / no fill buttons. *Fractal cloud* fills with a cloud from the fill colour to white (*Graininess*, *New cloud*; the selected clouds follow), laid and handled as a bitmap fill. *Bitmap* fills with a picture (*Choose picture...*): a click covers the shape with one copy, a drag lays the picture's top edge from press to release; the tile's square handle moves it, its two round ones stretch, turn and skew it (shift keeps the picture's shape); *Fit to shape*, *Actual size*. A picture dropped on a shape with this tool fills it |
+| Y | Transparency | Click a shape and drag right for a flat level, or drag across it for a linear / radial / conical ramp, a fractal cloud or a picture (its brightness is the transparency, dark opaque); the mix (stained glass, bleach, contrast, ...) and the level are in the options |
 | W | Shadow | Click a shape for a wall shadow and drag it into place; kind (wall / floor / glow), blur, darkness and colour in the options |
 | K | Feather | Click a shape to fade its edges, drag right for a wider fade; radius in the options |
 | C | Contour | Click a shape for a contour; drag right for an outward width, left for inward; steps, the colour run (fade / rainbow / alt rainbow / constant) and the colour (from the line or fill colour) in the options |
@@ -214,6 +214,10 @@ tab's dot marks unsaved changes; its tooltip is the file's path.
   As (the picture's own bytes); Trace Bitmap and Trace Bitmap in Black and
   White (the Vectorizer plug-in turns the selected picture into shapes, a
   group laid exactly over it; greyed in a build without the plug-in);
+  Picture Effects (brightness, contrast, saturation, blur, sharpen,
+  greyscale, invert, sepia - shown while the dialog is open, one undo step);
+  Crop Picture to Shape (a picture and a shape selected: the picture cut to
+  the shape at its own resolution);
   Convert to Bitmap (96 dpi) and at 300 dpi (the selection drawn into one
   picture that takes its place). A selected picture's pixels and resolution
   show in the status bar.

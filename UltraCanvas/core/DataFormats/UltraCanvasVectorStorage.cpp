@@ -196,7 +196,7 @@ float StrokeData::WidthAt(float t) const {
 }
 
 float TransparencyData::LevelAt(double t) const {
-    if (!IsGradient()) return Level;
+    if (!IsMasked()) return Level;
     if (t <= Stops.front().Position) return Stops.front().Level;
     if (t >= Stops.back().Position) return Stops.back().Level;
     for (size_t i = 1; i < Stops.size(); ++i) {
