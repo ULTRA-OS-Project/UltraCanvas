@@ -608,13 +608,14 @@ and `TrF` uses it for every numeric argument:
 ```cpp
 class UltraLocalisation {
 public:
-    static std::string FormatNumber(double value, int decimals);      // 1.234,5
-    static std::string FormatInteger(long long value);                // 1.234
-    static std::string FormatPercent(double fraction, int decimals);  // 12,5 %
-    static std::string FormatFileSize(unsigned long long bytes);      // 1,2 MB - the one every filer rewrites
-    static std::string FormatDate(std::time_t when, DateStyle style); // 21.10.2026, 21. Oktober 2026
-    static std::string FormatTime(std::time_t when, TimeStyle style); // 14:05, 2:05 PM
-    static std::string DecimalSeparator();                            // for a numeric field's input
+    static std::string FormatNumber(double value, int decimals = -1, bool grouped = true,
+                                    std::string_view language = {});                          // 1.234,5
+    static std::string FormatInteger(long long value);                                       // 1.234
+    static std::string FormatPercent(double fraction, int decimals = -1);                    // 12,5 %
+    static std::string FormatFileSize(unsigned long long bytes, int decimals = -1);          // 1,2 MB - the one every filer rewrites
+    static std::string FormatDate(std::time_t when, DateStyle style = DateStyle::Short);     // 21.10.2026, 21. Oktober 2026
+    static std::string FormatTime(std::time_t when, TimeStyle style = TimeStyle::Short);     // 14:05, 2:05 PM
+    static std::string DecimalSeparator(std::string_view language = {});                     // for a numeric field's input
 };
 ```
 
