@@ -1,3 +1,10 @@
+#### 2026-11-29 *0.8.8*
+- **The swap navigation.** `"navigation": "swap"` in `site.json`, or
+  `UltraPress docs --navigation swap`, swaps a page in place instead of
+  loading it in browsers that do not prerender pages (Firefox, Safari).
+  Back, Forward, focus and scroll behave as with page loads, and anything
+  it cannot swap is loaded as before.
+
 #### 2026-11-18 *0.8.7*
 - **The program is called `UltraPress`, as the app is.** The binary was
   `ultrapress`; it is now `UltraPress` (`UltraPress.exe` and its console
