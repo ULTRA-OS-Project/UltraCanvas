@@ -62,6 +62,17 @@ What is reported:
       implementation of the fix. This check is for code that has never heard
       of the problem, which is what VectorStorage was before 0.9.42.
 
+  locale-write (the person's formats)
+      In the same writer files, a call of UltraLocalisation's formatting for
+      people - FormatNumber, FormatInteger, FormatPercent, FormatFileSize,
+      FormatDate, FormatTime, FormatDateTime, FormatDatePattern,
+      DecimalSeparator, GroupSeparator. Those are what text a person reads is
+      written with (they follow the regional settings: "1,5", "28.11.2026"),
+      so they never need `locale-ok` anywhere else - and never belong in a
+      file format, where they would write exactly the comma this check exists
+      to keep out. UltraLocalisation::ParseNumber, which reads what a person
+      typed, is not a locale-parse either.
+
 A site that is deliberately locale-aware says so and is skipped:
 
     std::stod(text);   // locale-ok: the user typed this into the cell
@@ -116,6 +127,10 @@ WRITER_DIR_RE = re.compile(r"/(DataFormats|Vector)/")
 SERIALIZER_DEF_RE = re.compile(
     r"\b\w+::(?:To|Write)(?:HTML|Html|Markdown|JSON|Json|SVG|Svg|XML|Xml|CSS|Css)\w*\s*\(")
 
+# UltraLocalisation's formatting for people (proposal §6).
+PERSON_FORMAT_RE = re.compile(
+    r"\bUltraLocalisation::(?P<fn>FormatNumber|FormatInteger|FormatPercent|FormatFileSize|"
+    r"FormatDate|FormatTime|FormatDateTime|FormatDatePattern|DecimalSeparator|GroupSeparator)\s*\(")
 PRINTF_FLOAT_RE = re.compile(
     r"\b(?:sn|s)?printf\s*\([^;]*?%[-+ #0-9.*]*[fgeFGE]\b")
 # to_string of something that is syntactically a float: a decimal literal, an
@@ -312,6 +327,15 @@ def check_file(path: Path) -> list[Finding]:
 
         if not writer:
             continue
+
+        for m in PERSON_FORMAT_RE.finditer(code):
+            findings.append(Finding(
+                path, number, "locale-write",
+                f"UltraLocalisation::{m.group('fn')} writes as the person's "
+                f"regional settings do (\"1,5\", \"28.11.2026\") - that is for "
+                f"text a person reads, never a file format; use "
+                f"FormatFloatClassic",
+                symbol=m.group("fn")))
 
         if PRINTF_FLOAT_RE.search(code):
             findings.append(Finding(

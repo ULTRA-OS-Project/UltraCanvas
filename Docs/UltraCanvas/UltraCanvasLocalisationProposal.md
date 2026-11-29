@@ -23,7 +23,7 @@ zh-Hans (machine drafts, marked so until reviewed), and the UOS-Settings
 Language page with the translator's name; on 2026-11-03 twenty-two more
 drafts followed (ru, uk, pl, cs, sv, da, nb, fi, tr, el, ko, zh-Hant, ar,
 he, hu, ro, hi, id, vi, th, ca, and pt-BR as a variant of pt holding only
-what differs). **L4 implemented 2026-11-03**: `UltraCanvasLocalisationEditor` ([`UltraCanvasLocalisationEditor.md`](UltraCanvasLocalisationEditor.md)) - the merged grid over the columns tree view with a column per set, the Sets picker, the four merge operations, the two save paths, the compare column, the drafting button (through a drafter the host wires), `ShowLocalisationEditorDialog`, the UOS-Settings Translations page, the DemoApp page, `LocalisationEditorTest`; the one departure from §5 is that a cell is edited in the row under the grid rather than in place, since the columns tree view has no in-place editing. **L5 in progress** (one pull request per application, paired with the host theme proposal's T6 review of its surfaces): UltraFiler, UltraTexter, UltraMail, UltraPassword and UOS-Settings have their texts through `Tr`, their own set and the Translate entry; the rest follow in the order below. L6 is still to do. Revised 2026-11-02: the module is
+what differs). **L4 implemented 2026-11-03**: `UltraCanvasLocalisationEditor` ([`UltraCanvasLocalisationEditor.md`](UltraCanvasLocalisationEditor.md)) - the merged grid over the columns tree view with a column per set, the Sets picker, the four merge operations, the two save paths, the compare column, the drafting button (through a drafter the host wires), `ShowLocalisationEditorDialog`, the UOS-Settings Translations page, the DemoApp page, `LocalisationEditorTest`; the one departure from §5 is that a cell is edited in the row under the grid rather than in place, since the columns tree view has no in-place editing. **L5 in progress** (one pull request per application, paired with the host theme proposal's T6 review of its surfaces): UltraFiler, UltraTexter, UltraMail, UltraPassword and UOS-Settings have their texts through `Tr`, their own set and the Translate entry; the rest follow in the order below. **L6 implemented 2026-11-28**: `LocaleFormats` from the operating system's regional settings (`GetLocaleInfoEx`, `CFLocale` / `CFDateFormatter`, `nl_langinfo_l`, `Intl`) or CLDR's for the language, chosen by `Language.conf`'s `formats=` (UOS-Settings, Language > Formats); `FormatNumber`, `FormatInteger`, `FormatPercent`, `FormatFileSize`, `FormatDate`, `FormatTime`, `FormatDateTime`, `FormatDatePattern`, `ParseNumber`, `DecimalSeparator`; the standard set's `month-of|` and `weekday-long|` entries in every language; `TrF`'s floating point argument and `UltraCanvasSpinner` through them; the filer's, the cleaners' and the mail client's own size formatting replaced; `check_locale_numbers.py` reports the new calls in a format writer. The one departure from §6: `TrF`'s integer arguments stay plain digits (a line number or a year is not grouped), and the formats follow the regional settings only while `formats=system`, the default. Revised 2026-11-02: the module is
 `UltraLocalisation`, it loads a **standard set** UltraCanvas ships for every
 application, the **base sets** of the application's type (video editing,
 banking, shopping, ...) and the application's **own set** over them, and a
@@ -608,13 +608,14 @@ and `TrF` uses it for every numeric argument:
 ```cpp
 class UltraLocalisation {
 public:
-    static std::string FormatNumber(double value, int decimals);      // 1.234,5
-    static std::string FormatInteger(long long value);                // 1.234
-    static std::string FormatPercent(double fraction, int decimals);  // 12,5 %
-    static std::string FormatFileSize(unsigned long long bytes);      // 1,2 MB - the one every filer rewrites
-    static std::string FormatDate(std::time_t when, DateStyle style); // 21.10.2026, 21. Oktober 2026
-    static std::string FormatTime(std::time_t when, TimeStyle style); // 14:05, 2:05 PM
-    static std::string DecimalSeparator();                            // for a numeric field's input
+    static std::string FormatNumber(double value, int decimals = -1, bool grouped = true,
+                                    std::string_view language = {});                          // 1.234,5
+    static std::string FormatInteger(long long value);                                       // 1.234
+    static std::string FormatPercent(double fraction, int decimals = -1);                    // 12,5 %
+    static std::string FormatFileSize(unsigned long long bytes, int decimals = -1);          // 1,2 MB - the one every filer rewrites
+    static std::string FormatDate(std::time_t when, DateStyle style = DateStyle::Short);     // 21.10.2026, 21. Oktober 2026
+    static std::string FormatTime(std::time_t when, TimeStyle style = TimeStyle::Short);     // 14:05, 2:05 PM
+    static std::string DecimalSeparator(std::string_view language = {});                     // for a numeric field's input
 };
 ```
 

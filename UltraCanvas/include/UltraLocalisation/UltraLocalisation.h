@@ -38,13 +38,21 @@
 //   std::string progress = UltraCanvas::TrF("Deleted {0} of {1}", done, count);      // "1 von 3 gelöscht"
 //   std::string language = UltraCanvas::UltraLocalisation::CurrentLanguage();        // "de"
 //
+// Version: 1.2.0 - LocaleFormats from the operating system (Windows, macOS, POSIX, the browser) or CLDR's
+//                  for the language (FormatSource, Language.conf's formats=); FormatInteger, FormatPercent,
+//                  FormatFileSize, FormatDate, FormatTime, FormatDateTime, FormatDatePattern
+// Version: 1.1.0 - DecimalSeparator, GroupSeparator, FormatNumber, ParseNumber: numbers as the language
+//                  writes them (CLDR's symbols); TrF's floating point argument with the language's
+//                  decimal separator
 // Version: 1.0.0 - phase L1: the three layers, the fallback walk, plurals, Language.conf
-// Last Modified: 2026-11-02
+// Last Modified: 2026-11-28
 // Author: UltraCanvas Framework
 #pragma once
 
 #include <functional>
 #include <map>
+#include <ctime>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -70,8 +78,9 @@ namespace UltraCanvas {
     namespace LocalisationDetail {
         std::string Substitute(std::string_view text, const std::vector<std::string>& args);
         // The text an argument becomes: strings as they are, integers as
-        // digits, floating point dot-decimal with the trailing zeros dropped
-        // (the locale's own formatting is phase L6 of the proposal).
+        // digits, floating point with the language's decimal separator and
+        // the trailing zeros dropped (UltraLocalisation::FormatNumber, not
+        // grouped).
         std::string ArgText(std::string_view value);
         inline std::string ArgText(const std::string& value) { return value; }
         inline std::string ArgText(const char* value) { return value ? std::string(value) : std::string(); }
@@ -130,6 +139,7 @@ namespace UltraCanvas {
     struct LanguageSettings {
         std::string language = "system";   // "system", or a tag: "de", "pt-BR"
         std::string translator;            // for "@translated-by"
+        std::string formats = "system";    // numbers, dates and times: "system" (the regional settings) or "language"
 
         bool operator==(const LanguageSettings&) const = default;
         static LanguageSettings Parse(const std::string& text);
@@ -214,6 +224,105 @@ namespace UltraCanvas {
         // The CLDR plural category of an integer count in a language:
         // "zero", "one", "two", "few", "many" or "other". Pure.
         static std::string PluralCategory(const std::string& language, long long count);
+
+        // ===== NUMBERS, DATES, TIMES AND SIZES (proposal §6) =====
+        // For text a person reads: "1.234,5", "12,5 %", "1,2 MB",
+        // "28.11.2026", "14:05" on a German desktop. The formats come from
+        // the operating system's regional settings (FormatSource::System, the
+        // default: Windows' Region, macOS' Language & Region, the POSIX
+        // LC_NUMERIC / LC_TIME, the browser's Intl), or from CLDR's for the
+        // language the interface is in (FormatSource::Language, or when the
+        // system states none, as the C locale does). Month and weekday names
+        // are always the interface language's - the standard set's "month|",
+        // "month-of|", "weekday|" and "weekday-long|" entries - so a German
+        // interface reads "28. November 2026" whatever the clock's shape.
+        // File formats stay dot-decimal (FormatFloatClassic / TryParseFloat).
+
+        // The shape of everything below. A date or time pattern is CLDR's
+        // (Unicode TR35): d dd M MM MMM MMMM yy yyyy E(EE) EEEE H HH h hh m mm
+        // s ss a, text in 'quotes', '' an apostrophe; L, c, K, k and B are
+        // read as M, E, h, H and a, an era or a zone is left out.
+        struct LocaleFormats {
+            std::string tag = "en";             // whose formats: "de-DE", "en"
+            std::string decimal = ".";
+            std::string group = ",";             // ".", ",", U+00A0, U+202F, "’"
+            int minimumGrouping = 1;             // 2: 1234 stays ungrouped (Spanish, Polish)
+            bool indian = false;                 // 12,34,567
+            std::string percent = "#%";          // '#' is the number: "# %", "%#"
+            std::string shortDate = "M/d/yyyy";
+            std::string mediumDate = "MMM d, yyyy";
+            std::string longDate = "MMMM d, yyyy";
+            std::string fullDate = "EEEE, MMMM d, yyyy";
+            std::string shortTime = "h:mm a";
+            std::string mediumTime = "h:mm:ss a";
+            std::string am = "AM";
+            std::string pm = "PM";
+            bool operator==(const LocaleFormats&) const = default;
+        };
+        enum class FormatSource { System, Language };
+        enum class DateStyle { Short, Medium, Long, Full };   // 28.11.2026 · 28. Nov. 2026 · 28. November 2026 · Samstag, 28. November 2026
+        enum class TimeStyle { Short, Medium };               // 14:05 · 14:05:09
+
+        // Language.conf's "formats=" line, read by Initialize;
+        // ULTRACANVAS_FORMATS=system|language overrides it.
+        static void SetFormatSource(FormatSource source);
+        static FormatSource GetFormatSource();
+        // CLDR's formats for a language and region ("de", "de-CH", "pt_PT");
+        // English's for one not known.
+        static LocaleFormats LanguageFormats(std::string_view language);
+        // The operating system's, read once; none when it states none (the C
+        // or POSIX locale, Android, a browser without Intl).
+        static std::optional<LocaleFormats> SystemFormats();
+        // Read them again (the person changed the Region settings).
+        static void RefreshSystemFormats();
+        // Stands in for the operating system's (a test, a settings preview);
+        // nullopt reads the platform again.
+        static void OverrideSystemFormats(std::optional<LocaleFormats> formats);
+        // What the calls below use: the system's or the language's, by the
+        // source.
+        static LocaleFormats CurrentFormats();
+
+        // "," or "." - what a numeric field shows and inserts for the
+        // decimal key. With a `language`, CLDR's for it; else the current.
+        static std::string DecimalSeparator(std::string_view language = {});
+        // ",", ".", a no-break space (U+00A0), a narrow one (U+202F) or "’".
+        static std::string GroupSeparator(std::string_view language = {});
+        // `decimals` places (rounded), or with a negative count up to six with
+        // the trailing zeros dropped ("2,5"); grouped as the formats group
+        // (Spanish and Polish not below 10 000, Hindi in lakhs).
+        static std::string FormatNumber(double value, int decimals = -1, bool grouped = true,
+                                        std::string_view language = {});
+        // The same in given formats (a settings page's example).
+        static std::string FormatNumber(double value, int decimals, bool grouped, const LocaleFormats& formats);
+        // A whole number, grouped: "1.234.567".
+        static std::string FormatInteger(long long value);
+        // 0.125 as "12,5 %", "12.5%", "%12,5": a fraction, `decimals` places
+        // (negative: up to six, trailing zeros dropped).
+        static std::string FormatPercent(double fraction, int decimals = -1);
+        // "28 B", "512 KB", "1,5 MB", "96 MB", "2,3 GB": units of 1024, one
+        // decimal below 100 units and none on a whole one; the unit names the
+        // standard set's "file size|{0} KB" entries ("1,5 Mo" in French).
+        // With `decimals`, every size that many places ("100,9 KB", "28,0 B"),
+        // for a column whose numbers line up.
+        static std::string FormatFileSize(unsigned long long bytes, int decimals = -1);
+        // A moment in local time, or a calendar time as given.
+        static std::string FormatDate(std::time_t when, DateStyle style = DateStyle::Short);
+        static std::string FormatDate(const std::tm& when, DateStyle style = DateStyle::Short);
+        static std::string FormatTime(std::time_t when, TimeStyle style = TimeStyle::Short);
+        static std::string FormatTime(const std::tm& when, TimeStyle style = TimeStyle::Short);
+        // The date, a space, the time.
+        static std::string FormatDateTime(std::time_t when, DateStyle date = DateStyle::Short,
+                                          TimeStyle time = TimeStyle::Short);
+        // A calendar time in a TR35 pattern (above) with the formats' AM / PM
+        // and the interface language's month and weekday names.
+        static std::string FormatDatePattern(const std::tm& when, std::string_view pattern,
+                                             const LocaleFormats& formats);
+        // What a person typed: the formats' decimal separator, or the other
+        // of "." and "," on its own (either key works in a field), a
+        // grouping separator before three digits or repeated, spaces and
+        // apostrophes of grouping, a leading sign ("-" or U+2212). False,
+        // `out` untouched, for anything else.
+        static bool ParseNumber(std::string_view text, double& out, std::string_view language = {});
 
         // Reads one catalogue file as Load does; false when it is not there
         // or not a catalogue.

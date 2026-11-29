@@ -1,5 +1,6 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
+# Version: 1.5.3 - uc-localisation links CoreFoundation on Apple (the system's number and date formats)
 # Version: 1.5.2 - core/UltraCanvasSlideShowPlayer.cpp: the slide show player and the presenter view
 # Version: 1.5.1 - an iOS, tvOS, visionOS or watchOS configure stops with a message naming the
 #                  missing backend
@@ -735,6 +736,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasChipGroup.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasCard.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasCollapsiblePanel.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasToolPanelStack.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasToolRows.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSidebarNavigation.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBadge.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasWaveSeparator.cpp
@@ -3603,6 +3606,10 @@ target_include_directories(uc-localisation PUBLIC
 target_compile_features(uc-localisation PUBLIC cxx_std_20)
 set_target_properties(uc-localisation PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(uc-localisation PRIVATE uc-yyjson)
+if(APPLE)
+    # The system's number, date and time formats (CFLocale, CFDateFormatter).
+    target_link_libraries(uc-localisation PUBLIC "-framework CoreFoundation")
+endif()
 _ultracanvas_module_home(UltraLocalisation uc-localisation)
 if(NOT ULTRACANVAS_BUILD_SHARED)
     target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC UltraLocalisation)

@@ -1,7 +1,10 @@
 // Apps/UltraCleaner/engine/UltraCleanerTypes.cpp
+// Version: 0.1.1 - FormatByteSize as the person's formats write it, in units of 1024
+//                  (UltraLocalisation::FormatFileSize)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCleanerTypes.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -151,19 +154,8 @@ void SummarizeReport(ScanReport& report) {
 }
 
 std::string FormatByteSize(uint64_t bytes) {
-    if (bytes < 1000) {
-        return std::to_string(bytes) + (bytes == 1 ? " byte" : " bytes");
-    }
-    static const char* units[] = { "KB", "MB", "GB", "TB", "PB" };
-    double value = static_cast<double>(bytes) / 1000.0;
-    int unit = 0;
-    while (value >= 1000.0 && unit < 4) {
-        value /= 1000.0;
-        ++unit;
-    }
-    char buffer[32];
-    std::snprintf(buffer, sizeof buffer, "%.1f %s", value, units[unit]);
-    return buffer;
+    // "512 KB", "1,5 GB" as the person's formats write it.
+    return UltraCanvas::UltraLocalisation::FormatFileSize(bytes);
 }
 
 std::string BlockedAccessAdvice(const ScanReport& report) {

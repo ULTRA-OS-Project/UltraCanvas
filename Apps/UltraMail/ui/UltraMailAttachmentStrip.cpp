@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailAttachmentStrip.cpp
+// Version: 0.5.1 - an attachment's size as the person's formats write it (FormatFileSize)
 // Version: 0.5.0 - a chip's card and paperclip follow the look (the clip in the secondary ink)
 // Version: 0.4.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.3.1 - the chip's menu is anchored to the chip (OpenMenuAnchored): below
@@ -40,13 +41,8 @@ constexpr float kGap   = 6.0f;
 constexpr float kIcon  = 16.0f;
 constexpr int   kMenuW = 180;
 
-std::string HumanSize(std::size_t bytes) {
-    char buf[32];
-    if (bytes < 1024) std::snprintf(buf, sizeof buf, "%zu B", bytes);
-    else if (bytes < 1024 * 1024) std::snprintf(buf, sizeof buf, "%.1f KB", bytes / 1024.0);
-    else std::snprintf(buf, sizeof buf, "%.1f MB", bytes / (1024.0 * 1024.0));
-    return buf;
-}
+// "28 B", "1,5 MB" as the person's formats write it.
+std::string HumanSize(std::size_t bytes) { return UltraLocalisation::FormatFileSize(bytes); }
 
 } // namespace
 

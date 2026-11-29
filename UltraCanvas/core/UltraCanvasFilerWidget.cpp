@@ -51,6 +51,8 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.64.1 - sizes and dates as the person's formats write them (UltraLocalisation::FormatFileSize,
+//                   FormatDateTime): "1,5 MB", "28.11.2026 14:05"
 // Version: 1.64.0 - a vector document's thumbnail is the preview it carries (Xara, CorelDRAW, ...)
 //                  where it has one; the Vector plugin's rendering only where it has none
 // Version: 1.63.0 - onClipboardSet after Copy / Cut put entries on the clipboard
@@ -213,6 +215,7 @@
 #endif
 
 #include "UltraCanvasFilerWidget.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasDrawnMarks.h"
 #include "HTMLReader/HTMLDocument.h"   // HTML::DecodeEntities (the text preview)
 #include "UltraCanvasApplication.h"
@@ -941,46 +944,19 @@ namespace UltraCanvas {
             return CategoryUsesDarkInk(category);
         }
 
-        std::string FormatSize(uint64_t bytes) {
-            char buf[32];
-            if (bytes < 1024) {
-                snprintf(buf, sizeof(buf), "%llu B", (unsigned long long)bytes);
-            } else if (bytes < 1024ull * 1024) {
-                snprintf(buf, sizeof(buf), "%.1f KB", bytes / 1024.0);
-            } else if (bytes < 1024ull * 1024 * 1024) {
-                snprintf(buf, sizeof(buf), "%.1f MB", bytes / (1024.0 * 1024));
-            } else {
-                snprintf(buf, sizeof(buf), "%.2f GB", bytes / (1024.0 * 1024 * 1024));
-            }
-            return buf;
-        }
+        // As the person's formats write it: "1,5 MB", "28.11.2026 14:05".
+        std::string FormatSize(uint64_t bytes) { return UltraLocalisation::FormatFileSize(bytes); }
 
         // Uniform size string for the "Bar size" view: always a mantissa with
         // exactly one decimal place plus a unit chosen so the value stays below
         // 1024 (e.g. "100.9 KB", "23.2 MB", "1.5 TB").  Keeping every value in
         // the same "NNN.N UU" shape lets the number column line up and every bar
         // share the same width.
-        std::string FormatSizeFixed(uint64_t bytes) {
-            static const char* kUnits[] = { "B", "KB", "MB", "GB", "TB", "PB" };
-            double v = static_cast<double>(bytes);
-            int u = 0;
-            while (v >= 1024.0 && u < 5) { v /= 1024.0; ++u; }
-            char buf[32];
-            snprintf(buf, sizeof(buf), "%.1f %s", v, kUnits[u]);
-            return buf;
-        }
+        std::string FormatSizeFixed(uint64_t bytes) { return UltraLocalisation::FormatFileSize(bytes, 1); }
 
         std::string FormatTime(std::time_t t) {
             if (t == 0) return "";
-            char buf[32];
-            std::tm tmv{};
-#ifdef _WIN32
-            localtime_s(&tmv, &t);
-#else
-            localtime_r(&t, &tmv);
-#endif
-            std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &tmv);
-            return buf;
+            return UltraLocalisation::FormatDateTime(t);
         }
 
         std::time_t ParseIso8601(const std::string& s) {

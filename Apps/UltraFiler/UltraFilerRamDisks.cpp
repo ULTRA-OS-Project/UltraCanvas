@@ -1,10 +1,12 @@
 // Apps/UltraFiler/UltraFilerRamDisks.cpp
 // The RAM discs behind "+ Drive > RAM disc...". See UltraFilerRamDisks.h.
+// Version: 1.2.1 - FormatSize as the person's formats write it (FormatFileSize)
 // Version: 1.2.0 - HasOwnSize; 0 to Create for a disc without a size
 // Version: 1.1.0 - BuiltIn
 // Author: UltraCanvas Framework
 
 #include "UltraFilerRamDisks.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraCanvasHardwareInfo.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
@@ -220,17 +222,8 @@ bool Eject(const std::string& mountPath, std::string& outError) {
 }
 
 std::string FormatSize(uint64_t bytes) {
-    constexpr uint64_t kMiB = 1024ull * 1024;
-    constexpr uint64_t kGiB = kMiB * 1024;
-    // Whole numbers and tenths by integer arithmetic: this is shown, never
-    // parsed, and needs no locale or floating point to get "1.5 GB".
-    if (bytes >= kGiB) {
-        const uint64_t tenths = (bytes * 10 + kGiB / 2) / kGiB;
-        std::string text = std::to_string(tenths / 10);
-        if (tenths % 10) text += "." + std::to_string(tenths % 10);
-        return text + " GB";
-    }
-    return std::to_string((bytes + kMiB / 2) / kMiB) + " MB";
+    // "512 MB", "1,5 GB" as the person's formats write it.
+    return UltraLocalisation::FormatFileSize(bytes);
 }
 
 } // namespace UltraFilerRamDisks
