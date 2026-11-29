@@ -1,3 +1,10 @@
+#### 2026-11-29 *0.30.0*
+- **Language > Formats.** Numbers, dates and times can follow the system's
+  regional settings (the default) or the chosen interface language. Beside
+  the choice is an example of what it gives: a number, today's date and the
+  time now. Applications started afterwards use the choice
+  (`formats=` in `Language.conf`).
+
 #### 2026-11-26 *0.29.0*
 - **The newer texts in every language.** Entries added since the
   catalogue was last translated showed in English; all 29 languages now

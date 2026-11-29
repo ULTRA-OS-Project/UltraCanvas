@@ -1,3 +1,159 @@
+#### 2026-11-29 *0.9.619*
+- **Numbers, dates, times and sizes as the person writes them.** Phase L6
+  of the localisation proposal. `UltraLocalisation` formats text a person
+  reads with the operating system's regional settings: `GetLocaleInfoEx` on
+  Windows, `CFLocale` / `CFDateFormatter` on macOS and iOS, `nl_langinfo_l`
+  on Linux, the browser's `Intl` on WebAssembly. Where the system states none
+  (a C locale, Android), or with `formats=language` in `Language.conf`, it
+  uses CLDR's formats for the interface language. The new calls are
+  `FormatNumber`, `FormatInteger`, `FormatPercent` and `FormatFileSize`
+  ("1,5 MB"); `FormatDate` and `FormatTime` in four and two styles,
+  `FormatDateTime`, and `FormatDatePattern` (Unicode TR35 patterns); and
+  `ParseNumber`, `DecimalSeparator` and `GroupSeparator`. `CurrentFormats`,
+  `SystemFormats` and `LanguageFormats` give the formats themselves. Month
+  and weekday names are always the interface language's. The standard set
+  gains `month-of|` (the month as a date says it: "28 listopada") and
+  `weekday-long|` in every language. A `TrF` floating-point argument and an
+  `UltraCanvasSpinner` decimal value use the decimal separator; the
+  spinner's "." and "," keys both type it. The filer widget's sizes and
+  dates follow too. `check_locale_numbers.py` reports these calls in a file
+  format writer.
+- **The pivot table's field list fits a narrow panel.** Laid out one above
+  the other (`UltraCanvasSpreadsheetPivotPanel` without `wide`), its four
+  add buttons - Rows, Columns, Values, Filters - go two by two, and Remove,
+  Move up and Move down are each as wide as their names, so the list shows
+  every button whole in a tool panel of about 250 pixels (UltraOffice's
+  Pivot table panel), where Filters and Move down were cut off.
+- **A rich document's picture of its own size has a size again.**
+  `UCRichDocumentEditor::GetImageInfo` gives the size a picture states, and
+  0 means "its own pixel size" (Word and ODF files leave some pictures so),
+  which the display-free core cannot turn into a number.
+  `UltraCanvasRichTextEdit::GetImageDisplaySize` answers it: the size the
+  picture is laid out at, in points - the stated size, else its decoded
+  pixels at one to each 1/96 inch - through the same code the layout sizes
+  pictures with (`PictureLayoutSize`, now shared by the picture paragraph,
+  the picture in the line and the floating picture), the picture decoded as
+  the layout decodes it. `GetImageNaturalSize` gives its size at 100 %,
+  whatever it states. `RichTextEditElementTest` checks a 64 x 32 px PNG of
+  no stated size reads 48 x 24 pt, and a stated size reads back as stated.
+- **A metafile picture of its own size is laid out at its own size.** A
+  Windows metafile (EMF, WMF) is drawn at twice its size, so it stays sharp
+  at 200 %; with no size stated in the document it was laid out at those
+  pixels, twice as large as it is (a tiled metafile fill's tiles too). It is
+  laid out, tiled and reported (`GetImageDisplaySize`, `GetImageNaturalSize`)
+  at its own size now. `RichTextEditElementTest` checks a synthetic EMF of a
+  2 x 1 inch frame is 144 x 72 pt and its corner handle sits there.
+- **The Picture dialog shows a picture of its own size at that size.**
+  `ReadPictureDialogValues` reads the size through `GetImageDisplaySize`, so
+  a picture the document gives no size of opens at its own size instead of
+  0 x 0, and OK on what was shown leaves it unsized. `RichTextDialogsTest`
+  checks a 64 x 32 px PNG opens at 48 x 24 pt.
+- **A rich document's paragraph says the values it is laid out with.**
+  `UltraCanvasRichTextEdit::GetEffectiveParagraphFormat` (over
+  `UCRichDocumentEditor::GetEffectiveParagraphFormat`) gives the caret
+  paragraph's layout as it applies - what the paragraph states, else what
+  its paragraph style states (`UCRichDocument::ParagraphStyleOf`: Normal's
+  for a paragraph naming none, its level's heading style for a heading),
+  else the view's own: no space before, the view's block spacing after,
+  single lines - and, in `RichParagraphFormatState`, which values the
+  paragraphs of the selection disagree on. A tool panel shows a value, and
+  "-" only for such a selection; `GetParagraphFormat` still says what the
+  paragraph itself states. `GetEffectiveTableProperties` does the same for
+  a table: the view's grid line (0.75 pt) and cell padding where the
+  document states none.
+- **A paragraph that states no spacing is spaced as its style says.** A
+  heading made with the style list (`SetHeadingLevel`) states no spacing of
+  its own, and was laid out with the view's 6 px whatever its style gave;
+  the layout takes its style's space before and after now (Heading 1: 12 pt
+  and 4 pt), as Word and Writer show the file it is saved to. A document
+  read from a file states its spacing on every paragraph, so nothing
+  changes for one; a document with no styles (Markdown) neither.
+- **List styles and cell shading for a tool panel.** `GetListMarker` /
+  `SetListMarker` (`RichListMarker`: a number format, a bullet or a check
+  list's box) and `EndList` give the selection's paragraphs a list style or
+  take it away; `GetCellShading` / `SetCellShading` fill the caret's cell or
+  the selected cells. Each set is one undo step. A cell's fill is drawn on a
+  table on the view's own grid too, and the DOCX and ODT writers keep it
+  there (`w:shd`, `fo:background-color`); it was drawn and written only for
+  a table with lines of the document's.
+- **A tab strip that takes the keyboard when asked, with a focus ring.**
+  `UltraCanvasTabbedContainer::SetKeyboardFocusOnRequest(true)` makes the
+  strip take the keyboard only through `FocusTabStrip()` - an
+  application's F6 - never from a click, so a click on a tab leaves the
+  keyboard in the page; while it has it, Left and Right choose a tab and a
+  ring in the theme's focus colour (`focusRingColor`) is drawn round the
+  open tab. UltraOffice's window had a subclass of its own that took the
+  focus and drew nothing; it uses this now.
+  `UltraOfficePanelsWindowTest` checks the values in effect, each new panel
+  entry both ways and the ring's colour on the strip after F6.
+- **Splitting a merged cell gives every row its cells back.**
+  `UCRichDocumentEditor::SplitTableCell` reset the span first and then put
+  a fresh cell into each freed slot that was still free - but a row's cells
+  fill the free slots in order, so the cells after the span had already
+  slid left into them, and the row came out a cell short at its end (a
+  three-column row merged across two cells and split again had two). The
+  fresh cells go in while the span still covers the slots now.
+  `RichTextEditorTest` checks a 2 x 2 merge in a 3 x 3 table splits back to
+  three cells in every row.
+- **A dropdown shows a choice set from outside at once.**
+  `UltraCanvasDropdown::SetSelectedIndex` changed the choice without asking
+  for a redraw, so a box a tool panel brought into step (the page size, the
+  margins) went on showing the old one until something else redrew it.
+- **A tool panel's long caption goes on two lines instead of cutting values
+  off.** `UltraCanvasToolValueRows`' caption column is as wide as its widest
+  caption, and a long one - Russian "Межстрочный интервал", Finnish
+  "Sisennys vasemmalla", English "Horizontal position" - narrowed the
+  spinners beside it until a shape's "29.63 cm" and Russian "1.00 строки"
+  were cut off. A caption of more than 14 letters (`kCaptionBreakLength`) is
+  set on two lines now, broken at the space nearest its middle
+  (`TwoLineCaption`).
+- **`UltraCanvasToolPanelStack`: a column of tool panels beside a document**
+  (`UltraCanvasToolPanelStack.h`), the framework half of
+  `Docs/Research/UltraOfficeToolPanelsProposal.md`. One collapsible
+  `UltraCanvasGroupBox` per topic in a scrolling column, 286 px wide on the
+  ground, white panels with a header strip, 6 px corners and gaps.
+  - **Context panels** (`ToolPanelOptions::context`, `SetPanelShown`) come in
+    at the top, open, framed in the accent with an accent chip ("in a table"),
+    and the panel under the pointer - or, scrolled, the first one in view -
+    keeps its place on the screen.
+  - **The order is the user's**: drag a header (a veil over the panel, an
+    accent line where it goes, the column scrolling at its edges), *Move up* /
+    *Move down* in the header's menu (right-click, Shift+F10, Menu), or
+    Ctrl+Up / Ctrl+Down on a focused header; `onOrderChanged`. `GetOrder` /
+    `SetOrder` (an unknown id skipped, an unnamed panel at its default place),
+    `SaveState` / `RestoreState` with `ToolPanelStackState::ToString` /
+    `FromString`: the order, the open panels and the rail as one line for the
+    settings.
+  - **Icon rail**: `SetRailMode`, or `SetAutoRailBelowWidth` for a narrow
+    window - a 44 px strip of 32 px icons; a click opens the panel as a flyout
+    on the window's popup stack beside it (Escape closes one level, a click
+    outside closes it, another icon switches it).
+  - **Keyboard**: `FocusFirst` for the host's F6, Up / Down / Home / End from
+    header to header, Enter / Space open and close, Tab into an open panel,
+    Ctrl+Up / Ctrl+Down. Each panel is a group named by its title, the stack
+    a toolbar; `ToolPanelStackStyle::FromTheme` with the
+    `tool-panel.header` / `tool-panel.context-header` roles.
+- **Tool rows** (`UltraCanvasToolRows.h`), what a panel holds:
+  `UltraCanvasToolButtonRow` (a wrapping row of 28 × 28 icon tools and
+  toggles, "Bold (Ctrl+B)" tooltips) and `UltraCanvasToolValueRows`
+  (spinner, dropdown and colour-swatch rows on a form grid, full-width list
+  and font-picker rows). Every value is editable through a getter and a
+  setter; `Sync()` - and `UltraCanvasToolPanelStack::Sync()` for every panel -
+  shows the document's values again without calling a setter.
+- **`UltraCanvasGroupBox` 1.7.0, a tool panel's header**: `SetMoreButton` /
+  `onMoreClicked` (a "…" for the topic's dialog), `SetHeaderChip`,
+  `SetHeaderFocusable` (Enter / Space fold the box, Shift+F10 / Menu and a
+  right-click run `onHeaderContextMenu`, a focus ring), `SetHeaderDraggable`
+  (`onHeaderDragStarted` / `Moved` / `Ended`; a click still folds, on the
+  release); a collapsible box's accessible action opens and closes it. The
+  `Header` style's strip is clipped to the frame's rounded corners - it poked
+  out past them.
+- **Tab skips what a hidden container holds** (`UltraCanvasWindowBase`):
+  the focus went into the controls of a closed panel, which nobody could see.
+- Doc `Docs/UltraCanvas/UltraCanvasToolPanelStack.md`, a demo page (*Tool
+  Panel Stack*), and `ToolPanelStackElementTest` - a window test in the
+  framework's virtual-display step.
+
 #### 2026-11-28 *0.9.618*
 - **Telegram (UltraIM): a failed sign-in step sets the connection state before
   it answers.** The result went to the caller first and the state followed, so

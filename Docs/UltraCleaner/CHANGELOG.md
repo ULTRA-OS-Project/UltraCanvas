@@ -1,3 +1,8 @@
+#### 2026-11-29 *0.70*
+- **Sizes as you write them.** The free space, the recoverable sizes and the
+  volumes' sizes follow the system's regional settings ("1,5 GB" in German)
+  and are counted in units of 1024, as UltraFiler counts them.
+
 #### 2026-11-21 *0.69*
 - **System-wide crash dumps on Windows.** *Crash reports* covered only the
   signed-in user's `CrashDumps` and Windows Error Reporting folders. Three
