@@ -140,7 +140,8 @@ if("ColorPaletteManager" IN_LIST _mpc_widgets AND "VectorCanvas" IN_LIST _mpc_wi
         ${_mpc_root}/ArtCreator/ArtCreatorCommands.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorTools.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorDialogs.cpp
-        ${_mpc_root}/ArtCreator/ArtCreatorIcon.cpp)
+        ${_mpc_root}/ArtCreator/ArtCreatorIcon.cpp
+        ${_mpc_root}/ArtCreator/ArtCreatorPictureEffects.cpp)
     target_include_directories(MobilePC PRIVATE ${_mpc_root}/ArtCreator)
     target_compile_definitions(MobilePC PRIVATE MOBILEPC_WITH_ARTCREATOR=1
                                ARTCREATOR_VERSION="${ARTCREATOR_VERSION}")
