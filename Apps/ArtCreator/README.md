@@ -220,7 +220,10 @@ tab's dot marks unsaved changes; its tooltip is the file's path.
 - **Layer**: New (Ctrl+Shift+N), Delete, Move Up / Down, Show / Hide; the
   layers panel toggles visible / locked and picks the active layer.
 - **View**: zoom, rulers, grid, guides, snap to grid / guides / objects /
-  page, clear guides, Icon Size (icon mode for any drawing, or off).
+  page, clear guides, Icon Size (icon mode for any drawing, or off), Look
+  (as the desktop, light or dark - kept as `look` in the settings file; the
+  window, bars, palette, panels, rulers and pasteboard follow it, the page
+  stays white).
 - **Display quality** (the *Quality* slider at the end of the toolbar):
   *Outlines* - every shape as a thin line, nothing filled, clips and effects
   off, for finding and picking shapes in a dense drawing; *Fills + lines* -

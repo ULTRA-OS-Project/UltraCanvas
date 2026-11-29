@@ -121,7 +121,7 @@ namespace {
     constexpr float kPanelGap = 8.0f;       // between the cards, and around them
 
     std::string FileNameOf(const std::string& path) {
-        if (path.empty()) return "Untitled";
+        if (path.empty()) return Tr("Untitled");
         return PathToUtf8(PathFromUtf8(path).filename());
     }
 
@@ -171,13 +171,18 @@ namespace {
     // `title`, its content a column, as wide as what is visible beside the
     // scrollbar and as tall as its content. The caption is smaller than the
     // card's own: it only names the section, the content is what matters.
+    // A card of the right panel in the look in force.
+    GroupBoxVisualStyle PanelCardStyle() {
+        GroupBoxVisualStyle style = GroupBoxVisualStyle::SectionCard(UltraCanvasTheme::Current());
+        style.titleFont.fontSize = 9.0f;
+        style.titleVerticalPadding = 2.0f;
+        return style;
+    }
+
     std::shared_ptr<UltraCanvasGroupBox> PanelCard(const std::string& id, const std::string& title) {
         auto card = CreateGroupBox(id, 0, 0, kRightInner, 0, title);
         card->SetFrameStyle(GroupBoxFrameStyle::Header);
-        GroupBoxVisualStyle style = GroupBoxVisualStyle::SectionCard();
-        style.titleFont.fontSize = 9.0f;
-        style.titleVerticalPadding = 2.0f;
-        card->SetVisualStyle(style);
+        card->SetVisualStyle(PanelCardStyle());
         card->layout.SetFlexColumn().SetFlexGap(3).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
         card->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Start);
         return card;
@@ -207,22 +212,23 @@ namespace {
         }
     }
 
-    const char* ElementKindName(const VectorElement& e) {
+    // What the status bar calls one selected object.
+    std::string ElementKindName(const VectorElement& e) {
         switch (e.Type) {
-            case VectorElementType::Rectangle: case VectorElementType::RoundedRectangle: return "rectangle";
-            case VectorElementType::Circle: return "circle";
-            case VectorElementType::Ellipse: return "ellipse";
-            case VectorElementType::Line: return "line";
-            case VectorElementType::Polyline: return "polyline";
-            case VectorElementType::Polygon: return "polygon";
-            case VectorElementType::Path: return "shape";
-            case VectorElementType::Text: return "text";
-            case VectorElementType::Group: return "group";
-            case VectorElementType::ClipView: return "clip view";
-            case VectorElementType::Blend: return "blend";
-            case VectorElementType::Mould: return "mould";
-            case VectorElementType::Image: return "image";
-            default: return "object";
+            case VectorElementType::Rectangle: case VectorElementType::RoundedRectangle: return Tr("1 rectangle");
+            case VectorElementType::Circle: return Tr("1 circle");
+            case VectorElementType::Ellipse: return Tr("1 ellipse");
+            case VectorElementType::Line: return Tr("1 line");
+            case VectorElementType::Polyline: return Tr("1 polyline");
+            case VectorElementType::Polygon: return Tr("1 polygon");
+            case VectorElementType::Path: return Tr("1 shape");
+            case VectorElementType::Text: return Tr("1 text");
+            case VectorElementType::Group: return Tr("1 group");
+            case VectorElementType::ClipView: return Tr("1 clip view");
+            case VectorElementType::Blend: return Tr("1 blend");
+            case VectorElementType::Mould: return Tr("1 mould");
+            case VectorElementType::Image: return Tr("1 picture");
+            default: return Tr("1 object");
         }
     }
 }
@@ -232,7 +238,9 @@ namespace {
 // ===========================================================================
 
 ArtCreatorWindow::ArtCreatorWindow() : selection(std::make_shared<VectorSelection>()), history(&noHistory) {}
-ArtCreatorWindow::~ArtCreatorWindow() = default;
+ArtCreatorWindow::~ArtCreatorWindow() {
+    if (themeHandler) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
+}
 
 std::string ArtCreatorWindow::IconPath(const std::string& file) const {
     return NormalizePath(GetResourcesDir() + "media/icons/artcreator/" + file);
@@ -267,6 +275,7 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     window->SetBackgroundColor(Color(236, 236, 238, 255));
 
     settings.Load();   // no file yet: the defaults stand
+    ApplyLookChoice();  // before anything is built, so it is built in that look
     tools = CreateArtTools();
     // Every command once; the menus, toolbars and keys are built from them,
     // in the arrangement the user left (or the program's).
@@ -314,6 +323,12 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     };
 
     InstallShortcuts();
+
+    // A change of the look - the desktop's, or View > Look - reaches the
+    // colours ArtCreator chose itself; the framework's elements follow it
+    // on their own.
+    ApplyLook();
+    themeHandler = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
 
     window->onWindowClosing = [this]() -> bool {
         CommitTextEdit();
@@ -740,7 +755,7 @@ void ArtCreatorWindow::BuildToolbar() {
     app.showIconLabels = false;
     app.style = ToolbarStyle::Flat;
     app.hoverBackgroundColor = Color(0, 0, 0, 18);
-    toolbar->SetAppearance(app);
+    toolbar->SetAppearance(ToolbarAppearance::FromTheme(UltraCanvasTheme::Current(), app));
     // What does not fit a narrow window goes into the chevron's menu.
     toolbar->SetOverflowMode(ToolbarOverflowMode::Menu);
     // The buttons come from the commands, in the toolbar's groups; a right
@@ -752,11 +767,11 @@ void ArtCreatorWindow::BuildToolbar() {
     window->AddChild(toolbar);
 }
 
-const char* ArtCreatorWindow::DisplayQualityName(VectorDisplayQuality quality) {
+std::string ArtCreatorWindow::DisplayQualityName(VectorDisplayQuality quality) {
     switch (quality) {
-        case VectorDisplayQuality::Outline: return "Outlines";
-        case VectorDisplayQuality::Simple:  return "Fills + lines";
-        default:                            return "Antialiased";
+        case VectorDisplayQuality::Outline: return Tr("Outlines");
+        case VectorDisplayQuality::Simple:  return Tr("Fills + lines");
+        default:                            return Tr("Antialiased");
     }
 }
 
@@ -786,7 +801,7 @@ void ArtCreatorWindow::BuildTransformBar() {
     transformBar->SetBackgroundColor(Color(228, 228, 232, 255));
 
     referencePicker = CreateReferencePointPicker("ac-tf-reference", 0, 0, 40, 40);
-    referencePicker->SetTooltip("Reference point: the point of the selection that stays put");
+    referencePicker->SetTooltip(Tr("Reference point: the point of the selection that stays put"));
     referencePicker->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     referencePicker->onPointChanged = [this](ReferencePoint) { RefreshTransformBar(); };
     transformBar->AddChild(referencePicker);
@@ -854,34 +869,34 @@ void ArtCreatorWindow::BuildTransformBar() {
     auto position = column("pos", kColumn);
     auto posX = row(position, "x");
     caption(posX, "x", "X");
-    posXBox = field(posX, "x", kTransformFieldWidth, -kFar, kFar, 2, 1, "Horizontal position of the reference point",
+    posXBox = field(posX, "x", kTransformFieldWidth, -kFar, kFar, 2, 1, Tr("Horizontal position of the reference point"),
                     [this](double v, bool merge) { ApplyPosition(true, v, merge); });
     auto posY = row(position, "y");
     caption(posY, "y", "Y");
-    posYBox = field(posY, "y", kTransformFieldWidth, -kFar, kFar, 2, 1, "Vertical position of the reference point",
+    posYBox = field(posY, "y", kTransformFieldWidth, -kFar, kFar, 2, 1, Tr("Vertical position of the reference point"),
                     [this](double v, bool merge) { ApplyPosition(false, v, merge); });
 
     auto size = column("size", kColumn);
     auto sizeW = row(size, "w");
     caption(sizeW, "w", "W");
-    sizeWBox = field(sizeW, "w", kTransformFieldWidth, 0, kFar, 2, 1, "Width of the selection",
+    sizeWBox = field(sizeW, "w", kTransformFieldWidth, 0, kFar, 2, 1, Tr("Width of the selection"),
                      [this](double v, bool merge) { ApplySize(true, v, merge); });
     auto sizeH = row(size, "h");
     caption(sizeH, "h", "H");
-    sizeHBox = field(sizeH, "h", kTransformFieldWidth, 0, kFar, 2, 1, "Height of the selection",
+    sizeHBox = field(sizeH, "h", kTransformFieldWidth, 0, kFar, 2, 1, Tr("Height of the selection"),
                      [this](double v, bool merge) { ApplySize(false, v, merge); });
 
     auto scale = column("scale", kColumn);
     auto scaleW = row(scale, "sw");
     caption(scaleW, "sw", "W");
-    scaleWBox = field(scaleW, "sw", kTransformFieldWidth, 0.1, 100000, 1, 1, "Scale the width by a percentage",
+    scaleWBox = field(scaleW, "sw", kTransformFieldWidth, 0.1, 100000, 1, 1, Tr("Scale the width by a percentage"),
                       [this](double v, bool merge) { ApplyScalePercent(true, v, merge); });
     scaleWBox->SetSuffix(" %");
     // Typed, not stepped: no arrows (the keys and the wheel still step by 1).
     scaleWBox->SetLayout(SpinnerLayout::FieldOnly);
     auto scaleH = row(scale, "sh");
     caption(scaleH, "sh", "H");
-    scaleHBox = field(scaleH, "sh", kTransformFieldWidth, 0.1, 100000, 1, 1, "Scale the height by a percentage",
+    scaleHBox = field(scaleH, "sh", kTransformFieldWidth, 0.1, 100000, 1, 1, Tr("Scale the height by a percentage"),
                       [this](double v, bool merge) { ApplyScalePercent(false, v, merge); });
     scaleHBox->SetSuffix(" %");
     scaleHBox->SetLayout(SpinnerLayout::FieldOnly);
@@ -891,7 +906,7 @@ void ArtCreatorWindow::BuildTransformBar() {
     ratioLockButton->SetIconSize(18, 18);
     ratioLockButton->SetCanToggled(true);
     ratioLockButton->SetPressed(lockAspectRatio);
-    ratioLockButton->SetTooltip("Lock the aspect ratio: width and height scale together");
+    ratioLockButton->SetTooltip(Tr("Lock the aspect ratio: width and height scale together"));
     ButtonStyle lockStyle = ratioLockButton->GetStyle();
     lockStyle.cornerRadius = 6.0f;
     ratioLockButton->SetStyle(lockStyle);
@@ -905,12 +920,12 @@ void ArtCreatorWindow::BuildTransformBar() {
     auto rotation = row(angles, "rot");
     icon(rotation, "rot", "rotate.svg");
     rotationBox = field(rotation, "rot", kTransformFieldWidth, -3600, 3600, 1, 1,
-                        "Rotation, counter-clockwise, about the reference point (with the Rotate handles, about the rotation centre)",
+                        Tr("Rotation, counter-clockwise, about the reference point (with the Rotate handles, about the rotation centre)"),
                         [this](double v, bool merge) { ApplyRotation(v, merge); });
     rotationBox->SetSuffix("\xC2\xB0");
     auto shear = row(angles, "shear");
     icon(shear, "shear", "shear.svg");
-    shearBox = field(shear, "shear", kTransformFieldWidth, -89, 89, 1, 1, "Shear: how far the top leans to the right",
+    shearBox = field(shear, "shear", kTransformFieldWidth, -89, 89, 1, 1, Tr("Shear: how far the top leans to the right"),
                      [this](double v, bool merge) { ApplyShear(v, merge); });
     shearBox->SetSuffix("\xC2\xB0");
 
@@ -959,7 +974,7 @@ void ArtCreatorWindow::BuildTransformBar() {
     centreYBox = field(centreY, "cy", kTransformFieldWidth, -kFar, kFar, 2, 1, "",
                        [this](double v, bool) { ApplyCentre(false, v); });
     centrePicker = CreateReferencePointPicker("ac-tf-centre-point", 0, 0, 40, 40);
-    centrePicker->SetTooltip("Put the rotation centre on a corner, the middle of an edge or the middle of the selection");
+    centrePicker->SetTooltip(Tr("Put the rotation centre on a corner, the middle of an edge or the middle of the selection"));
     centrePicker->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     centrePicker->onPointChanged = [this](ReferencePoint point) {
         if (!canvas || selection->Empty()) return;
@@ -982,14 +997,14 @@ void ArtCreatorWindow::ShowCentreMode() {
     const bool relative = settings.centreRelative;
     centreModeButton->SetIcon(IconPath(relative ? "rotation-centre-relative.svg" : "rotation-centre.svg"));
     centreModeButton->SetTooltip(relative
-        ? "Rotation centre from the middle of the selection - click for its place on the page"
-        : "Rotation centre on the page - click for how far it lies from the middle of the selection");
+        ? Tr("Rotation centre from the middle of the selection - click for its place on the page")
+        : Tr("Rotation centre on the page - click for how far it lies from the middle of the selection"));
     centreXCaption->SetText(relative ? "\xCE\x94X" : "X");
-    centreYCaption->SetText(relative ? "\xCE\x94Y" : "Y");
-    centreXBox->SetTooltip(relative ? "How far the rotation centre lies right of the middle of the selection"
-                                    : "Horizontal position of the rotation centre");
-    centreYBox->SetTooltip(relative ? "How far the rotation centre lies below the middle of the selection"
-                                    : "Vertical position of the rotation centre");
+    centreYCaption->SetText(relative ? Tr("\xCE\x94Y") : "Y");
+    centreXBox->SetTooltip(relative ? Tr("How far the rotation centre lies right of the middle of the selection")
+                                    : Tr("Horizontal position of the rotation centre"));
+    centreYBox->SetTooltip(relative ? Tr("How far the rotation centre lies below the middle of the selection")
+                                    : Tr("Vertical position of the rotation centre"));
 }
 
 void ArtCreatorWindow::ShowCentreGroup() {
@@ -1124,7 +1139,7 @@ void ArtCreatorWindow::ApplyPosition(bool horizontal, double value, bool merge) 
     const double dy = horizontal ? 0.0 : value * k - p.y;
     if (std::fabs(dx) < 1e-9 && std::fabs(dy) < 1e-9) return;
     auto ids = selection->Ids();
-    history->Record("Move", [&]() { TranslateElements(selection->Elements(), dx, dy); }, merge);
+    history->Record(Tr("Move"), [&]() { TranslateElements(selection->Elements(), dx, dy); }, merge);
     Reselect(ids);
     // A rotation centre of the selection's own goes with it.
     if (canvas->HasRotationCenter()) {
@@ -1154,7 +1169,7 @@ void ArtCreatorWindow::ApplyScalePercent(bool horizontal, double percent, bool m
     if (std::fabs(sx - 1.0) < 1e-9 && std::fabs(sy - 1.0) < 1e-9) { RefreshTransformBar(); return; }
     const Point2Dd pivot = TransformPivot();
     auto ids = selection->Ids();
-    history->Record("Resize", [&]() { ScaleElements(selection->Elements(), sx, sy, pivot); }, merge);
+    history->Record(Tr("Resize"), [&]() { ScaleElements(selection->Elements(), sx, sy, pivot); }, merge);
     Reselect(ids);
 }
 
@@ -1167,7 +1182,7 @@ void ArtCreatorWindow::ApplyRotation(double degrees, bool merge) {
     if (std::fabs(turn) < 1e-9) { RefreshTransformBar(); return; }
     const Point2Dd pivot = TurnPivot();
     auto ids = selection->Ids();
-    history->Record("Rotate", [&]() { RotateElements(selection->Elements(), -turn / kDegrees, pivot); }, merge);
+    history->Record(Tr("Rotate"), [&]() { RotateElements(selection->Elements(), -turn / kDegrees, pivot); }, merge);
     Reselect(ids);
 }
 
@@ -1186,7 +1201,7 @@ void ArtCreatorWindow::ApplyShear(double degrees, bool merge) {
                         Matrix3x3::SkewX(delta) * Matrix3x3::Rotate(-theta) *
                         Matrix3x3::Translate(-pivot.x, -pivot.y);
     auto ids = selection->Ids();
-    history->Record("Shear", [&]() { TransformElements(selection->Elements(), m); }, merge);
+    history->Record(Tr("Shear"), [&]() { TransformElements(selection->Elements(), m); }, merge);
     Reselect(ids);
 }
 
@@ -1234,7 +1249,7 @@ void ArtCreatorWindow::BuildRightPanel() {
     BuildIconPanel();
 
     // ----- colour: foreground = fill, background = line -----
-    auto colourPanel = PanelCard("ac-color-card", "Colour (fill / line)");
+    auto colourPanel = PanelCard("ac-color-card", Tr("Colour (fill / line)"));
     const float cardInner = CardInnerWidth(*colourPanel);
     colorPicker = CreateColorPicker("ac-color", fillColour, 0, 0, cardInner, 300);
     // The framework's light picker on the white card: left as constructed it
@@ -1308,11 +1323,11 @@ void ArtCreatorWindow::BuildRightPanel() {
     // ----- tool options: captioned with the active tool's name -----
     // Straight under the colours, where they are visible without scrolling:
     // the Quick Shape corners and star depth used to sit below the fold.
-    optionsPanel = PanelCard("ac-options", "Tool Options");
+    optionsPanel = PanelCard("ac-options", Tr("Tool Options"));
     rightPanel->AddChild(optionsPanel);
 
     // ----- fill ramp: with the Fill tool, under its options -----
-    fillPanel = PanelCard("ac-fill", "Gradient");
+    fillPanel = PanelCard("ac-fill", Tr("Gradient"));
     ramp = CreateGradientEditor("ac-ramp", 0, 0, static_cast<int>(cardInner), 46);
     ramp->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     ramp->onStopsChanged = [this]() { ApplyRamp(true); };
@@ -1327,19 +1342,19 @@ void ArtCreatorWindow::BuildRightPanel() {
     rightPanel->AddChild(fillPanel);
 
     // ----- line gallery: with the tools that draw lines -----
-    linePanel = PanelCard("ac-line", "Line");
+    linePanel = PanelCard("ac-line", Tr("Line"));
     rightPanel->AddChild(linePanel);
     RebuildLinePanel();
 
     // ----- layers -----
-    layersPanel = PanelCard("ac-layers", "Layers");
+    layersPanel = PanelCard("ac-layers", Tr("Layers"));
 
     // Flat icon buttons, as UltraPaint's and the Selector's Arrange / Align bars.
     ArtOptionWidgets::AddIconBar(*layersPanel, "ac-layer-buttons", {
-        { IconPath("layer-add.svg"), "New layer", [this]() { CmdLayerAdd(); } },
-        { IconPath("layer-delete.svg"), "Delete layer", [this]() { CmdLayerDelete(); } },
-        { IconPath("layer-up.svg"), "Move up", [this]() { CmdLayerMove(1); } },
-        { IconPath("layer-down.svg"), "Move down", [this]() { CmdLayerMove(-1); } },
+        { IconPath("layer-add.svg"), Tr("New layer"), [this]() { CmdLayerAdd(); } },
+        { IconPath("layer-delete.svg"), Tr("Delete layer"), [this]() { CmdLayerDelete(); } },
+        { IconPath("layer-up.svg"), Tr("Move up"), [this]() { CmdLayerMove(1); } },
+        { IconPath("layer-down.svg"), Tr("Move down"), [this]() { CmdLayerMove(-1); } },
     });
 
     layerRows = std::make_shared<UltraCanvasContainer>("ac-layer-rows", 0, 0, 0, 0);
@@ -1442,7 +1457,7 @@ void ArtCreatorWindow::NewDrawing(const ArtCreatorPageResult& page, bool inNewTa
     const double h = page.landscape ? std::min(page.WidthPoints(), page.HeightPoints()) : std::max(page.WidthPoints(), page.HeightPoints());
     doc->Size = Size2Dd{w, h};
     doc->ViewBox = Rect2Dd{0, 0, w, h};
-    doc->AddLayer("Layer 1");
+    doc->AddLayer(Tr("Layer 1"));
     EnsureIds(*doc);
     SetDocument(doc, "");
     canvas->SetRulerUnit(page.PointsPerUnit(), ArtCreatorPageResult::UnitSymbol(page.unit));
@@ -1503,13 +1518,13 @@ bool ArtCreatorWindow::OpenFile(const std::string& path) {
         std::string msg = error + "\n" + path;
         const auto readable = OpenableExtensions();
         if (!readable.empty() && !UltraCanvasFileLoader::CanLoadVectorDocument(path)) {
-            msg += "\nThis build opens:";
+            msg += "\n" + Tr("This build opens:");
             for (const auto& e : readable) msg += " " + e;
         }
-        UltraCanvasDialogManager::ShowError(msg, "Open", nullptr, window.get());
+        UltraCanvasDialogManager::ShowError(msg, Tr("Open"), nullptr, window.get());
         return false;
     }
-    if (doc->Layers.empty()) doc->AddLayer("Layer 1");
+    if (doc->Layers.empty()) doc->AddLayer(Tr("Layer 1"));
     EnsureIds(*doc);
     // A tab of its own - unless the one shown holds a new drawing nobody
     // has touched, which the file takes the place of.
@@ -1524,8 +1539,9 @@ bool ArtCreatorWindow::OpenFile(const std::string& path) {
         if (std::fabs(vb.width - n) < 1e-6 && std::fabs(vb.height - n) < 1e-6) openedIcon = n;
     SetIconSize(openedIcon);
     if (statusHint) {
-        std::string s = "Opened " + FileNameOf(path);
-        if (!warnings.empty()) s += "  (" + std::to_string(warnings.size()) + " reader note" + (warnings.size() == 1 ? "" : "s") + ": " + warnings.front() + ")";
+        std::string s = TrF("Opened {0}", FileNameOf(path));
+        if (!warnings.empty())
+            s += "  (" + TrN("1 reader note", "{n} reader notes", static_cast<long long>(warnings.size())) + ": " + warnings.front() + ")";
         statusHint->SetText(s);
     }
     return true;
@@ -1538,7 +1554,7 @@ bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSi
     // Every type through FileLoader: a vector format through its writer, a
     // bitmap one by drawing the page at `size` with the format's settings.
     if (!UltraCanvasFileLoader::SaveVectorDocument(*document, path, size, error, &warnings)) {
-        UltraCanvasDialogManager::ShowError(error + "\n" + path, "Save", nullptr, window.get());
+        UltraCanvasDialogManager::ShowError(error + "\n" + path, Tr("Save"), nullptr, window.get());
         return false;
     }
     // Only a format that keeps the drawing editable becomes the document's file.
@@ -1551,11 +1567,11 @@ bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSi
     if (statusHint && UltraCanvasFileLoader::CanSaveImage(path)) {
         const Size2Di pixels = size.IsOriginal() ? UltraCanvasFileLoader::GetVectorDocumentPixelSize(*document)
                                                  : Size2Di(size.width, size.height);
-        statusHint->SetText("Exported " + FileNameOf(path) + " at " + std::to_string(pixels.width) + " x " +
-                            std::to_string(pixels.height) + " px");
+        statusHint->SetText(TrF("Exported {0} at {1} x {2} px", FileNameOf(path), pixels.width, pixels.height));
     } else if (statusHint) {
-        std::string s = "Saved " + FileNameOf(path);
-        if (!warnings.empty()) s += "  (" + std::to_string(warnings.size()) + " writer note" + (warnings.size() == 1 ? "" : "s") + ": " + warnings.front() + ")";
+        std::string s = TrF("Saved {0}", FileNameOf(path));
+        if (!warnings.empty())
+            s += "  (" + TrN("1 writer note", "{n} writer notes", static_cast<long long>(warnings.size())) + ": " + warnings.front() + ")";
         statusHint->SetText(s);
     }
     return true;
@@ -1620,10 +1636,12 @@ void ArtCreatorWindow::UpdateStatus() {
     statusPos->SetText(buf);
     std::snprintf(buf, sizeof(buf), "%.0f %%", canvas->GetZoom() * 100.0);
     statusZoom->SetText(buf);
-    if (selection->Empty()) std::snprintf(buf, sizeof(buf), "Nothing selected");
+    std::string selText;
+    if (selection->Empty()) selText = Tr("Nothing selected");
     else if (selection->Count() == 1) {
         const Rect2Dd b = selection->Bounds();
-        std::snprintf(buf, sizeof(buf), "1 %s  %.1f x %.1f %s", ElementKindName(*selection->First()), b.width / k, b.height / k, unit);
+        std::snprintf(buf, sizeof(buf), "  %.1f x %.1f %s", b.width / k, b.height / k, unit);
+        selText = ElementKindName(*selection->First()) + buf;
         // A picture's pixels, and how finely it lies on the page.
         if (auto image = SelectedPicture()) {
             auto it = pictureSizes.find(image.get());
@@ -1638,13 +1656,12 @@ void ArtCreatorWindow::UpdateStatus() {
             }
             const Size2Di px = it->second.second;
             if (px.width > 0 && image->Bounds.width > 0) {
-                const size_t used = std::strlen(buf);
-                std::snprintf(buf + used, sizeof(buf) - used, "  (%d x %d px, %.0f dpi)", px.width, px.height,
-                              px.width / (image->Bounds.width / 72.0));
+                const long dpi = std::lround(px.width / (image->Bounds.width / 72.0));
+                selText += "  " + TrF("({0} x {1} px, {2} dpi)", px.width, px.height, dpi);
             }
         }
-    } else std::snprintf(buf, sizeof(buf), "%zu objects selected", selection->Count());
-    statusSelection->SetText(buf);
+    } else selText = TrN("1 object selected", "{n} objects selected", static_cast<long long>(selection->Count()));
+    statusSelection->SetText(selText);
 }
 
 std::shared_ptr<VectorLayer> ArtCreatorWindow::ActiveLayer() const {
@@ -1683,11 +1700,11 @@ void ArtCreatorWindow::CmdOpen() {
     const auto exts = OpenableExtensions();
     if (exts.empty()) { OpenFile(""); return; }
     FileDialogOptions opts;
-    opts.SetTitle("Open drawing")
-        .AddFilter("Drawings", exts)
+    opts.SetTitle(Tr("Open drawing"))
+        .AddFilter(Tr("Drawings"), exts)
         .AddFilter("SVG", std::vector<std::string>{ "svg" })
         .AddFilter("Xara", std::vector<std::string>{ "xar" })
-        .AddFilter("All files", std::vector<std::string>{ "*" })
+        .AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::OpenFileDialog(opts, [this](DialogResult r, const std::string& path) {
         if (r != DialogResult::OK || path.empty()) return;
@@ -1705,13 +1722,13 @@ void ArtCreatorWindow::CmdSaveAs() {
     if (!document) return;
     FileDialogOptions opts;
     std::string def = documentPath.empty() ? "untitled.xar" : FileNameOf(documentPath);
-    opts.SetTitle("Save drawing as")
-        .AddFilter("Xara XAR (keeps effects)", std::vector<std::string>{ "xar" })
-        .AddFilter("SVG (shapes, fills, text)", std::vector<std::string>{ "svg" })
+    opts.SetTitle(Tr("Save drawing as"))
+        .AddFilter(Tr("Xara XAR (keeps effects)"), std::vector<std::string>{ "xar" })
+        .AddFilter(Tr("SVG (shapes, fills, text)"), std::vector<std::string>{ "svg" })
         .AddFilter("DXF", std::vector<std::string>{ "dxf" })
         .AddFilter("EMF", std::vector<std::string>{ "emf" })
         .AddFilter("WMF", std::vector<std::string>{ "wmf" })
-        .AddFilter("All files", std::vector<std::string>{ "*" })
+        .AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetDefaultFileName(def)
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path) {
@@ -1727,13 +1744,13 @@ void ArtCreatorWindow::CmdExport() {
     // An icon is exported as a picture at its size; a drawing as a PDF.
     const std::string ext = iconSize > 0 ? ".png" : ".pdf";
     std::string def = documentPath.empty() ? "untitled" + ext : PathToUtf8(PathFromUtf8(documentPath).stem()) + ext;
-    opts.SetTitle("Export drawing");
+    opts.SetTitle(Tr("Export drawing"));
     // FileLoader's types: every vector writer and every bitmap type this
     // build writes, and the page's size, so a bitmap type's Settings offer
     // any size - a drawing has no pixel size and is drawn sharp at any.
     UltraCanvasFileLoader::AddVectorDocumentSaveTypes(opts, *document);
     if (iconSize > 0) opts.SetDrawingSize(iconSize, IconRasterHeight());
-    opts.AddFilter("All files", std::vector<std::string>{ "*" })
+    opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetDefaultFileName(def)
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path,
@@ -1757,7 +1774,7 @@ void ArtCreatorWindow::CmdDocumentSetup() {
         lastPage = r;
         const double w = r.landscape ? std::max(r.WidthPoints(), r.HeightPoints()) : std::min(r.WidthPoints(), r.HeightPoints());
         const double h = r.landscape ? std::min(r.WidthPoints(), r.HeightPoints()) : std::max(r.WidthPoints(), r.HeightPoints());
-        history->Record("Document Setup", [&]() {
+        history->Record(Tr("Document Setup"), [&]() {
             document->Size = Size2Dd{w, h};
             document->ViewBox = Rect2Dd{0, 0, w, h};
         });
@@ -1774,16 +1791,17 @@ void ArtCreatorWindow::CmdQuit() {
     for (const auto& editor : OpenWindows()) if (editor) unsaved += editor->UnsavedDrawingCount();
     auto go = []() { if (auto* app = UltraCanvasApplication::GetInstance()) app->RequestExit(); };
     if (unsaved == 0) { go(); return; }
-    ConfirmDiscard(unsaved == 1 ? "A drawing has unsaved changes. Quit anyway?"
-                                : std::to_string(unsaved) + " drawings have unsaved changes. Quit anyway?", go);
+    ConfirmDiscard(TrN("A drawing has unsaved changes. Quit anyway?",
+                       "{n} drawings have unsaved changes. Quit anyway?", unsaved), go);
 }
 
 void ArtCreatorWindow::CmdAbout() {
     UltraCanvasDialogManager::ShowInformation(
-            std::string("ArtCreator ") + ARTCREATOR_VERSION + "\n\nVector drawing editor on the UltraCanvas framework:\n"
-            "VectorStorage::VectorDocument, the VectorEdit layer, UltraCanvasVectorCanvas,\n"
-            "and the Vector plugin's converters for SVG, XAR, PDF, AI, EPS, CDR, EMF, WMF, DXF and DWG.",
-            "About ArtCreator", nullptr, window.get());
+            std::string("ArtCreator ") + ARTCREATOR_VERSION + "\n\n" +
+            Tr("Vector drawing editor on the UltraCanvas framework:\n"
+               "VectorStorage::VectorDocument, the VectorEdit layer, UltraCanvasVectorCanvas,\n"
+               "and the Vector plugin's converters for SVG, XAR, PDF, AI, EPS, CDR, EMF, WMF, DXF and DWG."),
+            Tr("About ArtCreator"), nullptr, window.get());
 }
 
 // ===========================================================================
@@ -1799,7 +1817,7 @@ void ArtCreatorWindow::CmdCopy() {
     for (const auto& e : ordered) if (e) clipboard.push_back(e->Clone());
     pasteCount = 0;
     PutPictureOnSystemClipboard(ordered);
-    if (statusHint && !clipboard.empty()) statusHint->SetText(std::to_string(clipboard.size()) + " object" + (clipboard.size() == 1 ? "" : "s") + " copied");
+    if (statusHint && !clipboard.empty()) statusHint->SetText(TrN("1 object copied", "{n} objects copied", static_cast<long long>(clipboard.size())));
 }
 
 // Copy used to keep the objects to itself, so nothing copied here could be
@@ -1853,7 +1871,7 @@ bool ArtCreatorWindow::PasteFromSystemClipboard() {
     std::string format;
     if (cb->GetImage(bytes, format) && !bytes.empty()) {
         if (!clipboard.empty() && bytes == clipboardPng) return false;   // our own copy
-        if (PlacePicture(std::move(bytes), format, "the picture")) return true;
+        if (PlacePicture(std::move(bytes), format, Tr("the picture"))) return true;
     }
     std::vector<std::string> files;
     if (cb->GetFiles(files)) {
@@ -1863,7 +1881,7 @@ bool ArtCreatorWindow::PasteFromSystemClipboard() {
                 std::ifstream in(PathFromUtf8(file), std::ios::binary);
                 std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
                 if (data.empty()) {
-                    UltraCanvasDialogManager::ShowError("Could not read " + file, "Paste", nullptr, window.get());
+                    UltraCanvasDialogManager::ShowError(TrF("Could not read {0}", file), Tr("Paste"), nullptr, window.get());
                     return true;   // answered: the file was what the clipboard held
                 }
                 return PlacePicture(std::move(data), PictureMimeOf(file), FileNameOf(file));
@@ -1880,7 +1898,7 @@ bool ArtCreatorWindow::PlacePicture(std::vector<uint8_t> bytes, std::string mime
         if (statusHint) statusHint->SetText(TrF("Could not read {0} on the clipboard", what));
         return false;
     }
-    return PlacePictureAt(picture, std::nullopt, "Paste picture");
+    return PlacePictureAt(picture, std::nullopt, Tr("Paste picture"));
 }
 
 // A drawing file copied in a file manager: its visible layers' objects, as
@@ -1890,7 +1908,7 @@ bool ArtCreatorWindow::PlaceDrawingFile(const std::string& path, std::optional<P
     std::string error;
     auto incoming = UltraCanvasFileLoader::LoadVectorDocument(path, error);
     if (!incoming) {
-        UltraCanvasDialogManager::ShowError(error + "\n" + path, "Paste", nullptr, window.get());
+        UltraCanvasDialogManager::ShowError(error + "\n" + path, Tr("Paste"), nullptr, window.get());
         return true;   // answered: the file was what the clipboard held
     }
     auto group = std::make_shared<VectorGroup>();
@@ -1899,7 +1917,7 @@ bool ArtCreatorWindow::PlaceDrawingFile(const std::string& path, std::optional<P
         for (const auto& child : layer->Children) if (child) group->AddChild(child);
     }
     if (group->Children.empty()) {
-        if (statusHint) statusHint->SetText(FileNameOf(path) + " has nothing to paste");
+        if (statusHint) statusHint->SetText(TrF("{0} has nothing to paste", FileNameOf(path)));
         return true;
     }
     RenewIds(group);
@@ -1910,12 +1928,12 @@ bool ArtCreatorWindow::PlaceDrawingFile(const std::string& path, std::optional<P
     if (box.width >= 0 && box.height >= 0) {
         TranslateElements({group}, c.x - box.width / 2 - box.x, c.y - box.height / 2 - box.y);
     }
-    PlaceElement(group, "Paste drawing", [&]() {
+    PlaceElement(group, Tr("Paste drawing"), [&]() {
         for (const auto& [id, definition] : incoming->Definitions) {
             if (definition && !document->Definitions.count(id)) document->Definitions[id] = definition;
         }
     });
-    if (statusHint) statusHint->SetText("Pasted " + FileNameOf(path));
+    if (statusHint) statusHint->SetText(TrF("Pasted {0}", FileNameOf(path)));
     return true;
 }
 
@@ -2019,7 +2037,7 @@ void ArtCreatorWindow::OnFilesDropped(const std::vector<std::string>& files, con
             ArtPicture picture;
             if (!LoadPictureFile(f, picture)) continue;
             if (fillTarget) {
-                history->Record("Bitmap fill", [&]() { ArtApplyBitmapFill(*fillTarget, picture); });
+                history->Record(Tr("Bitmap fill"), [&]() { ArtApplyBitmapFill(*fillTarget, picture); });
                 toolOptions.fillPicture = picture;
                 Reselect({fillTarget->Id});
                 RebuildToolOptions();
@@ -2027,7 +2045,7 @@ void ArtCreatorWindow::OnFilesDropped(const std::vector<std::string>& files, con
                 fillTarget = nullptr;   // one shape, one picture; the rest are placed
                 continue;
             }
-            PlacePictureAt(picture, place, "Drop picture");
+            PlacePictureAt(picture, place, Tr("Drop picture"));
             // the next picture of the same drop a little further on
             place = Point2Dd(place.x + 20, place.y + 20);
         } else {
@@ -2068,7 +2086,7 @@ void ArtCreatorWindow::CmdImport() {
         // gives a drawing a tab of its own.
         if (IsPictureFile(path)) {
             ArtPicture picture;
-            if (LoadPictureFile(path, picture)) PlacePictureAt(picture, std::nullopt, "Import picture");
+            if (LoadPictureFile(path, picture)) PlacePictureAt(picture, std::nullopt, Tr("Import picture"));
         } else if (UltraCanvasFileLoader::CanLoadVectorDocument(path)) {
             PlaceDrawingFile(path);
         } else {
@@ -2096,7 +2114,7 @@ void ArtCreatorWindow::CmdFillWithPicture() {
             if (statusHint) statusHint->SetText(Tr("Groups and pictures take no bitmap fill: select shapes"));
             return;
         }
-        history->Record("Fill with picture", [&]() { for (auto& e : targets) ArtApplyBitmapFill(*e, picture); });
+        history->Record(Tr("Fill with picture"), [&]() { for (auto& e : targets) ArtApplyBitmapFill(*e, picture); });
         toolOptions.fillPicture = picture;
         Reselect(ids);
         RebuildToolOptions();
@@ -2142,7 +2160,7 @@ void ArtCreatorWindow::CmdReplacePicture() {
         auto* img = static_cast<VectorImage*>(e.get());
         // The new picture keeps the old one's width and place; its height
         // follows its own shape.
-        history->Record("Replace picture", [&]() {
+        history->Record(Tr("Replace picture"), [&]() {
             const Rect2Dd b = img->Bounds;
             const double h = b.width * picture.height / picture.width;
             img->Bounds = Rect2Dd(b.x, b.y + (b.height - h) / 2, b.width, h);
@@ -2231,7 +2249,7 @@ void ArtCreatorWindow::CmdTraceBitmap(bool blackAndWhite) {
     auto parent = ParentOf(image);
     const int index = IndexInParent(image);
     const std::string id = group->Id;
-    history->Record(blackAndWhite ? "Trace bitmap (black and white)" : "Trace bitmap", [&]() {
+    history->Record(blackAndWhite ? Tr("Trace bitmap (black and white)") : Tr("Trace bitmap"), [&]() {
         if (!parent) return;
         parent->AddChild(group);
         // just above the picture
@@ -2285,7 +2303,7 @@ void ArtCreatorWindow::CmdConvertToBitmap(double dpi) {
         image->Transform = toParent * Matrix3x3::Translate(area.x, area.y);
     }
     const int index = IndexInParent(top);
-    history->Record("Convert to bitmap", [&]() {
+    history->Record(Tr("Convert to bitmap"), [&]() {
         parent->AddChild(image);
         auto& kids = parent->Children;
         if (index >= 0 && index + 1 < static_cast<int>(kids.size()))
@@ -2300,7 +2318,7 @@ void ArtCreatorWindow::PasteCopiedElements() {
     if (clipboard.empty() || !document) return;
     ++pasteCount;
     std::vector<std::string> ids;
-    history->Record("Paste", [&]() {
+    history->Record(Tr("Paste"), [&]() {
         auto layer = ActiveLayer();
         if (!layer) return;
         for (const auto& c : clipboard) {
@@ -2323,13 +2341,13 @@ void ArtCreatorWindow::PasteCopiedElements() {
 void ArtCreatorWindow::CmdDuplicate() {
     if (selection->Empty()) return;
     std::vector<std::string> ids;
-    history->Record("Duplicate", [&]() { for (auto& e : DuplicateElements(selection->Elements(), 12, 12)) ids.push_back(e->Id); });
+    history->Record(Tr("Duplicate"), [&]() { for (auto& e : DuplicateElements(selection->Elements(), 12, 12)) ids.push_back(e->Id); });
     Reselect(ids);
 }
 
 void ArtCreatorWindow::CmdDelete() {
     if (selection->Empty()) return;
-    history->Record("Delete", [&]() { DeleteElements(selection->Elements()); });
+    history->Record(Tr("Delete"), [&]() { DeleteElements(selection->Elements()); });
     selection->Clear();
 }
 
@@ -2348,8 +2366,8 @@ void ArtCreatorWindow::CmdSelectNone() { selection->Clear(); }
 void ArtCreatorWindow::CmdReorder(ZOrderMove move) {
     if (selection->Empty()) return;
     auto ids = selection->Ids();
-    history->Record(move == ZOrderMove::ToFront ? "Bring to Front" : move == ZOrderMove::ToBack ? "Send to Back"
-                   : move == ZOrderMove::Forward ? "Bring Forward" : "Send Backward",
+    history->Record(move == ZOrderMove::ToFront ? Tr("Bring to Front") : move == ZOrderMove::ToBack ? Tr("Send to Back")
+                   : move == ZOrderMove::Forward ? Tr("Bring Forward") : Tr("Send Backward"),
                    [&]() { ReorderElements(selection->Elements(), move); });
     Reselect(ids);
 }
@@ -2357,14 +2375,14 @@ void ArtCreatorWindow::CmdReorder(ZOrderMove move) {
 void ArtCreatorWindow::CmdGroup() {
     if (selection->Count() < 2) return;
     std::string id;
-    history->Record("Group", [&]() { if (auto g = GroupElements(selection->Elements())) id = g->Id; });
+    history->Record(Tr("Group"), [&]() { if (auto g = GroupElements(selection->Elements())) id = g->Id; });
     if (!id.empty()) Reselect({id});
 }
 
 void ArtCreatorWindow::CmdUngroup() {
     if (selection->Empty()) return;
     std::vector<std::string> ids;
-    history->Record("Ungroup", [&]() { for (auto& e : UngroupElements(selection->Elements())) ids.push_back(e->Id); });
+    history->Record(Tr("Ungroup"), [&]() { for (auto& e : UngroupElements(selection->Elements())) ids.push_back(e->Id); });
     Reselect(ids);
 }
 
@@ -2377,7 +2395,7 @@ void ArtCreatorWindow::CmdMirror(bool horizontal) {
     auto ids = selection->Ids();
     const Rect2Dd b = selection->Bounds();
     const Point2Dd pivot{b.x + b.width / 2.0, b.y + b.height / 2.0};
-    history->Record(horizontal ? "Mirror Horizontally" : "Mirror Vertically", [&]() {
+    history->Record(horizontal ? Tr("Mirror Horizontally") : Tr("Mirror Vertically"), [&]() {
         ScaleElements(selection->Elements(), horizontal ? -1.0 : 1.0, horizontal ? 1.0 : -1.0, pivot);
     });
     Reselect(ids);
@@ -2388,33 +2406,33 @@ void ArtCreatorWindow::CmdAlign(AlignMode mode, bool toPage) {
     auto ids = selection->Ids();
     std::optional<Rect2Dd> ref;
     if (toPage) ref = Rect2Dd(0, 0, document->Size.width, document->Size.height);
-    history->Record("Align", [&]() { AlignElements(selection->Elements(), mode, ref); });
+    history->Record(Tr("Align"), [&]() { AlignElements(selection->Elements(), mode, ref); });
     Reselect(ids);
 }
 
 void ArtCreatorWindow::CmdDistribute(DistributeMode mode) {
     if (selection->Count() < 3) return;
     auto ids = selection->Ids();
-    history->Record("Distribute", [&]() { DistributeElements(selection->Elements(), mode); });
+    history->Record(Tr("Distribute"), [&]() { DistributeElements(selection->Elements(), mode); });
     Reselect(ids);
 }
 
 void ArtCreatorWindow::CmdConvertToPath() {
     if (selection->Empty()) return;
     auto ids = selection->Ids();
-    history->Record("Convert to Editable Shapes", [&]() { for (auto& e : selection->Elements()) ConvertToPath(e); });
+    history->Record(Tr("Convert to Editable Shapes"), [&]() { for (auto& e : selection->Elements()) ConvertToPath(e); });
     Reselect(ids);
 }
 
 // Xara's Combine Shapes: the result replaces the selection.
 void ArtCreatorWindow::CmdCombine(CombineOp op) {
     if (selection->Count() < 2) return;
-    static const char* labels[] = { "Add Shapes", "Subtract Shapes", "Intersect Shapes", "Slice Shapes" };
+    const std::string labels[] = { Tr("Add Shapes"), Tr("Subtract Shapes"), Tr("Intersect Shapes"), Tr("Slice Shapes") };
     std::vector<std::string> ids;
     history->Record(labels[static_cast<int>(op)], [&]() {
         for (auto& e : CombineShapes(selection->Elements(), op)) ids.push_back(e->Id);
     });
-    if (ids.empty() && toolContext.setStatus) toolContext.setStatus("Combine shapes needs two or more shapes with outlines");
+    if (ids.empty() && toolContext.setStatus) toolContext.setStatus(Tr("Combine shapes needs two or more shapes with outlines"));
     Reselect(ids);
 }
 
@@ -2423,7 +2441,7 @@ void ArtCreatorWindow::CmdCombine(CombineOp op) {
 void ArtCreatorWindow::CmdApplyClipView() {
     if (selection->Count() < 2) return;
     std::string id;
-    history->Record("Apply ClipView", [&]() {
+    history->Record(Tr("Apply ClipView"), [&]() {
         const auto ordered = SortByDrawingOrder(selection->Elements());
         auto parent = ParentOf(ordered.back());
         if (!parent) return;
@@ -2448,23 +2466,23 @@ void ArtCreatorWindow::CmdRemoveContainer() {
     for (const auto& e : selection->Elements())
         if (e && (e->Type == VectorElementType::ClipView || e->Type == VectorElementType::Blend || e->Type == VectorElementType::Mould))
             containers.push_back(e);
-    if (containers.empty()) { if (toolContext.setStatus) toolContext.setStatus("Select a clip view, blend or mould to remove"); return; }
+    if (containers.empty()) { if (toolContext.setStatus) toolContext.setStatus(Tr("Select a clip view, blend or mould to remove")); return; }
     std::vector<std::string> ids;
-    history->Record("Remove Container", [&]() { for (auto& e : UngroupElements(containers)) ids.push_back(e->Id); });
+    history->Record(Tr("Remove Container"), [&]() { for (auto& e : UngroupElements(containers)) ids.push_back(e->Id); });
     Reselect(ids);
 }
 
 void ArtCreatorWindow::CmdRemoveFill() {
     if (selection->Empty()) return;
     auto ids = selection->Ids();
-    history->Record("No Fill", [&]() { for (auto& e : selection->Elements()) e->Style.Fill.reset(); });
+    history->Record(Tr("No Fill"), [&]() { for (auto& e : selection->Elements()) e->Style.Fill.reset(); });
     Reselect(ids);
 }
 
 void ArtCreatorWindow::CmdRemoveLine() {
     if (selection->Empty()) return;
     auto ids = selection->Ids();
-    history->Record("No Line", [&]() { for (auto& e : selection->Elements()) e->Style.Stroke.reset(); });
+    history->Record(Tr("No Line"), [&]() { for (auto& e : selection->Elements()) e->Style.Stroke.reset(); });
     Reselect(ids);
 }
 
@@ -2472,7 +2490,7 @@ void ArtCreatorWindow::CmdLineWidth(float width) {
     toolOptions.strokeWidth = width;
     if (selection->Empty()) return;
     auto ids = selection->Ids();
-    history->Record("Line Width", [&]() {
+    history->Record(Tr("Line Width"), [&]() {
         for (auto& e : selection->Elements()) {
             if (!e->Style.Stroke.has_value()) { StrokeData st; st.Fill = lineColour; e->Style.Stroke = st; }
             e->Style.Stroke->Width = width;
@@ -2488,11 +2506,11 @@ void ArtCreatorWindow::CmdLineWidthPixels(int pixels) {
     const double pixel = IconPixel() > 0 ? IconPixel() : 72.0 / 96.0;
     CmdLineWidth(static_cast<float>(pixels * pixel));
     if (!statusHint) return;
-    std::string hint = "Line width " + std::to_string(pixels) + " px";
+    std::string hint = TrF("Line width {0} px", pixels);
     // A line that turns odd (or even) wants the other half of the grid.
     if (IconPixel() > 0 && !selection->Empty())
-        hint += pixels % 2 ? " - on pixel centres it is sharp: Snap to Pixels (Ctrl+Shift+P) moves it there"
-                           : " - on pixel edges it is sharp: Snap to Pixels (Ctrl+Shift+P) moves it there";
+        hint += " - " + (pixels % 2 ? Tr("on pixel centres it is sharp: Snap to Pixels (Ctrl+Shift+P) moves it there")
+                                    : Tr("on pixel edges it is sharp: Snap to Pixels (Ctrl+Shift+P) moves it there"));
     statusHint->SetText(hint);
 }
 
@@ -2503,8 +2521,8 @@ void ArtCreatorWindow::CmdLineWidthPixels(int pixels) {
 void ArtCreatorWindow::CmdLayerAdd() {
     if (!document) return;
     const int n = static_cast<int>(document->Layers.size());
-    history->Record("New Layer", [&]() {
-        auto layer = document->AddLayer("Layer " + std::to_string(n + 1));
+    history->Record(Tr("New Layer"), [&]() {
+        auto layer = document->AddLayer(TrF("Layer {0}", n + 1));
         layer->Id = GenerateId("layer");
     });
     SetActiveLayer(static_cast<int>(document->Layers.size()) - 1);
@@ -2513,7 +2531,7 @@ void ArtCreatorWindow::CmdLayerAdd() {
 void ArtCreatorWindow::CmdLayerDelete() {
     if (!document || document->Layers.size() <= 1) return;
     const int i = activeLayerIndex;
-    history->Record("Delete Layer", [&]() {
+    history->Record(Tr("Delete Layer"), [&]() {
         if (i >= 0 && i < static_cast<int>(document->Layers.size())) document->Layers.erase(document->Layers.begin() + i);
     });
     selection->Clear();
@@ -2524,14 +2542,14 @@ void ArtCreatorWindow::CmdLayerMove(int delta) {
     if (!document) return;
     const int i = activeLayerIndex, j = i + delta;
     if (j < 0 || j >= static_cast<int>(document->Layers.size())) return;
-    history->Record(delta > 0 ? "Move Layer Up" : "Move Layer Down", [&]() { std::swap(document->Layers[i], document->Layers[j]); });
+    history->Record(delta > 0 ? Tr("Move Layer Up") : Tr("Move Layer Down"), [&]() { std::swap(document->Layers[i], document->Layers[j]); });
     SetActiveLayer(j);
 }
 
 void ArtCreatorWindow::CmdLayerToggle(bool visible) {
     auto layer = ActiveLayer();
     if (!layer) return;
-    history->Record(visible ? "Show Layer" : "Hide Layer", [&]() { layer->Visible = visible; });
+    history->Record(visible ? Tr("Show Layer") : Tr("Hide Layer"), [&]() { layer->Visible = visible; });
     if (!visible) selection->Clear();
 }
 
@@ -2560,6 +2578,55 @@ void ArtCreatorWindow::SelectTool(ArtToolId id) {
     if (statusHint) statusHint->SetText(t->name + ": " + t->hint);
     RebuildToolOptions();
     canvas->Refresh();
+}
+
+void ArtCreatorWindow::ApplyLookChoice() {
+    auto* app = UltraCanvasApplication::GetInstance();
+    if (!app) return;
+    const ThemePolicy wanted = settings.look == ArtCreatorSettings::Look::Light ? ThemePolicy::Light
+                             : settings.look == ArtCreatorSettings::Look::Dark  ? ThemePolicy::Dark
+                                                                                 : ThemePolicy::FollowHost;
+    // Only on a change: SetThemePolicy builds the theme again and every
+    // window re-styles with it.
+    if (app->GetThemePolicy() != wanted) app->SetThemePolicy(wanted);
+}
+
+void ArtCreatorWindow::ApplyLook() {
+    if (!window) return;
+    const UltraCanvasTheme& look = UltraCanvasTheme::Current();
+    window->SetBackgroundColor(ArtLook(Color(236, 236, 238, 255)));
+    const Color barGround = ArtLook(Color(228, 228, 232, 255));
+    if (transformBar) transformBar->SetBackgroundColor(barGround);
+    if (statusBar) statusBar->SetBackgroundColor(barGround);
+    if (textBar) textBar->SetBackgroundColor(barGround);
+    if (toolbar) {
+        toolbar->SetAppearance(ToolbarAppearance::FromTheme(look, toolbar->GetAppearance()));
+        ApplyToolbarLayout();
+    }
+    if (palette) {
+        palette->SetAppearance(ToolbarAppearance::FromTheme(look, palette->GetAppearance()));
+        ApplyPaletteLayout();
+    }
+    if (rightPanel) {
+        rightPanel->SetBackgroundColor(GroupBoxVisualStyle::SectionPageColor(look));
+        for (const auto& child : rightPanel->GetChildren())
+            if (auto card = std::dynamic_pointer_cast<UltraCanvasGroupBox>(child)) card->SetVisualStyle(PanelCardStyle());
+    }
+    if (colorPicker) {
+        colorPicker->SetStyle(ColorPickerStyle::FromTheme(look));
+        colorPicker->SetUIScale(0.78f);
+    }
+    // The canvases of the tabs not shown are not in the window's tree.
+    for (const auto& d : drawings)
+        if (d && d->canvas && d->canvas->GetFollowTheme()) d->canvas->ApplyTheme(look);
+    // The option panels are built in the look in force; until a drawing is
+    // shown they are not built at all.
+    if (canvas && document && toolContext.canvas) {
+        RebuildToolOptions();
+        RebuildLinePanel();
+        RebuildLayerPanel();
+    }
+    window->RequestRedraw();
 }
 
 void ArtCreatorWindow::RebuildToolOptions() {
@@ -2603,11 +2670,11 @@ void ArtCreatorWindow::RebuildLinePanel() {
     using namespace ArtOptionWidgets;
     linePanel->ClearChildren();
     ArtToolOptions& o = toolOptions;
-    AddSliderRow(*linePanel, "ac-ln-width", "Width", 0, 40, o.strokeWidth, 0.5f, false, [this, &o](float v) {
+    AddSliderRow(*linePanel, "ac-ln-width", Tr("Width"), 0, 40, o.strokeWidth, 0.5f, false, [this, &o](float v) {
         o.strokeWidth = v;
         if (selection->Empty()) return;
         auto ids = selection->Ids();
-        history->Record("Line Width", [&]() {
+        history->Record(Tr("Line Width"), [&]() {
             for (auto& e : selection->Elements()) {
                 if (!e->Style.Stroke.has_value()) { StrokeData st; st.Fill = lineColour; e->Style.Stroke = st; }
                 e->Style.Stroke->Width = v;
@@ -2615,16 +2682,16 @@ void ArtCreatorWindow::RebuildLinePanel() {
         }, true);
         Reselect(ids);
     });
-    AddDropdown(*linePanel, "ac-ln-start", "Start", ArtLineGallery::ArrowheadNames(), o.lineStartArrow,
-                [this, &o](int i) { o.lineStartArrow = i; ApplyLineGallery("Start Arrowhead"); });
-    AddDropdown(*linePanel, "ac-ln-end", "End", ArtLineGallery::ArrowheadNames(), o.lineEndArrow,
-                [this, &o](int i) { o.lineEndArrow = i; ApplyLineGallery("End Arrowhead"); });
-    AddSliderRow(*linePanel, "ac-ln-arrow", "Arrow size", 0.5f, 4.0f, o.lineArrowScale, 0.25f, false,
-                 [this, &o](float v) { o.lineArrowScale = v; ApplyLineGallery("Arrowhead Size"); });
-    AddDropdown(*linePanel, "ac-ln-profile", "Profile", ArtLineGallery::ProfileNames(), o.lineProfile,
-                [this, &o](int i) { o.lineProfile = i; ApplyLineGallery("Width Profile"); });
-    AddDropdown(*linePanel, "ac-ln-brush", "Brush", ArtLineGallery::BrushNames(), o.lineBrush,
-                [this, &o](int i) { o.lineBrush = i; ApplyLineGallery("Brush"); });
+    AddDropdown(*linePanel, "ac-ln-start", Tr("Start"), ArtLineGallery::ArrowheadNames(), o.lineStartArrow,
+                [this, &o](int i) { o.lineStartArrow = i; ApplyLineGallery(Tr("Start Arrowhead")); });
+    AddDropdown(*linePanel, "ac-ln-end", Tr("End"), ArtLineGallery::ArrowheadNames(), o.lineEndArrow,
+                [this, &o](int i) { o.lineEndArrow = i; ApplyLineGallery(Tr("End Arrowhead")); });
+    AddSliderRow(*linePanel, "ac-ln-arrow", Tr("Arrow size"), 0.5f, 4.0f, o.lineArrowScale, 0.25f, false,
+                 [this, &o](float v) { o.lineArrowScale = v; ApplyLineGallery(Tr("Arrowhead Size")); });
+    AddDropdown(*linePanel, "ac-ln-profile", Tr("Profile"), ArtLineGallery::ProfileNames(), o.lineProfile,
+                [this, &o](int i) { o.lineProfile = i; ApplyLineGallery(Tr("Width Profile")); });
+    AddDropdown(*linePanel, "ac-ln-brush", Tr("Brush"), ArtLineGallery::BrushNames(), o.lineBrush,
+                [this, &o](int i) { o.lineBrush = i; ApplyLineGallery(Tr("Brush")); });
     rightPanel->RequestRedraw();
 }
 
@@ -2665,27 +2732,27 @@ void ArtCreatorWindow::RebuildLayerPanel() {
         row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         auto vis = std::make_shared<UltraCanvasCheckbox>("ac-lvis-" + std::to_string(i), 0, 0, 24, 24, "");
         vis->SetChecked(layer->Visible);
-        vis->SetTooltip("Visible");
+        vis->SetTooltip(Tr("Visible"));
         vis->onStateChanged = [this, i](CheckedState, CheckedState s) {
             if (i >= static_cast<int>(document->Layers.size())) return;
             auto l = document->Layers[i];
             const bool on = s == CheckedState::Checked;
-            history->Record(on ? "Show Layer" : "Hide Layer", [&]() { l->Visible = on; });
+            history->Record(on ? Tr("Show Layer") : Tr("Hide Layer"), [&]() { l->Visible = on; });
         };
         vis->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         row->AddChild(vis);
         auto lock = std::make_shared<UltraCanvasCheckbox>("ac-llock-" + std::to_string(i), 0, 0, 24, 24, "");
         lock->SetChecked(layer->Locked);
-        lock->SetTooltip("Locked");
+        lock->SetTooltip(Tr("Locked"));
         lock->onStateChanged = [this, i](CheckedState, CheckedState s) {
             if (i >= static_cast<int>(document->Layers.size())) return;
             auto l = document->Layers[i];
             const bool on = s == CheckedState::Checked;
-            history->Record(on ? "Lock Layer" : "Unlock Layer", [&]() { l->Locked = on; });
+            history->Record(on ? Tr("Lock Layer") : Tr("Unlock Layer"), [&]() { l->Locked = on; });
         };
         lock->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         row->AddChild(lock);
-        auto btn = std::make_shared<UltraCanvasButton>("ac-lsel-" + std::to_string(i), 0, 0, 0, 24, layer->Name.empty() ? "Layer" : layer->Name);
+        auto btn = std::make_shared<UltraCanvasButton>("ac-lsel-" + std::to_string(i), 0, 0, 0, 24, layer->Name.empty() ? Tr("Layer") : layer->Name);
         btn->SetCanToggled(true);
         btn->SetPressed(i == activeLayerIndex);
         ButtonStyle st = btn->GetStyle();
@@ -2771,7 +2838,7 @@ void ArtCreatorWindow::ApplyFillColour(const Color& c, bool commit) {
                     for (auto& span : t->Spans) span.Style.FillColor.reset();
         }
     };
-    if (commit) { history->Record("Fill Colour", apply, true); Reselect(ids); }
+    if (commit) { history->Record(Tr("Fill Colour"), apply, true); Reselect(ids); }
     else { apply(); canvas->Refresh(); }
     if (commit) { syncingColours = true; SyncColourPanelFromSelection(); syncingColours = false; }
 }
@@ -2786,7 +2853,7 @@ void ArtCreatorWindow::ApplyLineColour(const Color& c, bool commit) {
             e->Style.Stroke->Fill = c;
         }
     };
-    if (commit) { history->Record("Line Colour", apply, true); Reselect(ids); }
+    if (commit) { history->Record(Tr("Line Colour"), apply, true); Reselect(ids); }
     else { apply(); canvas->Refresh(); }
 }
 
@@ -2810,7 +2877,7 @@ void ArtCreatorWindow::ApplyRamp(bool commit) {
         lg.Stops = ramp->GetStops();
         el->Style.Fill = GradientData{lg};
     };
-    if (commit) { history->Record("Gradient", apply, true); Reselect({id}); }
+    if (commit) { history->Record(Tr("Gradient"), apply, true); Reselect({id}); }
     else { apply(); canvas->Refresh(); }
 }
 
@@ -3375,7 +3442,7 @@ void ArtCreatorWindow::CommitTextEdit() {
     text->Spans = spans;
     text->Id = GenerateId("text");
     const std::string id = text->Id;
-    history->Record("Text", [&]() { if (auto layer = ActiveLayer()) layer->AddChild(text); });
+    history->Record(Tr("Text"), [&]() { if (auto layer = ActiveLayer()) layer->AddChild(text); });
     Reselect({id});
     if (statusHint) statusHint->SetText(Tr("Added the text: click it with the Text tool, or double-click it, to edit it"));
 }
@@ -3625,12 +3692,12 @@ void ArtCreatorWindow::CmdNewIcon(int pixels) {
         auto doc = std::make_shared<VectorDocument>();
         doc->Size = Size2Dd{static_cast<double>(pixels), static_cast<double>(pixels)};
         doc->ViewBox = Rect2Dd{0, 0, static_cast<double>(pixels), static_cast<double>(pixels)};
-        doc->AddLayer("Layer 1");
+        doc->AddLayer(Tr("Layer 1"));
         EnsureIds(*doc);
         SetDocument(doc, "");
         SetIconSize(pixels);
         canvas->ZoomToPage();
-        if (statusHint) statusHint->SetText("New " + std::to_string(pixels) + " px icon: draw on the pixel grid, the panel shows it at its size");
+        if (statusHint) statusHint->SetText(TrF("New {0} px icon: draw on the pixel grid, the panel shows it at its size", pixels));
     }
 }
 
@@ -3724,7 +3791,7 @@ void ArtCreatorWindow::CmdSnapToPixels() {
     if (!document) return;
     const double p = IconPixel();
     if (p <= 0) {
-        if (statusHint) statusHint->SetText("Snap to Pixels works on an icon: choose its size under Icon in the panel");
+        if (statusHint) statusHint->SetText(Tr("Snap to Pixels works on an icon: choose its size under Icon in the panel"));
         return;
     }
     // The selection, or everything on the visible, unlocked layers.
@@ -3737,16 +3804,16 @@ void ArtCreatorWindow::CmdSnapToPixels() {
     if (targets.empty()) return;
     const auto ids = selection->Ids();
     PixelSnapResult result;
-    history->Record("Snap to Pixels", [&]() {
+    history->Record(Tr("Snap to Pixels"), [&]() {
         result = SnapToPixels(targets, p, Point2Dd(document->ViewBox.x, document->ViewBox.y));
     });
     Reselect(ids);
     if (statusHint) {
-        std::string msg = "Snapped " + std::to_string(result.aligned) + (result.aligned == 1 ? " shape" : " shapes") +
-                          " to the " + std::to_string(iconSize) + " px grid";
+        std::string msg = TrF(TrN("Snapped 1 shape to the {0} px grid", "Snapped {n} shapes to the {0} px grid",
+                                  result.aligned), iconSize);
         if (result.skipped > 0)
-            msg += "; " + std::to_string(result.skipped) + " left as " + (result.skipped == 1 ? "it is" : "they are") +
-                   " (text, pictures, rotated shapes)";
+            msg += "; " + TrN("1 left as it is (text, pictures, rotated shapes)",
+                              Tr("{n} left as they are (text, pictures, rotated shapes)"), result.skipped);
         statusHint->SetText(msg);
     }
 }
@@ -3755,12 +3822,12 @@ void ArtCreatorWindow::BuildIconPanel() {
     using namespace ArtOptionWidgets;
     // Built once and shown only in icon mode; nothing in it is rebuilt, so
     // the size box can switch icon mode off from its own callback.
-    iconPanel = PanelCard("ac-icon", "Icon");
+    iconPanel = PanelCard("ac-icon", Tr("Icon"));
     const float cardInner = CardInnerWidth(*iconPanel);
 
-    std::vector<std::string> sizes = {"Off"};
-    for (int n : ArtIconSizes()) sizes.push_back(std::to_string(n) + " x " + std::to_string(n) + " px");
-    AddDropdown(*iconPanel, "ac-icon-size", "Size", sizes, 0, [this](int index) {
+    std::vector<std::string> sizes = {Tr("Off")};
+    for (int n : ArtIconSizes()) sizes.push_back(TrF("{0} x {0} px", n));
+    AddDropdown(*iconPanel, "ac-icon-size", Tr("Size"), sizes, 0, [this](int index) {
         const auto& all = ArtIconSizes();
         SetIconSize(index <= 0 || index > static_cast<int>(all.size()) ? 0 : all[index - 1]);
     });
@@ -3781,19 +3848,19 @@ void ArtCreatorWindow::BuildIconPanel() {
         cb->onStateChanged = [changed](CheckedState, CheckedState n) { changed(n == CheckedState::Checked); };
         toggles->AddChild(cb);
     };
-    toggle("ac-icon-grid", "Grid", 62, iconGrid, "Show the icon's pixel grid on the page", [this](bool on) {
+    toggle("ac-icon-grid", Tr("Grid"), 62, iconGrid, Tr("Show the icon's pixel grid on the page"), [this](bool on) {
         iconGrid = on;
         VectorGridSpec g = canvas->GetGrid();
         g.visible = on;
         canvas->SetGrid(g);
     });
-    toggle("ac-icon-snap", "Snap", 64, iconSnap,
-           "Snap the pointer to the pixel grid: lines an odd number of pixels wide to pixel centres, "
-           "the rest to pixel edges", [this](bool on) { iconSnap = on; });
-    toggle("ac-icon-soft", "Mark soft", 110, iconMarkSoft,
-           "Mark the pixels the drawing only partly covers, on the page", [this](bool on) { iconMarkSoft = on; canvas->Refresh(); });
+    toggle("ac-icon-snap", Tr("Snap"), 64, iconSnap,
+           Tr("Snap the pointer to the pixel grid: lines an odd number of pixels wide to pixel centres, "
+              "the rest to pixel edges"), [this](bool on) { iconSnap = on; });
+    toggle("ac-icon-soft", Tr("Mark soft"), 110, iconMarkSoft,
+           Tr("Mark the pixels the drawing only partly covers, on the page"), [this](bool on) { iconMarkSoft = on; canvas->Refresh(); });
     iconPanel->AddChild(toggles);
-    AddButtonRow(*iconPanel, "ac-icon-snapnow", {{"Snap to Pixels", [this]() { CmdSnapToPixels(); }}});
+    AddButtonRow(*iconPanel, "ac-icon-snapnow", {{Tr("Snap to Pixels"), [this]() { CmdSnapToPixels(); }}});
 
     iconPreview = std::make_shared<ArtIconPreview>("ac-icon-preview", cardInner);
     iconPreview->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Start);
@@ -3828,13 +3895,14 @@ void ArtCreatorWindow::RefreshIconPreview() {
     iconRaster = raster;
     iconPreview->SetRaster(raster);
     if (iconCaption) {
-        std::string text = std::to_string(w) + " x " + std::to_string(h) + " px: ";
+        std::string text = TrF("{0} x {1} px: ", w, h);
         const size_t soft = raster->softPixels.size();
-        if (!raster->error.empty()) text = "Nothing drawn yet: " + raster->error;
-        else if (raster->coveredPixels == 0) text += "nothing drawn yet";
-        else if (soft == 0) text += "sharp, no soft pixels";
-        else text += std::to_string(soft) + (soft == 1 ? " soft pixel" : " soft pixels") +
-                     " (red). Curves and slants always leave some; a straight edge should leave none.";
+        if (!raster->error.empty()) text = TrF("Nothing drawn yet: {0}", raster->error);
+        else if (raster->coveredPixels == 0) text += Tr("nothing drawn yet");
+        else if (soft == 0) text += Tr("sharp, no soft pixels");
+        else text += TrN("1 soft pixel (red). Curves and slants always leave some; a straight edge should leave none.",
+                         "{n} soft pixels (red). Curves and slants always leave some; a straight edge should leave none.",
+                         static_cast<long long>(soft));
         iconCaption->SetText(text);
     }
     LayoutIconPanel();

@@ -16,6 +16,7 @@
 // when it opened, and changes the file through Update: the file is read
 // again, only the change is made to it, and it is written whole by a rename,
 // so a window never writes another's changes back to what they were.
+// Version: 1.6.0 - look: View > Look (desktop / light / dark)
 // Version: 1.5.0 - text.recentfonts: the text bar's recent fonts
 // Version: 1.4.0 - Update: a change made to the file as it is now, not to the copy the
 //                  window opened with; Save writes through a temporary file and a rename
@@ -64,6 +65,12 @@ public:
     // The transform bar's centre fields: the centre's place on the page,
     // or how far it lies from the middle of the selection.
     bool centreRelative = false;
+
+    // ===== LOOK =====
+    // View > Look: as the desktop (light or dark as it says), or always
+    // light, or always dark. The drawing's page stays white either way.
+    enum class Look { Desktop, Light, Dark };
+    Look look = Look::Desktop;
 
     // ===== TEXT =====
     // The fonts chosen last in the text bar's font list, newest first, the
@@ -120,6 +127,12 @@ public:
             if (it->second == "relative") centreRelative = true;
             else if (it->second == "absolute") centreRelative = false;
         }
+        it = kv.find("look");
+        if (it != kv.end()) {
+            if (it->second == "desktop") look = Look::Desktop;
+            else if (it->second == "light") look = Look::Light;
+            else if (it->second == "dark") look = Look::Dark;
+        }
         it = kv.find("text.recentfonts");
         if (it != kv.end()) recentFonts = SplitNames(it->second);
         return true;
@@ -166,6 +179,7 @@ private:
         if (!userPalettes.empty()) file << "picker.userpalettes = " << userPalettes << "\n";
         file << "handles.rotation = " << (rotationHandle == VectorRotationHandleStyle::Stem ? "stem" : "dial") << "\n";
         file << "transform.centre = " << (centreRelative ? "relative" : "absolute") << "\n";
+        file << "look = " << (look == Look::Light ? "light" : look == Look::Dark ? "dark" : "desktop") << "\n";
         if (!recentFonts.empty()) file << "text.recentfonts = " << JoinNames(recentFonts) << "\n";
         file.flush();
         return file.good();

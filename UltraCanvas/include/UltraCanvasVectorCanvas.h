@@ -9,6 +9,7 @@
 //
 // The raster twin is UltraCanvasPaintSurface; the read-only viewer is
 // UltraCanvasVectorElement. This one edits.
+// Version: 1.5.0 - follows the theme: the pasteboard and the rulers take the look (the page keeps its colour)
 // Version: 1.4.0 - onFilesDroppedAt: dropped files with the document point they were dropped on
 // Version: 1.3.0 - Make/Register descriptor: "vector-canvas" in the element registry, bundled or as a runtime module
 // Version: 1.2.0 - ZoomToPageWidth: the page's width across the canvas area, the view's
@@ -191,7 +192,12 @@ public:
     // Snaps a document point per the options; says what it snapped to.
     Point2Dd Snap(const Point2Dd& doc, VectorSnapResult* result = nullptr) const;
     void SetShowPage(bool show) { showPage = show; RequestRedraw(); }
-    void SetPasteboardColor(const Color& c) { pasteboardColor = c; RequestRedraw(); }
+    // A colour set here stays: the theme no longer sets the pasteboard.
+    void SetPasteboardColor(const Color& c) { pasteboardColor = c; pasteboardByHand = true; RequestRedraw(); }
+    // The surround follows the theme (UltraCanvasTheme::ForThisLook of the
+    // light colours): the pasteboard, the rulers' ground, lines, ticks and
+    // numbers. The page is the drawing's and keeps its colour.
+    void ApplyTheme(const UltraCanvasTheme& theme) override;
     void SetPageColor(const Color& c) { pageColor = c; RequestRedraw(); }
 
     // ===== SELECTION DISPLAY =====
@@ -343,6 +349,9 @@ private:
     VectorSnapOptions snapOptions;
     bool showPage = true;
     Color pasteboardColor = Color(226, 228, 232, 255);
+    bool pasteboardByHand = false;
+    Color rulerGround = Color(245, 245, 247, 255), rulerLine = Color(150, 150, 155, 255);
+    Color rulerTick = Color(90, 90, 95, 255), rulerText = Color(60, 60, 65, 255);
     Color pageColor = Color(255, 255, 255, 255);
     Color guideColor = Color(0, 160, 200, 255);
     Color handleColor = Color(255, 255, 255, 255);

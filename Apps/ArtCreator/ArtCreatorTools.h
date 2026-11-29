@@ -44,6 +44,12 @@ enum class ArtToolId {
     Count
 };
 
+// ===== THE LOOK =====
+// A colour ArtCreator chose for its light look, in the look in force: the
+// same under a light theme, its dark counterpart under a dark one
+// (UltraCanvasTheme::ForThisLook).
+inline Color ArtLook(const Color& lightLookColour) { return UltraCanvasTheme::Current().ForThisLook(lightLookColour); }
+
 // ===== A PICTURE =====
 // A picture as the drawing holds one: its bytes inline ("data:image/png;
 // base64,...") so a saved drawing carries it, and its size in pixels.

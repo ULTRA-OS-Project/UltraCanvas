@@ -20,6 +20,7 @@
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasDebug.h"
 #include "ArtCreatorWindow.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #ifdef ULTRACANVAS_HAS_VECTOR_PLUGIN
 #include "UltraCanvasVectorFormatsPlugin.h"
 #endif
@@ -150,7 +151,7 @@ int main(int argc, char* argv[]) {
         });
 
         if (!ArtCreatorWindow::OpenWindow(pathsToOpen)) {
-            HandleFatalError("Failed to create main window");
+            HandleFatalError(Tr("Failed to create main window"));
             return EXIT_FAILURE;
         }
 
@@ -158,10 +159,10 @@ int main(int argc, char* argv[]) {
         app.Run();
         instance.Close();   // no request reaches a window once they start to go
     } catch (const std::exception& e) {
-        HandleFatalError(std::string("Unhandled exception: ") + e.what());
+        HandleFatalError(TrF("Unhandled exception: {0}", e.what()));
         return EXIT_FAILURE;
     } catch (...) {
-        HandleFatalError("Unknown exception occurred");
+        HandleFatalError(Tr("Unknown exception occurred"));
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;
