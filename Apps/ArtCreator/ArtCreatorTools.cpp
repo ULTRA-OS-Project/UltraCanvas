@@ -36,6 +36,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasSlider.h"
 #include "UltraLocalisation/UltraLocalisation.h"
+#include "DataFormats/UltraCanvasVectorFractal.h"
 
 #include <algorithm>
 #include <cmath>
@@ -454,6 +455,17 @@ void ArtApplyBitmapFill(VectorElement& element, const ArtPicture& picture) {
     const double x = b.x + (b.width - w) / 2, y = b.y + (b.height - h) / 2;
     element.Style.Fill = MakeBitmapFill(picture.source, picture.mimeType, pw, ph,
                                         Point2Dd(x, y), Point2Dd(x + w, y), Point2Dd(x, y + h));
+}
+
+void ArtApplyFractalFill(VectorElement& element, uint32_t seed, float graininess, const Color& colour) {
+    const Rect2Dd b = element.GetBoundingBox();
+    const double side = std::max(1.0, std::max(b.width, b.height));
+    FractalParameters fp;
+    fp.Seed = seed;
+    fp.Graininess = graininess;
+    fp.StartColour = colour;
+    fp.EndColour = Color(255, 255, 255, 255);
+    element.Style.Fill = MakeFractalFill(fp, Point2Dd(b.x, b.y), Point2Dd(b.x + side, b.y), Point2Dd(b.x, b.y + side));
 }
 
 ArtPicture ArtBitmapFillPicture(const VectorElement& element) {
@@ -1566,6 +1578,14 @@ public:
             ctx.canvas->Refresh();
             return;
         }
+        if (ctx.options->fillKind == 4) {
+            target = el;
+            ctx.history->BeginEdit(Tr("Fractal fill"));
+            ArtApplyFractalFill(*target, ctx.options->fractalSeed, ctx.options->fractalGraininess,
+                                ctx.fillColor ? ctx.fillColor() : Colors::Black);
+            ctx.canvas->Refresh();
+            return;
+        }
         target = el;
         ctx.history->BeginEdit(Tr("Fill"));
         if (ctx.options->fillKind == 0) {
@@ -1610,14 +1630,16 @@ public:
                 if (draggingEnd == 0) a = e.snapped; else b = e.snapped;
                 SetGradientEnds(*target, a, b);
             }
-        } else if (ctx.options->fillKind == 3) {
+        } else if (ctx.options->fillKind == 3 || ctx.options->fillKind == 4) {
             // A drag lays the picture's top edge from the press to here; its
-            // side follows at a right angle, the picture's shape kept.
+            // side follows at a right angle, the picture's shape kept (a
+            // fractal cloud's tile is square).
             const ArtPicture& pic = ctx.options->fillPicture;
+            const bool fractal = ctx.options->fillKind == 4;
             const double dx = e.snapped.x - startDoc.x, dy = e.snapped.y - startDoc.y;
             const double len = std::hypot(dx, dy);
-            if (len > ctx.canvas->PixelsToDoc(3.0) && pic.Valid()) {
-                const double k = static_cast<double>(pic.height) / pic.width;
+            if (len > ctx.canvas->PixelsToDoc(3.0) && (fractal || pic.Valid())) {
+                const double k = fractal ? 1.0 : static_cast<double>(pic.height) / pic.width;
                 const Point2Dd tl = startDoc, tr = e.snapped, bl(startDoc.x - dy * k, startDoc.y + dx * k);
                 SetBitmapCorners(*target, tl, tr, bl);
             }
@@ -1630,7 +1652,8 @@ public:
     void OnRelease(ArtToolContext& ctx, const VectorPointerEvent&) override {
         if (!target) return;
         const std::string id = target->Id;
-        const bool applied = ctx.options->fillKind == 0 || (ctx.options->fillKind == 3 && draggingCorner < 0 && draggingEnd < 0);
+        const bool applied = ctx.options->fillKind == 0 ||
+                             ((ctx.options->fillKind == 3 || ctx.options->fillKind == 4) && draggingCorner < 0 && draggingEnd < 0);
         if (moved || applied) ctx.history->EndEdit(); else ctx.history->CancelEdit();
         moved = false;
         target = nullptr;
@@ -1644,6 +1667,16 @@ public:
         // A bitmap-filled shape's picture becomes the one the tool paints
         // with, as the colour picker shows a flat fill's colour.
         if (auto sel = SingleSelected(ctx)) {
+            // A fractal cloud's seed and graininess, likewise.
+            if (const PatternData* pattern = PatternOf(sel->Style.Fill); pattern && pattern->Fractal) {
+                if (ctx.options->fractalSeed != pattern->Fractal->Seed ||
+                    ctx.options->fractalGraininess != pattern->Fractal->Graininess) {
+                    ctx.options->fractalSeed = pattern->Fractal->Seed;
+                    ctx.options->fractalGraininess = pattern->Fractal->Graininess;
+                    if (ctx.refreshOptions) ctx.refreshOptions();
+                }
+                return;
+            }
             ArtPicture p = ArtBitmapFillPicture(*sel);
             if (p.Valid() && p.source != ctx.options->fillPicture.source) {
                 ctx.options->fillPicture = p;
@@ -1693,13 +1726,31 @@ public:
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
         ArtToolContext* c = &ctx;
-        AddDropdown(panel, "ac-fill-kind", Tr("Fill type"), { Tr("Flat"), Tr("Linear"), Tr("Radial"), Tr("Bitmap") }, o.fillKind,
+        AddDropdown(panel, "ac-fill-kind", Tr("Fill type"),
+                    { Tr("Flat"), Tr("Linear"), Tr("Radial"), Tr("Bitmap"), Tr("Fractal cloud") }, o.fillKind,
                     [c](int i) {
-                        const bool rebuild = (i == 3) != (c->options->fillKind == 3);
+                        const auto group = [](int k) { return k >= 3 ? k : 0; };
+                        const bool rebuild = group(i) != group(c->options->fillKind);
                         c->options->fillKind = i;
                         if (rebuild && c->refreshOptions) c->refreshOptions();
                     });
-        if (o.fillKind == 3) {
+        if (o.fillKind == 4) {
+            // The cloud: a new one, and how grainy; the selection's fractal
+            // fills follow at once, their tiles where they are.
+            AddSliderRow(panel, "ac-fill-grain", Tr("Graininess"), 0, 10, o.fractalGraininess, 0.5f, false,
+                         [c](float v) {
+                             c->options->fractalGraininess = v;
+                             RemakeSelectionFractals(*c);
+                         });
+            AddButtonRow(panel, "ac-fill-seed", {
+                {Tr("New cloud"), [c]() {
+                    c->options->fractalSeed = c->options->fractalSeed * 1664525u + 1013904223u;
+                    if (c->options->fractalSeed == 0) c->options->fractalSeed = 1;
+                    RemakeSelectionFractals(*c);
+                }},
+            });
+            AddCaption(panel, "ac-fill-frac-hint", Tr("Fill colour to white; drag to lay it"));
+        } else if (o.fillKind == 3) {
             const ArtPicture& p = o.fillPicture;
             AddCaption(panel, "ac-fill-pic", p.Valid()
                 ? TrF("Picture: {0} ({1} x {2})", p.name.empty() ? Tr("from the drawing") : p.name, std::to_string(p.width), std::to_string(p.height))
@@ -1739,6 +1790,27 @@ private:
         return ctx.selection && ctx.selection->Count() == 1 ? ctx.selection->First() : nullptr;
     }
 
+    // The selection's fractal fills made again from the tool's seed and
+    // graininess, each keeping its tile and colours.
+    static void RemakeSelectionFractals(ArtToolContext& ctx) {
+        if (!ctx.selection || ctx.selection->Empty()) return;
+        std::vector<ElementPtr> targets;
+        for (const auto& e : ctx.selection->Elements())
+            if (e && e->Style.Fill.has_value())
+                if (const PatternData* p = PatternOf(e->Style.Fill); p && p->Fractal) targets.push_back(e);
+        if (targets.empty()) return;
+        ctx.history->Record(Tr("Fractal fill"), [&]() {
+            for (auto& e : targets) {
+                auto* p = std::get_if<PatternData>(&*e->Style.Fill);
+                FractalParameters fp = *p->Fractal;
+                fp.Seed = ctx.options->fractalSeed;
+                fp.Graininess = ctx.options->fractalGraininess;
+                RemakeFractalFill(*p, fp, e->GetBoundingBox());
+            }
+        });
+        ctx.canvas->Refresh();
+    }
+
     // The selection's bitmap fills laid again: over each shape's box, or at
     // a point a pixel from its corner.
     static void RefitSelection(ArtToolContext& ctx, bool actualSize) {
@@ -1748,9 +1820,16 @@ private:
                 if (!e) continue;
                 ArtPicture p = ArtBitmapFillPicture(*e);
                 if (!p.Valid()) continue;
-                if (!actualSize) { ArtApplyBitmapFill(*e, p); continue; }
                 auto* pattern = std::get_if<PatternData>(&*e->Style.Fill);
                 const Rect2Dd b = e->GetBoundingBox();
+                if (!actualSize && pattern->Fractal) {
+                    // A fractal cloud keeps what it was made from: its tile,
+                    // square, over the box.
+                    const double side = std::max(1.0, std::max(b.width, b.height));
+                    SetPatternTileCorners(*pattern, Point2Dd(b.x, b.y), Point2Dd(b.x + side, b.y), Point2Dd(b.x, b.y + side));
+                    continue;
+                }
+                if (!actualSize) { ArtApplyBitmapFill(*e, p); continue; }
                 SetPatternTileCorners(*pattern, Point2Dd(b.x, b.y), Point2Dd(b.x + p.width, b.y), Point2Dd(b.x, b.y + p.height));
             }
         });
@@ -1852,7 +1931,7 @@ private:
 class TransparencyTool : public ArtTool {
 public:
     TransparencyTool() : ArtTool(ArtToolId::Transparency, Tr("Transparency"), "transparency.svg", 'Y',
-                                 Tr("Click a shape and drag right for flat transparency, or drag across it for a ramp; the mix is in the options")) {}
+                                 Tr("Click a shape and drag right for flat transparency, or drag across it for a ramp, a fractal cloud or a picture; the mix is in the options")) {}
 
     void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
         auto hit = ctx.canvas->HitTest(e.doc, 4.0);
@@ -1862,8 +1941,32 @@ public:
         startX = e.view.x;
         startDoc = e.snapped;
         startOpacity = target->Style.Opacity;
-        ctx.history->BeginEdit(Tr("Transparency"));
         moved = false;
+        const int shape = ctx.options->transparencyShape;
+        if (shape == 5 && !ctx.options->fillPicture.Valid()) {
+            // A picture first: the one chosen here is the Fill tool's too.
+            if (ctx.setStatus) ctx.setStatus(Tr("Choose a picture for the transparency first"));
+            target = nullptr;
+            if (ctx.choosePicture) {
+                ArtToolContext* c = &ctx;
+                ctx.choosePicture([c](const ArtPicture& picture) {
+                    c->options->fillPicture = picture;
+                    if (c->refreshOptions) c->refreshOptions();
+                });
+            }
+            return;
+        }
+        ctx.history->BeginEdit(Tr("Transparency"));
+        if (shape >= 4) {
+            // A click covers the shape with one tile; a drag lays it.
+            const Rect2Dd b = target->GetBoundingBox();
+            const ArtPicture& pic = ctx.options->fillPicture;
+            const double k = shape == 4 ? 1.0 : static_cast<double>(pic.height) / pic.width;
+            const double w = std::max(b.width, k > 0 ? b.height / k : b.height);
+            ApplyPicture(ctx, *target, target->LocalToGlobal(Point2Dd(b.x, b.y)), target->LocalToGlobal(Point2Dd(b.x + w, b.y)));
+            moved = true;
+            ctx.canvas->Refresh();
+        }
     }
     void OnDrag(ArtToolContext& ctx, const VectorPointerEvent& e) override {
         if (!target) return;
@@ -1872,6 +1975,9 @@ public:
         if (shape == 0) {
             const float t = std::clamp(startOpacity - static_cast<float>(e.view.x - startX) / 200.0f, 0.0f, 1.0f);
             ApplyFlat(ctx, *target, 1.0f - t);
+        } else if (shape >= 4) {
+            if (std::hypot(e.snapped.x - startDoc.x, e.snapped.y - startDoc.y) > ctx.canvas->PixelsToDoc(3.0))
+                ApplyPicture(ctx, *target, startDoc, e.snapped);
         } else {
             ApplyRamp(ctx, *target, startDoc, e.snapped);
         }
@@ -1890,10 +1996,14 @@ public:
             const auto& st = ctx.selection->First()->Style;
             ArtToolOptions& o = *ctx.options;
             if (st.Transparency.has_value()) {
-                o.transparencyShape = static_cast<int>(st.Transparency->Shape);
-                o.transparencyMix = static_cast<int>(st.Transparency->Mix);
-                o.transparency = st.Transparency->IsGradient() ? st.Transparency->Stops.back().Level * 100.0f
-                                                               : st.Transparency->Level * 100.0f;
+                const TransparencyData& t = *st.Transparency;
+                o.transparencyShape = t.IsPicture() ? (t.Picture->Fractal ? 4 : 5) : static_cast<int>(t.Shape);
+                o.transparencyMix = static_cast<int>(t.Mix);
+                o.transparency = t.IsMasked() ? t.Stops.back().Level * 100.0f : t.Level * 100.0f;
+                if (t.IsPicture() && t.Picture->Fractal) {
+                    o.fractalSeed = t.Picture->Fractal->Seed;
+                    o.fractalGraininess = t.Picture->Fractal->Graininess;
+                }
             } else {
                 o.transparency = (1.0f - st.Opacity) * 100.0f;
             }
@@ -1916,7 +2026,9 @@ public:
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddDropdown(panel, "ac-tr-shape", Tr("Shape"), { Tr("Flat"), Tr("Linear"), Tr("Radial"), Tr("Conical") }, o.transparencyShape, [&o](int i) { o.transparencyShape = i; });
+        AddDropdown(panel, "ac-tr-shape", Tr("Shape"),
+                    { Tr("Flat"), Tr("Linear"), Tr("Radial"), Tr("Conical"), Tr("Fractal cloud"), Tr("Picture") },
+                    o.transparencyShape, [&o](int i) { o.transparencyShape = i; });
         AddDropdown(panel, "ac-tr-mix", Tr("Mix"), { Tr("Mix"), Tr("Stained glass"), Tr("Bleach"), Tr("Contrast"), Tr("Saturation"), Tr("Darken"), Tr("Lighten"), Tr("Brightness"), Tr("Luminosity"), Tr("Hue") },
                     o.transparencyMix, [&ctx, &o](int i) {
             o.transparencyMix = i;
@@ -1942,8 +2054,8 @@ public:
             auto ids = ctx.selection->Ids();
             ctx.history->Record(Tr("Transparency"), [&]() {
                 for (auto& e : ctx.selection->Elements()) {
-                    if (e->Style.Transparency.has_value() && e->Style.Transparency->IsGradient())
-                        e->Style.Transparency->Stops.back().Level = v / 100.0f;   // the ramp's far end
+                    if (e->Style.Transparency.has_value() && e->Style.Transparency->IsMasked())
+                        e->Style.Transparency->Stops.back().Level = v / 100.0f;   // the ramp's far end, the picture's light
                     else ApplyFlat(ctx, *e, v / 100.0f);
                 }
             }, true);
@@ -1965,7 +2077,7 @@ private:
     static void ApplyFlat(ArtToolContext& ctx, VectorElement& e, float level) {
         level = std::clamp(level, 0.0f, 1.0f);
         const int mix = ctx.options->transparencyMix;
-        if (mix == 0 && !(e.Style.Transparency.has_value() && e.Style.Transparency->IsGradient())) {
+        if (mix == 0 && !(e.Style.Transparency.has_value() && e.Style.Transparency->IsMasked())) {
             e.Style.Transparency.reset();
             e.Style.Opacity = 1.0f - level;
             return;
@@ -1974,6 +2086,34 @@ private:
         d.Shape = TransparencyShape::Flat;
         d.Level = level;
         d.Mix = static_cast<TransparencyMix>(mix);
+        e.Style.Opacity = 1.0f;
+        e.Style.Transparency = d;
+    }
+    // A fractal cloud (shape 4) or the chosen picture (5) as the
+    // transparency: its top edge from `from` to `to` (document space), its
+    // side at a right angle; dark opaque, light at the tool's level.
+    static void ApplyPicture(ArtToolContext& ctx, VectorElement& e, const Point2Dd& from, const Point2Dd& to) {
+        const bool fractal = ctx.options->transparencyShape == 4;
+        const ArtPicture& pic = ctx.options->fillPicture;
+        if (!fractal && !pic.Valid()) return;
+        const Point2Dd tl = e.GlobalToLocal(from), tr = e.GlobalToLocal(to);
+        const double dx = tr.x - tl.x, dy = tr.y - tl.y;
+        if (std::hypot(dx, dy) < 1e-6) return;
+        const double k = fractal ? 1.0 : static_cast<double>(pic.height) / pic.width;
+        const Point2Dd bl(tl.x - dy * k, tl.y + dx * k);
+        const float light = ctx.options->transparency > 0 ? std::clamp(ctx.options->transparency / 100.0f, 0.0f, 1.0f) : 1.0f;
+        TransparencyData d;
+        if (fractal) {
+            FractalParameters fp;
+            fp.Seed = ctx.options->fractalSeed;
+            fp.Graininess = ctx.options->fractalGraininess;
+            d = MakeFractalTransparency(fp, 0.0f, light, tl, tr, bl);
+        } else {
+            d.Shape = TransparencyShape::Picture;
+            d.Picture = MakeBitmapFill(pic.source, pic.mimeType, pic.width, pic.height, tl, tr, bl);
+            d.Stops = {{0.0, 0.0f}, {1.0, light}};
+        }
+        d.Mix = static_cast<TransparencyMix>(ctx.options->transparencyMix);
         e.Style.Opacity = 1.0f;
         e.Style.Transparency = d;
     }

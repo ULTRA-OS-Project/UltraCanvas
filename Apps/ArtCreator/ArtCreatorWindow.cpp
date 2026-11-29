@@ -61,6 +61,7 @@
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
+#include "ArtCreatorPictureEffects.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCheckbox.h"
@@ -2314,6 +2315,168 @@ void ArtCreatorWindow::CmdConvertToBitmap(double dpi) {
     if (statusHint) statusHint->SetText(TrF("Converted to a {0} x {1} pixel bitmap", rgba.width, rgba.height));
 }
 
+std::vector<std::shared_ptr<VectorImage>> ArtCreatorWindow::SelectedPictures() const {
+    std::vector<std::shared_ptr<VectorImage>> out;
+    if (!selection) return out;
+    for (const auto& e : selection->Elements())
+        if (e && e->Type == VectorElementType::Image) out.push_back(std::static_pointer_cast<VectorImage>(e));
+    return out;
+}
+
+void ArtCreatorWindow::CmdPictureEffects() {
+    if (effectsDialog) { effectsDialog->RaiseAndFocus(); return; }
+    const auto pictures = SelectedPictures();
+    if (pictures.empty() || !document) {
+        if (statusHint) statusHint->SetText(Tr("Select the pictures to change"));
+        return;
+    }
+    // Each picture's pixels once, as they are now; every preview starts
+    // from them.
+    struct Original { std::string id; ArtRgba pixels; };
+    auto originals = std::make_shared<std::vector<Original>>();
+    for (const auto& image : pictures) {
+        std::vector<uint8_t> bytes;
+        std::string mime;
+        Original o;
+        o.id = image->Id;
+        if (PictureBytesOf(*image, bytes, mime) && ArtDecodePicture(bytes, o.pixels)) originals->push_back(std::move(o));
+    }
+    if (originals->empty()) {
+        if (statusHint) statusHint->SetText(Tr("The selected pictures could not be read"));
+        return;
+    }
+    CommitTextEdit();
+    history->BeginEdit(Tr("Picture effect"));
+    auto dlg = std::make_shared<ArtCreatorPictureEffectsDialog>();
+    dlg->onPreview = [this, originals](int effect, int amount) {
+        if (!document) return;
+        for (const auto& o : *originals) {
+            auto e = document->FindElementById(o.id);
+            if (!e || e->Type != VectorElementType::Image) continue;
+            ArtRgba changed = o.pixels;
+            ArtApplyPictureEffect(changed, static_cast<ArtPictureEffect>(effect), amount);
+            std::vector<uint8_t> png;
+            if (!ArtEncodePng(changed, png)) continue;
+            auto* img = static_cast<VectorImage*>(e.get());
+            img->Source = "data:image/png;base64," + Base64Encode(png, false);
+            img->MimeType = "image/png";
+            img->EmbeddedData.clear();
+        }
+        pictureSizes.clear();
+        if (canvas) canvas->Refresh();
+    };
+    auto ids = std::make_shared<std::vector<std::string>>();
+    for (const auto& o : *originals) ids->push_back(o.id);
+    dlg->onAccept = [this, ids]() {
+        if (history->IsEditing()) history->EndEdit();
+        Reselect(*ids);
+    };
+    dlg->onCancel = [this, ids]() {
+        if (history->IsEditing()) history->CancelEdit();
+        Reselect(*ids);
+        if (canvas) canvas->Refresh();
+    };
+    effectsDialog = dlg;
+    auto closed = dlg->onWindowClosed;
+    dlg->onWindowClosed = [this, closed]() {
+        if (closed) closed();
+        effectsDialog.reset();
+    };
+    ShowDialog(dlg);
+    // The first effect at its first amount, on the pictures at once.
+    if (dlg->onPreview) dlg->onPreview(0, ArtPictureEffectDefaultAmount(ArtPictureEffect::Brightness));
+}
+
+bool ArtCreatorWindow::CanCropPicture() const {
+    if (!selection || selection->Count() != 2) return false;
+    int pictures = 0, shapes = 0;
+    for (const auto& e : selection->Elements()) {
+        if (!e) continue;
+        if (e->Type == VectorElementType::Image) ++pictures;
+        else if (!IsGroupType(e->Type) && e->Type != VectorElementType::Text) ++shapes;
+    }
+    return pictures == 1 && shapes == 1;
+}
+
+void ArtCreatorWindow::CmdCropPictureToShape() {
+    if (!document || !CanCropPicture()) {
+        if (statusHint) statusHint->SetText(Tr("Select a picture and the shape to crop it to"));
+        return;
+    }
+    ElementPtr picture, shape;
+    for (const auto& e : selection->Elements())
+        (e->Type == VectorElementType::Image ? picture : shape) = e;
+    auto* image = static_cast<VectorImage*>(picture.get());
+    // At the picture's own resolution, so cropping takes nothing else away.
+    std::vector<uint8_t> bytes;
+    std::string mime;
+    ArtRgba pixels;
+    double pixelsPerPoint = 1.0;
+    if (PictureBytesOf(*image, bytes, mime) && ArtDecodePicture(bytes, pixels) && image->Bounds.width > 0) {
+        Matrix3x3 m = ParentToDocument(picture);
+        if (image->Transform) m = m * *image->Transform;
+        const double scale = std::sqrt(std::fabs(m.Determinant()));
+        pixelsPerPoint = std::clamp(pixels.width / (image->Bounds.width * (scale > 1e-9 ? scale : 1.0)), 0.05, 16.0);
+    }
+    // The picture inside the shape, in document space, as a clip view that
+    // is drawn once and not kept.
+    auto inDocument = [](const ElementPtr& e) {
+        ElementPtr copy = e->Clone();
+        Matrix3x3 m = ParentToDocument(e);
+        if (e->Transform) m = m * *e->Transform;
+        copy->Transform = m;
+        return copy;
+    };
+    auto clip = std::make_shared<VectorClipView>();
+    clip->Keyholes = 1;
+    ElementPtr keyhole = inDocument(shape);
+    keyhole->Style.Fill = Color(0, 0, 0, 255);
+    keyhole->Style.Stroke.reset();
+    clip->AddChild(keyhole);
+    clip->AddChild(inDocument(picture));
+    std::string error;
+    Rect2Dd area;
+    auto layer = RasterizeVectorElements(*document, {clip}, pixelsPerPoint, error, &area);
+    if (!layer) {
+        UltraCanvasDialogManager::ShowError(error.empty() ? Tr("The shape and the picture do not overlap") : error,
+                                            Tr("Crop Picture to Shape"), nullptr, window.get());
+        return;
+    }
+    ArtRgba cropped;
+    cropped.width = layer->GetWidth();
+    cropped.height = layer->GetHeight();
+    cropped.pixels.resize(static_cast<size_t>(cropped.width) * cropped.height * 4);
+    for (int y = 0; y < cropped.height; ++y)
+        std::copy_n(layer->Row(y), static_cast<size_t>(cropped.width) * 4,
+                    cropped.pixels.data() + static_cast<size_t>(y) * cropped.width * 4);
+    std::vector<uint8_t> png;
+    if (!ArtEncodePng(cropped, png)) return;
+    auto result = std::make_shared<VectorImage>();
+    result->Id = GenerateId();
+    result->MimeType = "image/png";
+    result->Source = "data:image/png;base64," + Base64Encode(png, false);
+    auto parent = ParentOf(picture);
+    if (!parent) return;
+    const Matrix3x3 toParent = ParentToDocument(picture).Inverse();
+    if (toParent.IsIdentity()) {
+        result->Bounds = area;
+    } else {
+        result->Bounds = Rect2Dd(0, 0, area.width, area.height);
+        result->Transform = toParent * Matrix3x3::Translate(area.x, area.y);
+    }
+    const int index = IndexInParent(picture);
+    history->Record(Tr("Crop picture"), [&]() {
+        parent->AddChild(result);
+        auto& kids = parent->Children;
+        if (index >= 0 && index + 1 < static_cast<int>(kids.size()))
+            std::rotate(kids.begin() + index + 1, kids.end() - 1, kids.end());
+        DeleteElements({picture, shape});
+    });
+    pictureSizes.clear();
+    Reselect({result->Id});
+    if (statusHint) statusHint->SetText(TrF("Cropped to a {0} x {1} pixel picture", cropped.width, cropped.height));
+}
+
 void ArtCreatorWindow::PasteCopiedElements() {
     if (clipboard.empty() || !document) return;
     ++pasteCount;
@@ -2657,7 +2820,7 @@ void ArtCreatorWindow::UpdateToolCards() {
         if (card && card->IsVisible() != on) { card->SetVisible(on); changed = true; }
     };
     show(optionsPanel, hasOptions);
-    show(fillPanel, id == ArtToolId::Fill && toolOptions.fillKind != 3);   // no ramp for a bitmap fill
+    show(fillPanel, id == ArtToolId::Fill && toolOptions.fillKind < 3);   // no ramp for a bitmap or fractal fill
     show(linePanel, lineCard);
     if (changed) rightPanel->InvalidateLayout();
     rightPanel->RequestRedraw();

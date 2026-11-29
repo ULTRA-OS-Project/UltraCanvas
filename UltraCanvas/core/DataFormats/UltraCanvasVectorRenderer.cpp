@@ -176,7 +176,7 @@ namespace UltraCanvas {
         const TransparencyData *tr = element.Style.Transparency.has_value() ? &*element.Style.Transparency : nullptr;
         const bool effects = !silhouetteMode && !outline &&
                              (element.Effects.Any() ||
-                              (tr && (tr->IsGradient() || tr->Mix != TransparencyMix::Mix || tr->Level > 0.0f)));
+                              (tr && (tr->IsMasked() || tr->Mix != TransparencyMix::Mix || tr->Level > 0.0f)));
         if (effects) RenderWithEffects(element);
         else {
             // A silhouette (for a shadow or feather) takes an outward
@@ -1086,19 +1086,19 @@ namespace UltraCanvas {
         }
     }
 
-    std::shared_ptr<IPaintPattern> VectorRenderer::MakePatternPaint(const PatternData &p, const Rect2Dd &b,
-                                                                    float opacity) {
+    std::shared_ptr<UCPixmap> VectorRenderer::PatternTilePixmap(const PatternData &p, const Rect2Dd &b,
+                                                                 float opacity, Rect2Dd &tile, Matrix3x3 &T) {
         if (!ctx || !p.Content || p.Content->Children.empty()) return nullptr;
         // The tile in user space (before the pattern's own Transform):
         // fractions of the bounding box for ObjectBoundingBox units.
-        Rect2Dd tile = p.PatternRect;
+        tile = p.PatternRect;
         if (p.Units == GradientUnits::ObjectBoundingBox) {
             tile = Rect2Dd(b.x + p.PatternRect.x * b.width, b.y + p.PatternRect.y * b.height,
                            p.PatternRect.width * b.width, p.PatternRect.height * b.height);
         }
         if (!(tile.width > 1e-9) || !(tile.height > 1e-9) || !std::isfinite(tile.width) || !std::isfinite(tile.height))
             return nullptr;
-        const Matrix3x3 T = p.Transform ? *p.Transform : Matrix3x3::Identity();
+        T = p.Transform ? *p.Transform : Matrix3x3::Identity();
         if (!(std::fabs(T.Determinant()) > 1e-18)) return nullptr;
 
         // The tile's edges on the device give its raster size.
@@ -1168,14 +1168,68 @@ namespace UltraCanvas {
             t.pixmap = pm;
             t.key = key;
         }
+        return pm;
+    }
+
+    std::shared_ptr<IPaintPattern> VectorRenderer::MakePatternPaint(const PatternData &p, const Rect2Dd &b,
+                                                                    float opacity) {
+        Rect2Dd tile;
+        Matrix3x3 T = Matrix3x3::Identity();
+        std::shared_ptr<UCPixmap> pm = PatternTilePixmap(p, b, opacity, tile, T);
+        if (!pm) return nullptr;
         auto paint = ctx->CreatePixmapPattern(*pm, tile, PatternExtend::Repeat);
         if (paint && p.Transform) Place(paint, T);
         return paint;
     }
 
+    std::shared_ptr<IPaintPattern> VectorRenderer::PictureTransparencyMask(const TransparencyData &t, const Rect2Dd &b) {
+        if (!t.IsPicture()) return nullptr;
+        Rect2Dd tile;
+        Matrix3x3 T = Matrix3x3::Identity();
+        std::shared_ptr<UCPixmap> picture = PatternTilePixmap(*t.Picture, b, 1.0f, tile, T);
+        if (!picture) return nullptr;
+        const float dark = std::clamp(t.Stops.front().Level, 0.0f, 1.0f);
+        const float light = std::clamp(t.Stops.back().Level, 0.0f, 1.0f);
+        std::shared_ptr<UCPixmap> mask;
+        auto it = maskCache.find(picture.get());
+        if (it != maskCache.end() && it->second.dark == dark && it->second.light == light) {
+            mask = it->second.mask;
+        } else {
+            // Each pixel's brightness gives its level between the two
+            // stops; the mask's alpha is what stays visible.
+            const int w = picture->GetWidth(), h = picture->GetHeight();
+            mask = std::make_shared<UCPixmap>();
+            if (!mask->Init(w, h)) return nullptr;
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    const uint32_t px = picture->GetPixel(x, y);   // premultiplied ARGB
+                    const uint32_t a = px >> 24;
+                    double lum = 0.0;
+                    if (a > 0) {
+                        const double r = ((px >> 16) & 0xFF) * 255.0 / a, g = ((px >> 8) & 0xFF) * 255.0 / a,
+                                     bl = (px & 0xFF) * 255.0 / a;
+                        lum = (0.2126 * r + 0.7152 * g + 0.0722 * bl) / 255.0;
+                    }
+                    const double level = dark + (light - dark) * std::clamp(lum, 0.0, 1.0);
+                    const uint32_t keep = static_cast<uint32_t>(std::lround((1.0 - level) * 255.0));
+                    mask->SetPixel(x, y, keep << 24);
+                }
+            mask->MarkDirty();
+            if (maskCache.size() > 64) maskCache.clear();
+            MaskTile &m = maskCache[picture.get()];
+            m.picture = picture;
+            m.mask = mask;
+            m.dark = dark;
+            m.light = light;
+        }
+        auto paint = ctx->CreatePixmapPattern(*mask, tile, PatternExtend::Repeat);
+        if (paint && t.Picture->Transform) Place(paint, T);
+        return paint;
+    }
+
     void VectorRenderer::RenderWithEffects(const VectorElement &element) {
         const TransparencyData *t = element.Style.Transparency.has_value() ? &*element.Style.Transparency : nullptr;
-        const bool tGroup = t && (t->IsGradient() || t->Mix != TransparencyMix::Mix || t->Level > 0.0f);
+        const bool tGroup = t && (t->IsMasked() || t->Mix != TransparencyMix::Mix || t->Level > 0.0f);
         const bool feather = element.Effects.Feather.has_value() && element.Effects.Feather->Radius > 0;
 
         if (element.Effects.Shadow.has_value()) RenderShadow(element, *element.Effects.Shadow);
@@ -1205,7 +1259,7 @@ namespace UltraCanvas {
             ctx->EndGroupMasked(mask);
         }
         if (tGroup) {
-            auto mask = TransparencyMask(*t);
+            auto mask = t->IsPicture() ? PictureTransparencyMask(*t, element.GetBoundingBox()) : TransparencyMask(*t);
             if (mask) ctx->EndGroupMasked(mask);
             else ctx->EndGroup(1.0 - std::min(1.0f, std::max(0.0f, t->Level)));
             ctx->SetBlendMode(UltraCanvas::BlendMode::Normal);
@@ -1944,7 +1998,7 @@ namespace UltraCanvas {
         ctx->PopState();
     }
 
-    void VectorRenderer::ClearCaches() { effectCache.clear(); bevelCache.clear(); contourCache.clear(); inlineImageCache.clear(); patternCache.clear(); }
+    void VectorRenderer::ClearCaches() { effectCache.clear(); bevelCache.clear(); contourCache.clear(); inlineImageCache.clear(); patternCache.clear(); maskCache.clear(); }
 
     bool BuildVectorElementOutline(IRenderContext *context, const VectorElement &element) {
         if (!context) return false;

@@ -56,6 +56,22 @@ rect->Style.Fill = MakeBitmapFill(source, "image/png", 64, 64,
                                   Point2Dd(50, 0), Point2Dd(50, 50), Point2Dd(0, 0));
 ```
 
+**Fractal clouds and picture transparency.** `DataFormats/UltraCanvasVectorFractal.h` makes Xara-style fractal clouds: `FractalCloudValues(params, size)` is a tileable plasma (diamond-square on a wrapped grid, a fixed xorshift generator, so a seed always gives the same cloud) shaped by `FractalParameters` - `Seed`, `Graininess` (Xara's 0..10), `Gravity`, `Squash`, `Resolution`, `StartColour` / `EndColour`. A cloud is kept as a bitmap fill with its parameters beside it (`PatternData::Fractal`): `MakeFractalFill(params, topLeft, topRight, bottomLeft)` makes one and `RemakeFractalFill` makes it again from new parameters on the same tile, so every reader of bitmap fills shows it and XAR writes the parameters (`TAG_FRACTALFILL`). `TransparencyShape::Picture` with `TransparencyData::Picture` (a bitmap fill pattern) takes the picture's brightness as the level, black the first stop's and white the last's; `MakeFractalTransparency` builds one from a cloud. XAR reads and writes both (`TAG_FRACTALTRANSPARENTFILL`, `TAG_BITMAPTRANSPARENTFILL`; noise as a grainy cloud). The cloud is the same kind as Xara's, not the same pixels.
+
+<!-- doc-check: VectorRect& rect; -->
+```cpp
+using namespace UltraCanvas::VectorStorage;
+FractalParameters cloud;
+cloud.Seed = 42;
+cloud.Graininess = 2.0f;
+cloud.StartColour = Color(20, 60, 160, 255);
+cloud.EndColour = Color(255, 255, 255, 255);
+// one 100-unit tile from the shape's corner, repeated over it
+rect.Style.Fill = MakeFractalFill(cloud, Point2Dd(0, 0), Point2Dd(100, 0), Point2Dd(0, 100));
+// the same cloud as transparency: dark opaque, light 80 % clear
+rect.Style.Transparency = MakeFractalTransparency(cloud, 0.0f, 0.8f, Point2Dd(0, 0), Point2Dd(100, 0), Point2Dd(0, 100));
+```
+
 **Gradients.** A linear or radial gradient's own `Transform` is SVG's `gradientTransform`: its geometry stays in gradient space and the renderer places the pattern by user = box × `Transform` × point, the box being the element's bounding box for `ObjectBoundingBox` units (so a radial gradient there stretches with a non-square box) and nothing for `UserSpaceOnUse`. That is how an elliptical gradient is held: a unit circle stretched and turned, as the ODG reader reads LibreOffice's ellipsoid. `SpreadMethod` (pad / reflect / repeat) is drawn too. An `ObjectBoundingBox` radial gradient *without* a `Transform` keeps the renderer's older reading - the circle of the box's longer side - which the readers that build one rely on.
 
 **Fill rule.** `VectorStyle::ShapeFillRule` (non-zero by default, even-odd for a shape whose overlapping subpaths leave holes) is drawn by the renderer and carried by SVG (`fill-rule`, resolved through inheritance and the stylesheet on reading, since the model does not inherit it, and written on shapes only), PDF (`f*` / `B*`, and so AI), EPS (`eofill`), and EMF and WMF (`SETPOLYFILLMODE` per shape - ALTERNATE even-odd, WINDING non-zero - read back the same way, GDI's ALTERNATE being the default). XAR, CorelDRAW, DXF (and so DWG) and ODG fill only even-odd - Xara's default and its winding record's byte 0, libcdr's curves, a hatch's odd parity, LibreOffice - and their readers mark what they read so (a DXF hatch of style 2, "ignore islands", stays non-zero). Writing a non-zero shape to them, the writer keeps only the subpaths that bound its fill (`NonZeroAsEvenOdd`, `UltraCanvasVectorFillRule.h`): a subpath whose two sides differ in filled-ness under non-zero. Filled even-odd, those fill exactly what the shape fills non-zero while its subpaths do not cross (rings, holes, glyphs); crossing ones are reported. When subpaths are dropped from an outlined shape, the fill and the full outline are written as two objects. EMF and WMF do both - the WINDING mode and the bounding subpaths - because LibreOffice, among other readers, ignores WINDING; checked by rendering the writers' output in LibreOffice 24.2.

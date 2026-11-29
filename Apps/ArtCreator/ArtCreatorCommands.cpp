@@ -262,6 +262,10 @@ void ArtCreatorWindow::RegisterCommands() {
     const auto canTrace = [this]() { return CanTraceBitmap(); };
     action("bitmap.trace", Tr("Bitmap"), Tr("Trace Bitmap"), "trace-bitmap.svg", "", [this]() { CmdTraceBitmap(false); }, canTrace);
     action("bitmap.trace-mono", Tr("Bitmap"), Tr("Trace Bitmap in Black and White"), "trace-bitmap.svg", "", [this]() { CmdTraceBitmap(true); }, canTrace);
+    action("bitmap.effects", Tr("Bitmap"), Tr("Picture Effects..."), "picture-effects.svg", "", [this]() { CmdPictureEffects(); },
+           [this]() { return !SelectedPictures().empty(); });
+    action("bitmap.crop", Tr("Bitmap"), Tr("Crop Picture to Shape"), "crop-picture.svg", "", [this]() { CmdCropPictureToShape(); },
+           [this]() { return CanCropPicture(); });
     action("bitmap.convert", Tr("Bitmap"), Tr("Convert to Bitmap"), "to-bitmap.svg", "", [this]() { CmdConvertToBitmap(96.0); }, hasSelection);
     action("bitmap.convert-300", Tr("Bitmap"), Tr("Convert to Bitmap at 300 dpi"), "to-bitmap.svg", "", [this]() { CmdConvertToBitmap(300.0); }, hasSelection);
     action("bitmap.fill", Tr("Bitmap"), Tr("Fill with Picture..."), "fill-picture.svg", "", [this]() { CmdFillWithPicture(); }, hasSelection);
@@ -466,6 +470,7 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
                          Item("heading.line-pixels"), Item("line.px-1"), Item("line.px-2"), Item("line.px-3"), Item("line.px-4") }),
         Submenu("Bitmap", { Item("file.import"), Sep(),
                          Item("bitmap.fill"), Item("bitmap.replace"), Item("bitmap.save"), Sep(),
+                         Item("bitmap.effects"), Item("bitmap.crop"), Sep(),
                          Item("bitmap.trace"), Item("bitmap.trace-mono"), Sep(),
                          Item("bitmap.convert"), Item("bitmap.convert-300") }),
         Submenu("Layer", { Item("layer.new"), Item("layer.delete"), Sep(), Item("layer.up"), Item("layer.down"), Sep(),

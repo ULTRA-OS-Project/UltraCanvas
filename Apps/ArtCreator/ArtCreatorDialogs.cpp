@@ -11,6 +11,7 @@
 #include "ArtCreatorDialogs.h"
 #include "UltraCanvasFormLayout.h"
 #include "UltraLocalisation/UltraLocalisation.h"
+#include "ArtCreatorPictureEffects.h"
 
 #include <algorithm>
 #include <cmath>
@@ -247,6 +248,67 @@ void ArtCreatorPageDialog::SyncOrientation() {
     const bool landscape = orientationSwitch->GetSelectedIndex() == 1;
     if ((landscape && h > w) || (!landscape && w > h)) { widthSpin->SetValue(h); heightSpin->SetValue(w); }
     syncing = false;
+}
+
+// ===========================================================================
+// PICTURE EFFECTS
+// ===========================================================================
+
+ArtCreatorPictureEffectsDialog::ArtCreatorPictureEffectsDialog() : UltraCanvasWindow() {
+    config_.title = Tr("Picture Effects");
+    config_.width = 400; config_.height = 210;
+    config_.minWidth = 380; config_.minHeight = 210;
+    config_.resizable = true;
+    config_.deleteOnClose = true;
+    StyleDialog(*this, config_);
+
+    std::shared_ptr<UltraCanvasContainer> form;
+    AddChild(FormCard("ape-card", Tr("Effect"), form));
+
+    effectDrop = CreateDropdown("ape-effect", 0, 0, ArtCreatorDialogParts::kFieldW, ArtCreatorDialogParts::kFieldH);
+    for (int i = 0; i < static_cast<int>(ArtPictureEffect::Count); ++i)
+        effectDrop->AddItem(ArtPictureEffectName(static_cast<ArtPictureEffect>(i)));
+    effectDrop->SetSelectedIndex(0, false);
+    FormRow(form, "ape-effect-row", Tr("Effect:"), effectDrop);
+
+    auto amountRow = std::make_shared<UltraCanvasContainer>("ape-amount", 0, 0, ArtCreatorDialogParts::kFieldW, ArtCreatorDialogParts::kFieldH);
+    amountRow->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    amountSlider = CreateHorizontalSlider("ape-amount-slider", 0, 0, ArtCreatorDialogParts::kFieldW - 46, ArtCreatorDialogParts::kFieldH, -100, 100);
+    amountSlider->SetStep(1);
+    amountSlider->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    amountSlider->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    amountRow->AddChild(amountSlider);
+    amountValue = CreateLabel("ape-amount-value", 0, 0, 40, ArtCreatorDialogParts::kFieldH, "0");
+    amountValue->SetAlignment(TextAlignment::Right);
+    amountValue->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    amountRow->AddChild(amountValue);
+    FormRow(form, "ape-amount-row", Tr("Amount:"), amountRow);
+    ShowAmountFor(0);
+
+    effectDrop->onSelectionChanged = [this](int i, const DropdownItem&) { ShowAmountFor(i); Changed(); };
+    amountSlider->onValueChanging = [this](float v) { amountValue->SetText(std::to_string(static_cast<int>(std::lround(v)))); };
+    amountSlider->onValueChanged = [this](float) { Changed(); };
+
+    AddStretchSpacer();
+    AddChild(ButtonRow("ape-buttons", this, [this]() {
+        accepted = true;
+        if (onAccept) onAccept();
+    }, Tr("Apply")));
+    onWindowClosed = [this]() { if (!accepted && onCancel) onCancel(); };
+}
+
+void ArtCreatorPictureEffectsDialog::ShowAmountFor(int effect) {
+    const auto e = static_cast<ArtPictureEffect>(effect);
+    const bool signedAmount = e == ArtPictureEffect::Brightness || e == ArtPictureEffect::Contrast ||
+                              e == ArtPictureEffect::Saturation;
+    amountSlider->SetRange(signedAmount ? -100.0f : 0.0f, 100.0f);
+    amountSlider->SetValue(static_cast<float>(ArtPictureEffectDefaultAmount(e)));
+    amountSlider->SetDisabled(!ArtPictureEffectHasAmount(e));
+    amountValue->SetText(ArtPictureEffectHasAmount(e) ? std::to_string(ArtPictureEffectDefaultAmount(e)) : "-");
+}
+
+void ArtCreatorPictureEffectsDialog::Changed() {
+    if (onPreview) onPreview(effectDrop->GetSelectedIndex(), static_cast<int>(std::lround(amountSlider->GetValue())));
 }
 
 } // namespace UltraCanvas
