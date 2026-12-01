@@ -3065,7 +3065,7 @@
   "HRI: Both": "HRI: שניהם",
   "HRI: Off": "HRI: כבוי",
   "HSV / HSL / RGB Modes": "מצבי HSV / HSL / RGB",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "גלגל צבעים HSV עם ריבוע רוויה/ערך, דוגמיות תצוגה מקדימה, קלט hex, מחווני ערוצים HSV/HSL/RGB ואלפא; שדה גוון x בהירות וסגנונות מחוון של צבע + עוצמה",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "גלגל צבעים HSV עם ריבוע רוויה/ערך, דוגמיות תצוגה מקדימה, קלט hex, מחווני ערוצים HSV/HSL/RGB ואלפא; שדה גוון x בהירות וסגנונות מחוון של צבע + עוצמה + שקיפות",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "צמתי רכזת וחישורים המושחלים על טבעת שדרה, לכל אחד מניפה של לוויינים על קווים מובילים",
   "Hue x lightness field": "שדה גוון x בהירות",
   "Human\nResource": "משאבי\nאנוש",

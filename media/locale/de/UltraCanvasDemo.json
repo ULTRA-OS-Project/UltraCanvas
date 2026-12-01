@@ -3043,7 +3043,7 @@
   "HRI: Both": "HRI: beide",
   "HRI: Off": "HRI: aus",
   "HSV / HSL / RGB Modes": "HSV- / HSL- / RGB-Modi",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "HSV-Farbrad mit Sättigungs-/Hellwert-Quadrat, Vorschaufeldern, Hex-Eingabe, HSV/HSL/RGB-Kanal-Schiebereglern und Alpha; Farbton×Helligkeit-Feld und Schieberegler-Stile für Farbe + Intensität",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "HSV-Farbrad mit Sättigungs-/Hellwert-Quadrat, Vorschaufeldern, Hex-Eingabe, HSV/HSL/RGB-Kanal-Schiebereglern und Alpha; Farbton×Helligkeit-Feld und Schieberegler-Stile für Farbe + Intensität + Transparenz",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Nabe-Speiche-Knoten auf einem Rückgratring aufgereiht, jeder mit einem Fächer von Satelliten an Führungslinien",
   "Hue x lightness field": "Farbton-x-Helligkeit-Feld",
   "Human\nResource": "Personal-\nwesen",

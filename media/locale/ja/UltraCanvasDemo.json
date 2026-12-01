@@ -3032,7 +3032,7 @@
   "HRI: Both": "HRI: 両方",
   "HRI: Off": "HRI: オフ",
   "HSV / HSL / RGB Modes": "HSV / HSL / RGB モード",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "彩度/明度の四角形、プレビュー見本、16 進入力、HSV/HSL/RGB チャンネル スライダー、アルファを備えた HSV カラー ホイール。色相 × 明度フィールドと色 + 強度スライダーのスタイル",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "彩度/明度の四角形、プレビュー見本、16 進入力、HSV/HSL/RGB チャンネル スライダー、アルファを備えた HSV カラー ホイール。色相 × 明度フィールドと色 + 強度 + 透明度スライダーのスタイル",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "背骨となるリングに通されたハブ & スポーク型のノード。それぞれ引き出し線上に衛星ノードが扇状に並ぶ",
   "Hue x lightness field": "色相 x 明度のフィールド",
   "Human\nResource": "人的\n資源",

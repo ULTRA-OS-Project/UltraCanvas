@@ -3043,7 +3043,7 @@
   "HRI: Both": "HRI: και τα δύο",
   "HRI: Off": "HRI: ανενεργό",
   "HSV / HSL / RGB Modes": "Λειτουργίες HSV / HSL / RGB",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "Χρωματικός τροχός HSV με τετράγωνο κορεσμού/τιμής, δείγματα προεπισκόπησης, εισαγωγή hex, ρυθμιστικά καναλιών HSV/HSL/RGB και άλφα· πεδίο απόχρωσης x φωτεινότητας και στυλ ρυθμιστικών χρώματος + έντασης",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "Χρωματικός τροχός HSV με τετράγωνο κορεσμού/τιμής, δείγματα προεπισκόπησης, εισαγωγή hex, ρυθμιστικά καναλιών HSV/HSL/RGB και άλφα· πεδίο απόχρωσης x φωτεινότητας και στυλ ρυθμιστικών χρώματος + έντασης + διαφάνειας",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Κόμβοι κέντρου-ακτίνων περασμένοι σε έναν δακτύλιο κορμού, ο καθένας με μια βεντάλια δορυφόρων σε γραμμές οδηγούς",
   "Hue x lightness field": "Πεδίο απόχρωσης x φωτεινότητας",
   "Human\nResource": "Ανθρώπινο\nδυναμικό",

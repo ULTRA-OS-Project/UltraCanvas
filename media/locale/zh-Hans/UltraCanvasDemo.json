@@ -3032,7 +3032,7 @@
   "HRI: Both": "HRI：两者",
   "HRI: Off": "HRI：关",
   "HSV / HSL / RGB Modes": "HSV / HSL / RGB 模式",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "HSV 色轮，带饱和度/明度方块、预览色样、十六进制输入、HSV/HSL/RGB 通道滑块和 Alpha；色相 x 亮度区域以及颜色 + 强度滑块样式",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "HSV 色轮，带饱和度/明度方块、预览色样、十六进制输入、HSV/HSL/RGB 通道滑块和 Alpha；色相 x 亮度区域以及颜色 + 强度 + 透明度滑块样式",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "串在主干环上的中心辐射式节点，每个节点通过引线连接一组扇形卫星节点",
   "Hue x lightness field": "色相 x 亮度区域",
   "Human\nResource": "人力\n资源",
