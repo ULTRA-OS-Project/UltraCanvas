@@ -127,11 +127,6 @@ its own.
 
 ## Not yet
 
-- **UltraCrypt's system roots:** iOS has no call that lists the roots it
-  trusts (`SecTrustCopyAnchorCertificates` is macOS only), so
-  `UltraCrypt_CheckCertificate` with the system's roots finds none there
-  (`core/UltraCrypt/UltraCryptSystemRoots.cpp`). A check through SecTrust,
-  as UltraNet's TLS does, would close it.
 - **The pointer, driven:** no CI step can press, hover or scroll with a
   pointer on the simulator, so the iPad pointer has only been compiled.
 - **Recording:** the microphone and the camera are wired (the permission,

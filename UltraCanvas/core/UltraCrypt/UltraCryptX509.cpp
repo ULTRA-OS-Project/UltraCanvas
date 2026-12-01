@@ -12,6 +12,7 @@
 // store there is only what came with the OpenSSL build. SSL_CERT_FILE or
 // SSL_CERT_DIR, when set, is taken as the whole answer instead.
 //
+// Version: 0.3.0 - iOS: a chain OpenSSL finds no root for is judged by the system (SecTrust)
 // Version: 0.2.1 - a signature that does not hold names its signer on every OpenSSL
 //                  build: looked up by the signer info when CMS_verify attached none
 // Version: 0.2.0 - the system's roots include Windows' ROOT store and macOS's
@@ -42,6 +43,13 @@
 namespace ultracrypt_detail {
 // UltraCryptSystemRoots.cpp: the operating system's trusted roots, DER.
 std::vector<std::vector<uint8_t>> PlatformRootsDer();
+#if defined(ULTRACANVAS_IOS)
+// UltraCryptSystemRoots.cpp: iOS lists no roots, so it is asked about the
+// chain itself (0 trusted, 1 untrusted, 2 expired, 3 not yet valid,
+// 4 revoked, -1 not asked).
+int PlatformTrustsChain(const std::vector<std::vector<uint8_t>>& chainDer, int purpose,
+                        int64_t at, std::string& reason);
+#endif
 }
 
 namespace {
@@ -333,6 +341,36 @@ UltraCryptResult UltraCrypt_CheckCertificate(const std::string& certificatePem,
         out.trust = UltraCryptTrust::Trusted;
         return UltraCryptResult::Ok();
     }
+#if defined(ULTRACANVAS_IOS)
+    // iOS lists none of its roots for OpenSSL's store (UltraCryptSystemRoots.cpp):
+    // when OpenSSL found no root, the system judges the chain - for the
+    // purpose, at the time - and its verdict is the answer.
+    const bool noRoot = error == X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY ||
+                        error == X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT ||
+                        error == X509_V_ERR_SELF_SIGNED_CERT_IN_CHAIN ||
+                        error == X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT ||
+                        error == X509_V_ERR_CERT_UNTRUSTED;
+    if (options.useSystemRoots && noRoot) {
+        std::vector<std::vector<uint8_t>> chainDer;
+        auto appendDer = [&chainDer](X509* x) {
+            unsigned char* der = nullptr;
+            const int length = i2d_X509(x, &der);
+            if (length > 0 && der) chainDer.emplace_back(der, der + length);
+            OPENSSL_free(der);
+        };
+        appendDer(cert.get());
+        for (int i = 0; chain && i < sk_X509_num(chain.get()); ++i) appendDer(sk_X509_value(chain.get(), i));
+        const int smime = options.purpose == UltraCryptCertificatePurpose::Any ? 0 : 1;
+        std::string reason;
+        switch (ultracrypt_detail::PlatformTrustsChain(chainDer, smime, options.at, reason)) {
+            case 0: out.trust = UltraCryptTrust::Trusted; return UltraCryptResult::Ok();
+            case 2: out.trust = UltraCryptTrust::Expired; out.reason = reason; return UltraCryptResult::Ok();
+            case 3: out.trust = UltraCryptTrust::NotYetValid; out.reason = reason; return UltraCryptResult::Ok();
+            case 4: out.trust = UltraCryptTrust::Revoked; out.reason = reason; return UltraCryptResult::Ok();
+            default: break;   // untrusted, or not asked: OpenSSL's answer below
+        }
+    }
+#endif
     switch (error) {
         case X509_V_ERR_CERT_HAS_EXPIRED:     out.trust = UltraCryptTrust::Expired; break;
         case X509_V_ERR_CERT_NOT_YET_VALID:   out.trust = UltraCryptTrust::NotYetValid; break;
