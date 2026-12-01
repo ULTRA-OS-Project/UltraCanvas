@@ -16,6 +16,9 @@ name: iOS build
 # artifact). It fails when the app is not running a while after launch, or
 # when its screenshot is one colour (scripts/ios-check-screenshot.py).
 #
+# Phase 6: the device job also builds DemoApp for devices, unsigned, and
+# checks its binary is a device one with the privacy manifest beside it.
+#
 # Phase 4 (UltraNet): the sysroots carry the manifest's net feature (OpenSSL,
 # c-ares, curl), the core is configured with UltraNet, and
 # Tests/UltraNet/UltraNetIosCheck.cpp - a command-line program - runs inside
@@ -46,6 +49,7 @@ on:
       - 'scripts/ios-bootstrap-sysroot.sh'
       - 'scripts/ios-check-sysroot.sh'
       - 'scripts/ios-check-screenshot.py'
+      - 'scripts/ios-sign-app.sh'
       - 'UltraCanvas/OS/iOS/**'
       - 'UltraCanvas/core/UltraNet/**'
       - 'UltraCanvas/OS/Linux/UltraNetTlsImpl.cpp'
@@ -203,6 +207,44 @@ jobs:
           path: |
             .vcpkg/vcpkg/buildtrees/*/*.log
           if-no-files-found: ignore
+
+      # ===== Phase 6: DemoApp for devices, unsigned =====
+      # The same configure against the device sysroot and the iphoneos SDK:
+      # it proves the app compiles and links for an iPhone. Signing needs a
+      # team's identity and profile, which CI has not
+      # (scripts/ios-sign-app.sh signs it by hand, OS/iOS/README.md). The
+      # app's binary must be a device one (LC_BUILD_VERSION platform 2) and
+      # carry the privacy manifest.
+      - name: Configure and build DemoApp (device)
+        if: matrix.kind == 'device'
+        run: |
+          prefix="${{ steps.sysroot.outputs.prefix }}"
+          sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
+          export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig"
+          cmake -G Ninja -B build-ios-device \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
+            -DCMAKE_FIND_ROOT_PATH="$prefix;$sdk" \
+            -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
+            -DPKG_CONFIG_ARGN=--static \
+            -DULTRACANVAS_ENABLE_NET=ON \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-ios-device --target UltraCanvasDemo --parallel "$(sysctl -n hw.ncpu)" -- -k 0
+          app="$(find build-ios-device -maxdepth 3 -name UltraCanvasDemo.app -type d -print -quit)"
+          if [ -z "$app" ]; then
+            echo "::error::UltraCanvasDemo.app was not built for devices"
+            exit 1
+          fi
+          exe="$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          platforms="$(otool -l "$exe" | awk '/cmd LC_BUILD_VERSION/ {b=1; next} b && $1=="platform" {print $2; b=0}' | sort -u | tr '\n' ' ')"
+          echo "DemoApp for devices: $(du -sh "$app" | cut -f1), platform(s) $platforms"
+          if [ "${platforms% }" != "2" ]; then
+            echo "::error::$exe is built for platform(s) $platforms, not iOS devices (2)"
+            exit 1
+          fi
+          plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
 
       # ===== Phase 2: the core and DemoApp, on the simulator =====
       # pkg-config sees the sysroot only (PKG_CONFIG_LIBDIR, not _PATH), so

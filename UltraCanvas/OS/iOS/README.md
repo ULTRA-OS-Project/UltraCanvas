@@ -31,7 +31,7 @@ drive yet: the keyboards, composition and the document picker.
 | `UltraCanvasSpellCheckSupport.cpp` | No native spell checker yet (`UITextChecker` later). |
 | `UltraCanvasiOSAudioSession.{h,mm}` | The app's `AVAudioSession`. Nothing is set at launch, so an app that plays nothing never stops the user's music. The first audio stream or video player that plays makes it Playback (heard with the silent switch on) and activates it; the first that records makes it PlayAndRecord, from the speaker. The last one released deactivates it, and the audio it interrupted resumes. Also the microphone permission (`AVAudioApplication` from iOS 17, `AVAudioSession` before). Audio is miniaudio on Core Audio (`libspecific/Audio/AudioBackendMiniaudio.cpp`, Objective-C++ on iOS, told to leave the session alone), video the macOS AVFoundation backend (`libspecific/Video/VideoBackendAVFoundation.mm`) as it is. `packaging/Info.plist.in` says why the app may use the microphone and camera, without which iOS ends an app that opens them. |
 | `UltraNetAppleTrust.{h,cpp}` | Part of UltraNet, not of the core (the platform glob leaves `UltraNet*` files to it). UltraNet's TLS on iOS is OpenSSL, the file Linux and Android build (`OS/Linux/UltraNetTlsImpl.cpp`). iOS has no CA file to give it, so this verifies a chain OpenSSL's own store does not vouch for through SecTrust, the system's trust store, with the connection's host name. A CA bundle the caller gives still replaces the system's roots. libcurl does the same by itself (vcpkg builds it with Apple's SecTrust), because UltraNet hands it no CA file on iOS. The proxy is CFNetwork's, through the macOS `UltraNetSupport.mm`, and DNS is c-ares. UltraNet's protocol plug-ins are off: each is a module loaded at run time. |
-| `packaging/` | Phase 1: the vcpkg manifest and triplets for `scripts/ios-bootstrap-sysroot.sh`, and `Info.plist.in`, the template an app bundle's `MACOSX_BUNDLE_INFO_PLIST` names. Its `UILaunchScreen` is what makes iOS run the app at the device's own size. |
+| `packaging/` | Phase 1: the vcpkg manifest and triplets for `scripts/ios-bootstrap-sysroot.sh`, and `Info.plist.in`, the template an app bundle's `MACOSX_BUNDLE_INFO_PLIST` names. Its `UILaunchScreen` is what makes iOS run the app at the device's own size. Phase 6: `PrivacyInfo.xcprivacy`, the privacy manifest every app bundle gets. |
 
 ## Building
 
@@ -82,6 +82,44 @@ xcrun simctl launch --console-pty booted org.ultraos.UltraCanvasMediaIosCheck
 The root `CMakeLists.txt` builds DemoApp only, as `UltraCanvasDemo.app`. Its
 `share/` holds the fonts, icons, images and catalogues the pages read.
 
+## A device
+
+The same build against the device sysroot and the iphoneos SDK makes an app
+for iPhones and iPads; `ios-build.yml` builds it unsigned on every run. To run
+it on a device, give the bundle identifiers a prefix your provisioning profile
+covers when configuring.
+
+```bash
+prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net device | tail -n 1)
+```
+
+```bash
+PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" cmake -G Ninja -B build-ios-device -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_FIND_ROOT_PATH="$prefix;$(xcrun --sdk iphoneos --show-sdk-path)" -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DPKG_CONFIG_ARGN=--static -DULTRACANVAS_ENABLE_NET=ON -DULTRACANVAS_IOS_BUNDLE_PREFIX=com.example -DCMAKE_BUILD_TYPE=Release
+```
+
+```bash
+PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" cmake --build build-ios-device --target UltraCanvasDemo
+```
+
+Ninja signs nothing; `scripts/ios-sign-app.sh` does what Xcode would. It
+copies the profile in as `embedded.mobileprovision` and signs the bundle
+with the entitlements the profile grants. It refuses a profile for another
+bundle identifier and a simulator binary.
+
+```bash
+scripts/ios-sign-app.sh build-ios-device/UltraCanvasDemo.app "Apple Development: Jane Doe (ABCDE12345)" ~/Downloads/Development.mobileprovision
+```
+
+```bash
+xcrun devicectl device install app --device <device> build-ios-device/UltraCanvasDemo.app
+```
+
+Every app bundle carries `packaging/PrivacyInfo.xcprivacy`, the privacy
+manifest App Store Connect asks for. It explains the "required reason" APIs
+in the binary: file timestamps and the boot-time clock miniaudio's timer
+reads. An application that collects data, or uses further such APIs, gives
+its own.
+
 ## Not yet
 
 - **Autocorrection:** it needs the widget's text behind the caret as the
@@ -101,6 +139,9 @@ The root `CMakeLists.txt` builds DemoApp only, as `UltraCanvasDemo.app`. Its
 - **The audio codecs beyond miniaudio's own** (FLAC, Vorbis, Opus encode,
   AAC through FAAD2 / fdk-aac): not in the sysroot, so those formats are not
   offered. AVFoundation could decode AAC instead.
-- **Phase 6:** a signed device build.
+- **A run on a device:** CI builds for devices but cannot sign or run that
+  build; nothing has been seen on an iPhone or iPad yet.
+- **Store packaging:** an `.ipa`, the app icon set (`AppIcon`, an asset
+  catalogue Ninja does not compile) and export compliance.
 - **The safe area:** the window covers the whole screen, with the status bar
   and home indicator hidden.

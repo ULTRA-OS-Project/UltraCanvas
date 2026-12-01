@@ -418,6 +418,21 @@ endif()
 # --with-net), as Android's does.
 if(IOS)
     add_compile_definitions(ULTRACANVAS_IOS=1)
+    # The bundle identifiers' prefix: a device build is signed with a
+    # provisioning profile whose app id must match (OS/iOS/README.md,
+    # "A device"), so a developer gives their own here.
+    set(ULTRACANVAS_IOS_BUNDLE_PREFIX "org.ultraos" CACHE STRING
+        "Prefix of the iOS apps' bundle identifiers (e.g. com.example)")
+    # The privacy manifest (OS/iOS/packaging/PrivacyInfo.xcprivacy) into an
+    # app bundle's root, after each link: App Store Connect refuses an app
+    # whose required-reason APIs it does not explain.
+    function(ultracanvas_ios_privacy_manifest target)
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy
+                "${CMAKE_SOURCE_DIR}/UltraCanvas/OS/iOS/packaging/PrivacyInfo.xcprivacy"
+                "$<TARGET_BUNDLE_DIR:${target}>/PrivacyInfo.xcprivacy"
+            VERBATIM)
+    endfunction()
     set(BUILD_CHATCUBE OFF CACHE BOOL "Build the ChatCube messenger")
     set(BUILD_ULTRAPRESS OFF CACHE BOOL "Build the UltraPress engine and command line")
     set(BUILD_ULTRASITE OFF CACHE BOOL "Build the UltraSite module")
@@ -1636,7 +1651,7 @@ if(BUILD_DEMO_APP)
     if(IOS)
         set_target_properties(UltraCanvasDemo PROPERTIES
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/OS/iOS/packaging/Info.plist.in"
-            MACOSX_BUNDLE_GUI_IDENTIFIER "org.ultraos.UltraCanvasDemo"
+            MACOSX_BUNDLE_GUI_IDENTIFIER "${ULTRACANVAS_IOS_BUNDLE_PREFIX}.UltraCanvasDemo"
             MACOSX_BUNDLE_BUNDLE_NAME "UltraCanvas Demo"
             MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
             MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
@@ -1644,6 +1659,7 @@ if(BUILD_DEMO_APP)
         set(_uc_ios_demo_resources
             media/fonts media/icons media/appicon media/images media/vector
             media/flags media/textsamples media/diagrams media/docs media/locale)
+        ultracanvas_ios_privacy_manifest(UltraCanvasDemo)
         foreach(_uc_dir IN LISTS _uc_ios_demo_resources)
             if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_uc_dir}")
                 add_custom_command(TARGET UltraCanvasDemo POST_BUILD
@@ -1906,7 +1922,7 @@ if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
     target_link_libraries(UltraCanvasMediaIosCheck PRIVATE ${ULTRACANVAS_LIBRARY})
     set_target_properties(UltraCanvasMediaIosCheck PROPERTIES
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/OS/iOS/packaging/Info.plist.in"
-        MACOSX_BUNDLE_GUI_IDENTIFIER "org.ultraos.UltraCanvasMediaIosCheck"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${ULTRACANVAS_IOS_BUNDLE_PREFIX}.UltraCanvasMediaIosCheck"
         MACOSX_BUNDLE_BUNDLE_NAME "UltraCanvas Media Check"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
@@ -1922,6 +1938,7 @@ if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
             "${CMAKE_CURRENT_SOURCE_DIR}/media/audios/the_mountain-cinematic-489998.mp3"
             "$<TARGET_BUNDLE_DIR:UltraCanvasMediaIosCheck>/share/media/audios/sample.mp3"
         VERBATIM)
+    ultracanvas_ios_privacy_manifest(UltraCanvasMediaIosCheck)
     message(STATUS "  [✓] UltraCanvasMediaIosCheck - the simulator's audio and video check")
 endif()
 
