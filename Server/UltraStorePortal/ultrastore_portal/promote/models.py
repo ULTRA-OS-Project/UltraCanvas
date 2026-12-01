@@ -43,7 +43,24 @@ from ..store.models import App, Publisher
 AREAS = [("store", "App store"), ("games", "Games shop"), ("market", "Marketplace"), ("trade", "B2B trade"),
          ("video", "Video"), ("music", "Music and podcasts"), ("books", "Books and audiobooks")]
 AREA_NAMES = dict(AREAS)
-HOME_AREA = "store"   # the one shop that exists: what "this shop" means on the Promote page
+HOME_AREA = "store"   # the app store: what "this shop" means for an app on the Promote page
+
+
+def area_of(app) -> str:
+    """The shop a listing is sold in, and so the only area its
+    advertisements appear in: an app's the app store, a product's its shop
+    (shops/). An advertisement never leaves its shop."""
+    from ..store import constants
+    return constants.SHOP_OF_KIND.get(app.kind, HOME_AREA)
+
+
+def genre_of(app) -> str:
+    """What stands for the category on a listing: an app's category, a
+    product's department, category, topic or genre."""
+    if app.kind in ("app", "runtime", "library"):
+        return app.category
+    product = getattr(app, "product", None)
+    return product.genre if product is not None else ""
 
 
 class Placement(models.Model):

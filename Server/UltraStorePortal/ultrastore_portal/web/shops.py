@@ -142,7 +142,7 @@ def home(request, shop: str):
     today = timezone.localdate()
     featured = [p for p in products if p.app.featured]
     context = shop_context(shop, hero=featured[0] if featured else (products[0] if products else None), featured=featured[:8],
-                           latest=products[:8], count=len(products), sellers=sellers_of(shop), ads=ads_for(f"{shop}-home") if products else [])
+                           latest=products[:8], count=len(products), sellers=sellers_of(shop), ads=ads_for(constants.PLACEMENTS[shop]["home"]) if products else [])
     if shop == "market":
         context.update(deals=sorted([p for p in products if p.is_deal], key=lambda p: -p.deal_percent)[:8],
                        best=sorted(products, key=lambda p: (-p.sold, -float(p.rating_avg)))[:8])
@@ -174,7 +174,8 @@ def browse(request, shop: str, genre: str = ""):
     active = [(key, value) for key, value in filters.items() if value and key not in ("sort", "q")]
     return render(request, "shops/browse.html", shop_context(
         shop, page=page, filters=filters, active=active, count=paginator.count, q=filters["q"],
-        ads=ads_for(f"{shop}-search", q=filters["q"], results=paginator.count) if filters["q"] else ads_for(f"{shop}-category", category=filters["genre"], results=paginator.count)))
+        ads=ads_for(constants.PLACEMENTS[shop]["search"], q=filters["q"], results=paginator.count, skip=[p.app.app_id for p in page.object_list]) if filters["q"]
+        else ads_for(constants.PLACEMENTS[shop]["category"], category=filters["genre"], results=paginator.count, skip=[p.app.app_id for p in page.object_list])))
 
 
 class QuoteForm(forms.Form):
@@ -193,7 +194,7 @@ def product(request, shop: str, app_id: str):
     owned = _owned(request, item)
     context = shop_context(shop, product=item, app=app, more=more, similar=similar, reviews=list(item.reviews.select_related("order")[:20]),
                            rating_rows=item.rating_rows() if item.rating_count else [], owned=owned, can_buy=billing.selling() and not app.is_free and bool(app.price),
-                           ads=ads_for(f"{shop}-detail", listing=app.app_id), chapters=item.chapter_list)
+                           ads=ads_for(constants.PLACEMENTS[shop]["detail"], listing=app.app_id), chapters=item.chapter_list)
     if shop == "trade":
         form = QuoteForm(request.POST or None, initial={"quantity": item.min_order})
         if request.method == "POST" and form.is_valid():
@@ -352,8 +353,11 @@ def checkout(request):
         if too_many(request, "checkout", 30, 3600):
             form.add_error(None, "Too many orders from this address. Try again later.")
         else:
+            from .promote import clicked_token   # the advertisement a line's product was last reached through, for its order
+            tokens = {line.product.app.app_id: clicked_token(request, line.product.app) for group in groups for line in group["lines"]}
             try:
-                made = services.start_checkout(request, found, language=request.LANGUAGE_CODE if hasattr(request, "LANGUAGE_CODE") else "", **form.cleaned_data)
+                made = services.start_checkout(request, found, language=request.LANGUAGE_CODE if hasattr(request, "LANGUAGE_CODE") else "",
+                                               promote={k: v for k, v in tokens.items() if v}, **form.cleaned_data)
             except services.ShopError as refused:
                 form.add_error(None, refused.description)
             else:

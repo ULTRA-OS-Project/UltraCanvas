@@ -838,10 +838,20 @@ pages and the basket), `web/shops_console.py` (the merchant's side) and
   answer is mailed to the asker and kept on the request. Trade holds no
   escrow: an order is paid like every other purchase, with the supplier's
   invoice.
-- **Advertising** has a placement key per shop page (`market-home`,
-  `market-search`, `market-category`, `market-detail` and the same for
-  `trade`, `video`, `music`, `books`); the operator opens them as the
-  store's.
+- **Advertising in the shops** (0.14.0): a merchant promotes a product as
+  a publisher promotes an app - *Promote* on the product's console page,
+  the same campaign, budget, words, bids, balance and report - and **an
+  advertisement stays in the shop its listing is sold in** (decided
+  2026-12-01): the Promote page lists that shop's places and no other, a
+  campaign with a place elsewhere is refused, and the choosing code skips
+  a listing from another shop whatever was ticked. In a shop the category
+  is its department, topic or genre, and a search looks through the
+  creator too. Each shop's pages ask by the placements of
+  `shops/constants.py` (`market-home`, `market-search`,
+  `market-department`, `market-product` and their counterparts; seeded
+  not open in `promote/migrations/0002` and `0004`); the operator opens
+  them as the store's. An order from the basket counts back to the click
+  on its product's advertisement as an app's order does.
 - **The merchant's console**: *Products in the shops* lists them by shop;
   *List a product* names the kind and the id; the product's page edits the
   listing and the kind's facts, the cover and the pictures, the tracks of
@@ -862,8 +872,10 @@ UltraAds, phase 1 of
 [its design](../../Docs/Research/UltraAdsDesignProposal.md) - **sponsored
 listings in the app store** - and the first half of phase 2, **the
 console** around them (*The console*, below). A publisher promotes one of
-its apps; the app's own card then appears, marked *Sponsored*, where the
-page calls for it; the publisher pays when someone clicks.
+its apps - or, since 0.14.0, a merchant one of its products in the shops
+(*The shops*); the listing's own card then appears, marked *Sponsored*,
+where the page calls for it, in the shop the listing is sold in and in no
+other; the publisher pays when someone clicks.
 
 **Switched off unless switched on.** `ULTRASTORE_PORTAL_PROMOTE=1` turns
 advertising on. Without it there is no *Promote* button, none of its pages
@@ -911,10 +923,12 @@ operator's vouchers.
   publisher reads "3 orders, 59.70 EUR", never who.
 
 **The publisher's pages.** *Promote* on an app's console page
-(`/console/apps/<id>/promote/`) is the shop's door: **where** - every shop
-and marketplace with its places (search, lists, the front page, beside
-similar apps), this shop's ticked, every other one listed to tick (decided
-2026-11-24); a shop that is not built yet is listed as *not open yet* -
+(`/console/apps/<id>/promote/`, and on a product's) is the shop's door:
+**where** - the places of the shop the listing is sold in (search, lists,
+the front page, beside similar listings), the open ones ticked, one that
+is not open yet listed as such; no other shop's, since an advertisement
+stays in its own shop (decided 2026-12-01, which narrows the 2026-11-24
+list of every shop) -
 **how much** a day and, if wanted, the most for a click, and **how long**.
 `/promote/` lists the campaigns with what each cost and brought;
 `/promote/campaigns/<n>/` is one campaign's report by place, day and

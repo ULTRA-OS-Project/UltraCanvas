@@ -47,7 +47,8 @@ from django.views.decorators.http import require_POST
 from ..billing import services as billing
 from ..billing import skrill
 from ..promote import decide, services
-from ..promote.models import AREAS, HOME_AREA, Campaign, Click, Keyword, LedgerEntry, Placement, PolicyVersion, TopUp
+from ..promote.models import AREAS, Campaign, Click, Keyword, LedgerEntry, Placement, PolicyVersion, TopUp, area_of
+from ..store import constants as store_constants
 from ..store.models import App, Publisher, Report
 from .forms import ReportForm
 from .utils import client_address, operator_required, publisher_required, too_many
@@ -113,18 +114,19 @@ class CampaignForm(forms.Form):
         return data
 
 
-def where_list(ticked: set[str]) -> list[dict]:
-    """Every shop and marketplace with its placements, for the Promote
-    page: this shop's ticked, the others there to tick - and what is not
-    open listed too, with the reason, so the list is the same for everyone."""
+def where_list(ticked: set[str], area: str) -> list[dict]:
+    """The places of the shop a listing is sold in, for the Promote page -
+    an advertisement stays in its own shop (decided 2026-12-01): the open
+    ones ticked as asked, what is not open listed too, with the reason, so
+    the list is the same for everyone."""
     placements = list(Placement.objects.all())
     groups = []
-    for area, name in AREAS:
-        rows = [p for p in placements if p.area == area]
-        if not rows:
+    for key, name in AREAS:
+        rows = [p for p in placements if p.area == key]
+        if not rows or key != area:
             continue
         groups.append({
-            "area": area, "name": name, "home": area == HOME_AREA, "open": any(p.is_open for p in rows),
+            "area": key, "name": name, "home": True, "open": any(p.is_open for p in rows),
             "rows": [{"placement": p, "ticked": p.key in ticked and p.is_open,
                       "reason": "" if p.is_open else ("This shop is not open yet." if p.state == Placement.PLANNED else "Switched off by the store for now.")}
                      for p in rows]})
@@ -151,8 +153,8 @@ def _campaign_page(request, app: App, campaign: Campaign | None):
         ticked = set(request.POST.getlist("places"))
     elif campaign is not None:
         ticked = set(campaign.placements.values_list("key", flat=True))
-    else:   # this shop, and nothing else: every other place is the publisher's own tick
-        ticked = set(Placement.objects.filter(area=HOME_AREA, state=Placement.OPEN).values_list("key", flat=True))
+    else:   # every open place of the listing's own shop
+        ticked = set(Placement.objects.filter(area=area_of(app), state=Placement.OPEN).values_list("key", flat=True))
     if request.method == "POST" and form.is_valid():
         target = campaign or Campaign(publisher=request.publisher, app=app, name=app.name, created_by=request.user)
         for name in ("daily_budget", "max_click", "ends", "total_budget"):
@@ -167,8 +169,9 @@ def _campaign_page(request, app: App, campaign: Campaign | None):
                              ("" if balance.amount > 0 else " It is shown as soon as there is a balance."))
             return redirect("promote:campaign", target.pk)
     return render(request, "promote/campaign_form.html", {
-        "app": app, "campaign": campaign, "form": form, "groups": where_list(ticked), "balance": balance,
-        "currency": settings.PROMOTE_CURRENCY, "public": app.is_public and app.visibility == "listed" and app.kind == "app",
+        "app": app, "campaign": campaign, "form": form, "groups": where_list(ticked, area_of(app)), "balance": balance,
+        "shop_name": dict(AREAS)[area_of(app)], "is_product": app.kind not in store_constants.SOFTWARE,
+        "currency": settings.PROMOTE_CURRENCY, "public": app.is_public and app.visibility == "listed" and app.kind in store_constants.SELLABLE_KINDS,
         "policy_due": services.policy_due(request.publisher), "may_change": services.may(request.publisher_role, services.CAMPAIGNS),
         "is_new": services.is_new(request.publisher), "new_cap": services.number("new_daily_cap"), "new_days": services.setting("new_days")})
 
@@ -192,7 +195,7 @@ def home(request):
     return render(request, "promote/home.html", {
         "rows": rows, "balance": balance, "currency": settings.PROMOTE_CURRENCY, "report": services.report(campaigns),
         "policy_due": services.policy_due(request.publisher), "may_change": services.may(request.publisher_role, services.CAMPAIGNS),
-        "apps": request.publisher.apps.filter(kind="app").order_by("name")})
+        "apps": request.publisher.apps.filter(kind__in=store_constants.SELLABLE_KINDS).order_by("name")})
 
 
 @promote_on

@@ -359,3 +359,88 @@ class BooksTests(ShopCase):
         self.client.post(f"/pay/{second.public_id}/test/", {"outcome": "failed"})
         self.assertEqual(second.orders.get().status, Order.FAILED)
         self.assertFalse(second.paid)
+
+
+class AdsTests(ShopCase):
+    """UltraAds in the shops: a merchant promotes a product, the card is
+    shown in that shop and nowhere else, and an order through the basket
+    counts back to the click."""
+
+    def setUp(self):
+        super().setUp()
+        override = override_settings(PROMOTE=True, PROMOTE_CURRENCY="EUR")
+        override.enable()
+        self.addCleanup(override.disable)
+        from ultrastore_portal.promote.models import Placement
+        from ultrastore_portal.store.models import Setting
+        Setting.objects.update_or_create(key="promote.pacing", defaults={"value": "0"})
+        Placement.objects.filter(area__in=("market", "books")).update(state=Placement.OPEN)
+        self.lamp = self.make_product(self.acme, "goods", "org.acme.lamp", "Aura lamp", "40.00", genre="home", creator="Nordlicht", stock=9)
+        self.rival = self.make_product(self.bolt, "goods", "org.bolt.lamp", "Desk lamp", "30.00", genre="home", creator="Bolt", stock=9)
+        self.book = self.make_product(self.acme, "ebook", "org.acme.lamps", "Lamps of the North", "6.00", genre="history", creator="A. Author", file=blob("l.epub"))
+        self.app = self.make_app(self.acme, "org.acme.lightapp", name="Lamp Designer", category="graphics", tags="lamp")
+        self.make_release(self.app)
+
+    def promote(self, listing, places):
+        from ultrastore_portal.promote import services as ads
+        from ultrastore_portal.promote.models import Campaign, LedgerEntry, Placement
+        app = getattr(listing, "app", listing)   # a product's listing is its App row
+        ads.credit(app.publisher, LedgerEntry.VOUCHER, D("20.00"), "test", self.operator)
+        made = Campaign(publisher=app.publisher, app=app, name=app.name, daily_budget=D("5.00"))
+        return ads.save_campaign(made, list(Placement.objects.filter(key__in=places)), None)
+
+    def test_a_products_advertisement_stays_in_its_shop(self):
+        from ultrastore_portal.promote import services as ads
+        from ultrastore_portal.promote.models import Placement
+        # A product's Promote page lists its own shop's places and no other; the app store's are refused.
+        self.sign_in("dev@example.org")
+        self.assertContains(self.client.get("/console/products/org.acme.lamp/"), "/console/apps/org.acme.lamp/promote/")
+        page = self.client.get("/console/apps/org.acme.lamp/promote/")
+        self.assertEqual([g["name"] for g in page.context["groups"]], ["Marketplace"])
+        self.assertEqual({row["placement"].key for g in page.context["groups"] for row in g["rows"] if row["ticked"]},
+                         {"market-search", "market-department", "market-product", "market-home"})
+        refused = self.client.post("/console/apps/org.acme.lamp/promote/", {"places": ["store-search"], "daily_budget": "5.00"})
+        self.assertContains(refused, "its advertisements stay there")
+        with self.assertRaises(ads.Refused):
+            self.promote(self.lamp, ("store-search",))
+        self.client.logout()
+        self.promote(self.lamp, ("market-search", "market-department", "market-product", "market-home"))
+        self.promote(self.book, ("books-browse", "books-home", "books-also"))
+        # In the marketplace: the lamp's card in a search it answers but is not listed in, in its department, beside a rival, on the front page.
+        self.assertEqual([ad.app.app_id for ad in self.client.get("/market/browse/?q=lamp&price_max=35").context["ads"]], ["org.acme.lamp"])
+        self.assertEqual([ad.app.app_id for ad in self.client.get("/market/browse/?q=lamp").context["ads"]], [])        # both lamps in view: no card twice
+        self.assertEqual([ad.app.app_id for ad in self.client.get("/market/g/home/?page=1&price_max=35").context["ads"]], ["org.acme.lamp"])
+        self.assertEqual([ad.app.app_id for ad in self.client.get("/market/g/electronics/").context["ads"]], [])
+        beside = self.client.get("/market/p/org.bolt.lamp/")
+        self.assertEqual([ad.app.app_id for ad in beside.context["ads"]], ["org.acme.lamp"])
+        self.assertContains(beside, "Sponsored")
+        self.assertEqual(len(self.client.get("/market/").context["ads"]), 1)
+        # Nowhere else: not in the app store, not in the book shop; the book not in the marketplace.
+        self.assertEqual(self.client.get("/apps/?q=lamp").context["ads"], [])
+        self.assertEqual(self.client.get("/books/browse/?q=lamp").context["ads"], [])
+        self.assertEqual([ad.app.app_id for ad in self.client.get("/books/").context["ads"]], ["org.acme.lamps"])
+        self.assertEqual(self.client.get("/books/g/history/").context["ads"], [])   # the one title of the genre is in view already
+        self.assertEqual(self.client.get("/market/browse/?q=lamps").context["ads"], [])
+        # Asked directly: a marketplace placement never answers with an app, nor the store's with a product.
+        self.promote(self.app, ("store-search",))
+        from ultrastore_portal.promote import decide
+        self.assertEqual([ad.app.app_id for ad in decide.decide("store-search", q="lamp")], ["org.acme.lightapp"])
+        self.assertEqual([ad.app.app_id for ad in decide.decide("market-search", q="lamp designer")], [])
+        # The operator switches the placement off and the open one stays open elsewhere.
+        Placement.objects.filter(key="market-search").update(state=Placement.CLOSED)
+        self.assertEqual(self.client.get("/market/browse/?q=lamp&price_max=35").context["ads"], [])
+
+    def test_a_click_a_basket_and_the_order_counted_back(self):
+        from ultrastore_portal.promote.models import Attribution, DayCount
+        campaign = self.promote(self.lamp, ("market-search",))
+        ad = self.client.get("/market/browse/?q=lamp&price_max=35").context["ads"][0]
+        self.assertRedirects(self.client.get(f"/promote/go/{ad.token}/"), "/market/p/org.acme.lamp/", fetch_redirect_response=False)
+        self.client.post("/basket/add/", {"product": "org.acme.lamp", "quantity": 2})
+        self.client.post("/basket/add/", {"product": "org.bolt.lamp", "quantity": 1})
+        self.client.post("/basket/checkout/", {"email": "buyer@example.org", "name": "Kim", "street": "Main 1", "postcode": "10115", "city": "Berlin", "country": "DE"})
+        self.assertEqual(Attribution.objects.count(), 1)
+        self.assertEqual(Attribution.objects.get().order.app, self.lamp.app)   # the rival's line followed no click
+        self.pay_basket()
+        count = DayCount.objects.get(campaign=campaign, orders__gt=0)
+        self.assertEqual((count.orders, count.revenue, count.clicks), (1, D("80.00"), 1))
+        self.assertContains(self.client.get(f"/promote/why/{ad.token}/"), "Marketplace")

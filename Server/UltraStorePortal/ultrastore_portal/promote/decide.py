@@ -42,9 +42,10 @@ from decimal import Decimal
 from django.db.models import Q, Sum
 from django.utils import timezone
 
+from ..store import constants
 from ..store.models import App, Release
 from . import services
-from .models import Balance, Campaign, DayCount, Placement, PolicyAcceptance, PolicyVersion
+from .models import Balance, Campaign, DayCount, Placement, PolicyAcceptance, PolicyVersion, area_of, genre_of
 
 PRIOR_CLICKS, PRIOR_SHOWN = Decimal(1), Decimal(50)   # two clicks in a hundred, until the campaign has numbers of its own
 QUALITY_DAYS = 30
@@ -75,10 +76,25 @@ def allowed(placement: Placement, results: int | None, count: int | None = None)
     return min(slots, max(1, results // max(1, int(services.number("results_per_ad")))))
 
 
+def _creator(app: App) -> str:
+    """A product's brand, artist, author or channel (shops/): part of what
+    its shop's search looks through."""
+    product = getattr(app, "product", None) if app.kind not in ("app", "runtime", "library") else None
+    return product.creator if product is not None else ""
+
+
+def _genre_name(app: App) -> str:
+    if app.kind in ("app", "runtime", "library"):
+        return app.category_name
+    product = getattr(app, "product", None)
+    return product.genre_name if product is not None else ""
+
+
 def _matches(app: App, words: list[str]) -> bool:
-    """The store's own search rule (store/queries.py): every word is in the
-    name, the summary, the tags, the id or the publisher's name."""
-    haystack = " ".join([app.name, app.summary, app.tags, app.app_id, app.publisher.name]).lower()
+    """The store's own search rule (store/queries.py; a shop's in
+    web/shops.py): every word is in the name, the summary, the tags, the
+    id, the creator or the publisher's name."""
+    haystack = " ".join([app.name, app.summary, app.tags, app.app_id, _creator(app), app.publisher.name]).lower()
     return all(word in haystack for word in words)
 
 
@@ -87,7 +103,7 @@ def _holds_enough(app: App, words: list[str], floor: Decimal) -> bool:
     the listing - its name, summary, tags, description, category - holds
     at least this share of the words searched, and at least one. A photo
     editor that bids on "spreadsheet" is not shown for it at any price."""
-    haystack = " ".join([app.name, app.summary, app.tags, app.description, app.category_name, app.publisher.name]).lower()
+    haystack = " ".join([app.name, app.summary, app.tags, app.description, _genre_name(app), _creator(app), app.publisher.name]).lower()
     held = sum(1 for word in words if word in haystack)
     return held >= 1 and held * 100 >= floor * len(words)
 
@@ -144,20 +160,23 @@ def decide(placement_key: str, *, q: str = "", category: str = "", listing: str 
     words = q.split()
     if placement.page == Placement.SEARCH and not words:
         return []
-    from ..store import constants
-    category_name = constants.CATEGORY_NAMES.get(category, "")
+    from ..shops import constants as shops
+    # In a shop the category is its department, topic or genre (shops/).
+    category_name = (shops.GENRE_NAMES[placement.area] if placement.area in shops.GENRE_NAMES else constants.CATEGORY_NAMES).get(category, "")
     if placement.page == Placement.CATEGORY and not category_name:
         return []
     beside = None
     if placement.page == Placement.DETAIL:
         beside = App.objects.filter(app_id=listing).select_related("publisher").first()
-        if beside is None or not beside.category:
+        if beside is None or not genre_of(beside) or area_of(beside) != placement.area:
             return []
 
-    campaigns = (Campaign.objects.filter(state=Campaign.ACTIVE, stopped=False, placements=placement, starts__lte=today, app__in=App.objects.listed())
+    # What may be advertised: a listed app, or a shop's live product - each in its own shop only.
+    on_sale = App.objects.public().filter(visibility="listed", kind__in=constants.SELLABLE_KINDS).exclude(lifecycle="withdrawn")
+    campaigns = (Campaign.objects.filter(state=Campaign.ACTIVE, stopped=False, placements=placement, starts__lte=today, app__in=on_sale)
                  .filter(Q(ends__isnull=True) | Q(ends__gte=today))
                  .exclude(pk__in=[pk for pk in seen if isinstance(pk, int)][:200])
-                 .select_related("app__publisher", "publisher").prefetch_related("app__releases__packages", "keywords", "bids"))
+                 .select_related("app__publisher", "publisher").prefetch_related("app__releases__packages", "app__product", "keywords", "bids"))
     policy = PolicyVersion.current()
     on_policy = set(PolicyAcceptance.objects.filter(version=policy.version).values_list("publisher_id", flat=True)) if policy else None
     floor_share = services.number("relevance_floor")
@@ -166,15 +185,17 @@ def decide(placement_key: str, *, q: str = "", category: str = "", listing: str 
         app = campaign.app
         if on_policy is not None and campaign.publisher_id not in on_policy:
             continue   # the advertising policy in force is not accepted
+        if area_of(app) != placement.area:
+            continue   # an advertisement stays in the shop its listing is sold in
         if placement.page == Placement.SEARCH and not _in_search(campaign, app, words, floor_share):
             continue
-        if placement.page == Placement.CATEGORY and app.category != category:
+        if placement.page == Placement.CATEGORY and genre_of(app) != category:
             continue
-        if beside is not None and (app.pk == beside.pk or app.category != beside.category):
+        if beside is not None and (app.pk == beside.pk or genre_of(app) != genre_of(beside)):
             continue
         if app.app_id in skip:
             continue
-        if os and not any(p.os == os for r in app.releases.all() if r.state == Release.PUBLISHED for p in r.packages.all()):
+        if os and app.kind == "app" and not any(p.os == os for r in app.releases.all() if r.state == Release.PUBLISHED for p in r.packages.all()):
             continue
         if campaign.total_budget is not None and campaign.spent >= campaign.total_budget:
             continue

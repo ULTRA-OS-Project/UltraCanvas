@@ -43,6 +43,14 @@ UNITS = [("piece", "piece"), ("set", "set"), ("kg", "kg"), ("t", "tonne"), ("m",
 UNIT_NAMES = dict(UNITS)
 LICENCES = [("", "All rights reserved"), ("cc-by", "CC BY"), ("cc-by-sa", "CC BY-SA"), ("cc-by-nc", "CC BY-NC"), ("cc0", "CC0")]
 LICENCE_NAMES = dict(LICENCES)
+# The advertising placements of each shop's pages (promote/migrations: 0002 and 0004), by what the page is.
+PLACEMENTS = {
+    "market": {"home": "market-home", "search": "market-search", "category": "market-department", "detail": "market-product"},
+    "trade": {"home": "trade-home", "search": "trade-search", "category": "trade-category", "detail": "trade-offer"},
+    "video": {"home": "video-grid", "search": "video-search", "category": "video-topic", "detail": "video-next"},
+    "music": {"home": "music-home", "search": "music-search", "category": "music-genre", "detail": "music-album"},
+    "books": {"home": "books-home", "search": "books-browse", "category": "books-browse", "detail": "books-also"},
+}
 DELIVERY_STATES = [("preparing", "Preparing"), ("shipped", "Shipped"), ("delivered", "Delivered"), ("returned", "Returned")]
 LOW_STOCK = 5
 SHORT_SECONDS = 60          # a video of a minute or less is a short

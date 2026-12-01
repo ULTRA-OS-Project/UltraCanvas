@@ -7,6 +7,7 @@
   {% if app.suspended %}<span class="badge bg-danger-subtle text-danger-emphasis">Suspended</span>{% elif product.published_at %}<span class="badge bg-success-subtle text-success-emphasis">Published</span>{% else %}<span class="badge">Not published</span>{% endif %}
   <div class="ms-auto d-flex flex-wrap gap-2">
     {% if product.live %}<a class="btn btn-outline-secondary" href="{{ product.get_absolute_url }}">View in the {{ product.shop_name|lower }}</a>{% endif %}
+    {% if promote_on and product.live %}<a class="btn btn-soft-primary" href="{% url 'console:promote' app.app_id %}">Promote</a>{% endif %}
     {% if product.published_at %}<form method="post" action="{% url 'console:product_action' app.app_id 'unpublish' %}">{% csrf_token %}<button class="btn btn-soft-danger">Take down</button></form>
     {% else %}<form method="post" action="{% url 'console:product_action' app.app_id 'publish' %}">{% csrf_token %}<button class="btn btn-primary"{% if problems %} title="Needs: {{ problems|join:', ' }}"{% endif %}>Publish</button></form>{% endif %}
   </div>

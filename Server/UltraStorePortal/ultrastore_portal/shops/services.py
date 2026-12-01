@@ -77,7 +77,7 @@ def set_quantity(line: BasketLine, quantity: int) -> None:
 
 @transaction.atomic
 def start_checkout(request, basket: Basket, *, email: str, country: str = "", name: str = "", street: str = "", postcode: str = "",
-                   city: str = "", language: str = "") -> Checkout:
+                   city: str = "", language: str = "", promote: dict | None = None) -> Checkout:
     """The basket becomes orders - one per line, each seller's delivery on
     the first of their lines - paid with one transaction."""
     groups = basket.groups()
@@ -96,7 +96,8 @@ def start_checkout(request, basket: Basket, *, email: str, country: str = "", na
         for line in group["lines"]:
             try:
                 billing.create_order(line.product.app.app_id, source="web", email=email, country=country, language=language,
-                                     quantity=line.quantity, delivery=delivery, checkout=checkout, buyer=request.user)
+                                     quantity=line.quantity, delivery=delivery, checkout=checkout, buyer=request.user,
+                                     promote=(promote or {}).get(line.product.app.app_id, ""))
             except billing.BillingError as refused:
                 raise ShopError(f"{line.product.app.name}: {refused.description}") from refused
             delivery = Decimal("0")
