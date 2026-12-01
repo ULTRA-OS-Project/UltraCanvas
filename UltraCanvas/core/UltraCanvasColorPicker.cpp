@@ -479,9 +479,11 @@ namespace UltraCanvas {
                 case ColorPickerWheelStyle::HueLightnessField:
                     wheelAreaH = std::max(40.0f, innerW * 0.75f);
                     break;
-                case ColorPickerWheelStyle::HueLightnessSliders:
-                    wheelAreaH = 2.0f * Scaled(style.hueBarHeight) + gap;
+                case ColorPickerWheelStyle::HueLightnessSliders: {
+                    const int bars = HasAlphaBar() ? 3 : 2;
+                    wheelAreaH = bars * Scaled(style.hueBarHeight) + (bars - 1) * gap;
                     break;
+                }
             }
         }
         float controlsH = ControlsHeight();
@@ -531,18 +533,19 @@ namespace UltraCanvas {
                 float sq = ringInner * 1.41421356f * 0.86f;   // inscribed square (with margin)
                 svRect = Rect2Df(wheelCenter.x - sq * 0.5f, wheelCenter.y - sq * 0.5f, sq, sq);
                 hueBarRect = Rect2Df();
-                hlFieldRect = lightBarRect = Rect2Df();
+                hlFieldRect = lightBarRect = alphaBarRect = Rect2Df();
                 cursorY = wheelRect.y + wheelSize + pad;
             } else if (wheelStyle == ColorPickerWheelStyle::HueLightnessField) {
                 // The field takes the whole area above the controls.
                 hlFieldRect = Rect2Df(x0, pad, innerW, std::max(40.0f, wheelAreaH));
-                svRect = hueBarRect = lightBarRect = Rect2Df();
+                svRect = hueBarRect = lightBarRect = alphaBarRect = Rect2Df();
                 wheelRect = Rect2Df();
                 wheelCenter = Point2Df();
                 ringOuter = ringInner = 0;
                 cursorY = hlFieldRect.y + hlFieldRect.height + pad;
             } else if (wheelStyle == ColorPickerWheelStyle::HueLightnessSliders) {
-                // Two bars at the top; they need no more height than their own,
+                // Two bars at the top (three with the transparency bar); they
+                // need no more height than their own,
                 // so the controls follow straight after them. They end short
                 // of the design selector: over a bar it would hide a range of
                 // colours, not just a corner of an area.
@@ -550,11 +553,15 @@ namespace UltraCanvas {
                 float barW = showWheelStyleSelector ? std::max(40.0f, innerW - selW - gap) : innerW;
                 hueBarRect = Rect2Df(x0, pad, barW, barH);
                 lightBarRect = Rect2Df(x0, hueBarRect.y + barH + gap, barW, barH);
+                alphaBarRect = HasAlphaBar()
+                               ? Rect2Df(x0, lightBarRect.y + barH + gap, barW, barH)
+                               : Rect2Df();
                 svRect = hlFieldRect = Rect2Df();
                 wheelRect = Rect2Df();
                 wheelCenter = Point2Df();
                 ringOuter = ringInner = 0;
-                cursorY = lightBarRect.y + barH + pad;
+                const Rect2Df& lastBar = HasAlphaBar() ? alphaBarRect : lightBarRect;
+                cursorY = lastBar.y + barH + pad;
             } else {
                 // Bar style: the SV rectangle grows to the full inner width
                 // (with the padding as margin) and the hue range sits under it
@@ -572,7 +579,7 @@ namespace UltraCanvas {
                                      side, side);
                 }
                 hueBarRect = Rect2Df(svRect.x, svRect.y + svRect.height + gap, svRect.width, hueH);
-                hlFieldRect = lightBarRect = Rect2Df();
+                hlFieldRect = lightBarRect = alphaBarRect = Rect2Df();
                 wheelRect = Rect2Df();
                 wheelCenter = Point2Df();
                 ringOuter = ringInner = 0;
@@ -582,7 +589,7 @@ namespace UltraCanvas {
             wheelRect = Rect2Df();
             svRect = Rect2Df();
             hueBarRect = Rect2Df();
-            hlFieldRect = lightBarRect = Rect2Df();
+            hlFieldRect = lightBarRect = alphaBarRect = Rect2Df();
             cursorY = pad;
         }
 
@@ -911,11 +918,20 @@ namespace UltraCanvas {
 
     void UltraCanvasColorPicker::RenderGradientBar(IRenderContext* ctx, const Rect2Df& rect,
                                                    const std::vector<GradientStop>& stops,
-                                                   float t, const Color& handleColor) {
+                                                   float t, const Color& handleColor,
+                                                   bool checkerUnder) {
         // A gradient painted inside a thick bar; the control point travels
         // inside the bar (Slider-demo palette style).
         Rect2Dd bar(rect.x, rect.y, rect.width, rect.height);
         double radius = bar.height * 0.5;
+        if (checkerUnder) {
+            // A gradient with transparency shows what is behind it on a
+            // checkerboard, kept inside the bar's rounded ends.
+            ctx->PushState();
+            ctx->ClipRoundedRectangle(bar, radius, radius, radius, radius);
+            DrawCheckerboard(ctx, rect, Scaled(6.0f));
+            ctx->PopState();
+        }
         auto grad = ctx->CreateLinearGradientPattern(bar.x, bar.y, bar.x + bar.width, bar.y, stops);
         ctx->SetFillPaint(grad);
         ctx->FillRoundedRectangle(bar, radius);
@@ -962,6 +978,17 @@ namespace UltraCanvas {
         Color handle = GetColor();
         handle.a = 255;
         RenderGradientBar(ctx, lightBarRect, stops, 1.0f - CurrentLightness(), handle);
+    }
+
+    void UltraCanvasColorPicker::RenderAlphaBar(IRenderContext* ctx) {
+        // Transparency: the current colour from fully transparent (left) to
+        // opaque (right); the handle shows the colour as it is.
+        Color opaque = GetColor();
+        opaque.a = 255;
+        Color clear = opaque;
+        clear.a = 0;
+        std::vector<GradientStop> stops = {GradientStop(0.0, clear), GradientStop(1.0, opaque)};
+        RenderGradientBar(ctx, alphaBarRect, stops, alpha / 255.0f, GetColor(), true);
     }
 
     void UltraCanvasColorPicker::RenderHueLightnessField(IRenderContext* ctx) {
@@ -1383,6 +1410,7 @@ namespace UltraCanvas {
                 case ColorPickerWheelStyle::HueLightnessSliders:
                     RenderHueBar(ctx);
                     RenderLightnessBar(ctx);
+                    if (HasAlphaBar()) RenderAlphaBar(ctx);
                     break;
             }
             RenderSwatches(ctx);
@@ -1490,6 +1518,12 @@ namespace UltraCanvas {
                 if (adjust) BeginBackgroundEdit();
                 StartDrag(DragTarget::LightnessBar);
                 UpdateLightnessFromBar(p);
+                Changed(false);
+                return true;
+            } else if (HasAlphaBar() && alphaBarRect.Contains(p)) {
+                if (adjust) BeginBackgroundEdit();
+                StartDrag(DragTarget::AlphaBar);
+                UpdateAlphaFromBar(p);
                 Changed(false);
                 return true;
             } else if (wheelStyle == ColorPickerWheelStyle::Ring) {
@@ -1768,6 +1802,7 @@ namespace UltraCanvas {
             case DragTarget::SVSquare: UpdateSVFromPoint(p + dragGrabOffset); break;
             case DragTarget::HLField:  UpdateHLFromPoint(p + dragGrabOffset); break;
             case DragTarget::LightnessBar: UpdateLightnessFromBar(p); break;
+            case DragTarget::AlphaBar: UpdateAlphaFromBar(p); break;
             case DragTarget::Channel0:
             case DragTarget::Channel1:
             case DragTarget::Channel2: {
@@ -1813,6 +1848,11 @@ namespace UltraCanvas {
     void UltraCanvasColorPicker::UpdateLightnessFromBar(const Point2Df& p) {
         // White is on the left, black on the right.
         SetHueLightness(hue, 1.0f - GradientBarPosition(lightBarRect, p));
+    }
+
+    void UltraCanvasColorPicker::UpdateAlphaFromBar(const Point2Df& p) {
+        // Transparent on the left, opaque on the right.
+        alpha = (uint8_t)std::lround(GradientBarPosition(alphaBarRect, p) * 255.0f);
     }
 
     void UltraCanvasColorPicker::UpdateHLFromPoint(const Point2Df& p) {

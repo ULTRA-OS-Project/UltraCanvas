@@ -1,12 +1,14 @@
 // Apps/DemoApp/UltraCanvasColorPickerExamples.cpp
 // Demonstration of the comprehensive colour picker widget.
+// Version: 1.7.0 - the slider design shows its transparency bar; the comments
+//                  name the three sliders
 // Version: 1.6.0 - the shared page look (UltraCanvasDemoPageKit): cards and
 //                  wrapping rows instead of fixed columns, captions sized to fit
 // Version: 1.5.0 - the colour + intensity sliders sit in a toolbox column with a
 //                  palette: design selector, collapsible channels, auto height
 // Version: 1.4.0 - the full picker shows the design selector
 // Version: 1.3.0
-// Last Modified: 2026-10-23
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -123,34 +125,36 @@ namespace UltraCanvas {
         field->SetWheelStyle(ColorPickerWheelStyle::HueLightnessField);
         DemoKit::AddFixed(fieldColumn, field);
 
-        // --- 5: colour slider + intensity (white -> black) slider, in a
+        // --- 5: colour slider, intensity (white -> black) slider and
+        //     transparency (clear -> opaque) slider, in a
         //     toolbox column as a drawing program would have it: the HSV /
         //     HSL / RGB channels behind the disclosure arrow, the design
         //     selector top right, and the picker's height following what it
         //     shows - opening the channels or choosing a design moves the
         //     palette under it, so the column takes only the room it uses.
         //     The toolbox is 560 tall: the largest design (the circle) with
-        //     its channels open, and the palette. ---
+        //     its channels open, and the palette; the three sliders take
+        //     far less. ---
         auto slidersColumn = addColumn(hlRow, "HLSlidersVariant", Tr("Sliders in a toolbox • channels fold away"));
 
         auto toolbox = CreateContainer("HLSlidersToolbox", 0, 0, pickerW, 560);
         toolbox->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Start);
         DemoKit::AddFixed(slidersColumn, toolbox);
 
-        auto twoSliders = CreateColorPicker("HueLightnessSlidersPicker", Color(0xFF, 0x80, 0x00, 0xFF),
+        auto sliderPicker = CreateColorPicker("HueLightnessSlidersPicker", Color(0xFF, 0x80, 0x00, 0xFF),
                                             0, 0, pickerW, pickerH);
-        twoSliders->SetWheelStyle(ColorPickerWheelStyle::HueLightnessSliders);
-        twoSliders->SetSliderStyle(ColorPickerSliderStyle::Thick);
-        twoSliders->SetSlidersCollapsible(true, false);    // channels folded away
-        twoSliders->SetShowWheelStyleSelector(true);
-        twoSliders->SetAutoHeight(true);                    // height follows the content
-        twoSliders->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        toolbox->AddChild(twoSliders);
+        sliderPicker->SetWheelStyle(ColorPickerWheelStyle::HueLightnessSliders);
+        sliderPicker->SetSliderStyle(ColorPickerSliderStyle::Thick);
+        sliderPicker->SetSlidersCollapsible(true, false);    // channels folded away
+        sliderPicker->SetShowWheelStyleSelector(true);
+        sliderPicker->SetAutoHeight(true);                    // height follows the content
+        sliderPicker->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        toolbox->AddChild(sliderPicker);
 
         auto palette = CreateColorSwatchBar("HLSlidersPalette", 0, 0, pickerW, 44);
         palette->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         // Raw pointer: the palette is the picker's sibling, both owned by the toolbox.
-        UltraCanvasColorPicker* slidersPicker = twoSliders.get();
+        UltraCanvasColorPicker* slidersPicker = sliderPicker.get();
         palette->onColorSelected = [slidersPicker](const Color& c) { slidersPicker->SetColor(c); };
         toolbox->AddChild(palette);
 

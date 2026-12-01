@@ -128,10 +128,10 @@ int main() {
          Near(openH + (rh + gap) - foldedH, sectionH));
     DisplayTest::Frame(window, {fixedPicker});
 
-    // The two bars, then the swatches / hex block, then the disclosure row;
-    // the tabs follow it when the section is open.
+    // The three bars (colour, intensity, transparency), then the swatches /
+    // hex block, then the disclosure row; the tabs follow it when open.
     const float pad = st.padding;
-    const float headerY = pad + 2 * st.hueBarHeight + gap + pad + (2 * rh + gap) + gap;
+    const float headerY = pad + 3 * st.hueBarHeight + 2 * gap + pad + (2 * rh + gap) + gap;
     const float tabsY = headerY + rh + gap;
     Press(app, window, *fixedPicker, PickerW * 0.5f, tabsY + st.tabHeight * 0.5f);
     TEST("where the HSL tab is when open, a press does nothing while folded",
