@@ -1147,8 +1147,17 @@ ClipboardRecordResult UltraCanvasClipboardHistory::RecordContent(const Clipboard
     if (!d.Query("SELECT id FROM entries WHERE digest = ? AND deleted_at = 0 LIMIT 1", {digest}, existing)) {
         return ClipboardRecordResult::Failed;
     }
+    // The copy a recorder (this process's or another's) sees after an entry
+    // was put back from the list (MarkCopiedBack): it is that entry, and it
+    // stays where it is. Only the first such copy - a later one is a copy.
+    const std::string copiedBack = d.Meta("copied_back");
+    if (!copiedBack.empty()) d.SetMeta("copied_back", "");
     if (!existing.Empty()) {
         const int64_t id = existing.Row(0)[0].AsInt64();
+        if (copiedBack == std::to_string(id)) {
+            if (entryId) *entryId = id;
+            return ClipboardRecordResult::CopiedBack;
+        }
         d.Exec("UPDATE entries SET last_used_at = ?, use_count = use_count + 1 WHERE id = ?", {now, id});
         d.BumpGeneration();
         if (entryId) *entryId = id;
@@ -1366,6 +1375,12 @@ bool UltraCanvasClipboardHistory::MarkUsed(int64_t id) {
     return true;
 }
 
+bool UltraCanvasClipboardHistory::MarkCopiedBack(int64_t id) {
+    Impl& d = *impl;
+    if (!d.open || !d.Exec("UPDATE entries SET use_count = use_count + 1 WHERE id = ?", {id})) return false;
+    return d.SetMeta("copied_back", std::to_string(id));
+}
+
 bool UltraCanvasClipboardHistory::SetPinned(int64_t id, bool pinned) {
     Impl& d = *impl;
     if (!d.open || !d.Exec("UPDATE entries SET pinned = ? WHERE id = ?", {static_cast<int64_t>(pinned ? 1 : 0), id})) {
@@ -1402,7 +1417,10 @@ int64_t UltraCanvasClipboardHistory::Replace(int64_t id, const ClipboardSnapshot
     if (edited.sourceApplication.empty()) edited.sourceApplication = original->sourceApplication;
     int64_t newId = 0;
     const ClipboardRecordResult result = RecordContent(edited, &newId, false);
-    if (result != ClipboardRecordResult::Recorded && result != ClipboardRecordResult::MovedToTop) return 0;
+    if (result != ClipboardRecordResult::Recorded && result != ClipboardRecordResult::MovedToTop &&
+        result != ClipboardRecordResult::CopiedBack) {
+        return 0;
+    }
     if (newId == id) return id;
     if (!keepOriginal) {
         if (original->pinned) SetPinned(newId, true);
@@ -1552,6 +1570,7 @@ bool UltraCanvasClipboardHistory::ReadFormats(int64_t, std::vector<ClipboardForm
 std::string UltraCanvasClipboardHistory::ReadText(int64_t) { return ""; }
 ClipboardHistoryStats UltraCanvasClipboardHistory::GetStats() { return {}; }
 bool UltraCanvasClipboardHistory::MarkUsed(int64_t) { return false; }
+bool UltraCanvasClipboardHistory::MarkCopiedBack(int64_t) { return false; }
 bool UltraCanvasClipboardHistory::SetPinned(int64_t, bool) { return false; }
 bool UltraCanvasClipboardHistory::Remove(int64_t) { return false; }
 bool UltraCanvasClipboardHistory::Restore(int64_t) { return false; }

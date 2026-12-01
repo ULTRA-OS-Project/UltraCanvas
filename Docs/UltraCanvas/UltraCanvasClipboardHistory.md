@@ -83,6 +83,9 @@ stays `Text`.
 
 The same content copied again is not a second entry: it moves to the top
 (`ClipboardRecordResult::MovedToTop`).
+The one exception is an entry put back from the history's own list with
+`MarkCopiedBack(id)`: the copy the recorder then sees of it is
+`ClipboardRecordResult::CopiedBack` and the entry keeps its place.
 
 ## Reading and acting
 
@@ -91,7 +94,8 @@ The same content copied again is not a second entry: it moves to the top
 | `List(query)` | `ClipboardHistoryQuery { text, kinds, pinnedOnly, limit, newestFirst }`; `text` matches title and preview case- and accent-insensitively (`FoldForClipboardSearch`: Latin, Greek, Cyrillic, ß as ss). Pinned entries come first unless `newestFirst` asks for last use alone: `{kinds = {Image}, newestFirst = true, limit = 1}` is "the last image copied" |
 | `Get(id)`, `ReadFormats(id, formats)`, `ReadText(id)` | one entry, its content |
 | `GetStats()` | entries, pinned, bytes, encrypted |
-| `MarkUsed(id)` | it was put back on the clipboard |
+| `MarkUsed(id)` | it was put back on the clipboard - it becomes the newest |
+| `MarkCopiedBack(id)` | it was put back on the clipboard from the list: counted as used, it stays where it is (UltraClipboard's Copy) |
 | `SetPinned(id, on)` | |
 | `Remove(id)` / `Restore(id)` | hidden at once, gone after `kUndoSeconds` (8) unless restored |
 | `Replace(id, snapshot, keepOriginal)` | an edited copy: beside the original, or in its place; returns the entry holding it |
