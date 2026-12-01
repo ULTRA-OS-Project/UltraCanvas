@@ -1,4 +1,5 @@
 // core/UltraCanvasTheme.cpp
+// Version: 1.6.0 - DeriveAccent: the dark accentSoft stands out from panel (1.4:1)
 // Version: 1.5.0 - DeriveAccent: white text on any mid-tone accent (never black on Windows blue)
 // Version: 1.4.0 - ForDarkLook
 // Version: 1.3.0 - TakeHostFonts, FromHost through it
@@ -7,7 +8,7 @@
 // Version: 1.2.0 - Light's lineStrong meets 3:1 on panel and raised (a mid grey, not ButtonShadow)
 // Version: 1.1.0 - change handlers
 // Version: 1.0.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 #include "UltraCanvasTheme.h"
 
@@ -218,6 +219,27 @@ ThemeRoles UltraCanvasTheme::DeriveAccent(ThemeRoles roles, const Color& accent,
     roles.onAccent = text;
     roles.accentHover = Mix(base, roles.ink, 0.08);
     roles.accentSoft = Mix(roles.panel, base, dark ? 0.18 : 0.14);
+    if (dark) {
+        // A selected row's tint (tree, list, clipboard, breadcrumb) has to
+        // stand out from the dark panel: 18 % of a dark accent - Windows
+        // blue, a navy, a purple, black - lands within 1.2:1 of the panel
+        // and the selection disappears. More of the accent until the tint
+        // reaches 1.4:1 on panel, the accent lightened first where even a
+        // lot of it cannot (black); the ink keeps 7:1 on it, inkMuted 4.5:1.
+        auto reads = [&](const Color& tint) {
+            return Contrast(tint, roles.panel) >= 1.4 && Contrast(roles.ink, tint) >= 7.0 &&
+                   Contrast(roles.inkMuted, tint) >= 4.5;
+        };
+        Color source = base;
+        bool found = reads(roles.accentSoft);
+        for (int lighten = 0; !found && lighten < 12; ++lighten) {
+            for (double amount = 0.18; amount <= 0.6001; amount += 0.03) {
+                const Color tint = Mix(roles.panel, source, amount);
+                if (reads(tint)) { roles.accentSoft = tint; found = true; break; }
+            }
+            source = Mix(source, Colors::White, 0.15);
+        }
+    }
     roles.focus = Contrast(base, roles.ground) >= 3.0 ? base : roles.lineStrong;
     return roles;
 }

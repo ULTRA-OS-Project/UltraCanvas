@@ -1,5 +1,6 @@
 // core/UltraCanvasButton.cpp
 // Interactive button component implementation with secondary icon support
+// Version: 2.16.0 - Selected: the ink as the label where the accent does not read on the soft fill
 // Version: 2.15.1 - the one-character centring is the shared DrawTextCentredOnInk
 // Version: 2.15.0 - a one-character label ("+", "x", a check mark) is centred on its ink, across and down:
 //                  centred on its line box, a "+" sat 2.5 px low in a round 48 px button
@@ -1429,7 +1430,11 @@ namespace UltraCanvas {
                 s.pressedColor = theme.Role("button.ghost-pressed", r.pressed);
                 s.disabledColor = Colors::Transparent;
                 s.borderColor = Colors::Transparent;
-                s.normalTextColor = s.hoverTextColor = s.pressedTextColor = theme.Role("button.on-selected", r.accent);
+                // The accent as the label where it reads on the soft fill (the
+                // Dark preset's light blue, 4.3:1); a dark host accent under a
+                // dark look does not (navy on its own tint), the ink then.
+                s.normalTextColor = s.hoverTextColor = s.pressedTextColor = theme.Role("button.on-selected",
+                        UltraCanvasTheme::Contrast(r.accent, s.normalColor) >= 3.0 ? r.accent : r.ink);
                 break;
             default:
                 s.normalColor = r.raised;

@@ -396,7 +396,11 @@ white's 4.499:1), which is hard to read; so the accent is moved toward
 black (white text) or white (dark ink) a step at a time until the text
 reaches 4.5:1 (7:1 for high contrast) - that blue becomes `0,113,202`, a
 yellow stays itself; `accentHover` is the accent moved 8 % toward the ink;
-`accentSoft` the accent at 18 % over the panel when dark, 14 % when light;
+`accentSoft` the accent at 14 % over the panel when light; when dark at
+18 %, and more (to 60 %, the accent lightened first where even that is
+not enough - a black accent) until the tint reaches 1.4:1 on the panel,
+with `ink` keeping 7:1 and `inkMuted` 4.5:1 on it, so a selected row shows
+under a navy, purple or black desktop accent too;
 `focus` the accent unless it fails 3:1 on the ground, then `lineStrong`.
 
 ## The policy

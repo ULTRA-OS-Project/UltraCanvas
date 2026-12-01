@@ -23,6 +23,7 @@
 // roles, its fonts - from what UltraCanvasHostAppearance read; the
 // application's theme policy (ThemePolicy, UltraCanvasApplication) applies
 // it at start and on every host change.
+// Version: 1.6.0 - DeriveAccent: under a dark look accentSoft stands out from panel
 // Version: 1.5.0 - DeriveAccent: white text on any mid-tone accent, never black on Windows blue
 // Version: 1.4.0 - ForDarkLook: a colour chosen for the light look, its lightness turned over
 // Version: 1.3.0 - TakeHostFonts: the host's fonts and scale onto a theme, for an Own provider
@@ -30,7 +31,7 @@
 //                  FromHost with DeriveAccent; ThemePolicy (T3 of the host theme proposal)
 // Version: 1.1.0 - change handlers (AddChangeHandler / RemoveChangeHandler), called after SetCurrent
 // Version: 1.0.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -152,8 +153,10 @@ public:
     // light accent (yellow, pastels); `accent` is darkened (white text) or
     // lightened (dark ink) until that text reaches `onAccentContrast` on it
     // (4.5:1, 7:1 for high contrast); `accentHover` is the accent moved 8 % toward
-    // the ink; `accentSoft` the accent at 18 % over panel when dark, 14 %
-    // when light; `focus` the accent unless it fails 3:1 on ground, then
+    // the ink; `accentSoft` the accent at 14 % over panel when light, at
+    // 18 % when dark - more (to 60 %, the accent lightened where that is not
+    // enough) until it reaches 1.4:1 on panel, ink keeping 7:1 and inkMuted
+    // 4.5:1 on it; `focus` the accent unless it fails 3:1 on ground, then
     // lineStrong. Pure.
     static ThemeRoles DeriveAccent(ThemeRoles roles, const Color& accent, bool dark, double onAccentContrast = 4.5);
     // WCAG 2 relative luminance and contrast ratio (1 to 21). Pure.
