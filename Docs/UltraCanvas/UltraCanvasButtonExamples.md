@@ -357,7 +357,7 @@ enum class ButtonVariant {
     Standard,   // the raised surface with the control border: a text button
     Ghost,      // no fill at rest, the hover and pressed fills: an icon button in a bar
     Primary,    // the accent fill with text on it: the one main action
-    Selected    // a ghost button in its on state: the soft accent fill, the accent for its ink
+    Selected    // a ghost button in its on state: the soft accent fill, the accent for its ink (the ink where the accent reads under 3:1 on that fill)
 };
 static ButtonStyle ButtonStyle::FromTheme(const UltraCanvasTheme& theme, const ButtonStyle& base,
                                           ButtonVariant variant = ButtonVariant::Standard);

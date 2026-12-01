@@ -3,6 +3,7 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
+// Version: 1.20.0 - the dark selection tint shows on the panel for dark accents; the Selected button label
 // Version: 1.19.0 - the rich text page the lighter of well and panel, the desk darker (rich-text.desk)
 // Version: 1.18.0 - DeriveAccent: white text on Windows blue and the mid-tone accents
 // Version: 1.17.0 - ForDarkLook / ForThisLook; the gauge's dark look
@@ -1035,6 +1036,20 @@ int main() {
         CHECK(Same(yellow.onAccent, UltraCanvasTheme::Light().roles.ink) && Contrast(yellow.focus, UltraCanvasTheme::Light().roles.ground) >= 3.0,
               "a yellow accent takes the dark ink, and a focus ring that shows on the ground");
         CHECK(!Same(blue.accentSoft, blue.accent) && !Same(blue.accentHover, blue.accent), "hover and soft are derived, not the accent itself");
+        // Under a dark look the selected row's tint stands out from the
+        // panel for any accent - dark ones too - and keeps its text readable
+        for (const Color& a : {Color(0, 120, 215), Color(0, 40, 100), Color(60, 0, 90), Color(0, 0, 0), Color(0xe6, 0x2d, 0x42)}) {
+            for (const bool hc : {false, true}) {
+                const ThemeRoles base = hc ? UltraCanvasTheme::DarkHighContrast().roles : UltraCanvasTheme::Dark().roles;
+                const ThemeRoles t = UltraCanvasTheme::DeriveAccent(base, a, true, hc ? 7.0 : 4.5);
+                CHECK(Contrast(t.accentSoft, t.panel) >= 1.4 && Contrast(t.ink, t.accentSoft) >= 7.0 && Contrast(t.inkMuted, t.accentSoft) >= 4.5,
+                      "a dark accent's selection tint shows on the dark panel, its ink 7:1 on it");
+            }
+            UltraCanvasTheme host = UltraCanvasTheme::Dark();
+            host.roles = UltraCanvasTheme::DeriveAccent(host.roles, a, true);
+            const ButtonStyle sel = ButtonStyle::FromTheme(host, ButtonStyle(), ButtonVariant::Selected);
+            CHECK(Contrast(sel.normalTextColor, sel.normalColor) >= 3.0, "a selected button's label reads on its soft fill under a dark host accent");
+        }
 
         HostAppearance host = DefaultHostAppearance();
         UltraCanvasTheme fromDefault = UltraCanvasTheme::FromHost(host);
