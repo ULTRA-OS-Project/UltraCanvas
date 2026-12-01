@@ -194,11 +194,13 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     # their own); the core also carries it PUBLIC to what links it.
     add_compile_definitions(ULTRACANVAS_IOS=1)
     # Static, and nothing loaded at run time: see ULTRACANVAS_BUILD_SHARED.
-    # No GL surfaces yet (iOSPortInvestigation.md 5: ANGLE on Metal later).
+    # GL surfaces are OpenGL ES 3 through ANGLE on Metal
+    # (iOSPortInvestigation.md 5), from the sysroot's gl feature; the root
+    # CMakeLists.txt leaves them off unless asked for, and the platform
+    # dependencies below turn them off when ANGLE is not there.
     # Audio (the vendored miniaudio on Core Audio) and video (AVFoundation)
     # need nothing from the sysroot, so they keep their defaults.
     set(ULTRACANVAS_BUILD_SHARED OFF CACHE BOOL "Build shared library instead of static" FORCE)
-    set(ULTRACANVAS_ENABLE_GL OFF CACHE BOOL "Enable OpenGL 3D surface support" FORCE)
     # UltraNet builds (ULTRACANVAS_ENABLE_NET, which the root CMakeLists.txt
     # leaves off on iOS unless asked for: it needs the sysroot's net feature,
     # scripts/ios-bootstrap-sysroot.sh --with-net). Its protocol plug-ins do
@@ -609,6 +611,31 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
     if(ULTRACANVAS_ENABLE_GL)
         set(ULTRACANVAS_HAS_EGL TRUE)
         message(STATUS "  EGL: NDK sysroot (OpenGL ES context backend)")
+    endif()
+elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+    # iOS's own OpenGL ES (EAGL) is deprecated; GL surfaces are OpenGL ES 3
+    # and EGL through ANGLE on Metal, static, from the sysroot's gl feature
+    # (OS/iOS/packaging/ports/angle). The EGL context manager is Android's,
+    # which is plain EGL + GLES 3.
+    if(ULTRACANVAS_ENABLE_GL)
+        find_package(unofficial-angle CONFIG QUIET)
+        if(TARGET unofficial::angle::libEGL AND TARGET unofficial::angle::libGLESv2)
+            set(ULTRACANVAS_HAS_EGL TRUE)
+            # Global, so the applications that link the static core resolve
+            # its link line wherever they are defined.
+            foreach(_uc_angle_target libEGL libGLESv2 libANGLE)
+                if(TARGET unofficial::angle::${_uc_angle_target})
+                    set_target_properties(unofficial::angle::${_uc_angle_target}
+                                          PROPERTIES IMPORTED_GLOBAL TRUE)
+                endif()
+            endforeach()
+            unset(_uc_angle_target)
+            message(STATUS "  EGL: ANGLE on Metal (OpenGL ES context backend)")
+        else()
+            message(WARNING "  ANGLE not found in the iOS sysroot - no GL surfaces "
+                            "(build it with scripts/ios-bootstrap-sysroot.sh --with-gl)")
+            set(ULTRACANVAS_ENABLE_GL OFF CACHE BOOL "Enable OpenGL 3D surface support" FORCE)
+        endif()
     endif()
 endif()
 
@@ -2281,7 +2308,8 @@ if(ULTRACANVAS_ENABLE_GL)
                 ${CMAKE_CURRENT_SOURCE_DIR}/OS/MSWindows/GLContextManagerWGL_MSWindows.cpp
             )
         endif()
-    elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "Android" OR ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        # iOS builds Android's: it is plain EGL + GLES 3, which ANGLE gives.
         if(ULTRACANVAS_HAS_EGL)
             list(APPEND ULTRACANVAS_PLATFORM_SOURCES
                 ${CMAKE_CURRENT_SOURCE_DIR}/OS/Android/GLContextManagerEGL_Android.cpp
@@ -3083,6 +3111,12 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
             "-framework AVFoundation"
             ${FONTCONFIG_LIBRARIES}
     )
+    # GL surfaces: ANGLE's EGL and OpenGL ES (static; their targets bring
+    # Metal, IOSurface and the rest with them).
+    if(ULTRACANVAS_HAS_EGL)
+        target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
+                unofficial::angle::libEGL unofficial::angle::libGLESv2)
+    endif()
     # The sysroot's libraries are static archives named by pkg-config as bare
     # -l names (configure with -DPKG_CONFIG_ARGN=--static for the full list),
     # so their directories travel with the core to the application's link.

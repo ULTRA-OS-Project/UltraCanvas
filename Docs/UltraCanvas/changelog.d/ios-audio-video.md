@@ -14,5 +14,5 @@
   - The microphone permission is iOS's (`AVAudioApplication` from iOS 17).
     The Info.plist template says why an app may use the microphone and the
     camera; without that, iOS ends an app that opens them.
-  - `ios-build.yml` launches `UltraCanvasMediaIosCheck` on the simulator, an
+  - `ios-build.yml` launches `UltraCanvasIosCheck` on the simulator, an
     app that plays a video and an MP3 and quits with its verdict.

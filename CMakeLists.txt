@@ -411,11 +411,12 @@ endif()
 # modules and the plug-ins wait: most need a dependency the sysroot does not
 # have yet (MuPDF, tesseract, libarchive, SQLite, OpenSSL), a process to spawn
 # (which iOS does not allow) or a dlopen'ed module (which it does not load).
-# GL is switched off in UltraCanvas/CMakeLists.txt's iOS branch, where the
-# core decides it, and so are UltraNet's plug-ins; audio and video are on.
-# UltraNet itself is off below unless asked for (-DULTRACANVAS_ENABLE_NET=ON):
-# it needs the sysroot's net feature (scripts/ios-bootstrap-sysroot.sh
-# --with-net), as Android's does.
+# UltraNet's plug-ins are switched off in UltraCanvas/CMakeLists.txt's iOS
+# branch, where the core decides them; audio and video are on.
+# UltraNet and GL surfaces are off below unless asked for
+# (-DULTRACANVAS_ENABLE_NET=ON, -DULTRACANVAS_ENABLE_GL=ON): they need the
+# sysroot's net and gl features (scripts/ios-bootstrap-sysroot.sh --with-net
+# --with-gl), as Android's UltraNet does.
 if(IOS)
     add_compile_definitions(ULTRACANVAS_IOS=1)
     # The bundle identifiers' prefix: a device build is signed with a
@@ -489,6 +490,8 @@ if(IOS)
     set(ULTRACANVAS_ENABLE_ULTRAIM OFF CACHE BOOL "Build the UltraIM instant-messaging library")
     # OpenSSL, c-ares and curl come with the sysroot's net feature only.
     set(ULTRACANVAS_ENABLE_NET OFF CACHE BOOL "Build the UltraNet networking library")
+    # GL surfaces need ANGLE, the sysroot's gl feature (--with-gl).
+    set(ULTRACANVAS_ENABLE_GL OFF CACHE BOOL "Enable OpenGL 3D surface support")
     # Audio stays at its ON default: miniaudio is vendored and plays through
     # Core Audio, which every iOS has (UltraCanvas/CMakeLists.txt).
     set(ULTRACANVAS_PLUGIN_LATEX OFF CACHE BOOL "Build LaTeX math plugin (embedded MicroTeX)")
@@ -1907,39 +1910,39 @@ if(IOS AND ULTRACANVAS_ENABLE_NET AND TARGET uc-net)
     message(STATUS "  [✓] UltraNetIosCheck - the simulator's UltraNet check")
 endif()
 
-# ===== AUDIO AND VIDEO ON iOS: THE SIMULATOR CHECK =====
-# An app (Tests/iOS/UltraCanvasMediaIosCheck.cpp) that plays a video through
-# the AVFoundation backend and an MP3 through miniaudio, and ends with its
-# verdict: .github/workflows/ios-build.yml launches it on a booted simulator.
+# ===== AUDIO, VIDEO AND GL ON iOS: THE SIMULATOR CHECK =====
+# An app (Tests/iOS/UltraCanvasIosCheck.cpp) that plays a video through
+# the AVFoundation backend and an MP3 through miniaudio, renders through a GL
+# context when the build has GL (ANGLE), and ends with its verdict: .github/workflows/ios-build.yml launches it on a booted simulator.
 # An app rather than a program because the audio session it plays through is
 # an app's; it links the core, whose iOS main() runs its
 # ultracanvas_app_main(). The two samples go into its share/media/ under
 # fixed names.
 if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
-    add_executable(UltraCanvasMediaIosCheck MACOSX_BUNDLE Tests/iOS/UltraCanvasMediaIosCheck.cpp)
-    target_compile_features(UltraCanvasMediaIosCheck PRIVATE cxx_std_20)
-    target_include_directories(UltraCanvasMediaIosCheck PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
-    target_link_libraries(UltraCanvasMediaIosCheck PRIVATE ${ULTRACANVAS_LIBRARY})
-    set_target_properties(UltraCanvasMediaIosCheck PROPERTIES
+    add_executable(UltraCanvasIosCheck MACOSX_BUNDLE Tests/iOS/UltraCanvasIosCheck.cpp)
+    target_compile_features(UltraCanvasIosCheck PRIVATE cxx_std_20)
+    target_include_directories(UltraCanvasIosCheck PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
+    target_link_libraries(UltraCanvasIosCheck PRIVATE ${ULTRACANVAS_LIBRARY})
+    set_target_properties(UltraCanvasIosCheck PROPERTIES
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/OS/iOS/packaging/Info.plist.in"
-        MACOSX_BUNDLE_GUI_IDENTIFIER "${ULTRACANVAS_IOS_BUNDLE_PREFIX}.UltraCanvasMediaIosCheck"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${ULTRACANVAS_IOS_BUNDLE_PREFIX}.UltraCanvasIosCheck"
         MACOSX_BUNDLE_BUNDLE_NAME "UltraCanvas Media Check"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO")
-    add_custom_command(TARGET UltraCanvasMediaIosCheck POST_BUILD
+    add_custom_command(TARGET UltraCanvasIosCheck POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_BUNDLE_DIR:UltraCanvasMediaIosCheck>/share/media/videos"
-            "$<TARGET_BUNDLE_DIR:UltraCanvasMediaIosCheck>/share/media/audios"
+            "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/videos"
+            "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios"
         COMMAND ${CMAKE_COMMAND} -E copy
             "${CMAKE_CURRENT_SOURCE_DIR}/media/videos/Lola Lexy - No kings.mp4"
-            "$<TARGET_BUNDLE_DIR:UltraCanvasMediaIosCheck>/share/media/videos/sample.mp4"
+            "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/videos/sample.mp4"
         COMMAND ${CMAKE_COMMAND} -E copy
             "${CMAKE_CURRENT_SOURCE_DIR}/media/audios/the_mountain-cinematic-489998.mp3"
-            "$<TARGET_BUNDLE_DIR:UltraCanvasMediaIosCheck>/share/media/audios/sample.mp3"
+            "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios/sample.mp3"
         VERBATIM)
-    ultracanvas_ios_privacy_manifest(UltraCanvasMediaIosCheck)
-    message(STATUS "  [✓] UltraCanvasMediaIosCheck - the simulator's audio and video check")
+    ultracanvas_ios_privacy_manifest(UltraCanvasIosCheck)
+    message(STATUS "  [✓] UltraCanvasIosCheck - the simulator's audio, video and GL check")
 endif()
 
 # ===== ULTRAWIN MANAGER =====

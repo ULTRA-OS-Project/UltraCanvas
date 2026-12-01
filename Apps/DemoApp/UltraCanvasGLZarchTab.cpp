@@ -463,7 +463,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateGLZarchTab() {
 
         glBindVertexArray(0);
         glEnable(GL_DEPTH_TEST);
-#ifndef __ANDROID__
+#ifndef UC_GLDEMO_GLES
         // OpenGL ES always takes the size from gl_PointSize.
         glEnable(GL_PROGRAM_POINT_SIZE);
 #endif

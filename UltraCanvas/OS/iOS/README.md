@@ -31,6 +31,7 @@ drive yet: the keyboards, composition and the document picker.
 | `UltraCanvasSpellCheckSupport.cpp` | No native spell checker yet (`UITextChecker` later). |
 | `UltraCanvasiOSAudioSession.{h,mm}` | The app's `AVAudioSession`. Nothing is set at launch, so an app that plays nothing never stops the user's music. The first audio stream or video player that plays makes it Playback (heard with the silent switch on) and activates it; the first that records makes it PlayAndRecord, from the speaker. The last one released deactivates it, and the audio it interrupted resumes. Also the microphone permission (`AVAudioApplication` from iOS 17, `AVAudioSession` before). Audio is miniaudio on Core Audio (`libspecific/Audio/AudioBackendMiniaudio.cpp`, Objective-C++ on iOS, told to leave the session alone), video the macOS AVFoundation backend (`libspecific/Video/VideoBackendAVFoundation.mm`) as it is. `packaging/Info.plist.in` says why the app may use the microphone and camera, without which iOS ends an app that opens them. |
 | `UltraNetAppleTrust.{h,cpp}` | Part of UltraNet, not of the core (the platform glob leaves `UltraNet*` files to it). UltraNet's TLS on iOS is OpenSSL, the file Linux and Android build (`OS/Linux/UltraNetTlsImpl.cpp`). iOS has no CA file to give it, so this verifies a chain OpenSSL's own store does not vouch for through SecTrust, the system's trust store, with the connection's host name. A CA bundle the caller gives still replaces the system's roots. libcurl does the same by itself (vcpkg builds it with Apple's SecTrust), because UltraNet hands it no CA file on iOS. The proxy is CFNetwork's, through the macOS `UltraNetSupport.mm`, and DNS is c-ares. UltraNet's protocol plug-ins are off: each is a module loaded at run time. |
+| GL surfaces | OpenGL ES 3 and EGL through ANGLE on Metal, static from the sysroot's gl feature; `packaging/ports/angle` is vcpkg's port with an iOS build (`PlatformiOS.cmake`, the Metal back end). The context manager is Android's, `OS/Android/GLContextManagerEGL_Android.cpp`, and the GL code takes Android's OpenGL ES branches (`ULTRACANVAS_IOS` beside `__ANDROID__`). |
 | `packaging/` | Phase 1: the vcpkg manifest and triplets for `scripts/ios-bootstrap-sysroot.sh`, and `Info.plist.in`, the template an app bundle's `MACOSX_BUNDLE_INFO_PLIST` names. Its `UILaunchScreen` is what makes iOS run the app at the device's own size. Phase 6: `PrivacyInfo.xcprivacy`, the privacy manifest every app bundle gets. |
 
 ## Building
@@ -38,15 +39,16 @@ drive yet: the keyboards, composition and the document picker.
 On a Mac with Xcode:
 
 ```bash
-prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net simulator | tail -n 1)
+prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net --with-gl simulator | tail -n 1)
 ```
 
-`--with-net` adds OpenSSL, c-ares and curl, for UltraNet. Without it, leave
-`-DULTRACANVAS_ENABLE_NET=ON` out of the configure below: UltraNet is off on
-iOS unless asked for.
+`--with-net` adds OpenSSL, c-ares and curl, for UltraNet, and `--with-gl`
+ANGLE, for GL surfaces (a cold build of it takes an hour or more). Without
+them, leave `-DULTRACANVAS_ENABLE_NET=ON` and `-DULTRACANVAS_ENABLE_GL=ON` out
+of the configure below: both are off on iOS unless asked for.
 
 ```bash
-PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" cmake -G Ninja -B build-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_FIND_ROOT_PATH="$prefix;$(xcrun --sdk iphonesimulator --show-sdk-path)" -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DPKG_CONFIG_ARGN=--static -DULTRACANVAS_ENABLE_NET=ON -DCMAKE_BUILD_TYPE=Release
+PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" cmake -G Ninja -B build-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_FIND_ROOT_PATH="$prefix;$(xcrun --sdk iphonesimulator --show-sdk-path)" -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DPKG_CONFIG_ARGN=--static -DULTRACANVAS_ENABLE_NET=ON -DULTRACANVAS_ENABLE_GL=ON -DCMAKE_BUILD_TYPE=Release
 ```
 
 ```bash
@@ -58,8 +60,10 @@ The iOS branch of `UltraCanvas/CMakeLists.txt` sets these:
 - a static core;
 - `ULTRACANVAS_IOS`, a public compile definition: what a source tests where
   `__APPLE__` alone would mean macOS;
-- GL off, and UltraNet's plug-ins; audio and video on (they need nothing
-  from the sysroot).
+- UltraNet's plug-ins off; audio and video on (they need nothing from the
+  sysroot); UltraNet and GL surfaces off unless asked for
+  (`-DULTRACANVAS_ENABLE_NET=ON`, `-DULTRACANVAS_ENABLE_GL=ON`), as they need
+  the sysroot's net and gl features (`--with-net`, `--with-gl`).
 
 With UltraNet on, `UltraNetIosCheck` is a target too: a command-line program
 the workflow runs in the simulator.
@@ -68,15 +72,16 @@ the workflow runs in the simulator.
 xcrun simctl spawn booted build-ios/UltraNetIosCheck.app/UltraNetIosCheck
 ```
 
-`UltraCanvasMediaIosCheck` is an app that plays a video and an MP3 and quits
-with its verdict as its last line of output.
+`UltraCanvasIosCheck` is an app that plays a video and an MP3, renders
+through a GL context when the build has GL, and quits with its verdict as its
+last line of output.
 
 ```bash
-xcrun simctl install booted build-ios/UltraCanvasMediaIosCheck.app
+xcrun simctl install booted build-ios/UltraCanvasIosCheck.app
 ```
 
 ```bash
-xcrun simctl launch --console-pty booted org.ultraos.UltraCanvasMediaIosCheck
+xcrun simctl launch --console-pty booted org.ultraos.UltraCanvasIosCheck
 ```
 
 The root `CMakeLists.txt` builds DemoApp only, as `UltraCanvasDemo.app`. Its
@@ -90,11 +95,11 @@ it on a device, give the bundle identifiers a prefix your provisioning profile
 covers when configuring.
 
 ```bash
-prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net device | tail -n 1)
+prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net --with-gl device | tail -n 1)
 ```
 
 ```bash
-PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" cmake -G Ninja -B build-ios-device -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_FIND_ROOT_PATH="$prefix;$(xcrun --sdk iphoneos --show-sdk-path)" -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DPKG_CONFIG_ARGN=--static -DULTRACANVAS_ENABLE_NET=ON -DULTRACANVAS_IOS_BUNDLE_PREFIX=com.example -DCMAKE_BUILD_TYPE=Release
+PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" cmake -G Ninja -B build-ios-device -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_FIND_ROOT_PATH="$prefix;$(xcrun --sdk iphoneos --show-sdk-path)" -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DPKG_CONFIG_ARGN=--static -DULTRACANVAS_ENABLE_NET=ON -DULTRACANVAS_ENABLE_GL=ON -DULTRACANVAS_IOS_BUNDLE_PREFIX=com.example -DCMAKE_BUILD_TYPE=Release
 ```
 
 ```bash
@@ -129,7 +134,6 @@ its own.
   as UltraNet's TLS does, would close it.
 - **The pointer, driven:** no CI step can press, hover or scroll with a
   pointer on the simulator, so the iPad pointer has only been compiled.
-- **GL surfaces** (phase 5's other half): ANGLE on Metal, not started.
 - **Recording:** the microphone and the camera are wired (the permission,
   the session, the usage strings), but no check records on a simulator,
   which has no camera.

@@ -3,10 +3,11 @@
 # static archives built for the right Apple platform, and a pkg-config file
 # for every library the core asks pkg-config for.
 #
-# Usage: scripts/ios-check-sysroot.sh <prefix> <simulator|device> [--with-net]
+# Usage: scripts/ios-check-sysroot.sh <prefix> <simulator|device> [--with-net] [--with-gl]
 #   <prefix> is the last line scripts/ios-bootstrap-sysroot.sh prints.
 #   --with-net: the sysroot was built with the manifest's net feature (the
 #   bootstrap script's --with-net), so OpenSSL, curl and c-ares must be there.
+#   --with-gl: likewise the gl feature, so ANGLE (EGL and OpenGL ES on Metal).
 #
 # Why: a simulator object and a device object are both arm64 and differ only
 # in the platform their LC_BUILD_VERSION names (7 = iOS simulator, 2 = iOS).
@@ -15,14 +16,17 @@
 # This finds it now. Runs on macOS (otool is Xcode's).
 set -euo pipefail
 
-prefix="${1:?usage: ios-check-sysroot.sh <prefix> <simulator|device> [--with-net]}"
-kind="${2:?usage: ios-check-sysroot.sh <prefix> <simulator|device> [--with-net]}"
+prefix="${1:?usage: ios-check-sysroot.sh <prefix> <simulator|device> [--with-net] [--with-gl]}"
+kind="${2:?usage: ios-check-sysroot.sh <prefix> <simulator|device> [--with-net] [--with-gl]}"
 with_net=0
-case "${3:-}" in
-    "") ;;
-    --with-net) with_net=1 ;;
-    *) echo "ios-check-sysroot: unknown option '$3'" >&2; exit 2 ;;
-esac
+with_gl=0
+for option in "${@:3}"; do
+    case "$option" in
+        --with-net) with_net=1 ;;
+        --with-gl) with_gl=1 ;;
+        *) echo "ios-check-sysroot: unknown option '$option'" >&2; exit 2 ;;
+    esac
+done
 case "$kind" in
     simulator) want=7; want_name="iOS simulator" ;;
     device)    want=2; want_name="iOS" ;;
@@ -103,6 +107,20 @@ if [ "$with_net" -eq 1 ]; then
         echo "::error::no share/curl/CURLConfig.cmake in $prefix"
         status=1
     fi
+fi
+
+# ANGLE is found through its CMake package (unofficial-angle), static: its
+# EGL, OpenGL ES and core archives, and the Khronos headers beside them.
+if [ "$with_gl" -eq 1 ]; then
+    for f in share/unofficial-angle/unofficial-angle-config.cmake lib/libEGL_angle.a \
+             lib/libGLESv2_angle.a include/EGL/egl.h include/GLES3/gl3.h; do
+        if [ -f "$prefix/$f" ]; then
+            echo "ok   $f"
+        else
+            echo "::error::no $f in $prefix"
+            status=1
+        fi
+    done
 fi
 
 # cairo must not have been built with its Quartz backend: its header pulls in

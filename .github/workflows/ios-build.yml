@@ -16,6 +16,11 @@ name: iOS build
 # artifact). It fails when the app is not running a while after launch, or
 # when its screenshot is one colour (scripts/ios-check-screenshot.py).
 #
+# Phase 5 (GL): the sysroots carry the manifest's gl feature - ANGLE on
+# Metal, from the overlay port in UltraCanvas/OS/iOS/packaging/ports/angle -
+# and both builds have GL surfaces; the check app renders through a GL
+# context in the simulator.
+#
 # Phase 6: the device job also builds DemoApp for devices, unsigned, and
 # checks its binary is a device one with the privacy manifest beside it.
 #
@@ -25,7 +30,7 @@ name: iOS build
 # the booted simulator (`simctl spawn`): a name lookup, and TLS through libcurl
 # and through UltraNet's own sockets, each accepted for the right server and
 # refused for the wrong one. Its exit status fails the job. Audio and video:
-# Tests/iOS/UltraCanvasMediaIosCheck.cpp, an app, is installed and launched on
+# Tests/iOS/UltraCanvasIosCheck.cpp, an app, is installed and launched on
 # the same simulator, plays a video through AVFoundation and an MP3 through
 # miniaudio, and prints its verdict last; the job fails unless it passed.
 #
@@ -60,6 +65,8 @@ on:
       - 'UltraCanvas/libspecific/Audio/**'
       - 'UltraCanvas/libspecific/Video/VideoBackendAVFoundation.mm'
       - 'MacOS/deps/ports/libvips/**'
+      - 'UltraCanvas/libspecific/GL/**'
+      - 'UltraCanvas/OS/Android/GLContextManagerEGL_Android.cpp'
       - 'Apps/DemoApp/**'
       - 'CMakeLists.txt'
       - 'UltraCanvas/CMakeLists.txt'
@@ -77,7 +84,9 @@ jobs:
     # Apple silicon: the simulator triplet is arm64, and the host tools vcpkg
     # builds (pkgconf, glib's generators) run natively.
     runs-on: macos-15
-    timeout-minutes: 180
+    # A cold sysroot now builds ANGLE too (an hour or more on its own); the
+    # binary cache makes later runs build only what changed.
+    timeout-minutes: 240
     strategy:
       # One SDK failing says nothing about the other; let both finish.
       fail-fast: false
@@ -133,7 +142,7 @@ jobs:
 
       - name: Build the sysroot
         id: sysroot
-        timeout-minutes: 150
+        timeout-minutes: 180
         env:
           VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.vcpkg/binary-cache,readwrite
           # Report every port that fails in one run, not just the first.
@@ -142,7 +151,7 @@ jobs:
           # from inside the source tree.
           UC_IOS_SYSROOT: ${{ runner.temp }}/ios-sysroot
         run: |
-          prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net "$KIND" | tail -n 1)
+          prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net --with-gl "$KIND" | tail -n 1)
           echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
           echo "Libraries for $KIND in $prefix"
 
@@ -161,7 +170,7 @@ jobs:
           key: ios-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/iOS/packaging/**', 'MacOS/deps/ports/libvips/**', 'scripts/ios-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Check the sysroot
-        run: scripts/ios-check-sysroot.sh "${{ steps.sysroot.outputs.prefix }}" "$KIND" --with-net
+        run: scripts/ios-check-sysroot.sh "${{ steps.sysroot.outputs.prefix }}" "$KIND" --with-net --with-gl
 
       # What is in it, for the run's summary: each library's pkg-config
       # version, so a later phase can see what it links against.
@@ -230,6 +239,7 @@ jobs:
             -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
             -DPKG_CONFIG_ARGN=--static \
             -DULTRACANVAS_ENABLE_NET=ON \
+            -DULTRACANVAS_ENABLE_GL=ON \
             -DCMAKE_BUILD_TYPE=Release
           cmake --build build-ios-device --target UltraCanvasDemo --parallel "$(sysctl -n hw.ncpu)" -- -k 0
           app="$(find build-ios-device -maxdepth 3 -name UltraCanvasDemo.app -type d -print -quit)"
@@ -266,6 +276,7 @@ jobs:
             -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
             -DPKG_CONFIG_ARGN=--static \
             -DULTRACANVAS_ENABLE_NET=ON \
+            -DULTRACANVAS_ENABLE_GL=ON \
             -DCMAKE_BUILD_TYPE=Release
 
       # -k 0: past a failing source, so one run lists every one (the core
@@ -376,38 +387,38 @@ jobs:
           fi
 
       # Phase 4: audio and video, played by an app on the same simulator
-      # (Tests/iOS/UltraCanvasMediaIosCheck.cpp). `launch --console-pty`
+      # (Tests/iOS/UltraCanvasIosCheck.cpp). `launch --console-pty`
       # waits for the app to end - it ends itself with its verdict - and
       # passes its output through; the verdict is the last line.
       - name: Build the media check (simulator)
         if: (success() || failure()) && matrix.kind == 'simulator' && steps.sysroot.outputs.prefix != ''
-        id: mediacheck-build
+        id: ioscheck-build
         run: |
           prefix="${{ steps.sysroot.outputs.prefix }}"
           export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig"
-          cmake --build build-ios --target UltraCanvasMediaIosCheck --parallel "$(sysctl -n hw.ncpu)"
-          app="$(find build-ios -maxdepth 3 -name UltraCanvasMediaIosCheck.app -type d -print -quit)"
+          cmake --build build-ios --target UltraCanvasIosCheck --parallel "$(sysctl -n hw.ncpu)"
+          app="$(find build-ios -maxdepth 3 -name UltraCanvasIosCheck.app -type d -print -quit)"
           if [ -z "$app" ]; then
-            echo "::error::UltraCanvasMediaIosCheck.app was not built"
+            echo "::error::UltraCanvasIosCheck.app was not built"
             exit 1
           fi
           ls -la "$app/share/media/videos" "$app/share/media/audios"
-          echo "MEDIACHECK=$app" >> "$GITHUB_ENV"
+          echo "IOSCHECK=$app" >> "$GITHUB_ENV"
 
       - name: Run the media check on the simulator
-        if: (success() || failure()) && matrix.kind == 'simulator' && steps.mediacheck-build.outcome == 'success' && env.UDID != ''
+        if: (success() || failure()) && matrix.kind == 'simulator' && steps.ioscheck-build.outcome == 'success' && env.UDID != ''
         timeout-minutes: 10
         run: |
           xcrun simctl bootstatus "$UDID" -b
           mkdir -p ios-run
-          xcrun simctl install "$UDID" "$MEDIACHECK"
+          xcrun simctl install "$UDID" "$IOSCHECK"
           xcrun simctl launch --console-pty --terminate-running-process \
-            "$UDID" org.ultraos.UltraCanvasMediaIosCheck 2>&1 | tee ios-run/media-check.txt || true
+            "$UDID" org.ultraos.UltraCanvasIosCheck 2>&1 | tee ios-run/ios-check.txt || true
           xcrun simctl spawn "$UDID" log show --last 3m --style compact \
-            --predicate 'process == "UltraCanvasMediaIosCheck"' > ios-run/media-check-log.txt 2>&1 || true
-          echo "--- system log (last 60 lines)"; tail -n 60 ios-run/media-check-log.txt || true
-          if ! grep -q "UltraCanvasMediaIosCheck: passed" ios-run/media-check.txt; then
-            echo "::error::UltraCanvasMediaIosCheck did not pass in the simulator (its lines are above)"
+            --predicate 'process == "UltraCanvasIosCheck"' > ios-run/ios-check-log.txt 2>&1 || true
+          echo "--- system log (last 60 lines)"; tail -n 60 ios-run/ios-check-log.txt || true
+          if ! grep -q "UltraCanvasIosCheck: passed" ios-run/ios-check.txt; then
+            echo "::error::UltraCanvasIosCheck did not pass in the simulator (its lines are above)"
             exit 1
           fi
 

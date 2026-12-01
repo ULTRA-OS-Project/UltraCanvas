@@ -2,9 +2,9 @@
 
 **Status:** Investigation / planning document, written before any iOS code
 existed. **Phases 1 and 2 (§8) build green in CI; phase 3 is mostly written,
-phase 4 (UltraNet, audio, video) is written, and so are phase 5's input part
-(an iPad's trackpad, mouse and Pencil) and phase 6 short of a run on a
-device.** Phase 1 is the dependency sysroot:
+phase 4 (UltraNet, audio, video) and phase 5 (GL surfaces through ANGLE,
+an iPad's trackpad, mouse and Pencil) are written, and so is phase 6 short
+of a run on a device.** Phase 1 is the dependency sysroot:
 `scripts/ios-bootstrap-sysroot.sh` and `UltraCanvas/OS/iOS/packaging/`,
 checked by `scripts/ios-check-sysroot.sh`. Phase 2 is the UIKit backend in
 `UltraCanvas/OS/iOS/` (its [README](../../UltraCanvas/OS/iOS/README.md) says
@@ -13,7 +13,8 @@ what is there), the iOS branch of the CMake files, and DemoApp as
 for the simulator and for devices on GitHub's macOS runner. It then compiles
 the core and DemoApp for the simulator, launches the app on a booted
 simulator and checks that it draws, and runs UltraNet's check program and
-an app that plays a video and an MP3 there (phase 4). It runs on a push to `main` and by hand, not on pull requests.
+an app that plays a video and an MP3 and renders through GL there (phases 4
+and 5). It runs on a push to `main` and by hand, not on pull requests.
 tvOS, visionOS and watchOS still stop: in the configure and at the headers'
 `#error`.
 **Goal:** Bring UltraCanvas to iPhone and iPad with the support the Android
@@ -406,6 +407,22 @@ Rendering 2D through Metal (uploading the Cairo surface as an `MTLTexture`
 each frame) is a presentation detail that can replace `layer.contents`
 later if profiling asks for it. It is not a reason to start with Metal.
 
+**Done (phase 5): option 3.** vcpkg's `angle` port builds ANGLE with
+WebKit's CMake files, which have no iOS port: on iOS it fell to the Linux
+one. `UltraCanvas/OS/iOS/packaging/ports/angle` is an overlay of it with
+three marked edits: the iOS port selected in the portfile, "iOS" among the
+CMake files' ports, and `PlatformiOS.cmake`, the Metal back end with the
+sources and frameworks ANGLE's own GN build uses for `target_os="ios"`. The
+sysroot's `gl` feature builds it static (`--with-gl`), and
+`-DULTRACANVAS_ENABLE_GL=ON` links its EGL and OpenGL ES. The context
+manager is Android's (`OS/Android/GLContextManagerEGL_Android.cpp`, plain
+EGL and GLES 3), and the GL code takes Android's OpenGL ES branches on iOS
+too (`ULTRACANVAS_IOS` beside `__ANDROID__`, ahead of `__APPLE__`'s desktop
+GL): the framebuffer, the read-back's channel order, the GL charts and model
+view, and the demo's GL pages, whose GLSL 3.30 is rewritten as GLSL ES 3.00
+as on Android. ANGLE is in `Docs/Dependencies.md`,
+`master_dependencies.yaml` and `THIRD_PARTY_LICENSES.md`.
+
 ---
 
 ## 6. The CMake branch
@@ -523,8 +540,8 @@ cmake -B build-ios-sim -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=ipho
 | 1 | `scripts/ios-bootstrap-sysroot.sh`, triplets and manifest, `scripts/ios-check-sysroot.sh`, `ios-build.yml`; `cmake/UltraCanvasMacOSDeps.cmake` skips iOS | `ios-build.yml` builds both sysroots and the check passes. **Done: green in CI** |
 | 2 | the `__APPLE__` audit of §2 and the CMake branch of §6.2; `OS/iOS/` application, window, main, touch, run loop (§3.2 option A), presentation (§3.3), clipboard (text, PNG), message and input dialogs (`UIAlertController`); the core library for `arm64-ios-simulator` with GL off; DemoApp as an `.app` | `ios-build.yml` builds the core library and DemoApp, and DemoApp is still running 45 s after launch on a simulator (screenshot in the run's artifact). **Done: green in CI**, which also fails a screenshot of one colour. Scrolling under a simulated touch is not tested yet |
 | 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. The safe area is done too (§3.3): the window is the area inside it and above the keyboard, with the status bar and home indicator shown. Autocorrection is written as well: the keyboard's document is the focused widget's text before its caret, and a correction is Backspaces then the new word. None of it has been driven on a simulator |
-| 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. **Audio and video written:** miniaudio on Core Audio, the AVFoundation backend, the audio session per stream, the microphone and camera usage strings, and `UltraCanvasMediaIosCheck`, an app the workflow runs in the simulator, which plays a video and an MP3. Nothing records in CI (the simulator has no camera) |
-| 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render. **iPad pointer and Pencil written:** a trackpad's or mouse's presses are mouse events with their buttons and iPadOS's click count (`UIApplicationSupportsIndirectInputEvents`); hover - a Pencil's too - moves the pointer with nothing pressed; two-finger scrolling and the wheel are wheel notches; the pointer is the I-beam over text and hidden for `NoCursor`. A Pencil's pressure was there already (each touch's force). No CI step can drive a pointer on the simulator. ANGLE is not started |
+| 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. **Audio and video written:** miniaudio on Core Audio, the AVFoundation backend, the audio session per stream, the microphone and camera usage strings, and `UltraCanvasIosCheck`, an app the workflow runs in the simulator, which plays a video and an MP3. Nothing records in CI (the simulator has no camera) |
+| 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render. **GL surfaces written** (§5, option 3): ANGLE on Metal from the overlay port, the EGL context manager Android has, the GLES branches of the GL code; `UltraCanvasIosCheck` renders through a GL context in the simulator and reads the pixel back. **iPad pointer and Pencil written:** a trackpad's or mouse's presses are mouse events with their buttons and iPadOS's click count (`UIApplicationSupportsIndirectInputEvents`); hover - a Pencil's too - moves the pointer with nothing pressed; two-finger scrolling and the wheel are wheel notches; the pointer is the I-beam over text and hidden for `NoCursor`. A Pencil's pressure was there already (each touch's force). No CI step can drive a pointer on the simulator. |
 | 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad. **Written:** `ios-build.yml`'s device job builds DemoApp for devices (unsigned) and checks its binary's platform and the manifest; `scripts/ios-sign-app.sh` signs a build with a profile (`OS/iOS/README.md`, "A device"); `PrivacyInfo.xcprivacy` in every app bundle; the bundle identifiers' prefix is `ULTRACANVAS_IOS_BUNDLE_PREFIX`. Not yet run on a device |
 
 Phase 1 is entirely build work and needs no UIKit. It also tells, early,

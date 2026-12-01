@@ -1,6 +1,7 @@
-// Tests/iOS/UltraCanvasMediaIosCheck.cpp
-// Audio and video on iOS, played inside the simulator: phase 4's exit test in
-// Docs/UltraCanvas/iOSPortInvestigation.md ("a video plays").
+// Tests/iOS/UltraCanvasIosCheck.cpp
+// Audio, video and GL on iOS, inside the simulator: phase 4's exit test in
+// Docs/UltraCanvas/iOSPortInvestigation.md ("a video plays") and phase 5's
+// GL half (a GL context renders).
 //
 // An app, not a command-line program: the audio session, which decides
 // whether an iOS process may play sound, belongs to an app, and the framework's
@@ -17,8 +18,13 @@
 //     UltraCanvasAudioPlayer: the position the output callback advances must
 //     move. A machine with no audio output at all - nothing for Core Audio to
 //     play to - is reported as a skip, not a pass.
+//   - GL (a build with ULTRACANVAS_ENABLE_GL): the framework's context
+//     manager makes an OpenGL ES context through ANGLE on Metal, a
+//     framebuffer is cleared to a colour and read back, and the pixel must be
+//     that colour - the path every GL surface takes to the screen.
 //
 // Both samples are copied into the bundle's share/ (CMakeLists.txt).
+// Version: 0.2.0 - GL: a context through ANGLE, a cleared framebuffer read back
 // Version: 0.1.0
 // Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
@@ -29,6 +35,14 @@
 #include "UltraCanvasVideoPlayer.h"
 
 #include <CoreFoundation/CoreFoundation.h>
+
+#ifdef ULTRACANVAS_ENABLE_GL
+#include "GL/GLContextManager.h"
+#include "GL/GLFramebuffer.h"
+#include "UltraCanvasGLSurface.h"   // GLSurfaceConfig
+#include <GLES3/gl3.h>
+#include <cstdlib>
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -132,6 +146,53 @@ namespace {
               "at " + Seconds(position) + " of " + Seconds(player.GetDuration()));
     }
 
+#ifdef ULTRACANVAS_ENABLE_GL
+    void CheckGl() {
+        std::unique_ptr<GLContextManager> context = GLContextManager::Create();
+        if (!context) {
+            Check(false, "GL context", "this build has no context manager");
+            return;
+        }
+        GLSurfaceConfig config;
+        config.samples = 0;
+        if (!context->Initialize(config) || !context->MakeCurrent()) {
+            Check(false, "GL context", "EGL (ANGLE) did not give one");
+            return;
+        }
+        const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+        const std::string name = renderer ? renderer : "?";
+
+        // 51, 102, 153: a colour no default or error state produces.
+        constexpr int kSize = 64;
+        GLFramebuffer framebuffer;
+        bool ok = framebuffer.Create(kSize, kSize, config);
+        if (ok) {
+            framebuffer.Bind();
+            glViewport(0, 0, kSize, kSize);
+            glClearColor(0.2f, 0.4f, 0.6f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glFinish();
+        }
+        PixelBuffer pixels;
+        ok = ok && framebuffer.ReadPixels(pixels, PixelFormat::RGBA8()) && pixels.IsValid();
+        int red = -1, green = -1, blue = -1;
+        if (ok) {
+            const auto* first = static_cast<const uint8_t*>(pixels.data);
+            red = first[0];
+            green = first[1];
+            blue = first[2];
+        }
+        const bool right = ok && std::abs(red - 51) <= 2 && std::abs(green - 102) <= 2 &&
+                           std::abs(blue - 153) <= 2;
+        Check(right, "GL draws (" + name + ")",
+              ok ? "pixel " + std::to_string(red) + "," + std::to_string(green) + "," +
+                       std::to_string(blue) + ", want 51,102,153"
+                 : "no framebuffer to read");
+        context->ReleaseCurrent();
+        context->Cleanup();
+    }
+#endif
+
 } // namespace
 
 extern "C" int ultracanvas_app_main(int argc, char** argv) {
@@ -142,8 +203,11 @@ extern "C" int ultracanvas_app_main(int argc, char** argv) {
 
     CheckVideo(PathToUtf8(share / "videos" / "sample.mp4"));
     CheckAudio(PathToUtf8(share / "audios" / "sample.mp3"));
+#ifdef ULTRACANVAS_ENABLE_GL
+    CheckGl();
+#endif
 
-    std::printf("UltraCanvasMediaIosCheck: %s (%d failed)\n", g_failures == 0 ? "passed" : "FAILED",
+    std::printf("UltraCanvasIosCheck: %s (%d failed)\n", g_failures == 0 ? "passed" : "FAILED",
                 g_failures);
     std::fflush(stdout);
     return g_failures == 0 ? 0 : 1;

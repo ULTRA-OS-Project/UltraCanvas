@@ -6,6 +6,10 @@
 // client API, so the desktop-oriented fields of GLSurfaceConfig
 // (glVersionMajor/Minor, coreProfile) are ignored in favor of the newest
 // available ES version (3 preferred, 2 fallback).
+//
+// iOS builds this file too: its EGL and OpenGL ES are ANGLE's on Metal
+// (UltraCanvas/OS/iOS/packaging/ports/angle), and nothing here is Android's
+// but the name.
 // Version: 1.0.0
 // Last Modified: 2026-08-10
 // Author: UltraCanvas Framework

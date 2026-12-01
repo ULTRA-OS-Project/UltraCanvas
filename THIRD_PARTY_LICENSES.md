@@ -54,6 +54,23 @@ its own license; the full license texts ship alongside the respective files.
 
 ---
 
+## ANGLE (OpenGL ES and EGL on Metal, iOS)
+
+- **Used by:** GL surfaces on iOS (`UltraCanvasGLSurface`, the GL charts and
+  model views), through the EGL context manager
+  (`UltraCanvas/OS/Android/GLContextManagerEGL_Android.cpp`). Optional: an iOS
+  build without it has no GL surfaces.
+- **Upstream:** https://chromium.googlesource.com/angle/angle
+- **Linked, not vendored:** built from source by vcpkg into the iOS sysroot,
+  statically (`scripts/ios-bootstrap-sysroot.sh --with-gl`), from an overlay of
+  vcpkg's port (`UltraCanvas/OS/iOS/packaging/ports/angle`) whose only changes
+  are an iOS build. No ANGLE source is carried in this repository, and no
+  ANGLE type appears in any UltraCanvas public header.
+- **License:** BSD 3-Clause License - Copyright 2018 The ANGLE Project
+  Authors. An app that carries it carries its licence text.
+
+---
+
 ## wasmtime (WebAssembly engine)
 
 - **Used by:** the WasmHost module (`UltraCanvas/core/WasmHost/`), and through

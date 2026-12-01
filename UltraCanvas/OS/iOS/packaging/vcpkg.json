@@ -56,6 +56,17 @@
           ]
         }
       ]
+    },
+    "gl": {
+      "description": "GL surfaces (-DULTRACANVAS_ENABLE_GL=ON): ANGLE, OpenGL ES 3 and EGL on Metal (iOSPortInvestigation.md 5), built from the overlay in ports/angle - vcpkg's own port has no iOS build.",
+      "dependencies": [
+        {
+          "name": "angle",
+          "features": [
+            "metal"
+          ]
+        }
+      ]
     }
   }
 }
