@@ -259,6 +259,17 @@ a{color:#6d28d9}a:hover{color:#5b21b6}
 <span style="font-weight: 700; font-size: 14px; color: #15803d">Installed</span>
 <button type="button" style="height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; font: inherit; font-weight: 700; cursor: pointer">Play</button>
 </li>
+<sc-if value="{{sellHere}}" hint-placeholder-val="{{true}}">
+<li style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid #f1f5f9">
+<span aria-hidden="true" style="width: 20px; color: {{accent}}; text-align: center; display: inline-flex; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 11v9h14v-9"></path><path d="M10 20v-5h4v5"></path></svg></span>
+<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 13px; background: {{accent}}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 11v9h14v-9"></path><path d="M10 20v-5h4v5"></path></svg></span>
+<div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+<a href="MerchantSignUp.dc.html" style="font-weight: 700; color: #0f172a; text-decoration: none">Start selling your product or service here</a>
+<span style="color: #64748b; font-size: 13px">Your own shop · free to open · the operator verifies your company</span>
+</div>
+<a href="MerchantSignUp.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 999px; background: {{accent}}; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; white-space: nowrap">Create a merchant account</a>
+</li>
+</sc-if>
 </ol>
 </div>
 </section>
@@ -406,10 +417,12 @@ a{color:#6d28d9}a:hover{color:#5b21b6}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7c3aed","options":["#7c3aed","#2563eb","#0f172a","#0f766e"]},"$preview":{"width":1440,"height":2860}}'>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7c3aed","options":["#7c3aed","#2563eb","#0f172a","#0f766e"]},"$preview":{"width":1440,"height":3560}}'>
 class Component extends DCLogic {
   renderVals() {
-    return { accent: this.props.accent ?? '#7c3aed' };
+    // The "Start selling" panel shows while the shop lists fewer than three pages of entries; ENTRIES stands for the count the store reports
+    const PAGE = 24, ENTRIES = 41;
+    return { accent: this.props.accent ?? '#7c3aed', sellHere: ENTRIES < 3 * PAGE };
   }
 }
 </script>

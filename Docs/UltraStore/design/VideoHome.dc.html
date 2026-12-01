@@ -190,7 +190,18 @@ a{color:#b91c1c}a:hover{color:#991b1b}
 <button type="button" aria-label="More" style="margin-left: auto; width: 36px; height: 36px; border-radius: 999px; border: 0; background: transparent; cursor: pointer; color: #64748b; font-size: 18px; font-weight: 800">⋮</button>
 </div>
 </article>
-
+<sc-if value="{{sellHere}}" hint-placeholder-val="{{true}}">
+<article style="display: flex; flex-direction: column; gap: 12px">
+<a href="MerchantSignUp.dc.html" aria-label="Start selling your product or service here" style="position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 16px; box-sizing: border-box; border: 2px dashed {{accent}}; background: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; text-align: center; text-decoration: none; color: #0f172a"><span aria-hidden="true" style="width: 56px; height: 56px; border-radius: 12px; background: {{accent}}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 11v9h14v-9"></path><path d="M10 20v-5h4v5"></path></svg></span><span style="font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 14px; line-height: 1.25">Start selling your product or service here</span></a>
+<div style="display: flex; gap: 12px; align-items: flex-start">
+<span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 999px; background: {{accent}}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 11v9h14v-9"></path><path d="M10 20v-5h4v5"></path></svg></span>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<a href="MerchantSignUp.dc.html" style="font-weight: 700; font-size: 15px; color: #0f172a; text-decoration: none; line-height: 1.35">Create a merchant account</a>
+<span style="font-size: 13px; color: #64748b">Your channel's shop on UltraStore · free to open</span>
+</div>
+</div>
+</article>
+</sc-if>
 </section>
 
 <section aria-labelledby="shorts-title" style="display: flex; flex-direction: column; gap: 14px; padding: 20px 0; border-top: 1px solid #f1f5f9; border-bottom: 1px solid #f1f5f9">
@@ -244,10 +255,12 @@ a{color:#b91c1c}a:hover{color:#991b1b}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#dc2626","options":["#dc2626","#2563eb","#0f172a","#0f766e"]},"$preview":{"width":1440,"height":2200}}'>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#dc2626","options":["#dc2626","#2563eb","#0f172a","#0f766e"]},"$preview":{"width":1440,"height":2340}}'>
 class Component extends DCLogic {
   renderVals() {
-    return { accent: this.props.accent ?? '#dc2626' };
+    // The "Start selling" panel shows while the shop lists fewer than three pages of entries; ENTRIES stands for the count the store reports
+    const PAGE = 24, ENTRIES = 60;
+    return { accent: this.props.accent ?? '#dc2626', sellHere: ENTRIES < 3 * PAGE };
   }
 }
 </script>

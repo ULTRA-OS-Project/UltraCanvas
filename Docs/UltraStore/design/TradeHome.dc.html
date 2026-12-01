@@ -40,7 +40,7 @@ a{color:#0f766e}a:hover{color:#115e59}
 <nav aria-label="Trade" style="border-top: 1px solid #f1f5f9">
 <div style="max-width: 1280px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; display: flex; gap: 2px; flex-wrap: wrap; align-items: center">
 <a href="TradeHome.dc.html" aria-current="page" style="display: inline-flex; align-items: center; height: 44px; padding: 0 12px; text-decoration: none; color: #0f172a; font-weight: 700; font-size: 14px; border-bottom: 2px solid {{accent}}">Categories</a><a href="TradeHome.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 12px; text-decoration: none; color: #334155; font-weight: 500; font-size: 14px; ">Ready to ship</a><a href="TradeRFQ.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 12px; text-decoration: none; color: #334155; font-weight: 500; font-size: 14px; ">Request for quotation</a><a href="TradeSupplier.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 12px; text-decoration: none; color: #334155; font-weight: 500; font-size: 14px; ">Verified suppliers</a><a href="#assurance" style="display: inline-flex; align-items: center; height: 44px; padding: 0 12px; text-decoration: none; color: #334155; font-weight: 500; font-size: 14px; ">Trade assurance</a><a href="#logistics" style="display: inline-flex; align-items: center; height: 44px; padding: 0 12px; text-decoration: none; color: #334155; font-weight: 500; font-size: 14px; ">Logistics</a>
-<a href="#sell" style="margin-left: auto; display: inline-flex; align-items: center; height: 44px; padding: 0 12px; text-decoration: none; color: #334155; font-weight: 600; font-size: 14px">Become a supplier</a>
+<a href="MerchantSignUp.dc.html" style="margin-left: auto; display: inline-flex; align-items: center; height: 44px; padding: 0 12px; text-decoration: none; color: #334155; font-weight: 600; font-size: 14px">Become a supplier</a>
 </div>
 </nav>
 </header>
@@ -98,6 +98,15 @@ a{color:#0f766e}a:hover{color:#115e59}
 <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; background: #ccfbf1; color: #115e59; font-size: 12px; font-weight: 700; white-space: nowrap; "><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg> Verified manufacturer</span></span>
 </a>
 </sc-for>
+<sc-if value="{{sellHere}}" hint-placeholder-val="{{true}}">
+<a href="MerchantSignUp.dc.html" style="display: flex; flex-direction: column; gap: 10px; padding: 14px; box-sizing: border-box; border-radius: 20px; border: 2px dashed {{accent}}; background: #f8fafc; text-decoration: none; color: #0f172a">
+<div aria-hidden="true" style="height: 150px; border-radius: 12px; background: #f1f5f9; display: flex; align-items: center; justify-content: center"><span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 16px; background: {{accent}}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 11v9h14v-9"></path><path d="M10 20v-5h4v5"></path></svg></span></div>
+<span style="font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 15px; line-height: 1.3; min-height: 36px">Start selling your product or service here</span>
+<span style="font-size: 12px; color: #475569">Open your own shop on UltraStore: the operator checks your company, you list in the merchant backend, the store sells and pays out.</span>
+<span style="font-size: 12px; color: #64748b">Free to open · verified within two working days</span>
+<span style="display: flex"><span style="display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; background: {{accent}}; color: #ffffff; font-size: 12px; font-weight: 700">Create a merchant account</span></span>
+</a>
+</sc-if>
 </div>
 </section>
 
@@ -146,7 +155,7 @@ a{color:#0f766e}a:hover{color:#115e59}
 <span>· manufacturers and bulk buyers, on the ULTRA OS marketplace</span>
 </div>
 <nav aria-label="Footer" style="display: flex; flex-wrap: wrap; gap: 20px">
-<a href="#sell" style="color: #475569; text-decoration: none; font-weight: 500">Become a supplier</a>
+<a href="MerchantSignUp.dc.html" style="color: #475569; text-decoration: none; font-weight: 500">Become a supplier</a>
 <a href="#assurance" style="color: #475569; text-decoration: none; font-weight: 500">Trade assurance</a>
 <a href="#logistics" style="color: #475569; text-decoration: none; font-weight: 500">Logistics</a>
 <a href="#help" style="color: #475569; text-decoration: none; font-weight: 500">Help</a>
@@ -158,7 +167,7 @@ a{color:#0f766e}a:hover{color:#115e59}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0f766e","options":["#0f766e","#2563eb","#0f172a","#b45309"]},"$preview":{"width":1440,"height":3080}}'>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0f766e","options":["#0f766e","#2563eb","#0f172a","#b45309"]},"$preview":{"width":1440,"height":3500}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -179,7 +188,8 @@ class Component extends DCLogic {
     const products = ALL.filter((p) => cat === 'all' || p.cat === cat).map((p) => ({ ...p, price: '€' + p.lo + ' – ' + p.hi, moq: p.moq.toLocaleString('en-GB'),
       photoStyle: 'height: 150px; border-radius: 12px; background: ' + p.grad }));
     const body = { filters, products };
-    return { accent, ...search, ...body };
+    const sellHere = ALL.length < 3 * 24; // the "Start selling" panel, while the catalogue has fewer than three pages of 24
+    return { accent, sellHere, ...search, ...body };
   }
 }
 </script>

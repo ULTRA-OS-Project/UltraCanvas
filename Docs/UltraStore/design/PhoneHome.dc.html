@@ -84,6 +84,13 @@ a{color:#1d4ed8}a:hover{color:#1e40af}
 <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><a href="#artcreator" style="font-weight: 700; color: #0f172a; text-decoration: none">ArtCreator</a><span style="font-size: 13px; color: #64748b">Vector drawing · [PRICE] EUR</span></div>
 <button type="button" style="height: 36px; padding: 0 16px; border-radius: 999px; border: 0; background: #dbeafe; color: #1d4ed8; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer">Try</button>
 </li>
+<sc-if value="{{sellHere}}" hint-placeholder-val="{{true}}">
+<li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #f1f5f9">
+<span aria-hidden="true" style="width: 56px; height: 56px; border-radius: 14px; background: {{accent}}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 11v9h14v-9"></path><path d="M10 20v-5h4v5"></path></svg></span>
+<div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><a href="MerchantSignUp.dc.html" style="font-weight: 700; color: #0f172a; text-decoration: none; line-height: 1.3">Start selling your product or service here</a><span style="font-size: 13px; color: #64748b">Create a merchant account · free</span></div>
+<a href="MerchantSignUp.dc.html" style="display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 999px; background: {{accent}}; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; white-space: nowrap">Sell here</a>
+</li>
+</sc-if>
 </ul>
 </section>
 
@@ -111,7 +118,9 @@ a{color:#1d4ed8}a:hover{color:#1e40af}
 <script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#2563eb","options":["#2563eb","#0f172a","#7c3aed","#0f766e"]},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
   renderVals() {
-    return { accent: this.props.accent ?? '#2563eb' };
+    // The "Start selling" panel shows while the shop lists fewer than three pages of entries; ENTRIES stands for the count the store reports
+    const PAGE = 24, ENTRIES = 38;
+    return { accent: this.props.accent ?? '#2563eb', sellHere: ENTRIES < 3 * PAGE };
   }
 }
 </script>
