@@ -1423,7 +1423,16 @@ namespace UltraCanvas {
             vipsImage = vipsImage.colourspace(VIPS_INTERPRETATION_sRGB);
         }
 
-        vipsImage = vipsImage.cast(VIPS_FORMAT_UCHAR);
+        // 16 bits a channel to 8 by their top byte: a plain cast clamps every
+        // value over 255 to 255. libvips up to 8.15 hands thumbnails over as
+        // 8-bit sRGB; a 16-bit one reaching here is the likely cause of
+        // ImageJxlTest's jxl_art.jxl keeping 3558 colours (of 100000+) on
+        // Windows once MSYS2 moved to libvips 8.19.
+        if (vipsImage.format() == VIPS_FORMAT_USHORT) {
+            vipsImage = vipsImage.cast(VIPS_FORMAT_UCHAR, vips::VImage::option()->set("shift", true));
+        } else {
+            vipsImage = vipsImage.cast(VIPS_FORMAT_UCHAR);
+        }
 
         // A picture without an alpha band stays without one: an RGB24
         // pixmap (IsOpaque). The band is still joined so the decoded rows

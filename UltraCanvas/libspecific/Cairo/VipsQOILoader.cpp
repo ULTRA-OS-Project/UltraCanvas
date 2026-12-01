@@ -561,9 +561,19 @@ void vips_foreign_load_qoi_init_types(void)
 //    vips_foreign_load_qoi_buffer_get_type();
 //    vips_foreign_load_qoi_source_get_type();
 
-    vips_foreign_load_qoi_get_type();
-    vips_foreign_load_qoi_file_get_type();
-    vips_foreign_load_qoi_buffer_get_type();
-    vips_foreign_save_qoi_get_type();
-    vips_foreign_save_qoi_file_get_type();
+    // libvips 8.19 (MSYS2 since 2026-12) has QOI of its own, under the same
+    // type names. Registering ours a second time fails ("cannot register
+    // existing type 'VipsForeignLoadQoi'"), leaves its g_once unfinished,
+    // and the next lookup of the type waits forever - UltraStoreAdminCore's
+    // tests hung 25 minutes on Windows. Where libvips has the loader or the
+    // saver, its own serves "qoiload" / "qoisave"; ours only fills a gap.
+    if (!g_type_from_name("VipsForeignLoadQoi")) {
+        vips_foreign_load_qoi_get_type();
+        vips_foreign_load_qoi_file_get_type();
+        vips_foreign_load_qoi_buffer_get_type();
+    }
+    if (!g_type_from_name("VipsForeignSaveQoi")) {
+        vips_foreign_save_qoi_get_type();
+        vips_foreign_save_qoi_file_get_type();
+    }
 }
