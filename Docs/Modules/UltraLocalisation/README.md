@@ -3,9 +3,9 @@
 <!-- doc-check: int count = 3; int done = 1; std::vector<std::string> systemLanguages; -->
 
 **Status:** Phases L1 to L3 of [`UltraCanvasLocalisationProposal.md`](../../UltraCanvas/UltraCanvasLocalisationProposal.md) implemented: the module, the three layers of catalogues, the override folder, the fallback walk, plurals, `Language.conf`, the language choice, the start-up wiring (L1); the English standard set and the sixteen base sets under `media/locale/en/`, the framework's own dialogs wrapped in `Tr`, and the three scripts with their CI check (L2); the drafting tool over UltraAI with its script, the first drafts of the standard and base sets in German, French, Spanish, Italian, Dutch, Portuguese, Japanese and Simplified Chinese, and the UOS-Settings Language page (L3); the localisation editor - every set in one grid, the merge operations, the two save paths, the compare column, the drafting button - as an element, a dialog, the UOS-Settings Translations page and a DemoApp page (L4, [`UltraCanvasLocalisationEditor.md`](../../UltraCanvas/UltraCanvasLocalisationEditor.md)). Numbers, dates, times and sizes as the person writes them, from the operating system's regional settings or the language's (L6, [below](#numbers-dates-times-and-sizes)). The applications (L5) follow.
-**Version:** 1.3.0
+**Version:** 1.4.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-11-28
+**Last Modified:** 2026-12-01
 
 `Tr("Save")` gives the translation of the English text written at the
 site, in the language the person's desktop is set to, from three layers of
@@ -203,6 +203,19 @@ when.tm_year = 2026 - 1900;
 when.tm_mon = 10;
 when.tm_mday = 28;
 std::string heading = UltraLocalisation::FormatDatePattern(when, "LLLL yyyy", formats);   // "November 2026"
+```
+
+A chart's or a calendar's heading wants a month on its own or a day
+without its year, in the region's shape: `FormatMonthYear` and
+`FormatMonthDay` take the formats' medium date and leave out the day or the
+year, with the separator that goes with it - `MMM d, yyyy` gives
+`MMM yyyy` and `MMM d`, `dd.MM.yyyy` gives `MM.yyyy` and `dd.MM.`,
+`d MMM yyyy 'г.'` gives `MMM yyyy 'г.'` and `d MMM`:
+
+```cpp
+std::string month = UltraLocalisation::FormatMonthYear(when);               // "Nov 2026", "11.2026" in German
+std::string day = UltraLocalisation::FormatMonthDay(when);                  // "Nov 28", "28.11." in German
+std::string pattern = UltraLocalisation::MonthYearPattern(formats);         // "MMM yyyy"
 ```
 
 A floating-point `TrF` argument takes the decimal separator too
