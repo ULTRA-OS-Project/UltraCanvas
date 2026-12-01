@@ -35,6 +35,7 @@
 #include "UltraCanvasFileLoader.h"       // NotifyRecentFile, save settings
 #include "UltraCanvasBreadcrumb.h"       // the path, as UltraFiler shows it
 #include "UltraCanvasFileDragIcon.h"     // the Save dialog's file icon
+#include "UltraCanvasMenu.h"             // the Computer button's drive list
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -1796,6 +1797,16 @@ namespace UltraCanvas {
             if (!last.empty() && std::filesystem::is_directory(PathFromUtf8(last), fec) && !fec)
                 fileConfig.initialDirectory = last;
         }
+        // Nothing given and nothing remembered (the first file dialog ever,
+        // or the last folder is gone): the home folder, where the user's
+        // files are - not the working directory, which for a program started
+        // from the desktop or a shortcut is its install folder.
+        if (fileConfig.initialDirectory.empty()) {
+            const std::string home = UserHomeDirectory();
+            std::error_code hec;
+            if (!home.empty() && std::filesystem::is_directory(PathFromUtf8(home), hec) && !hec)
+                fileConfig.initialDirectory = home;
+        }
         // The footer band of today's platform dialogs: taller, with wider
         // buttons of one size, and more air round the browser.
         style.padding = static_cast<float>(kFileDialogPadding);
@@ -1879,6 +1890,25 @@ namespace UltraCanvas {
         pathRow->layout.SetFlexRow().SetFlexGap(6)
                 .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
         pathRow->layoutItem.SetFlexShrink(0);
+
+        // Home and Computer first, as the platforms' own dialogs keep them
+        // within reach: the home folder, and every drive.
+        homeButton = std::make_shared<UltraCanvasButton>("FileDialogHome", 0, 0, fieldHeight, fieldHeight);
+        homeButton->SetIcon(FileDialogIconPath("home.svg"));
+        homeButton->SetTooltip(Tr("Home"));
+        homeButton->layoutItem.SetFlexShrink(0);
+        homeButton->onClick = [this]() {
+            const std::string home = UserHomeDirectory();
+            if (!home.empty()) GoToDirectory(home, true);
+        };
+        pathRow->AddChild(homeButton);
+
+        computerButton = std::make_shared<UltraCanvasButton>("FileDialogComputer", 0, 0, fieldHeight, fieldHeight);
+        computerButton->SetIcon(FileDialogIconPath("computer.svg"));
+        computerButton->SetTooltip(TrF("{0} — show all drives", Tr("Computer")));
+        computerButton->layoutItem.SetFlexShrink(0);
+        computerButton->onClick = [this]() { ShowDrivesMenu(); };
+        pathRow->AddChild(computerButton);
 
         upButton = std::make_shared<UltraCanvasButton>("FileDialogUp", 0, 0, fieldHeight, fieldHeight);
         upButton->SetIcon(FileDialogIconPath("arrow-up.svg"));
@@ -2369,12 +2399,13 @@ namespace UltraCanvas {
             look.cornerRadius = kFileDialogCornerRadius;
             filterDropdown->SetStyle(look);
         }
-        // "Up" is a bare glyph until the pointer is on it; Settings stands
+        // Home, Computer and Up are bare glyphs until the pointer is on them; Settings stands
         // beside the type as a control of its own.
-        if (upButton) {
-            ButtonStyle look = ButtonStyle::FromTheme(theme, upButton->GetStyle(), ButtonVariant::Ghost);
+        for (const auto& toolButton : {homeButton, computerButton, upButton}) {
+            if (!toolButton) continue;
+            ButtonStyle look = ButtonStyle::FromTheme(theme, toolButton->GetStyle(), ButtonVariant::Ghost);
             look.cornerRadius = kFileDialogCornerRadius;
-            upButton->SetStyle(look);
+            toolButton->SetStyle(look);
         }
         if (saveSettingsButton) {
             ButtonStyle look = ButtonStyle::FromTheme(theme, saveSettingsButton->GetStyle(),
@@ -2530,12 +2561,17 @@ namespace UltraCanvas {
                                      kFileDialogMinWidth, kFileDialogMaxSide);
         const int height = std::clamp(static_cast<int>(std::lround(GetHeight())),
                                       kFileDialogMinHeight, kFileDialogMaxSide);
+        // Maximized, the size is the screen's: the next dialog opens at the
+        // size it had before, not filling the screen with no way back.
+        const bool keepSize = IsMaximized();
         const int view = viewIndex;
         const std::string appName = CurrentApplicationName();
         const bool written = FileDialogSettings::Update([&](FileDialogSettings& s) {
             s.view = view;
-            s.width = width;
-            s.height = height;
+            if (!keepSize) {
+                s.width = width;
+                s.height = height;
+            }
             s.sizeColumn = sizeColumn;
             s.typeColumn = typeColumn;
             s.modifiedColumn = modifiedColumn;
@@ -3144,6 +3180,49 @@ namespace UltraCanvas {
                               [this](const std::string& folder) { GoToDirectory(folder, true); });
     }
 
+    void UltraCanvasFileDialog::ShowDrivesMenu() {
+        if (!computerButton) return;
+        auto* win = GetWindow();
+        if (!win) return;
+        // A second click on the button closes the list it opened.
+        if (drivesMenu && drivesMenu->IsVisible()) {
+            win->ClosePopup(*drivesMenu, ClosePopupReason::Manual);
+            drivesMenu.reset();
+            return;
+        }
+        // Read when it opens, as the tree's drives are: a stick plugged in
+        // since the dialog opened is in the list.
+        const std::vector<MountedVolume> volumes = ListMountedVolumes();
+        if (volumes.empty()) return;
+        drivesMenu = std::make_shared<UltraCanvasMenu>("FileDialogDrives", 0, 0, 200, 0);
+        drivesMenu->SetMenuType(MenuType::PopupMenu);
+        const std::string driveIcon = FileDialogIconPath("drive.png");
+        for (const MountedVolume& volume : volumes) {
+            const std::string root = volume.path;
+            const std::string label = volume.label.empty() ? root : volume.label;
+            // Posted: opening the folder rebuilds the breadcrumb and the
+            // listing, which must not happen inside the menu's own click.
+            drivesMenu->AddItem(MenuItemData::Action(label, driveIcon, [this, root]() {
+                auto* app = UltraCanvasApplicationBase::GetCurrent();
+                std::weak_ptr<UltraCanvasUIElement> weak = weak_from_this();
+                if (!app) { GoToDirectory(root, true); return; }
+                app->PostToUIThread([weak, this, root]() {
+                    if (weak.expired()) return;
+                    GoToDirectory(root, true);
+                });
+            }));
+        }
+        const Point2Df origin = computerButton->GetPositionInWindow();
+        const Rect2Df local = computerButton->GetLocalBounds();
+        const Rect2Di anchor(static_cast<int>(origin.x), static_cast<int>(origin.y),
+                             static_cast<int>(local.width), static_cast<int>(local.height));
+        PopupElementSettings settings;
+        settings.popupOwner = computerButton;
+        settings.closeByEscapeKey = true;
+        settings.closeByClickOutside = true;
+        drivesMenu->OpenMenuAnchored(anchor, *win, settings, 2);
+    }
+
     void UltraCanvasFileDialog::SaveIntoDroppedFolder(const std::string& folder) {
         if (folder.empty() || folder == currentDirectory) return;
         // A folder of an archive the listing is browsing is not a place a
@@ -3576,7 +3655,13 @@ namespace UltraCanvas {
         buttons = DialogButtons::OKCancel;
         width = 900;
         height = 560;
+        // A browser wants room: the frame can be dragged larger, and the
+        // title bar has a maximize button. Not minimize - the window it
+        // belongs to stays disabled while it is open.
         resizable = true;
+        maximizable = true;
+        minWidth = kFileDialogMinWidth;
+        minHeight = kFileDialogMinHeight;
         // No filters: the caller names the files it wants, and a file dialog
         // left without any lists everything (CreateFileDialog adds "All
         // Files"). A sample list here showed types the caller never asked for.

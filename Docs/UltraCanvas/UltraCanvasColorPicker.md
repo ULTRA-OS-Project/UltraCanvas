@@ -53,8 +53,12 @@ natively with the framework's `IRenderContext` primitives.
   single click or drag picks colour and intensity together.
 - ✅ **Colour + intensity sliders** — `HueLightnessSliders` wheel style: a
   colour (hue) bar and an intensity bar running from white through the pure
-  colour to black. Compact: the bars take only their own height, so size the
-  widget with `PreferredHeightForWidth`.
+  colour to black, and - while the alpha channel is shown (`SetShowAlpha`,
+  on by default) - a third, **transparency** bar running from fully
+  transparent (left) to the opaque colour (right) over a checkerboard.
+  `SetShowAlpha(false)` removes it with the alpha channel row. Compact: the
+  bars take only their own height, so size the widget with
+  `PreferredHeightForWidth`.
   Both hue × lightness styles pick at **full saturation** (HSL S = 1); the
   hue is kept at black and white so the markers stay on the chosen colour,
   and the channel sliders below still edit any colour.
@@ -67,8 +71,8 @@ natively with the framework's `IRenderContext` primitives.
   the list names each one. On the two rectangular designs it sits over the
   corner of the colour area, so it **hides while a drag on the colour area or
   the colour bar runs** and comes back on release; beside the circle the
-  corner is free and it stays, and the two sliders end short of it, so all of
-  the colour range stays left of it. `onWheelStyleChanged` reports the user's
+  corner is free and it stays, and the sliders (colour, intensity and
+  transparency) end short of it, so all of the colour range stays left of it. `onWheelStyleChanged` reports the user's
   choice (not `SetWheelStyle`), for a host that remembers it;
   `ColorPickerWheelStyleName` and `ColorPickerWheelStyleFromName` give each
   design the name a settings file keeps it under - `circle`, `square`,
@@ -286,12 +290,13 @@ picker->SetElementSize(UltraCanvas::Size2Df(290, picker->PreferredHeightForWidth
 // Hue x lightness field (hue top -> bottom, black -> colour -> white):
 picker->SetWheelStyle(UltraCanvas::ColorPickerWheelStyle::HueLightnessField);
 
-// Colour slider + intensity slider (white -> colour -> black); the bars are
-// short, so size the widget to fit what is left:
+// Colour slider + intensity slider (white -> colour -> black), and a
+// transparency slider under them while the alpha channel is shown; the bars
+// are short, so size the widget to fit what is left:
 picker->SetWheelStyle(UltraCanvas::ColorPickerWheelStyle::HueLightnessSliders);
 picker->SetElementSize(UltraCanvas::Size2Df(290, picker->PreferredHeightForWidth(290)));
 
-// Let the user choose the design (circle, slider + square, rectangle, two
+// Let the user choose the design (circle, slider + square, rectangle,
 // sliders) from a dropdown in the top-right corner, and remember the choice
 // under its name ("circle", "square", "rectangle", "sliders"):
 picker->SetShowWheelStyleSelector(true);
@@ -407,6 +412,7 @@ picker->ClearSurfacePreview();                        // the pointer left it
 | Press the SV marker and drag | Moves the marker from where it was grabbed, without first jumping |
 | Drag inside the hue × lightness field | Sets hue (vertical) and lightness (horizontal) at full saturation |
 | Drag the intensity bar | Sets lightness: white (left) → pure colour → black (right) |
+| Drag the transparency bar (slider design, alpha shown) | Sets alpha: transparent (left) → opaque (right) |
 | Click the design selector (top right, when shown) | Lists colour circle / colour slider + square / colour rectangle; picking one switches the design |
 | Drag on a rectangular design's colour area or bar | Hides the design selector until the button is released |
 | Hover a swatch | Floods the whole widget surface with that colour for a big-area preview |

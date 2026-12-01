@@ -696,6 +696,60 @@ int main() {
              listing && listing->IsHoverIconMenuEnabled());
     }
 
+    std::cerr << "\n--- Home and Computer ---" << std::endl;
+    {
+        auto* home = dynamic_cast<UltraCanvasButton*>(dialog->FindChildById("FileDialogHome"));
+        auto* computer = dynamic_cast<UltraCanvasButton*>(dialog->FindChildById("FileDialogComputer"));
+        auto* up = dynamic_cast<UltraCanvasButton*>(dialog->FindChildById("FileDialogUp"));
+        TEST("The dialog has its Home and Computer buttons", home && computer && up);
+        if (home && computer && up) {
+            const float homeX = home->GetBoundsInWindow().x;
+            const float computerX = computer->GetBoundsInWindow().x;
+            const float upX = up->GetBoundsInWindow().x;
+            TEST("Home comes first, Computer second, then Up", homeX < computerX && computerX < upX);
+            TEST("Home and Computer show a glyph",
+                 FindInk(dialog.get(), static_cast<int>(homeX) + 2,
+                         static_cast<int>(home->GetBoundsInWindow().y) + 2,
+                         static_cast<int>(homeX + home->GetBoundsInWindow().width) - 2,
+                         static_cast<int>(home->GetBoundsInWindow().y + home->GetBoundsInWindow().height) - 2).found &&
+                 FindInk(dialog.get(), static_cast<int>(computerX) + 2,
+                         static_cast<int>(computer->GetBoundsInWindow().y) + 2,
+                         static_cast<int>(computerX + computer->GetBoundsInWindow().width) - 2,
+                         static_cast<int>(computer->GetBoundsInWindow().y + computer->GetBoundsInWindow().height) - 2).found);
+            const char* homeVar =
+#if defined(_WIN32) || defined(_WIN64)
+                    std::getenv("USERPROFILE");
+#else
+                    std::getenv("HOME");
+#endif
+            auto* crumb = dynamic_cast<UltraCanvasBreadcrumb*>(dialog->FindChildById("FileDialogPath"));
+            if (homeVar && *homeVar && crumb && home->onClick) {
+                home->onClick();
+                TEST("Home opens the home folder", crumb->GetTooltip() == Canonical(PathFromUtf8(homeVar)));
+            }
+        }
+        TEST("The file dialog's window can be resized and maximized",
+             config.resizable && config.maximizable && !config.minimizable && config.minWidth >= 520);
+    }
+    {
+        // A fresh settings folder: nothing remembered, no folder given.
+        const char* homeVar =
+#if defined(_WIN32) || defined(_WIN64)
+                std::getenv("USERPROFILE");
+#else
+                std::getenv("HOME");
+#endif
+        FileDialogConfig unnamed;
+        unnamed.dialogType = FileDialogType::Open;
+        auto first = UltraCanvasDialogManager::CreateFileDialog(unnamed);
+        auto* crumb = first ? dynamic_cast<UltraCanvasBreadcrumb*>(first->FindChildById("FileDialogPath"))
+                            : nullptr;
+        if (homeVar && *homeVar && crumb) {
+            TEST("With no folder given and none remembered it opens in the home folder",
+                 crumb->GetTooltip() == Canonical(PathFromUtf8(homeVar)));
+        }
+    }
+
     std::cerr << "\n--- Save dialog ---" << std::endl;
     {
         const std::string folder = PathToUtf8(scratch / "listing");

@@ -1,3 +1,6 @@
+#### 2026-12-01 *0.9.624*
+- **PDF import builds against MuPDF 1.28** (`UltraCanvasPDFVectorImport.cpp`): the blend-mode mask MuPDF named `FZ_BLEND_MODEMASK` left its headers with 1.28, which the Windows runner now installs; the value is spelled out, and the import of blend modes is unchanged.
+
 #### 2026-12-01 *0.9.623*
 - **Under a dark look, the selected row all but vanished with a dark desktop
   accent.** `DeriveAccent` made the soft accent (`accentSoft` - the selected

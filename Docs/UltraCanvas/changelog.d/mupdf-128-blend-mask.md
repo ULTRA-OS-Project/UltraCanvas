@@ -1,1 +1,0 @@
-- **PDF import builds against MuPDF 1.28** (`UltraCanvasPDFVectorImport.cpp`): the blend-mode mask MuPDF named `FZ_BLEND_MODEMASK` left its headers with 1.28, which the Windows runner now installs; the value is spelled out, and the import of blend modes is unchanged.
