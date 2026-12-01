@@ -3,7 +3,7 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
-// Version: 1.21.0 - Accented and the presets that wore the fixed blue follow the accent
+// Version: 1.21.0 - Accented and the presets that wore the fixed blue follow the accent; the plain tree checked under Light and Dark
 // Version: 1.20.0 - the dark selection tint shows on the panel for dark accents; the Selected button label
 // Version: 1.19.0 - the rich text page the lighter of well and panel, the desk darker (rich-text.desk)
 // Version: 1.18.0 - DeriveAccent: white text on Windows blue and the mid-tone accents
@@ -727,8 +727,18 @@ int main() {
         UltraCanvasUIElement::SetFollowThemeByDefault(false);
         {
             UltraCanvasTreeView plainTree("plain");
-            CHECK(plainTree.GetSelectionTextColor().a == 0 && Same(plainTree.SelectedRowTextColor(), Colors::White),
-                  "a tree that does not follow writes a selected row in white on the default blue, not the row's black");
+            // its stock blue is drawn as the accent of the theme in force
+            // (UltraCanvasTheme::Accented): white on Light's blue, the dark
+            // text on Dark's light blue
+            const UltraCanvasTheme inForce = UltraCanvasTheme::Current();
+            UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Light());
+            const bool whiteOnLight = Same(plainTree.SelectedRowTextColor(), Colors::White);
+            UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Dark());
+            const bool darkOnDark = Same(plainTree.SelectedRowTextColor(), Colors::Black)
+                && Contrast(Colors::Black, UltraCanvasTheme::Dark().roles.accent) >= 4.5;
+            UltraCanvasTheme::SetCurrent(inForce);
+            CHECK(plainTree.GetSelectionTextColor().a == 0 && whiteOnLight && darkOnDark,
+                  "a tree that does not follow writes a selected row in white on Light's accent blue, dark on Dark's light blue");
             plainTree.SetSelectionColor(Color(200, 225, 250));
             CHECK(Same(plainTree.SelectedRowTextColor(), Colors::Black), "and in black on a selection too light for white");
         }
