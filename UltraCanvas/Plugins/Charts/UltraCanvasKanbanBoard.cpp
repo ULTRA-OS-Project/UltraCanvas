@@ -3,6 +3,7 @@
 // with priorities/due dates/assignees/tags, drag & drop, a built-in card
 // editor, move history for flow metrics, text-definition (Mermaid kanban)
 // and JSON loading, and a preset-based design/palette system.
+// Version: 1.4.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 1.3.0 - onDeleteKey: the application decides what the Delete key does to a card
 // Version: 1.2.0 - pictures beside the text, centred titles, the context
 //                  menu and hover callbacks, the card preview
@@ -13,6 +14,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasKanbanBoard.h"
+#include "UltraCanvasTheme.h"
 #include "DataFormats/UltraCanvasJSON.h"
 #include <algorithm>
 #include <cctype>
@@ -2177,7 +2179,7 @@ void UltraCanvasKanbanBoardElement::RenderCard(IRenderContext* ctx,
         ctx->FillRoundedRectangle(rect, style.cardCornerRadius);
     }
     if (card.id == selectedCardId && !ghost) {
-        ctx->SetStrokePaint(style.selectionColor);
+        ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.selectionColor));
         ctx->SetStrokeWidth(2.0f);
         double radius = style.cardShape == KanbanCardShape::Pill
                                 ? rect.height / 2.0 : style.cardCornerRadius;
@@ -2440,9 +2442,9 @@ void UltraCanvasKanbanBoardElement::RenderDropIndicator(IRenderContext* ctx) {
         // Files from outside: the whole column is the target, there is no
         // insertion point — dropped files join the end.
         const ColumnLayout& cl = layout.columns[dropColumnIndex];
-        ctx->SetFillPaint(style.dropIndicatorColor.WithAlpha(40));
+        ctx->SetFillPaint(UltraCanvasTheme::Accented(style.dropIndicatorColor).WithAlpha(40));
         ctx->FillRoundedRectangle(cl.bodyRect, style.columnCornerRadius);
-        ctx->SetStrokePaint(style.dropIndicatorColor);
+        ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.dropIndicatorColor));
         ctx->SetStrokeWidth(2.0f);
         ctx->DrawRoundedRectangle(cl.bodyRect, style.columnCornerRadius);
         return;
@@ -2455,7 +2457,7 @@ void UltraCanvasKanbanBoardElement::RenderDropIndicator(IRenderContext* ctx) {
     int columnId = cl.columnId;
 
     // Highlight the target column.
-    ctx->SetStrokePaint(style.dropIndicatorColor.WithAlpha(120));
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.dropIndicatorColor).WithAlpha(120));
     ctx->SetStrokeWidth(1.5f);
     ctx->DrawRoundedRectangle(cl.bodyRect, style.columnCornerRadius);
 
@@ -2483,7 +2485,7 @@ void UltraCanvasKanbanBoardElement::RenderDropIndicator(IRenderContext* ctx) {
         }
         ++seen;
     }
-    ctx->SetStrokePaint(style.dropIndicatorColor);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.dropIndicatorColor));
     ctx->SetStrokeWidth(2.5f);
     ctx->DrawLine(Point2Dd(cl.bodyRect.x + 6, y),
                   Point2Dd(cl.bodyRect.x + cl.bodyRect.width - 6, y));
@@ -2625,7 +2627,7 @@ void UltraCanvasKanbanBoardElement::RenderEditorOverlay(IRenderContext* ctx) {
         ctx->FillRoundedRectangle(f.rect, 5.0);
         bool focused = static_cast<int>(i) == editor.focusedField;
         if (focused) {
-            ctx->SetStrokePaint(style.editorAccentColor);
+            ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.editorAccentColor));
             ctx->SetStrokeWidth(1.5f);
             ctx->DrawRoundedRectangle(f.rect, 5.0);
         }
@@ -2699,7 +2701,7 @@ void UltraCanvasKanbanBoardElement::RenderEditorOverlay(IRenderContext* ctx) {
     ctx->SetFontSize(12.0f);
     DrawCellText(ctx, "Cancel", editor.cancelRect, TextAlignment::Center);
 
-    ctx->SetFillPaint(style.editorAccentColor);
+    ctx->SetFillPaint(UltraCanvasTheme::Accented(style.editorAccentColor));
     ctx->FillRoundedRectangle(editor.saveRect, 6.0);
     ctx->SetTextPaint(Colors::White);
     DrawCellText(ctx, "Save", editor.saveRect, TextAlignment::Center);

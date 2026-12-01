@@ -34,6 +34,7 @@ those elements, the tabbed container and the text area
   - [Colours chosen for the light look](#colours-chosen-for-the-light-look)
 - [Fonts and text roles](#fonts-and-text-roles)
 - [The theme from the host](#the-theme-from-the-host)
+  - [The stock blue is the accent](#the-stock-blue-is-the-accent)
 - [The policy](#the-policy)
 - [The setting](#the-setting)
 - [Related](#related)
@@ -402,6 +403,30 @@ not enough - a black accent) until the tint reaches 1.4:1 on the panel,
 with `ink` keeping 7:1 and `inkMuted` 4.5:1 on it, so a selected row shows
 under a navy, purple or black desktop accent too;
 `focus` the accent unless it fails 3:1 on the ground, then `lineStrong`.
+
+### The stock blue is the accent
+
+Before the theme, an element's style defaulted to a fixed blue -
+`Colors::Selection` (`0,120,215`), or `0,122,204` in some diagrams - for its
+selection, hover outline, rubber band or minimap viewport. Where an element
+is not built from the theme (the charts and diagrams, the spreadsheet, the
+notification toast, a tree styled by hand), it reads those colours through
+`UltraCanvasTheme::Accented` when it draws: the stock blue becomes the
+accent of the theme in force with its own alpha, so a selection wash stays
+a wash in the desktop's colour, while any colour the application chose is
+drawn as it is. The presets that wore the blue - `ButtonStyles::PrimaryStyle`
+and `SecondaryStyle`, `SegmentedControlStyle::Modern` and `Flat`,
+`BreadcrumbStyle::Pills`, `Arrow` and `Steps` - take the accent (and the
+text that reads on it) when they are built.
+
+```cpp
+Color wash = UltraCanvasTheme::Accented(Color(0, 120, 215, 40));   // the accent at alpha 40
+bool stock = UltraCanvasTheme::IsStockBlue(Colors::Selection);     // true
+```
+
+An application that wants the fixed blue whatever the desktop's accent -
+UltraFiler's path bar, whose colours are a setting - sets a colour of its
+own on the style after the preset.
 
 ## The policy
 

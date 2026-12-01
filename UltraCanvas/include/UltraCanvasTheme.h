@@ -23,6 +23,7 @@
 // roles, its fonts - from what UltraCanvasHostAppearance read; the
 // application's theme policy (ThemePolicy, UltraCanvasApplication) applies
 // it at start and on every host change.
+// Version: 1.7.0 - IsStockBlue / Accented: a style's stock blue read as the accent
 // Version: 1.6.0 - DeriveAccent: under a dark look accentSoft stands out from panel
 // Version: 1.5.0 - DeriveAccent: white text on any mid-tone accent, never black on Windows blue
 // Version: 1.4.0 - ForDarkLook: a colour chosen for the light look, its lightness turned over
@@ -159,6 +160,16 @@ public:
     // 4.5:1 on it; `focus` the accent unless it fails 3:1 on ground, then
     // lineStrong. Pure.
     static ThemeRoles DeriveAccent(ThemeRoles roles, const Color& accent, bool dark, double onAccentContrast = 4.5);
+    // The stock blue an element's style was given as its default before
+    // that colour came from the theme - Colors::Selection (0,120,215) and
+    // the 0,122,204 some diagrams chose - stands for the accent: Accented
+    // gives the accent of the theme in force with the colour's own alpha
+    // (a 40-alpha selection wash stays a wash), any other colour as it is.
+    // An element whose style is not built from the theme reads its accent
+    // colours through it when it draws, so they follow the desktop's accent
+    // while a colour the application chose stays.
+    static bool IsStockBlue(const Color& color);
+    static Color Accented(const Color& color);
     // WCAG 2 relative luminance and contrast ratio (1 to 21). Pure.
     static double Luminance(const Color& color);
     static double Contrast(const Color& a, const Color& b);

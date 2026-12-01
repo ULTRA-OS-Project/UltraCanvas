@@ -1,6 +1,7 @@
 // core/ClipboardHistory/UltraCanvasClipboardHistoryView.cpp
 // The list model and row painter for a clipboard history. See
 // include/UltraCanvasClipboardHistoryView.h.
+// Version: 1.6.0 - the compact row's selection bar in the theme's accent
 // Version: 1.5.0 - the age at the right end of the meta line; a text's lines, characters and size
 //                  gone from it; the selected (and previewed) row's actions left of a cover (SetCoveredFrom)
 // Version: 1.4.0 - the Link tile from the style; a dark theme's selected row in the soft accent with ink
@@ -689,7 +690,7 @@ void ClipboardHistoryRowDelegate::RenderItem(IRenderContext* ctx, const IListMod
     const bool selectedLight = option.isSelected && !style.compact;
     if (style.compact && option.isSelected) {
         // The keyboard's row: an accent bar on its left edge.
-        ctx->DrawFilledRectangle(Rect2Dd(rect.x + 2, rect.y + 8, 3, rect.height - 16), Colors::Selection, 0.0f,
+        ctx->DrawFilledRectangle(Rect2Dd(rect.x + 2, rect.y + 8, 3, rect.height - 16), UltraCanvasTheme::Current().roles.accent, 0.0f,
                                  Colors::Transparent, 1.5f);
     }
     const double t = style.thumbnailSize;

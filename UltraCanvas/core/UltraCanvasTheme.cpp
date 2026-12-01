@@ -1,4 +1,5 @@
 // core/UltraCanvasTheme.cpp
+// Version: 1.7.0 - IsStockBlue / Accented
 // Version: 1.6.0 - DeriveAccent: the dark accentSoft stands out from panel (1.4:1)
 // Version: 1.5.0 - DeriveAccent: white text on any mid-tone accent (never black on Windows blue)
 // Version: 1.4.0 - ForDarkLook
@@ -257,6 +258,16 @@ UltraCanvasTheme UltraCanvasTheme::FromHost(const HostAppearance& host) {
     if (host.accent) t.roles = DeriveAccent(t.roles, *host.accent, host.dark, host.highContrast ? 7.0 : 4.5);
     t.TakeHostFonts(host);
     return t;
+}
+
+bool UltraCanvasTheme::IsStockBlue(const Color& c) {
+    return (c.r == 0 && c.g == 120 && c.b == 215) || (c.r == 0 && c.g == 122 && c.b == 204);
+}
+
+Color UltraCanvasTheme::Accented(const Color& c) {
+    if (!IsStockBlue(c)) return c;
+    const Color& accent = Current().roles.accent;
+    return Color(accent.r, accent.g, accent.b, c.a);
 }
 
 const UltraCanvasTheme& UltraCanvasTheme::Current() { return CurrentStorage(); }

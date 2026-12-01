@@ -649,7 +649,7 @@ void ArtCreatorWindow::ApplyPaletteLayout() {
         flat.borderWidth = 0;
         flat.cornerRadius = 6.0f;
         flat.hoverColor = look.dark ? Color(255, 255, 255, 24) : Color(0, 0, 0, 18);
-        flat.pressedColor = look.dark ? Color(80, 150, 255, 70) : Color(0, 103, 192, 46);
+        flat.pressedColor = look.roles.accent.WithAlpha(look.dark ? 70 : 46);   // the accent, as a wash
         b->SetStyle(flat);
         b->SetUseIconAsMask(look.dark);
         if (look.dark) b->SetIconMaskColor(look.roles.ink);

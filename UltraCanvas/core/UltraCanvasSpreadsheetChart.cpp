@@ -5,6 +5,7 @@
 // drawn over the cells, selected, moved and resized with handles, deleted,
 // each change an undo step, and a properties dialog.
 //
+// Version: 1.2.0 - the stock selection blue drawn as the theme's accent
 // Version: 1.1.0 - every chart of the framework: the types by category (SpreadsheetChartTypes), the columns
 //                  each reads (a bubble's sizes, a Sankey diagram's targets, dates as categories), why a
 //                  selection does not fit a type, sample data; the grid inserts and changes a chart through
@@ -16,6 +17,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetSheet.h"
 #include "UltraCanvasRichDocumentChart.h"
@@ -1628,7 +1630,7 @@ void UltraCanvasSpreadsheet::RenderCharts(IRenderContext* ctx) {
     const int selected = GetSelectedChart();
     if (selected >= 0) {
         const Rect2Di box = ChartScreenRect(charts[static_cast<size_t>(selected)]);
-        ctx->SetStrokePaint(selectionBorderColor_);
+        ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
         ctx->SetStrokeWidth(1.5f);
         ctx->DrawRectangle(Rect2Dd(box.x, box.y, box.width, box.height));
         const double l = box.x, r = box.x + box.width, t = box.y, b = box.y + box.height;
@@ -1639,7 +1641,7 @@ void UltraCanvasSpreadsheet::RenderCharts(IRenderContext* ctx) {
             const Rect2Dd handle(p.x - kHandleSize / 2, p.y - kHandleSize / 2, kHandleSize, kHandleSize);
             ctx->SetFillPaint(Colors::White);
             ctx->FillRectangle(handle);
-            ctx->SetStrokePaint(selectionBorderColor_);
+            ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
             ctx->DrawRectangle(handle);
         }
     }

@@ -1,5 +1,6 @@
 // Plugins/Diagrams/UltraCanvasNodeDiagram.cpp
 // Interactive Node Diagram component implementation
+// Version: 2.6.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 2.5.0
 // Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
@@ -7,6 +8,7 @@
 // See header for full changelog (2.0.6 + 2.0.5 + 2.0.4 + 2.0.3 + 2.0.2 + 2.0.1 patches + 2.0.0 mayor).
 
 #include "Plugins/Diagrams/UltraCanvasNodeDiagram.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / ParseFloatClassic - dot-decimal, non-throwing
 #include <locale>
@@ -3767,7 +3769,7 @@ void UltraCanvasNodeDiagram::RenderNodeHandles(IRenderContext* ctx, const NodeDi
         Color hcolor = handle.color;
         bool isHovered = (hoveredHandleNodeId == node.id && hoveredHandleId == handle.id);
         if (isHovered) {
-            hcolor = handle.hoverColor;
+            hcolor = UltraCanvasTheme::Accented(handle.hoverColor);
         } else if (handle.currentConnections > 0) {
             hcolor = handle.connectedColor;
         }
@@ -3836,9 +3838,9 @@ void UltraCanvasNodeDiagram::RenderSelectionBox(IRenderContext* ctx) {
     double h = std::abs(selectionBoxEnd.y - selectionBoxStart.y);
     if (w < 1 || h < 1) return;
     
-    ctx->SetFillPaint(style.selectionBoxFill);
+    ctx->SetFillPaint(UltraCanvasTheme::Accented(style.selectionBoxFill));
     ctx->FillRectangle(Rect2Dd(x, y, w, h));
-    ctx->SetStrokePaint(style.selectionBoxStroke);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.selectionBoxStroke));
     ctx->SetStrokeWidth(1.0 / viewport.GetZoomLevel());
     ctx->DrawRectangle(Rect2Dd(x, y, w, h));
 }

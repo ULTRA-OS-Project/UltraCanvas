@@ -1,6 +1,7 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.32.0 - the folder path bar in UltraFiler's design: arrow segments, #0078D7 for the folder shown
 // Version: 1.31.0 - a PowerPoint 97-2003 deck (.ppt, .pps, .pot) is a presentation too
 // Version: 1.30.0 - a word-processing document (.odt, .docx, .doc) opens in the document view as its
 //                   pages: read by UCWordDocumentIO, laid out by UltraCanvasRichTextEdit as its print
@@ -1822,16 +1823,28 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     SetBackgroundColor(Color(24, 24, 28, 255));
     layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
-    // ----- FOLDER BREADCRUMB (top, Parallelogram style) -----
+    // ----- FOLDER BREADCRUMB (top, UltraFiler's path bar) -----
     // Built by BuildFolderBreadcrumb, the shared folder path mechanism (see
     // UpdateBreadcrumb): "Computer" + drive + one node per folder. Each segment
     // navigates to that folder; its dropdown lists the folders inside that
     // segment so the path can be extended one level. Long paths collapse their
     // middle segments into a "..." overflow menu, keeping the root and the last
     // two folders visible.
+    // The look is UltraFiler's path bar as it stands on a dark row - the
+    // viewer's chrome is dark in either theme: arrow segments, the folders on
+    // the way in the dark look's raised grey, the folder shown in #0078D7
+    // with white on it, and the bar's own colour as the seam between two.
     breadcrumb = std::make_shared<UltraCanvasBreadcrumb>("MV_Breadcrumb", 0, 0, 0, 30);
     {
-        BreadcrumbStyle bs = BreadcrumbStyle::Parallelogram();
+        const Color barColor(30, 30, 36, 255);
+        // the dark look's colours, the desktop's font
+        UltraCanvasTheme darkLook = UltraCanvasTheme::Current();
+        darkLook.dark = true;
+        darkLook.roles = UltraCanvasTheme::Dark().roles;
+        BreadcrumbStyle bs = BreadcrumbStyle::FromTheme(darkLook, BreadcrumbStyle::Arrow());
+        bs.currentItemBackgroundColor = Color(0, 120, 215, 255);   // #0078D7, UltraFiler's default
+        bs.currentItemTextColor = Colors::White;
+        bs.separatorColor = barColor;
         bs.overflowMode = BreadcrumbOverflowMode::Collapse;  // collapse middle into "..."
         bs.keepFirstItemOnCollapse = true;
         bs.minVisibleAfterCollapse = 2;
@@ -1841,7 +1854,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         bs.itemPaddingHorizontal = 9;
         bs.itemPaddingVertical = 3;
         bs.fontStyle.fontSize = 11.0f;
-        bs.backgroundColor = Color(30, 30, 36, 255);
+        bs.backgroundColor = barColor;
         breadcrumb->SetStyle(bs);
     }
     breadcrumb->layoutItem.SetFlexGrow(0).SetFlexShrink(0)

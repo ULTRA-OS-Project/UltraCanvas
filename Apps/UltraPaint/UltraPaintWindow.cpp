@@ -791,7 +791,7 @@ void UltraPaintWindow::BuildToolPalette() {
         flat.borderWidth = 0;
         flat.cornerRadius = 6.0f;
         flat.hoverColor = Color(0, 0, 0, 18);
-        flat.pressedColor = Color(0, 103, 192, 46);
+        flat.pressedColor = UltraCanvasTheme::Current().roles.accent.WithAlpha(46);   // the accent, as a wash
         b->SetStyle(flat);
         toolSlots.push_back(b);
     }

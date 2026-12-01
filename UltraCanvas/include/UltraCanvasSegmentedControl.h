@@ -1,5 +1,6 @@
 // include/UltraCanvasSegmentedControl.h
 // Segmented control component for mutually exclusive selection between options
+// Version: 1.8.0 - Modern / Flat: the theme's accent, not the fixed blue
 // Version: 1.7.0 - a one-character caption ("<", "+") is centred on its ink
 // Version: 1.6.0 - SegmentedControlStyle::FromTheme, ApplyTheme: the control follows the theme;
 //                  a SetStyle by hand stops the following
@@ -127,9 +128,10 @@ namespace UltraCanvas {
             style.normalColor = Color(255, 255, 255, 0);
             style.selectedColor = Color(255, 255, 255, 255);
             style.hoverColor = Color(255, 255, 255, 128);
-            style.borderColor = Color(0, 122, 255, 255);
-            style.normalTextColor = Color(0, 122, 255, 255);
-            style.selectedTextColor = Color(0, 122, 255, 255);
+            const Color accent = UltraCanvasTheme::Current().roles.accent;
+            style.borderColor = accent;
+            style.normalTextColor = accent;
+            style.selectedTextColor = accent;
             style.borderWidth = 1.0f;
             style.cornerRadius = 8.0f;
             return style;
@@ -138,8 +140,10 @@ namespace UltraCanvas {
         static SegmentedControlStyle Flat() {
             SegmentedControlStyle style;
             style.normalColor = Colors::Transparent;
-            style.selectedColor = Color(0, 120, 215, 255);
-            style.hoverColor = Color(0, 120, 215, 64);
+            const ThemeRoles& r = UltraCanvasTheme::Current().roles;
+            style.selectedColor = r.accent;
+            style.selectedTextColor = r.onAccent;
+            style.hoverColor = r.accent.WithAlpha(64);
             style.borderWidth = 0.0f;
             style.separatorWidth = 0.0f;
             style.segmentSpacing = 4;

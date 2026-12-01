@@ -1,5 +1,6 @@
 // Plugins/Diagrams/UltraCanvasFlowChart.cpp
 // Interactive Flow Chart diagram component implementation
+// Version: 2.4.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 2.3.0
 // Last Modified: 2026-07-30
 //
@@ -740,7 +741,7 @@ void UltraCanvasFlowChart::RenderNodes(IRenderContext* ctx) {
         ctx->PopState();
         
         if (node.isSelected) {
-            RenderSelectionHighlight(ctx, node, style.selectionColor, style.selectionWidth);
+            RenderSelectionHighlight(ctx, node, UltraCanvasTheme::Accented(style.selectionColor), style.selectionWidth);
         } else if (!hoveredNodeId.empty() && hoveredNodeId == node.id) {
             Color hoverColor(100, 180, 255, 150);
             RenderSelectionHighlight(ctx, node, hoverColor, 2.0f);
@@ -1049,7 +1050,7 @@ void UltraCanvasFlowChart::RenderConnection(IRenderContext* ctx, const FlowChart
     CardinalSide targetSide = GetCardinalSide(targetCenter, sourceCenter);
     
     Color lineColor = (conn.isSelected || IsNodeSelected(conn.sourceNodeId) || IsNodeSelected(conn.targetNodeId))
-                      ? style.selectionColor : conn.lineColor;
+                      ? UltraCanvasTheme::Accented(style.selectionColor) : conn.lineColor;
     
     ctx->SetStrokePaint(lineColor);
     ctx->SetStrokeWidth(conn.lineWidth);

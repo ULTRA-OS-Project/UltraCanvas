@@ -1,5 +1,6 @@
 // core/UltraCanvasBreadcrumb.cpp
 // Hierarchical breadcrumb navigation control implementation
+// Version: 1.9.0 - Pills / Arrow / Steps: the current item in the theme's accent, the text that reads on it
 // Version: 1.8.1 - the Computer node's name and tooltip go through Tr
 // Version: 1.8.0 - FolderBreadcrumbOptions::driveLabel names the drive node and the
 //                  entries of the Computer node's list
@@ -101,8 +102,8 @@ namespace UltraCanvas {
         s.itemBackgroundColor = Color(235, 240, 245, 255);
         s.itemHoverBackgroundColor = Color(215, 230, 250, 255);
         s.itemPressedBackgroundColor = Color(190, 215, 245, 255);
-        s.currentItemBackgroundColor = Color(0, 120, 215, 255);
-        s.currentItemTextColor = Colors::White;
+        s.currentItemBackgroundColor = UltraCanvasTheme::Current().roles.accent;
+        s.currentItemTextColor = UltraCanvasTheme::Current().roles.onAccent;
         s.itemCornerRadius = 12;
         s.itemPaddingHorizontal = 10;
         s.itemPaddingVertical = 4;
@@ -136,8 +137,8 @@ namespace UltraCanvas {
         s.itemBackgroundColor = Color(228, 230, 233, 255);
         s.itemHoverBackgroundColor = Color(210, 224, 245, 255);
         s.itemPressedBackgroundColor = Color(190, 212, 240, 255);
-        s.currentItemBackgroundColor = Color(0, 120, 215, 255);
-        s.currentItemTextColor = Colors::White;
+        s.currentItemBackgroundColor = UltraCanvasTheme::Current().roles.accent;
+        s.currentItemTextColor = UltraCanvasTheme::Current().roles.onAccent;
         s.itemTextColor = Color(60, 60, 60, 255);
         s.currentItemBold = false;
         s.currentItemClickable = true;
@@ -183,9 +184,9 @@ namespace UltraCanvas {
         s.itemBackgroundColor = Color(60, 63, 68, 255);
         s.itemHoverBackgroundColor = Color(80, 84, 90, 255);
         s.itemPressedBackgroundColor = Color(50, 53, 58, 255);
-        s.currentItemBackgroundColor = Color(40, 110, 235, 255);
+        s.currentItemBackgroundColor = UltraCanvasTheme::Current().roles.accent;
         s.itemTextColor = Color(210, 212, 216, 255);
-        s.currentItemTextColor = Colors::White;
+        s.currentItemTextColor = UltraCanvasTheme::Current().roles.onAccent;
         // The default hover/press label colours are dark blue — meant for a
         // pale strip, invisible on this dark one.
         s.itemHoverTextColor = Colors::White;

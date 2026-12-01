@@ -277,7 +277,7 @@ void UltraAILocalModelsPage::BuildProgressRow(UltraCanvasContainer& body) {
     progressBar_->SetValue(0.0);
     progressBar_->SetTitle("");
     progressBar_->SetUnit("");
-    progressBar_->SetGaugeColor(Color(37, 99, 235, 255));
+    progressBar_->SetGaugeColor(UltraCanvasTheme::Current().roles.accent);
     progressBar_->size.width  = CSSLayout::Dimension::Px(140);
     progressBar_->size.height = CSSLayout::Dimension::Px(8);
     progressBar_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
