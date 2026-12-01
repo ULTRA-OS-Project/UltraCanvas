@@ -14,6 +14,9 @@
   app opens the microphone or a camera (the audio and video backends do when
   asked to record). An application that shows other text gives its own
   Info.plist.
+  UIApplicationSupportsIndirectInputEvents makes an iPad's trackpad or mouse
+  press as touches of its own kind, which the backend turns into mouse events
+  with their buttons, rather than as fingers.
 -->
 <plist version="1.0">
 <dict>
@@ -48,6 +51,8 @@
         <key>UIApplicationSupportsMultipleScenes</key>
         <false/>
     </dict>
+    <key>UIApplicationSupportsIndirectInputEvents</key>
+    <true/>
     <key>UIRequiresFullScreen</key>
     <true/>
     <key>UIStatusBarHidden</key>

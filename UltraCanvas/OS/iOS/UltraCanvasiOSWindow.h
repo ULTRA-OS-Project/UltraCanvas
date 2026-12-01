@@ -5,6 +5,7 @@
 // ApplicationServices, which iOS lacks
 // (Docs/UltraCanvas/iOSPortInvestigation.md 3.3). The window always covers
 // the whole view; desktop window-management calls are accepted no-ops.
+// Version: 1.2.0 - SetiOSPointerCursor
 // Version: 1.1.0 - SetiOSKeyboardWanted
 // Version: 1.0.0
 // Last Modified: 2026-11-24
@@ -33,6 +34,9 @@ namespace UltraCanvas {
     // Raise (true) or lower (false) the software keyboard: the root view
     // becomes or stops being the first responder (OS/iOS/UltraCanvasiOSMain.mm).
     void SetiOSKeyboardWanted(bool wanted);
+    // The pointer's shape over the view, an UCMouseCursor (iPad with a
+    // trackpad or mouse: UIPointerInteraction, OS/iOS/UltraCanvasiOSMain.mm).
+    void SetiOSPointerCursor(int cursor);
 
     // ===== iOS WINDOW CLASS =====
     class UltraCanvasiOSWindow : public UltraCanvasWindowBase {

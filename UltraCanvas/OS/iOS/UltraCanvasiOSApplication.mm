@@ -1,9 +1,10 @@
 // OS/iOS/UltraCanvasiOSApplication.mm
 // iOS platform implementation for UltraCanvas Framework.
+// Version: 1.3.0 - an iPad's trackpad or mouse: buttons, hover, scrolling, the pointer's shape
 // Version: 1.2.0 - composition: marked text as TextComposition, the caret rect for the IME
 // Version: 1.1.0 - the software and hardware keyboards, host appearance
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -164,12 +165,15 @@ namespace UltraCanvas {
     void UltraCanvasiOSApplication::CaptureMouseNative() {}
     void UltraCanvasiOSApplication::ReleaseMouseNative() {}
 
-    bool UltraCanvasiOSApplication::SelectMouseCursorNative(UltraCanvasWindowBase*, UCMouseCursor) {
+    bool UltraCanvasiOSApplication::SelectMouseCursorNative(UltraCanvasWindowBase*, UCMouseCursor cur) {
+        SetiOSPointerCursor(static_cast<int>(cur));
         return true;
     }
 
     bool UltraCanvasiOSApplication::SelectMouseCursorNative(UltraCanvasWindowBase*, UCMouseCursor,
                                                             const char*, int, int) {
+        // An image cursor iPadOS cannot show: the system pointer.
+        SetiOSPointerCursor(static_cast<int>(UCMouseCursor::Default));
         return true;
     }
 
@@ -286,6 +290,119 @@ namespace UltraCanvas {
                 PushPointerEvent(win, UCEventType::MouseUp, px, py, pressure, fingerId, fingersDown);
                 break;
         }
+    }
+
+    // ===== A POINTER: AN iPAD'S TRACKPAD OR MOUSE =====
+
+    void UltraCanvasiOSApplication::PushMouseEvent(UltraCanvasiOSWindow* win, UCEventType type,
+                                                   int x, int y, UCMouseButton button,
+                                                   int wheelDelta, bool shift, bool ctrl,
+                                                   bool alt, bool meta) {
+        UCEvent event;
+        event.type = type;
+        event.targetWindow = win->GetWindowWeakPtr();
+        event.nativeWindowHandle = win->GetNativeHandle();
+        event.pointerWindow = Point2Di{x, y};
+        event.pointer = event.pointerWindow;
+        event.pointerGlobal = event.pointerWindow;
+        event.button = button;
+        event.wheelDelta = wheelDelta;
+        event.shift = shift;
+        event.ctrl = ctrl;
+        event.alt = alt;
+        event.meta = meta;
+        PushEvent(event);
+    }
+
+    void UltraCanvasiOSApplication::HandlePointerButton(int phase, float x, float y, int buttons,
+                                                        int clicks, bool shift, bool ctrl,
+                                                        bool alt, bool meta) {
+        auto* win = GetPrimaryWindow();
+        if (!win) return;
+        pointerX = static_cast<int>(std::lround(x));
+        pointerY = static_cast<int>(std::lround(y));
+        switch (phase) {
+            case 0: {
+                pointerButton = (buttons & 2) ? UCMouseButton::Right
+                              : (buttons & 4) ? UCMouseButton::Middle
+                                              : UCMouseButton::Left;
+                // iPadOS counts the clicks itself (tapCount): the second
+                // press of a double click is the double click, as the touch
+                // path and the desktop backends deliver it.
+                const UCEventType type = (clicks == 2 && pointerButton == UCMouseButton::Left)
+                                       ? UCEventType::MouseDoubleClick : UCEventType::MouseDown;
+                PushMouseEvent(win, type, pointerX, pointerY, pointerButton, 0, shift, ctrl, alt, meta);
+                break;
+            }
+            case 1:
+                PushMouseEvent(win, UCEventType::MouseMove, pointerX, pointerY, pointerButton, 0,
+                               shift, ctrl, alt, meta);
+                break;
+            default:
+                PushMouseEvent(win, UCEventType::MouseUp, pointerX, pointerY, pointerButton, 0,
+                               shift, ctrl, alt, meta);
+                pointerButton = UCMouseButton::NoneButton;
+                break;
+        }
+    }
+
+    void UltraCanvasiOSApplication::HandlePointerHover(float x, float y, bool inside) {
+        auto* win = GetPrimaryWindow();
+        // A press in progress moves through HandlePointerButton.
+        if (!win || pointerButton != UCMouseButton::NoneButton) return;
+        if (!inside) {
+            PushMouseEvent(win, UCEventType::MouseLeave, pointerX, pointerY,
+                           UCMouseButton::NoneButton, 0, false, false, false, false);
+            return;
+        }
+        pointerX = static_cast<int>(std::lround(x));
+        pointerY = static_cast<int>(std::lround(y));
+        PushMouseEvent(win, UCEventType::MouseMove, pointerX, pointerY,
+                       UCMouseButton::NoneButton, 0, false, false, false, false);
+    }
+
+    void UltraCanvasiOSApplication::HandlePointerScroll(float x, float y, float dx, float dy,
+                                                        bool ended) {
+        auto* win = GetPrimaryWindow();
+        if (!win) return;
+        pointerX = static_cast<int>(std::lround(x));
+        pointerY = static_cast<int>(std::lround(y));
+        // The core's sense (the desktop backends'): a notch away from the
+        // user is +1 on the wheel, a tilt to the right +1 sideways. Content
+        // that moved down (dy > 0) reveals what is above: away from the
+        // user. Content that moved left reveals what is to the right.
+        // A notch is so many points of travel; what is left over waits for
+        // the next call.
+        constexpr float kPointsPerNotch = 10.0f;
+        scrollRestY += dy;
+        scrollRestX -= dx;
+        auto deliver = [&](float& rest, UCEventType type) {
+            const int notches = static_cast<int>(rest / kPointsPerNotch);
+            if (notches == 0) return;
+            rest -= static_cast<float>(notches) * kPointsPerNotch;
+            scrollNotched = true;
+            PushMouseEvent(win, type, pointerX, pointerY, UCMouseButton::NoneButton, notches,
+                           false, false, false, false);
+        };
+        deliver(scrollRestY, UCEventType::MouseWheel);
+        deliver(scrollRestX, UCEventType::MouseWheelHorizontal);
+        if (!ended) return;
+        // A gesture too small for a whole notch - one slow tick of a wheel -
+        // still scrolls once, in its direction (the macOS backend's rule).
+        if (!scrollNotched) {
+            if (scrollRestY != 0.0f) {
+                PushMouseEvent(win, UCEventType::MouseWheel, pointerX, pointerY,
+                               UCMouseButton::NoneButton, scrollRestY > 0 ? 1 : -1,
+                               false, false, false, false);
+            } else if (scrollRestX != 0.0f) {
+                PushMouseEvent(win, UCEventType::MouseWheelHorizontal, pointerX, pointerY,
+                               UCMouseButton::NoneButton, scrollRestX > 0 ? 1 : -1,
+                               false, false, false, false);
+            }
+        }
+        scrollRestX = 0.0f;
+        scrollRestY = 0.0f;
+        scrollNotched = false;
     }
 
     // ===== KEYBOARD =====

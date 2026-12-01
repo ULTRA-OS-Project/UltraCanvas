@@ -18,11 +18,12 @@
 // resources are the bundle's share/ (core/UltraCanvasConfig.cpp's
 // exeDir + "/share/"), so path-based resource, settings and font code works
 // unchanged. See Docs/UltraCanvas/iOSPortInvestigation.md 3.2 (option A).
+// Version: 1.4.0 - an iPad's trackpad or mouse (indirect-pointer touches, hover, scrolling) and the pointer's shape
 // Version: 1.3.0 - UITextInput: composition (marked text) and the hardware keyboard through the text system while editing
 // Version: 1.2.0 - the UIScene lifecycle: a scene delegate owns the window and the foreground events
 // Version: 1.1.0 - the view takes the software keyboard (UIKeyInput) and hardware keys
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -166,8 +167,11 @@ namespace {
 // (CJK input methods, the hardware keyboard's dead keys). Autocorrection
 // stays off: it rewrites text already typed, and that text is the widget's,
 // not the view's (iOSPortInvestigation.md 3.1).
-@interface UltraCanvasiOSView : UIView <UITextInput>
+@interface UltraCanvasiOSView : UIView <UITextInput, UIPointerInteractionDelegate>
 @property (nonatomic) BOOL wantsKeyboard;
+// The pointer's shape over the view, an UCMouseCursor (SetiOSPointerCursor).
+@property (nonatomic) int pointerCursor;
+@property (nonatomic, strong) UIPointerInteraction* pointerInteraction;
 @property (nonatomic) UITextAutocorrectionType autocorrectionType;
 @property (nonatomic) UITextAutocapitalizationType autocapitalizationType;
 @property (nonatomic) UITextSpellCheckingType spellCheckingType;
@@ -187,6 +191,8 @@ namespace {
     NSString* _marked;
     NSRange _selected;
     UITextInputStringTokenizer* _tokenizer;
+    // The scroll gesture's translation at its last report.
+    CGPoint _lastScroll;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -205,8 +211,79 @@ namespace {
         self.smartQuotesType = UITextSmartQuotesTypeNo;
         self.smartDashesType = UITextSmartDashesTypeNo;
         self.keyboardType = UIKeyboardTypeDefault;
+
+        // An iPad's trackpad or mouse. Its presses come as touches of
+        // their own kind (Info.plist: UIApplicationSupportsIndirectInputEvents);
+        // these three give what has no touch: moving with nothing pressed
+        // (a Pencil above the screen too), scrolling - from the trackpad's
+        // two fingers or a wheel only, so fingers on the screen stay
+        // touches - and the pointer's shape.
+        UIHoverGestureRecognizer* hover =
+                [[UIHoverGestureRecognizer alloc] initWithTarget:self action:@selector(pointerHovered:)];
+        hover.cancelsTouchesInView = NO;
+        [self addGestureRecognizer:hover];
+        UIPanGestureRecognizer* scroll =
+                [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(pointerScrolled:)];
+        scroll.allowedScrollTypesMask = UIScrollTypeMaskAll;
+        scroll.allowedTouchTypes = @[];
+        scroll.cancelsTouchesInView = NO;
+        [self addGestureRecognizer:scroll];
+        _lastScroll = CGPointZero;
+        self.pointerCursor = static_cast<int>(UltraCanvas::UCMouseCursor::Default);
+        self.pointerInteraction = [[UIPointerInteraction alloc] initWithDelegate:self];
+        [self addInteraction:self.pointerInteraction];
     }
     return self;
+}
+
+// ===== An iPad's trackpad or mouse =====
+
+- (void)pointerHovered:(UIHoverGestureRecognizer*)recognizer {
+    auto* app = App();
+    if (!app) return;
+    const CGPoint p = [recognizer locationInView:self];
+    const UIGestureRecognizerState state = recognizer.state;
+    const bool inside = state == UIGestureRecognizerStateBegan || state == UIGestureRecognizerStateChanged;
+    app->HandlePointerHover(static_cast<float>(p.x), static_cast<float>(p.y), inside);
+    app->WakeUpEventLoopFromView();
+}
+
+- (void)pointerScrolled:(UIPanGestureRecognizer*)recognizer {
+    auto* app = App();
+    if (!app) return;
+    const UIGestureRecognizerState state = recognizer.state;
+    if (state == UIGestureRecognizerStateBegan) _lastScroll = CGPointZero;
+    const CGPoint moved = [recognizer translationInView:self];
+    const CGPoint p = [recognizer locationInView:self];
+    const bool ended = state == UIGestureRecognizerStateEnded ||
+                       state == UIGestureRecognizerStateCancelled ||
+                       state == UIGestureRecognizerStateFailed;
+    app->HandlePointerScroll(static_cast<float>(p.x), static_cast<float>(p.y),
+                             static_cast<float>(moved.x - _lastScroll.x),
+                             static_cast<float>(moved.y - _lastScroll.y), ended);
+    _lastScroll = ended ? CGPointZero : moved;
+    app->WakeUpEventLoopFromView();
+}
+
+- (UIPointerRegion*)pointerInteraction:(UIPointerInteraction*)interaction
+                      regionForRequest:(UIPointerRegionRequest*)request
+                         defaultRegion:(UIPointerRegion*)defaultRegion {
+    return defaultRegion;   // one region, the whole view; its style follows the cursor
+}
+
+- (UIPointerStyle*)pointerInteraction:(UIPointerInteraction*)interaction
+                       styleForRegion:(UIPointerRegion*)region {
+    using UltraCanvas::UCMouseCursor;
+    switch (static_cast<UCMouseCursor>(self.pointerCursor)) {
+        case UCMouseCursor::NoCursor:
+            return [UIPointerStyle hiddenPointerStyle];
+        case UCMouseCursor::Text:
+            return [UIPointerStyle styleWithShape:[UIPointerShape beamWithPreferredLength:20
+                                                                                     axis:UIAxisVertical]
+                                  constrainedAxes:UIAxisNone];
+        default:
+            return nil;   // the system's round pointer
+    }
 }
 
 // ===== The keyboard: committing and deleting =====
@@ -478,9 +555,24 @@ namespace {
     return candidate;
 }
 
-- (void)deliver:(NSSet<UITouch*>*)touches phase:(int)phase {
+- (void)deliver:(NSSet<UITouch*>*)touches event:(UIEvent*)event phase:(int)phase {
     auto* app = App();
     for (UITouch* touch in touches) {
+        if (touch.type == UITouchTypeIndirectPointer) {
+            // A trackpad's or mouse's press: mouse events, no finger.
+            if (app) {
+                const CGPoint p = [touch locationInView:self];
+                const UIKeyModifierFlags flags = event.modifierFlags;
+                app->HandlePointerButton(phase, static_cast<float>(p.x), static_cast<float>(p.y),
+                                         static_cast<int>(event.buttonMask),
+                                         static_cast<int>(touch.tapCount),
+                                         (flags & UIKeyModifierShift) != 0,
+                                         (flags & UIKeyModifierControl) != 0,
+                                         (flags & UIKeyModifierAlternate) != 0,
+                                         (flags & UIKeyModifierCommand) != 0);
+            }
+            continue;
+        }
         const int fingerId = [self idForTouch:touch create:(phase == 0)];
         if (fingerId < 0) continue;
         if (phase >= 2) _fingerIds.erase((__bridge void*)touch);
@@ -498,19 +590,19 @@ namespace {
 }
 
 - (void)touchesBegan:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
-    [self deliver:touches phase:0];
+    [self deliver:touches event:event phase:0];
 }
 
 - (void)touchesMoved:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
-    [self deliver:touches phase:1];
+    [self deliver:touches event:event phase:1];
 }
 
 - (void)touchesEnded:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
-    [self deliver:touches phase:2];
+    [self deliver:touches event:event phase:2];
 }
 
 - (void)touchesCancelled:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
-    [self deliver:touches phase:3];
+    [self deliver:touches event:event phase:3];
 }
 
 - (void)layoutSubviews {
@@ -645,6 +737,13 @@ namespace {
 @end
 
 namespace UltraCanvas {
+
+    void SetiOSPointerCursor(int cursor) {
+        UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
+        if (!view || view.pointerCursor == cursor) return;
+        view.pointerCursor = cursor;
+        [view.pointerInteraction invalidate];   // asks styleForRegion: again
+    }
 
     void SetiOSKeyboardWanted(bool wanted) {
         UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
