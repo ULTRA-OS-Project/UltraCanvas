@@ -1,3 +1,26 @@
+#### 2026-12-01 *0.9.625*
+- **The colour picker's slider design has a transparency bar.**
+  `UltraCanvasColorPicker` with `ColorPickerWheelStyle::HueLightnessSliders`
+  shows a third bar under the colour and intensity bars while the alpha
+  channel is shown (`SetShowAlpha`, on by default): the current colour from
+  fully transparent (left) to opaque (right) over a checkerboard, its handle
+  the colour as it is. A drag on it sets the alpha (with the right button, the
+  background colour's, as the other bars do); `SetShowAlpha(false)` removes it
+  and `PreferredHeightForWidth` counts it. `ColorPickerDesignSelectorTest`
+  checks both ends and the height; `ColorPickerAutoHeightTest` follows the
+  taller bar block.
+- **The file dialog: Home and Computer buttons, the home folder first, and a
+  window that resizes and maximizes.** The toolbar starts with a **Home**
+  button (the user's home folder) and a **Computer** button (a drop-down of
+  every drive and mounted volume) before **Up**. A dialog given no folder and
+  with none remembered opens in the home folder, no longer in the working
+  directory (the install folder of a program started from a shortcut). On
+  Windows a `WindowType::Dialog` window now honours `resizable`,
+  `maximizable` and `minimizable` (it had a fixed frame whatever its config
+  said): the file dialog has a sizing frame and a maximize box, and never
+  gets smaller than 520 × 380. A maximized dialog does not leave its
+  screen-filling size behind for the next one.
+
 #### 2026-12-01 *0.9.624*
 - **PDF import builds against MuPDF 1.28** (`UltraCanvasPDFVectorImport.cpp`): the blend-mode mask MuPDF named `FZ_BLEND_MODEMASK` left its headers with 1.28, which the Windows runner now installs; the value is spelled out, and the import of blend modes is unchanged.
 
