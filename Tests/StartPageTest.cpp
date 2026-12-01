@@ -283,9 +283,9 @@ int main() {
               "the second button on the action's row, at its right; the two fill the column");
         if (more && more->onClick) more->onClick();
         Check(clicked == 1, "and it runs its action");
-        auto small = std::make_shared<UltraCanvasStartPage>("short", 620);
-        small->SetRecentTiles("Recent", {"/a.odt", "/b.odt"}, nullptr, 6, 6, nullptr, 2.5f);
-        Check(!small->FindChildById("short.recent-scroll"), "rows that fit need no box");
+        auto narrowPage = std::make_shared<UltraCanvasStartPage>("short", 620);
+        narrowPage->SetRecentTiles("Recent", {"/a.odt", "/b.odt"}, nullptr, 6, 6, nullptr, 2.5f);
+        Check(!narrowPage->FindChildById("short.recent-scroll"), "rows that fit need no box");
     }
 
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
