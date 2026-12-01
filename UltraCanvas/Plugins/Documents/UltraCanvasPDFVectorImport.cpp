@@ -115,8 +115,13 @@ VectorTextStyle FontStyleOf(fz_context* ctx, fz_font* font) {
     return style;
 }
 
+// The low four bits of a MuPDF blend mode name the mode; the bits above are
+// the isolated and knockout flags. MuPDF's own name for the mask,
+// FZ_BLEND_MODEMASK, left its device.h with 1.28, so the value is spelled out.
+constexpr int kBlendModeMask = 15;
+
 VectorStorage::BlendMode BlendOf(int blendmode) {
-    switch (blendmode & FZ_BLEND_MODEMASK) {
+    switch (blendmode & kBlendModeMask) {
         case FZ_BLEND_MULTIPLY: return VectorStorage::BlendMode::Multiply;
         case FZ_BLEND_SCREEN: return VectorStorage::BlendMode::Screen;
         case FZ_BLEND_OVERLAY: return VectorStorage::BlendMode::Overlay;
