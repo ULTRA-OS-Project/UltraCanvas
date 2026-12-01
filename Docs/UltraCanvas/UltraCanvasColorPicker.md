@@ -53,8 +53,12 @@ natively with the framework's `IRenderContext` primitives.
   single click or drag picks colour and intensity together.
 - ✅ **Colour + intensity sliders** — `HueLightnessSliders` wheel style: a
   colour (hue) bar and an intensity bar running from white through the pure
-  colour to black. Compact: the bars take only their own height, so size the
-  widget with `PreferredHeightForWidth`.
+  colour to black, and - while the alpha channel is shown (`SetShowAlpha`,
+  on by default) - a third, **transparency** bar running from fully
+  transparent (left) to the opaque colour (right) over a checkerboard.
+  `SetShowAlpha(false)` removes it with the alpha channel row. Compact: the
+  bars take only their own height, so size the widget with
+  `PreferredHeightForWidth`.
   Both hue × lightness styles pick at **full saturation** (HSL S = 1); the
   hue is kept at black and white so the markers stay on the chosen colour,
   and the channel sliders below still edit any colour.
@@ -286,8 +290,9 @@ picker->SetElementSize(UltraCanvas::Size2Df(290, picker->PreferredHeightForWidth
 // Hue x lightness field (hue top -> bottom, black -> colour -> white):
 picker->SetWheelStyle(UltraCanvas::ColorPickerWheelStyle::HueLightnessField);
 
-// Colour slider + intensity slider (white -> colour -> black); the bars are
-// short, so size the widget to fit what is left:
+// Colour slider + intensity slider (white -> colour -> black), and a
+// transparency slider under them while the alpha channel is shown; the bars
+// are short, so size the widget to fit what is left:
 picker->SetWheelStyle(UltraCanvas::ColorPickerWheelStyle::HueLightnessSliders);
 picker->SetElementSize(UltraCanvas::Size2Df(290, picker->PreferredHeightForWidth(290)));
 
@@ -407,6 +412,7 @@ picker->ClearSurfacePreview();                        // the pointer left it
 | Press the SV marker and drag | Moves the marker from where it was grabbed, without first jumping |
 | Drag inside the hue × lightness field | Sets hue (vertical) and lightness (horizontal) at full saturation |
 | Drag the intensity bar | Sets lightness: white (left) → pure colour → black (right) |
+| Drag the transparency bar (slider design, alpha shown) | Sets alpha: transparent (left) → opaque (right) |
 | Click the design selector (top right, when shown) | Lists colour circle / colour slider + square / colour rectangle; picking one switches the design |
 | Drag on a rectangular design's colour area or bar | Hides the design selector until the button is released |
 | Hover a swatch | Floods the whole widget surface with that colour for a big-area preview |

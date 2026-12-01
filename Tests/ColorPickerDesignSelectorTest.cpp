@@ -228,6 +228,33 @@ int main() {
     Send(app, window, UCEventType::MouseUp, barEndX, barY);
     TEST("and does not open it", !selector->IsDropdownOpen());
 
+    // ----- The transparency bar, third under the colour and intensity bars -----
+    // It is as long as the colour bar; its handle travels between the round
+    // ends, so a press half a bar height in from either end is at 0 / 255.
+    const float barH = picker->GetStyle().hueBarHeight;
+    const float alphaY = pad + 2 * (barH + picker->GetStyle().rowGap) + barH * 0.5f;
+    const float alphaLeft = pad + barH * 0.5f;
+    const float alphaRight = barEndX + 8.0f - picker->GetStyle().rowGap - barH * 0.5f;
+    const Color rgbBefore = picker->GetColor();
+    Send(app, window, UCEventType::MouseDown, alphaLeft, alphaY);
+    TEST("a press at the transparency bar's left end makes the colour transparent",
+         app.GetCapturedElement() == picker.get() && picker->GetAlpha() == 0);
+    Send(app, window, UCEventType::MouseMove, alphaRight, alphaY);
+    TEST("a drag to its right end makes it opaque", picker->GetAlpha() == 255);
+    Send(app, window, UCEventType::MouseUp, alphaRight, alphaY);
+    TEST("the transparency bar leaves the colour itself alone",
+         picker->GetColor().r == rgbBefore.r && picker->GetColor().g == rgbBefore.g &&
+         picker->GetColor().b == rgbBefore.b);
+    TEST("a drag on it leaves the selector shown", Visible(selector));
+    // Without the alpha channel the bar goes, with the alpha row below.
+    const float withAlphaH = picker->PreferredHeightForWidth(PickerW);
+    picker->SetShowAlpha(false);
+    TEST("without the alpha channel the transparency bar goes",
+         withAlphaH - picker->PreferredHeightForWidth(PickerW) >=
+         barH + picker->GetStyle().rowGap - 0.5f);
+    picker->SetShowAlpha(true);
+    picker->SetAlpha(255, false);
+
     // ----- Hidden with the wheel, and when switched off -----
     picker->SetShowColorWheel(false);
     TEST("the compact (no wheel) picker hides it", !Visible(selector));

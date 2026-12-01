@@ -10,6 +10,8 @@
 // background (right/Adjust mouse) colour — the button used on the icon selects
 // the target swatch, which live-previews the pixel under the pointer as the
 // mouse moves.
+// Version: 1.12.0 - HueLightnessSliders: a third, transparency bar under the colour and
+//                  intensity bars while the alpha channel is shown (SetShowAlpha)
 // Version: 1.11.0 - ColorPickerStyle::FromTheme, ApplyTheme: the picker follows the theme; a SetStyle by hand
 //                   stops the following
 // Version: 1.10.0 - SetSurfacePreview / ClearSurfacePreview: a colour hovered
@@ -319,7 +321,10 @@ namespace UltraCanvas {
         // maximised SV rectangle with the full hue range as a bar underneath,
         // a hue x lightness field, or a hue slider plus an intensity
         // (white -> colour -> black) slider. The last two pick at full
-        // saturation; the channel sliders below still edit any colour.
+        // saturation; the channel sliders below still edit any colour. With
+        // the alpha channel shown (SetShowAlpha), the slider design has a
+        // third bar under those two: transparency, from fully transparent
+        // (left) to the opaque colour (right), over a checkerboard.
         ColorPickerWheelStyle GetWheelStyle() const { return wheelStyle; }
         void SetWheelStyle(ColorPickerWheelStyle s);
 
@@ -499,7 +504,7 @@ namespace UltraCanvas {
         // No TextDrag member: selecting text by dragging is the editor
         // child's own gesture, not one the picker tracks.
         enum class DragTarget { NoneTarget, HueRing, HueBar, SVSquare,
-                                HLField, LightnessBar,
+                                HLField, LightnessBar, AlphaBar,
                                 Channel0, Channel1, Channel2, Alpha };
         DragTarget dragTarget = DragTarget::NoneTarget;
         // A press on the marker of the SV area or the hue x lightness field
@@ -585,6 +590,7 @@ namespace UltraCanvas {
         Rect2Df hueBarRect;         // hue bar (Bar / HueLightnessSliders)
         Rect2Df hlFieldRect;        // hue x lightness field (HueLightnessField)
         Rect2Df lightBarRect;       // intensity bar (HueLightnessSliders)
+        Rect2Df alphaBarRect;       // transparency bar (HueLightnessSliders + alpha)
         Rect2Df currentSwatchRect;
         Rect2Df previousSwatchRect;
         Rect2Df swapArrowRect;
@@ -627,11 +633,17 @@ namespace UltraCanvas {
         void RenderSVSquare(IRenderContext* ctx);
         void RenderHueLightnessField(IRenderContext* ctx);
         void RenderLightnessBar(IRenderContext* ctx);
+        void RenderAlphaBar(IRenderContext* ctx);
+        // The slider design shows the transparency bar with the alpha channel.
+        bool HasAlphaBar() const {
+            return wheelStyle == ColorPickerWheelStyle::HueLightnessSliders && showAlpha;
+        }
         // Thick rounded bar filled with `stops`, with a round handle of
         // `handleColor` at position t (0..1) travelling inside it.
         void RenderGradientBar(IRenderContext* ctx, const Rect2Df& rect,
                                const std::vector<GradientStop>& stops,
-                               float t, const Color& handleColor);
+                               float t, const Color& handleColor,
+                               bool checkerUnder = false);
         float GradientBarPosition(const Rect2Df& rect, const Point2Df& p) const;
         void RenderSwatches(IRenderContext* ctx);
         void RenderScreenPickButton(IRenderContext* ctx);
@@ -687,6 +699,7 @@ namespace UltraCanvas {
         void UpdateSVFromPoint(const Point2Df& p);
         void UpdateHLFromPoint(const Point2Df& p);
         void UpdateLightnessFromBar(const Point2Df& p);
+        void UpdateAlphaFromBar(const Point2Df& p);
         // HSL lightness of the working colour, and setting hue + lightness at
         // full HSL saturation (the two hue x lightness styles pick this way).
         float CurrentLightness() const { return val * (1.0f - sat * 0.5f); }
