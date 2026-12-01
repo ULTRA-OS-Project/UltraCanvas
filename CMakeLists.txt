@@ -434,6 +434,24 @@ if(IOS)
                 "$<TARGET_BUNDLE_DIR:${target}>/PrivacyInfo.xcprivacy"
             VERBATIM)
     endfunction()
+    # The home screen icon, from a picture of any size: an asset catalog
+    # compiled into the bundle by actool after each link, as Xcode would
+    # (scripts/ios-app-icon.sh).
+    function(ultracanvas_ios_app_icon target icon)
+        if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
+            set(_platform iphonesimulator)
+        else()
+            set(_platform iphoneos)
+        endif()
+        set(_minimum "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+        if(NOT _minimum)
+            set(_minimum 16.0)
+        endif()
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND bash "${CMAKE_SOURCE_DIR}/scripts/ios-app-icon.sh" "${icon}"
+                "$<TARGET_BUNDLE_DIR:${target}>" "${_platform}" "${_minimum}"
+            VERBATIM)
+    endfunction()
     set(BUILD_CHATCUBE OFF CACHE BOOL "Build the ChatCube messenger")
     set(BUILD_ULTRAPRESS OFF CACHE BOOL "Build the UltraPress engine and command line")
     set(BUILD_ULTRASITE OFF CACHE BOOL "Build the UltraSite module")
@@ -1663,6 +1681,7 @@ if(BUILD_DEMO_APP)
             media/fonts media/icons media/appicon media/images media/vector
             media/flags media/textsamples media/diagrams media/docs media/locale)
         ultracanvas_ios_privacy_manifest(UltraCanvasDemo)
+        ultracanvas_ios_app_icon(UltraCanvasDemo "${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/Demo.png")
         foreach(_uc_dir IN LISTS _uc_ios_demo_resources)
             if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_uc_dir}")
                 add_custom_command(TARGET UltraCanvasDemo POST_BUILD
@@ -1942,6 +1961,7 @@ if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
             "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios/sample.mp3"
         VERBATIM)
     ultracanvas_ios_privacy_manifest(UltraCanvasIosCheck)
+    ultracanvas_ios_app_icon(UltraCanvasIosCheck "${CMAKE_SOURCE_DIR}/media/appicon/Demo.png")
     message(STATUS "  [✓] UltraCanvasIosCheck - the simulator's audio, video and GL check")
 endif()
 

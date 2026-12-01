@@ -119,6 +119,19 @@ scripts/ios-sign-app.sh build-ios-device/UltraCanvasDemo.app "Apple Development:
 xcrun devicectl device install app --device <device> build-ios-device/UltraCanvasDemo.app
 ```
 
+For Apple Configurator, an MDM or TestFlight's Transporter, pack the signed
+app as an `.ipa`.
+
+```bash
+scripts/ios-package-ipa.sh build-ios-device/UltraCanvasDemo.app UltraCanvasDemo.ipa
+```
+
+Every app gets its home screen icon after each link (`scripts/ios-app-icon.sh`):
+its `media/appicon` picture, fitted into a 1024-point square, compiled by
+`actool` into the bundle's `Assets.car` as Xcode would, with the icon keys
+merged into `Info.plist`. The App Store wants that picture opaque; an app that
+ships there gives its own.
+
 Every app bundle carries `packaging/PrivacyInfo.xcprivacy`, the privacy
 manifest App Store Connect asks for. It explains the "required reason" APIs
 in the binary: file timestamps and the boot-time clock miniaudio's timer
@@ -137,5 +150,6 @@ its own.
   offered. AVFoundation could decode AAC instead.
 - **A run on a device:** CI builds for devices but cannot sign or run that
   build; nothing has been seen on an iPhone or iPad yet.
-- **Store packaging:** an `.ipa`, the app icon set (`AppIcon`, an asset
-  catalogue Ninja does not compile) and export compliance.
+- **The App Store:** an upload (Transporter or `altool`) and the export
+  compliance answer (`ITSAppUsesNonExemptEncryption`), which are the app
+  owner's: what an app encrypts, and with what, is theirs to declare.

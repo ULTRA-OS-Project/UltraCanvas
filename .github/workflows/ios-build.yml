@@ -55,6 +55,8 @@ on:
       - 'scripts/ios-check-sysroot.sh'
       - 'scripts/ios-check-screenshot.py'
       - 'scripts/ios-sign-app.sh'
+      - 'scripts/ios-app-icon.sh'
+      - 'scripts/ios-package-ipa.sh'
       - 'UltraCanvas/OS/iOS/**'
       - 'UltraCanvas/core/UltraNet/**'
       - 'UltraCanvas/OS/Linux/UltraNetTlsImpl.cpp'
@@ -255,6 +257,10 @@ jobs:
             exit 1
           fi
           plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
+          # The home screen icon (scripts/ios-app-icon.sh): the compiled
+          # asset catalog, and the keys that name it.
+          test -f "$app/Assets.car" || { echo "::error::no Assets.car (app icon) in $app"; exit 1; }
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$app/Info.plist"
 
       # ===== Phase 2: the core and DemoApp, on the simulator =====
       # pkg-config sees the sysroot only (PKG_CONFIG_LIBDIR, not _PATH), so
