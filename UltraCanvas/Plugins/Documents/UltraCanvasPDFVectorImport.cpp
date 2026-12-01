@@ -116,7 +116,12 @@ VectorTextStyle FontStyleOf(fz_context* ctx, fz_font* font) {
 }
 
 VectorStorage::BlendMode BlendOf(int blendmode) {
-    switch (blendmode & FZ_BLEND_MODEMASK) {
+    // The mode is in the low 4 bits (FZ_BLEND_NORMAL .. FZ_BLEND_LUMINOSITY,
+    // 0 - 15); above them older MuPDF packs its isolated / knockout flags.
+    // Masked with the number, not FZ_BLEND_MODEMASK: MuPDF 1.28 dropped that
+    // enumerator (MSYS2's mupdf 1.28.7 failed the Windows build on it).
+    constexpr int kBlendModeMask = 15;
+    switch (blendmode & kBlendModeMask) {
         case FZ_BLEND_MULTIPLY: return VectorStorage::BlendMode::Multiply;
         case FZ_BLEND_SCREEN: return VectorStorage::BlendMode::Screen;
         case FZ_BLEND_OVERLAY: return VectorStorage::BlendMode::Overlay;
