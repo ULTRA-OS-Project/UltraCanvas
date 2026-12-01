@@ -52,7 +52,7 @@ int main() {
               "no author name: the login name signs");
         Check(s.GetLanguage() == "system", "the language every application shares");
         Check(s.GetTheme() == ThemeChoice::System, "the desktop's look");
-        Check(s.GetRecentCount() == 8 && s.GetRecentFiles().empty(), "eight recent files, none yet");
+        Check(s.GetRecentCount() == 50 && s.GetRecentFiles().empty(), "fifty recent files kept, none yet");
         Check(!s.GetReopenFiles() && s.GetOpenFiles().empty(), "nothing reopened");
         Check(s.GetSaveFormat() == SaveFormat::OfficeOpenXml, "new files as Office Open XML");
         Check(!s.GetAutosave() && s.GetRecoveryCopies() && s.GetAutosaveMinutes() == 1,
@@ -98,9 +98,9 @@ int main() {
         s.SetPanelState(OfficeKind::Document, "order=font,clipboard;open=font;rail=0");
         s.SetPanelState(OfficeKind::Presentation, "order=slide;open=;rail=0");
         s.SetPanelWidth(OfficeKind::Spreadsheet, 330);
-        for (int i = 0; i < 12; ++i) s.RememberRecentFile("/tmp/file" + std::to_string(i) + ".odt");
-        Check(s.GetRecentFiles().size() == 8 && s.GetRecentFiles().front() == "/tmp/file11.odt",
-              "eight recent files kept, the last opened first");
+        for (int i = 0; i < 60; ++i) s.RememberRecentFile("/tmp/file" + std::to_string(i) + ".odt");
+        Check(s.GetRecentFiles().size() == 50 && s.GetRecentFiles().front() == "/tmp/file59.odt",
+              "fifty recent files kept, the last opened first");
         s.SetRecentCount(4);
         Check(s.GetRecentFiles().size() == 4, "a smaller count cuts the list");
         Check(s.Save(), "saved");
@@ -158,7 +158,7 @@ int main() {
         s.SetDocumentFontSize(400.0f);
         Check(Near(s.GetDocumentFontSize(), 96.0f), "a font size of at most 96 points");
         s.SetRecentCount(99);
-        Check(s.GetRecentCount() == OfficeSettings::kMaxRecentFiles, "at most 30 recent files");
+        Check(s.GetRecentCount() == OfficeSettings::kMaxRecentFiles && OfficeSettings::kMaxRecentFiles == 50, "at most 50 recent files");
         s.SetRecentCount(0);
         s.RememberRecentFile("/tmp/kept.odt");
         Check(s.GetRecentFiles().empty(), "none kept when the count is none");

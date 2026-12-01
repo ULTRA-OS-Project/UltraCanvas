@@ -3,6 +3,7 @@
 // the framework's UltraCanvasSettingsPageKit; the controls are the
 // framework's elements (a text field, lists, checkboxes, buttons).
 //
+// Version: 0.3.2 - recent files kept: 50 offered, and the default General restores
 // Version: 0.3.1 - a font size with the language's decimal separator
 // Version: 0.3.0 - General: the tools (panels at the left, the default, or the toolbar at the top) and the icon rail
 // Version: 0.2.0 - a new document's font from every installed font (UltraCanvasFontPicker), the
@@ -46,7 +47,7 @@ constexpr int kControlWidth = 260;
 constexpr int kCaptionWidth = 170;
 constexpr int kWideControlWidth = 320;   // the format list: "Office Open XML (.docx, .xlsx, .pptx)"
 
-const std::vector<int> kRecentCounts = {0, 4, 8, 12, 20, 30};
+const std::vector<int> kRecentCounts = {0, 4, 8, 12, 20, 30, 50};
 const std::vector<int> kMinutes = {1, 2, 5, 10, 15, 30, 60};
 
 // "10.5", whatever the locale, as the toolbar's size list writes it.
@@ -277,7 +278,7 @@ std::shared_ptr<UltraCanvasContainer> BuildGeneral(DialogState* d) {
         s.SetAuthorName("");
         s.SetLanguage("system");
         s.SetTheme(ThemeChoice::System);
-        s.SetRecentCount(8);
+        s.SetRecentCount(OfficeSettings::kMaxRecentFiles);   // the default: 50
         s.SetReopenFiles(false);
         s.SetToolLayout(ToolLayout::Panels);
         s.SetToolRail(false);

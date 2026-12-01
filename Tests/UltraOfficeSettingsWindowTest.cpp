@@ -9,7 +9,10 @@
 //   - the Settings window opens on each of its pages; a value changed there
 //     is saved, applies to the open document at once (the author name, the
 //     zoom, the gridlines), reads back when the window is opened again, and a
-//     new tab starts with it.
+//     new tab starts with it;
+//   - the Start tab: its title in a column at the left of a wide window, the
+//     three new kinds as tiles in one row, and no "+" while Start is alone;
+//     "Show more recent files" shows them all in a scrolled box, and fewer again.
 //
 // Opens a window: skips without a display, fails instead when
 // ULTRACANVAS_TEST_DISPLAY_REQUIRED is set (build.yml's framework window
@@ -39,6 +42,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <string>
@@ -181,10 +185,74 @@ int main() {
     const TimerId tick = app.StartTimer(40, true, [](TimerId) {});
     PumpUntil(app, *window, [] { return false; }, 300);
 
+    std::printf("=== The Start tab ===\n");
+    if (auto* strip = Find<UltraCanvasTabbedContainer>(window.get(), "office-tabs"))
+        Check(!strip->GetShowNewTabButton(), "Start alone: no + (it would only open Start again)");
+    {
+        // The three new kinds as tiles beside each other, each with its sign.
+        int tiles = 0;
+        float firstY = -1.0f;
+        bool oneRow = true;
+        for (int i = 0; i < 3; ++i) {
+            // The tiles' group number counts the page's parts before them.
+            UltraCanvasContainer* tile = nullptr;
+            for (int group = 0; group < 40 && !tile; ++group)
+                tile = Find<UltraCanvasContainer>(window.get(), "office-start.tile" + std::to_string(group) + "-" + std::to_string(i));
+            if (!tile) continue;
+            ++tiles;
+            const float y = tile->GetPositionInWindow().y;
+            if (firstY < 0) firstY = y;
+            else if (std::abs(y - firstY) > 1.0f) oneRow = false;
+        }
+        Check(tiles == 3 && oneRow, "the three new kinds are tiles in one row");
+        // A wide window: the title at the left of the choices.
+        auto* title = Find<UltraCanvasLabel>(window.get(), "office-start.title");
+        Check(title && window->GetWidth() >= 900 && title->GetPositionInWindow().y < 120.0f,
+              "the title is at the top of its own column");
+    }
+
+    std::printf("=== Show more recent files ===\n");
+    {
+        // Twenty files opened before: one row of six, and the button beside
+        // Open a file that shows them all in a box with a scrollbar.
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / "uo-start-recent";
+        std::filesystem::create_directories(folder);
+        for (int i = 19; i >= 0; --i) {
+            const std::filesystem::path file = folder / ("Recent " + std::to_string(i) + ".csv");
+            std::ofstream(file) << "a,b\n1,2\n";
+            window->Settings().RememberRecentFile(PathToUtf8(file));
+        }
+        window->RebuildStartPageLater();
+        PumpUntil(app, *window, [] { return false; }, 200);
+        auto countTiles = [&window]() {
+            int n = 0;
+            for (int i = 0; i < 60; ++i) if (Find<UltraCanvasContainer>(window.get(), "office-start.recent" + std::to_string(i))) ++n;
+            return n;
+        };
+        Check(countTiles() == 6, "one row of six recent files");
+        auto* more = Find<UltraCanvasButton>(window.get(), "office-start-recent-more");
+        Check(more && more->GetText() == "Show more recent files", "the button to show more is beside Open a file");
+        if (more && more->onClick) more->onClick();
+        PumpUntil(app, *window, [] { return false; }, 200);
+        auto* box = Find<UltraCanvasContainer>(window.get(), "office-start.recent-scroll");
+        Check(countTiles() == 20 && box && box->GetHeight() < 3 * 260.0f, "all twenty, in a box shorter than their rows");
+        more = Find<UltraCanvasButton>(window.get(), "office-start-recent-more");
+        Check(more && more->GetText() == "Show fewer recent files", "and the button shows fewer again");
+        if (more && more->onClick) more->onClick();
+        PumpUntil(app, *window, [] { return false; }, 200);
+        Check(countTiles() == 6 && !Find<UltraCanvasContainer>(window.get(), "office-start.recent-scroll"), "back to one row");
+        window->Settings().ClearRecentFiles();
+        std::error_code ec;
+        std::filesystem::remove_all(folder, ec);
+        window->RebuildStartPageLater();
+        PumpUntil(app, *window, [] { return false; }, 100);
+    }
+
     std::printf("=== The view group of each kind ===\n");
     window->NewDocument(OfficeKind::Document);
     PumpUntil(app, *window, [] { return false; }, 300);
     if (auto* strip = Find<UltraCanvasTabbedContainer>(window.get(), "office-tabs")) {
+        Check(strip->GetShowNewTabButton(), "a document beside Start: + is there");
         Check(strip->GetActiveTab() != 0, "a new document's tab is the active one");
         if (strip->onNewTabRequest) strip->onNewTabRequest();
         PumpUntil(app, *window, [] { return false; }, 100);
