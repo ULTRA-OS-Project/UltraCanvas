@@ -4,6 +4,12 @@ boosts and the operator's review, block, ban and payouts
 
 Every page here is a 404 while ULTRASTORE_PORTAL_AFFILIATES is not 1.
 
+Version: 0.13.0 - the affiliate's numbers for a period, by week, by campaign
+                  and by product; the statement as CSV and the payout's
+                  document; a QR code's colour and caption; the Skrill
+                  address; the publisher's report of an affiliate; the
+                  operator's reports, a ban's settlement, paying through
+                  Skrill, the risk score
 Version: 0.12.0 - the holdback in the statistics; the payouts, made for a
                   day and marked paid, and an affiliate's statement; a
                   link's QR code as a picture, and the page that makes a
@@ -35,8 +41,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from .. import qr
-from ..affiliates import services, texts
-from ..affiliates.models import AffiliatePayout, AffiliateProfile, Binding, Boost, Click, Commission, Sanction
+from ..affiliates import documents, services, stats, texts
+from ..affiliates.models import RISK_FLAG, AffiliatePayout, AffiliateProfile, AffiliateReport, Binding, Boost, Click, Commission, Sanction
 from ..billing import tax
 from ..store import constants
 from ..store.models import App, PublisherMember
@@ -125,7 +131,7 @@ class ApplyForm(forms.ModelForm):
 
     class Meta:
         model = AffiliateProfile
-        fields = ["handle", "phone", "website", "channels", "legal_name", "vat_id", "payout_details"]
+        fields = ["handle", "phone", "website", "channels", "legal_name", "vat_id", "payout_details", "skrill_email"]
         widgets = {"channels": forms.Textarea(attrs={"rows": 3}), "payout_details": forms.Textarea(attrs={"rows": 3})}
 
     def clean_handle(self):
@@ -145,7 +151,7 @@ class ApplyForm(forms.ModelForm):
 class ProfileEditForm(forms.ModelForm):
     class Meta:
         model = AffiliateProfile
-        fields = ["website", "channels", "legal_name", "vat_id", "payout_details"]
+        fields = ["website", "channels", "legal_name", "vat_id", "payout_details", "skrill_email"]
         widgets = {"channels": forms.Textarea(attrs={"rows": 3}), "payout_details": forms.Textarea(attrs={"rows": 3})}
 
 
@@ -172,6 +178,15 @@ def _join_link(profile: AffiliateProfile) -> str:
 # picture is not following the link: nothing is counted.
 
 QR_SIZES = (120, 2000)   # a PNG's width in pixels, about: a module is a whole number of pixels, two at least
+QR_COLOURS = {"#000000": "Black", "#0f172a": "Ink", "#1d4ed8": "Blue", "#0f766e": "Teal", "#7c3aed": "Violet", "#b91c1c": "Red", "#b45309": "Amber", "#166534": "Green"}
+
+
+def qr_colour(value: str) -> str:
+    """A colour for the code: one of the dark ones offered, else black. A
+    light colour would not scan, so nothing else is taken."""
+    value = (value or "").strip().lower()
+    value = "#" + value if value and not value.startswith("#") else value
+    return value if value in QR_COLOURS else "#000000"
 
 
 def _qr_response(request, link: str, name: str, kind: str):
@@ -182,15 +197,19 @@ def _qr_response(request, link: str, name: str, kind: str):
         modules = qr.encode(link, level if level in qr.LEVELS else "Q")
     except qr.TooLong as error:   # a link is far too short for this
         raise Http404 from error
+    # The colour of the code (`color`, #rrggbb, dark enough to scan) and a
+    # caption under it (`caption`): the design's link maker has both.
+    dark = qr_colour(request.GET.get("color", ""))
+    caption = " ".join(request.GET.get("caption", "").split())[:qr.CAPTION_MOST]
     if kind == "svg":
-        body, content_type = qr.svg(modules, title=link).encode("utf-8"), "image/svg+xml"
+        body, content_type = qr.svg(modules, title=link, dark=dark, caption=caption).encode("utf-8"), "image/svg+xml"
     else:
         try:
             wanted = int(request.GET.get("size", "600"))
         except ValueError:
             wanted = 600
         side = len(modules) + qr.QUIET_ZONE * 2
-        body, content_type = qr.png(modules, scale=max(2, round(min(max(wanted, QR_SIZES[0]), QR_SIZES[1]) / side))), "image/png"
+        body, content_type = qr.png(modules, scale=max(2, round(min(max(wanted, QR_SIZES[0]), QR_SIZES[1]) / side)), dark=dark, caption=caption), "image/png"
     response = HttpResponse(body, content_type=content_type)
     response["Cache-Control"] = "public, max-age=86400"
     response["X-Content-Type-Options"] = "nosniff"
@@ -263,8 +282,12 @@ def home(request):
         earned = Commission.objects.filter(affiliate=profile, basis=Commission.SUPER, share_of__affiliate=recruit).values("currency").annotate(sum=Sum("amount"))
         recruits.append({"handle": recruit.handle, "state": recruit.get_state_display(), "earned": _cents(earned, "sum")})
     since = timezone.now() - dt.timedelta(days=settings.AFFILIATE_LINK_DAYS)
+    try:
+        days = int(request.GET.get("days", "30"))
+    except ValueError:
+        days = 30
     return render(request, "affiliate/home.html", {
-        "profile": profile, "sums": services.sums(profile),
+        "profile": profile, "sums": services.sums(profile), "numbers": stats.dashboard(profile, days),
         "lines": profile.commissions.select_related("order__app", "share_of__affiliate", "holdback", "payout")[:100],
         "payouts": profile.payouts.all()[:30], "minimum": settings.AFFILIATE_PAYOUT_MINIMUM, "leaving": services.leaving(profile),
         "holdback_percent": format(settings.AFFILIATE_HOLDBACK_PERCENT.normalize(), "f"), "holdback_months": settings.AFFILIATE_HOLDBACK_MONTHS,
@@ -361,6 +384,31 @@ def payout(request, pk: int):
     return render(request, "affiliate/payout.html", {"payout": subject, **services.statement(subject)})
 
 
+def _csv_response(subject: AffiliatePayout) -> HttpResponse:
+    body = documents.statement_csv(subject, services.statement(subject))
+    response = HttpResponse(body, content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="affiliate-payout-{subject.pk}.csv"'
+    return response
+
+
+@login_required
+@affiliates_on
+def payout_csv(request, pk: int):
+    """The statement as a file a spreadsheet opens."""
+    return _csv_response(get_object_or_404(AffiliatePayout, pk=pk, affiliate=_own_profile(request)))
+
+
+@login_required
+@affiliates_on
+def payout_document(request, pk: int):
+    """The self-billed credit note of a payout, a page to print or save as
+    PDF; a 404 while the payout has none."""
+    subject = get_object_or_404(AffiliatePayout, pk=pk, affiliate=_own_profile(request))
+    if not subject.document_no:
+        raise Http404
+    return render(request, "affiliate/document.html", {"payout": subject, **documents.document(subject), **services.statement(subject)})
+
+
 @login_required
 @affiliates_on
 def links(request):
@@ -382,11 +430,20 @@ def links(request):
             base, boost = services.percent_for(app)
             earns = {"total": format((base + boost).normalize(), "f"), "base": format(base.normalize(), "f"),
                      "boost": format(boost.normalize(), "f") if boost else ""}
-    query = urlencode({"s": label}) if label and target != "join" else ""
+    colour, caption = qr_colour(request.GET.get("color", "")), " ".join(request.GET.get("caption", "").split())[:qr.CAPTION_MOST]
+    wanted = {}
+    if label and target != "join":
+        wanted["s"] = label
+    if colour != "#000000":
+        wanted["color"] = colour[1:]
+    if caption:
+        wanted["caption"] = caption
+    query = urlencode(wanted)
     return render(request, "affiliate/links.html", {
         "profile": profile, "apps": apps[:500], "app": app, "target": "join" if target == "join" else (app.app_id if app else ""), "label": label,
         "link": link, "earns": earns, "qr_svg": f"{qr_path}.svg" + (f"?{query}" if query else ""),
         "qr_png": f"{qr_path}.png?" + (f"{query}&" if query else ""), "link_days": settings.AFFILIATE_LINK_DAYS,
+        "colour": colour, "colours": QR_COLOURS.items(), "caption": caption,
         "base_percent": format(settings.AFFILIATE_BASE_PERCENT.normalize(), "f"),
         "super_percent": format(settings.AFFILIATE_SUPER_PERCENT.normalize(), "f")})
 
@@ -417,15 +474,40 @@ class BoostForm(forms.Form):
         self.fields["app"].queryset = App.objects.filter(publisher=publisher).exclude(pricing_model="free").order_by("name")
 
 
+class ReportForm(forms.Form):
+    handle = forms.CharField(max_length=32, label="The affiliate", help_text="The name their links carry.")
+    what = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), label="What they did", max_length=4000,
+                           help_text="Where, when, and with which of your products. The operator reads it; the affiliate is told what is on the record.")
+    evidence = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}), required=False, max_length=4000, label="Evidence",
+                               help_text="Addresses, dates, what a screenshot shows.")
+
+    def clean_handle(self):
+        profile = AffiliateProfile.objects.filter(handle__iexact=self.cleaned_data["handle"].strip()).first()
+        if profile is None:
+            raise ValidationError("No affiliate of that name.")
+        return profile
+
+
 @publisher_required(roles=None)
 @affiliates_on
 def console_affiliates(request):
     """The publisher's side: nothing to switch on - every paid app is in
-    the programme - and the boosts its owner may add."""
+    the programme - the boosts its owner may add, and a report of an
+    affiliate to the operator."""
     publisher = request.publisher
     owner = request.publisher_role == PublisherMember.OWNER
-    form = BoostForm(request.POST or None, publisher=publisher)
-    if request.method == "POST":
+    form = BoostForm(request.POST if request.method == "POST" and "report" not in request.POST else None, publisher=publisher)
+    report_form = ReportForm(request.POST if request.method == "POST" and "report" in request.POST else None, prefix="report")
+    if request.method == "POST" and "report" in request.POST:
+        if report_form.is_valid():
+            data = report_form.cleaned_data
+            try:
+                services.report(publisher, request.user, data["handle"], what=data["what"], evidence=data["evidence"])
+                messages.success(request, "The report is with the operator, who answers here and by mail.")
+                return redirect("console:affiliates")
+            except services.AffiliateError as refused:
+                report_form.add_error(None, str(refused))
+    elif request.method == "POST":
         if "delete" in request.POST:
             if owner:
                 row = get_object_or_404(Boost, pk=request.POST["delete"], publisher=publisher)
@@ -452,7 +534,8 @@ def console_affiliates(request):
             .order_by("affiliate__handle", "currency"))
     return render(request, "console/affiliates.html", {
         "form": form, "owner": owner, "boosts": Boost.objects.filter(publisher=publisher).select_related("app"), "apps": apps,
-        "sold": _cents(sold, "boost"), "base_percent": format(settings.AFFILIATE_BASE_PERCENT.normalize(), "f"), "today": today})
+        "sold": _cents(sold, "boost"), "base_percent": format(settings.AFFILIATE_BASE_PERCENT.normalize(), "f"), "today": today,
+        "report_form": report_form, "reports": AffiliateReport.objects.filter(publisher=publisher).select_related("affiliate")[:50]})
 
 
 # ------------------------------------------------------------ the operator's
@@ -488,11 +571,23 @@ def operator_affiliates(request):
     found = AffiliateProfile.objects.select_related("user", "superaffiliate")
     if state in dict(AffiliateProfile.STATES):
         found = found.filter(state=state)
+    if state == "flagged":
+        found = AffiliateProfile.objects.select_related("user", "superaffiliate").filter(risk_score__gte=RISK_FLAG).order_by("-risk_score")
     owed = services.owed()
     rows = [{"profile": profile, "owed": owed.get(profile.pk, [])} for profile in found[:300]]
+    if request.method == "POST" and request.POST.get("action") == "close_report":
+        row = get_object_or_404(AffiliateReport, pk=request.POST.get("report", ""))
+        try:
+            services.close_report(row, request.user, request.POST.get("outcome", ""))
+            messages.success(request, "The report is closed; the merchant sees the outcome.")
+        except services.AffiliateError as refused:
+            messages.error(request, str(refused))
+        return redirect("operator:affiliates")
     return render(request, "operator/affiliates.html", {
         "rows": rows, "state": state, "states": AffiliateProfile.STATES, "cost": services.cost(),
-        "open_payouts": AffiliatePayout.objects.filter(state=AffiliatePayout.OPEN).count(), "can_text": texts.can_send()})
+        "open_payouts": AffiliatePayout.objects.filter(state=AffiliatePayout.OPEN).count(), "can_text": texts.can_send(),
+        "reports": AffiliateReport.objects.filter(state=AffiliateReport.OPEN).select_related("publisher", "affiliate", "reported_by"),
+        "flagged": AffiliateProfile.objects.filter(risk_score__gte=RISK_FLAG).count(), "risk_flag": RISK_FLAG})
 
 
 @operator_required
@@ -524,14 +619,22 @@ def operator_payouts(request):
 def operator_payout(request, pk: int):
     """One payout: what it holds, where it goes, and marking it paid."""
     subject = get_object_or_404(AffiliatePayout.objects.select_related("affiliate__user", "created_by", "paid_by"), pk=pk)
+    if request.GET.get("format") == "csv":
+        return _csv_response(subject)
     if request.method == "POST":
         try:
-            services.mark_paid(subject, request.user, request.POST.get("reference", ""), request.POST.get("note", ""))
-            messages.success(request, "The payout is marked paid.")
+            if request.POST.get("action") == "skrill":
+                services.pay_through_skrill(subject, request.user)
+                messages.success(request, f"Skrill paid {subject.gross} {subject.currency} to {subject.skrill_email}; the payout is marked paid.")
+            else:
+                services.mark_paid(subject, request.user, request.POST.get("reference", ""), request.POST.get("note", ""))
+                messages.success(request, "The payout is marked paid.")
             return redirect("operator:affiliate_payout", pk)
         except services.AffiliateError as refused:
             messages.error(request, str(refused))
-    return render(request, "operator/affiliate_payout.html", {"payout": subject, **services.statement(subject)})
+    return render(request, "operator/affiliate_payout.html", {
+        "payout": subject, "skrill": services.can_pay_through_skrill(subject),
+        "document": documents.document(subject) if subject.document_no else None, **services.statement(subject)})
 
 
 @operator_required
@@ -572,6 +675,10 @@ def operator_affiliate(request, pk: int):
                 messages.success(request, f"{len(made)} payout(s) made: pay each and mark it paid." if made
                                  else f"Nothing to pay: a balance under {settings.AFFILIATE_PAYOUT_MINIMUM} is carried.")
                 return redirect("operator:affiliate", pk)
+            elif action == "settle":
+                done = services.settle_ban(profile, request.user, keep_approved=request.POST.get("approved", "pay") == "pay")
+                messages.success(request, "Settled, and on the record: " + done["text"])
+                return redirect("operator:affiliate", pk)
         except (services.AffiliateError, ValidationError) as refused:
             messages.error(request, refused.messages[0] if isinstance(refused, ValidationError) else str(refused))
         profile.refresh_from_db()
@@ -581,4 +688,7 @@ def operator_affiliate(request, pk: int):
         "payouts": profile.payouts.all()[:30], "minimum": settings.AFFILIATE_PAYOUT_MINIMUM, "leaving": services.leaving(profile),
         "sanctions": profile.sanctions.select_related("decided_by"), "recruits": profile.recruits.order_by("handle"),
         "default_super": format(settings.AFFILIATE_SUPER_PERCENT.normalize(), "f"), "can_text": texts.can_send(),
-        "customers": Binding.objects.filter(affiliate=profile, state=Binding.ACTIVE).count()})
+        "customers": Binding.objects.filter(affiliate=profile, state=Binding.ACTIVE).count(),
+        "ban": profile.sanctions.filter(kind=Sanction.BAN).first() if profile.state == AffiliateProfile.BANNED else None,
+        "reports": profile.reports.select_related("publisher", "reported_by"), "risk_flag": RISK_FLAG,
+        "risk_notes": [line for line in profile.risk_notes.split("\n") if line]})

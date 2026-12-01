@@ -57,9 +57,19 @@ so it works for a buyer who is signed in:
   balance under it is carried, and paid whatever it is when the account is
   being left.
 
-Not built: self-billed credit notes; paying through the provider's
-interface; fixed boosts for hardware; codes; the native store's links.
+- **A ban is settled** (0.13.0): what was pending is forfeited, and what
+  was approved and owed is paid out or forfeited as the operator decides,
+  on the record.
+- **The self-billed credit note** (documents.py) is issued with the payout;
+  **Skrill pays it** where the affiliate gave a Skrill address.
+- **A merchant reports an affiliate** to the operator; the daily
+  maintenance **scores the risk** of each affiliate (stats.py).
 
+Not built: fixed boosts for hardware; codes; sales made outside the portal.
+
+Version: 0.13.0 - the rest of phase 3: settle_ban, the document with the
+                  payout, pay_through_skrill, reports, the risk score in
+                  maintain, a click recorded for the native store
 Version: 0.12.0 - phase 3, the money: the holdback and its release, payouts
                   made for a day and marked paid, the statement
 Version: 0.11.0 - phase 2: the binding, the win-back, the bound customer's base
@@ -79,13 +89,13 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from ..billing import split
+from ..billing import skrill, split
 from ..billing.models import Payment
 from ..store.models import App, PublisherMember
 from ..store.services import audit
-from . import texts
-from .models import (AffiliatePayout, AffiliateProfile, Attribution, Binding, Boost, Click, ClickDay, Commission, Holdback, OrderVisit,
-                     Sanction)
+from . import documents, stats, texts
+from .models import (AffiliatePayout, AffiliateProfile, AffiliateReport, Attribution, Binding, Boost, Click, ClickDay, Commission, Holdback,
+                     OrderVisit, Sanction)
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -116,7 +126,7 @@ def profile_of(user) -> AffiliateProfile | None:
 
 @transaction.atomic
 def apply(user, *, handle: str, phone: str, website: str = "", channels: str = "", legal_name: str = "", vat_id: str = "",
-          payout_details: str = "", recruiter: str = "") -> AffiliateProfile:
+          payout_details: str = "", skrill_email: str = "", recruiter: str = "") -> AffiliateProfile:
     """A person asks to be an affiliate. Whoever's recruiting link brought
     them is their superaffiliate, for good."""
     if profile_of(user) is not None:
@@ -131,7 +141,7 @@ def apply(user, *, handle: str, phone: str, website: str = "", channels: str = "
                           if recruiter else None)
     profile = AffiliateProfile.objects.create(
         user=user, handle=handle, phone=phone, website=website, channels=channels, legal_name=legal_name, vat_id=vat_id,
-        payout_details=payout_details, terms_accepted_at=timezone.now(), superaffiliate=superaffiliate)
+        payout_details=payout_details, skrill_email=(skrill_email or "").strip(), terms_accepted_at=timezone.now(), superaffiliate=superaffiliate)
     audit(user, "affiliate.apply", "affiliate", profile.handle, recruited_by=superaffiliate.handle if superaffiliate else "")
     return profile
 
@@ -229,6 +239,68 @@ def sanction(profile: AffiliateProfile, operator, kind: str, *, rule: str, facts
     profile.save()
     audit(operator, f"affiliate.{kind}", "affiliate", profile.handle, rule=row.rule, until=until.isoformat() if until else "")
     return row
+
+
+@transaction.atomic
+def settle_ban(profile: AffiliateProfile, operator, *, keep_approved: bool = True) -> dict:
+    """What a ban does to the money, on the record (the design's §5.16):
+    every pending commission is **forfeited** - it never earned its
+    approval - and so is what is still held back; what was approved and
+    owed is **paid out** in a last payout whatever the minimum, or
+    forfeited too when the operator says so (keep_approved=False). A payout
+    made before the ban and not yet paid stays as it is: the operator pays
+    it or not, and the record says which. Done once per ban."""
+    if profile.state != AffiliateProfile.BANNED:
+        raise AffiliateError("Only a ban is settled; a block holds the money until it is lifted")
+    row = profile.sanctions.filter(kind=Sanction.BAN).first()
+    if row is None:
+        raise AffiliateError("There is no ban on the record")
+    if row.settled_at:
+        raise AffiliateError("This ban is settled already")
+    today = timezone.localdate()
+    forfeited: dict[str, Decimal] = {}
+    pending = list(Commission.objects.filter(affiliate=profile, state=Commission.PENDING))
+    for line in pending:
+        left = line.amount + sum((r.amount for r in line.reversals.all()), ZERO)
+        forfeited[line.currency] = forfeited.get(line.currency, ZERO) + max(left, ZERO)
+    Commission.objects.filter(pk__in=[l.pk for l in pending]).update(state=Commission.FORFEITED)
+    held = list(Holdback.objects.filter(affiliate=profile, released_on__isnull=True))
+    for row_held in held:
+        if row_held.left > 0:
+            forfeited[row_held.currency] = forfeited.get(row_held.currency, ZERO) + row_held.left
+            Holdback.objects.filter(pk=row_held.pk).update(taken=row_held.amount, released_on=today)
+    paid: list[AffiliatePayout] = []
+    if keep_approved:
+        for (_, currency), due in sorted(_due(today, profile).items()):
+            if due["amount"] <= 0:
+                continue
+            payout = AffiliatePayout.objects.create(affiliate=profile, currency=currency, until=today, amount=due["amount"], regardless=True,
+                                                    details=profile.payout_details, skrill_email=profile.skrill_email,
+                                                    created_by=operator if getattr(operator, "pk", None) else None)
+            Commission.objects.filter(pk__in=[line.pk for line in due["lines"]]).update(payout=payout)
+            Holdback.objects.filter(pk__in=[h.pk for h in due["releases"]]).update(payout=payout)
+            documents.issue(payout)
+            paid.append(payout)
+    else:
+        approved = list(Commission.objects.filter(affiliate=profile, state=Commission.APPROVED, payout__isnull=True))
+        for line in approved:
+            forfeited[line.currency] = forfeited.get(line.currency, ZERO) + max(line.payable, ZERO)
+        Commission.objects.filter(pk__in=[l.pk for l in approved]).update(state=Commission.FORFEITED)
+    words = [f"Forfeited: {len(pending)} pending commission(s)" + (" and what was held back" if held else "") +
+             (" - " + ", ".join(f"{forfeited[c]} {c}" for c in sorted(forfeited)) if forfeited else " - nothing") + "."]
+    if keep_approved:
+        words.append("Paid out: " + (", ".join(f"{p.amount} {p.currency} (payout {p.pk})" for p in paid) if paid else "nothing was owed") + ".")
+    else:
+        words.append("What was approved and owed is forfeited as well.")
+    open_before = AffiliatePayout.objects.filter(affiliate=profile, state=AffiliatePayout.OPEN).exclude(pk__in=[p.pk for p in paid])
+    if open_before.exists():
+        words.append("Payout(s) made before the ban and not yet paid: " + ", ".join(str(p.pk) for p in open_before) + " - the operator decides on each.")
+    text = " ".join(words)
+    Sanction.objects.filter(pk=row.pk).update(money=(row.money + "\n\n" if row.money else "") + f"Settled {today.isoformat()}: {text}",
+                                              settled_at=timezone.now(), settled_keeps_approved=keep_approved)
+    audit(operator, "affiliate.settled", "affiliate", profile.handle, keep_approved=keep_approved, forfeited={c: str(v) for c, v in forfeited.items()},
+          payouts=[p.pk for p in paid])
+    return {"forfeited": forfeited, "payouts": paid, "text": text}
 
 
 @transaction.atomic
@@ -648,7 +720,8 @@ def tidy_clicks(today: dt.date | None = None) -> int:
 
 
 def maintain(today: dt.date | None = None) -> dict:
-    return {"blocks_ended": end_blocks(today), "approved": approve_due(today), "released": release_due(today), "clicks_counted": tidy_clicks(today)}
+    return {"blocks_ended": end_blocks(today), "approved": approve_due(today), "released": release_due(today), "clicks_counted": tidy_clicks(today),
+            "scored": stats.score_all(today)}
 
 
 # The balance is made of three things no payout has taken yet:
@@ -700,6 +773,8 @@ def sums(profile: AffiliateProfile, today: dt.date | None = None) -> list[dict]:
                                           "balance": ZERO, "to_pay": ZERO, "paid": ZERO})
     for line in Commission.objects.filter(affiliate=profile, state=Commission.PENDING).prefetch_related("reversals"):
         row(line.currency)["pending"] += line.amount + sum((r.amount for r in line.reversals.all()), ZERO)
+    for payout in AffiliatePayout.objects.filter(affiliate=profile, state=AffiliatePayout.PAID, document_vat__gt=0):
+        row(payout.currency)["vat_paid"] = row(payout.currency).get("vat_paid", ZERO) + payout.document_vat
     for held in Holdback.objects.filter(affiliate=profile, released_on__isnull=True):
         if held.left > 0:
             entry = row(held.currency)
@@ -760,11 +835,13 @@ def build(until: dt.date | None = None, actor=None, profile: AffiliateProfile | 
                 continue   # carried: it counts the next time
             regardless = True
         payout = AffiliatePayout.objects.create(affiliate=owner, currency=currency, until=until, amount=amount, regardless=regardless,
-                                                details=owner.payout_details, created_by=actor if getattr(actor, "pk", None) else None)
+                                                details=owner.payout_details, skrill_email=owner.skrill_email,
+                                                created_by=actor if getattr(actor, "pk", None) else None)
         Commission.objects.filter(pk__in=[line.pk for line in due["lines"]]).update(payout=payout)
         Holdback.objects.filter(pk__in=[held.pk for held in due["releases"]]).update(payout=payout)
+        documents.issue(payout)
         audit(actor, "affiliate.payout_made", "affiliate", owner.handle, payout=payout.pk, amount=str(amount), currency=currency,
-              until=until.isoformat())
+              until=until.isoformat(), document=payout.document_no)
         made.append(payout)
     return made
 
@@ -776,7 +853,7 @@ def mark_paid(payout: AffiliatePayout, operator, reference: str, note: str = "")
     payout = AffiliatePayout.objects.select_for_update().select_related("affiliate").get(pk=payout.pk)
     if payout.state == AffiliatePayout.PAID:
         raise AffiliateError("This payout is marked paid already")
-    if payout.affiliate.state in HELD:
+    if payout.affiliate.state in HELD and not payout.regardless:
         raise AffiliateError("A blocked or banned affiliate's money is held; the record says what is paid")
     reference = (reference or "").strip()
     if not reference:
@@ -787,6 +864,87 @@ def mark_paid(payout: AffiliatePayout, operator, reference: str, note: str = "")
     audit(operator, "affiliate.paid", "affiliate", payout.affiliate.handle, payout=payout.pk, amount=str(payout.amount), currency=payout.currency,
           reference=payout.reference)
     return payout
+
+
+def skrill_api() -> skrill.SkrillApi:
+    """The store's Skrill account, for paying affiliates from it."""
+    return skrill.SkrillApi(settings.SKRILL_API_URL, settings.SKRILL_PAY_TO_EMAIL, settings.SKRILL_API_PASSWORD)
+
+
+def can_pay_through_skrill(payout: AffiliatePayout) -> bool:
+    return bool(payout.skrill_email) and payout.state == AffiliatePayout.OPEN and settings.PAYMENT_PROVIDER == "skrill" and skrill_api().configured
+
+
+def pay_through_skrill(payout: AffiliatePayout, operator, api: skrill.SkrillApi | None = None) -> AffiliatePayout:
+    """The payout sent from the store's Skrill account to the affiliate's,
+    and marked paid with Skrill's transaction id. What goes is the gross:
+    the amount, plus the VAT the document adds. Skrill is given the
+    payout's own number as the transfer's reference, so a second try pays
+    nothing twice."""
+    payout = AffiliatePayout.objects.select_related("affiliate").get(pk=payout.pk)
+    if payout.state == AffiliatePayout.PAID:
+        raise AffiliateError("This payout is marked paid already")
+    if not payout.skrill_email:
+        raise AffiliateError("The affiliate gave no Skrill address for this payout")
+    if payout.affiliate.state in HELD and not payout.regardless:
+        raise AffiliateError("A blocked or banned affiliate's money is held")
+    api = api or skrill_api()
+    if not api.configured:
+        raise AffiliateError("Skrill's API is not configured (SKRILL_PAY_TO_EMAIL, SKRILL_API_PASSWORD)")
+    try:
+        done = api.send_money(to_email=payout.skrill_email, amount=f"{payout.gross:.2f}", currency=payout.currency,
+                              subject=f"UltraStore affiliate payout {payout.pk}", note=payout.document_no or f"Payout {payout.pk}",
+                              reference=f"affiliate-payout-{payout.pk}")
+    except skrill.SkrillApiError as refused:
+        raise AffiliateError(str(refused)) from refused
+    reference = f"Skrill {done.get('id') or done.get('transaction_id') or done.get('sid') or 'transfer'}"
+    return mark_paid(payout, operator, reference, f"Paid through Skrill to {payout.skrill_email}")
+
+
+# ------------------------------------------------------------- the reports
+
+@transaction.atomic
+def report(publisher, actor, profile: AffiliateProfile, *, what: str, evidence: str = "") -> AffiliateReport:
+    """A merchant's report of an affiliate to the operator: the way instead
+    of declining a commission."""
+    if not what.strip():
+        raise AffiliateError("Say what the affiliate did")
+    if not PublisherMember.objects.filter(publisher=publisher, user=actor).exists():
+        raise AffiliateError("Only a member of the publisher reports")
+    row = AffiliateReport.objects.create(publisher=publisher, affiliate=profile, reported_by=actor, what=what.strip()[:4000],
+                                         evidence=evidence.strip()[:4000])
+    audit(actor, "affiliate.reported", "affiliate", profile.handle, publisher=publisher.slug, report=row.pk)
+    return row
+
+
+@transaction.atomic
+def close_report(row: AffiliateReport, operator, outcome: str) -> AffiliateReport:
+    if row.state == AffiliateReport.CLOSED:
+        raise AffiliateError("The report is closed already")
+    if not outcome.strip():
+        raise AffiliateError("Say what was found and done: the merchant reads it")
+    row.state, row.outcome, row.closed_at = AffiliateReport.CLOSED, outcome.strip(), timezone.now()
+    row.closed_by = operator if getattr(operator, "pk", None) else None
+    row.save()
+    audit(operator, "affiliate.report_closed", "affiliate", row.affiliate.handle, report=row.pk)
+    return row
+
+
+# ------------------------------------------- a click from the native store
+
+def click_from_client(handle: str, app_id: str = "", label: str = "") -> Click | None:
+    """The native store followed ultrastore://r/<handle>[/<app>]: the click
+    recorded as a web link's would be, its token handed back for the
+    checkout's `ref` and `via`. None for an unknown affiliate or app."""
+    profile = AffiliateProfile.objects.filter(handle__iexact=handle, state=AffiliateProfile.ACTIVE).first()
+    if profile is None:
+        return None
+    app = None
+    if app_id:
+        app = App.objects.public().filter(app_id=app_id).first()
+        if app is None:
+            return None
+    return record_click(profile, app, label)
 
 
 def statement(payout: AffiliatePayout) -> dict:

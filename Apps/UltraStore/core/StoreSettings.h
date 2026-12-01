@@ -12,6 +12,7 @@
 // ULTRASTORE_SERVERS, through the generated UltraStoreBuiltin.h. Until the
 // admin backend publishes the first catalog both are empty, and the window
 // says so on its Discover page.
+// Version: 0.6.0 - the affiliate links followed (ultrastore://r/), for the checkout
 // Version: 0.5.0 - the account service of one's own
 // Version: 0.4.0 - the reports sent to the marketplace service
 // Version: 0.3.0 - the open order
@@ -55,6 +56,25 @@ struct StoreSettings {
     static constexpr int kCodeDays = 90;
     // The code when it was entered within kCodeDays of today, else "".
     std::string CodeInForce(const std::string& today) const;
+
+    // The affiliate links the person arrived through (ultrastore://r/<handle>
+    // [/<app>][?s=<campaign>]): the token the portal gave for each when the
+    // store reported the click (Purchase.h, RecordAffiliateLink), one per
+    // app - "" is a link to the shop - the newest kept, for kCodeDays like a
+    // code. A checkout sends the app's token as `ref` (the link to the
+    // product wins the sale for its affiliate) and the last link followed as
+    // `via` (a new customer is bound by it), as the portal's web buy page
+    // does (Server/UltraStorePortal/README.md, *Affiliates*).
+    struct Referral {
+        std::string token, handle, app, at;   // at "YYYY-MM-DD"
+    };
+    std::vector<Referral> referrals;
+    std::string lastReferral;   // the token of the last link followed, whatever it led to
+    void RememberReferral(const Referral& referral);
+    // The token of the link to this app followed within kCodeDays of today, else "".
+    std::string ReferralFor(const std::string& app, const std::string& today) const;
+    // The token of the last link followed within kCodeDays of today, else "".
+    std::string LastReferral(const std::string& today) const;
 
     // The purchase the store is waiting on: an order the payment service
     // made that is neither paid nor over - kept so a store closed during the

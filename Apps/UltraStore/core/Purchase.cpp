@@ -1,5 +1,6 @@
 // Apps/UltraStore/core/Purchase.cpp
 // Buying through the payment service (Purchase.h).
+// Version: 0.4.0 - the affiliate links: ParseAffiliateLink, RecordAffiliateLink, ref and via on the checkout
 // Version: 0.3.0 - subscriptions, revoked licences, SyncLicences
 // Version: 0.2.1 - the messages and the update terms through Tr
 // Version: 0.2.0 - what the purchase includes, the licence file
@@ -21,6 +22,7 @@
 #include <iterator>
 #include <cctype>
 #include <cstdint>
+#include <cstring>
 
 namespace UltraStore {
 
@@ -147,13 +149,15 @@ std::string BuyerCountry(const std::string& setting, const std::string& accountC
 }
 
 Result<Order> StartCheckout(const std::string& paymentUrl, const std::string& appId, const std::string& code, const HttpCall& http,
-                            const std::string& country) {
+                            const std::string& country, const std::string& ref, const std::string& via) {
     using R = Result<Order>;
     if (paymentUrl.empty()) return R::Failure(ErrorCode::NotAvailable, Tr("The catalog names no payment service"));
     UltraCanvas::JSONValue body = UltraCanvas::JSONValue::MakeObject();
     body.Set("app", appId);
     if (!code.empty()) body.Set("code", code);
     if (!country.empty()) body.Set("country", country);
+    if (!ref.empty()) body.Set("ref", ref);
+    if (!via.empty()) body.Set("via", via);
     const auto answer = Answer(http("POST", TrimSlash(paymentUrl) + "/v1/checkout", UltraCanvas::JSON::Serialize(body)), TrC("payment step", "checkout"));
     if (!answer) return R::Failure(answer.error.code, answer.error.message, answer.error.detail);
     Order order = OrderOf(answer.Value());
@@ -161,6 +165,59 @@ Result<Order> StartCheckout(const std::string& paymentUrl, const std::string& ap
         return R::Failure(ErrorCode::ParseError, Tr("The payment service's order lacks its id, secret or checkout URL"));
     }
     return R::Succeed(std::move(order));
+}
+
+AffiliateLink ParseAffiliateLink(const std::string& url) {
+    // ultrastore://r/<handle>[/<app>][?s=<campaign>]; the handle is letters,
+    // digits, dots and underscores, the app an id, the campaign what the
+    // portal keeps of it (it makes anything else a dash).
+    AffiliateLink link;
+    const std::string prefix = "ultrastore://r/";
+    if (url.rfind(prefix, 0) != 0) return link;
+    std::string rest = url.substr(prefix.size());
+    if (const size_t q = rest.find('?'); q != std::string::npos) {
+        const std::string query = rest.substr(q + 1);
+        rest = rest.substr(0, q);
+        for (size_t at = 0; at < query.size();) {
+            size_t amp = query.find('&', at);
+            if (amp == std::string::npos) amp = query.size();
+            const std::string pair = query.substr(at, amp - at);
+            if (pair.rfind("s=", 0) == 0) link.label = pair.substr(2, 32);
+            at = amp + 1;
+        }
+    }
+    while (!rest.empty() && rest.back() == '/') rest.pop_back();
+    const size_t slash = rest.find('/');
+    link.handle = rest.substr(0, slash);
+    if (slash != std::string::npos) link.app = rest.substr(slash + 1);
+    auto nameOk = [](const std::string& s, const char* extra) {
+        if (s.empty() || s.size() > 64) return false;
+        for (char c : s) if (!std::isalnum(static_cast<unsigned char>(c)) && !std::strchr(extra, c)) return false;
+        return true;
+    };
+    link.ok = nameOk(link.handle, "._") && (link.app.empty() || nameOk(link.app, "._-")) && (link.label.empty() || nameOk(link.label, "._-"));
+    if (!link.ok) link.handle.clear(), link.app.clear(), link.label.clear();
+    return link;
+}
+
+Result<AffiliateClick> RecordAffiliateLink(const std::string& paymentUrl, const AffiliateLink& link, const HttpCall& http) {
+    using R = Result<AffiliateClick>;
+    if (paymentUrl.empty()) return R::Failure(ErrorCode::NotAvailable, Tr("The catalog names no payment service"));
+    if (!link.ok) return R::Failure(ErrorCode::ParseError, Tr("Not an affiliate's link"));
+    UltraCanvas::JSONValue body = UltraCanvas::JSONValue::MakeObject();
+    body.Set("handle", link.handle);
+    if (!link.app.empty()) body.Set("app", link.app);
+    if (!link.label.empty()) body.Set("s", link.label);
+    const auto answer = Answer(http("POST", TrimSlash(paymentUrl) + "/v1/affiliates/click", UltraCanvas::JSON::Serialize(body)), TrC("payment step", "affiliate link"));
+    if (!answer) return R::Failure(answer.error.code, answer.error.message, answer.error.detail);
+    const UltraCanvas::JSONValue& v = answer.Value();
+    AffiliateClick click;
+    click.token = v.Get("token").GetString();
+    click.handle = v.Get("handle").GetString();
+    click.app = v.Get("app").GetString();
+    click.days = static_cast<int>(v.Get("days").GetInteger(0));
+    if (click.token.empty()) return R::Failure(ErrorCode::ParseError, Tr("The payment service gave no token for the link"));
+    return R::Succeed(std::move(click));
 }
 
 Result<Order> OrderStatus(const std::string& paymentUrl, const std::string& orderId, const std::string& secret, const HttpCall& http) {

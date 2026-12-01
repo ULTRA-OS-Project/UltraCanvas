@@ -15,5 +15,5 @@ StartupNotify=true
 StartupWMClass=UltraStore
 Categories=System;PackageManager;
 Keywords=store;apps;install;update;software;
-# ultrastore://code/<CODE> and ultrastore://app/<id> links, from an affiliate's QR code or page.
+# ultrastore://code/<CODE>, ultrastore://app/<id> and ultrastore://r/<handle>[/<app>] links, from an affiliate's QR code or page.
 MimeType=x-scheme-handler/ultrastore;

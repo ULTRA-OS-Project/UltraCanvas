@@ -15,6 +15,7 @@ from django.contrib import admin
 from django.urls import include, path, re_path, register_converter
 from django.views.static import serve
 
+from .api import affiliates as referrals
 from .api import billing as buying
 from .api import promote as ads
 from .api import views as api
@@ -199,6 +200,7 @@ api_patterns = ([
     path("keys", buying.keys, name="keys"),
     path("skrill/status", buying.skrill_status, name="skrill_status"),
     path("skrill/recurring", buying.skrill_recurring, name="skrill_recurring"),
+    path("affiliates/click", referrals.click, name="affiliate_click"),
     path("promote/decide", ads.decide, name="promote_decide"),
     path("promote/events", ads.events, name="promote_events"),
     path("promote/why/<str:token>", ads.why, name="promote_why"),
@@ -242,6 +244,8 @@ affiliate_patterns = ([
     path("pause/", affiliates.pause, name="pause"),
     path("statement/<int:pk>/", affiliates.statement, name="statement"),
     path("payouts/<int:pk>/", affiliates.payout, name="payout"),
+    path("payouts/<int:pk>/csv/", affiliates.payout_csv, name="payout_csv"),
+    path("payouts/<int:pk>/document/", affiliates.payout_document, name="payout_document"),
     path("join/<str:handle>/", affiliates.join, name="join"),
     re_path(r"^join/(?P<handle>[^/]+)/qr\.(?P<kind>svg|png)$", affiliates.join_qr, name="join_qr"),
 ], "affiliate")

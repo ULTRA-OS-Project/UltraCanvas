@@ -25,6 +25,7 @@ network in a test.
 Carried over from Server/UltraStorePay (skrill.py 0.2.0); like there, it is
 written to Skrill's guides and first meets Skrill itself in a sandbox run.
 
+Version: 0.2.0 - send money (the affiliates' payouts through Skrill)
 Version: 0.1.0
 """
 
@@ -153,6 +154,36 @@ class SkrillApi:
             raise SkrillApiError(f"Skrill did not process the refund (status {done.get('status', '?')}" +
                                  (f", {done['error']}" if done.get("error") else "") + ")")
         return done
+
+    def send_money(self, *, to_email: str, amount: str, currency: str, subject: str, note: str = "", reference: str = "") -> dict[str, str]:
+        """Pay somebody from the store's Skrill account (the Automated
+        Payments Interface's send money, pay.pl): prepared, then transferred
+        with the session id. `reference` (frn_trn_id) is the store's own id
+        of the transfer, so the same payout is never paid twice by Skrill.
+        The answer names Skrill's transaction id and its status, 2 when the
+        money went."""
+        fields = {"action": "prepare", "email": self.email, "password": self.password_md5, "amount": amount, "currency": currency,
+                  "bnf_email": to_email, "subject": subject[:250], "note": (note or subject)[:250]}
+        if reference:
+            fields["frn_trn_id"] = reference[:100]
+        prepared = parse_response(self.call(f"{self.base_url}/pay.pl", fields))
+        sid = prepared.get("sid", "")
+        if not sid:
+            raise SkrillApiError("Skrill's transfer preparation gave no session id")
+        text = self.call(f"{self.base_url}/pay.pl", {"action": "transfer", "sid": sid})
+        done = parse_response(text)
+        transaction = {}
+        try:   # the transfer's answer nests the transaction: <response><transaction><id>..</id><status>..</status>...
+            root = ET.fromstring(text)
+            node = root.find("transaction")
+            transaction = {child.tag: (child.text or "").strip() for child in node} if node is not None else {}
+        except ET.ParseError:
+            pass
+        status = transaction.get("status", done.get("status", ""))
+        if status != STATUS_PROCESSED:
+            raise SkrillApiError(f"Skrill did not process the transfer (status {status or '?'}" +
+                                 (f", {transaction.get('status_msg')}" if transaction.get("status_msg") else "") + ")")
+        return {**done, **transaction}
 
     def cancel_recurring(self, rec_payment_id: str) -> dict[str, str]:
         """End a recurring payment: Skrill charges the buyer no more."""

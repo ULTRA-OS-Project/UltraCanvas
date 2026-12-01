@@ -899,9 +899,27 @@ void StoreWindow::ApplyCode(const std::string& text) {
 }
 
 void StoreWindow::OpenLink(const std::string& url) {
-    // ultrastore://code/<CODE>, ultrastore://app/<id>[?code=<CODE>]
+    // ultrastore://code/<CODE>, ultrastore://app/<id>[?code=<CODE>], ultrastore://r/<handle>[/<app>][?s=<campaign>]
     const std::string prefix = "ultrastore://";
     if (url.rfind(prefix, 0) != 0) { SetStatus(TrF("Not a store link: {0}", url), true); return; }
+    if (url.rfind(prefix + "r/", 0) == 0) {
+        const AffiliateLink link = ParseAffiliateLink(url);
+        if (!link.ok) { SetStatus(TrF("Not an affiliate's link: {0}", url), true); return; }
+        if (!catalog_ || catalog_->paymentUrl.empty()) { SetStatus(Tr("The catalog names no payment service to tell about the link: press Refresh"), true); return; }
+        if (!link.app.empty()) {
+            if (!catalog_->FindApp(link.app)) { SetStatus(TrF("The catalog does not list {0}", link.app), true); return; }
+            searchInput_->SetText("");
+            search_.clear();
+            ShowDetails(link.app);
+        }
+        Job job;
+        job.kind = JobKind::Referral;
+        job.link = link;
+        job.showInQueue = false;
+        job.title = TrF("Affiliate link of {0}", link.handle);
+        Enqueue(std::move(job));
+        return;
+    }
     std::string rest = url.substr(prefix.size());
     std::string query;
     if (const size_t q = rest.find('?'); q != std::string::npos) { query = rest.substr(q + 1); rest = rest.substr(0, q); }

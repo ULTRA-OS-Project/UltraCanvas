@@ -356,3 +356,42 @@ TEST(the_licences_are_synced_with_the_service) {
     REQUIRE(!again.Value().Changed());
     std::filesystem::remove_all(UltraCanvas::PathFromUtf8(root), ec);
 }
+
+TEST(an_affiliates_link_is_reported_and_its_token_goes_with_the_checkout) {
+    // The link's parts.
+    AffiliateLink link = ParseAffiliateLink("ultrastore://r/anna/org.ultraos.ultravideo/?s=newsletter-may");
+    REQUIRE(link.ok);
+    REQUIRE_EQ(link.handle, std::string("anna"));
+    REQUIRE_EQ(link.app, std::string("org.ultraos.ultravideo"));
+    REQUIRE_EQ(link.label, std::string("newsletter-may"));
+    link = ParseAffiliateLink("ultrastore://r/anna");
+    REQUIRE(link.ok);
+    REQUIRE(link.app.empty());
+    REQUIRE(link.label.empty());
+    REQUIRE(!ParseAffiliateLink("ultrastore://code/ANNA-20").ok);
+    REQUIRE(!ParseAffiliateLink("ultrastore://r/").ok);
+    REQUIRE(!ParseAffiliateLink("ultrastore://r/anna%20x").ok);                        // not a handle
+    REQUIRE(!ParseAffiliateLink("ultrastore://r/anna/../etc").ok);                     // not an app id
+    // Reported to the service, which answers with the token.
+    FakeService s;
+    s.answers["POST https://pay.example/v1/affiliates/click"] = R"({"token":"tok-1","handle":"anna","app":"org.ultraos.ultravideo","days":90})";
+    const auto click = RecordAffiliateLink("https://pay.example/", ParseAffiliateLink("ultrastore://r/anna/org.ultraos.ultravideo/?s=may"), s.Call());
+    REQUIRE(click);
+    REQUIRE_EQ(click.Value().token, std::string("tok-1"));
+    REQUIRE_EQ(click.Value().days, 90);
+    REQUIRE(s.calls.back().find(R"("handle":"anna")") != std::string::npos);
+    REQUIRE(s.calls.back().find(R"("app":"org.ultraos.ultravideo")") != std::string::npos);
+    REQUIRE(s.calls.back().find(R"("s":"may")") != std::string::npos);
+    REQUIRE(!RecordAffiliateLink("", link, s.Call()));                                  // no service named
+    REQUIRE(!RecordAffiliateLink("https://pay.example/", ParseAffiliateLink("nonsense"), s.Call()));
+    s.answers["POST https://pay.example/v1/affiliates/click"] = R"({"handle":"anna"})";  // no token: no use
+    REQUIRE(!RecordAffiliateLink("https://pay.example/", link, s.Call()));
+    // The checkout carries the links followed.
+    s.answers["POST https://pay.example/v1/checkout"] =
+        R"({"order_id":"ord2","secret":"sec2","checkout_url":"https://pay.example/pay/ord2","app":"org.ultraos.ultravideo","amount":"29.90","currency":"EUR","status":"open"})";
+    REQUIRE(StartCheckout("https://pay.example/", "org.ultraos.ultravideo", "", s.Call(), "", "tok-1", "tok-shop"));
+    REQUIRE(s.calls.back().find(R"("ref":"tok-1")") != std::string::npos);
+    REQUIRE(s.calls.back().find(R"("via":"tok-shop")") != std::string::npos);
+    REQUIRE(StartCheckout("https://pay.example/", "org.ultraos.ultravideo", "", s.Call()));
+    REQUIRE(s.calls.back().find("ref") == std::string::npos);                            // none followed: none sent
+}

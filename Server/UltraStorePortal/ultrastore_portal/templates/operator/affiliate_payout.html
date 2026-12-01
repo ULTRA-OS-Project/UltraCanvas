@@ -6,18 +6,26 @@
 <div class="card"><div class="card-body">
   <dl class="facts">
     <dt>Affiliate</dt><dd><a href="{% url 'operator:affiliate' payout.affiliate.pk %}" class="font-monospace">{{ payout.affiliate.handle }}</a>{% if payout.affiliate.legal_name %} - {{ payout.affiliate.legal_name }}{% endif %}{% if payout.affiliate.vat_id %}, VAT id {{ payout.affiliate.vat_id }}{% endif %}</dd>
-    <dt>To pay</dt><dd><b>{{ payout.amount }} {{ payout.currency }}</b>, for what was due on {{ payout.until|date:"j F Y" }}{% if payout.regardless %} - under the minimum: the account is being left{% endif %}</dd>
-    <dt>Where</dt><dd>{% if payout.details %}{{ payout.details|linebreaksbr }}{% else %}<span class="text-danger">The affiliate had given no payout details when this was made.</span>{% if payout.affiliate.payout_details %} Now: {{ payout.affiliate.payout_details|linebreaksbr }}{% endif %}{% endif %}</dd>
+    <dt>To pay</dt><dd><b>{{ payout.gross }} {{ payout.currency }}</b>{% if payout.document_vat %} ({{ payout.amount }} plus {{ payout.vat_percent_text }} % VAT, {{ payout.document_vat }}){% endif %}, for what was due on {{ payout.until|date:"j F Y" }}{% if payout.regardless %} - under the minimum: the account is being left, or a ban is settled{% endif %}</dd>
+    <dt>Where</dt><dd>{% if payout.skrill_email %}Skrill, {{ payout.skrill_email }}<br>{% endif %}{% if payout.details %}{{ payout.details|linebreaksbr }}{% elif not payout.skrill_email %}<span class="text-danger">The affiliate had given no payout details when this was made.</span>{% if payout.affiliate.payout_details %} Now: {{ payout.affiliate.payout_details|linebreaksbr }}{% endif %}{% endif %}</dd>
+    {% if document %}<dt>Document</dt><dd>Self-billed credit note <span class="font-monospace">{{ payout.document_no }}</span> of {{ payout.document_issued|date:"j F Y" }}, to {{ document.recipient|linebreaksbr }}{% if document.note %}<br><span class="small text-secondary">{{ document.note }}</span>{% endif %}</dd>{% else %}<dt>Document</dt><dd>None: the seller's tax details are not configured, or the payout is of nothing.</dd>{% endif %}
     <dt>Made</dt><dd>{{ payout.created|date:"j F Y, H:i" }}{% if payout.created_by %} by {{ payout.created_by.display_name }}{% endif %}</dd>
     {% if payout.paid_at %}<dt>Paid</dt><dd>{{ payout.paid_at|date:"j F Y, H:i" }}{% if payout.paid_by %} by {{ payout.paid_by.display_name }}{% endif %}, reference <span class="font-monospace">{{ payout.reference }}</span></dd>{% endif %}
     {% if payout.note %}<dt>Note</dt><dd>{{ payout.note }}</dd>{% endif %}
   </dl>
 </div></div>
-<div class="card"><div class="card-body"><h2>What it holds</h2>{% include "_affiliate_statement.html" %}</div></div>
+<div class="card"><div class="card-body"><h2>What it holds</h2>{% include "_affiliate_statement.html" %}<a class="btn btn-outline-secondary btn-sm" href="?format=csv">Save as CSV</a></div></div>
 {% if payout.state == "open" %}
+{% if skrill %}
+<div class="card form-wide"><div class="card-body">
+  <h2>Pay through Skrill</h2>
+  <p class="text-secondary">Sends {{ payout.gross }} {{ payout.currency }} from the store's Skrill account to {{ payout.skrill_email }} and marks the payout paid with Skrill's transaction id. Skrill is given the payout's number as the reference, so a second try pays nothing twice.</p>
+  <form method="post" onsubmit="return confirm('Pay {{ payout.gross }} {{ payout.currency }} through Skrill now?')">{% csrf_token %}<input type="hidden" name="action" value="skrill"><button class="btn btn-primary">Pay through Skrill</button></form>
+</div></div>
+{% endif %}
 <div class="card form-wide"><div class="card-body">
   <h2>Mark as paid</h2>
-  <p class="text-secondary">After the transfer is made, at the bank or the payment provider. The portal moves no money.</p>
+  <p class="text-secondary">After the transfer is made, at the bank or the payment provider.{% if not skrill %} The portal moves no money by itself; a payout to a Skrill address can be paid from here when the store's Skrill API is configured.{% endif %}</p>
   <form method="post" onsubmit="return confirm('The transfer is made?')">
     {% csrf_token %}
     <div class="mb-3"><label class="form-label" for="reference">The transfer's reference</label><input class="form-control" id="reference" type="text" name="reference" maxlength="120" required></div>

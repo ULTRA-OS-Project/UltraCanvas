@@ -66,9 +66,30 @@ std::string BuyerCountry(const std::string& setting, const std::string& accountC
 // POST /v1/checkout: the order, with the checkout URL to open in the browser.
 // `country` (BuyerCountry) goes with it when there is one: the service takes
 // the VAT of that country out of the price and names it on the invoice;
-// without it the service reckons with the seller's.
+// without it the service reckons with the seller's. `ref` and `via` are the
+// tokens of the affiliate links followed (StoreSettings::ReferralFor and
+// LastReferral): the link to this app, which wins the sale for its
+// affiliate, and the last link followed, which binds a new customer.
 Result<Order> StartCheckout(const std::string& paymentUrl, const std::string& appId, const std::string& code, const HttpCall& http,
-                            const std::string& country = {});
+                            const std::string& country = {}, const std::string& ref = {}, const std::string& via = {});
+
+// An affiliate's link the store was opened with: ultrastore://r/<handle>
+// [/<app>][?s=<campaign>]. The parts of one, or `ok` false for anything else.
+struct AffiliateLink {
+    std::string handle, app, label;
+    bool ok = false;
+};
+AffiliateLink ParseAffiliateLink(const std::string& url);
+// POST /v1/affiliates/click: the link reported to the portal, which records
+// the click as it would a browser's and answers with the token the checkout
+// sends (`ref`, `via`) and the days it counts. The token is kept in the
+// settings (StoreSettings::RememberReferral). An unknown affiliate or app is
+// NotFound; a store whose programme is off, too.
+struct AffiliateClick {
+    std::string token, handle, app;
+    int days = 0;
+};
+Result<AffiliateClick> RecordAffiliateLink(const std::string& paymentUrl, const AffiliateLink& link, const HttpCall& http);
 // GET /v1/orders/{id}?secret=: the order as it stands.
 Result<Order> OrderStatus(const std::string& paymentUrl, const std::string& orderId, const std::string& secret, const HttpCall& http);
 // POST /v1/orders/{id}/subscription/cancel: the buyer ends a subscription;

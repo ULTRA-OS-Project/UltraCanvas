@@ -115,7 +115,10 @@ public:
 
     // A link from a QR code or a page: ultrastore://code/<CODE> enters the
     // code; ultrastore://app/<id>[?code=<CODE>] opens the app's details,
-    // with the code when it carries one. Anything else is said in the
+    // with the code when it carries one; ultrastore://r/<handle>[/<app>]
+    // [?s=<campaign>] is an affiliate's link, reported to the payment
+    // service and kept for the checkout (Purchase.h, RecordAffiliateLink),
+    // then the app's details or Discover. Anything else is said in the
     // status line.
     void OpenLink(const std::string& url);
     // The code the person typed or arrived with: checked against the
@@ -232,7 +235,7 @@ private:
     void StopPictureThread();
 
     // ===== jobs (StoreJobs.cpp) =====
-    enum class JobKind { Refresh, Reload, Install, Update, UpdateAll, Remove, Collect, Buy, AccountSync };
+    enum class JobKind { Refresh, Reload, Install, Update, UpdateAll, Remove, Collect, Buy, AccountSync, Referral };
     struct Job {
         uint64_t id = 0;
         JobKind kind = JobKind::Reload;
@@ -241,6 +244,8 @@ private:
         bool showInQueue = true;
         bool resume = false;   // Buy: the settings' open order, not a new one
         std::string country;   // Buy: where the buyer is (BuyerCountryNow), set when the job is queued
+        std::string ref, via;  // Buy: the affiliate links followed (StoreSettings::ReferralFor, LastReferral), set when the job is queued
+        AffiliateLink link;    // Referral: the ultrastore://r/ link to report to the payment service
     };
     struct JobResult {
         bool ok = true;

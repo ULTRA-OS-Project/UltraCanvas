@@ -132,3 +132,34 @@ TEST(the_buyers_country_is_kept) {
     s.WriteTo(file);
     REQUIRE_EQ(StoreSettings::From(file).country, std::string("AT"));
 }
+
+TEST(the_affiliate_links_followed_are_kept_for_the_checkout) {
+    StoreSettings s;
+    REQUIRE(s.ReferralFor("org.ultraos.ultravideo", "2026-10-01").empty());
+    REQUIRE(s.LastReferral("2026-10-01").empty());
+    s.RememberReferral({"tok-shop", "anna", "", "2026-10-01"});
+    s.RememberReferral({"tok-video", "anna", "org.ultraos.ultravideo", "2026-10-02"});
+    REQUIRE_EQ(s.ReferralFor("org.ultraos.ultravideo", "2026-10-02"), std::string("tok-video"));
+    REQUIRE_EQ(s.ReferralFor("", "2026-10-02"), std::string("tok-shop"));
+    REQUIRE(s.ReferralFor("org.ultraos.other", "2026-10-02").empty());   // no link to that app
+    REQUIRE_EQ(s.LastReferral("2026-10-02"), std::string("tok-video"));   // the last link followed, whatever it led to
+    // A later link to the same app replaces the earlier one; the window is the code's.
+    s.RememberReferral({"tok-video-2", "bert", "org.ultraos.ultravideo", "2026-10-10"});
+    REQUIRE_EQ(s.referrals.size(), size_t(2));
+    REQUIRE_EQ(s.ReferralFor("org.ultraos.ultravideo", "2027-01-08"), std::string("tok-video-2"));   // day 90
+    REQUIRE(s.ReferralFor("org.ultraos.ultravideo", "2027-01-09").empty());                          // day 91
+    REQUIRE(s.ReferralFor("org.ultraos.ultravideo", "2026-10-09").empty());                          // before: a clock set back
+    REQUIRE_EQ(s.LastReferral("2026-12-01"), std::string("tok-video-2"));
+    REQUIRE(s.LastReferral("2027-02-01").empty());
+    s.RememberReferral({"", "nobody", "", "2026-10-11"});                                           // nothing without a token
+    REQUIRE_EQ(s.referrals.size(), size_t(2));
+    // Through the file.
+    const std::string dir = TempRoot("settings-referrals");
+    auto file = UltraCanvas::UltraCanvasAppSettings::AtFile(UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(dir) / "settings.json"));
+    s.WriteTo(file);
+    const StoreSettings back = StoreSettings::From(file);
+    REQUIRE_EQ(back.referrals.size(), size_t(2));
+    REQUIRE_EQ(back.referrals[1].token, std::string("tok-video-2"));
+    REQUIRE_EQ(back.referrals[1].handle, std::string("bert"));
+    REQUIRE_EQ(back.lastReferral, std::string("tok-video-2"));
+}
