@@ -18,12 +18,15 @@
 //     UltraCanvasAudioPlayer: the position the output callback advances must
 //     move. A machine with no audio output at all - nothing for Core Audio to
 //     play to - is reported as a skip, not a pass.
+//   - Spelling: the native backend (UITextChecker) must be the one in use,
+//     find "recieve" wrong and offer "receive", and find "receive" right.
 //   - GL (a build with ULTRACANVAS_ENABLE_GL): the framework's context
 //     manager makes an OpenGL ES context through ANGLE on Metal, a
 //     framebuffer is cleared to a colour and read back, and the pixel must be
 //     that colour - the path every GL surface takes to the screen.
 //
 // Both samples are copied into the bundle's share/ (CMakeLists.txt).
+// Version: 0.3.0 - spelling through UITextChecker
 // Version: 0.2.0 - GL: a context through ANGLE, a cleared framebuffer read back
 // Version: 0.1.0
 // Last Modified: 2026-12-01
@@ -32,9 +35,12 @@
 #include "UltraCanvasAudioDevices.h"
 #include "UltraCanvasAudioPlayer.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasVideoPlayer.h"
 
 #include <CoreFoundation/CoreFoundation.h>
+
+#include <algorithm>
 
 #ifdef ULTRACANVAS_ENABLE_GL
 #include "GL/GLContextManager.h"
@@ -146,6 +152,23 @@ namespace {
               "at " + Seconds(position) + " of " + Seconds(player.GetDuration()));
     }
 
+    void CheckSpelling() {
+        UltraCanvasSpellChecker& spelling = UltraCanvasSpellChecker::Instance();
+        spelling.Initialize();
+        const std::string backend = spelling.GetBackendName();
+        const bool english = spelling.SetLanguage("en_US") || spelling.SetLanguage("en");
+        const bool wrongFound = !spelling.IsCorrect("recieve");
+        const std::vector<std::string> offers = spelling.GetSuggestions("recieve", 8);
+        const bool offered = std::find(offers.begin(), offers.end(), "receive") != offers.end();
+        const bool rightKept = spelling.IsCorrect("receive");
+        std::string listed;
+        for (const std::string& offer : offers) listed += (listed.empty() ? "" : ", ") + offer;
+        Check(backend == "UITextChecker" && english && wrongFound && offered && rightKept,
+              "spelling (" + backend + ", " + spelling.GetLanguage() + ")",
+              std::string(wrongFound ? "recieve wrong" : "recieve RIGHT") + ", offers [" + listed + "], " +
+                  (rightKept ? "receive right" : "receive WRONG"));
+    }
+
 #ifdef ULTRACANVAS_ENABLE_GL
     void CheckGl() {
         std::unique_ptr<GLContextManager> context = GLContextManager::Create();
@@ -203,6 +226,7 @@ extern "C" int ultracanvas_app_main(int argc, char** argv) {
 
     CheckVideo(PathToUtf8(share / "videos" / "sample.mp4"));
     CheckAudio(PathToUtf8(share / "audios" / "sample.mp3"));
+    CheckSpelling();
 #ifdef ULTRACANVAS_ENABLE_GL
     CheckGl();
 #endif
