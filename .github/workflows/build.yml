@@ -543,24 +543,6 @@ jobs:
 
           Invoke-Pacman 'Install the build dependencies' "pacman --noconfirm -S --needed --overwrite '*' $env:MSYS2_PACKAGES"
 
-          # libvips held at 8.18.7-2 (pinned 2026-12-01). MSYS2 shipped
-          # 8.19.0-1 that morning, and every Windows run since failed on it
-          # alone - GLib was 2.90.2 in the last green run already: the
-          # UltraStoreAdminCore test hangs at start after libvips' module
-          # warnings and a g_once_init_leave_pointer assertion, and the JPEG
-          # XL lossless round trip (ImageJxlTest) reads back changed pixels.
-          # The pin is a downgrade after the install, from MSYS2's own
-          # package archive, and IgnorePkg keeps a later upgrade in this job
-          # from undoing it. Lift it when a libvips 8.19.x passes both tests.
-          $vipsPin = '8.18.7-2'
-          $vipsRepo = "https://repo.msys2.org/mingw/$('${{ matrix.msystem }}'.ToLower())"
-          $vipsPkg = "${{ matrix.msys_prefix }}-libvips-$vipsPin-any.pkg.tar.zst"
-          $vipsHave = (msys2 -c "pacman -Q ${{ matrix.msys_prefix }}-libvips" | Out-String).Trim().Split(' ')[-1]
-          if ($vipsHave -ne $vipsPin) {
-            Invoke-Pacman "Pin libvips to $vipsPin (installed: $vipsHave)" "pacman --noconfirm -U --overwrite '*' $vipsRepo/$vipsPkg"
-          }
-          msys2 -c "grep -q '^IgnorePkg.*libvips' /etc/pacman.conf || echo 'IgnorePkg = ${{ matrix.msys_prefix }}-libvips' >> /etc/pacman.conf"
-
           # One version per package in the cache, then a hash of its file
           # names for the save step: the same set of files is the same cache.
           msys2 -c "paccache -rk1 || true"
