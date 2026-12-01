@@ -65,6 +65,7 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.55.2 - InkOn: white on any colour it reaches 3:1 on (never dark text on a mid blue); the tree's selected text through it
 // Version: 1.55.1 - a conflict's sizes as the person's formats write them (FormatFileSize)
 // Version: 1.55.0 - the Computer page is a step of Back / Forward; a drive's ring opens it from
 //                  anywhere on it (DriveRingChart); the RAM disc and network symbols half the size
@@ -1044,11 +1045,13 @@ namespace {
     // goes to rather than steps through, wear it.
     void StyleFlatToolButton(const std::shared_ptr<UltraCanvasButton>& b) { StyleToggleButton(b, false); }
 
-    // White or a near-black, whichever reads better on `ground`.
+    // White on any colour it reaches 3:1 on, a near-black only on a light
+    // one - the theme's rule for text on the accent (DeriveAccent). Not
+    // "whichever measures higher": by the WCAG 2 numbers the near-black
+    // wins on a mid blue such as #0078D7 or a little lighter, yet dark
+    // text on a saturated blue is the pairing that reads worst.
     Color InkOn(const Color& ground) {
-        const Color dark(32, 32, 36, 255);
-        return UltraCanvasTheme::Contrast(ground, Colors::White) >= UltraCanvasTheme::Contrast(ground, dark)
-                   ? Colors::White : dark;
+        return UltraCanvasTheme::Contrast(ground, Colors::White) >= 3.0 ? Colors::White : Color(32, 32, 36, 255);
     }
 
     // The path bar: the arrow shape in the colours of Settings > Display >
@@ -6072,11 +6075,7 @@ void UltraFilerWindow::ApplyTreeColors() {
     // The selected row's text by its own background, as the drive rows'
     // below: the theme's text on the accent is dark under a dark theme (its
     // accent is a light blue), unreadable on the default mid blue
-    const Color& selected = settings.treeSelectedFolderColor;
-    const Color selectedDark(32, 32, 36, 255);
-    folderTree->SetSelectionTextColor(
-        UltraCanvasTheme::Contrast(selected, Colors::White) >= UltraCanvasTheme::Contrast(selected, selectedDark)
-            ? Colors::White : selectedDark);
+    folderTree->SetSelectionTextColor(InkOn(settings.treeSelectedFolderColor));
     // A dark drive background needs light text: the drive rows are the only
     // ones painted with a user-chosen colour, and black on dark blue is
     // unreadable - as the tree's own ink would be on a light drive row under
