@@ -1,7 +1,9 @@
 // Apps/EmailCleaner/ui/EmailCleanerTimetableView.cpp
+// Version: 0.1.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerTimetableView.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <string>
 #include <vector>
@@ -21,12 +23,12 @@ std::shared_ptr<UltraCanvasContainer> TimetableView::Build(float x, float y,
     container_ = CreateContainer("ecTimetableView", x, y, width, height);
 
     heading_ = CreateLabel("ecTimetableHeading", 8, 6, width - 16, kHeadingH,
-                           "All senders");
+                           Tr("All senders"));
     heading_->SetFontSize(15.0f);
     container_->AddChild(heading_);
 
     peakLabel_ = CreateLabel("ecTimetablePeak", 8, 6 + kHeadingH, width - 16, kPeakH,
-                             "No dated messages");
+                             Tr("No dated messages"));
     container_->AddChild(peakLabel_);
 
     // ---- Weekday x hour grid ----------------------------------------------
@@ -36,7 +38,7 @@ std::shared_ptr<UltraCanvasContainer> TimetableView::Build(float x, float y,
     heatmap_ = CreateHeatmapChartElement("ecTimetableGrid", 8, static_cast<int>(gridY),
                                          static_cast<int>(width - 16),
                                          static_cast<int>(gridH));
-    heatmap_->SetChartTitle("Arrival time (UTC)");
+    heatmap_->SetChartTitle(Tr("Arrival time (UTC)"));
     heatmap_->SetColormap(HeatmapColormap::Blues);
     heatmap_->SetShowCellBorders(true);
     heatmap_->SetShowCellValues(false);
@@ -57,13 +59,13 @@ std::shared_ptr<UltraCanvasContainer> TimetableView::Build(float x, float y,
     // ---- Traffic over time -------------------------------------------------
     const float chartY = gridY + gridH + 8;
 
-    container_->AddChild(CreateLabel("ecTimelineLabel", 8, chartY, 60, 20, "Buckets"));
+    container_->AddChild(CreateLabel("ecTimelineLabel", 8, chartY, 60, 20, Tr("Buckets")));
     bucketPicker_ = CreateSegmentedControl("ecTimelineBucket", 72, chartY - 3, 320, kPickerH);
-    bucketPicker_->AddSegment("Auto");
-    bucketPicker_->AddSegment("Day");
-    bucketPicker_->AddSegment("Week");
-    bucketPicker_->AddSegment("Month");
-    bucketPicker_->AddSegment("Year");
+    bucketPicker_->AddSegment(Tr("Auto"));
+    bucketPicker_->AddSegment(Tr("Day"));
+    bucketPicker_->AddSegment(Tr("Week"));
+    bucketPicker_->AddSegment(Tr("Month"));
+    bucketPicker_->AddSegment(Tr("Year"));
     bucketPicker_->SetSelectedIndex(0);
     bucketPicker_->onSegmentSelected = [this](int index) {
         autoBucket_ = (index == 0);
@@ -82,7 +84,7 @@ std::shared_ptr<UltraCanvasContainer> TimetableView::Build(float x, float y,
     timeline_ = CreateBarChartElement("ecTimeline", 8, static_cast<int>(chartY + kPickerH + 4),
                                       static_cast<int>(width - 16),
                                       static_cast<int>(height - chartY - kPickerH - 12));
-    timeline_->SetChartTitle("Messages over time");
+    timeline_->SetChartTitle(Tr("Messages over time"));
     timeline_->SetDataSource(timelineData_);
     timeline_->SetXAxisLabelMode(XAxisLabelMode::DataLabel);
     timeline_->SetRotateXAxisLabels(true, 45.0f);
@@ -93,7 +95,7 @@ std::shared_ptr<UltraCanvasContainer> TimetableView::Build(float x, float y,
 
 void TimetableView::Refresh(const MessageFilter& filter, const std::string& title) {
     filter_ = filter;
-    title_  = title.empty() ? "All senders" : title;
+    title_  = title.empty() ? Tr("All senders") : title;
     if (heading_) heading_->SetText(title_);
     RebuildTimetable();
     RebuildTimeline();
@@ -104,7 +106,7 @@ void TimetableView::RebuildTimetable() {
 
     Timetable table;
     if (!analytics_->BuildTimetable(filter_, table)) {
-        if (peakLabel_) peakLabel_->SetText("Could not read the analysis database.");
+        if (peakLabel_) peakLabel_->SetText(Tr("Could not read the analysis database."));
         return;
     }
 
@@ -157,7 +159,12 @@ void TimetableView::RebuildTimeline() {
         timelineData_->AddPoint(dataPoint);
     }
     timeline_->SetDataSource(timelineData_);
-    timeline_->SetChartTitle("Messages per " + ToString(bucket));
+    switch (bucket) {
+        case TimeBucket::Day:   timeline_->SetChartTitle(Tr("Messages per day")); break;
+        case TimeBucket::Week:  timeline_->SetChartTitle(Tr("Messages per week")); break;
+        case TimeBucket::Month: timeline_->SetChartTitle(Tr("Messages per month")); break;
+        case TimeBucket::Year:  timeline_->SetChartTitle(Tr("Messages per year")); break;
+    }
 }
 
 } // namespace EmailCleaner

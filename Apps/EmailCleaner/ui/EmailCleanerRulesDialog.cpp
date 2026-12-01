@@ -1,7 +1,9 @@
 // Apps/EmailCleaner/ui/EmailCleanerRulesDialog.cpp
+// Version: 0.3.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.3.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerRulesDialog.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdlib>
 #include <string>
@@ -46,7 +48,7 @@ void RulesDialog::Show(const std::string& userRulesPath, std::size_t builtInCoun
     if (loaded.LoadFile(path_, &loadErrors_)) rules_ = loaded.Rules();
 
     DialogConfig config;
-    config.title      = "Keyword rules";
+    config.title      = Tr("Keyword rules");
     config.width      = 780;
     config.height     = 560;
     config.dialogType = DialogType::Custom;
@@ -61,16 +63,15 @@ void RulesDialog::Show(const std::string& userRulesPath, std::size_t builtInCoun
 
     auto heading = CreateLabel(
         "ecRuleHeading", 0, 0, 740, 58,
-        "Your rules are layered on top of " + std::to_string(builtInCount_) +
-        " built-in ones, so anything here can only sharpen detection — it never "
-        "switches a built-in rule off. Terms are matched after normalisation, so "
-        "\"viagra\" already catches V1AGRA and v.i.a.g.r.a.");
+        TrF("Your rules are layered on top of {0} built-in ones, so anything here can only sharpen "
+            "detection — it never switches a built-in rule off. Terms are matched after normalisation, "
+            "so \"viagra\" already catches V1AGRA and v.i.a.g.r.a.", builtInCount_));
     heading->SetWrap(TextWrap::WrapWord);
     dialog_->AddChild(heading);
 
     // ---- The add row -------------------------------------------------------
     auto form = CreateContainer("ecRuleForm", 0, 0, 740, 62);
-    form->AddChild(CreateLabel("ecRuleFormLabel", 0, 0, 300, 18, "Add a rule"));
+    form->AddChild(CreateLabel("ecRuleFormLabel", 0, 0, 300, 18, Tr("Add a rule")));
 
     float x = 0.0f;
     category_ = CreateDropdown("ecRuleCategory", x, 22, 170, 26);
@@ -87,25 +88,29 @@ void RulesDialog::Show(const std::string& userRulesPath, std::size_t builtInCoun
     x += 178.0f;
 
     field_ = CreateDropdown("ecRuleField", x, 22, 130, 26);
-    for (const char* f : { "any", "subject", "body", "sender", "attachment" })
-        field_->AddItem(f, f);
+    // The field's key stays English (it is what the rule file says); its name is the person's
+    field_->AddItem(Tr("any"), "any");
+    field_->AddItem(Tr("subject"), "subject");
+    field_->AddItem(Tr("body"), "body");
+    field_->AddItem(Tr("sender"), "sender");
+    field_->AddItem(Tr("attachment"), "attachment");
     field_->SetSelectedIndex(0, false);
     form->AddChild(field_);
     x += 138.0f;
 
     weight_ = CreateTextInput("ecRuleWeight", static_cast<int>(x), 22, 70, 26);
-    weight_->SetPlaceholder("weight");
+    weight_->SetPlaceholder(Tr("weight"));
     weight_->SetText("3");
     form->AddChild(weight_);
     x += 78.0f;
 
     phrase_ = CreateTextInput("ecRulePhrase", static_cast<int>(x), 22, 230, 26);
-    phrase_->SetPlaceholder("phrase  ('*' = no word boundary)");
+    phrase_->SetPlaceholder(Tr("phrase  ('*' = no word boundary)"));
     if (!suggested_.empty()) phrase_->SetText(suggested_);
     form->AddChild(phrase_);
     x += 238.0f;
 
-    auto addBtn = CreateButton("ecRuleAdd", x, 22, 90, 26, "Add");
+    auto addBtn = CreateButton("ecRuleAdd", x, 22, 90, 26, Tr("Add"));
     addBtn->onClick = [this]() {
         std::string error;
         if (!AddFromForm(error)) {
@@ -137,7 +142,7 @@ void RulesDialog::Show(const std::string& userRulesPath, std::size_t builtInCoun
     buttonRow->AddStretchSpacer(1);
 
     auto saveBtn = std::make_shared<UltraCanvasButton>("ecRuleSave", 0, 0, 190, 28);
-    saveBtn->SetText("Save and re-analyse");
+    saveBtn->SetText(Tr("Save and re-analyse"));
     saveBtn->onClick = [this, dlg]() {
         Save();
         dlg->CloseDialog(DialogResult::OK);
@@ -145,7 +150,7 @@ void RulesDialog::Show(const std::string& userRulesPath, std::size_t builtInCoun
     buttonRow->AddChild(saveBtn);
 
     auto cancelBtn = std::make_shared<UltraCanvasButton>("ecRuleCancel", 0, 0, 90, 28);
-    cancelBtn->SetText("Cancel");
+    cancelBtn->SetText(Tr("Cancel"));
     cancelBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
     buttonRow->AddChild(cancelBtn);
     dialog_->AddChild(buttonRow);
@@ -160,8 +165,8 @@ void RulesDialog::RebuildList() {
 
     if (rules_.empty()) {
         auto empty = CreateLabel("ecRuleEmpty", 0, 0, 700, 40,
-            "No rules of your own yet. Add one above, or mark a sender on the "
-            "map and come back with a term worth catching.");
+            Tr("No rules of your own yet. Add one above, or mark a sender on the "
+            "map and come back with a term worth catching."));
         empty->SetWrap(TextWrap::WrapWord);
         list_->AddChild(empty);
     }
@@ -178,13 +183,13 @@ void RulesDialog::RebuildList() {
         row->AddChild(CreateLabel(id + ".f", 210, 5, 90, 20, ToString(rule.field)));
         row->AddChild(CreateLabel(id + ".p", 304, 5, 280, 20, PhraseOf(rule)));
 
-        auto removeBtn = CreateButton(id + ".rm", 592, 3, 96, 24, "Remove");
+        auto removeBtn = CreateButton(id + ".rm", 592, 3, 96, 24, Tr("Remove"));
         const std::size_t index = i;
         removeBtn->onClick = [this, index]() {
             if (index < rules_.size()) rules_.erase(rules_.begin() + index);
             RebuildList();
             if (status_) {
-                status_->SetText("Removed. Nothing is written until you save.");
+                status_->SetText(Tr("Removed. Nothing is written until you save."));
                 status_->SetTextColor(kQuietColor);
             }
         };
@@ -205,7 +210,7 @@ void RulesDialog::RebuildList() {
 bool RulesDialog::AddFromForm(std::string& outError) {
     const std::string phrase = phrase_ ? phrase_->GetText() : std::string();
     if (phrase.empty() || phrase == "*" || phrase == "**") {
-        outError = "A rule needs a phrase to look for.";
+        outError = Tr("A rule needs a phrase to look for.");
         return false;
     }
 
@@ -216,8 +221,8 @@ bool RulesDialog::AddFromForm(std::string& outError) {
             char* end = nullptr;
             weight = std::strtod(text.c_str(), &end);   // locale-ok: the user typed this into the rule dialog
             if (end == text.c_str() || weight == 0.0) {
-                outError = "Weight must be a number, and not zero — a zero-weight "
-                           "rule would never change a verdict.";
+                outError = Tr("Weight must be a number, and not zero — a zero-weight "
+                              "rule would never change a verdict.");
                 return false;
             }
         }
@@ -240,14 +245,14 @@ bool RulesDialog::AddFromForm(std::string& outError) {
     // without which a term could never match the normalised message text.
     ParseRulePhrase(phrase, rule.term, rule.openStart, rule.openEnd);
     if (!rule.Valid()) {
-        outError = "That phrase has nothing left to match on once normalised.";
+        outError = Tr("That phrase has nothing left to match on once normalised.");
         return false;
     }
 
     for (const KeywordRule& existing : rules_) {
         if (existing.term == rule.term && existing.category == rule.category &&
             existing.field == rule.field) {
-            outError = "You already have that rule.";
+            outError = Tr("You already have that rule.");
             return false;
         }
     }
@@ -255,7 +260,7 @@ bool RulesDialog::AddFromForm(std::string& outError) {
     rules_.push_back(rule);
     if (phrase_) phrase_->SetText("");
     if (status_) {
-        status_->SetText("Added. Nothing is written until you save.");
+        status_->SetText(Tr("Added. Nothing is written until you save."));
         status_->SetTextColor(kQuietColor);
     }
     return true;
@@ -266,8 +271,8 @@ void RulesDialog::Save() {
     for (const KeywordRule& rule : rules_) set.Add(rule);
     if (!set.SaveFile(path_)) {
         UltraCanvasDialogManager::ShowWarning(
-            "Could not write " + path_ + ". The rules were not saved.",
-            "Not saved", nullptr);
+            TrF("Could not write {0}. The rules were not saved.", path_),
+            Tr("Not saved"), nullptr);
         return;
     }
     if (onSaved) onSaved();

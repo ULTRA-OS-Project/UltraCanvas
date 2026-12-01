@@ -1,10 +1,12 @@
 // Apps/EmailCleaner/ui/EmailCleanerActionsPanel.cpp
+// Version: 0.2.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerActionsPanel.h"
 
 #include "UltraCanvasApplication.h"   // PostToUIThread
 #include "UltraCanvasModalDialog.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <ctime>
 #include <memory>
@@ -52,7 +54,7 @@ std::shared_ptr<UltraCanvasContainer> ActionsPanel::Build(float x, float y,
 
     float cursor = 8.0f;
     root_->AddChild(CreateLabel("ecActionsLabel", cursor, kRowY + 4, 130, 20,
-                                "Act on selection"));
+                                Tr("Act on selection")));
     cursor += 136.0f;
 
     // The three actions. Each one re-plans on change, so the summary line
@@ -72,7 +74,7 @@ std::shared_ptr<UltraCanvasContainer> ActionsPanel::Build(float x, float y,
     unwantedOnly_ = addCheckbox("ecActUnwanted", "Unwanted only", 144.0f);
 
     cursor += 12.0f;
-    apply_ = CreateButton("ecActApply", cursor, kRowY, 110, kControlH, "Apply…");
+    apply_ = CreateButton("ecActApply", cursor, kRowY, 110, kControlH, Tr("Apply…"));
     apply_->onClick = [this]() { Confirm(); };
     root_->AddChild(apply_);
     cursor += 118.0f;
@@ -85,27 +87,27 @@ std::shared_ptr<UltraCanvasContainer> ActionsPanel::Build(float x, float y,
     float cursor2 = 8.0f;
 
     root_->AddChild(CreateLabel("ecActVerdictLabel", cursor2, row2 + 4, 150, 20,
-                                "Correct the verdict"));
+                                Tr("Correct the verdict")));
     cursor2 += 156.0f;
 
-    markFine_ = CreateButton("ecActFine", cursor2, row2, 130, kControlH, "This is fine");
+    markFine_ = CreateButton("ecActFine", cursor2, row2, 130, kControlH, Tr("This is fine"));
     markFine_->onClick = [this]() { MarkVerdict(true); };
     root_->AddChild(markFine_);
     cursor2 += 138.0f;
 
-    markSpam_ = CreateButton("ecActSpam", cursor2, row2, 130, kControlH, "This is spam");
+    markSpam_ = CreateButton("ecActSpam", cursor2, row2, 130, kControlH, Tr("This is spam"));
     markSpam_->onClick = [this]() { MarkVerdict(false); };
     root_->AddChild(markSpam_);
     cursor2 += 150.0f;
 
     overrides_ = CreateButton("ecActOverrides", cursor2, row2, 190, kControlH,
-                              "Corrected senders…");
+                              Tr("Corrected senders…"));
     overrides_->onClick = [this]() { ShowOverrides(); };
     root_->AddChild(overrides_);
     cursor2 += 198.0f;
 
     blocklist_ = CreateButton("ecActBlocklist", cursor2, row2, 175, kControlH,
-                              "Blocked senders…");
+                              Tr("Blocked senders…"));
     blocklist_->onClick = [this]() { ShowBlocklist(); };
     root_->AddChild(blocklist_);
 
@@ -118,7 +120,7 @@ std::shared_ptr<UltraCanvasContainer> ActionsPanel::Build(float x, float y,
     // Two lines under the controls: what would happen, and what to watch out
     // for. They are separate so a long warning cannot push the summary away.
     summary_ = CreateLabel("ecActSummary", 8, row2 + kControlH + 24, width - 16, 20,
-                           "Pick a sender on the map to act on it.");
+                           Tr("Pick a sender on the map to act on it."));
     summary_->SetTextColor(kQuietColor);
     root_->AddChild(summary_);
 
@@ -180,25 +182,23 @@ void ActionsPanel::UpdatePlan() {
             const bool corrected = store_->FindOverride(target_.senderAddr,
                                                         target_.domain, existing);
             if (corrected) {
-                verdict_->SetText("You marked " + existing.pattern + " as " +
-                                  CategoryLabel(existing.category) +
-                                  " — that beats the classifier for their mail. "
-                                  "Take it back under \"Corrected senders…\".");
+                verdict_->SetText(TrF("You marked {0} as {1} — that beats the classifier for their mail. "
+                                      "Take it back under \"Corrected senders…\".",
+                                      existing.pattern, CategoryLabel(existing.category)));
             } else {
                 MessageFilter f;
                 f.accountId = accountId_;
                 if (target_.IsDomain()) f.senderDomain = target_.domain;
                 else                    f.senderAddr   = target_.senderAddr;
                 std::vector<CategoryTotal> totals;
-                std::string dominant = "nothing yet";
+                std::string dominant = Tr("nothing yet");
                 if (store_->GetCategoryTotals(f, totals) && !totals.empty()) {
                     const CategoryTotal* top = &totals.front();
                     for (const CategoryTotal& t : totals)
                         if (t.messageCount > top->messageCount) top = &t;
                     dominant = CategoryLabel(top->category);
                 }
-                verdict_->SetText("Classified as " + dominant +
-                                  ". Say so if that is wrong.");
+                verdict_->SetText(TrF("Classified as {0}. Say so if that is wrong.", dominant));
             }
         }
     }
@@ -206,7 +206,7 @@ void ActionsPanel::UpdatePlan() {
     if (!haveTarget) {
         plan_ = ActionPlan{};
         warnings_.clear();
-        summary_->SetText("Pick a sender or a domain on the map to act on it.");
+        summary_->SetText(Tr("Pick a sender or a domain on the map to act on it."));
         warning_->SetText("");
         if (apply_) apply_->SetDisabled(true);
         return;
@@ -218,11 +218,10 @@ void ActionsPanel::UpdatePlan() {
     // The mail half needs a server; say so here rather than at the end of a
     // confirmation the user already agreed to.
     if (!backend_ && (plan_.willUnsubscribe || plan_.willDelete))
-        warnings_.push_back(noBackend_ + " Blocking still works; the rest cannot run.");
+        warnings_.push_back(noBackend_ + " " + Tr("Blocking still works; the rest cannot run."));
 
     if (!request.block && !request.unsubscribe && !request.deleteMail) {
-        summary_->SetText("Nothing ticked — choose what to do with " +
-                          target_.Describe() + ".");
+        summary_->SetText(TrF("Nothing ticked — choose what to do with {0}.", target_.Describe()));
         warning_->SetText("");
         if (apply_) apply_->SetDisabled(true);
         return;
@@ -248,11 +247,11 @@ void ActionsPanel::Confirm() {
     std::string message = plan_.Describe();
     for (const std::string& w : warnings_) message += "\n\n⚠ " + w;
     if (plan_.willDelete) {
-        message += "\n\nMessages are moved to the account's Trash folder, "
-                   "not erased — they stay there until you empty it.";
+        message += "\n\n" + Tr("Messages are moved to the account's Trash folder, "
+                                 "not erased — they stay there until you empty it.");
     }
 
-    const std::string title = plan_.willDelete ? "Move mail to Trash" : "Apply to sender";
+    const std::string title = plan_.willDelete ? Tr("Move mail to Trash") : Tr("Apply to sender");
     ActionPlan plan = plan_;   // by value: the panel may re-plan before the answer
     UltraCanvasDialogManager::ShowConfirmation(
         message, title,
@@ -296,14 +295,12 @@ void ActionsPanel::Apply(const ActionPlan& plan) {
     const int total = plan.MessageCount();
     if (onStatus) {
         onStatus(plan.willDelete
-            ? "Moving " + std::to_string(total) + " message" + (total == 1 ? "" : "s") +
-              " to Trash…"
-            : "Sending the unsubscribe request…");
+            ? TrN("Moving {n} message to Trash…", "Moving {n} messages to Trash…", total)
+            : Tr("Sending the unsubscribe request…"));
     }
     executor->onProgress = [this, app](int done, int count) {
         app->PostToUIThread([this, done, count]() {
-            if (onStatus) onStatus("Moving to Trash… " + std::to_string(done) + " of " +
-                                   std::to_string(count));
+            if (onStatus) onStatus(TrF("Moving to Trash… {0} of {1}", done, count));
         });
     };
     std::thread([this, app, executor, plan, outcome]() mutable {
@@ -326,7 +323,7 @@ void ActionsPanel::Finish(const ActionOutcome& outcome) {
         if (outcome.errors.size() > 1) {
             for (const std::string& e : outcome.errors) detail += "\n• " + e;
         }
-        UltraCanvasDialogManager::ShowWarning(detail, "Not everything worked", nullptr);
+        UltraCanvasDialogManager::ShowWarning(detail, Tr("Not everything worked"), nullptr);
     }
 
     if (onApplied) onApplied(outcome);
@@ -345,20 +342,20 @@ void ActionsPanel::MarkVerdict(bool wanted) {
 
     const std::string what = target_.Describe();
     std::string message =
-        wanted ? ("Mark " + what + " as wanted?\n\nTheir mail stops counting as "
-                  "unwanted on the map and in the totals, whatever the rules say "
-                  "about it.")
-               : ("Mark " + what + " as spam?\n\nTheir mail counts as unwanted "
-                  "from now on, whatever the rules say about it.");
+        wanted ? TrF("Mark {0} as wanted?\n\nTheir mail stops counting as "
+                     "unwanted on the map and in the totals, whatever the rules say "
+                     "about it.", what)
+               : TrF("Mark {0} as spam?\n\nTheir mail counts as unwanted "
+                     "from now on, whatever the rules say about it.", what);
     if (target_.IsDomain()) {
-        message += "\n\n⚠ This covers every sender under " + target_.domain +
-                   ", including any you have not seen yet.";
+        message += "\n\n⚠ " + TrF("This covers every sender under {0}, including any you have not seen yet.",
+                                   target_.domain);
     }
-    message += "\n\nThis does not delete or block anything, and it can be taken "
-               "back under \"Corrected senders…\".";
+    message += "\n\n" + Tr("This does not delete or block anything, and it can be taken "
+                             "back under \"Corrected senders…\".");
 
     UltraCanvasDialogManager::ShowConfirmation(
-        message, wanted ? "Mark as wanted" : "Mark as spam",
+        message, wanted ? Tr("Mark as wanted") : Tr("Mark as spam"),
         [this, category, wanted](bool confirmed) {
             if (!confirmed || !store_) return;
             VerdictOverride entry;
@@ -371,7 +368,7 @@ void ActionsPanel::MarkVerdict(bool wanted) {
             const UltraDbResult r = store_->SetOverride(entry);
             if (!r) {
                 UltraCanvasDialogManager::ShowWarning(
-                    "Could not record that: " + r.message, "Not saved", nullptr);
+                    "Could not record that: " + r.message, Tr("Not saved"), nullptr);
                 return;
             }
             store_->ApplyOverridesToMessages();
@@ -380,10 +377,10 @@ void ActionsPanel::MarkVerdict(bool wanted) {
             // status line while it does — so the sentence goes after it.
             if (onApplied) onApplied(ActionOutcome{});
             if (onStatus) {
-                onStatus("Marked " + entry.pattern + " as " +
-                         (wanted ? "wanted" : "spam") +
-                         ". Their mail is re-counted from here on; undo it under "
-                         "\"Corrected senders…\".");
+                onStatus(wanted ? TrF("Marked {0} as wanted. Their mail is re-counted from here on; undo it under "
+                                      "\"Corrected senders…\".", entry.pattern)
+                                : TrF("Marked {0} as spam. Their mail is re-counted from here on; undo it under "
+                                      "\"Corrected senders…\".", entry.pattern));
             }
         },
         nullptr);
@@ -396,7 +393,7 @@ void ActionsPanel::ShowOverrides() {
     store_->ListOverrides(entries);
 
     DialogConfig config;
-    config.title      = "Corrected senders";
+    config.title      = Tr("Corrected senders");
     config.width      = 660;
     config.height     = 420;
     config.dialogType = DialogType::Custom;
@@ -411,10 +408,10 @@ void ActionsPanel::ShowOverrides() {
 
     auto heading = CreateLabel(
         "ecOvHeading", 0, 0, 620, 40,
-        entries.empty() ? "You have not corrected any verdicts yet."
-                        : "These beat the classifier for their senders' mail. "
-                          "Taking one back restores what the classifier "
-                          "actually said, message by message.");
+        entries.empty() ? Tr("You have not corrected any verdicts yet.")
+                        : Tr("These beat the classifier for their senders' mail. "
+                             "Taking one back restores what the classifier "
+                             "actually said, message by message."));
     heading->SetWrap(TextWrap::WrapWord);
     dialog->AddChild(heading);
 
@@ -426,9 +423,9 @@ void ActionsPanel::ShowOverrides() {
         auto row = CreateContainer(id, 0, y, 600, 40);
 
         row->AddChild(CreateLabel(id + ".text", 0, 0, 480, 19,
-                                  entry.isDomain ? (entry.pattern + " (whole domain)")
+                                  entry.isDomain ? TrF("{0} (whole domain)", entry.pattern)
                                                  : entry.pattern));
-        std::string sub = std::string(entry.Wanted() ? "wanted" : "spam") +
+        std::string sub = (entry.Wanted() ? Tr("wanted") : Tr("spam")) +
                           " · " + CategoryLabel(entry.category);
         if (entry.added > 0) sub += " · " + FormatDate(entry.added);
         auto subLabel = CreateLabel(id + ".sub", 0, 19, 480, 18, sub);
@@ -436,7 +433,7 @@ void ActionsPanel::ShowOverrides() {
         row->AddChild(subLabel);
 
         const std::string pattern = entry.pattern;
-        auto undo = CreateButton(id + ".undo", 490, 8, 96, 24, "Undo");
+        auto undo = CreateButton(id + ".undo", 490, 8, 96, 24, Tr("Undo"));
         auto* rowPtr = row.get();
         undo->onClick = [this, pattern, rowPtr]() {
             if (!store_) return;
@@ -446,8 +443,7 @@ void ActionsPanel::ShowOverrides() {
             UpdatePlan();
             if (onApplied) onApplied(ActionOutcome{});
             if (onStatus)
-                onStatus("Took back the correction for " + pattern +
-                         " — the classifier's own verdict is back.");
+                onStatus(TrF("Took back the correction for {0} — the classifier's own verdict is back.", pattern));
         };
         row->AddChild(undo);
 
@@ -463,7 +459,7 @@ void ActionsPanel::ShowOverrides() {
                      .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     buttonRow->AddStretchSpacer(1);
     auto closeBtn = std::make_shared<UltraCanvasButton>("ecOvClose", 0, 0, 90, 28);
-    closeBtn->SetText("Close");
+    closeBtn->SetText(Tr("Close"));
     closeBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::OK); };
     buttonRow->AddChild(closeBtn);
     dialog->AddChild(buttonRow);
@@ -478,7 +474,7 @@ void ActionsPanel::ShowBlocklist() {
     store_->ListBlocks(entries);
 
     DialogConfig config;
-    config.title      = "Blocked senders";
+    config.title      = Tr("Blocked senders");
     config.width      = 660;
     config.height     = 420;
     config.dialogType = DialogType::Custom;
@@ -496,9 +492,9 @@ void ActionsPanel::ShowBlocklist() {
 
     auto heading = CreateLabel(
         "ecBlHeading", 0, 0, 620, 40,
-        entries.empty() ? "Nothing is blocked yet."
-                        : "Blocked senders stay marked in the map. Unblocking one "
-                          "puts it straight back into the wanted counts.");
+        entries.empty() ? Tr("Nothing is blocked yet.")
+                        : Tr("Blocked senders stay marked in the map. Unblocking one "
+                             "puts it straight back into the wanted counts."));
     heading->SetWrap(TextWrap::WrapWord);
     dialog->AddChild(heading);
 
@@ -513,9 +509,9 @@ void ActionsPanel::ShowBlocklist() {
         // have to be truncated for a long address, and the address is the part
         // the user is looking for.
         row->AddChild(CreateLabel(id + ".text", 0, 0, 480, 19,
-                                  entry.isDomain ? (entry.pattern + " (whole domain)")
+                                  entry.isDomain ? TrF("{0} (whole domain)", entry.pattern)
                                                  : entry.pattern));
-        std::string sub = entry.reason.empty() ? std::string("blocked") : entry.reason;
+        std::string sub = entry.reason.empty() ? Tr("blocked") : ReasonLabel(entry.reason);
         if (entry.added > 0) sub += " · " + FormatDate(entry.added);
         auto subLabel = CreateLabel(id + ".sub", 0, 19, 480, 18, sub);
         subLabel->SetTextColor(kQuietColor);
@@ -524,7 +520,7 @@ void ActionsPanel::ShowBlocklist() {
         // Unblocking has to re-stamp the stored messages, or the map would go
         // on showing the sender as blocked until the next analysis.
         const std::string pattern = entry.pattern;
-        auto unblock = CreateButton(id + ".unblock", 490, 8, 96, 24, "Unblock");
+        auto unblock = CreateButton(id + ".unblock", 490, 8, 96, 24, Tr("Unblock"));
         // Raw pointer to the row: the list owns it, and capturing the
         // shared_ptr in a button the row itself owns would be a cycle.
         auto* rowPtr = row.get();
@@ -535,7 +531,7 @@ void ActionsPanel::ShowBlocklist() {
             rowPtr->SetVisible(false);
             UpdatePlan();
             if (onApplied) onApplied(ActionOutcome{});
-            if (onStatus) onStatus("Unblocked " + pattern + ".");
+            if (onStatus) onStatus(TrF("Unblocked {0}.", pattern));
         };
         row->AddChild(unblock);
 
@@ -551,7 +547,7 @@ void ActionsPanel::ShowBlocklist() {
                      .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     buttonRow->AddStretchSpacer(1);
     auto closeBtn = std::make_shared<UltraCanvasButton>("ecBlClose", 0, 0, 90, 28);
-    closeBtn->SetText("Close");
+    closeBtn->SetText(Tr("Close"));
     closeBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::OK); };
     buttonRow->AddChild(closeBtn);
     dialog->AddChild(buttonRow);

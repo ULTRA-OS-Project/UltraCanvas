@@ -1,7 +1,9 @@
 // Apps/EmailCleaner/ui/EmailCleanerContactsView.cpp
+// Version: 0.1.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerContactsView.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <string>
 #include <utility>
@@ -43,17 +45,17 @@ std::shared_ptr<UltraCanvasContainer> ContactsView::Build(float x, float y,
     container_ = CreateContainer("ecContactsView", x, y, width, height);
 
     auto heading = CreateLabel("ecContactsHeading", 8, 6, width - 16, kHeadingH,
-                               "Contacts - who you write to");
+                               Tr("Contacts - who you write to"));
     heading->SetFontSize(15.0f);
     container_->AddChild(heading);
 
     summary_ = CreateLabel("ecContactsSummary", 8, 6 + kHeadingH, width - 16, kLineH,
-                           "Reading the address book…");
+                           Tr("Reading the address book…"));
     container_->AddChild(summary_);
 
     auto note = CreateLabel("ecContactsNote", 8, 6 + kHeadingH + kLineH, width - 16, kLineH,
-        "Sent counts come from the Sent folder of every account; load the mail first. "
-        "Selected contacts are marked red and are deleted from UltraMail's address book.");
+        Tr("Sent counts come from the Sent folder of every account; load the mail first. "
+        "Selected contacts are marked red and are deleted from UltraMail's address book."));
     note->SetTextColor(kQuietColor);
     container_->AddChild(note);
 
@@ -174,17 +176,17 @@ void ContactsView::RebuildRows() {
         row.container->AddChild(subLabel);
 
         row.container->AddChild(CreateLabel(id + ".sent", sentX, 2, 140, 19,
-            "Sent " + std::to_string(review.sent)));
+            TrF("Sent {0}", review.sent)));
         row.container->AddChild(CreateLabel(id + ".lastSent", sentX, 21, 140, 18,
-            review.lastSent > 0 ? "last " + FormatDate(review.lastSent) : "never"));
+            review.lastSent > 0 ? TrF("last {0}", FormatDate(review.lastSent)) : Tr("never")));
 
         auto received = CreateLabel(id + ".recv", receivedX, 2, 140, 19,
-            "Received " + std::to_string(review.received));
+            TrF("Received {0}", review.received));
         received->SetTextColor(kQuietColor);
         row.container->AddChild(received);
         if (review.lastReceived > 0) {
             auto lastReceived = CreateLabel(id + ".lastRecv", receivedX, 21, 140, 18,
-                "last " + FormatDate(review.lastReceived));
+                TrF("last {0}", FormatDate(review.lastReceived)));
             lastReceived->SetTextColor(kQuietColor);
             row.container->AddChild(lastReceived);
         }
@@ -196,7 +198,7 @@ void ContactsView::RebuildRows() {
 
     if (rows_.empty()) {
         list_->AddChild(CreateLabel("ecContactsEmpty", 0, 0, width_ - 40, 20,
-                                    "No contacts to show."));
+                                    Tr("No contacts to show.")));
     }
 }
 
@@ -224,9 +226,8 @@ void ContactsView::UpdateSelectionText() {
         if (row.select && row.select->IsChecked()) ++selected;
     if (selection_) {
         selection_->SetText(selected == 0
-            ? std::string("Nothing selected")
-            : std::to_string(selected) + (selected == 1 ? " contact" : " contacts") +
-              " selected for deletion");
+            ? Tr("Nothing selected")
+            : TrN("{n} contact selected for deletion", "{n} contacts selected for deletion", selected));
     }
     if (deleteButton_) deleteButton_->SetDisabled(selected == 0);
 }

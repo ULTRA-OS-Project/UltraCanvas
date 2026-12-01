@@ -1,4 +1,5 @@
 // Apps/EmailCleaner/ui/EmailCleanerDetailView.cpp
+// Version: 0.3.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.3.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerDetailView.h"
@@ -6,6 +7,7 @@
 #include "UltraCanvasButton.h"
 
 #include "EmailCleanerAnalytics.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <string>
 #include <vector>
@@ -53,7 +55,7 @@ MessageRow::MessageRow(const std::string& id, float x, float y, float w, float h
     if (showAttachments) {
         // Just "Attachments": the row's second line already says how many and
         // how big, and a count in the label only made it too long to read.
-        auto button = CreateButton(id + ".att", w - 126, 6, 120, h - 12, "Attachments");
+        auto button = CreateButton(id + ".att", w - 126, 6, 120, h - 12, Tr("Attachments"));
         const AnalyzedMessage copy = message;
         button->onClick = [onAttachments, copy]() { onAttachments(copy); };
         AddChild(button);
@@ -78,12 +80,12 @@ std::shared_ptr<UltraCanvasContainer> DetailView::Build(float x, float y,
     width_ = width;
     container_ = CreateContainer("ecDetailView", x, y, width, height);
 
-    heading_ = CreateLabel("ecDetailHeading", 8, 6, width - 16, kHeadingH, "All senders");
+    heading_ = CreateLabel("ecDetailHeading", 8, 6, width - 16, kHeadingH, Tr("All senders"));
     heading_->SetFontSize(15.0f);
     container_->AddChild(heading_);
 
     summary_ = CreateLabel("ecDetailSummary", 8, 6 + kHeadingH, width - 16, kSummaryH,
-                           "No messages analysed yet");
+                           Tr("No messages analysed yet"));
     container_->AddChild(summary_);
 
     const float evidenceY = 6 + kHeadingH + kSummaryH + 4;
@@ -99,7 +101,7 @@ std::shared_ptr<UltraCanvasContainer> DetailView::Build(float x, float y,
 
 void DetailView::Refresh(const MessageFilter& filter, const std::string& title) {
     filter_ = filter;
-    if (heading_) heading_->SetText(title.empty() ? "All senders" : title);
+    if (heading_) heading_->SetText(title.empty() ? Tr("All senders") : title);
 
     if (store_ && summary_) {
         StoreOverview overview;
@@ -116,7 +118,7 @@ void DetailView::RebuildEvidence() {
 
     float y = 0.0f;
     evidence_->AddChild(CreateLabel("ecEvidenceTitle", 0, y, 360, 18,
-                                    "Why these were flagged"));
+                                    Tr("Why these were flagged")));
     y += 20.0f;
 
     std::vector<KeywordHit> hits;
@@ -140,21 +142,22 @@ void DetailView::RebuildEvidence() {
         }
     } else {
         evidence_->AddChild(CreateLabel("ecEvidenceNone", 0, y, width_ - 32, 16,
-                                        "Nothing matched a keyword rule here."));
+                                        Tr("Nothing matched a keyword rule here.")));
         y += 18.0f;
     }
 
     // Attachment types are the other half of "what does this sender send me".
     std::vector<AttachmentTypeTotal> attachments;
     if (store_->GetAttachmentTypeTotals(filter_, attachments) && !attachments.empty()) {
-        std::string line = "Attachments: ";
+        std::string types;
         for (size_t i = 0; i < attachments.size() && i < 4; ++i) {
-            if (i) line += ", ";
-            line += attachments[i].mediaType + " x" + std::to_string(attachments[i].count) +
-                    " (" + FormatBytes(attachments[i].totalBytes) + ")";
+            if (i) types += ", ";
+            types += TrF("{0} x{1} ({2})", attachments[i].mediaType, attachments[i].count,
+                         FormatBytes(attachments[i].totalBytes));
             if (attachments[i].riskyCount > 0)
-                line += " ⚠ " + std::to_string(attachments[i].riskyCount) + " risky";
+                types += " ⚠ " + TrF("{0} risky", attachments[i].riskyCount);
         }
+        const std::string line = TrF("Attachments: {0}", types);
         evidence_->AddChild(CreateLabel("ecEvidenceAtt", 0, y, width_ - 32, 16, line));
     }
 }
@@ -169,12 +172,12 @@ void DetailView::RebuildMessages() {
     std::vector<AnalyzedMessage> list;
     if (!store_->ListMessages(filter, list)) {
         messages_->AddChild(CreateLabel("ecMessagesError", 0, 0, width_ - 40, 20,
-                                        "Could not read the analysis database."));
+                                        Tr("Could not read the analysis database.")));
         return;
     }
     if (list.empty()) {
         messages_->AddChild(CreateLabel("ecMessagesEmpty", 0, 0, width_ - 40, 20,
-                                        "No messages match the current filter."));
+                                        Tr("No messages match the current filter.")));
         return;
     }
 

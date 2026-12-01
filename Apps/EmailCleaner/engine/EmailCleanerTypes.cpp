@@ -2,7 +2,7 @@
 // Enum conversions, address/date parsing and the UTC calendar arithmetic the
 // timetable and timeline bucketing are built on.
 // Version: 0.1.2 - FormatDate and BucketLabel as the person's formats write them (UltraLocalisation), a
-//                  bucket's label from its own UTC day
+//                  bucket's label from its own UTC day; CategoryLabel, WeekdayName through Tr, ReasonLabel
 // Version: 0.1.1 - FormatBytes as the person's formats write it (UltraLocalisation::FormatFileSize)
 // Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
@@ -110,19 +110,32 @@ MessageCategory CategoryFromString(const std::string& s) {
 }
 
 std::string CategoryLabel(MessageCategory category) {
+    using UltraCanvas::Tr;
     switch (category) {
-        case MessageCategory::Personal:      return "Personal";
-        case MessageCategory::Newsletter:    return "Newsletter";
-        case MessageCategory::Notification:  return "Notification";
-        case MessageCategory::ProductSpam:   return "Product spam";
-        case MessageCategory::AdultContent:  return "Adult content";
-        case MessageCategory::DatingScam:    return "Dating scam";
-        case MessageCategory::PhishingScam:  return "Phishing";
-        case MessageCategory::FinancialScam: return "Financial scam";
-        case MessageCategory::MalwareRisk:   return "Malware risk";
+        case MessageCategory::Personal:      return Tr("Personal");
+        case MessageCategory::Newsletter:    return Tr("Newsletter");
+        case MessageCategory::Notification:  return Tr("Notification");
+        case MessageCategory::ProductSpam:   return Tr("Product spam");
+        case MessageCategory::AdultContent:  return Tr("Adult content");
+        case MessageCategory::DatingScam:    return Tr("Dating scam");
+        case MessageCategory::PhishingScam:  return Tr("Phishing");
+        case MessageCategory::FinancialScam: return Tr("Financial scam");
+        case MessageCategory::MalwareRisk:   return Tr("Malware risk");
         case MessageCategory::Unclassified:  break;
     }
-    return "Unclassified";
+    return Tr("Unclassified");
+}
+
+std::string ReasonLabel(const std::string& reason) {
+    // A category key ("product-spam") or the English label older databases
+    // stored ("Product spam"); the corrections' own two; anything else as given
+    std::string key = Lower(Trim(reason));
+    std::replace(key.begin(), key.end(), ' ', '-');
+    const MessageCategory category = CategoryFromString(key);
+    if (category != MessageCategory::Unclassified || key == "unclassified") return CategoryLabel(category);
+    if (key == "marked-wanted") return UltraCanvas::Tr("marked wanted");
+    if (key == "marked-spam")   return UltraCanvas::Tr("marked spam");
+    return reason;
 }
 
 bool IsUnwanted(MessageCategory category) {
@@ -242,11 +255,19 @@ void Timetable::Recompute() {
 }
 
 std::string WeekdayName(int day, bool shortForm) {
-    static const char* shortNames[7] = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
-    static const char* longNames[7]  = { "Monday", "Tuesday", "Wednesday", "Thursday",
-                                         "Friday", "Saturday", "Sunday" };
-    if (day < 0 || day > 6) return "";
-    return shortForm ? shortNames[day] : longNames[day];
+    // The standard set's names in the person's language (0 = Monday): the
+    // date picker's short ones ("Mo"), the full ones of a date ("Monday")
+    using UltraCanvas::TrC;
+    switch (day) {
+        case 0: return shortForm ? TrC("weekday", "Mo") : TrC("weekday-long", "Monday");
+        case 1: return shortForm ? TrC("weekday", "Tu") : TrC("weekday-long", "Tuesday");
+        case 2: return shortForm ? TrC("weekday", "We") : TrC("weekday-long", "Wednesday");
+        case 3: return shortForm ? TrC("weekday", "Th") : TrC("weekday-long", "Thursday");
+        case 4: return shortForm ? TrC("weekday", "Fr") : TrC("weekday-long", "Friday");
+        case 5: return shortForm ? TrC("weekday", "Sa") : TrC("weekday-long", "Saturday");
+        case 6: return shortForm ? TrC("weekday", "Su") : TrC("weekday-long", "Sunday");
+        default: return "";
+    }
 }
 
 // ---- Addresses -------------------------------------------------------------

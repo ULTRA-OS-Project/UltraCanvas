@@ -1,4 +1,5 @@
 // Apps/EmailCleaner/ui/EmailCleanerApp.cpp
+// Version: 0.5.2 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.5.1 - the own accounts' body cache moved to the case-safe layout (MigrateBodyCache)
 // Version: 0.5.0 - UltraMail's mail read with its storage key (encrypted at rest)
 // Version: 0.4.0 - the Contacts page: the address book against the mail sent
@@ -21,6 +22,7 @@
 #include "UltraMailLocalStore.h"
 #include "UltraMailLoginCheck.h"
 #include "UltraMailOAuth.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <UltraDatabase/UltraDatabase.h>
 #include <UltraNet/UltraNetPlugins.h>
@@ -131,10 +133,9 @@ void EmailCleanerApp::WireMailBackend() {
                                 : nullptr;
     if (!mailbox) {
         imapPlugin_.reset();
-        backendUnavailable_ = "The IMAP plug-in (ultranet_imap) was not found in " +
-                              pluginDir_ + ", so EmailCleaner cannot reach the mail "
-                              "server. Set EMAILCLEANER_PLUGIN_DIR to the folder that "
-                              "holds it.";
+        backendUnavailable_ = TrF("The IMAP plug-in (ultranet_imap) was not found in {0}, so EmailCleaner "
+                                  "cannot reach the mail server. Set EMAILCLEANER_PLUGIN_DIR to the folder "
+                                  "that holds it.", pluginDir_);
         return;
     }
 
@@ -153,8 +154,8 @@ void EmailCleanerApp::WireMailBackend() {
     } else if (!ownProblem.empty()) {
         backendUnavailable_ = ownProblem;
     } else {
-        backendUnavailable_ = "No account has a server and a saved password — add "
-                              "one under Accounts…, or set it up in UltraMail.";
+        backendUnavailable_ = Tr("No account has a server and a saved password — add "
+                                 "one under Accounts…, or set it up in UltraMail.");
     }
 }
 
@@ -177,16 +178,15 @@ int EmailCleanerApp::RegisterUltraMailAccounts(std::string& problem) {
         // either, and was told to set the account up in UltraMail first.
         const UltraVault::UnlockStatus why = vault.GetLastUnlockStatus();
         if (why == UltraVault::UnlockStatus::Locked) {
-            problem = "UltraMail's mail is locked with a Primary Password - EmailCleaner "
-                      "cannot read it while one is set (UltraMail: Settings > Privacy > "
-                      "Primary Password).";
+            problem = Tr("UltraMail's mail is locked with a Primary Password - EmailCleaner "
+                         "cannot read it while one is set (UltraMail: Settings > Privacy > "
+                         "Primary Password).");
         } else if (why == UltraVault::UnlockStatus::IoError && !vault.Exists()) {
-            problem = "UltraMail has no credential vault yet, and none could be made in " +
-                      mailDataDir_ + "/vault — set the account up in UltraMail first, "
-                      "or add it under Accounts….";
+            problem = TrF("UltraMail has no credential vault yet, and none could be made in {0} — set "
+                          "the account up in UltraMail first, or add it under Accounts….", mailDataDir_ + "/vault");
         } else {
-            problem = "UltraMail's credential vault cannot be opened: " +
-                      UltraVault::DeviceKeyVault::DescribeUnlockStatus(why) + ".";
+            problem = TrF("UltraMail's credential vault cannot be opened: {0}.",
+                          UltraVault::DeviceKeyVault::DescribeUnlockStatus(why));
         }
         return 0;
     }
@@ -241,10 +241,8 @@ int EmailCleanerApp::RegisterOwnAccounts(std::string& problem) {
     if (!vault.TryAutoUnlock()) {
         // Without this the accounts were simply skipped, and the window said
         // none had a saved password.
-        problem = "The credential vault in " + ownAccounts_.VaultDir() +
-                  " cannot be opened: " +
-                  UltraVault::DeviceKeyVault::DescribeUnlockStatus(vault.GetLastUnlockStatus()) +
-                  ".";
+        problem = TrF("The credential vault in {0} cannot be opened: {1}.", ownAccounts_.VaultDir(),
+                      UltraVault::DeviceKeyVault::DescribeUnlockStatus(vault.GetLastUnlockStatus()));
         return 0;
     }
     int usable = 0;
@@ -403,10 +401,10 @@ std::shared_ptr<UltraCanvasWindow> EmailCleanerApp::CreateMainWindow() {
         detailView_.Refresh(CurrentFilter(), CurrentTitle());
         actionsPanel_.SetTarget(CurrentTarget(), accountBar_.Filter().accountId);
     };
-    tabs_->AddTab("Sender map", mapView_.Build(0, 0, pageW, pageH));
+    tabs_->AddTab(Tr("Sender map"), mapView_.Build(0, 0, pageW, pageH));
 
     timetableView_.SetAnalytics(&analytics_);
-    tabs_->AddTab("Timetable", timetableView_.Build(0, 0, pageW, pageH));
+    tabs_->AddTab(Tr("Timetable"), timetableView_.Build(0, 0, pageW, pageH));
 
     // The Messages page is the detail view with the actions panel above it:
     // what the selection contains, and what can be done about it, on one page.
@@ -434,13 +432,13 @@ std::shared_ptr<UltraCanvasWindow> EmailCleanerApp::CreateMainWindow() {
     messagesPage->AddChild(actionsPanel_.Build(0, 0, pageW, ActionsPanel::kHeight));
     messagesPage->AddChild(detailView_.Build(0, ActionsPanel::kHeight, pageW,
                                              pageH - ActionsPanel::kHeight));
-    tabs_->AddTab("Messages", messagesPage);
+    tabs_->AddTab(Tr("Messages"), messagesPage);
 
     contactsView_.onReload = [this]() { RefreshContacts(); };
     contactsView_.onDelete = [this](const std::vector<ContactReview>& selected) {
         DeleteContacts(selected);
     };
-    tabs_->AddTab("Contacts", contactsView_.Build(0, 0, pageW, pageH));
+    tabs_->AddTab(Tr("Contacts"), contactsView_.Build(0, 0, pageW, pageH));
 
     window_->AddChild(tabs_);
 
@@ -467,8 +465,8 @@ ActionTarget EmailCleanerApp::CurrentTarget() const {
 
 std::string EmailCleanerApp::CurrentTitle() const {
     if (!selectedSender_.empty()) return selectedSender_;
-    if (!selectedDomain_.empty()) return "Domain " + selectedDomain_;
-    return "All senders";
+    if (!selectedDomain_.empty()) return TrF("Domain {0}", selectedDomain_);
+    return Tr("All senders");
 }
 
 void EmailCleanerApp::Refresh() {
@@ -489,12 +487,12 @@ void EmailCleanerApp::Refresh() {
 
 void EmailCleanerApp::ScanMailCache() {
     if (accounts_.empty()) {
-        accountBar_.SetStatus("No mail accounts yet — add one under Accounts…, or set "
-                              "one up in UltraMail, then press \"Load mail\" here.");
+        accountBar_.SetStatus(Tr("No mail accounts yet — add one under Accounts…, or set "
+                              "one up in UltraMail, then press \"Load mail\" here."));
         return;
     }
     if (fetching_) {
-        accountBar_.SetStatus("Still downloading — the map updates when it is done.");
+        accountBar_.SetStatus(Tr("Still downloading — the map updates when it is done."));
         return;
     }
     // UltraMail's accounts are read from what UltraMail last synced. Own
@@ -516,15 +514,14 @@ void EmailCleanerApp::FetchThenAnalyse(const std::vector<std::string>& accountId
     }
     // One download at a time: the account list's database is shared with it.
     if (fetching_) {
-        accountBar_.SetStatus("Another download is still running — press \"Load mail\" "
-                              "again when it is done.");
+        accountBar_.SetStatus(Tr("Another download is still running — press \"Load mail\" "
+                              "again when it is done."));
         return;
     }
     auto* mailbox = imapPlugin_ ? dynamic_cast<IMailboxProtocolPlugin*>(imapPlugin_.get())
                                 : nullptr;
     if (!mailbox) {
-        AnalyseCaches(true, "EmailCleaner's own accounts were not downloaded: " +
-                            backendUnavailable_);
+        AnalyseCaches(true, TrF("EmailCleaner's own accounts were not downloaded: {0}", backendUnavailable_));
         return;
     }
 
@@ -546,9 +543,12 @@ void EmailCleanerApp::FetchThenAnalyse(const std::vector<std::string>& accountId
     }
     std::string report;
     if (!missing.empty()) {
-        report = "No saved password for " + missing.front() +
-                 (missing.size() > 1 ? " and " + std::to_string(missing.size() - 1) + " more" : "") +
-                 " — remove it under Accounts… and add it again.";
+        report = missing.size() > 1
+            ? TrN("No saved password for {0} and {n} more — remove them under Accounts… and add them again.",
+                  "No saved password for {0} and {n} more — remove them under Accounts… and add them again.",
+                  static_cast<long long>(missing.size() - 1))
+            : Tr("No saved password for {0} — remove it under Accounts… and add it again.");
+        report = UltraCanvas::LocalisationDetail::Substitute(report, {missing.front()});
     }
     if (jobs.empty()) {
         AnalyseCaches(true, report);
@@ -557,8 +557,9 @@ void EmailCleanerApp::FetchThenAnalyse(const std::vector<std::string>& accountId
 
     fetching_ = true;
     accountBar_.SetStatus(jobs.size() == 1
-        ? "Downloading new mail for " + jobs.front().account.email + "…"
-        : "Downloading new mail for " + std::to_string(jobs.size()) + " accounts…");
+        ? TrF("Downloading new mail for {0}…", jobs.front().account.email)
+        : TrN("Downloading new mail for {n} account…", "Downloading new mail for {n} accounts…",
+              static_cast<long long>(jobs.size())));
 
     // The plug-in is kept alive by the copy the worker holds.
     std::shared_ptr<IUltraNetPlugin> plugin = imapPlugin_;
@@ -573,13 +574,12 @@ void EmailCleanerApp::FetchThenAnalyse(const std::vector<std::string>& accountId
                 bodies += outcome.stats.bodies;
             } else {
                 if (!failures.empty()) failures += " ";
-                failures += job.account.email + " could not be downloaded: " +
-                            outcome.message + ".";
+                failures += TrF("{0} could not be downloaded: {1}.", job.account.email, outcome.message);
             }
         }
         OnUiThread([this, bodies, failures]() {
             fetching_ = false;
-            std::string fetched = "Downloaded " + std::to_string(bodies) + " new messages.";
+            std::string fetched = TrN("Downloaded {n} new message.", "Downloaded {n} new messages.", bodies);
             if (!failures.empty()) fetched += " " + failures;
             AnalyseCaches(/*skipExisting=*/true, fetched);
         });
@@ -638,30 +638,32 @@ void EmailCleanerApp::AnalyseCaches(bool skipExisting, const std::string& fetchR
 
     const std::string prefix = fetchReport.empty() ? "" : fetchReport + " ";
     const std::string sentNote = total.sent > 0
-        ? " " + std::to_string(total.sent) + " sent messages read for the contacts list."
+        ? " " + TrN("{n} sent message read for the contacts list.", "{n} sent messages read for the contacts list.",
+                    total.sent)
         : "";
     RefreshContacts();
     if (!skipExisting) {
         Refresh();
-        accountBar_.SetStatus(prefix + "Re-analysed " + std::to_string(total.analysed) +
-                              " messages with " +
-                              std::to_string(ingestor_.GetClassifier().Rules().Size()) +
-                              " rules (" + std::to_string(total.unwanted) + " unwanted)." +
+        accountBar_.SetStatus(prefix + TrF("Re-analysed {0} with {1} ({2} unwanted).",
+                                           TrN("{n} message", "{n} messages", total.analysed),
+                                           TrN("{n} rule", "{n} rules",
+                                               static_cast<long long>(ingestor_.GetClassifier().Rules().Size())),
+                                           UltraLocalisation::FormatInteger(total.unwanted)) +
                               sentNote);
         return;
     }
     if (total.filesSeen == 0) {
-        accountBar_.SetStatus(prefix + "No downloaded messages yet — sync the account "
-                              "in UltraMail, or press \"Load mail\" for an account "
-                              "added under Accounts….");
+        accountBar_.SetStatus(prefix + Tr("No downloaded messages yet — sync the account "
+                                          "in UltraMail, or press \"Load mail\" for an account "
+                                          "added under Accounts…."));
         return;
     }
 
     Refresh();
-    accountBar_.SetStatus(prefix + "Analysed " + std::to_string(total.analysed) +
-                          " new messages (" + std::to_string(total.skipped) +
-                          " already known, " + std::to_string(total.unwanted) +
-                          " unwanted)." + sentNote);
+    accountBar_.SetStatus(prefix + TrF("Analysed {0} ({1} already known, {2} unwanted).",
+                                       TrN("{n} new message", "{n} new messages", total.analysed),
+                                       UltraLocalisation::FormatInteger(total.skipped),
+                                       UltraLocalisation::FormatInteger(total.unwanted)) + sentNote);
 }
 
 // ---- Contacts --------------------------------------------------------------
@@ -675,8 +677,8 @@ void EmailCleanerApp::RefreshContacts() {
     // Read it only when it is there - opening it would create an empty one.
     std::error_code ec;
     if (!std::filesystem::exists(PathFromUtf8(AddressBookPath()), ec)) {
-        contactsView_.SetUnavailable("No address book found - EmailCleaner reviews "
-                                     "UltraMail's (" + AddressBookPath() + ").");
+        contactsView_.SetUnavailable(TrF("No address book found - EmailCleaner reviews UltraMail's ({0}).",
+                                         AddressBookPath()));
         return;
     }
     std::vector<UltraMail::Contact> contacts;
@@ -690,15 +692,13 @@ void EmailCleanerApp::RefreshContacts() {
     // Let go of the file again, as with UltraMail's account list.
     UltraDb_CloseConnection("emailcleaner-contacts");
     if (!read) {
-        contactsView_.SetUnavailable("The address book could not be read: " +
-                                     read.message);
+        contactsView_.SetUnavailable(TrF("The address book could not be read: {0}", read.message));
         return;
     }
 
     std::map<std::string, Correspondence> correspondence;
     if (UltraDbResult counted = store_.GetCorrespondence(correspondence); !counted) {
-        contactsView_.SetUnavailable("The mail counts could not be read: " +
-                                     counted.message);
+        contactsView_.SetUnavailable(TrF("The mail counts could not be read: {0}", counted.message));
         return;
     }
     contactsView_.SetReviews(ReviewContacts(contacts, correspondence));
@@ -711,22 +711,21 @@ void EmailCleanerApp::DeleteContacts(const std::vector<ContactReview>& selected)
     for (size_t i = 0; i < selected.size() && i < 5; ++i)
         names += "\n  " + selected[i].Name();
     if (selected.size() > 5)
-        names += "\n  … and " + std::to_string(selected.size() - 5) + " more";
+        names += "\n  " + TrN("… and {n} more", "… and {n} more", static_cast<long long>(selected.size() - 5));
 
     int written = 0;
     for (const ContactReview& review : selected)
         if (review.sent > 0) ++written;
     const std::string warning = written > 0
-        ? "\n\n" + std::to_string(written) + " of them you have written to."
+        ? "\n\n" + TrN("You have written to {n} of them.", "You have written to {n} of them.", written)
         : "";
 
     UltraCanvasDialogManager::ShowConfirmation(
-        "Delete " + std::to_string(selected.size()) +
-        (selected.size() == 1 ? " contact" : " contacts") +
-        " from UltraMail's address book?" + names + warning +
-        "\n\nThe mail stays where it is; only the address book entries go, and "
-        "UltraMail does not add these addresses again unless you write to one.",
-        "Delete contacts",
+        TrN("Delete {n} contact from UltraMail's address book?", "Delete {n} contacts from UltraMail's address book?",
+            static_cast<long long>(selected.size())) + names + warning + "\n\n" +
+        Tr("The mail stays where it is; only the address book entries go, and "
+           "UltraMail does not add these addresses again unless you write to one."),
+        Tr("Delete contacts"),
         [this, selected](bool confirmed) {
             if (!confirmed) return;
             int removed = 0;
@@ -739,12 +738,14 @@ void EmailCleanerApp::DeleteContacts(const std::vector<ContactReview>& selected)
             }
             UltraDb_CloseConnection("emailcleaner-contacts");
 
-            const std::string deleted = "Deleted " + std::to_string(removed) +
-                (removed == 1 ? " contact" : " contacts") + " from the address book";
-            accountBar_.SetStatus(result  ? deleted + "."
-                : removed > 0 ? deleted + ", but UltraMail may add them again: " +
-                                result.message
-                              : "No contacts were deleted: " + result.message);
+            accountBar_.SetStatus(result
+                ? TrN("Deleted {n} contact from the address book.", "Deleted {n} contacts from the address book.", removed)
+                : removed > 0
+                    ? UltraCanvas::LocalisationDetail::Substitute(
+                          TrN("Deleted {n} contact from the address book, but UltraMail may add it again: {0}",
+                              "Deleted {n} contacts from the address book, but UltraMail may add them again: {0}",
+                              removed), {result.message})
+                    : TrF("No contacts were deleted: {0}", result.message));
             RefreshContacts();
         });
 }
@@ -762,7 +763,7 @@ std::vector<AccountsDialog::Row> EmailCleanerApp::AccountRows() const {
                 ? "EmailCleaner · " + record.imap.host
                 : "EmailCleaner";
         } else {
-            row.detail = "from UltraMail";
+            row.detail = Tr("from UltraMail");
         }
         rows.push_back(std::move(row));
     }
@@ -795,14 +796,14 @@ void EmailCleanerApp::AddOwnAccount(const NewAccountRequest& request,
     const std::string invalid = OwnAccounts::Validate(request, accounts_);
     if (!invalid.empty()) { done(invalid); return; }
     if (!ownAccounts_.IsOpen()) {
-        done("EmailCleaner's account list could not be opened in " + dataDir_ + ".");
+        done(TrF("EmailCleaner's account list could not be opened in {0}.", dataDir_));
         return;
     }
     auto* mailbox = imapPlugin_ ? dynamic_cast<IMailboxProtocolPlugin*>(imapPlugin_.get())
                                 : nullptr;
     if (!mailbox) {
         done(backendUnavailable_.empty()
-                 ? "The IMAP plug-in is not loaded, so the sign-in cannot be checked."
+                 ? Tr("The IMAP plug-in is not loaded, so the sign-in cannot be checked.")
                  : backendUnavailable_);
         return;
     }
@@ -825,10 +826,10 @@ void EmailCleanerApp::AddOwnAccount(const NewAccountRequest& request,
                 // password down — not for a host that could not be reached.
                 const bool refused = signIn.code == UltraNetResultCode::AuthenticationFailed ||
                                      signIn.code == UltraNetResultCode::AuthenticationRequired;
-                done("The sign-in failed: " + signIn.message +
-                     (refused && !account.providerName.empty()
-                          ? " — for " + account.providerName + ", use an app password."
-                          : "."));
+                done(refused && !account.providerName.empty()
+                         ? TrF("The sign-in failed: {0} — for {1}, use an app password.", signIn.message,
+                               account.providerName)
+                         : TrF("The sign-in failed: {0}.", signIn.message));
                 return;
             }
 
@@ -843,15 +844,16 @@ void EmailCleanerApp::AddOwnAccount(const NewAccountRequest& request,
                 // Why the vault would not open, when that is what failed - a
                 // build without an encryption library cannot keep passwords
                 // at all, which no retry fixes.
-                done("The sign-in worked, but the password could not be stored in " +
-                     ownAccounts_.VaultDir() +
-                     (unlocked ? std::string()
-                               : " (" + UltraVault::DeviceKeyVault::DescribeUnlockStatus(why) + ")") +
-                     ", so the account was not added.");
+                done(unlocked
+                         ? TrF("The sign-in worked, but the password could not be stored in {0}, so the account "
+                               "was not added.", ownAccounts_.VaultDir())
+                         : TrF("The sign-in worked, but the password could not be stored in {0} ({1}), so the "
+                               "account was not added.", ownAccounts_.VaultDir(),
+                               UltraVault::DeviceKeyVault::DescribeUnlockStatus(why)));
                 return;
             }
             if (UltraDbResult saved = ownAccounts_.Save(account); !saved) {
-                done("The account could not be saved: " + saved.message);
+                done(TrF("The account could not be saved: {0}", saved.message));
                 return;
             }
             store_.UpsertAccount(ToStoredAccount(account, AccountSource::Own));
@@ -873,15 +875,15 @@ void EmailCleanerApp::RemoveOwnAccount(const StoredAccount& account) {
     if (account.source != AccountSource::Own) return;
     if (fetching_) {
         UltraCanvasDialogManager::ShowWarning(
-            "A download is running. Remove the account once it has finished.",
-            "Not now", nullptr);
+            Tr("A download is running. Remove the account once it has finished."),
+            Tr("Not now"), nullptr);
         return;
     }
     UltraCanvasDialogManager::ShowConfirmation(
-        "Remove " + account.email + " from EmailCleaner?\n\nIts saved password, the "
-        "mail EmailCleaner downloaded for it and its analysis are deleted. Nothing "
-        "on the mail server changes.",
-        "Remove account",
+        TrF("Remove {0} from EmailCleaner?\n\nIts saved password, the "
+            "mail EmailCleaner downloaded for it and its analysis are deleted. Nothing "
+            "on the mail server changes.", account.email),
+        Tr("Remove account"),
         [this, account](bool confirmed) {
             if (!confirmed) return;
             ownAccounts_.Remove(account.accountId);
@@ -893,7 +895,7 @@ void EmailCleanerApp::RemoveOwnAccount(const StoredAccount& account) {
             store_.RemoveAccount(account.accountId);
             Refresh();
             accountsDialog_.SetRows(AccountRows());
-            accountBar_.SetStatus("Removed " + account.email + ".");
+            accountBar_.SetStatus(TrF("Removed {0}.", account.email));
         });
 }
 
@@ -919,7 +921,7 @@ void EmailCleanerApp::ShowAttachments(const AnalyzedMessage& message) {
     store_.GetAttachments(message.accountId, message.folder, message.uid, attachments);
 
     DialogConfig config;
-    config.title      = "Attachments";
+    config.title      = Tr("Attachments");
     config.width      = 640;
     config.height     = 400;
     config.dialogType = DialogType::Custom;
@@ -963,7 +965,7 @@ void EmailCleanerApp::ShowAttachments(const AnalyzedMessage& message) {
             blocked->SetTextColor(Color(176, 96, 0, 255));
             row->AddChild(blocked);
         } else {
-            auto open = CreateButton(id + ".open", 470, 8, 96, 24, "Open");
+            auto open = CreateButton(id + ".open", 470, 8, 96, 24, Tr("Open"));
             const AnalyzedMessage owner = message;
             const AttachmentRecord copy = record;
             open->onClick = [this, owner, copy]() { OpenAttachment(owner, copy); };
@@ -975,14 +977,14 @@ void EmailCleanerApp::ShowAttachments(const AnalyzedMessage& message) {
     }
     if (attachments.empty()) {
         list->AddChild(CreateLabel("ecAttNone", 0, 0, 560, 20,
-            "The index has no attachments for this message. Re-analyse to refresh it."));
+            Tr("The index has no attachments for this message. Re-analyse to refresh it.")));
     }
     dialog->AddChild(list);
     list->layoutItem.SetFlexGrow(1);
 
     auto note = CreateLabel("ecAttNote", 0, 0, 600, 36,
-        "Executable, script and macro-bearing attachments are never opened or "
-        "copied — they stay in the mail cache, untouched.");
+        Tr("Executable, script and macro-bearing attachments are never opened or "
+        "copied — they stay in the mail cache, untouched."));
     note->SetWrap(TextWrap::WrapWord);
     note->SetTextColor(Color(96, 96, 96, 255));
     dialog->AddChild(note);
@@ -993,7 +995,7 @@ void EmailCleanerApp::ShowAttachments(const AnalyzedMessage& message) {
                      .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     buttonRow->AddStretchSpacer(1);
     auto closeBtn = std::make_shared<UltraCanvasButton>("ecAttClose", 0, 0, 90, 28);
-    closeBtn->SetText("Close");
+    closeBtn->SetText(Tr("Close"));
     closeBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::OK); };
     buttonRow->AddChild(closeBtn);
     dialog->AddChild(buttonRow);
@@ -1014,7 +1016,7 @@ void EmailCleanerApp::OpenAttachment(const AnalyzedMessage& message,
     if (status != AttachmentFetch::Ok) {
         UltraCanvasDialogManager::ShowWarning(
             DescribeFetch(status, record.filename),
-            status == AttachmentFetch::RefusedRisky ? "Not opened" : "Could not open",
+            status == AttachmentFetch::RefusedRisky ? Tr("Not opened") : Tr("Could not open"),
             nullptr);
         return;
     }
@@ -1023,13 +1025,13 @@ void EmailCleanerApp::OpenAttachment(const AnalyzedMessage& message,
                                           record.filename, record.mediaType, bytes);
     if (path.empty()) {
         UltraCanvasDialogManager::ShowWarning(
-            "Could not write the attachment where the viewer can reach it.",
-            "Could not open", nullptr);
+            Tr("Could not write the attachment where the viewer can reach it."),
+            Tr("Could not open"), nullptr);
         return;
     }
 
     WindowConfig cfg;
-    cfg.title  = record.filename.empty() ? "Attachment" : record.filename;
+    cfg.title  = record.filename.empty() ? Tr("Attachment") : record.filename;
     cfg.width  = 900;
     cfg.height = 680;
     auto win = CreateWindow(cfg);

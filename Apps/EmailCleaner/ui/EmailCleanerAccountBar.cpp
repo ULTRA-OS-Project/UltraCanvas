@@ -1,7 +1,9 @@
 // Apps/EmailCleaner/ui/EmailCleanerAccountBar.cpp
+// Version: 0.4.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.4.0 - Accounts… (own accounts beside UltraMail's)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerAccountBar.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <string>
 
@@ -20,11 +22,11 @@ std::shared_ptr<UltraCanvasContainer> AccountBar::Build(float x, float y,
 
     float cursor = 8.0f;
 
-    root_->AddChild(CreateLabel("ecAccountLabel", cursor, kRowY + 4, 68, 20, "Account"));
+    root_->AddChild(CreateLabel("ecAccountLabel", cursor, kRowY + 4, 68, 20, Tr("Account")));
     cursor += 72.0f;
 
     accountPicker_ = CreateDropdown("ecAccountPicker", cursor, kRowY, 150, kControlH);
-    accountPicker_->AddItem("All accounts", "");
+    accountPicker_->AddItem(Tr("All accounts"), "");
     accountPicker_->SetSelectedIndex(0, false);
     accountPicker_->onSelectionChanged = [this](int index, const DropdownItem&) {
         filter_.accountId = (index <= 0 || index > static_cast<int>(accounts_.size()))
@@ -38,35 +40,35 @@ std::shared_ptr<UltraCanvasContainer> AccountBar::Build(float x, float y,
     // Accounts come from UltraMail or are added here; this lists both and
     // holds the form for the second kind.
     auto accountsButton = CreateButton("ecAccounts", cursor, kRowY, 112, kControlH,
-                                       "Accounts…");
+                                       Tr("Accounts…"));
     accountsButton->onClick = [this]() { if (onManageAccounts) onManageAccounts(); };
     root_->AddChild(accountsButton);
     cursor += 118.0f;
 
-    auto scanButton = CreateButton("ecScan", cursor, kRowY, 96, kControlH, "Load mail");
+    auto scanButton = CreateButton("ecScan", cursor, kRowY, 96, kControlH, Tr("Load mail"));
     scanButton->onClick = [this]() { if (onScan) onScan(); };
     root_->AddChild(scanButton);
     cursor += 104.0f;
 
     auto reanalyseButton = CreateButton("ecReanalyse", cursor, kRowY, 110, kControlH,
-                                        "Re-analyse");
+                                        Tr("Re-analyse"));
     reanalyseButton->onClick = [this]() { if (onReanalyse) onReanalyse(); };
     root_->AddChild(reanalyseButton);
     cursor += 116.0f;
 
     // The rules were always editable — as a text file in the data directory.
     // This is that file, in a dialog.
-    auto rulesButton = CreateButton("ecRules", cursor, kRowY, 84, kControlH, "Rules…");
+    auto rulesButton = CreateButton("ecRules", cursor, kRowY, 84, kControlH, Tr("Rules…"));
     rulesButton->onClick = [this]() { if (onEditRules) onEditRules(); };
     root_->AddChild(rulesButton);
     cursor += 100.0f;
 
     // ---- Filters -----------------------------------------------------------
-    root_->AddChild(CreateLabel("ecCategoryLabel", cursor, kRowY + 4, 84, 20, "Category"));
+    root_->AddChild(CreateLabel("ecCategoryLabel", cursor, kRowY + 4, 84, 20, Tr("Category")));
     cursor += 88.0f;
 
     categoryPicker_ = CreateDropdown("ecCategoryPicker", cursor, kRowY, 140, kControlH);
-    categoryPicker_->AddItem("All categories", "");
+    categoryPicker_->AddItem(Tr("All categories"), "");
     for (MessageCategory category : AllCategories())
         categoryPicker_->AddItem(CategoryLabel(category), ToString(category));
     categoryPicker_->SetSelectedIndex(0, false);
@@ -84,7 +86,7 @@ std::shared_ptr<UltraCanvasContainer> AccountBar::Build(float x, float y,
     cursor += 148.0f;
 
     unwantedOnly_ = std::make_shared<UltraCanvasCheckbox>(
-        "ecUnwantedOnly", cursor, kRowY, 140, kControlH, "Unwanted only");
+        "ecUnwantedOnly", cursor, kRowY, 140, kControlH, Tr("Unwanted only"));
     unwantedOnly_->onStateChanged = [this](CheckedState, CheckedState newState) {
         filter_.unwantedOnly = (newState == CheckedState::Checked);
         NotifyFilterChanged();
@@ -94,7 +96,7 @@ std::shared_ptr<UltraCanvasContainer> AccountBar::Build(float x, float y,
 
     search_ = CreateTextInput("ecSearch", static_cast<int>(cursor), static_cast<int>(kRowY),
                               126, static_cast<int>(kControlH));
-    search_->SetPlaceholder("Search subject or sender");
+    search_->SetPlaceholder(Tr("Search subject or sender"));
     search_->onTextChanged = [this](const std::string& text) {
         filter_.search = text;
         NotifyFilterChanged();
@@ -103,7 +105,7 @@ std::shared_ptr<UltraCanvasContainer> AccountBar::Build(float x, float y,
 
     // The summary spans the second row, where it has room for a long sentence.
     status_ = CreateLabel("ecStatus", 8, kRowY + kControlH + 8, width - 16, 20,
-                          "No messages analysed yet");
+                          Tr("No messages analysed yet"));
     root_->AddChild(status_);
     return root_;
 }
@@ -113,7 +115,7 @@ void AccountBar::SetAccounts(const std::vector<StoredAccount>& accounts) {
     if (!accountPicker_) return;
 
     accountPicker_->ClearItems();
-    accountPicker_->AddItem("All accounts", "");
+    accountPicker_->AddItem(Tr("All accounts"), "");
     for (const StoredAccount& account : accounts_) {
         const std::string label = account.email.empty() ? account.accountId : account.email;
         accountPicker_->AddItem(label, account.accountId);

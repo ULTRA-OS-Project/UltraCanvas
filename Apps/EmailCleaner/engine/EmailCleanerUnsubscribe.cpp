@@ -1,7 +1,9 @@
 // Apps/EmailCleaner/engine/EmailCleanerUnsubscribe.cpp
+// Version: 0.2.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerUnsubscribe.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -90,22 +92,22 @@ std::string ToString(UnsubscribeAdvice advice) {
 }
 
 std::string DescribeAdvice(UnsubscribeAdvice advice, MessageCategory category) {
+    using UltraCanvas::Tr;
     switch (advice) {
         case UnsubscribeAdvice::Recommended:
-            return "This sender offers a standard unsubscribe. Taking it is the "
-                   "clean way to stop the mail.";
+            return Tr("This sender offers a standard unsubscribe. Taking it is the "
+                      "clean way to stop the mail.");
         case UnsubscribeAdvice::NeedsBrowser:
-            return "The only unsubscribe on offer is a web link, which has to be "
-                   "opened and completed by hand.";
+            return Tr("The only unsubscribe on offer is a web link, which has to be "
+                      "opened and completed by hand.");
         case UnsubscribeAdvice::RefuseSpam:
-            return "Not recommended: this is " + CategoryLabel(category) +
-                   ", and using its unsubscribe link confirms someone reads this "
-                   "address — which usually brings more of it, not less. Block "
-                   "and delete instead.";
+            return UltraCanvas::TrF("Not recommended: this is {0}, and using its unsubscribe link confirms "
+                                    "someone reads this address — which usually brings more of it, not less. "
+                                    "Block and delete instead.", CategoryLabel(category));
         case UnsubscribeAdvice::NoOffer:
             break;
     }
-    return "This sender offers no unsubscribe header. Block and delete instead.";
+    return Tr("This sender offers no unsubscribe header. Block and delete instead.");
 }
 
 // ---- Parsing ---------------------------------------------------------------

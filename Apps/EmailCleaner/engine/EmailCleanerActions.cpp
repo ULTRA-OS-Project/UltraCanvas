@@ -1,7 +1,9 @@
 // Apps/EmailCleaner/engine/EmailCleanerActions.cpp
+// Version: 0.2.1 - the plan's and the outcome's words through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerActions.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -11,10 +13,21 @@
 
 namespace EmailCleaner {
 
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+using UltraCanvas::TrN;
+
 namespace {
 
-std::string Plural(int n, const std::string& one, const std::string& many) {
-    return std::to_string(n) + " " + (n == 1 ? one : many);
+// "a", "a and b", "a, b and c" - the language's own "and" from the catalogue.
+std::string JoinClauses(const std::vector<std::string>& parts) {
+    std::string head;
+    for (size_t i = 0; i + 1 < parts.size(); ++i) {
+        if (i) head += ", ";
+        head += parts[i];
+    }
+    if (parts.empty()) return {};
+    return parts.size() == 1 ? parts.front() : TrF("{0} and {1}", head, parts.back());
 }
 
 // The category a selection reads as: the one carrying the most messages, with
@@ -41,30 +54,20 @@ MessageCategory DominantCategory(const std::vector<AnalyzedMessage>& messages) {
 // ---- Plan ------------------------------------------------------------------
 
 std::string ActionPlan::Describe() const {
-    if (Empty()) return "Nothing selected to do.";
+    if (Empty()) return Tr("Nothing selected to do.");
 
     std::vector<std::string> parts;
-    if (willBlock) {
-        parts.push_back(alreadyBlocked
-                            ? ("keep " + blockPattern + " blocked")
-                            : ("block " + blockPattern));
-    }
+    if (willBlock)
+        parts.push_back(alreadyBlocked ? TrF("keep {0} blocked", blockPattern) : TrF("block {0}", blockPattern));
     if (willUnsubscribe)
-        parts.push_back("unsubscribe by " + ToString(method));
+        parts.push_back(TrF("unsubscribe by {0}", ToString(method)));
     if (willDelete)
-        parts.push_back("move " + Plural(MessageCount(), "message", "messages") + " to Trash");
+        parts.push_back(TrN("move {n} message to Trash", "move {n} messages to Trash", MessageCount()));
 
-    std::string out;
-    for (size_t i = 0; i < parts.size(); ++i) {
-        if (i == 0)                        out += parts[i];
-        else if (i + 1 == parts.size())    out += " and " + parts[i];
-        else                               out += ", " + parts[i];
-    }
-    out += " for " + target.Describe() + ".";
-
+    std::string out = TrF("{0} for {1}.", JoinClauses(parts), target.Describe());
     if (skippedWanted > 0) {
-        out += " " + Plural(skippedWanted, "message", "messages") +
-               " classified as wanted will be left alone.";
+        out += " " + TrN("{n} message classified as wanted will be left alone.",
+                         "{n} messages classified as wanted will be left alone.", skippedWanted);
     }
     return out;
 }
@@ -74,7 +77,7 @@ ActionPlan ActionPlanner::Plan(const ActionRequest& request,
     ActionPlan plan;
     plan.target = request.target;
     if (!request.target.Valid()) {
-        plan.warnings.push_back("No sender or domain selected.");
+        plan.warnings.push_back(Tr("No sender or domain selected."));
         return plan;
     }
 
@@ -97,8 +100,8 @@ ActionPlan ActionPlanner::Plan(const ActionRequest& request,
             store_.IsBlocked(request.target.senderAddr, request.target.domain);
         if (request.target.IsDomain()) {
             plan.warnings.push_back(
-                "Blocking the whole of " + request.target.domain +
-                " covers every sender under it, including any you still want.");
+                TrF("Blocking the whole of {0} covers every sender under it, including any you still want.",
+                    request.target.domain));
         }
     }
 
@@ -119,7 +122,7 @@ ActionPlan ActionPlanner::Plan(const ActionRequest& request,
         if (plan.advice != UnsubscribeAdvice::Recommended)
             plan.warnings.push_back(DescribeAdvice(plan.advice, plan.category));
         if (plan.advice == UnsubscribeAdvice::NeedsBrowser && !plan.unsubscribe.httpUrl.empty())
-            plan.warnings.push_back("Open by hand: " + plan.unsubscribe.httpUrl);
+            plan.warnings.push_back(TrF("Open by hand: {0}", plan.unsubscribe.httpUrl));
     }
 
     // ---- Delete ------------------------------------------------------------
@@ -136,7 +139,7 @@ ActionPlan ActionPlanner::Plan(const ActionRequest& request,
         }
         if (plan.messages.empty()) {
             plan.willDelete = false;
-            plan.warnings.push_back("No messages match — nothing would be moved.");
+            plan.warnings.push_back(Tr("No messages match — nothing would be moved."));
         }
 
         // Moving mail the analysis thinks is wanted is the mistake worth
@@ -146,9 +149,10 @@ ActionPlan ActionPlanner::Plan(const ActionRequest& request,
                           [](const PlannedMessage& m) { return !IsUnwanted(m.category); }));
         if (wanted > 0) {
             plan.warnings.push_back(
-                Plural(wanted, "message is", "messages are") +
-                " classified as wanted (personal, newsletter or notification) and "
-                "would be moved too.");
+                TrN("{n} message is classified as wanted (personal, newsletter or notification) and "
+                    "would be moved too.",
+                    "{n} messages are classified as wanted (personal, newsletter or notification) and "
+                    "would be moved too.", wanted));
         }
     }
 
@@ -159,11 +163,10 @@ ActionPlan ActionPlanner::Plan(const ActionRequest& request,
 
 std::string ActionOutcome::Describe() const {
     std::vector<std::string> parts;
-    if (blocked > 0)      parts.push_back("blocked the sender");
-    if (unsubscribed > 0) parts.push_back("sent the unsubscribe request");
-    if (moved > 0)        parts.push_back("moved " + Plural(moved, "message", "messages") +
-                                          " to Trash");
-    if (parts.empty() && failed == 0) return "Nothing to do.";
+    if (blocked > 0)      parts.push_back(Tr("blocked the sender"));
+    if (unsubscribed > 0) parts.push_back(Tr("sent the unsubscribe request"));
+    if (moved > 0)        parts.push_back(TrN("moved {n} message to Trash", "moved {n} messages to Trash", moved));
+    if (parts.empty() && failed == 0) return Tr("Nothing to do.");
 
     std::string out;
     for (size_t i = 0; i < parts.size(); ++i) {
@@ -173,7 +176,7 @@ std::string ActionOutcome::Describe() const {
     if (!out.empty()) out[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(out[0])));
     if (failed > 0) {
         if (!out.empty()) out += ". ";
-        out += Plural(failed, "step", "steps") + " failed";
+        out += TrN("{n} step failed", "{n} steps failed", failed);
         if (!errors.empty()) out += ": " + errors.front();
     }
     if (!out.empty() && out.back() != '.') out += ".";
@@ -203,7 +206,7 @@ void ActionExecutor::RecordMoves(ActionOutcome& outcome) {
     if (!r) {
         // The mail did move; only the analysis still shows it until the next
         // re-analyse. Worth saying, not worth calling the action failed.
-        outcome.errors.push_back("the moved messages are still listed here: " + r.message);
+        outcome.errors.push_back(TrF("the moved messages are still listed here: {0}", r.message));
     }
 }
 
@@ -217,7 +220,7 @@ ActionOutcome ActionExecutor::ExecuteLocal(const ActionPlan& plan) {
         BlockEntry entry;
         entry.pattern  = plan.blockPattern;
         entry.isDomain = plan.target.IsDomain();
-        entry.reason   = CategoryLabel(plan.category);
+        entry.reason   = ToString(plan.category);   // the key: shown in the person's language by ReasonLabel
         entry.added    = now;   // 0 unless the caller stamped a clock
         const UltraDbResult r = store_.AddBlock(entry);
         if (r) {
@@ -226,7 +229,7 @@ ActionOutcome ActionExecutor::ExecuteLocal(const ActionPlan& plan) {
         } else {
             outcome.ok = false;
             ++outcome.failed;
-            outcome.errors.push_back("could not block: " + r.message);
+            outcome.errors.push_back(TrF("could not block: {0}", r.message));
         }
     }
 
@@ -241,7 +244,7 @@ void ActionExecutor::ExecuteRemote(const ActionPlan& plan, ActionOutcome& outcom
         if (!backend_) {
             outcome.ok = false;
             ++outcome.failed;
-            outcome.errors.push_back("no mail connection: cannot unsubscribe");
+            outcome.errors.push_back(Tr("no mail connection: cannot unsubscribe"));
         } else {
             std::string error;
             bool sent = false;
@@ -262,7 +265,7 @@ void ActionExecutor::ExecuteRemote(const ActionPlan& plan, ActionOutcome& outcom
                     break;
                 }
                 default:
-                    error = "no unattended unsubscribe method";
+                    error = Tr("no unattended unsubscribe method");
                     break;
             }
             if (sent) {
@@ -270,7 +273,7 @@ void ActionExecutor::ExecuteRemote(const ActionPlan& plan, ActionOutcome& outcom
             } else {
                 outcome.ok = false;
                 ++outcome.failed;
-                outcome.errors.push_back("unsubscribe failed: " + error);
+                outcome.errors.push_back(TrF("unsubscribe failed: {0}", error));
             }
         }
     }
@@ -280,7 +283,7 @@ void ActionExecutor::ExecuteRemote(const ActionPlan& plan, ActionOutcome& outcom
         if (!backend_) {
             outcome.ok = false;
             ++outcome.failed;
-            outcome.errors.push_back("no mail connection: cannot move messages");
+            outcome.errors.push_back(Tr("no mail connection: cannot move messages"));
         } else {
             const int total = plan.MessageCount();
             int done = 0;
@@ -295,8 +298,7 @@ void ActionExecutor::ExecuteRemote(const ActionPlan& plan, ActionOutcome& outcom
                     // One line per failure would drown a large run; keep the
                     // first few and the count carries the rest.
                     if (outcome.errors.size() < 5)
-                        outcome.errors.push_back("could not move uid " +
-                                                 std::to_string(m.uid) + ": " + error);
+                        outcome.errors.push_back(TrF("could not move uid {0}: {1}", std::to_string(m.uid), error));
                 }
                 if (onProgress) onProgress(++done, total);
             }

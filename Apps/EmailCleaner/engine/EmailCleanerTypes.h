@@ -39,6 +39,10 @@ MessageCategory  CategoryFromString(const std::string& s);
 
 // Human-facing label for a category ("Product spam", "Dating scam", ...).
 std::string CategoryLabel(MessageCategory category);
+// A stored reason in the person's language: a category key ("product-spam"),
+// an older database's English label ("Product spam"), "marked wanted" /
+// "marked spam"; anything else as it is.
+std::string ReasonLabel(const std::string& reason);
 
 // True for the five families the cleaner treats as unwanted mail.
 bool IsUnwanted(MessageCategory category);

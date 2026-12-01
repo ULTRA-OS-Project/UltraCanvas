@@ -19,11 +19,13 @@
 // than setting \Deleted: the point of a cleaner is to get mail out of the way,
 // not to make it unrecoverable, and a user who empties their own Trash has
 // made that second decision themselves.
+// Version: 0.2.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "EmailCleanerStore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "EmailCleanerTypes.h"
 #include "EmailCleanerUnsubscribe.h"
 
@@ -43,7 +45,7 @@ struct ActionTarget {
     bool IsDomain() const { return senderAddr.empty() && !domain.empty(); }
     // How the target reads in a confirmation prompt.
     std::string Describe() const {
-        return senderAddr.empty() ? ("everything from " + domain) : senderAddr;
+        return senderAddr.empty() ? UltraCanvas::TrF("everything from {0}", domain) : senderAddr;
     }
 };
 

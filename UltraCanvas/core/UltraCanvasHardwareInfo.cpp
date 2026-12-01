@@ -409,7 +409,7 @@ std::vector<BluetoothAdapterInfo> UltraCanvasHardwareInfo::ListBluetoothAdapters
 std::string UltraCanvasHardwareInfo::FormatBytes(uint64_t bytes) {
     // Binary multiples with the decimal names users read on a spec sheet, in the
     // person's formats: whole units whole ("16 GB", "48 KB"), else one decimal
-    return UltraCanvas::UltraLocalisation::FormatFileSize(bytes);
+    return UltraCanvas::UltraLocalisation::FormatFileSize(bytes);   // locale-ok: the panel's text; ToJSON writes the raw counts
 }
 
 std::string UltraCanvasHardwareInfo::FormatFrequencyMHz(double megahertz) {

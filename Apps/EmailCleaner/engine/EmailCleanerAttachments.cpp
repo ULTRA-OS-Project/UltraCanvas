@@ -1,8 +1,10 @@
 // Apps/EmailCleaner/engine/EmailCleanerAttachments.cpp
+// Version: 0.4.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.4.0 - cached messages read through UltraMailStorage (sealed at rest)
 // Version: 0.3.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerAttachments.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraMailStorage.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 
@@ -51,27 +53,29 @@ std::string ToString(AttachmentFetch status) {
 }
 
 std::string DescribeFetch(AttachmentFetch status, const std::string& filename) {
-    const std::string name = filename.empty() ? "This attachment" : ("\"" + filename + "\"");
+    using UltraCanvas::Tr;
+    using UltraCanvas::TrF;
+    const std::string name = filename.empty() ? Tr("This attachment") : TrF("\"{0}\"", filename);
     switch (status) {
         case AttachmentFetch::Ok:
-            return name + " is ready to view.";
+            return TrF("{0} is ready to view.", name);
         case AttachmentFetch::RefusedRisky:
             // Said plainly, because the user is entitled to know it was a
             // decision and not a failure.
-            return name + " is an executable, script or macro-bearing file. "
-                   "EmailCleaner will not open or copy it — that is exactly the "
-                   "kind of attachment it flags. It stays in the mail cache, "
-                   "untouched.";
+            return TrF("{0} is an executable, script or macro-bearing file. "
+                       "EmailCleaner will not open or copy it — that is exactly the "
+                       "kind of attachment it flags. It stays in the mail cache, "
+                       "untouched.", name);
         case AttachmentFetch::NoSuchMessage:
-            return "The cached copy of this message is gone — sync the account "
-                   "in UltraMail and load the mail again.";
+            return Tr("The cached copy of this message is gone — sync the account "
+                      "in UltraMail and load the mail again.");
         case AttachmentFetch::NoSuchPart:
-            return name + " is no longer in that message. Re-analyse to refresh "
-                   "what the index knows.";
+            return TrF("{0} is no longer in that message. Re-analyse to refresh "
+                       "what the index knows.", name);
         case AttachmentFetch::Unreadable:
-            return name + " could not be read out of the cached message.";
+            return TrF("{0} could not be read out of the cached message.", name);
     }
-    return name + " could not be opened.";
+    return name;
 }
 
 std::string CachedMessagePath(const std::string& mailCacheDir,

@@ -1,7 +1,9 @@
 // Apps/EmailCleaner/engine/EmailCleanerContacts.cpp
+// Version: 0.1.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerContacts.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -31,28 +33,30 @@ bool FiledByUser(const UltraMail::Contact& contact) {
 } // namespace
 
 std::string TagLabel(ContactVerdict verdict) {
+    using UltraCanvas::Tr;
     switch (verdict) {
-        case ContactVerdict::Keep:   return "Keep";
-        case ContactVerdict::Delete: return "Delete";
-        case ContactVerdict::Review: return "Review";
+        case ContactVerdict::Keep:   return Tr("Keep");
+        case ContactVerdict::Delete: return Tr("Delete");
+        case ContactVerdict::Review: return Tr("Review");
     }
-    return "Review";
+    return Tr("Review");
 }
 
 std::string ContactReview::Name() const {
     if (!displayName.empty()) return displayName;
-    return addresses.empty() ? std::string("(no name)") : addresses.front();
+    return addresses.empty() ? UltraCanvas::Tr("(no name)") : addresses.front();
 }
 
 std::string ContactReview::Reason() const {
+    using UltraCanvas::Tr;
     switch (verdict) {
         case ContactVerdict::Keep:
-            return "you wrote " + Plural(sent, "time", "times");
+            return UltraCanvas::TrN("you wrote {n} time", "you wrote {n} times", sent);
         case ContactVerdict::Delete:
-            return "never written to - collected from incoming mail";
+            return Tr("never written to - collected from incoming mail");
         case ContactVerdict::Review:
-            if (addresses.empty()) return "no email address";
-            return "never written to, but filed by you in " + place;
+            if (addresses.empty()) return Tr("no email address");
+            return UltraCanvas::TrF("never written to, but filed by you in {0}", place);
     }
     return "";
 }
@@ -120,12 +124,13 @@ ContactReviewSummary Summarize(const std::vector<ContactReview>& reviews) {
 }
 
 std::string DescribeReview(const ContactReviewSummary& summary) {
-    if (summary.total == 0) return "The address book is empty.";
-    std::string text = Plural(summary.total, "contact", "contacts") +
-                       ": you wrote to " + std::to_string(summary.keep) + " (keep), " +
-                       std::to_string(summary.toDelete) +
-                       " only collected and never written to (marked for deletion)";
-    if (summary.review > 0) text += ", " + std::to_string(summary.review) + " to review";
+    using UltraCanvas::TrF;
+    if (summary.total == 0) return UltraCanvas::Tr("The address book is empty.");
+    std::string text = TrF("{0}: you wrote to {1} (keep), {2} only collected and never written to "
+                           "(marked for deletion)",
+                           UltraCanvas::TrN("{n} contact", "{n} contacts", summary.total),
+                           summary.keep, summary.toDelete);
+    if (summary.review > 0) text += ", " + TrF("{0} to review", summary.review);
     return text + ".";
 }
 

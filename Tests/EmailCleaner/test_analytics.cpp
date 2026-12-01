@@ -348,7 +348,7 @@ TEST(Analytics_DescribeTimetableNamesThePeak) {
     table.Add(1, 9);
     table.Add(3, 14);
     const std::string text = Analytics::DescribeTimetable(table);
-    REQUIRE(text.find("Tue 09:00") != std::string::npos);
+    REQUIRE(text.find("Tuesday 9:00 AM") != std::string::npos);   // the weekday in full, the person's clock
     REQUIRE(text.find("2 messages") != std::string::npos);
     REQUIRE(text.find("3 total") != std::string::npos);
 }

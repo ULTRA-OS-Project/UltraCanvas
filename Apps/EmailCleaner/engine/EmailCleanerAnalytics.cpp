@@ -1,11 +1,14 @@
 // Apps/EmailCleaner/engine/EmailCleanerAnalytics.cpp
 // Shaping the store's aggregates into the map / timetable / timeline view
 // models, plus the shared category palette and summary strings.
+// Version: 0.1.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerAnalytics.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <ctime>
 #include <cstdio>
 #include <map>
 #include <string>
@@ -15,19 +18,14 @@ namespace EmailCleaner {
 
 namespace {
 
-// Thousands separators, so "1204" reads as "1,204" in the summaries.
-std::string WithSeparators(long long value) {
-    std::string digits = std::to_string(value < 0 ? -value : value);
-    std::string out;
-    int count = 0;
-    for (auto it = digits.rbegin(); it != digits.rend(); ++it) {
-        if (count > 0 && count % 3 == 0) out.push_back(',');
-        out.push_back(*it);
-        ++count;
-    }
-    if (value < 0) out.push_back('-');
-    std::reverse(out.begin(), out.end());
-    return out;
+// TrN with its count grouped as the person's formats group it: "1,204 messages",
+// "1.204 Nachrichten" - TrN itself writes the count's plain digits.
+std::string CountOf(const char* singular, const char* plural, long long count) {
+    std::string text = UltraCanvas::TrN(singular, plural, count);
+    const std::string plain = std::to_string(count);
+    const size_t at = text.find(plain);
+    if (at != std::string::npos) text.replace(at, plain.size(), UltraCanvas::UltraLocalisation::FormatInteger(count));
+    return text;
 }
 
 MapColor Blend(const MapColor& from, const MapColor& to, double t) {
@@ -127,7 +125,7 @@ bool Analytics::BuildSenderMap(const MessageFilter& filter, SenderMetric metric,
                                const MapShape& shape, MapNode& out) const {
     out = MapNode{};
     out.key   = "all";
-    out.label = "All senders";
+    out.label = UltraCanvas::Tr("All senders");
 
     std::vector<SenderBlock> senders;
     if (!store_.ListSenderBlocks(filter, metric, /*limit=*/0, senders))
@@ -147,7 +145,7 @@ bool Analytics::BuildSenderMap(const MessageFilter& filter, SenderMetric metric,
         if (keep < static_cast<int>(senders.size())) {
             MapNode other;
             other.key   = "other";
-            other.label = "Other (" + std::to_string(senders.size() - keep) + " senders)";
+            other.label = CountOf("Other ({n} sender)", "Other ({n} senders)", static_cast<long long>(senders.size() - keep));
             other.isAggregate = true;
             other.color = CategoryColor(MessageCategory::Unclassified);
             for (size_t i = keep; i < senders.size(); ++i) {
@@ -224,7 +222,7 @@ bool Analytics::BuildSenderMap(const MessageFilter& filter, SenderMetric metric,
         if (keep < static_cast<int>(entry.senders.size())) {
             MapNode tail;
             tail.key   = entry.domain + "/other";
-            tail.label = "Other (" + std::to_string(entry.senders.size() - keep) + ")";
+            tail.label = UltraCanvas::TrF("Other ({0})", UltraCanvas::UltraLocalisation::FormatInteger(static_cast<long long>(entry.senders.size() - keep)));
             tail.isAggregate = true;
             for (size_t s = keep; s < entry.senders.size(); ++s) {
                 tail.value += MetricValue(entry.senders[s], metric);
@@ -249,7 +247,7 @@ bool Analytics::BuildSenderMap(const MessageFilter& filter, SenderMetric metric,
     }
 
     if (pooledDomains > 0 && other.value > 0.0) {
-        other.label   = "Other (" + std::to_string(pooledDomains) + " domains)";
+        other.label   = CountOf("Other ({n} domain)", "Other ({n} domains)", static_cast<long long>(pooledDomains));
         other.tooltip = DescribeBlock(other.block);
         out.children.push_back(std::move(other));
     }
@@ -304,50 +302,50 @@ bool Analytics::BuildCategoryLegend(const MessageFilter& filter,
 // ---- Summaries -------------------------------------------------------------
 
 std::string Analytics::DescribeBlock(const SenderBlock& block) {
-    std::string out = WithSeparators(block.messageCount) +
-                      (block.messageCount == 1 ? " message" : " messages");
-    if (block.unwantedCount > 0) {
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), " · %d%% unwanted",
-                      static_cast<int>(block.UnwantedRatio() * 100.0 + 0.5));
-        out += buf;
-    }
+    using UltraCanvas::TrF;
+    using UltraCanvas::TrN;
+    std::string out = CountOf("{n} message", "{n} messages", block.messageCount);
+    if (block.unwantedCount > 0)
+        out += " · " + TrF("{0} unwanted", UltraCanvas::UltraLocalisation::FormatPercent(block.UnwantedRatio(), 0));
     if (block.totalBytes > 0) out += " · " + FormatBytes(block.totalBytes);
     if (block.attachmentCount > 0) {
-        out += " · " + WithSeparators(block.attachmentCount) + " attachments (" +
-               FormatBytes(block.attachmentBytes) + ")";
+        out += " · " + TrF("{0} ({1})", CountOf("{n} attachment", "{n} attachments", block.attachmentCount),
+                           FormatBytes(block.attachmentBytes));
     }
     if (block.firstSeen > 0)
         out += " · " + FormatDate(block.firstSeen) + " - " + FormatDate(block.lastSeen);
     if (block.topCategory != MessageCategory::Unclassified)
-        out += " · mostly " + CategoryLabel(block.topCategory);
+        out += " · " + TrF("mostly {0}", CategoryLabel(block.topCategory));
     return out;
 }
 
 std::string Analytics::DescribeTimetable(const Timetable& table) {
-    if (table.total == 0) return "No dated messages";
-    if (table.peakDay < 0) return WithSeparators(table.total) + " messages";
-    char buf[128];
-    std::snprintf(buf, sizeof(buf), "Busiest on %s %02d:00 (%d %s) · %s total",
-                  WeekdayName(table.peakDay).c_str(), table.peakHour, table.peakCount,
-                  table.peakCount == 1 ? "message" : "messages",
-                  WithSeparators(table.total).c_str());
-    return buf;
+    using UltraCanvas::TrF;
+    using UltraCanvas::TrN;
+    if (table.total == 0) return UltraCanvas::Tr("No dated messages");
+    if (table.peakDay < 0) return CountOf("{n} message", "{n} messages", table.total);
+    std::tm hour{};
+    hour.tm_hour = table.peakHour;
+    return TrF("Busiest on {0} {1} ({2}) · {3} total", WeekdayName(table.peakDay, false),
+               UltraCanvas::UltraLocalisation::FormatTime(hour),
+               CountOf("{n} message", "{n} messages", table.peakCount),
+               UltraCanvas::UltraLocalisation::FormatInteger(table.total));
 }
 
 std::string Analytics::DescribeOverview(const StoreOverview& overview) {
-    if (overview.messages == 0) return "No messages analysed yet";
-    std::string out = WithSeparators(overview.messages) + " messages from " +
-                      WithSeparators(overview.senders) + " senders";
+    using UltraCanvas::TrF;
+    using UltraCanvas::TrN;
+    if (overview.messages == 0) return UltraCanvas::Tr("No messages analysed yet");
+    std::string out = TrF("{0} from {1}", CountOf("{n} message", "{n} messages", overview.messages),
+                          CountOf("{n} sender", "{n} senders", overview.senders));
     if (overview.unwanted > 0) {
-        const int percent =
-            static_cast<int>(100.0 * overview.unwanted / overview.messages + 0.5);
-        out += " · " + WithSeparators(overview.unwanted) + " unwanted (" +
-               std::to_string(percent) + "%)";
+        out += " · " + TrF("{0} unwanted ({1})", UltraCanvas::UltraLocalisation::FormatInteger(overview.unwanted),
+                           UltraCanvas::UltraLocalisation::FormatPercent(
+                               static_cast<double>(overview.unwanted) / overview.messages, 0));
     }
     if (overview.attachments > 0) {
-        out += " · " + WithSeparators(overview.attachments) + " attachments (" +
-               FormatBytes(overview.attachmentBytes) + ")";
+        out += " · " + TrF("{0} ({1})", CountOf("{n} attachment", "{n} attachments", overview.attachments),
+                           FormatBytes(overview.attachmentBytes));
     }
     if (overview.firstDate > 0)
         out += " · " + FormatDate(overview.firstDate) + " - " + FormatDate(overview.lastDate);

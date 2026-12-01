@@ -1,7 +1,9 @@
 // Apps/EmailCleaner/ui/EmailCleanerMapView.cpp
+// Version: 0.1.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerMapView.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <string>
 #include <utility>
@@ -34,13 +36,13 @@ std::shared_ptr<UltraCanvasContainer> MapView::Build(float x, float y,
     container_ = CreateContainer("ecMapView", x, y, width, height);
 
     // ---- Controls ----------------------------------------------------------
-    container_->AddChild(CreateLabel("ecMapMetricLabel", 8, 8, 60, 20, "Size by"));
+    container_->AddChild(CreateLabel("ecMapMetricLabel", 8, 8, 60, 20, Tr("Size by")));
 
     metricPicker_ = CreateSegmentedControl("ecMapMetric", 72, 4, 420, kControlsH - 8);
-    metricPicker_->AddSegment("Messages");
-    metricPicker_->AddSegment("Total size");
-    metricPicker_->AddSegment("Attachments");
-    metricPicker_->AddSegment("Unwanted");
+    metricPicker_->AddSegment(Tr("Messages"));
+    metricPicker_->AddSegment(Tr("Total size"));
+    metricPicker_->AddSegment(Tr("Attachments"));
+    metricPicker_->AddSegment(Tr("Unwanted"));
     metricPicker_->SetSelectedIndex(0);
     metricPicker_->onSegmentSelected = [this](int index) {
         switch (index) {
@@ -53,13 +55,13 @@ std::shared_ptr<UltraCanvasContainer> MapView::Build(float x, float y,
     };
     container_->AddChild(metricPicker_);
 
-    container_->AddChild(CreateLabel("ecMapGroupLabel", 508, 8, 50, 20, "Group"));
+    container_->AddChild(CreateLabel("ecMapGroupLabel", 508, 8, 50, 20, Tr("Group")));
 
     // Two segments of "By domain" width: 100px each clipped the caption onto a
     // second line, which reads as a broken control.
     groupingPicker_ = CreateSegmentedControl("ecMapGrouping", 562, 4, 240, kControlsH - 8);
-    groupingPicker_->AddSegment("By domain");
-    groupingPicker_->AddSegment("By sender");
+    groupingPicker_->AddSegment(Tr("By domain"));
+    groupingPicker_->AddSegment(Tr("By sender"));
     groupingPicker_->SetSelectedIndex(0);
     groupingPicker_->onSegmentSelected = [this](int index) {
         shape_.groupByDomain = (index == 0);
@@ -89,7 +91,7 @@ std::shared_ptr<UltraCanvasContainer> MapView::Build(float x, float y,
         if (it == blockKeys_.end()) return;
         if (summary_) {
             summary_->SetText(it->second.first.empty()
-                                  ? ("Domain " + it->second.second)
+                                  ? TrF("Domain {0}", it->second.second)
                                   : it->second.first);
         }
         if (onBlockSelected) onBlockSelected(it->second.first, it->second.second);
@@ -110,7 +112,7 @@ std::shared_ptr<UltraCanvasContainer> MapView::Build(float x, float y,
 
     summary_ = CreateLabel("ecMapSummary", 8, mapY + mapH + kLegendH + 4,
                            width - 16, kSummaryH,
-                           "Click a block to see who it is; double-click a domain to open it.");
+                           Tr("Click a block to see who it is; double-click a domain to open it."));
     container_->AddChild(summary_);
     return container_;
 }
@@ -141,23 +143,23 @@ void MapView::RebuildTreeMap() {
     root_ = MapNode{};
     blockKeys_.clear();
     if (!analytics_->BuildSenderMap(filter_, metric_, shape_, root_)) {
-        if (summary_) summary_->SetText("Could not read the analysis database.");
+        if (summary_) summary_->SetText(Tr("Could not read the analysis database."));
         return;
     }
 
     if (root_.children.empty()) {
         // An empty root still has to be handed over, or the element keeps
         // drawing the previous mailbox.
-        treeMap_->SetRootNode(std::make_shared<TreeMapNode>("No senders yet", 0.0));
+        treeMap_->SetRootNode(std::make_shared<TreeMapNode>(Tr("No senders yet"), 0.0));
         if (summary_) {
-            summary_->SetText("Nothing analysed yet — press \"Load mail\" to read the "
+            summary_->SetText(Tr("Nothing analysed yet — press \"Load mail\" to read the "
                               "messages UltraMail has cached, or add an account "
-                              "under \"Accounts…\".");
+                              "under \"Accounts…\"."));
         }
         return;
     }
 
-    auto rootNode = std::make_shared<TreeMapNode>("All senders", 0.0);
+    auto rootNode = std::make_shared<TreeMapNode>(Tr("All senders"), 0.0);
     for (const MapNode& child : root_.children)
         rootNode->AddChild(ToTreeMapNode(child));
     treeMap_->SetRootNode(rootNode);
@@ -188,8 +190,8 @@ void MapView::RebuildLegend() {
         legend_->AddChild(chip);
         x += 18.0f;
 
-        const std::string text = CategoryLabel(total.category) + " (" +
-                                 std::to_string(total.messageCount) + ")";
+        const std::string text = TrF("{0} ({1})", CategoryLabel(total.category),
+                                     UltraLocalisation::FormatInteger(total.messageCount));
         // Widths are estimated from the character count rather than measured:
         // the legend is built before layout, so no render context is available
         // to ask. Erring generous costs a little space; erring tight ellipsises

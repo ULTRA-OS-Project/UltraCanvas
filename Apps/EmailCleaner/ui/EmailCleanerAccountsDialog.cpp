@@ -1,8 +1,10 @@
 // Apps/EmailCleaner/ui/EmailCleanerAccountsDialog.cpp
+// Version: 0.2.1 - the interface texts through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.2.0 - the server name is trimmed of spaces before it is checked
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerAccountsDialog.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdlib>
 #include <string>
@@ -53,7 +55,7 @@ void AccountsDialog::Show(const std::vector<Row>& rows) {
     discovered_ = UltraMail::DiscoveryResult{};
 
     DialogConfig config;
-    config.title      = "Accounts";
+    config.title      = Tr("Accounts");
     config.width      = 720;
     config.height     = 640;
     config.dialogType = DialogType::Custom;
@@ -68,9 +70,9 @@ void AccountsDialog::Show(const std::vector<Row>& rows) {
 
     auto heading = CreateLabel(
         "ecAcctHeading", 0, 0, 680, 60,
-        "Accounts set up in UltraMail are shared automatically. An account added "
+        Tr("Accounts set up in UltraMail are shared automatically. An account added "
         "here belongs to EmailCleaner alone: it keeps its own password and "
-        "downloads its own copy of the inbox and junk folder.");
+        "downloads its own copy of the inbox and junk folder."));
     heading->SetWrap(TextWrap::WrapWord);
     dialog_->AddChild(heading);
 
@@ -80,12 +82,12 @@ void AccountsDialog::Show(const std::vector<Row>& rows) {
     list_->layoutItem.SetFlexGrow(1);
 
     // ---- The add form ------------------------------------------------------
-    dialog_->AddChild(CreateLabel("ecAcctFormTitle", 0, 0, 680, 22, "Add an account"));
+    dialog_->AddChild(CreateLabel("ecAcctFormTitle", 0, 0, 680, 22, Tr("Add an account")));
 
     auto emailRow = FormRow("ecAcctEmailRow");
-    emailRow->AddChild(FieldLabel("ecAcctEmailLabel", "Email address"));
+    emailRow->AddChild(FieldLabel("ecAcctEmailLabel", Tr("Email address")));
     email_ = CreateEmailInput("ecAcctEmail", 0, 0, 380, kFieldH);
-    email_->SetPlaceholder("you@example.com");
+    email_->SetPlaceholder(Tr("you@example.com"));
     // Leaving the address field fills the servers in, the way a mail client's
     // wizard does — a second click on "Find servers" does the same on demand.
     email_->onFocusLost = [this]() {
@@ -93,28 +95,28 @@ void AccountsDialog::Show(const std::vector<Row>& rows) {
             FindServers();
     };
     emailRow->AddChild(email_);
-    findButton_ = CreateButton("ecAcctFind", 0, 0, 130, kFieldH, "Find servers");
+    findButton_ = CreateButton("ecAcctFind", 0, 0, 130, kFieldH, Tr("Find servers"));
     findButton_->onClick = [this]() { FindServers(); };
     emailRow->AddChild(findButton_);
     dialog_->AddChild(emailRow);
 
     auto nameRow = FormRow("ecAcctNameRow");
-    nameRow->AddChild(FieldLabel("ecAcctNameLabel", "Name"));
+    nameRow->AddChild(FieldLabel("ecAcctNameLabel", Tr("Name")));
     name_ = CreateTextInput("ecAcctName", 0, 0, 380, static_cast<int>(kFieldH));
-    name_->SetPlaceholder("optional — shown in the account list");
+    name_->SetPlaceholder(Tr("optional — shown in the account list"));
     nameRow->AddChild(name_);
     dialog_->AddChild(nameRow);
 
     auto passRow = FormRow("ecAcctPassRow");
-    passRow->AddChild(FieldLabel("ecAcctPassLabel", "Password"));
+    passRow->AddChild(FieldLabel("ecAcctPassLabel", Tr("Password")));
     password_ = CreateRevealablePasswordInput("ecAcctPass", 0, 0, 380,
                                               static_cast<int>(kFieldH));
-    password_->SetPlaceholder("for Gmail, Outlook, Yahoo: an app password");
+    password_->SetPlaceholder(Tr("for Gmail, Outlook, Yahoo: an app password"));
     passRow->AddChild(password_);
     dialog_->AddChild(passRow);
 
     auto serverRow = FormRow("ecAcctServerRow");
-    serverRow->AddChild(FieldLabel("ecAcctServerLabel", "IMAP server"));
+    serverRow->AddChild(FieldLabel("ecAcctServerLabel", Tr("IMAP server")));
     host_ = CreateTextInput("ecAcctHost", 0, 0, 250, static_cast<int>(kFieldH));
     host_->SetPlaceholder("imap.example.com");
     serverRow->AddChild(host_);
@@ -124,15 +126,15 @@ void AccountsDialog::Show(const std::vector<Row>& rows) {
     security_ = CreateDropdown("ecAcctSecurity", 0, 0, 120, kFieldH);
     security_->AddItem("SSL/TLS", "ssl");
     security_->AddItem("STARTTLS", "starttls");
-    security_->AddItem("None", "none");
+    security_->AddItem(Tr("None"), "none");
     security_->SetSelectedIndex(0, false);
     serverRow->AddChild(security_);
     dialog_->AddChild(serverRow);
 
     auto userRow = FormRow("ecAcctUserRow");
-    userRow->AddChild(FieldLabel("ecAcctUserLabel", "Username"));
+    userRow->AddChild(FieldLabel("ecAcctUserLabel", Tr("Username")));
     username_ = CreateTextInput("ecAcctUser", 0, 0, 380, static_cast<int>(kFieldH));
-    username_->SetPlaceholder("usually the email address");
+    username_->SetPlaceholder(Tr("usually the email address"));
     userRow->AddChild(username_);
     dialog_->AddChild(userRow);
 
@@ -149,12 +151,12 @@ void AccountsDialog::Show(const std::vector<Row>& rows) {
     buttonRow->AddStretchSpacer(1);
 
     addButton_ = std::make_shared<UltraCanvasButton>("ecAcctAdd", 0, 0, 170, 28);
-    addButton_->SetText("Sign in and add");
+    addButton_->SetText(Tr("Sign in and add"));
     addButton_->onClick = [this]() { Submit(); };
     buttonRow->AddChild(addButton_);
 
     auto closeBtn = std::make_shared<UltraCanvasButton>("ecAcctClose", 0, 0, 90, 28);
-    closeBtn->SetText("Close");
+    closeBtn->SetText(Tr("Close"));
     closeBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
     buttonRow->AddChild(closeBtn);
     dialog_->AddChild(buttonRow);
@@ -174,8 +176,8 @@ void AccountsDialog::RebuildList() {
 
     if (rows_.empty()) {
         auto empty = CreateLabel("ecAcctEmpty", 0, 0, 640, 40,
-            "No accounts yet. Add one below, or set one up in UltraMail — "
-            "it appears here on the next start.");
+            Tr("No accounts yet. Add one below, or set one up in UltraMail — "
+            "it appears here on the next start."));
         empty->SetWrap(TextWrap::WrapWord);
         list_->AddChild(empty);
         return;
@@ -195,7 +197,7 @@ void AccountsDialog::RebuildList() {
         row->AddChild(detail);
 
         if (entry.account.source == AccountSource::Own) {
-            auto removeBtn = CreateButton(id + ".rm", 546, 3, 96, 24, "Remove");
+            auto removeBtn = CreateButton(id + ".rm", 546, 3, 96, 24, Tr("Remove"));
             const StoredAccount account = entry.account;
             removeBtn->onClick = [this, account]() {
                 if (onRemove) onRemove(account);
@@ -211,7 +213,7 @@ void AccountsDialog::RebuildList() {
 void AccountsDialog::FindServers() {
     const std::string email = email_ ? email_->GetText() : std::string();
     if (!UltraMail::LooksLikeEmailAddress(email)) {
-        SetStatus("Enter the email address first.", true);
+        SetStatus(Tr("Enter the email address first."), true);
         return;
     }
     // The provider table answers at once; only an unknown domain waits on the
@@ -221,7 +223,7 @@ void AccountsDialog::FindServers() {
         Prefill(preset.found ? preset : UltraMail::AutoDiscovery::GuessForDomain(email));
         return;
     }
-    SetStatus("Looking up the servers for " + UltraMail::EmailDomain(email) + "…", false);
+    SetStatus(TrF("Looking up the servers for {0}…", UltraMail::EmailDomain(email)), false);
     if (findButton_) findButton_->SetDisabled(true);
     onDiscover(email, [this](const UltraMail::DiscoveryResult& result) {
         if (findButton_) findButton_->SetDisabled(false);
@@ -237,17 +239,16 @@ void AccountsDialog::Prefill(const UltraMail::DiscoveryResult& result) {
     if (username_) username_->SetText(result.imap.username);
 
     if (!result.imap.Valid()) {
-        SetStatus("No server settings were found — enter the IMAP server by hand.", true);
+        SetStatus(Tr("No server settings were found — enter the IMAP server by hand."), true);
     } else if (!result.found) {
-        SetStatus("Nothing was found for this domain, so this is a guess — check it "
-                  "against your provider's settings.", true);
+        SetStatus(Tr("Nothing was found for this domain, so this is a guess — check it "
+                  "against your provider's settings."), true);
     } else {
-        std::string text = "Servers found";
-        if (!result.displayName.empty()) text += " (" + result.displayName + ")";
-        text += ". ";
+        std::string text = result.displayName.empty() ? Tr("Servers found.")
+                                                       : TrF("Servers found ({0}).", result.displayName);
         if (result.imap.oauth || result.imap.auth == UltraNetMailAuth::OAuth2)
-            text += "This provider needs an app password here, created in its "
-                    "account security settings.";
+            text += " " + Tr("This provider needs an app password here, created in its "
+                             "account security settings.");
         SetStatus(text, false);
     }
 }
@@ -275,7 +276,7 @@ bool AccountsDialog::ReadForm(NewAccountRequest& out, std::string& error) const 
         char* end = nullptr;
         const long parsed = std::strtol(portText.c_str(), &end, 10);
         if (end == portText.c_str() || *end != '\0' || parsed <= 0 || parsed > 65535) {
-            error = "The port must be a number between 1 and 65535.";
+            error = Tr("The port must be a number between 1 and 65535.");
             return false;
         }
         port = static_cast<int>(parsed);
@@ -302,7 +303,7 @@ void AccountsDialog::Submit() {
 
     busy_ = true;
     if (addButton_) addButton_->SetDisabled(true);
-    SetStatus("Signing in to " + request.settings.imap.host + "…", false);
+    SetStatus(TrF("Signing in to {0}…", request.settings.imap.host), false);
 
     onAdd(request, [this](const std::string& failure) {
         busy_ = false;
@@ -317,8 +318,8 @@ void AccountsDialog::Submit() {
                              port_.get(), username_.get() })
             if (field) field->SetText("");
         discovered_ = UltraMail::DiscoveryResult{};
-        SetStatus("Added. Its mail is being downloaded — the map fills in when it "
-                  "is done.", false);
+        SetStatus(Tr("Added. Its mail is being downloaded — the map fills in when it "
+                  "is done."), false);
     });
 }
 
