@@ -1,3 +1,6 @@
+#### 2026-12-01 *0.2.43*
+- The active tool's wash is the desktop's accent colour, not a fixed blue.
+
 #### 2026-12-01 *0.2.42*
 - **A program that starts UltraPaint with a picture can ask whether it was
   read.** `UltraPaintWindow::ImageSizeOf` gives the size of the image opened

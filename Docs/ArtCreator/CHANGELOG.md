@@ -1,3 +1,6 @@
+#### 2026-12-01 *0.8.25*
+- The active tool's wash is the desktop's accent colour, not a fixed blue.
+
 #### 2026-11-29 *0.8.24*
 - **Fractal cloud fills.** The Fill tool's *Fill type* has *Fractal cloud*: a
   click fills a shape with a cloud from the fill colour to white, one square

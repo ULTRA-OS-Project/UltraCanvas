@@ -1,3 +1,6 @@
+#### 2026-12-01 *0.4.29*
+- The clipboard panel's search field shows its focus ring in the desktop's accent colour, not a fixed blue.
+
 #### 2026-11-26 *0.4.28*
 - **Five desktop texts were English in every language**: the Tasks button's
   name and its error, the UltraToDo description, "Tool applications on the

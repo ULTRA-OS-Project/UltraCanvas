@@ -1,1 +1,0 @@
-- The clipboard panel's search field shows its focus ring in the desktop's accent colour, not a fixed blue.
