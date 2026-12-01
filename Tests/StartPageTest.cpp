@@ -6,16 +6,19 @@
 // margin at the height asked for or grows with the rows put in it, and
 // the status line takes the theme's error colour for an error and the
 // muted one otherwise. Headless.
+// Version: 1.2.0 - the title in a column at the left; the recent files and a choice as tiles
 // Version: 1.1.0 - the rows a section is laid out with
 // Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasButton.h"
+#include "UltraCanvasCard.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasStartPage.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTheme.h"
 
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -191,6 +194,65 @@ int main() {
     late->Say("Too early", true);
     Check(late->PreferredHeight() > before && ChildrenOf<UltraCanvasLabel>(late).size() == 3,
           "Say without a status line adds one");
+
+    std::printf("The title in a column at the left\n");
+    {
+        auto wide = std::make_shared<UltraCanvasStartPage>("wide", 1100, 260);
+        wide->SetTitle("UltraOffice");
+        wide->SetHint("Documents, spreadsheets and presentations in one window.");
+        Check(wide->SideWidth() == 260 && wide->ContentLeft() == UltraCanvasStartPage::Margin() + 260 + UltraCanvasStartPage::SideGap() &&
+                  wide->ContentWidth() == 1100 - wide->ContentLeft() - UltraCanvasStartPage::Margin(),
+              "the content column starts after the title's column and the gap");
+        auto title = ChildrenOf<UltraCanvasLabel>(wide);
+        Check(!title.empty() && static_cast<int>(title[0]->GetX()) == UltraCanvasStartPage::Margin() &&
+                  static_cast<int>(title[0]->GetWidth()) == 260,
+              "the title sits in its own column at the margin");
+        const int heightBefore = wide->PreferredHeight();
+        Check(heightBefore > UltraCanvasStartPage::Margin() + 100, "the page is at least as tall as the title's column");
+
+        // The recent files as tiles: one row of six of the seven, each handing
+        // back its whole entry.
+        std::vector<std::string> files;
+        for (int i = 1; i <= 7; ++i) files.push_back("/home/erika/Brief " + std::to_string(i) + ".odt");
+        std::string picked;
+        wide->SetRecentTiles("Recent", files, [&picked](const std::string& path) { picked = path; }, 6, 6);
+        std::vector<UltraCanvasCard*> recent;
+        for (int i = 0; i < 7; ++i)
+            if (auto* card = dynamic_cast<UltraCanvasCard*>(wide->FindChildById("wide.recent" + std::to_string(i)))) recent.push_back(card);
+        Check(recent.size() == 6, "six of the seven entries are tiles");
+        // Laid out by the flex row they are in (the window test sees them in
+        // one row): here, each is a sixth of the column wide.
+        bool sixth = recent.size() == 6;
+        for (auto* card : recent) sixth = sixth && static_cast<int>(card->size.width.value) == wide->TileWidth(6);
+        Check(sixth && 6 * wide->TileWidth(6) + 5 * UltraCanvasStartPage::TileGap() <= wide->ContentWidth(),
+              "each a sixth of the column, the six fitting in one row");
+        auto* heading = dynamic_cast<UltraCanvasLabel*>(wide->FindChildById("wide.recent"));
+        Check(heading && static_cast<int>(heading->GetX()) == wide->ContentLeft() &&
+                  static_cast<int>(heading->GetY()) == UltraCanvasStartPage::Margin(),
+              "the recent files start at the top, beside the title");
+        if (!recent.empty() && recent[2]->onClick) recent[2]->onClick();
+        Check(picked == files[2], "a tile hands back its whole entry");
+        auto* name = dynamic_cast<UltraCanvasLabel*>(wide->FindChildById("wide.recent2.name"));
+        Check(name && name->GetText() == "Brief 3" && recent.size() > 2 && recent[2]->GetTooltip() == files[2],
+              "under the picture the name without its extension; the tooltip has the whole path");
+
+        // The new things as tiles with an icon each, three to a row.
+        int clicked = -1;
+        auto tiles = wide->AddTiles("Start something new",
+                                    {{"New document", "", "An empty document", [&clicked] { clicked = 0; }},
+                                     {"New spreadsheet", "", "", [&clicked] { clicked = 1; }},
+                                     {"New presentation", "", "", [&clicked] { clicked = 2; }}},
+                                    3);
+        Check(tiles && tiles->GetChildren().size() == 3 && static_cast<int>(tiles->GetX()) == wide->ContentLeft(),
+              "three tiles in the content column");
+        auto* second = tiles && tiles->GetChildren().size() == 3 ? dynamic_cast<UltraCanvasCard*>(tiles->GetChildren()[1].get()) : nullptr;
+        if (second && second->onClick) second->onClick();
+        Check(clicked == 1 && second && static_cast<int>(second->size.width.value) == wide->TileWidth(3) &&
+                  second->GetAccessibleName() == "New spreadsheet",
+              "each tile is a third of the column, named by its text, and runs its action");
+        Check(wide->PreferredHeight() > heightBefore && static_cast<int>(wide->GetHeight()) == wide->PreferredHeight(),
+              "the page grows with the tiles");
+    }
 
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

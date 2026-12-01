@@ -17,7 +17,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.1.1
+**Version**: 1.2.0
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 
@@ -31,6 +31,13 @@ page with their own words and their own "new" fields.
 - ✅ **Recent entries** as buttons: the last path part and the whole entry,
   shortened in the middle where it does not fit (the drive and the name
   stay), the whole entry as the tooltip
+- ✅ On a wide page, the **title and the hint in a column of their own** at
+  the left (the constructor's `sideWidth`), the parts beside them from the top
+- ✅ **Recent files as tiles** (`SetRecentTiles`): a picture of each file
+  from the file preview providers, drawn one per tick after the page shows
+  (an icon of the caller's until then), the name under it, a row of six
+- ✅ **A choice as tiles** (`AddTiles`): an icon above each text, clicked as
+  a whole, three to a row
 - ✅ The **action** as the theme's primary button, with a muted note under it
 - ✅ A **section** for the application's own fields: a heading and a
   container of the named height, the fields placed in it from (0, 0)
@@ -47,12 +54,19 @@ page with their own words and their own "new" fields.
 ## Class Reference
 
 ```cpp
-explicit UltraCanvasStartPage(const std::string& identifier, int width);
+explicit UltraCanvasStartPage(const std::string& identifier, int width, int sideWidth = 0);
 
 void SetTitle(const std::string& text);
 void SetHint(const std::string& text);                       // up to three lines
 void SetRecent(const std::string& heading, const std::vector<std::string>& entries,
                std::function<void(const std::string&)> onPick, int shown = 5);
+void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
+                    std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6,
+                    std::function<std::string(const std::string&)> iconFor = nullptr);
+std::shared_ptr<UltraCanvasContainer> AddTiles(const std::string& heading, const std::vector<StartPageTile>& tiles,
+                                               int perRow = 3);     // StartPageTile: text, icon, tooltip, onClick
+int TileWidth(int perRow) const;
+static int TileGap();                                        // 12
 std::shared_ptr<UltraCanvasButton> AddAction(const std::string& text, std::function<void()> onClick,
                                              const std::string& note = std::string(), bool primary = true);
 std::shared_ptr<UltraCanvasContainer> AddSection(const std::string& heading, int height = 0);
@@ -68,6 +82,9 @@ void Say(const std::string& text, bool error);
 int PreferredHeight() const;
 int Width() const;
 static int Margin();            // the content column's distance from the edge
+static int SideGap();           // 40: between the title's column and the content's
+int SideWidth() const;
+int ContentLeft() const;        // where the content column starts
 int ContentWidth() const;       // the column's width: the sections are this wide
 ```
 
@@ -100,6 +117,23 @@ window->AddChild(page);
 window->SetWindowSize(page->Width(), page->PreferredHeight());
 ```
 
+A page in a wide tab - UltraOffice's Start tab - puts the title and the
+hint at the left and shows the recent files and the new things as tiles:
+
+```cpp
+auto wide = std::make_shared<UltraCanvas::UltraCanvasStartPage>("office-start", 1100, 300);
+wide->SetTitle("UltraOffice");
+wide->SetHint("Documents, spreadsheets and presentations in one window.");
+wide->SetRecentTiles("Recent", {"/home/erika/Brief.odt", "/home/erika/Budget.ods"},
+                     [](const std::string& path) { OpenSite(path); }, 6, 6,
+                     [](const std::string&) { return std::string("media/icons/office/document.svg"); });
+wide->AddTiles("Start something new",
+               {{"New document", "media/icons/office/document.svg", "An empty document", [] {}},
+                {"New spreadsheet", "media/icons/office/spreadsheet.svg", "An empty spreadsheet", [] {}},
+                {"New presentation", "media/icons/office/presentation.svg", "An empty presentation", [] {}}},
+               3);
+```
+
 Why something could not be done goes on the status line:
 
 ```cpp
@@ -108,6 +142,11 @@ page->Say("Creating the site\xE2\x80\xA6", false);                        // mut
 ```
 
 ## Notes
+
+- A recent tile shows the file's name without its extension (two lines of
+  12 px), the picture and the tooltip's whole path telling the rest. The
+  pictures are kept while a file is unchanged, so the page rebuilt shows
+  them at once.
 
 - The page is a container with absolute children; add it to a window at
   (0, 0) and size the window to `Width()` by `PreferredHeight()`.

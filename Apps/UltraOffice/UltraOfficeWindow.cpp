@@ -2,6 +2,9 @@
 // The UltraOffice window: tabs, the Start tab, the per-document panes, the
 // File menu, opening, saving, closing, and the recovery copies.
 //
+// Version: 0.12.0 - the Start tab: the title and its overview at the left of the choices on a wide tab, the
+//                   recent files as pictures six to a row, the three new kinds as tiles with their signs;
+//                   "+" only while a document is open beside Start
 // Version: 0.11.0 - the Start tab's note on where the tools went (once, until dismissed); the tab strip's
 //                   keyboard focus and its ring are the framework's (SetKeyboardFocusOnRequest)
 // Version: 0.10.0 - the tools in panels at the left by default (UltraOfficePanels.h), the toolbar a setting
@@ -46,7 +49,23 @@ using namespace UltraCanvas;
 namespace {
 
 constexpr int kStatusHeight = 26;
+// The Start tab: a column of 620 px under the title while the tab is
+// narrow; from kStartSideFrom on, the title and its overview in a column
+// at the left and the choices beside them, at most kStartContentWidth wide.
 constexpr int kStartPageWidth = 620;
+constexpr int kStartSideFrom = 900;
+constexpr int kStartContentWidth = 780;
+constexpr int kRecentPerRow = 6;
+
+// The page's width and its title column's for a tab `available` wide.
+std::pair<int, int> StartLayout(int available) {
+    if (available <= 0) available = 1200;
+    const int margins = 2 * UltraCanvasStartPage::Margin();
+    if (available < kStartSideFrom) return {std::max(480, std::min(available - 32, kStartPageWidth)), 0};
+    const int side = available >= 1200 ? 300 : 220;
+    const int page = std::min(available - 32, margins + side + UltraCanvasStartPage::SideGap() + kStartContentWidth);
+    return {page, side};
+}
 constexpr unsigned kMinuteMs = 60 * 1000;
 
 const char* KindName(OfficeKind kind) {
@@ -133,7 +152,9 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
     tabs_->SetKeyboardFocusOnRequest(true);
     tabs_->SetTabStyle(TabStyle::Modern);
     tabs_->SetCloseMode(TabCloseMode::ClosableExceptFirst);
-    tabs_->SetShowNewTabButton(true);
+    // "+" goes to the Start tab: shown only while a document is open, when
+    // Start is not the one tab there is.
+    tabs_->SetShowNewTabButton(false);
     tabs_->SetNewTabButtonPosition(NewTabButtonPosition::AfterTabs);
     tabs_->SetTabHeight(34);
     tabs_->SetIconSize(16);
@@ -159,6 +180,12 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
         if (startPane_) tabs_->SetActiveTab(0);
     };
     AddChild(tabs_);
+
+    // The Start tab's layout follows the window's width: rebuilt when a
+    // resize changes the columns.
+    onWindowResize = [this](int width, int) {
+        if (StartLayout(width) != startLayout_) RebuildStartPageLater();
+    };
 
     BuildStartPage();
 
@@ -197,7 +224,8 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
 }
 
 void UltraOfficeWindow::BuildStartPage() {
-    auto page = std::make_shared<UltraCanvasStartPage>("office-start", kStartPageWidth);
+    startLayout_ = StartLayout(static_cast<int>(GetWidth()));
+    auto page = std::make_shared<UltraCanvasStartPage>("office-start", startLayout_.first, startLayout_.second);
     page->SetTitle("UltraOffice");
     page->SetHint(Tr("Documents, spreadsheets and presentations in one window. Each opens in a tab of its own, "
                      "with the tools for its kind."));
@@ -224,7 +252,18 @@ void UltraOfficeWindow::BuildStartPage() {
         page->AddButton(Tr("Restore"), [this]() { RestoreAllRecovered(); });
         page->AddButton(Tr("Discard the copies"), [this]() { DiscardAllRecovered(); });
     }
-    page->SetRecent(Tr("Recent"), recent, [this](const std::string& path) { OpenPath(path); }, prefs_.GetRecentCount());
+    // The files opened last as pictures, one row of six (three on a narrow
+    // tab), each with its name under it; the kind's sign until the picture
+    // is drawn. File > Open recent lists them all.
+    const int perRow = page->ContentWidth() >= 520 ? kRecentPerRow : 3;
+    page->SetRecentTiles(Tr("Recent"), recent, [this](const std::string& path) { OpenPath(path); },
+                         std::min(prefs_.GetRecentCount(), perRow), perRow, [](const std::string& path) {
+                             using Kind = UltraCanvasFileLoader::OfficeDocumentKind;
+                             const Kind kind = UltraCanvasFileLoader::DetectOfficeDocumentKind(path);
+                             return IconPath(KindIcon(kind == Kind::Spreadsheet ? OfficeKind::Spreadsheet
+                                                      : kind == Kind::Presentation ? OfficeKind::Presentation
+                                                                                   : OfficeKind::Document));
+                         });
     page->AddAction(Tr("Open a file..."), [this]() { ShowOpenDialog(); },
                     Tr("Word processing, spreadsheet and presentation files: ODF, Office Open XML, CSV and more."));
     // Once, until dismissed: where the tools went, and the way back to the
@@ -248,10 +287,15 @@ void UltraOfficeWindow::BuildStartPage() {
         page->AddButton(Tr("Settings"), [this]() { ShowSettings(); })->SetIdentifier("office-start-tools-settings");
         page->AddButton(Tr("Hide this note"), [this]() { DismissToolsNote(); })->SetIdentifier("office-start-tools-dismiss");
     }
-    page->AddSection(Tr("Start something new"));
-    page->AddButton(Tr("New document"), [this]() { NewDocument(OfficeKind::Document); });
-    page->AddButton(Tr("New spreadsheet"), [this]() { NewDocument(OfficeKind::Spreadsheet); });
-    page->AddButton(Tr("New presentation"), [this]() { NewDocument(OfficeKind::Presentation); });
+    // The three kinds side by side, each with its sign.
+    page->AddTiles(Tr("Start something new"),
+                   {{Tr("New document"), IconPath(KindIcon(OfficeKind::Document)), Tr("An empty document"),
+                     [this]() { NewDocument(OfficeKind::Document); }},
+                    {Tr("New spreadsheet"), IconPath(KindIcon(OfficeKind::Spreadsheet)), Tr("An empty spreadsheet"),
+                     [this]() { NewDocument(OfficeKind::Spreadsheet); }},
+                    {Tr("New presentation"), IconPath(KindIcon(OfficeKind::Presentation)), Tr("An empty presentation"),
+                     [this]() { NewDocument(OfficeKind::Presentation); }}},
+                   3);
 
     // New from template: the shipped templates and the user's own, each a
     // card with a picture of it.
@@ -306,6 +350,7 @@ UltraOfficeWindow::OpenDocument* UltraOfficeWindow::AddDocument(std::unique_ptr<
     BuildPane(*doc);
     OpenDocument* raw = doc.get();
     documents_.push_back(std::move(doc));
+    tabs_->SetShowNewTabButton(true);   // a document beside Start: "+" goes back to it
     const int index = tabs_->AddTab(raw->name, raw->pane);
     tabs_->SetTabIcon(index, IconPath(KindIcon(raw->host->GetKind())));
     tabs_->SetTabTooltip(index, path.empty() ? raw->name : path);
@@ -867,6 +912,7 @@ void UltraOfficeWindow::CloseDocument(OpenDocument& doc) {
     documents_.erase(std::remove_if(documents_.begin(), documents_.end(),
                                     [id](const std::unique_ptr<OpenDocument>& d) { return d->id == id; }),
                      documents_.end());
+    tabs_->SetShowNewTabButton(!documents_.empty());   // Start alone: "+" would only show it again
     UpdateTitle();
 }
 

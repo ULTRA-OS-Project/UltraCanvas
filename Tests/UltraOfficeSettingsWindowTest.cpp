@@ -9,7 +9,9 @@
 //   - the Settings window opens on each of its pages; a value changed there
 //     is saved, applies to the open document at once (the author name, the
 //     zoom, the gridlines), reads back when the window is opened again, and a
-//     new tab starts with it.
+//     new tab starts with it;
+//   - the Start tab: its title in a column at the left of a wide window, the
+//     three new kinds as tiles in one row, and no "+" while Start is alone.
 //
 // Opens a window: skips without a display, fails instead when
 // ULTRACANVAS_TEST_DISPLAY_REQUIRED is set (build.yml's framework window
@@ -181,10 +183,37 @@ int main() {
     const TimerId tick = app.StartTimer(40, true, [](TimerId) {});
     PumpUntil(app, *window, [] { return false; }, 300);
 
+    std::printf("=== The Start tab ===\n");
+    if (auto* strip = Find<UltraCanvasTabbedContainer>(window.get(), "office-tabs"))
+        Check(!strip->GetShowNewTabButton(), "Start alone: no + (it would only open Start again)");
+    {
+        // The three new kinds as tiles beside each other, each with its sign.
+        int tiles = 0;
+        float firstY = -1.0f;
+        bool oneRow = true;
+        for (int i = 0; i < 3; ++i) {
+            // The tiles' group number counts the page's parts before them.
+            UltraCanvasContainer* tile = nullptr;
+            for (int group = 0; group < 40 && !tile; ++group)
+                tile = Find<UltraCanvasContainer>(window.get(), "office-start.tile" + std::to_string(group) + "-" + std::to_string(i));
+            if (!tile) continue;
+            ++tiles;
+            const float y = tile->GetPositionInWindow().y;
+            if (firstY < 0) firstY = y;
+            else if (std::abs(y - firstY) > 1.0f) oneRow = false;
+        }
+        Check(tiles == 3 && oneRow, "the three new kinds are tiles in one row");
+        // A wide window: the title at the left of the choices.
+        auto* title = Find<UltraCanvasLabel>(window.get(), "office-start.title");
+        Check(title && window->GetWidth() >= 900 && title->GetPositionInWindow().y < 120.0f,
+              "the title is at the top of its own column");
+    }
+
     std::printf("=== The view group of each kind ===\n");
     window->NewDocument(OfficeKind::Document);
     PumpUntil(app, *window, [] { return false; }, 300);
     if (auto* strip = Find<UltraCanvasTabbedContainer>(window.get(), "office-tabs")) {
+        Check(strip->GetShowNewTabButton(), "a document beside Start: + is there");
         Check(strip->GetActiveTab() != 0, "a new document's tab is the active one");
         if (strip->onNewTabRequest) strip->onNewTabRequest();
         PumpUntil(app, *window, [] { return false; }, 100);

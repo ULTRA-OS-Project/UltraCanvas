@@ -19,6 +19,7 @@
 // (UltraOfficeSettingsDialog.h, File > Settings, Ctrl+,) sets what
 // UltraOfficeSettings.h names.
 //
+// Version: 0.8.0 - startLayout_: the Start tab's columns follow the window's width
 // Version: 0.7.0 - the Start tab says once where the tools went, with Settings to switch back; the tab
 //                  strip's focus ring when F6 reaches it
 // Version: 0.6.0 - the tool panels at the left (the default), the toolbar a setting; one top toolbar with the
@@ -138,6 +139,7 @@ private:
     OfficeSettings prefs_{settings_};
     std::shared_ptr<UltraCanvas::UltraCanvasTabbedContainer> tabs_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> startPane_;
+    std::pair<int, int> startLayout_{0, 0};   // the Start page's width and its title column's, as built
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> menu_;
     std::vector<std::unique_ptr<OpenDocument>> documents_;
     int nextId_ = 1;

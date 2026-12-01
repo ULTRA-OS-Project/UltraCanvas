@@ -1,16 +1,22 @@
 // UltraCanvas/core/UltraCanvasStartPage.cpp
 // See include/UltraCanvasStartPage.h.
+// Version: 1.2.0 - the title and hint in a column at the left; SetRecentTiles (pictures drawn one per tick), AddTiles
 // Version: 1.1.1 - a recent entry too long for its button loses its middle, not its end
 // Version: 1.1.0 - AddField, AddNote and AddButton; a section grows with its rows
 // Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasStartPage.h"
 
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasCard.h"
+#include "UltraCanvasFilePreviews.h"
+#include "UltraCanvasImageElement.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTheme.h"
 
 #include <algorithm>
 #include <filesystem>
+#include <map>
 
 namespace UltraCanvas {
 
@@ -21,6 +27,53 @@ const int kHintHeight = 70;    // three lines of 14 px: a path and what was wron
 const int kRow = UltraCanvasStartPage::RowHeight();
 const int kRowGap = 10;
 const int kHeadingHeight = 24;
+const int kSideTitleHeight = 40;
+const int kSideHintHeight = 160;   // eight lines of 15 px in a column of its own
+const int kTileNameHeight = 40;    // two lines of 12 px under a recent file's picture
+const int kTileTextHeight = 40;    // two lines of 13 px under a tile's icon
+const int kTileIcon = 40;
+
+// The pictures of the recent files, kept while the file is unchanged.
+struct CachedPicture {
+    std::filesystem::file_time_type written;
+    std::shared_ptr<UCPixmap> picture;   // null: none could be drawn
+};
+std::map<std::string, CachedPicture>& PictureCache() {
+    static std::map<std::string, CachedPicture> cache;
+    return cache;
+}
+
+std::shared_ptr<UCPixmap> PictureOf(const std::string& path, int width, int height, bool& known) {
+    std::error_code ec;
+    const auto written = std::filesystem::last_write_time(PathFromUtf8(path), ec);
+    auto& cache = PictureCache();
+    const auto hit = cache.find(path);
+    if (hit != cache.end() && hit->second.written == written) { known = true; return hit->second.picture; }
+    known = false;
+    FileThumbnailRequest request;
+    request.width = width;
+    request.height = height;
+    std::shared_ptr<UCPixmap> picture = CanRenderFileThumbnail(path) ? RenderFileThumbnailFromProvider(path, request)
+                                                                     : nullptr;
+    cache[path] = {written, picture};
+    return picture;
+}
+
+// Draws the pictures one per tick, so the page shows at once and stays
+// responsive while the files are read.
+void DrawPicturesLater(std::vector<std::pair<std::string, std::weak_ptr<UltraCanvasImageElement>>> pending,
+                       size_t next, int width, int height) {
+    if (next >= pending.size()) return;
+    auto* app = UltraCanvasApplication::GetInstance();
+    if (!app) return;
+    app->StartTimer(1, false, [pending = std::move(pending), next, width, height](TimerId) mutable {
+        if (auto image = pending[next].second.lock()) {
+            bool known = false;
+            if (auto picture = PictureOf(pending[next].first, width, height, known)) image->LoadFromPixmap(picture);
+        }
+        DrawPicturesLater(std::move(pending), next + 1, width, height);
+    });
+}
 
 void Follow(const std::shared_ptr<UltraCanvasLabel>& label, LabelVariant variant) {
     label->SetThemeVariant(variant);
@@ -34,20 +87,33 @@ void Follow(const std::shared_ptr<UltraCanvasButton>& button, ButtonVariant vari
 
 } // namespace
 
-UltraCanvasStartPage::UltraCanvasStartPage(const std::string& identifier, int width)
-    : UltraCanvasContainer(identifier, 0, 0, static_cast<float>(width), 0.0f), width_(width), y_(Margin()) {
-    title_ = CreateLabel(identifier + ".title", Margin(), y_, ContentWidth(), kTitleHeight, "");
-    title_->SetFontSize(22);
+UltraCanvasStartPage::UltraCanvasStartPage(const std::string& identifier, int width, int sideWidth)
+    : UltraCanvasContainer(identifier, 0, 0, static_cast<float>(width), 0.0f), width_(width),
+      sideWidth_(std::max(0, sideWidth)), y_(Margin()) {
+    // Beside the content, the title is larger and the hint has the column's
+    // height to wrap in; above it, the two take the content's width.
+    const bool side = sideWidth_ > 0;
+    const int columnWidth = side ? sideWidth_ : ContentWidth();
+    const int titleHeight = side ? kSideTitleHeight : kTitleHeight;
+    title_ = CreateLabel(identifier + ".title", Margin(), y_, columnWidth, titleHeight, "");
+    title_->SetFontSize(side ? 30 : 22);
     title_->SetFontWeight(FontWeight::Bold);
     Follow(title_, LabelVariant::Heading);
     AddChild(title_);
-    y_ += kTitleHeight + 8;
-    hint_ = CreateLabel(identifier + ".hint", Margin(), y_, ContentWidth(), kHintHeight, "");
-    hint_->SetFontSize(14);
+    y_ += titleHeight + (side ? 12 : 8);
+    const int hintHeight = side ? kSideHintHeight : kHintHeight;
+    hint_ = CreateLabel(identifier + ".hint", Margin(), y_, columnWidth, hintHeight, "");
+    hint_->SetFontSize(side ? 15 : 14);
     hint_->SetWrap(TextWrap::WrapWord);
+    hint_->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
     Follow(hint_, LabelVariant::Body);
     AddChild(hint_);
-    y_ += kHintHeight + 14;
+    y_ += hintHeight + 14;
+    if (side) {
+        // The content starts at the top, beside the title.
+        sideBottom_ = y_;
+        y_ = Margin();
+    }
     Grow(0);
 }
 
@@ -55,7 +121,7 @@ void UltraCanvasStartPage::Grow(int height) {
     y_ += height;
     // The layout's size, not the final bounds alone: the layout pass would
     // put those back.
-    SetElementSize(Size2Df(static_cast<float>(width_), static_cast<float>(y_ + Margin())));
+    SetElementSize(Size2Df(static_cast<float>(width_), static_cast<float>(std::max(y_, sideBottom_) + Margin())));
 }
 
 int UltraCanvasStartPage::GrowSection(int height) {
@@ -78,7 +144,7 @@ void UltraCanvasStartPage::SetRecent(const std::string& heading, const std::vect
     const int count = static_cast<int>(std::min<size_t>(entries.size(), static_cast<size_t>(std::max(shown, 0))));
     if (count == 0) return;
     section_.reset();   // a section is the last part only until the next
-    auto title = CreateLabel(GetIdentifier() + ".recent", Margin(), y_, ContentWidth(), kHeadingHeight, heading);
+    auto title = CreateLabel(GetIdentifier() + ".recent", ContentLeft(), y_, ContentWidth(), kHeadingHeight, heading);
     title->SetFontSize(15);
     title->SetFontWeight(FontWeight::Bold);
     Follow(title, LabelVariant::Heading);
@@ -87,7 +153,7 @@ void UltraCanvasStartPage::SetRecent(const std::string& heading, const std::vect
     for (int i = 0; i < count; ++i) {
         const std::string entry = entries[static_cast<size_t>(i)];
         const std::string last = PathToUtf8(PathFromUtf8(entry).filename());
-        auto button = CreateButton(GetIdentifier() + ".recent" + std::to_string(i), Margin(), y_, ContentWidth(), kRow,
+        auto button = CreateButton(GetIdentifier() + ".recent" + std::to_string(i), ContentLeft(), y_, ContentWidth(), kRow,
                                    (last.empty() ? entry : last) + "  \xE2\x80\x93  " + entry);
         button->SetBorder(1, Colors::Transparent);
         button->SetCornerRadius(6);
@@ -105,11 +171,166 @@ void UltraCanvasStartPage::SetRecent(const std::string& heading, const std::vect
     Grow(10);
 }
 
+int UltraCanvasStartPage::TileWidth(int perRow) const {
+    perRow = std::max(1, perRow);
+    return std::max(40, (ContentWidth() - (perRow - 1) * TileGap()) / perRow);
+}
+
+namespace {
+
+// A tile's text: centred, wrapping onto a second line; the tooltip has it whole.
+std::shared_ptr<UltraCanvasLabel> TileText(const std::string& id, const std::string& text, int width, int height,
+                                           float size, bool bold) {
+    auto label = CreateLabel(id, 0, 0, width, height, text);
+    label->SetFontSize(size);
+    if (bold) label->SetFontWeight(FontWeight::Bold);
+    label->SetWrap(TextWrap::WrapWord);
+    label->SetAlignment(TextAlignment::Center, VerticalAlignment::Top);
+    label->SetElementSize(CSSLayout::Dimension::Px(static_cast<float>(width)), CSSLayout::Dimension::Px(static_cast<float>(height)));
+    label->layoutItem.SetFlexShrink(0);
+    Follow(label, LabelVariant::Body);
+    return label;
+}
+
+// The card a tile is: no header, its content centred, clicked as a whole
+// (a press on the picture or the text as one on the rest).
+std::shared_ptr<UltraCanvasCard> TileCard(const std::string& id, int width, int height, const std::string& tooltip,
+                                          const std::string& name, std::function<void()> onClick) {
+    auto card = CreateCard(id);
+    card->SetElementSize(CSSLayout::Dimension::Px(static_cast<float>(width)), CSSLayout::Dimension::Px(static_cast<float>(height)));
+    card->layoutItem.SetFlexShrink(0);
+    card->GetContent()->layout.SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    card->SetTooltip(tooltip.empty() ? name : tooltip);
+    card->SetAccessibleName(name);
+    card->onClick = std::move(onClick);
+    return card;
+}
+
+void ClickAsCard(const std::shared_ptr<UltraCanvasUIElement>& part, const std::shared_ptr<UltraCanvasCard>& card) {
+    std::weak_ptr<UltraCanvasCard> weak = card;
+    if (auto image = std::dynamic_pointer_cast<UltraCanvasImageElement>(part)) {
+        image->SetClickable(true);
+        image->onClick = [weak]() { if (auto c = weak.lock(); c && c->onClick) c->onClick(); };
+    } else if (auto label = std::dynamic_pointer_cast<UltraCanvasLabel>(part)) {
+        label->onClick = [weak]() { if (auto c = weak.lock(); c && c->onClick) c->onClick(); };
+    }
+}
+
+} // namespace
+
+void UltraCanvasStartPage::SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
+                                          std::function<void(const std::string&)> onPick, int shown, int perRow,
+                                          std::function<std::string(const std::string&)> iconFor) {
+    const int count = static_cast<int>(std::min<size_t>(entries.size(), static_cast<size_t>(std::max(shown, 0))));
+    if (count == 0) return;
+    section_.reset();   // a section is the last part only until the next
+    auto title = CreateLabel(GetIdentifier() + ".recent", ContentLeft(), y_, ContentWidth(), kHeadingHeight, heading);
+    title->SetFontSize(15);
+    title->SetFontWeight(FontWeight::Bold);
+    Follow(title, LabelVariant::Heading);
+    AddChild(title);
+    Grow(kHeadingHeight + 6);
+
+    perRow = std::max(1, perRow);
+    const int tileWidth = TileWidth(perRow);
+    const float padding = CardStyle::FromTheme().padding;
+    const int pictureWidth = std::max(24, tileWidth - static_cast<int>(2 * padding));
+    const int pictureHeight = pictureWidth * 5 / 4;   // a page standing up
+    const int tileHeight = static_cast<int>(2 * padding) + pictureHeight + 6 + kTileNameHeight;
+    const int rows = (count + perRow - 1) / perRow;
+    const int gridHeight = rows * tileHeight + (rows - 1) * TileGap();
+    auto grid = CreateContainer(GetIdentifier() + ".recent-tiles", ContentLeft(), y_, ContentWidth(), gridHeight);
+    grid->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(static_cast<float>(TileGap()));
+    std::vector<std::pair<std::string, std::weak_ptr<UltraCanvasImageElement>>> pending;
+    for (int i = 0; i < count; ++i) {
+        const std::string entry = entries[static_cast<size_t>(i)];
+        const std::string last = PathToUtf8(PathFromUtf8(entry).filename());
+        const std::string name = last.empty() ? entry : last;
+        // Under the picture the name without its extension, which the
+        // picture and the tooltip's whole path tell: two lines hold more of it.
+        const std::string stem = PathToUtf8(PathFromUtf8(entry).stem());
+        const std::string id = GetIdentifier() + ".recent" + std::to_string(i);
+        auto card = TileCard(id, tileWidth, tileHeight, entry, name, [onPick, entry]() { if (onPick) onPick(entry); });
+        auto picture = std::make_shared<UltraCanvasImageElement>(id + ".picture", static_cast<float>(pictureWidth),
+                                                                 static_cast<float>(pictureHeight));
+        picture->SetFitMode(ImageFitMode::Contain);
+        picture->layoutItem.SetFlexShrink(0);
+        bool known = false;
+        std::shared_ptr<UCPixmap> cached;
+        if (PictureCache().count(entry)) cached = PictureOf(entry, pictureWidth, pictureHeight, known);
+        if (known && cached) {
+            picture->LoadFromPixmap(cached);
+        } else {
+            // The kind's sign until the picture is drawn, or for good when
+            // none can be.
+            if (iconFor) {
+                const std::string icon = iconFor(entry);
+                if (!icon.empty()) picture->LoadFromFile(icon);
+            }
+            if (!known) pending.emplace_back(entry, picture);
+        }
+        card->AddContent(picture);
+        ClickAsCard(picture, card);
+        auto label = TileText(id + ".name", stem.empty() ? name : stem, tileWidth - static_cast<int>(2 * padding), kTileNameHeight, 12, false);
+        card->AddContent(label);
+        ClickAsCard(label, card);
+        grid->AddChild(card);
+    }
+    AddChild(grid);
+    Grow(gridHeight + 16);
+    DrawPicturesLater(std::move(pending), 0, pictureWidth, pictureHeight);
+}
+
+std::shared_ptr<UltraCanvasContainer> UltraCanvasStartPage::AddTiles(const std::string& heading,
+                                                                     const std::vector<StartPageTile>& tiles, int perRow) {
+    section_.reset();   // a section is the last part only until the next
+    if (!heading.empty()) {
+        auto title = CreateLabel(GetIdentifier() + ".section" + std::to_string(next_++), ContentLeft(), y_, ContentWidth(),
+                                 kHeadingHeight, heading);
+        title->SetFontSize(15);
+        title->SetFontWeight(FontWeight::Bold);
+        Follow(title, LabelVariant::Heading);
+        AddChild(title);
+        Grow(kHeadingHeight + 6);
+    }
+    perRow = std::max(1, perRow);
+    const int tileWidth = TileWidth(perRow);
+    const float padding = CardStyle::FromTheme().padding;
+    const int tileHeight = static_cast<int>(2 * padding) + kTileIcon + 8 + kTileTextHeight;
+    const int count = static_cast<int>(tiles.size());
+    const int rows = count == 0 ? 0 : (count + perRow - 1) / perRow;
+    const int gridHeight = rows == 0 ? 0 : rows * tileHeight + (rows - 1) * TileGap();
+    const int number = next_++;
+    auto grid = CreateContainer(GetIdentifier() + ".tiles" + std::to_string(number), ContentLeft(), y_, ContentWidth(), gridHeight);
+    grid->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(static_cast<float>(TileGap()));
+    int index = 0;
+    for (const StartPageTile& tile : tiles) {
+        const std::string id = GetIdentifier() + ".tile" + std::to_string(number) + "-" + std::to_string(index++);
+        auto card = TileCard(id, tileWidth, tileHeight, tile.tooltip, tile.text, tile.onClick);
+        if (!tile.icon.empty()) {
+            auto icon = std::make_shared<UltraCanvasImageElement>(id + ".icon", static_cast<float>(kTileIcon),
+                                                                  static_cast<float>(kTileIcon));
+            icon->SetFitMode(ImageFitMode::Contain);
+            icon->layoutItem.SetFlexShrink(0);
+            icon->LoadFromFile(tile.icon);
+            card->AddContent(icon);
+            ClickAsCard(icon, card);
+        }
+        auto label = TileText(id + ".text", tile.text, tileWidth - static_cast<int>(2 * padding), kTileTextHeight, 13, true);
+        card->AddContent(label);
+        ClickAsCard(label, card);
+        grid->AddChild(card);
+    }
+    AddChild(grid);
+    Grow(gridHeight + 16);
+    return grid;
+}
+
 std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddAction(const std::string& text, std::function<void()> onClick,
                                                                    const std::string& note, bool primary) {
     section_.reset();   // a section is the last part only until the next
     // As wide as the column: a long label ("Bestehende Buchhaltung öffnen ...") fits, bold.
-    auto button = CreateButton(GetIdentifier() + ".action" + std::to_string(next_++), Margin(), y_, ContentWidth(), kRow, text);
+    auto button = CreateButton(GetIdentifier() + ".action" + std::to_string(next_++), ContentLeft(), y_, ContentWidth(), kRow, text);
     {
         ButtonStyle style = button->GetStyle();
         style.fontSize = 14.0f;
@@ -123,7 +344,7 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddAction(const std::st
     AddChild(button);
     Grow(kRow + 8);
     if (!note.empty()) {
-        auto label = CreateLabel(GetIdentifier() + ".note" + std::to_string(next_++), Margin(), y_, ContentWidth(), 40, note);
+        auto label = CreateLabel(GetIdentifier() + ".note" + std::to_string(next_++), ContentLeft(), y_, ContentWidth(), 40, note);
         label->SetFontSize(12);
         label->SetWrap(TextWrap::WrapWord);
         Follow(label, LabelVariant::Muted);
@@ -136,13 +357,13 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddAction(const std::st
 
 std::shared_ptr<UltraCanvasContainer> UltraCanvasStartPage::AddSection(const std::string& heading, int height) {
     section_.reset();
-    auto title = CreateLabel(GetIdentifier() + ".section" + std::to_string(next_++), Margin(), y_, ContentWidth(), kHeadingHeight, heading);
+    auto title = CreateLabel(GetIdentifier() + ".section" + std::to_string(next_++), ContentLeft(), y_, ContentWidth(), kHeadingHeight, heading);
     title->SetFontSize(15);
     title->SetFontWeight(FontWeight::Bold);
     Follow(title, LabelVariant::Heading);
     AddChild(title);
     Grow(kHeadingHeight + 6);
-    auto section = CreateContainer(GetIdentifier() + ".fields" + std::to_string(next_++), Margin(), y_, ContentWidth(), height);
+    auto section = CreateContainer(GetIdentifier() + ".fields" + std::to_string(next_++), ContentLeft(), y_, ContentWidth(), height);
     AddChild(section);
     Grow(height + 8);
     if (height == 0) {
@@ -202,7 +423,7 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddButton(const std::st
 
 std::shared_ptr<UltraCanvasLabel> UltraCanvasStartPage::AddStatusLine() {
     section_.reset();   // the section is no longer the last part
-    status_ = CreateLabel(GetIdentifier() + ".status", Margin(), y_, ContentWidth(), 44, "");
+    status_ = CreateLabel(GetIdentifier() + ".status", ContentLeft(), y_, ContentWidth(), 44, "");
     status_->SetFontSize(13);
     status_->SetWrap(TextWrap::WrapWord);
     Follow(status_, LabelVariant::Muted);
@@ -222,6 +443,6 @@ void UltraCanvasStartPage::Say(const std::string& text, bool error) {
     status_->SetText(text);
 }
 
-int UltraCanvasStartPage::PreferredHeight() const { return y_ + Margin(); }
+int UltraCanvasStartPage::PreferredHeight() const { return std::max(y_, sideBottom_) + Margin(); }
 
 } // namespace UltraCanvas
