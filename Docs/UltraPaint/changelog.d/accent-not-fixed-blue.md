@@ -1,0 +1,1 @@
+- The active tool's wash is the desktop's accent colour, not a fixed blue.

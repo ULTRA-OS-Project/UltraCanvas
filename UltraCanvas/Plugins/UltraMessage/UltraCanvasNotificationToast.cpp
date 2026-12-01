@@ -1,9 +1,11 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasNotificationToast.cpp
 // See include/Plugins/UltraMessage/UltraCanvasNotificationToast.h.
+// Version: 0.2.0 - the stock accent stripe drawn as the theme's accent
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "Plugins/UltraMessage/UltraCanvasNotificationToast.h"
+#include "UltraCanvasTheme.h"
 #include "UltraMessage/UltraMessageUltraCanvas.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasPathUtf8.h"
@@ -109,7 +111,7 @@ void UltraCanvasNotificationToast::Build() {
     SetPadding(s.padding, s.padding, s.padding, s.padding);
     SetBackgroundColor(s.background);
     SetBorders(1, s.border);
-    SetBorderLeft(3, s.accent);
+    SetBorderLeft(3, UltraCanvasTheme::Accented(s.accent));
     size.width = CSSLayout::Dimension::Px(static_cast<float>(s.width));
     size.height = CSSLayout::Dimension::Auto();
 
@@ -199,7 +201,7 @@ void UltraCanvasNotificationToast::SetContent(const NotificationToastContent& co
 
 void UltraCanvasNotificationToast::ApplyContent() {
     const NotificationToastStyle& s = style_;
-    SetBorderLeft(3, content_.urgency == "critical" ? s.urgentAccent : s.accent);
+    SetBorderLeft(3, content_.urgency == "critical" ? s.urgentAccent : UltraCanvasTheme::Accented(s.accent));
 
     app_->SetText(content_.appName);
     const bool hasIcon = !content_.iconPath.empty() && icon_->LoadFromFile(content_.iconPath);

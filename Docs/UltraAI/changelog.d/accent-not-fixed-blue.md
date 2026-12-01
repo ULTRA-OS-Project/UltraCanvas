@@ -1,0 +1,1 @@
+- The model download bar on the Local models page is the desktop's accent colour, not a fixed blue.

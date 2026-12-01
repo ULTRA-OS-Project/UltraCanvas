@@ -1,5 +1,6 @@
 // Plugins/Diagrams/UltraCanvasPertChart.cpp
 // Interactive PERT chart component implementation
+// Version: 1.3.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 1.2.0
 //
 // Changelog:
@@ -31,6 +32,7 @@
 //           * Pan/zoom/drag/hover/selection interaction with callbacks.
 
 #include "Plugins/Diagrams/UltraCanvasPertChart.h"
+#include "UltraCanvasTheme.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -1249,7 +1251,7 @@ void UltraCanvasPertChart::RenderDependency(IRenderContext* ctx, const PertDepen
     if (dep.isDummy) color = palette.dummyConnectorColor;
     if (critical) color = palette.criticalConnectorColor;
     if (dep.hasCustomColor) color = dep.customColor;
-    if (dep.isSelected) color = palette.selectionColor;
+    if (dep.isSelected) color = UltraCanvasTheme::Accented(palette.selectionColor);
 
     double width = critical ? style.criticalConnectorWidth : style.connectorWidth;
     if (dep.isSelected) width += 0.7;
@@ -1736,7 +1738,7 @@ void UltraCanvasPertChart::RenderTemplateNode(IRenderContext* ctx, const PertAct
 void UltraCanvasPertChart::RenderSelectionHighlight(IRenderContext* ctx, const PertActivity& a) {
     double pad = 4.0;
     ctx->PushState();
-    ctx->SetStrokePaint(palette.selectionColor);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(palette.selectionColor));
     ctx->SetStrokeWidth(style.selectionWidth);
     if (nodeDesign == PertNodeDesign::Circle && !TemplateForActivity(a)) {
         double radius = std::min(NodeWidth(a), NodeHeight(a)) / 2.0 + pad;

@@ -173,7 +173,7 @@ void UltraDesktopClipboardPanel::Build() {
     TextInputStyle searchStyle = search_->GetStyle();
     searchStyle.backgroundColor = PanelColors().inset;
     searchStyle.borderColor = PanelColors().edge;
-    searchStyle.focusBorderColor = Colors::Selection;
+    searchStyle.focusBorderColor = UltraCanvasTheme::Current().roles.accent;
     searchStyle.textColor = PanelColors().text;
     searchStyle.placeholderColor = PanelColors().muted;
     searchStyle.caretColor = PanelColors().text;

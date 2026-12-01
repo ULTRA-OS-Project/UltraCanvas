@@ -1,5 +1,6 @@
 // include/UltraCanvasButton.h
 // Interactive button component with styling options
+// Version: 2.16.0 - PrimaryStyle / SecondaryStyle: the theme's accent, not the fixed blue
 // Version: 2.15.0 - a one-character label ("+", a check mark) is centred on its ink (DrawTextCentredOnInk)
 // Version: 2.14.0 - the two- and one-colour SetColors / SetTextColors derive the other states for the look
 //                  (a dark theme's disabled button sinks toward the ground, not to light grey); a font
@@ -579,13 +580,16 @@ namespace UltraCanvas {
         }
 
         inline ButtonStyle PrimaryStyle() {
+            // the accent of the theme in force, the text that reads on it
+            const ThemeRoles& r = UltraCanvasTheme::Current().roles;
             ButtonStyle style;
-            style.normalColor = Colors::Selection;
-            style.hoverColor = Color(0, 90, 180, 255);
-            style.pressedColor = Color(0, 60, 120, 255);
-            style.normalTextColor = Colors::White;
-            style.hoverTextColor = Colors::White;
-            style.pressedTextColor = Colors::White;
+            style.normalColor = r.accent;
+            style.hoverColor = r.accentHover;
+            style.pressedColor = Color(static_cast<uint8_t>(r.accentHover.r * 0.8), static_cast<uint8_t>(r.accentHover.g * 0.8),
+                                       static_cast<uint8_t>(r.accentHover.b * 0.8), 255);
+            style.normalTextColor = r.onAccent;
+            style.hoverTextColor = r.onAccent;
+            style.pressedTextColor = r.onAccent;
             style.fontWeight = FontWeight::Normal;
             return style;
         }
@@ -594,7 +598,7 @@ namespace UltraCanvas {
             ButtonStyle style;
             style.normalColor = Colors::ButtonFace;
             style.borderWidth = 2.0f;
-            style.borderColor = Colors::Selection;
+            style.borderColor = UltraCanvasTheme::Current().roles.accent;
             style.hoverColor = Color(240, 240, 250, 255);
             return style;
         }

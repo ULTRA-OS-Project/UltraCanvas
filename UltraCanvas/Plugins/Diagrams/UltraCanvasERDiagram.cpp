@@ -1,5 +1,6 @@
 // Plugins/Diagrams/UltraCanvasERDiagram.cpp
 // Entity-Relationship diagram component implementation
+// Version: 1.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 1.0.1 - a crow's-foot self-reference drawn as a loop back into its entity
 // Version: 1.0.0
 // Last Modified: 2026-10-23
@@ -8,6 +9,7 @@
 // See the header for the design note on why relationships are nodes.
 
 #include "Plugins/Diagrams/UltraCanvasERDiagram.h"
+#include "UltraCanvasTheme.h"
 #include "DataFormats/UltraCanvasJSON.h"
 #include <algorithm>
 #include <cmath>
@@ -3390,9 +3392,9 @@ void UltraCanvasERDiagram::RenderSelectionBox(IRenderContext* ctx) {
                 std::min(selectionBoxStart.y, selectionBoxEnd.y),
                 std::abs(selectionBoxEnd.x - selectionBoxStart.x),
                 std::abs(selectionBoxEnd.y - selectionBoxStart.y));
-    ctx->SetFillPaint(style.selectionBoxFill);
+    ctx->SetFillPaint(UltraCanvasTheme::Accented(style.selectionBoxFill));
     ctx->FillRectangle(box);
-    ctx->SetStrokePaint(style.selectionBoxStroke);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.selectionBoxStroke));
     ctx->SetStrokeWidth(1.0 / zoomLevel);
     ctx->DrawRectangle(box);
 }

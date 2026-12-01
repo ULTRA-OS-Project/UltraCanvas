@@ -199,8 +199,8 @@ UltraCanvasDemoApplication::CreateOCRExamples() {
     runBtn->boxConstraints = buttonLimits;
     SetFlatButtonIcon(*runBtn, "menu/search.svg");
     runBtn->SetFontSize(12);
-    runBtn->SetColors(Color(37, 99, 235, 255), Color(29, 78, 216, 255));
-    runBtn->SetTextColors(Color(255, 255, 255, 255));
+    runBtn->SetColors(UltraCanvasTheme::Current().roles.accent, UltraCanvasTheme::Current().roles.accentHover);
+    runBtn->SetTextColors(UltraCanvasTheme::Current().roles.onAccent);
     runBtn->SetCornerRadius(6);
     runBtn->onClick = runOCR;
     DemoKit::Add(buttonRow, runBtn);

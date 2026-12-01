@@ -3,6 +3,7 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
+// Version: 1.21.0 - Accented and the presets that wore the fixed blue follow the accent
 // Version: 1.20.0 - the dark selection tint shows on the panel for dark accents; the Selected button label
 // Version: 1.19.0 - the rich text page the lighter of well and panel, the desk darker (rich-text.desk)
 // Version: 1.18.0 - DeriveAccent: white text on Windows blue and the mid-tone accents
@@ -1036,6 +1037,25 @@ int main() {
         CHECK(Same(yellow.onAccent, UltraCanvasTheme::Light().roles.ink) && Contrast(yellow.focus, UltraCanvasTheme::Light().roles.ground) >= 3.0,
               "a yellow accent takes the dark ink, and a focus ring that shows on the ground");
         CHECK(!Same(blue.accentSoft, blue.accent) && !Same(blue.accentHover, blue.accent), "hover and soft are derived, not the accent itself");
+        // The stock blue a style keeps is the accent of the theme in force;
+        // the presets that wore the fixed blue take the accent when built
+        {
+            const UltraCanvasTheme saved = UltraCanvasTheme::Current();
+            UltraCanvasTheme purple = UltraCanvasTheme::Light();
+            purple.roles = UltraCanvasTheme::DeriveAccent(purple.roles, Color(0x91, 0x41, 0xac), false);
+            UltraCanvasTheme::SetCurrent(purple);
+            const Color& a = purple.roles.accent;
+            CHECK(Same(UltraCanvasTheme::Accented(Color(0, 120, 215, 40)), Color(a.r, a.g, a.b, 40)) &&
+                  Same(UltraCanvasTheme::Accented(Color(0, 122, 204, 255)), Color(a.r, a.g, a.b, 255)) &&
+                  Same(UltraCanvasTheme::Accented(Color(10, 20, 30, 255)), Color(10, 20, 30, 255)),
+                  "Accented: the stock blue is the accent with its own alpha, any other colour stays");
+            CHECK(Same(ButtonStyles::PrimaryStyle().normalColor, a) && Same(ButtonStyles::PrimaryStyle().normalTextColor, purple.roles.onAccent) &&
+                  Same(ButtonStyles::SecondaryStyle().borderColor, a) && Same(BreadcrumbStyle::Arrow().currentItemBackgroundColor, a) &&
+                  Same(BreadcrumbStyle::Pills().currentItemTextColor, purple.roles.onAccent) && Same(SegmentedControlStyle::Flat().selectedColor, a) &&
+                  Same(SegmentedControlStyle::Modern().borderColor, a),
+                  "the Primary, Secondary, breadcrumb and segmented presets take the accent, not the fixed blue");
+            UltraCanvasTheme::SetCurrent(saved);
+        }
         // Under a dark look the selected row's tint stands out from the
         // panel for any accent - dark ones too - and keeps its text readable
         for (const Color& a : {Color(0, 120, 215), Color(0, 40, 100), Color(60, 0, 90), Color(0, 0, 0), Color(0xe6, 0x2d, 0x42)}) {

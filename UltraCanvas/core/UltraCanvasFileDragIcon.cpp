@@ -1,6 +1,7 @@
 // core/UltraCanvasFileDragIcon.cpp
 // The icon of a file about to be written, dragged onto a folder to say where
 // it goes. See UltraCanvasFileDragIcon.h.
+// Version: 1.2.0 - the badge's outline in the theme's accent
 // Version: 1.1.0
 // Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
@@ -221,7 +222,7 @@ namespace UltraCanvas {
         ctx->PushState();
         ctx->SetFillPaint(Color(255, 255, 255, 235));
         ctx->FillRoundedRectangle(Rect2Dd(rect), 5);
-        ctx->SetStrokePaint(Color(0, 120, 215, 255));
+        ctx->SetStrokePaint(UltraCanvasTheme::Current().roles.accent);
         ctx->SetStrokeWidth(1.0f);
         ctx->DrawRoundedRectangle(Rect2Dd(rect), 5);
         DrawIcon(ctx, Rect2Di(rect.x + kBadgePadX, rect.y + (rect.height - kBadgeIcon) / 2,

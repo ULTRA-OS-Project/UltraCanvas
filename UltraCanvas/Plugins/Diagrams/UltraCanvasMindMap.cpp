@@ -1,10 +1,12 @@
 // Plugins/Diagrams/UltraCanvasMindMap.cpp
 // Interactive mind map element
+// Version: 1.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 1.0.0
 // Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasMindMap.h"
+#include "UltraCanvasTheme.h"
 #include "DataFormats/UltraCanvasJSON.h"
 #include "Plugins/Diagrams/UltraCanvasMindMapIO.h"
 
@@ -1547,10 +1549,10 @@ void UltraCanvasMindMap::RenderTopicShape(IRenderContext* ctx, const MindMapTopi
     }
 
     if (selected) {
-        border = style.selectionColor;
+        border = UltraCanvasTheme::Accented(style.selectionColor);
         borderWidth = std::max(borderWidth, style.selectionWidth);
     } else if (hovered) {
-        border = style.hoverColor;
+        border = UltraCanvasTheme::Accented(style.hoverColor);
     }
 
     ctx->SetFillPaint(fill);
@@ -1670,7 +1672,7 @@ void UltraCanvasMindMap::RenderTopicShape(IRenderContext* ctx, const MindMapTopi
             ctx->DrawLine({box.x, box.y + box.height},
                           {box.x + box.width, box.y + box.height});
             if (selected) {
-                ctx->SetStrokePaint(style.selectionColor);
+                ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.selectionColor));
                 ctx->SetStrokeWidth(1.0);
                 ctx->DrawRectangle(box);
             }
@@ -1678,7 +1680,7 @@ void UltraCanvasMindMap::RenderTopicShape(IRenderContext* ctx, const MindMapTopi
 
         case MindMapNodeShape::NoShape:
             if (selected) {
-                ctx->SetStrokePaint(style.selectionColor);
+                ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.selectionColor));
                 ctx->SetStrokeWidth(1.0);
                 ctx->DrawRectangle(box);
             }
@@ -1791,7 +1793,7 @@ void UltraCanvasMindMap::RenderCollapseHandle(IRenderContext* ctx, const MindMap
 
     ctx->SetFillPaint(style.collapseHandleFill);
     ctx->FillCircle(center, radius);
-    ctx->SetStrokePaint(hoveredHandleTopicId == topic.id ? style.selectionColor
+    ctx->SetStrokePaint(hoveredHandleTopicId == topic.id ? UltraCanvasTheme::Accented(style.selectionColor)
                                                          : style.collapseHandleBorder);
     ctx->SetStrokeWidth(1.2);
     ctx->DrawCircle(center, radius);
