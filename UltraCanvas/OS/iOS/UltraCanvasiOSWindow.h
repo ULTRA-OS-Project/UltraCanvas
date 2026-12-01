@@ -37,6 +37,10 @@ namespace UltraCanvas {
     // Raise (true) or lower (false) the software keyboard: the root view
     // becomes or stops being the first responder (OS/iOS/UltraCanvasiOSMain.mm).
     void SetiOSKeyboardWanted(bool wanted);
+    // Compare the software keyboard's copy of the focused text (the text
+    // before the caret, its document) with the element's, and take the
+    // element's when they differ; the keyboard's traits follow the field.
+    void RefreshiOSTextContext();
     // The layer the window's frames go into (a CALayer*, opaque here): the
     // root view less the safe area and the keyboard. Null before launch.
     void* GetiOSContentLayer();

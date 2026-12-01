@@ -6,6 +6,7 @@
 // CollectAndProcessNativeEvents runs the main run loop one turn at a time, so
 // UIKit's touch and lifecycle callbacks arrive inside it
 // (Docs/UltraCanvas/iOSPortInvestigation.md 3.2, option A).
+// Version: 1.4.0 - autocorrection: the focused text before the caret as the keyboard's document; field kinds
 // Version: 1.3.0 - an iPad's trackpad or mouse: buttons, hover, scrolling, the pointer's shape
 // Version: 1.2.0 - composition: marked text as TextComposition, the caret rect for the IME
 // Version: 1.1.0 - the software and hardware keyboards, host appearance
@@ -29,6 +30,10 @@
 namespace UltraCanvas {
 
     class UltraCanvasiOSWindow;
+
+    // The kind of field that has the focus, for the software keyboard's
+    // layout and whether it corrects (OS/iOS/UltraCanvasiOSMain.mm).
+    enum class iOSTextKind { Text, Password, Email, Url, Number, Decimal, Phone, Search };
 
     // ===== iOS APPLICATION CLASS =====
     class UltraCanvasiOSApplication : public UltraCanvasApplicationBase {
@@ -128,6 +133,15 @@ namespace UltraCanvas {
         // The trait collection changed (dark mode, contrast, Dynamic Type).
         void HandleTraitsChanged();
 
+        // ===== THE KEYBOARD'S VIEW OF THE TEXT (main thread) =====
+        // What the focused element holds before its caret, in the caret's
+        // paragraph and at most `maxChars` code points of it; `truncated`
+        // when the paragraph went on further back. False when the element
+        // shows no text (no IAccessibleText), or hides it (a password). The
+        // software keyboard reads it to correct, complete and capitalise.
+        bool TextBeforeCaret(int maxChars, std::string& out, bool& truncated);
+        iOSTextKind FocusedTextKind();
+
         // Application lifecycle (UIApplicationDelegate).
         void HandleDidEnterBackground();
         void HandleWillEnterForeground();
@@ -165,6 +179,10 @@ namespace UltraCanvas {
         // between two text fields does not flicker it (the Android rule).
         void OnTextEditingChanged(bool active);
         bool pendingKeyboardHide = false;
+        // Input reached the focused element this turn: once the turn has
+        // processed it, the keyboard's copy of the text is compared with the
+        // element's (RunInEventLoop).
+        bool textContextDirty = false;
 
         // ===== COMPOSITION STATE =====
         std::string imeComposing;           // the marked text, as composed so far
