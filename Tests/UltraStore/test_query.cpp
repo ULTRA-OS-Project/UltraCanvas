@@ -184,7 +184,7 @@ TEST(category_filter_and_unavailable_apps) {
     auto ids = Ids(ListApps(c, linuxPc, {}, f));
     REQUIRE_EQ(ids.size(), size_t(1));
     REQUIRE_EQ(ids[0], c.apps[0].id);
-    f.category = "Games";
+    f.category = "Finance";
     REQUIRE(ListApps(c, linuxPc, {}, f).empty());
     // An app with no package for the machine is listed, unless asked not to.
     f = ListingFilter{};

@@ -1,0 +1,29 @@
+{% extends "shops/base_shop.html" %}
+{% block title %}{{ app.name }} - Video - UltraStore{% endblock %}
+{% block description %}{{ app.summary }}{% endblock %}
+{% block shop %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    {% if owned and product.file %}<video class="player" controls preload="metadata" {% if app.icon %}poster="{{ app.icon.url }}"{% endif %} src="{% url 'shops:play' 'video' app.app_id %}" id="player"></video>
+    {% elif product.sample %}<video class="player" controls preload="metadata" {% if app.icon %}poster="{{ app.icon.url }}"{% endif %} src="{{ product.sample.url }}"></video><div class="small text-secondary mt-1">The trailer. The video itself plays once it is bought.</div>
+    {% elif app.icon %}<img class="player" style="object-fit:cover" src="{{ app.icon.url }}" alt="">{% endif %}
+    <h1 class="h3 mt-3">{{ app.name }}</h1>
+    <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+      <a class="fw-semibold" href="{% url 'shops:seller' 'video' app.publisher.slug %}">{{ product.creator|default:app.publisher.name }}</a>
+      <span class="small text-secondary">{{ product.views }} view{{ product.views|pluralize }} · {{ product.published_at|date:"j F Y" }}{% if product.duration_seconds %} · {{ product.duration_label }}{% endif %}</span>
+      {% if product.genre %}<a class="badge" href="{% url 'shops:genre' 'video' product.genre %}">{{ product.genre_name }}</a>{% endif %}
+      {% if product.licence %}<span class="badge">{{ product.licence_name }}</span>{% endif %}
+      {% if product.rating_count %}<a class="text-decoration-none" href="#reviews">{% include "shops/_stars.html" with stars=product.stars rating_avg=product.rating_avg rating_count=product.rating_count %}</a>{% endif %}
+    </div>
+    <div class="prose mt-3">{{ app.description|linebreaks }}</div>
+    {% if chapters %}<h2 class="h5 mt-3">Chapters</h2><ul class="chapter-list">{% for time, title in chapters %}<li><time data-seek="{{ time }}">{{ time }}</time>{{ title }}</li>{% endfor %}</ul>
+    <script>var p=document.getElementById('player');if(p){document.querySelectorAll('[data-seek]').forEach(function(t){t.style.cursor='pointer';t.addEventListener('click',function(){var parts=t.dataset.seek.split(':').map(Number);var s=parts.reduce(function(a,b){return a*60+b},0);p.currentTime=s;p.play();});});}</script>{% endif %}
+    {% include "shops/_reviews.html" %}
+  </div>
+  <div class="col-lg-4">
+    {% if not app.is_free %}{% include "shops/_buy.html" %}{% else %}<div class="buy-box"><div class="price-now">Free</div><div class="small text-secondary mt-2">From <a href="{% url 'shops:seller' 'video' app.publisher.slug %}">{{ app.publisher.name }}</a>.</div></div>{% endif %}
+    {% if up_next %}<h2 class="h5 mt-4">Up next</h2><div class="d-grid gap-2">{% for item in up_next %}<a class="d-flex gap-2 text-decoration-none" href="{{ item.get_absolute_url }}">{% if item.app.icon %}<img src="{{ item.app.icon.url }}" alt="" style="width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:.5rem">{% endif %}<span class="small"><b class="d-block text-ink">{{ item.app.name }}</b><span class="text-secondary">{{ item.creator|default:item.app.publisher.name }} · {{ item.views }} views</span></span></a>{% endfor %}</div>{% endif %}
+  </div>
+</div>
+{% include "shops/_ads.html" %}
+{% endblock %}

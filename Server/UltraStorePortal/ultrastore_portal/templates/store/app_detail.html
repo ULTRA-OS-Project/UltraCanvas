@@ -18,7 +18,11 @@
     <p class="fs-5 mt-2">{{ app.summary }}</p>
     <div class="d-flex flex-wrap align-items-center gap-2">
       {% if app.category_name %}<a class="badge bg-primary-subtle text-primary-emphasis" href="{% url 'store:category' app.category %}">{{ app.category_name }}</a>{% endif %}
-      {% if app.age_rating %}<span class="badge">{{ app.age_rating }}+</span>{% endif %}
+      {% if app.age_rating %}<span class="badge">PEGI {{ app.age_rating }}</span>{% endif %}
+      {% if game.genre %}<a class="badge bg-primary-subtle text-primary-emphasis" href="{% url 'store:genre' app.game_genre %}">{{ app.genre_name }}</a>{% endif %}
+      {% for name in app.descriptor_names %}<span class="badge bg-warning-subtle text-warning-emphasis">{{ name }}</span>{% endfor %}
+      {% if game.local_coop %}<span class="badge">Local co-op</span>{% endif %}
+      {% if game.demo %}<span class="badge bg-success-subtle text-success-emphasis">Free demo</span>{% endif %}
       {% if app.open_source %}<span class="badge bg-success-subtle text-success-emphasis">Open source</span>{% endif %}
       {% if release and release.channel == "beta" %}<span class="badge bg-purple-subtle">Beta</span>{% endif %}
       {% if app.lifecycle == "deprecated" %}<span class="badge bg-warning-subtle text-warning-emphasis">Deprecated</span>{% endif %}
@@ -26,7 +30,7 @@
       {% for system in systems %}<span class="badge">{{ system }}</span>{% endfor %}
     </div>
     <div class="d-flex flex-wrap align-items-center gap-3 mt-4">
-      <a class="btn btn-primary btn-lg" href="{{ deep_link }}">{% if app.is_free %}Install{% elif app.trial_days %}Try {{ app.trial_days }} days{% else %}Buy {{ app.price_label }}{% endif %}</a>
+      <a class="btn btn-primary btn-lg" href="{{ deep_link }}">{% if game.demo and not app.is_free %}Play the demo{% elif app.is_free %}{% if app.is_game %}Play free{% else %}Install{% endif %}{% elif app.trial_days %}Try {{ app.trial_days }} days{% else %}Buy {{ app.price_label }}{% endif %}</a>
       {% if not app.is_free %}<span class="price">{{ app.price_label }}</span>{% endif %}
       {% if can_buy %}<a class="btn btn-soft-primary btn-lg" href="{% url 'store:buy' app.app_id %}" rel="nofollow">Buy on the web</a>{% endif %}
       {% if store_download_url %}<a class="btn btn-soft-primary btn-lg" href="{{ store_download_url }}">Get the UltraStore app</a>{% endif %}
@@ -35,6 +39,13 @@
   </div>
 </section>
 
+{% if game.trailer %}
+<section>
+  <h2 class="mb-3">Trailer</h2>
+  {% if trailer_file %}<video class="w-100 rounded-3" controls preload="metadata" src="{{ game.trailer }}"></video>
+  {% else %}<a class="btn btn-soft-primary" href="{{ game.trailer }}" rel="nofollow noopener">Watch the trailer</a>{% endif %}
+</section>
+{% endif %}
 {% if app.screenshots.all %}
 <section>
   <div class="shots">{% for shot in app.screenshots.all %}<img src="{{ shot.image.url }}" alt="{{ app.name }} screenshot {{ forloop.counter }}" loading="lazy">{% endfor %}</div>
@@ -49,6 +60,15 @@
       <div class="prose">{{ app.description|linebreaks }}</div>
       {% if app.tag_list %}<div class="d-flex flex-wrap align-items-center gap-2">{% for tag in app.tag_list %}<a class="badge" href="{% url 'store:browse' %}?q={{ tag|urlencode }}">{{ tag }}</a>{% endfor %}</div>{% endif %}
     </div>
+    {% if game.requirements %}
+    <div>
+      <h2 class="mb-3">System requirements</h2>
+      <div class="row g-3">
+        {% if game.requirements.minimum %}<div class="col-md-6"><h3 class="h6 text-secondary">Minimum</h3><div class="prose">{{ game.requirements.minimum|linebreaks }}</div></div>{% endif %}
+        {% if game.requirements.recommended %}<div class="col-md-6"><h3 class="h6 text-secondary">Recommended</h3><div class="prose">{{ game.requirements.recommended|linebreaks }}</div></div>{% endif %}
+      </div>
+    </div>
+    {% endif %}
     {% if release %}
     <div>
       <h2 class="mb-3">What's new</h2>
@@ -88,7 +108,11 @@
         <dt>Updated</dt><dd>{{ release.published_at|date:"j M Y" }}</dd>{% endif %}
         <dt>Price</dt><dd>{{ app.price_label }}</dd>
         {% if app.license %}<dt>Licence</dt><dd>{{ app.license }}</dd>{% endif %}
-        <dt>Age</dt><dd>{{ app.get_age_rating_display }}</dd>
+        <dt>Age</dt><dd>{% if app.age_rating %}PEGI {{ app.age_rating }}{% else %}Everyone{% endif %}{% if app.descriptor_names %}: {{ app.descriptor_names|join:", " }}{% endif %}</dd>
+        {% if game.genre %}<dt>Genre</dt><dd><a href="{% url 'store:genre' app.game_genre %}">{{ app.genre_name }}</a></dd>{% endif %}
+        {% if game.players %}<dt>Players</dt><dd>{% if game.players == 1 %}Single player{% else %}1 to {{ game.players }}{% if game.local_coop %}, local co-op at one screen{% endif %}{% endif %}</dd>{% endif %}
+        {% if game.controller %}<dt>Controller</dt><dd>{{ app.controller_name }}</dd>{% endif %}
+        {% if game.demo %}<dt>Demo</dt><dd>The free download is a demo; buying unlocks the rest.</dd>{% endif %}
         {% if release.depends %}<dt>Installs with</dt><dd>{% for dep in release.depends %}{{ dep.id }} {{ dep.version }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
         <dt>Id</dt><dd class="font-monospace">{{ app.app_id }}</dd>
         {% if app.homepage %}<dt>Website</dt><dd><a href="{{ app.homepage }}" rel="nofollow noopener">{{ app.homepage }}</a></dd>{% endif %}

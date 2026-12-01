@@ -1,0 +1,11 @@
+{% if sellers %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>{{ title }}</h2></div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
+    {% for row in sellers %}<div class="col"><a class="card h-100 text-decoration-none" href="{% url 'shops:seller' shop row.publisher.slug %}"><div class="card-body">
+      <b class="font-title">{{ row.publisher.name }}</b>{% if row.publisher.vat_id %} <span class="badge bg-success-subtle text-success-emphasis">Verified</span>{% endif %}
+      <div class="small text-secondary mt-1">{{ row.count }} {{ unit|default:"listing" }}{{ row.count|pluralize }}{% if shop == 'video' or shop == 'music' %} · {{ row.views }} {% if shop == 'video' %}views{% else %}plays{% endif %}{% else %} · {{ row.sold }} sold{% endif %}</div>
+    </div></a></div>{% endfor %}
+  </div>
+</section>
+{% endif %}

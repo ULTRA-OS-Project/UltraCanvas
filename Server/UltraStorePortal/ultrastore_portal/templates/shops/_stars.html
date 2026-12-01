@@ -1,0 +1,1 @@
+{% if rating_count %}<span class="stars" title="{{ rating_avg }} of 5 from {{ rating_count }} review{{ rating_count|pluralize }}">{% for on in stars %}{% if on %}★{% else %}<span class="off">★</span>{% endif %}{% endfor %}</span> <span class="small text-secondary">{{ rating_avg }} ({{ rating_count }})</span>{% endif %}

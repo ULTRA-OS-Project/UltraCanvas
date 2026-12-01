@@ -168,6 +168,7 @@ Per app, what the admin backend offers and the catalog carries:
 | Visibility | `visibility` | `listed`, `unlisted` (reachable by id or link: a beta programme, a customer's app), `hidden` (served only to machines that have it, for updates) |
 | Lifecycle | `lifecycle`, `successor` | `active`, `deprecated` (installs with a notice and names the successor), `withdrawn` (no new installs; existing ones keep updating) |
 | Age rating | `age_rating` | PEGI-like `3`, `7`, `12`, `16`, `18`; empty for everyone |
+| Game | `game` | on an app in the `games` category, the games shop's facts: `genre` (`action`, `3d`, `simulation`, `tactics`, `adventure`, `learning`, `retro`, `board`, `puzzle`, `racing`, `rpg`, `sports`), `descriptors` (PEGI's content descriptors behind the age rating: `violence`, `bad-language`, `fear`, `gambling`, `sex`, `drugs`, `discrimination`, `in-game-purchases`), `players` (the most at once), `local_coop`, `controller` (`none`, `supported`, `required`), `trailer` (a video URL), `requirements` (`minimum`, `recommended`, free text), `demo` (the free download is a demo; buying unlocks the rest). Left out on anything else; the store shows what is there |
 | Account | `requires_account` | the app is useless without its own user account (UltraMail with no mailbox is not that; a service client is) |
 | Source | `open_source`, `source_url` | shown as a badge with the link |
 | Featured | `featured` | the admin's pick: the store's Discover shows the newest featured app as its hero and the featured apps as *Editor's picks* |

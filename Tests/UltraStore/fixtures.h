@@ -127,6 +127,19 @@ inline UltraStore::Catalog FixtureCatalog() {
     linuxOnly.id = "org.ultraos.linuxtool";
     linuxOnly.publisher = "ultra-os-project";
     linuxOnly.name = "Linux Tool";
+    // A game's facts: the Games shop's genre, the PEGI descriptors, the
+    // players, the demo - the catalog's "game" object.
+    linuxOnly.categories = {"games"};
+    linuxOnly.ageRating = "12";
+    linuxOnly.game.genre = "tactics";
+    linuxOnly.game.descriptors = {"violence", "bad-language"};
+    linuxOnly.game.players = 4;
+    linuxOnly.game.localCoop = true;
+    linuxOnly.game.controller = "supported";
+    linuxOnly.game.trailer = "https://example.org/linuxtool.mp4";
+    linuxOnly.game.requirementsMinimum = "4 GB RAM";
+    linuxOnly.game.requirementsRecommended = "8 GB RAM, a GPU";
+    linuxOnly.game.demo = true;
     {
         Release r;
         r.version = "1.0.0";

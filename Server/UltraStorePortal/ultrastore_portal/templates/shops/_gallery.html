@@ -1,0 +1,5 @@
+<div class="gallery">
+  {% if app.icon %}<img id="gallery-main" src="{{ app.icon.url }}" alt="{{ app.name }}">{% endif %}
+  {% if product.images.all %}<div class="thumbs">{% if app.icon %}<img src="{{ app.icon.url }}" alt="" data-gallery>{% endif %}{% for picture in product.images.all %}<img src="{{ picture.image.url }}" alt="{{ app.name }} picture {{ forloop.counter }}" loading="lazy" data-gallery>{% endfor %}</div>
+  <script>document.querySelectorAll('[data-gallery]').forEach(function (t) { t.addEventListener('click', function () { document.getElementById('gallery-main').src = t.src; }); });</script>{% endif %}
+</div>

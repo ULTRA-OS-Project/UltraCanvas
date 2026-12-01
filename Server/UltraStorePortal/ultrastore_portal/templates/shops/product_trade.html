@@ -1,0 +1,37 @@
+{% extends "shops/base_shop.html" %}
+{% block title %}{{ app.name }} - B2B trade - UltraStore{% endblock %}
+{% block description %}{{ app.summary }}{% endblock %}
+{% block shop %}
+<div class="row g-4">
+  <div class="col-lg-4">{% include "shops/_gallery.html" %}</div>
+  <div class="col-lg-5">
+    {% include "shops/_head.html" %}
+    <h2 class="h5 mt-4">Price by quantity</h2>
+    <div class="card"><div class="table-responsive px-2 py-1"><table class="table tier-table align-middle mb-0">
+      <thead><tr><th>Quantity ({{ product.unit_name }}s)</th><th class="text-end">Unit price</th></tr></thead>
+      <tbody>
+        <tr><td>{{ product.min_order }}{% if tiers %} - {{ tiers.0.0|add:"-1" }}{% else %} and more{% endif %}</td><td class="text-end">{{ app.price }} {{ app.currency }}</td></tr>
+        {% for at, unit_price in tiers %}<tr><td>{{ at }} and more</td><td class="text-end">{{ unit_price }} {{ app.currency }}</td></tr>{% endfor %}
+      </tbody>
+    </table></div></div>
+    <dl class="row small mt-3">
+      {% if product.creator %}<dt class="col-5">Manufacturer</dt><dd class="col-7">{{ product.creator }}</dd>{% endif %}
+      <dt class="col-5">Minimum order</dt><dd class="col-7">{{ product.min_order }} {{ product.unit_name }}{{ product.min_order|pluralize }}</dd>
+      <dt class="col-5">Lead time</dt><dd class="col-7">{{ product.lead_time_days }} days</dd>
+      {% if product.origin_country %}<dt class="col-5">Country of origin</dt><dd class="col-7">{{ product.origin_country }}</dd>{% endif %}
+      <dt class="col-5">Samples</dt><dd class="col-7">{% if product.samples %}Available{% else %}Not offered{% endif %}</dd>
+      <dt class="col-5">Supplier</dt><dd class="col-7"><a href="{% url 'shops:seller' 'trade' app.publisher.slug %}">{{ app.publisher.name }}</a>{% if app.publisher.vat_id %}, VAT id on file{% endif %}{% if app.publisher.legal_name %}<br>{{ app.publisher.legal_name }}{% endif %}</dd>
+    </dl>
+    <h2 class="h5 mt-4">Description</h2>
+    <div class="prose">{{ app.description|linebreaks }}</div>
+    <section id="quote">
+      <h2 class="h5">Request a quote</h2>
+      <p class="small text-secondary">For another quantity, a specification or other terms. The supplier answers to your mail; the store sees the request.</p>
+      <form method="post" class="card"><div class="card-body">{% csrf_token %}{% include "_form.html" %}<button class="btn btn-primary">Send the request</button></div></form>
+    </section>
+  </div>
+  <div class="col-lg-3">{% include "shops/_buy.html" %}</div>
+</div>
+{% include "shops/_reviews.html" %}
+{% include "shops/_more.html" with more_title="More from this supplier" similar_title="Similar offers" %}
+{% endblock %}

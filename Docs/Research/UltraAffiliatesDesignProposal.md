@@ -4,7 +4,7 @@
 **Status:** Proposal, **with the owner's decisions of 2026-11-26 worked in**
 (§9). **Phases 1 to 3 - product links, the customer's binding, the money -
 and the first of phase 4, the risk score, are built** in the store portal
-(0.10.0 to 0.13.0, its README's *Affiliates*; §8 says what of each phase
+(0.10.0 to 0.15.0, its README's *Affiliates*; §8 says what of each phase
 is in and what is not); the rest
 is not. §3 says what the repository already has that
 it builds on. **No question to the owner is open** (§9.1); what remains
@@ -950,7 +950,7 @@ fixed boosts for hardware and the approval counted from delivery (no shop
 sells goods yet), baskets with several sellers, the native store's links
 and UltraAccount's *Affiliate* section.
 
-**Phase 3 as built, the rest** (portal 0.13.0, 2026-12-01): **the
+**Phase 3 as built, the rest** (portal 0.15.0, 2026-12-01): **the
 self-billed credit note** is issued with every payout, numbered in the
 store's invoice series, with the VAT rule T1 left open written into the
 code as the plainest reading - VAT added on top for an affiliate with a

@@ -88,6 +88,41 @@ std::string CategoryName(const std::string& id) {
     return id;
 }
 
+std::string GenreName(const std::string& id) {
+    if (id == "action") return TrC("game genre", "Action");
+    if (id == "3d") return TrC("game genre", "3D");
+    if (id == "simulation") return TrC("game genre", "Simulation");
+    if (id == "tactics") return TrC("game genre", "Tactics");
+    if (id == "adventure") return TrC("game genre", "Adventure");
+    if (id == "learning") return TrC("game genre", "Learning");
+    if (id == "retro") return TrC("game genre", "Retro");
+    if (id == "board") return TrC("game genre", "Board games");
+    if (id == "puzzle") return TrC("game genre", "Puzzle");
+    if (id == "racing") return TrC("game genre", "Racing");
+    if (id == "rpg") return TrC("game genre", "Role-playing");
+    if (id == "sports") return TrC("game genre", "Sports");
+    return id;
+}
+
+std::string DescriptorName(const std::string& id) {
+    if (id == "violence") return TrC("PEGI descriptor", "Violence");
+    if (id == "bad-language") return TrC("PEGI descriptor", "Bad language");
+    if (id == "fear") return TrC("PEGI descriptor", "Fear");
+    if (id == "gambling") return TrC("PEGI descriptor", "Gambling");
+    if (id == "sex") return TrC("PEGI descriptor", "Sex");
+    if (id == "drugs") return TrC("PEGI descriptor", "Drugs");
+    if (id == "discrimination") return TrC("PEGI descriptor", "Discrimination");
+    if (id == "in-game-purchases") return TrC("PEGI descriptor", "In-game purchases");
+    return id;
+}
+
+std::string ControllerName(const std::string& id) {
+    if (id == "none") return Tr("Keyboard and mouse only");
+    if (id == "supported") return Tr("Controller supported");
+    if (id == "required") return Tr("Controller required");
+    return std::string();
+}
+
 std::string PrimaryCategory(const Component& app) {
     for (const std::string& c : app.categories) {
         const std::string id = CategoryId(c);
@@ -124,6 +159,7 @@ bool MatchesSearch(const Component& app, const std::string& search, const std::s
                       Lower(app.summary.Text(language));
     for (const std::string& t : app.tags) hay += '\n' + Lower(t);
     for (const std::string& c : app.categories) hay += '\n' + Lower(c) + '\n' + Lower(CategoryName(c));
+    if (!app.game.genre.empty()) hay += '\n' + Lower(app.game.genre) + '\n' + Lower(GenreName(app.game.genre));
     size_t pos = 0;
     while (pos < needle.size()) {
         const size_t end = needle.find(' ', pos);

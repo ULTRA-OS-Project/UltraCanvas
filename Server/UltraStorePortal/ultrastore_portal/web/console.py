@@ -34,7 +34,7 @@ from django.views.decorators.http import require_POST
 from ..billing import payouts, split, tax
 from ..billing.models import Payment, Payout
 from ..store.models import PublisherMember
-from ..store import services
+from ..store import constants, services
 from ..store.models import App, Package, Release, Screenshot, TermsVersion
 from ..store.packages import store_upload
 from .forms import (AppCreateForm, AppListingForm, IconForm, PackageEditForm, PackageForm, PublisherApplyForm, PublisherProfileForm,
@@ -78,7 +78,7 @@ def home(request):
         if settings.PROMOTE:
             return redirect("promote:home")
         raise PermissionDenied
-    apps = publisher.apps.prefetch_related("releases").order_by("name")
+    apps = publisher.apps.filter(kind__in=constants.SOFTWARE).prefetch_related("releases").order_by("name")
     rows = []
     for app in apps:
         releases = list(app.releases.all())

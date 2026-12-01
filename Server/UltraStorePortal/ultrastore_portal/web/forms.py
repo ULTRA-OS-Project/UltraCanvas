@@ -238,6 +238,10 @@ class AppCreateForm(DependentFieldsMixin, forms.ModelForm):
     # A runtime or a library is not on the shelves: it has no category.
     depends = [("category", "kind", ("app",), "")]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["kind"].choices = constants.SOFTWARE_KINDS   # a shop's product is created in the shops' console (shops/)
+
     def clean_app_id(self):
         return self.cleaned_data["app_id"].strip().lower()
 
@@ -254,15 +258,23 @@ class AppListingForm(DependentFieldsMixin, forms.ModelForm):
             "license", "open_source", "source_url", "homepage", "support_url", "privacy_url", "age_rating", "requires_account",
             "pricing_model", "price", "currency", "trial_days", "updates_period", "updates_until",
             "visibility", "lifecycle", "successor",
+            "game_genre", "game_descriptors", "game_players", "game_local_coop", "game_controller", "game_trailer",
+            "game_requirements_min", "game_requirements_recommended", "game_demo",
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 10}),
             "updates_until": forms.DateInput(attrs={"type": "date"}),
+            "game_requirements_min": forms.Textarea(attrs={"rows": 3}),
+            "game_requirements_recommended": forms.Textarea(attrs={"rows": 3}),
         }
+
+    GAME = ["game_genre", "game_descriptors", "game_players", "game_local_coop", "game_controller", "game_trailer",
+            "game_requirements_min", "game_requirements_recommended", "game_demo"]
 
     sections = [
         ("Store listing", ["name", "summary", "description", "source_language", "category", "tags"]),
         ("Details", ["license", "open_source", "source_url", "homepage", "support_url", "privacy_url", "age_rating", "requires_account"]),
+        ("Game", GAME),
         ("Price", ["pricing_model", "price", "currency", "trial_days", "updates_period", "updates_until"]),
         ("Availability", ["visibility", "lifecycle", "successor"]),
     ]
@@ -279,10 +291,28 @@ class AppListingForm(DependentFieldsMixin, forms.ModelForm):
         ("updates_period", "pricing_model", PAID, "always"),
         ("updates_until", "updates_period", ("until",), None),
         ("successor", "lifecycle", ("deprecated",), ""),
+        # A game's facts are a game's: an app in another category keeps none.
+        ("game_genre", "category", ("games",), ""),
+        ("game_descriptors", "category", ("games",), ""),
+        ("game_players", "category", ("games",), 0),
+        ("game_local_coop", "category", ("games",), False),
+        ("game_controller", "category", ("games",), ""),
+        ("game_trailer", "category", ("games",), ""),
+        ("game_requirements_min", "category", ("games",), ""),
+        ("game_requirements_recommended", "category", ("games",), ""),
+        ("game_demo", "category", ("games",), False),
     ]
 
     def clean_currency(self):
         return (self.cleaned_data.get("currency") or "").upper()
+
+    def clean_game_descriptors(self):
+        """The descriptors by their ids, each once, unknown ones refused."""
+        given = [d.strip().lower().replace(" ", "-") for d in (self.cleaned_data.get("game_descriptors") or "").split(",") if d.strip()]
+        unknown = [d for d in given if d not in constants.DESCRIPTOR_NAMES]
+        if unknown:
+            raise ValidationError("Not a PEGI descriptor: " + ", ".join(unknown) + ". One of: " + ", ".join(k for k, _ in constants.DESCRIPTORS) + ".")
+        return ", ".join(dict.fromkeys(given))
 
     def clean_source_language(self):
         return (self.cleaned_data.get("source_language") or "en").strip().lower()

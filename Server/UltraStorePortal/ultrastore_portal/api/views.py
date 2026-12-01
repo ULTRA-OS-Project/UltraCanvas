@@ -78,7 +78,7 @@ def card(app: App) -> dict:
     out = catalog.app_object(app)
     return {
         "id": app.app_id, "name": app.name, "publisher": {"id": app.publisher.slug, "name": app.publisher.name},
-        "summary": app.summary, "category": app.category, "icon": out.get("icon", ""), "pricing": out["pricing"],
+        "summary": app.summary, "category": app.category, "icon": out.get("icon", ""), "pricing": out["pricing"], "game": out.get("game"),
         "featured": app.featured, "version": release.version if release else "",
         "updated": release.published_at.strftime("%Y-%m-%d") if release and release.published_at else "",
         "systems": sorted({p.os for p in packages}),
@@ -193,3 +193,70 @@ def healthz(request):
         return JsonResponse({"status": "database", "error_description": str(failure)}, status=503)
     snapshot = catalog.latest_snapshot()
     return JsonResponse({"status": "ok", "catalog_sequence": snapshot.sequence if snapshot else 0})
+
+
+# ------------------------------------------------------------------ the shops
+
+def product_card(product) -> dict:
+    """A shop's product as a store or a site reads it (shops/)."""
+    from ..shops import constants as shops
+
+    app = product.app
+    out = {"id": app.app_id, "shop": product.shop, "kind": app.kind, "name": app.name, "summary": app.summary, "creator": product.creator,
+           "genre": product.genre, "publisher": {"id": app.publisher.slug, "name": app.publisher.name},
+           "cover": settings.BASE_URL + app.icon.url if app.icon else "",
+           "pricing": {"model": app.pricing_model, "price": format(app.price, "f") if app.price else "", "currency": app.currency},
+           "rating": {"average": format(product.rating_avg, "f"), "count": product.rating_count}, "sold": product.sold, "views": product.views,
+           "published": product.published_at.strftime("%Y-%m-%d") if product.published_at else "", "featured": app.featured,
+           "url": settings.BASE_URL + product.get_absolute_url()}
+    if product.is_deal:
+        out["deal"] = {"regular_price": format(product.regular_price, "f"), "until": product.deal_until.isoformat() if product.deal_until else "", "percent": product.deal_percent}
+    if app.kind == "goods":
+        out["goods"] = {"stock": product.stock, "condition": product.condition, "delivery_days": product.delivery_days,
+                        "delivery_price": format(product.delivery_price, "f"), "free_delivery_from": format(product.free_delivery_from, "f") if product.free_delivery_from is not None else "",
+                        "returns_days": product.returns_days, "sku": product.sku}
+    elif app.kind == "offer":
+        out["offer"] = {"unit": product.unit, "min_order": product.min_order, "lead_time_days": product.lead_time_days, "samples": product.samples,
+                        "origin_country": product.origin_country, "tiers": [{"from": at, "price": format(price, "f")} for at, price in product.tiers]}
+    elif app.kind in shops.MEDIA_KINDS:
+        out["media"] = {"duration_seconds": product.duration_seconds, "pages": product.pages, "isbn": product.isbn, "language": product.language,
+                        "narrator": product.narrator, "series": product.series, "series_part": product.series_part, "licence": product.licence,
+                        "explicit": product.explicit, "sample": settings.BASE_URL + product.sample.url if product.sample else "",
+                        "companion": product.companion.app.app_id if product.companion_id and product.companion.live else "",
+                        "chapters": [{"at": at, "title": title} for at, title in product.chapter_list],
+                        "tracks": [{"position": t.position, "title": t.title, "duration_seconds": t.duration_seconds, "explicit": t.explicit} for t in product.tracks.all()]}
+    return out
+
+
+@require_GET
+def products(request):
+    """The shops' live products: shop=, kind=, genre=, q=, price_min=,
+    price_max=, rating=, sort= (the shop's sorts), page=, per_page=."""
+    from ..shops import constants as shops
+    from ..web.shops import search
+
+    shop = request.GET.get("shop", "")
+    if shop not in shops.SHOP_NAMES:
+        return error(400, "bad_request", "shop is one of " + ", ".join(k for k, _ in shops.SHOPS))
+    try:
+        per_page = min(max(int(request.GET.get("per_page", "24")), 1), 100)
+        number = max(int(request.GET.get("page", "1")), 1)
+    except ValueError:
+        return error(400, "bad_request", "page and per_page are numbers")
+    found, filters = search(shop, request.GET)
+    paginator = Paginator(found, per_page)
+    try:
+        page = paginator.page(number)
+    except EmptyPage:
+        return answer({"count": paginator.count, "page": number, "pages": paginator.num_pages, "filters": filters, "results": []})
+    return answer({"count": paginator.count, "page": number, "pages": paginator.num_pages, "filters": filters, "results": [product_card(p) for p in page]})
+
+
+@require_GET
+def product(request, app_id: str):
+    from ..shops.models import Product
+
+    found = Product.objects.live().filter(app__app_id=app_id).prefetch_related("tracks").first()
+    if found is None:
+        return error(404, "no_such_product", f"The shops do not list {app_id}")
+    return answer(product_card(found))

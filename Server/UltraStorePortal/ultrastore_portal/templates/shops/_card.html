@@ -1,0 +1,19 @@
+{% with app=product.app %}
+<a class="card product-card h-100{% if product.shop == 'video' %} wide{% elif product.shop == 'books' %} tall{% endif %}" href="{{ product.get_absolute_url }}">
+  {% if app.icon %}<img class="cover" src="{{ app.icon.url }}" alt="" loading="lazy">{% else %}<span class="cover">{{ app.name|slice:":2" }}</span>{% endif %}
+  <span class="body">
+    <span class="d-flex align-items-start gap-2"><span class="name flex-grow-1">{{ app.name }}</span>{% if product.is_deal %}<span class="deal-badge">-{{ product.deal_percent }}%</span>{% endif %}</span>
+    {% if product.creator %}<span class="small text-secondary">{{ product.creator }}</span>{% endif %}
+    <span class="line">{{ app.summary }}</span>
+    {% if product.rating_count %}<span>{% include "shops/_stars.html" with stars=product.stars rating_avg=product.rating_avg rating_count=product.rating_count %}</span>{% endif %}
+    <span class="d-flex flex-wrap gap-2 align-items-center small text-secondary">
+      {% if product.shop == 'video' %}<span>{{ product.views }} view{{ product.views|pluralize }}</span>{% if product.duration_seconds %}<span>{{ product.duration_label }}</span>{% endif %}
+      {% elif product.shop == 'music' %}<span>{{ product.kind_name }}</span>{% if product.duration_seconds %}<span>{{ product.duration_label }}</span>{% endif %}
+      {% elif product.shop == 'books' %}<span>{{ product.kind_name }}</span>{% if product.pages %}<span>{{ product.pages }} pages</span>{% endif %}{% if product.duration_seconds %}<span>{{ product.duration_label }}</span>{% endif %}
+      {% elif product.shop == 'trade' %}<span>from {{ product.min_order }} {{ product.unit_name }}</span>
+      {% else %}<span>{{ app.publisher.name }}</span>{% if product.delivery_price == 0 %}<span>Free delivery</span>{% endif %}{% endif %}
+      <span class="price ms-auto">{% if product.shop == 'trade' and product.tiers %}from {{ product.tiers|last|last }} {{ app.currency }}/{{ product.unit_name }}{% else %}{{ app.price_label }}{% endif %}{% if product.is_deal %}<span class="was">{{ product.regular_price }}</span>{% endif %}</span>
+    </span>
+  </span>
+</a>
+{% endwith %}

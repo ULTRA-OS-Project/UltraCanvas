@@ -1,0 +1,39 @@
+{# What a product's order page shows beyond the state: the download, the delivery, the review. Included by pay/order.html. #}
+{% if order.is_paid %}
+<section class="section mt-4">
+  {% if product.is_media %}
+    <h2 class="mb-2">Your {{ product.kind_name|lower }}</h2>
+    {% if tracks %}
+    <div class="card"><div class="table-responsive px-2 py-1"><table class="table align-middle mb-0"><tbody>
+      {% for track in tracks %}<tr><td class="text-secondary" style="width:3em">{{ track.position }}</td><td>{{ track.title }}</td><td class="text-end text-secondary">{{ track.duration_label }}</td><td class="text-end">{% if track.file %}<a class="btn btn-soft-primary btn-sm" href="{% url 'store:order_track' order.public_id track.pk %}?secret={{ order.secret }}">Download</a>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div></div>
+    {% elif product.file %}
+    <p>Download it as often as you like; it is yours.</p>
+    <a class="btn btn-primary" href="{% url 'store:order_file' order.public_id %}?secret={{ order.secret }}">Download {{ product.kind_name|lower }}</a>
+    {% if product.kind == 'video' %}<a class="btn btn-outline-secondary ms-2" href="{{ product.get_absolute_url }}">Watch it here</a>{% endif %}
+    {% else %}<p class="text-secondary">The publisher has not uploaded the file yet; it appears here when they do.</p>{% endif %}
+  {% elif product.kind == 'goods' or product.kind == 'offer' %}
+    <h2 class="mb-2">Delivery</h2>
+    {% if delivery %}
+      <p>{{ order.quantity }} × {{ order.app_name }} to {{ delivery.address }}.</p>
+      <p>{% include "_state.html" with state=delivery.state label=delivery.get_state_display %}
+        {% if delivery.state == 'shipped' %} on {{ delivery.shipped_at|date:"j F Y" }}{% if delivery.carrier %} with {{ delivery.carrier }}{% endif %}{% if delivery.tracking %}, tracking <span class="font-monospace">{{ delivery.tracking }}</span>{% endif %}
+        {% elif delivery.state == 'delivered' %} on {{ delivery.delivered_at|date:"j F Y" }}{% elif delivery.state == 'returned' %} on {{ delivery.returned_at|date:"j F Y" }}; the money came back{% else %}: {{ order.app.publisher.name }} is preparing it, {{ product.delivery_days }} working days to the door{% endif %}.</p>
+      {% if delivery.return_requested_at and delivery.state != 'returned' %}<div class="alert alert-primary">Return requested on {{ delivery.return_requested_at|date:"j F Y" }}: {{ delivery.return_reason }}. The seller tells you where to send it; the refund follows the goods.</div>
+      {% elif delivery.may_return %}
+      <form method="post" action="{% url 'store:order_return' order.public_id %}?secret={{ order.secret }}" class="d-flex flex-wrap gap-2 align-items-center">{% csrf_token %}<input class="form-control" style="max-width:360px" name="reason" placeholder="Why it goes back" required><button class="btn btn-outline-secondary">Request a return</button></form>
+      {% endif %}
+    {% else %}<p class="text-secondary">{{ order.quantity }} × {{ order.app_name }}. {{ order.app.publisher.name }} is in touch about the delivery.</p>{% endif %}
+  {% endif %}
+</section>
+<section class="section">
+  <h2 class="mb-2">Your review</h2>
+  {% if review %}
+    <div>{% include "shops/_stars.html" with stars=review.stars rating_avg=review.rating rating_count=1 %} <b>{{ review.title }}</b></div>{% if review.text %}<p class="mt-2">{{ review.text|linebreaksbr }}</p>{% endif %}
+    {% if review.reply %}<div class="p-3 rounded-3" style="background:var(--us-soft)"><b class="small">{{ order.app.publisher.name }} replied</b><p class="mb-0 small">{{ review.reply|linebreaksbr }}</p></div>{% endif %}
+  {% elif may_review %}
+    <form method="post" action="{% url 'store:order_review' order.public_id %}?secret={{ order.secret }}">{% csrf_token %}{% with form=review_form %}{% include "_form.html" %}{% endwith %}<button class="btn btn-primary">Publish the review</button></form>
+  {% elif delivery and delivery.state != 'delivered' %}<p class="text-secondary">You can review it once it is delivered.</p>
+  {% endif %}
+</section>
+{% endif %}
