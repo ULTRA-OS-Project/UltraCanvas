@@ -218,7 +218,7 @@ does the purchase:
 
 | Step | Who | What |
 |---|---|---|
-| 1 | the store | `POST /v1/checkout {app, code, country}`: an order priced from the same signed catalog the stores read, with the code in force applied the way the store showed it (*Affiliates and codes*), and the buyer's country, which decides the VAT in the price (below) |
+| 1 | the store | `POST /v1/checkout {app, code, country, ref, via}`: an order priced from the same signed catalog the stores read, with the code in force applied the way the store showed it (*Affiliates and codes*), the buyer's country, which decides the VAT in the price (below), and the affiliate links followed (`ref`, `via`: *Links* under *Affiliates and codes*) |
 | 2 | the store | opens the order's `checkout_url` in the browser: the Quick Checkout form, submitted to `pay.skrill.com` with the order as `transaction_id` |
 | 3 | Skrill | posts the status report to the service, signed with the secret word (`md5sig`); the service checks the signature, the amount and the currency; status 2 pays the order, issues the licence and numbers the receipt - a repeat changes nothing, a forgery is refused |
 | 4 | the store | polls the order with its secret until it is paid, keeps the licence, and fetches the paid app's package through a signed URL that lives ten minutes (`restricted/`, *Where the server is reached*) |
@@ -405,7 +405,16 @@ something off the price. The scheme is decided as follows.
 - **Links.** `ultrastore://code/<CODE>` opens the store with the code and
   `ultrastore://app/<id>?code=<CODE>` an app's details with it; the store
   registers the scheme (`MimeType=x-scheme-handler/ultrastore`), and a
-  second start hands the link to the running copy. The partner's QR code
+  second start hands the link to the running copy. **An affiliate's link,
+  `ultrastore://r/<handle>[/<app-id>][?s=<campaign>]`** (UltraAffiliates,
+  the portal's README, *Affiliates*; built 2026-12-01): the store reports
+  it to the catalog's payment service (`POST /v1/affiliates/click`), which
+  records the click as it would a browser's and answers with a token; the
+  store keeps the token for `kCodeDays` (`referrals.*` in the settings,
+  one per app, the last link followed besides) and sends it with the
+  checkout - the app's as `ref`, the last followed as `via` - so a
+  purchase within that time credits the affiliate and a new customer is
+  bound by it. With an app in the link the store shows that app's page. The partner's QR code
   encodes `https://<catalog base>/go/<CODE>`, a page the publish folder
   carries (`go/<CODE>/index.html`, so the extension-less link is served by
   any static web server: what the code gives and the `ultrastore://`

@@ -115,6 +115,8 @@ int UltraStore::Cli::Usage(FILE* to) {
         "  ultrastore code [<CODE> | clear] [--cache <dir>]\n"
         "                                     the discount or partner code in force (90 days), checked against the cached catalog\n"
         "  ultrastore ultrastore://code/<CODE>  the same, from a QR code or a page: opens the window with it\n"
+        "  ultrastore ultrastore://r/<handle>[/<app-id>]\n"
+        "                                     an affiliate's link: the window reports it to the payment service and a purchase within 90 days credits them\n"
         "  ultrastore account signup <email> [--country DE] [--year 1990] [--marketing] [--url <service>] [--root <dir>]\n"
         "                                     an account at the catalog's account service: the password from ULTRASTORE_PASSWORD or a line on stdin, a code mailed\n"
         "  ultrastore account verify <email> <code> [--url <service>] [--root <dir>]\n"
@@ -508,7 +510,9 @@ int CmdBuy(const std::vector<std::string>& args) {
     std::string system = CountryOfLanguageTags(UltraCanvas::SystemLanguageTags());
     if (system.empty()) system = SystemCountry();
     const std::string country = BuyerCountry(asked, StoreSettings::Load().country, system);
-    const auto started = StartCheckout(catalog.paymentUrl, pos[2], code, http, country);
+    const StoreSettings kept = StoreSettings::Load();
+    const std::string today = NowIso8601Utc().substr(0, 10);
+    const auto started = StartCheckout(catalog.paymentUrl, pos[2], code, http, country, kept.ReferralFor(pos[2], today), kept.LastReferral(today));
     if (!started) return Fail(started.error);
     Order order = started.Value();
     std::printf("order %s: %s for %s %s%s\npay at %s\n", order.orderId.c_str(), app->name.c_str(), order.amount.c_str(), order.currency.c_str(),

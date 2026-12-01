@@ -5,7 +5,8 @@ command line.
                           whose days are over, approved, and their holdback
                           set aside; holdbacks whose day has come, released;
                           clicks past the days a link counts, counted by day
-                          and removed (a daily timer)
+                          and removed; every affiliate's risk score written
+                          (a daily timer)
     affiliates payouts [--until YYYY-MM-DD]
                           the payouts for everything due on the day - by
                           default the last day of last month (a monthly
@@ -41,7 +42,7 @@ class Command(BaseCommand):
     def maintain(self):
         done = services.maintain()
         self.stdout.write(f"{done['approved']} commission(s) approved, {done['released']} holdback(s) released, {done['blocks_ended']} block(s) ended, "
-                          f"{done['clicks_counted']} click(s) counted and removed")
+                          f"{done['clicks_counted']} click(s) counted and removed, {done['scored']} affiliate(s) scored")
 
     def payouts(self, until):
         try:

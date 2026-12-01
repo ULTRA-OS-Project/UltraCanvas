@@ -40,8 +40,11 @@ is the account for every service; 0.5.0 is advertising's first phase and
 and the publisher; 0.8.0 lets a person close or delete the account; 0.9.0
 reckons VAT, writes invoices and makes the publishers' payouts; 0.10.0 is
 the affiliate programme's first phase, 0.11.0 its second, the customer's
-binding, and 0.12.0 the first part of its third, the money - the holdback
-and the monthly payouts; *What comes next* names the rest.
+binding, 0.12.0 the first part of its third, the money - the holdback and
+the monthly payouts - and 0.13.0 the rest of it: the self-billed credit
+note with the payout, Skrill paying it, a ban settled on the record, the
+merchant's report, the affiliate's numbers, a risk score, and the native
+store's links; *What comes next* names the rest.
 
 ## Decisions
 
@@ -103,6 +106,7 @@ the catalog's `payment_url` is the root):
 
 | | |
 |---|---|
+| `POST /v1/affiliates/click` | `{handle, app?, s?}` → `{token, handle, app, days}`: the native store followed `ultrastore://r/<handle>[/<app>]`; the click is recorded as a browser's would be and the token comes back for the checkout's `ref` and `via` (*Affiliates*). 404 for an unknown affiliate or app, or while the programme is off |
 | `POST /v1/checkout` | `{app, code?, language?, country?, ref?, via?}` → the order (with `Authorization: Bearer <access token>` of the account's sign-in it is that account's; without, nobody's): `order_id`, `secret`, `amount`, `currency`, `list_price`, `status`, `cycle`, `checkout_url` (`<root>/pay/<order>/`, opened in the browser). 404 `no_such_app`, 400 `free_app`, 503 `not_configured` |
 | `GET /v1/orders/<order>?secret=` | the order's state; when paid `licence`, `licence_id`, `receipt_no`, `paid_at`, the `payments`; a subscription's `paid_until`, `valid_until`, `subscription_status`; `revoked` with `revoked_reason` after a refund or a chargeback (no `licence` then) |
 | `GET /v1/orders/<order>/receipt?secret=[&no=]` | the receipt of the sale, or of the payment with that number: a page for a browser, text for anything else |
@@ -576,11 +580,13 @@ on the way back, gone with the erasure.
 
 ## Affiliates
 
-UltraAffiliates, phases 1 and 2 of
+UltraAffiliates, phases 1 to 3 of
 [its design](../../Docs/Research/UltraAffiliatesDesignProposal.md) and the
-first part of phase 3 (`affiliates/`): **product links** (0.10.0), **the
-customer's binding** (0.11.0) and **the money** - the holdback and the
-monthly payouts (0.12.0). A person the store knows advertises what the store sells; when
+first of phase 4 (`affiliates/`): **product links** (0.10.0), **the
+customer's binding** (0.11.0), **the money** - the holdback and the
+monthly payouts (0.12.0) - and the rest of it (0.13.0): the credit note
+with the payout, Skrill paying it, a ban's settlement, the merchant's
+report, the numbers and a risk score. A person the store knows advertises what the store sells; when
 their link to a product brings its sale, they earn - and a new customer they
 brought stays theirs, earning them the base on whatever that customer buys
 later.
@@ -697,6 +703,64 @@ anyone anything.
   whatever is owed**, and the holdback as it is released. A line is in one
   payout and no more; a payout is the affiliate's **statement**, line by
   line - a statement, not a tax document.
+- **The credit note comes with the payout** (0.13.0). An affiliate renders
+  the store a service and writes no invoice, so the store writes the
+  document itself: a **self-billed credit note**, numbered in the same
+  series as the store's invoices (`INVOICE_PREFIX`, no gap), issued when
+  the payout is made and shown on it (`/affiliate/payouts/<no>/document/`,
+  a page to print or save as PDF). The payout's amount is the remuneration
+  before VAT: an affiliate who gave a VAT id of the seller's country has
+  VAT at that country's rate **added on top**, and the operator transfers
+  the gross; a VAT id of another EU country gets the reverse-charge note;
+  no VAT id, no VAT shown, and the note says so. Nothing is issued while
+  the seller's tax details are not configured. The tax adviser's answer
+  to the design's question T1 may change a note; the mechanics stay.
+- **Skrill pays it** (0.13.0) where the affiliate gave a **Skrill
+  address** in their profile and the store's Skrill API is configured
+  (`SKRILL_PAY_TO_EMAIL`, `SKRILL_API_PASSWORD`): *Pay through Skrill* on
+  the payout's page sends the gross from the store's Skrill account
+  (the Automated Payments Interface's send money, `billing/skrill.py`)
+  and marks the payout paid with Skrill's transaction id. Skrill is given
+  the payout's number as the transfer's reference, so a second try pays
+  nothing twice. Everything else is still paid at the bank and marked paid
+  by hand.
+- **A ban is settled on the record** (0.13.0): *Settle the ban* on the
+  affiliate's page forfeits every pending commission and what is still
+  held back, and either pays what was approved and owed in a last payout
+  whatever the minimum, or forfeits that too when the operator says so;
+  what it did is written into the ban's record, in words. Done once per
+  ban. A block still holds the money until it is lifted.
+- **A merchant reports an affiliate** (0.13.0): a form on
+  `/console/affiliates/` - what the affiliate did with the merchant's
+  products, where and when - goes to the operator, who looks, decides on
+  the affiliate's page, and closes the report with what was found; the
+  merchant reads it. A merchant cannot decline a commission; this is the
+  way instead.
+- **The affiliate's numbers** (0.13.0): on `/affiliate/`, for 7, 30, 90 or
+  365 days, the clicks, sales, new customers and earnings; the earnings by
+  week over the last twelve, by source; the campaigns (`?s=`) with clicks,
+  sales, rate and earnings; what sold. Clicks older than the days a link
+  counts live on as counts per day, so a year's figures are whole.
+- **A risk score** (0.13.0), the first of the design's phase 4: the daily
+  maintenance gives every affiliate points for patterns in the clicks and
+  sales - a flood of clicks that sells nothing, a burst on one day, sales
+  mostly given back, customers signed up at one address domain in a day,
+  several sales to one payer - with the finding behind each, for the
+  operator's eye (`stats.py`). Three points mark the affiliate on
+  `/operator/affiliates/` (*Flagged*). A score decides nothing.
+- **A code's colour and caption** (0.13.0): `color` (one of eight dark
+  colours; a light one would not scan) and `caption` (a line of text under
+  the code, 48 characters) on the picture's address, and in the link maker.
+- **The statement as a file** (0.13.0): `/affiliate/payouts/<no>/csv/`,
+  one row per line of it, for a spreadsheet; the operator's payout page
+  has the same (`?format=csv`).
+- **The native store's links** (0.13.0): `ultrastore://r/<handle>[/<app>]
+  [?s=<campaign>]`, which the store registers beside its `code` links. The
+  store reports the click (`POST /v1/affiliates/click`), keeps the token
+  for the days a link counts, and sends it with the checkout as `ref` (the
+  link to the app) and `via` (the last link followed), exactly as the web
+  buy page does - so a purchase in the app earns the affiliate, and a new
+  customer who signs in later is bound by it.
 - **Identified, not anonymous.** A profile is active once its phone number
   is proven - a six-digit code by text, good for ten minutes and five
   tries - and the operator has looked at an identity document and written
@@ -721,17 +785,20 @@ anyone anything.
   earned and a ban's record still name something.
 
 **The pages.** `/affiliate/` - apply, prove the phone number, then the
-links, what was earned, held back and paid, the payouts, the affiliates
-brought in; `/affiliate/links/` - the link maker: where a link leads (the
-shop, a product, the application to become an affiliate) and the campaign
-it belongs to give the link, to copy, and its QR code, to save as SVG or
-PNG; `/affiliate/payouts/<no>/` - a payout's statement;
-`/affiliate/products/` - every paid app with what a link to it pays.
-`/console/affiliates/` - what a link to each of the publisher's apps earns
-today, the boosts, what affiliates sold. `/operator/affiliates/` - the
-applications, the review, block and ban with their record, an affiliate's
-share and money; `/operator/affiliates/payouts/` - the payouts, to make and
-to pay.
+numbers for a period, the links, what was earned, held back and paid, the
+payouts, the affiliates brought in; `/affiliate/links/` - the link maker:
+where a link leads (the shop, a product, the application to become an
+affiliate), the campaign it belongs to, the code's colour and caption give
+the link, to copy, and its QR code, to save as SVG or PNG;
+`/affiliate/payouts/<no>/` - a payout's statement, `.../csv/` the same as a
+file, `.../document/` its credit note; `/affiliate/products/` - every paid
+app with what a link to it pays. `/console/affiliates/` - what a link to
+each of the publisher's apps earns today, the boosts, what affiliates sold,
+a report of an affiliate and its outcome. `/operator/affiliates/` - the
+reports from merchants, the applications, the review, block and ban with
+their record and the ban's settlement, an affiliate's share, money and
+risk score; `/operator/affiliates/payouts/` - the payouts, to make and to
+pay, through Skrill where the affiliate gave an address.
 
 **The portal moves no money.** *Make the payouts* on
 `/operator/affiliates/payouts/` (or `ultrastore-portal affiliates payouts
@@ -749,8 +816,9 @@ number at the review.
 
 **The timers.** Daily, `ultrastore-portal affiliates maintain` lifts blocks
 whose time is over, approves what is due and sets its holdback aside,
-releases the holdbacks whose day has come, and counts clicks older than the
-link's days by day before removing them. Monthly, `affiliates payouts`.
+releases the holdbacks whose day has come, counts clicks older than the
+link's days by day before removing them, and writes every affiliate's risk
+score. Monthly, `affiliates payouts`.
 Without the first nothing is ever approved or released; without the second
 nothing is ever to pay. `affiliates owed` and `affiliates cost` say what no
 payout has taken and what is held back, and what the programme cost the
@@ -760,20 +828,19 @@ store's fee and the publishers' boosts.
 written: each is marked paid, up to its day. Commissions approved before
 have no holdback; those approved from now on do.
 
-**What the binding does not reach yet.** The native store neither signs in
-at the portal nor sends a link's token, so a purchase made in the app is
-nobody's and binds nobody (*What comes next*, 3). With the account on a
-host of its own (`ACCOUNT_HOST`), a sign-up there does not see the link the
+**What the binding does not reach yet.** The native store sends a link's
+token with the checkout since 0.13.0, so a purchase made in the app earns
+the affiliate; but the store does not sign in at the portal yet, so the
+order is nobody's and binds nobody until its owner opens it signed in
+under the same address (*What comes next*, 3). With the account on a host
+of its own (`ACCOUNT_HOST`), a sign-up there does not see the link the
 store's session holds; the binding is then made at the first order.
 
-**Not built** (the rest of the design's phase 3, and phase 4): the
-self-billed credit note a payout is to the affiliate, which waits for the
-tax adviser; paying a payout through the provider's interface; what a ban
-takes back and what it leaves to pay, which the operator writes on the
-record and settles by hand; fixed boosts for hardware and an approval
-counted from delivery, which wait for a shop that sells goods; affiliate
-codes; the native store's `ultrastore://r/` links; sales made outside the
-portal.
+**Not built** (what is left of the design's phases 3 and 4): fixed boosts
+for hardware and an approval counted from delivery, which wait for a shop
+that sells goods; baskets with several sellers; affiliate codes; sales
+made outside the portal (the conversions call for UltraPress shops);
+UltraAccount's *Affiliate* section.
 
 ## Advertising
 
@@ -1068,16 +1135,18 @@ In the order the store needs it:
    payouts are built (*Buying*, 0.9.0). Left: a business buyer's VAT id and
    the reverse charge, the evidence of a buyer's country beyond what they
    said, the taxes of countries outside the EU, the payment provider's fee
-   in the split, paying a payout through the provider's interface, and the
-   self-billed document a payout is to a publisher.
+   in the split, paying a publisher's payout through the provider's
+   interface, and the self-billed document a payout is to a publisher -
+   both built for the affiliates' payouts (*Affiliates*, 0.13.0), to be
+   carried over.
 3. **Buyer accounts** - sign-in from the native store, licences that follow
    a person across machines, devices. An order knows its buyer's account
    since 0.11.0 (*Buying*), and the sign-in is there (*One sign-in for
    every service*); what is missing is the native store and
-   `UltraAccountCore` using it - sending the access token and an
-   affiliate's link with the checkout - a page of a person's purchases,
-   and the licences hung on the person. Until then a purchase made in the
-   app is reached by its order's secret alone.
+   `UltraAccountCore` using it - sending the access token with the
+   checkout (an affiliate's link goes with it since 0.13.0) - a page of a
+   person's purchases, and the licences hung on the person. Until then a
+   purchase made in the app is reached by its order's secret alone.
 4. **Review of listing changes.** Today an edit to a public app's listing is
    live at once; only releases are reviewed.
 5. **Advertising, its next steps**: the native store and the web store

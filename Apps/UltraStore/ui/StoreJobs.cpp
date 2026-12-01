@@ -57,7 +57,11 @@ void StoreWindow::Enqueue(Job job) {
     job.id = nextJobId_++;
     // Read here, on the UI thread: the job runs on another, and the account
     // it would read may be signed out meanwhile.
-    if (job.kind == JobKind::Buy) job.country = BuyerCountryNow(settings_.country);
+    if (job.kind == JobKind::Buy) {
+        job.country = BuyerCountryNow(settings_.country);
+        job.ref = settings_.ReferralFor(job.appId, Today());
+        job.via = settings_.LastReferral(Today());
+    }
     if (job.showInQueue) {
         QueueEntry entry;
         entry.jobId = job.id;
@@ -272,7 +276,7 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
                 }
             } else {
                 progress(Tr("Asking the payment service"), -1.0);
-                const auto started = StartCheckout(catalog->paymentUrl, job.appId, settings_.CodeInForce(Today()), http, job.country);
+                const auto started = StartCheckout(catalog->paymentUrl, job.appId, settings_.CodeInForce(Today()), http, job.country, job.ref, job.via);
                 if (!started) return fail(started.error);
                 order = started.Value();
                 remember({order.orderId, order.secret, job.appId, order.amount, order.currency, order.checkoutUrl, Today()});
@@ -309,6 +313,20 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
             if (const auto all = engine_->Registry().Licences()) { result.licences = all.Value(); result.haveLicences = true; }
             result.message = TrF("Bought {0} for {1} {2}: receipt no. {3}", nameOf(job.appId), order.amount, order.currency, order.receiptNo) +
                              (catalog->licenceKey.empty() ? " " + Tr("(the licence is kept unverified: the catalog names no licence key)") : std::string());
+            return result;
+        }
+        case JobKind::Referral: {
+            if (!catalog || catalog->paymentUrl.empty()) return fail(Error{ErrorCode::NotAvailable, Tr("The catalog names no payment service")});
+            progress(Tr("Telling the payment service about the link"), -1.0);
+            const auto click = RecordAffiliateLink(catalog->paymentUrl, job.link, http);
+            if (!click) return fail(click.error);
+            const AffiliateClick recorded = click.Value();
+            app_.PostToUIThread([this, recorded]() {
+                settings_.RememberReferral({recorded.token, recorded.handle, recorded.app, Today()});
+                settings_.Save();
+            });
+            result.message = recorded.app.empty() ? TrF("Arrived through {0}'s link: a purchase within {1} days credits them", recorded.handle, recorded.days)
+                                                  : TrF("Arrived through {0}'s link to {1}: a purchase of it within {2} days credits them", recorded.handle, nameOf(recorded.app), recorded.days);
             return result;
         }
         case JobKind::AccountSync: {

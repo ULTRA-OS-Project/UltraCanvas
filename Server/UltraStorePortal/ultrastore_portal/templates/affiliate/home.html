@@ -43,6 +43,45 @@
   {% endfor %}
 </div></div>
 <div class="card"><div class="card-body">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h2 class="mb-0">Your numbers</h2>
+    <nav class="nav nav-pills gap-1 ms-auto" aria-label="Period">
+      {% for period in numbers.periods %}<a class="nav-link{% if numbers.days == period %} active{% endif %}" href="?days={{ period }}">{% if period == 365 %}The year{% else %}{{ period }} days{% endif %}</a>{% endfor %}
+    </nav>
+  </div>
+  <div class="row row-cols-2 row-cols-md-4 g-3 mb-3">
+    <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Clicks</span><b>{{ numbers.clicks }}</b></div></div></div>
+    <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Sales</span><b>{{ numbers.sales }}</b></div></div></div>
+    <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">New customers</span><b>{{ numbers.customers }}</b></div></div></div>
+    <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Earned</span><b>{% for sum in numbers.earned %}{{ sum.amount }} {{ sum.currency }}{% if not forloop.last %}<br>{% endif %}{% empty %}0{% endfor %}</b></div></div></div>
+  </div>
+  <p class="small text-secondary">Since {{ numbers.since|date:"j F Y" }}. Earned counts what was given back in the period; nothing a ban forfeited.</p>
+  {% for series in numbers.chart %}
+  <h3 class="h6">By week, {{ series.currency }}</h3>
+  <div class="d-flex align-items-end gap-1 mb-1" style="height: 9rem" role="img" aria-label="Earnings by week in {{ series.currency }}, the last twelve weeks">
+    {% for week in series.weeks %}
+    <div class="flex-fill d-flex flex-column justify-content-end" style="height: 100%" title="Week of {{ week.from|date:'j M' }}: {{ week.total }} {{ series.currency }} - links {{ week.links }}, customers {{ week.customers }}, share {{ week.share }}">
+      <div style="height: {{ week.height }}%; min-height: {% if week.total > 0 %}2px{% else %}0{% endif %}; border-radius: 4px 4px 0 0; background: linear-gradient(to top, var(--bs-primary) 0 {% widthratio week.links week.total 100 %}%, #0f766e {% widthratio week.links week.total 100 %}% {% widthratio week.links week.total 100 %}%, #0f766e 0 calc({% widthratio week.links week.total 100 %}% + {% widthratio week.customers week.total 100 %}%), #b45309 0 100%)"></div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="d-flex gap-1 small text-secondary mb-3">{% for week in series.weeks %}<span class="flex-fill text-center">{{ week.from|date:"j/n" }}</span>{% endfor %}</div>
+  <p class="small text-secondary"><span style="display: inline-block; width: 10px; height: 10px; background: var(--bs-primary)"></span> your links <span class="ms-2" style="display: inline-block; width: 10px; height: 10px; background: #0f766e"></span> your customers <span class="ms-2" style="display: inline-block; width: 10px; height: 10px; background: #b45309"></span> the share of affiliates you brought in. The tallest week is {{ series.top }} {{ series.currency }}.</p>
+  {% endfor %}
+  {% if numbers.campaigns %}
+  <h3 class="h6">By campaign</h3>
+  <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Campaign</th><th class="text-end">Clicks</th><th class="text-end">Sales</th><th class="text-end">Rate</th><th class="text-end">Earned</th></tr></thead><tbody>
+    {% for row in numbers.campaigns %}<tr><td class="font-monospace">{{ row.label|default:"(no campaign)" }}</td><td class="text-end">{{ row.clicks }}</td><td class="text-end">{{ row.sales }}</td><td class="text-end">{{ row.rate }}{% if row.rate != "-" %} %{% endif %}</td><td class="text-end">{% for sum in row.earned %}{{ sum.amount }} {{ sum.currency }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endif %}
+  {% if numbers.products %}
+  <h3 class="h6">What sold</h3>
+  <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Product</th><th class="text-end">Sales</th><th class="text-end">Earned</th></tr></thead><tbody>
+    {% for row in numbers.products %}<tr><td>{{ row.product }}</td><td class="text-end">{{ row.sales }}</td><td class="text-end">{% for sum in row.earned %}{{ sum.amount }} {{ sum.currency }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endif %}
+</div></div>
+<div class="card"><div class="card-body">
   <h2>Your links</h2>
   <p class="text-secondary">A link to a product earns you its commission when somebody follows it and buys that product within {{ link_days }} days. Somebody new to the store who signs up or first buys after following any of your links becomes <b>your customer</b>: you earn {{ base_percent }} % of everything they buy later, in any shop. Say that it is advertising wherever you put a link. Add <span class="font-monospace">?s=name</span> to tell your campaigns apart.</p>
   <dl class="facts">
@@ -105,7 +144,7 @@
 {% if payouts %}
 <div class="card"><div class="card-body"><h2>Payouts</h2>
   <div class="table-responsive"><table class="table align-middle"><thead><tr><th>No.</th><th>Up to</th><th class="text-end">Amount</th><th>State</th><th>Reference</th><th></th></tr></thead><tbody>
-    {% for payout in payouts %}<tr><td>{{ payout.pk }}</td><td>{{ payout.until|date:"j M Y" }}</td><td class="text-end">{{ payout.amount }} {{ payout.currency }}</td>
+    {% for payout in payouts %}<tr><td>{{ payout.pk }}{% if payout.document_no %}<br><span class="small text-secondary font-monospace">{{ payout.document_no }}</span>{% endif %}</td><td>{{ payout.until|date:"j M Y" }}</td><td class="text-end">{{ payout.amount }} {{ payout.currency }}{% if payout.document_vat %}<br><span class="small text-secondary">+ {{ payout.document_vat }} VAT</span>{% endif %}</td>
       <td>{{ payout.get_state_display }}{% if payout.paid_at %} on {{ payout.paid_at|date:"j M Y" }}{% endif %}</td><td class="font-monospace">{{ payout.reference }}</td>
       <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{% url 'affiliate:payout' payout.pk %}">Statement</a></td></tr>{% endfor %}
   </tbody></table></div>

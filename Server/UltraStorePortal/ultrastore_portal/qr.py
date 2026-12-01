@@ -28,6 +28,8 @@ LEVELS = {"L": 0, "M": 1, "Q": 2, "H": 3}
 _FORMAT_BITS = (1, 0, 3, 2)   # per level, as the format information spells them
 MIN_VERSION, MAX_VERSION = 1, 40
 QUIET_ZONE = 4                # the light border the standard asks for, in modules
+CAPTION_MODULES = 3           # the band under the code a caption is written in, in modules
+CAPTION_MOST = 48             # characters of a caption
 
 _ECC_CODEWORDS_PER_BLOCK = (
     (-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30),
@@ -341,10 +343,11 @@ def _colour(value: str, fallback: str) -> str:
 
 
 def svg(modules: list[list[bool]], *, border: int = QUIET_ZONE, dark: str = "#000000", light: str = "#ffffff", size: int | None = None,
-        title: str = "") -> str:
+        title: str = "", caption: str = "") -> str:
     """The code as an SVG picture: sharp at any size. `size` is its width
     and height in pixels (without it the picture scales to where it is put);
-    `title` is read out in place of the picture."""
+    `title` is read out in place of the picture; `caption` is a line of
+    text under the code, in the dark colour, three modules high."""
     dark, light = _colour(dark, "#000000"), _colour(light, "#ffffff")
     side = len(modules) + border * 2
     parts = []
@@ -358,17 +361,24 @@ def svg(modules: list[list[bool]], *, border: int = QUIET_ZONE, dark: str = "#00
                 parts.append(f"M{start + border},{y + border}h{x - start}v1h-{x - start}z")
             else:
                 x += 1
-    box = f' width="{size}" height="{size}"' if size else ""
-    label = title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    caption = " ".join(caption.split())[:CAPTION_MOST]
+    tall = side + (CAPTION_MODULES if caption else 0)
+    box = f' width="{size}" height="{round(size * tall / side)}"' if size else ""
+    label = _escape(title)
     described = f' role="img" aria-label="{label}"><title>{label}</title>' if label else ">"
-    return (f'<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {side} {side}"{box} '
-            f'shape-rendering="crispEdges"{described}<rect width="{side}" height="{side}" fill="{light}"/>'
-            f'<path d="{"".join(parts)}" fill="{dark}"/></svg>\n')
+    text = (f'<text x="{side / 2}" y="{side + CAPTION_MODULES * 0.72:.2f}" font-family="Helvetica, Arial, sans-serif" font-size="{CAPTION_MODULES * 0.6:.2f}" '
+            f'text-anchor="middle" fill="{dark}" textLength="{min(side - border * 2, len(caption) * CAPTION_MODULES * 0.33):.2f}" '
+            f'lengthAdjust="spacingAndGlyphs">{_escape(caption)}</text>' if caption else "")
+    return (f'<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {side} {tall}"{box} '
+            f'shape-rendering="crispEdges"{described}<rect width="{side}" height="{tall}" fill="{light}"/>'
+            f'<path d="{"".join(parts)}" fill="{dark}"/>{text}</svg>\n')
 
 
-def png(modules: list[list[bool]], *, scale: int = 8, border: int = QUIET_ZONE, dark: str = "#000000", light: str = "#ffffff") -> bytes:
-    """The code as a PNG picture, each module `scale` pixels wide."""
-    from PIL import Image
+def png(modules: list[list[bool]], *, scale: int = 8, border: int = QUIET_ZONE, dark: str = "#000000", light: str = "#ffffff",
+        caption: str = "") -> bytes:
+    """The code as a PNG picture, each module `scale` pixels wide;
+    `caption` a line of text under it, in the dark colour."""
+    from PIL import Image, ImageDraw, ImageFont
 
     dark, light = _colour(dark, "#000000"), _colour(light, "#ffffff")
     def rgb(colour: str) -> tuple[int, int, int]:
@@ -382,6 +392,25 @@ def png(modules: list[list[bool]], *, scale: int = 8, border: int = QUIET_ZONE, 
             if cell:
                 pixels[x + border, y + border] = 1
     scale = max(1, min(int(scale), 64))
+    picture = small.resize((side * scale, side * scale), Image.NEAREST)
+    caption = " ".join(caption.split())[:CAPTION_MOST]
+    if caption:
+        band = CAPTION_MODULES * scale
+        framed = Image.new("RGB", (side * scale, side * scale + band), rgb(light))
+        framed.paste(picture.convert("RGB"), (0, 0))
+        draw = ImageDraw.Draw(framed)
+        try:
+            font = ImageFont.load_default(size=max(10, int(band * 0.55)))
+        except TypeError:   # an older Pillow: the one bitmap font
+            font = ImageFont.load_default()
+        box = draw.textbbox((0, 0), caption, font=font)
+        width, height = box[2] - box[0], box[3] - box[1]
+        draw.text(((side * scale - width) / 2 - box[0], side * scale + (band - height) / 2 - box[1]), caption, fill=rgb(dark), font=font)
+        picture = framed
     out = io.BytesIO()
-    small.resize((side * scale, side * scale), Image.NEAREST).save(out, format="PNG", optimize=True)
+    picture.save(out, format="PNG", optimize=True)
     return out.getvalue()
+
+
+def _escape(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")

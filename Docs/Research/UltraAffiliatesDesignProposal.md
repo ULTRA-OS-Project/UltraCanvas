@@ -2,10 +2,10 @@
 
 **Date:** 2026-11-25
 **Status:** Proposal, **with the owner's decisions of 2026-11-26 worked in**
-(§9). **Phases 1 and 2 - product links and the customer's binding - and
-the first part of phase 3 - the holdback and the monthly payouts - are
-built** in the store portal (0.10.0, 0.11.0 and 0.12.0, its README's
-*Affiliates*; §8 says what of each phase is in and what is not); the rest
+(§9). **Phases 1 to 3 - product links, the customer's binding, the money -
+and the first of phase 4, the risk score, are built** in the store portal
+(0.10.0 to 0.13.0, its README's *Affiliates*; §8 says what of each phase
+is in and what is not); the rest
 is not. §3 says what the repository already has that
 it builds on. **No question to the owner is open** (§9.1); what remains
 before building is the lawyer's and the tax adviser's (§7). **Rechecked on the same date**, claim by
@@ -949,6 +949,38 @@ it leaves to pay (§5.16; the record says it, the operator does it by hand),
 fixed boosts for hardware and the approval counted from delivery (no shop
 sells goods yet), baskets with several sellers, the native store's links
 and UltraAccount's *Affiliate* section.
+
+**Phase 3 as built, the rest** (portal 0.13.0, 2026-12-01): **the
+self-billed credit note** is issued with every payout, numbered in the
+store's invoice series, with the VAT rule T1 left open written into the
+code as the plainest reading - VAT added on top for an affiliate with a
+VAT id of the seller's country, reverse charge for one of another EU
+country, no VAT shown for one without - and a note on each document
+saying which; **Skrill pays a payout** from the store's account where the
+affiliate gave a Skrill address (the send-money call of the Automated
+Payments Interface, the payout's number as the reference, so nothing is
+paid twice); **a ban's settlement** on the record (§5.16): pending
+commissions and what is held back forfeited, what was approved and owed
+paid in a last payout or forfeited as the operator decides, the record
+saying what was done; **the merchant's report** of an affiliate to the
+operator, with its outcome; **the affiliate's numbers** the design's
+dashboard draws - a period, the weeks, the campaigns, what sold - and the
+**QR code's colour and caption** and the **statement as CSV**; **the
+native store's `ultrastore://r/` links**: the store reports the click to
+the portal (`POST /v1/affiliates/click`), keeps the token for 90 days and
+sends it with the checkout as `ref` and `via` (`Apps/UltraStore`, 0.1.36).
+**Of phase 4, the risk score**: the daily maintenance gives every
+affiliate points for patterns in the click aggregates and the sales, with
+the finding behind each, and the operator's list marks three or more; a
+score decides nothing by itself. **Choices made in building it, for the
+owner to overrule:** a settlement pays the approved money unless the
+operator says otherwise - the terms decide which rules forfeit it; a
+payout's amount is the remuneration before VAT, so a VAT-registered
+affiliate is transferred the gross. **Left of the design:** fixed boosts
+for hardware and the approval counted from delivery, baskets with several
+sellers, affiliate codes, the conversions call for shops outside the
+portal, UltraAccount's *Affiliate* section, and the native store signing
+in at the portal (without it the app's order binds nobody).
 
 ---
 

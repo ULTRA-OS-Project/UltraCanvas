@@ -1,5 +1,6 @@
 // Apps/UltraStore/core/StoreSettings.cpp
 // Version: 0.3.0 - the open order
+// Version: 0.6.0 - the affiliate links followed
 // Version: 0.2.0 - the code in force
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -96,6 +97,17 @@ StoreSettings StoreSettings::From(const UltraCanvas::UltraCanvasAppSettings& fil
     s.openOrder.currency = file.GetString("order.currency", "");
     s.openOrder.checkoutUrl = file.GetString("order.checkoutUrl", "");
     s.openOrder.startedAt = file.GetString("order.startedAt", "");
+    const int referrals = file.GetInt("referrals.count", 0);
+    for (int i = 0; i < referrals && i < 200; ++i) {
+        const std::string key = "referrals." + std::to_string(i) + ".";
+        Referral r;
+        r.token = file.GetString(key + "token", "");
+        r.handle = file.GetString(key + "handle", "");
+        r.app = file.GetString(key + "app", "");
+        r.at = file.GetString(key + "at", "");
+        if (!r.token.empty()) s.referrals.push_back(std::move(r));
+    }
+    s.lastReferral = file.GetString("referrals.last", "");
     const int reports = file.GetInt("reports.count", 0);
     for (int i = 0; i < reports && i < static_cast<int>(kMaxReports); ++i) {
         const std::string key = "reports." + std::to_string(i) + ".";
@@ -138,6 +150,15 @@ void StoreSettings::WriteTo(UltraCanvas::UltraCanvasAppSettings& file) const {
     file.Set("order.currency", openOrder.currency);
     file.Set("order.checkoutUrl", openOrder.checkoutUrl);
     file.Set("order.startedAt", openOrder.startedAt);
+    file.Set("referrals.count", static_cast<int>(referrals.size()));
+    for (size_t i = 0; i < referrals.size(); ++i) {
+        const std::string key = "referrals." + std::to_string(i) + ".";
+        file.Set(key + "token", referrals[i].token);
+        file.Set(key + "handle", referrals[i].handle);
+        file.Set(key + "app", referrals[i].app);
+        file.Set(key + "at", referrals[i].at);
+    }
+    file.Set("referrals.last", lastReferral);
     file.Set("reports.count", static_cast<int>(reports.size()));
     for (size_t i = 0; i < reports.size(); ++i) {
         const std::string key = "reports." + std::to_string(i) + ".";
@@ -171,6 +192,35 @@ std::string StoreSettings::CodeInForce(const std::string& today) const {
     const int elapsed = DaysOf(today) - DaysOf(codeEnteredAt);
     if (elapsed < 0 || elapsed > kCodeDays) return {};
     return code;
+}
+
+namespace {
+
+bool InForce(const std::string& at, const std::string& today) {
+    if (at.size() != 10 || today.size() != 10) return false;
+    const int elapsed = DaysOf(today) - DaysOf(at);
+    return elapsed >= 0 && elapsed <= StoreSettings::kCodeDays;
+}
+
+} // namespace
+
+void StoreSettings::RememberReferral(const Referral& referral) {
+    if (referral.token.empty()) return;
+    for (Referral& kept : referrals) {
+        if (kept.app == referral.app) { kept = referral; lastReferral = referral.token; return; }
+    }
+    referrals.push_back(referral);
+    lastReferral = referral.token;
+}
+
+std::string StoreSettings::ReferralFor(const std::string& app, const std::string& today) const {
+    for (const Referral& r : referrals) if (r.app == app && InForce(r.at, today)) return r.token;
+    return {};
+}
+
+std::string StoreSettings::LastReferral(const std::string& today) const {
+    for (const Referral& r : referrals) if (r.token == lastReferral && InForce(r.at, today)) return r.token;
+    return {};
 }
 
 StoreSettings::OpenOrder StoreSettings::OrderToResume(const std::string& today) const {

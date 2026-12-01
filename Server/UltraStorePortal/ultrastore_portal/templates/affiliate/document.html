@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ payout.document_no }} - {{ brand }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Self-billed credit note <span class="font-monospace">{{ payout.document_no }}</span></h1><button class="btn btn-outline-secondary ms-auto d-print-none" type="button" onclick="window.print()">Print or save as PDF</button></div>
+<div class="panels">
+<div class="card"><div class="card-body">
+  <div class="row g-4">
+    <div class="col-12 col-md-6"><span class="small text-secondary d-block">Issued by</span><b>{{ seller_name }}</b><br>{{ seller_address|linebreaksbr }}<br>VAT id {{ seller_vat_id }}</div>
+    <div class="col-12 col-md-6"><span class="small text-secondary d-block">To</span><b>{{ recipient|linebreaksbr }}</b></div>
+    <div class="col-6 col-md-3"><span class="small text-secondary d-block">Document</span>{{ payout.document_no }}</div>
+    <div class="col-6 col-md-3"><span class="small text-secondary d-block">Date</span>{{ payout.document_issued|date:"j F Y" }}</div>
+    <div class="col-6 col-md-3"><span class="small text-secondary d-block">Payout</span>{{ payout.pk }}, for what was due on {{ payout.until|date:"j F Y" }}</div>
+    <div class="col-6 col-md-3"><span class="small text-secondary d-block">Paid</span>{% if payout.paid_at %}{{ payout.paid_at|date:"j F Y" }}, {{ payout.reference }}{% else %}not yet{% endif %}</div>
+  </div>
+  <table class="table mt-4">
+    <thead><tr><th>Service</th><th class="text-end">Amount</th></tr></thead>
+    <tbody><tr><td>{{ description }}: advertising services rendered to the issuer, as the statement below lists them</td><td class="text-end">{{ net }} {{ payout.currency }}</td></tr></tbody>
+    <tfoot>
+      <tr><th class="text-end">Net</th><td class="text-end">{{ net }} {{ payout.currency }}</td></tr>
+      <tr><th class="text-end">VAT {{ vat_percent }} %</th><td class="text-end">{{ vat }} {{ payout.currency }}</td></tr>
+      <tr><th class="text-end">Gross</th><td class="text-end"><b>{{ gross }} {{ payout.currency }}</b></td></tr>
+    </tfoot>
+  </table>
+  {% if note %}<p>{{ note }}</p>{% endif %}
+  <p class="small text-secondary mb-0">Issued by the recipient of the service under the self-billing agreement in the affiliate terms. The numbers follow the issuer's invoice series.</p>
+</div></div>
+<div class="card"><div class="card-body"><h2>The statement</h2>{% include "_affiliate_statement.html" %}</div></div>
+<p class="d-print-none"><a href="{% url 'affiliate:payout' payout.pk %}">Back to the payout</a></p>
+</div>
+{% endblock %}

@@ -47,5 +47,16 @@
   </tbody></table>
   {% else %}<p class="text-secondary mb-0">Nothing yet. Who bought is not shown, here or to the affiliate.</p>{% endif %}
 </div></div>
+<div class="card"><div class="card-body">
+  <h2>Report an affiliate</h2>
+  <p class="text-secondary">An affiliate who misleads about your product, bids on your name in search advertising, spams, or breaks the affiliate terms in another way: say so here. The operator looks at it, answers below, and blocks or bans where the terms say so. A commission cannot be declined; this is the way instead.</p>
+  <form method="post" style="max-width: 40rem">{% csrf_token %}<input type="hidden" name="report" value="1">{% include "_form.html" with form=report_form %}<button class="btn btn-outline-danger">Send the report</button></form>
+  {% if reports %}
+  <h3 class="h5 mt-4">Your reports</h3>
+  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Affiliate</th><th>What</th><th>State</th><th>The operator found</th></tr></thead><tbody>
+    {% for row in reports %}<tr><td>{{ row.created|date:"j M Y" }}</td><td class="font-monospace">{{ row.affiliate.handle }}</td><td>{{ row.what|truncatechars:160 }}</td><td>{{ row.get_state_display }}{% if row.closed_at %} {{ row.closed_at|date:"j M Y" }}{% endif %}</td><td>{{ row.outcome|linebreaksbr|default:"-" }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endif %}
+</div></div>
 </div>
 {% endblock %}

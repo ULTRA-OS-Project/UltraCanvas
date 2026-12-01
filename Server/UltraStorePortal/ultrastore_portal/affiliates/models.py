@@ -2,6 +2,12 @@
 the affiliate, the merchant's boost, a click on an affiliate's link, the
 commission a sale earns, what was paid, and the record of a block or a ban.
 
+Version: 0.13.0 - the rest of phase 3: a ban's settlement (Commission.FORFEITED,
+                  Sanction.settled_*); the self-billed credit note of a payout
+                  (AffiliatePayout.document_*); paying through Skrill
+                  (AffiliateProfile.skrill_email, AffiliatePayout.skrill_email);
+                  the merchant's report (AffiliateReport); the risk score the
+                  daily maintenance writes (AffiliateProfile.risk_*)
 Version: 0.12.0 - phase 3, the money: Holdback; a payout is made for what is
                   due up to a day and marked paid afterwards (state, until);
                   a commission's approved_on, the line a reversal takes back
@@ -50,6 +56,7 @@ class AffiliateProfile(models.Model):
     legal_name = models.CharField(max_length=200, blank=True, help_text="The name your payouts go to: yours, or your company's.")
     vat_id = models.CharField("VAT id", max_length=32, blank=True, help_text="If you have one.")
     payout_details = models.TextField(blank=True, max_length=500, help_text="Where your commission is paid: the account holder and IBAN, or a Skrill address.")
+    skrill_email = models.EmailField("Skrill address", blank=True, help_text="The address of your Skrill account, if you want to be paid through Skrill rather than by transfer.")
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
     # The phone number, proven by a texted code (texts.py) or confirmed by
     # the operator at the review where the portal cannot send a text.
@@ -75,6 +82,12 @@ class AffiliateProfile(models.Model):
                                         help_text="The superaffiliate's share of this affiliate's commissions; empty: the programme's.")
     created = models.DateTimeField(auto_now_add=True)
     activated_at = models.DateTimeField(null=True, blank=True)
+    # What the daily maintenance makes of the clicks and the sales (stats.py,
+    # risk): points, and the findings behind them, for the operator's eye.
+    # A score decides nothing by itself.
+    risk_score = models.PositiveSmallIntegerField(default=0)
+    risk_notes = models.TextField(blank=True)
+    risk_checked = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["handle"]
@@ -89,6 +102,13 @@ class AffiliateProfile(models.Model):
     @property
     def identified(self) -> bool:
         return bool(self.phone_verified_at and self.id_checked_at)
+
+    @property
+    def flagged(self) -> bool:
+        return self.risk_score >= RISK_FLAG
+
+
+RISK_FLAG = 3   # the score from which the operator's list marks an affiliate
 
 
 class Boost(models.Model):
@@ -216,6 +236,19 @@ class AffiliatePayout(models.Model):
     details = models.TextField(blank=True, help_text="Where the affiliate is paid, as it stood when the payout was made.")
     reference = models.CharField(max_length=120, blank=True)
     note = models.CharField(max_length=300, blank=True)
+    # Where Skrill pays it, as the profile said when the payout was made;
+    # empty: by transfer, as `details` say.
+    skrill_email = models.EmailField(blank=True)
+    # The self-billed credit note the payout is to the affiliate (documents.py):
+    # numbered in the invoices' series when the seller's tax details are
+    # configured, with everything on it as it stood. The payout's amount is
+    # the remuneration before VAT; what is transferred is the gross.
+    document_no = models.CharField(max_length=32, blank=True, db_index=True)
+    document_issued = models.DateField(null=True, blank=True)
+    document_recipient = models.TextField(blank=True, help_text="The affiliate's legal name and VAT id, as they stood.")
+    document_vat_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    document_vat = models.DecimalField(max_digits=11, decimal_places=2, default=0)
+    document_note = models.CharField(max_length=300, blank=True)
     created = models.DateTimeField(default=timezone.now)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     paid_at = models.DateTimeField(null=True, blank=True)
@@ -227,6 +260,15 @@ class AffiliatePayout(models.Model):
     def __str__(self) -> str:
         return f"{self.affiliate} {self.amount} {self.currency} until {self.until}"
 
+    @property
+    def gross(self) -> Decimal:
+        """What is transferred: the amount, plus the VAT the document adds."""
+        return self.amount + self.document_vat
+
+    @property
+    def vat_percent_text(self) -> str:
+        return format(self.document_vat_percent.normalize(), "f")
+
 
 class Commission(models.Model):
     """One line of an affiliate's earnings, for one payment: what a sale or
@@ -236,8 +278,8 @@ class Commission(models.Model):
 
     PRODUCT_LINK, BOUND_CUSTOMER, SUPER = "product_link", "bound_customer", "super"
     BASES = [(PRODUCT_LINK, "Product link"), (BOUND_CUSTOMER, "Your customer"), (SUPER, "Superaffiliate's share")]
-    PENDING, APPROVED, REVERSAL = "pending", "approved", "reversal"
-    STATES = [(PENDING, "Pending"), (APPROVED, "Approved"), (REVERSAL, "Given back")]
+    PENDING, APPROVED, REVERSAL, FORFEITED = "pending", "approved", "reversal", "forfeited"
+    STATES = [(PENDING, "Pending"), (APPROVED, "Approved"), (REVERSAL, "Given back"), (FORFEITED, "Forfeited by a ban")]
 
     affiliate = models.ForeignKey(AffiliateProfile, on_delete=models.PROTECT, related_name="commissions")
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="commissions")
@@ -285,9 +327,12 @@ class Commission(models.Model):
     @property
     def payable(self) -> Decimal:
         """What the line adds to the balance: a commission less its
-        holdback; of what was taken back, the part the holdback did not cover."""
+        holdback; of what was taken back, the part the holdback did not
+        cover; nothing of a line a ban's settlement forfeited."""
         if self.state == self.REVERSAL:
             return self.amount + self.from_holdback
+        if self.state == self.FORFEITED:
+            return Decimal("0.00")
         return self.amount - self.held
 
 
@@ -333,6 +378,37 @@ class Sanction(models.Model):
     statement = models.TextField(blank=True, help_text="What the affiliate said, an appeal and its outcome.")
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     at = models.DateTimeField(auto_now_add=True)
+    # A ban's settlement (services.settle_ban): whether what was approved and
+    # owed is paid out or forfeited with the rest, and when it was done.
+    settled_at = models.DateTimeField(null=True, blank=True)
+    settled_keeps_approved = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["-id"]
+
+
+class AffiliateReport(models.Model):
+    """A merchant's report of an affiliate to the operator: what the
+    affiliate did with the merchant's products - a misleading page, a bid
+    on the merchant's name, spam - for the operator to look at. The
+    merchant cannot decline a commission; this is the way instead."""
+
+    OPEN, CLOSED = "open", "closed"
+    STATES = [(OPEN, "Open"), (CLOSED, "Closed")]
+
+    publisher = models.ForeignKey(Publisher, on_delete=models.CASCADE, related_name="affiliate_reports")
+    affiliate = models.ForeignKey(AffiliateProfile, on_delete=models.CASCADE, related_name="reports")
+    reported_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    what = models.TextField(max_length=4000, help_text="What the affiliate did, where, and when.")
+    evidence = models.TextField(blank=True, max_length=4000, help_text="Addresses, screenshots described, dates.")
+    state = models.CharField(max_length=8, choices=STATES, default=OPEN, db_index=True)
+    outcome = models.TextField(blank=True, help_text="What the operator found and did; the merchant reads it.")
+    created = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self) -> str:
+        return f"{self.publisher} on {self.affiliate} ({self.state})"

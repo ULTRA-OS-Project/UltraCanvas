@@ -7,22 +7,39 @@
 {% if cost %}<div><div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
   {% for row in cost %}<div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Commissions so far, {{ row.currency }}</span><b>{{ row.total }}</b><span class="small text-secondary">{{ row.operator }} from the store's fee, {{ row.merchants }} from publishers' boosts</span></div></div></div>{% endfor %}
 </div></div>{% endif %}
+{% if reports %}
+<div class="card"><div class="card-body">
+  <h2>Reports from merchants</h2>
+  <p class="text-secondary">What a merchant says an affiliate did with its products. Look, decide on the affiliate's page (block or ban go on the record there), and close the report with what you found: the merchant reads it.</p>
+  {% for row in reports %}
+  <div class="border rounded p-3 mb-3">
+    <b><a href="{% url 'operator:affiliate' row.affiliate.pk %}" class="font-monospace">{{ row.affiliate.handle }}</a></b>, reported by {{ row.publisher.name }}{% if row.reported_by %} ({{ row.reported_by.display_name }}){% endif %} on {{ row.created|date:"j F Y" }}
+    <div class="mt-2">{{ row.what|linebreaksbr }}</div>{% if row.evidence %}<div class="small text-secondary mt-1">Evidence: {{ row.evidence|linebreaksbr }}</div>{% endif %}
+    <form method="post" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}<input type="hidden" name="action" value="close_report"><input type="hidden" name="report" value="{{ row.pk }}">
+      <input class="form-control" style="flex: 1 1 20rem" name="outcome" placeholder="What you found and did - the merchant reads it" aria-label="Outcome" required><button class="btn btn-outline-secondary">Close the report</button></form>
+  </div>
+  {% endfor %}
+</div></div>
+{% endif %}
 <div class="card"><div class="card-body">
   <nav class="nav nav-pills gap-1 mb-3" aria-label="Affiliates by state">
     {% for value, label in states %}<a class="nav-link{% if state == value %} active{% endif %}" href="?state={{ value }}">{{ label }}</a>{% endfor %}
     <a class="nav-link{% if state == 'all' %} active{% endif %}" href="?state=all">All</a>
+    <a class="nav-link{% if state == 'flagged' %} active{% endif %}" href="?state=flagged">Flagged{% if flagged %} - {{ flagged }}{% endif %}</a>
   </nav>
+  <p class="small text-secondary">Flagged: the daily maintenance gave the affiliate {{ risk_flag }} points or more for patterns in the clicks and sales - a flood of clicks that sells nothing, a burst on one day, sales mostly given back, customers signed up at one address domain in a day, several sales to one payer. A score decides nothing; the affiliate's page says what was seen.</p>
   <div class="table-responsive">
   <table class="table align-middle">
-    <thead><tr><th>Affiliate</th><th>Account</th><th>State</th><th>Phone</th><th>Identity</th><th>Brought in by</th><th class="text-end">Balance</th><th></th></tr></thead>
+    <thead><tr><th>Affiliate</th><th>Account</th><th>State</th><th>Phone</th><th>Identity</th><th>Brought in by</th><th class="text-end">Risk</th><th class="text-end">Balance</th><th></th></tr></thead>
     <tbody>
     {% for row in rows %}
     <tr><td class="font-monospace">{{ row.profile.handle }}</td><td>{{ row.profile.user.email }}</td><td>{{ row.profile.get_state_display }}</td>
       <td>{{ row.profile.phone_verified_at|yesno:"proven,not proven" }}</td><td>{{ row.profile.id_checked_at|yesno:"checked,not checked" }}</td>
       <td class="font-monospace">{{ row.profile.superaffiliate.handle|default:"" }}</td>
+      <td class="text-end">{% if row.profile.flagged %}<span class="badge text-bg-danger">{{ row.profile.risk_score }}</span>{% elif row.profile.risk_score %}{{ row.profile.risk_score }}{% else %}-{% endif %}</td>
       <td class="text-end">{% for sum in row.owed %}{{ sum.sum }} {{ sum.currency }}{% if not sum.payable %} <span class="small text-secondary">carried</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
       <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{% url 'operator:affiliate' row.profile.pk %}">Open</a></td></tr>
-    {% empty %}<tr><td colspan="8" class="text-secondary">Nobody here.</td></tr>
+    {% empty %}<tr><td colspan="9" class="text-secondary">Nobody here.</td></tr>
     {% endfor %}
     </tbody>
   </table>

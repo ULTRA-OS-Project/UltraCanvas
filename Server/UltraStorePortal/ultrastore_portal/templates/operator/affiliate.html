@@ -13,6 +13,7 @@
     <dt>Paid to</dt><dd>{{ profile.legal_name|default:"-" }}{% if profile.vat_id %}, VAT id {{ profile.vat_id }}{% endif %}<br>{{ profile.payout_details|linebreaksbr|default:"no payout details" }}</dd>
     <dt>Brought in by</dt><dd>{% if profile.superaffiliate %}<a href="{% url 'operator:affiliate' profile.superaffiliate.pk %}" class="font-monospace">{{ profile.superaffiliate.handle }}</a>, who earns {% if profile.super_percent is not None %}{{ profile.super_percent.normalize }}{% else %}{{ default_super }}{% endif %} % of this affiliate's commissions on top{% else %}nobody{% endif %}</dd>
     <dt>Customers</dt><dd>{{ customers }} bound</dd>
+    <dt>Risk</dt><dd>{% if profile.risk_checked %}{% if profile.flagged %}<span class="badge text-bg-danger">{{ profile.risk_score }} points</span>{% else %}{{ profile.risk_score }} point{{ profile.risk_score|pluralize }}{% endif %}, checked {{ profile.risk_checked|date:"j F Y" }}{% if risk_notes %}<ul class="mb-0 mt-1">{% for line in risk_notes %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}{% else %}not scored yet (the daily maintenance does it){% endif %}</dd>
     {% if recruits %}<dt>Brought in</dt><dd>{% for recruit in recruits %}<a href="{% url 'operator:affiliate' recruit.pk %}" class="font-monospace">{{ recruit.handle }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
   </dl>
 </div></div>
@@ -39,6 +40,14 @@
   {% if profile.state != "blocked" and profile.state != "banned" %}
   <form method="post" class="mb-2">{% csrf_token %}<input type="hidden" name="action" value="payout"><button class="btn btn-outline-secondary btn-sm">Make this affiliate's payout for what is due today</button></form>
   {% endif %}
+  {% if ban and not ban.settled_at %}
+  <form method="post" class="border rounded p-3 mb-3" onsubmit="return confirm('Settle the ban? It is done once.')">{% csrf_token %}<input type="hidden" name="action" value="settle">
+    <b>Settle the ban.</b> <span class="text-secondary">Every pending commission and what is still held back is forfeited. What was approved and owed:</span>
+    <div class="form-check mt-2"><input class="form-check-input" type="radio" name="approved" id="approved-pay" value="pay" checked><label class="form-check-label" for="approved-pay">is paid out, in a last payout whatever the minimum</label></div>
+    <div class="form-check"><input class="form-check-input" type="radio" name="approved" id="approved-keep" value="forfeit"><label class="form-check-label" for="approved-keep">is forfeited as well (the terms must say so for the rule broken)</label></div>
+    <button class="btn btn-danger btn-sm mt-2">Settle, and put it on the record</button>
+  </form>
+  {% endif %}
   <p class="small text-secondary mb-0">Payouts are made monthly for every affiliate (<a href="{% url 'operator:affiliate_payouts' %}">Payouts</a>); a balance under {{ minimum }} is carried{% if leaving %} - not this one: the account is being left, and whatever is owed is paid{% endif %}. The portal moves no money: pay at the bank or the provider, then mark the payout paid with the reference.</p>
 </div></div>
 {% endif %}
@@ -52,6 +61,13 @@
       <td>{% if line.payout_id %}{% if line.payout.state == "paid" %}Paid{% else %}In payout {{ line.payout_id }}{% endif %}{% else %}{{ line.get_state_display }}{% endif %}</td><td><a href="{% url 'operator:order' line.order_id %}">open</a></td></tr>{% endfor %}
   </tbody></table></div>{% else %}<p class="text-secondary mb-0">None.</p>{% endif %}
 </div></div>
+{% if reports %}
+<div class="card"><div class="card-body">
+  <h2>Reports from merchants</h2>
+  {% for row in reports %}<div class="border rounded p-3 mb-2"><b>{{ row.publisher.name }}</b>, {{ row.created|date:"j F Y" }} - {{ row.get_state_display }}<div class="mt-1">{{ row.what|linebreaksbr }}</div>{% if row.evidence %}<div class="small text-secondary">Evidence: {{ row.evidence|linebreaksbr }}</div>{% endif %}{% if row.outcome %}<div class="mt-1">Outcome: {{ row.outcome|linebreaksbr }}</div>{% endif %}</div>{% endfor %}
+  <p class="small text-secondary mb-0">Open reports are closed on the <a href="{% url 'operator:affiliates' %}">affiliates page</a>.</p>
+</div></div>
+{% endif %}
 <div class="card"><div class="card-body">
   <h2>The record</h2>
   {% for row in sanctions %}

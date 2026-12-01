@@ -18,9 +18,9 @@ from django.utils import timezone
 from ultrastore_portal import qr
 from ultrastore_portal.accounts import closure
 from ultrastore_portal.accounts.models import User
-from ultrastore_portal.affiliates import services, texts
-from ultrastore_portal.affiliates.models import (AffiliatePayout, AffiliateProfile, Attribution, Binding, Boost, Click, ClickDay, Commission,
-                                                Holdback, OrderVisit, Sanction)
+from ultrastore_portal.affiliates import documents, services, stats, texts
+from ultrastore_portal.affiliates.models import (AffiliatePayout, AffiliateProfile, AffiliateReport, Attribution, Binding, Boost, Click, ClickDay,
+                                                Commission, Holdback, OrderVisit, Sanction)
 from ultrastore_portal.billing import payouts
 from ultrastore_portal.billing import services as billing
 from ultrastore_portal.identity import provider
@@ -71,7 +71,7 @@ class AffiliateCase(BillingCase):
         return self.client.get(f"/r/{handle}/{app_id}/" if app_id else f"/r/{handle}/", headers=headers)
 
     def buy(self, email: str = "buyer@example.org") -> Payment:
-        self.client.post("/apps/org.acme.paid/buy/", {"email": email})
+        self.client.post("/apps/org.acme.paid/buy/", {"email": email, "country": "DE"})   # the country only counts with the seller's tax details
         order = Order.objects.order_by("-id").first()
         self.client.post(f"/pay/{order.public_id}/test/", {"outcome": "paid"})
         return Payment.objects.get(order=order, kind="sale")
@@ -1113,3 +1113,308 @@ class QrTests(AffiliateCase):
         self.sign_in("newbie@example.org")
         self.assertRedirects(self.client.get("/affiliate/links/"), "/affiliate/", fetch_redirect_response=False)   # links come with the active profile
         self.assertEqual(new.state, "applied")
+
+
+class RestOfPhaseThreeTests(AffiliateCase):
+    """What 0.13.0 added: a ban settled on the record, the self-billed
+    credit note with the payout, paying through Skrill, the merchant's
+    report, the affiliate's numbers, the risk score, a code's colour and
+    caption, the statement as CSV, and the native store's click."""
+
+    def two_sales_one_approved(self, profile: AffiliateProfile | None = None) -> tuple[Commission, Commission]:
+        profile = profile or self.anna
+        self.follow(profile.handle)
+        self.buy()
+        first = Commission.objects.filter(affiliate=profile).order_by("id").last()
+        Commission.objects.filter(pk=first.pk).update(approve_after=timezone.localdate())
+        services.approve_due()
+        self.follow(profile.handle)
+        self.buy()
+        second = Commission.objects.filter(affiliate=profile).order_by("id").last()
+        first.refresh_from_db()
+        self.assertEqual((first.state, second.state), ("approved", "pending"))
+        return first, second
+
+    def test_a_ban_is_settled_on_the_record(self):
+        approved, pending = self.two_sales_one_approved()
+        with self.assertRaises(services.AffiliateError):
+            services.settle_ban(self.anna, self.operator)                                  # not banned
+        services.sanction(self.anna, self.operator, Sanction.BAN, rule="Terms 6", facts="Fraud.")
+        self.assertEqual(self.money(), (D("1.00"), D("0.00"), D("1.00"), D("0.00"), D("0.00")))
+        done = services.settle_ban(self.anna, self.operator)
+        approved.refresh_from_db()
+        pending.refresh_from_db()
+        self.assertEqual((pending.state, pending.payable, approved.state), ("forfeited", D("0.00"), "approved"))
+        self.assertEqual((done["forfeited"], [p.amount for p in done["payouts"]]), ({"EUR": D("1.00")}, [D("1.00")]))
+        payout = done["payouts"][0]
+        self.assertEqual((payout.regardless, payout.affiliate, approved.payout), (True, self.anna, payout))
+        record = Sanction.objects.get(kind="ban")
+        self.assertTrue(record.settled_at)
+        self.assertIn("Forfeited: 1 pending commission(s) - 1.00 EUR. Paid out: 1.00 EUR (payout", record.money)
+        self.assertEqual(self.money(), (D("0.00"), D("0.00"), D("0.00"), D("1.00"), D("0.00")))
+        # The last payout can be paid although the affiliate is banned; the settlement is done once.
+        services.mark_paid(payout, self.operator, "SEPA 9")
+        self.assertEqual(self.money()[4], D("1.00"))
+        with self.assertRaises(services.AffiliateError):
+            services.settle_ban(self.anna, self.operator)
+        self.assertEqual(AuditEntry.objects.filter(action="affiliate.settled").count(), 1)
+        # Or everything is forfeited, from the operator's page.
+        bert = self.affiliate("bert")
+        self.two_sales_one_approved(bert)
+        services.sanction(bert, self.operator, Sanction.BAN, rule="Terms 6", facts="Stolen cards.")
+        self.sign_in("operator@example.org")
+        page = self.client.get(f"/operator/affiliates/{bert.pk}/")
+        self.assertContains(page, "Settle the ban.")
+        self.client.post(f"/operator/affiliates/{bert.pk}/", {"action": "settle", "approved": "forfeit"})
+        self.assertEqual(set(Commission.objects.filter(affiliate=bert).values_list("state", flat=True)), {"forfeited"})
+        self.assertEqual((self.money(bert), AffiliatePayout.objects.filter(affiliate=bert).count()), ((), 0))
+        self.assertIn("What was approved and owed is forfeited as well.", Sanction.objects.get(affiliate=bert, kind="ban").money)
+        self.assertNotContains(self.client.get(f"/operator/affiliates/{bert.pk}/"), "Settle the ban.")
+        self.sign_in("bert@example.org")
+        self.assertContains(self.client.get("/affiliate/"), "Forfeited by a ban")
+
+    def test_the_document_comes_with_the_payout(self):
+        from .test_money import SELLER
+        from ultrastore_portal.billing.models import Invoice, VatRate
+        VatRate.objects.create(country="DE", percent=D("19"), valid_from=dt.date(2020, 1, 1))
+        with override_settings(**SELLER):
+            self.anna.vat_id, self.anna.legal_name = "DE 999 888 777", "Anna Example e.K."
+            self.anna.save()
+            self.follow()
+            self.buy()
+            self.assertEqual(Invoice.objects.get().number, "UO-2026-000001")          # the sale's invoice opens the series
+            self.approve()
+            payout = services.build(timezone.localdate(), self.operator, self.anna)[0]
+            # 19.90 gross with 19 % in it: net 16.72, 5 % of it 0.84; the document adds 19 % on top.
+            self.assertEqual((payout.amount, payout.document_no, payout.document_issued, payout.document_vat_percent, payout.document_vat, payout.gross),
+                             (D("0.84"), "UO-2026-000002", timezone.localdate(), D("19"), D("0.16"), D("1.00")))
+            self.assertEqual(payout.document_recipient, "Anna Example e.K.\nVAT id DE 999 888 777")
+            self.assertEqual(payout.document_note, "")
+            self.sign_in("anna@example.org")
+            page = self.client.get(f"/affiliate/payouts/{payout.pk}/document/")
+            self.assertContains(page, "Self-billed credit note")
+            self.assertContains(page, "UO-2026-000002")
+            self.assertContains(page, "ULTRA OS Project GmbH")
+            self.assertContains(page, "<b>1.00 EUR</b>", html=True)
+            self.assertContains(self.client.get(f"/affiliate/payouts/{payout.pk}/"), "<b>1.00 EUR</b> transferred")
+            self.sign_in("operator@example.org")
+            self.assertContains(self.client.get(f"/operator/affiliates/payouts/{payout.pk}/"), "<b>1.00 EUR</b> (0.84 plus 19 % VAT, 0.16)")
+            # Another EU country: reverse charge. No VAT id: no VAT shown, and the note says why.
+            bert, carl = self.affiliate("bert"), self.affiliate("carl")
+            bert.vat_id = "FR12345678901"
+            bert.save()
+            for profile in (bert, carl):
+                self.follow(profile.handle)
+                self.buy()
+            self.approve()
+            for profile in (bert, carl):
+                made = services.build(timezone.localdate(), self.operator, profile)[0]
+                self.assertEqual((made.document_vat, made.gross), (D("0.00"), D("0.84")))
+                self.assertIn("Reverse charge" if profile is bert else "no VAT id", made.document_note)
+            self.assertEqual([p.document_no for p in AffiliatePayout.objects.order_by("id")], ["UO-2026-000002", "UO-2026-000005", "UO-2026-000006"])
+        # Without the seller's details there is no document, and the pages say so.
+        self.follow()
+        self.buy()
+        self.approve()
+        plain = services.build(timezone.localdate(), self.operator, self.anna)[0]
+        self.assertEqual((plain.document_no, plain.gross), ("", plain.amount))
+        self.sign_in("anna@example.org")
+        self.assertEqual(self.client.get(f"/affiliate/payouts/{plain.pk}/document/").status_code, 404)
+        self.assertEqual(documents.vat_country("EL123"), "EL")
+        self.assertEqual(documents.vat_country("XX123"), "")
+
+    def test_the_statement_is_also_a_csv_file(self):
+        self.follow()
+        self.buy()
+        self.approve()
+        payout = self.pay()[0]
+        self.sign_in("anna@example.org")
+        saved = self.client.get(f"/affiliate/payouts/{payout.pk}/csv/")
+        self.assertEqual((saved.status_code, saved["Content-Type"], saved["Content-Disposition"]),
+                         (200, "text/csv; charset=utf-8", f'attachment; filename="affiliate-payout-{payout.pk}.csv"'))
+        rows = saved.content.decode().splitlines()
+        self.assertEqual(rows[0], "date,product,for,campaign,reckoned_on,rate_percent,commission,held_back,in_this_payout,currency")
+        self.assertIn(f"{timezone.localdate().isoformat()},Paid,link,,19.90,5,1.00,0.00,1.00,EUR", rows)
+        self.assertIn("payout,1.00,EUR", rows)
+        self.sign_in("operator@example.org")
+        self.assertEqual(self.client.get(f"/operator/affiliates/payouts/{payout.pk}/?format=csv")["Content-Type"], "text/csv; charset=utf-8")
+
+    def test_a_payout_is_paid_through_skrill(self):
+        from unittest import mock
+        from ultrastore_portal.billing import skrill
+        calls = []
+        def fake(url, fields):
+            calls.append((url, fields))
+            if fields.get("action") == "prepare":
+                return "<response><sid>sid-77</sid></response>"
+            return ("<response><transaction><amount>1.00</amount><currency>EUR</currency><id>555123</id><status>2</status>"
+                    "<status_msg>processed</status_msg></transaction></response>")
+        api = skrill.SkrillApi("https://www.skrill.com/app", "shop@ultraos.eu", "the api password", call=fake)
+        self.anna.skrill_email = "anna@skrill.example"
+        self.anna.save()
+        self.follow()
+        self.buy()
+        self.approve()
+        payout = services.build(timezone.localdate(), self.operator, self.anna)[0]
+        self.assertEqual(payout.skrill_email, "anna@skrill.example")
+        paid = services.pay_through_skrill(payout, self.operator, api)
+        self.assertEqual((paid.state, paid.reference, paid.note), ("paid", "Skrill 555123", "Paid through Skrill to anna@skrill.example"))
+        prepare, transfer = calls
+        self.assertEqual((prepare[0], prepare[1]["action"], prepare[1]["bnf_email"], prepare[1]["amount"], prepare[1]["currency"], prepare[1]["frn_trn_id"]),
+                         ("https://www.skrill.com/app/pay.pl", "prepare", "anna@skrill.example", "1.00", "EUR", f"affiliate-payout-{payout.pk}"))
+        self.assertEqual(prepare[1]["password"], hashlib.md5(b"the api password").hexdigest())
+        self.assertEqual(transfer[1], {"action": "transfer", "sid": "sid-77"})
+        with self.assertRaises(services.AffiliateError):
+            services.pay_through_skrill(paid, self.operator, api)                             # paid already
+        # Skrill refusing leaves the payout open.
+        self.follow()
+        self.buy()
+        self.approve()
+        again = services.build(timezone.localdate(), self.operator, self.anna)[0]
+        def refusing(url, fields):
+            return "<response><error><error_msg>BALANCE_NOT_ENOUGH</error_msg></error></response>"
+        with self.assertRaises(services.AffiliateError) as refused:
+            services.pay_through_skrill(again, self.operator, skrill.SkrillApi("https://www.skrill.com/app", "shop@ultraos.eu", "pw", call=refusing))
+        self.assertIn("BALANCE_NOT_ENOUGH", str(refused.exception))
+        again.refresh_from_db()
+        self.assertEqual(again.state, "open")
+        # The operator's page offers it only with Skrill configured, and pays from there.
+        self.sign_in("operator@example.org")
+        self.assertNotContains(self.client.get(f"/operator/affiliates/payouts/{again.pk}/"), "Pay through Skrill")
+        with override_settings(PAYMENT_PROVIDER="skrill", SKRILL_PAY_TO_EMAIL="shop@ultraos.eu", SKRILL_API_PASSWORD="the api password"):
+            self.assertContains(self.client.get(f"/operator/affiliates/payouts/{again.pk}/"), "Pay through Skrill")
+            with mock.patch.object(services, "skrill_api", return_value=api):
+                self.client.post(f"/operator/affiliates/payouts/{again.pk}/", {"action": "skrill"})
+        again.refresh_from_db()
+        self.assertEqual((again.state, again.reference), ("paid", "Skrill 555123"))
+        # A profile without a Skrill address is paid by transfer, as before.
+        self.anna.skrill_email = ""
+        self.anna.save()
+        with self.assertRaises(services.AffiliateError):
+            services.pay_through_skrill(AffiliatePayout.objects.create(affiliate=self.anna, currency="EUR", amount=D("5.00")), self.operator, api)
+
+    def test_a_merchant_reports_an_affiliate(self):
+        self.sign_in("dev@example.org")
+        page = self.client.post("/console/affiliates/", {"report": "1", "report-handle": "nobody", "report-what": "x"})
+        self.assertContains(page, "No affiliate of that name.")
+        self.client.post("/console/affiliates/", {"report": "1", "report-handle": "ANNA", "report-what": "Bids on our name in search advertising.",
+                                                  "report-evidence": "Seen on 3 May, screenshot kept."})
+        row = AffiliateReport.objects.get()
+        self.assertEqual((row.publisher, row.affiliate, row.state, row.reported_by.email), (self.publisher, self.anna, "open", "dev@example.org"))
+        self.assertContains(self.client.get("/console/affiliates/"), "Bids on our name in search advertising.")
+        self.sign_in("operator@example.org")
+        page = self.client.get("/operator/affiliates/")
+        self.assertContains(page, "Reports from merchants")
+        self.assertContains(page, "Seen on 3 May, screenshot kept.")
+        self.assertContains(self.client.get(f"/operator/affiliates/{self.anna.pk}/"), "Bids on our name")
+        self.client.post("/operator/affiliates/", {"action": "close_report", "report": row.pk, "outcome": ""})
+        self.assertEqual(AffiliateReport.objects.get().state, "open")                       # an outcome is said
+        self.client.post("/operator/affiliates/", {"action": "close_report", "report": row.pk, "outcome": "Blocked for 30 days; the ads are gone."})
+        row.refresh_from_db()
+        self.assertEqual((row.state, row.closed_by, bool(row.closed_at)), ("closed", self.operator, True))
+        self.assertNotContains(self.client.get("/operator/affiliates/"), "Reports from merchants")
+        self.sign_in("dev@example.org")
+        self.assertContains(self.client.get("/console/affiliates/"), "Blocked for 30 days; the ads are gone.")
+        self.assertEqual(AuditEntry.objects.filter(action__in=["affiliate.reported", "affiliate.report_closed"]).count(), 2)
+
+    def test_the_affiliates_numbers_by_period_campaign_and_product(self):
+        self.client.get("/r/anna/org.acme.paid/?s=newsletter")
+        self.buy()
+        self.client.get("/r/anna/org.acme.paid/?s=newsletter")
+        self.client.get("/r/anna/?s=poster")
+        ClickDay.objects.create(affiliate=self.anna, day=timezone.localdate() - dt.timedelta(days=60), label="poster", clicks=40)
+        numbers = stats.dashboard(self.anna, 30)
+        self.assertEqual((numbers["days"], numbers["clicks"], numbers["sales"], numbers["customers"], numbers["earned"]),
+                         (30, 3, 1, 0, [{"currency": "EUR", "amount": D("1.00")}]))
+        self.assertEqual([(c["label"], c["clicks"], c["sales"], c["rate"]) for c in numbers["campaigns"]], [("newsletter", 2, 1, "50.0"), ("poster", 1, 0, "0.0")])
+        self.assertEqual([(p["product"], p["sales"]) for p in numbers["products"]], [("Paid", 1)])
+        self.assertEqual(stats.dashboard(self.anna, 90)["clicks"], 43)                      # the counted days are in
+        self.assertEqual(stats.dashboard(self.anna, 999)["days"], 30)                       # not a period: the default
+        chart = numbers["chart"][0]
+        self.assertEqual((chart["currency"], len(chart["weeks"]), chart["weeks"][-1]["links"], chart["weeks"][-1]["height"], chart["top"]),
+                         ("EUR", 12, D("1.00"), 100, D("1.00")))
+        self.sign_in("anna@example.org")
+        page = self.client.get("/affiliate/?days=7")
+        self.assertContains(page, "Your numbers")
+        self.assertContains(page, '<a class="nav-link active" href="?days=7">7 days</a>', html=True)
+        self.assertContains(page, "newsletter")
+        self.assertContains(page, "By week, EUR")
+
+    def test_the_risk_score_marks_what_the_operator_should_look_at(self):
+        self.assertEqual(stats.risk(self.anna), (0, []))
+        # A flood of clicks and nothing sold.
+        ClickDay.objects.create(affiliate=self.anna, day=timezone.localdate() - dt.timedelta(days=2), clicks=400)
+        ClickDay.objects.create(affiliate=self.anna, day=timezone.localdate() - dt.timedelta(days=1), clicks=200)
+        score, notes = stats.risk(self.anna)
+        self.assertEqual((score, notes), (2, ["600 clicks in seven days and no sale in thirty."]))
+        # Three sales, two given back: most of the money.
+        for _ in range(3):
+            self.follow()
+            self.buy()
+        for n, order in enumerate(Order.objects.order_by("id")[:2]):
+            self.answers += ["<response><sid>s1</sid></response>", f"<response><mb_transaction_id>90030{n}</mb_transaction_id><status>2</status></response>"]
+            billing.refund(order, self.operator)
+        bert = self.affiliate("bert")
+        score, notes = stats.risk(self.anna)
+        self.assertEqual(score, 3)                                                         # the flood no longer counts: there were sales
+        self.assertIn("2.00 of 3.00 earned in ninety days was given back (66 %).", notes)
+        self.assertIn("3 sales to the same payer's address.", notes)
+        self.assertEqual(services.maintain()["scored"], 2)
+        self.anna.refresh_from_db()
+        bert.refresh_from_db()
+        self.assertEqual((self.anna.risk_score, self.anna.flagged, bert.risk_score, bert.flagged, bool(self.anna.risk_checked)), (3, True, 0, False, True))
+        self.sign_in("operator@example.org")
+        page = self.client.get("/operator/affiliates/?state=flagged")
+        self.assertContains(page, '<span class="badge text-bg-danger">3</span>', html=True)
+        self.assertNotContains(page, "bert")
+        self.assertContains(self.client.get(f"/operator/affiliates/{self.anna.pk}/"), "3 sales to the same payer")
+        # A burst against the month's median, and sign-ups at one domain in a day.
+        for day in range(1, 11):
+            ClickDay.objects.create(affiliate=bert, day=timezone.localdate() - dt.timedelta(days=day), clicks=10 if day > 1 else 90)
+        self.assertEqual(stats.risk(bert), (1, [f"A burst of 90 clicks on {(timezone.localdate() - dt.timedelta(days=1)).isoformat()} against a median of 10 a day."]))
+        for n in range(3):
+            customer = User.objects.create_user(f"c{n}@farm.example", PASSWORD, email_verified=True)
+            Binding.objects.create(customer=customer, affiliate=bert, through="signup")
+        self.assertEqual(stats.risk(bert)[0], 3)
+        self.assertIn("3 customers signed up at @farm.example on", stats.risk(bert)[1][-1])
+
+    def test_a_codes_colour_and_caption(self):
+        teal = self.client.get("/r/anna/qr.svg?color=0f766e&caption=Scan%20to%20buy%20%3Cnow%3E").content.decode()
+        self.assertIn('fill="#0f766e"', teal)
+        self.assertIn(">Scan to buy &lt;now&gt;</text>", teal)
+        self.assertNotIn('fill="#000000"', teal)
+        white = self.client.get("/r/anna/qr.svg?color=ffffff").content.decode()
+        self.assertIn('fill="#000000"', white)                                                # a light colour would not scan
+        from PIL import Image
+        plain = Image.open(io.BytesIO(self.client.get("/r/anna/qr.png?size=300").content))
+        captioned = Image.open(io.BytesIO(self.client.get("/r/anna/qr.png?size=300&caption=Scan%20me&color=1d4ed8").content))
+        self.assertEqual(plain.size[0], captioned.size[0])
+        self.assertGreater(captioned.size[1], plain.size[1])                                  # the band under the code
+        band = captioned.convert("RGB")
+        self.assertIn((29, 78, 216), {band.getpixel((x, y)) for x in range(0, band.size[0], 2) for y in range(plain.size[1], band.size[1], 2)})   # drawn in blue
+        self.sign_in("anna@example.org")
+        page = self.client.get("/affiliate/links/?to=org.acme.paid&s=may&color=0f766e&caption=Scan+to+buy")
+        self.assertContains(page, 'src="/r/anna/org.acme.paid/qr.svg?s=may&amp;color=0f766e&amp;caption=Scan+to+buy"')
+        self.assertContains(page, '<option value="0f766e" selected>Teal</option>', html=True)
+        self.assertContains(self.client.get("/affiliate/links/?color=ffffff"), 'src="/r/anna/qr.svg"')   # nothing to carry
+
+    def test_the_native_store_records_a_click_and_sends_it_with_the_checkout(self):
+        answer = self.client.post("/v1/affiliates/click", {"handle": "anna", "app": "org.acme.paid", "s": "poster"}, content_type="application/json")
+        self.assertEqual(answer.status_code, 200)
+        body = answer.json()
+        click = Click.objects.get()
+        self.assertEqual((body["token"], body["handle"], body["app"], body["days"], click.label), (click.token, "anna", "org.acme.paid", 90, "poster"))
+        self.assertEqual(self.client.post("/v1/affiliates/click", {"handle": "nobody"}, content_type="application/json").status_code, 404)
+        self.assertEqual(self.client.post("/v1/affiliates/click", {"handle": "anna", "app": "org.acme.nothere"}, content_type="application/json").status_code, 404)
+        self.assertEqual(self.client.post("/v1/affiliates/click", {}, content_type="application/json").status_code, 400)
+        self.assertEqual(self.client.post("/v1/affiliates/click", "nonsense", content_type="application/json").status_code, 400)
+        self.assertEqual(Click.objects.count(), 1)
+        with override_settings(AFFILIATES=False):
+            self.assertEqual(self.client.post("/v1/affiliates/click", {"handle": "anna"}, content_type="application/json").status_code, 404)
+        # The store's checkout carries it as ref and via, like the web buy page.
+        order = self.client.post("/v1/checkout", {"app": "org.acme.paid", "ref": body["token"], "via": body["token"]}, content_type="application/json").json()
+        self.client.post(f"/pay/{order['order_id']}/test/", {"outcome": "paid"})
+        line = Commission.objects.get()
+        self.assertEqual((line.affiliate, line.basis, line.label, line.amount), (self.anna, "product_link", "poster", D("1.00")))
+        shop = self.client.post("/v1/affiliates/click", {"handle": "anna"}, content_type="application/json").json()
+        self.assertEqual((shop["app"], Click.objects.filter(app__isnull=True).count()), ("", 1))

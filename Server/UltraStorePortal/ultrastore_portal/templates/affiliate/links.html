@@ -19,6 +19,11 @@
       <input class="form-control" id="s" name="s" value="{{ label }}" maxlength="32" placeholder="newsletter-may" aria-describedby="s-help">
       <div class="form-text" id="s-help">Letters, digits, dots and dashes. Not for a recruiting link.</div></div>
     <div class="col-12 col-md-2"><button class="btn btn-primary w-100">Make it</button></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="color">The code's colour</label>
+      <select class="form-select" id="color" name="color">{% for value, name in colours %}<option value="{{ value|slice:'1:' }}"{% if value == colour %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-5"><label class="form-label" for="caption">A caption under the code</label>
+      <input class="form-control" id="caption" name="caption" value="{{ caption }}" maxlength="48" placeholder="Scan for 20 % off" aria-describedby="caption-help">
+      <div class="form-text" id="caption-help">Up to 48 characters; printed in the code's colour. Say that it is advertising.</div></div>
   </form>
 </div></div>
 <div class="card"><div class="card-body">
