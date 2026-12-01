@@ -18,6 +18,7 @@
 // resources are the bundle's share/ (core/UltraCanvasConfig.cpp's
 // exeDir + "/share/"), so path-based resource, settings and font code works
 // unchanged. See Docs/UltraCanvas/iOSPortInvestigation.md 3.2 (option A).
+// Version: 1.5.0 - the safe area and the keyboard: the frame inside them, the status bar and home indicator shown
 // Version: 1.4.0 - an iPad's trackpad or mouse (indirect-pointer touches, hover, scrolling) and the pointer's shape
 // Version: 1.3.0 - UITextInput: composition (marked text) and the hardware keyboard through the text system while editing
 // Version: 1.2.0 - the UIScene lifecycle: a scene delegate owns the window and the foreground events
@@ -172,6 +173,13 @@ namespace {
 // The pointer's shape over the view, an UCMouseCursor (SetiOSPointerCursor).
 @property (nonatomic) int pointerCursor;
 @property (nonatomic, strong) UIPointerInteraction* pointerInteraction;
+// The layer the window's frames are shown in: the view less the safe area
+// and the keyboard (contentFrame). The view's own background fills the rest.
+@property (nonatomic, readonly) CALayer* contentLayer;
+- (CGRect)contentFrame;
+// Whether the margins around the content are dark (the status bar's text
+// is then light).
+@property (nonatomic) BOOL marginIsDark;
 @property (nonatomic) UITextAutocorrectionType autocorrectionType;
 @property (nonatomic) UITextAutocapitalizationType autocapitalizationType;
 @property (nonatomic) UITextSpellCheckingType spellCheckingType;
@@ -193,6 +201,10 @@ namespace {
     UITextInputStringTokenizer* _tokenizer;
     // The scroll gesture's translation at its last report.
     CGPoint _lastScroll;
+    // Where the frames are shown, and the top of the docked keyboard in the
+    // view's coordinates (CGFLOAT_MAX while none covers the view).
+    CALayer* _content;
+    CGFloat _keyboardTop;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -232,8 +244,76 @@ namespace {
         self.pointerCursor = static_cast<int>(UltraCanvas::UCMouseCursor::Default);
         self.pointerInteraction = [[UIPointerInteraction alloc] initWithDelegate:self];
         [self addInteraction:self.pointerInteraction];
+
+        // The frames go into a layer of their own, inside the safe area -
+        // clear of the status bar, the notch or Dynamic Island, the home
+        // indicator - and above the keyboard while it is up, so a field near
+        // the bottom stays visible while it is typed in. No implicit
+        // animations: a frame is shown where and when it is set.
+        _content = [CALayer layer];
+        _content.contentsGravity = kCAGravityTopLeft;
+        _content.actions = @{ @"bounds": [NSNull null], @"position": [NSNull null],
+                              @"contents": [NSNull null], @"frame": [NSNull null] };
+        [self.layer addSublayer:_content];
+        _keyboardTop = CGFLOAT_MAX;
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardChanging:)
+                                                     name:UIKeyboardWillChangeFrameNotification object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardHiding:)
+                                                     name:UIKeyboardWillHideNotification object:nil];
     }
     return self;
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+// ===== The safe area and the keyboard =====
+
+- (CALayer*)contentLayer {
+    return _content;
+}
+
+- (CGRect)contentFrame {
+    CGRect frame = UIEdgeInsetsInsetRect(self.bounds, self.safeAreaInsets);
+    if (_keyboardTop < CGRectGetMaxY(frame)) {
+        frame.size.height = std::max<CGFloat>(0, _keyboardTop - frame.origin.y);
+    }
+    // Whole points: the window's size is in whole logical units.
+    const CGFloat x = std::ceil(frame.origin.x), y = std::ceil(frame.origin.y);
+    return CGRectMake(x, y, std::floor(CGRectGetMaxX(frame) - x), std::floor(CGRectGetMaxY(frame) - y));
+}
+
+// A point in the view as the window's: relative to the content.
+- (CGPoint)contentPoint:(CGPoint)p {
+    const CGPoint origin = _content.frame.origin;
+    return CGPointMake(p.x - origin.x, p.y - origin.y);
+}
+
+- (void)safeAreaInsetsDidChange {
+    [super safeAreaInsetsDidChange];
+    [self setNeedsLayout];
+}
+
+- (void)keyboardChanging:(NSNotification*)note {
+    const CGRect screenFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    UIWindow* window = self.window;
+    if (!window) return;
+    const CGRect frame = [self convertRect:screenFrame fromCoordinateSpace:window.screen.coordinateSpace];
+    // Only a keyboard docked at the bottom covers the content; a floating or
+    // split one on an iPad, or one off screen, is left over it.
+    const bool docked = CGRectGetHeight(frame) > 0 && CGRectIntersectsRect(frame, self.bounds) &&
+                        CGRectGetMaxY(frame) >= CGRectGetMaxY(self.bounds) - 1;
+    const CGFloat top = docked ? CGRectGetMinY(frame) : CGFLOAT_MAX;
+    if (top == _keyboardTop) return;
+    _keyboardTop = top;
+    [self setNeedsLayout];
+}
+
+- (void)keyboardHiding:(NSNotification*)note {
+    if (_keyboardTop == CGFLOAT_MAX) return;
+    _keyboardTop = CGFLOAT_MAX;
+    [self setNeedsLayout];
 }
 
 // ===== An iPad's trackpad or mouse =====
@@ -241,7 +321,7 @@ namespace {
 - (void)pointerHovered:(UIHoverGestureRecognizer*)recognizer {
     auto* app = App();
     if (!app) return;
-    const CGPoint p = [recognizer locationInView:self];
+    const CGPoint p = [self contentPoint:[recognizer locationInView:self]];
     const UIGestureRecognizerState state = recognizer.state;
     const bool inside = state == UIGestureRecognizerStateBegan || state == UIGestureRecognizerStateChanged;
     app->HandlePointerHover(static_cast<float>(p.x), static_cast<float>(p.y), inside);
@@ -254,7 +334,7 @@ namespace {
     const UIGestureRecognizerState state = recognizer.state;
     if (state == UIGestureRecognizerStateBegan) _lastScroll = CGPointZero;
     const CGPoint moved = [recognizer translationInView:self];
-    const CGPoint p = [recognizer locationInView:self];
+    const CGPoint p = [self contentPoint:[recognizer locationInView:self]];
     const bool ended = state == UIGestureRecognizerStateEnded ||
                        state == UIGestureRecognizerStateCancelled ||
                        state == UIGestureRecognizerStateFailed;
@@ -449,7 +529,9 @@ namespace {
     auto* app = App();
     if (!app) return CGRectZero;
     const UltraCanvas::Rect2Df caret = app->CaretRectInWindow();
-    return CGRectMake(caret.x, caret.y, std::max(1.0f, caret.width), std::max(1.0f, caret.height));
+    const CGPoint origin = _content.frame.origin;   // the window's (0,0) in the view
+    return CGRectMake(origin.x + caret.x, origin.y + caret.y,
+                      std::max(1.0f, caret.width), std::max(1.0f, caret.height));
 }
 
 - (CGRect)firstRectForRange:(UITextRange*)range {
@@ -561,7 +643,7 @@ namespace {
         if (touch.type == UITouchTypeIndirectPointer) {
             // A trackpad's or mouse's press: mouse events, no finger.
             if (app) {
-                const CGPoint p = [touch locationInView:self];
+                const CGPoint p = [self contentPoint:[touch locationInView:self]];
                 const UIKeyModifierFlags flags = event.modifierFlags;
                 app->HandlePointerButton(phase, static_cast<float>(p.x), static_cast<float>(p.y),
                                          static_cast<int>(event.buttonMask),
@@ -576,7 +658,7 @@ namespace {
         const int fingerId = [self idForTouch:touch create:(phase == 0)];
         if (fingerId < 0) continue;
         if (phase >= 2) _fingerIds.erase((__bridge void*)touch);
-        const CGPoint p = [touch locationInView:self];
+        const CGPoint p = [self contentPoint:[touch locationInView:self]];
         float pressure = 1.0f;
         if (touch.maximumPossibleForce > 0) {
             pressure = static_cast<float>(touch.force / touch.maximumPossibleForce);
@@ -607,13 +689,31 @@ namespace {
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    const CGSize size = self.bounds.size;
+    const CGRect frame = [self contentFrame];
+    if (!CGRectEqualToRect(frame, _content.frame)) {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        _content.frame = frame;
+        [CATransaction commit];
+    }
+    // The window is the content: rotation, split view, the keyboard coming
+    // or going and the safe area changing all resize it.
+    const CGSize size = frame.size;
     if (CGSizeEqualToSize(size, _lastSize)) return;
     _lastSize = size;
     if (auto* app = App()) {
         if (auto* win = app->GetPrimaryWindow()) {
             win->HandleViewResized(static_cast<int>(size.width), static_cast<int>(size.height));
         }
+    }
+}
+
+- (void)setMarginIsDark:(BOOL)dark {
+    if (_marginIsDark == dark) return;
+    _marginIsDark = dark;
+    // The view controller picks the status bar's style from it.
+    if ([self.nextResponder isKindOfClass:[UIViewController class]]) {
+        [(UIViewController*)self.nextResponder setNeedsStatusBarAppearanceUpdate];
     }
 }
 
@@ -630,15 +730,20 @@ namespace {
     self.view = [[UltraCanvasiOSView alloc] initWithFrame:[UIScreen mainScreen].bounds];
 }
 
-// The whole screen is the window's: the status bar and the home indicator
-// stay out of the way until the safe area reaches the core
-// (iOSPortInvestigation.md 3.3).
+// The status bar and the home indicator show: the window is laid out in
+// the safe area between them (the view's contentFrame). The status bar's
+// text contrasts with the margin colour, the colour of the frame's edge.
 - (BOOL)prefersStatusBarHidden {
-    return YES;
+    return NO;
 }
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
-    return YES;
+    return NO;
+}
+
+- (UIStatusBarStyle)preferredStatusBarStyle {
+    UltraCanvasiOSView* view = (UltraCanvasiOSView*)self.view;
+    return view.marginIsDark ? UIStatusBarStyleLightContent : UIStatusBarStyleDarkContent;
 }
 
 @end
@@ -737,6 +842,29 @@ namespace {
 @end
 
 namespace UltraCanvas {
+
+    void* GetiOSContentLayer() {
+        UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
+        return view ? (__bridge void*)view.contentLayer : nullptr;
+    }
+
+    bool GetiOSContentSize(int& width, int& height) {
+        UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
+        if (!view) return false;
+        const CGRect frame = [view contentFrame];
+        width = static_cast<int>(std::lround(frame.size.width));
+        height = static_cast<int>(std::lround(frame.size.height));
+        return width > 0 && height > 0;
+    }
+
+    void SetiOSMarginColor(uint8_t red, uint8_t green, uint8_t blue) {
+        UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
+        if (!view) return;
+        view.backgroundColor = [UIColor colorWithRed:red / 255.0 green:green / 255.0
+                                                blue:blue / 255.0 alpha:1.0];
+        // Rec. 601 luma: below the middle, the status bar's text goes light.
+        view.marginIsDark = (red * 299 + green * 587 + blue * 114) / 1000 < 128;
+    }
 
     void SetiOSPointerCursor(int cursor) {
         UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();

@@ -5,6 +5,7 @@
 // ApplicationServices, which iOS lacks
 // (Docs/UltraCanvas/iOSPortInvestigation.md 3.3). The window always covers
 // the whole view; desktop window-management calls are accepted no-ops.
+// Version: 1.3.0 - the content layer inside the safe area, the margin colour
 // Version: 1.2.0 - SetiOSPointerCursor
 // Version: 1.1.0 - SetiOSKeyboardWanted
 // Version: 1.0.0
@@ -22,6 +23,8 @@
 #include <cairo/cairo.h>
 #include <pango/pangocairo.h>
 
+#include <cstdint>
+
 namespace UltraCanvas {
 
     class UltraCanvasiOSApplication;
@@ -34,6 +37,14 @@ namespace UltraCanvas {
     // Raise (true) or lower (false) the software keyboard: the root view
     // becomes or stops being the first responder (OS/iOS/UltraCanvasiOSMain.mm).
     void SetiOSKeyboardWanted(bool wanted);
+    // The layer the window's frames go into (a CALayer*, opaque here): the
+    // root view less the safe area and the keyboard. Null before launch.
+    void* GetiOSContentLayer();
+    // That area's size in points, the window's size; false before launch.
+    bool GetiOSContentSize(int& width, int& height);
+    // The colour around it (under the status bar, beside the notch, below
+    // the home indicator), which also picks the status bar's text colour.
+    void SetiOSMarginColor(uint8_t red, uint8_t green, uint8_t blue);
     // The pointer's shape over the view, an UCMouseCursor (iPad with a
     // trackpad or mouse: UIPointerInteraction, OS/iOS/UltraCanvasiOSMain.mm).
     void SetiOSPointerCursor(int cursor);
@@ -42,6 +53,7 @@ namespace UltraCanvas {
     class UltraCanvasiOSWindow : public UltraCanvasWindowBase {
     protected:
         void* rootView = nullptr;   // UIView*, borrowed: owned by the view controller
+        uint32_t marginColor = 0xFFFFFFFFu;   // the margins' 0xRRGGBB, none set yet
 
         bool CreateNative() override;
         void DestroyNative() override;
