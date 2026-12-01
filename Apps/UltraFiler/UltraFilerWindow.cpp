@@ -65,7 +65,6 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
-// Version: 1.55.2 - InkOn: white on any colour it reaches 3:1 on (never dark text on a mid blue); the tree's selected text through it
 // Version: 1.55.1 - a conflict's sizes as the person's formats write them (FormatFileSize)
 // Version: 1.55.0 - the Computer page is a step of Back / Forward; a drive's ring opens it from
 //                  anywhere on it (DriveRingChart); the RAM disc and network symbols half the size
