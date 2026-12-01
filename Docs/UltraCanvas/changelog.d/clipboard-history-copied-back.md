@@ -10,3 +10,6 @@
   ever (UltraStoreAdminCore's tests hung on Windows, where MSYS2 moved to
   8.19). The plugin now registers its loader and saver only where libvips
   has none, and libvips' own serves `qoiload` / `qoisave` otherwise.
+- **A 16-bit image is drawn with all its colours.** Turning a 16-bit image
+  into the 8-bit picture on screen cast each channel, which clamps every
+  value over 255; it now keeps each channel's top byte.
