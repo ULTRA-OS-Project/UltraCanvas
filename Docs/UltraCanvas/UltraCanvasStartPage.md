@@ -17,7 +17,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.2.0
+**Version**: 1.3.0
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 
@@ -36,6 +36,12 @@ page with their own words and their own "new" fields.
 - ✅ **Recent files as tiles** (`SetRecentTiles`): a picture of each file
   from the file preview providers, drawn one per tick after the page shows
   (an icon of the caller's until then), the name under it, a row of six
+- ✅ **More recent files in a scrolled box**: `SetRecentTiles`' `visibleRows`
+  puts more rows than that in a box with a scrollbar (2.5: two rows and half
+  of the third, which says there is more)
+- ✅ **A second button beside the action** (`AddActionBeside`): "Show more
+  recent files" at the right of "Open a file...", the action narrowed to
+  make room
 - ✅ **A choice as tiles** (`AddTiles`): an icon above each text, clicked as
   a whole, three to a row
 - ✅ The **action** as the theme's primary button, with a muted note under it
@@ -62,13 +68,16 @@ void SetRecent(const std::string& heading, const std::vector<std::string>& entri
                std::function<void(const std::string&)> onPick, int shown = 5);
 void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
                     std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6,
-                    std::function<std::string(const std::string&)> iconFor = nullptr);
+                    std::function<std::string(const std::string&)> iconFor = nullptr,
+                    float visibleRows = 0.0f);              // more rows: a box that tall, scrolled
 std::shared_ptr<UltraCanvasContainer> AddTiles(const std::string& heading, const std::vector<StartPageTile>& tiles,
                                                int perRow = 3);     // StartPageTile: text, icon, tooltip, onClick
 int TileWidth(int perRow) const;
 static int TileGap();                                        // 12
 std::shared_ptr<UltraCanvasButton> AddAction(const std::string& text, std::function<void()> onClick,
                                              const std::string& note = std::string(), bool primary = true);
+std::shared_ptr<UltraCanvasButton> AddActionBeside(const std::string& text, std::function<void()> onClick,
+                                                   int width = 0);   // 0: a third of the column
 std::shared_ptr<UltraCanvasContainer> AddSection(const std::string& heading, int height = 0);
 int AddField(const std::string& caption, const std::shared_ptr<UltraCanvasUIElement>& input,
              int captionWidth = 190);                        // a row of the current section
@@ -132,6 +141,16 @@ wide->AddTiles("Start something new",
                 {"New spreadsheet", "media/icons/office/spreadsheet.svg", "An empty spreadsheet", [] {}},
                 {"New presentation", "media/icons/office/presentation.svg", "An empty presentation", [] {}}},
                3);
+```
+
+All the recent files - up to fifty - in a box two and a half rows tall, and
+the button that shows them beside the action:
+
+```cpp
+std::vector<std::string> fifty;   // the application's recent list
+wide->SetRecentTiles("Recent", fifty, [](const std::string& path) { OpenSite(path); }, 50, 6, nullptr, 2.5f);
+wide->AddAction("Open a file...", []() { PickFolder(); });
+wide->AddActionBeside("Show fewer recent files", []() { /* build the page again with one row */ });
 ```
 
 Why something could not be done goes on the status line:

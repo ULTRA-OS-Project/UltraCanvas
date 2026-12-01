@@ -58,6 +58,7 @@
 //                  {{"New document", "media/icons/office/document.svg", "", [] {}},
 //                   {"New spreadsheet", "media/icons/office/spreadsheet.svg", "", [] {}}});
 //
+// Version: 1.3.0 - AddActionBeside; SetRecentTiles' visibleRows: more rows in a box with a scrollbar
 // Version: 1.2.0 - the title and hint in a column at the left (sideWidth); SetRecentTiles, AddTiles
 // Version: 1.1.1 - a recent entry too long for its button loses its middle, not its end
 // Version: 1.1.0 - AddField, AddNote and AddButton lay out a section's rows; a section grows with them
@@ -109,9 +110,13 @@ namespace UltraCanvas {
         // page is shown; `iconFor`'s icon until then, or for good where none
         // can be drawn) above its name without the extension, the whole entry
         // as the tooltip. At most `shown` of them; nothing is added for an empty list.
+        // With `visibleRows`, more rows than that are in a box that tall
+        // (2.5: two rows and half of the third, so it shows there is more)
+        // with a scrollbar.
         void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
                             std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6,
-                            std::function<std::string(const std::string&)> iconFor = nullptr);
+                            std::function<std::string(const std::string&)> iconFor = nullptr,
+                            float visibleRows = 0.0f);
 
         // A heading and tiles, `perRow` to a row: each an icon above its
         // text, clicked as a whole. Returns the container that holds them.
@@ -121,6 +126,14 @@ namespace UltraCanvas {
         // gap between tiles.
         int TileWidth(int perRow) const;
         static int TileGap() { return 12; }
+
+        // A second button on the row of the action added last, at its right
+        // (`width` wide; 0: a third of the column), the action narrowed to
+        // make room: "Show more recent files" beside "Open a file...".
+        // Styled as the secondary action; null when the part added last is
+        // not an action.
+        std::shared_ptr<UltraCanvasButton> AddActionBeside(const std::string& text, std::function<void()> onClick,
+                                                           int width = 0);
 
         // The action that opens an existing thing: the primary button, as
         // wide as the column, and a muted note under it when `note` is
@@ -184,6 +197,7 @@ namespace UltraCanvas {
         std::shared_ptr<UltraCanvasLabel> hint_;
         std::shared_ptr<UltraCanvasLabel> status_;
         std::shared_ptr<UltraCanvasContainer> section_;   // the one added last, while it is the last part
+        std::shared_ptr<UltraCanvasButton> lastAction_;    // the action added last, while it is the last part
         int sectionHeight_ = 0;
     };
 

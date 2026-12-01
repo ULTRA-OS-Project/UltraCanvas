@@ -19,6 +19,7 @@
 // (UltraOfficeSettingsDialog.h, File > Settings, Ctrl+,) sets what
 // UltraOfficeSettings.h names.
 //
+// Version: 0.9.0 - recentExpanded_: "Show more recent files" on the Start tab
 // Version: 0.8.0 - startLayout_: the Start tab's columns follow the window's width
 // Version: 0.7.0 - the Start tab says once where the tools went, with Settings to switch back; the tab
 //                  strip's focus ring when F6 reaches it
@@ -94,6 +95,9 @@ public:
     OfficeSettings& Settings() { return prefs_; }
     // The Settings window (File > Settings..., Ctrl+, , the Start tab).
     void ShowSettings();
+    // Builds the Start tab again on the next tick (its recent files, its
+    // columns changed); never from inside one of its own buttons' clicks.
+    void RebuildStartPageLater();
     // The Start tab's note on where the tools went: shown (panel mode) until
     // dismissed, which settings.json remembers; for tests, whether it is.
     void DismissToolsNote();
@@ -140,6 +144,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTabbedContainer> tabs_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> startPane_;
     std::pair<int, int> startLayout_{0, 0};   // the Start page's width and its title column's, as built
+    bool recentExpanded_ = false;             // the Start tab shows all the recent files, not one row
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> menu_;
     std::vector<std::unique_ptr<OpenDocument>> documents_;
     int nextId_ = 1;
@@ -212,7 +217,6 @@ private:
     // on an answer.
     std::vector<std::filesystem::path> recoveryNotes_;
     void OfferRecovery();
-    void RebuildStartPageLater();
     void ShowRecoveryBadge();
     void RestoreAllRecovered();
     void DiscardAllRecovered();

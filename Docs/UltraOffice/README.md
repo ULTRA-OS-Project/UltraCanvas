@@ -29,7 +29,7 @@ six phases, is
 | Part | What it does |
 |---|---|
 | The tabs | **Start**, then one tab per open file; the icon says its kind, a dot marks unsaved changes, **+** goes to the Start tab (shown only while a file is open beside it) |
-| The Start tab | On a wide window the title and its overview at the left; the six files opened last as pictures with their names, **Open a file...**, the three new kinds as tiles with their signs, the templates. A narrow window puts the title above |
+| The Start tab | On a wide window the title and its overview at the left; the six files opened last as pictures with their names, **Open a file...** with **Show more recent files** beside it (all those kept, up to 50, in a box with a scrollbar), the three new kinds as tiles with their signs, the templates. A narrow window puts the title above |
 | The toolbar | One row at the top: **File** (the menu below), **Undo**, **Redo**, **Save**, and last, at its right end, the kind's **view group** (below), which is never a panel |
 | The tool panels | At the left of the document, sheet or slides: the kind's tools in a column of panels (*The tool panels*, below), a splitter between them and the document; the navigator stays at the document's right |
 | The status line | Where the caret is (documents), the cell and the sum, average and count of the selection (spreadsheets), the number of slides (presentations) |
@@ -444,7 +444,7 @@ and each page says when it applies.
 | General | Your name | signs comments and tracked changes; empty: the login name | at once, every open document |
 | | Language | *System language* (the one UOS-Settings sets for every application) or one of the languages there are catalogues for, for UltraOffice alone | at the next start (`ULTRACANVAS_LANG` still wins) |
 | | Look | as the desktop, light or dark (`ThemePolicy`) | at once |
-| | Recent files kept | none, 4, 8 (the default), 12, 20 or 30; *Clear recent files* empties the list | at once |
+| | Recent files kept | none, 4, 8, 12, 20, 30 or 50 (the default); the Start tab shows six, or all with *Show more recent files*, File > Open recent the first 12; *Clear recent files* empties the list | at once |
 | | Reopen the files open at the last close | off by default; a start with files of its own opens those | the next start |
 | | Tools | *Panels at the left* (the default) or *Toolbar at the top*, the command tabs | at once, every tab |
 | | Icon rail | the panels as a strip of icons at any width (they are one anyway below 1100 px) | at once, every tab |

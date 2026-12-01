@@ -2,6 +2,8 @@
 // The UltraOffice window: tabs, the Start tab, the per-document panes, the
 // File menu, opening, saving, closing, and the recovery copies.
 //
+// Version: 0.13.0 - "Show more recent files" beside Open a file: all the recent files kept (up to 50) in a
+//                   scrolled box; File > Open recent the first 12
 // Version: 0.12.0 - the Start tab: the title and its overview at the left of the choices on a wide tab, the
 //                   recent files as pictures six to a row, the three new kinds as tiles with their signs;
 //                   "+" only while a document is open beside Start
@@ -254,18 +256,28 @@ void UltraOfficeWindow::BuildStartPage() {
     }
     // The files opened last as pictures, one row of six (three on a narrow
     // tab), each with its name under it; the kind's sign until the picture
-    // is drawn. File > Open recent lists them all.
+    // is drawn. "Show more recent files" shows all that are kept - up to 50 -
+    // in a box with a scrollbar.
     const int perRow = page->ContentWidth() >= 520 ? kRecentPerRow : 3;
+    const bool expandable = static_cast<int>(recent.size()) > perRow;
+    const bool expanded = recentExpanded_ && expandable;
     page->SetRecentTiles(Tr("Recent"), recent, [this](const std::string& path) { OpenPath(path); },
-                         std::min(prefs_.GetRecentCount(), perRow), perRow, [](const std::string& path) {
+                         expanded ? OfficeSettings::kMaxRecentFiles : perRow, perRow, [](const std::string& path) {
                              using Kind = UltraCanvasFileLoader::OfficeDocumentKind;
                              const Kind kind = UltraCanvasFileLoader::DetectOfficeDocumentKind(path);
                              return IconPath(KindIcon(kind == Kind::Spreadsheet ? OfficeKind::Spreadsheet
                                                       : kind == Kind::Presentation ? OfficeKind::Presentation
                                                                                    : OfficeKind::Document));
-                         });
+                         }, expanded ? 2.5f : 0.0f);
     page->AddAction(Tr("Open a file..."), [this]() { ShowOpenDialog(); },
                     Tr("Word processing, spreadsheet and presentation files: ODF, Office Open XML, CSV and more."));
+    if (expandable) {
+        auto more = page->AddActionBeside(expanded ? Tr("Show fewer recent files") : Tr("Show more recent files"), [this]() {
+            recentExpanded_ = !recentExpanded_;
+            RebuildStartPageLater();
+        });
+        if (more) more->SetIdentifier("office-start-recent-more");
+    }
     // Once, until dismissed: where the tools went, and the way back to the
     // toolbar (proposal, "Familiarity").
     if (prefs_.GetToolLayout() == ToolLayout::Panels && !prefs_.GetToolsNoteDismissed()) {
@@ -715,8 +727,10 @@ void UltraOfficeWindow::ShowFileMenu(UltraCanvasUIElement* anchor) {
     menu_->AddItem(MenuItemData::Submenu(Tr("New from template..."), fromTemplate));
     menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Open..."), "Ctrl+O", [this]() { ShowOpenDialog(); }));
     std::vector<MenuItemData> recent;
-    for (const std::string& path : prefs_.GetRecentFiles())
+    for (const std::string& path : prefs_.GetRecentFiles()) {
+        if (static_cast<int>(recent.size()) >= OfficeSettings::kRecentInMenu) break;   // the rest on the Start tab
         recent.push_back(MenuItemData::Action(FileNameOf(path), [this, path]() { OpenPath(path); }));
+    }
     if (!recent.empty()) menu_->AddItem(MenuItemData::Submenu(Tr("Open recent"), recent));
     if (doc) {
         menu_->AddItem(MenuItemData::Separator());

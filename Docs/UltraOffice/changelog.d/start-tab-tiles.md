@@ -4,4 +4,7 @@
   spreadsheet, presentation) as tiles with their signs. The page lays itself
   out again when the window is resized. **+** in the tab strip shows only
   while a file is open beside Start, since on its own it would only bring
-  Start back.
+  Start back. **Show more recent files**, beside **Open a file...**, shows
+  every recent file kept (up to 50, now the default) in a box with a
+  scrollbar, and **Show fewer recent files** goes back to one row. File >
+  Open recent lists the first 12.

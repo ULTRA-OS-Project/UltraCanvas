@@ -1,5 +1,6 @@
 // UltraCanvas/core/UltraCanvasStartPage.cpp
 // See include/UltraCanvasStartPage.h.
+// Version: 1.3.0 - AddActionBeside; recent tiles in a scrolled box past visibleRows
 // Version: 1.2.0 - the title and hint in a column at the left; SetRecentTiles (pictures drawn one per tick), AddTiles
 // Version: 1.1.1 - a recent entry too long for its button loses its middle, not its end
 // Version: 1.1.0 - AddField, AddNote and AddButton; a section grows with its rows
@@ -144,6 +145,7 @@ void UltraCanvasStartPage::SetRecent(const std::string& heading, const std::vect
     const int count = static_cast<int>(std::min<size_t>(entries.size(), static_cast<size_t>(std::max(shown, 0))));
     if (count == 0) return;
     section_.reset();   // a section is the last part only until the next
+    lastAction_.reset();
     auto title = CreateLabel(GetIdentifier() + ".recent", ContentLeft(), y_, ContentWidth(), kHeadingHeight, heading);
     title->SetFontSize(15);
     title->SetFontWeight(FontWeight::Bold);
@@ -220,10 +222,11 @@ void ClickAsCard(const std::shared_ptr<UltraCanvasUIElement>& part, const std::s
 
 void UltraCanvasStartPage::SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
                                           std::function<void(const std::string&)> onPick, int shown, int perRow,
-                                          std::function<std::string(const std::string&)> iconFor) {
+                                          std::function<std::string(const std::string&)> iconFor, float visibleRows) {
     const int count = static_cast<int>(std::min<size_t>(entries.size(), static_cast<size_t>(std::max(shown, 0))));
     if (count == 0) return;
     section_.reset();   // a section is the last part only until the next
+    lastAction_.reset();
     auto title = CreateLabel(GetIdentifier() + ".recent", ContentLeft(), y_, ContentWidth(), kHeadingHeight, heading);
     title->SetFontSize(15);
     title->SetFontWeight(FontWeight::Bold);
@@ -232,14 +235,21 @@ void UltraCanvasStartPage::SetRecentTiles(const std::string& heading, const std:
     Grow(kHeadingHeight + 6);
 
     perRow = std::max(1, perRow);
-    const int tileWidth = TileWidth(perRow);
+    const int rows = (count + perRow - 1) / perRow;
+    // More rows than are to be seen: the tiles in a box with a scrollbar,
+    // narrowed by the bar's width so none sits under it.
+    const bool scrolled = visibleRows > 0.0f && static_cast<float>(rows) > visibleRows;
+    const int barRoom = scrolled ? 16 : 0;
+    const int gridWidth = ContentWidth() - barRoom;
+    const int tileWidth = std::max(40, (gridWidth - (perRow - 1) * TileGap()) / perRow);
     const float padding = CardStyle::FromTheme().padding;
     const int pictureWidth = std::max(24, tileWidth - static_cast<int>(2 * padding));
     const int pictureHeight = pictureWidth * 5 / 4;   // a page standing up
     const int tileHeight = static_cast<int>(2 * padding) + pictureHeight + 6 + kTileNameHeight;
-    const int rows = (count + perRow - 1) / perRow;
     const int gridHeight = rows * tileHeight + (rows - 1) * TileGap();
-    auto grid = CreateContainer(GetIdentifier() + ".recent-tiles", ContentLeft(), y_, ContentWidth(), gridHeight);
+    auto grid = CreateContainer(GetIdentifier() + ".recent-tiles", scrolled ? 0.0f : static_cast<float>(ContentLeft()),
+                                scrolled ? 0.0f : static_cast<float>(y_), static_cast<float>(gridWidth),
+                                static_cast<float>(gridHeight));
     grid->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(static_cast<float>(TileGap()));
     std::vector<std::pair<std::string, std::weak_ptr<UltraCanvasImageElement>>> pending;
     for (int i = 0; i < count; ++i) {
@@ -276,14 +286,53 @@ void UltraCanvasStartPage::SetRecentTiles(const std::string& heading, const std:
         ClickAsCard(label, card);
         grid->AddChild(card);
     }
-    AddChild(grid);
-    Grow(gridHeight + 16);
+    int shownHeight = gridHeight;
+    if (scrolled) {
+        shownHeight = static_cast<int>(visibleRows * static_cast<float>(tileHeight + TileGap()));
+        auto box = std::make_shared<UltraCanvasContainer>(GetIdentifier() + ".recent-scroll", static_cast<float>(ContentLeft()),
+                                                          static_cast<float>(y_), static_cast<float>(ContentWidth()),
+                                                          static_cast<float>(shownHeight));
+        ContainerStyle style = box->GetContainerStyle();
+        style.autoShowScrollbars = true;
+        style.forceShowVerticalScrollbar = false;
+        style.forceShowHorizontalScrollbar = false;
+        box->SetContainerStyle(style);
+        box->AddChild(grid);
+        AddChild(box);
+    } else {
+        AddChild(grid);
+    }
+    Grow(shownHeight + 16);
     DrawPicturesLater(std::move(pending), 0, pictureWidth, pictureHeight);
+}
+
+std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddActionBeside(const std::string& text,
+                                                                         std::function<void()> onClick, int width) {
+    if (!lastAction_) return nullptr;
+    const int gap = 10;
+    const int besideWidth = std::clamp(width > 0 ? width : ContentWidth() / 3, 60, std::max(60, ContentWidth() - 60 - gap));
+    const int actionWidth = ContentWidth() - besideWidth - gap;
+    lastAction_->SetElementSize(Size2Df(static_cast<float>(actionWidth), lastAction_->GetHeight()));
+    auto button = CreateButton(GetIdentifier() + ".beside" + std::to_string(next_++),
+                               static_cast<float>(ContentLeft() + actionWidth + gap), lastAction_->GetY(),
+                               static_cast<float>(besideWidth), static_cast<float>(kRow), text);
+    {
+        ButtonStyle style = button->GetStyle();
+        style.fontSize = 14.0f;
+        button->SetStyle(style);
+    }
+    button->SetBorder(1, Colors::Transparent);
+    button->SetCornerRadius(6);
+    Follow(button, ButtonVariant::Standard);
+    button->onClick = std::move(onClick);
+    AddChild(button);
+    return button;
 }
 
 std::shared_ptr<UltraCanvasContainer> UltraCanvasStartPage::AddTiles(const std::string& heading,
                                                                      const std::vector<StartPageTile>& tiles, int perRow) {
     section_.reset();   // a section is the last part only until the next
+    lastAction_.reset();
     if (!heading.empty()) {
         auto title = CreateLabel(GetIdentifier() + ".section" + std::to_string(next_++), ContentLeft(), y_, ContentWidth(),
                                  kHeadingHeight, heading);
@@ -342,6 +391,7 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddAction(const std::st
     Follow(button, primary ? ButtonVariant::Primary : ButtonVariant::Standard);
     button->onClick = std::move(onClick);
     AddChild(button);
+    lastAction_ = button;
     Grow(kRow + 8);
     if (!note.empty()) {
         auto label = CreateLabel(GetIdentifier() + ".note" + std::to_string(next_++), ContentLeft(), y_, ContentWidth(), 40, note);
@@ -357,6 +407,7 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddAction(const std::st
 
 std::shared_ptr<UltraCanvasContainer> UltraCanvasStartPage::AddSection(const std::string& heading, int height) {
     section_.reset();
+    lastAction_.reset();
     auto title = CreateLabel(GetIdentifier() + ".section" + std::to_string(next_++), ContentLeft(), y_, ContentWidth(), kHeadingHeight, heading);
     title->SetFontSize(15);
     title->SetFontWeight(FontWeight::Bold);
@@ -423,6 +474,7 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddButton(const std::st
 
 std::shared_ptr<UltraCanvasLabel> UltraCanvasStartPage::AddStatusLine() {
     section_.reset();   // the section is no longer the last part
+    lastAction_.reset();
     status_ = CreateLabel(GetIdentifier() + ".status", ContentLeft(), y_, ContentWidth(), 44, "");
     status_->SetFontSize(13);
     status_->SetWrap(TextWrap::WrapWord);

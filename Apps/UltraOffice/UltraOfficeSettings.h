@@ -6,6 +6,7 @@
 // with Save(). No window or display is needed, so the model is tested on its
 // own (Tests/UltraOfficeSettingsTest.cpp).
 //
+// Version: 0.5.0 - up to 50 recent files kept, 50 by default; kRecentInMenu: File > Open recent lists 12
 // Version: 0.4.0 - the Start tab's note on where the tools went, once dismissed ("toolPanelsNoteDismissed")
 // Version: 0.3.0 - the tools: panels at the left (the default) or the toolbar at the top, the icon rail;
 //                  each kind's panels (their order, which are open) and the column's width
@@ -64,8 +65,11 @@ public:
     void SetLanguage(const std::string& language);
     ThemeChoice GetTheme() const;
     void SetTheme(ThemeChoice theme);
-    // How many recent files are kept and offered: 0 to 30, 8 by default.
-    static constexpr int kMaxRecentFiles = 30;
+    // How many recent files are kept: 0 to 50, 50 by default. The Start tab
+    // shows six of them, or all with "Show more recent files"; File > Open
+    // recent the first kRecentInMenu.
+    static constexpr int kMaxRecentFiles = 50;
+    static constexpr int kRecentInMenu = 12;
     int GetRecentCount() const;
     void SetRecentCount(int count);   // keeps that many of the list
     std::vector<std::string> GetRecentFiles() const;
