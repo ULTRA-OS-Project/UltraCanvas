@@ -6,14 +6,22 @@
 // UltraNet build reuses this file rather than a copy that would drift. The one
 // place the two genuinely differ is where the trust roots come from - see
 // LoadPlatformTrustRoots below.
+//
+// And iOS (ULTRACANVAS_IOS), for the same reason: the macOS file is built on
+// SecureTransport and imports SecImportExport.h, which iOS lacks. There the
+// trust roots are the system's, through SecTrust (OS/iOS/UltraNetAppleTrust.cpp),
+// and SIGPIPE needs no holding back: every UltraNet socket carries
+// SO_NOSIGPIPE (core/UltraNet/UltraNetSocket.cpp), and Darwin has no
+// sigtimedwait for SigPipeHeld.
+// Version: 0.5.0 - also iOS: the system's trust store through SecTrust
+// Last Modified: 2026-12-01
 // Version: 0.4.0 - Read answers -2 for a read that timed out; no SIGPIPE from a write
-// Last Modified: 2026-11-17
 // Version: 0.3.2 (Android platform trust roots)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../core/UltraNet/UltraNetTlsImpl.h"
 
-#ifdef __linux__
+#if defined(__linux__) || defined(ULTRACANVAS_IOS)
 
 #include <openssl/bio.h>
 #include <openssl/err.h>
@@ -34,6 +42,10 @@
 
 #if defined(__ANDROID__)
 #include <dirent.h>
+#endif
+
+#if defined(ULTRACANVAS_IOS)
+#include "../iOS/UltraNetAppleTrust.h"
 #endif
 
 namespace ultranet_tls_platform {
@@ -134,8 +146,18 @@ const std::vector<X509*>& AndroidSystemRoots() {
 // Returns false only when the store is provably empty afterwards - nothing at
 // all to verify a peer against. Only Android can answer that; elsewhere
 // OpenSSL's default paths are taken on trust, as they always were.
+//
+// iOS has no CA file to load: a chain OpenSSL's store (SSL_CERT_FILE, roots
+// added at run time) does not vouch for is asked of the system's SecTrust.
+// Only here, where no CA bundle was given: a bundle still replaces the
+// system's roots, as it does on Linux.
 bool LoadPlatformTrustRoots(SSL_CTX* ctx) {
-#if defined(__ANDROID__)
+#if defined(ULTRACANVAS_IOS)
+    SSL_CTX_set_default_verify_paths(ctx);
+    ERR_clear_error();
+    ultranet_apple_trust::UseSystemTrust(ctx);
+    return true;
+#elif defined(__ANDROID__)
     // Still called first, so SSL_CERT_FILE / SSL_CERT_DIR keep working for a
     // test harness or a wrapper that sets them; the app sandbox itself has
     // nothing for it to find.
@@ -335,6 +357,17 @@ namespace {
 // closed that raises SIGPIPE, which ends the program. While one of ours
 // writes, SIGPIPE is held back on that thread, and one it raised is taken
 // away before the thread's mask is put back.
+//
+// Not on iOS: its sockets carry SO_NOSIGPIPE, so a write there fails with
+// EPIPE and raises nothing (and Darwin has no sigtimedwait).
+#if defined(ULTRACANVAS_IOS)
+class SigPipeHeld {
+public:
+    SigPipeHeld() {}   // user-provided: an unused local of it draws no warning
+    SigPipeHeld(const SigPipeHeld&) = delete;
+    SigPipeHeld& operator=(const SigPipeHeld&) = delete;
+};
+#else
 class SigPipeHeld {
 public:
     SigPipeHeld() {
@@ -362,6 +395,7 @@ private:
     sigset_t old_;
     bool pendingBefore_ = false;
 };
+#endif // ULTRACANVAS_IOS
 
 } // namespace
 
@@ -459,4 +493,4 @@ void Close(void* ctx) {
 
 } // namespace ultranet_tls_platform
 
-#endif // __linux__
+#endif // __linux__ || ULTRACANVAS_IOS

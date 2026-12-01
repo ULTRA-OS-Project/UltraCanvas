@@ -16,6 +16,13 @@ name: iOS build
 # artifact). It fails when the app is not running a while after launch, or
 # when its screenshot is one colour (scripts/ios-check-screenshot.py).
 #
+# Phase 4 (UltraNet): the sysroots carry the manifest's net feature (OpenSSL,
+# c-ares, curl), the core is configured with UltraNet, and
+# Tests/UltraNet/UltraNetIosCheck.cpp - a command-line program - runs inside
+# the booted simulator (`simctl spawn`): a name lookup, and TLS through libcurl
+# and through UltraNet's own sockets, each accepted for the right server and
+# refused for the wrong one. Its exit status fails the job.
+#
 # Runs on a push to main - not on pull requests, see `on:` - that touches
 # what the iOS sysroot is made of (the paths below), and by hand from the
 # Actions tab against any branch. A cold build takes the better part of an hour per
@@ -37,6 +44,11 @@ on:
       - 'scripts/ios-check-sysroot.sh'
       - 'scripts/ios-check-screenshot.py'
       - 'UltraCanvas/OS/iOS/**'
+      - 'UltraCanvas/core/UltraNet/**'
+      - 'UltraCanvas/OS/Linux/UltraNetTlsImpl.cpp'
+      - 'UltraCanvas/OS/MacOS/UltraNetSupport.mm'
+      - 'UltraCanvas/OS/MacOS/UltraNetDnsImpl.mm'
+      - 'Tests/UltraNet/UltraNetIosCheck.cpp'
       - 'MacOS/deps/ports/libvips/**'
       - 'Apps/DemoApp/**'
       - 'CMakeLists.txt'
@@ -120,7 +132,7 @@ jobs:
           # from inside the source tree.
           UC_IOS_SYSROOT: ${{ runner.temp }}/ios-sysroot
         run: |
-          prefix=$(scripts/ios-bootstrap-sysroot.sh "$KIND" | tail -n 1)
+          prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net "$KIND" | tail -n 1)
           echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
           echo "Libraries for $KIND in $prefix"
 
@@ -139,7 +151,7 @@ jobs:
           key: ios-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/iOS/packaging/**', 'MacOS/deps/ports/libvips/**', 'scripts/ios-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Check the sysroot
-        run: scripts/ios-check-sysroot.sh "${{ steps.sysroot.outputs.prefix }}" "$KIND"
+        run: scripts/ios-check-sysroot.sh "${{ steps.sysroot.outputs.prefix }}" "$KIND" --with-net
 
       # What is in it, for the run's summary: each library's pkg-config
       # version, so a later phase can see what it links against.
@@ -205,6 +217,7 @@ jobs:
             -DCMAKE_FIND_ROOT_PATH="$prefix;$sdk" \
             -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
             -DPKG_CONFIG_ARGN=--static \
+            -DULTRACANVAS_ENABLE_NET=ON \
             -DCMAKE_BUILD_TYPE=Release
 
       # -k 0: past a failing source, so one run lists every one (the core
@@ -248,6 +261,7 @@ jobs:
                       print(d["udid"]); sys.exit(0)
           sys.exit(1)')"
           echo "Simulator: $udid"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid" || true
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" "$APP"
@@ -277,6 +291,39 @@ jobs:
           # leaves it one colour (the root view's black).
           if ! python3 scripts/ios-check-screenshot.py ios-run/screenshot.png; then
             echo "::error::UltraCanvasDemo runs but its screen is empty (screenshot in the artifact)"
+            exit 1
+          fi
+
+      # Phase 4: UltraNet inside the simulator, which has the Mac's network
+      # and none of its files: a lookup, an HTTPS fetch through libcurl, a
+      # TLS handshake on UltraNet's own socket, and the two refusals (see
+      # Tests/UltraNet/UltraNetIosCheck.cpp). `simctl spawn` runs a plain
+      # executable there and returns its exit status. Runs after a failed
+      # DemoApp too: the two say different things.
+      - name: Build the UltraNet check (simulator)
+        if: (success() || failure()) && matrix.kind == 'simulator' && steps.sysroot.outputs.prefix != ''
+        id: netcheck-build
+        run: |
+          prefix="${{ steps.sysroot.outputs.prefix }}"
+          export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig"
+          cmake --build build-ios --target UltraNetIosCheck --parallel "$(sysctl -n hw.ncpu)"
+          check="$(find build-ios -maxdepth 2 -name UltraNetIosCheck -type f -perm -u+x -print -quit)"
+          if [ -z "$check" ]; then
+            echo "::error::UltraNetIosCheck was not built"
+            exit 1
+          fi
+          echo "NETCHECK=$PWD/$check" >> "$GITHUB_ENV"
+
+      - name: Run the UltraNet check on the simulator
+        if: (success() || failure()) && matrix.kind == 'simulator' && steps.netcheck-build.outcome == 'success' && env.UDID != ''
+        timeout-minutes: 10
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          mkdir -p ios-run
+          status=0
+          xcrun simctl spawn "$UDID" "$NETCHECK" 2>&1 | tee ios-run/ultranet-check.txt || status=$?
+          if [ "$status" != 0 ]; then
+            echo "::error::UltraNetIosCheck failed in the simulator (exit $status; its lines are above)"
             exit 1
           fi
 

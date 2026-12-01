@@ -1,6 +1,8 @@
 // core/UltraNet/UltraNetTlsImpl.h
 // Per-platform TLS backend interface. Each OS implements these six functions:
-//   Linux   - OS/Linux/UltraNetTlsImpl.cpp     (OpenSSL)
+//   Linux   - OS/Linux/UltraNetTlsImpl.cpp     (OpenSSL; Android and iOS
+//             build it too, iOS with the system's trust store through
+//             OS/iOS/UltraNetAppleTrust.cpp)
 //   Windows - OS/MSWindows/UltraNetTlsImpl.cpp (Schannel via SSPI)
 //   macOS   - OS/MacOS/UltraNetTlsImpl.mm      (SecureTransport)
 //

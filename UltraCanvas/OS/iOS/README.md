@@ -3,15 +3,19 @@
 The investigation and the phased plan are in
 [`Docs/UltraCanvas/iOSPortInvestigation.md`](../../../Docs/UltraCanvas/iOSPortInvestigation.md).
 This directory holds phase 1, the dependency packaging (`packaging/`), phase
-2, the UIKit backend, and the first part of phase 3: the keyboards, host
-appearance and the document picker for opening files.
+2, the UIKit backend, most of phase 3 (the keyboards and composition, host
+appearance, the document picker for opening and saving) and the start of
+phase 4: UltraNet.
 
-**Status: written, but not yet seen working.** Nothing here has been built
-on a Mac by hand. `.github/workflows/ios-build.yml` is the first place
-anything here meets Xcode. It builds the sysroot, compiles the core library
-and DemoApp for the simulator, installs `UltraCanvasDemo.app` on a booted
-simulator, launches it, and keeps its screenshot and output. Until that run
-is green, read this as a design that compiles only in review.
+**Status: DemoApp runs and draws on the simulator; nothing has run on a
+device.** `.github/workflows/ios-build.yml` builds the sysroot, compiles the
+core library and DemoApp for the simulator, installs `UltraCanvasDemo.app` on
+a booted simulator, launches it, and fails when it is not running 45 s later
+or its screenshot is one colour. It then runs UltraNet's check program in the
+same simulator. The workflow runs on a push to `main` and by hand (Actions,
+iOS build, Run workflow, on a branch), not on pull requests: a pull request
+that changes this directory or its sysroot runs it by hand. What it does not
+drive yet: the keyboards, composition and the document picker.
 
 ## What is here
 
@@ -25,6 +29,7 @@ is green, read this as a design that compiles only in review.
 | `UltraCanvasiOSSystemLanguage.mm` | `NSLocale.preferredLanguages`. |
 | `UltraCanvasiOSFileLoader.mm` | `NotifyRecentFile`: a no-op. |
 | `UltraCanvasSpellCheckSupport.cpp` | No native spell checker yet (`UITextChecker` later). |
+| `UltraNetAppleTrust.{h,cpp}` | Part of UltraNet, not of the core (the platform glob leaves `UltraNet*` files to it). UltraNet's TLS on iOS is OpenSSL, the file Linux and Android build (`OS/Linux/UltraNetTlsImpl.cpp`). iOS has no CA file to give it, so this verifies a chain OpenSSL's own store does not vouch for through SecTrust, the system's trust store, with the connection's host name. A CA bundle the caller gives still replaces the system's roots. libcurl does the same by itself (vcpkg builds it with Apple's SecTrust), because UltraNet hands it no CA file on iOS. The proxy is CFNetwork's, through the macOS `UltraNetSupport.mm`, and DNS is c-ares. UltraNet's protocol plug-ins are off: each is a module loaded at run time. |
 | `packaging/` | Phase 1: the vcpkg manifest and triplets for `scripts/ios-bootstrap-sysroot.sh`, and `Info.plist.in`, the template an app bundle's `MACOSX_BUNDLE_INFO_PLIST` names. Its `UILaunchScreen` is what makes iOS run the app at the device's own size. |
 
 ## Building
@@ -32,11 +37,15 @@ is green, read this as a design that compiles only in review.
 On a Mac with Xcode:
 
 ```bash
-prefix=$(scripts/ios-bootstrap-sysroot.sh simulator | tail -n 1)
+prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net simulator | tail -n 1)
 ```
 
+`--with-net` adds OpenSSL, c-ares and curl, for UltraNet. Without it, leave
+`-DULTRACANVAS_ENABLE_NET=ON` out of the configure below: UltraNet is off on
+iOS unless asked for.
+
 ```bash
-PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" cmake -G Ninja -B build-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_FIND_ROOT_PATH="$prefix;$(xcrun --sdk iphonesimulator --show-sdk-path)" -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DPKG_CONFIG_ARGN=--static -DCMAKE_BUILD_TYPE=Release
+PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" cmake -G Ninja -B build-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_FIND_ROOT_PATH="$prefix;$(xcrun --sdk iphonesimulator --show-sdk-path)" -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DPKG_CONFIG_ARGN=--static -DULTRACANVAS_ENABLE_NET=ON -DCMAKE_BUILD_TYPE=Release
 ```
 
 ```bash
@@ -48,7 +57,14 @@ The iOS branch of `UltraCanvas/CMakeLists.txt` sets these:
 - a static core;
 - `ULTRACANVAS_IOS`, a public compile definition: what a source tests where
   `__APPLE__` alone would mean macOS;
-- GL, audio, video and UltraNet off.
+- GL, audio and video off, and UltraNet's plug-ins.
+
+With UltraNet on, `UltraNetIosCheck` is a target too: a command-line program
+the workflow runs in the simulator.
+
+```bash
+xcrun simctl spawn booted build-ios/UltraNetIosCheck
+```
 
 The root `CMakeLists.txt` builds DemoApp only, as `UltraCanvasDemo.app`. Its
 `share/` holds the fonts, icons, images and catalogues the pages read.
@@ -58,8 +74,8 @@ The root `CMakeLists.txt` builds DemoApp only, as `UltraCanvasDemo.app`. Its
 - **Autocorrection:** it needs the widget's text behind the caret as the
   view's document, which `UITextInput` would have to read from the focused
   element (its `IAccessibleText`).
-- **Phase 4:** UltraNet (OpenSSL with the system roots, c-ares), audio, video
-  (AVFoundation).
+- **Phase 4, the rest:** audio (miniaudio, with the audio session's
+  category) and video (AVFoundation).
 - **Phase 5:** GL surfaces through ANGLE on Metal.
 - **Phase 6:** a signed device build.
 - **The safe area:** the window covers the whole screen, with the status bar
