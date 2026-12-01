@@ -65,6 +65,7 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.56.0 - EntryCountOf (a host asks what a folder it handed over lists)
 // Version: 1.55.1 - a conflict's sizes as the person's formats write them (FormatFileSize)
 // Version: 1.55.0 - the Computer page is a step of Back / Forward; a drive's ring opens it from
 //                  anywhere on it (DriveRingChart); the RAM disc and network symbols half the size
@@ -170,7 +171,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -1849,6 +1850,24 @@ void UltraFilerWindow::Show() {
 
 bool UltraFilerWindow::IsOpen() const {
     return window && window->GetState() != WindowState::Closed;
+}
+
+int UltraFilerWindow::EntryCountOf(const std::string& folder) const {
+    // "/a/b/" and "/a/b" are one folder, as OpenFolders takes them.
+    const auto folderKey = [](const std::string& path) {
+        fs::path normal = UltraCanvas::PathFromUtf8(path).lexically_normal();
+        if (!normal.has_filename() && normal != normal.root_path()) normal = normal.parent_path();
+        return normal;
+    };
+    if (folder.empty()) return -1;
+    const fs::path wanted = folderKey(folder);
+    for (const auto& tab : tabStates) {
+        if (!tab || !tab->filer) continue;
+        const std::string& shown = tab->filer->GetPath();
+        if (!shown.empty() && folderKey(shown) == wanted)
+            return static_cast<int>(tab->filer->GetEntries().size());
+    }
+    return -1;
 }
 
 void UltraFilerWindow::OpenFolders(const std::vector<std::string>& paths) {
