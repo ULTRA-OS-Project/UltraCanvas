@@ -3,12 +3,13 @@
 // with the vendored yyjson engine directly, as UltraWin's QMP client does,
 // so the archive stands without the core; the format is the one
 // UltraCanvasLocalisationProposal.md §4 shows.
+// Version: 1.4.0 - FormatMonthYear / FormatMonthDay: the medium date without its day or its year
 // Version: 1.3.0 - the operating system's formats (GetLocaleInfoEx, CFLocale, nl_langinfo_l, Intl) or CLDR's for
 //                  the language; FormatInteger, FormatPercent, FormatFileSize, FormatDate / Time / DateTime
 // Version: 1.2.0 - DecimalSeparator, GroupSeparator, FormatNumber, ParseNumber (CLDR symbols); TrF's double in them
 // Version: 1.1.0 - the plural rules of Breton, Scottish Gaelic, Manx, Cornish, Tachelhit, Tamazight, Filipino, Colognian, the Sami languages, Hebrew's many, pt-PT
 // Version: 1.0.0
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -1683,6 +1684,92 @@ std::string UltraLocalisation::FormatTime(std::time_t when, TimeStyle style) { r
 std::string UltraLocalisation::FormatDateTime(std::time_t when, DateStyle date, TimeStyle time) {
     const std::tm local = LocalTime(when);
     return FormatDate(local, date) + " " + FormatTime(local, time);
+}
+
+namespace {
+
+// A TR35 pattern without its day ('d') or its year ('y'), for a month on
+// its own and a day without its year: the region's medium date with one
+// field taken out, and the separator that goes with it - "d. MMM yyyy" is
+// "MMM yyyy" and "d. MMM", "MMM d, yyyy" is "MMM yyyy" and "MMM d",
+// "y年M月d日" is "y年M月" and "M月d日", "d MMM yyyy 'г'." is
+// "MMM yyyy 'г'." and "d MMM".
+std::string PatternWithout(const std::string& pattern, char field) {
+    struct Piece { std::string text; bool isField; char letter; };
+    std::vector<Piece> pieces;
+    for (size_t i = 0; i < pattern.size();) {
+        const char c = pattern[i];
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+            size_t n = 1;
+            while (i + n < pattern.size() && pattern[i + n] == c) ++n;
+            pieces.push_back({pattern.substr(i, n), true, c});
+            i += n;
+            continue;
+        }
+        // A literal: quoted text and the unquoted characters around it, up to the next field
+        std::string literal;
+        while (i < pattern.size()) {
+            const char l = pattern[i];
+            if ((l >= 'a' && l <= 'z') || (l >= 'A' && l <= 'Z')) break;
+            if (l == '\'') {
+                literal += l;
+                ++i;
+                while (i < pattern.size()) {
+                    literal += pattern[i];
+                    if (pattern[i++] == '\'') {
+                        if (i < pattern.size() && pattern[i] == '\'') { literal += pattern[i++]; continue; }
+                        break;
+                    }
+                }
+                continue;
+            }
+            literal += l;
+            ++i;
+        }
+        pieces.push_back({literal, false, 0});
+    }
+    auto matches = [field](const Piece& piece) { return piece.isField && (piece.letter == field || (field == 'y' && piece.letter == 'u')); };
+    size_t at = pieces.size();
+    for (size_t i = 0; i < pieces.size(); ++i) if (matches(pieces[i])) { at = i; break; }
+    if (at == pieces.size()) return pattern;
+    const bool literalBefore = at > 0 && !pieces[at - 1].isField;
+    const bool literalAfter = at + 1 < pieces.size() && !pieces[at + 1].isField;
+    const bool afterIsLast = literalAfter && at + 2 == pieces.size();
+    std::vector<bool> drop(pieces.size(), false);
+    drop[at] = true;
+    if (field == 'd' || at == 0) {
+        // A day, or a year in front ("y年", "y. "), takes the separator after it
+        if (literalAfter) drop[at + 1] = true;
+        else if (literalBefore) drop[at - 1] = true;
+    } else {
+        // A year after the month takes the separator before it, and a mark after it ("'г'.") - but
+        // not a dot that ends the month or the day before it ("d. M. yyyy" is "d. M.", "28.11.")
+        if (literalBefore) {
+            if (pieces[at - 1].text[0] == '.') pieces[at - 1].text = ".";
+            else drop[at - 1] = true;
+        }
+        if (afterIsLast) drop[at + 1] = true;
+    }
+    std::string out;
+    for (size_t i = 0; i < pieces.size(); ++i) if (!drop[i]) out += pieces[i].text;
+    while (!out.empty() && (out.back() == ' ' || out.back() == ',')) out.pop_back();
+    while (!out.empty() && (out.front() == ' ' || out.front() == ',')) out.erase(out.begin());
+    return out;
+}
+
+}  // namespace
+
+std::string UltraLocalisation::MonthYearPattern(const LocaleFormats& formats) { return PatternWithout(formats.mediumDate, 'd'); }
+std::string UltraLocalisation::MonthDayPattern(const LocaleFormats& formats) { return PatternWithout(formats.mediumDate, 'y'); }
+
+std::string UltraLocalisation::FormatMonthYear(const std::tm& when) {
+    const LocaleFormats f = CurrentFormats();
+    return FormatDatePattern(when, MonthYearPattern(f), f);
+}
+
+std::string UltraLocalisation::FormatMonthDay(const std::tm& when) {
+    const LocaleFormats f = CurrentFormats();
+    return FormatDatePattern(when, MonthDayPattern(f), f);
 }
 
 bool UltraLocalisation::ParseNumber(std::string_view text, double& out, std::string_view language) {

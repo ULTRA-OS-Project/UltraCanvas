@@ -1,6 +1,8 @@
 // Apps/EmailCleaner/engine/EmailCleanerTypes.cpp
 // Enum conversions, address/date parsing and the UTC calendar arithmetic the
 // timetable and timeline bucketing are built on.
+// Version: 0.1.2 - FormatDate and BucketLabel as the person's formats write them (UltraLocalisation), a
+//                  bucket's label from its own UTC day
 // Version: 0.1.1 - FormatBytes as the person's formats write it (UltraLocalisation::FormatFileSize)
 // Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
@@ -14,6 +16,7 @@
 #include <cstdio>
 #include <cstdlib>   // std::atoi
 #include <cstring>
+#include <ctime>
 
 namespace EmailCleaner {
 
@@ -439,23 +442,22 @@ int64_t BucketStart(int64_t epochSeconds, TimeBucket bucket) {
 }
 
 std::string BucketLabel(int64_t bucketStart, TimeBucket bucket) {
+    // The bucket's own UTC day, in the person's formats and language:
+    // "Nov 28, 2026" / "28.11.2026", "Nov 28" / "28.11.", "Nov 2026" / "11.2026"
     const UtcParts p = BreakUtcTime(bucketStart);
-    char buf[64];
+    std::tm day{};
+    day.tm_year = p.year - 1900;
+    day.tm_mon = p.month - 1;
+    day.tm_mday = p.day;
+    day.tm_wday = (p.weekday + 1) % 7;   // UtcParts counts from Monday, std::tm from Sunday
+    using UltraCanvas::UltraLocalisation;
     switch (bucket) {
-        case TimeBucket::Day:
-            std::snprintf(buf, sizeof(buf), "%d %s %d", p.day, kMonthNames[p.month - 1], p.year);
-            break;
-        case TimeBucket::Week:
-            std::snprintf(buf, sizeof(buf), "%d %s", p.day, kMonthNames[p.month - 1]);
-            break;
-        case TimeBucket::Month:
-            std::snprintf(buf, sizeof(buf), "%s %d", kMonthNames[p.month - 1], p.year);
-            break;
-        case TimeBucket::Year:
-            std::snprintf(buf, sizeof(buf), "%d", p.year);
-            break;
+        case TimeBucket::Day:   return UltraLocalisation::FormatDate(day, UltraLocalisation::DateStyle::Medium);
+        case TimeBucket::Week:  return UltraLocalisation::FormatMonthDay(day);
+        case TimeBucket::Month: return UltraLocalisation::FormatMonthYear(day);
+        case TimeBucket::Year:  return UltraLocalisation::FormatDatePattern(day, "yyyy", UltraLocalisation::CurrentFormats());
     }
-    return buf;
+    return {};
 }
 
 std::string FormatBytes(int64_t bytes) {
@@ -465,10 +467,8 @@ std::string FormatBytes(int64_t bytes) {
 
 std::string FormatDate(int64_t epochSeconds) {
     if (epochSeconds <= 0) return "-";
-    const UtcParts p = BreakUtcTime(epochSeconds);
-    char buf[32];
-    std::snprintf(buf, sizeof(buf), "%d %s %d", p.day, kMonthNames[p.month - 1], p.year);
-    return buf;
+    // The person's date, in their formats and local time: "11/28/2026", "28.11.2026"
+    return UltraCanvas::UltraLocalisation::FormatDate(static_cast<std::time_t>(epochSeconds));
 }
 
 } // namespace EmailCleaner

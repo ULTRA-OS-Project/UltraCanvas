@@ -95,6 +95,18 @@ TEST(BucketStart_SnapsToDayWeekMonthYear) {
     REQUIRE_EQ(BucketStart(when, TimeBucket::Year),  MakeUtcTime(2026, 1, 1, 0, 0, 0));
     REQUIRE_EQ(BucketLabel(BucketStart(when, TimeBucket::Month), TimeBucket::Month),
                std::string("Aug 2026"));
+    // The other buckets in UltraLocalisation's English shapes, the bucket's UTC day
+    REQUIRE_EQ(BucketLabel(MakeUtcTime(2026, 8, 14, 0, 0, 0), TimeBucket::Day), std::string("Aug 14, 2026"));
+    REQUIRE_EQ(BucketLabel(MakeUtcTime(2026, 8, 10, 0, 0, 0), TimeBucket::Week), std::string("Aug 10"));
+    REQUIRE_EQ(BucketLabel(MakeUtcTime(2026, 1, 1, 0, 0, 0), TimeBucket::Year), std::string("2026"));
+}
+
+TEST(FormatDateIsThePersonsDate) {
+    REQUIRE_EQ(FormatDate(0), std::string("-"));
+    // UltraLocalisation's short date in local time: English here, no catalogue loaded
+    const int64_t noon = MakeUtcTime(2026, 8, 14, 12, 0, 0);
+    REQUIRE_EQ(FormatDate(noon), UltraCanvas::UltraLocalisation::FormatDate(static_cast<std::time_t>(noon)));
+    REQUIRE(FormatDate(noon).find("2026") != std::string::npos);
 }
 
 TEST(Timetable_TracksTotalAndPeak) {

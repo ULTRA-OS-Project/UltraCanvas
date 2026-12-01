@@ -2935,6 +2935,8 @@ if (BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/third_party/yyjson
     )
     target_compile_features(HardwareInfoTests PRIVATE cxx_std_20)
+    # FormatBytes is UltraLocalisation's FormatFileSize (UI-free; CoreFoundation on Apple)
+    target_link_libraries(HardwareInfoTests PRIVATE UltraLocalisation)
     if(WIN32)
         target_link_libraries(HardwareInfoTests PRIVATE
             iphlpapi wlanapi setupapi bthprops ole32 advapi32 ws2_32)

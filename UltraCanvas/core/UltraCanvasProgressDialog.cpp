@@ -1,6 +1,7 @@
 // core/UltraCanvasProgressDialog.cpp
 // Implementation of the modal progress window.
 // See UltraCanvasProgressDialog.h for the contract.
+// Version: 2.2.1 - sizes through UltraLocalisation::FormatFileSize, in the person's language and formats
 // Version: 2.2.0 - time left from the whole run so far (EstimateSecondsLeft, CombinedProgress)
 //                  rather than from the last three seconds' speed
 // Version: 2.1.0 - Run in background (ProgressDialogOptions::onBackground)
@@ -9,7 +10,7 @@
 // Version: 1.2.0 - the ring's colours are the theme's (accent, line, ink), again on a theme change
 // Version: 1.1.0 - the Cancel button goes through Tr
 // Version: 1.0.0
-// Last Modified: 2026-11-20
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasProgressDialog.h"
@@ -487,15 +488,7 @@ namespace UltraCanvas {
     }
 
     std::string UltraCanvasProgressDialog::FormatBytes(uint64_t bytes) {
-        static const char* const kUnits[] = {"B", "KB", "MB", "GB", "TB"};
-        double value = static_cast<double>(bytes);
-        int unit = 0;
-        while (value >= 1024.0 && unit < 4) { value /= 1024.0; ++unit; }
-        char buf[32];
-        // One decimal below ten, none above: "1.2 GB", "742 MB".
-        if (unit == 0 || value >= 10.0) std::snprintf(buf, sizeof buf, "%.0f %s", value, kUnits[unit]);
-        else                            std::snprintf(buf, sizeof buf, "%.1f %s", value, kUnits[unit]);
-        return buf;
+        return UltraCanvas::UltraLocalisation::FormatFileSize(bytes);   // "742 MB", "1,2 GB" in German
     }
 
     void UltraCanvasProgressDialog::ApplyThemeColors() {

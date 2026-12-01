@@ -336,7 +336,7 @@ TEST(Analytics_DescribeBlockReadsAsASentence) {
     REQUIRE(text.find("84% unwanted") != std::string::npos);
     REQUIRE(text.find("12 MB") != std::string::npos);
     REQUIRE(text.find("40 attachments") != std::string::npos);
-    REQUIRE(text.find("Mar 2024") != std::string::npos);
+    REQUIRE(text.find(FormatDate(block.firstSeen)) != std::string::npos);   // the person's date, local time
     REQUIRE(text.find("Product spam") != std::string::npos);
 }
 

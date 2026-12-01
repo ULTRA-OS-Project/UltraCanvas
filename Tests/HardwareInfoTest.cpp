@@ -35,10 +35,11 @@ static void TestFormatters() {
     CHECK(UltraCanvasHardwareInfo::FormatBytes(0) == "0 B", "zero bytes");
     CHECK(UltraCanvasHardwareInfo::FormatBytes(512) == "512 B", "bytes below a kilobyte");
     CHECK(UltraCanvasHardwareInfo::FormatBytes(32ull * 1024) == "32 KB", "kilobytes are whole");
-    CHECK(UltraCanvasHardwareInfo::FormatBytes(1536ull * 1024 * 1024) == "1.50 GB",
-          "gigabytes keep two decimals below ten");
-    CHECK(UltraCanvasHardwareInfo::FormatBytes(16ull * 1024 * 1024 * 1024) == "16.0 GB",
-          "and one decimal below a hundred");
+    // UltraLocalisation::FormatFileSize, English: one decimal, none on a whole number
+    CHECK(UltraCanvasHardwareInfo::FormatBytes(1536ull * 1024 * 1024) == "1.5 GB",
+          "gigabytes with one decimal");
+    CHECK(UltraCanvasHardwareInfo::FormatBytes(16ull * 1024 * 1024 * 1024) == "16 GB",
+          "and none on a whole number");
 
     CHECK(UltraCanvasHardwareInfo::FormatFrequencyMHz(0) == "-", "an unknown clock is a dash");
     CHECK(UltraCanvasHardwareInfo::FormatFrequencyMHz(800) == "800 MHz", "megahertz stay megahertz");

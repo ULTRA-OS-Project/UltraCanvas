@@ -6225,7 +6225,8 @@ message(STATUS "")
 # ===== FILER VOLUME SPACE TEST =====
 # The Computer page's drive cards: the used share the pie chart is cut by
 # and the "free of" line under it (Apps/UltraFiler/UltraFilerVolumeSpace.h).
-# Header-only, so the test needs no library - it runs on any build.
+# Header-only but for FormatVolumeBytes, which is UltraLocalisation's
+# FormatFileSize: the UI-free module is all it links, so it runs on any build.
 message(STATUS "  Building FilerVolumeSpaceTest...")
 add_executable(FilerVolumeSpaceTest
     ${CMAKE_CURRENT_SOURCE_DIR}/FilerVolumeSpaceTest.cpp
@@ -6233,6 +6234,7 @@ add_executable(FilerVolumeSpaceTest
 target_include_directories(FilerVolumeSpaceTest PRIVATE
     ${ULTRACANVAS_ROOT}/Apps/UltraFiler
 )
+target_link_libraries(FilerVolumeSpaceTest PRIVATE UltraLocalisation)
 target_compile_features(FilerVolumeSpaceTest PRIVATE cxx_std_20)
 set_target_properties(FilerVolumeSpaceTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin

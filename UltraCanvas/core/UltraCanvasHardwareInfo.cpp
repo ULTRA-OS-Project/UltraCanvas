@@ -3,12 +3,14 @@
 // snapshot caching, identifier masking, the display report and its text/JSON
 // renderings. Every value shown here is read by a platform backend under
 // OS/<Platform>/ - this file never touches the machine directly.
+// Version: 0.1.1 - sizes through UltraLocalisation::FormatFileSize, in the person's language and formats
 // Version: 0.1.0
-// Last Modified: 2026-08-29
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
 #include "DataFormats/UltraCanvasJSON.h"
+#include "UltraLocalisation/UltraLocalisation.h"   // FormatFileSize
 
 #include <algorithm>
 #include <chrono>
@@ -405,15 +407,9 @@ std::vector<BluetoothAdapterInfo> UltraCanvasHardwareInfo::ListBluetoothAdapters
 // ===== FORMATTING =====
 
 std::string UltraCanvasHardwareInfo::FormatBytes(uint64_t bytes) {
-    // Binary multiples with the decimal names users read on a spec sheet, which
-    // is what every OS information panel shows.
-    static const char* units[] = { "B", "KB", "MB", "GB", "TB", "PB" };
-    if (bytes < 1024ull) return std::to_string(bytes) + " B";
-    double value = static_cast<double>(bytes);
-    int unit = 0;
-    while (value >= 1024.0 && unit < 5) { value /= 1024.0; ++unit; }
-    const int decimals = (value >= 100.0 || unit <= 1) ? 0 : (value >= 10.0 ? 1 : 2);
-    return FormatDouble(value, decimals) + " " + units[unit];
+    // Binary multiples with the decimal names users read on a spec sheet, in the
+    // person's formats: whole units whole ("16 GB", "48 KB"), else one decimal
+    return UltraCanvas::UltraLocalisation::FormatFileSize(bytes);
 }
 
 std::string UltraCanvasHardwareInfo::FormatFrequencyMHz(double megahertz) {

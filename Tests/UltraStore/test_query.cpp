@@ -220,7 +220,7 @@ TEST(labels) {
     REQUIRE_EQ(PriceLabel(p), std::string("4.90 EUR / month (14-day trial)"));
     p.model = PricingModel::Yearly; p.trialDays = 0;
     REQUIRE_EQ(PriceLabel(p), std::string("4.90 EUR / year"));
-    REQUIRE_EQ(FormatBytes(12), std::string("12 bytes"));
+    REQUIRE_EQ(FormatBytes(12), std::string("12 B"));   // UltraLocalisation::FormatFileSize, English
     REQUIRE_EQ(FormatBytes(640 * 1024), std::string("640 KB"));
     REQUIRE_EQ(FormatBytes(uint64_t(12.3 * 1024 * 1024)), std::string("12.3 MB"));
     REQUIRE_EQ(FormatBytes(uint64_t(1.5 * 1024 * 1024 * 1024)), std::string("1.5 GB"));

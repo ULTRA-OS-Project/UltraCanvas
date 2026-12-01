@@ -38,6 +38,7 @@
 //   std::string progress = UltraCanvas::TrF("Deleted {0} of {1}", done, count);      // "1 von 3 gelöscht"
 //   std::string language = UltraCanvas::UltraLocalisation::CurrentLanguage();        // "de"
 //
+// Version: 1.3.0 - FormatMonthYear / FormatMonthDay, MonthYearPattern / MonthDayPattern
 // Version: 1.2.0 - LocaleFormats from the operating system (Windows, macOS, POSIX, the browser) or CLDR's
 //                  for the language (FormatSource, Language.conf's formats=); FormatInteger, FormatPercent,
 //                  FormatFileSize, FormatDate, FormatTime, FormatDateTime, FormatDatePattern
@@ -45,7 +46,7 @@
 //                  writes them (CLDR's symbols); TrF's floating point argument with the language's
 //                  decimal separator
 // Version: 1.0.0 - phase L1: the three layers, the fallback walk, plurals, Language.conf
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -317,6 +318,14 @@ namespace UltraCanvas {
         // and the interface language's month and weekday names.
         static std::string FormatDatePattern(const std::tm& when, std::string_view pattern,
                                              const LocaleFormats& formats);
+        // A month on its own and a day without its year, as a chart's or a
+        // calendar's heading writes them: "Nov. 2026" and "28. Nov." in
+        // German, "Nov 2026" and "Nov 28" in English. The patterns are the
+        // formats' medium date with the day or the year taken out.
+        static std::string FormatMonthYear(const std::tm& when);
+        static std::string FormatMonthDay(const std::tm& when);
+        static std::string MonthYearPattern(const LocaleFormats& formats);
+        static std::string MonthDayPattern(const LocaleFormats& formats);
         // What a person typed: the formats' decimal separator, or the other
         // of "." and "," on its own (either key works in a field), a
         // grouping separator before three digits or repeated, spaces and

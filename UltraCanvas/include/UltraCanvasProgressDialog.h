@@ -28,6 +28,7 @@
 // graphic, and an icon column to its left would push it off centre. Pass
 // showIcon = true to get the classic Information badge back.
 //
+// Version: 2.2.1 - the size helper documented as UltraLocalisation's FormatFileSize
 // Version: 2.2.0 - time left from the whole run so far (EstimateSecondsLeft over CombinedProgress:
 //                  the share of items and of bytes done, the active time spent), not from the
 //                  last seconds' speed, which jumped from seconds to hours over many small files
@@ -39,7 +40,7 @@
 // Version: 1.1.0 - the ring, its track and the percentage take the theme's colours, and again on a
 //                  theme change while the window is open (the percentage was dark grey on a dark dialog)
 // Version: 1.0.0
-// Last Modified: 2026-11-20
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -160,7 +161,8 @@ namespace UltraCanvas {
         // took the progress from `fromProgress` to `progress`, so the rest
         // goes at that average. -1 until there is enough to go by.
         static double EstimateSecondsLeft(double seconds, double fromProgress, double progress);
-        // "742 MB", "1.2 GB" - a byte count as the window shows it.
+        // "742 MB", "1.2 GB" - a byte count as the window shows it, in the
+        // person's formats.
         static std::string FormatBytes(uint64_t bytes);
 
     private:

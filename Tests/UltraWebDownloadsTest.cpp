@@ -111,10 +111,10 @@ void TestSaveBytesAndCopy(const std::filesystem::path& dir) {
     Pump([&] { return finished; });
     Check(ok && ReadAll(PathFromUtf8(copy)) == "local file", "a file:// download copies the file");
 
-    Check(ByteSize(12) == "12 bytes" && ByteSize(1) == "1 byte", "bytes");
+    Check(ByteSize(12) == "12 B" && ByteSize(1) == "1 B", "bytes (UltraLocalisation::FormatFileSize)");
     Check(ByteSize(2048) == "2 KB", "kilobytes");
     Check(ByteSize(int64_t(1536) * 1024) == "1.5 MB", "megabytes, dot-decimal");
-    Check(ByteSize(int64_t(3) * 1024 * 1024 * 1024) == "3.0 GB", "gigabytes");
+    Check(ByteSize(int64_t(3) * 1024 * 1024 * 1024) == "3 GB", "gigabytes, none on a whole number");
 }
 
 void TestList() {

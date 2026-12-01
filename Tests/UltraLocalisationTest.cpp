@@ -238,6 +238,20 @@ int main() {
         Check(L::FormatDatePattern(when, "yy-MM-dd'T'HH:mm 'o''clock' G", f) == "26-11-28T14:05 o'clock",
               "two-digit year, quoted text, an apostrophe, an era left out");
         Check(L::FormatDatePattern(when, "K:mm a, k", L::LanguageFormats("en")) == "2:05 PM, 14", "K and k hours");
+        // A month on its own and a day without its year: the medium date with a field taken out
+        auto shapes = [](const char* language) {
+            const L::LocaleFormats lf = L::LanguageFormats(language);
+            return L::MonthYearPattern(lf) + " | " + L::MonthDayPattern(lf);
+        };
+        Check(shapes("en") == "MMM yyyy | MMM d", "English month-year and month-day");
+        Check(shapes("de") == "MM.yyyy | dd.MM.", "German: the month's dot stays");
+        Check(shapes("cs") == "M. yyyy | d. M.", "Czech: the spaced dots");
+        Check(shapes("ru") == "MMM yyyy 'г.' | d MMM", "Russian: the year's mark goes with the year");
+        Check(shapes("pt") == "MMM 'de' yyyy | d 'de' MMM", "Portuguese: the 'de' that goes with each");
+        Check(shapes("hu") == "yyyy. MMM | MMM d.", "Hungarian: the year in front");
+        Check(shapes("ar") == "MM/yyyy | dd/MM", "numeric shapes");
+        UltraLocalisation::Load("en", "");
+        Check(L::FormatMonthYear(when) == "Nov 2026" && L::FormatMonthDay(when) == "Nov 28", "English headings");
         UltraLocalisation::Load("ko", "");
         Check(L::FormatTime(when) == "오후 2:05", "Korean: the day period first");
         UltraLocalisation::Load("en", "");
