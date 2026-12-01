@@ -1,0 +1,15 @@
+{% extends "console/base.html" %}
+{% block title %}Reviews - Developer console{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Reviews</h1><a class="btn btn-outline-secondary ms-auto" href="{% url 'console:products' %}">Products</a></div>
+<div class="card"><div class="card-body">
+{% for review in rows %}
+<div class="py-3{% if not forloop.first %} border-top{% endif %}">
+  <div>{% include "shops/_stars.html" with stars=review.stars rating_avg=review.rating rating_count=1 %} <b>{{ review.title }}</b> on <a href="{% url 'console:product' review.product.app.app_id %}">{{ review.product.app.name }}</a> <span class="small text-secondary">{{ review.signed }}, {{ review.created|date:"j M Y" }}</span></div>
+  {% if review.text %}<p class="mt-1 mb-2">{{ review.text|linebreaksbr }}</p>{% endif %}
+  {% if review.reply %}<div class="small"><b>Your reply:</b> {{ review.reply }}</div>
+  {% else %}<form method="post" action="{% url 'console:review_reply' review.pk %}" class="d-flex gap-2">{% csrf_token %}<input class="form-control form-control-sm" name="reply" placeholder="Reply in public" required><button class="btn btn-outline-secondary btn-sm">Reply</button></form>{% endif %}
+</div>
+{% empty %}<div class="empty">No review yet.</div>{% endfor %}
+</div></div>
+{% endblock %}

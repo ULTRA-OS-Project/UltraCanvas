@@ -1,0 +1,10 @@
+<nav aria-label="Where" class="small text-secondary mb-2"><a href="{% url 'shops:home' product.shop %}">{{ shop_name }}</a>{% if product.genre %} › <a href="{% url 'shops:genre' product.shop product.genre %}">{{ product.genre_name }}</a>{% endif %}</nav>
+<h1>{{ app.name }}</h1>
+<div class="d-flex flex-wrap align-items-center gap-3 mt-2 mb-3">
+  {% if product.creator %}<span>{{ creator_label }}: <b>{{ product.creator }}</b></span>{% endif %}
+  <a href="{% url 'shops:seller' product.shop app.publisher.slug %}">{{ app.publisher.name }}</a>
+  {% if product.rating_count %}<a class="text-decoration-none" href="#reviews">{% include "shops/_stars.html" with stars=product.stars rating_avg=product.rating_avg rating_count=product.rating_count %}</a>{% endif %}
+  {% if product.sold %}<span class="small text-secondary">{{ product.sold }} sold</span>{% endif %}
+  {% if app.age_rating %}<span class="badge">PEGI {{ app.age_rating }}</span>{% endif %}{% if product.explicit %}<span class="badge">Explicit</span>{% endif %}
+</div>
+<p class="lead">{{ app.summary }}</p>

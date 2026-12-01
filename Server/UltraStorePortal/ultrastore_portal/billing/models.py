@@ -44,6 +44,10 @@ class Order(models.Model):
     secret = models.CharField(max_length=64, default=_order_secret, editable=False)
     app = models.ForeignKey(App, on_delete=models.PROTECT, related_name="orders")
     app_name = models.CharField(max_length=60)
+    quantity = models.PositiveIntegerField(default=1, help_text="Goods and trade offers: how many; the amount is the unit price times it, plus the delivery.")
+    delivery_charge = models.DecimalField(max_digits=7, decimal_places=2, default=0, help_text="The delivery charge inside the amount.")
+    checkout = models.ForeignKey("shops.Checkout", null=True, blank=True, on_delete=models.SET_NULL, related_name="orders",
+                                 help_text="The basket this order was paid with, when several sellers were paid at once.")
     amount = models.DecimalField(max_digits=9, decimal_places=2, help_text="What the buyer pays (a subscription's first payment).")
     currency = models.CharField(max_length=3)
     list_price = models.DecimalField(max_digits=9, decimal_places=2, help_text="The catalog's price; a subscription's renewal amount.")
@@ -93,6 +97,10 @@ class Order(models.Model):
     @property
     def is_paid(self) -> bool:
         return self.status == self.PAID
+
+    @property
+    def is_product(self) -> bool:
+        return self.app.kind not in ("app", "runtime", "library")
 
     def note(self, text: str) -> None:
         self.notes = (self.notes + "\n" if self.notes else "") + text

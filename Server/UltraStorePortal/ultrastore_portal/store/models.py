@@ -136,9 +136,14 @@ def screenshot_path(shot: "Screenshot", file_name: str) -> str:
 class AppQuerySet(models.QuerySet):
     def public(self):
         """What the catalog carries: an approved publisher's apps that are
-        not suspended and have a published release."""
-        return self.filter(publisher__state=Publisher.APPROVED, suspended=False,
-                           releases__state=Release.PUBLISHED).distinct()
+        not suspended and have a published release - or, a shop's product,
+        are published (shops/)."""
+        return self.filter(publisher__state=Publisher.APPROVED, suspended=False).filter(
+            models.Q(releases__state=Release.PUBLISHED) | models.Q(product__published_at__isnull=False)).distinct()
+
+    def software(self):
+        """The apps, runtimes and libraries: what the native store installs."""
+        return self.filter(kind__in=constants.SOFTWARE)
 
     def listed(self):
         """What the store's pages list (an unlisted or hidden app is
@@ -216,6 +221,8 @@ class App(models.Model):
         return f"{self.name} ({self.app_id})"
 
     def get_absolute_url(self) -> str:
+        if self.kind not in constants.SOFTWARE:   # a shop's product has its page in its shop (shops/)
+            return reverse("shops:product", args=[constants.SHOP_OF_KIND.get(self.kind, "market"), self.app_id])
         return reverse("store:app", args=[self.app_id])
 
     def clean(self) -> None:
@@ -306,7 +313,12 @@ class App(models.Model):
 
     @property
     def is_public(self) -> bool:
-        return self.publisher.approved and not self.suspended and bool(self.published_releases())
+        if not self.publisher.approved or self.suspended:
+            return False
+        if self.kind not in constants.SOFTWARE:
+            product = getattr(self, "product", None)
+            return product is not None and product.published_at is not None
+        return bool(self.published_releases())
 
     def price_label(self) -> str:
         if self.is_free:

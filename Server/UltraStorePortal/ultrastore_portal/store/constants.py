@@ -31,7 +31,15 @@ CATEGORIES = [
 ]
 CATEGORY_NAMES = dict(CATEGORIES)
 
-KINDS = [("app", "Application"), ("runtime", "Runtime"), ("library", "Library")]
+SOFTWARE_KINDS = [("app", "Application"), ("runtime", "Runtime"), ("library", "Library")]
+# The shops' products are App rows too (shops/constants.py has them and their shops): the money and the
+# publisher are one thing for every shop. The catalog the native store reads carries software only.
+PRODUCT_KINDS = [("goods", "Goods"), ("offer", "Trade offer"), ("video", "Video"), ("album", "Album"), ("podcast", "Podcast"),
+                 ("ebook", "E-book"), ("audiobook", "Audiobook")]
+KINDS = SOFTWARE_KINDS + PRODUCT_KINDS
+SOFTWARE = tuple(k for k, _ in SOFTWARE_KINDS)
+SELLABLE_KINDS = ("app",) + tuple(k for k, _ in PRODUCT_KINDS)
+SHOP_OF_KIND = {"goods": "market", "offer": "trade", "video": "video", "album": "music", "podcast": "music", "ebook": "books", "audiobook": "books"}
 
 OPERATING_SYSTEMS = [
     ("linux", "Linux"),

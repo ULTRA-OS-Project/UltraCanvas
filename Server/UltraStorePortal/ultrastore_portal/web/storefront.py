@@ -105,7 +105,7 @@ def browse(request, category: str = ""):
 def public_app_or_404(app_id: str) -> App:
     """An app the store shows: listed, or reached by its link."""
     app = get_object_or_404(App.objects.select_related("publisher").prefetch_related("releases__packages", "screenshots"), app_id=app_id)
-    if not app.is_public:
+    if not app.is_public or app.kind not in constants.SOFTWARE:   # a shop's product has its page in its shop (shops/)
         raise Http404
     return app
 

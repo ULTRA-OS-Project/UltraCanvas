@@ -1,0 +1,16 @@
+{% extends "pay/base.html" %}
+{% block title %}Paying for your basket - UltraStore{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="alert alert-warning"><b>The test payment provider.</b> No money moves: this page stands where the payment provider's does on a developer's machine.</div>
+  <h1>{{ orders|length }} order{{ orders|length|pluralize }}</h1>
+  <ul>{% for order in orders %}<li>{{ order.quantity }} × {{ order.app_name }} - {{ order.amount }} {{ order.currency }} ({{ order.app.publisher.name }})</li>{% endfor %}</ul>
+  <p class="font-title fs-2 my-3">{{ amount }} {{ checkout.currency }}</p>
+  <form method="post" action="{% url 'pay:test' checkout.public_id %}" class="d-flex flex-wrap align-items-center gap-2">
+    {% csrf_token %}
+    <button class="btn btn-primary btn-lg" name="outcome" value="paid">Pay {{ amount }} {{ checkout.currency }}</button>
+    <button class="btn btn-outline-secondary" name="outcome" value="failed">Let the payment fail</button>
+    <button class="btn btn-outline-secondary" name="outcome" value="cancelled">Cancel</button>
+  </form>
+</div>
+{% endblock %}

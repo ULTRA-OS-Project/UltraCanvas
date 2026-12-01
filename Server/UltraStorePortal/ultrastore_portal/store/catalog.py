@@ -181,7 +181,7 @@ def app_object(app: App) -> dict:
 
 
 def public_apps():
-    return (App.objects.public().select_related("publisher")
+    return (App.objects.public().software().select_related("publisher")
             .prefetch_related("releases__packages", "screenshots").order_by("app_id"))
 
 

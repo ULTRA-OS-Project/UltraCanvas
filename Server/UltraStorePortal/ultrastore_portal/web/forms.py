@@ -238,6 +238,10 @@ class AppCreateForm(DependentFieldsMixin, forms.ModelForm):
     # A runtime or a library is not on the shelves: it has no category.
     depends = [("category", "kind", ("app",), "")]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["kind"].choices = constants.SOFTWARE_KINDS   # a shop's product is created in the shops' console (shops/)
+
     def clean_app_id(self):
         return self.cleaned_data["app_id"].strip().lower()
 

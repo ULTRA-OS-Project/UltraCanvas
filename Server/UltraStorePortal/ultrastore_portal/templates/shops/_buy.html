@@ -1,0 +1,30 @@
+{# The buy box: the price, the stock, the quantity, Add to basket; a free product's action instead. #}
+<div class="buy-box">
+  <div class="price-now">{% if app.is_free %}Free{% else %}{{ unit_price|default:app.price }} {{ app.currency }}{% if product.shop == 'trade' %} <span class="fs-6 fw-normal text-secondary">per {{ product.unit_name }}</span>{% endif %}{% endif %}{% if product.is_deal %}<span class="was fs-5">{{ product.regular_price }} {{ app.currency }}</span>{% endif %}</div>
+  {% if product.is_deal %}<div class="small text-secondary">Deal{% if product.deal_until %} until {{ product.deal_until|date:"j F" }}{% endif %}: {{ product.deal_percent }}% off</div>{% endif %}
+  {% if product.kind == 'goods' %}
+    <div class="mt-2">{% if not product.in_stock %}<span class="badge bg-danger-subtle text-danger-emphasis">Sold out</span>{% elif product.low_stock %}<span class="badge bg-warning-subtle text-warning-emphasis">Low stock: {{ product.stock }} left</span>{% else %}<span class="badge bg-success-subtle text-success-emphasis">In stock</span>{% endif %} <span class="badge">{{ product.condition_name }}</span></div>
+    <div class="small mt-2">{{ product.delivery_label|capfirst }}. Returns within {{ product.returns_days }} days of delivery.</div>
+  {% elif product.kind == 'offer' %}
+    <div class="small mt-2">Minimum order {{ product.min_order }} {{ product.unit_name }}{{ product.min_order|pluralize }} · lead time {{ product.lead_time_days }} days{% if product.origin_country %} · made in {{ product.origin_country }}{% endif %}{% if product.samples %} · samples available{% endif %}</div>
+  {% endif %}
+  <div class="mt-3 d-grid gap-2">
+  {% if app.is_free %}
+    {% if product.file or product.has_tracks %}<a class="btn btn-primary btn-lg" href="{% if product.has_tracks %}#tracks{% else %}{% url 'shops:play' product.shop app.app_id %}{% endif %}">{% if product.kind == 'video' %}Watch free{% elif product.kind == 'ebook' %}Read free{% else %}Listen free{% endif %}</a>{% endif %}
+  {% elif owned %}
+    <span class="alert alert-success mb-0">You own this. The file is on your order page.</span>
+  {% elif can_buy and product.in_stock %}
+    <form method="post" action="{% url 'shops:basket_add' %}" class="d-grid gap-2">{% csrf_token %}<input type="hidden" name="product" value="{{ app.app_id }}">
+      {% if product.kind == 'goods' or product.kind == 'offer' %}<div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="quantity">Quantity</label><input class="form-control" style="max-width:8em" id="quantity" type="number" name="quantity" min="{% if product.kind == 'offer' %}{{ product.min_order }}{% else %}1{% endif %}" {% if product.kind == 'goods' %}max="{{ product.stock }}"{% endif %} value="{% if product.kind == 'offer' %}{{ product.min_order }}{% else %}1{% endif %}">{% if product.kind == 'offer' %}<span class="small text-secondary">{{ product.unit_name }}s</span>{% endif %}</div>{% endif %}
+      <button class="btn btn-primary btn-lg" name="then" value="basket">{% if product.kind == 'goods' or product.kind == 'offer' %}Add to basket{% else %}Buy {{ app.price_label }}{% endif %}</button>
+      {% if product.kind == 'goods' or product.kind == 'offer' %}<button class="btn btn-outline-secondary" name="then" value="stay">Add and keep shopping</button>{% endif %}
+    </form>
+  {% elif not product.in_stock %}
+    <span class="text-secondary">Sold out for now.</span>
+  {% else %}
+    <span class="text-secondary">Not for sale on the web yet.</span>
+  {% endif %}
+  {% if product.sample %}<a class="btn btn-soft-primary" href="{% url 'shops:sample' product.shop app.app_id %}">{% if product.kind == 'ebook' %}Read the sample{% elif product.kind == 'video' %}Watch the trailer{% else %}Hear the sample{% endif %}</a>{% endif %}
+  </div>
+  <div class="small text-secondary mt-3">Sold by <a href="{% url 'shops:seller' product.shop app.publisher.slug %}">{{ app.publisher.name }}</a>{% if app.publisher.vat_id %} <span class="badge bg-success-subtle text-success-emphasis">Verified</span>{% endif %}. Paid on the payment provider's page; the store never sees your card.</div>
+</div>

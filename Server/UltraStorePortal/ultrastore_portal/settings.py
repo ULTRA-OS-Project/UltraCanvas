@@ -137,6 +137,7 @@ INSTALLED_APPS = [
     "ultrastore_portal.billing",
     "ultrastore_portal.promote",
     "ultrastore_portal.affiliates",
+    "ultrastore_portal.shops",
 ]
 
 MIDDLEWARE = [
