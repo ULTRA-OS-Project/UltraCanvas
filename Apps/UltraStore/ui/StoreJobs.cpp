@@ -318,6 +318,7 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
         case JobKind::Referral: {
             if (!catalog || catalog->paymentUrl.empty()) return fail(Error{ErrorCode::NotAvailable, Tr("The catalog names no payment service")});
             progress(Tr("Telling the payment service about the link"), -1.0);
+            const HttpCall http = UltraNetHttpCall();
             const auto click = RecordAffiliateLink(catalog->paymentUrl, job.link, http);
             if (!click) return fail(click.error);
             const AffiliateClick recorded = click.Value();
