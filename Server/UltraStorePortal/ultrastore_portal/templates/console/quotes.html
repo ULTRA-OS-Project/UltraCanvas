@@ -1,0 +1,16 @@
+{% extends "console/base.html" %}
+{% block title %}Quote requests - Developer console{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Quote requests</h1><a class="btn btn-outline-secondary ms-auto" href="{% url 'console:products' %}">Products</a></div>
+<div class="card"><div class="card-body">
+{% for quote in rows %}
+<div class="py-3{% if not forloop.first %} border-top{% endif %}">
+  <div><b>{{ quote.quantity }} {{ quote.product.unit_name }}s of {{ quote.product.app.name }}</b> <span class="text-secondary small">{{ quote.created|date:"j M Y H:i" }}</span></div>
+  <div class="small">{{ quote.name }}{% if quote.company %}, {{ quote.company }}{% endif %} · <a href="mailto:{{ quote.email }}">{{ quote.email }}</a></div>
+  {% if quote.message %}<p class="mt-2 mb-2">{{ quote.message|linebreaksbr }}</p>{% endif %}
+  {% if quote.answered_at %}<div class="p-3 rounded-3" style="background:var(--us-soft)"><b class="small">Answered {{ quote.answered_at|date:"j M Y" }}</b><p class="mb-0 small">{{ quote.answer|linebreaksbr }}</p></div>
+  {% else %}<form method="post" action="{% url 'console:quote_answer' quote.pk %}">{% csrf_token %}<textarea class="form-control mb-2" name="answer" rows="3" placeholder="Your price at that quantity, the lead time, the terms" required></textarea><button class="btn btn-primary btn-sm">Send the answer by mail</button></form>{% endif %}
+</div>
+{% empty %}<div class="empty">No quote request yet.</div>{% endfor %}
+</div></div>
+{% endblock %}

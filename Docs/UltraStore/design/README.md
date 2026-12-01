@@ -181,11 +181,14 @@ The game page adds what a game needs beyond an app: the PEGI rating with
 its content descriptors, players and local co-op, controller support, a
 trailer, system requirements (minimum and recommended), a demo as the
 free action, and the campaign content as a layer bought after the demo.
-The repository holds no games-shop proposal: the catalog's fixed category
-list has `games` (`Docs/UltraStore/README.md`) and nothing more, so
-genre, age rating and descriptors, players, input and requirements are
-proposed catalog fields. Every game, studio, count, date and `[PRICE]` on
-those pages is invented sample data; none of them exists.
+The games shop is built: the catalog's `game` object
+(`Docs/UltraStore/README.md`, *Settings*) carries the genre, the PEGI
+descriptors, players and local co-op, the controller, the trailer, the
+requirements and the demo flag; the portal's `/games/` and `/games/<genre>/`
+are these pages on the store's own games, the listing form has a *Game*
+section, and the native store shows the facts on the game's page. Every
+game, studio, count, date and `[PRICE]` on the design pages is invented
+sample data; none of them exists.
 
 The `Market*` pages are the **marketplace variant**: the shop as a general
 marketplace in the manner of Amazon, eBay or Temu, with many verified
@@ -202,10 +205,17 @@ payment is the store's own, as [the store's README](../README.md)
 Skrill Quick Checkout's hosted page (cards, the Skrill wallet, local
 methods), card data never in the marketplace, with the seller's invoice
 on every order. These variants are UltraStore's own business, not
-UltraPress's shop module. Nothing of
-this exists in the catalog or the services yet: products, sellers,
-prices, ratings, stock, delivery and every figure are invented sample
-data, and the pictures are drawn `[PHOTO]` placeholders.
+UltraPress's shop module. **Built** (the portal's README, *The shops*):
+`/market/` with the deals, the departments, the best sellers and the top
+sellers, a product page with the gallery, the buy box, stock, delivery
+and returns, reviews from delivered orders with the seller's reply, the
+basket grouped by seller with the free-delivery threshold and *Save for
+later*, one checkout for every seller, the delivery followed from the
+order page, and the return within the seller's window. Not built: other
+offers of the same item, questions and answers, vouchers, the deal
+countdown and the claimed bar. Every product, seller, price, rating and
+figure on the design pages is invented sample data, and the pictures are
+drawn `[PHOTO]` placeholders.
 
 The `Video*` pages are the **video portal variant**: the shop's chrome as
 a portal in the manner of YouTube or Vimeo, with channels, subscriptions,
@@ -217,10 +227,15 @@ build decodes ([`UltraCanvasVideo.md`](../../UltraCanvas/UltraCanvasVideo.md),
 [`UltraCanvasMediaCodecRegistry.md`](../../UltraCanvas/UltraCanvasMediaCodecRegistry.md)),
 and UltraVideo exports MP4 and WebM, which the Studio's upload builds on
 (chapters from the timeline's markers, captions from the subtitle track).
-What does not exist: a portal service with channels, uploads, renditions,
-comments, subscriptions and support payments, which would go through the
-store's own payment service. The portal is UltraStore's own business, not
-UltraPress's. Every channel, video, count and figure is invented sample
+**Built** (the portal's README, *The shops*): `/video/` with the topics,
+the latest, the most viewed, the shorts and the channels, the watch page
+with the player, the chapters that seek, the licence, the views counted,
+*Up next* and the reviews, a channel's page with its kind and sort
+filters, and a paid video that plays once bought and is the buyer's file.
+Not built: renditions and transcoding, live streams, comments beyond
+buyers' reviews, subscriptions and support payments, the creator's
+Studio beyond the console's product page. The portal is UltraStore's own
+business, not UltraPress's. Every channel, video, count and figure is invented sample
 data; the ULTRA OS Project channel is the team's own, its videos invented;
 the pictures are drawn `[THUMBNAIL]` placeholders.
 
@@ -233,10 +248,16 @@ and FLAC always and OGG, Opus and AAC with the system codecs, gapless
 through miniaudio, with the audio player element and the analysis for
 visualisation ([`UltraCanvasAudio.md`](../../UltraCanvas/UltraCanvasAudio.md)),
 and the store sells subscriptions (`monthly`, `yearly`) through its own
-payment service, which is what Premium would be. What does not exist: a
-streaming service with a catalogue, licences, renditions, mixes computed
-on the machine, downloads and the artists' share. The service is
-UltraStore's own business, not UltraPress's. Every artist, album, song,
+payment service, which is what Premium would be. **Built** (the portal's
+README, *The shops*): `/music/` with the new releases, the charts by
+plays, the genres, the podcasts and the artists; an album or a podcast
+with its tracks or episodes, the sample before anyone pays, the tracks
+that play once bought, *More by this artist*; an artist's page with the
+discography's kind and sort; the bought tracks downloaded from the order
+page. Not built: streaming by subscription, mixes, playlists, the library
+rail and the now-playing bar across pages, lyrics, downloads kept in
+step across machines. The service is UltraStore's own business, not
+UltraPress's. Every artist, album, song,
 count and figure is invented sample data; the covers are drawn `[COVER]`
 placeholders.
 
@@ -283,11 +304,16 @@ UltraCanvas Audio plays MP3, WAV and FLAC always and M4A/M4B (AAC) with
 FAAD2, fdk-aac or the GStreamer plugins
 ([`UltraCanvasAudio.md`](../../UltraCanvas/UltraCanvasAudio.md)), and the
 store sells subscriptions (`monthly`, `yearly`) through its own payment
-service and Skrill Quick Checkout, which is what Books Plus would be. What
-does not exist: a book catalogue with editions, narrators, chapters shared
-by the audiobook and the e-book, the place kept across machines, credits,
-pre-orders and the publishers' share. The files are the buyer's: EPUB and
-M4B without DRM, so UltraViewer and any other reader open them. The shop
+service and Skrill Quick Checkout, which is what Books Plus would be.
+**Built** (the portal's README, *The shops*): `/books/` with the book of
+the month, the genres, the editor's picks, the titles in both editions,
+the audiobooks, the series and the publishers; a title's page with its
+sample, its narrator, length or pages, the ISBN, the series, the other
+edition one click away, reviews that say read or listened to the end;
+the bought file downloaded from the order page. Not built: the place kept
+between listening and reading, credits (Books Plus), pre-orders. The
+files are the buyer's: EPUB and M4B without DRM, so UltraViewer and any
+other reader open them. The shop
 is UltraStore's own business, not UltraPress's. Every book, author,
 narrator, review, count and figure is invented sample data; the covers are
 drawn `[COVER]` placeholders.
@@ -300,11 +326,15 @@ money of an order sits in escrow until the goods are in. The accent is teal
 and their verification by the operator (the `Super*` pages and the
 marketplace service's applications), the store's payment service with
 subscriptions and refunds, the marketplace service with submissions and
-their review. What does not exist: company buyer accounts, products priced
-by quantity tier, requests for quotation and quotes, orders with escrow
-milestones, inspection reports and disputes - every order on these pages
-is a contract the store would have to hold between two companies, which is
-a different business from selling software. Every supplier, product,
+their review. **Built** (the portal's README, *The shops*): `/trade/`
+with the categories, the latest offers, the verified suppliers and the
+offers with samples; an offer priced by quantity tier with its minimum
+order, lead time, origin and samples, the request for a quote that the
+supplier answers from the console by mail, and an order at the tier the
+quantity reaches, paid like any purchase here. Not built, on purpose:
+escrow milestones, inspection reports and disputes - holding the money of
+an order between two companies makes the store a payment institution under
+EU rules, a licensing question before any code; company buyer accounts. Every supplier, product,
 price, count and figure is invented sample data; the photos are gradient
 placeholders.
 

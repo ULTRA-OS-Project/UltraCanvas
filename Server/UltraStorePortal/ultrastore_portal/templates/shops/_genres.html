@@ -1,0 +1,6 @@
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>{{ title|default:"Browse" }}</h2></div>
+  <nav class="nav nav-pills chips gap-2" aria-label="{{ genre_label }}">
+    {% for id, name, n in genres %}<a class="nav-link{% if current == id %} active{% endif %}" href="{% url 'shops:genre' shop id %}">{{ name }}{% if n %} <span class="text-secondary">{{ n }}</span>{% endif %}</a>{% endfor %}
+  </nav>
+</section>

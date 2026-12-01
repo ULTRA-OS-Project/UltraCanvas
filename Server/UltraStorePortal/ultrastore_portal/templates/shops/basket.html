@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Basket - UltraStore{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Basket</h1>{% if groups %}<span class="text-secondary">{{ basket.count }} item{{ basket.count|pluralize }} from {{ groups|length }} seller{{ groups|length|pluralize }}</span>{% endif %}</div>
+{% if groups %}
+<div class="row g-4">
+  <div class="col-lg-8 d-grid gap-3">
+    {% for group in groups %}
+    <div class="card"><div class="card-body">
+      <div class="d-flex flex-wrap align-items-baseline gap-2 mb-3"><b class="font-title">Sold by {{ group.seller.name }}</b>{% if group.missing %}<span class="small text-secondary">add {{ group.missing }} {{ group.currency }} more for free delivery</span>{% elif group.free_from %}<span class="small text-success">Free delivery</span>{% endif %}</div>
+      {% for line in group.lines %}{% with product=line.product app=line.product.app %}
+      <div class="d-flex gap-3 align-items-center basket-line py-2 border-top">
+        {% if app.icon %}<img class="cover" src="{{ app.icon.url }}" alt="">{% endif %}
+        <div class="flex-grow-1 min-w-0"><a href="{{ product.get_absolute_url }}"><b>{{ app.name }}</b></a><div class="small text-secondary">{{ line.unit_price }} {{ app.currency }}{% if product.kind == 'offer' %} per {{ product.unit_name }}{% endif %}{% if product.kind == 'goods' %} · {{ product.delivery_label }}{% endif %}</div></div>
+        <form method="post" action="{% url 'shops:basket_line' line.pk %}" class="d-flex align-items-center gap-2">{% csrf_token %}
+          {% if product.kind == 'goods' or product.kind == 'offer' %}<input class="form-control" style="width:5.5em" type="number" name="quantity" min="1" value="{{ line.quantity }}" aria-label="Quantity"><button class="btn btn-outline-secondary btn-sm" name="action" value="set">Update</button>{% endif %}
+          <button class="btn btn-outline-secondary btn-sm" name="action" value="save">Save for later</button>
+          <button class="btn btn-soft-danger btn-sm" name="action" value="remove">Remove</button>
+        </form>
+        <div class="fw-bold text-end" style="min-width:7em">{{ line.total }} {{ app.currency }}</div>
+      </div>
+      {% endwith %}{% endfor %}
+      <div class="d-flex justify-content-end gap-4 small mt-2"><span>Goods {{ group.goods }} {{ group.currency }}</span><span>Delivery {{ group.delivery }} {{ group.currency }}</span><b>{{ group.total }} {{ group.currency }}</b></div>
+    </div></div>
+    {% endfor %}
+  </div>
+  <div class="col-lg-4">
+    <div class="card sticky-summary"><div class="card-body">
+      <h2 class="h5">Order summary</h2>
+      <div class="d-flex justify-content-between fs-5"><span>Total</span><b>{{ total }} {{ groups.0.currency }}</b></div>
+      <p class="small text-secondary mt-2">One payment for every seller; each sends its own invoice. Cards and local methods on the payment provider's page; the store never sees your card.</p>
+      {% if selling %}<a class="btn btn-primary btn-lg w-100" href="{% url 'shops:checkout' %}">Proceed to checkout</a>{% else %}<span class="text-secondary">The store is not set up to sell yet.</span>{% endif %}
+      <a class="btn btn-outline-secondary w-100 mt-2" href="{% url 'shops:home' 'market' %}">Continue shopping</a>
+    </div></div>
+  </div>
+</div>
+{% else %}
+<div class="empty"><h2>Your basket is empty</h2><p class="mt-2 mb-0">The <a href="{% url 'shops:home' 'market' %}">marketplace</a>, <a href="{% url 'shops:home' 'trade' %}">trade</a>, <a href="{% url 'shops:home' 'video' %}">video</a>, <a href="{% url 'shops:home' 'music' %}">music</a> and <a href="{% url 'shops:home' 'books' %}">books</a> fill it.</p></div>
+{% endif %}
+{% if saved %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Saved for later</h2></div>
+  <div class="card"><div class="card-body">
+  {% for line in saved %}{% with product=line.product app=line.product.app %}
+  <div class="d-flex gap-3 align-items-center basket-line py-2{% if not forloop.first %} border-top{% endif %}">
+    {% if app.icon %}<img class="cover" src="{{ app.icon.url }}" alt="">{% endif %}
+    <div class="flex-grow-1"><a href="{{ product.get_absolute_url }}"><b>{{ app.name }}</b></a><div class="small text-secondary">{{ app.price_label }}</div></div>
+    <form method="post" action="{% url 'shops:basket_line' line.pk %}" class="d-flex gap-2">{% csrf_token %}<button class="btn btn-soft-primary btn-sm" name="action" value="move">Move to basket</button><button class="btn btn-outline-secondary btn-sm" name="action" value="remove">Remove</button></form>
+  </div>
+  {% endwith %}{% endfor %}
+  </div></div>
+</section>
+{% endif %}
+{% endblock %}

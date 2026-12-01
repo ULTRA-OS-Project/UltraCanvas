@@ -1,0 +1,26 @@
+{% extends "shops/base_shop.html" %}
+{% block title %}{{ app.name }} - Marketplace - UltraStore{% endblock %}
+{% block description %}{{ app.summary }}{% endblock %}
+{% block shop %}
+<div class="row g-4">
+  <div class="col-lg-5">{% include "shops/_gallery.html" %}</div>
+  <div class="col-lg-4">
+    {% include "shops/_head.html" %}
+    <h2 class="h5 mt-4">Product details</h2>
+    <dl class="row small">
+      {% if product.creator %}<dt class="col-5">Brand</dt><dd class="col-7">{{ product.creator }}</dd>{% endif %}
+      <dt class="col-5">Condition</dt><dd class="col-7">{{ product.condition_name }}</dd>
+      {% if product.sku %}<dt class="col-5">SKU</dt><dd class="col-7 font-monospace">{{ product.sku }}</dd>{% endif %}
+      <dt class="col-5">Department</dt><dd class="col-7">{{ product.genre_name }}</dd>
+      <dt class="col-5">Delivery</dt><dd class="col-7">{{ product.delivery_label|capfirst }}</dd>
+      <dt class="col-5">Returns</dt><dd class="col-7">{{ product.returns_days }} days after delivery</dd>
+      {% if app.tag_list %}<dt class="col-5">Tags</dt><dd class="col-7">{{ app.tag_list|join:", " }}</dd>{% endif %}
+    </dl>
+    <h2 class="h5 mt-4">About this item</h2>
+    <div class="prose">{{ app.description|linebreaks }}</div>
+  </div>
+  <div class="col-lg-3">{% include "shops/_buy.html" %}</div>
+</div>
+{% include "shops/_reviews.html" %}
+{% include "shops/_more.html" with more_title="More from this seller" similar_title="Compare with similar items" %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Your order - UltraStore{% endblock %}
+{% block content %}
+<div class="narrow" style="max-width:760px">
+  <h1>{% if checkout.paid %}Thank you for your order{% else %}Your order{% endif %}</h1>
+  {% if checkout.paid %}<div class="alert alert-success mt-3">Paid: {{ checkout.total }} {{ checkout.currency }}. Each seller's part has its own order page below, with the receipt, the download or the delivery. The links came to {{ checkout.payer_email }} too.</div>
+  {% else %}<div class="alert alert-primary mt-3">The payment is not confirmed yet. Reload in a moment, or <a href="{% url 'pay:handoff' checkout.public_id %}">go to the payment</a>.</div>{% endif %}
+  {% if checkout.needs_address %}<p class="small text-secondary">Delivery to {{ checkout.address }}.</p>{% endif %}
+  <div class="card"><div class="table-responsive px-2 py-1"><table class="table align-middle mb-0">
+    <thead><tr><th>Item</th><th>Seller</th><th class="text-end">Amount</th><th></th></tr></thead>
+    <tbody>{% for order in orders %}<tr><td><b>{{ order.app_name }}</b>{% if order.quantity > 1 %} × {{ order.quantity }}{% endif %}</td><td>{{ order.app.publisher.name }}</td><td class="text-end">{{ order.amount }} {{ order.currency }}</td><td class="text-end">{% include "_state.html" with state=order.status label=order.get_status_display %} <a class="btn btn-soft-primary btn-sm ms-1" href="/orders/{{ order.public_id }}/?secret={{ order.secret }}">Open</a></td></tr>{% endfor %}</tbody>
+  </table></div></div>
+</div>
+{% endblock %}

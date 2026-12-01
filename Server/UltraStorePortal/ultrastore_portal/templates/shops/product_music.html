@@ -1,0 +1,43 @@
+{% extends "shops/base_shop.html" %}
+{% block title %}{{ app.name }} - Music - UltraStore{% endblock %}
+{% block description %}{{ app.summary }}{% endblock %}
+{% block shop %}
+<div class="row g-4">
+  <div class="col-lg-4">{% include "shops/_gallery.html" %}</div>
+  <div class="col-lg-5">
+    <nav aria-label="Where" class="small text-secondary mb-2"><a href="{% url 'shops:home' 'music' %}">Music and podcasts</a> › {{ product.kind_name }}</nav>
+    <h1>{{ app.name }}</h1>
+    <div class="d-flex flex-wrap align-items-center gap-3 mt-2 mb-3">
+      <a class="fw-semibold" href="{% url 'shops:seller' 'music' app.publisher.slug %}">{{ product.creator|default:app.publisher.name }}</a>
+      <span class="small text-secondary">{{ product.published_at|date:"Y" }} · {{ product.tracks.all|length }} {% if product.kind == 'podcast' %}episode{% else %}track{% endif %}{{ product.tracks.all|length|pluralize }}{% if product.duration_seconds %} · {{ product.duration_label }}{% endif %} · {{ product.views }} plays</span>
+      {% if product.genre %}<a class="badge" href="{% url 'shops:genre' 'music' product.genre %}">{{ product.genre_name }}</a>{% endif %}{% if product.explicit %}<span class="badge">Explicit</span>{% endif %}
+      {% if product.rating_count %}<a class="text-decoration-none" href="#reviews">{% include "shops/_stars.html" with stars=product.stars rating_avg=product.rating_avg rating_count=product.rating_count %}</a>{% endif %}
+    </div>
+    <p class="lead">{{ app.summary }}</p>
+    {% if product.sample and not owned %}<audio class="w-100 mb-3" controls preload="none" src="{{ product.sample.url }}"></audio>{% endif %}
+    <section id="tracks" class="mt-2">
+      <div class="card"><div class="table-responsive px-2 py-1"><table class="table track-table align-middle mb-0">
+        <tbody>
+        {% for track in product.tracks.all %}
+        <tr><td class="text-secondary" style="width:3em">{{ track.position }}</td>
+          <td><b>{{ track.title }}</b>{% if track.explicit %} <span class="badge">E</span>{% endif %}<div class="small text-secondary">{{ track.plays }} plays</div></td>
+          <td class="text-end text-secondary">{{ track.duration_label }}</td>
+          <td class="text-end">{% if track.file and owned %}<audio controls preload="none" src="{% url 'shops:play_track' 'music' app.app_id track.pk %}" style="height:32px;max-width:220px"></audio>{% elif track.file %}<span class="small text-secondary">Buy to play</span>{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div></div>
+    </section>
+    <h2 class="h5 mt-4">About</h2>
+    <div class="prose">{{ app.description|linebreaks }}</div>
+    <dl class="row small mt-3">
+      <dt class="col-4">{{ product.kind_name }} by</dt><dd class="col-8">{{ product.creator|default:app.publisher.name }}</dd>
+      <dt class="col-4">Released</dt><dd class="col-8">{{ product.published_at|date:"j F Y" }}</dd>
+      {% if product.language %}<dt class="col-4">Language</dt><dd class="col-8">{{ product.language }}</dd>{% endif %}
+      <dt class="col-4">The artist's share</dt><dd class="col-8">The publisher's share of every sale, as for every seller in the store.</dd>
+    </dl>
+  </div>
+  <div class="col-lg-3">{% include "shops/_buy.html" %}</div>
+</div>
+{% include "shops/_reviews.html" %}
+{% include "shops/_more.html" with more_title="More by this artist" similar_title="Fans also like" %}
+{% endblock %}

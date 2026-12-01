@@ -21,7 +21,7 @@ from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page
-from .web import account, affiliates, console, operator, pay, promote, storefront
+from .web import account, affiliates, console, operator, pay, promote, shops, shops_console, storefront
 
 
 class AppId:
@@ -40,6 +40,12 @@ store_patterns = ([
     path("", storefront.home, name="home"),
     path("apps/", storefront.browse, name="browse"),
     path("category/<slug:category>/", storefront.browse, name="category"),
+    path("games/", storefront.games, name="games"),
+    path("games/<slug:genre>/", storefront.games, name="genre"),
+    path("orders/<str:public_id>/review/", shops.order_review, name="order_review"),
+    path("orders/<str:public_id>/file/", shops.order_file, name="order_file"),
+    path("orders/<str:public_id>/file/<int:pk>/", shops.order_file, name="order_track"),
+    path("orders/<str:public_id>/return/", shops.order_return, name="order_return"),
     path("apps/<appid:app_id>/", storefront.app_detail, name="app"),
     path("apps/<appid:app_id>/download/<int:pk>/", storefront.download, name="download"),
     path("apps/<appid:app_id>/report/", storefront.report, name="report"),
@@ -95,6 +101,22 @@ pay_patterns = ([
     path("orders/<str:public_id>/unsubscribe/", pay.order_unsubscribe, name="unsubscribe"),
 ], "pay")
 
+shops_patterns = ([
+    path("basket/", shops.basket, name="basket"),
+    path("basket/add/", shops.basket_add, name="basket_add"),
+    path("basket/line/<int:pk>/", shops.basket_line, name="basket_line"),
+    path("basket/checkout/", shops.checkout, name="checkout"),
+    path("basket/done/<str:public_id>/", shops.checkout_page, name="checkout_done"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/$", shops.home, name="home"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/browse/$", shops.browse, name="browse"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/g/(?P<genre>[a-z0-9-]+)/$", shops.browse, name="genre"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/p/(?P<app_id>[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+)/$", shops.product, name="product"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/p/(?P<app_id>[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+)/sample/$", shops.sample, name="sample"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/p/(?P<app_id>[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+)/play/$", shops.play, name="play"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/p/(?P<app_id>[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+)/play/(?P<pk>\d+)/$", shops.play, name="play_track"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/s/(?P<slug>[a-z0-9-]+)/$", shops.seller, name="seller"),
+], "shops")
+
 console_patterns = ([
     path("", console.home, name="home"),
     path("sales/", console.sales, name="sales"),
@@ -104,6 +126,20 @@ console_patterns = ([
     path("publisher/", console.publisher_profile, name="publisher"),
     path("terms/accept/", console.accept_terms, name="accept_terms"),
     path("apps/new/", console.app_new, name="app_new"),
+    path("products/", shops_console.products, name="products"),
+    path("products/new/", shops_console.product_new, name="product_new"),
+    path("products/<appid:app_id>/", shops_console.product_edit, name="product"),
+    path("products/<appid:app_id>/pictures/", shops_console.picture_add, name="product_picture_add"),
+    path("products/<appid:app_id>/pictures/<int:pk>/delete/", shops_console.picture_delete, name="product_picture_delete"),
+    path("products/<appid:app_id>/tracks/", shops_console.track_add, name="product_track_add"),
+    path("products/<appid:app_id>/tracks/<int:pk>/delete/", shops_console.track_delete, name="product_track_delete"),
+    path("products/<appid:app_id>/<slug:action>/", shops_console.product_action, name="product_action"),
+    path("deliveries/", shops_console.deliveries, name="deliveries"),
+    path("deliveries/<int:pk>/<slug:action>/", shops_console.delivery_action, name="delivery_action"),
+    path("quotes/", shops_console.quotes, name="quotes"),
+    path("quotes/<int:pk>/", shops_console.quote_answer, name="quote_answer"),
+    path("reviews/", shops_console.reviews, name="reviews"),
+    path("reviews/<int:pk>/reply/", shops_console.review_reply, name="review_reply"),
     path("apps/<appid:app_id>/", console.app_overview, name="app"),
     path("apps/<appid:app_id>/listing/", console.app_listing, name="listing"),
     path("apps/<appid:app_id>/icon/", console.icon_upload, name="icon_upload"),
@@ -147,6 +183,8 @@ api_patterns = ([
     path("apps", api.apps, name="apps"),
     path("apps/<appid:app_id>", api.app, name="app"),
     path("categories", api.categories, name="categories"),
+    path("products", api.products, name="products"),
+    path("products/<appid:app_id>", api.product, name="product"),
     path("publishers/<slug:slug>", api.publisher, name="publisher"),
     path("publish/key", api.publish_key, name="publish_key"),
     path("terms/current", api.terms_current, name="terms_current"),
@@ -216,6 +254,7 @@ urlpatterns = [
     path("r/<str:handle>/<appid:app_id>/", affiliates.go, name="affiliate_product_link"),
     path("affiliate/", include(affiliate_patterns)),
     path("", include(store_patterns)),
+    path("", include(shops_patterns)),
     path("", include(pay_patterns)),
     path("account/", include(account_patterns)),
     path("", include(oidc_patterns)),

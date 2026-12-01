@@ -68,6 +68,14 @@ std::string CategoryName(const std::string& id);
 // card, its row and its page show.
 std::string PrimaryCategory(const Component& app);
 
+// A game's genre in the person's language: "rpg" -> "Role-playing"; an id
+// the store does not know as it is written.
+std::string GenreName(const std::string& id);
+// A PEGI content descriptor's name: "bad-language" -> "Bad language".
+std::string DescriptorName(const std::string& id);
+// The controller fact: "supported" -> "Controller supported"; "" for "".
+std::string ControllerName(const std::string& id);
+
 // The apps the filter keeps, sorted by name (case-insensitive), ties by id.
 std::vector<AppListing> ListApps(const Catalog& catalog, const PlatformInfo& platform,
                                  const std::vector<InstalledRecord>& installed, const ListingFilter& filter);

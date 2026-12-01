@@ -1,0 +1,38 @@
+{% extends "console/base.html" %}
+{% block title %}Products - Developer console{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Products in the shops</h1><a class="btn btn-primary ms-auto" href="{% url 'console:product_new' %}">List a product</a></div>
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'console:deliveries' %}">Deliveries{% if deliveries_open %} <span class="badge bg-warning-subtle text-warning-emphasis">{{ deliveries_open }} open</span>{% endif %}</a>
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'console:quotes' %}">Quote requests{% if quotes_open %} <span class="badge bg-warning-subtle text-warning-emphasis">{{ quotes_open }} to answer</span>{% endif %}</a>
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'console:reviews' %}">Reviews</a>
+</div>
+{% for key, name, items in by_shop %}
+<div class="card mb-3"><div class="card-body">
+  <h2>{{ name }}</h2>
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Product</th><th>Kind</th><th>Price</th><th>State</th><th class="text-end">Sold</th><th class="text-end">Rating</th><th></th></tr></thead>
+    <tbody>
+    {% for product in items %}
+    <tr>
+      <td><div class="d-flex align-items-center gap-3">{% if product.app.icon %}<img class="app-icon s48" src="{{ product.app.icon.url }}" alt="" width="48" height="48">{% else %}<span class="app-icon s48">{{ product.app.name|slice:":1" }}</span>{% endif %}
+        <div><a href="{% url 'console:product' product.app.app_id %}"><b>{{ product.app.name }}</b></a><div class="font-monospace text-secondary">{{ product.app.app_id }}</div></div></div></td>
+      <td>{{ product.kind_name }}</td>
+      <td>{{ product.app.price_label }}</td>
+      <td>{% if product.app.suspended %}<span class="badge bg-danger-subtle text-danger-emphasis">Suspended</span>{% elif product.published_at %}<span class="badge bg-success-subtle text-success-emphasis">Published</span>{% else %}<span class="badge">Not published</span>{% endif %}{% if product.kind == 'goods' %} <span class="badge">{{ product.stock }} in stock</span>{% endif %}</td>
+      <td class="text-end">{{ product.sold }}</td>
+      <td class="text-end">{% if product.rating_count %}{{ product.rating_avg }} ({{ product.rating_count }}){% else %}-{% endif %}</td>
+      <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{% url 'console:product' product.app.app_id %}">Open</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div></div>
+{% empty %}
+<div class="card"><div class="card-body"><div class="empty">
+  <h2>Sell beyond apps</h2>
+  <p class="mt-2">Goods with delivery and returns on the marketplace, trade offers with quantity tiers, videos, albums and podcasts, e-books and audiobooks - paid through the store like an app, with your share and your invoice.</p>
+  <p class="mb-0"><a class="btn btn-primary" href="{% url 'console:product_new' %}">List a product</a></p>
+</div></div></div>
+{% endfor %}
+{% endblock %}

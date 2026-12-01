@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Checkout - UltraStore{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Checkout</h1></div>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="post" class="card"><div class="card-body">{% csrf_token %}
+      {% if goods %}<p class="text-secondary">Where the goods go, and the mail the receipts and the order links come to.</p>{% else %}<p class="text-secondary">The mail the receipt and the link to your purchase come to.</p>{% endif %}
+      {% include "_form.html" %}
+      <button class="btn btn-primary btn-lg">Continue to pay {{ total }} {{ currency }}</button>
+      <p class="small text-secondary mt-3 mb-0">You pay on the payment provider's page; the store never sees your card. Each seller sends its own invoice for its part.</p>
+    </div></form>
+  </div>
+  <div class="col-lg-5">
+    <div class="card"><div class="card-body">
+      <h2 class="h5">Your order</h2>
+      {% for group in groups %}<div class="mt-2"><b class="small">{{ group.seller.name }}</b>{% for line in group.lines %}<div class="d-flex justify-content-between small"><span>{{ line.quantity }} × {{ line.product.app.name }}</span><span>{{ line.total }}</span></div>{% endfor %}{% if group.delivery %}<div class="d-flex justify-content-between small text-secondary"><span>Delivery</span><span>{{ group.delivery }}</span></div>{% endif %}</div>{% endfor %}
+      <div class="d-flex justify-content-between fs-5 mt-3 border-top pt-2"><span>Total</span><b>{{ total }} {{ currency }}</b></div>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

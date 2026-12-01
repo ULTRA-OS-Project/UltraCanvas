@@ -1,0 +1,61 @@
+{% extends "console/base.html" %}
+{% block title %}{{ app.name }} - Developer console{% endblock %}
+{% block content %}
+<div class="page-head">
+  {% if app.icon %}<img class="app-icon" src="{{ app.icon.url }}" alt="" width="64" height="64">{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
+  <div><h1>{{ app.name }}</h1><span class="text-secondary">{{ product.kind_name }} · <span class="font-monospace">{{ app.app_id }}</span></span></div>
+  {% if app.suspended %}<span class="badge bg-danger-subtle text-danger-emphasis">Suspended</span>{% elif product.published_at %}<span class="badge bg-success-subtle text-success-emphasis">Published</span>{% else %}<span class="badge">Not published</span>{% endif %}
+  <div class="ms-auto d-flex flex-wrap gap-2">
+    {% if product.live %}<a class="btn btn-outline-secondary" href="{{ product.get_absolute_url }}">View in the {{ product.shop_name|lower }}</a>{% endif %}
+    {% if promote_on and product.live %}<a class="btn btn-soft-primary" href="{% url 'console:promote' app.app_id %}">Promote</a>{% endif %}
+    {% if product.published_at %}<form method="post" action="{% url 'console:product_action' app.app_id 'unpublish' %}">{% csrf_token %}<button class="btn btn-soft-danger">Take down</button></form>
+    {% else %}<form method="post" action="{% url 'console:product_action' app.app_id 'publish' %}">{% csrf_token %}<button class="btn btn-primary"{% if problems %} title="Needs: {{ problems|join:', ' }}"{% endif %}>Publish</button></form>{% endif %}
+  </div>
+</div>
+<div class="panels">
+{% if app.suspended %}<div class="alert alert-danger"><b>The operator suspended this product.</b> {{ app.suspend_reason }}</div>{% endif %}
+{% if problems and not product.published_at %}<div class="alert alert-warning"><b>Before it can be published, it needs:</b> {{ problems|join:", " }}.</div>{% endif %}
+<div><div class="row row-cols-2 row-cols-lg-4 g-3">
+  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Price</span><b>{{ app.price_label }}</b></div></div></div>
+  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Sold</span><b>{{ product.sold }}</b></div></div></div>
+  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">{% if product.shop == 'video' %}Views{% elif product.shop == 'music' %}Plays{% else %}Sample views{% endif %}</span><b>{{ product.views }}</b></div></div></div>
+  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Rating</span><b>{% if product.rating_count %}{{ product.rating_avg }} of 5 ({{ product.rating_count }}){% else %}-{% endif %}</b></div></div></div>
+</div></div>
+<form method="post" enctype="multipart/form-data" class="card"><div class="card-body">{% csrf_token %}
+  <h2>Listing</h2>
+  {% with form=listing %}{% include "_form.html" %}{% endwith %}
+  <h2 class="mt-4">{{ product.kind_name }} facts</h2>
+  {% with form=facts %}{% include "_form.html" %}{% endwith %}
+  <button class="btn btn-primary btn-lg">Save</button>
+</div></form>
+<div class="card"><div class="card-body">
+  <h2>Pictures</h2>
+  <div class="d-flex flex-wrap gap-2 mb-3">{% for picture in product.images.all %}<form method="post" action="{% url 'console:product_picture_delete' app.app_id picture.pk %}" class="position-relative">{% csrf_token %}<img src="{{ picture.image.url }}" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:.75rem;border:1px solid var(--bs-border-color)"><button class="btn btn-soft-danger btn-sm position-absolute top-0 end-0 m-1">Remove</button></form>{% empty %}<span class="text-secondary">The cover alone so far.</span>{% endfor %}</div>
+  <form method="post" enctype="multipart/form-data" action="{% url 'console:product_picture_add' app.app_id %}" class="d-flex flex-wrap gap-2 align-items-center">{% csrf_token %}<input class="form-control" style="max-width:360px" type="file" name="image" accept="image/png,image/jpeg,image/webp" required><button class="btn btn-outline-secondary">Add a picture</button></form>
+</div></div>
+{% if track_form %}
+<div class="card"><div class="card-body">
+  <h2>{% if product.kind == 'podcast' %}Episodes{% else %}Tracks{% endif %}</h2>
+  {% if product.tracks.all %}<div class="table-responsive"><table class="table align-middle"><thead><tr><th>#</th><th>Title</th><th>Length</th><th>File</th><th></th></tr></thead><tbody>
+    {% for track in product.tracks.all %}<tr><td>{{ track.position }}</td><td>{{ track.title }}{% if track.explicit %} <span class="badge">E</span>{% endif %}</td><td>{{ track.duration_label }}</td><td>{% if track.file %}<span class="text-success">uploaded</span>{% else %}<span class="text-secondary">none</span>{% endif %}</td><td class="text-end"><form method="post" action="{% url 'console:product_track_delete' app.app_id track.pk %}">{% csrf_token %}<button class="btn btn-soft-danger btn-sm">Remove</button></form></td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+  <form method="post" enctype="multipart/form-data" action="{% url 'console:product_track_add' app.app_id %}">{% csrf_token %}{% with form=track_form %}{% include "_form.html" %}{% endwith %}<button class="btn btn-outline-secondary">Add</button></form>
+</div></div>
+{% endif %}
+{% if quotes %}
+<div class="card"><div class="card-body"><h2>Quote requests</h2>
+  {% for quote in quotes %}<div class="py-2{% if not forloop.first %} border-top{% endif %}"><b>{{ quote.quantity }} {{ product.unit_name }}s</b> for {{ quote.name }}{% if quote.company %}, {{ quote.company }}{% endif %} ({{ quote.email }}), {{ quote.created|date:"j M Y" }}{% if quote.answered_at %} · answered{% else %} · <a href="{% url 'console:quotes' %}">answer</a>{% endif %}{% if quote.message %}<div class="small text-secondary">{{ quote.message }}</div>{% endif %}</div>{% endfor %}
+</div></div>
+{% endif %}
+<div class="card"><div class="card-body"><h2>Orders</h2>
+  {% if orders %}<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Buyer</th><th class="text-end">Quantity</th><th class="text-end">Amount</th><th>State</th></tr></thead><tbody>
+  {% for order in orders %}<tr><td>{{ order.created|date:"j M Y" }}</td><td>{{ order.payer_email }}</td><td class="text-end">{{ order.quantity }}</td><td class="text-end">{{ order.amount }} {{ order.currency }}</td><td>{% include "_state.html" with state=order.status label=order.get_status_display %}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty">No order yet.</div>{% endif %}
+</div></div>
+<div class="card"><div class="card-body"><h2>Reviews</h2>
+  {% for review in reviews %}<div class="py-2{% if not forloop.first %} border-top{% endif %}">{% include "shops/_stars.html" with stars=review.stars rating_avg=review.rating rating_count=1 %} <b>{{ review.title }}</b> <span class="small text-secondary">{{ review.signed }}, {{ review.created|date:"j M Y" }}</span>{% if review.text %}<p class="mb-1">{{ review.text|linebreaksbr }}</p>{% endif %}
+    {% if review.reply %}<div class="small"><b>Your reply:</b> {{ review.reply }}</div>{% else %}<form method="post" action="{% url 'console:review_reply' review.pk %}" class="d-flex gap-2"><input type="hidden" name="next" value="{% url 'console:product' app.app_id %}">{% csrf_token %}<input class="form-control form-control-sm" name="reply" placeholder="Reply in public" required><button class="btn btn-outline-secondary btn-sm">Reply</button></form>{% endif %}</div>
+  {% empty %}<div class="empty">No review yet.</div>{% endfor %}
+</div></div>
+</div>
+{% endblock %}

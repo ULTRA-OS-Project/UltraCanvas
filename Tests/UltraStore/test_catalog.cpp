@@ -48,6 +48,7 @@ TEST(catalog_round_trips_through_json) {
     REQUIRE_EQ(video->updates.until, std::string("2027-12-31"));
     REQUIRE(video->visibility == Visibility::Listed && video->lifecycle == Lifecycle::Active);
     REQUIRE_EQ(video->ageRating, std::string("3"));
+    REQUIRE(video->game.Empty());
     REQUIRE(video->openSource && !video->requiresAccount);
     REQUIRE(video->featured);
     REQUIRE_EQ(video->tags.size(), size_t(2));
@@ -62,6 +63,20 @@ TEST(catalog_round_trips_through_json) {
     REQUIRE(c.FindAny("org.ultraos.lib.videofx") != nullptr);
     REQUIRE(c.FindApp("org.ultraos.lib.videofx") == nullptr);
     REQUIRE(c.FindAny("nope") == nullptr);
+    // The game's facts come back as they went in.
+    const Component* game = c.FindApp("org.ultraos.linuxtool");
+    REQUIRE(!game->game.Empty());
+    REQUIRE_EQ(game->game.genre, std::string("tactics"));
+    const std::vector<std::string> descriptors{"violence", "bad-language"};
+    REQUIRE(game->game.descriptors == descriptors);
+    REQUIRE_EQ(game->game.players, 4);
+    REQUIRE(game->game.localCoop && game->game.demo);
+    REQUIRE_EQ(game->game.controller, std::string("supported"));
+    REQUIRE_EQ(game->game.trailer, std::string("https://example.org/linuxtool.mp4"));
+    REQUIRE_EQ(game->game.requirementsMinimum, std::string("4 GB RAM"));
+    REQUIRE_EQ(game->game.requirementsRecommended, std::string("8 GB RAM, a GPU"));
+    REQUIRE(json.find("\"game\"") != std::string::npos);
+    REQUIRE(SerializeCatalog(c).find("\"local_coop\": true") != std::string::npos);
 }
 
 TEST(categories_read_as_the_store_list_ids_once) {

@@ -35,6 +35,10 @@
       </form>
       <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
         <li class="nav-item"><a class="nav-link" href="{% url 'store:browse' %}">Apps</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'store:games' %}">Games</a></li>
+        <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="{% url 'shops:home' 'market' %}" data-bs-toggle="dropdown" aria-expanded="false">Shops</a>
+          <ul class="dropdown-menu">{% for key, name in shops %}<li><a class="dropdown-item" href="{% url 'shops:home' key %}">{{ name }}</a></li>{% endfor %}</ul></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'shops:basket' %}" aria-label="Basket">Basket{% if basket_count %} <span class="badge bg-primary-subtle text-primary-emphasis">{{ basket_count }}</span>{% endif %}</a></li>
         {% if user.is_authenticated %}
           <li class="nav-item"><a class="nav-link" href="{% url 'console:home' %}">Developer console</a></li>
           {% if user.is_staff %}<li class="nav-item"><a class="nav-link" href="{% url 'operator:home' %}">Operator</a></li>{% endif %}

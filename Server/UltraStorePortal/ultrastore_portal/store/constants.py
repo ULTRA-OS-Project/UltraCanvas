@@ -31,7 +31,15 @@ CATEGORIES = [
 ]
 CATEGORY_NAMES = dict(CATEGORIES)
 
-KINDS = [("app", "Application"), ("runtime", "Runtime"), ("library", "Library")]
+SOFTWARE_KINDS = [("app", "Application"), ("runtime", "Runtime"), ("library", "Library")]
+# The shops' products are App rows too (shops/constants.py has them and their shops): the money and the
+# publisher are one thing for every shop. The catalog the native store reads carries software only.
+PRODUCT_KINDS = [("goods", "Goods"), ("offer", "Trade offer"), ("video", "Video"), ("album", "Album"), ("podcast", "Podcast"),
+                 ("ebook", "E-book"), ("audiobook", "Audiobook")]
+KINDS = SOFTWARE_KINDS + PRODUCT_KINDS
+SOFTWARE = tuple(k for k, _ in SOFTWARE_KINDS)
+SELLABLE_KINDS = ("app",) + tuple(k for k, _ in PRODUCT_KINDS)
+SHOP_OF_KIND = {"goods": "market", "offer": "trade", "video": "video", "album": "music", "podcast": "music", "ebook": "books", "audiobook": "books"}
 
 OPERATING_SYSTEMS = [
     ("linux", "Linux"),
@@ -94,6 +102,41 @@ LIFECYCLES = [
     ("withdrawn", "Withdrawn - no new installs"),
 ]
 AGE_RATINGS = [("", "Everyone"), ("3", "3+"), ("7", "7+"), ("12", "12+"), ("16", "16+"), ("18", "18+")]
+
+# The games shop (Docs/UltraStore/design/README.md, the Games pages): a game
+# is an app in the `games` category with a `game` object in the catalog -
+# its genre from this list, the PEGI content descriptors behind the age
+# rating, how many play and whether at one screen, the controller, a
+# trailer, what machine it needs, and whether the free download is a demo.
+GENRES = [
+    ("action", "Action"),
+    ("3d", "3D"),
+    ("simulation", "Simulation"),
+    ("tactics", "Tactics"),
+    ("adventure", "Adventure"),
+    ("learning", "Learning"),
+    ("retro", "Retro"),
+    ("board", "Board games"),
+    ("puzzle", "Puzzle"),
+    ("racing", "Racing"),
+    ("rpg", "Role-playing"),
+    ("sports", "Sports"),
+]
+GENRE_NAMES = dict(GENRES)
+# PEGI's content descriptors, by their ids.
+DESCRIPTORS = [
+    ("violence", "Violence"),
+    ("bad-language", "Bad language"),
+    ("fear", "Fear"),
+    ("gambling", "Gambling"),
+    ("sex", "Sex"),
+    ("drugs", "Drugs"),
+    ("discrimination", "Discrimination"),
+    ("in-game-purchases", "In-game purchases"),
+]
+DESCRIPTOR_NAMES = dict(DESCRIPTORS)
+CONTROLLERS = [("", "Not said"), ("none", "Keyboard and mouse only"), ("supported", "Controller supported"), ("required", "Controller required")]
+CONTROLLER_NAMES = dict(CONTROLLERS)
 
 REPORT_KINDS = [
     ("malware", "Malware or harmful behaviour"),

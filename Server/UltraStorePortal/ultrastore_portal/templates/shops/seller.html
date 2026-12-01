@@ -1,0 +1,23 @@
+{% extends "shops/base_shop.html" %}
+{% block title %}{{ publisher.name }} - {{ shop_name }} - UltraStore{% endblock %}
+{% block shop %}
+<section class="hero">
+  <span class="badge bg-primary-subtle text-primary-emphasis">{% if shop == 'video' %}Channel{% elif shop == 'music' %}Artist{% elif shop == 'trade' %}Supplier{% elif shop == 'books' %}Publisher{% else %}Seller{% endif %}</span>
+  <h1>{{ publisher.name }}{% if publisher.vat_id %} <span class="badge bg-success-subtle text-success-emphasis fs-6 align-middle">Verified</span>{% endif %}</h1>
+  <p class="text-secondary">{{ totals.n }} listing{{ totals.n|pluralize }}{% if shop == 'video' %} · {{ totals.views|default:0 }} views{% elif shop == 'music' %} · {{ totals.views|default:0 }} plays{% else %} · {{ totals.sold|default:0 }} sold{% endif %}{% if publisher.website %} · <a href="{{ publisher.website }}" rel="nofollow noopener">{{ publisher.website }}</a>{% endif %}</p>
+  {% if publisher.description %}<div class="prose">{{ publisher.description|linebreaks }}</div>{% endif %}
+</section>
+{% if popular and shop != 'market' and not kind %}{% include "shops/_row.html" with title="Popular" items=popular %}{% endif %}
+<section>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3"><h2 class="me-auto">{% if shop == 'video' %}Videos{% elif shop == 'music' %}Discography{% elif shop == 'books' %}Titles{% elif shop == 'trade' %}Offers{% else %}Products{% endif %}</h2>
+    <nav class="nav nav-pills chips gap-2">
+      {% for key, name in kinds %}<a class="nav-link{% if kind == key %} active{% endif %}" href="?kind={{ key }}&amp;sort={{ sort }}">{{ name }}s</a>{% endfor %}
+      {% if shop == 'video' %}<a class="nav-link{% if kind == 'shorts' %} active{% endif %}" href="?kind=shorts&amp;sort={{ sort }}">Shorts</a>{% endif %}
+      {% if kind %}<a class="nav-link" href="?sort={{ sort }}">All</a>{% endif %}
+    </nav>
+    <nav class="nav nav-pills chips gap-2"><a class="nav-link{% if sort == 'new' %} active{% endif %}" href="?kind={{ kind }}&amp;sort=new">Latest</a><a class="nav-link{% if sort == 'popular' %} active{% endif %}" href="?kind={{ kind }}&amp;sort=popular">Popular</a><a class="nav-link{% if sort == 'oldest' %} active{% endif %}" href="?kind={{ kind }}&amp;sort=oldest">Oldest</a></nav>
+  </div>
+  {% if products %}<div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3">{% for product in products %}<div class="col">{% include "shops/_card.html" %}</div>{% endfor %}</div>
+  {% else %}<div class="empty">Nothing listed here yet.</div>{% endif %}
+</section>
+{% endblock %}

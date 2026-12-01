@@ -62,11 +62,15 @@ and the monthly payouts; *What comes next* names the rest.
 | | |
 |---|---|
 | `/` | the store: Discover |
-| `/apps/`, `/category/<id>/` | browse, search (`?q=`, `?price=free\|paid`, `?sort=`) |
+| `/apps/`, `/category/<id>/` | browse, search (`?q=`, `?price=free\|paid`, `?sort=`, `?genre=` among the games) |
+| `/games/`, `/games/<genre>/` | the games shop: the game of the week, the genres with their counts, Editor's picks, new releases, the demos, local co-op, learning games, free to play - all games, or one genre's |
 | `/apps/<app id>/` | an app's page; `.../download/<n>/` a package by the browser, `.../report/` a problem reported, `.../buy/` buying on the web |
 | `/pay/<order>/` | the hand-off to the payment provider; `.../return/`, `.../cancel/` where it sends the buyer back |
 | `/orders/<order>/?secret=` | a buyer's purchase: its state, the licence, the receipt, the downloads |
 | `/publisher/<id>/` | a publisher's page |
+| `/market/`, `/trade/`, `/video/`, `/music/`, `/books/` | the shops beside the app store (*The shops*): each one's home; `.../browse/` and `.../g/<genre>/` browse it with its filters (`?q=`, `genre=`, `price_min=`, `price_max=`, `rating=`, `kind=`, `sort=`; the marketplace also `delivery=free`, `condition=`); `.../p/<id>/` a product's page (`.../sample/` its sample, `.../play/`, `.../play/<track>/` the file or a track for a free product or its buyer); `.../s/<publisher id>/` the seller, supplier, channel, artist or publisher in that shop |
+| `/basket/` | the basket; `add/`, `line/<n>/` change it; `checkout/` the address and the mail, then one payment for every seller; `done/<checkout>/?secret=` the orders after it |
+| `/orders/<order>/review/`, `.../file/`, `.../file/<track>/`, `.../return/` | on a paid product's order: the review, the bought file or track, a return asked for |
 | `/account/…` | sign up, the mailed confirmation link, sign in, password reset, the profile, closing or deleting the account (`leave/`) and coming back (`reactivate/`). With the account at its own address these are that host's root (`https://account.ultraos.eu/signin/`), and the store's `/account/…` leads there |
 | `/.well-known/openid-configuration`, `/oauth/…` | the OpenID Connect provider, at the account's host (*One sign-in for every service*) |
 | `/sso/callback` | where the account sends a person back to the store, with two hosts |
@@ -89,9 +93,11 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 |---|---|
 | `GET /v1/catalog.json` | the whole catalog, exactly the bytes that were signed; `ETag`, 304 on `If-None-Match` |
 | `GET /v1/catalog.json.sig` | the Ed25519 signature over those bytes, hex |
-| `GET /v1/apps` | the listed apps as cards: `?q=` (words in the name, summary, tags, id, publisher), `category=`, `publisher=`, `price=free\|paid`, `os=`, `sort=updated\|new\|name\|downloads`, `page=`, `per_page=` (24, at most 100) → `{count, page, pages, results: [{id, name, publisher: {id, name}, summary, category, icon, pricing, featured, version, updated, systems, url, web_url}]}` |
+| `GET /v1/apps` | the listed apps as cards: `?q=` (words in the name, summary, tags, id, publisher), `category=`, `genre=` (a game's, from the catalog's `game.genre` list), `publisher=`, `price=free\|paid`, `os=`, `sort=updated\|new\|name\|downloads`, `page=`, `per_page=` (24, at most 100) → `{count, page, pages, results: [{id, name, publisher: {id, name}, summary, category, icon, pricing, game, featured, version, updated, systems, url, web_url}]}`; `game` is the catalog's `game` object, `null` on anything but a game |
 | `GET /v1/apps/<app id>` | one app exactly as the catalog carries it, plus `publisher_name` and `web_url`; an unlisted app answers by its id |
 | `GET /v1/categories` | the store's fixed list in its order: `[{id, name, apps}]` |
+| `GET /v1/products` | the shops' live products: `shop=` (`market`, `trade`, `video`, `music`, `books`; required), `kind=`, `genre=`, `q=`, `price_min=`, `price_max=`, `rating=`, `sort=` (the shop's sorts), `page=`, `per_page=` → `{count, page, pages, filters, results: [product]}`; a product is `{id, shop, kind, name, summary, creator, genre, publisher, cover, pricing, rating, sold, views, published, featured, url}` plus `deal`, `goods` (stock, condition, delivery, returns, sku), `offer` (unit, min_order, lead_time_days, samples, origin_country, tiers) or `media` (duration, pages, isbn, language, narrator, series, licence, explicit, sample, companion, chapters, tracks) by its kind |
+| `GET /v1/products/<id>` | one product |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
@@ -775,14 +781,101 @@ counted from delivery, which wait for a shop that sells goods; affiliate
 codes; the native store's `ultrastore://r/` links; sales made outside the
 portal.
 
+## The shops
+
+Beside the app store the portal runs the shops of the design's variants
+(`Docs/UltraStore/design/README.md`): the **marketplace** (`/market/`,
+goods with delivery and returns), **B2B trade** (`/trade/`, offers priced
+by quantity with quote requests), **video** (`/video/`), **music and
+podcasts** (`/music/`) and **books and audiobooks** (`/books/`). The code
+is `shops/` (the models and the services), `web/shops.py` (the public
+pages and the basket), `web/shops_console.py` (the merchant's side) and
+`templates/shops/`.
+
+- **A product is an App row of a product kind** - `goods`, `offer`,
+  `video`, `album`, `podcast`, `ebook`, `audiobook` - with a `Product`
+  beside it for what the shop needs beyond an app (the department or
+  genre, the creator, a deal's regular price, stock and delivery, the
+  tiers, the file and the sample, the tracks). So the money is one thing
+  for every shop: an order, its payment with the store's fee and the
+  publisher's share, the tax invoice, the payout, the affiliate's
+  commission and the advertisement a sale followed are exactly the app
+  store's. The catalog the native store reads carries software only
+  (`App.objects.public().software()`); the app pages and `/v1/apps` list
+  software only; a product's page is in its shop.
+- **Published by the merchant, not reviewed.** A product is live once its
+  merchant publishes it from the console with what it needs (a summary, a
+  description, a cover, its department or genre, a price or free, the
+  file or the tracks, stock above zero); the operator suspends a product
+  as an app. *Take down* leaves its buyers what they bought.
+- **The basket** is kept in the session by a key; its lines group by
+  seller, each seller's delivery is the dearest line's delivery price,
+  waived from the lowest free-delivery threshold among the lines. A trade
+  offer's line takes the tier its quantity reaches, never less than the
+  minimum order; goods never more than the stock.
+- **One payment for every seller.** The checkout writes one order per line
+  (`Order.quantity`, `Order.delivery_charge` on the seller's first line,
+  `Order.checkout`) and one `Checkout` with the total, the mail and the
+  delivery address; the provider's transaction names the checkout, and its
+  report settles every order of it (`process_checkout_status`), each with
+  its own payment, receipt, invoice and share. A refund of such an order is
+  always for its own amount, never the transaction's whole. On a paid
+  goods order a `Delivery` is made from the address; the merchant marks it
+  shipped (carrier, tracking) and delivered; the buyer asks for a return
+  within the product's window from the order page, and *Goods back*
+  refunds the order in full.
+- **Reviews come from paid orders and nowhere else**: one per order, for
+  goods once delivered; the merchant replies in public; the product's
+  average and count are kept on it. A review says whether the buyer read,
+  listened or watched to the end.
+- **What a buyer gets**: the bought file or the tracks from the order page
+  (and the `play` addresses on the product's page while the order is in
+  the session or on the account), the sample before buying, a video that
+  plays in the page, an album's sample, a book's sample chapter. Files are
+  served from the media folder under unguessable names; they are not
+  DRM'd and not watermarked.
+- **A quote request** on a trade offer goes to the supplier's console; the
+  answer is mailed to the asker and kept on the request. Trade holds no
+  escrow: an order is paid like every other purchase, with the supplier's
+  invoice.
+- **Advertising in the shops** (0.14.0): a merchant promotes a product as
+  a publisher promotes an app - *Promote* on the product's console page,
+  the same campaign, budget, words, bids, balance and report - and **an
+  advertisement stays in the shop its listing is sold in** (decided
+  2026-12-01): the Promote page lists that shop's places and no other, a
+  campaign with a place elsewhere is refused, and the choosing code skips
+  a listing from another shop whatever was ticked. In a shop the category
+  is its department, topic or genre, and a search looks through the
+  creator too. Each shop's pages ask by the placements of
+  `shops/constants.py` (`market-home`, `market-search`,
+  `market-department`, `market-product` and their counterparts; seeded
+  not open in `promote/migrations/0002` and `0004`); the operator opens
+  them as the store's. An order from the basket counts back to the click
+  on its product's advertisement as an app's order does.
+- **The merchant's console**: *Products in the shops* lists them by shop;
+  *List a product* names the kind and the id; the product's page edits the
+  listing and the kind's facts, the cover and the pictures, the tracks of
+  an album or the episodes of a podcast, publishes and takes down; the
+  deliveries, the quote requests and the reviews have pages of their own.
+
+Not built: other sellers' offers of one item, questions and answers,
+vouchers, a deal's countdown; renditions, live streams, comments beyond
+reviews, channel subscriptions; streaming by subscription, playlists and
+the now-playing bar; the reading place kept across machines and the credit
+subscription; company buyer accounts, quotations as orders, escrow (a
+licensing question, see the design README); the native store showing the
+shops.
+
 ## Advertising
 
 UltraAds, phase 1 of
 [its design](../../Docs/Research/UltraAdsDesignProposal.md) - **sponsored
 listings in the app store** - and the first half of phase 2, **the
 console** around them (*The console*, below). A publisher promotes one of
-its apps; the app's own card then appears, marked *Sponsored*, where the
-page calls for it; the publisher pays when someone clicks.
+its apps - or, since 0.14.0, a merchant one of its products in the shops
+(*The shops*); the listing's own card then appears, marked *Sponsored*,
+where the page calls for it, in the shop the listing is sold in and in no
+other; the publisher pays when someone clicks.
 
 **Switched off unless switched on.** `ULTRASTORE_PORTAL_PROMOTE=1` turns
 advertising on. Without it there is no *Promote* button, none of its pages
@@ -830,10 +923,12 @@ operator's vouchers.
   publisher reads "3 orders, 59.70 EUR", never who.
 
 **The publisher's pages.** *Promote* on an app's console page
-(`/console/apps/<id>/promote/`) is the shop's door: **where** - every shop
-and marketplace with its places (search, lists, the front page, beside
-similar apps), this shop's ticked, every other one listed to tick (decided
-2026-11-24); a shop that is not built yet is listed as *not open yet* -
+(`/console/apps/<id>/promote/`, and on a product's) is the shop's door:
+**where** - the places of the shop the listing is sold in (search, lists,
+the front page, beside similar listings), the open ones ticked, one that
+is not open yet listed as such; no other shop's, since an advertisement
+stays in its own shop (decided 2026-12-01, which narrows the 2026-11-24
+list of every shop) -
 **how much** a day and, if wanted, the most for a click, and **how long**.
 `/promote/` lists the campaigns with what each cost and brought;
 `/promote/campaigns/<n>/` is one campaign's report by place, day and
@@ -1085,7 +1180,12 @@ In the order the store needs it:
    for `promote cleanup`; the rest of the console - ad groups, banners with
    their review, fixed slots. Paying into a balance and invoices wait for
    step 2.
-6. **The provider, proven**: the OpenID Foundation's conformance suite and
+6. **The shops, their next steps** (*The shops*): the native store and
+   `UltraAccountCore` reading `/v1/products`; a buyer's library on the
+   account (what was bought across the shops); streaming by subscription
+   for music and video; the reading place across machines; other sellers'
+   offers of one item and questions and answers on the marketplace.
+7. **The provider, proven**: the OpenID Foundation's conformance suite and
    an outside review before a service that is not ours is registered;
    back-channel logout; a daily timer for `oidc cleanup`.
 7. **Two-factor sign-in** for operators and publishers, and operator

@@ -308,16 +308,14 @@ class PagesTests(PromoteCase):
         self.assertContains(self.client.get("/console/apps/org.acme.editor/"), "/console/apps/org.acme.editor/promote/")
         page = self.client.get("/console/apps/org.acme.editor/promote/")
         groups = page.context["groups"]
-        self.assertEqual([group["name"] for group in groups],
-                         ["App store", "Games shop", "Marketplace", "B2B trade", "Video", "Music and podcasts", "Books and audiobooks"])
+        # The listing's own shop and no other (decided 2026-12-01): an advertisement stays where its listing is sold.
+        self.assertEqual([group["name"] for group in groups], ["App store"])
         store = groups[0]
         self.assertTrue(store["home"] and all(row["ticked"] for row in store["rows"]))             # this shop: ticked
         self.assertEqual([row["placement"].key for row in store["rows"]], ["store-search", "store-category", "store-home", "store-detail"])
-        elsewhere = [row for group in groups[1:] for row in group["rows"]]
-        self.assertTrue(elsewhere and not any(row["ticked"] for row in elsewhere))                 # every other one: listed, not ticked
-        self.assertTrue(all(row["reason"] == "This shop is not open yet." for row in elsewhere))  # and said why it cannot be yet
         self.assertContains(page, "In search results")
-        self.assertContains(page, "Marketplace")
+        self.assertNotContains(page, "Marketplace</legend>")
+        self.assertContains(page, "An advertisement stays in its own shop")
         self.assertContains(page, "from 0.10 EUR a click")
         self.assertContains(page, "Your advertising balance is empty")
 
@@ -339,6 +337,9 @@ class PagesTests(PromoteCase):
         url = "/console/apps/org.acme.editor/promote/"
         self.assertContains(self.client.post(url, {"daily_budget": "5.00"}), "Tick at least one place")
         self.assertContains(self.client.post(url, {"places": ["market-search"], "daily_budget": "5.00"}), "is not open for advertisements")
+        Placement.objects.filter(key="market-search").update(state="open")
+        self.assertContains(self.client.post(url, {"places": ["market-search"], "daily_budget": "5.00"}), "its advertisements stay there")
+        Placement.objects.filter(key="market-search").update(state="planned")
         self.assertContains(self.client.post(url, {"places": ["store-search"], "daily_budget": "5.00", "max_click": "0.05"}), "is under the least a click costs")
         self.assertContains(self.client.post(url, {"places": ["store-search"], "daily_budget": "500.00"}), "spends at most 25.00 EUR a day")
         self.assertContains(self.client.post(url, {"places": ["store-search"], "daily_budget": "5.00", "ends": "2020-01-01"}), "A day that is still to come")

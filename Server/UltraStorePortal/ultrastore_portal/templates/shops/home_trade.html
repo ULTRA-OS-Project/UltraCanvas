@@ -1,0 +1,18 @@
+{% extends "shops/base_shop.html" %}
+{% block title %}B2B trade - UltraStore{% endblock %}
+{% block shop %}
+{% include "shops/_hero.html" with label="Featured offer" action="See the offer" empty_title="Trade opens with the first offer" empty_text="Offers with quantity tiers, minimum orders and lead times; buyers ask for quotes." %}
+{% include "shops/_genres.html" with title="Categories" %}
+{% include "shops/_row.html" with title="Latest offers" items=latest %}
+{% include "shops/_ads.html" %}
+{% include "shops/_sellers.html" with title="Verified suppliers" unit="offer" sellers=verified %}
+{% include "shops/_row.html" with title="Samples available" items=samples note="order a sample first" %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>How trade works here</h2></div>
+  <div class="row row-cols-1 row-cols-md-3 g-3">
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Prices by quantity</b><p class="mb-0 small text-secondary">An offer names its unit price at each quantity; the basket applies the tier your quantity reaches.</p></div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Ask for a quote</b><p class="mb-0 small text-secondary">For a specification, a quantity beyond the tiers or other terms, the request goes to the supplier and the answer to your mail.</p></div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Paid through the store</b><p class="mb-0 small text-secondary">An order is paid to the store's payment provider like any purchase here, with the supplier's invoice. The store holds no money in escrow.</p></div></div></div>
+  </div>
+</section>
+{% endblock %}

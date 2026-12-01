@@ -1434,7 +1434,11 @@ std::vector<std::string> StoreWindow::FactsOf(const AppListing& l) const {
         }
         if (!systems.empty()) facts.push_back(systems);
     }
+    if (!app.game.genre.empty()) facts.push_back(GenreName(app.game.genre));
     if (!app.ageRating.empty()) facts.push_back(TrF("PEGI {0}", app.ageRating));
+    for (const std::string& d : app.game.descriptors) facts.push_back(DescriptorName(d));
+    if (app.game.localCoop) facts.push_back(Tr("Local co-op"));
+    if (app.game.demo && app.pricing.model != PricingModel::Free) facts.push_back(Tr("Free demo"));
     facts.push_back(app.requiresAccount ? Tr("Needs an account") : Tr("No account needed"));
     if (app.updates.period == UpdatePeriod::Until) facts.push_back(TrF("Updates free until {0}", PrettyDate(app.updates.until)));
     else if (app.updates.period == UpdatePeriod::Never) facts.push_back(Tr("The bought version only"));
@@ -1935,7 +1939,22 @@ void StoreWindow::RebuildDetails() {
                 info->AddChild(FactLine("usX.i.updates", Tr("Updates"), updates));
             }
             if (const std::string languages = LanguagesOf(*app); !languages.empty()) info->AddChild(FactLine("usX.i.languages", Tr("Languages"), languages));
-            if (!app->ageRating.empty()) info->AddChild(FactLine("usX.i.age", Tr("Age rating"), TrF("PEGI {0}", app->ageRating)));
+            if (!app->ageRating.empty()) {
+                std::string age = TrF("PEGI {0}", app->ageRating);
+                for (size_t i = 0; i < app->game.descriptors.size(); ++i) age += (i ? ", " : ": ") + DescriptorName(app->game.descriptors[i]);
+                info->AddChild(FactLine("usX.i.age", Tr("Age rating"), age));
+            }
+            if (!app->game.genre.empty()) info->AddChild(FactLine("usX.i.genre", Tr("Genre"), GenreName(app->game.genre)));
+            if (app->game.players > 0) {
+                std::string players = app->game.players == 1 ? Tr("Single player") : TrF("1 to {0}", std::to_string(app->game.players));
+                if (app->game.localCoop && app->game.players > 1) players += ", " + Tr("local co-op at one screen");
+                info->AddChild(FactLine("usX.i.players", Tr("Players"), players));
+            }
+            if (const std::string controller = ControllerName(app->game.controller); !controller.empty())
+                info->AddChild(FactLine("usX.i.controller", Tr("Controller"), controller));
+            if (!app->game.requirementsMinimum.empty()) info->AddChild(FactLine("usX.i.reqmin", Tr("Minimum"), app->game.requirementsMinimum));
+            if (!app->game.requirementsRecommended.empty()) info->AddChild(FactLine("usX.i.reqrec", Tr("Recommended"), app->game.requirementsRecommended));
+            if (app->game.demo) info->AddChild(FactLine("usX.i.demo", Tr("Demo"), Tr("The free download is a demo; buying unlocks the rest.")));
             auto links = Theme::Column("usX.links", 2.0f);
             auto link = [&](const char* id, const std::string& text, const std::string& url) {
                 if (url.empty()) return;
@@ -1948,6 +1967,7 @@ void StoreWindow::RebuildDetails() {
                 b->onClick = [url]() { OpenURL(url); };
                 links->AddChild(b);
             };
+            link("usX.trailer", Tr("Watch the trailer"), app->game.trailer);
             link("usX.home", Tr("Homepage"), app->homepage);
             link("usX.support", Tr("Support"), app->supportUrl);
             if (app->openSource) link("usX.source", Tr("Source code"), app->sourceUrl);

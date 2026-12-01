@@ -20,8 +20,8 @@ def listed_apps():
 
 def search_apps(params):
     """The listed apps the parameters ask for: q (words in the name, the
-    summary, the tags, the id, the publisher), category, publisher, price
-    (free, paid), os, sort (updated, new, name, downloads)."""
+    summary, the tags, the id, the publisher), category, genre (a game's),
+    publisher, price (free, paid), os, sort (updated, new, name, downloads)."""
     apps = listed_apps()
     q = (params.get("q") or "").strip()
     for word in q.split()[:6]:
@@ -31,6 +31,11 @@ def search_apps(params):
     if category in constants.CATEGORY_NAMES:
         apps = apps.filter(category=category)
     elif category:
+        apps = apps.none()
+    genre = (params.get("genre") or "").strip().lower()
+    if genre in constants.GENRE_NAMES:
+        apps = apps.filter(category="games", game_genre=genre)
+    elif genre:
         apps = apps.none()
     publisher = (params.get("publisher") or "").strip().lower()
     if publisher:

@@ -1,0 +1,13 @@
+{% extends "shops/base_shop.html" %}
+{% block title %}Books and audiobooks - UltraStore{% endblock %}
+{% block shop %}
+{% include "shops/_hero.html" with hero=month label="Book of the month" action="Read the sample" empty_title="No book yet" empty_text="Publishers list e-books and audiobooks, with a sample everyone may read or hear." %}
+{% include "shops/_genres.html" with title="Genres" %}
+{% include "shops/_row.html" with title="Editor's picks" items=featured %}
+{% include "shops/_row.html" with title="New" items=latest %}
+{% include "shops/_ads.html" %}
+{% include "shops/_row.html" with title="In both editions" items=both note="the e-book and the audiobook of one title" %}
+{% include "shops/_row.html" with title="Audiobooks" items=audiobooks %}
+{% include "shops/_row.html" with title="Series" items=series %}
+{% include "shops/_sellers.html" with title="Publishers" unit="title" %}
+{% endblock %}

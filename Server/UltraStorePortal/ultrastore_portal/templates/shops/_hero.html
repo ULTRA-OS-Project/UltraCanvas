@@ -1,0 +1,23 @@
+{% if hero %}{% with app=hero.app %}
+<section class="hero">
+  <div class="row align-items-center g-4">
+    <div class="col-lg">
+      <span class="badge bg-primary-subtle text-primary-emphasis">{{ label }}</span>
+      <h1>{{ app.name }}</h1>
+      {% if hero.creator %}<p class="text-secondary mb-1">{{ creator_label }}: {{ hero.creator }}</p>{% endif %}
+      <p>{{ app.summary }}</p>
+      <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+        <a class="btn btn-primary btn-lg" href="{{ hero.get_absolute_url }}">{{ action|default:"See it" }}</a>
+        <span class="font-title fs-4">{{ app.price_label }}{% if hero.is_deal %} <span class="was">{{ hero.regular_price }}</span>{% endif %}</span>
+        {% if hero.rating_count %}{% include "shops/_stars.html" with stars=hero.stars rating_avg=hero.rating_avg rating_count=hero.rating_count %}{% endif %}
+      </div>
+    </div>
+    {% if app.icon %}<div class="col-lg-5"><img class="shot{% if shop != 'video' %} icon{% endif %}" src="{{ app.icon.url }}" alt="{{ app.name }}"></div>{% endif %}
+  </div>
+</section>
+{% endwith %}{% else %}
+<section class="empty">
+  <h2>{{ empty_title }}</h2>
+  <p class="mt-2 mb-0">{{ empty_text }} <a href="{% url 'console:products' %}">List the first one</a>.</p>
+</section>
+{% endif %}
