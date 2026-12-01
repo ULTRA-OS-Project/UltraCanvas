@@ -109,7 +109,7 @@ UCVideoFramePtr FrameFromCGImage(CGImageRef img, double pts) {
     if (!cs) return nullptr;
     CGContextRef ctx = CGBitmapContextCreate(
         out.data(), (size_t)w, (size_t)h, 8, stride, cs,
-        kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+        static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedFirst) | kCGBitmapByteOrder32Little);
     CGColorSpaceRelease(cs);
     if (!ctx) return nullptr;
 

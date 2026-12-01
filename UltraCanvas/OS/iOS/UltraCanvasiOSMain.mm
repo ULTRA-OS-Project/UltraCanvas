@@ -379,7 +379,7 @@ namespace {
         case UCMouseCursor::Text:
             return [UIPointerStyle styleWithShape:[UIPointerShape beamWithPreferredLength:20
                                                                                      axis:UIAxisVertical]
-                                  constrainedAxes:UIAxisNone];
+                                  constrainedAxes:UIAxisNeither];
         default:
             return nil;   // the system's round pointer
     }
