@@ -1894,7 +1894,7 @@ namespace UltraCanvas {
         // Home and Computer first, as the platforms' own dialogs keep them
         // within reach: the home folder, and every drive.
         homeButton = std::make_shared<UltraCanvasButton>("FileDialogHome", 0, 0, fieldHeight, fieldHeight);
-        homeButton->SetIcon(FileDialogIconPath("home-user.svg"));
+        homeButton->SetIcon(FileDialogIconPath("home.svg"));
         homeButton->SetTooltip(Tr("Home"));
         homeButton->layoutItem.SetFlexShrink(0);
         homeButton->onClick = [this]() {
