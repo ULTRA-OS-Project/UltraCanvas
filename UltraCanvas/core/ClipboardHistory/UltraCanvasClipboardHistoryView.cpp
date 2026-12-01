@@ -524,7 +524,18 @@ void ClipboardHistoryRowDelegate::PaintThumbnail(IRenderContext* ctx, const Clip
             if (!entry.thumbnailPath.empty()) {
                 ctx->PushState();
                 ctx->ClipRect(tile);
-                ctx->DrawImage(entry.thumbnailPath, tile, ImageFitMode::Cover);
+                if (entry.width > 2 * entry.height && entry.height > 0) {
+                    // A narrow image (a wide screenshot, a banner): its left
+                    // end - where a line of text starts - at 0.7 of the
+                    // tile's height, centred upright, the rest cut off at
+                    // the right, rather than its middle filling the tile.
+                    const double h = tile.height * 0.7;
+                    const double w = h * entry.width / entry.height;
+                    ctx->DrawImage(entry.thumbnailPath, Rect2Dd(tile.x, tile.y + (tile.height - h) / 2.0, w, h),
+                                   ImageFitMode::Fill);
+                } else {
+                    ctx->DrawImage(entry.thumbnailPath, tile, ImageFitMode::Cover);
+                }
                 ctx->PopState();
             }
             break;

@@ -228,6 +228,7 @@ private:
     std::string saveFolder_;             // where the last Save as went: the next one starts there
 
     int64_t previewId_ = 0;              // the entry on show; 0 while hidden
+    int64_t newestSeenAt_ = 0;           // the latest lastUsedAt listed: a later one is a new copy (Reload)
     int64_t previewWantedId_ = 0;        // the thumbnail the pointer rests on, until the delay passes
     bool previewLeaveCheck_ = false;     // the list lost the pointer: on the preview, or gone?
     UltraCanvas::ClipboardPreviewStyle previewStyle_ = UltraCanvas::ClipboardPreviewStyle::Modern;

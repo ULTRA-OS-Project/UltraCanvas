@@ -34,6 +34,7 @@
 // time, the holder of the recorder lease (AcquireRecorder).
 //
 // Not thread-safe: use one instance from one thread.
+// Version: 1.3.0 - MarkCopiedBack / ClipboardRecordResult::CopiedBack: put back from the list, it keeps its place
 // Version: 1.2.0 - ClipboardHistoryPolicy::iconSide: the row's icons left or right of its text
 // Version: 1.1.0 - ClipboardHistoryPolicy::previewStyle: how UltraClipboard previews an image
 // Last Modified: 2026-10-14
@@ -159,6 +160,7 @@ struct ClipboardHistoryStats {
 enum class ClipboardRecordResult {
     Recorded,      // a new entry
     MovedToTop,    // already in the history: it is the newest again
+    CopiedBack,    // the entry MarkCopiedBack put back: it stays where it is
     Empty,         // nothing the history keeps
     Paused,
     Excluded,      // its source application is excluded
@@ -203,6 +205,10 @@ public:
     // ===== ACTING =====
     // The entry was put back on the clipboard: it becomes the newest.
     bool MarkUsed(int64_t id);
+    // The entry was put back on the clipboard from the history's own list:
+    // counted as used, but it keeps its place - and the copy the recorder
+    // then sees of it (Record: CopiedBack) does not move it to the top.
+    bool MarkCopiedBack(int64_t id);
     bool SetPinned(int64_t id, bool pinned);
     // Hidden at once; gone for good after kUndoSeconds unless Restore()d.
     bool Remove(int64_t id);
