@@ -1,3 +1,9 @@
+#### 2026-12-01 *1.107.34*
+- **A program that starts UltraFiler with a folder can ask what it lists.**
+  `UltraFilerWindow::EntryCountOf` gives how many entries the tab showing a
+  folder lists, or says that no tab shows it - what MobilePC logs after
+  handing UltraFiler a folder. Nothing changes in UltraFiler itself.
+
 #### 2026-11-29 *1.107.33*
 - **Sizes and dates as you write them.** The file list's sizes and dates,
   the status bar, a copy conflict's sizes, the RAM disks' sizes and the

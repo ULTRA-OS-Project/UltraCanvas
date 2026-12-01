@@ -1,3 +1,9 @@
+#### 2026-12-01 *0.2.42*
+- **A program that starts UltraPaint with a picture can ask whether it was
+  read.** `UltraPaintWindow::ImageSizeOf` gives the size of the image opened
+  from a file, or says that no tab holds it - what MobilePC logs after
+  handing UltraPaint a picture. Nothing changes in UltraPaint itself.
+
 #### 2026-11-27 *0.2.41*
 - **The text bar's font list is the framework's font picker.** It lists the
   fonts the image's text layers use under *In this document*, the fonts chosen
