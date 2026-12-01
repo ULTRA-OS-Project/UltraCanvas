@@ -30,11 +30,13 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <set>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace UltraCanvas {
 
@@ -716,9 +718,66 @@ struct UltraCanvasClipboardHistory::Impl {
     fs::path BlobPath(const std::string& digest) const {
         return dir / "blobs" / PathFromUtf8(digest.substr(0, 2)) / PathFromUtf8(digest + ".bin");
     }
+    // "-2": thumbnails are now sized by their shorter side (WriteThumbnail);
+    // the first ones fitted the longer side into 96 px, which left a wide
+    // screenshot 13 px tall and blurred it in the list. Those are left as
+    // <digest>.png, rebuilt under the new name when an entry is listed
+    // (ThumbnailFor) and then removed.
     fs::path ThumbPath(const std::string& digest) const {
+        return dir / "thumbs" / PathFromUtf8(digest + "-2.png");
+    }
+    fs::path LegacyThumbPath(const std::string& digest) const {
         return dir / "thumbs" / PathFromUtf8(digest + ".png");
     }
+
+#ifdef ULTRACANVAS_HAS_DATABASE
+    // The thumbnail of a decoded image: the shorter side 128 px (a 32-unit
+    // tile on a 2x - 4x screen, and the narrow-image tile's 0.7 zoom), never
+    // enlarged, the longer side at most 1024 px - so a wide screenshot keeps
+    // the height the row's tile (Cover, or the left of it) draws it at.
+    bool WriteThumbnail(UCImage& image, const fs::path& path) const {
+        const int w = image.GetWidth(), h = image.GetHeight();
+        if (w <= 0 || h <= 0) return false;
+        double scale = std::min(1.0, 128.0 / std::min(w, h));
+        scale = std::min(scale, 1024.0 / std::max(w, h));
+        UCImageSave::ImageExportOptions options;
+        options.targetWidth = std::max(1, static_cast<int>(std::lround(w * scale)));
+        options.targetHeight = std::max(1, static_cast<int>(std::lround(h * scale)));
+        options.maintainAspectRatio = true;
+        options.preserveMetadata = false;
+        options.format = UCImageSaveFormat::PNG;
+        std::error_code ec;
+        fs::create_directories(path.parent_path(), ec);
+        return image.Save(PathToUtf8(path), options).empty() && fs::exists(path, ec);
+    }
+
+    // The path of an entry's thumbnail ("" when there is none). One recorded
+    // before the thumbnails were resized is rebuilt here, once, from its
+    // stored image.
+    std::string ThumbnailFor(const std::string& digest) {
+        if (digest.empty()) return "";
+        const fs::path path = ThumbPath(digest);
+        std::error_code ec;
+        if (fs::exists(path, ec)) return PathToUtf8(path);
+        if (!fs::exists(LegacyThumbPath(digest), ec)) return "";
+        if (rebuildFailed.count(digest)) return PathToUtf8(LegacyThumbPath(digest));
+        UltraDbResultSet rows;
+        ClipboardFormat format;
+        if (Query("SELECT mime FROM formats WHERE blob = ? LIMIT 1", {digest}, rows) && !rows.Empty()) {
+            format.mime = rows.Row(0)[0].AsString();
+        }
+        if (!format.mime.empty() && ReadBlob(digest, format.data)) {
+            auto image = UCImage::LoadFromMemory(DecodableImage(format));
+            if (image && WriteThumbnail(*image, path)) {
+                fs::remove(LegacyThumbPath(digest), ec);
+                return PathToUtf8(path);
+            }
+        }
+        rebuildFailed.insert(digest);   // keep the old one rather than retry on every listing
+        return PathToUtf8(LegacyThumbPath(digest));
+    }
+    std::unordered_set<std::string> rebuildFailed;
+#endif
 
     // ----- sealing: 0x01 nonce(24) ciphertext+tag, or 0x00 plain -----
     std::vector<uint8_t> Seal(const void* data, size_t size) const {
@@ -850,6 +909,7 @@ struct UltraCanvasClipboardHistory::Impl {
             std::error_code ec;
             fs::remove(BlobPath(blob), ec);
             fs::remove(ThumbPath(blob), ec);
+            fs::remove(LegacyThumbPath(blob), ec);
         }
     }
 
@@ -1087,8 +1147,17 @@ ClipboardRecordResult UltraCanvasClipboardHistory::RecordContent(const Clipboard
     if (!d.Query("SELECT id FROM entries WHERE digest = ? AND deleted_at = 0 LIMIT 1", {digest}, existing)) {
         return ClipboardRecordResult::Failed;
     }
+    // The copy a recorder (this process's or another's) sees after an entry
+    // was put back from the list (MarkCopiedBack): it is that entry, and it
+    // stays where it is. Only the first such copy - a later one is a copy.
+    const std::string copiedBack = d.Meta("copied_back");
+    if (!copiedBack.empty()) d.SetMeta("copied_back", "");
     if (!existing.Empty()) {
         const int64_t id = existing.Row(0)[0].AsInt64();
+        if (copiedBack == std::to_string(id)) {
+            if (entryId) *entryId = id;
+            return ClipboardRecordResult::CopiedBack;
+        }
         d.Exec("UPDATE entries SET last_used_at = ?, use_count = use_count + 1 WHERE id = ?", {now, id});
         d.BumpGeneration();
         if (entryId) *entryId = id;
@@ -1117,19 +1186,9 @@ ClipboardRecordResult UltraCanvasClipboardHistory::RecordContent(const Clipboard
             if (policy.imageThumbnails && !imageDigest.empty()) {
                 const fs::path thumbPath = d.ThumbPath(imageDigest);
                 std::error_code ec;
-                fs::create_directories(thumbPath.parent_path(), ec);
-                if (fs::exists(thumbPath, ec)) {
+                if (fs::exists(thumbPath, ec) || d.WriteThumbnail(*image, thumbPath)) {
                     thumbnail = imageDigest;
-                } else {
-                    UCImageSave::ImageExportOptions options;
-                    options.targetWidth = 96;
-                    options.targetHeight = 96;
-                    options.maintainAspectRatio = true;
-                    options.preserveMetadata = false;
-                    options.format = UCImageSaveFormat::PNG;
-                    if (image->Save(PathToUtf8(thumbPath), options).empty() && fs::exists(thumbPath, ec)) {
-                        thumbnail = imageDigest;
-                    }
+                    fs::remove(d.LegacyThumbPath(imageDigest), ec);
                 }
             }
         }
@@ -1227,8 +1286,7 @@ std::vector<ClipboardHistoryEntry> UltraCanvasClipboardHistory::List(const Clipb
                 : d.Cache(entry.id, d.UnsealText(row[2].AsBlob()), d.UnsealText(row[3].AsBlob()));
         entry.title = cached.title;
         entry.preview = cached.preview;
-        const std::string thumb = row[15].AsString();
-        if (!thumb.empty()) entry.thumbnailPath = PathToUtf8(d.ThumbPath(thumb));
+        entry.thumbnailPath = d.ThumbnailFor(row[15].AsString());
 
         if (pinnedOnly && !entry.pinned) continue;
         if (!kinds.empty() && std::find(kinds.begin(), kinds.end(), entry.kind) == kinds.end()) continue;
@@ -1261,8 +1319,7 @@ std::optional<ClipboardHistoryEntry> UltraCanvasClipboardHistory::Get(int64_t id
     ClipboardHistoryEntry entry = EntryFromRow(rows.Row(0));
     entry.title = d.UnsealText(rows.Row(0)[2].AsBlob());
     entry.preview = d.UnsealText(rows.Row(0)[3].AsBlob());
-    const std::string thumb = rows.Row(0)[15].AsString();
-    if (!thumb.empty()) entry.thumbnailPath = PathToUtf8(d.ThumbPath(thumb));
+    entry.thumbnailPath = d.ThumbnailFor(rows.Row(0)[15].AsString());
     return entry;
 }
 
@@ -1318,6 +1375,12 @@ bool UltraCanvasClipboardHistory::MarkUsed(int64_t id) {
     return true;
 }
 
+bool UltraCanvasClipboardHistory::MarkCopiedBack(int64_t id) {
+    Impl& d = *impl;
+    if (!d.open || !d.Exec("UPDATE entries SET use_count = use_count + 1 WHERE id = ?", {id})) return false;
+    return d.SetMeta("copied_back", std::to_string(id));
+}
+
 bool UltraCanvasClipboardHistory::SetPinned(int64_t id, bool pinned) {
     Impl& d = *impl;
     if (!d.open || !d.Exec("UPDATE entries SET pinned = ? WHERE id = ?", {static_cast<int64_t>(pinned ? 1 : 0), id})) {
@@ -1354,7 +1417,10 @@ int64_t UltraCanvasClipboardHistory::Replace(int64_t id, const ClipboardSnapshot
     if (edited.sourceApplication.empty()) edited.sourceApplication = original->sourceApplication;
     int64_t newId = 0;
     const ClipboardRecordResult result = RecordContent(edited, &newId, false);
-    if (result != ClipboardRecordResult::Recorded && result != ClipboardRecordResult::MovedToTop) return 0;
+    if (result != ClipboardRecordResult::Recorded && result != ClipboardRecordResult::MovedToTop &&
+        result != ClipboardRecordResult::CopiedBack) {
+        return 0;
+    }
     if (newId == id) return id;
     if (!keepOriginal) {
         if (original->pinned) SetPinned(newId, true);
@@ -1504,6 +1570,7 @@ bool UltraCanvasClipboardHistory::ReadFormats(int64_t, std::vector<ClipboardForm
 std::string UltraCanvasClipboardHistory::ReadText(int64_t) { return ""; }
 ClipboardHistoryStats UltraCanvasClipboardHistory::GetStats() { return {}; }
 bool UltraCanvasClipboardHistory::MarkUsed(int64_t) { return false; }
+bool UltraCanvasClipboardHistory::MarkCopiedBack(int64_t) { return false; }
 bool UltraCanvasClipboardHistory::SetPinned(int64_t, bool) { return false; }
 bool UltraCanvasClipboardHistory::Remove(int64_t) { return false; }
 bool UltraCanvasClipboardHistory::Restore(int64_t) { return false; }

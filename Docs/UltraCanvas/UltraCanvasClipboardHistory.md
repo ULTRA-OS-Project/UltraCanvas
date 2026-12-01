@@ -73,7 +73,7 @@ Each entry (`ClipboardHistoryEntry`) is described when it is recorded:
 | `copiedAt`, `lastUsedAt`, `useCount` | Unix ms |
 | `pinned` | kept whatever the limits say; listed first |
 | `sizeBytes`, `width`, `height`, `fileCount`, `cut`, `lineCount` | for the meta line |
-| `thumbnailPath` | images: a PNG at most 96 px on its longer side |
+| `thumbnailPath` | images: a PNG 128 px on its shorter side (never enlarged; the longer side at most 1024 px) |
 
 A text is `Code` when most of its lines end in `;` `{` `}` or carry an
 operator prose does not use, or when
@@ -83,6 +83,9 @@ stays `Text`.
 
 The same content copied again is not a second entry: it moves to the top
 (`ClipboardRecordResult::MovedToTop`).
+The one exception is an entry put back from the history's own list with
+`MarkCopiedBack(id)`: the copy the recorder then sees of it is
+`ClipboardRecordResult::CopiedBack` and the entry keeps its place.
 
 ## Reading and acting
 
@@ -91,7 +94,8 @@ The same content copied again is not a second entry: it moves to the top
 | `List(query)` | `ClipboardHistoryQuery { text, kinds, pinnedOnly, limit, newestFirst }`; `text` matches title and preview case- and accent-insensitively (`FoldForClipboardSearch`: Latin, Greek, Cyrillic, ß as ss). Pinned entries come first unless `newestFirst` asks for last use alone: `{kinds = {Image}, newestFirst = true, limit = 1}` is "the last image copied" |
 | `Get(id)`, `ReadFormats(id, formats)`, `ReadText(id)` | one entry, its content |
 | `GetStats()` | entries, pinned, bytes, encrypted |
-| `MarkUsed(id)` | it was put back on the clipboard |
+| `MarkUsed(id)` | it was put back on the clipboard - it becomes the newest |
+| `MarkCopiedBack(id)` | it was put back on the clipboard from the list: counted as used, it stays where it is (UltraClipboard's Copy) |
 | `SetPinned(id, on)` | |
 | `Remove(id)` / `Restore(id)` | hidden at once, gone after `kUndoSeconds` (8) unless restored |
 | `Replace(id, snapshot, keepOriginal)` | an edited copy: beside the original, or in its place; returns the entry holding it |
@@ -176,7 +180,7 @@ between them.
 |---|---|
 | `<data>/ultraos/clipboard/history.db` | SQLite (UltraDatabase, WAL): entries, formats, settings, the lease |
 | `<data>/ultraos/clipboard/blobs/ab/<hash>.bin` | one file per payload, named by a keyed hash (HMAC) of its content |
-| `<data>/ultraos/clipboard/thumbs/<hash>.png` | image thumbnails |
+| `<data>/ultraos/clipboard/thumbs/<hash>-2.png` | image thumbnails (an older `<hash>.png`, fitted into 96 px, is rebuilt under the new name the next time its entry is listed, then removed) |
 | `<config>/ultraos/clipboard.key` | the 256-bit key, owner-only |
 
 `<data>` is `$XDG_DATA_HOME` when it is set, on every platform (as for the
@@ -249,7 +253,10 @@ listView->tooltipProvider = [rows = rows.get()](int row, int) {
   of the caller's above them (the panel's "For UltraPaint").
   `GetEntry(row)` is `nullptr` on a header; `EntryRowFrom(row, step)` skips
   them for Up / Down; `FindRow(id)` keeps a selection across a reload.
-- **The row**: a thumbnail drawn by kind (an image's own thumbnail, a colour
+- **The row**: a thumbnail drawn by kind (an image's own thumbnail - filling
+  the tile, or, for an image more than twice as wide as it is tall, its left
+  end at 0.7 of the tile's height, centred upright and cut off at the right;
+  a colour
   swatch, a code tile, a link tile, file sheets with a `+n` badge), the
   title, a meta line (`DescribeClipboardEntry`: "Text · UltraMail", an
   image's "Image · 1200 × 730 · 147 KB") with the age ("5 min ago") at its
