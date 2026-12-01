@@ -71,8 +71,8 @@ natively with the framework's `IRenderContext` primitives.
   the list names each one. On the two rectangular designs it sits over the
   corner of the colour area, so it **hides while a drag on the colour area or
   the colour bar runs** and comes back on release; beside the circle the
-  corner is free and it stays, and the two sliders end short of it, so all of
-  the colour range stays left of it. `onWheelStyleChanged` reports the user's
+  corner is free and it stays, and the sliders (colour, intensity and
+  transparency) end short of it, so all of the colour range stays left of it. `onWheelStyleChanged` reports the user's
   choice (not `SetWheelStyle`), for a host that remembers it;
   `ColorPickerWheelStyleName` and `ColorPickerWheelStyleFromName` give each
   design the name a settings file keeps it under - `circle`, `square`,
@@ -296,7 +296,7 @@ picker->SetWheelStyle(UltraCanvas::ColorPickerWheelStyle::HueLightnessField);
 picker->SetWheelStyle(UltraCanvas::ColorPickerWheelStyle::HueLightnessSliders);
 picker->SetElementSize(UltraCanvas::Size2Df(290, picker->PreferredHeightForWidth(290)));
 
-// Let the user choose the design (circle, slider + square, rectangle, two
+// Let the user choose the design (circle, slider + square, rectangle,
 // sliders) from a dropdown in the top-right corner, and remember the choice
 // under its name ("circle", "square", "rectangle", "sliders"):
 picker->SetShowWheelStyleSelector(true);

@@ -335,7 +335,7 @@ namespace UltraCanvas {
         // (HueLightnessSliders). Off by default. On the two rectangular
         // designs it sits over the corner of the colour area, so it hides
         // while a drag on the colour area or the colour bar runs and comes
-        // back on release; beside the circle it stays, and the two sliders
+        // back on release; beside the circle it stays, and the sliders
         // end short of it.
         bool GetShowWheelStyleSelector() const { return showWheelStyleSelector; }
         void SetShowWheelStyleSelector(bool show);
