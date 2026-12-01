@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Install MobilePC on a running emulator, give it a second display, and pass
 # only if the desktop is drawn on that display, two hosted applications start
-# on it (UltraPaint, and UltraFiler by its id), ArtCreator opens a drawing
-# there and reads its shapes (an SVG of the APK's own media: the Vector
-# plug-in on Android), and the desktop moves back to the phone's screen when the display
+# on it, each with something to open from the APK's own media - UltraPaint a
+# JPEG (libvips decoding it), UltraFiler a folder (listing it), ArtCreator an
+# SVG (the Vector plug-in reading its shapes) - and each must report having
+# read it, and the desktop moves back to the phone's screen when the display
 # goes - with the process alive throughout.
 #
 # The second display is the emulator's simulated one (Settings > Developer
@@ -13,8 +14,9 @@
 # UltraCanvasActivity puts its Presentation there and the framework's desktop
 # mode draws the desktop into it (OS/Android/UltraCanvasAndroidDesktop.cpp).
 # That code logs (tag UltraCanvas) where the desktop is and its first frame
-# there; MobilePC logs each application its --launch and --open arguments
-# started, and how many objects ArtCreator read from the file it opened.
+# there; MobilePC logs each application its --open arguments started, and
+# what each made of what it was handed: the picture's size, the folder's
+# entries, the drawing's objects.
 #
 # Whatever happens it leaves the evidence in OUT_DIR: screenshots of the
 # phone and of the second display where screencap can reach it, the whole
@@ -81,15 +83,17 @@ adb shell setprop debug.ultracanvas.log 1
 # The second display first, so it is there when the desktop starts.
 adb shell settings put global overlay_display_devices "$display_spec"
 sleep 3
-# The drawing is one the APK carries - its assets are unpacked under the
+# What they open is what the APK carries - its assets are unpacked under the
 # app's home, which a relative --open path is taken from - so the test needs
 # no storage permission and no file pushed to the device.
+picture="share/media/images/landscape.jpg"
+folder="share/media/images"
 drawing="share/media/appicon/MobilePC.svg"
 # adb shell hands one string to the device's shell, which splits it again:
 # the value is quoted for that shell too, or "ultrapaint" becomes am's
 # package argument and the app gets "--launch" alone.
 adb shell am start -W -n "$package/$activity" -e ultracanvas.args \
-    "'--launch ultrapaint --launch ultrafiler --open artcreator $drawing'"
+    "'--open ultrapaint $picture --open ultrafiler $folder --open artcreator $drawing'"
 
 wait_for 'desktop mode enabled' "$timeout"
 wait_for 'desktop output: the external display' 60
@@ -101,14 +105,23 @@ for app in ultrapaint ultrafiler artcreator; do
         exit 1
     fi
 done
-# ArtCreator must have read the drawing, shapes and all: a reader that
-# refused it leaves an empty tab and an error dialog, not a crash.
-wait_for "MobilePC: artcreator (opened|did not open) .*MobilePC.svg" 60
-opened="$(app_lines | grep -m1 -E 'MobilePC: artcreator (opened|did not open) ' || true)"
-if ! echo "$opened" | grep -qE 'opened .*\(([1-9][0-9]*) objects\)'; then
-    echo "::error::ArtCreator did not read $drawing: ${opened#*: }"
-    exit 1
-fi
+# Each must have read what it was handed: a picture or drawing a reader
+# refused leaves an empty tab and an error dialog, a folder that cannot be
+# listed an empty one - not a crash - so "started" alone proves nothing.
+# require_read APP WHAT PATTERN: APP's "opened WHAT (...)" line must match
+# PATTERN (the size, the count) - "did not open" or no line fails.
+require_read() {
+    local app="$1" what="$2" pattern="$3" line
+    wait_for "MobilePC: $app (opened|did not open) .*$what" 60
+    line="$(app_lines | grep -m1 -E "MobilePC: $app (opened|did not open) .*$what" || true)"
+    if ! echo "$line" | grep -qE "MobilePC: $app opened .*$what \\($pattern\\)"; then
+        echo "::error::$app did not read $what: ${line#*: }"
+        exit 1
+    fi
+}
+require_read ultrapaint "landscape.jpg" '1000x563 px'
+require_read ultrafiler "media/images" '[1-9][0-9]* entries'
+require_read artcreator "MobilePC.svg" '[1-9][0-9]* objects'
 sleep 5   # the screenshots show the settled desktop
 adb exec-out screencap -p > "$out/screenshot-phone-control-pad.png" || true
 

@@ -11,6 +11,8 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
+// Version: 2.7.0 - ImageSizeOf: the size of the image open from a file (MobilePC's emulator
+//                  test asks it after handing UltraPaint a picture)
 // Version: 2.6.0 - DocumentFonts: the image's fonts for the text bar's font list
 // Version: 2.5.0 - closing the window and Quit ask Save / Don't save / Cancel for each unsaved
 //                  image in turn (ReviewUnsavedTabs); files dropped on the start page open
@@ -60,7 +62,7 @@
 // Version: 1.1.2 - ScheduleLayerPanelRebuild: the layer list is rebuilt after the event that changed it
 // Version: 1.1.1 - ToolIconPath / MenuIconPath: the palette's 28 px and the menus' 16 px icons
 // Version: 1.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -120,6 +122,12 @@ public:
     // Opens each of `paths` in a tab of this window: the first may take the
     // place of a blank canvas nobody has touched, the others get new tabs.
     void OpenPaths(const std::vector<std::string>& paths);
+    // The size in pixels of the image opened from `path` in one of this
+    // window's tabs; false when no tab holds it (the file could not be read,
+    // which only a dialog says). What a host that started UltraPaint with a
+    // file asks to know it was read - MobilePC logs it, and its emulator test
+    // waits for that line.
+    bool ImageSizeOf(const std::string& path, int& width, int& height) const;
     // Restores the window when minimised and raises it with the keyboard
     // focus: what a file a second start handed over opened in comes forward.
     void BringForward();

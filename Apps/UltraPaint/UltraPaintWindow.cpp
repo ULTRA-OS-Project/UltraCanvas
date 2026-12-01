@@ -3,6 +3,7 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.7.0 - ImageSizeOf (a host asks whether a file it handed over was read)
 // Version: 2.6.0 - the text bar's font list (the framework's font picker): the fonts of the image's
 //                  text layers under "In this document", the recent fonts kept in the settings
 // Version: 2.5.0 - closing a tab with unsaved changes asks Save / Don't save / Cancel; Save
@@ -83,7 +84,7 @@
 //                  buttons in the palette and the toolbar; every menu entry has an
 //                  icon from the 16 px menu set (media/icons/ultrapaint/16)
 // Version: 1.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #include "UltraPaintWindow.h"
@@ -421,6 +422,20 @@ bool UltraPaintWindow::Initialize(const std::vector<std::string>& paths) {
     ShowStartPage(true);
     OpenPaths(paths);
     return true;
+}
+
+bool UltraPaintWindow::ImageSizeOf(const std::string& path, int& width, int& height) const {
+    if (path.empty()) return false;
+    const std::string wanted = NormalizePath(path);
+    for (const auto& tab : documentTabs) {
+        if (!tab || !tab->document) continue;
+        const std::string& file = tab->document->GetFilePath();
+        if (file.empty() || NormalizePath(file) != wanted) continue;
+        width = tab->document->GetWidth();
+        height = tab->document->GetHeight();
+        return true;
+    }
+    return false;
 }
 
 void UltraPaintWindow::OpenPaths(const std::vector<std::string>& paths) {
