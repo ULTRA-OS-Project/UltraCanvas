@@ -546,6 +546,21 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`ULTRACANVAS_HAS_NATIVE_TRASH` unset). `UltraCanvasFilerWidget`'s delete
   confirmation uses it for its "Move to the Trash" choice. (UltraCleaner keeps
   its own copy in its headless engine, which does not link UltraCanvas.)
+- **UltraCanvasLaunchAtLogin** (`UltraCanvasLaunchAtLogin.h`) — starting a
+  program when the user signs in: `SetLaunchAtLogin(entry, enabled, error)`,
+  `IsLaunchAtLoginEnabled(id)`, `LaunchAtLoginAvailable()`,
+  `LaunchAtLoginCommand(entry)`; `LaunchAtLoginEntry` (id, name, comment, icon,
+  executable - empty for this program, the AppImage or the .app bundle -
+  and arguments). The computer's own list is the record, so an entry switched
+  off there reads as off. Backends: `OS/Linux/UltraCanvasLinuxLaunchAtLogin.cpp`
+  (an XDG autostart entry in `$XDG_CONFIG_HOME/autostart`, `Hidden=true` over a
+  system one), `OS/MSWindows/UltraCanvasWindowsLaunchAtLogin.cpp` (the HKCU
+  `Run` key, the Task Manager's `StartupApproved` on / off respected) and
+  `OS/MacOS/UltraCanvasMacOSLaunchAtLogin.cpp` (a LaunchAgent with
+  `RunAtLoad`). Not available in a Flatpak, a Snap or an MSIX package; Android,
+  iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
+  (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
+  General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
 - **UltraCanvasFileTimes** (`UltraCanvasFileTimes.h`) — a file's dates read,
   set, and carried to a copy. `FileTimes` (created / modified / accessed,
   nanoseconds since 1970, 0 = unknown), `GetFileTimes(path, out)`,
@@ -3347,8 +3362,8 @@ helpers only), built as the `uc-localisation` archive and absorbed whole
 into the shared core; linked by the public name `UltraLocalisation`.
 Sources `UltraCanvas/{include,core}/UltraLocalisation/`; wired into
 `UltraCanvasApplicationBase::Initialize`. The design is
-`Docs/UltraCanvas/UltraCanvasLocalisationProposal.md`; phases L1 to L4
-and L6 are implemented. Public surface:
+`Docs/UltraCanvas/UltraCanvasLocalisationProposal.md`; this is its phase
+L1. Public surface:
 
 - `Tr`, `TrC` (a context: `"button|Open"`), `TrN` (plural by the
   language's CLDR rule, `{n}` the count), `TrF` (`{0}`, `{1}`, ... filled).
@@ -3367,18 +3382,6 @@ and L6 are implemented. Public surface:
   `UseBaseSets` / `BaseSets`, `AddSet` / `LibrarySets` (a plugin's own set),
   `OriginOf` / `StandardKeys` / `EntryCount` (which layer answered),
   `PluralCategory` (pure), `ReadCatalogue`, `Reset` (for tests).
-- Numbers, dates and times in the person's conventions (phase L6):
-  `FormatNumber`, `FormatInteger`, `FormatPercent`, `FormatFileSize`,
-  `FormatDate` / `FormatTime` / `FormatDateTime` (`DateStyle` Short, Long,
-  Full; `TimeStyle` Short, Medium; a `std::time_t` or a `CalendarTime`),
-  `FormatPattern` (a CLDR pattern), `DecimalSeparator` / `GroupSeparator`,
-  `ExamplesFor` (a language's examples for a settings page's preview),
-  over a `LocaleFormats` - `Formats`, `FormatsFor` (the built-in CLDR
-  conventions, pure), `SetRegionalFormats` / `RegionalFormats` (the
-  platform's, from `SystemRegionalFormats()` in `UltraCanvasSystemLanguage.h`)
-  - with the standard set's `date-month|`, `date-weekday|` and `time|`
-  words; `LocalTime`, and the pure pattern helpers `PatternFromStrftime`,
-  `PatternFromWindows`, `PatternWithoutSeconds`, `PatternWithFullYear`.
 
 The English catalogues are `media/locale/en/Standard.json` (the
 framework's `Tr` keys and the curated application vocabulary) and

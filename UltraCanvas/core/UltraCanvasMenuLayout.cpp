@@ -6,6 +6,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMenuLayout.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasUtils.h"   // TrimWhitespace, Split
 #include <algorithm>
 #include <fstream>
@@ -352,7 +353,11 @@ namespace UltraCanvas {
                 case MenuLayoutNode::Kind::Group: {
                     MenuItemData item;
                     item.type = MenuItemType::Submenu;
-                    item.label = n.label;
+                    // A program's submenu title is kept in English in the
+                    // layout (a saved arrangement finds its submenus by it)
+                    // and shown in the reader's language; a user's own
+                    // name has no translation and shows as typed.
+                    item.label = Tr(n.label);
                     item.iconPath = n.iconPath;
                     for (const auto& c : n.children) {
                         item.subItems.push_back(MaterializeNode(c, reg));

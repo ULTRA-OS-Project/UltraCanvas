@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block body_class %}shop-{{ shop }}{% endblock %}
+{% block content %}
+<nav class="d-flex flex-wrap align-items-center gap-2 mb-4" aria-label="{{ shop_name }}">
+  <a class="font-title fs-5 text-ink" href="{% url 'shops:home' shop %}">{{ shop_name }}</a>
+  <form class="search flex-grow-1 ms-lg-3" action="{% url 'shops:browse' shop %}" method="get" role="search" style="max-width:520px">
+    <input class="form-control" type="search" name="q" value="{{ q|default:'' }}" placeholder="Search {{ shop_name|lower }}" aria-label="Search {{ shop_name|lower }}">
+  </form>
+  <a class="ms-auto fw-semibold" href="{% url 'shops:browse' shop %}">Browse all</a>
+</nav>
+{% block shop %}{% endblock %}
+{% endblock %}

@@ -1,5 +1,6 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
+# Version: 1.5.3 - uc-localisation links CoreFoundation on Apple (the system's number and date formats)
 # Version: 1.5.2 - core/UltraCanvasSlideShowPlayer.cpp: the slide show player and the presenter view
 # Version: 1.5.1 - an iOS, tvOS, visionOS or watchOS configure stops with a message naming the
 #                  missing backend
@@ -659,6 +660,10 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckBackendHunspell.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea_Hex.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDropdown.cpp
+        # The installed fonts' catalogue (families, styles, formats) and the
+        # font list that shows it, each name in its own font.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasInstalledFonts.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFontPicker.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDatePicker.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAutoComplete.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasImageAnimation.cpp
@@ -731,6 +736,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasChipGroup.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasCard.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasCollapsiblePanel.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasToolPanelStack.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasToolRows.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSidebarNavigation.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBadge.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasWaveSeparator.cpp
@@ -880,6 +887,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # lives in OS/<Platform>/UltraCanvas*SessionLock.* and is picked up by
         # the platform glob.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSessionLock.cpp
+        # Starting a program when the user signs in. The platform backend
+        # lives in OS/<Platform>/UltraCanvas*LaunchAtLogin.* and is picked up
+        # by the platform glob.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLaunchAtLogin.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoader.cpp
         # ExtractText: the words in a file (documents, PDF, spreadsheets,
         # pictures through text recognition, recordings through speech to text).
@@ -1032,6 +1043,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/Engine/Charts/UltraCanvasRidgelineModel.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/Engine/Charts/UltraCanvasRidgelineChart.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/Engine/Charts/UltraCanvasSpiralModel.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/Engine/Charts/UltraCanvasSpiralChart.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasChartLegend.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasSpecificChartElements.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasChartDataStructures.cpp
@@ -1241,6 +1254,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # Polygon booleans and offsetting over the model's paths (combine
         # shapes, the contour effect).
         ${CMAKE_CURRENT_SOURCE_DIR}/core/DataFormats/UltraCanvasVectorGeometry.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/DataFormats/UltraCanvasVectorFractal.cpp
         # The editing layer over it (selection, history, hit testing, the
         # transform / arrange / group / align operations) and the Bezier node
         # model a shape editor edits paths through.
@@ -2815,6 +2829,12 @@ endif()
 if(ULTRACANVAS_HAS_NATIVE_TRASH)
     target_compile_definitions(${ULTRACANVAS_LIB_NAME} PUBLIC ULTRACANVAS_HAS_NATIVE_TRASH)
 endif()
+# Starting at sign-in: the same arrangement for UltraCanvasLaunchAtLogin.
+# Only its core file reads the define (LaunchAtLoginAvailable() answers the
+# rest), so it stays PRIVATE.
+if(ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN)
+    target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN)
+endif()
 # Copied dates: the same arrangement for UltraCanvasFileTimes. Only its core
 # file reads the define, so it stays PRIVATE.
 if(ULTRACANVAS_HAS_NATIVE_FILE_TIMES)
@@ -3587,6 +3607,10 @@ target_include_directories(uc-localisation PUBLIC
 target_compile_features(uc-localisation PUBLIC cxx_std_20)
 set_target_properties(uc-localisation PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(uc-localisation PRIVATE uc-yyjson)
+if(APPLE)
+    # The system's number, date and time formats (CFLocale, CFDateFormatter).
+    target_link_libraries(uc-localisation PUBLIC "-framework CoreFoundation")
+endif()
 _ultracanvas_module_home(UltraLocalisation uc-localisation)
 if(NOT ULTRACANVAS_BUILD_SHARED)
     target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC UltraLocalisation)
@@ -5340,11 +5364,13 @@ endif()
 if(ULTRACANVAS_PLUGIN_PDF AND MUPDF_FOUND)
     list(APPEND ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Documents/UltraCanvasPDF_MuPDF.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Documents/UltraCanvasPDFVectorImport.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Documents/UltraCanvasPDFView.cpp
     )
     # Rebuild the library source list since we just appended.
     target_sources(${ULTRACANVAS_LIB_NAME} PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Documents/UltraCanvasPDF_MuPDF.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Documents/UltraCanvasPDFVectorImport.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Documents/UltraCanvasPDFView.cpp
     )
     target_include_directories(${ULTRACANVAS_LIB_NAME} PRIVATE

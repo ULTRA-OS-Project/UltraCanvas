@@ -24,6 +24,15 @@ Two providers: Skrill Quick Checkout (skrill.py), and "test", which a
 developer's machine and the tests use - the hand-off page has a button in
 Skrill's place that sends the same signed report through the same code.
 
+Version: 0.11.0 - an order knows its buyer's account, and the last
+                  affiliate's link the buyer followed (`via`)
+Version: 0.10.0 - an order may carry an affiliate's link (`ref`); every
+                  payment is told to the affiliate programme (_record)
+Version: 0.9.0 - an order keeps the buyer's country; a payment carries its
+                 tax and gets its invoice or credit note (tax.py)
+Version: 0.7.0 - every payment is written with its split (split.py): the
+                 store's fee and the publisher's share; a refund and a
+                 chargeback give the fee back in proportion
 Version: 0.1.0
 """
 
@@ -45,9 +54,10 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
 
+from ..store import constants
 from ..store.models import App, Package, Release, Setting
 from ..store.services import audit
-from . import skrill
+from . import skrill, split, tax
 from .licence import LicenceKey
 from .models import Order, Payment
 
@@ -160,30 +170,55 @@ def period(start: dt.date, cycle: str) -> tuple[dt.date, dt.date]:
 
 # -------------------------------------------------------------------- orders
 
-def sellable_app(app_id: str) -> App:
-    app = App.objects.public().filter(app_id=app_id, kind="app").select_related("publisher").first()
+def sellable_app(app_id: str, quantity: int = 1) -> App:
+    app = App.objects.public().filter(app_id=app_id, kind__in=constants.SELLABLE_KINDS).select_related("publisher").first()
     if app is None:
         raise BillingError(404, "no_such_app", f"The store does not list {app_id}")
     if app.is_free or not app.price:
         raise BillingError(400, "free_app", f"{app.name} is free: nothing to pay")
     if app.lifecycle == "withdrawn":
         raise BillingError(409, "withdrawn", f"{app.name} is withdrawn: it is not sold any more")
+    if app.kind != "app":
+        product = app.product
+        if quantity < 1 or (app.kind == "goods" and quantity > product.stock):
+            raise BillingError(409, "out_of_stock", f"{app.name}: only {product.stock} left" if product.stock else f"{app.name} is sold out")
+        if app.kind == "offer" and quantity < product.min_order:
+            raise BillingError(400, "below_minimum", f"{app.name} is sold from {product.min_order} {product.unit_name}")
     return app
 
 
-def create_order(app_id: str, *, source: str = "store", email: str = "", language: str = "", code: str = "", promote: str = "") -> Order:
+def _record(payment: Payment) -> Payment:
+    """What follows every payment the portal writes: its invoice or credit
+    note (tax.py), and what it earns an affiliate or takes back from one
+    (affiliates/services.py)."""
+    from ..affiliates import services as affiliates
+
+    tax.issue_invoice(payment)
+    affiliates.payment_recorded(payment)
+    return payment
+
+
+def create_order(app_id: str, *, source: str = "store", email: str = "", language: str = "", code: str = "", promote: str = "",
+                 country: str = "", ref: str = "", via: str = "", buyer=None, quantity: int = 1, delivery: Decimal = Decimal("0"),
+                 checkout=None) -> Order:
     missing = missing_settings()
     if missing:
         raise BillingError(503, "not_configured", "The store is not set up to sell: " + ", ".join(missing))
-    app = sellable_app(app_id)
+    app = sellable_app(app_id, quantity)
+    unit = app.product.price_for(quantity) if app.kind == "offer" else app.price
     order = Order.objects.create(
-        app=app, app_name=app.name, amount=app.price, currency=app.currency.upper(), list_price=app.price,
+        app=app, app_name=app.name, amount=unit * quantity + delivery, currency=app.currency.upper(), list_price=unit,
+        quantity=quantity, delivery_charge=delivery, checkout=checkout,
+        country=tax.clean_country(country), buyer=buyer if getattr(buyer, "is_authenticated", False) else None,
         code=code[:40], code_applied=False,   # discount codes are not built: the code is kept, the price is the list price
         cycle=CYCLES.get(app.pricing_model, ""), provider=settings.PAYMENT_PROVIDER, source=source, payer_email=email, language=language[:8])
     audit(None, "order.open", "order", order.public_id, app=app.app_id, amount=money(order.amount), currency=order.currency, source=source)
     if promote:   # the token of the advertisement the buyer last clicked, kept by their store
         from ..promote import services as advertising
         advertising.order_opened(order, promote)
+    if ref or via:   # the token of an affiliate's link to this product, and of the last link followed (affiliates/)
+        from ..affiliates import services as affiliates
+        affiliates.order_opened(order, ref, via)
     return order
 
 
@@ -221,8 +256,9 @@ def order_public(order: Order) -> dict:
         out["refunded"] = money(order.refunded)
     payments = list(order.payments.all())
     if payments:
+        numbers = dict(order.invoices.values_list("payment_id", "number"))
         out["payments"] = [{"kind": p.kind, "at": p.at.strftime("%Y-%m-%d"), "amount": money(p.amount), "currency": p.currency,
-                            "receipt_no": p.receipt_no or 0} for p in payments]
+                            "receipt_no": p.receipt_no or 0, **({"invoice_no": numbers[p.pk]} if p.pk in numbers else {})} for p in payments]
     return out
 
 
@@ -283,8 +319,9 @@ def _chargeback(order: Order, fields: dict[str, str]) -> None:
     if order.payments.filter(kind=Payment.CHARGEBACK, reverses=reverses).exists():
         return
     amount = parse_money(fields.get("mb_amount", "")) or order.amount
-    Payment.objects.create(order=order, kind=Payment.CHARGEBACK, amount=amount, currency=order.currency, provider_transaction="",
-                           reverses=reverses, note="chargeback" + _reason(fields))
+    _record(Payment.objects.create(
+        order=order, kind=Payment.CHARGEBACK, amount=amount, currency=order.currency, provider_transaction="",
+        reverses=reverses, note="chargeback" + _reason(fields), **split.reversal_split(order, reverses, amount)))
     order.refunded += amount
     order.status = Order.CHARGEBACK
     order.revoked_at = timezone.now()
@@ -293,6 +330,80 @@ def _chargeback(order: Order, fields: dict[str, str]) -> None:
         order.subscription_status = "cancelled"
     order.save()
     audit(None, "order.chargeback", "order", order.public_id, app=order.app.app_id, amount=money(amount))
+
+
+def _settle(order: Order, fields: dict[str, str], transaction_id: str) -> Order:
+    """A processed payment: the order is paid, its licence issued, its
+    payment recorded with the split, the tax and what follows."""
+    now = timezone.now()
+    order.status = Order.PAID
+    order.paid_at = now
+    order.provider_transaction = transaction_id
+    order.payer_email = order.payer_email or fields.get("pay_from_email", "")[:254]
+    order.rec_payment_id = fields.get("rec_payment_id", "")
+    order.licence_id = secrets.token_hex(8)
+    # What the purchase includes is the listing's as it stands when the order is paid.
+    order.updates = order.app.updates_period
+    order.updates_until = order.app.updates_until if order.app.updates_period == "until" else None
+    if order.cycle:
+        order.paid_until, order.valid_until = period(now.date(), order.cycle)
+        order.subscription_status = "active"
+    order.receipt_no = next_receipt_no()
+    order.licence = issue(order)
+    order.save()
+    _record(Payment.objects.create(
+        order=order, kind=Payment.SALE, amount=order.amount, currency=order.currency,
+        provider_transaction=transaction_id, receipt_no=order.receipt_no, **split.sale_split(order, order.amount)))
+    audit(None, "order.paid", "order", order.public_id, app=order.app.app_id, amount=money(order.amount), currency=order.currency,
+          receipt=order.receipt_no)
+    from ..promote import services as advertising
+    advertising.order_paid(order)
+    if order.is_product:
+        from ..shops import services as shops
+        shops.order_paid(order)
+    transaction.on_commit(lambda: send_receipt(order))
+    return order
+
+
+def _checkout_of(fields: dict[str, str]):
+    """The checkout a report names, when it names none of our orders but a
+    basket's payment (shops/): the signature is checked as for an order."""
+    from ..shops.models import Checkout
+
+    merchant_id, secret_word = merchant()
+    if not secret_word or not skrill.verify_status(fields, merchant_id, secret_word):
+        raise BillingError(403, "bad_signature", "The status report's signature is not the payment provider's")
+    return Checkout.objects.filter(public_id=fields.get("transaction_id", "")).first()
+
+
+@transaction.atomic
+def process_checkout_status(checkout, fields: dict[str, str]) -> list[Order]:
+    """One payment for several orders: processed settles each; anything
+    else is noted on each."""
+    status = fields.get("status", "")
+    name = skrill.STATUS_NAMES.get(status, "")
+    transaction_id = fields.get("mb_transaction_id", "")
+    orders = list(Order.objects.select_for_update().select_related("app").filter(checkout=checkout).order_by("id"))
+    if status == skrill.STATUS_PROCESSED:
+        if all(o.paid_at for o in orders):
+            return orders
+        amount, currency = _reported_amount(fields)
+        if amount != checkout.total or currency != checkout.currency:
+            for order in orders:
+                order.status = Order.PENDING
+                order.provider_transaction = transaction_id
+                order.note(f"amount mismatch: the provider reports {fields.get('amount') or fields.get('mb_amount')} {currency} for the basket")
+            raise _CheckoutMismatch(orders)   # report_status keeps the notes
+        return [order if order.paid_at else _settle(order, fields, transaction_id) for order in orders]
+    for order in orders:
+        if status == skrill.STATUS_CHARGEBACK and order.paid_at:
+            _chargeback(order, fields)
+        elif not order.paid_at:
+            order.status = name if name in (Order.CANCELLED, Order.FAILED) else Order.PENDING
+            order.provider_transaction = transaction_id
+            order.note(f"status {status}{_reason(fields)}")
+            order.save()
+    return orders
 
 
 @transaction.atomic
@@ -311,30 +422,7 @@ def process_status(fields: dict[str, str]) -> Order:
             order.provider_transaction = transaction_id
             order.note(f"amount mismatch: the provider reports {fields.get('amount') or fields.get('mb_amount')} {currency}")
             raise _Mismatch(order)   # report_status keeps the note: the mismatch is what the operator looks for
-        now = timezone.now()
-        order.status = Order.PAID
-        order.paid_at = now
-        order.provider_transaction = transaction_id
-        order.payer_email = order.payer_email or fields.get("pay_from_email", "")[:254]
-        order.rec_payment_id = fields.get("rec_payment_id", "")
-        order.licence_id = secrets.token_hex(8)
-        # What the purchase includes is the listing's as it stands when the order is paid.
-        order.updates = order.app.updates_period
-        order.updates_until = order.app.updates_until if order.app.updates_period == "until" else None
-        if order.cycle:
-            order.paid_until, order.valid_until = period(now.date(), order.cycle)
-            order.subscription_status = "active"
-        order.receipt_no = next_receipt_no()
-        order.licence = issue(order)
-        order.save()
-        Payment.objects.create(order=order, kind=Payment.SALE, amount=order.amount, currency=order.currency,
-                               provider_transaction=transaction_id, receipt_no=order.receipt_no)
-        audit(None, "order.paid", "order", order.public_id, app=order.app.app_id, amount=money(order.amount), currency=order.currency,
-              receipt=order.receipt_no)
-        from ..promote import services as advertising
-        advertising.order_paid(order)
-        transaction.on_commit(lambda: send_receipt(order))
-        return order
+        return _settle(order, fields, transaction_id)
     if status == skrill.STATUS_CHARGEBACK and order.paid_at:
         _chargeback(order, fields)
         return order
@@ -344,6 +432,12 @@ def process_status(fields: dict[str, str]) -> Order:
         order.note(f"status {status}{_reason(fields)}")
         order.save()
     return order
+
+
+class _CheckoutMismatch(BillingError):
+    def __init__(self, orders: list[Order]) -> None:
+        super().__init__(400, "amount_mismatch", "The amount paid is not the basket's")
+        self.orders = orders
 
 
 class _Mismatch(BillingError):
@@ -357,12 +451,28 @@ class _Mismatch(BillingError):
 
 def report_status(fields: dict[str, str]) -> Order:
     """process_status, with the note of a mismatch kept although the report
-    is refused."""
+    is refused; a basket's payment settles each of its orders and answers
+    with the first."""
     try:
         return process_status(fields)
     except _Mismatch as mismatch:
         mismatch.order.save(update_fields=["status", "provider_transaction", "notes"])
         raise
+    except BillingError as refused:
+        if refused.code != "no_such_order":
+            raise
+        checkout = _checkout_of(fields)
+        if checkout is None:
+            raise
+        try:
+            orders = process_checkout_status(checkout, fields)
+        except _CheckoutMismatch as mismatch:
+            for order in mismatch.orders:
+                order.save(update_fields=["status", "provider_transaction", "notes"])
+            raise
+        if not orders:
+            raise
+        return orders[0]
 
 
 @transaction.atomic
@@ -396,8 +506,9 @@ def process_recurring(fields: dict[str, str]) -> Order:
         order.licence = issue(order)
         order.save()
         number = next_receipt_no()
-        Payment.objects.create(order=order, kind=Payment.RENEWAL, amount=order.list_price, currency=order.currency,
-                               provider_transaction=transaction_id, receipt_no=number)
+        _record(Payment.objects.create(
+            order=order, kind=Payment.RENEWAL, amount=order.list_price, currency=order.currency,
+            provider_transaction=transaction_id, receipt_no=number, **split.sale_split(order, order.list_price)))
         audit(None, "order.renewed", "order", order.public_id, app=order.app.app_id, amount=money(order.list_price), receipt=number,
               paid_until=order.paid_until.isoformat())
         return order
@@ -527,15 +638,17 @@ def refund(order: Order, actor, *, amount: str = "", revoke: bool | None = None,
         api = skrill_api()
         if not api.configured:
             raise BillingError(503, "not_configured", "The Skrill API password is not configured: refunds cannot be made here")
-        try:
-            done = api.refund(payment.provider_transaction, amount=money(value) if amount else "", note=note)
+        try:   # an order paid with a basket shares the provider's transaction: always its own amount, never the whole
+            done = api.refund(payment.provider_transaction, amount=money(value) if (amount or order.checkout_id) else "", note=note)
         except skrill.SkrillApiError as error:
             raise BillingError(502, "provider_refused", str(error)) from error
         provider_transaction = done.get("mb_transaction_id", "")
     order.refunded += value
     take_back = revoke if revoke is not None else order.refunded >= total
-    Payment.objects.create(order=order, kind=Payment.REFUND, amount=value, currency=order.currency, provider_transaction=provider_transaction,
-                           reverses=payment.provider_transaction, receipt_no=next_receipt_no(), note=note[:300])
+    _record(Payment.objects.create(
+        order=order, kind=Payment.REFUND, amount=value, currency=order.currency, provider_transaction=provider_transaction,
+        reverses=payment.provider_transaction, receipt_no=next_receipt_no(), note=note[:300],
+        **split.reversal_split(order, payment.provider_transaction, value)))
     if take_back and not order.revoked:
         order.status = Order.REFUNDED
         order.revoked_at = timezone.now()

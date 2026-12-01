@@ -64,6 +64,11 @@ class Publisher(models.Model):
     website = models.URLField(blank=True)
     support_email = models.EmailField(help_text="Where buyers and the operator reach you.")
     description = models.TextField(blank=True, max_length=2000, help_text="A few lines about who you are.")
+    # For the payouts (billing/payouts.py): where the publisher's share goes,
+    # and who it is to the tax office. Seen by the publisher's owner and the operator.
+    payout_details = models.TextField(blank=True, max_length=500, help_text="Where your share is paid: the account holder and IBAN (with the BIC outside the SEPA area), or a Skrill address.")
+    legal_name = models.CharField(max_length=200, blank=True, help_text="The name the account is held in: yours, or the company's.")
+    vat_id = models.CharField("VAT id", max_length=32, blank=True, help_text="If you have one.")
     state = models.CharField(max_length=16, choices=STATES, default=APPLIED, db_index=True)
     decision_message = models.TextField(blank=True)
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
@@ -131,9 +136,14 @@ def screenshot_path(shot: "Screenshot", file_name: str) -> str:
 class AppQuerySet(models.QuerySet):
     def public(self):
         """What the catalog carries: an approved publisher's apps that are
-        not suspended and have a published release."""
-        return self.filter(publisher__state=Publisher.APPROVED, suspended=False,
-                           releases__state=Release.PUBLISHED).distinct()
+        not suspended and have a published release - or, a shop's product,
+        are published (shops/)."""
+        return self.filter(publisher__state=Publisher.APPROVED, suspended=False).filter(
+            models.Q(releases__state=Release.PUBLISHED) | models.Q(product__published_at__isnull=False)).distinct()
+
+    def software(self):
+        """The apps, runtimes and libraries: what the native store installs."""
+        return self.filter(kind__in=constants.SOFTWARE)
 
     def listed(self):
         """What the store's pages list (an unlisted or hidden app is
@@ -166,6 +176,19 @@ class App(models.Model):
     source_url = models.URLField(blank=True)
     requires_account = models.BooleanField(default=False, help_text="The app is useless without its own user account.")
     age_rating = models.CharField(max_length=4, choices=constants.AGE_RATINGS, blank=True)
+    # A game's own facts (constants.GENRES ...): kept for an app in the
+    # games category, written to the catalog as its `game` object.
+    game_genre = models.CharField("genre", max_length=16, choices=[("", "---------")] + constants.GENRES, blank=True, db_index=True)
+    game_descriptors = models.CharField("content descriptors", max_length=200, blank=True,
+                                        help_text="PEGI's descriptors behind the age rating, separated by commas: violence, fear, in-game-purchases ...")
+    game_players = models.PositiveSmallIntegerField("players", default=0, help_text="How many can play; 0: not said.")
+    game_local_coop = models.BooleanField("local co-op", default=False, help_text="Several players at one screen.")
+    game_controller = models.CharField("controller", max_length=16, choices=constants.CONTROLLERS, blank=True)
+    game_trailer = models.URLField("trailer", blank=True, help_text="A video of the game: a page that plays it, or a video file.")
+    game_requirements_min = models.TextField("minimum requirements", blank=True, max_length=1000)
+    game_requirements_recommended = models.TextField("recommended", blank=True, max_length=1000)
+    game_demo = models.BooleanField("the free download is a demo", default=False,
+                                    help_text="The install is a demo of the paid game; buying unlocks the rest.")
 
     pricing_model = models.CharField(max_length=16, choices=constants.PRICING_MODELS, default="free")
     price = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)])
@@ -198,6 +221,8 @@ class App(models.Model):
         return f"{self.name} ({self.app_id})"
 
     def get_absolute_url(self) -> str:
+        if self.kind not in constants.SOFTWARE:   # a shop's product has its page in its shop (shops/)
+            return reverse("shops:product", args=[constants.SHOP_OF_KIND.get(self.kind, "market"), self.app_id])
         return reverse("store:app", args=[self.app_id])
 
     def clean(self) -> None:
@@ -225,6 +250,52 @@ class App(models.Model):
         return self.kind == "app" and not self.is_free and self.trial_days == 0
 
     @property
+    def is_game(self) -> bool:
+        return self.category == "games"
+
+    @property
+    def descriptor_list(self) -> list[str]:
+        return [d.strip().lower() for d in self.game_descriptors.split(",") if d.strip()]
+
+    @property
+    def descriptor_names(self) -> list[str]:
+        return [constants.DESCRIPTOR_NAMES.get(d, d) for d in self.descriptor_list]
+
+    @property
+    def genre_name(self) -> str:
+        return constants.GENRE_NAMES.get(self.game_genre, "")
+
+    @property
+    def controller_name(self) -> str:
+        return constants.CONTROLLER_NAMES.get(self.game_controller, "") if self.game_controller else ""
+
+    @property
+    def game_facts(self) -> dict | None:
+        """The catalog's `game` object, or None for an app that is not a
+        game or says nothing of itself as one."""
+        if not self.is_game:
+            return None
+        out: dict = {}
+        if self.game_genre:
+            out["genre"] = self.game_genre
+        if self.descriptor_list:
+            out["descriptors"] = self.descriptor_list
+        if self.game_players:
+            out["players"] = self.game_players
+        if self.game_local_coop:
+            out["local_coop"] = True
+        if self.game_controller:
+            out["controller"] = self.game_controller
+        if self.game_trailer:
+            out["trailer"] = self.game_trailer
+        requirements = {k: v.strip() for k, v in (("minimum", self.game_requirements_min), ("recommended", self.game_requirements_recommended)) if v.strip()}
+        if requirements:
+            out["requirements"] = requirements
+        if self.game_demo:
+            out["demo"] = True
+        return out or None
+
+    @property
     def tag_list(self) -> list[str]:
         return [t.strip() for t in self.tags.split(",") if t.strip()]
 
@@ -242,7 +313,12 @@ class App(models.Model):
 
     @property
     def is_public(self) -> bool:
-        return self.publisher.approved and not self.suspended and bool(self.published_releases())
+        if not self.publisher.approved or self.suspended:
+            return False
+        if self.kind not in constants.SOFTWARE:
+            product = getattr(self, "product", None)
+            return product is not None and product.published_at is not None
+        return bool(self.published_releases())
 
     def price_label(self) -> str:
         if self.is_free:

@@ -1,3 +1,102 @@
+#### 2026-11-29 *0.8.24*
+- **Fractal cloud fills.** The Fill tool's *Fill type* has *Fractal cloud*: a
+  click fills a shape with a cloud from the fill colour to white, one square
+  tile covering it; a drag lays the tile, and its handles move, stretch and
+  turn it like a bitmap fill's. *Graininess* (0 to 10) makes it softer or
+  grainier and *New cloud* draws another; the selected shapes' clouds follow
+  at once. Saved as XAR, the cloud is Xara's own fractal fill (its seed,
+  graininess and colours), so Xara makes it again.
+- **Fractal and picture transparency.** The Transparency tool's *Shape* has
+  *Fractal cloud* and *Picture*: a cloud, or a chosen picture, whose
+  brightness is the transparency - dark opaque, light at the tool's level. A
+  click covers the shape, a drag lays the tile.
+- **Bitmap > Picture Effects...** Brightness, contrast, saturation, blur,
+  sharpen, greyscale, invert and sepia for the selected pictures, shown on
+  them while the dialog is open; *Apply* keeps them as one undo step,
+  *Cancel* puts the pictures back. A picture's transparency is kept.
+- **Bitmap > Crop Picture to Shape.** With a picture and a shape selected,
+  the picture is cut to the shape's outline at its own resolution, and the
+  shape goes.
+- **Xara files** with fractal or noise fills, or with bitmap, fractal or noise
+  transparency, now show them (framework, *Fractal clouds and picture
+  transparency*).
+
+#### 2026-11-29 *0.8.23*
+- **ArtCreator speaks every language the suite does.** The menus, the tool
+  palette and its groups, the tools' names and hints, every option panel,
+  the page dialog, the transform bar's tooltips, the colour, line, layer
+  and icon cards, the status bar and the undo steps were English whatever
+  the language; they now go through the translations, and all 29 languages
+  have them (machine drafts, reviewed by -). Sentences that were built from
+  pieces ("Opened ...", "Snapped 3 shapes ...", the selection summary) are
+  whole sentences with their plural forms, and the toolbar's *Quality*
+  caption and value are as wide as they read.
+- **View > Look: as the desktop, light or dark.** ArtCreator follows the
+  desktop's light or dark look, or keeps the one chosen here (`look` in the
+  settings file). Its own colours - the window, the toolbars and the tool
+  palette (their icons drawn in the look's ink), the transform, text and
+  status bars, the right panel and its cards, the colour picker, the option
+  panels, the rulers and the pasteboard - follow, and change with the look
+  while it runs. The drawing's page stays white.
+
+#### 2026-11-28 *0.8.22*
+- **Pictures dropped on the page go into the drawing, where they were
+  dropped.** A PNG, JPEG or any other picture this build reads is placed at a
+  pixel a point (shrunk to the page when larger), centred on the drop point;
+  several dropped at once step down and to the right. A drawing dropped still
+  opens in a tab of its own. With the Fill tool, a picture dropped on a shape
+  fills it instead (Xara's drop onto an object).
+- **File > Import... (Ctrl+Shift+I) brings a picture or a drawing into the
+  drawing open now,** in the middle of the page - Open still gives a drawing a
+  tab of its own. It is in the new **Bitmap** menu too.
+- **Bitmap fills.** The Fill tool's *Fill type* has *Bitmap*: *Choose
+  picture...* picks the picture (the selection takes it at once), a click on a
+  shape fills it with one copy covering the shape, and a drag across a shape
+  lays the picture's top edge from the press to the release, its shape kept.
+  The selected shape's tile shows as a frame with three handles: the square
+  moves the tile, the two circles stretch, turn and skew it (shift keeps the
+  picture's shape). *Fit to shape* and *Actual size* lay it again. Selecting a
+  bitmap-filled shape makes its picture the one the tool paints with. The fill
+  repeats beyond the tile, follows the shape when it is moved, scaled or
+  turned, and is kept by XAR and SVG (framework, *Bitmap fills*).
+- **The Bitmap menu.** *Fill with Picture...* fills the selected shapes with a
+  chosen picture; *Replace Picture...* swaps the selected picture for another
+  (same width and place); *Save Picture As...* writes the selected picture's
+  own bytes to a file; *Trace Bitmap* and *Trace Bitmap in Black and White*
+  turn the selected picture into shapes with the Vectorizer plug-in (VTracer),
+  laid exactly over it as a group; *Convert to Bitmap* and *Convert to Bitmap
+  at 300 dpi* draw the selection into one picture that takes its place.
+- **The status bar gives a selected picture's pixels and resolution** - "(480
+  x 480 px, 172 dpi)" - beside its size on the page.
+- **Pictures and bitmap fills survive a save as XAR,** ArtCreator's own
+  format: they were dropped, and a bitmap fill saved as flat black
+  (framework, *XAR writes pictures and bitmap fills*).
+
+#### 2026-11-28 *0.8.21*
+- **ArtCreator opens PDF files, on the PDF's page format.** File > Open, a
+  file dropped on the window and the command line take a `.pdf` (in a build
+  with MuPDF): the page becomes the drawing's page - its size and orientation
+  as a PDF viewer shows it - and its shapes, text and pictures become objects
+  to edit. A PDF of several pages opens its first, and the status bar names
+  what could not be carried over (framework, *A PDF opens as an editable
+  drawing, on its own page format*).
+
+#### 2026-11-28 *0.8.20*
+- **A program that starts ArtCreator with a file can ask whether it was
+  read.** `ArtCreatorWindow::ObjectCountOf` gives the number of objects in
+  the drawing opened from a file, or says that no tab holds it - what
+  MobilePC logs after handing ArtCreator a drawing. Nothing changes in
+  ArtCreator itself.
+
+#### 2026-11-27 *0.8.19*
+- **The text bar's font list is the framework's font picker.** It lists the
+  fonts the drawing's texts use under *In this document*, the fonts chosen last
+  under *Recent* (kept in ArtCreator's settings, `text.recentfonts`), then every
+  installed font, each drawn in itself with its format's icon; a family with
+  Light, Condensed or Black styles opens them beside it, and the one chosen
+  sets the font with Bold and Italic. One Escape closes one list or submenu
+  (framework, *One Escape closed two menus*).
+
 #### 2026-11-26 *0.8.18*
 - **The newer texts in every language.** Entries added since the
   catalogue was last translated showed in English; all 29 languages now

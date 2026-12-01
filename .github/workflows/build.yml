@@ -2662,7 +2662,7 @@ jobs:
             ColorPickerDesignSelectorTest ColorPickerDragTest
             ColorPickerModelDropdownTest DialogCloseAllTest DialogEscapeTest
             DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
-            ExitDuringWarmUpTest FilerPaneDragTest
+            ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
             FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest
@@ -2670,11 +2670,14 @@ jobs:
             PopupOwnWindowTest RichTextEditElementTest SessionLockTest
             TabPillStyleScreenshotTest TagInputGrowTest
             TextAreaAutoCompleteTest TextAreaDetachedTest
+            TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
             TextAreaSyntaxStateTest TextMetricsScreenshotTest
-            TimecodeFieldElementTest ToolGroupButtonTest TooltipOwnWindowTest
+            TimecodeFieldElementTest ToolGroupButtonTest
+            ToolPanelStackElementTest TooltipOwnWindowTest
             VideoTimelineElementTest WindowCurrentDesktopTest
-            UltraOfficeTemplateWindowTest
+            UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
+            UltraOfficeToolTableTest UltraOfficePanelsWindowTest
           )
           regex="^($(IFS='|'; echo "${tests[*]}"))\$"
           registered=$(ctest -N -R "$regex" | grep -cE '^ *Test +#' || true)
@@ -3031,6 +3034,25 @@ jobs:
           ./package-win-msix.sh --mode test
           if [ "$RELEASE_BUILD" = "true" ] && [ -n "$MSIX_PUBLISHER" ]; then
             ./package-win-msix.sh --mode store
+          fi
+
+      # UltraTexter as an MSIX of its own (package-win-msix.sh --app Texter),
+      # for its own product in the Microsoft Store: Texter and what it loads,
+      # cut out of the same dist/. The test package on every run, as above. A
+      # release build also builds the Store package once the repository holds
+      # that product's identity name in MSIX_TEXTER_IDENTITY_NAME (Partner
+      # Center > UltraTexter > Product identity); the publisher and its
+      # display name are the account's, the same as the suite's.
+      - name: Package UltraTexter as an MSIX of its own (Windows)
+        if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_TEXTER_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          ./package-win-msix.sh --app Texter --mode test
+          if [ "$RELEASE_BUILD" = "true" ] && [ -n "$MSIX_IDENTITY_NAME" ] && [ -n "$MSIX_PUBLISHER" ]; then
+            ./package-win-msix.sh --app Texter --mode store
           fi
 
       # Release builds only, so a pull request never decodes the signing
@@ -3426,12 +3448,13 @@ jobs:
           echo "https://github.com/${{ github.repository }}/releases/tag/$tag"
 
   # ===== THE SDKS ON THE ULTRAOS WEBSITE =====
-  # UltraCanvasStart's Framework step opens https://ultraos.eu/download-file/
-  # (Apps/UltraCanvasStart/engine/StartSdk.cpp) and names the archive for
-  # its version; this job puts the same archives the release above
-  # carries on the server behind that page, so the page can offer a version
-  # the moment it is released instead of when someone copies it over. Over
-  # SFTP, into <ULTRAOS_SFTP_DIR>/<version>/ with a SHA256SUMS beside them
+  # UltraCanvasStart's Framework step downloads the SDK of its version from
+  # https://start.ultraos.eu/pub/<version>/ (Apps/UltraCanvasStart/engine/StartSdk.cpp);
+  # this job puts the same archives the release above carries on that
+  # server, the moment it is released instead of when someone copies it
+  # over. Over SFTP, into <ULTRAOS_SFTP_DIR>/<version>/ with a SHA256SUMS
+  # beside them, then <ULTRAOS_SFTP_DIR>/LATEST set to the version, which
+  # UltraCanvasStart's update check reads
   # (scripts/upload-sdk-website.sh, which documents every setting). After
   # publish-sdk, so the website never has a version the release lacks; a job
   # of its own, so an unreachable server turns this job red, not the

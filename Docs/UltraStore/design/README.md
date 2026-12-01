@@ -66,6 +66,14 @@ over these.
 | `TradeSupplier.dc.html` | a supplier's profile (a verified manufacturer): the record (response time, on-time delivery, orders, escrow volume, disputes), what the operator verified (register, VAT id, factory visit, ISO certificates), main products, capabilities, recent orders through the store, an inquiry form | page |
 | `TradeRFQ.dc.html` | the buyer desk: the requests for quotation, one request's quotes compared in a table sorted by landed cost, unit price, lead time or minimum order (the sort works in the script), *Ask back* and *Award*, the award turning into an order with the five escrow steps, the orders in escrow | page |
 | `TradePhoneHome.dc.html` | sourcing on a phone: search, the categories, the request-for-quotation card with the quotes in, ready-to-ship products with the price band and the minimum order, the bottom tab bar (source, quotes, orders, messages) | 390 × 844 |
+| `AffiliateDashboard.dc.html` | UltraAffiliates, the affiliate's dashboard in the web shop's chrome with a rail of its own: the period switch (7, 30, 90 days, the year) works in the script and changes the tiles (clicks, sales, new customers, earned); *Your money today* (balance with the next payout, held back with the next release, pending, paid); earnings by week as stacked bars by source (links, customers' later purchases, the share of affiliates brought in); where it came from; campaigns with clicks, sales and rate; what sold; the latest commissions with the rate, what is held back of each and the state | page |
+| `AffiliateLinks.dc.html` | the link maker: where the link leads (the shop, a product, becoming an affiliate), the product, the campaign as a field and as chips - all working in the script - then the link with *Copy*, what it earns, and its QR code with a colour, a caption, *Save as SVG* and PNG at two sizes; the links in use with clicks, sales and what they earned. **The QR code drawn is the real code of the link shown**: the script holds the portal's `qr.py` in small (byte mode, level Q, versions 1 to 10), compared with it path for path | page |
+| `AffiliateProducts.dc.html` | products to promote: how a commission is made (5 % from the store, a boost of 1 to 45 % from the seller, 90 days), then the catalogue across the shops with a working search, shop chips with counts, *Boosted only* and three sorts (state in the script); a card says what a link earns in percent and about per sale, the parts of it, a boost with its last day, and - for goods - a fixed amount per piece; *Get the link* and *QR* | page |
+| `AffiliatePayouts.dc.html` | payouts and statements: the way of a commission in four tiles (pending, the balance, held back, paid), the next payout with where it goes, what is released when, the payouts with their references, one statement opened line by line (commission, held back, in this payout) with its sums and *Save as PDF / CSV*, and where the affiliate is paid | page |
+| `AffiliateApply.dc.html` | becoming an affiliate: a panel with what the programme pays, and the four steps working in the script - you (the name in links, where you advertise, the terms), the phone number with its six digits, the identity check (how the document is shown, what the store writes down, no picture kept), done and waiting for the review | page |
+| `AffiliatePhoneHome.dc.html`, `AffiliatePhoneLink.dc.html` | the affiliate on a phone: the balance card with held back and pending, four tiles, *Make a link and its QR code*, the latest commissions, a tab bar (dashboard, links, products, payouts); and a link with its QR code - the product, the campaign chips (working, the code follows), the code large, *Copy the link*, *Share*, *Save the code* | 390 × 844 |
+| `AdminAffiliates.dc.html` | the merchant's Affiliates page in the admin backend's look: what affiliates brought and what it cost, *Add a boost* (on one app, a category or everything; a slider from 1 to 45 that works and redraws what a sale of 100.00 leaves the merchant, the affiliate and the store; from, until, renewals), the boosts in force, what a link to each product earns today, the affiliates who sold - never who bought - with *Report* | page |
+| `SuperAffiliates.dc.html` | the operator's Affiliates page: applications waiting, payouts to pay, blocked and banned, the month's commissions by who paid them; the affiliates by state (the filter and the selection work in the script) with the review of one - what the identity document says, written down, no picture kept; the payouts to pay with the transfer's reference; the record of a block (the rule, what happened, the evidence, the money, what the affiliate said); the programme's numbers | page |
 
 Each `.dc.html` is one self-contained HTML page. Every colour, size,
 radius and font is inline on the element, so read the file next to the
@@ -149,6 +157,20 @@ rating field. VAT by country and the statements archive on the Finance
 page are proposals beyond the admin backend's README; the rest of the admin
 pages follow its *The window* table.
 
+The UltraAffiliates screens draw the programme of
+[its design](../../Research/UltraAffiliatesDesignProposal.md) with the
+owner's decisions in it: the rules and numbers on them (5 %, the boost, 90
+days, 30 days pending, 5 % held back for six months, a payout a month from
+25.00, 10 % for whoever brought an affiliate in) are the programme's own.
+`Server/UltraStorePortal` has them built in a plainer form (0.10.0 to
+0.12.0): its pages are the reference for what exists, these for what they
+should look like. Beyond what is built: the charts and the period switch,
+results by campaign, the catalogue across several shops with its filters, a
+QR code's colour and caption, saving a statement as PDF or CSV, and the
+merchant's *Report*. Every affiliate, sale, amount and payout on them is
+sample data; the products outside the app store (a game, a book, headphones)
+stand for shops that do not sell through the portal yet.
+
 The `Games*` pages are the **games shop variant** of the same design: the
 shop's chrome, type and shapes with the accent violet `#7C3AED` (the
 `accent` prop; UltraStore blue is one of its options), covers in the
@@ -159,11 +181,14 @@ The game page adds what a game needs beyond an app: the PEGI rating with
 its content descriptors, players and local co-op, controller support, a
 trailer, system requirements (minimum and recommended), a demo as the
 free action, and the campaign content as a layer bought after the demo.
-The repository holds no games-shop proposal: the catalog's fixed category
-list has `games` (`Docs/UltraStore/README.md`) and nothing more, so
-genre, age rating and descriptors, players, input and requirements are
-proposed catalog fields. Every game, studio, count, date and `[PRICE]` on
-those pages is invented sample data; none of them exists.
+The games shop is built: the catalog's `game` object
+(`Docs/UltraStore/README.md`, *Settings*) carries the genre, the PEGI
+descriptors, players and local co-op, the controller, the trailer, the
+requirements and the demo flag; the portal's `/games/` and `/games/<genre>/`
+are these pages on the store's own games, the listing form has a *Game*
+section, and the native store shows the facts on the game's page. Every
+game, studio, count, date and `[PRICE]` on the design pages is invented
+sample data; none of them exists.
 
 The `Market*` pages are the **marketplace variant**: the shop as a general
 marketplace in the manner of Amazon, eBay or Temu, with many verified
@@ -180,10 +205,17 @@ payment is the store's own, as [the store's README](../README.md)
 Skrill Quick Checkout's hosted page (cards, the Skrill wallet, local
 methods), card data never in the marketplace, with the seller's invoice
 on every order. These variants are UltraStore's own business, not
-UltraPress's shop module. Nothing of
-this exists in the catalog or the services yet: products, sellers,
-prices, ratings, stock, delivery and every figure are invented sample
-data, and the pictures are drawn `[PHOTO]` placeholders.
+UltraPress's shop module. **Built** (the portal's README, *The shops*):
+`/market/` with the deals, the departments, the best sellers and the top
+sellers, a product page with the gallery, the buy box, stock, delivery
+and returns, reviews from delivered orders with the seller's reply, the
+basket grouped by seller with the free-delivery threshold and *Save for
+later*, one checkout for every seller, the delivery followed from the
+order page, and the return within the seller's window. Not built: other
+offers of the same item, questions and answers, vouchers, the deal
+countdown and the claimed bar. Every product, seller, price, rating and
+figure on the design pages is invented sample data, and the pictures are
+drawn `[PHOTO]` placeholders.
 
 The `Video*` pages are the **video portal variant**: the shop's chrome as
 a portal in the manner of YouTube or Vimeo, with channels, subscriptions,
@@ -195,10 +227,15 @@ build decodes ([`UltraCanvasVideo.md`](../../UltraCanvas/UltraCanvasVideo.md),
 [`UltraCanvasMediaCodecRegistry.md`](../../UltraCanvas/UltraCanvasMediaCodecRegistry.md)),
 and UltraVideo exports MP4 and WebM, which the Studio's upload builds on
 (chapters from the timeline's markers, captions from the subtitle track).
-What does not exist: a portal service with channels, uploads, renditions,
-comments, subscriptions and support payments, which would go through the
-store's own payment service. The portal is UltraStore's own business, not
-UltraPress's. Every channel, video, count and figure is invented sample
+**Built** (the portal's README, *The shops*): `/video/` with the topics,
+the latest, the most viewed, the shorts and the channels, the watch page
+with the player, the chapters that seek, the licence, the views counted,
+*Up next* and the reviews, a channel's page with its kind and sort
+filters, and a paid video that plays once bought and is the buyer's file.
+Not built: renditions and transcoding, live streams, comments beyond
+buyers' reviews, subscriptions and support payments, the creator's
+Studio beyond the console's product page. The portal is UltraStore's own
+business, not UltraPress's. Every channel, video, count and figure is invented sample
 data; the ULTRA OS Project channel is the team's own, its videos invented;
 the pictures are drawn `[THUMBNAIL]` placeholders.
 
@@ -211,10 +248,16 @@ and FLAC always and OGG, Opus and AAC with the system codecs, gapless
 through miniaudio, with the audio player element and the analysis for
 visualisation ([`UltraCanvasAudio.md`](../../UltraCanvas/UltraCanvasAudio.md)),
 and the store sells subscriptions (`monthly`, `yearly`) through its own
-payment service, which is what Premium would be. What does not exist: a
-streaming service with a catalogue, licences, renditions, mixes computed
-on the machine, downloads and the artists' share. The service is
-UltraStore's own business, not UltraPress's. Every artist, album, song,
+payment service, which is what Premium would be. **Built** (the portal's
+README, *The shops*): `/music/` with the new releases, the charts by
+plays, the genres, the podcasts and the artists; an album or a podcast
+with its tracks or episodes, the sample before anyone pays, the tracks
+that play once bought, *More by this artist*; an artist's page with the
+discography's kind and sort; the bought tracks downloaded from the order
+page. Not built: streaming by subscription, mixes, playlists, the library
+rail and the now-playing bar across pages, lyrics, downloads kept in
+step across machines. The service is UltraStore's own business, not
+UltraPress's. Every artist, album, song,
 count and figure is invented sample data; the covers are drawn `[COVER]`
 placeholders.
 
@@ -261,11 +304,16 @@ UltraCanvas Audio plays MP3, WAV and FLAC always and M4A/M4B (AAC) with
 FAAD2, fdk-aac or the GStreamer plugins
 ([`UltraCanvasAudio.md`](../../UltraCanvas/UltraCanvasAudio.md)), and the
 store sells subscriptions (`monthly`, `yearly`) through its own payment
-service and Skrill Quick Checkout, which is what Books Plus would be. What
-does not exist: a book catalogue with editions, narrators, chapters shared
-by the audiobook and the e-book, the place kept across machines, credits,
-pre-orders and the publishers' share. The files are the buyer's: EPUB and
-M4B without DRM, so UltraViewer and any other reader open them. The shop
+service and Skrill Quick Checkout, which is what Books Plus would be.
+**Built** (the portal's README, *The shops*): `/books/` with the book of
+the month, the genres, the editor's picks, the titles in both editions,
+the audiobooks, the series and the publishers; a title's page with its
+sample, its narrator, length or pages, the ISBN, the series, the other
+edition one click away, reviews that say read or listened to the end;
+the bought file downloaded from the order page. Not built: the place kept
+between listening and reading, credits (Books Plus), pre-orders. The
+files are the buyer's: EPUB and M4B without DRM, so UltraViewer and any
+other reader open them. The shop
 is UltraStore's own business, not UltraPress's. Every book, author,
 narrator, review, count and figure is invented sample data; the covers are
 drawn `[COVER]` placeholders.
@@ -278,11 +326,15 @@ money of an order sits in escrow until the goods are in. The accent is teal
 and their verification by the operator (the `Super*` pages and the
 marketplace service's applications), the store's payment service with
 subscriptions and refunds, the marketplace service with submissions and
-their review. What does not exist: company buyer accounts, products priced
-by quantity tier, requests for quotation and quotes, orders with escrow
-milestones, inspection reports and disputes - every order on these pages
-is a contract the store would have to hold between two companies, which is
-a different business from selling software. Every supplier, product,
+their review. **Built** (the portal's README, *The shops*): `/trade/`
+with the categories, the latest offers, the verified suppliers and the
+offers with samples; an offer priced by quantity tier with its minimum
+order, lead time, origin and samples, the request for a quote that the
+supplier answers from the console by mail, and an order at the tier the
+quantity reaches, paid like any purchase here. Not built, on purpose:
+escrow milestones, inspection reports and disputes - holding the money of
+an order between two companies makes the store a payment institution under
+EU rules, a licensing question before any code; company buyer accounts. Every supplier, product,
 price, count and figure is invented sample data; the photos are gradient
 placeholders.
 

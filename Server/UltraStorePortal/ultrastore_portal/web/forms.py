@@ -15,7 +15,7 @@ import json
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model, password_validation
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.core.exceptions import ValidationError
 
 from ..store import constants
@@ -128,6 +128,38 @@ class SignInForm(AuthenticationForm):
             raise ValidationError(self.error_messages["unverified"], code="unverified")
 
 
+class LeaveForm(forms.Form):
+    """Closing or deleting the account, with the password: a signed-in
+    browser somebody walked away from must not be enough."""
+
+    CLOSE, DELETE = "close", "delete"
+    what = forms.ChoiceField(label="What should happen", widget=forms.RadioSelect, choices=[])
+    password = forms.CharField(label="Your password", widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
+
+    def __init__(self, *args, user, closed_days: int, grace_days: int, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        self.fields["what"].choices = [
+            (self.CLOSE, f"Close the account. It is signed out everywhere and kept for {closed_days} days; signing in again in that time brings it back as it was."),
+            (self.DELETE, f"Delete the account. It stays usable for {grace_days} days, in which you can change your mind, and is then removed for good."),
+        ]
+
+    def clean_password(self):
+        if not self.user.check_password(self.cleaned_data["password"]):
+            raise ValidationError("The password is wrong.")
+        return self.cleaned_data["password"]
+
+
+class ClosedAccountResetForm(PasswordResetForm):
+    """A closed account's owner who forgot the password can still set a new
+    one and come back; an erased account has no usable password and is
+    left out as before."""
+
+    def get_users(self, email):
+        users = User._default_manager.filter(email__iexact=email, erased_at__isnull=True)
+        return (u for u in users if u.has_usable_password() and (u.is_active or u.closed_at is not None))
+
+
 class EmailForm(forms.Form):
     email = forms.EmailField()
 
@@ -158,8 +190,41 @@ class PublisherApplyForm(forms.ModelForm):
 class PublisherProfileForm(forms.ModelForm):
     class Meta:
         model = Publisher
-        fields = ["name", "website", "support_email", "description"]
-        widgets = {"description": forms.Textarea(attrs={"rows": 4})}
+        fields = ["name", "website", "support_email", "description", "legal_name", "vat_id", "payout_details"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 4}), "payout_details": forms.Textarea(attrs={"rows": 3})}
+
+    PAYOUT_FIELDS = ("legal_name", "vat_id", "payout_details")
+
+    def __init__(self, *args, owner: bool = True, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Where the money goes is the owner's to say, and to see.
+        if not owner:
+            for name in self.PAYOUT_FIELDS:
+                del self.fields[name]
+
+
+class VatRateForm(forms.Form):
+    """A VAT rate as the operator enters it. A plain form, not the model's:
+    a rate for a country and a day that has one replaces it (the tax page
+    saves with update_or_create), so "already exists" is no error here."""
+
+    country = forms.CharField(help_text="ISO 3166-1, two letters (Greece is GR).")
+    percent = forms.DecimalField(max_digits=5, decimal_places=2)
+    valid_from = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
+    note = forms.CharField(required=False, max_length=200)
+
+    def clean_country(self):
+        country = self.cleaned_data["country"].strip().upper()
+        country = "GR" if country == "EL" else country
+        if len(country) != 2 or not country.isalpha():
+            raise ValidationError("Two letters, such as DE.")
+        return country
+
+    def clean_percent(self):
+        percent = self.cleaned_data["percent"]
+        if not 0 <= percent < 100:
+            raise ValidationError("From 0 to under 100.")
+        return percent
 
 
 PAID = ("one-time", "monthly", "yearly")
@@ -172,6 +237,10 @@ class AppCreateForm(DependentFieldsMixin, forms.ModelForm):
 
     # A runtime or a library is not on the shelves: it has no category.
     depends = [("category", "kind", ("app",), "")]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["kind"].choices = constants.SOFTWARE_KINDS   # a shop's product is created in the shops' console (shops/)
 
     def clean_app_id(self):
         return self.cleaned_data["app_id"].strip().lower()
@@ -189,15 +258,23 @@ class AppListingForm(DependentFieldsMixin, forms.ModelForm):
             "license", "open_source", "source_url", "homepage", "support_url", "privacy_url", "age_rating", "requires_account",
             "pricing_model", "price", "currency", "trial_days", "updates_period", "updates_until",
             "visibility", "lifecycle", "successor",
+            "game_genre", "game_descriptors", "game_players", "game_local_coop", "game_controller", "game_trailer",
+            "game_requirements_min", "game_requirements_recommended", "game_demo",
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 10}),
             "updates_until": forms.DateInput(attrs={"type": "date"}),
+            "game_requirements_min": forms.Textarea(attrs={"rows": 3}),
+            "game_requirements_recommended": forms.Textarea(attrs={"rows": 3}),
         }
+
+    GAME = ["game_genre", "game_descriptors", "game_players", "game_local_coop", "game_controller", "game_trailer",
+            "game_requirements_min", "game_requirements_recommended", "game_demo"]
 
     sections = [
         ("Store listing", ["name", "summary", "description", "source_language", "category", "tags"]),
         ("Details", ["license", "open_source", "source_url", "homepage", "support_url", "privacy_url", "age_rating", "requires_account"]),
+        ("Game", GAME),
         ("Price", ["pricing_model", "price", "currency", "trial_days", "updates_period", "updates_until"]),
         ("Availability", ["visibility", "lifecycle", "successor"]),
     ]
@@ -214,10 +291,28 @@ class AppListingForm(DependentFieldsMixin, forms.ModelForm):
         ("updates_period", "pricing_model", PAID, "always"),
         ("updates_until", "updates_period", ("until",), None),
         ("successor", "lifecycle", ("deprecated",), ""),
+        # A game's facts are a game's: an app in another category keeps none.
+        ("game_genre", "category", ("games",), ""),
+        ("game_descriptors", "category", ("games",), ""),
+        ("game_players", "category", ("games",), 0),
+        ("game_local_coop", "category", ("games",), False),
+        ("game_controller", "category", ("games",), ""),
+        ("game_trailer", "category", ("games",), ""),
+        ("game_requirements_min", "category", ("games",), ""),
+        ("game_requirements_recommended", "category", ("games",), ""),
+        ("game_demo", "category", ("games",), False),
     ]
 
     def clean_currency(self):
         return (self.cleaned_data.get("currency") or "").upper()
+
+    def clean_game_descriptors(self):
+        """The descriptors by their ids, each once, unknown ones refused."""
+        given = [d.strip().lower().replace(" ", "-") for d in (self.cleaned_data.get("game_descriptors") or "").split(",") if d.strip()]
+        unknown = [d for d in given if d not in constants.DESCRIPTOR_NAMES]
+        if unknown:
+            raise ValidationError("Not a PEGI descriptor: " + ", ".join(unknown) + ". One of: " + ", ".join(k for k, _ in constants.DESCRIPTORS) + ".")
+        return ", ".join(dict.fromkeys(given))
 
     def clean_source_language(self):
         return (self.cleaned_data.get("source_language") or "en").strip().lower()

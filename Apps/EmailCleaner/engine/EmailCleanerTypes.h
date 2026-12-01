@@ -7,7 +7,6 @@
 // Everything here is pure: no database, no network, no UI. The UTC calendar
 // helpers at the bottom exist so bucketing is deterministic across machines
 // (a timetable must not change because the reader moved timezone).
-// Version: 0.2.1 - BucketLabel, FormatBytes and FormatDate documented as UltraLocalisation's
 // Version: 0.2.0 - outgoing mail and its recipients; Correspondence
 // Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
@@ -320,17 +319,12 @@ UtcParts BreakUtcTime(int64_t epochSeconds);
 
 // Start of the bucket containing `epochSeconds`, in UTC. Weeks start Monday.
 int64_t  BucketStart(int64_t epochSeconds, TimeBucket bucket);
-// Human label for a bucket start, the bucket's UTC day in the person's
-// language and conventions: a day "Aug 14, 2026", a week "Aug 14", a month
-// "Aug 2026", a year "2026" (German: "14. Aug. 2026", "14. Aug.").
+// Human label for a bucket start ("14 Aug 2026", "Aug 2026", "2026").
 std::string BucketLabel(int64_t bucketStart, TimeBucket bucket);
 
-// Compact size string for tooltips and labels, in the person's language and
-// conventions (UltraLocalisation::FormatFileSize): "1.4 MB", "1,4 MB".
+// Compact size string ("1.4 MB") for tooltips and labels.
 std::string FormatBytes(int64_t bytes);
-// The date used across the app's labels, in local time and the person's
-// conventions (UltraLocalisation::FormatDate, DateStyle::Short): "8/14/2026",
-// "14.08.2026"; "-" for none.
+// "14 Aug 2026" — the date format used across the app's labels.
 std::string FormatDate(int64_t epochSeconds);
 
 } // namespace EmailCleaner

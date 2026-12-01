@@ -38,8 +38,10 @@ from django.db import IntegrityError, transaction
 from django.db.models import F, Max, Min, Sum
 from django.utils import timezone
 
+from ..store import constants as store_constants
 from ..store.models import Publisher, PublisherMember, Setting
 from ..store.services import audit
+from .models import AREA_NAMES, area_of
 from .models import (Attribution, Balance, Campaign, Click, DayCount, Keyword, LedgerEntry, Placement, PlacementBid, PolicyAcceptance,
                      PolicyVersion, TermCount, TopUp)
 
@@ -188,8 +190,12 @@ def save_campaign(campaign: Campaign, placements: list[Placement], actor) -> Cam
     made = campaign.pk is None
     if campaign.app.publisher_id != campaign.publisher_id:
         raise Refused("A publisher promotes its own listings.")
-    if campaign.app.kind != "app":
+    if campaign.app.kind not in store_constants.SELLABLE_KINDS:
         raise Refused("Only an app is promoted, not a runtime or a library.")
+    area = area_of(campaign.app)
+    elsewhere = [p for p in placements if p.area != area]
+    if elsewhere:
+        raise Refused(f"{campaign.app.name} is sold in the {AREA_NAMES[area].lower()}: its advertisements stay there, not in \"{elsewhere[0]}\".")
     check_campaign(campaign.publisher, placements, campaign.daily_budget, campaign.max_click)
     campaign.save()
     campaign.placements.set(placements)

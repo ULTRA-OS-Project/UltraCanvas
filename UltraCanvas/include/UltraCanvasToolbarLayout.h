@@ -49,6 +49,7 @@
 //   UltraCanvas::MaterializeToolbar(*toolbar, layout, registry);
 //   UltraCanvas::SaveToolbarLayout(settings, layout, defaults);
 //
+// Version: 1.2.1 - the context menu's Fold / Unfold / Hide / Customise Toolbars through Tr
 // Version: 1.2.0 - separateGroups
 // Version: 1.1.0 - a program group keeps the user's order and additions;
 //                  InstallToolbarContextMenu, ToolbarContextMenuItems, ToolbarGroupOfItem

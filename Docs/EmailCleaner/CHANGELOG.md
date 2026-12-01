@@ -1,3 +1,8 @@
+#### 2026-11-29 *0.4.16*
+- **Sizes as you write them.** A mailbox's and a message's sizes follow the
+  system's regional settings ("1,5 MB" in German), and a whole number of
+  units shows no decimal ("12 MB", not "12.0 MB").
+
 #### 2026-11-14 *0.4.15*
 - **Follows UltraMail's cache directories for folder names that Windows or
   macOS would take for another name** - a device name such as "Con", a

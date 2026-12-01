@@ -1052,8 +1052,10 @@ namespace PixelFX {
             return result;
         }
 
-        PFXImage FromMemory(void* data, int width, int height, int bands, BandFormat format) {
-            return PFXImage::FromMemory(data, width, height, bands, format);
+        // As declared (const void*): the definition took void* and so was a
+        // second overload, and the declared one was never defined.
+        PFXImage FromMemory(const void* data, int width, int height, int bands, BandFormat format) {
+            return PFXImage::FromMemory(const_cast<void*>(data), width, height, bands, format);
         }
 
         PFXImage Replicate(const PFXImage& image, int across, int down) { return PFXImage(image.replicate(across, down)); }

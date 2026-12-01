@@ -7,6 +7,7 @@
 #include "ArtCreatorIcon.h"
 #include "UltraCanvasVectorRaster.h"
 #include "UltraCanvasRasterLayer.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -46,7 +47,7 @@ ArtIconRaster RasterizeIcon(const VectorStorage::VectorDocument& document, int w
     options.height = height;
     auto layer = RasterizeVectorDocument(document, options, out.error);
     if (!layer || !layer->IsValid()) {
-        if (out.error.empty()) out.error = "nothing to draw";
+        if (out.error.empty()) out.error = Tr("nothing to draw");
         return out;
     }
     out.width = layer->GetWidth();

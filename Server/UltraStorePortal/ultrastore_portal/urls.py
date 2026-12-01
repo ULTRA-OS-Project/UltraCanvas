@@ -12,7 +12,7 @@ Version: 0.1.0
 
 from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path, register_converter
+from django.urls import include, path, re_path, register_converter
 from django.views.static import serve
 
 from .api import billing as buying
@@ -21,7 +21,7 @@ from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page
-from .web import account, console, operator, pay, promote, storefront
+from .web import account, affiliates, console, operator, pay, promote, shops, shops_console, storefront
 
 
 class AppId:
@@ -40,6 +40,12 @@ store_patterns = ([
     path("", storefront.home, name="home"),
     path("apps/", storefront.browse, name="browse"),
     path("category/<slug:category>/", storefront.browse, name="category"),
+    path("games/", storefront.games, name="games"),
+    path("games/<slug:genre>/", storefront.games, name="genre"),
+    path("orders/<str:public_id>/review/", shops.order_review, name="order_review"),
+    path("orders/<str:public_id>/file/", shops.order_file, name="order_file"),
+    path("orders/<str:public_id>/file/<int:pk>/", shops.order_file, name="order_track"),
+    path("orders/<str:public_id>/return/", shops.order_return, name="order_return"),
     path("apps/<appid:app_id>/", storefront.app_detail, name="app"),
     path("apps/<appid:app_id>/download/<int:pk>/", storefront.download, name="download"),
     path("apps/<appid:app_id>/report/", storefront.report, name="report"),
@@ -62,6 +68,9 @@ account_patterns = ([
     path("password/reset/<uidb64>/<token>/", account_page(account.PasswordResetConfirm.as_view()), name="password_reset_confirm"),
     path("password/", account_page(account.PasswordChange.as_view()), name="password_change"),
     path("services/<slug:client_id>/forget/", account_page(account.forget_service), name="forget_service"),
+    path("leave/", account_page(account.leave), name="leave"),
+    path("leave/keep/", account_page(account.keep), name="keep"),
+    path("reactivate/", account_page(account.reactivate), name="reactivate"),
     path("", account_page(account.profile), name="profile"),
 ], "account")
 
@@ -92,13 +101,45 @@ pay_patterns = ([
     path("orders/<str:public_id>/unsubscribe/", pay.order_unsubscribe, name="unsubscribe"),
 ], "pay")
 
+shops_patterns = ([
+    path("basket/", shops.basket, name="basket"),
+    path("basket/add/", shops.basket_add, name="basket_add"),
+    path("basket/line/<int:pk>/", shops.basket_line, name="basket_line"),
+    path("basket/checkout/", shops.checkout, name="checkout"),
+    path("basket/done/<str:public_id>/", shops.checkout_page, name="checkout_done"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/$", shops.home, name="home"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/browse/$", shops.browse, name="browse"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/g/(?P<genre>[a-z0-9-]+)/$", shops.browse, name="genre"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/p/(?P<app_id>[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+)/$", shops.product, name="product"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/p/(?P<app_id>[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+)/sample/$", shops.sample, name="sample"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/p/(?P<app_id>[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+)/play/$", shops.play, name="play"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/p/(?P<app_id>[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+)/play/(?P<pk>\d+)/$", shops.play, name="play_track"),
+    re_path(r"^(?P<shop>market|trade|video|music|books)/s/(?P<slug>[a-z0-9-]+)/$", shops.seller, name="seller"),
+], "shops")
+
 console_patterns = ([
     path("", console.home, name="home"),
     path("sales/", console.sales, name="sales"),
+    path("payouts/<int:pk>/", console.payout, name="payout"),
+    path("affiliates/", affiliates.console_affiliates, name="affiliates"),
     path("apply/", console.apply, name="apply"),
     path("publisher/", console.publisher_profile, name="publisher"),
     path("terms/accept/", console.accept_terms, name="accept_terms"),
     path("apps/new/", console.app_new, name="app_new"),
+    path("products/", shops_console.products, name="products"),
+    path("products/new/", shops_console.product_new, name="product_new"),
+    path("products/<appid:app_id>/", shops_console.product_edit, name="product"),
+    path("products/<appid:app_id>/pictures/", shops_console.picture_add, name="product_picture_add"),
+    path("products/<appid:app_id>/pictures/<int:pk>/delete/", shops_console.picture_delete, name="product_picture_delete"),
+    path("products/<appid:app_id>/tracks/", shops_console.track_add, name="product_track_add"),
+    path("products/<appid:app_id>/tracks/<int:pk>/delete/", shops_console.track_delete, name="product_track_delete"),
+    path("products/<appid:app_id>/<slug:action>/", shops_console.product_action, name="product_action"),
+    path("deliveries/", shops_console.deliveries, name="deliveries"),
+    path("deliveries/<int:pk>/<slug:action>/", shops_console.delivery_action, name="delivery_action"),
+    path("quotes/", shops_console.quotes, name="quotes"),
+    path("quotes/<int:pk>/", shops_console.quote_answer, name="quote_answer"),
+    path("reviews/", shops_console.reviews, name="reviews"),
+    path("reviews/<int:pk>/reply/", shops_console.review_reply, name="review_reply"),
     path("apps/<appid:app_id>/", console.app_overview, name="app"),
     path("apps/<appid:app_id>/listing/", console.app_listing, name="listing"),
     path("apps/<appid:app_id>/icon/", console.icon_upload, name="icon_upload"),
@@ -124,6 +165,13 @@ operator_patterns = ([
     path("reports/<int:pk>/", operator.report, name="report"),
     path("orders/", operator.orders, name="orders"),
     path("orders/<int:pk>/", operator.order, name="order"),
+    path("tax/", operator.tax_page, name="tax"),
+    path("payouts/", operator.payouts_page, name="payouts"),
+    path("payouts/<int:pk>/", operator.payout_page, name="payout"),
+    path("affiliates/", affiliates.operator_affiliates, name="affiliates"),
+    path("affiliates/<int:pk>/", affiliates.operator_affiliate, name="affiliate"),
+    path("affiliates/payouts/", affiliates.operator_payouts, name="affiliate_payouts"),
+    path("affiliates/payouts/<int:pk>/", affiliates.operator_payout, name="affiliate_payout"),
     path("publish/", operator.publish, name="publish"),
     path("promote/", promote.operator_home, name="promote"),
     path("audit/", operator.audit, name="audit"),
@@ -135,6 +183,8 @@ api_patterns = ([
     path("apps", api.apps, name="apps"),
     path("apps/<appid:app_id>", api.app, name="app"),
     path("categories", api.categories, name="categories"),
+    path("products", api.products, name="products"),
+    path("products/<appid:app_id>", api.product, name="product"),
     path("publishers/<slug:slug>", api.publisher, name="publisher"),
     path("publish/key", api.publish_key, name="publish_key"),
     path("terms/current", api.terms_current, name="terms_current"),
@@ -180,8 +230,31 @@ promote_patterns = ([
     path("policy/", promote.policy, name="policy"),
 ], "promote")
 
+# UltraAffiliates (web/affiliates.py): the affiliate's own pages, and the
+# links - /r/<handle>/ to the shop, /r/<handle>/<app>/ to a product - each
+# with its QR code as a picture beside it (qr.svg, qr.png).
+affiliate_patterns = ([
+    path("", affiliates.home, name="home"),
+    path("links/", affiliates.links, name="links"),
+    path("products/", affiliates.products, name="products"),
+    path("phone/", affiliates.phone, name="phone"),
+    path("edit/", affiliates.edit, name="edit"),
+    path("pause/", affiliates.pause, name="pause"),
+    path("statement/<int:pk>/", affiliates.statement, name="statement"),
+    path("payouts/<int:pk>/", affiliates.payout, name="payout"),
+    path("join/<str:handle>/", affiliates.join, name="join"),
+    re_path(r"^join/(?P<handle>[^/]+)/qr\.(?P<kind>svg|png)$", affiliates.join_qr, name="join_qr"),
+], "affiliate")
+
 urlpatterns = [
+    # Before the links themselves: "qr.svg" has the shape of an app's id.
+    re_path(r"^r/(?P<handle>[^/]+)/qr\.(?P<kind>svg|png)$", affiliates.link_qr, name="affiliate_link_qr"),
+    re_path(r"^r/(?P<handle>[^/]+)/(?P<app_id>[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+)/qr\.(?P<kind>svg|png)$", affiliates.link_qr, name="affiliate_product_link_qr"),
+    path("r/<str:handle>/", affiliates.go, name="affiliate_link"),
+    path("r/<str:handle>/<appid:app_id>/", affiliates.go, name="affiliate_product_link"),
+    path("affiliate/", include(affiliate_patterns)),
     path("", include(store_patterns)),
+    path("", include(shops_patterns)),
     path("", include(pay_patterns)),
     path("account/", include(account_patterns)),
     path("", include(oidc_patterns)),

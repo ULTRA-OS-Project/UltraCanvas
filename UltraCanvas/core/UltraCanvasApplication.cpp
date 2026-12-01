@@ -1,6 +1,9 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
-// Version: 1.26.2 - the platform's regional formats reach UltraLocalisation before the language is chosen
+// Version: 1.26.3 - Escape closes one popup per press (UltraCanvasWindowBase::HandlePopupEscapeKey):
+//                  the release no longer closes the popup under it (a submenu's parent menu)
+// Version: 1.26.2 - GetInstalledFontFamilies moved to UltraCanvasInstalledFonts.cpp, on the catalogue's
+//                  enumeration (the names alone; the hidden families left out)
 // Version: 1.26.1 - the destructor waits for the ImageMagick warm-up (FinishImageMagickWarmUp):
 //                  a program done before it was left it running into exit
 // Version: 1.26.0 - the pointer leaving a window, or the window losing the focus, takes its
@@ -58,7 +61,7 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-11-26
+// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -1094,46 +1097,8 @@ namespace UltraCanvas {
         pango_cairo_font_map_set_default(nullptr);
     }
 
-    std::vector<std::string> GetInstalledFontFamilies() {
-        std::vector<std::string> names;
-        PangoFontMap* fontMap = pango_cairo_font_map_get_default();
-        if (!fontMap) return names;
-        PangoFontFamily** families = nullptr;
-        int familyCount = 0;
-        pango_font_map_list_families(fontMap, &families, &familyCount);
-        for (int i = 0; i < familyCount; ++i) {
-            const char* name = pango_font_family_get_name(families[i]);
-            if (!name || !*name) continue;
-            // A face made of bitmaps lists the sizes it has; a scalable one
-            // lists none.
-            PangoFontFace** faces = nullptr;
-            int faceCount = 0;
-            pango_font_family_list_faces(families[i], &faces, &faceCount);
-            bool scalable = faceCount == 0;
-            for (int f = 0; f < faceCount && !scalable; ++f) {
-                int* sizes = nullptr;
-                int sizeCount = 0;
-                pango_font_face_list_sizes(faces[f], &sizes, &sizeCount);
-                if (!sizes) scalable = true;
-                g_free(sizes);
-            }
-            g_free(faces);
-            if (scalable) names.emplace_back(name);
-        }
-        g_free(families);
-        auto lower = [](std::string s) {
-            std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
-            return s;
-        };
-        std::sort(names.begin(), names.end(), [&](const std::string& a, const std::string& b) {
-            const std::string la = lower(a), lb = lower(b);
-            return la != lb ? la < lb : a < b;
-        });
-        names.erase(std::unique(names.begin(), names.end(), [&](const std::string& a, const std::string& b) {
-            return lower(a) == lower(b);
-        }), names.end());
-        return names;
-    }
+    // GetInstalledFontFamilies: the names of the installed fonts' catalogue's
+    // one enumeration, in UltraCanvasInstalledFonts.cpp.
 
     bool UltraCanvasApplicationBase::RegisterFontFile(const std::string& fontFilePath) {
         if (fontFilePath.empty()) return false;
@@ -1452,20 +1417,17 @@ namespace UltraCanvas {
         // The translation catalogues (UltraLocalisation): the shipped tree
         // under media/locale/, the person's overrides and Language.conf in
         // the UltraCanvas settings folder, the language from --lang /
-        // ULTRACANVAS_LANG / Language.conf / the desktop's languages, and the
-        // region's numbers and dates from the platform's settings. Before
+        // ULTRACANVAS_LANG / Language.conf / the desktop's languages. Before
         // the native backend, so the first window is built translated.
         {
             const std::filesystem::path settings = UltraCanvasSettingsFolder();
             UltraLocalisation::SetFolders(NormalizePath(GetResourcesDir() + "media/locale/"),
                                           settings.empty() ? std::string() : PathToUtf8(settings));
-            UltraLocalisation::SetRegionalFormats(SystemRegionalFormats());
             UltraLocalisation::Initialize(appName, SystemLanguageTags());
             debugOutput << "UltraCanvas: language " << UltraLocalisation::CurrentLanguage()
                         << " (" << UltraLocalisation::EntryCount(LocalisationOrigin::Application) << " application, "
                         << UltraLocalisation::EntryCount(LocalisationOrigin::Base) << " base, "
-                        << UltraLocalisation::EntryCount(LocalisationOrigin::Standard) << " standard entries), formats "
-                        << UltraLocalisation::Formats().language << std::endl;
+                        << UltraLocalisation::EntryCount(LocalisationOrigin::Standard) << " standard entries)" << std::endl;
         }
         endStep("translation catalogues");
 
@@ -2340,6 +2302,10 @@ namespace UltraCanvas {
                 }
             }
 
+            // Escape closes one popup per press; its release closes nothing
+            // (HandlePopupEscapeKey). Before any element sees the key.
+            if (targetWindow->HandlePopupEscapeKey(event)) goto finish;
+
             // close popup element handling first
             if (popupElement) {
                 // THERE element->Contains() WHICH IS NOT THE SAME AS element->GetBounds().Contains(),
@@ -2350,12 +2316,6 @@ namespace UltraCanvas {
                     && isPointerOutsidePopupElement
                     && !popupElement->element->ContainsInWindow(event.pointerWindow)) {
                     targetWindow->ClosePopup(*popupElement->element, ClosePopupReason::ClickOutside);
-                    goto finish;
-                }
-                if (popupElement->settings.closeByEscapeKey
-                    && event.IsKeyboardEvent()
-                    && event.virtualKey == UCKeys::Escape) {
-                    targetWindow->ClosePopup(*popupElement->element, ClosePopupReason::EscapeKey);
                     goto finish;
                 }
             }

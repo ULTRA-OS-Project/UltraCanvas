@@ -5,6 +5,9 @@
 // the settings-folder override, the fallback walk, the base sets from a
 // catalogue and from code, Language.conf and the language choice, the
 // plural rules, the change handlers, and the catalogue's own round trip.
+// Version: 1.3.0 - whole numbers, percent, file sizes, dates and times; formats= in Language.conf; the system's
+//                  formats (an override, the POSIX variables)
+// Version: 1.2.0 - numbers in the language: separators, grouping, FormatNumber, ParseNumber; TrF's double
 // Version: 1.1.0 - the added plural rules
 // Version: 1.0.0
 // Last Modified: 2026-11-02
@@ -17,6 +20,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -28,13 +32,6 @@ static int testCount = 0, failCount = 0;
 static void Check(bool ok, const char* what) {
     ++testCount;
     if (!ok) { ++failCount; std::printf("FAIL: %s\n", what); }
-}
-
-// A LocaleFormats with no language: SetRegionalFormats drops the platform's.
-static LocaleFormats NoRegion() {
-    LocaleFormats none;
-    none.language.clear();
-    return none;
 }
 
 static void Write(const fs::path& path, const std::string& text) {
@@ -82,6 +79,12 @@ int main() {
         LanguageSettings s = LanguageSettings::Parse("language=de_at\r\ntranslator=Erika\n");
         Check(s.language == "de-AT" && s.translator == "Erika", "Language.conf parsed, tag canonical");
         Check(LanguageSettings::Parse("").language == "system", "no file is the system's language");
+        Check(s.formats == "system" && LanguageSettings::Parse("formats=language\n").formats == "language"
+              && LanguageSettings::Parse("formats=banana\n").formats == "system", "formats=: the system's by default");
+        LanguageSettings language = s;
+        language.formats = "language";
+        Check(LanguageSettings::Parse(language.Serialize()) == language && s.Serialize().find("formats") == std::string::npos,
+              "formats= round trip, written only when not the default");
         Check(LanguageSettings::Parse(s.Serialize()) == s, "Language.conf round trip");
         Check(s.Save(PathToUtf8(settings)), "Language.conf saved");
         Check(LanguageSettings::Load(PathToUtf8(settings)) == s, "Language.conf loaded");
@@ -102,11 +105,16 @@ int main() {
     Write(shipped / "de" / "UltraVideo.json", "{ \"@language\": \"de\", \"Fade out the audio\": \"Ton ausblenden\", \"Delete\": \"Clip entfernen\" }");
     Write(shipped / "fr" / "Standard.json", "{ \"@language\": \"fr\", \"@name\": \"Français\", \"Save\": \"Enregistrer\","
           " \"{n} file\": { \"one\": \"{n} fichier\", \"other\": \"{n} fichiers\" } }");
-    Write(shipped / "pl" / "Standard.json", "{ \"{n} file\": { \"one\": \"{n} plik\", \"few\": \"{n} pliki\", \"many\": \"{n} plików\" } }");
+    Write(shipped / "pl" / "Standard.json", "{ \"{n} file\": { \"one\": \"{n} plik\", \"few\": \"{n} pliki\", \"many\": \"{n} plików\" },"
+          " \"month|November\": \"Listopad\", \"month-of|November\": \"listopada\", \"month|March\": \"Marzec\","
+          " \"weekday-long|Saturday\": \"sobota\", \"file size|{0} MB\": \"{0} MB\" }");
     Write(shipped / "ja" / "Standard.json", "{ \"{n} file\": \"{n} 個のファイル\" }");
     Write(settings / "locale" / "de" / "UltraVideo.json", "{ \"Fade out the audio\": \"Audio ausblenden\" }");
 
     UltraLocalisation::Reset();
+    // The language's formats, whatever this machine's regional settings are
+    // (the system's are checked below, through OverrideSystemFormats).
+    UltraLocalisation::SetFormatSource(UltraLocalisation::FormatSource::Language);
     UltraLocalisation::SetFolders(PathToUtf8(shipped) + "/", PathToUtf8(settings));
     Check(UltraLocalisation::ShippedFolder() == PathToUtf8(shipped), "the shipped folder, separator dropped");
 
@@ -152,8 +160,127 @@ int main() {
     // ===== PLACEHOLDERS, PLURALS =====
     Check(TrF("Deleted {0} of {1}", 1, 3) == "1 von 3 gelöscht", "TrF with integers");
     Check(TrF("Deleted {0} of {1}", std::string("a"), "b") == "a von b gelöscht", "TrF with strings");
-    Check(TrF("{0} and {1}", 2.5, true) == "2,5 and true", "TrF: a double with the language's decimal separator, a bool");
+    Check(TrF("{0} and {1}", 2.5, true) == "2,5 and true", "TrF: a double with the language's decimal comma, a bool");
     Check(TrF("{0} {1}", 1) == "1 {1}", "a missing argument leaves its placeholder");
+    // ===== NUMBERS IN THE LANGUAGE =====
+    {
+        using L = UltraLocalisation;
+        const std::string nbsp = "\xC2\xA0", nnbsp = "\xE2\x80\xAF";
+        Check(L::DecimalSeparator() == "," && L::DecimalSeparator("en") == "." && L::DecimalSeparator("pt-BR") == ","
+              && L::DecimalSeparator("ja") == "." && L::DecimalSeparator("de_DE.UTF-8") == ",", "decimal separators");
+        Check(L::FormatNumber(1234.5, 1) == "1.234,5" && L::FormatNumber(1234.5, 1, true, "en") == "1,234.5"
+              && L::FormatNumber(1234.5, 1, true, "fr") == "1" + nnbsp + "234,5"
+              && L::FormatNumber(1234.5, 1, true, "ru") == "1" + nbsp + "234,5"
+              && L::FormatNumber(1234.5, 1, true, "de-CH") == "1\xE2\x80\x99" "234.5", "grouping per language");
+        Check(L::FormatNumber(1234, 0, true, "es") == "1234" && L::FormatNumber(12345, 0, true, "es") == "12.345"
+              && L::FormatNumber(1234567, 0, true, "hi") == "12,34,567", "Spanish from 10 000, Hindi in lakhs");
+        Check(L::FormatNumber(2.5) == "2,5" && L::FormatNumber(2.0) == "2" && L::FormatNumber(1.15, 2, false) == "1,15"
+              && L::FormatNumber(-0.001, 2) == "0,00" && L::FormatNumber(-3.26, 1, true, "en") == "-3.3"
+              && L::FormatNumber(1234567.0, -1, false) == "1234567", "places, trailing zeros, no minus zero, ungrouped");
+        double v = 0.0;
+        Check(L::ParseNumber("2,5", v) && v == 2.5 && L::ParseNumber("2.5", v) && v == 2.5, "German: either key is the point");
+        Check(L::ParseNumber("1.234", v) && v == 1234.0 && L::ParseNumber("1.234,5", v) && v == 1234.5
+              && L::ParseNumber("1.234.567", v) && v == 1234567.0, "German: the dot before three digits groups");
+        Check(L::ParseNumber("1,234", v, "en") && v == 1234.0 && L::ParseNumber("1,5", v, "en") && v == 1.5
+              && L::ParseNumber("1,234.5", v, "en") && v == 1234.5, "English likewise");
+        Check(L::ParseNumber("1" + nnbsp + "234,5", v, "fr") && v == 1234.5 && L::ParseNumber("1 234,5", v, "fr") && v == 1234.5
+              && L::ParseNumber("\xE2\x88\x92" "4,5", v) && v == -4.5 && L::ParseNumber("+7", v) && v == 7.0,
+              "French spaces, the minus sign, a plus");
+        v = 9.0;
+        Check(!L::ParseNumber("", v) && !L::ParseNumber("-", v) && !L::ParseNumber("1,2.3,4", v) && !L::ParseNumber("12a", v)
+              && !L::ParseNumber(",", v) && v == 9.0, "not a number: false, untouched");
+    }
+
+    // ===== WHOLE NUMBERS, PERCENT, SIZES =====
+    {
+        using L = UltraLocalisation;
+        const std::string nbsp = "\xC2\xA0", nnbsp = "\xE2\x80\xAF";
+        Check(L::FormatInteger(1234567) == "1.234.567" && L::FormatInteger(-1234) == "-1.234" && L::FormatInteger(999) == "999",
+              "German whole numbers");
+        Check(L::FormatPercent(0.125) == "12,5" + nbsp + "%" && L::FormatPercent(0.5, 0) == "50" + nbsp + "%", "German percent");
+        Check(L::FormatFileSize(28) == "28 B" && L::FormatFileSize(512 * 1024) == "512 KB"
+              && L::FormatFileSize(1536 * 1024) == "1,5 MB" && L::FormatFileSize(96ull << 20) == "96 MB"
+              && L::FormatFileSize(150ull << 20) == "150 MB" && L::FormatFileSize(2469606195ull) == "2,3 GB",
+              "file sizes: one decimal below a hundred, none on a whole number");
+        UltraLocalisation::Load("fr", "");
+        Check(L::FormatInteger(1234567) == "1" + nnbsp + "234" + nnbsp + "567" && L::FormatPercent(0.125) == "12,5" + nnbsp + "%",
+              "French groups and percent");
+        UltraLocalisation::Load("en", "");
+        Check(L::FormatInteger(1234567) == "1,234,567" && L::FormatPercent(0.125) == "12.5%"
+              && L::FormatFileSize(1536 * 1024) == "1.5 MB", "English");
+        Check(L::LanguageFormats("tr").percent == "%#" && L::LanguageFormats("es").minimumGrouping == 2, "Turkish percent, Spanish grouping");
+    }
+
+    // ===== DATES AND TIMES =====
+    {
+        using L = UltraLocalisation;
+        std::tm when{};
+        when.tm_year = 2026 - 1900; when.tm_mon = 10; when.tm_mday = 28; when.tm_wday = 6;
+        when.tm_hour = 14; when.tm_min = 5; when.tm_sec = 9;
+        std::tm morning = when;
+        morning.tm_hour = 0;
+        Check(L::FormatDate(when) == "11/28/2026" && L::FormatDate(when, L::DateStyle::Medium) == "Nov 28, 2026"
+              && L::FormatDate(when, L::DateStyle::Long) == "November 28, 2026"
+              && L::FormatDate(when, L::DateStyle::Full) == "Saturday, November 28, 2026", "English dates");
+        Check(L::FormatTime(when) == "2:05 PM" && L::FormatTime(when, L::TimeStyle::Medium) == "2:05:09 PM"
+              && L::FormatTime(morning) == "12:05 AM", "English times, midnight is 12 AM");
+        UltraLocalisation::Load("de", "");
+        Check(L::FormatDate(when) == "28.11.2026" && L::FormatTime(when) == "14:05" && L::FormatTime(morning) == "00:05",
+              "German date and time");
+        UltraLocalisation::Load("pl", "");
+        Check(L::FormatDate(when, L::DateStyle::Long) == "28 listopada 2026" && L::FormatDate(when, L::DateStyle::Full) == "sobota, 28 listopada 2026",
+              "Polish: the month as a date says it");
+        L::LocaleFormats f = L::LanguageFormats("pl");
+        Check(L::FormatDatePattern(when, "LLLL yyyy", f) == "Listopad 2026", "the month on its own (LLLL)");
+        std::tm march = when;
+        march.tm_mon = 2;
+        Check(L::FormatDatePattern(march, "d MMMM", f) == "28 Marzec", "no month-of entry: the month itself");
+        Check(L::FormatDatePattern(when, "yy-MM-dd'T'HH:mm 'o''clock' G", f) == "26-11-28T14:05 o'clock",
+              "two-digit year, quoted text, an apostrophe, an era left out");
+        Check(L::FormatDatePattern(when, "K:mm a, k", L::LanguageFormats("en")) == "2:05 PM, 14", "K and k hours");
+        UltraLocalisation::Load("ko", "");
+        Check(L::FormatTime(when) == "오후 2:05", "Korean: the day period first");
+        UltraLocalisation::Load("en", "");
+    }
+
+    // ===== THE SYSTEM'S FORMATS =====
+    {
+        using L = UltraLocalisation;
+        L::LocaleFormats swiss = L::LanguageFormats("de-CH");
+        swiss.tag = "de-ch";
+        swiss.shortDate = "yyyy-MM-dd";   // the person changed it in their Region settings
+        L::OverrideSystemFormats(swiss);
+        L::SetFormatSource(L::FormatSource::System);
+        Check(L::FormatNumber(1234.5, 1) == "1\xE2\x80\x99" "234.5" && L::DecimalSeparator() == ".",
+              "the system's formats, not the interface language's");
+        std::tm when{};
+        when.tm_year = 2026 - 1900; when.tm_mon = 10; when.tm_mday = 28;
+        Check(L::FormatDate(when) == "2026-11-28" && L::FormatDate(when, L::DateStyle::Long) == "28. November 2026",
+              "the system's date shape, the interface language's month name");
+        L::SetFormatSource(L::FormatSource::Language);
+        Check(L::FormatNumber(1234.5, 1) == "1,234.5", "FormatSource::Language: the language's");
+        L::OverrideSystemFormats(std::nullopt);
+        L::SetFormatSource(L::FormatSource::System);
+#if defined(__linux__) && !defined(__ANDROID__)
+        // The POSIX variables: a C locale states nothing; a named one states its
+        // language's formats, refined by the installed locale when there is one.
+        const char* saved = std::getenv("LC_ALL");
+        const std::string savedValue = saved ? saved : "";
+        setenv("LC_ALL", "C", 1);
+        L::RefreshSystemFormats();
+        Check(!L::SystemFormats().has_value() && L::FormatNumber(2.5) == "2.5", "the C locale: the language's formats");
+        setenv("LC_ALL", "de_DE.UTF-8", 1);
+        L::RefreshSystemFormats();
+        const std::optional<L::LocaleFormats> german = L::SystemFormats();
+        Check(german && german->tag == "de-de" && german->decimal == "," && L::FormatDate(when) == "28.11.2026",
+              "LC_ALL=de_DE.UTF-8: German formats");
+        if (saved) setenv("LC_ALL", savedValue.c_str(), 1); else unsetenv("LC_ALL");
+        L::RefreshSystemFormats();
+#endif
+        L::SetFormatSource(L::FormatSource::Language);
+        UltraLocalisation::Load("de", "UltraVideo");   // as the checks below expect
+    }
+
     Check(TrN("{n} file", "{n} files", 1) == "1 Datei" && TrN("{n} file", "{n} files", 5) == "5 Dateien", "German plural");
     Check(TrN("{n} item", "{n} items", 0) == "0 items" && TrN("{n} item", "{n} items", 1) == "1 item", "untranslated plural falls back to English forms");
 
@@ -251,146 +378,8 @@ int main() {
         Check(seen.size() == 1, "a removed handler is not called");
     }
 
-    // ===== NUMBERS, DATES AND TIMES =====
-    {
-        const std::string nbsp = "\xC2\xA0", nnbsp = "\xE2\x80\xAF";
-        // The calendar words come from the standard set, as the shipped catalogues carry them
-        Write(shipped / "de" / "Standard.json",
-              "{ \"@language\": \"de\", \"@name\": \"Deutsch\", \"Cancel\": \"Abbrechen\", \"Save\": \"Speichern\",\n"
-              "  \"date-month|October\": \"Oktober\", \"date-weekday|Wednesday\": \"Mittwoch\", \"month-short|Oct\": \"Okt\",\n"
-              "  \"date-month-short|Oct\": \"Okt.\",\n"
-              "  \"weekday|We\": \"Mi\", \"MB\": \"MB\", \"KB\": \"KB\",\n"
-              "  \"{n} byte\": { \"one\": \"{n} Byte\", \"other\": \"{n} Bytes\" } }");
-        Write(shipped / "ru" / "Standard.json",
-              "{ \"@language\": \"ru\", \"date-month|October\": \"октября\", \"date-weekday|Wednesday\": \"среда\" }");
-        Write(shipped / "ar" / "Standard.json", "{ \"@language\": \"ar\", \"time|PM\": \"م\" }");
-        UltraLocalisation::SetRegionalFormats(NoRegion());
-        CalendarTime when;
-        when.year = 2026; when.month = 10; when.day = 21; when.hour = 14; when.minute = 5; when.second = 9;
-
-        UltraLocalisation::Load("en", "");
-        Check(UltraLocalisation::FormatNumber(1234.5, 1) == "1,234.5", "en: 1,234.5");
-        Check(UltraLocalisation::FormatInteger(-1234567) == "-1,234,567", "en: a negative integer grouped");
-        Check(UltraLocalisation::FormatNumber(-0.04, 1) == "0.0", "no minus on a rounded zero");
-        Check(UltraLocalisation::FormatPercent(0.125, 1) == "12.5%", "en: 12.5%");
-        Check(UltraLocalisation::FormatDate(when, DateStyle::Short) == "10/21/2026", "en: short date");
-        Check(UltraLocalisation::FormatDate(when, DateStyle::Full) == "Wednesday, October 21, 2026", "en: full date, the weekday worked out");
-        Check(UltraLocalisation::FormatDate(when, DateStyle::Medium) == "Oct 21, 2026", "en: medium date");
-        Check(UltraLocalisation::FormatMonthYear(when) == "Oct 2026" && UltraLocalisation::FormatMonthDay(when) == "Oct 21",
-              "en: month and year, month and day");
-        Check(UltraLocalisation::FormatTime(when, TimeStyle::Short) == "2:05 PM", "en: 12-hour clock");
-        Check(UltraLocalisation::FormatDateTime(when, DateStyle::Short, TimeStyle::Medium) == "10/21/2026, 2:05:09 PM", "en: date and time joined");
-        Check(UltraLocalisation::FormatFileSize(512) == "512 bytes" && UltraLocalisation::FormatFileSize(1) == "1 byte", "en: bytes, plural");
-        Check(UltraLocalisation::FormatFileSize(1536) == "1.5 KB" && UltraLocalisation::FormatFileSize(1258291) == "1.2 MB", "en: KB and MB");
-        Check(UltraLocalisation::FormatFileSize(1024ULL * 1024 - 1) == "1.0 MB", "a size that rounds to 1024 takes the next unit");
-        Check(UltraLocalisation::FormatFileSize(96ULL * 1024 * 1024, 0) == "96 MB", "a size with no decimals");
-        Check(UltraLocalisation::FormatFileSize(1536ULL * 1024 * 1024, -1) == "1.50 GB" &&
-              UltraLocalisation::FormatFileSize(16ULL * 1024 * 1024 * 1024, -1) == "16.0 GB" &&
-              UltraLocalisation::FormatFileSize(742ULL * 1024 * 1024, -1) == "742 MB", "three significant digits");
-        Check(UltraLocalisation::FormatFileSize(1024ULL * 1024 - 100, -1) == "1.00 MB", "... rounding up to the next unit");
-        Check(TrN("{n} file", "{n} files", 12345) == "12,345 files", "TrN groups its count");
-        Check(TrF("Port {0}", 8080) == "Port 8080", "TrF does not group an integer");
-
-        UltraLocalisation::Load("de", "");
-        Check(UltraLocalisation::FormatNumber(1234.5, 2) == "1.234,50", "de: 1.234,50");
-        Check(UltraLocalisation::FormatNumber(2.675, 0) == "3", "de: no decimals");
-        Check(UltraLocalisation::FormatPercent(0.125, 1) == "12,5" + nbsp + "%", "de: 12,5 %");
-        Check(UltraLocalisation::DecimalSeparator() == "," && UltraLocalisation::GroupSeparator() == ".", "de: the separators");
-        Check(UltraLocalisation::FormatDate(when, DateStyle::Short) == "21.10.2026", "de: 21.10.2026");
-        Check(UltraLocalisation::FormatDate(when, DateStyle::Long) == "21. Oktober 2026", "de: the month from the standard set");
-        Check(UltraLocalisation::FormatDate(when, DateStyle::Full) == "Mittwoch, 21. Oktober 2026", "de: the weekday from the standard set");
-        Check(UltraLocalisation::FormatTime(when, TimeStyle::Short) == "14:05", "de: 24-hour clock");
-        Check(UltraLocalisation::FormatPattern(when, "EEE, d. MMM") == "Mi, 21. Okt.", "de: the short names, the month as in a date");
-        Check(UltraLocalisation::FormatPattern(when, "LLL y") == "Okt 2026", "de: LLL is the month on its own");
-        Check(UltraLocalisation::FormatDate(when, DateStyle::Medium) == "21. Okt. 2026", "de: the medium date");
-        Check(UltraLocalisation::FormatMonthYear(when) == "Okt 2026" && UltraLocalisation::FormatMonthDay(when) == "21. Okt.",
-              "de: a month on its own, a day without its year");
-        Check(UltraLocalisation::FormatFileSize(1258291) == "1,2 MB" && UltraLocalisation::FormatFileSize(1023) == "1.023 Bytes",
-              "de: 1,2 MB and 1.023 Bytes");
-        Check(TrF("{0} of {1}", 1.5, 1234) == "1,5 of 1234", "de: TrF's double with a comma, its integer whole");
-
-        UltraLocalisation::Load("fr", "");
-        Check(UltraLocalisation::FormatNumber(1234567.891, 2) == "1" + nnbsp + "234" + nnbsp + "567,89", "fr: narrow spaces");
-        UltraLocalisation::Load("es", "");
-        Check(UltraLocalisation::FormatInteger(1234) == "1234" && UltraLocalisation::FormatInteger(12345) == "12.345",
-              "es: four digits stay whole");
-        UltraLocalisation::Load("hi", "");
-        Check(UltraLocalisation::FormatInteger(1234567) == "12,34,567", "hi: the Indian grouping");
-        UltraLocalisation::Load("ru", "");
-        Check(UltraLocalisation::FormatDate(when, DateStyle::Long) == "21 октября 2026 г.", "ru: the genitive month, the quoted year mark");
-        UltraLocalisation::Load("ar", "");
-        Check(UltraLocalisation::FormatInteger(1234) == "\xD9\xA1\xD9\xAC\xD9\xA2\xD9\xA3\xD9\xA4", "ar: Arabic-Indic digits and group");
-        Check(UltraLocalisation::FormatTime(when, TimeStyle::Short) == "\xD9\xA2:\xD9\xA0\xD9\xA5 م", "ar: the PM word, the digits");
-        Check(TrF("{0}", 25) == "\xD9\xA2\xD9\xA5", "ar: TrF in the language's digits");
-
-        // The tables
-        Check(UltraLocalisation::FormatsFor("de-CH").groupSeparator == "\xE2\x80\x99", "de-CH has its own");
-        Check(UltraLocalisation::FormatsFor("de-LU").shortDate == "dd.MM.y" && UltraLocalisation::FormatsFor("de-LU").language == "de-LU",
-              "de-LU walks to de and keeps its tag");
-        Check(UltraLocalisation::FormatsFor("en-GB").shortDate == "dd/MM/y", "en-GB is not American");
-        Check(UltraLocalisation::FormatsFor("xx").shortDate == "M/d/y", "an unknown language is English");
-
-        // The desktop's regional tag is kept although the catalogue is "en"
-        UltraLocalisation::Initialize("", {"en-GB"});
-        Check(UltraLocalisation::CurrentLanguage() == "en" && UltraLocalisation::FormatDate(when, DateStyle::Short) == "21/10/2026",
-              "en-GB from the desktop: English text, British dates");
-
-        // The platform's regional settings: used for the language shown, or
-        // when the language came from the desktop; not for a language chosen
-        // here that is not the region's
-        LocaleFormats region = UltraLocalisation::FormatsFor("de-DE");
-        region.shortDate = "yyyy-MM-dd";
-        UltraLocalisation::SetRegionalFormats(region);
-        UltraLocalisation::Load("de", "");
-        Check(UltraLocalisation::FormatDate(when, DateStyle::Short) == "2026-10-21", "the region's own pattern for its language");
-        UltraLocalisation::Load("fr", "");
-        Check(UltraLocalisation::FormatDate(when, DateStyle::Short) == "21/10/2026", "a language chosen here that is not the region's: its own");
-        UltraLocalisation::Initialize("", {"en-US"});
-        Check(UltraLocalisation::CurrentLanguage() == "en" && UltraLocalisation::FormatNumber(1.5, 1) == "1,5",
-              "a language from the desktop: the region's numbers");
-        Check(UltraLocalisation::RegionalFormats().shortDate == "yyyy-MM-dd", "RegionalFormats gives back what was set");
-        UltraLocalisation::SetRegionalFormats(NoRegion());
-        Check(UltraLocalisation::RegionalFormats().language.empty(), "an empty language drops them");
-
-        // A preview of another language, the loaded one left alone
-        {
-            UltraLocalisation::Load("fr", "");
-            const std::time_t noon = 1792584000;   // 2026-10-21 12:00 UTC: the 21st in every time zone within 11 hours
-            const LocaleFormatExamples de = UltraLocalisation::ExamplesFor("de", noon);
-            Check(de.formats == "de" && !de.fromPlatform, "ExamplesFor: the built-in conventions of the language");
-            Check(de.number == "1.234.567,89" && de.percent == "12,5" + nbsp + "%" && de.fileSize == "1,2 MB",
-                  "ExamplesFor: the numbers");
-            Check(de.shortDate == "21.10.2026" && de.fullDate == "Mittwoch, 21. Oktober 2026",
-                  "ExamplesFor: the dates in the language's own words");
-            Check(UltraLocalisation::CurrentLanguage() == "fr" && UltraLocalisation::DecimalSeparator() == ",",
-                  "ExamplesFor leaves the loaded language as it is");
-            LocaleFormats region = UltraLocalisation::FormatsFor("en-GB");
-            UltraLocalisation::SetRegionalFormats(region);
-            Check(UltraLocalisation::ExamplesFor("de", noon, true).shortDate == "21/10/2026" &&
-                  UltraLocalisation::ExamplesFor("de", noon, true).fromPlatform,
-                  "ExamplesFor from the desktop: the region's conventions");
-            Check(!UltraLocalisation::ExamplesFor("de", noon).fromPlatform, "... but not for a language chosen here");
-            UltraLocalisation::SetRegionalFormats(NoRegion());
-        }
-
-        // The pattern converters
-        Check(UltraLocalisation::PatternFromStrftime("%d.%m.%Y") == "dd.MM.y", "strftime: de_DE");
-        Check(UltraLocalisation::PatternFromStrftime("%I:%M:%S %p") == "hh:mm:ss a", "strftime: en_US time");
-        Check(UltraLocalisation::PatternFromStrftime("%Y年%m月%d日") == "y年MM月dd日", "strftime: ja_JP");
-        Check(UltraLocalisation::PatternFromStrftime("%e de %B") == "d 'de' MMMM", "strftime: letters quoted");
-        Check(UltraLocalisation::PatternFromStrftime("%-d/%-m/%y") == "d/M/yy", "strftime: glibc's unpadded");
-        Check(UltraLocalisation::PatternFromWindows("dddd, d. MMMM yyyy") == "EEEE, d. MMMM y", "Windows: de-DE long date");
-        Check(UltraLocalisation::PatternFromWindows("h:mm tt") == "h:mm a", "Windows: en-US short time");
-        Check(UltraLocalisation::PatternFromWindows("d 'de' MMMM 'de' yyyy") == "d 'de' MMMM 'de' y", "Windows: quotes kept");
-        Check(UltraLocalisation::PatternWithoutSeconds("HH:mm:ss") == "HH:mm", "seconds dropped");
-        Check(UltraLocalisation::PatternWithoutSeconds("h:mm:ss a") == "h:mm a", "seconds dropped before a");
-        Check(UltraLocalisation::PatternWithFullYear("dd.MM.yy") == "dd.MM.y" && UltraLocalisation::PatternWithFullYear("y 'yy'") == "y 'yy'",
-              "a two-digit year in full, quoted text left");
-    }
-
     UltraLocalisation::Reset();
     Check(Tr("Save") == "Save" && UltraLocalisation::CurrentLanguage() == "en", "Reset is English with nothing loaded");
-    Check(UltraLocalisation::FormatNumber(1.5, 1) == "1.5", "Reset is English numbers");
     fs::remove_all(root, ec);
 
     std::printf("UltraLocalisationTest: %d checks, %d failed\n", testCount, failCount);

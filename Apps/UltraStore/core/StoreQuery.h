@@ -12,7 +12,6 @@
 // for updates); a *withdrawn* one only when it is installed (no new
 // installs, existing ones keep updating).
 //
-// Version: 0.4.1 - FormatBytes documented as UltraLocalisation's
 // Version: 0.4.0 - PlanLaunch: the runtime layer on the library path, LibraryPathVariable
 // Version: 0.3.0 - categories from the fixed list: CategoryName, PrimaryCategory; search finds the name
 // Version: 0.2.1 - PeriodPrice; the texts through Tr
@@ -69,6 +68,14 @@ std::string CategoryName(const std::string& id);
 // card, its row and its page show.
 std::string PrimaryCategory(const Component& app);
 
+// A game's genre in the person's language: "rpg" -> "Role-playing"; an id
+// the store does not know as it is written.
+std::string GenreName(const std::string& id);
+// A PEGI content descriptor's name: "bad-language" -> "Bad language".
+std::string DescriptorName(const std::string& id);
+// The controller fact: "supported" -> "Controller supported"; "" for "".
+std::string ControllerName(const std::string& id);
+
 // The apps the filter keeps, sorted by name (case-insensitive), ties by id.
 std::vector<AppListing> ListApps(const Catalog& catalog, const PlatformInfo& platform,
                                  const std::vector<InstalledRecord>& installed, const ListingFilter& filter);
@@ -115,8 +122,7 @@ std::string PeriodPrice(const Pricing& pricing, const std::string& amount);
 // What a code takes off, for the buyer: "20% off", "5.00 EUR off"; "" when nothing.
 std::string DiscountLabel(const PromoCode& code);
 
-// "1.5 GB", "12.3 MB", "640.0 KB", "12 bytes" - in the person's language and
-// conventions (UltraLocalisation::FormatFileSize).
+// "1.5 GB", "12.3 MB", "640 KB", "12 bytes".
 std::string FormatBytes(uint64_t bytes);
 
 // The file to start for an installed app: its folder joined with its entry
@@ -158,5 +164,20 @@ std::string LanguageFromLocale(const std::string& locale, const std::string& fal
 // LanguageFromLocale over the environment (LC_ALL, LC_MESSAGES, LANG), "en"
 // when none says.
 std::string SystemLanguage();
+
+// The country a locale or a language tag names, two capital letters:
+// "de_AT.UTF-8" -> "AT", "pt-BR" -> "BR", "zh-Hant-TW" -> "TW"; "" when it
+// names none ("de", "C", "es-419"). The region of somebody's language is a
+// guess at where they are - the last one the store makes (Purchase.h,
+// BuyerCountry).
+std::string CountryFromLocale(const std::string& locale);
+
+// The first country any of these tags names (the system's languages, best
+// first), "" when none does.
+std::string CountryOfLanguageTags(const std::vector<std::string>& tags);
+
+// CountryFromLocale over the environment (LC_ALL, LC_MESSAGES, LANG), ""
+// when none says.
+std::string SystemCountry();
 
 } // namespace UltraStore

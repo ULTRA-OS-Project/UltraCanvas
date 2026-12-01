@@ -11,6 +11,9 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.18.0 - ObjectCountOf: how many objects the drawing open from a file has
+//                   (MobilePC's emulator test asks it after opening an SVG)
+// Version: 1.17.0 - DocumentFonts: the drawing's fonts for the text bar's font list
 // Version: 1.16.0 - several drawings per window, in tabs: DrawingTab holds a drawing's
 //                   document, canvas, selection, history and file; document / canvas /
 //                   selection / history are the active tab's (SwitchToTab); New, Open, a
@@ -51,7 +54,7 @@
 // Version: 1.5.0 - SaveToPath takes the bitmap size: Export saves every type through FileLoader
 // Version: 1.4.0 - ToolIconPath / SharedIconPath; MenuIconPath is the app's 16 px menu set
 // Version: 1.3.0
-// Last Modified: 2026-11-09
+// Last Modified: 2026-11-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -118,6 +121,13 @@ public:
     // plugin).
     static std::vector<std::string> OpenableExtensions();
     static std::vector<std::string> SaveableExtensions();
+
+    // How many objects (shapes, texts, images - the contents of groups
+    // counted too, layers and groups themselves not) the drawing opened from
+    // `path` has in one of this window's tabs; -1 when no tab holds it. What a
+    // host that started ArtCreator with a file asks to know it was read
+    // (MobilePC logs it, and its emulator test waits for that line).
+    int ObjectCountOf(const std::string& path) const;
 
 private:
     // ----- window registry -----
@@ -262,7 +272,54 @@ private:
     bool PasteFromSystemClipboard();
     void PasteCopiedElements();
     bool PlacePicture(std::vector<uint8_t> bytes, std::string mimeType, const std::string& what);
-    bool PlaceDrawingFile(const std::string& path);
+    bool PlaceDrawingFile(const std::string& path, std::optional<Point2Dd> centre = std::nullopt);
+
+    // ----- pictures -----
+    // A picture's bytes as the drawing keeps them: PNG, JPEG, GIF and WebP
+    // as they are, anything else made PNG first (so a saved SVG carries a
+    // picture every reader shows); false when it does not decode.
+    bool PreparePicture(std::vector<uint8_t> bytes, std::string mimeType, const std::string& name, ArtPicture& out);
+    // A picture file read through the FileLoader; reports what went wrong
+    // unless `quiet`.
+    bool LoadPictureFile(const std::string& path, ArtPicture& out, bool quiet = false);
+    // The picture as an image object at a pixel a point (shrunk to the page
+    // when larger), centred on `centre` or the page.
+    bool PlacePictureAt(const ArtPicture& picture, std::optional<Point2Dd> centre, const std::string& label);
+    // Files dropped on the canvas: pictures go into the drawing where they
+    // were dropped (onto a shape with the Fill tool, they fill it), drawings
+    // open in tabs of their own.
+    void OnFilesDropped(const std::vector<std::string>& files, const Point2Dd& at);
+    // A picture file chosen in the open dialog.
+    void ChoosePicture(std::function<void(const ArtPicture&)> done);
+    // The one selected image object, or null.
+    std::shared_ptr<VectorStorage::VectorImage> SelectedPicture() const;
+    // The bytes and MIME type of an image object's picture.
+    static bool PictureBytesOf(const VectorStorage::VectorImage& image, std::vector<uint8_t>& bytes, std::string& mimeType);
+    static std::vector<std::string> PictureExtensions();
+    void CmdImport();
+    void CmdFillWithPicture();
+    void CmdReplacePicture();
+    void CmdSavePicture();
+    // Traces the selected picture into shapes (the Vectorizer plug-in), in
+    // colour or in black and white, placed over it.
+    void CmdTraceBitmap(bool blackAndWhite);
+    // The selection drawn into one picture at `dpi` (72 is a pixel a point),
+    // which takes its place.
+    void CmdConvertToBitmap(double dpi);
+    // Bitmap > Picture Effects: the effects dialog over the selected
+    // pictures, shown on them while it is open, one undo step on Apply.
+    void CmdPictureEffects();
+    // Bitmap > Crop Picture to Shape: the selected picture cut to the
+    // selected shape's outline, at the picture's own resolution; the shape
+    // goes.
+    void CmdCropPictureToShape();
+    bool CanCropPicture() const;
+    std::vector<std::shared_ptr<VectorStorage::VectorImage>> SelectedPictures() const;
+    // The open effects dialog (one at a time).
+    std::shared_ptr<UltraCanvasWindow> effectsDialog;
+    bool CanTraceBitmap() const;
+    // Picture sizes in pixels for the status bar, by image object.
+    std::map<const VectorStorage::VectorImage*, std::pair<size_t, Size2Di>> pictureSizes;
     void PlaceElement(const std::shared_ptr<VectorStorage::VectorElement>& element, const std::string& label,
                       const std::function<void()>& alongside = {});
     void CmdDuplicate();
@@ -348,8 +405,18 @@ private:
     // Display quality from the toolbar slider: 0 outlines, 1 fills and
     // lines, 2 antialiased (VectorDisplayQuality).
     void SetDisplayQuality(int level);
-    static const char* DisplayQualityName(VectorDisplayQuality quality);
+    static std::string DisplayQualityName(VectorDisplayQuality quality);
     void RebuildToolOptions();
+    // ----- the look -----
+    // Every colour ArtCreator chose itself, in the look in force (ArtLook):
+    // the window ground, the bars, the toolbar and palette buttons, the
+    // right panel and its cards, the colour picker, the option panels. The
+    // framework's elements follow the theme by themselves; the drawing's
+    // page stays white. Run at start and on every theme change.
+    void ApplyLook();
+    // View > Look: the application's theme policy from settings.look.
+    void ApplyLookChoice();
+    int themeHandler = 0;   // UltraCanvasTheme::AddChangeHandler's id
     // Shows the cards that belong to the active tool and hides the rest:
     // Tool Options when the tool has any, Gradient with the Fill tool, Line with
     // the tools that draw lines, and with the Selector or Shape Editor while
@@ -404,8 +471,9 @@ private:
     // A dashed frame round the words being typed, over the canvas.
     void DrawTextEditFrame(IRenderContext* ctx);
     // The text bar (the framework's UltraCanvasTextFormatBar), in the
-    // transform bar's place while the Text tool is active: Font (every
-    // installed family, each shown in itself), Size, Bold, Italic, Underline,
+    // transform bar's place while the Text tool is active: Font (the
+    // drawing's fonts, the recent ones and every installed family, each
+    // shown in itself, with the styles beyond bold and italic), Size, Bold, Italic, Underline,
     // Strikethrough, Align left / centre / right, Line spacing and Letter
     // spacing. While a text is typed, the character attributes (font, size,
     // bold, italic, underline, strikethrough) go to the selected words - or,
@@ -420,6 +488,10 @@ private:
     // of the text being typed, else of the first selected text, else the
     // ones a new text starts in.
     void SyncTextBar();
+    // The fonts the drawing's texts use - the one being typed, every text
+    // on every layer, its words' own - for the font list's "In this
+    // document".
+    std::vector<std::string> DocumentFonts() const;
     // An attribute of the bar changed ("font", "size", "bold", "italic",
     // "underline", "strike", "align", "line-spacing", "letter-spacing").
     void ApplyTextAttribute(const std::string& attribute);

@@ -66,7 +66,8 @@
 - **Icons & Shortcuts**: Support for item icons, keyboard shortcuts and tooltips
 - **Event System**: Callbacks for menu open/close, item selection and hover
 - **Submenu Management**: Automatic positioning and cascade control
-- **Long Menus**: A menu taller than the window gets a scrollbar
+- **Placement**: A menu opened at a point (a context menu) goes below it, else ends at it; with room on neither side it moves up as far as it must to show whole
+- **Long Menus**: Only a menu taller than the window gets a scrollbar (`HasScrollbar()`)
 
 ## Class Structure
 
@@ -592,7 +593,10 @@ The menu system handles the following events:
 - **Enter/Space**: Execute selected item
 - **Escape**: Close menu (when `PopupElementSettings::closeByEscapeKey` is set, the default).
   The application closes the topmost popup before the key reaches any element,
-  so an open submenu closes first and its parent stays open.
+  so an open submenu closes first and its parent stays open. It does so on the
+  key's press, one popup per press; the release closes nothing - not the
+  parent menu, and not the window under the last popup, where a window closes
+  on an Escape's release (the settings pages).
 
 ## Usage Examples
 

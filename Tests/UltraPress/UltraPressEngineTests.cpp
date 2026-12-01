@@ -727,7 +727,7 @@ static void TestMedia() {
     Check(MediaKind("Launch.PNG") == "image" && MediaKind("a.pdf") == "document" && MediaKind("clip.mp4") == "video" &&
               MediaKind("song.ogg") == "audio" && MediaKind("setup.zip") == "archive" && MediaKind("noext") == "other",
           "kinds from the extension, whatever its case");
-    Check(HumanSize(512) == "512 bytes" && HumanSize(12 * 1024) == "12.0 KB" && HumanSize(3 * 1024 * 1024 + 400 * 1024) == "3.4 MB",
+    Check(HumanSize(512) == "512 B" && HumanSize(12 * 1024) == "12 KB" && HumanSize(3 * 1024 * 1024 + 400 * 1024) == "3.4 MB",
           "sizes for people");
 
     const fs::path dir = TempDir("media-site");
@@ -1021,7 +1021,7 @@ static void TestTwoOutputs() {
         std::string home, plan;
         ReadTextFile(UltraCanvas::PathToUtf8(out / "index.html"), home);
         ReadTextFile(UltraCanvas::PathToUtf8(out / "the-plan" / "index.html"), plan);
-        Check(Contains(home, "<link rel=\"stylesheet\" href=\"/assets/site.") && Contains(home, "<section class=\"hero\">") &&
+        Check(Contains(home, "<link rel=\"stylesheet\" href=\"/assets/uc-site.") && Contains(home, "<section class=\"hero\">") &&
                   Contains(home, "Introducing ULTRA OS") && Contains(home, "<a href=\"/the-plan/\"") &&
                   !Contains(home, "<style>"),
               "the front page is the blocks on the hashed stylesheet, not the shadow's inline style");

@@ -1,0 +1,21 @@
+<section id="reviews">
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Customer reviews</h2>{% if product.rating_count %}<span class="text-secondary">{{ product.rating_avg }} of 5, {{ product.rating_count }} review{{ product.rating_count|pluralize }}</span>{% endif %}</div>
+  {% if rating_rows %}
+  <div class="row g-4">
+    <div class="col-md-4">
+      {% for row in rating_rows %}<div class="d-flex align-items-center gap-2 small mb-1"><span style="width:4.5em">{{ row.stars }} star{{ row.stars|pluralize }}</span><div class="rating-bar flex-grow-1"><span style="width:{{ row.percent }}%"></span></div><span class="text-secondary" style="width:3em">{{ row.percent }}%</span></div>{% endfor %}
+      <p class="small text-secondary mt-2 mb-0">Only buyers review: a review comes with a paid{% if product.kind == 'goods' %} and delivered{% endif %} order.</p>
+    </div>
+    <div class="col-md-8">
+      {% for review in reviews %}
+      <div class="mb-4">
+        <div class="d-flex flex-wrap align-items-center gap-2">{% include "shops/_stars.html" with stars=review.stars rating_avg=review.rating rating_count=1 %}<b>{{ review.title }}</b></div>
+        <div class="small text-secondary">{{ review.signed }} · {{ review.created|date:"j F Y" }}{% if review.finished %} · {% if product.kind == 'audiobook' or product.kind == 'album' or product.kind == 'podcast' %}listened{% elif product.kind == 'video' %}watched{% elif product.kind == 'ebook' %}read{% else %}used{% endif %} to the end{% endif %}</div>
+        {% if review.text %}<p class="mt-2 mb-0">{{ review.text|linebreaksbr }}</p>{% endif %}
+        {% if review.reply %}<div class="mt-2 p-3 rounded-3" style="background:var(--us-soft)"><b class="small">{{ product.app.publisher.name }} replied</b><p class="mb-0 small">{{ review.reply|linebreaksbr }}</p></div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}<div class="empty">No review yet. The first buyer writes it from their order page.</div>{% endif %}
+</section>

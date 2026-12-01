@@ -1,3 +1,157 @@
+#### 2026-11-29 *0.6.0*
+- **Panel values in the person's number format.** A spinner in the tool
+  panels shows "1,15" for line spacing on a German, French or other
+  decimal-comma desktop, and either key types the decimal point. The font
+  sizes ("10,5"), the "exactly 14,5 pt" line height and the settings
+  window's size follow too.
+- **The Picture panel's width and height.** The document's tool table has
+  the selected picture's width and height in cm (`doc-picture-width`,
+  `doc-picture-height`), read from what the editor lays out
+  (`GetImageDisplaySize`, so a picture the file gives no size of shows its
+  own) and set through `SetSelectedImageSize`, one undo step; with *Keep
+  proportions* (`doc-picture-proportions`, on by default) the other side
+  follows in proportion. All three apply while a picture is selected.
+  `UltraOfficeToolTableTest` sets them on a picture of no stated size.
+- **The tools are in panels at the left of the document, by default.** Each
+  tab's tools are a column of tool panels (`UltraCanvasToolPanelStack`)
+  built from its kind's tool table (`UltraOfficePanels.h`): documents
+  Clipboard, Style, Font, Paragraph, Lists, Insert, Page and Review, with
+  Table and Picture while the caret is in a table or a picture is selected;
+  spreadsheets Clipboard, Cell, Alignment, Number, Data, Insert and Page,
+  with Chart and Pivot table for a selected chart and a pivot table's cell;
+  presentations Clipboard, Slide, Insert, Transitions and Slide show, with
+  Text, Arrange, Shape, Picture, Table and Chart for what is selected.
+  Values are edited in place: line spacing, space before and after and the
+  indents, a cell's font size, a shape's position, size, rotation and line
+  width are spinners with their units, colours a row of swatches, the font
+  the font picker across the panel with the size beside it, and every tool
+  of an action group (the alignments, the lists) is a button of its own. A
+  panel with a dialog (Paragraph, Styles, Page setup, Table properties,
+  Picture, Chart properties, All comments) opens it with the "…" button in
+  its header, whose help names it and the panel's keys. The panels follow
+  the caret and the selection.
+- **One toolbar at the top**: File, Undo, Redo and Save, and the view group
+  last at its right end. The command tabs with their toolbar stay as a
+  setting: Settings, General, *Tools: Panels at the left / Toolbar at the
+  top*, which every open tab follows at once.
+- **The panels are the user's to arrange.** A panel is dragged by its
+  header to another place (or moved with its header's menu, Ctrl+Up and
+  Ctrl+Down), opened and closed with a click; the order and the open panels
+  are kept per kind in `settings.json` (`documentPanels`,
+  `spreadsheetPanels`, `presentationPanels`) for the next start and the
+  kind's other tabs, and the column's width - the splitter beside it - too
+  (`documentPanelWidth` ...). Open at first: Font and Paragraph, Cell and
+  Number, Slide and Text.
+- **The icon rail**: in a window narrower than 1100 pixels the panels fold
+  into a strip of icons, each opening its panel beside it; Settings,
+  General, *Icon rail* chooses it at any width (`toolRail`).
+- **The pivot table's field list is in the Pivot table panel** while the
+  tools are panels (beside the grid with the toolbar).
+- **F6** goes from the tab strip to the toolbar (File), the panels and the
+  document, and Shift+F6 back; every shortcut works in both layouts.
+- **The panels show the values in effect.** Space before and after, the
+  indents and the line spacing of a paragraph that states none of its own
+  show what it is laid out with - its paragraph style's (a heading's 12 pt
+  before and 4 pt after), else the view's own spacing and single lines - and
+  the table's Borders the grid line a table of no lines of its own is drawn
+  with; "-" only for a selection of paragraphs that differ. A line spacing
+  set as a height reads "exactly 14 pt" (or "at least").
+- **The Page panel** has the page's orientation (Portrait, Landscape), its
+  size (A3, A4, A5, Letter, Legal; Custom for one of its own), the margins
+  (Narrow, Normal, Moderate, Wide; Custom opens Page setup) and the columns,
+  beside Page setup as the header's "…".
+- **The Lists panel** has the list style: None, bullets, dashes, check
+  boxes, or numbers as 1. 2. 3., a. b. c., A. B. C., i. ii. iii. or I. II.
+  III.
+- **The Table panel** merges the selected cells (or a cell with the one at
+  its right), merges a cell with the one below, splits a merged cell, and
+  shades the cell or the selected cells (No shading takes it away).
+- **The Slide panel** has the slide's background colour.
+- **The Start tab says once where the tools went**: in the panels at the
+  left, with Settings, where *Tools: Toolbar at the top* brings the toolbar
+  back, and *Hide this note*, which `settings.json` remembers
+  (`toolPanelsNoteDismissed`).
+- **F6 on the tab strip shows a focus ring** round the open tab.
+- **One table of tools per kind, the toolbars built from it.** Each kind of
+  tab - documents, spreadsheets, presentations - describes its tools once
+  (`UltraOfficeTools.h`): a stable command id, its icon, label and tooltip
+  with the shortcut, its kind (button, toggle, action group, list, value,
+  custom widget), the tool panel it belongs to, the command tab it is on
+  today, when its panel applies (in a table, a chart selected, a shape
+  selected, a pivot cell ...), and what it does and shows. The command tabs'
+  bars and the view group are built from that table, with the same tools,
+  order, icons, groups and widths as before, and `ToolsByPanel` gives the
+  tools by panel in the default order (or a saved one) for the tool panels
+  at the left (`Docs/Research/UltraOfficeToolPanelsProposal.md`, phase 1).
+  The table also holds the values the panels will edit in place, each
+  wired to its editor: a document's line spacing, space before and after,
+  indents, text colour, highlight, superscript and subscript and its
+  table's rows, columns, header row and borders; a cell's font, size, text
+  and fill colour, borders, vertical alignment and merging; a slide's
+  shapes' position, size, rotation, fill, outline colour and width, and a
+  transition's duration. `UltraOfficeToolTableTest` checks every tool of
+  the bars is in the table, each entry has a panel, the ids are unique and
+  the values read back what was set.
+
+#### 2026-11-27 *0.5.0*
+- **Every installed font in the font lists, each drawn in itself.** The
+  document *Home* tab's font list, the presentation *Text* tab's, the Settings
+  window's font for new documents and the *Styles* dialog's font offered seven
+  fixed names; they are the framework's `UltraCanvasFontPicker` now. The box
+  keeps its 130 px on the bar and shows the font at the caret in itself; the
+  list opens 300 px wide with *Default font*, the fonts the document (or the
+  deck) uses - one this computer lacks marked *(not installed)* in grey
+  italics -, the last ten fonts chosen (`recentFonts` in the settings, shared
+  by every tab), and *All fonts* A to Z with an icon for each font's format
+  (OpenType, TrueType, Type 1, bitmap). Symbol fonts show a few of their
+  characters. A family with Light, SemiBold, Condensed or Black styles opens
+  them beside the list, each drawn in itself: a style sets bold and italic as
+  it is, and a weight or width they cannot say is kept by the face's own family
+  name where the font has one ("Ubuntu Thin", as Word writes it). Typing jumps
+  to a font by its first letters.
+- **The navigator sits at the right of the document**, beside the page, where
+  it no longer pushes the page away from the window's left edge.
+- **The tab strip's + goes to the Start tab** - new documents of each kind,
+  templates, the recent files and Open - instead of opening the File menu.
+- **The view tools at the right of the toolbar, as one group, with icons.**
+  Each kind's view controls stand at the toolbar's right end whichever
+  command tab is chosen, and stay whole in a narrow window while the command
+  tab's tools go behind their chevron: for documents the navigator, pages,
+  page width, whole page, text width with its share, zoom out, the zoom level
+  and zoom in; for spreadsheets freeze panes, unfreeze, gridlines and the
+  zoom; for presentations normal, slide sorter, notes, fit the slide and the
+  zoom. Every tool has an icon (new ones in `media/icons/office/`) and a
+  tooltip with its key. The *View* command tabs, now empty, are gone.
+  Ctrl++, Ctrl+- and Ctrl+0 zoom the tab that is open.
+- **Text width: the page a share of the window's width.** A third fit beside
+  *Page width* and *Whole page* makes the page 60 % of the window's width,
+  centred, and keeps it so as the window is resized; the list beside it
+  offers 40 to 90 % or a share typed in. The fit chosen last and the share
+  are saved, and new tabs - the next run's too - open with them.
+- **A Settings window** (File > Settings..., Ctrl+, , or the gear on the
+  Start tab), on the framework's settings window: *General* - your name for
+  comments and tracked changes, the language, the look (as the desktop,
+  light, dark), how many recent files are kept and *Clear recent files*,
+  reopening the files open at the last close; *Saving* - the format new
+  files are saved as, autosave into the document's own file, recovery copies
+  on or off, and how often (1 to 60 minutes; it was fixed at one); *Documents*
+  - a new document's font, size and page (A4 or Letter), the navigator, the
+  zoom and the text width's share; *Spreadsheets* - the gridlines;
+  *Presentations* - a new deck's slide size (16:9 or 4:3), which monitor the
+  show starts on and the presenter view. Each change is saved at once and
+  applied at once where it can be; each page says which wait for a new
+  document or the next start.
+- **Every command tab fits beside the view group at 1280 px.** The style,
+  font and size lists are narrower; the paragraph alignment and the lists
+  (bullets, numbering, indent) of a document, and a slide's shape alignment
+  and distribution, each share one slot that does the tool picked last and
+  folds out the others; tools whose icon says them - Paragraph, Styles,
+  table, picture, link, comments, accept, reject, sorting, filter, SUM, the
+  pivot table's tools, group, ungroup - are icons, named in their tooltips,
+  and an icon alone takes 34 px instead of 40.
+- **Documents show a white page on a grey desk** in page view, as other word
+  processors do, instead of a light grey page on white.
+
 #### 2026-11-26 *0.4.0*
 - **The navigator beside a document.** *View > Navigator*, or F5, shows a
   resizable side panel at the left of a document tab: the headings as a tree

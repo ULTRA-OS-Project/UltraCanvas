@@ -325,6 +325,40 @@ format.tabStops = {{144.0f, RichTabKind::Right}};
 editor->SetParagraphFormat(format);             // false when nothing changed
 ```
 
+`GetParagraphFormat` says what the paragraph itself states. A tool panel
+shows what applies instead: `GetEffectiveParagraphFormat` gives each value as
+the paragraph is laid out - its own, else its paragraph style's
+(`UCRichDocument::ParagraphStyleOf`: Normal's for a paragraph naming none, a
+heading's level style), else the view's (no space before, the view's block
+spacing after, single lines) - and flags the values the paragraphs of the
+selection disagree on, the only ones to show as "-". A paragraph that states
+no spacing is laid out with its style's, so a heading made with
+`SetHeadingLevel` has Heading 1's 12 pt above it:
+
+```cpp
+const RichParagraphFormatState now = editor->GetEffectiveParagraphFormat();
+if (!now.spaceBeforeMixed) {
+    float before = now.format.spaceBeforePt;    // never "not stated" here
+    (void)before;
+}
+```
+
+A list's marker - a number in a format, a bullet, a check list's box - is a
+`RichListMarker`; `SetListMarker` makes the selection's paragraphs list items
+with it (one undo step), `EndList` makes them plain paragraphs again:
+
+```cpp
+RichListMarker lettered;
+lettered.ordered = true;
+lettered.numberFormat = RichNumberFormat::LowerLetter;   // a. b. c.
+editor->SetListMarker(lettered);
+RichListMarker marker;
+bool mixed = false;
+const bool inList = editor->GetListMarker(marker, mixed);   // false: no list item
+(void)inList;
+editor->EndList();
+```
+
 Tracking - extra room between every two letters of the whole text, as a drawing
 program's letter spacing - is part of the element's style, in pixels at 100%
 (ArtCreator sets it for the text typed on its page):
@@ -571,6 +605,27 @@ vertical alignment. A border of the document's own (`borderWidthPt >= 0`) sets
 `tableBordersFromDocument`, so the cells' lines are drawn instead of the
 editor's grid.
 
+`GetEffectiveTableProperties` gives the same as the table is drawn: where
+the document states no lines, the width of the view's grid line (0.75 pt),
+and where it states no padding, the view's. A cell's fill - the caret's
+cell, or every selected cell - is `GetCellShading` / `SetCellShading`
+(`"#RRGGBB"`, `""` for none; one undo step), drawn whether the table's lines
+are the document's or the view's grid, and written by the DOCX and ODT
+writers either way:
+
+```cpp
+RichTableProperties drawn;
+if (editor->GetEffectiveTableProperties(drawn)) {
+    float line = drawn.borderWidthPt;            // 0.75 on the view's own grid
+    (void)line;
+}
+editor->SetCellShading("#FFC000");
+std::string fill;
+if (editor->GetCellShading(fill)) {              // false: no table, or cells that differ
+    // fill == "#FFC000"
+}
+```
+
 #### Selecting a block of cells
 
 Drag (or Shift+arrow) from one cell into another and the selection becomes a
@@ -632,6 +687,34 @@ text goes round a picture; `GetSelectedImageWrap` reads it. A picture of its
 own paragraph (a `RichBlockType::Image` block) that is made to float becomes
 the one picture in the line of a paragraph, at the same position (`{block,
 0}`), so it stays selected and one undo gives the block back.
+
+**A picture's size.** The editing core's `GetImageInfo` gives the size a
+picture *states*, in points, and 0 means "its own pixel size" - Word and ODF
+files leave some pictures so - which the core, holding no decoder, cannot
+turn into a number. The element decodes pictures to draw them, so it answers
+for them: `GetImageDisplaySize` is the size the picture is laid out at, in
+points - the stated size on each side that states one, else the decoded
+picture's pixels at one to each 1/96 inch (a 64 x 32 px PNG is 48 x 24 pt),
+through the very code the layout sizes it with. A Windows metafile (EMF,
+WMF) is drawn at twice its size so it stays sharp at 200 %, but laid out and
+reported at its own - the size its frame gives - not at those pixels. A line or column narrower
+than that still draws it narrower, in proportion; this is the size the
+document holds. `GetImageNaturalSize` is its size at 100 %, whatever it
+states. Both return false when nothing is at the position or, for a picture
+of its own size, when its media cannot be decoded (a text frame or drawing
+has no media: only a stated size answers there).
+
+```cpp
+float widthPt = 0, heightPt = 0;
+if (editor->HasSelectedImage()
+    && editor->GetImageDisplaySize(editor->GetSelectedImage(), widthPt, heightPt)) {
+    // Twice as wide, in proportion: one undo step.
+    editor->SetSelectedImageSize(widthPt * 2, heightPt * 2);
+}
+float naturalW = 0, naturalH = 0;
+if (editor->GetImageNaturalSize(editor->GetSelectedImage(), naturalW, naturalH))
+    editor->SetSelectedImageSize(naturalW, naturalH);   // back to 100 %
+```
 
 ### Floating pictures
 
@@ -962,7 +1045,7 @@ elements in an `UltraCanvasModalDialog`, modal over the element's window:
 | Paragraph | `ShowParagraphDialog` | `RichParagraphFormat` | `SetParagraphFormat` |
 | Styles | `ShowStylesDialog` | `RichStylesDialogValues` (apply, change, new from the selection) | `ApplyParagraphStyle` / `ApplyCharacterStyle`, `UpdateStyle`, `NewStyleFromCaret` |
 | Table properties | `ShowTablePropertiesDialog` | `RichTableProperties` | `SetTableProperties` |
-| Picture | `ShowPictureDialog` | `RichPictureDialogValues` (alt text, wrapping, position, size) | `SetSelectedImageAltText`, `SetSelectedImageSize`, `SetSelectedImageWrap` |
+| Picture | `ShowPictureDialog` | `RichPictureDialogValues` (alt text, wrapping, position, size - a picture of its own size read at that size, `GetImageDisplaySize`) | `SetSelectedImageAltText`, `SetSelectedImageSize`, `SetSelectedImageWrap` |
 | Table of contents | `ShowContentsDialog` | `RichContentsDialogValues` (levels, rebuild the existing) | `InsertTableOfContents` / `UpdateTableOfContents` |
 | Caption | `ShowCaptionDialog` | `RichCaptionDialogValues` (label, text) | `InsertCaption` |
 | Cross-reference | `ShowCrossReferenceDialog` | `RichCrossReferenceDialogValues` (a target from `RichCrossReferenceTargets`, text or page) | `InsertCrossReference` |
@@ -1032,9 +1115,10 @@ Review tabs, and UltraTexter's word-processing tab from its context menu.
 
 `RichTextEditStyle::FromTheme` puts the framework theme's roles
 (`UltraCanvasTheme.md`) over a base style's typography and metrics: the
-well for the text and the page (the element role `rich-text.page` where a
-theme wants paper of another colour, white on a dark window say), the
-panel for the desk, ink and the caret in ink, the soft accent for the
+well for the text; in page view the paper is the lighter of the well and the
+panel (white in the light theme) and the desk a shade darker than the panel,
+so the page stands out on it (the element roles `rich-text.page` and
+`rich-text.desk` where a theme wants other colours); ink and the caret in ink, the soft accent for the
 selection, the accent for links, muted ink for quotes and list markers,
 the panel with hairlines for code, control-border rules and table grids,
 hairline guides. The comment, tracked-change and font-notice colours keep
@@ -1471,7 +1555,10 @@ cell's lines are its paragraphs, empty ones included, and the room between two
 of them (the one's space after and the other's before) is an empty line of
 exactly that height (`RichTextRun::emptyLineHeightPt`); above the first and
 below the last it is part of the cell's padding. Lines are a font's own
-height apart, its line gap included, and letters are pair-kerned - unless the
+height apart, its line gap included - the last line of a paragraph or a cell
+as tall as the others, so a one-line paragraph in Palatino at single spacing
+is 1.2 em and at Word's 1.15 is 1.38 em, as in Word and Writer, and an empty
+paragraph is a line of its paragraph mark's font - and letters are pair-kerned - unless the
 document says otherwise (`UCRichDocument::fontLineGap`, `letterKerning`:
 Word's files are unkerned, older Writer files have no line gap). A cell's
 lines can have a set height (`RichTableCell::lineHeightPt`, exactly or - with
@@ -1485,7 +1572,10 @@ font (Word's 2 pt paragraphs that set a signature's parts a hair apart), and a
 picture lower than a line of its run's font stands in such a line. A table can
 start left of its column (a negative `tableIndentPt`, Word's `w:tblInd`), and
 a column whose width the document states is kept however narrow. A picture is
-stretched to the size its document gives it.
+stretched to the size its document gives it - a picture alone in its
+paragraph too (an Image block, which a .docx picture on a line of its own and
+an ODT frame become), which also keeps its paragraph's indent, out into the
+margin in page view where that is negative.
 
 **Columns that give way to their content.** With `RichDocBlock::tableAutoFit`
 (Word's "autofit" table layout, its default; `w:tblLayout w:type="fixed"`
@@ -1522,7 +1612,9 @@ Each page carries its header and footer (`UCRichDocument::FurnitureForPage`:
 otherwise), with page number and page count fields
 (`RichTextRun::field`) filled in for that page. The body starts below the
 top margin, or below the header when the header is taller than the margin
-leaves room for; the footer likewise.
+leaves room for; the footer likewise. Between them lies Writer's 0.25 cm, or
+the document's own room (`RichPageSetup::furnitureSpacingPt`): none in a
+.docx, where Word starts the text right below the header.
 
 A heading is set in the size and font its document's style gives it
 (`paragraphFontSizePt`, `paragraphFontFamily`), the document's first paragraph
@@ -1654,6 +1746,8 @@ editor->SetZoom(1.5f);            // 150%; 0.25 to 5, Ctrl+wheel too
 editor->onZoomChanged = [](float zoom) { /* update a zoom box */ };
 editor->SetZoomRange(1.0f / 64.0f, 64.0f);   // follow a canvas's zoom instead
 editor->SetZoomFit(UltraCanvasRichTextEdit::ZoomFit::WholePage);   // or PageWidth
+editor->ZoomToWidthShare(0.6f);   // the page is 60 % of the view's width, centred
+float share = editor->GetZoomWidthShare();   // 0.6
 ```
 
 `SetZoomFit` makes the zoom follow the element's size in page view, like a
@@ -1662,6 +1756,16 @@ width) and "Whole page" (all of the page is in view). It is worked out again
 whenever the element is resized; `SetZoom`, Ctrl+wheel and `ZoomFit::Off`
 end it, and printing and PDF export stay at 100 %. Outside page view there is
 no page to fit and the zoom stays as it is.
+
+`ZoomToWidthShare(share)` is the third fit, `ZoomFit::WidthShare`: the page
+itself - not the desk beside it - is `share` of the view's width (0.1 to 1;
+0.6 until another is chosen), centred on the desk, so a page on a wide
+screen keeps a comfortable reading width instead of filling it. Like the
+other two it keeps fitting as the element is resized, and
+`SetZoomFit(ZoomFit::WidthShare)` returns to it with the share last chosen
+(`GetZoomWidthShare`). The view's width is the element's less its padding,
+the vertical scrollbar (always kept, so the fit does not jump as the
+scrollbar comes and goes) and the comment pane while it shows.
 
 Everything is drawn scaled: text, pictures, pages. Outside page view the text
 rewraps to the zoomed width; in page view the page is simply larger, and when

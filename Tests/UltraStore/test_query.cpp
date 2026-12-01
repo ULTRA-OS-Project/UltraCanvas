@@ -184,7 +184,7 @@ TEST(category_filter_and_unavailable_apps) {
     auto ids = Ids(ListApps(c, linuxPc, {}, f));
     REQUIRE_EQ(ids.size(), size_t(1));
     REQUIRE_EQ(ids[0], c.apps[0].id);
-    f.category = "Games";
+    f.category = "Finance";
     REQUIRE(ListApps(c, linuxPc, {}, f).empty());
     // An app with no package for the machine is listed, unless asked not to.
     f = ListingFilter{};
@@ -221,7 +221,7 @@ TEST(labels) {
     p.model = PricingModel::Yearly; p.trialDays = 0;
     REQUIRE_EQ(PriceLabel(p), std::string("4.90 EUR / year"));
     REQUIRE_EQ(FormatBytes(12), std::string("12 bytes"));
-    REQUIRE_EQ(FormatBytes(640 * 1024), std::string("640.0 KB"));
+    REQUIRE_EQ(FormatBytes(640 * 1024), std::string("640 KB"));
     REQUIRE_EQ(FormatBytes(uint64_t(12.3 * 1024 * 1024)), std::string("12.3 MB"));
     REQUIRE_EQ(FormatBytes(uint64_t(1.5 * 1024 * 1024 * 1024)), std::string("1.5 GB"));
     InstalledRecord r = Rec("x", "1");
@@ -311,6 +311,24 @@ TEST(language_from_locale) {
     REQUIRE_EQ(LanguageFromLocale(""), std::string("en"));
     REQUIRE_EQ(LanguageFromLocale("x"), std::string("en"));
     REQUIRE(!SystemLanguage().empty());
+}
+
+TEST(country_from_locale) {
+    REQUIRE_EQ(CountryFromLocale("de_AT.UTF-8"), std::string("AT"));
+    REQUIRE_EQ(CountryFromLocale("de_DE@euro"), std::string("DE"));
+    REQUIRE_EQ(CountryFromLocale("pt-BR"), std::string("BR"));
+    REQUIRE_EQ(CountryFromLocale("en-gb"), std::string("GB"));
+    REQUIRE_EQ(CountryFromLocale("zh-Hant-TW"), std::string("TW"));      // the script is not the country
+    REQUIRE_EQ(CountryFromLocale("sr_Latn_RS.UTF-8"), std::string("RS"));
+    REQUIRE(CountryFromLocale("de").empty());
+    REQUIRE(CountryFromLocale("es-419").empty());                         // Latin America is no country
+    REQUIRE(CountryFromLocale("C").empty());
+    REQUIRE(CountryFromLocale("C.UTF-8").empty());
+    REQUIRE(CountryFromLocale("POSIX").empty());
+    REQUIRE(CountryFromLocale("").empty());
+    REQUIRE_EQ(CountryOfLanguageTags({"de", "fr-CH", "en-US"}), std::string("CH"));   // the first that names one
+    REQUIRE(CountryOfLanguageTags({"de", "en"}).empty());
+    REQUIRE(CountryOfLanguageTags({}).empty());
 }
 
 TEST(codes_check_and_discount_the_price) {

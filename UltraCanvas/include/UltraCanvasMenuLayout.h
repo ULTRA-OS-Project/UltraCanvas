@@ -18,6 +18,7 @@
 // it gains each command the program has added since, at its default place -
 // while a command the user removed stays removed.
 //
+// Version: 1.2.0 - MaterializeLayout shows a submenu's title through Tr (kept English in the layout)
 // Version: 1.1.0 - MenuLayoutSet::knownCommands, SaveMenuLayoutSet / LoadMenuLayoutSet with the
 //                  program's defaults, MergeMenuLayoutSet: a command a newer program adds
 //                  to its menus appears in a menu the user arranged

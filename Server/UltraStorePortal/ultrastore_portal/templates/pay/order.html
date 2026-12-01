@@ -12,6 +12,7 @@
     <div class="alert alert-success mt-4"><b>{{ order.app_name }} is yours.</b> Receipt no. {{ order.receipt_no }}, paid {{ order.paid_at|date:"j F Y" }}. Keep this page's address: it is the way back to your purchase.</div>
     {% if expired %}<div class="alert alert-warning">The subscription ended on {{ order.paid_until|date:"j F Y" }}.</div>{% endif %}
 
+    {% if product %}{% include "shops/_order_product.html" %}{% else %}
     <section class="section mt-4">
       <h2 class="mb-2">Install it</h2>
       <p>The UltraStore app installs {{ order.app_name }} and keeps it up to date: <a href="ultrastore://app/{{ app.app_id }}">open it in UltraStore</a>{% if store_download_url %}, or <a href="{{ store_download_url }}">get the UltraStore app</a>{% endif %}.</p>
@@ -44,6 +45,7 @@
         {% endif %}
       {% endif %}
     </section>
+    {% endif %}
   {% elif order.revoked %}
     <div class="alert alert-danger mt-4">This purchase was taken back ({{ order.revoked_reason }}) on {{ order.revoked_at|date:"j F Y" }}; its licence no longer stands.</div>
   {% elif order.status == "open" or order.status == "pending" %}

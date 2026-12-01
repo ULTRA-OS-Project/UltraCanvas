@@ -151,8 +151,11 @@ before adding cross-module code.
   readers and writers in 0.9.42 - which is why the rule is now checked rather
   than remembered: `scripts/check_locale_numbers.py` blocks a new one, and
   `scripts/locale_numbers_baseline.txt` lists the sites still to fix. A number
-  a person typed or reads follows their locale on purpose and says so at the
-  site with `// locale-ok: <why>`.
+  a person typed or reads follows their locale on purpose: write it with
+  `UltraLocalisation::FormatNumber` / `FormatInteger` / `FormatPercent` /
+  `FormatFileSize` / `FormatDate` / `FormatTime` and read it with
+  `ParseNumber` (the person's regional settings, `Docs/Modules/UltraLocalisation/README.md`),
+  or say so at the site with `// locale-ok: <why>`.
 - **Every file the user loads or saves goes through `UltraCanvasFileLoader`.**
   An application built on UltraCanvas opens, saves, imports and exports
   through FileLoader: its dialogs (`OpenFileDialog`, `SaveFileDialog`), its
@@ -727,7 +730,12 @@ framework on top. The rules:
 `package-win.sh` copies every `.exe` into `dist/`, and the zip, the installer
 and the MSIX (`package-win-msix.sh`) are all built from that one folder. The
 MSIX is one package for the whole suite. **Never give an app its own MSIX:**
-it would carry a copy of all the shared DLLs. An app gets its Start menu
+it would carry a copy of all the shared DLLs. The one exception is an app
+published in the Microsoft Store as a product of its own (UltraTexter):
+`./package-win-msix.sh --app <Program>` cuts it out of `dist/` with only what
+it loads, under the app's own version and Partner Center identity, beside the
+suite package and never in its place (*One application on its own* in
+`Docs/UltraCanvas/UltraCanvasWindowsMSIX.md`). An app gets its Start menu
 entry in the MSIX under the installer's rule, read from the same sources:
 its desktop entry (`Apps/<App>/<App>.desktop`: `Name=`, `Comment=`, `Icon=`)
 or, without one, a GUI-subsystem `.exe`. So a new app needs nothing added for

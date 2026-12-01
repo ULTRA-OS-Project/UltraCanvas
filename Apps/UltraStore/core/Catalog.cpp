@@ -259,6 +259,19 @@ Result<Component> ReadComponent(const JSONValue& v, ComponentKind defaultKind, c
     }
     c.successor = v.Get("successor").GetString();
     c.ageRating = v.Get("age_rating").GetString();
+    if (const JSONValue& g = v.Get("game"); g.IsObject()) {
+        c.game.genre = g.Get("genre").GetString();
+        const JSONValue& descriptors = g.Get("descriptors");
+        for (size_t i = 0; i < descriptors.GetSize(); ++i) c.game.descriptors.push_back(descriptors.At(i).GetString());
+        c.game.players = static_cast<int>(std::max<int64_t>(0, g.Get("players").GetInteger(0)));
+        c.game.localCoop = g.Get("local_coop").GetBoolean(false);
+        c.game.controller = g.Get("controller").GetString();
+        c.game.trailer = g.Get("trailer").GetString();
+        const JSONValue& req = g.Get("requirements");
+        c.game.requirementsMinimum = req.Get("minimum").GetString();
+        c.game.requirementsRecommended = req.Get("recommended").GetString();
+        c.game.demo = g.Get("demo").GetBoolean(false);
+    }
     c.requiresAccount = v.Get("requires_account").GetBoolean(false);
     c.openSource = v.Get("open_source").GetBoolean(false);
     c.featured = v.Get("featured").GetBoolean(false);
@@ -355,6 +368,23 @@ JSONValue WriteComponent(const Component& c) {
     if (c.lifecycle != Lifecycle::Active) o.Set("lifecycle", LifecycleName(c.lifecycle));
     if (!c.successor.empty()) o.Set("successor", c.successor);
     if (!c.ageRating.empty()) o.Set("age_rating", c.ageRating);
+    if (!c.game.Empty()) {
+        JSONValue g = JSONValue::MakeObject();
+        if (!c.game.genre.empty()) g.Set("genre", c.game.genre);
+        if (!c.game.descriptors.empty()) g.Set("descriptors", WriteStrings(c.game.descriptors));
+        if (c.game.players > 0) g.Set("players", static_cast<int64_t>(c.game.players));
+        if (c.game.localCoop) g.Set("local_coop", true);
+        if (!c.game.controller.empty()) g.Set("controller", c.game.controller);
+        if (!c.game.trailer.empty()) g.Set("trailer", c.game.trailer);
+        if (!c.game.requirementsMinimum.empty() || !c.game.requirementsRecommended.empty()) {
+            JSONValue req = JSONValue::MakeObject();
+            if (!c.game.requirementsMinimum.empty()) req.Set("minimum", c.game.requirementsMinimum);
+            if (!c.game.requirementsRecommended.empty()) req.Set("recommended", c.game.requirementsRecommended);
+            g.Set("requirements", std::move(req));
+        }
+        if (c.game.demo) g.Set("demo", true);
+        o.Set("game", std::move(g));
+    }
     if (c.requiresAccount) o.Set("requires_account", true);
     if (c.openSource) o.Set("open_source", true);
     if (c.featured) o.Set("featured", true);

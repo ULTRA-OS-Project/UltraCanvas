@@ -1,3 +1,8 @@
+#### 2026-11-29 *0.10.102*
+- **An attachment's size as you write it.** An attachment chip shows its size
+  in the system's regional format and the interface language's unit: "1,5 MB"
+  in German, "1,5 Mo" in French.
+
 #### 2026-11-26 *0.10.101*
 - **Every text in 29 languages.** The application had no translation, so
   it showed English whatever the language; its whole catalogue is now

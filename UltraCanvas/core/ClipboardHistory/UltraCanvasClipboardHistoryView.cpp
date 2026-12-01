@@ -1,14 +1,13 @@
 // core/ClipboardHistory/UltraCanvasClipboardHistoryView.cpp
 // The list model and row painter for a clipboard history. See
 // include/UltraCanvasClipboardHistoryView.h.
-// Version: 1.5.1 - sizes through UltraLocalisation::FormatFileSize, in the person's language and conventions
 // Version: 1.5.0 - the age at the right end of the meta line; a text's lines, characters and size
 //                  gone from it; the selected (and previewed) row's actions left of a cover (SetCoveredFrom)
 // Version: 1.4.0 - the Link tile from the style; a dark theme's selected row in the soft accent with ink
 // Version: 1.3.0 - every text through Tr (UltraLocalisation): sections, sizes, ages, the
 //                  description line, the action tooltips, an image's and files' titles
 // Version: 1.2.0 - the Save as action (ClipboardRowStyle::saveAction)
-// Last Modified: 2026-11-26
+// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasClipboardHistoryView.h"
@@ -233,7 +232,12 @@ ClipboardRowStyle ClipboardRowStyle::Dark() {
 
 // ===== DESCRIPTIONS =====
 std::string FormatClipboardSize(uint64_t bytes) {
-    return UltraCanvas::UltraLocalisation::FormatFileSize(bytes);   // "1,2 MB" in German
+    if (bytes < 1024) return TrF("{0} bytes", bytes);
+    if (bytes < 1024 * 1024) return TrF("{0} KB", (bytes + 512) / 1024);
+    const uint64_t tenths = (bytes * 10 + 524288) / 1048576;
+    if (tenths >= 100) return TrF("{0} MB", tenths / 10);
+    // locale-ok: the decimal point is the English one; the size's number formatting is phase L6
+    return TrF("{0} MB", std::to_string(tenths / 10) + "." + std::to_string(tenths % 10));
 }
 
 std::string FormatClipboardAge(int64_t whenMs, int64_t nowMs) {
@@ -520,7 +524,18 @@ void ClipboardHistoryRowDelegate::PaintThumbnail(IRenderContext* ctx, const Clip
             if (!entry.thumbnailPath.empty()) {
                 ctx->PushState();
                 ctx->ClipRect(tile);
-                ctx->DrawImage(entry.thumbnailPath, tile, ImageFitMode::Cover);
+                if (entry.width > 2 * entry.height && entry.height > 0) {
+                    // A narrow image (a wide screenshot, a banner): its left
+                    // end - where a line of text starts - at 0.7 of the
+                    // tile's height, centred upright, the rest cut off at
+                    // the right, rather than its middle filling the tile.
+                    const double h = tile.height * 0.7;
+                    const double w = h * entry.width / entry.height;
+                    ctx->DrawImage(entry.thumbnailPath, Rect2Dd(tile.x, tile.y + (tile.height - h) / 2.0, w, h),
+                                   ImageFitMode::Fill);
+                } else {
+                    ctx->DrawImage(entry.thumbnailPath, tile, ImageFitMode::Cover);
+                }
                 ctx->PopState();
             }
             break;

@@ -1,3 +1,692 @@
+#### 2026-12-01 *0.9.622*
+- **`UltraCanvasClipboardHistory::MarkCopiedBack(id)`.** An entry put back
+  on the clipboard from the history's own list is counted as used but keeps
+  its place; the copy the recorder then sees of it is
+  `ClipboardRecordResult::CopiedBack`, not `MovedToTop`. Image thumbnails
+  are 128 px on their shorter side (`<hash>-2.png`); a thumbnail made
+  before is rebuilt from the stored image when its entry is listed.
+- **Images load again with libvips 8.19.** libvips 8.19 has its own QOI
+  coder under the type names UltraCanvas registered for its QOI plugin; the
+  second registration failed, and the next look-up of the type waited for
+  ever (UltraStoreAdminCore's tests hung on Windows, where MSYS2 moved to
+  8.19). The plugin now registers its loader and saver only where libvips
+  has none, and libvips' own serves `qoiload` / `qoisave` otherwise.
+- **A 16-bit image is drawn with all its colours.** Turning a 16-bit image
+  into the 8-bit picture on screen cast each channel, which clamps every
+  value over 255; it now keeps each channel's top byte.
+
+#### 2026-11-29 *0.9.621*
+- **Fractal clouds and picture transparency.** `DataFormats/UltraCanvasVectorFractal.h`
+  makes Xara-style fractal clouds - a tileable plasma from a seed, its
+  graininess, gravity and squash (`FractalCloudValues`, `FractalCloudPicture`)
+  - and keeps one in a drawing as a bitmap fill with its parameters beside it
+  (`PatternData::Fractal`, `MakeFractalFill`, `RemakeFractalFill`). A new
+  transparency shape, `TransparencyShape::Picture` with
+  `TransparencyData::Picture`, takes a picture's brightness as the level
+  between its two stops (`MakeFractalTransparency` builds one from a cloud);
+  the renderer draws it as a mask (`PictureTransparencyMask`).
+  `TransparencyData::IsGradient` now counts the three ramps only;
+  `IsPicture` and `IsMasked` are new. `Tests/VectorFractalTest.cpp`.
+- **XAR: fractal fills and bitmap / fractal / noise transparency both ways.**
+  The reader skipped a fractal fill's parameters and read it as its first
+  colour, and read bitmap, fractal and noise transparency as flat; it now
+  reads the seed, graininess, gravity, squash, resolution and tileable flag
+  (`XARFillAttribute`, `XARTransparencyAttribute`) and makes fractal fills
+  and picture transparencies of them. The writer writes `TAG_FRACTALFILL`,
+  `TAG_FRACTALTRANSPARENTFILL` and `TAG_BITMAPTRANSPARENTFILL`.
+- **`PixelFX::Conversion::FromMemory(const void*, ...)` is defined.** The
+  definition took `void*`, a second overload, so a call to the declared one
+  failed to link.
+
+#### 2026-11-29 *0.9.620*
+- **A menu layout's submenu titles are shown in the reader's language.**
+  `MaterializeLayout` shows a submenu's title through `Tr`; the layout keeps
+  it in English, as a saved arrangement finds its submenus by it, and a
+  title a user typed has no translation and shows as typed. The toolbar's
+  context menu (*Fold*, *Unfold*, *Hide*, *Customise Toolbars*) goes through
+  `Tr` as well, translated in every language.
+- **`UltraCanvasVectorCanvas` follows the theme.** The pasteboard and the
+  rulers take the look (`UltraCanvasTheme::ForThisLook` of their light
+  colours); the page keeps the drawing's colour. `SetPasteboardColor` sets a
+  pasteboard the theme then leaves alone.
+- **UltraSite: the swap navigation.** `SiteConfig::navigation =
+  Navigation::Swap` gives a site the swap navigation. In browsers that do
+  not prerender pages (Firefox, Safari), `swap.js` fetches the page behind
+  a link and puts it in place of this one instead of loading it. Back,
+  Forward and the scroll position work as with page loads; the new `<h1>`
+  gets the focus and the title is announced. A failed fetch, a 404 or a
+  page it cannot swap is loaded as before. The library's modules (toc,
+  tabs, copy, search, the theme toggle) start again on every swapped page
+  (the `us:page` event); an app's own module says it does with
+  `AddScript(name, source, true)`.
+- **UltraSite: the files it writes into a site begin with `uc-`.** The
+  stylesheet (`assets/uc-site.<hash>.css`), the script modules
+  (`assets/js/uc-core.<hash>.js`, `uc-search…`, `uc-toc…`) and the search
+  index (`search/uc-en.<hash>.json`), so a host or a visitor can see they
+  come from UltraCanvas. The next build of a site replaces the old names.
+
+#### 2026-11-29 *0.9.619*
+- **Numbers, dates, times and sizes as the person writes them.** Phase L6
+  of the localisation proposal. `UltraLocalisation` formats text a person
+  reads with the operating system's regional settings: `GetLocaleInfoEx` on
+  Windows, `CFLocale` / `CFDateFormatter` on macOS and iOS, `nl_langinfo_l`
+  on Linux, the browser's `Intl` on WebAssembly. Where the system states none
+  (a C locale, Android), or with `formats=language` in `Language.conf`, it
+  uses CLDR's formats for the interface language. The new calls are
+  `FormatNumber`, `FormatInteger`, `FormatPercent` and `FormatFileSize`
+  ("1,5 MB"); `FormatDate` and `FormatTime` in four and two styles,
+  `FormatDateTime`, and `FormatDatePattern` (Unicode TR35 patterns); and
+  `ParseNumber`, `DecimalSeparator` and `GroupSeparator`. `CurrentFormats`,
+  `SystemFormats` and `LanguageFormats` give the formats themselves. Month
+  and weekday names are always the interface language's. The standard set
+  gains `month-of|` (the month as a date says it: "28 listopada") and
+  `weekday-long|` in every language. A `TrF` floating-point argument and an
+  `UltraCanvasSpinner` decimal value use the decimal separator; the
+  spinner's "." and "," keys both type it. The filer widget's sizes and
+  dates follow too. `check_locale_numbers.py` reports these calls in a file
+  format writer.
+- **The pivot table's field list fits a narrow panel.** Laid out one above
+  the other (`UltraCanvasSpreadsheetPivotPanel` without `wide`), its four
+  add buttons - Rows, Columns, Values, Filters - go two by two, and Remove,
+  Move up and Move down are each as wide as their names, so the list shows
+  every button whole in a tool panel of about 250 pixels (UltraOffice's
+  Pivot table panel), where Filters and Move down were cut off.
+- **A rich document's picture of its own size has a size again.**
+  `UCRichDocumentEditor::GetImageInfo` gives the size a picture states, and
+  0 means "its own pixel size" (Word and ODF files leave some pictures so),
+  which the display-free core cannot turn into a number.
+  `UltraCanvasRichTextEdit::GetImageDisplaySize` answers it: the size the
+  picture is laid out at, in points - the stated size, else its decoded
+  pixels at one to each 1/96 inch - through the same code the layout sizes
+  pictures with (`PictureLayoutSize`, now shared by the picture paragraph,
+  the picture in the line and the floating picture), the picture decoded as
+  the layout decodes it. `GetImageNaturalSize` gives its size at 100 %,
+  whatever it states. `RichTextEditElementTest` checks a 64 x 32 px PNG of
+  no stated size reads 48 x 24 pt, and a stated size reads back as stated.
+- **A metafile picture of its own size is laid out at its own size.** A
+  Windows metafile (EMF, WMF) is drawn at twice its size, so it stays sharp
+  at 200 %; with no size stated in the document it was laid out at those
+  pixels, twice as large as it is (a tiled metafile fill's tiles too). It is
+  laid out, tiled and reported (`GetImageDisplaySize`, `GetImageNaturalSize`)
+  at its own size now. `RichTextEditElementTest` checks a synthetic EMF of a
+  2 x 1 inch frame is 144 x 72 pt and its corner handle sits there.
+- **The Picture dialog shows a picture of its own size at that size.**
+  `ReadPictureDialogValues` reads the size through `GetImageDisplaySize`, so
+  a picture the document gives no size of opens at its own size instead of
+  0 x 0, and OK on what was shown leaves it unsized. `RichTextDialogsTest`
+  checks a 64 x 32 px PNG opens at 48 x 24 pt.
+- **A rich document's paragraph says the values it is laid out with.**
+  `UltraCanvasRichTextEdit::GetEffectiveParagraphFormat` (over
+  `UCRichDocumentEditor::GetEffectiveParagraphFormat`) gives the caret
+  paragraph's layout as it applies - what the paragraph states, else what
+  its paragraph style states (`UCRichDocument::ParagraphStyleOf`: Normal's
+  for a paragraph naming none, its level's heading style for a heading),
+  else the view's own: no space before, the view's block spacing after,
+  single lines - and, in `RichParagraphFormatState`, which values the
+  paragraphs of the selection disagree on. A tool panel shows a value, and
+  "-" only for such a selection; `GetParagraphFormat` still says what the
+  paragraph itself states. `GetEffectiveTableProperties` does the same for
+  a table: the view's grid line (0.75 pt) and cell padding where the
+  document states none.
+- **A paragraph that states no spacing is spaced as its style says.** A
+  heading made with the style list (`SetHeadingLevel`) states no spacing of
+  its own, and was laid out with the view's 6 px whatever its style gave;
+  the layout takes its style's space before and after now (Heading 1: 12 pt
+  and 4 pt), as Word and Writer show the file it is saved to. A document
+  read from a file states its spacing on every paragraph, so nothing
+  changes for one; a document with no styles (Markdown) neither.
+- **List styles and cell shading for a tool panel.** `GetListMarker` /
+  `SetListMarker` (`RichListMarker`: a number format, a bullet or a check
+  list's box) and `EndList` give the selection's paragraphs a list style or
+  take it away; `GetCellShading` / `SetCellShading` fill the caret's cell or
+  the selected cells. Each set is one undo step. A cell's fill is drawn on a
+  table on the view's own grid too, and the DOCX and ODT writers keep it
+  there (`w:shd`, `fo:background-color`); it was drawn and written only for
+  a table with lines of the document's.
+- **A tab strip that takes the keyboard when asked, with a focus ring.**
+  `UltraCanvasTabbedContainer::SetKeyboardFocusOnRequest(true)` makes the
+  strip take the keyboard only through `FocusTabStrip()` - an
+  application's F6 - never from a click, so a click on a tab leaves the
+  keyboard in the page; while it has it, Left and Right choose a tab and a
+  ring in the theme's focus colour (`focusRingColor`) is drawn round the
+  open tab. UltraOffice's window had a subclass of its own that took the
+  focus and drew nothing; it uses this now.
+  `UltraOfficePanelsWindowTest` checks the values in effect, each new panel
+  entry both ways and the ring's colour on the strip after F6.
+- **Splitting a merged cell gives every row its cells back.**
+  `UCRichDocumentEditor::SplitTableCell` reset the span first and then put
+  a fresh cell into each freed slot that was still free - but a row's cells
+  fill the free slots in order, so the cells after the span had already
+  slid left into them, and the row came out a cell short at its end (a
+  three-column row merged across two cells and split again had two). The
+  fresh cells go in while the span still covers the slots now.
+  `RichTextEditorTest` checks a 2 x 2 merge in a 3 x 3 table splits back to
+  three cells in every row.
+- **A dropdown shows a choice set from outside at once.**
+  `UltraCanvasDropdown::SetSelectedIndex` changed the choice without asking
+  for a redraw, so a box a tool panel brought into step (the page size, the
+  margins) went on showing the old one until something else redrew it.
+- **A tool panel's long caption goes on two lines instead of cutting values
+  off.** `UltraCanvasToolValueRows`' caption column is as wide as its widest
+  caption, and a long one - Russian "Межстрочный интервал", Finnish
+  "Sisennys vasemmalla", English "Horizontal position" - narrowed the
+  spinners beside it until a shape's "29.63 cm" and Russian "1.00 строки"
+  were cut off. A caption of more than 14 letters (`kCaptionBreakLength`) is
+  set on two lines now, broken at the space nearest its middle
+  (`TwoLineCaption`).
+- **`UltraCanvasToolPanelStack`: a column of tool panels beside a document**
+  (`UltraCanvasToolPanelStack.h`), the framework half of
+  `Docs/Research/UltraOfficeToolPanelsProposal.md`. One collapsible
+  `UltraCanvasGroupBox` per topic in a scrolling column, 286 px wide on the
+  ground, white panels with a header strip, 6 px corners and gaps.
+  - **Context panels** (`ToolPanelOptions::context`, `SetPanelShown`) come in
+    at the top, open, framed in the accent with an accent chip ("in a table"),
+    and the panel under the pointer - or, scrolled, the first one in view -
+    keeps its place on the screen.
+  - **The order is the user's**: drag a header (a veil over the panel, an
+    accent line where it goes, the column scrolling at its edges), *Move up* /
+    *Move down* in the header's menu (right-click, Shift+F10, Menu), or
+    Ctrl+Up / Ctrl+Down on a focused header; `onOrderChanged`. `GetOrder` /
+    `SetOrder` (an unknown id skipped, an unnamed panel at its default place),
+    `SaveState` / `RestoreState` with `ToolPanelStackState::ToString` /
+    `FromString`: the order, the open panels and the rail as one line for the
+    settings.
+  - **Icon rail**: `SetRailMode`, or `SetAutoRailBelowWidth` for a narrow
+    window - a 44 px strip of 32 px icons; a click opens the panel as a flyout
+    on the window's popup stack beside it (Escape closes one level, a click
+    outside closes it, another icon switches it).
+  - **Keyboard**: `FocusFirst` for the host's F6, Up / Down / Home / End from
+    header to header, Enter / Space open and close, Tab into an open panel,
+    Ctrl+Up / Ctrl+Down. Each panel is a group named by its title, the stack
+    a toolbar; `ToolPanelStackStyle::FromTheme` with the
+    `tool-panel.header` / `tool-panel.context-header` roles.
+- **Tool rows** (`UltraCanvasToolRows.h`), what a panel holds:
+  `UltraCanvasToolButtonRow` (a wrapping row of 28 × 28 icon tools and
+  toggles, "Bold (Ctrl+B)" tooltips) and `UltraCanvasToolValueRows`
+  (spinner, dropdown and colour-swatch rows on a form grid, full-width list
+  and font-picker rows). Every value is editable through a getter and a
+  setter; `Sync()` - and `UltraCanvasToolPanelStack::Sync()` for every panel -
+  shows the document's values again without calling a setter.
+- **`UltraCanvasGroupBox` 1.7.0, a tool panel's header**: `SetMoreButton` /
+  `onMoreClicked` (a "…" for the topic's dialog), `SetHeaderChip`,
+  `SetHeaderFocusable` (Enter / Space fold the box, Shift+F10 / Menu and a
+  right-click run `onHeaderContextMenu`, a focus ring), `SetHeaderDraggable`
+  (`onHeaderDragStarted` / `Moved` / `Ended`; a click still folds, on the
+  release); a collapsible box's accessible action opens and closes it. The
+  `Header` style's strip is clipped to the frame's rounded corners - it poked
+  out past them.
+- **Tab skips what a hidden container holds** (`UltraCanvasWindowBase`):
+  the focus went into the controls of a closed panel, which nobody could see.
+- Doc `Docs/UltraCanvas/UltraCanvasToolPanelStack.md`, a demo page (*Tool
+  Panel Stack*), and `ToolPanelStackElementTest` - a window test in the
+  framework's virtual-display step.
+
+#### 2026-11-28 *0.9.618*
+- **Telegram (UltraIM): a failed sign-in step sets the connection state before
+  it answers.** The result went to the caller first and the state followed, so
+  a caller woken by a failure - a sign-in refused for its proxy - could still
+  read the old state. `TelegramProviderTests` caught it once on Windows CI.
+- **IRC and Direct (UltraIM): signing out sets Disconnected before the waiting
+  requests are told "Signed out"** - IRC's pending joins and WHOIS, Direct's
+  pending contact adds (now answered outside the provider's lock). The other
+  providers already set the state first.
+
+#### 2026-11-28 *0.9.617*
+- **Bitmap fills: pattern fills are drawn.** `VectorRenderer` drew a
+  `PatternData` fill or stroke (or a reference to a `VectorPattern`) as
+  nothing. It now draws one tile of the pattern's content offscreen at the
+  resolution it is painted at (at most 4096 pixels a side, and no finer than
+  twice a picture's own pixels) and repeats it, through the pattern's
+  `PatternRect`, units, `ViewBox` and `Transform`; tiles are cached by content
+  and size (`ClearCaches` empties them). `VectorStorage` gains the helpers a
+  bitmap fill is made with: `MakeBitmapFill` (a picture as a pattern holding
+  one `VectorImage`, the tile given as a rectangle or as three corners -
+  turned, skewed or mirrored), `BitmapFillImage`, `PatternOf`,
+  `PatternTileCorners` and `SetPatternTileCorners`. A user-space fill lives in
+  the element's own space, so it follows the element's `Transform` as it is
+  moved, scaled or turned. `Tests/VectorBitmapFillTest.cpp` covers it.
+- **SVG reads `<pattern>` fills.** The reader skipped them (the shape kept an
+  unresolved `url(#...)` and drew nothing); it now reads the tile,
+  `patternUnits`, `viewBox`, `patternTransform`, the content and the `href`
+  chain into `PatternData`, so a bitmap fill written as `<pattern><image/>
+  </pattern>` reads back as one. The writer adds `preserveAspectRatio="none"`
+  to a pattern with a `viewBox`, as the model stretches it.
+- **XAR writes pictures and bitmap fills, and reads them properly.** The
+  writer skipped every picture and filled a bitmap fill flat black; it now
+  writes `TAG_DEFINEBITMAP_JPEG` / `_PNG` (PNG with Xara's transparency byte,
+  straight colour), `TAG_NODE_BITMAP` on the picture's parallelogram and
+  `TAG_BITMAPFILL`. The reader turns bitmap and contone fills into bitmap fills
+  on the fill's parallelogram instead of flat grey, keeps a turned or skewed
+  bitmap's turn as its `Transform` instead of placing it upright, tints a
+  contone bitmap, hands a PNG on with its transparency the right way round,
+  and gives a picture its `data:` source so it draws (`XARBitmapToPng` in the
+  XAR plugin).
+- **`UltraCanvasVectorCanvas::onFilesDroppedAt`:** dropped files with the
+  document point under the drop, called instead of `onFilesDropped` when set.
+
+#### 2026-11-28 *0.9.616*
+- **A context menu no longer takes a scrollbar while the window has room for
+  it.** A menu opened at a point went below the point or ended at it, and with
+  room on neither side it was cut short with a scrollbar - one entry more
+  (UltraFiler's "Open path" in search results) was enough. It now moves up as
+  far as it must and shows whole; only a menu taller than the window scrolls.
+  `UltraCanvasMenu::HasScrollbar()` tells which.
+- **Progress window: the time left no longer jumps between seconds and
+  hours.** It came from the last three seconds' byte speed, which over many
+  small files swings with each file's size. It is now the whole run's average:
+  how far the work is - the share of items and of bytes done, half each - and
+  the active time that took (`CombinedProgress`, `EstimateSecondsLeft`).
+  `Tests/ProgressTimeLeftTest` replays a copy of 44 000 files.
+- **Filer widget: a copy of several entries shows its totals.** It counts the
+  entries before the first is touched (`CountPasteTotals`), so the window's
+  Items and Size read "done / total"; a skipped entry comes off them.
+- **Filer widget: `onClipboardSet(entries, cut)`** fires when Copy or Cut puts
+  entries on the clipboard, so a host can confirm it.
+- **Filer widget: a vector document's thumbnail is the preview it carries.**
+  Xara, CorelDRAW, OpenDocument drawings and PostScript files show the picture
+  their authoring program stored in them; the Vector plugin draws the file only
+  when it has none. It used to draw first, and showed what its converter makes
+  of the file - a Xara drawing without its text and shading, a CorelDRAW line
+  drawing as a black block. Thumbnail cache generation 5, so a cached tile is
+  made again.
+
+#### 2026-11-28 *0.9.615*
+- **A PDF opens as an editable drawing, on its own page format.**
+  `UltraCanvasFileLoader::LoadVectorDocument` read no PDF at all - the Vector
+  plugin's PDF converter only wrote - so a drawing program could not open one.
+  With MuPDF in the build, `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`,
+  `Plugins/Documents/UltraCanvasPDFVectorImport.cpp`) runs a page through a
+  MuPDF device that builds the `VectorDocument`: `Size` and `ViewBox` are the
+  page as a viewer shows it (crop box, `/Rotate`, `/UserUnit`), and paths,
+  text (lines of positioned words; outlines for a font without character
+  codes), pictures (JPEG and PNG streams embedded unchanged, the rest as PNG
+  with their soft masks as alpha), clip paths, clipping text, transparency
+  groups and tiling patterns carry over; shadings become pictures, and soft
+  masks and the pages after the first are reported. `PDFVectorConverter`
+  imports through it (`CanImport()` with MuPDF).
+- **Open-only vector formats.** `VectorPreviewProvider::ImportExtensions`
+  names formats opened for editing but never previewed as drawings, with
+  `CanImportVectorExtension` / `ImportableVectorExtensions` beside
+  `CanPreviewVectorExtension`; `LoadVectorDocument`, `CanLoadVectorDocument`
+  and `GetVectorLoadExtensions` use them. PDF is the one: the media viewer,
+  the Filer and the graphics registry go on showing a PDF through the PDF
+  plugin, as a document with pages.
+
+#### 2026-11-28 *0.9.614*
+- **Hexagon cells in the heat map.** `HeatmapCellShape::Hexagon`
+  (`UltraCanvasHeatmapChartElement`) and `ChartHeatmapCellShape::Hexagon`
+  (`UltraCanvasEngineHeatmapChart`) draw a matrix as regular pointy-top
+  hexagons in an offset grid - odd rows shifted right by half a cell - as
+  large as fit the chart, so the hexagons keep their shape whatever its
+  proportions. Gaps, borders, values, row order, masks and the colour bar
+  apply as for the other shapes; the row and column labels are left out, and
+  the cell under the pointer is the hexagon drawn there. Demo: **Charts >
+  Heat map > Interactive Heatmap**, *Cell shape: Hexagon*. Test:
+  `HeatmapHexagonRenderTest`.
+- **Radial cluster map (Phase 1).** `UltraCanvasMindMap` gains the `Balloon`
+  structure: every topic carries its children on a ring around itself, so a
+  large tree grows as clusters of clusters. Fans opening away from the parent
+  (`balloonFanSweep`) or full rings (`MindMapBalloonRing`); ring radii from
+  the wedges the children's subtrees cover, so no two nodes of the map
+  overlap; main topics pushed out by `balloonTrunkLength`; a topic below the
+  centre can be laid out in another structure, a one-sided one mirrored to
+  grow away from the centre. New marks: the `Ring` connector (a thin ring
+  through a hub's children, an arc for a fan), `MindMapStyle::sizeByDepth`
+  and `connectorWidthByDepth`, and the `Triangle` node shape (also in the SVG
+  export). Labels in circles and triangles are centred, and a circle's label
+  no longer breaks a word. `ToJson` / `FromJson` carry the new options and
+  `depthLightenStep`. Demo: **Diagrams > Mind Map > Radial cluster**, an
+  invented family emergency plan of about 150 topics, and `Balloon` in the
+  gallery tab. Tests: `MindMapLayoutTest` (balloon geometry, overlaps,
+  determinism, overrides), the new `MindMapRenderTest`. Guide:
+  `UltraCanvasMindMapExamples.md`; design:
+  `UltraCanvasRadialClusterMapProposal.md`.
+- **Ridgeline chart, Phase 2.** Several series per row (`RidgelineRow::more`,
+  `model.series`) drawn over each other in their own colours, with a legend
+  that switches one off; a wrapping x axis (`model.period`, a circular
+  density, statistics on the wrapped values: a median bedtime of 00:40); a
+  tail cut (`density.tailCut`); binned curves, the histogram look
+  (`density.binned`, `bins`); marks at the mean, median or quartiles
+  (`SetMarks`) and the middle half shaded (`SetQuantileBands`); the other
+  rows fading while one is hovered (`SetHighlightOnHover`); `onRowClick`.
+  The model goes to and from JSON (`ExportRidgelineJson`,
+  `ImportRidgelineJson`) and its data to and from CSV (`ExportRidgelineCsv`,
+  `ImportRidgelineCsv`). The value column writes x values through the x
+  formatter. Demo: the Sleep sample (two series on a 24-hour axis from
+  18:00), marks, shading, tail trim, histogram, fading, a click readout,
+  Open / Save JSON and Import / Export CSV through `UltraCanvasFileLoader`.
+- **Spiral chart (Phase 1).** `UltraCanvasSpiralChart` (chart engine) winds a
+  time series along a spiral, one turn per period, so a daily, weekly or
+  yearly rhythm lines up from the centre outward: a ribbon coloured by value
+  (with a colour bar), a band whose width is the value, or a line; spokes and
+  labels for the parts of a period, a label at each turn's start, and a
+  tooltip per sample through a time formatter. `SetPeriod` rewinds the
+  spiral. The UI-free `UltraCanvasSpiralModel` holds the samples and the
+  period and maps a time to its place (`Position`), with the value range,
+  the samples' spans and gaps and the nearest sample. Demo: **Charts >
+  Spiral Chart** (temperatures, a year a turn; website visits, a week a
+  turn) with a period slider. Tests: `SpiralModelTest`,
+  `SpiralChartRenderTest`. Guide: `UltraCanvasSpiralChart.md`.
+- **Demo: Ternary Chart marked Fully Implemented.** With all three phases of
+  `UltraCanvasTernaryChart` in place, the component browser lists **Charts >
+  Ternary Chart** with the green *Fully Implemented* tick instead of
+  *Partially Implemented*.
+
+#### 2026-11-28 *0.9.613*
+- **The MobilePC emulator test opens a drawing.** Besides starting
+  UltraPaint and UltraFiler on the second display, it now has ArtCreator
+  open an SVG the APK carries and fails unless the drawing was read with its
+  shapes - the first check, on every run, that the Vector plug-in reads
+  files on Android (`scripts/android-mobilepc-smoke.sh`).
+
+#### 2026-11-27 *0.9.612*
+- **One Escape closed two menus.** With a submenu open (or any popup over
+  another: a styles list beside a font list, a palette editor over the
+  palette manager), one Escape closed the submenu and then its menu: the
+  window closed the topmost popup on every keyboard event carrying the key -
+  its press and its release. A press closes one popup now and its release
+  closes nothing, on every platform (the backends each send one press and one
+  release; the check was the window's). The release of the press that closed
+  the last popup is taken too, so a window that closes on an Escape's release
+  (the settings pages, the image viewer) no longer closes with the dropdown
+  that was open in it. The logic moved to the window:
+  `UltraCanvasWindowBase::HandlePopupEscapeKey`, which
+  `UltraCanvasApplication::DispatchEvent` hands every key first.
+  `UltraCanvasFontPicker` handled Escape itself to get round this; that is
+  gone, its lists close on Escape like every popup (the styles list first,
+  then the list). Tests: `MenuAndTabBehaviourTest` (a menu with its submenu
+  open, one Escape press and release), `FontPickerElementTest` (Escape
+  through the application).
+- **A font list in the WYSIWYG style: `UltraCanvasFontPicker`.** A closed box
+  that shows the current family in its own font, and a list that opens wider
+  than the box (300 px) with the document's fonts (`SetDocumentFonts`; one the
+  computer lacks in grey italics, *(not installed)* or *(shown in Arial)*), the
+  recent fonts (`SetRecentFonts`, `onRecentFontsChanged`), a divider and *All
+  fonts*: every installed family A to Z, each name drawn in itself at one size,
+  with an icon for its format - O OpenType, TT TrueType, a Type 1, a pixel A
+  bitmap (`media/icons/fonts/`). A symbol or dingbat font (Wingdings, Symbol,
+  Zapf Dingbats, an emoji font) is named in the interface's font with a few of
+  its own characters. A family with styles bold and italic cannot reach (Light,
+  SemiBold, Condensed, Black) has an arrow: resting on it or Right opens its
+  styles beside the list, each drawn in itself, and choosing one gives the
+  family, weight, slant, width and the face's own family name
+  (`FontPickerChoice`); a family of Regular, Bold and the italics alone has none
+  (`SetStylesSubmenu` changes the rule). Typing jumps to the first family
+  starting with the letters typed; Up, Down, Page Up / Down, Home, End, Return,
+  Right, Left and Escape work. The rows are virtual and each name's picture is
+  made once, prepared ahead in idle slices. Doc:
+  `Docs/UltraCanvas/UltraCanvasFontPicker.md`; tests: `InstalledFontsTest`,
+  `FontPickerElementTest` (a window test, run under Xvfb in CI).
+- **The installed fonts with their styles and formats:
+  `GetInstalledFontCatalogue()`** (`UltraCanvasInstalledFonts.h`). Every family
+  the text engine draws - Pango's font map, so the names are the renderer's -
+  with each style's name, CSS weight, slant, width, format (the font file
+  module's `FontFileFormat`), file and own family name ("Ubuntu Thin", with
+  whether the engine reaches the face by it with bold or without), and
+  whether it is a symbol font, filled in from fontconfig's records on Linux,
+  Windows (which reads the system's and the user's own font folder,
+  `%LOCALAPPDATA%\Microsoft\Windows\Fonts`), Android and the browser, and from
+  CoreText's descriptors on macOS (`OS/MacOS/UltraCanvasMacOSInstalledFonts.mm`).
+  Windows' `@` vertical families, macOS' `.` private ones, LastResort, the
+  engine's generic names, synthesized faces and fonts without characters are
+  left out. Kept until `GetFontSetGeneration()` moves.
+  `GetInstalledFontFamilies()` is now the names of the same enumeration (the
+  hidden families left out); `FindInstalledFontFamilyOfName` and
+  `IsInstalledFontName` know a face's own family name.
+- **The rich text editor's font report names every family the document uses**
+  (`FontReport::namedFamilies`), for a font list's top section, and no longer
+  reports a face's own family name ("Segoe UI Semibold", "Ubuntu Thin") as a
+  missing font.
+- **The Styles dialog's font is the font picker**: every installed font, each
+  in itself, instead of nine fixed names; a style from its list sets bold and
+  italic too.
+- **The rich text view's caret stands where its line is, to the fraction of
+  a pixel.** It was placed from `ITextLayout::GetCursorPos`, whose rectangle
+  is in whole pixels cut toward zero, so in a font whose line is not a whole
+  number of pixels the caret on a paragraph's second line and after it stood
+  up to a pixel above its line - in DejaVu Serif at 12 pt (18.625 px a line)
+  at 18, 37 and 55 px instead of 18.6, 37.3 and 55.9 - and scrolling the
+  caret into view used the same rounded rectangle. The layout's lines were
+  right; the caret was not. `ITextLayout::GetCursorRect` gives the strong
+  cursor in fractional pixels (`UltraCanvasRenderContext.h` 2.15.0), and
+  `UltraCanvasRichTextEdit` places and scrolls to the caret with it. The
+  editor test measures its line heights in DejaVu Serif too where it is
+  installed, with hinted font metrics off and on.
+- **A white page on a grey desk.** In page view the light theme drew the page
+  in the well's light grey on the panel's white - the paper darker than the
+  desk around it. `RichTextEditStyle::FromTheme` now takes the lighter of the
+  well and the panel for the page (white in the light theme) and the panel a
+  shade darker for the desk (a mid-light grey; darker still in a dark
+  theme), so the page stands out as paper does. A theme can set either
+  through the element roles `rich-text.page` and the new `rich-text.desk`.
+- **A third fitting zoom for the rich text editor: a share of the width.**
+  `UltraCanvasRichTextEdit::ZoomToWidthShare(share)` (`ZoomFit::WidthShare`)
+  makes the page itself `share` of the view's width (0.1 to 1, 0.6 unless
+  chosen), centred on the desk, and keeps it so as the element is resized,
+  like *Page width* and *Whole page* do; `GetZoomWidthShare` reads it back.
+  A page on a wide screen keeps a reading width instead of filling it.
+- **The slide show can play on the first monitor.** `StartSlideShow` takes a
+  fourth argument, `showOnSecondScreen` (true unless given): with false and
+  two monitors the show goes full screen on the first and the presenter view
+  on the second.
+- **The text bar's Font list is the font picker.** `UltraCanvasTextFormatBar`
+  shows an `UltraCanvasFontPicker` in place of its plain dropdown, in the same
+  210 pixels (down to 90 in a narrow place): every family drawn in itself with
+  its format's icon after the generic Sans, Serif and Monospace; *In this
+  document* from the host (`SetDocumentFonts` in `onFontListOpening`;
+  `AddTextFormatFonts` gathers a text's families); *Recent* kept by the host
+  in its settings (`SetRecentFonts`, `onRecentFontsChanged`); and the styles
+  list beside a family with styles bold and italic cannot reach. The bar has
+  Bold and Italic but no weight, so a style chosen there sets the family - the
+  face's own name where the engine reaches it by that ("Ubuntu Light") - and
+  Bold and Italic, reported as a Font change followed by Bold and Italic where
+  they changed. The keyboard stays with the text while the list is open
+  (`HasKeyboardFocus` says so). `GetFontPicker()` reaches the list. Doc:
+  `Docs/UltraCanvas/UltraCanvasTextFormatBar.md`; test:
+  `FontPickerElementTest`.
+- **A paragraph's last line is as tall as its others, so a Word document's
+  page is as long as in Word and Writer.** Lines are spaced by a factor of
+  their fonts' height - ascent, descent and the line gap the font's designer
+  gave it - but the text layout ends at the last line's descent, so every
+  paragraph lacked one line's share: a one-line paragraph in Palatino (1.2 em
+  a line, a fifth of it gap) was laid out 1.0 em tall at single spacing and
+  1.0 instead of 1.38 at Word's 1.15. A one-page form in Palatino ended
+  about 20 mm higher than in Word, and the signature lines anchored to an
+  empty paragraph landed on the captions under them. The rich text
+  view (`UltraCanvasRichTextEdit`, so UltraOffice and UltraTexter) now gives
+  the last line of a paragraph and of a table cell the same room below its
+  text, and an empty paragraph a line of its paragraph mark's font; the line
+  an empty line of a set height is scaled from, a cell's stated multiple and
+  an "at least" line height are measured the same way (the last no longer
+  from 1.2 times the font size). `LayoutLineExtent::fontHeight` gives each
+  laid-out line that height (`UltraCanvasRenderContext.h` 2.14.0).
+- **A picture fills the frame its document gives it.** A picture alone in its
+  paragraph - a .docx's `wp:inline` on a line of its own, an ODT `draw:frame`
+  the same - became a picture block, which was drawn in its own proportions
+  in the middle of its frame: a 4:1 logo in a 4.5:1 frame came out 10 mm
+  narrower than in Word. It is stretched to the frame now, as pictures in a
+  line and floating ones already were; the picture dialog's "keep
+  proportions" still decides what a resize in the editor does. Such a picture
+  also keeps its paragraph's indents, alignment and spacing from a .docx,
+  read and written - a letterhead's logo set out into the margin by a
+  negative indent is drawn there in page view.
+- **A .docx's text starts right below a header taller than the top margin,**
+  as in Word: the view kept Writer's 0.25 cm between the two for every
+  document, and a page whose header pushed the text down ran 2.5 mm low. The
+  room is the document's now (`RichPageSetup::furnitureSpacingPt`, 0 from a
+  .docx; unset, Writer's 0.25 cm as before).
+
+#### 2026-11-27 *0.9.611*
+- **TabbedContainer: `SetIconAfterTitle`** puts a tab's icon at the tab's right
+  end, after its title (left of a badge or the close button), instead of
+  leading the title.
+- **DemoApp OpenGL showcase: the tabs read as tabs.** The Modern style with an
+  accent underline under the open tab, and a coloured thumbnail of each tab's
+  content (the torus knot, the fire shader, the Zarch terrain) at the right of
+  its title.
+- **DemoApp: every page's tabs in that one look.** `DemoKit::StyleTabs` (the
+  Modern style, a 3 px accent underline under the open tab) replaces the mix
+  of Rounded, Classic, Modern and default tab bars on the 53 pages with tabs;
+  the Tabs page keeps its tour of every style.
+- **DemoApp OpenGL showcase: a Z-up model stands upright in the 3D Models
+  tab.** The tab now rotates a mesh by the file's own up axis, as the
+  framework's viewers do, so the COLLADA aircraft no longer lies on its side.
+- **TreeView: a selected row reads on the blue.** A tree not following a theme
+  (the DemoApp's category tree among them) drew a selected row's label in its
+  normal black on the default blue selection. With no selection text colour
+  set the label is now white, or black only on a selection too light for white
+  (under 3:1); `SelectedRowTextColor()` returns the colour in use. On a
+  selected row the selection text colour now also wins over a node's or a
+  cell's own colour (Columns mode too), so the whole row stays readable.
+- **DemoApp: the category tree's item icons turn white with the label** on the
+  selected row (and follow a dark theme's ink): the document, clock and
+  settings line icons are drawn in the row's text colour (`drawnInTextColor`).
+
+#### 2026-11-27 *0.9.610*
+- **Windows: one application as an MSIX package of its own, for a product of
+  its own in the Microsoft Store** - `./package-win-msix.sh --app Texter`
+  builds UltraTexter's (`dist-msix/UltraTexter-Windows-<version>-<arch>[-test|-store].msix`).
+  - The package holds the program and what it loads, cut out of `dist/` by
+    `scripts/make_msix_layout.py --app`: the DLLs the import tables reach from
+    the program, the plug-ins and the run-time modules in `lib/`
+    (`scripts/pe_imports.py`), the plug-in families but UltraIM, `lib/`,
+    `etc/`, the media the framework reads and `cacert.pem` - not the other
+    programs, their DLLs, or the demo's samples.
+  - Its version is the application's own, line 1 of its changelog; a
+    two-part version becomes four parts (1.94 -> 1.94.0.0). `MSIX_VERSION`
+    sets another, for a Store resubmission when only the framework changed.
+    `MSIX_DISPLAY_NAME` and `MSIX_DESCRIPTION` set the package's name and
+    description (the suite's too).
+  - CI builds UltraTexter's test package on every packaged Windows run, and
+    its Store package on a release build once the Actions variable
+    `MSIX_TEXTER_IDENTITY_NAME` holds the product's identity name from
+    Partner Center.
+  - The suite package is unchanged. `Docs/UltraCanvas/UltraCanvasWindowsMSIX.md`,
+    *One application on its own* and *UltraTexter as its own product*.
+
+#### 2026-11-26 *0.9.609*
+- **Render contexts made on several threads at once no longer corrupt the heap.** Every Cairo render context adds itself to one list of live contexts when it is made and takes itself off when it is destroyed (`RenderContextCairo::g_Instances`), and the list had no lock. A thumbnail worker making an offscreen context while the UI thread or another worker made or destroyed one grew and shrank the vector at once: an element written past its end, a buffer freed twice. It showed as an abort inside `malloc` - "unaligned tcache chunk detected", "double free or corruption" - somewhere later, which is how `TextRenderThreadsTest` failed on CI now and then. The list is locked now, also while a change of the text font options walks it. The test makes and destroys contexts on eight threads as well; unlocked, that part aborted in about every second run of six seconds.
+
+#### 2026-11-26 *0.9.608*
+- **Black text on the blue buttons and selections, hard to read in every
+  app.** `UltraCanvasTheme::DeriveAccent` (the host theme every app follows)
+  picked white or black by WCAG 2 contrast alone; on the Windows accent blue
+  `0,120,215` white measures 4.499:1 - a hair under 4.5 - and black 4.67:1,
+  so primary buttons (the file dialog's *Open*), selected tree / list rows,
+  segmented controls and every other `onAccent` text turned black on dark
+  blue. Text on the accent is now white on any accent white already reaches
+  3:1 on (blues, reds, purples, oranges, mid greens), the accent darkened a
+  few percent until white reaches 4.5:1 (7:1 high contrast) - that blue
+  becomes `0,113,202`; the dark ink is kept only for light accents (yellow,
+  light cyan, pastels). `UltraCanvasThemeTest` checks the Windows blue on
+  Light and Dark and the mid-tone accents.
+
+#### 2026-11-26 *0.9.607*
+- **A wiki for the whole framework: `Docs/Wiki/`.** One place that starts at
+  the beginning - an introduction, a feature overview, getting started, and
+  guide pages on the core concepts, layout, events and callbacks, styling and
+  themes, rendering (with a custom element), files / text / localisation and
+  the sibling modules - and goes down to a reference page for every element:
+  what it is for, its header and include, base classes and derived elements,
+  factories and constructors, **every callback** with its signature and what
+  it reports, every setter, query and public field, and the option structs
+  and enums of its header with their defaults. Group pages follow the element
+  catalogue's sections; an element index and a callback index list
+  everything A-Z (202 elements, 836 callbacks).
+  - The reference is generated from the headers by the new
+    `scripts/generate_wiki.py` (grouping and purpose from
+    `UltraCanvasUIElements.md`), so it lists exactly what the code declares;
+    `--check` reports when it is stale. The guide pages are written by hand
+    and their C++ compiles with `scripts/check_doc_examples.py`.
+
+#### 2026-11-26 *0.9.606*
+- **The SDK page no longer calls the macOS SDK static.** Its Compatibility
+  section now matches the artifact table and the build: the macOS core is a
+  shared `libUltraCanvas.dylib`, with its libraries in `deps/lib`
+  (`Docs/UltraCanvasSDK.md` 1.3.2).
+- **New info text on UltraCanvas Start and the SDK packages**
+  (`Docs/UltraCanvasStart/Info.md`): what each is for, the six steps, the
+  downloads per platform and how to use an SDK by hand.
+- **The SDK server names its newest version in `pub/LATEST`.** After it has
+  uploaded a release's archives and `SHA256SUMS`,
+  `scripts/upload-sdk-website.sh` writes `<ULTRAOS_SFTP_DIR>/LATEST`, one line
+  with the version. It writes `LATEST.part` and renames it, the way the
+  archives go up, and leaves the file alone when it already names a newer
+  version (`sort -V`), so a re-run of an old release does not move it back.
+  `--latest <version>` sets it by hand once that version's `SHA256SUMS` is on
+  the server; the *SDK website check* workflow runs that when it is started
+  with a version in its new `latest` input - the way back after a bad
+  release, and the way to start `LATEST` for the releases uploaded before.
+  UltraCanvasStart reads the file to offer a newer SDK (UltraCanvasStart
+  changelog: `update-to-the-newest-sdk`; `Docs/UltraCanvasSDK.md` 1.4.0).
+
+#### 2026-11-26 *0.9.605*
+- **UltraCanvasLaunchAtLogin: starting a program when the user signs in.**
+  `SetLaunchAtLogin(entry, enabled, error)` puts a program in the computer's
+  own startup list or takes it out; `IsLaunchAtLoginEnabled(id)` reads it
+  back, so an entry switched off by the user elsewhere reads as off. Linux
+  and the BSDs write an XDG autostart entry (`~/.config/autostart`, with
+  `Exec=` quoted to the specification and `Hidden=true` over a system entry
+  of the same name), Windows the `HKCU\...\Run` value (respecting the Task
+  Manager's on / off), macOS a LaunchAgent with `RunAtLoad`. An AppImage is
+  started as the AppImage, a program in an `.app` bundle through
+  `open -a`. Not available in a Flatpak, a Snap or an MSIX package, nor on
+  Android, iOS or WebAssembly (`LaunchAtLoginAvailable()` is false).
+  `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+
+#### 2026-11-26 *0.9.604*
+- **New design proposal: UltraAffiliates, one affiliate programme for every
+  ULTRA OS shop and marketplace** (`Docs/Research/UltraAffiliatesDesignProposal.md`),
+  with the owner's decisions of 2026-11-26 worked in. Until now there was a
+  two-tier, code-based scheme for the app store only, run from the
+  merchant's desktop (`UltraStoreAdmin`), and the portal that replaces it
+  keeps an order's code without crediting anyone. The proposal makes the
+  operator the network between merchants and affiliates. It costs a
+  merchant nothing and has no opt-in and no opt-out: every product can be
+  advertised by every affiliate, and every affiliate sale pays 5 % of the
+  net price out of the operator's fee. A merchant may add a boost of 1 to
+  45 % from its own proceeds - a percentage for software, a percentage or a
+  fixed amount per unit for hardware, set by the merchant's owner.
+  - A new customer is bound to the affiliate whose link brought them and
+    earns that affiliate a commission on every later purchase in every shop,
+    at the 5 % the operator pays. A link to one product wins that product's
+    commission, the merchant's boost included, for 90 days without moving
+    the binding. A customer who has bought nothing for six months and buys
+    within two weeks of an affiliate's link is bound to that affiliate. It is suspended while the account is closed,
+    restored on reactivation and ends with the account's erasure.
+  - An affiliate who brings in another affiliate - by a recruiting link, or
+    because their referred customer becomes one - is that affiliate's
+    superaffiliate and earns 10 % of their commissions on top, paid by the
+    operator, one level up and no further.
+  - A commission is approved after 30 days; 5 % of it is held back for six
+    months against refunds and chargebacks, and the affiliate's statistics
+    show the amount held. An affiliate is identified by a phone number and
+    an ID, and can be blocked or banned with a record they get on request.
+  - The proposal also covers self-billed credit notes, fraud defences, the
+    questions for a lawyer, four phases, and a record of what was checked against the code and against
+    outside sources (the portal has no account handle, no phone number, no
+    account closure and no codes in its catalog yet).
+
+#### 2026-11-26 *0.9.603*
+- **TextArea, Markdown view: a selection now shows over rendered lines.** It was
+  painted only into a line's own text layout, so across a table it showed on
+  the raw line under the caret alone, and never on a rule, a picture or a
+  display formula. Each table cell now maps its text back to the source line
+  (`cpMap`), so a selection or a search match paints inside the cells; a
+  selected rule, table separator, picture or display formula is tinted across
+  its row (`DrawBlockSelection`). `TextAreaMarkdownSelectionTest`.
+- **TextArea, Markdown view: the caret's line is formatted like the lines
+  around it.** It is still its source, character for character - the caret,
+  editing and selection are unchanged - but a heading is at its size and bold,
+  bold, italic, code, links and footnotes are in their styles, a table row
+  has each `|` on its column's divider and each cell's text where the
+  rendered cell's starts (the first visual line of a row that wraps), and the
+  markup is drawn in the new `MarkdownHybridStyle::markupColor`.
+  `MarkdownHybridStyle::styleCaretLine` (on by default) turns it off.
+  `TextAreaMarkdownCaretLineTest`.
+- TextArea: the empty `ApplySelectionAttributes` / `ClearSelectionAttributes`
+  stubs are removed.
+
 #### 2026-11-26 *0.9.602*
 - **CI: a cancelled duplicate Build run no longer leaves a commit without a
   "Build result".** `build-result.yml` let only the newest Build run of a

@@ -707,6 +707,25 @@ void UltraClipboardWindow::Reload() {
         list_->RequestRedraw();
         return;
     }
+    // A copy made since the last reload (here, in another program, by the
+    // desktop's recorder): chosen, and the list back at its top to show it.
+    int64_t newestAt = 0, newestId = 0;
+    for (int r = 0; r < model_->GetRowCount(); ++r) {
+        if (const ClipboardHistoryEntry* entry = model_->GetEntry(r); entry && entry->lastUsedAt > newestAt) {
+            newestAt = entry->lastUsedAt;
+            newestId = entry->id;
+        }
+    }
+    const bool newCopy = newestSeenAt_ != 0 && newestAt > newestSeenAt_;
+    newestSeenAt_ = std::max(newestSeenAt_, newestAt);
+    if (newCopy) {
+        const int row = model_->FindRow(newestId);
+        list_->GetSelection()->Select(row);
+        list_->ScrollToRow(0);
+        list_->EnsureRowVisible(row);   // below many pinned entries
+        list_->RequestRedraw();
+        return;
+    }
     int row = selected ? model_->FindRow(selected) : -1;
     if (row < 0) row = model_->EntryRowFrom(0, 1);
     SelectRow(row);
@@ -875,7 +894,9 @@ void UltraClipboardWindow::CopyEntry(int64_t id) {
                                 window_.get());
         return;
     }
-    history_->MarkUsed(id);
+    // Counted as used, but it stays where it is in the list - and so does
+    // the copy of it the recorder (this one or the desktop's) sees next.
+    history_->MarkCopiedBack(id);
     if (recorder_) recorder_->Tick();   // what is on the clipboard now is this entry, not a new copy
     rows_->ShowCopied(id);
     Message(Tr("Copied to the clipboard"));
@@ -1299,7 +1320,8 @@ void UltraClipboardWindow::FinishExtractText() {
     snapshot.sourceApplication = "UltraClipboard";
     int64_t newId = 0;
     const ClipboardRecordResult recorded = history_->Record(snapshot, &newId);
-    if ((recorded == ClipboardRecordResult::Recorded || recorded == ClipboardRecordResult::MovedToTop) && newId != 0) {
+    if ((recorded == ClipboardRecordResult::Recorded || recorded == ClipboardRecordResult::MovedToTop ||
+         recorded == ClipboardRecordResult::CopiedBack) && newId != 0) {
         generation_ = history_->GetGeneration();
         CopyEntry(newId);   // on the clipboard, at the top, chosen
     } else if (auto* clipboard = GetClipboard(); clipboard && clipboard->SetText(result.text)) {

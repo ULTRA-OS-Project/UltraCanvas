@@ -10,6 +10,8 @@
 
 #include "ArtCreatorDialogs.h"
 #include "UltraCanvasFormLayout.h"
+#include "UltraLocalisation/UltraLocalisation.h"
+#include "ArtCreatorPictureEffects.h"
 
 #include <algorithm>
 #include <cmath>
@@ -75,7 +77,7 @@ std::shared_ptr<UltraCanvasContainer> ButtonRow(const std::string& id, UltraCanv
     row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center)
                 .SetFlexJustifyContent(CSSLayout::JustifyContent::FlexEnd);
     row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto cancel = std::make_shared<UltraCanvasButton>(id + "-cancel", 0, 0, 84, 28, "Cancel");
+    auto cancel = std::make_shared<UltraCanvasButton>(id + "-cancel", 0, 0, 84, 28, Tr("Cancel"));
     cancel->onClick = [win]() { win->Close(); };
     SizeButtonToText(cancel);
     row->AddChild(cancel);
@@ -97,28 +99,32 @@ using namespace ArtCreatorDialogParts;
 
 namespace {
     // Presets in millimetres or pixels (unit index per ArtCreatorPageResult).
-    struct PagePreset { const char* name; double w, h; int unit; };
-    const PagePreset kPresets[] = {
-        { "Custom", 0, 0, 0 },
-        { "A4 (210 x 297 mm)", 210, 297, 0 },
-        { "A3 (297 x 420 mm)", 297, 420, 0 },
-        { "A5 (148 x 210 mm)", 148, 210, 0 },
-        { "US Letter (8.5 x 11 in)", 8.5, 11, 2 },
-        { "US Legal (8.5 x 14 in)", 8.5, 14, 2 },
-        { "Square 200 mm", 200, 200, 0 },
-        { "Business card (85 x 55 mm)", 85, 55, 0 },
-        { "Full HD (1920 x 1080 px)", 1920, 1080, 4 },
-        { "4K (3840 x 2160 px)", 3840, 2160, 4 },
-        { "Instagram (1080 x 1080 px)", 1080, 1080, 4 },
-        { "Icon (512 x 512 px)", 512, 512, 4 },
-    };
+    struct PagePreset { std::string name; double w, h; int unit; };
+    // Built when asked for, so the names are in the language in force.
+    std::vector<PagePreset> Presets() {
+        return {
+            { Tr("Custom"), 0, 0, 0 },
+            { Tr("A4 (210 x 297 mm)"), 210, 297, 0 },
+            { Tr("A3 (297 x 420 mm)"), 297, 420, 0 },
+            { Tr("A5 (148 x 210 mm)"), 148, 210, 0 },
+            { Tr("US Letter (8.5 x 11 in)"), 8.5, 11, 2 },
+            { Tr("US Legal (8.5 x 14 in)"), 8.5, 14, 2 },
+            { Tr("Square 200 mm"), 200, 200, 0 },
+            { Tr("Business card (85 x 55 mm)"), 85, 55, 0 },
+            { Tr("Full HD (1920 x 1080 px)"), 1920, 1080, 4 },
+            { Tr("4K (3840 x 2160 px)"), 3840, 2160, 4 },
+            { Tr("Instagram (1080 x 1080 px)"), 1080, 1080, 4 },
+            { Tr("Icon (512 x 512 px)"), 512, 512, 4 },
+        };
+    }
     const char* kUnitNames[] = { "mm", "cm", "in", "pt", "px" };
 
     // The preset a page is, in either orientation; 0 (Custom) for none.
     int MatchingPreset(const ArtCreatorPageResult& page) {
         const auto same = [](double a, double b) { return std::fabs(a - b) < 0.005; };
-        for (int i = 1; i < static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0])); ++i) {
-            const PagePreset& p = kPresets[i];
+        const std::vector<PagePreset> presets = Presets();
+        for (int i = 1; i < static_cast<int>(presets.size()); ++i) {
+            const PagePreset& p = presets[i];
             if (p.unit != page.unit) continue;
             if ((same(p.w, page.width) && same(p.h, page.height)) || (same(p.h, page.width) && same(p.w, page.height))) return i;
         }
@@ -156,7 +162,7 @@ const char* ArtCreatorPageResult::UnitSymbol(int unit) {
 }
 
 ArtCreatorPageDialog::ArtCreatorPageDialog(const ArtCreatorPageResult& initial, bool setup) : UltraCanvasWindow() {
-    config_.title = setup ? "Document Setup" : "New Drawing";
+    config_.title = setup ? Tr("Document Setup") : Tr("New Drawing");
     config_.width = 400; config_.height = 262;
     config_.minWidth = 380; config_.minHeight = 262;
     config_.resizable = true;
@@ -164,12 +170,12 @@ ArtCreatorPageDialog::ArtCreatorPageDialog(const ArtCreatorPageResult& initial, 
     StyleDialog(*this, config_);
 
     std::shared_ptr<UltraCanvasContainer> form;
-    AddChild(FormCard("acp-card", "Page", form));
+    AddChild(FormCard("acp-card", Tr("Page"), form));
 
     presetDrop = CreateDropdown("acp-preset", 0, 0, kFieldW, kFieldH);
-    for (const auto& p : kPresets) presetDrop->AddItem(p.name);
+    for (const auto& p : Presets()) presetDrop->AddItem(p.name);
     presetDrop->SetSelectedIndex(MatchingPreset(initial), false);
-    FormRow(form, "acp-preset-row", "Preset:", presetDrop);
+    FormRow(form, "acp-preset-row", Tr("Preset:"), presetDrop);
 
     // Width x height on one line, each field half the column.
     auto sizeRow = std::make_shared<UltraCanvasContainer>("acp-size", 0, 0, kFieldW, kFieldH);
@@ -180,20 +186,20 @@ ArtCreatorPageDialog::ArtCreatorPageDialog(const ArtCreatorPageResult& initial, 
     sizeRow->AddChild(widthSpin);
     auto times = CreateLabel("acp-x", 0, 0, 10, kFieldH, "x");
     times->SetAlignment(TextAlignment::Center);
-    times->SetTextColor(Colors::SectionCardCaption);
+    times->SetTextColor(UltraCanvasTheme::Current().ForThisLook(Colors::SectionCardCaption));
     times->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     sizeRow->AddChild(times);
     heightSpin = CreateDecimalSpinner("acp-h", 0, 0, spinW, kFieldH, 1.0, 100000.0, initial.height, 1.0, 2);
     heightSpin->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     sizeRow->AddChild(heightSpin);
-    FormRow(form, "acp-size-row", "Size:", sizeRow);
+    FormRow(form, "acp-size-row", Tr("Size:"), sizeRow);
 
     unitSwitch = Switch("acp-unit", { kUnitNames[0], kUnitNames[1], kUnitNames[2], kUnitNames[3], kUnitNames[4] },
                         std::clamp(initial.unit, 0, 4));
-    FormRow(form, "acp-unit-row", "Unit:", unitSwitch);
+    FormRow(form, "acp-unit-row", Tr("Unit:"), unitSwitch);
 
-    orientationSwitch = Switch("acp-orient", { "Portrait", "Landscape" }, initial.landscape ? 1 : 0);
-    FormRow(form, "acp-orient-row", "Orientation:", orientationSwitch);
+    orientationSwitch = Switch("acp-orient", { Tr("Portrait"), Tr("Landscape") }, initial.landscape ? 1 : 0);
+    FormRow(form, "acp-orient-row", Tr("Orientation:"), orientationSwitch);
 
     presetDrop->onSelectionChanged = [this](int i, const DropdownItem&) { ApplyPreset(i); };
     orientationSwitch->onSegmentSelected = [this](int) { SyncOrientation(); };
@@ -218,13 +224,14 @@ ArtCreatorPageDialog::ArtCreatorPageDialog(const ArtCreatorPageResult& initial, 
         r.unit = unitSwitch->GetSelectedIndex();
         r.landscape = orientationSwitch->GetSelectedIndex() == 1;
         if (onAccept) onAccept(r);
-    }, setup ? "Apply" : "Create"));
+    }, setup ? Tr("Apply") : Tr("Create")));
 }
 
 void ArtCreatorPageDialog::ApplyPreset(int index) {
-    if (index <= 0 || index >= static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0]))) return;
+    const std::vector<PagePreset> presets = Presets();
+    if (index <= 0 || index >= static_cast<int>(presets.size())) return;
     syncing = true;
-    const PagePreset& p = kPresets[index];
+    const PagePreset& p = presets[index];
     unitSwitch->SetSelectedIndex(p.unit);
     lastUnit = p.unit;
     const bool landscape = orientationSwitch->GetSelectedIndex() == 1;
@@ -241,6 +248,67 @@ void ArtCreatorPageDialog::SyncOrientation() {
     const bool landscape = orientationSwitch->GetSelectedIndex() == 1;
     if ((landscape && h > w) || (!landscape && w > h)) { widthSpin->SetValue(h); heightSpin->SetValue(w); }
     syncing = false;
+}
+
+// ===========================================================================
+// PICTURE EFFECTS
+// ===========================================================================
+
+ArtCreatorPictureEffectsDialog::ArtCreatorPictureEffectsDialog() : UltraCanvasWindow() {
+    config_.title = Tr("Picture Effects");
+    config_.width = 400; config_.height = 210;
+    config_.minWidth = 380; config_.minHeight = 210;
+    config_.resizable = true;
+    config_.deleteOnClose = true;
+    StyleDialog(*this, config_);
+
+    std::shared_ptr<UltraCanvasContainer> form;
+    AddChild(FormCard("ape-card", Tr("Effect"), form));
+
+    effectDrop = CreateDropdown("ape-effect", 0, 0, ArtCreatorDialogParts::kFieldW, ArtCreatorDialogParts::kFieldH);
+    for (int i = 0; i < static_cast<int>(ArtPictureEffect::Count); ++i)
+        effectDrop->AddItem(ArtPictureEffectName(static_cast<ArtPictureEffect>(i)));
+    effectDrop->SetSelectedIndex(0, false);
+    FormRow(form, "ape-effect-row", Tr("Effect:"), effectDrop);
+
+    auto amountRow = std::make_shared<UltraCanvasContainer>("ape-amount", 0, 0, ArtCreatorDialogParts::kFieldW, ArtCreatorDialogParts::kFieldH);
+    amountRow->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    amountSlider = CreateHorizontalSlider("ape-amount-slider", 0, 0, ArtCreatorDialogParts::kFieldW - 46, ArtCreatorDialogParts::kFieldH, -100, 100);
+    amountSlider->SetStep(1);
+    amountSlider->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    amountSlider->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    amountRow->AddChild(amountSlider);
+    amountValue = CreateLabel("ape-amount-value", 0, 0, 40, ArtCreatorDialogParts::kFieldH, "0");
+    amountValue->SetAlignment(TextAlignment::Right);
+    amountValue->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    amountRow->AddChild(amountValue);
+    FormRow(form, "ape-amount-row", Tr("Amount:"), amountRow);
+    ShowAmountFor(0);
+
+    effectDrop->onSelectionChanged = [this](int i, const DropdownItem&) { ShowAmountFor(i); Changed(); };
+    amountSlider->onValueChanging = [this](float v) { amountValue->SetText(std::to_string(static_cast<int>(std::lround(v)))); };
+    amountSlider->onValueChanged = [this](float) { Changed(); };
+
+    AddStretchSpacer();
+    AddChild(ButtonRow("ape-buttons", this, [this]() {
+        accepted = true;
+        if (onAccept) onAccept();
+    }, Tr("Apply")));
+    onWindowClosed = [this]() { if (!accepted && onCancel) onCancel(); };
+}
+
+void ArtCreatorPictureEffectsDialog::ShowAmountFor(int effect) {
+    const auto e = static_cast<ArtPictureEffect>(effect);
+    const bool signedAmount = e == ArtPictureEffect::Brightness || e == ArtPictureEffect::Contrast ||
+                              e == ArtPictureEffect::Saturation;
+    amountSlider->SetRange(signedAmount ? -100.0f : 0.0f, 100.0f);
+    amountSlider->SetValue(static_cast<float>(ArtPictureEffectDefaultAmount(e)));
+    amountSlider->SetDisabled(!ArtPictureEffectHasAmount(e));
+    amountValue->SetText(ArtPictureEffectHasAmount(e) ? std::to_string(ArtPictureEffectDefaultAmount(e)) : "-");
+}
+
+void ArtCreatorPictureEffectsDialog::Changed() {
+    if (onPreview) onPreview(effectDrop->GetSelectedIndex(), static_cast<int>(std::lround(amountSlider->GetValue())));
 }
 
 } // namespace UltraCanvas

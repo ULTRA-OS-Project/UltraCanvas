@@ -3,6 +3,8 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
+// Version: 1.19.0 - the rich text page the lighter of well and panel, the desk darker (rich-text.desk)
+// Version: 1.18.0 - DeriveAccent: white text on Windows blue and the mid-tone accents
 // Version: 1.17.0 - ForDarkLook / ForThisLook; the gauge's dark look
 // Version: 1.16.0 - the dialog's destructive outline answer and the Filer's operation list under a
 //                  dark theme; a dialog given type sizes keeps following the theme and its sizes
@@ -475,14 +477,20 @@ int main() {
         rtBase.baseFont.fontFamily = "Georgia";
         rtBase.baseFont.fontSize = 16;
         const RichTextEditStyle rt = RichTextEditStyle::FromTheme(own, rtBase);
-        CHECK(Same(rt.textColor, r.ink) && Same(rt.backgroundColor, r.well) && Same(rt.pageColor, r.well) && Same(rt.deskColor, r.panel) && Same(rt.selectionColor, r.accentSoft)
+        const Color paperExpected = UltraCanvasTheme::Luminance(r.well) > UltraCanvasTheme::Luminance(r.panel) ? r.well : r.panel;
+        CHECK(Same(rt.pageColor, paperExpected)
+              && UltraCanvasTheme::Luminance(rt.deskColor) < UltraCanvasTheme::Luminance(rt.pageColor),
+              "rich text edit: the page the lighter of the well and the panel, the desk darker than the page");
+        CHECK(Same(rt.textColor, r.ink) && Same(rt.backgroundColor, r.well) && Same(rt.selectionColor, r.accentSoft)
               && Same(rt.cursorColor, r.ink) && Same(rt.linkColor, r.accent) && Same(rt.quoteTextColor, r.inkMuted) && Same(rt.codeBackgroundColor, r.panel)
-              && Same(rt.tableBorderColor, r.lineStrong) && Same(rt.borderColor, r.lineStrong), "rich text edit: ink on the well, the page the well, the desk the panel, the accent for the selection and links");
+              && Same(rt.tableBorderColor, r.lineStrong) && Same(rt.borderColor, r.lineStrong), "rich text edit: ink on the well, the accent for the selection and links");
         CHECK(rt.baseFont.fontFamily == "Georgia" && Near(rt.baseFont.fontSize, 16, 1e-9) && Same(rt.commentHighlightColor, RichTextEditStyle().commentHighlightColor)
               && Same(rt.insertionColor, RichTextEditStyle().insertionColor), "rich text edit: the document's font and the comment and tracked-change colours stay");
         UltraCanvasTheme paper = own;
         paper.SetRole("rich-text.page", Colors::White);
         CHECK(Same(RichTextEditStyle::FromTheme(paper).pageColor, Colors::White), "the element role rich-text.page is honoured");
+        paper.SetRole("rich-text.desk", Color(200, 200, 200));
+        CHECK(Same(RichTextEditStyle::FromTheme(paper).deskColor, Color(200, 200, 200)), "the element role rich-text.desk is honoured");
     }
 
     std::printf("FromTheme for the badge, card, chips, panels and the rest\n");
@@ -715,7 +723,13 @@ int main() {
               && Same(freshTree->GetSelectionTextColor(), dark.roles.ink) && Same(freshTree->GetVerticalScrollbarStyle().trackBorderColor, dark.roles.line),
               "a new scrollbar, list view and tree view are styled from the theme, a dark tree's selection the soft accent with ink, its scrollbar with it");
         UltraCanvasUIElement::SetFollowThemeByDefault(false);
-        CHECK(UltraCanvasTreeView("plain").GetSelectionTextColor().a == 0, "a tree that does not follow keeps the row's own text colour on a selected row");
+        {
+            UltraCanvasTreeView plainTree("plain");
+            CHECK(plainTree.GetSelectionTextColor().a == 0 && Same(plainTree.SelectedRowTextColor(), Colors::White),
+                  "a tree that does not follow writes a selected row in white on the default blue, not the row's black");
+            plainTree.SetSelectionColor(Color(200, 225, 250));
+            CHECK(Same(plainTree.SelectedRowTextColor(), Colors::Black), "and in black on a selection too light for white");
+        }
         UltraCanvasUIElement::SetFollowThemeByDefault(true);
         auto freshPanel = std::make_shared<UltraCanvasContainer>("fresh-panel", 0, 0, 200, 100);
         auto freshGroup = std::make_shared<UltraCanvasGroupBox>("fresh-group", 0, 0, 200, 100, "Group");
@@ -1005,6 +1019,18 @@ int main() {
         const ThemeRoles blue = UltraCanvasTheme::DeriveAccent(UltraCanvasTheme::Light().roles, Color(0x00, 0x78, 0xd4), false);
         CHECK(Same(blue.accent, Color(0x00, 0x78, 0xd4, 255)) && Same(blue.onAccent, Colors::White) && Same(blue.focus, blue.accent),
               "Windows' blue stays itself: white reads on it, it is the focus ring");
+        // 0,120,215 measures 4.499:1 with white and 4.67:1 with black: the
+        // text stays white and the blue darkens a step, on Light and on Dark
+        for (const bool dk : {false, true}) {
+            const ThemeRoles base = dk ? UltraCanvasTheme::Dark().roles : UltraCanvasTheme::Light().roles;
+            const ThemeRoles win = UltraCanvasTheme::DeriveAccent(base, Color(0, 120, 215), dk);
+            CHECK(Same(win.onAccent, Colors::White) && Contrast(win.onAccent, win.accent) >= 4.5 && win.accent.b > 180,
+                  dk ? "Windows blue on Dark: white text, still blue" : "Windows blue on Light: white text, still blue");
+        }
+        for (const Color& mid : {Color(0xe6, 0x2d, 0x42), Color(0x91, 0x41, 0xac), Color(0xed, 0x5b, 0x00)}) {
+            const ThemeRoles m = UltraCanvasTheme::DeriveAccent(UltraCanvasTheme::Light().roles, mid, false);
+            CHECK(Same(m.onAccent, Colors::White), "a mid-tone red, purple or orange takes white text, never black");
+        }
         const ThemeRoles yellow = UltraCanvasTheme::DeriveAccent(UltraCanvasTheme::Light().roles, Color(255, 255, 0), false);
         CHECK(Same(yellow.onAccent, UltraCanvasTheme::Light().roles.ink) && Contrast(yellow.focus, UltraCanvasTheme::Light().roles.ground) >= 3.0,
               "a yellow accent takes the dark ink, and a focus ring that shows on the ground");

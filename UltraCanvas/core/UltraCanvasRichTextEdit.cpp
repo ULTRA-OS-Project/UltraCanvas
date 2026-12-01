@@ -7,6 +7,20 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.25.1 - the caret where the layout puts it, to the fraction of a pixel (ITextLayout::GetCursorRect):
+//                   a paragraph's second line in DejaVu Serif showed its caret 0.6 px above the line
+// Version: 1.25.0 - GetEffectiveParagraphFormat, GetEffectiveTableProperties, lists and cell shading; a paragraph
+//                   stating no spacing has its style's; a cell's fill on the view's grid too
+// Version: 1.24.1 - a Windows metafile picture of its own size is laid out (and tiled in a fill) at that
+//                   size, not at the twice as large pixels it is drawn in (PictureOwnSizePx)
+// Version: 1.24.0 - GetImageDisplaySize, GetImageNaturalSize: a picture's size through the layout's own
+//                   resolution (PictureLayoutSize), its own pixels where it states 0
+// Version: 1.23.0 - the font report names every family the document uses (FontReport::namedFamilies)
+// Version: 1.22.0 - FromTheme: the page the lighter of well and panel, the desk a shade darker
+// Version: 1.21.0 - a paragraph's last line is as tall as its others: a line spacing factor times its fonts'
+//                   height, line gap included (SpacedLayoutHeight) - a one-line paragraph in Palatino at
+//                   Word's single spacing was 1.0 em tall instead of 1.2, at 1.15 1.0 instead of 1.38;
+//                   a picture paragraph (Image block) fills its frame and keeps its paragraph's indent
 // Version: 1.20.0 - document observers; GoToPosition, GoToRange; heading sections moved and promoted
 // Version: 1.19.0 - SetPageSetup, SetParagraphFormat, Get/SetTableProperties, Get/SetSelectedImageWrap,
 //                   InsertNote with its text, GoToPreviousChange, GoToNextComment / GoToPreviousComment /
@@ -56,10 +70,11 @@
 // Version: 1.3.0 - the font report and its notice: the fonts the document needs that the
 //                  computer lacks, each a link to its download page
 // Version: 1.2.1 - list bullets "•" "◦" "▪" are drawn as shapes
-// Last Modified: 2026-11-10
+// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasInstalledFonts.h"   // IsInstalledFontName
 #include "UltraCanvasRichDocumentChart.h"
 #include "UltraCanvasDrawnMarks.h"
 #include "UltraCanvasUI.h"
@@ -80,6 +95,7 @@
 #include <ctime>
 #include <cmath>
 #include <fstream>
+#include <optional>
 
 namespace UltraCanvas {
 
@@ -98,21 +114,30 @@ namespace {
 constexpr float kPixelsPerPoint = 96.0f / 72.0f;
 inline float Px(float points) { return points * kPixelsPerPoint; }
 
+// The scale a Windows metafile picture is drawn at: twice its own size, so
+// it stays sharp at 200 %. Its own size is its pixels divided by this.
+constexpr float kMetafilePictureScale = 2.0f;
+
+// "emf" or "wmf" for a Windows metafile (by its type or its bytes), else "".
+std::string MetafileKind(const RichDocMedia& media) {
+    const std::vector<uint8_t>& d = media.data;
+    if (media.mimeType == "image/x-emf" || (d.size() > 44 && d[40] == ' ' && d[41] == 'E' && d[42] == 'M' && d[43] == 'F'))
+        return "emf";
+    if (media.mimeType == "image/x-wmf" || (d.size() > 4 && d[0] == 0xD7 && d[1] == 0xCD && d[2] == 0xC6 && d[3] == 0x9A))
+        return "wmf";
+    return "";
+}
+
 // A document's picture as pixels. PNG, JPEG, GIF and the rest load
 // directly; a Windows metafile (EMF, WMF - Word 97's and its writers'
 // pictures and fills) is read by the vector readers a registered plugin
-// lends core and drawn at twice its own size, so it stays sharp at 200%.
-// Null when nothing can draw it.
+// lends core and drawn at kMetafilePictureScale times its own size (at most
+// 2048 px on its longer side), so it stays sharp at 200 % - its own size is
+// PictureOwnSizePx's, not its pixels. Null when nothing can draw it.
 std::shared_ptr<UCImage> LoadDocumentPicture(const RichDocMedia& media) {
     if (media.data.empty()) return nullptr;
-    std::string kind;
+    const std::string kind = MetafileKind(media);
     const std::vector<uint8_t>& d = media.data;
-    if (media.mimeType == "image/x-emf" || (d.size() > 44 && d[40] == ' ' && d[41] == 'E' && d[42] == 'M' && d[43] == 'F')) {
-        kind = "emf";
-    } else if (media.mimeType == "image/x-wmf"
-               || (d.size() > 4 && d[0] == 0xD7 && d[1] == 0xCD && d[2] == 0xC6 && d[3] == 0x9A)) {
-        kind = "wmf";
-    }
     if (kind.empty()) {
         auto image = UCImage::LoadFromMemory(media.data);
         return image && image->GetWidth() > 0 ? image : nullptr;
@@ -125,7 +150,7 @@ std::shared_ptr<UCImage> LoadDocumentPicture(const RichDocMedia& media) {
     const double fit = std::min(1.0, 2048.0 / std::max(width, height));
     const int w = std::max(1, static_cast<int>(std::lround(width * fit)));
     const int h = std::max(1, static_cast<int>(std::lround(height * fit)));
-    auto pixmap = RenderVectorDocumentPixmap(*drawing, w, h, 2.0f);
+    auto pixmap = RenderVectorDocumentPixmap(*drawing, w, h, kMetafilePictureScale);
     if (!pixmap || pixmap->GetWidth() <= 0 || pixmap->GetHeight() <= 0) return nullptr;
     const int pw = pixmap->GetWidth(), ph = pixmap->GetHeight();
     std::vector<uint8_t> rgba(static_cast<size_t>(pw) * static_cast<size_t>(ph) * 4);
@@ -149,12 +174,59 @@ std::shared_ptr<UCImage> LoadDocumentPicture(const RichDocMedia& media) {
     auto image = UCImage::LoadFromMemory(bytes);
     return image && image->GetWidth() > 0 ? image : nullptr;
 }
+
+// A decoded document picture's own size in pixels, one to each 1/96 inch:
+// its pixels, a metafile's divided by the scale it was drawn at. Nullopt
+// with no picture.
+std::optional<Size2Df> PictureOwnSizePx(const RichDocMedia& media, const UCImage* image) {
+    if (!image || image->GetWidth() <= 0 || image->GetHeight() <= 0) return std::nullopt;
+    const float scale = MetafileKind(media).empty() ? 1.0f : kMetafilePictureScale;
+    return Size2Df(static_cast<float>(image->GetWidth()) / scale, static_cast<float>(image->GetHeight()) / scale);
+}
+std::optional<Size2Df> PictureOwnSizePx(const UCRichDocument& document, int mediaIndex, const UCImage* image) {
+    if (mediaIndex < 0 || mediaIndex >= static_cast<int>(document.media.size())) return std::nullopt;
+    return PictureOwnSizePx(document.media[static_cast<size_t>(mediaIndex)], image);
+}
+
+// The size a picture is laid out at, in pixels, before its line or column
+// narrows it: the size it states (points) on each side that states one; on a
+// side stated as 0 ("its own size", as Word and ODF files leave some), the
+// decoded picture's own size (PictureOwnSizePx: one pixel to each 1/96 inch -
+// the resolution every context draws at), and `fallback` when nothing could
+// decode it. The layout and GetImageDisplaySize both ask this, so they
+// cannot disagree.
+Size2Df PictureLayoutSize(float widthPt, float heightPt, const std::optional<Size2Df>& ownPx, const Size2Df& fallback) {
+    return Size2Df(widthPt > 0.0f ? Px(widthPt) : (ownPx ? ownPx->width : fallback.width),
+                   heightPt > 0.0f ? Px(heightPt) : (ownPx ? ownPx->height : fallback.height));
+}
 // resizeHandle's value while a float is dragged whole rather than resized.
 constexpr int kMoveHandle = 8;
 
 // Room between a paragraph's text and its frame (and what the frame adds to
 // the space around the paragraph).
 constexpr float kParagraphFramePadding = 3.0f;
+
+// How tall a laid-out paragraph is, its last line spaced like the others.
+// A line spacing factor puts the lines `factor x their fonts' height` apart,
+// baseline to baseline - that height being the fonts' ascent, descent and the
+// line gap their designers gave them (1.2 em for Palatino, 1.22 for Calibri),
+// as Word and Writer space them - but the text layout ends at the last line's
+// descent. So the last line lacked that room: a paragraph of one line at
+// single spacing in Palatino was 1.0 em tall instead of 1.2, at Word's 1.15
+// 1.0 instead of 1.38, and a page of short paragraphs ran a sixth short. Word
+// and Writer give the last line its room below its text, which is where the
+// next paragraph then starts. A line taller than that already (a stated
+// height, a picture) keeps its own.
+static float SpacedLayoutHeight(ITextLayout& layout) {
+    const float height = static_cast<float>(layout.GetLayoutHeight());
+    const float factor = layout.GetLineSpacing();
+    if (factor <= 0.0f) return height;
+    const std::vector<LayoutLineExtent> lines = layout.GetLineExtents();
+    if (lines.empty() || lines.back().fontHeight <= 0.0f) return height;
+    const float lastLine = height - lines.back().top;
+    if (lastLine <= 0.0f) return height;
+    return height + std::max(0.0f, factor * lines.back().fontHeight - lastLine);
+}
 
 // A paragraph wrapped round a floating picture or frame for only some of its
 // lines: its first lines laid out narrow beside the float (`head`, the whole
@@ -273,6 +345,13 @@ public:
         pos.strongPos = Shift(pos.strongPos);
         pos.weakPos = Shift(pos.weakPos);
         return pos;
+    }
+    Rect2Df GetCursorRect(int index) const override {
+        if (index < split_) return head_->GetCursorRect(index);
+        Rect2Df rect = tail_->GetCursorRect(index - split_);
+        rect.x += tailDx_;
+        rect.y += tailTop_;
+        return rect;
     }
     UCCursorMoveResult MoveCursorVisually(bool strong, int oldIndex, int oldTrailing, int direction) const override {
         if (oldIndex < split_ || (oldIndex == split_ && direction < 0)) {
@@ -662,7 +741,9 @@ float UltraCanvasRichTextEdit::FitZoom() const {
     const float height = bounds.height - 2 * style.padding;
     if (width <= 1.0f || height <= 1.0f) return 0.0f;
     const RichPageSetup page = EffectivePageSetup();
-    float fit = width / (Px(page.widthPt) + 2.0f * style.pageGap);
+    // WidthShare: the page alone, not the desk, is the share of the width.
+    float fit = zoomFit == ZoomFit::WidthShare ? width * zoomWidthShare / Px(page.widthPt)
+                                               : width / (Px(page.widthPt) + 2.0f * style.pageGap);
     if (zoomFit == ZoomFit::WholePage) fit = std::min(fit, height / (Px(page.heightPt) + 2.0f * style.pageGap));
     return std::clamp(fit, minZoom, maxZoom);
 }
@@ -671,6 +752,12 @@ void UltraCanvasRichTextEdit::SetZoomFit(ZoomFit fit) {
     zoomFit = fit;
     visibleAreaDirty = true;
     RequestRedraw();
+}
+
+void UltraCanvasRichTextEdit::ZoomToWidthShare(float share) {
+    if (!(share > 0.0f)) return;
+    zoomWidthShare = std::clamp(share, 0.1f, 1.0f);
+    SetZoomFit(ZoomFit::WidthShare);
 }
 
 void UltraCanvasRichTextEdit::SetZoom(float factor) {
@@ -834,7 +921,9 @@ float UltraCanvasRichTextEdit::PlaceBlocksOnPages(IRenderContext* ctx) {
             : (document.firstPageDiffers && index == 0);
         frame.header = LayoutFurniture(ctx, furniture.header, index + 1, count);
         frame.footer = LayoutFurniture(ctx, furniture.footer, index + 1, count);
-        const float spacing = Px(7.0f);           // 0.25 cm, Writer's header spacing
+        // Writer's 0.25 cm between header and text, or the document's own
+        // (Word's none: RichPageSetup::furnitureSpacingPt).
+        const float spacing = Px(page.furnitureSpacingPt >= 0.0f ? page.furnitureSpacingPt : 7.0f);
         frame.headerTop = frame.top + Px(page.headerTopPt > 0.0f ? page.headerTopPt : page.marginTopPt * 0.5f);
         frame.bodyTop = frame.top + Px(page.marginTopPt);
         if (frame.header) frame.bodyTop = std::max(frame.bodyTop, frame.headerTop + frame.header->height + spacing);
@@ -1610,11 +1699,14 @@ void UltraCanvasRichTextEdit::DrawShape(IRenderContext* ctx, const RichShape& sh
                 ctx->ClipPath();
                 std::shared_ptr<IPaintPattern> pattern;
                 if (shape.fillPictureTiled) {
-                    auto pixmap = image->GetPixmap(image->GetWidth(), image->GetHeight(), ImageFitMode::Fill,
-                                                   ctx->GetDeviceScale());
+                    // A tile of the picture's own size (a metafile's, not the
+                    // twice as large pixels it is drawn in).
+                    const Size2Df tile = PictureOwnSizePx(media, image.get()).value_or(Size2Df(1.0f, 1.0f));
+                    const int tileW = std::max(1, static_cast<int>(std::lround(tile.width)));
+                    const int tileH = std::max(1, static_cast<int>(std::lround(tile.height)));
+                    auto pixmap = image->GetPixmap(tileW, tileH, ImageFitMode::Fill, ctx->GetDeviceScale());
                     if (pixmap) {
-                        pattern = ctx->CreatePixmapPattern(*pixmap, Rect2Dd(x, y, image->GetWidth(), image->GetHeight()),
-                                                           PatternExtend::Repeat);
+                        pattern = ctx->CreatePixmapPattern(*pixmap, Rect2Dd(x, y, tileW, tileH), PatternExtend::Repeat);
                     }
                 }
                 if (pattern) {
@@ -1981,6 +2073,7 @@ float UltraCanvasRichTextEdit::BlockIndentFor(const RichDocBlock& block) const {
         case RichBlockType::Paragraph:
         case RichBlockType::Heading:
         case RichBlockType::MathBlock:
+        case RichBlockType::Image:          // a picture keeps its paragraph's indent
             return quote + documentIndent;
         default:
             return quote;
@@ -2105,9 +2198,22 @@ float UltraCanvasRichTextEdit::GapAfterBlock(const std::vector<RichDocBlock>& bl
     if (index < 0 || index + 1 >= count) return 0.0f;
     const RichDocBlock& block = blocks[static_cast<size_t>(index)];
     const RichDocBlock& next = blocks[static_cast<size_t>(index) + 1];
-    float gap = (block.spaceAfterPt < 0.0f && next.spaceBeforePt < 0.0f)
-            ? style.blockSpacing
-            : Px(std::max(0.0f, block.spaceAfterPt) + std::max(0.0f, next.spaceBeforePt));
+    // A paragraph that states no spacing has its style's, where the style
+    // states some (a heading made with the style list); readers state it
+    // on every paragraph, so this is a document edited here.
+    const std::shared_ptr<UCRichDocument>& document = editor.GetDocument();
+    auto styled = [&document](const RichDocBlock& b, bool after) {
+        const float own = after ? b.spaceAfterPt : b.spaceBeforePt;
+        const bool text = b.type == RichBlockType::Paragraph || b.type == RichBlockType::Heading ||
+                          b.type == RichBlockType::ListItem || b.type == RichBlockType::BlockQuote;
+        if (own >= 0.0f || !text || !document || document->styles.empty()) return own;
+        const RichStyleParagraph fromStyle = document->ParagraphStyleOf(b);
+        const std::optional<float>& value = after ? fromStyle.spaceAfterPt : fromStyle.spaceBeforePt;
+        return value ? *value : own;
+    };
+    const float after = styled(block, true), before = styled(next, false);
+    float gap = (after < 0.0f && before < 0.0f) ? style.blockSpacing
+                                                : Px(std::max(0.0f, after) + std::max(0.0f, before));
     // A paragraph frame takes room of its own, as in a word processor: its
     // padding and line width below the last paragraph of a box and above the
     // first. Paragraphs within one box keep their plain spacing.
@@ -2137,16 +2243,17 @@ void UltraCanvasRichTextEdit::ApplyParagraphGeometry(ITextLayout* layout, const 
         // A height in points is the whole line: no multiple of the font's.
         layout->SetLineSpacing(0.0f);
         // "Exactly" is the height as given; "at least" never squeezes the
-        // text below its natural line height.
-        float height = block.lineHeightPt;
+        // text below its natural line height: its largest font's line, as
+        // lines are spaced (MakeRunsLayout measured it).
+        float height = Px(block.lineHeightPt);
         if (block.lineHeightAtLeast) {
             float fontSize = static_cast<float>(style.baseFont.fontSize);
             for (const RichTextRun& run : block.runs) {
                 if (run.fontSizePt > 0.0f) fontSize = std::max(fontSize, run.fontSizePt);
             }
-            height = std::max(height, fontSize * 1.2f);
+            height = std::max(height, layoutNaturalLinePx > 0.0f ? layoutNaturalLinePx : Px(fontSize * 1.2f));
         }
-        auto attribute = TextAttributeFactory::CreateAbsoluteLineHeight(Px(height));
+        auto attribute = TextAttributeFactory::CreateAbsoluteLineHeight(height);
         if (attribute) {
             attribute->SetRange(0, static_cast<int>(text.size()));
             layout->InsertAttribute(std::move(attribute));
@@ -2305,10 +2412,11 @@ void UltraCanvasRichTextEdit::ApplyRunAttributes(ITextLayout* layout, const Rich
                 width = run.imageWidthPt > 0.0f ? Px(run.imageWidthPt) : ColumnWidth() * 0.5f;
                 height = Px(std::max(0.0f, run.imageHeightPt));
             } else {
-                width = run.imageWidthPt > 0.0f ? Px(run.imageWidthPt)
-                      : (image ? static_cast<float>(image->GetWidth()) : 16.0f);
-                height = run.imageHeightPt > 0.0f ? Px(run.imageHeightPt)
-                       : (image ? static_cast<float>(image->GetHeight()) : 16.0f);
+                const Size2Df size = PictureLayoutSize(run.imageWidthPt, run.imageHeightPt,
+                                                       PictureOwnSizePx(document, run.mediaIndex, image.get()),
+                                                       Size2Df(16.0f, 16.0f));
+                width = size.width;
+                height = size.height;
                 // Never wider than the column - unless it is placed on the
                 // page, not in the column: a banner across the whole sheet
                 // keeps its size, and the page's edge cuts it.
@@ -2410,10 +2518,11 @@ void UltraCanvasRichTextEdit::ApplyRunAttributes(ITextLayout* layout, const Rich
             if (run.mediaIndex >= 0 && run.mediaIndex < static_cast<int>(document.media.size())) {
                 image = LoadDocumentPicture(document.media[static_cast<size_t>(run.mediaIndex)]);
             }
-            float width = run.imageWidthPt > 0.0f ? Px(run.imageWidthPt)
-                        : (image ? static_cast<float>(image->GetWidth()) : 16.0f);
-            float height = run.imageHeightPt > 0.0f ? Px(run.imageHeightPt)
-                         : (image ? static_cast<float>(image->GetHeight()) : 16.0f);
+            const Size2Df size = PictureLayoutSize(run.imageWidthPt, run.imageHeightPt,
+                                                   PictureOwnSizePx(document, run.mediaIndex, image.get()),
+                                                   Size2Df(16.0f, 16.0f));
+            float width = size.width;
+            float height = size.height;
             // Never wider than the line it sits in (a quoted or indented
             // paragraph's is narrower than the column); keep the aspect ratio.
             const double lineWidth = layout->GetExplicitWidth();
@@ -2541,7 +2650,7 @@ void UltraCanvasRichTextEdit::ApplyRunAttributes(ITextLayout* layout, const Rich
             if (run.fontSizePt > 0.0f) font.fontSize = run.fontSizePt;
             if (!run.fontFamily.empty()) font.fontFamily = run.fontFamily;
             const auto known = lineUnitCache.find(font.fontFamily + "|" + std::to_string(font.fontSize)
-                                                  + (layoutLineGap ? "|gap" : ""));
+                                                  + (layoutLineGap ? "|gap" : "") + "|spaced");
             const float natural = known != lineUnitCache.end() ? known->second
                                                                : Px(static_cast<float>(font.fontSize)) * 1.2f;
             float height = 0.0f;
@@ -2838,13 +2947,15 @@ std::unique_ptr<ITextLayout> UltraCanvasRichTextEdit::MakeRunsLayout(
                 || (run.imageWrap == RichTextRun::ImageWrap::Square && run.imageFloatAlign == RichTextAlign::Center));
         if (run.emptyLineHeightPt <= 0.0f && !ownLinePicture) continue;
         const FontStyle font = FontForBlock(block);
-        const std::string key = font.fontFamily + "|" + std::to_string(font.fontSize) + (lineGap ? "|gap" : "");
+        // (The line as lines are spaced: its fonts' height, line gap included.)
+        const std::string key = font.fontFamily + "|" + std::to_string(font.fontSize) + (lineGap ? "|gap" : "")
+                              + "|spaced";
         auto known = lineUnitCache.find(key);
         if (known == lineUnitCache.end()) {
             auto probe = ctx->CreateDocumentTextLayout("X");
             probe->SetFontStyle(font);
             probe->SetLineSpacing(lineGap ? 1.0f : 0.0f);
-            known = lineUnitCache.emplace(key, static_cast<float>(probe->GetLayoutHeight())).first;
+            known = lineUnitCache.emplace(key, SpacedLayoutHeight(*probe)).first;
         }
         emptyLineUnitPx = known->second;
         break;
@@ -2861,13 +2972,44 @@ std::unique_ptr<ITextLayout> UltraCanvasRichTextEdit::MakeRunsLayout(
             FontStyle font = FontForBlock(block);
             if (run.fontSizePt > 0.0f) font.fontSize = run.fontSizePt;
             if (!run.fontFamily.empty()) font.fontFamily = run.fontFamily;
-            const std::string key = font.fontFamily + "|" + std::to_string(font.fontSize) + (lineGap ? "|gap" : "");
+            // A picture stands in its font's line of text (ascent and
+            // descent); a cell's stated line is a multiple of its font's
+            // line as lines are spaced (line gap included).
+            const bool spaced = !run.IsInlineImage();
+            const std::string key = font.fontFamily + "|" + std::to_string(font.fontSize) + (lineGap ? "|gap" : "")
+                                  + (spaced ? "|spaced" : "");
             if (lineUnitCache.count(key)) continue;
             auto probe = ctx->CreateDocumentTextLayout("X");
             probe->SetFontStyle(font);
             probe->SetLineSpacing(lineGap ? 1.0f : 0.0f);
-            lineUnitCache.emplace(key, static_cast<float>(probe->GetLayoutHeight()));
+            lineUnitCache.emplace(key, spaced ? SpacedLayoutHeight(*probe)
+                                              : static_cast<float>(probe->GetLayoutHeight()));
         }
+    }
+    // A paragraph's lines "at least" so tall: the natural line they never go
+    // below is its largest font's, line gap included.
+    layoutNaturalLinePx = 0.0f;
+    if (paragraphOriginX >= 0.0f && block.lineHeightPt > 0.0f && block.lineHeightAtLeast && !text.empty()) {
+        FontStyle font = FontForBlock(block);
+        float largest = 0.0f;
+        for (const RichTextRun& run : runs) {
+            if (run.IsInlineImage() || run.IsTextFrame() || run.text.empty()) continue;
+            const float size = run.fontSizePt > 0.0f ? run.fontSizePt : static_cast<float>(FontForBlock(block).fontSize);
+            if (size <= largest) continue;
+            largest = size;
+            font.fontSize = size;
+            font.fontFamily = run.fontFamily.empty() ? FontForBlock(block).fontFamily : run.fontFamily;
+        }
+        const std::string key = font.fontFamily + "|" + std::to_string(font.fontSize) + (lineGap ? "|gap" : "")
+                              + "|spaced";
+        auto known = lineUnitCache.find(key);
+        if (known == lineUnitCache.end()) {
+            auto probe = ctx->CreateDocumentTextLayout("X");
+            probe->SetFontStyle(font);
+            probe->SetLineSpacing(lineGap ? 1.0f : 0.0f);
+            known = lineUnitCache.emplace(key, SpacedLayoutHeight(*probe)).first;
+        }
+        layoutNaturalLinePx = known->second;
     }
     if (paragraphOriginX >= 0.0f) {
         ApplyParagraphGeometry(layout.get(), block, text, paragraphOriginX, wrapWidth);
@@ -3028,12 +3170,18 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
                 && block.mediaIndex < static_cast<int>(document.media.size())) {
                 bl.image = LoadDocumentPicture(document.media[static_cast<size_t>(block.mediaIndex)]);
             }
-            float width = block.imageWidthPt > 0 ? Px(block.imageWidthPt)
-                                                 : (bl.image ? static_cast<float>(bl.image->GetWidth()) : 160.0f);
-            float height = block.imageHeightPt > 0 ? Px(block.imageHeightPt)
-                                                   : (bl.image ? static_cast<float>(bl.image->GetHeight()) : 120.0f);
+            const Size2Df size = PictureLayoutSize(block.imageWidthPt, block.imageHeightPt,
+                                                   PictureOwnSizePx(document, block.mediaIndex, bl.image.get()),
+                                                   Size2Df(160.0f, 120.0f));
+            float width = size.width;
+            float height = size.height;
+            // Set out into the margin where its paragraph's left indent is
+            // negative (a letterhead's logo), as far as the page's edge.
+            if (pageView && block.leftIndentPt < 0.0f) {
+                bl.textLeft = std::max(-Px(EffectivePageSetup().marginLeftPt), indent + Px(block.leftIndentPt));
+            }
             // Never wider than the text column; keep the aspect ratio.
-            const float room = std::max(8.0f, columnSpan - indent);
+            const float room = std::max(8.0f, columnSpan - bl.textLeft - Px(std::max(0.0f, block.rightIndentPt)));
             if (width > room && width > 0) {
                 height *= room / width;
                 width = room;
@@ -3256,7 +3404,7 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
                                                   static_cast<int>(r), static_cast<int>(cellIndex));
                     ApplySelectionAttributes(cell->layout.get(), blockIndex,
                                              static_cast<int>(r), static_cast<int>(cellIndex));
-                    float textHeight = static_cast<float>(cell->layout->GetLayoutHeight());
+                    float textHeight = SpacedLayoutHeight(*cell->layout);
                     // A cell without words whose lines have a set height is
                     // one such line.
                     if (modelCell.lineHeightPt > 0.0f && UCRichDocument::ConcatenateRunText(modelCell.runs).empty()) {
@@ -3379,7 +3527,7 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
             }
             ApplySelectionAttributes(bl.layout.get(), blockIndex);
             bl.bounds.width = static_cast<float>(bl.layout->GetLayoutWidth());
-            bl.bounds.height = static_cast<float>(bl.layout->GetLayoutHeight()) + style.paragraphLeading;
+            bl.bounds.height = SpacedLayoutHeight(*bl.layout) + style.paragraphLeading;
             if (block.type == RichBlockType::ListItem) {
                 // The document's own label ("b)", "1.2.", "(iv)") or bullet
                 // when it has one; the view's otherwise.
@@ -3401,13 +3549,14 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
 
     // An empty block still needs a caret-sized box to click into: a line of
     // its own font (a paragraph that only anchors a picture is one line of
-    // its 10 pt, not of the view's font).
+    // its 10 pt, not of the view's font), at its line spacing (Word's 1.15).
     if (bl.bounds.height <= 0.0f) {
         const UCRichDocument* laidOut = editor.GetDocument().get();
         auto probe = ctx->CreateDocumentTextLayout("");
         probe->SetFontStyle(FontForBlock(block));
-        probe->SetLineSpacing((!laidOut || laidOut->fontLineGap) ? 1.0f : 0.0f);
-        bl.bounds.height = static_cast<float>(probe->GetLayoutHeight());
+        probe->SetLineSpacing(block.lineSpacing > 0.0f ? block.lineSpacing
+                              : (!laidOut || laidOut->fontLineGap) ? 1.0f : 0.0f);
+        bl.bounds.height = SpacedLayoutHeight(*probe);
         if (bl.bounds.height <= 0.0f) bl.bounds.height = static_cast<float>(style.baseFont.fontSize) * 1.3f;
     }
     // A paragraph without words whose lines have a set height is one such
@@ -3818,9 +3967,12 @@ void UltraCanvasRichTextEdit::RenderBlock(IRenderContext* ctx, const std::vector
             return;
         }
         case RichBlockType::Image: {
+            // The picture fills its frame, as Word and Writer draw it: the
+            // size its document gives it is the frame, whatever the picture's
+            // own proportions (a 4:1 logo in a 4.5:1 frame is stretched).
             Rect2Dd target(textX, originY, bl.bounds.width, bl.bounds.height);
             if (bl.image) {
-                ctx->DrawImage(*bl.image, target, ImageFitMode::Contain);
+                ctx->DrawImage(*bl.image, target, ImageFitMode::Fill);
             } else {
                 // Missing or undecodable media: a framed box with the alt text,
                 // so the document's structure stays visible and editable.
@@ -3860,7 +4012,12 @@ void UltraCanvasRichTextEdit::RenderBlock(IRenderContext* ctx, const std::vector
                 if (block.tableBordersFromDocument && modelCell) {
                     DrawDocumentCellFrame(ctx, *modelCell, cellRect);
                 } else {
-                    ctx->DrawFilledRectangle(cellRect, Colors::Transparent, 1.0f, style.tableBorderColor);
+                    // The view's grid: the cell's own fill (a panel's cell
+                    // shading) under it.
+                    const Color fill = modelCell && !modelCell->backgroundColor.empty()
+                                           ? DocumentColor(modelCell->backgroundColor, Colors::Transparent)
+                                           : Colors::Transparent;
+                    ctx->DrawFilledRectangle(cellRect, fill, 1.0f, style.tableBorderColor);
                 }
                 for (const RichDocPosition& selected : selectedCells) {
                     if (selected.cellRow == bl.cellRows[i] && selected.cellColumn == bl.cellColumns[i]) {
@@ -4257,6 +4414,44 @@ bool UltraCanvasRichTextEdit::SetSelectedImageSize(float widthPt, float heightPt
     return true;
 }
 
+bool UltraCanvasRichTextEdit::GetImageDisplaySize(const RichDocPosition& image, float& widthPt, float& heightPt) const {
+    float statedWidth = 0.0f, statedHeight = 0.0f;
+    std::string alt;
+    int media = -1;
+    if (!editor.GetImageInfo(image, statedWidth, statedHeight, alt, media)) return false;
+    if (statedWidth > 0.0f && statedHeight > 0.0f) {
+        widthPt = statedWidth;
+        heightPt = statedHeight;
+        return true;
+    }
+    // A side of its own size: the picture decoded as the layout decodes it
+    // (the image cache keeps it, keyed by its bytes), sized as it sizes it.
+    const UCRichDocument* document = editor.GetDocument().get();
+    if (!document || media < 0 || media >= static_cast<int>(document->media.size())) return false;
+    const auto picture = LoadDocumentPicture(document->media[static_cast<size_t>(media)]);
+    if (!picture) return false;
+    const Size2Df size = PictureLayoutSize(statedWidth, statedHeight, PictureOwnSizePx(*document, media, picture.get()),
+                                           Size2Df(0.0f, 0.0f));
+    widthPt = size.width / kPixelsPerPoint;
+    heightPt = size.height / kPixelsPerPoint;
+    return true;
+}
+
+bool UltraCanvasRichTextEdit::GetImageNaturalSize(const RichDocPosition& image, float& widthPt, float& heightPt) const {
+    float statedWidth = 0.0f, statedHeight = 0.0f;
+    std::string alt;
+    int media = -1;
+    if (!editor.GetImageInfo(image, statedWidth, statedHeight, alt, media)) return false;
+    const UCRichDocument* document = editor.GetDocument().get();
+    if (!document || media < 0 || media >= static_cast<int>(document->media.size())) return false;
+    const auto picture = LoadDocumentPicture(document->media[static_cast<size_t>(media)]);
+    if (!picture) return false;
+    const Size2Df size = PictureLayoutSize(0.0f, 0.0f, PictureOwnSizePx(*document, media, picture.get()), Size2Df(0.0f, 0.0f));
+    widthPt = size.width / kPixelsPerPoint;
+    heightPt = size.height / kPixelsPerPoint;
+    return true;
+}
+
 std::string UltraCanvasRichTextEdit::GetSelectedImageAltText() const {
     float w = 0, h = 0;
     int media = -1;
@@ -4557,11 +4752,9 @@ Rect2Df UltraCanvasRichTextEdit::PositionRect(const RichDocPosition& position) c
         }
         int cellLength = static_cast<int>(cell->layout->GetText().size());
         int cellOffset = std::max(0, std::min(position.byteOffset, cellLength));
-        Rect2Di cursor = cell->layout->GetCursorPos(cellOffset).strongPos;
-        float cellHeight = cursor.height > 0 ? static_cast<float>(cursor.height)
-                                             : static_cast<float>(style.baseFont.fontSize) * 1.3f;
-        return Rect2Df(cellX + static_cast<float>(cursor.x),
-                       visibleArea.y + BlockToContentY(bl, cellTop + static_cast<float>(cursor.y)) - scrollOffset,
+        const Rect2Df cursor = cell->layout->GetCursorRect(cellOffset);
+        float cellHeight = cursor.height > 0 ? cursor.height : static_cast<float>(style.baseFont.fontSize) * 1.3f;
+        return Rect2Df(cellX + cursor.x, visibleArea.y + BlockToContentY(bl, cellTop + cursor.y) - scrollOffset,
                        2.0f, cellHeight);
     }
 
@@ -4571,12 +4764,12 @@ Rect2Df UltraCanvasRichTextEdit::PositionRect(const RichDocPosition& position) c
     }
     int length = static_cast<int>(bl.layout->GetText().size());
     int offset = std::max(0, std::min(position.byteOffset, length));
-    Rect2Di cursor = bl.layout->GetCursorPos(offset).strongPos;
-    float height = cursor.height > 0 ? static_cast<float>(cursor.height)
-                                     : static_cast<float>(style.baseFont.fontSize) * 1.3f;
+    // Where the layout puts the cursor, to the fraction of a pixel: lines
+    // 18.625 px apart must not show their caret at 18, 37, 55.
+    const Rect2Df cursor = bl.layout->GetCursorRect(offset);
+    float height = cursor.height > 0 ? cursor.height : static_cast<float>(style.baseFont.fontSize) * 1.3f;
     (void)y;
-    return Rect2Df(x + static_cast<float>(cursor.x),
-                   visibleArea.y + BlockToContentY(bl, static_cast<float>(cursor.y)) - scrollOffset, 2.0f, height);
+    return Rect2Df(x + cursor.x, visibleArea.y + BlockToContentY(bl, cursor.y) - scrollOffset, 2.0f, height);
 }
 
 // The laid-out cell a position addresses, or null when it addresses a block's
@@ -4777,14 +4970,14 @@ void UltraCanvasRichTextEdit::ScrollToCaret() {
         top = BlockToContentY(bl, cell->bounds.y);
         bottom = top + cell->bounds.height;
         if (cell->layout) {
-            Rect2Di cursor = cell->layout->GetCursorPos(caret.byteOffset).strongPos;
-            top = BlockToContentY(bl, cell->bounds.y + cell->textTop + static_cast<float>(cursor.y));
-            bottom = top + static_cast<float>(std::max(cursor.height, 4));
+            const Rect2Df cursor = cell->layout->GetCursorRect(caret.byteOffset);
+            top = BlockToContentY(bl, cell->bounds.y + cell->textTop + cursor.y);
+            bottom = top + std::max(cursor.height, 4.0f);
         }
     } else if (bl.layout) {
-        Rect2Di cursor = bl.layout->GetCursorPos(caret.byteOffset).strongPos;
-        top = BlockToContentY(bl, static_cast<float>(cursor.y));
-        bottom = top + static_cast<float>(std::max(cursor.height, 4));
+        const Rect2Df cursor = bl.layout->GetCursorRect(caret.byteOffset);
+        top = BlockToContentY(bl, cursor.y);
+        bottom = top + std::max(cursor.height, 4.0f);
     }
     const bool toTop = caretToTop;
     caretToTop = false;
@@ -5980,6 +6173,43 @@ bool UltraCanvasRichTextEdit::GetTableProperties(RichTableProperties& out) const
 bool UltraCanvasRichTextEdit::SetTableProperties(const RichTableProperties& properties) {
     const RichDocPosition caret = editor.GetCaret();
     if (readOnly || !caret.InCell() || !editor.SetTableProperties(caret.blockIndex, properties)) return false;
+    AfterEdit();
+    return true;
+}
+
+RichParagraphFormatState UltraCanvasRichTextEdit::GetEffectiveParagraphFormat() const {
+    // What the layout does with a paragraph that states nothing: the view's
+    // block spacing after it (GapAfterBlock), none before, single lines.
+    RichParagraphFormat unstated;
+    unstated.align = RichTextAlign::Left;
+    unstated.spaceBeforePt = 0.0f;
+    unstated.spaceAfterPt = style.blockSpacing / kPixelsPerPoint;
+    unstated.lineSpacing = 1.0f;
+    return editor.GetEffectiveParagraphFormat(unstated);
+}
+
+bool UltraCanvasRichTextEdit::GetEffectiveTableProperties(RichTableProperties& out) const {
+    if (!GetTableProperties(out)) return false;
+    // The view's own grid: a one-pixel line; its padding 4 px at the sides.
+    if (out.borderWidthPt < 0.0f) out.borderWidthPt = 1.0f / kPixelsPerPoint;
+    if (out.cellPaddingPt < 0.0f) out.cellPaddingPt = 4.0f / kPixelsPerPoint;
+    return true;
+}
+
+bool UltraCanvasRichTextEdit::SetCellShading(const std::string& colour) {
+    if (readOnly || !editor.SetCellShading(colour)) return false;
+    AfterEdit();
+    return true;
+}
+
+bool UltraCanvasRichTextEdit::SetListMarker(const RichListMarker& marker) {
+    if (readOnly || !editor.SetListMarker(marker)) return false;
+    AfterEdit();
+    return true;
+}
+
+bool UltraCanvasRichTextEdit::EndList() {
+    if (readOnly || !editor.EndList()) return false;
     AfterEdit();
     return true;
 }
@@ -7353,7 +7583,8 @@ int UltraCanvasRichTextEdit::CommentBoxAt(const Point2Di& elementPoint) const {
 // ===== FONTS THE DOCUMENT NEEDS =====
 
 bool UltraCanvasRichTextEdit::FontReport::operator==(const FontReport& other) const {
-    if (missingFamilies != other.missingFamilies || missingScripts.size() != other.missingScripts.size()) return false;
+    if (missingFamilies != other.missingFamilies || missingScripts.size() != other.missingScripts.size() ||
+        namedFamilies != other.namedFamilies) return false;
     for (size_t i = 0; i < missingScripts.size(); ++i) {
         const MissingScriptFont& a = missingScripts[i];
         const MissingScriptFont& b = other.missingScripts[i];
@@ -7437,14 +7668,17 @@ void UltraCanvasRichTextEdit::RefreshFontReport() {
             addBlocks(furniture->footer);
         }
 
+        report.namedFamilies = named;
         if (!named.empty()) {
             std::vector<std::string> installed = GetInstalledFontFamilies();
             for (std::string& family : installed) family = LowerAscii(family);
             for (const std::string& family : named) {
                 // Not installed, and nothing installed stands in for it by
-                // name (Helvetica is Arial on Windows, as in every program).
+                // name (Helvetica is Arial on Windows, as in every program),
+                // nor is it a face's own name ("Segoe UI Semibold", which
+                // Word writes for a weight).
                 if (std::find(installed.begin(), installed.end(), LowerAscii(family)) == installed.end()
-                    && FontFamilySubstitute(family).empty())
+                    && FontFamilySubstitute(family).empty() && !IsInstalledFontName(family))
                     report.missingFamilies.push_back(family);
             }
         }
@@ -7822,9 +8056,20 @@ RichTextEditStyle RichTextEditStyle::FromTheme(const UltraCanvasTheme& theme, co
     s.tableGuideColor = r.line;
     s.imagePlaceholderColor = r.inkFaint;
     s.borderColor = r.lineStrong;
-    s.deskColor = r.panel;
-    // the element's own role: paper of another colour than the well
-    s.pageColor = theme.Role("rich-text.page", r.well);
+    // Page view: the paper is the lighter of the well and the panel (white in
+    // the light theme, as on paper), the desk a shade darker than the panel so
+    // the page stands out on it - in the light theme a mid-light grey, in a
+    // dark one darker still. A theme may set either through the element's own
+    // roles ("rich-text.page", "rich-text.desk").
+    const bool wellLighter = UltraCanvasTheme::Luminance(r.well) > UltraCanvasTheme::Luminance(r.panel);
+    const Color paper = wellLighter ? r.well : r.panel;
+    const bool darkTheme = UltraCanvasTheme::Luminance(r.panel) < 0.18;
+    auto shade = [](const Color& c, float by) {
+        return Color(static_cast<uint8_t>(c.r * (1.0f - by)), static_cast<uint8_t>(c.g * (1.0f - by)),
+                     static_cast<uint8_t>(c.b * (1.0f - by)), c.a);
+    };
+    s.pageColor = theme.Role("rich-text.page", paper);
+    s.deskColor = theme.Role("rich-text.desk", shade(r.panel, darkTheme ? 0.35f : 0.12f));
     s.pageMarginGuideColor = r.line;
     return s;
 }

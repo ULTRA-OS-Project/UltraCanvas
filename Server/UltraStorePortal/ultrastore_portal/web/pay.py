@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 from django.views.static import serve
 
 from ..billing import services as billing
-from ..billing import skrill
+from ..billing import skrill, tax
 from ..billing.models import Order
 from .storefront import public_app_or_404
 from .utils import too_many
@@ -24,6 +24,16 @@ from .utils import too_many
 
 class BuyForm(forms.Form):
     email = forms.EmailField(label="Your email", help_text="The receipt and the link to your purchase go there.")
+    country = forms.ChoiceField(label="Your country", choices=[], help_text="The price includes the VAT of your country; the invoice names it.")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Asked only when the store reckons tax (billing/tax.py).
+        if tax.configured():
+            self.fields["country"].choices = tax.countries()
+            self.fields["country"].initial = settings.SELLER_COUNTRY
+        else:
+            del self.fields["country"]
 
 
 def buy(request, app_id: str):
@@ -39,7 +49,10 @@ def buy(request, app_id: str):
         else:
             try:
                 from .promote import clicked_token
-                order = billing.create_order(app.app_id, source="web", email=form.cleaned_data["email"], promote=clicked_token(request, app))
+                from .affiliates import last_click, ref_for
+                order = billing.create_order(app.app_id, source="web", email=form.cleaned_data["email"], promote=clicked_token(request, app),
+                                             country=form.cleaned_data.get("country", ""), ref=ref_for(request, app), via=last_click(request),
+                                             buyer=request.user)
             except billing.BillingError as refused:
                 form.add_error(None, refused.description)
             else:
@@ -56,8 +69,33 @@ def _order(public_id: str) -> Order:
     return get_object_or_404(Order.objects.select_related("app__publisher"), public_id=public_id)
 
 
+def _checkout(public_id: str):
+    """A basket's payment (shops/): several orders, one transaction."""
+    from ..shops.models import Checkout
+    return Checkout.objects.filter(public_id=public_id).first()
+
+
+def _checkout_handoff(request, checkout):
+    orders = list(checkout.orders.select_related("app__publisher"))
+    done_url = f"/basket/done/{checkout.public_id}/?secret={checkout.secret}"
+    if checkout.paid:
+        return redirect(done_url)
+    context = {"checkout": checkout, "orders": orders, "amount": billing.money(checkout.total)}
+    if settings.PAYMENT_PROVIDER == "test":
+        return render(request, "pay/test_checkout.html", context)
+    names = ", ".join(o.app_name for o in orders)
+    fields = skrill.checkout_fields(
+        pay_to_email=settings.SKRILL_PAY_TO_EMAIL, base_url=settings.BASE_URL, order_id=checkout.public_id, amount=billing.money(checkout.total),
+        currency=checkout.currency, app_name=names[:240], app_id=f"{len(orders)} order(s)", language=(orders[0].language if orders else "") or "EN")
+    fields["pay_from_email"] = checkout.payer_email
+    return render(request, "pay/handoff_checkout.html", {**context, "pay_url": settings.SKRILL_PAY_URL, "fields": fields})
+
+
 def handoff(request, public_id: str):
     """The page that sends the buyer on to the provider."""
+    checkout = _checkout(public_id)
+    if checkout is not None:
+        return _checkout_handoff(request, checkout)
     order = _order(public_id)
     if order.paid_at:
         return render(request, "pay/message.html", {"title": "Already paid", "order": order,
@@ -80,13 +118,19 @@ def test_pay(request, public_id: str):
     secret, through the same code Skrill's goes through."""
     if settings.PAYMENT_PROVIDER != "test":
         raise Http404
-    order = _order(public_id)
+    checkout = _checkout(public_id)
+    order = checkout.orders.first() if checkout is not None else _order(public_id)
     outcome = request.POST.get("outcome", "paid")
     status = {"paid": skrill.STATUS_PROCESSED, "failed": skrill.STATUS_FAILED}.get(outcome, skrill.STATUS_CANCELLED)
     if outcome == "cancelled":
         return redirect("pay:cancel", public_id)
     try:
-        billing.report_status(billing.test_report(order, status))
+        fields = billing.test_report(order, status)
+        if checkout is not None:   # the basket's one transaction: its id and its total
+            fields.update(transaction_id=checkout.public_id, amount=billing.money(checkout.total), mb_amount=billing.money(checkout.total))
+            fields["md5sig"] = skrill.status_signature(billing.TEST_MERCHANT_ID, checkout.public_id, billing.TEST_SECRET_WORD,
+                                                       billing.money(checkout.total), checkout.currency, status)
+        billing.report_status(fields)
     except billing.BillingError as refused:
         return render(request, "pay/message.html", {"title": "The payment was refused", "order": order, "text": refused.description}, status=400)
     return redirect("pay:return", public_id)
@@ -95,6 +139,12 @@ def test_pay(request, public_id: str):
 def returned(request, public_id: str):
     """Where the provider sends the buyer back. It proves nothing: the
     order is paid when the provider's own report said so."""
+    checkout = _checkout(public_id)
+    if checkout is not None:
+        if request.session.get("checkouts", {}).get(public_id) == checkout.secret:
+            return redirect(f"/basket/done/{checkout.public_id}/?secret={checkout.secret}")
+        return render(request, "pay/message.html", {"title": "Thank you", "ok": checkout.paid,
+                                                    "text": "Your order is paid." if checkout.paid else "The payment is being confirmed; the receipt comes by mail."})
     order = _order(public_id)
     secret = request.session.get("orders", {}).get(order.public_id)
     if secret == order.secret:
@@ -111,6 +161,13 @@ def returned(request, public_id: str):
 
 
 def cancelled(request, public_id: str):
+    checkout = _checkout(public_id)
+    if checkout is not None:
+        for order in checkout.orders.filter(status=Order.OPEN):
+            order.status = Order.CANCELLED
+            order.note("the buyer came back by the cancel link")
+            order.save(update_fields=["status", "notes"])
+        return render(request, "pay/message.html", {"title": "Nothing was charged", "text": "The purchase was cancelled. Your basket is empty; you can shop again."})
     order = _order(public_id)
     if order.status == Order.OPEN:
         order.status = Order.CANCELLED
@@ -131,11 +188,17 @@ def order_page(request, public_id: str):
     """The buyer's page of a purchase, reached by the link with the
     order's secret: its state, the licence, the receipt, the downloads."""
     order = _own_order(request, public_id)
-    release = order.app.latest_release() if order.is_paid else None
+    # Somebody signed in who opens their own purchase - the order's address
+    # is the account's - makes it the account's.
+    if order.buyer_id is None and request.user.is_authenticated and order.payer_email and order.payer_email.lower() == request.user.email.lower():
+        order.buyer = request.user
+        order.save(update_fields=["buyer"])
+    release = order.app.latest_release() if order.is_paid and not order.is_product else None
+    from .shops import order_context
     response = render(request, "pay/order.html", {
         "order": order, "app": order.app, "amount": billing.money(order.amount), "release": release,
         "packages": list(release.packages.all()) if release else [], "restricted": order.app.restricted_packages,
-        "payments": order.payments.all(), "expired": bool(order.valid_until and order.valid_until < timezone.localdate())})
+        "payments": order.payments.all(), "expired": bool(order.valid_until and order.valid_until < timezone.localdate()), **order_context(order)})
     response["Cache-Control"] = "no-store"   # the link carries the order's secret; so does the page
     return response
 

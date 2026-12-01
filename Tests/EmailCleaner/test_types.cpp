@@ -1,14 +1,12 @@
 // Tests/EmailCleaner/test_types.cpp
 // Address parsing, RFC 5322 dates, UTC bucketing and the timetable grid.
-// Version: 0.1.1 - FormatDate, FormatBytes and BucketLabel are UltraLocalisation's
+// Version: 0.1.1 - FormatBytes in English's formats, whatever the machine's, and a size with a decimal
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "test_framework.h"
 
 #include "EmailCleanerTypes.h"
-#include "UltraLocalisation/UltraLocalisation.h"
-
-#include <ctime>
 
 using namespace EmailCleaner;
 
@@ -97,10 +95,6 @@ TEST(BucketStart_SnapsToDayWeekMonthYear) {
     REQUIRE_EQ(BucketStart(when, TimeBucket::Year),  MakeUtcTime(2026, 1, 1, 0, 0, 0));
     REQUIRE_EQ(BucketLabel(BucketStart(when, TimeBucket::Month), TimeBucket::Month),
                std::string("Aug 2026"));
-    // The other buckets in UltraLocalisation's English shapes, the bucket's UTC day
-    REQUIRE_EQ(BucketLabel(MakeUtcTime(2026, 8, 14, 0, 0, 0), TimeBucket::Day), std::string("Aug 14, 2026"));
-    REQUIRE_EQ(BucketLabel(MakeUtcTime(2026, 8, 10, 0, 0, 0), TimeBucket::Week), std::string("Aug 10"));
-    REQUIRE_EQ(BucketLabel(MakeUtcTime(2026, 1, 1, 0, 0, 0), TimeBucket::Year), std::string("2026"));
 }
 
 TEST(Timetable_TracksTotalAndPeak) {
@@ -150,17 +144,11 @@ TEST(MetricValuePicksTheRightField) {
     REQUIRE_EQ(MetricValue(block, SenderMetric::UnwantedCount), 3.0);
 }
 
-TEST(FormatDateIsThePersonsDate) {
-    REQUIRE_EQ(FormatDate(0), std::string("-"));
-    // UltraLocalisation's short date, in local time: English here, no catalogue loaded
-    const int64_t noon = MakeUtcTime(2026, 8, 14, 12, 0, 0);
-    REQUIRE_EQ(FormatDate(noon),
-               UltraCanvas::UltraLocalisation::FormatDate(static_cast<std::time_t>(noon), UltraCanvas::DateStyle::Short));
-    REQUIRE(FormatDate(noon).find("2026") != std::string::npos);
-}
-
 TEST(FormatBytesIsHumanReadable) {
-    REQUIRE_EQ(FormatBytes(512), std::string("512 bytes"));   // UltraLocalisation::FormatFileSize, English
-    REQUIRE_EQ(FormatBytes(2048), std::string("2.0 KB"));
-    REQUIRE_EQ(FormatBytes(3ll * 1024 * 1024), std::string("3.0 MB"));
+    // English's formats, whatever this machine's regional settings are.
+    UltraCanvas::UltraLocalisation::SetFormatSource(UltraCanvas::UltraLocalisation::FormatSource::Language);
+    REQUIRE_EQ(FormatBytes(512), std::string("512 B"));
+    REQUIRE_EQ(FormatBytes(2048), std::string("2 KB"));
+    REQUIRE_EQ(FormatBytes(3ll * 1024 * 1024), std::string("3 MB"));
+    REQUIRE_EQ(FormatBytes(1536ll * 1024), std::string("1.5 MB"));
 }

@@ -5,6 +5,8 @@ from django.conf import settings
 from django.utils.functional import SimpleLazyObject
 
 from ..identity import hosts
+from ..shops import constants as shops_constants
+from ..shops import services as shops_services
 from ..store import constants, services
 
 
@@ -19,6 +21,9 @@ def portal(request):
         "brand": hosts.brand(),
         "store_root": hosts.store_root(),
         "promote_on": settings.PROMOTE,
+        "affiliates_on": settings.AFFILIATES,
         "my_publisher": SimpleLazyObject(lambda: services.publisher_of(request.user)),
         "my_role": SimpleLazyObject(lambda: getattr(services.membership_of(request.user), "role", "")),
+        "shops": shops_constants.SHOPS,
+        "basket_count": SimpleLazyObject(lambda: shops_services.basket_count(request)),
     }

@@ -82,6 +82,10 @@ if(NOT TARGET UltraMessage)
         ${_um_root}/UltraCanvas/core/DataFormats/UltraCanvasJSON.cpp)
     target_include_directories(UltraMessage PUBLIC ${_um_root}/UltraCanvas/include)
     target_link_libraries(UltraMessage PUBLIC UltraDatabase Threads::Threads PRIVATE uc-yyjson)
+    if(APPLE)
+        # UltraLocalisation reads the system's formats through CFLocale.
+        target_link_libraries(UltraMessage PUBLIC "-framework CoreFoundation")
+    endif()
     if(WIN32)
         # advapi32: the toasts register their application for the user (HKCU).
         target_link_libraries(UltraMessage PUBLIC shell32 user32 advapi32)

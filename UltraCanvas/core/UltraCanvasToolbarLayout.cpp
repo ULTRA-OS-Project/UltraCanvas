@@ -10,6 +10,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbarLayout.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <set>
@@ -395,7 +396,7 @@ namespace UltraCanvas {
             const std::string name = group->label.empty() ? group->id : group->label;
             items.push_back(MenuItemData::Separator());
             if (group->ShownCommands().size() >= 2 || group->folded) {
-                items.push_back(MenuItemData::Action((group->folded ? "Unfold \"" : "Fold \"") + name + "\"",
+                items.push_back(MenuItemData::Action(group->folded ? TrF("Unfold \"{0}\"", name) : TrF("Fold \"{0}\"", name),
                                                      [layout, groupId, rebuild]() {
                     if (ToolbarLayoutGroup* g = layout->FindGroup(groupId)) {
                         g->folded = !g->folded;
@@ -406,7 +407,7 @@ namespace UltraCanvas {
             if (group->IsCommandShown(itemId)) {
                 const MenuCommand* cmd = registry.Find(itemId);
                 const std::string label = cmd ? cmd->CurrentLabel() : itemId;
-                items.push_back(MenuItemData::Action("Hide \"" + label + "\"", [layout, groupId, itemId, rebuild]() {
+                items.push_back(MenuItemData::Action(TrF("Hide \"{0}\"", label), [layout, groupId, itemId, rebuild]() {
                     if (ToolbarLayoutGroup* g = layout->FindGroup(groupId)) {
                         g->SetCommandShown(itemId, false);
                         rebuild();
@@ -417,7 +418,7 @@ namespace UltraCanvas {
 
         if (onCustomise) {
             items.push_back(MenuItemData::Separator());
-            items.push_back(MenuItemData::Action("Customise Toolbars", onCustomise));
+            items.push_back(MenuItemData::Action(Tr("Customise Toolbars"), onCustomise));
         }
         return items;
     }

@@ -2,6 +2,16 @@
 // The UltraOffice window: tabs, the Start tab, the per-document panes, the
 // File menu, opening, saving, closing, and the recovery copies.
 //
+// Version: 0.11.0 - the Start tab's note on where the tools went (once, until dismissed); the tab strip's
+//                   keyboard focus and its ring are the framework's (SetKeyboardFocusOnRequest)
+// Version: 0.10.0 - the tools in panels at the left by default (UltraOfficePanels.h), the toolbar a setting
+//                   switched at once; one top row with the view group last; the panel column's splitter and
+//                   each kind's panel order, open panels and width kept; the icon rail; F6 / Shift+F6
+// Version: 0.9.0 - the tab strip's + goes to the Start tab (it opened the File menu)
+// Version: 0.8.0 - the view group at the toolbar's right end; the Settings window (File > Settings...,
+//                  Ctrl+, , the Start tab); Ctrl++ / Ctrl+- / Ctrl+0; autosave to the file and the
+//                  recovery copies every few minutes as set; the recent files' count; reopening the files
+//                  open at the last close
 // Version: 0.7.0 - each tab gets the settings (AttachSettings) and the keys the window leaves alone (F5)
 // Version: 0.6.0 - PowerPoint 97-2003 decks (.ppt, .pps, .pot) are read, not written: Save asks for a name
 // Version: 0.5.0 - new from template: the Start tab's gallery, File > New from template, a template
@@ -10,9 +20,10 @@
 // Version: 0.3.0 - recovered documents offered on the Start tab, so the window never waits on the question
 // Version: 0.2.0 - autosave every minute and crash recovery
 // Version: 0.1.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeWindow.h"
+#include "UltraOfficeSettingsDialog.h"
 #include "UltraOfficeTemplates.h"
 #include "UltraOfficeToolbar.h"
 
@@ -36,9 +47,7 @@ namespace {
 
 constexpr int kStatusHeight = 26;
 constexpr int kStartPageWidth = 620;
-const char* kRecentKey = "recent";
-const char* kFormatKey = "saveFormat";
-constexpr unsigned kAutosaveMs = 60 * 1000;
+constexpr unsigned kMinuteMs = 60 * 1000;
 
 const char* KindName(OfficeKind kind) {
     switch (kind) {
@@ -92,6 +101,10 @@ int KindSlot(OfficeKind kind) {
     }
 }
 
+bool IsInside(const UltraCanvasUIElement* element, const UltraCanvasContainer* container) {
+    return element && container && (element == container || element->IsDescendantOf(container));
+}
+
 } // namespace
 
 UltraOfficeWindow::UltraOfficeWindow() : UltraCanvasWindow(), settings_("UltraOffice") {
@@ -101,6 +114,7 @@ UltraOfficeWindow::UltraOfficeWindow() : UltraCanvasWindow(), settings_("UltraOf
 }
 
 UltraOfficeWindow::~UltraOfficeWindow() {
+    if (GetSettingsDialog()) CloseSettingsDialog();   // its controls act on this window
     if (autosaveTimer_)
         if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(autosaveTimer_);
 }
@@ -113,6 +127,10 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
                        {UCEventType::KeyDown});
 
     tabs_ = std::make_shared<UltraCanvasTabbedContainer>("office-tabs");
+    // The strip takes the keyboard when F6 brings it there (Left / Right go
+    // from tab to tab, a focus ring round the open tab) and not from a
+    // click, so the document keeps it.
+    tabs_->SetKeyboardFocusOnRequest(true);
     tabs_->SetTabStyle(TabStyle::Modern);
     tabs_->SetCloseMode(TabCloseMode::ClosableExceptFirst);
     tabs_->SetShowNewTabButton(true);
@@ -122,7 +140,10 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
     tabs_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     UltraCanvasTabbedContainer* tabs = tabs_.get();
     tabs_->onTabChange = [this](int, int) {
-        if (OpenDocument* doc = Active()) doc->host->Focus();
+        // A tab chosen with the keyboard on the strip (F6, then Left / Right)
+        // leaves the keyboard there.
+        const bool onStrip = GetFocusedElement() == tabs_.get();
+        if (OpenDocument* doc = Active(); doc && !onStrip) doc->host->Focus();
         UpdateTitle();
     };
     tabs_->onTabClose = [this](int index) {
@@ -132,9 +153,10 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
         return false;   // RequestCloseDocument removes the tab once it may go
     };
     tabs_->onNewTabRequest = [this, tabs]() {
-        // The new-tab button offers the kinds, as a menu under the strip.
+        // The new-tab button goes to the Start tab (always the first): new
+        // documents of each kind, templates, the recent files and Open.
         (void)tabs;
-        ShowFileMenu(nullptr);
+        if (startPane_) tabs_->SetActiveTab(0);
     };
     AddChild(tabs_);
 
@@ -144,10 +166,10 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
     onWindowClosing = [this]() -> bool {
         // A window that closes takes its recovery copies with it: only a run
         // that ends without closing leaves them.
-        if (closingConfirmed_) { RemoveAllRecovery(); return true; }
+        if (closingConfirmed_) { RememberOpenFiles(); RemoveAllRecovery(); return true; }
         int unsaved = 0;
         for (const auto& doc : documents_) if (doc->host->IsModified()) ++unsaved;
-        if (unsaved == 0) { RemoveAllRecovery(); return true; }
+        if (unsaved == 0) { RememberOpenFiles(); RemoveAllRecovery(); return true; }
         UltraCanvasDialogManager::ShowConfirmation(
             TrN("{n} document has unsaved changes. Close UltraOffice and lose them?",
                 "{n} documents have unsaved changes. Close UltraOffice and lose them?", unsaved),
@@ -156,8 +178,20 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
         return false;
     };
 
+    ApplyTheme();
     OfferRecovery();
-    OpenPaths(paths);
+    // The files open at the last close, when the settings say so and the
+    // start named none of its own.
+    if (paths.empty() && prefs_.GetReopenFiles()) {
+        std::vector<std::string> reopen;
+        for (const std::string& path : prefs_.GetOpenFiles()) {
+            std::error_code ec;
+            if (std::filesystem::exists(PathFromUtf8(path), ec)) reopen.push_back(path);
+        }
+        OpenPaths(reopen);
+    } else {
+        OpenPaths(paths);
+    }
     UpdateTitle();
     StartAutosave();
 }
@@ -168,7 +202,7 @@ void UltraOfficeWindow::BuildStartPage() {
     page->SetHint(Tr("Documents, spreadsheets and presentations in one window. Each opens in a tab of its own, "
                      "with the tools for its kind."));
     std::vector<std::string> recent;
-    for (const std::string& path : settings_.GetList(kRecentKey)) {
+    for (const std::string& path : prefs_.GetRecentFiles()) {
         std::error_code ec;
         if (std::filesystem::exists(PathFromUtf8(path), ec)) recent.push_back(path);
     }
@@ -190,9 +224,30 @@ void UltraOfficeWindow::BuildStartPage() {
         page->AddButton(Tr("Restore"), [this]() { RestoreAllRecovered(); });
         page->AddButton(Tr("Discard the copies"), [this]() { DiscardAllRecovered(); });
     }
-    page->SetRecent(Tr("Recent"), recent, [this](const std::string& path) { OpenPath(path); }, 8);
+    page->SetRecent(Tr("Recent"), recent, [this](const std::string& path) { OpenPath(path); }, prefs_.GetRecentCount());
     page->AddAction(Tr("Open a file..."), [this]() { ShowOpenDialog(); },
                     Tr("Word processing, spreadsheet and presentation files: ODF, Office Open XML, CSV and more."));
+    // Once, until dismissed: where the tools went, and the way back to the
+    // toolbar (proposal, "Familiarity").
+    if (prefs_.GetToolLayout() == ToolLayout::Panels && !prefs_.GetToolsNoteDismissed()) {
+        page->AddSection(Tr("Where the tools are"));
+        const std::string note = TrF("The tools are now in panels at the left of each document: open, close and drag "
+                                     "them as you like. To have the toolbar at the top again, choose it in {0}, {1}, {2}.",
+                                     Tr("Settings"), Tr("General"), Tr("Tools"));
+        // As many 18 px lines as the language's text needs at the note's
+        // 12 px (about 7 px a letter, a CJK one twice that), and one spare.
+        int units = 0;
+        for (size_t i = 0; i < note.size();) {
+            const unsigned char c = static_cast<unsigned char>(note[i]);
+            const size_t length = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+            units += length >= 3 ? 2 : 1;
+            i += length;
+        }
+        const int lines = 2 + units * 7 / std::max(1, page->ContentWidth());
+        page->AddNote(note, lines * 18);
+        page->AddButton(Tr("Settings"), [this]() { ShowSettings(); })->SetIdentifier("office-start-tools-settings");
+        page->AddButton(Tr("Hide this note"), [this]() { DismissToolsNote(); })->SetIdentifier("office-start-tools-dismiss");
+    }
     page->AddSection(Tr("Start something new"));
     page->AddButton(Tr("New document"), [this]() { NewDocument(OfficeKind::Document); });
     page->AddButton(Tr("New spreadsheet"), [this]() { NewDocument(OfficeKind::Spreadsheet); });
@@ -208,6 +263,13 @@ void UltraOfficeWindow::BuildStartPage() {
     page->AddSection(Tr("Your templates"));
     page->AddNote(Tr("A document kept with File, Save as template is offered here with the others."), 30);
     page->AddButton(Tr("Open a template file"), [this]() { ShowTemplateOpenDialog(); });
+
+    // The Settings window, behind its gear, as File > Settings... is.
+    page->AddSection(Tr("Settings"));
+    page->AddNote(Tr("Your name, language, look, saving, and what new files start with."), 30);
+    auto gear = page->AddButton(Tr("Settings..."), [this]() { ShowSettings(); });
+    gear->SetIcon(IconPath("menu/settings.svg"));
+    gear->SetIconSize(18, 18);
 
     // The page is a fixed-width column: centred in the tab, scrolled when the
     // tab is shorter than it.
@@ -236,7 +298,7 @@ UltraOfficeWindow::OpenDocument* UltraOfficeWindow::AddDocument(std::unique_ptr<
     doc->name = name;
     doc->password = password;
     doc->host = std::move(host);
-    doc->host->AttachSettings(&settings_);
+    doc->host->AttachSettings(&settings_);   // again for a new one: harmless
     const int id = doc->id;
     doc->host->onChanged = [this, id]() {
         if (OpenDocument* d = FindById(id)) { d->changedSinceCopy = true; Refresh(*d); }
@@ -258,13 +320,23 @@ void UltraOfficeWindow::BuildPane(OpenDocument& doc) {
     doc.pane = CreateContainer(id);
     doc.pane->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     doc.pane->layoutItem.SetFlexGrow(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    doc.status = std::make_shared<UltraCanvasLabel>(id + "-status");
+    doc.status->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(kStatusHeight));
+    doc.status->SetPadding(0, 10, 0, 10);
+    LayoutTools(doc);
+}
 
-    // The command row: the File menu, the quick actions, the kind's command tabs.
+void UltraOfficeWindow::BuildCommandRow(OpenDocument& doc, bool withTabs) {
+    // The general functions: the File menu, Undo, Redo, Save; in toolbar
+    // mode the kind's command tabs after them.
+    const std::string id = "office-doc-" + std::to_string(doc.id);
     doc.commandRow = MakeToolbar(id + "-commands");
     const int docId = doc.id;
-    UltraCanvasButton* fileButton = nullptr;
     auto file = AddTool(*doc.commandRow, id + "-file", Tr("File"), "menu/chevron-down.svg", Tr("Open, save, export, print"), nullptr);
-    fileButton = file.get();
+    UltraCanvasButton* fileButton = file.get();
+    doc.fileButton = fileButton;
+    // F6 comes here: the File button takes the keyboard (Enter or Space opens the menu).
+    file->SetAcceptsFocus(true);
     file->onClick = [this, fileButton]() { ShowFileMenu(fileButton); };
     AddTool(*doc.commandRow, id + "-undo", "", "menu/undo.svg", Tr("Undo (Ctrl+Z)"),
             [this, docId]() { if (OpenDocument* d = FindById(docId)) { d->host->Undo(); Refresh(*d); } });
@@ -272,6 +344,8 @@ void UltraOfficeWindow::BuildPane(OpenDocument& doc) {
             [this, docId]() { if (OpenDocument* d = FindById(docId)) { d->host->Redo(); Refresh(*d); } });
     AddTool(*doc.commandRow, id + "-save", "", "menu/save.svg", Tr("Save (Ctrl+S)"),
             [this, docId]() { if (OpenDocument* d = FindById(docId)) Save(*d, false); });
+    doc.commandButtons.clear();
+    if (!withTabs) return;
     doc.commandRow->AddSeparator();
     const auto& commandTabs = doc.host->GetCommandTabs();
     for (size_t i = 0; i < commandTabs.size(); ++i) {
@@ -281,30 +355,184 @@ void UltraOfficeWindow::BuildPane(OpenDocument& doc) {
                                     [this, docId, index]() { if (OpenDocument* d = FindById(docId)) ShowCommandTab(*d, index); });
         doc.commandButtons.push_back(button.get());
     }
-    doc.pane->AddChild(doc.commandRow);
+}
 
+void UltraOfficeWindow::LayoutTools(OpenDocument& doc) {
+    const std::string id = "office-doc-" + std::to_string(doc.id);
+    const ToolLayout layout = prefs_.GetToolLayout();
+    const auto& commandTabs = doc.host->GetCommandTabs();
+    std::shared_ptr<UltraCanvasToolbar> view = doc.host->GetViewToolbar();
+    std::shared_ptr<UltraCanvasUIElement> content = doc.host->GetContent();
+
+    // Taken apart first: the panels go, giving the host back the elements
+    // of its own they hold while the tree they are in is whole; the host's
+    // bars and its document go into the new layout.
+    doc.panels.reset();
+    if (doc.commandSlot && doc.commandTab >= 0 && doc.commandTab < static_cast<int>(commandTabs.size()))
+        doc.commandSlot->RemoveChild(commandTabs[static_cast<size_t>(doc.commandTab)].toolbar);
+    doc.commandTab = -1;
+    if (view)
+        if (auto* parent = view->GetParentContainer()) parent->RemoveChild(view);
+    if (auto* parent = content->GetParentContainer()) parent->RemoveChild(content);
+    doc.pane->ClearChildren();
+    doc.panelSplit.reset();
+    doc.toolbarSlot.reset();
+    doc.commandSlot.reset();
+    doc.fileButton = nullptr;
+    doc.layout = layout;
+
+    if (layout == ToolLayout::Toolbar) {
+        // The command row with the command tabs, and under it the command
+        // tab's bar, which gives way - its tools behind its chevron - and
+        // the view group at the right end, which does not.
+        BuildCommandRow(doc, true);
+        doc.pane->AddChild(doc.commandRow);
+        doc.toolbarSlot = CreateContainer(id + "-toolbar");
+        doc.toolbarSlot->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        doc.toolbarSlot->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(kToolbarHeight));
+        doc.commandSlot = CreateContainer(id + "-command-bar");
+        doc.commandSlot->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        doc.commandSlot->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0));
+        doc.commandSlot->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        doc.commandSlot->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kToolbarHeight));
+        ContainerStyle plain;
+        plain.autoShowScrollbars = false;
+        doc.commandSlot->SetContainerStyle(plain);
+        doc.toolbarSlot->AddChild(doc.commandSlot);
+        if (view) doc.toolbarSlot->AddChild(view);
+        doc.pane->AddChild(doc.toolbarSlot);
+        doc.pane->AddChild(content);
+        doc.pane->AddChild(doc.status);
+        ShowCommandTab(doc, 0);
+        return;
+    }
+
+    // One row: the general functions, and the view group last at its right
+    // end; the panels at the left of the document, a splitter between.
+    BuildCommandRow(doc, false);
     doc.toolbarSlot = CreateContainer(id + "-toolbar");
-    doc.toolbarSlot->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    doc.toolbarSlot->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     doc.toolbarSlot->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(kToolbarHeight));
+    ContainerStyle plain;
+    plain.autoShowScrollbars = false;
+    doc.toolbarSlot->SetContainerStyle(plain);
+    doc.commandRow->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kToolbarHeight));
+    doc.commandRow->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0));
+    doc.commandRow->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    doc.toolbarSlot->AddChild(doc.commandRow);
+    if (view) doc.toolbarSlot->AddChild(view);
     doc.pane->AddChild(doc.toolbarSlot);
-
-    doc.pane->AddChild(doc.host->GetContent());
-
-    doc.status = std::make_shared<UltraCanvasLabel>(id + "-status");
-    doc.status->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(kStatusHeight));
-    doc.status->SetPadding(0, 10, 0, 10);
+    BuildPanels(doc);
     doc.pane->AddChild(doc.status);
+}
 
-    ShowCommandTab(doc, 0);
+void UltraOfficeWindow::BuildPanels(OpenDocument& doc) {
+    const std::string id = "office-doc-" + std::to_string(doc.id);
+    const OfficeKind kind = doc.host->GetKind();
+    doc.panels = std::make_unique<ToolPanels>(doc.host->GetTools(), id + "-panels");
+    UltraCanvasToolPanelStack& stack = *doc.panels->Stack();
+    // The kind's order and open panels as kept; a panel the state leaves
+    // out (one added since) takes its default place. The rail is the
+    // Settings window's choice, and a narrow window's.
+    stack.RestoreState(ToolPanelStackState::FromString(prefs_.GetPanelState(kind)));
+    stack.SetRailMode(prefs_.GetToolRail());
+    stack.SetAutoRailBelowWidth(static_cast<float>(OfficeSettings::kAutoRailWidth));
+    stack.SetColumnWidth(static_cast<float>(prefs_.GetPanelWidth(kind)));
+    const int docId = doc.id;
+    stack.onOrderChanged = [this, docId](const std::vector<std::string>&) {
+        if (OpenDocument* d = FindById(docId)) SavePanels(*d);
+    };
+    stack.onPanelOpenChanged = [this, docId](const std::string&, bool) {
+        if (OpenDocument* d = FindById(docId)) SavePanels(*d);
+    };
+    stack.onRailModeChanged = [this, docId](bool) {
+        if (OpenDocument* d = FindById(docId)) FitPanelSplit(*d);
+    };
+
+    doc.panelSplit = std::make_shared<UltraCanvasSplitPane>(id + "-panel-split", SplitOrientation::Horizontal);
+    doc.panelSplit->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0));
+    doc.panelSplit->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    auto fill = [](const std::shared_ptr<UltraCanvasContainer>& pane, const std::shared_ptr<UltraCanvasUIElement>& element) {
+        pane->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        ContainerStyle plain;
+        plain.autoShowScrollbars = false;
+        pane->SetContainerStyle(plain);
+        pane->SetFollowTheme(true);
+        pane->AddChild(element);
+        element->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0));
+        element->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    };
+    fill(doc.panelSplit->AddPane(0.0), doc.panels->Stack());
+    fill(doc.panelSplit->AddPane(1.0), doc.host->GetContent());
+    // The width the splitter is dragged to is the column's, and kept.
+    doc.panelSplit->onSplitterDragEnd = [this, docId](size_t) {
+        OpenDocument* d = FindById(docId);
+        if (!d || !d->panelSplit || !d->panels || d->railShown) return;
+        const int width = d->panelSplit->GetPaneFixedSize(0);
+        if (width <= 0) return;
+        const OfficeKind dragged = d->host->GetKind();
+        prefs_.SetPanelWidth(dragged, width);
+        settings_.Save();
+        // This tab's column, and the kind's other tabs'.
+        for (auto& other : documents_) {
+            if (!other->panels || other->host->GetKind() != dragged) continue;
+            other->panels->Stack()->SetColumnWidth(static_cast<float>(prefs_.GetPanelWidth(dragged)));
+            FitPanelSplit(*other);
+        }
+    };
+    FitPanelSplit(doc);
+    doc.pane->AddChild(doc.panelSplit);
+}
+
+void UltraOfficeWindow::FitPanelSplit(OpenDocument& doc) {
+    if (!doc.panelSplit || !doc.panels) return;
+    UltraCanvasToolPanelStack& stack = *doc.panels->Stack();
+    doc.railShown = stack.IsRailMode();
+    if (doc.railShown) {
+        // The rail is as wide as it is: nothing to drag.
+        const int rail = static_cast<int>(std::lround(stack.GetStyle().railWidth));
+        doc.panelSplit->SetPaneMinSize(0, rail);
+        doc.panelSplit->SetPaneMaxSize(0, rail);
+        doc.panelSplit->SetPaneFixedSize(0, rail);
+    } else {
+        const int width = std::clamp(static_cast<int>(std::lround(stack.GetColumnWidth())), OfficeSettings::kMinPanelWidth,
+                                     OfficeSettings::kMaxPanelWidth);
+        doc.panelSplit->SetPaneMaxSize(0, OfficeSettings::kMaxPanelWidth);
+        doc.panelSplit->SetPaneMinSize(0, OfficeSettings::kMinPanelWidth);
+        doc.panelSplit->SetPaneFixedSize(0, width);
+    }
+    doc.panelSplit->InvalidateLayout();
+    doc.panelSplit->RequestRedraw();
+}
+
+void UltraOfficeWindow::SavePanels(OpenDocument& doc) {
+    if (!doc.panels) return;
+    const OfficeKind kind = doc.host->GetKind();
+    const ToolPanelStackState state = doc.panels->Stack()->SaveState();
+    prefs_.SetPanelState(kind, state.ToString());
+    settings_.Save();
+    // The kind's other tabs: the same order and open panels.
+    for (auto& other : documents_) {
+        if (other->id == doc.id || !other->panels || other->host->GetKind() != kind) continue;
+        UltraCanvasToolPanelStack& stack = *other->panels->Stack();
+        if (stack.SaveState() == state) continue;
+        stack.RestoreState(state);
+        stack.SetRailMode(prefs_.GetToolRail());
+    }
+}
+
+ToolPanels* UltraOfficeWindow::GetToolPanels() {
+    OpenDocument* doc = Active();
+    return doc ? doc->panels.get() : nullptr;
 }
 
 void UltraOfficeWindow::ShowCommandTab(OpenDocument& doc, int index) {
     const auto& commandTabs = doc.host->GetCommandTabs();
     if (index < 0 || index >= static_cast<int>(commandTabs.size())) return;
     if (doc.commandTab >= 0 && doc.commandTab < static_cast<int>(commandTabs.size()))
-        doc.toolbarSlot->RemoveChild(commandTabs[static_cast<size_t>(doc.commandTab)].toolbar);
+        doc.commandSlot->RemoveChild(commandTabs[static_cast<size_t>(doc.commandTab)].toolbar);
     doc.commandTab = index;
-    doc.toolbarSlot->AddChild(commandTabs[static_cast<size_t>(index)].toolbar);
+    doc.commandSlot->AddChild(commandTabs[static_cast<size_t>(index)].toolbar);
     for (size_t i = 0; i < doc.commandButtons.size(); ++i)
         if (doc.commandButtons[i]) doc.commandButtons[i]->SetPressed(static_cast<int>(i) == index);
     doc.host->Focus();
@@ -320,6 +548,7 @@ void UltraOfficeWindow::NewDocument(OfficeKind kind) {
         case OfficeKind::Presentation: host = CreatePresentationHost(this); break;
         default: return;
     }
+    host->AttachSettings(&settings_);   // a new one starts with the settings' font, page, slide size
     host->NewBlank();
     const int n = ++untitled_[KindSlot(kind)];
     const std::string name = kind == OfficeKind::Spreadsheet  ? TrF("Spreadsheet {0}", n)
@@ -370,7 +599,7 @@ void UltraOfficeWindow::OpenPath(const std::string& given) {
     }
     if (!std::filesystem::exists(PathFromUtf8(path), ec)) {
         ShowError(Tr("Open"), TrF("The file {0} does not exist.", path));
-        settings_.Forget(kRecentKey, path);
+        prefs_.ForgetRecentFile(path);
         settings_.Save();
         return;
     }
@@ -441,7 +670,7 @@ void UltraOfficeWindow::ShowFileMenu(UltraCanvasUIElement* anchor) {
     menu_->AddItem(MenuItemData::Submenu(Tr("New from template..."), fromTemplate));
     menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Open..."), "Ctrl+O", [this]() { ShowOpenDialog(); }));
     std::vector<MenuItemData> recent;
-    for (const std::string& path : settings_.GetList(kRecentKey))
+    for (const std::string& path : prefs_.GetRecentFiles())
         recent.push_back(MenuItemData::Action(FileNameOf(path), [this, path]() { OpenPath(path); }));
     if (!recent.empty()) menu_->AddItem(MenuItemData::Submenu(Tr("Open recent"), recent));
     if (doc) {
@@ -463,6 +692,7 @@ void UltraOfficeWindow::ShowFileMenu(UltraCanvasUIElement* anchor) {
                             [this]() { SetSaveFormat(SaveFormat::OfficeOpenXml); }),
         MenuItemData::Radio(Tr("OpenDocument (.odt, .ods, .odp)"), 1, format == SaveFormat::OpenDocument,
                             [this]() { SetSaveFormat(SaveFormat::OpenDocument); })}));
+    menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Settings..."), "Ctrl+,", [this]() { ShowSettings(); }));
     menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Quit"), "Ctrl+Q", [this]() { Close(); }));
 
     PopupElementSettings popup;
@@ -651,15 +881,37 @@ std::filesystem::path UltraOfficeWindow::RecoveryFolder() const {
 void UltraOfficeWindow::StartAutosave() {
     auto* app = UltraCanvasApplication::GetInstance();
     if (!app || RecoveryFolder().empty()) return;
-    autosaveTimer_ = app->StartTimer(kAutosaveMs, true, [this](TimerId) { Autosave(); });
+    const unsigned interval = static_cast<unsigned>(prefs_.GetAutosaveMinutes()) * kMinuteMs;
+    autosaveTimer_ = app->StartTimer(interval, true, [this](TimerId) { Autosave(); });
+}
+
+void UltraOfficeWindow::RestartAutosave() {
+    if (autosaveTimer_)
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(autosaveTimer_);
+    autosaveTimer_ = 0;
+    StartAutosave();
 }
 
 void UltraOfficeWindow::Autosave() {
+    const bool toFile = prefs_.GetAutosave();
+    const bool copies = prefs_.GetRecoveryCopies();
     for (auto& doc : documents_) {
-        if (doc->host->IsModified()) {
+        // Autosave: back into its own file, when it has one it can be
+        // written to; quietly - a document it cannot write keeps its
+        // recovery copy, and Save says why.
+        if (toFile && doc->host->IsModified() && !doc->path.empty() && doc->host->CanSaveInPlace() &&
+            !IsReadOnlyFormat(doc->path)) {
+            std::string error;
+            if (doc->host->Save(doc->path, doc->password, error)) {
+                RemoveRecovery(*doc);
+                Refresh(*doc);
+                continue;
+            }
+        }
+        if (copies && doc->host->IsModified()) {
             if (doc->changedSinceCopy || doc->recoveryCopy.empty()) WriteRecovery(*doc);
         } else if (!doc->recoveryCopy.empty()) {
-            RemoveRecovery(*doc);   // undone back to the saved state
+            RemoveRecovery(*doc);   // undone back to the saved state, or no copies wanted
         }
     }
 }
@@ -818,12 +1070,28 @@ void UltraOfficeWindow::RestoreRecovered(const std::vector<std::filesystem::path
 // A filter, not OnEvent: the window's own keys come before the element with
 // the keyboard, which would otherwise take Ctrl+S or Ctrl+N for itself.
 bool UltraOfficeWindow::HandleShortcut(const UCEvent& event) {
+    // F6 / Shift+F6: the tab strip, the toolbar, the panels, the document.
+    if (event.type == UCEventType::KeyDown && event.virtualKey == UCKeys::F6 && !event.ctrl && !event.alt) {
+        CycleFocus(event.shift);
+        return true;
+    }
     // The tab's own keys first (F5: the document's navigator).
     if (event.type == UCEventType::KeyDown)
         if (OpenDocument* doc = Active(); doc && doc->host->HandleShortcut(event)) return true;
     if (event.type == UCEventType::KeyDown && event.ctrl && !event.alt) {
         OpenDocument* doc = Active();
+        // The zoom of the tab open: Ctrl++ (or Ctrl+=, the same key), Ctrl+-,
+        // Ctrl+0.
+        if (doc) {
+            switch (event.virtualKey) {
+                case UCKeys::Plus: case UCKeys::Equal: case UCKeys::NumPadPlus: doc->host->ZoomIn(); return true;
+                case UCKeys::Minus: case UCKeys::NumPadMinus: doc->host->ZoomOut(); return true;
+                case UCKeys::Key0: if (!event.shift) { doc->host->ZoomToActualSize(); return true; } break;
+                default: break;
+            }
+        }
         switch (event.virtualKey) {
+            case UCKeys::Comma: ShowSettings(); return true;
             case UCKeys::N: NewDocument(event.shift ? OfficeKind::Spreadsheet : OfficeKind::Document); return true;
             case UCKeys::O: ShowOpenDialog(); return true;
             case UCKeys::S: if (doc) { Save(*doc, event.shift); return true; } break;
@@ -834,6 +1102,38 @@ bool UltraOfficeWindow::HandleShortcut(const UCEvent& event) {
         }
     }
     return false;
+}
+
+void UltraOfficeWindow::CycleFocus(bool backwards) {
+    OpenDocument* doc = Active();
+    UltraCanvasUIElement* focused = GetFocusedElement();
+    // Where the keyboard is: 0 the tab strip, 1 the toolbar, 2 the panels, 3 the document.
+    int at = 3;
+    if (focused == tabs_.get()) at = 0;
+    else if (doc && doc->toolbarSlot && IsInside(focused, doc->toolbarSlot.get())) at = 1;
+    else if (doc && doc->panels && IsInside(focused, doc->panels->Stack().get())) at = 2;
+    else if (doc && doc->panels && doc->panels->Stack()->IsFlyoutOpen()) at = 2;
+    else if (!doc) at = 0;   // the Start tab: from the strip to its page and back
+    for (int step = 1; step <= 4; ++step) {
+        const int next = ((at + (backwards ? -step : step)) % 4 + 4) % 4;
+        switch (next) {
+            case 0:
+                if (tabs_->FocusTabStrip()) return;
+                break;
+            case 1:
+                if (doc && doc->fileButton && doc->fileButton->SetFocus(true)) return;
+                break;
+            case 2:
+                if (doc && doc->panels && doc->panels->Stack()->FocusFirst()) return;
+                break;
+            default:
+                if (doc) {
+                    doc->host->Focus();
+                    return;
+                }
+                break;
+        }
+    }
 }
 
 // ===== BOOKKEEPING =====
@@ -868,17 +1168,73 @@ void UltraOfficeWindow::UpdateTitle() {
 }
 
 void UltraOfficeWindow::Remember(const std::string& path) {
-    settings_.Remember(kRecentKey, path, 12);
+    prefs_.RememberRecentFile(path);
     settings_.Save();
 }
 
-SaveFormat UltraOfficeWindow::GetSaveFormat() const {
-    return settings_.GetString(kFormatKey, "ooxml") == "odf" ? SaveFormat::OpenDocument : SaveFormat::OfficeOpenXml;
+void UltraOfficeWindow::RememberOpenFiles() {
+    std::vector<std::string> open;
+    for (const DocumentSummary& doc : GetDocuments())
+        if (!doc.path.empty()) open.push_back(doc.path);
+    prefs_.SetOpenFiles(open);
+    settings_.Save();
 }
+
+SaveFormat UltraOfficeWindow::GetSaveFormat() const { return prefs_.GetSaveFormat(); }
 
 void UltraOfficeWindow::SetSaveFormat(SaveFormat format) {
-    settings_.Set(kFormatKey, std::string(format == SaveFormat::OpenDocument ? "odf" : "ooxml"));
+    prefs_.SetSaveFormat(format);
     settings_.Save();
+}
+
+// ===== SETTINGS =====
+
+void UltraOfficeWindow::ShowSettings() { ShowSettingsDialog(*this); }
+
+void UltraOfficeWindow::DismissToolsNote() {
+    if (prefs_.GetToolsNoteDismissed()) return;
+    prefs_.SetToolsNoteDismissed(true);
+    settings_.Save();
+    RebuildStartPageLater();
+}
+
+bool UltraOfficeWindow::IsToolsNoteShown() const {
+    return startPane_ && startPane_->FindChildById("office-start-tools-dismiss") != nullptr;
+}
+
+void UltraOfficeWindow::ApplyTheme() {
+    auto* app = UltraCanvasApplication::GetInstance();
+    if (!app) return;
+    const ThemeChoice theme = prefs_.GetTheme();
+    const ThemePolicy wanted = theme == ThemeChoice::Light ? ThemePolicy::Light
+                             : theme == ThemeChoice::Dark  ? ThemePolicy::Dark
+                                                           : ThemePolicy::FollowHost;
+    // Set only on a change: SetThemePolicy builds and applies the theme.
+    if (app->GetThemePolicy() != wanted) app->SetThemePolicy(wanted);
+}
+
+void UltraOfficeWindow::ApplySettings() {
+    ApplyTheme();
+    RestartAutosave();
+    for (auto& doc : documents_) {
+        doc->host->ApplySettings();
+        // The tools: panels or the toolbar, at once; the rail as chosen.
+        if (doc->layout != prefs_.GetToolLayout()) {
+            LayoutTools(*doc);
+            if (doc.get() == Active()) doc->host->Focus();
+        } else if (doc->panels) {
+            doc->panels->Stack()->SetRailMode(prefs_.GetToolRail());
+            FitPanelSplit(*doc);
+        }
+        Refresh(*doc);
+    }
+    RebuildStartPageLater();   // the recent files' count
+}
+
+void UltraOfficeWindow::ClearRecentFiles() {
+    prefs_.ClearRecentFiles();
+    settings_.Save();
+    RebuildStartPageLater();
 }
 
 void UltraOfficeWindow::ShowError(const std::string& title, const std::string& message) {

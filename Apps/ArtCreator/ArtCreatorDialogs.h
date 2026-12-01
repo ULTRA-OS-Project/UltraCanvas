@@ -18,6 +18,7 @@
 #include "UltraCanvasSpinner.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasCheckbox.h"
+#include "UltraCanvasSlider.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasGroupBox.h"
@@ -56,6 +57,25 @@ private:
     std::shared_ptr<UltraCanvasDropdown> presetDrop;
     std::shared_ptr<UltraCanvasSegmentedControl> unitSwitch, orientationSwitch;
     std::shared_ptr<UltraCanvasSpinner> widthSpin, heightSpin;
+};
+
+// ===== PICTURE EFFECTS =====
+// Bitmap > Picture Effects: an effect and its amount, shown on the picture
+// while they change (onPreview); Apply keeps it (onAccept), Cancel or
+// closing the window puts the picture back (onCancel).
+class ArtCreatorPictureEffectsDialog : public UltraCanvasWindow {
+public:
+    ArtCreatorPictureEffectsDialog();
+    std::function<void(int effect, int amount)> onPreview;
+    std::function<void()> onAccept;
+    std::function<void()> onCancel;
+private:
+    void Changed();
+    void ShowAmountFor(int effect);
+    bool accepted = false;
+    std::shared_ptr<UltraCanvasDropdown> effectDrop;
+    std::shared_ptr<UltraCanvasSlider> amountSlider;
+    std::shared_ptr<UltraCanvasLabel> amountValue;
 };
 
 // ===== SHARED BUILDING BLOCKS =====

@@ -623,6 +623,13 @@ if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
     set(ULTRACANVAS_HAS_NATIVE_SESSION_LOCK ON)
 endif()
 
+# And for starting a program at sign-in (UltraCanvasLaunchAtLogin: an XDG
+# autostart entry / the HKCU Run key / a LaunchAgent). Without the define the
+# core file compiles a fallback: LaunchAtLoginAvailable() is false.
+if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
+    set(ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN ON)
+endif()
+
 # Which platforms can give a copy its original's dates (UltraCanvasFileTimes:
 # SetFileTime on Windows, setattrlist + utimensat on macOS, utimensat on Linux
 # and the BSDs). Elsewhere the core file copies the modification date through
@@ -1248,6 +1255,7 @@ if(BUILD_DEMO_APP)
             Apps/DemoApp/UltraCanvasChipGroupExamples.cpp
             Apps/DemoApp/UltraCanvasCardExamples.cpp
             Apps/DemoApp/UltraCanvasCollapsiblePanelExamples.cpp
+            Apps/DemoApp/UltraCanvasToolPanelStackExamples.cpp
             Apps/DemoApp/UltraCanvasSidebarNavigationExamples.cpp
             Apps/DemoApp/UltraCanvasMessageCenterExamples.cpp
             Apps/DemoApp/UltraCanvasBadgeExamples.cpp
@@ -1306,6 +1314,7 @@ if(BUILD_DEMO_APP)
             Apps/DemoApp/UltraCanvasTernaryChartExamples.cpp
             Apps/DemoApp/UltraCanvasHistogramChartExamples.cpp
             Apps/DemoApp/UltraCanvasRidgelineChartExamples.cpp
+            Apps/DemoApp/UltraCanvasSpiralChartExamples.cpp
             Apps/DemoApp/UltraCanvasControlChartExamples.cpp
             Apps/DemoApp/UltraCanvasSWOTDiagramExamples.cpp
             Apps/DemoApp/UltraCanvasPerformanceMatrixExamples.cpp
@@ -2536,6 +2545,7 @@ if (BUILD_ARTCREATOR_APP)
             Apps/ArtCreator/ArtCreatorTools.cpp
             Apps/ArtCreator/ArtCreatorDialogs.cpp
             Apps/ArtCreator/ArtCreatorIcon.cpp
+            Apps/ArtCreator/ArtCreatorPictureEffects.cpp
     )
     # One copy per user; a second start's files open here (UltraCanvasSingleInstance.h).
     ultracanvas_single_instance(ArtCreator)
@@ -2559,6 +2569,14 @@ if (BUILD_ARTCREATOR_APP)
         message(STATUS "  ArtCreator: Vector plugin linked (file formats available)")
     else()
         message(STATUS "  ArtCreator: no Vector plugin - build with -DULTRACANVAS_PLUGIN_VECTOR=ON for file formats")
+    endif()
+
+    # Arrange > Trace Bitmap: the Vectorizer plugin (VTracer) turns a picture
+    # into shapes. Linking it defines ULTRACANVAS_HAS_VECTORIZER_PLUGIN; without
+    # it the two Trace commands stay greyed.
+    if(TARGET UltraCanvasVectorizerPlugin)
+        target_link_libraries(ArtCreator PRIVATE UltraCanvasVectorizerPlugin)
+        message(STATUS "  ArtCreator: Vectorizer plugin linked (Trace Bitmap available)")
     endif()
 
     target_compile_features(ArtCreator PRIVATE cxx_std_20)
@@ -2910,8 +2928,6 @@ if (BUILD_TESTS)
         UltraCanvas/core/UltraCanvasHardwareInfo.cpp
         ${_uc_hardwareinfo_backend}
         UltraCanvas/core/DataFormats/UltraCanvasJSON.cpp
-        # FormatBytes is UltraLocalisation's FormatFileSize; UI-free, built in
-        UltraCanvas/core/UltraLocalisation/UltraLocalisation.cpp
         UltraCanvas/third_party/yyjson/yyjson.c
     )
     target_include_directories(HardwareInfoTests PRIVATE

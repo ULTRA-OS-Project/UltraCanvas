@@ -3,10 +3,12 @@
 #
 # Two targets:
 #   UltraCleanerEngine  a headless static library (rule table, path safety
-#                       guard, scanner, remover). No UltraCanvas dependency,
-#                       so the CLI and the test suite link it on its own.
+#                       guard, scanner, remover). No UltraCanvas UI
+#                       dependency - only UltraLocalisation, UI-free, for its
+#                       sizes - so the CLI and the test suite link it on its own.
 #   UltraCleaner        the GUI application on top of it.
 #
+# Version: 0.1.1 - the engine links UltraLocalisation (sizes in the person's formats)
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
@@ -39,6 +41,11 @@ target_include_directories(UltraCleanerEngine PRIVATE
 # advapi32 (RegDeleteTreeW and the rest); everywhere else the engine is pure
 # std::filesystem. Older GCC/Clang runtimes keep <filesystem> in a
 # separate library.
+# Sizes as the person's formats write them (UltraLocalisation::FormatFileSize):
+# UI-free; on a shared core its home is the core.
+if(TARGET UltraLocalisation)
+    target_link_libraries(UltraCleanerEngine PUBLIC UltraLocalisation)
+endif()
 if(WIN32)
     target_link_libraries(UltraCleanerEngine PUBLIC shell32 advapi32)
     # Same hygiene the core library applies: keep windows.h from defining

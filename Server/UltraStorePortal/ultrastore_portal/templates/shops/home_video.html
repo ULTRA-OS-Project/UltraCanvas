@@ -1,0 +1,19 @@
+{% extends "shops/base_shop.html" %}
+{% block title %}Video - UltraStore{% endblock %}
+{% block shop %}
+{% include "shops/_hero.html" with label="Featured" action="Watch" empty_title="No video yet" empty_text="Channels upload videos, free or paid, and viewers watch them here." %}
+{% include "shops/_genres.html" with title="Topics" %}
+{% include "shops/_row.html" with title="Latest" items=latest %}
+{% include "shops/_row.html" with title="Most viewed" items=popular %}
+{% include "shops/_ads.html" %}
+{% include "shops/_row.html" with title="Shorts" items=shorts note="a minute or less" %}
+{% include "shops/_sellers.html" with title="Channels" unit="video" %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Why watch here</h2></div>
+  <div class="row row-cols-1 row-cols-md-3 g-3">
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">The channel keeps its share</b><p class="mb-0 small text-secondary">A paid video is a purchase: the channel gets the publisher's share, the buyer keeps the file.</p></div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Marked advertising only</b><p class="mb-0 small text-secondary">What is sponsored says so and why; nothing plays before a video.</p></div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Chapters and licences</b><p class="mb-0 small text-secondary">A video names its chapters and the licence it is published under.</p></div></div></div>
+  </div>
+</section>
+{% endblock %}

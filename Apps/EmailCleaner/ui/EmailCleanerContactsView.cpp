@@ -1,10 +1,7 @@
 // Apps/EmailCleaner/ui/EmailCleanerContactsView.cpp
-// Version: 0.1.1 - a contact's sent and received counts and their "last" / "never" go through Tr
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerContactsView.h"
-
-#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <string>
 #include <utility>
@@ -177,17 +174,17 @@ void ContactsView::RebuildRows() {
         row.container->AddChild(subLabel);
 
         row.container->AddChild(CreateLabel(id + ".sent", sentX, 2, 140, 19,
-            TrF("Sent {0}", review.sent)));
+            "Sent " + std::to_string(review.sent)));
         row.container->AddChild(CreateLabel(id + ".lastSent", sentX, 21, 140, 18,
-            review.lastSent > 0 ? TrF("last {0}", FormatDate(review.lastSent)) : Tr("never")));
+            review.lastSent > 0 ? "last " + FormatDate(review.lastSent) : "never"));
 
         auto received = CreateLabel(id + ".recv", receivedX, 2, 140, 19,
-            TrF("Received {0}", review.received));
+            "Received " + std::to_string(review.received));
         received->SetTextColor(kQuietColor);
         row.container->AddChild(received);
         if (review.lastReceived > 0) {
             auto lastReceived = CreateLabel(id + ".lastRecv", receivedX, 21, 140, 18,
-                TrF("last {0}", FormatDate(review.lastReceived)));
+                "last " + FormatDate(review.lastReceived));
             lastReceived->SetTextColor(kQuietColor);
             row.container->AddChild(lastReceived);
         }

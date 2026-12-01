@@ -1,5 +1,9 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.h
 // Xara XAR vector graphics format plugin for UltraCanvas
+// Version: 2.5.0 - fractal and noise fills and transparencies keep their seed, graininess, gravity,
+//                 squash, resolution and tileable flag
+// Version: 2.4.0 - XARBitmapToPng: an embedded bitmap as a plain PNG (alpha the right way round,
+//                 a contone tint applied) for readers that hand it on
 // Version: 2.3.1 - the element draws at its own origin, not at its position in the parent
 // Version: 2.3.0
 // Last Modified: 2026-10-27
@@ -608,6 +612,13 @@ namespace UltraCanvas {
         double profileBias = 0.0;
         double profileGain = 0.0;
         XARFillRepeat repeat = XARFillRepeat::NonRepeating;
+        // Fractal / noise transparency: as XARFillAttribute's
+        int32_t fractalSeed = 0;
+        float graininess = 1.0f;
+        float gravity = 0.0f;
+        float squash = 0.0f;
+        uint32_t resolution = 96;
+        bool tileable = true;
     };
 
 // ===== LINE ATTRIBUTES =====
@@ -1135,6 +1146,13 @@ namespace UltraCanvas {
     }
 
 // ===== DOCUMENT =====
+
+    // The bitmap a bitmap / contone fill (or a bitmap object, given as a
+    // fill of that kind) shows, as an ordinary PNG with straight alpha: Xara
+    // stores transparency where PNG keeps opacity, and a contone bitmap is
+    // tinted from its start colour (dark) to its end colour (light). False
+    // when there is no bitmap or it does not decode.
+    bool XARBitmapToPng(const XARFillAttribute& fill, std::vector<uint8_t>& png);
 
     class XARDocument {
     public:

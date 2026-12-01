@@ -1,0 +1,42 @@
+{% extends "shops/base_shop.html" %}
+{% block title %}{% if filters.genre %}{{ genres|dictsort:0|first|last }}{% endif %}{% if q %}"{{ q }}" - {% endif %}{{ shop_name }} - UltraStore{% endblock %}
+{% block shop %}
+<div class="page-head"><h1>{% if q %}Results for "{{ q }}"{% else %}Browse {{ shop_name|lower }}{% endif %}</h1><span class="text-secondary">{{ count }} result{{ count|pluralize }}</span></div>
+<nav class="nav nav-pills chips gap-2 mb-3" aria-label="{{ genre_label }}">
+  <a class="nav-link{% if not filters.genre %} active{% endif %}" href="{% url 'shops:browse' shop %}{% if q %}?q={{ q|urlencode }}{% endif %}">All</a>
+  {% for id, name, n in genres %}<a class="nav-link{% if filters.genre == id %} active{% endif %}" href="{% url 'shops:browse' shop %}?genre={{ id }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{{ name }}{% if n %} <span class="text-secondary">{{ n }}</span>{% endif %}</a>{% endfor %}
+</nav>
+<div class="row g-4">
+  <div class="col-lg-3">
+    <form method="get" class="card"><div class="card-body d-grid gap-3">
+      {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+      {% if filters.genre %}<input type="hidden" name="genre" value="{{ filters.genre }}">{% endif %}
+      <div><label class="form-label" for="sort">Sort</label><select class="form-select" id="sort" name="sort">{% for key, name in sorts %}<option value="{{ key }}"{% if filters.sort == key %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+      {% if kinds|length > 1 or shop == 'video' %}<div><label class="form-label" for="kind">Type</label><select class="form-select" id="kind" name="kind"><option value="">All</option>{% for key, name in kinds %}<option value="{{ key }}"{% if filters.kind == key %} selected{% endif %}>{{ name }}s</option>{% endfor %}{% if shop == 'video' %}<option value="shorts"{% if filters.kind == 'shorts' %} selected{% endif %}>Shorts</option>{% endif %}</select></div>{% endif %}
+      <div><span class="form-label d-block">Price</span><div class="d-flex gap-2"><input class="form-control" type="number" min="0" step="0.01" name="price_min" value="{{ filters.price_min }}" placeholder="from" aria-label="Lowest price"><input class="form-control" type="number" min="0" step="0.01" name="price_max" value="{{ filters.price_max }}" placeholder="to" aria-label="Highest price"></div></div>
+      <div><label class="form-label" for="rating">Customer rating</label><select class="form-select" id="rating" name="rating"><option value="">Any</option><option value="4"{% if filters.rating == '4' %} selected{% endif %}>4 stars and up</option><option value="3"{% if filters.rating == '3' %} selected{% endif %}>3 stars and up</option><option value="2"{% if filters.rating == '2' %} selected{% endif %}>2 stars and up</option></select></div>
+      {% if shop == 'market' %}
+      <div class="form-check"><input class="form-check-input" type="checkbox" id="delivery" name="delivery" value="free"{% if filters.delivery %} checked{% endif %}><label class="form-check-label" for="delivery">Free delivery</label></div>
+      <div><label class="form-label" for="condition">Condition</label><select class="form-select" id="condition" name="condition"><option value="">Any</option><option value="new"{% if filters.condition == 'new' %} selected{% endif %}>New</option><option value="refurbished"{% if filters.condition == 'refurbished' %} selected{% endif %}>Refurbished</option><option value="used"{% if filters.condition == 'used' %} selected{% endif %}>Used</option></select></div>
+      {% endif %}
+      <button class="btn btn-primary">Apply</button>
+    </div></form>
+  </div>
+  <div class="col-lg-9">
+    {% if active %}<div class="d-flex flex-wrap gap-2 mb-3">{% for key, value in active %}<span class="badge">{{ key }}: {{ value }}</span>{% endfor %}<a class="small ms-1" href="{% url 'shops:browse' shop %}{% if q %}?q={{ q|urlencode }}{% endif %}">Clear filters</a></div>{% endif %}
+    {% if page.object_list %}
+    <div class="row row-cols-2 row-cols-md-3 {% if shop == 'video' %}row-cols-xl-3{% else %}row-cols-xl-4{% endif %} g-3">
+      {% for ad in ads %}<div class="col">{% include "_ad_card.html" %}</div>{% endfor %}
+      {% for product in page.object_list %}<div class="col">{% include "shops/_card.html" %}</div>{% endfor %}
+    </div>
+    {% if page.paginator.num_pages > 1 %}
+    <nav class="mt-4" aria-label="Pages"><ul class="pagination">
+      {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?{{ request.GET.urlencode }}&amp;page={{ page.previous_page_number }}">Previous</a></li>{% endif %}
+      <li class="page-item disabled"><span class="page-link">Page {{ page.number }} of {{ page.paginator.num_pages }}</span></li>
+      {% if page.has_next %}<li class="page-item"><a class="page-link" href="?{{ request.GET.urlencode }}&amp;page={{ page.next_page_number }}">Next</a></li>{% endif %}
+    </ul></nav>
+    {% endif %}
+    {% else %}<div class="empty">Nothing here yet{% if q %} for "{{ q }}"{% endif %}.</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

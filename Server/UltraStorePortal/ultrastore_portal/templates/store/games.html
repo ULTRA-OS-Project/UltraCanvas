@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{% if genre_name %}{{ genre_name }} games{% else %}Games{% endif %} - UltraStore{% endblock %}
+{% block content %}
+{% if hero %}
+<section class="hero">
+  <div class="row align-items-center g-4">
+    <div class="col-lg">
+      <span class="badge bg-primary-subtle text-primary-emphasis">{% if hero.featured %}Game of the week{% else %}New in the store{% endif %}</span>
+      <h1>{{ hero.name }}</h1>
+      <p>{{ hero.summary }}</p>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        {% if hero.genre_name %}<span class="badge">{{ hero.genre_name }}</span>{% endif %}
+        {% if hero.age_rating %}<span class="badge">PEGI {{ hero.age_rating }}</span>{% endif %}
+        {% if hero.game_local_coop %}<span class="badge">Local co-op</span>{% endif %}
+        {% if hero.game_demo %}<span class="badge bg-success-subtle text-success-emphasis">Free demo</span>{% endif %}
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+        <a class="btn btn-primary btn-lg" href="{{ hero.get_absolute_url }}">{% if hero.game_demo and not hero.is_free %}Play the demo{% elif hero.is_free %}Play free{% else %}{{ hero.price_label }}{% endif %}</a>
+        <span class="text-secondary">by {{ hero.publisher.name }}</span>
+      </div>
+    </div>
+    {% with shot=hero.screenshots.first %}
+      {% if shot %}<div class="col-lg"><img class="shot" src="{{ shot.image.url }}" alt="{{ hero.name }}"></div>
+      {% elif hero.icon %}<div class="col-lg"><img class="shot icon" src="{{ hero.icon.url }}" alt="{{ hero.name }}"></div>{% endif %}
+    {% endwith %}
+  </div>
+</section>
+{% else %}
+<section class="empty">
+  <h2>{% if genre_name %}No {{ genre_name|lower }} games yet{% else %}No games yet{% endif %}</h2>
+  <p class="mt-2 mb-0">A game is an app in the Games category with its genre, players and rating filled in. <a href="{% url 'console:home' %}">Publish the first one</a>.</p>
+</section>
+{% endif %}
+
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>{% if genre_name %}{{ genre_name }}{% else %}Games by genre{% endif %}</h2><span class="text-secondary">{{ count }} game{{ count|pluralize }}</span>{% if genre %}<a class="ms-auto fw-semibold" href="{% url 'store:games' %}">All games</a>{% endif %}</div>
+  <nav class="nav nav-pills chips gap-2" aria-label="Genres">
+    <a class="nav-link{% if not genre %} active{% endif %}" href="{% url 'store:games' %}">All</a>
+    {% for id, name, n in genres %}<a class="nav-link{% if genre == id %} active{% endif %}" href="{% url 'store:genre' id %}">{{ name }}{% if n %} <span class="text-secondary">{{ n }}</span>{% endif %}</a>{% endfor %}
+  </nav>
+</section>
+
+{% if featured %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Editor's picks</h2></div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in featured %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% if ads %}
+<section class="ad-row">
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Sponsored</h2></div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for ad in ads %}<div class="col">{% include "_ad_card.html" %}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% if latest %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>New releases</h2><a class="ms-auto fw-semibold" href="{% url 'store:category' 'games' %}?sort=updated{% if genre %}&amp;genre={{ genre }}{% endif %}">See all</a></div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in latest %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% if demos %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Play the demo first</h2></div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in demos %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% if coop %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>At one screen</h2><span class="text-secondary">local co-op</span></div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in coop %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% if learning %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Learning games</h2><a class="ms-auto fw-semibold" href="{% url 'store:genre' 'learning' %}">See all</a></div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in learning %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% if free %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Free to play</h2><a class="ms-auto fw-semibold" href="{% url 'store:category' 'games' %}?price=free">See all</a></div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in free %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}

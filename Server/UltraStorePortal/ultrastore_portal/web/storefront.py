@@ -47,6 +47,30 @@ def home(request):
     })
 
 
+def games(request, genre: str = ""):
+    """The games shop: the games by genre, the editor's picks among them,
+    the new releases, the free ones - the design's Games pages
+    (Docs/UltraStore/design/README.md) on the store's own apps."""
+    if genre and genre not in constants.GENRE_NAMES:
+        raise Http404
+    all_games = list(listed_apps().filter(category="games").order_by("-last_published", "name")[:400])
+    counts: dict[str, int] = {}
+    for game in all_games:
+        if game.game_genre:
+            counts[game.game_genre] = counts.get(game.game_genre, 0) + 1
+    shown = [g for g in all_games if g.game_genre == genre] if genre else all_games
+    featured = [g for g in shown if g.featured]
+    return render(request, "store/games.html", {
+        "genre": genre, "genre_name": constants.GENRE_NAMES.get(genre, ""),
+        "genres": [(g, name, counts.get(g, 0)) for g, name in constants.GENRES],
+        "hero": featured[0] if featured else (shown[0] if shown else None),
+        "featured": featured[:8], "latest": shown[:8], "free": [g for g in shown if g.is_free][:8],
+        "demos": [g for g in shown if g.game_demo][:8], "coop": [g for g in shown if g.game_local_coop][:8],
+        "learning": [g for g in all_games if g.game_genre == "learning"][:8] if not genre else [],
+        "count": len(shown), "ads": ads_for("store-category", category="games", results=len(shown)) if shown else [],
+    })
+
+
 def browse(request, category: str = ""):
     params = request.GET.copy()
     if category:
@@ -81,7 +105,7 @@ def browse(request, category: str = ""):
 def public_app_or_404(app_id: str) -> App:
     """An app the store shows: listed, or reached by its link."""
     app = get_object_or_404(App.objects.select_related("publisher").prefetch_related("releases__packages", "screenshots"), app_id=app_id)
-    if not app.is_public:
+    if not app.is_public or app.kind not in constants.SOFTWARE:   # a shop's product has its page in its shop (shops/)
         raise Http404
     return app
 
@@ -92,8 +116,10 @@ def app_detail(request, app_id: str):
     packages = list(release.packages.all()) if release else []
     more = [a for a in listed_apps().filter(publisher=app.publisher).exclude(pk=app.pk)[:4]]
     similar = [a for a in listed_apps().filter(category=app.category).exclude(pk=app.pk).exclude(publisher=app.publisher)[:4]] if app.category else []
+    trailer = app.game_trailer
+    trailer_file = trailer.lower().rsplit("?", 1)[0].endswith((".mp4", ".webm", ".ogv")) if trailer else False
     return render(request, "store/app_detail.html", {
-        "app": app, "release": release, "packages": packages,
+        "app": app, "release": release, "packages": packages, "game": app.game_facts, "trailer_file": trailer_file,
         "systems": sorted({p.os_name for p in packages}),
         "direct_download": not app.restricted_packages,
         "more": more, "similar": similar, "ads": ads_for("store-detail", listing=app.app_id),

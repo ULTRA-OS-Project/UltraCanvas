@@ -1,5 +1,4 @@
 // Apps/UltraStore/core/StoreQuery.cpp
-// Version: 0.4.1 - sizes through UltraLocalisation::FormatFileSize, in the person's language and conventions
 // Version: 0.4.0 - PlanLaunch: the runtime layer on the library path
 // Version: 0.3.0 - categories from the fixed list, named in the person's language
 // Version: 0.2.1 - the code, price and size texts through Tr
@@ -89,6 +88,41 @@ std::string CategoryName(const std::string& id) {
     return id;
 }
 
+std::string GenreName(const std::string& id) {
+    if (id == "action") return TrC("game genre", "Action");
+    if (id == "3d") return TrC("game genre", "3D");
+    if (id == "simulation") return TrC("game genre", "Simulation");
+    if (id == "tactics") return TrC("game genre", "Tactics");
+    if (id == "adventure") return TrC("game genre", "Adventure");
+    if (id == "learning") return TrC("game genre", "Learning");
+    if (id == "retro") return TrC("game genre", "Retro");
+    if (id == "board") return TrC("game genre", "Board games");
+    if (id == "puzzle") return TrC("game genre", "Puzzle");
+    if (id == "racing") return TrC("game genre", "Racing");
+    if (id == "rpg") return TrC("game genre", "Role-playing");
+    if (id == "sports") return TrC("game genre", "Sports");
+    return id;
+}
+
+std::string DescriptorName(const std::string& id) {
+    if (id == "violence") return TrC("PEGI descriptor", "Violence");
+    if (id == "bad-language") return TrC("PEGI descriptor", "Bad language");
+    if (id == "fear") return TrC("PEGI descriptor", "Fear");
+    if (id == "gambling") return TrC("PEGI descriptor", "Gambling");
+    if (id == "sex") return TrC("PEGI descriptor", "Sex");
+    if (id == "drugs") return TrC("PEGI descriptor", "Drugs");
+    if (id == "discrimination") return TrC("PEGI descriptor", "Discrimination");
+    if (id == "in-game-purchases") return TrC("PEGI descriptor", "In-game purchases");
+    return id;
+}
+
+std::string ControllerName(const std::string& id) {
+    if (id == "none") return Tr("Keyboard and mouse only");
+    if (id == "supported") return Tr("Controller supported");
+    if (id == "required") return Tr("Controller required");
+    return std::string();
+}
+
 std::string PrimaryCategory(const Component& app) {
     for (const std::string& c : app.categories) {
         const std::string id = CategoryId(c);
@@ -125,6 +159,7 @@ bool MatchesSearch(const Component& app, const std::string& search, const std::s
                       Lower(app.summary.Text(language));
     for (const std::string& t : app.tags) hay += '\n' + Lower(t);
     for (const std::string& c : app.categories) hay += '\n' + Lower(c) + '\n' + Lower(CategoryName(c));
+    if (!app.game.genre.empty()) hay += '\n' + Lower(app.game.genre) + '\n' + Lower(GenreName(app.game.genre));
     size_t pos = 0;
     while (pos < needle.size()) {
         const size_t end = needle.find(' ', pos);
@@ -256,8 +291,19 @@ std::string PeriodPrice(const Pricing& pricing, const std::string& amount) {
 }
 
 std::string FormatBytes(uint64_t bytes) {
-    // In the person's language and conventions: "12,3 MB", "12 Bytes"
-    return UltraCanvas::UltraLocalisation::FormatFileSize(bytes);
+    // The units in the person's language (the standard set's "{0} MB" ...);
+    // the number dot-decimal until the locale's number formatting exists.
+    char buffer[32];
+    if (bytes >= (uint64_t(1) << 30)) {
+        std::snprintf(buffer, sizeof(buffer), "%.1f", bytes / double(uint64_t(1) << 30));   // locale-ok: a size shown to the user, in the classic form every store uses
+        return TrF("{0} GB", std::string(buffer));
+    }
+    if (bytes >= (uint64_t(1) << 20)) {
+        std::snprintf(buffer, sizeof(buffer), "%.1f", bytes / double(uint64_t(1) << 20));   // locale-ok: as above
+        return TrF("{0} MB", std::string(buffer));
+    }
+    if (bytes >= 1024) return TrF("{0} KB", static_cast<unsigned long long>(bytes / 1024));
+    return TrF("{0} bytes", static_cast<unsigned long long>(bytes));
 }
 
 std::string LaunchPath(const InstalledRecord& record) {
@@ -345,6 +391,44 @@ std::string SystemLanguage() {
         return LanguageFromLocale(value);
     }
     return "en";
+}
+
+std::string CountryFromLocale(const std::string& locale) {
+    // The subtags up to the encoding or the modifier: de_AT.UTF-8@euro -> de, AT.
+    std::vector<std::string> parts(1);
+    for (char c : locale) {
+        if (c == '.' || c == '@') break;
+        if (c == '_' || c == '-') { parts.emplace_back(); continue; }
+        parts.back() += c;
+    }
+    // The region is the first two-letter subtag after the language; a
+    // four-letter one before it is the script (zh-Hant-TW), three digits a
+    // region of the world and no country (es-419).
+    for (size_t i = 1; i < parts.size(); ++i) {
+        const std::string& part = parts[i];
+        if (part.size() != 2 || !std::isalpha(static_cast<unsigned char>(part[0])) || !std::isalpha(static_cast<unsigned char>(part[1]))) continue;
+        std::string country;
+        for (char c : part) country += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        return country;
+    }
+    return {};
+}
+
+std::string CountryOfLanguageTags(const std::vector<std::string>& tags) {
+    for (const std::string& tag : tags) {
+        const std::string country = CountryFromLocale(tag);
+        if (!country.empty()) return country;
+    }
+    return {};
+}
+
+std::string SystemCountry() {
+    for (const char* name : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+        const std::string value = UltraCanvas::GetEnvUtf8(name);   // path-string-ok: GetEnvUtf8 is the UTF-8 read
+        if (value.empty()) continue;
+        return CountryFromLocale(value);
+    }
+    return {};
 }
 
 } // namespace UltraStore

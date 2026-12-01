@@ -1,0 +1,26 @@
+{% extends "shops/base_shop.html" %}
+{% block title %}Music and podcasts - UltraStore{% endblock %}
+{% block shop %}
+{% include "shops/_hero.html" with label="Featured release" action="Listen" empty_title="No music yet" empty_text="Artists release albums, podcasters their episodes; listeners buy or play them here." %}
+{% include "shops/_row.html" with title="New releases" items=albums %}
+{% if charts %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Charts</h2><span class="text-secondary">by plays</span></div>
+  <div class="card"><div class="table-responsive px-2 py-1"><table class="table align-middle mb-0">
+    <tbody>{% for product in charts %}<tr><td class="text-secondary" style="width:3em">{{ forloop.counter }}</td><td><a href="{{ product.get_absolute_url }}"><b>{{ product.app.name }}</b></a><div class="small text-secondary">{{ product.creator }}</div></td><td class="text-end text-secondary">{{ product.views }} plays</td><td class="text-end">{{ product.app.price_label }}</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+</section>
+{% endif %}
+{% include "shops/_genres.html" with title="Genres" %}
+{% include "shops/_ads.html" %}
+{% include "shops/_row.html" with title="Podcasts" items=podcasts %}
+{% include "shops/_sellers.html" with title="Artists" unit="release" %}
+<section>
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Why listen here</h2></div>
+  <div class="row row-cols-1 row-cols-md-3 g-3">
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">The artist's share is the publisher's</b><p class="mb-0 small text-secondary">An album is bought, not streamed for a fraction of a cent; the split is the store's for every seller.</p></div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Yours to keep</b><p class="mb-0 small text-secondary">What you buy you download, track by track, from your order page, as often as you like.</p></div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Samples first</b><p class="mb-0 small text-secondary">An album plays its sample, a podcast its free episodes, before anyone pays.</p></div></div></div>
+  </div>
+</section>
+{% endblock %}

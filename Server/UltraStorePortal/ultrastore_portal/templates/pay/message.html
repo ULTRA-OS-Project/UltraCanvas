@@ -4,6 +4,6 @@
 <div class="narrow">
   <h1>{{ title }}</h1>
   <p class="mt-3{% if ok %} alert alert-success{% endif %}">{{ text }}</p>
-  <p><a href="{{ order.app.get_absolute_url }}">Back to {{ order.app_name }}</a></p>
+  {% if order %}<p><a href="{{ order.app.get_absolute_url }}">Back to {{ order.app_name }}</a></p>{% else %}<p><a href="{% url 'shops:basket' %}">Back to the basket</a></p>{% endif %}
 </div>
 {% endblock %}

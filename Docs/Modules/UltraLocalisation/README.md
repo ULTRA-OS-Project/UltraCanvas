@@ -2,10 +2,10 @@
 
 <!-- doc-check: int count = 3; int done = 1; std::vector<std::string> systemLanguages; -->
 
-**Status:** Phases L1 to L4 and L6 of [`UltraCanvasLocalisationProposal.md`](../../UltraCanvas/UltraCanvasLocalisationProposal.md) implemented: the module, the three layers of catalogues, the override folder, the fallback walk, plurals, `Language.conf`, the language choice, the start-up wiring (L1); the English standard set and the sixteen base sets under `media/locale/en/`, the framework's own dialogs wrapped in `Tr`, and the three scripts with their CI check (L2); the drafting tool over UltraAI with its script, the first drafts of the standard and base sets in German, French, Spanish, Italian, Dutch, Portuguese, Japanese and Simplified Chinese, and the UOS-Settings Language page (L3); the localisation editor - every set in one grid, the merge operations, the two save paths, the compare column, the drafting button - as an element, a dialog, the UOS-Settings Translations page and a DemoApp page (L4, [`UltraCanvasLocalisationEditor.md`](../../UltraCanvas/UltraCanvasLocalisationEditor.md)). Numbers, dates and times in the person's conventions, from the platform's regional settings or the built-in CLDR conventions, with the standard set's month and weekday names (L6, [below](#numbers-dates-and-times)). The applications (L5) follow.
+**Status:** Phases L1 to L3 of [`UltraCanvasLocalisationProposal.md`](../../UltraCanvas/UltraCanvasLocalisationProposal.md) implemented: the module, the three layers of catalogues, the override folder, the fallback walk, plurals, `Language.conf`, the language choice, the start-up wiring (L1); the English standard set and the sixteen base sets under `media/locale/en/`, the framework's own dialogs wrapped in `Tr`, and the three scripts with their CI check (L2); the drafting tool over UltraAI with its script, the first drafts of the standard and base sets in German, French, Spanish, Italian, Dutch, Portuguese, Japanese and Simplified Chinese, and the UOS-Settings Language page (L3); the localisation editor - every set in one grid, the merge operations, the two save paths, the compare column, the drafting button - as an element, a dialog, the UOS-Settings Translations page and a DemoApp page (L4, [`UltraCanvasLocalisationEditor.md`](../../UltraCanvas/UltraCanvasLocalisationEditor.md)). Numbers, dates, times and sizes as the person writes them, from the operating system's regional settings or the language's (L6, [below](#numbers-dates-times-and-sizes)). The applications (L5) follow.
 **Version:** 1.3.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-11-26
+**Last Modified:** 2026-11-28
 
 `Tr("Save")` gives the translation of the English text written at the
 site, in the language the person's desktop is set to, from three layers of
@@ -27,8 +27,6 @@ std::string save = Tr("Save");                                    // "Speichern"
 std::string open = TrC("button", "Open");                         // the "button|Open" entry: "Öffnen"
 std::string files = TrN("{n} file", "{n} files", count);          // "3 Dateien": the language's plural rule
 std::string progress = TrF("Deleted {0} of {1}", done, count);    // "1 von 3 gelöscht"
-std::string size = UltraLocalisation::FormatFileSize(1258291);    // "1,2 MB"
-std::string day = UltraLocalisation::FormatDate(std::time(nullptr), DateStyle::Long);   // "21. Oktober 2026"
 ```
 
 ## Contents
@@ -36,7 +34,7 @@ std::string day = UltraLocalisation::FormatDate(std::time(nullptr), DateStyle::L
 - [The three layers](#the-three-layers)
 - [The catalogue file](#the-catalogue-file)
 - [The language](#the-language)
-- [Numbers, dates and times](#numbers-dates-and-times)
+- [Numbers, dates, times and sizes](#numbers-dates-times-and-sizes)
 - [The catalogues and the scripts](#the-catalogues-and-the-scripts)
 - [Drafting a language](#drafting-a-language)
 - [Related](#related)
@@ -108,12 +106,9 @@ languages, French's zero-as-singular, the Slavic three and four forms,
 Arabic's six, Irish, Welsh, Maltese, Latvian, Lithuanian, Romanian,
 Slovenian, Hebrew). A language with one form keeps a plain string entry.
 Placeholders are `{0}`, `{1}`, ... and `{n}`; a translation may reorder
-them or leave one out. `TrF` writes a number argument in the language's
-digits and decimal separator but does not group it - an argument is as
-often a year, a port or a line number as a quantity, and "Port 8.080" is
-wrong where "1.234 Dateien" is right - while `TrN` groups its count, which
-is always a quantity. A number to group is `FormatInteger` or
-`FormatNumber` ([below](#numbers-dates-and-times)).
+them or leave one out. `TrF` formats integers as digits and floating
+point dot-decimal; the locale's own number and date formatting is phase
+L6.
 
 ## The language
 
@@ -152,104 +147,70 @@ A language change reaches applications started after it; a running one
 that wants to follow rebuilds what it built from strings in a change
 handler, as the proposal's §7 says, since elements store text, not keys.
 
-## Numbers, dates and times
+## Numbers, dates, times and sizes
 
-What a person reads as a number, a size, a date or a time is written in
-the conventions of their region - `1.234,5` and `21.10.2026` on a German
-desktop, `1 234,5` and `21/10/2026` on a French one - with the month and
-weekday names of the language they chose:
+Text a person reads writes its numbers the way they do: `1.234,5` and
+`28.11.2026` on a German desktop, `1,234.5` and `11/28/2026` on an American
+one. The same header formats them:
 
 ```cpp
-std::string amount = UltraLocalisation::FormatNumber(1234.5, 2);        // "1.234,50": exactly two decimals
-std::string files = UltraLocalisation::FormatInteger(1234567);          // "1.234.567"
-std::string share = UltraLocalisation::FormatPercent(0.125, 1);         // "12,5 %"
-std::string size = UltraLocalisation::FormatFileSize(1536);             // "1,5 KB"; "512 Bytes" below a kilobyte
-std::string memory = UltraLocalisation::FormatFileSize(1610612736, -1); // "1,50 GB": three significant digits
-std::string ceiling = UltraLocalisation::FormatFileSize(100663296, 0);  // "96 MB": no decimals
+std::string amount = UltraLocalisation::FormatNumber(1234.5, 1);        // "1.234,5"
+std::string count = UltraLocalisation::FormatInteger(1234567);           // "1.234.567"
+std::string share = UltraLocalisation::FormatPercent(0.125);             // "12,5 %"
+std::string size = UltraLocalisation::FormatFileSize(1536 * 1024);       // "1,5 MB"
+std::string column = UltraLocalisation::FormatFileSize(1536 * 1024, 1);  // "1,5 MB" - always one place, for a column
 std::time_t now = std::time(nullptr);
-std::string shortDate = UltraLocalisation::FormatDate(now, DateStyle::Short);    // "21.10.2026"
-std::string mediumDate = UltraLocalisation::FormatDate(now, DateStyle::Medium);  // "21. Okt. 2026"
-std::string fullDate = UltraLocalisation::FormatDate(now, DateStyle::Full);      // "Mittwoch, 21. Oktober 2026"
-std::string month = UltraLocalisation::FormatMonthYear(now);                     // "Okt 2026": a chart's or a calendar's heading
-std::string day = UltraLocalisation::FormatMonthDay(now);                        // "21. Okt.": a day without its year
-std::string clock = UltraLocalisation::FormatTime(now, TimeStyle::Short);        // "14:05"; "2:05 PM" in the US
-std::string stamp = UltraLocalisation::FormatDateTime(now, DateStyle::Short, TimeStyle::Medium);   // "21.10.2026, 14:05:09"
-std::string separator = UltraLocalisation::DecimalSeparator();          // ",": what a numeric field accepts
+std::string day = UltraLocalisation::FormatDate(now);                                        // "28.11.2026"
+std::string spelled = UltraLocalisation::FormatDate(now, UltraLocalisation::DateStyle::Full); // "Samstag, 28. November 2026"
+std::string clock = UltraLocalisation::FormatTime(now);                                      // "14:05"
+std::string stamp = UltraLocalisation::FormatDateTime(now);                                  // "28.11.2026 14:05"
+double typed = 0.0;
+bool ok = UltraLocalisation::ParseNumber("1,5", typed);                  // true, 1.5 - "1.5" too
+std::string point = UltraLocalisation::DecimalSeparator();               // "," - what a numeric field inserts
 ```
 
-`DateStyle::Short` is all digits with the year in full, `Medium`
-abbreviates the month, `Long` names it, `Full` adds the weekday; `TimeStyle::Short` is the clock without its
-seconds and `Medium` with them. A `CalendarTime` - a date and a wall-clock
-time as a calendar shows them, the weekday worked out when it is `-1` -
-takes the same calls, and `FormatPattern` writes any CLDR pattern with the
-person's names and digits. `FormatFileSize` takes the decimals a size is
-written with from a kilobyte up, or `-1` for three significant digits, as
-an information panel or a progress line writes them:
+**Where the formats come from.** `UltraLocalisation::CurrentFormats()` is a
+`LocaleFormats` record - the separators, the grouping, the percent shape,
+four date patterns, two time patterns, AM and PM - read from one of two
+places, chosen by `Language.conf`'s `formats=` line (UOS-Settings, Language >
+Formats; the `ULTRACANVAS_FORMATS=system|language` variable overrides it for
+one start):
+
+| `formats=` | The formats |
+|---|---|
+| `system` (the default) | The operating system's regional settings, read once: `GetLocaleInfoEx` on Windows (Region), `CFLocale` and `CFDateFormatter` on macOS and iOS (Language & Region), `nl_langinfo_l` over `LC_NUMERIC` and `LC_TIME` on Linux and the other POSIX systems, the browser's `Intl` on WebAssembly. A C or POSIX locale, and Android, state none: then the language's. |
+| `language` | CLDR's for the interface language and its region (`de-CH` groups with `’`, `pt-PT` with a space, `es` and `pl` only from 10 000, `hi` in lakhs). |
+
+`LanguageFormats("fr")` gives a language's whatever the setting, and
+`SystemFormats()` the operating system's (`std::nullopt` where it states
+none); `RefreshSystemFormats()` reads them again after a change, and
+`OverrideSystemFormats` stands in for them in a test or a settings page's
+preview.
+
+**The names are the interface language's.** A date's shape comes from the
+formats, its month and weekday names from the standard set in the language
+the person chose - `month|`, `month-short|`, `month-of|` (the month as a date
+says it: "28 listopada", "d’abril"), `weekday|` and `weekday-long|` - so a
+German interface on a Swiss desktop reads `2026-11-28` or `28. November 2026`
+as the person set it, never an English "November" from the C locale. The
+patterns are Unicode TR35's (`d MMMM yyyy`, `h:mm a`); `FormatDatePattern`
+formats a `std::tm` with any of them:
 
 ```cpp
-CalendarTime when;
-when.year = 2026; when.month = 10; when.day = 21; when.hour = 14; when.minute = 5;
-std::string heading = UltraLocalisation::FormatPattern(when, "EEEE, d. MMMM");   // "Mittwoch, 21. Oktober"
-CalendarTime local = UltraLocalisation::LocalTime(now);
+UltraLocalisation::LocaleFormats formats = UltraLocalisation::CurrentFormats();
+std::tm when{};
+when.tm_year = 2026 - 1900;
+when.tm_mon = 10;
+when.tm_mday = 28;
+std::string heading = UltraLocalisation::FormatDatePattern(when, "LLLL yyyy", formats);   // "November 2026"
 ```
 
-**Where the conventions come from.** A `LocaleFormats` holds one region's:
-the decimal and group separators, the group sizes (`3` then `2` in India)
-and the fewest digits worth grouping (`2` in Spanish, Polish and European
-Portuguese, so `1234` stays whole), the digits themselves (Arabic-Indic for
-`ar`), the percent pattern and the date and time patterns, as CLDR (LDML)
-patterns. `FormatsFor(tag)` has the CLDR conventions of every language
-UltraCanvas ships and of the common regional variants (`en-GB`, `en-IN`,
-`de-CH`, `de-AT`, `fr-CA`, `es-MX`, `pt-BR`, `zh-TW` ...), walking a tag
-down to the one it knows. The application base hands the platform's own
-settings in at start-up, before the language is chosen -
-`SetRegionalFormats(SystemRegionalFormats())`
-([`UltraCanvasSystemLanguage.md`](../../UltraCanvas/UltraCanvasSystemLanguage.md)):
-Windows' Region settings through `GetLocaleInfoEx`, macOS's and iOS's
-Language & Region through `NSLocale` and `NSDateFormatter`, the person's
-own changes to either included, and on Linux and the BSDs the region
-`LC_TIME` and `LC_NUMERIC` name, which is what the desktops' Formats
-setting exports. `Formats()` is what the calls use:
-
-1. the platform's settings when they are for the language shown, or when
-   the language came from the desktop - the person chose nothing here, so
-   the region is theirs as much as the language is (English text with
-   German dates, for a person who set both that way);
-2. else `FormatsFor` the language, its regional tag kept: a desktop in
-   `en-GB` loads the `en` catalogue and writes British dates.
-
-A settings page previews a language before it is chosen with
-`ExamplesFor`: a number, a percentage, a size, a date in full and short
-and a time, in that language's standard-set words and the conventions it
-would get, without loading it (UOS-Settings' Language page does):
-
-```cpp
-LocaleFormatExamples preview = UltraLocalisation::ExamplesFor("de", now);   // preview.fullDate: "Mittwoch, 21. Oktober 2026"
-bool region = preview.fromPlatform;                                         // the platform's regional settings, not the built-in ones
-```
-
-```cpp
-LocaleFormats current = UltraLocalisation::Formats();          // current.shortDate: "dd.MM.y"
-LocaleFormats swiss = UltraLocalisation::FormatsFor("de-CH");  // swiss.groupSeparator: "’"
-UltraLocalisation::SetRegionalFormats(swiss);                  // what the application base does with the platform's
-```
-
-**The words.** The region gives a date its shape; its words are the
-standard set's, in the person's language: a month inside a date is
-`"date-month|October"` - "Oktober", the genitive "октября" in Russian,
-"d’octubre" in Catalan, lower case in French - a weekday in a full date
-`"date-weekday|Wednesday"`, the month abbreviated inside a date
-`"date-month-short|Oct"` ("Okt.", "окт.", "d’oct."), a month abbreviated
-on its own - a CLDR `LLL`, as in "Okt 2026" - the date picker's
-`"month-short|Oct"`, the short weekday its `"weekday|We"`, and the day
-periods `"time|AM"` and `"time|PM"`. A file size's units are the standard set's `"KB"` ... `"TB"`
-("Ko" in French) and its bytes the plural `"{n} byte"`.
-
-These are for text a person reads. A number in a file format or a
-protocol is written with `FormatFloatClassic` and read with
-`TryParseFloat`, whatever the language (*Core conventions* in
-`AGENTS.md`); `UltraCanvasMoney` formats an amount in the document's style,
-not the desktop's.
+A floating-point `TrF` argument takes the decimal separator too
+(`TrF("{0} pt", 10.5)` is "10,5 pt"); an integer argument stays plain digits,
+because a line number or a year is not grouped. **File formats are the
+opposite case** and keep `FormatFloatClassic` / `TryParseFloat`:
+`scripts/check_locale_numbers.py` reports one of these calls in a format
+writer.
 
 ## The catalogues and the scripts
 
@@ -308,10 +269,9 @@ menu, the media viewer - are wrapped, so they show in the person's
 language as soon as a translation of `Standard.json` exists. The date
 picker's weekday and month names are the standard set's context entries
 (`"weekday|Mo"`, `"month|May"`, `"month-short|May"`), re-read when the
-language changes while a picker is open; a formatted date takes its
-names from the standard set too (`"date-month|October"`,
-`"date-weekday|Monday"`, [below](#numbers-dates-and-times)): the region
-gives a date's shape, the chosen language its words.
+language changes while a picker is open, and they are what phase L6's
+date formatting will take the names from: the platform gives a date's
+shape, the chosen language its words.
 
 ## Related
 
