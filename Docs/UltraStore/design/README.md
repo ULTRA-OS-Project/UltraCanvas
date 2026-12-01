@@ -56,6 +56,7 @@ over these.
 | `SuperUsers.dc.html` | the operator's users: the counts with the data-archive and deletion requests, the table with a working status filter (active, suspended, deleting, with a request), one user's file with history and the actions (notice, sign out everywhere, reset two-factor, archive, suspend or reinstate, delete on request) and what the operator cannot see; a line under the title says what of it the account service backs | page |
 | `SuperOperators.dc.html` | the operator accounts: the sign-in (email and password at the marketplace service, the session as the window's token, who is signed in with the role - *Sign in* and *Sign out* work in the script and change the sidebar), the roles table (admin, reviewer, support, auditor: what each may and may not), the accounts table with a working role picker and disable/enable per account, a new account, one's own name and password; a line under the title says it is built | page |
 | `AccountPhoneSignIn.dc.html` | sign in on a phone: email and password, a passkey, or confirming on a signed-in machine nearby | 390 × 844 |
+| `MerchantSignUp.dc.html` | create a merchant account, the page every shop's *Start selling* panel leads to: the brand panel with the four steps, the fee and the payout; the steps work in the script - the company (legal name, country, VAT id, register number, website, address), the shop (which of the shops, as working chips; the name; what you sell; how many listings; where you ship from), the sign-in (name, role, email, password, the terms), done and waiting for the operator's review with what to install next | page |
 | `BooksHome.dc.html` | the e-book and audiobook shop variant's home: the book of the month in both editions with the sample, continue listening and reading with the place kept between the editions, the genres, the editor's picks with the length badge, Books Plus (one credit a month, the book kept), a series with the next part on pre-order, short listens for tonight, why read and listen here | page |
 | `BooksDetail.dc.html` | a title (The Salt Garden): the cover, the sample and the first chapter, the narrator, ratings for narration and story, the chapters both editions share, reviews that say listened or read to the end; the editions (audiobook for a credit, e-book, both kept in step), buy, the return rule, and what of the price goes to the author, the narrator, the publisher and the store | page |
 | `BooksBrowse.dc.html` | browse: the format (audiobooks, e-books, both editions), genre, language and *Included with Plus* filters work over a sample catalogue (state in the script), the cover grid with length and price | page |
@@ -307,6 +308,23 @@ is a contract the store would have to hold between two companies, which is
 a different business from selling software. Every supplier, product,
 price, count and figure is invented sample data; the photos are gradient
 placeholders.
+
+**The *Start selling* panel.** Every shop's product list carries one more
+panel, the size of a product card of that list and with a dashed accent
+border, while the list holds fewer than three pages of entries: *Start
+selling your product or service here*, leading to `MerchantSignUp.dc.html`.
+It sits on `Main`, `Categories`, `PhoneHome`, `GamesHome`, `GamesGenres`,
+`GamesPhoneHome`, `MarketHome`, `MarketSearch`, `MarketPhoneHome`,
+`VideoHome`, `MusicHome`, `MusicSearch`, `BooksHome`, `BooksBrowse`,
+`TradeHome` and `TradePhoneHome`, as the last entry of the main list. The
+rule is `sellHere` in each artboard's script: the browse pages count their
+sample catalogue against three pages of 24, the home pages model it with a
+`PAGE` and an `ENTRIES` constant standing for the count the store reports.
+The affiliate pages carry no panel: they list products to promote, not to
+buy. The sign-up is the merchant application the marketplace service
+already takes from UltraStoreAdmin (`market apply`), given a front door in
+the store; the page, an account created from it and the fee (`[FEE]`) do
+not exist.
 
 The `Super*` pages are a **proposal** for a third tier, later: the operator
 of UltraStore running a marketplace in which other publishers (merchants)

@@ -130,6 +130,22 @@ a{color:#6d28d9}a:hover{color:#5b21b6}
 </div>
 </article>
 </sc-for>
+<sc-if value="{{sellHere}}" hint-placeholder-val="{{true}}">
+<article style="flex: 1 1 250px; max-width: 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; border-radius: 20px; border: 2px dashed {{accent}}; background: #f8fafc; overflow: hidden">
+<div aria-hidden="true" style="position: relative; height: 140px; display: flex; align-items: center; justify-content: center; background: #f1f5f9"><span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 16px; background: {{accent}}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 11v9h14v-9"></path><path d="M10 20v-5h4v5"></path></svg></span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 2px 18px 18px">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<a href="MerchantSignUp.dc.html" style="font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 17px; color: #0f172a; text-decoration: none">Start selling your product or service here</a>
+<span style="color: #64748b; font-size: 13px">Your studio's shop on UltraStore</span>
+</div>
+<p style="margin: 0; color: #334155; font-size: 14px; min-height: 42px">Open your own shop on UltraStore: the operator checks your company, you list in the merchant backend, the store sells and pays out.</p>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto">
+<span style="font-weight: 700; color: #15803d">Free to open</span>
+<a href="MerchantSignUp.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 999px; background: {{accent}}; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; white-space: nowrap">Create a merchant account</a>
+</div>
+</div>
+</article>
+</sc-if>
 </div>
 
 <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
@@ -161,7 +177,7 @@ a{color:#6d28d9}a:hover{color:#5b21b6}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7c3aed","options":["#7c3aed","#2563eb","#0f172a","#0f766e"]},"$preview":{"width":1440,"height":2160}}'>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7c3aed","options":["#7c3aed","#2563eb","#0f172a","#0f766e"]},"$preview":{"width":1440,"height":3380}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -279,7 +295,9 @@ class Component extends DCLogic {
         buttonStyle: 'height: 40px; padding: 0 18px; border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; ' + (g.installed ? 'border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a' : 'border: 0; background: #ede9fe; color: #6d28d9')
       };
     });
+    const sellHere = GAMES.length < 3 * 24; // the "Start selling" panel, while the catalogue has fewer than three pages of 24
     return {
+      sellHere,
       accent,
       genres,
       prices,

@@ -82,6 +82,16 @@ a{color:#b45309}a:hover{color:#92400e}
 </div>
 </article>
 </sc-for>
+<sc-if value="{{sellHere}}" hint-placeholder-val="{{true}}">
+<article style="display: flex; flex-direction: column; gap: 10px">
+<a href="MerchantSignUp.dc.html" aria-label="Start selling your product or service here" style="position: relative; display: block; aspect-ratio: 2 / 3; border-radius: 10px; box-sizing: border-box; border: 2px dashed {{accent}}; background: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; text-align: center; text-decoration: none; color: #0f172a"><span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 12px; background: {{accent}}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 11v9h14v-9"></path><path d="M10 20v-5h4v5"></path></svg></span><span style="font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 14px; line-height: 1.25">Start selling your product or service here</span></a>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="MerchantSignUp.dc.html" style="font-weight: 700; font-size: 14px; color: #0f172a; text-decoration: none; line-height: 1.3">Create a merchant account</a>
+<span style="font-size: 12px; color: #64748b">Your publishing house on UltraStore</span>
+<span style="font-size: 12px; color: #64748b">Free to open</span>
+</div>
+</article>
+</sc-if>
 </div>
 <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
 <div style="padding: 48px 24px; border-radius: 20px; background: #f8fafc; text-align: center; color: #64748b">Nothing matches. Try another format, genre or language.</div>
@@ -106,7 +116,7 @@ a{color:#b45309}a:hover{color:#92400e}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#d97706","options":["#d97706","#2563eb","#0f172a","#7c3aed"]},"$preview":{"width":1440,"height":1640}}'>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#d97706","options":["#d97706","#2563eb","#0f172a","#7c3aed"]},"$preview":{"width":1440,"height":2800}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -196,7 +206,9 @@ class Component extends DCLogic {
     });
     const genreLabel = GENRES.find((g) => g.id === s.genre).label;
     const fmtLabel = formats.find((f) => f.id === s.format).label;
+    const sellHere = BOOKS.length < 3 * 24; // the "Start selling" panel, while the catalogue has fewer than three pages of 24
     return {
+      sellHere,
       accent,
       formats,
       genres,
