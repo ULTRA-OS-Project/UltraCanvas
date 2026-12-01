@@ -195,12 +195,22 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     add_compile_definitions(ULTRACANVAS_IOS=1)
     # Static, and nothing loaded at run time: see ULTRACANVAS_BUILD_SHARED.
     # No GL surfaces yet (iOSPortInvestigation.md 5: ANGLE on Metal later),
-    # and audio, video and UltraNet wait for their phase of the port.
+    # and audio and video wait for their phase of the port.
     set(ULTRACANVAS_BUILD_SHARED OFF CACHE BOOL "Build shared library instead of static" FORCE)
     set(ULTRACANVAS_ENABLE_GL OFF CACHE BOOL "Enable OpenGL 3D surface support" FORCE)
     set(ULTRACANVAS_ENABLE_AUDIO OFF CACHE BOOL "Enable audio playback & recording (requires backend lib)" FORCE)
     set(ULTRACANVAS_ENABLE_VIDEO OFF CACHE BOOL "Enable video playback & recording (requires platform media framework)" FORCE)
-    set(ULTRACANVAS_ENABLE_NET OFF CACHE BOOL "Build the UltraNet networking library" FORCE)
+    # UltraNet builds (ULTRACANVAS_ENABLE_NET, which the root CMakeLists.txt
+    # leaves off on iOS unless asked for: it needs the sysroot's net feature,
+    # scripts/ios-bootstrap-sysroot.sh --with-net). Its protocol plug-ins do
+    # not: each is a MODULE library loaded at run time, which an iOS app may
+    # not do.
+    foreach(_uc_net_plugin SMTP IMAP POP3 JMAP WEBDAV LDAP TELNET RTSP MQTT AMQP
+                           COAP SNMP SSH MDNS RTMP GRPC SIP RTP)
+        set(ULTRACANVAS_PLUGIN_${_uc_net_plugin} OFF CACHE BOOL
+            "Build the UltraNet ${_uc_net_plugin} plug-in (not on iOS: a loadable module)" FORCE)
+    endforeach()
+    unset(_uc_net_plugin)
 elseif(CMAKE_SYSTEM_NAME MATCHES "^(tvOS|visionOS|watchOS)$")
     # Tested before APPLE for the same reason as iOS above. No backend: the
     # iOS one (OS/iOS) is the nearest start for any of them.
@@ -3817,10 +3827,11 @@ if(ULTRACANVAS_ENABLE_NET)
         message(STATUS "  [i] UltraNet libcurl: SYSTEM ${CURL_VERSION_STRING} "
                        "(WebSocket: libcurl's where it has them, UltraNet's own otherwise)")
     endif()
-    # OpenSSL is the TLS backend for UltraNet_TlsWrap on Linux and Android
-    # (which reuses the Linux implementation). Windows and macOS use
-    # Schannel / SecureTransport (no extra dependency).
-    if(ULTRACANVAS_PLATFORM STREQUAL "Linux" OR ULTRACANVAS_PLATFORM STREQUAL "Android")
+    # OpenSSL is the TLS backend for UltraNet_TlsWrap on Linux, Android and
+    # iOS (both of which reuse the Linux implementation). Windows and macOS
+    # use Schannel / SecureTransport (no extra dependency).
+    if(ULTRACANVAS_PLATFORM STREQUAL "Linux" OR ULTRACANVAS_PLATFORM STREQUAL "Android"
+       OR ULTRACANVAS_PLATFORM STREQUAL "iOS")
         find_package(OpenSSL REQUIRED)
     endif()
 
@@ -3910,6 +3921,26 @@ if(ULTRACANVAS_ENABLE_NET)
             ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetTlsImpl.mm
             ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetDnsImpl.mm
             PROPERTIES LANGUAGE OBJCXX COMPILE_FLAGS "-x objective-c++ -fobjc-arc")
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        # TLS is OpenSSL, as on Android: the Linux file, which verifies peers
+        # against the system's trust store through SecTrust on iOS
+        # (OS/iOS/UltraNetAppleTrust.cpp) - the macOS file is SecureTransport
+        # and imports SecImportExport.h, which iOS lacks. The proxy comes from
+        # CFNetwork, as on macOS, whose file uses nothing iOS lacks. DNS is
+        # c-ares when the sysroot has it (its net feature does), otherwise
+        # the macOS file's libresolv, which the iOS SDK has too.
+        list(APPEND ULTRANET_SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetSupport.mm
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/UltraNetTlsImpl.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/iOS/UltraNetAppleTrust.cpp)
+        if(NOT ULTRANET_HAS_CARES)
+            list(APPEND ULTRANET_SOURCES
+                ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetDnsImpl.mm)
+        endif()
+        set_source_files_properties(
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetSupport.mm
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetDnsImpl.mm
+            PROPERTIES LANGUAGE OBJCXX COMPILE_FLAGS "-x objective-c++ -fobjc-arc")
     endif()
 
     # The archive is uc-net; UltraNet is its home ("MODULE HOMES" above).
@@ -3986,6 +4017,19 @@ if(ULTRACANVAS_ENABLE_NET)
             ${SYSTEM_CONFIG_FRAMEWORK}
             ${SECURITY_FRAMEWORK}
             resolv)
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        # Security for SecTrust, CFNetwork for the proxy settings; resolv for
+        # the DNS file when c-ares is not there. Named as the core names its
+        # frameworks (find_library looks in the sysroot only, see the iOS
+        # configure in OS/iOS/README.md).
+        target_link_libraries(uc-net PUBLIC
+            OpenSSL::SSL OpenSSL::Crypto
+            "-framework Security"
+            "-framework CFNetwork"
+            "-framework CoreFoundation")
+        if(NOT ULTRANET_HAS_CARES)
+            target_link_libraries(uc-net PUBLIC resolv)
+        endif()
     endif()
     target_compile_definitions(uc-net PUBLIC ULTRACANVAS_HAS_NET=1)
     # The OAuth2 sign-in service built into this UltraNet (Server/OAuthCallback

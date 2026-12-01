@@ -411,8 +411,11 @@ endif()
 # modules and the plug-ins wait: most need a dependency the sysroot does not
 # have yet (MuPDF, tesseract, libarchive, SQLite, OpenSSL), a process to spawn
 # (which iOS does not allow) or a dlopen'ed module (which it does not load).
-# Audio, video, GL and UltraNet are switched off in UltraCanvas/CMakeLists.txt's
-# iOS branch, where the core decides them.
+# Audio, video and GL are switched off in UltraCanvas/CMakeLists.txt's iOS
+# branch, where the core decides them, and so are UltraNet's plug-ins.
+# UltraNet itself is off below unless asked for (-DULTRACANVAS_ENABLE_NET=ON):
+# it needs the sysroot's net feature (scripts/ios-bootstrap-sysroot.sh
+# --with-net), as Android's does.
 if(IOS)
     add_compile_definitions(ULTRACANVAS_IOS=1)
     set(BUILD_CHATCUBE OFF CACHE BOOL "Build the ChatCube messenger")
@@ -469,6 +472,7 @@ if(IOS)
     set(ULTRACANVAS_ENABLE_ULTRAMESSAGE OFF CACHE BOOL "Build the UltraMessage message-channel library")
     set(ULTRACANVAS_ENABLE_ULTRARTC OFF CACHE BOOL "Build the UltraRTC real-time communication library")
     set(ULTRACANVAS_ENABLE_ULTRAIM OFF CACHE BOOL "Build the UltraIM instant-messaging library")
+    # OpenSSL, c-ares and curl come with the sysroot's net feature only.
     set(ULTRACANVAS_ENABLE_NET OFF CACHE BOOL "Build the UltraNet networking library")
     set(ULTRACANVAS_ENABLE_AUDIO OFF CACHE BOOL "Build audio backend")
     set(ULTRACANVAS_PLUGIN_LATEX OFF CACHE BOOL "Build LaTeX math plugin (embedded MicroTeX)")
@@ -1870,6 +1874,20 @@ if(ULTRACANVAS_BUILD_NET_TESTS AND ULTRACANVAS_ENABLE_NET)
     add_subdirectory(Tests/UltraNet)
     message(STATUS "")
     message(STATUS "── UltraNet test suite enabled (target: UltraNetTests) ──")
+endif()
+
+# ===== ULTRANET ON iOS: THE SIMULATOR CHECK =====
+# A command-line program that .github/workflows/ios-build.yml runs inside the
+# simulator (`xcrun simctl spawn`): a name lookup, and TLS through libcurl and
+# through UltraNet's own sockets, each accepted where it must be and refused
+# where it must not (Tests/UltraNet/UltraNetIosCheck.cpp). Not the suite above,
+# which loads plug-ins at run time and links the core - whose static archive
+# on iOS carries the backend's main(). This links UltraNet alone.
+if(IOS AND ULTRACANVAS_ENABLE_NET AND TARGET uc-net)
+    add_executable(UltraNetIosCheck Tests/UltraNet/UltraNetIosCheck.cpp)
+    target_compile_features(UltraNetIosCheck PRIVATE cxx_std_20)
+    target_link_libraries(UltraNetIosCheck PRIVATE uc-net)
+    message(STATUS "  [✓] UltraNetIosCheck - the simulator's UltraNet check")
 endif()
 
 # ===== ULTRAWIN MANAGER =====

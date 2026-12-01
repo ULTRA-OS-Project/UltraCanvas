@@ -13,11 +13,18 @@
 //    the admin and user domains; one they marked "Never Trust" is left out).
 //  - Elsewhere: none - OpenSSL's default store is the system's there
 //    (/etc/ssl/certs and the like), and UltraCryptX509.cpp reads it itself.
+//  - iOS (ULTRACANVAS_IOS): none either, for want of a way to list them -
+//    SecTrustCopyAnchorCertificates and the trust settings are macOS only,
+//    and iOS has no file of them. A chain checked against the system's roots
+//    there finds nothing to anchor it; only roots the caller gives count.
+//    (UltraNet's TLS asks SecTrust about a whole chain instead:
+//    OS/iOS/UltraNetAppleTrust.cpp.)
 //
 // Kept apart from UltraCryptX509.cpp so that neither <wincrypt.h> (whose
 // X509_NAME and friends are macros that collide with OpenSSL's types) nor
 // Apple's frameworks meet OpenSSL's headers in one file.
 //
+// Version: 0.1.1 - builds for iOS, with no roots there
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include <algorithm>
@@ -27,7 +34,7 @@
 #if defined(_WIN32)
 #include <windows.h>
 #include <wincrypt.h>
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
 #include <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
 #endif
@@ -56,7 +63,7 @@ HCERTSTORE OpenMachineStore(const wchar_t* name) {
 } // namespace
 #endif
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
 namespace {
 
 void AppendDer(SecCertificateRef cert, std::vector<std::vector<uint8_t>>& out) {
@@ -106,7 +113,7 @@ std::vector<std::vector<uint8_t>> PlatformRootsDer() {
     roots.erase(std::unique(roots.begin(), roots.end()), roots.end());
     for (Der& der : roots)
         if (!std::binary_search(disallowed.begin(), disallowed.end(), der)) out.push_back(std::move(der));
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
     CFArrayRef anchors = nullptr;
     if (SecTrustCopyAnchorCertificates(&anchors) == errSecSuccess && anchors) {
         for (CFIndex i = 0; i < CFArrayGetCount(anchors); ++i)
