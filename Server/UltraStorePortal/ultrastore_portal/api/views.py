@@ -78,7 +78,7 @@ def card(app: App) -> dict:
     out = catalog.app_object(app)
     return {
         "id": app.app_id, "name": app.name, "publisher": {"id": app.publisher.slug, "name": app.publisher.name},
-        "summary": app.summary, "category": app.category, "icon": out.get("icon", ""), "pricing": out["pricing"],
+        "summary": app.summary, "category": app.category, "icon": out.get("icon", ""), "pricing": out["pricing"], "game": out.get("game"),
         "featured": app.featured, "version": release.version if release else "",
         "updated": release.published_at.strftime("%Y-%m-%d") if release and release.published_at else "",
         "systems": sorted({p.os for p in packages}),

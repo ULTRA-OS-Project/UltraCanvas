@@ -62,7 +62,8 @@ and the monthly payouts; *What comes next* names the rest.
 | | |
 |---|---|
 | `/` | the store: Discover |
-| `/apps/`, `/category/<id>/` | browse, search (`?q=`, `?price=free\|paid`, `?sort=`) |
+| `/apps/`, `/category/<id>/` | browse, search (`?q=`, `?price=free\|paid`, `?sort=`, `?genre=` among the games) |
+| `/games/`, `/games/<genre>/` | the games shop: the game of the week, the genres with their counts, Editor's picks, new releases, the demos, local co-op, learning games, free to play - all games, or one genre's |
 | `/apps/<app id>/` | an app's page; `.../download/<n>/` a package by the browser, `.../report/` a problem reported, `.../buy/` buying on the web |
 | `/pay/<order>/` | the hand-off to the payment provider; `.../return/`, `.../cancel/` where it sends the buyer back |
 | `/orders/<order>/?secret=` | a buyer's purchase: its state, the licence, the receipt, the downloads |
@@ -89,7 +90,7 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 |---|---|
 | `GET /v1/catalog.json` | the whole catalog, exactly the bytes that were signed; `ETag`, 304 on `If-None-Match` |
 | `GET /v1/catalog.json.sig` | the Ed25519 signature over those bytes, hex |
-| `GET /v1/apps` | the listed apps as cards: `?q=` (words in the name, summary, tags, id, publisher), `category=`, `publisher=`, `price=free\|paid`, `os=`, `sort=updated\|new\|name\|downloads`, `page=`, `per_page=` (24, at most 100) → `{count, page, pages, results: [{id, name, publisher: {id, name}, summary, category, icon, pricing, featured, version, updated, systems, url, web_url}]}` |
+| `GET /v1/apps` | the listed apps as cards: `?q=` (words in the name, summary, tags, id, publisher), `category=`, `genre=` (a game's, from the catalog's `game.genre` list), `publisher=`, `price=free\|paid`, `os=`, `sort=updated\|new\|name\|downloads`, `page=`, `per_page=` (24, at most 100) → `{count, page, pages, results: [{id, name, publisher: {id, name}, summary, category, icon, pricing, game, featured, version, updated, systems, url, web_url}]}`; `game` is the catalog's `game` object, `null` on anything but a game |
 | `GET /v1/apps/<app id>` | one app exactly as the catalog carries it, plus `publisher_name` and `web_url`; an unlisted app answers by its id |
 | `GET /v1/categories` | the store's fixed list in its order: `[{id, name, apps}]` |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |

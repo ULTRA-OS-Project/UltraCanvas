@@ -132,6 +132,23 @@ struct MediaVariant {
     std::string url;
 };
 
+// A game's facts (the catalog's "game" object on an app in the Games
+// category): what the Games shop sorts by and the app page shows.
+struct GameFacts {
+    std::string genre;                    // "action", "puzzle", ... (GenreName), empty: not said
+    std::vector<std::string> descriptors; // PEGI content descriptors: "violence", "fear", ...
+    int players = 0;                      // most players at once, 0: not said
+    bool localCoop = false;               // played together at one screen
+    std::string controller;               // "", "none", "supported", "required"
+    std::string trailer;                  // a video URL
+    std::string requirementsMinimum, requirementsRecommended;
+    bool demo = false;                    // the free download is a demo; buying unlocks the rest
+    bool Empty() const {
+        return genre.empty() && descriptors.empty() && players == 0 && !localCoop && controller.empty() &&
+               trailer.empty() && requirementsMinimum.empty() && requirementsRecommended.empty() && !demo;
+    }
+};
+
 struct Component {
     ComponentKind kind = ComponentKind::App;
     std::string id;
@@ -161,6 +178,7 @@ struct Component {
     Lifecycle lifecycle = Lifecycle::Active;
     std::string successor;                // the id to install instead, when deprecated / withdrawn
     std::string ageRating;                // "3", "7", "12", "16", "18" (PEGI-like), empty: everyone
+    GameFacts game;                       // a game's facts; Empty() on anything else
     bool requiresAccount = false;         // the app needs a user account of its own to be useful
     bool openSource = false;              // sourceUrl shows where
     bool featured = false;                // the admin's pick: the store's hero and its Editor's picks

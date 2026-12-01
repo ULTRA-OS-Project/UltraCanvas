@@ -95,6 +95,41 @@ LIFECYCLES = [
 ]
 AGE_RATINGS = [("", "Everyone"), ("3", "3+"), ("7", "7+"), ("12", "12+"), ("16", "16+"), ("18", "18+")]
 
+# The games shop (Docs/UltraStore/design/README.md, the Games pages): a game
+# is an app in the `games` category with a `game` object in the catalog -
+# its genre from this list, the PEGI content descriptors behind the age
+# rating, how many play and whether at one screen, the controller, a
+# trailer, what machine it needs, and whether the free download is a demo.
+GENRES = [
+    ("action", "Action"),
+    ("3d", "3D"),
+    ("simulation", "Simulation"),
+    ("tactics", "Tactics"),
+    ("adventure", "Adventure"),
+    ("learning", "Learning"),
+    ("retro", "Retro"),
+    ("board", "Board games"),
+    ("puzzle", "Puzzle"),
+    ("racing", "Racing"),
+    ("rpg", "Role-playing"),
+    ("sports", "Sports"),
+]
+GENRE_NAMES = dict(GENRES)
+# PEGI's content descriptors, by their ids.
+DESCRIPTORS = [
+    ("violence", "Violence"),
+    ("bad-language", "Bad language"),
+    ("fear", "Fear"),
+    ("gambling", "Gambling"),
+    ("sex", "Sex"),
+    ("drugs", "Drugs"),
+    ("discrimination", "Discrimination"),
+    ("in-game-purchases", "In-game purchases"),
+]
+DESCRIPTOR_NAMES = dict(DESCRIPTORS)
+CONTROLLERS = [("", "Not said"), ("none", "Keyboard and mouse only"), ("supported", "Controller supported"), ("required", "Controller required")]
+CONTROLLER_NAMES = dict(CONTROLLERS)
+
 REPORT_KINDS = [
     ("malware", "Malware or harmful behaviour"),
     ("broken", "Does not install or start"),

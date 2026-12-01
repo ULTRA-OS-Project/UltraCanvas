@@ -167,6 +167,8 @@ def app_object(app: App) -> dict:
         out["successor"] = app.successor
     if app.age_rating:
         out["age_rating"] = app.age_rating
+    if app.game_facts:
+        out["game"] = app.game_facts
     for key in ("requires_account", "open_source", "featured"):
         if getattr(app, key):
             out[key] = True

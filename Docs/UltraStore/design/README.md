@@ -181,11 +181,14 @@ The game page adds what a game needs beyond an app: the PEGI rating with
 its content descriptors, players and local co-op, controller support, a
 trailer, system requirements (minimum and recommended), a demo as the
 free action, and the campaign content as a layer bought after the demo.
-The repository holds no games-shop proposal: the catalog's fixed category
-list has `games` (`Docs/UltraStore/README.md`) and nothing more, so
-genre, age rating and descriptors, players, input and requirements are
-proposed catalog fields. Every game, studio, count, date and `[PRICE]` on
-those pages is invented sample data; none of them exists.
+The games shop is built: the catalog's `game` object
+(`Docs/UltraStore/README.md`, *Settings*) carries the genre, the PEGI
+descriptors, players and local co-op, the controller, the trailer, the
+requirements and the demo flag; the portal's `/games/` and `/games/<genre>/`
+are these pages on the store's own games, the listing form has a *Game*
+section, and the native store shows the facts on the game's page. Every
+game, studio, count, date and `[PRICE]` on the design pages is invented
+sample data; none of them exists.
 
 The `Market*` pages are the **marketplace variant**: the shop as a general
 marketplace in the manner of Amazon, eBay or Temu, with many verified

@@ -743,3 +743,98 @@ class ApiTests(PortalCase):
         self.assertEqual((report.target, report.kind), ("org.acme.myapp", "misleading"))
         self.assertContains(self.client.get(f"/reports/{report.public_id}/?secret={report.secret}"), "has not answered yet")
         self.assertEqual(self.client.get(f"/reports/{report.public_id}/?secret=no").status_code, 404)
+
+
+class GamesTests(PortalCase):
+    """The games shop: the listing's game facts, the catalog's `game`
+    object, /games/ and its genres, the game's page."""
+
+    def make_game(self, publisher, app_id="org.acme.tactics", **fields):
+        fields.setdefault("name", "Tactics")
+        fields.setdefault("category", "games")
+        fields.setdefault("game_genre", "tactics")
+        fields.setdefault("game_descriptors", "violence, bad-language")
+        fields.setdefault("game_players", 4)
+        fields.setdefault("game_local_coop", True)
+        fields.setdefault("game_controller", "supported")
+        fields.setdefault("game_trailer", "https://example.org/tactics.mp4")
+        fields.setdefault("game_requirements_min", "4 GB RAM")
+        fields.setdefault("game_demo", True)
+        fields.setdefault("age_rating", "12")
+        fields.setdefault("pricing_model", "one-time")
+        fields.setdefault("price", "9.90")
+        app = self.make_app(publisher, app_id, **fields)
+        self.make_release(app)
+        return app
+
+    def test_the_catalog_and_the_api_carry_the_game_facts(self):
+        game = self.make_game(self.make_publisher())
+        plain = self.make_app(game.publisher, "org.acme.tool", name="Tool", game_genre="puzzle")   # not a game: no facts
+        self.make_release(plain)
+        entry = {a["id"]: a for a in self.client.get("/v1/catalog.json").json()["apps"]}
+        self.assertEqual(entry["org.acme.tactics"]["game"], {
+            "genre": "tactics", "descriptors": ["violence", "bad-language"], "players": 4, "local_coop": True,
+            "controller": "supported", "trailer": "https://example.org/tactics.mp4", "requirements": {"minimum": "4 GB RAM"}, "demo": True})
+        self.assertNotIn("game", entry["org.acme.tool"])
+        self.assertEqual(self.client.get("/v1/apps/org.acme.tactics").json()["game"]["genre"], "tactics")
+        cards = {a["id"]: a for a in self.client.get("/v1/apps?category=games").json()["results"]}
+        self.assertEqual(list(cards), ["org.acme.tactics"])
+        self.assertEqual(cards["org.acme.tactics"]["game"]["players"], 4)
+        self.assertEqual([a["id"] for a in self.client.get("/v1/apps?genre=tactics").json()["results"]], ["org.acme.tactics"])
+        self.assertEqual(self.client.get("/v1/apps?genre=puzzle").json()["results"], [])
+        self.assertEqual(self.client.get("/v1/apps?genre=nonsense").json()["results"], [])
+
+    def test_the_games_pages(self):
+        publisher = self.make_publisher()
+        self.assertContains(self.client.get("/games/"), "No games yet")
+        game = self.make_game(publisher, featured=True)
+        self.make_game(publisher, "org.acme.race", name="Race", game_genre="racing", game_demo=False, game_local_coop=False, pricing_model="one-time", price="4.90")
+        page = self.client.get("/games/")
+        self.assertContains(page, "Game of the week")
+        self.assertContains(page, "Editor's picks")
+        self.assertContains(page, "Play the demo first")
+        self.assertContains(page, "At one screen")
+        self.assertNotContains(page, "Free to play")
+        self.assertContains(page, "2 games")
+        self.assertContains(page, 'href="/games/racing/"')
+        genre = self.client.get("/games/racing/")
+        self.assertContains(genre, 'href="/apps/org.acme.race/"')
+        self.assertNotContains(genre, 'href="/apps/org.acme.tactics/"')
+        self.assertContains(genre, "1 game<")
+        self.assertEqual(self.client.get("/games/chess/").status_code, 404)
+        self.assertContains(self.client.get("/"), 'href="/games/"')
+        detail = self.client.get(f"/apps/{game.app_id}/")
+        self.assertContains(detail, "Play the demo")
+        self.assertContains(detail, "PEGI 12")
+        self.assertContains(detail, "Bad language")
+        self.assertContains(detail, "1 to 4, local co-op at one screen")
+        self.assertContains(detail, "Controller supported")
+        self.assertContains(detail, "System requirements")
+        self.assertContains(detail, "<video")
+        self.assertContains(detail, "Local co-op")
+        self.assertNotContains(self.client.get("/apps/org.acme.race/"), "Play the demo")
+
+    def test_the_listing_form_keeps_the_game_facts_and_refuses_an_unknown_descriptor(self):
+        publisher = self.make_publisher()
+        game = self.make_game(publisher)
+        self.sign_in("dev@example.org")
+        url = f"/console/apps/{game.app_id}/listing/"
+        page = self.client.get(url)
+        self.assertContains(page, "Content descriptors")
+        self.assertContains(page, "Local co-op")
+        self.assertContains(page, '&quot;field&quot;: &quot;game_genre&quot;, &quot;on&quot;: &quot;category&quot;')
+        data = {**ConsoleTests.LISTING, "name": "Tactics", "category": "games", "age_rating": "12", "game_genre": "puzzle",
+                "game_descriptors": "Violence, in game purchases", "game_players": 2, "game_controller": "required", "game_trailer": "",
+                "game_requirements_min": "", "game_requirements_recommended": ""}
+        self.post(url, data)
+        game.refresh_from_db()
+        self.assertEqual((game.game_genre, game.game_descriptors, game.game_players, game.game_local_coop, game.game_controller, game.game_demo),
+                         ("puzzle", "violence, in-game-purchases", 2, False, "required", False))
+        self.assertEqual(game.descriptor_names, ["Violence", "In-game purchases"])
+        bad = self.client.post(url, {**data, "game_descriptors": "violence, zombies"})
+        self.assertContains(bad, "Not a PEGI descriptor: zombies")
+        # A plain app keeps no game facts even when they are posted.
+        tool = self.make_app(publisher, "org.acme.tool", name="Tool")
+        self.post(f"/console/apps/{tool.app_id}/listing/", {**data, "name": "Tool", "category": "utilities"})
+        tool.refresh_from_db()
+        self.assertEqual((tool.game_genre, tool.game_players, tool.game_facts), ("", 0, None))

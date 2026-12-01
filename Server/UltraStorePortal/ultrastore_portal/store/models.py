@@ -171,6 +171,19 @@ class App(models.Model):
     source_url = models.URLField(blank=True)
     requires_account = models.BooleanField(default=False, help_text="The app is useless without its own user account.")
     age_rating = models.CharField(max_length=4, choices=constants.AGE_RATINGS, blank=True)
+    # A game's own facts (constants.GENRES ...): kept for an app in the
+    # games category, written to the catalog as its `game` object.
+    game_genre = models.CharField("genre", max_length=16, choices=[("", "---------")] + constants.GENRES, blank=True, db_index=True)
+    game_descriptors = models.CharField("content descriptors", max_length=200, blank=True,
+                                        help_text="PEGI's descriptors behind the age rating, separated by commas: violence, fear, in-game-purchases ...")
+    game_players = models.PositiveSmallIntegerField("players", default=0, help_text="How many can play; 0: not said.")
+    game_local_coop = models.BooleanField("local co-op", default=False, help_text="Several players at one screen.")
+    game_controller = models.CharField("controller", max_length=16, choices=constants.CONTROLLERS, blank=True)
+    game_trailer = models.URLField("trailer", blank=True, help_text="A video of the game: a page that plays it, or a video file.")
+    game_requirements_min = models.TextField("minimum requirements", blank=True, max_length=1000)
+    game_requirements_recommended = models.TextField("recommended", blank=True, max_length=1000)
+    game_demo = models.BooleanField("the free download is a demo", default=False,
+                                    help_text="The install is a demo of the paid game; buying unlocks the rest.")
 
     pricing_model = models.CharField(max_length=16, choices=constants.PRICING_MODELS, default="free")
     price = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)])
@@ -228,6 +241,52 @@ class App(models.Model):
         """A paid app's packages without a trial are served to buyers only
         (the publish folder's restricted/)."""
         return self.kind == "app" and not self.is_free and self.trial_days == 0
+
+    @property
+    def is_game(self) -> bool:
+        return self.category == "games"
+
+    @property
+    def descriptor_list(self) -> list[str]:
+        return [d.strip().lower() for d in self.game_descriptors.split(",") if d.strip()]
+
+    @property
+    def descriptor_names(self) -> list[str]:
+        return [constants.DESCRIPTOR_NAMES.get(d, d) for d in self.descriptor_list]
+
+    @property
+    def genre_name(self) -> str:
+        return constants.GENRE_NAMES.get(self.game_genre, "")
+
+    @property
+    def controller_name(self) -> str:
+        return constants.CONTROLLER_NAMES.get(self.game_controller, "") if self.game_controller else ""
+
+    @property
+    def game_facts(self) -> dict | None:
+        """The catalog's `game` object, or None for an app that is not a
+        game or says nothing of itself as one."""
+        if not self.is_game:
+            return None
+        out: dict = {}
+        if self.game_genre:
+            out["genre"] = self.game_genre
+        if self.descriptor_list:
+            out["descriptors"] = self.descriptor_list
+        if self.game_players:
+            out["players"] = self.game_players
+        if self.game_local_coop:
+            out["local_coop"] = True
+        if self.game_controller:
+            out["controller"] = self.game_controller
+        if self.game_trailer:
+            out["trailer"] = self.game_trailer
+        requirements = {k: v.strip() for k, v in (("minimum", self.game_requirements_min), ("recommended", self.game_requirements_recommended)) if v.strip()}
+        if requirements:
+            out["requirements"] = requirements
+        if self.game_demo:
+            out["demo"] = True
+        return out or None
 
     @property
     def tag_list(self) -> list[str]:
