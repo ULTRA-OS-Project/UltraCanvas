@@ -15,3 +15,5 @@
     `UltraNetIosCheck` in the simulator: a lookup, an HTTPS fetch through
     libcurl and a handshake on UltraNet's own socket, each also refused for a
     server's wrong name.
+  - UltraCrypt builds against the same OpenSSL. iOS cannot list the roots
+    it trusts, so its certificate check finds no system roots there yet.

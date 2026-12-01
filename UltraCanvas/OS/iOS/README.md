@@ -74,6 +74,11 @@ The root `CMakeLists.txt` builds DemoApp only, as `UltraCanvasDemo.app`. Its
 - **Autocorrection:** it needs the widget's text behind the caret as the
   view's document, which `UITextInput` would have to read from the focused
   element (its `IAccessibleText`).
+- **UltraCrypt's system roots:** iOS has no call that lists the roots it
+  trusts (`SecTrustCopyAnchorCertificates` is macOS only), so
+  `UltraCrypt_CheckCertificate` with the system's roots finds none there
+  (`core/UltraCrypt/UltraCryptSystemRoots.cpp`). A check through SecTrust,
+  as UltraNet's TLS does, would close it.
 - **Phase 4, the rest:** audio (miniaudio, with the audio session's
   category) and video (AVFoundation).
 - **Phase 5:** GL surfaces through ANGLE on Metal.
