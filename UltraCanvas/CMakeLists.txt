@@ -194,12 +194,11 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     # their own); the core also carries it PUBLIC to what links it.
     add_compile_definitions(ULTRACANVAS_IOS=1)
     # Static, and nothing loaded at run time: see ULTRACANVAS_BUILD_SHARED.
-    # No GL surfaces yet (iOSPortInvestigation.md 5: ANGLE on Metal later),
-    # and audio and video wait for their phase of the port.
+    # No GL surfaces yet (iOSPortInvestigation.md 5: ANGLE on Metal later).
+    # Audio (the vendored miniaudio on Core Audio) and video (AVFoundation)
+    # need nothing from the sysroot, so they keep their defaults.
     set(ULTRACANVAS_BUILD_SHARED OFF CACHE BOOL "Build shared library instead of static" FORCE)
     set(ULTRACANVAS_ENABLE_GL OFF CACHE BOOL "Enable OpenGL 3D surface support" FORCE)
-    set(ULTRACANVAS_ENABLE_AUDIO OFF CACHE BOOL "Enable audio playback & recording (requires backend lib)" FORCE)
-    set(ULTRACANVAS_ENABLE_VIDEO OFF CACHE BOOL "Enable video playback & recording (requires platform media framework)" FORCE)
     # UltraNet builds (ULTRACANVAS_ENABLE_NET, which the root CMakeLists.txt
     # leaves off on iOS unless asked for: it needs the sysroot's net feature,
     # scripts/ios-bootstrap-sysroot.sh --with-net). Its protocol plug-ins do
@@ -2144,6 +2143,14 @@ if(ULTRACANVAS_ENABLE_AUDIO)
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioCodecsAAC.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/Mp4AudioDemux.cpp
     )
+    # On iOS miniaudio's Core Audio backend talks to AVAudioSession, so the
+    # file that holds its implementation is Objective-C++ there (miniaudio.h,
+    # "macOS and iOS"); ARC, as the rest of the iOS backend.
+    if(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        set_source_files_properties(
+            ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioBackendMiniaudio.cpp
+            PROPERTIES LANGUAGE OBJCXX COMPILE_OPTIONS "-xobjective-c++;-fobjc-arc")
+    endif()
     message(STATUS "Audio backend: miniaudio (${miniaudio_SOURCE_DIR})")
 
     # Optional codec libraries (system packages, detected via pkg-config /
@@ -2219,7 +2226,8 @@ if(ULTRACANVAS_ENABLE_VIDEO)
         )
         set(ULTRACANVAS_VIDEO_BACKEND_FOUND ON)
         message(STATUS "Video backend: Media Foundation")
-    elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS" OR ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        # The same file on iOS: every class it uses is in the iOS SDK.
         list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
             ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Video/VideoBackendAVFoundation.mm
         )
@@ -3060,7 +3068,8 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
     target_compile_definitions(${ULTRACANVAS_LIB_NAME} PUBLIC ULTRACANVAS_IOS=1)
     # UIKit for the backend (OS/iOS), QuartzCore for the layer the window
     # presents into, CoreGraphics for the image it presents, Foundation and
-    # CoreFoundation for the run loop. fontconfig is not an Apple library on
+    # CoreFoundation for the run loop, AVFoundation for the audio session
+    # (OS/iOS/UltraCanvasiOSAudioSession.mm, built whether audio is or not). fontconfig is not an Apple library on
     # iOS: it comes from the sysroot (scripts/ios-bootstrap-sysroot.sh).
     target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
             "-framework UIKit"
@@ -3071,6 +3080,7 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
             "-framework CoreText"
             "-framework Security"
             "-framework UniformTypeIdentifiers"
+            "-framework AVFoundation"
             ${FONTCONFIG_LIBRARIES}
     )
     # The sysroot's libraries are static archives named by pkg-config as bare
@@ -3360,6 +3370,14 @@ if(ULTRACANVAS_ENABLE_AUDIO)
             ${COREAUDIO_FRAMEWORK}
             ${COREFOUNDATION_FRAMEWORK}
         )
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        # No run-time linking on iOS (miniaudio links Core Audio directly
+        # there); AVFoundation for the audio session. Named as the iOS link
+        # arm above names its frameworks.
+        target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
+            "-framework AudioToolbox"
+            "-framework CoreAudio"
+            "-framework AVFoundation")
     endif()
 
     # Optional codec libraries found above. The ULTRACANVAS_HAS_* defines are
@@ -3453,6 +3471,11 @@ if(ULTRACANVAS_ENABLE_VIDEO AND ULTRACANVAS_VIDEO_BACKEND_FOUND)
         target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
             ${AVFOUNDATION_FRAMEWORK} ${COREMEDIA_FRAMEWORK} ${COREVIDEO_FRAMEWORK}
             ${COREFOUNDATION_FRAMEWORK} ${FOUNDATION_FRAMEWORK})
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
+            "-framework AVFoundation"
+            "-framework CoreMedia"
+            "-framework CoreVideo")
     elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
         # All from the NDK sysroot (minSdk 28 has every one of them):
         # mediandk = MediaCodec/Extractor/Muxer + AImageReader, camera2ndk =

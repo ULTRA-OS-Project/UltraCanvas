@@ -2,7 +2,7 @@
 
 **Status:** Investigation / planning document, written before any iOS code
 existed. **Phases 1 and 2 (§8) build green in CI; phase 3 is mostly written,
-and phase 4 has begun with UltraNet.** Phase 1 is the dependency sysroot:
+and phase 4 (UltraNet, audio, video) is written.** Phase 1 is the dependency sysroot:
 `scripts/ios-bootstrap-sysroot.sh` and `UltraCanvas/OS/iOS/packaging/`,
 checked by `scripts/ios-check-sysroot.sh`. Phase 2 is the UIKit backend in
 `UltraCanvas/OS/iOS/` (its [README](../../UltraCanvas/OS/iOS/README.md) says
@@ -10,8 +10,8 @@ what is there), the iOS branch of the CMake files, and DemoApp as
 `UltraCanvasDemo.app`. `.github/workflows/ios-build.yml` builds the sysroot
 for the simulator and for devices on GitHub's macOS runner. It then compiles
 the core and DemoApp for the simulator, launches the app on a booted
-simulator and checks that it draws, and runs UltraNet's check program there
-(phase 4). It runs on a push to `main` and by hand, not on pull requests.
+simulator and checks that it draws, and runs UltraNet's check program and
+an app that plays a video and an MP3 there (phase 4). It runs on a push to `main` and by hand, not on pull requests.
 tvOS, visionOS and watchOS still stop: in the configure and at the headers'
 `#error`.
 **Goal:** Bring UltraCanvas to iPhone and iPad with the support the Android
@@ -352,8 +352,8 @@ configuration.
 | c-ares | replaces the resolver file, as on Android |
 | sqlite3 | the SDK has `libsqlite3`, but vendoring the amalgamation keeps every platform on the same version |
 | libcurl | the vendored `third_party/curl` against the OpenSSL above; its Linux-only selection logic (the `objdump -T` probe) must not run |
-| miniaudio | vendored, and already has the iOS path (`AVAudioSession`, `MA_APPLE_MOBILE`); no build work, but the app must configure the audio session category |
-| GStreamer | not used; video is AVFoundation, which iOS has. `libspecific/Video/VideoBackendAVFoundation.mm` already draws into a raw `CGBitmapContext` rather than an AppKit view, so it is a candidate to compile as it is |
+| miniaudio | vendored, and already has the iOS path (`AVAudioSession`, `MA_APPLE_MOBILE`). **Done (phase 4):** its file is compiled as Objective-C++ on iOS, as miniaudio requires there, and links Core Audio directly. The session category is the backend's, not miniaudio's: `OS/iOS/UltraCanvasiOSAudioSession.mm` sets Playback or PlayAndRecord per open stream and deactivates after the last |
+| GStreamer | not used; video is AVFoundation, which iOS has. **Done (phase 4):** `libspecific/Video/VideoBackendAVFoundation.mm` builds for iOS as it is; a player with sound holds the playback session while it exists |
 | MuPDF, tesseract/leptonica, zbar, libcdr/ICU, MicroTeX, the Rust vectorizer | off for phase 1; each is a later, separate decision. MuPDF has its own iOS build; the vectorizer needs a Rust `aarch64-apple-ios` target |
 
 ### 4.3 No plug-in DSOs
@@ -515,7 +515,7 @@ cmake -B build-ios-sim -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=ipho
 | 1 | `scripts/ios-bootstrap-sysroot.sh`, triplets and manifest, `scripts/ios-check-sysroot.sh`, `ios-build.yml`; `cmake/UltraCanvasMacOSDeps.cmake` skips iOS | `ios-build.yml` builds both sysroots and the check passes. **Done: green in CI** |
 | 2 | the `__APPLE__` audit of §2 and the CMake branch of §6.2; `OS/iOS/` application, window, main, touch, run loop (§3.2 option A), presentation (§3.3), clipboard (text, PNG), message and input dialogs (`UIAlertController`); the core library for `arm64-ios-simulator` with GL off; DemoApp as an `.app` | `ios-build.yml` builds the core library and DemoApp, and DemoApp is still running 45 s after launch on a simulator (screenshot in the run's artifact). **Done: green in CI**, which also fails a screenshot of one colour. Scrolling under a simulated touch is not tested yet |
 | 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. Autocorrection is open, and none of it has been driven on a simulator |
-| 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. Audio and video are not started |
+| 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. **Audio and video written:** miniaudio on Core Audio, the AVFoundation backend, the audio session per stream, the microphone and camera usage strings, and `UltraCanvasMediaIosCheck`, an app the workflow runs in the simulator, which plays a video and an MP3. Nothing records in CI (the simulator has no camera) |
 | 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render |
 | 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad |
 

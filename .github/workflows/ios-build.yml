@@ -21,7 +21,10 @@ name: iOS build
 # Tests/UltraNet/UltraNetIosCheck.cpp - a command-line program - runs inside
 # the booted simulator (`simctl spawn`): a name lookup, and TLS through libcurl
 # and through UltraNet's own sockets, each accepted for the right server and
-# refused for the wrong one. Its exit status fails the job.
+# refused for the wrong one. Its exit status fails the job. Audio and video:
+# Tests/iOS/UltraCanvasMediaIosCheck.cpp, an app, is installed and launched on
+# the same simulator, plays a video through AVFoundation and an MP3 through
+# miniaudio, and prints its verdict last; the job fails unless it passed.
 #
 # Runs on a push to main - not on pull requests, see `on:` - that touches
 # what the iOS sysroot is made of (the paths below), and by hand from the
@@ -49,6 +52,9 @@ on:
       - 'UltraCanvas/OS/MacOS/UltraNetSupport.mm'
       - 'UltraCanvas/OS/MacOS/UltraNetDnsImpl.mm'
       - 'Tests/UltraNet/UltraNetIosCheck.cpp'
+      - 'Tests/iOS/**'
+      - 'UltraCanvas/libspecific/Audio/**'
+      - 'UltraCanvas/libspecific/Video/VideoBackendAVFoundation.mm'
       - 'MacOS/deps/ports/libvips/**'
       - 'Apps/DemoApp/**'
       - 'CMakeLists.txt'
@@ -324,6 +330,42 @@ jobs:
           xcrun simctl spawn "$UDID" "$NETCHECK" 2>&1 | tee ios-run/ultranet-check.txt || status=$?
           if [ "$status" != 0 ]; then
             echo "::error::UltraNetIosCheck failed in the simulator (exit $status; its lines are above)"
+            exit 1
+          fi
+
+      # Phase 4: audio and video, played by an app on the same simulator
+      # (Tests/iOS/UltraCanvasMediaIosCheck.cpp). `launch --console-pty`
+      # waits for the app to end - it ends itself with its verdict - and
+      # passes its output through; the verdict is the last line.
+      - name: Build the media check (simulator)
+        if: (success() || failure()) && matrix.kind == 'simulator' && steps.sysroot.outputs.prefix != ''
+        id: mediacheck-build
+        run: |
+          prefix="${{ steps.sysroot.outputs.prefix }}"
+          export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig"
+          cmake --build build-ios --target UltraCanvasMediaIosCheck --parallel "$(sysctl -n hw.ncpu)"
+          app="$(find build-ios -maxdepth 3 -name UltraCanvasMediaIosCheck.app -type d -print -quit)"
+          if [ -z "$app" ]; then
+            echo "::error::UltraCanvasMediaIosCheck.app was not built"
+            exit 1
+          fi
+          ls -la "$app/share/media/videos" "$app/share/media/audios"
+          echo "MEDIACHECK=$app" >> "$GITHUB_ENV"
+
+      - name: Run the media check on the simulator
+        if: (success() || failure()) && matrix.kind == 'simulator' && steps.mediacheck-build.outcome == 'success' && env.UDID != ''
+        timeout-minutes: 10
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          mkdir -p ios-run
+          xcrun simctl install "$UDID" "$MEDIACHECK"
+          xcrun simctl launch --console-pty --terminate-running-process \
+            "$UDID" org.ultraos.UltraCanvasMediaIosCheck 2>&1 | tee ios-run/media-check.txt || true
+          xcrun simctl spawn "$UDID" log show --last 3m --style compact \
+            --predicate 'process == "UltraCanvasMediaIosCheck"' > ios-run/media-check-log.txt 2>&1 || true
+          echo "--- system log (last 60 lines)"; tail -n 60 ios-run/media-check-log.txt || true
+          if ! grep -q "UltraCanvasMediaIosCheck: passed" ios-run/media-check.txt; then
+            echo "::error::UltraCanvasMediaIosCheck did not pass in the simulator (its lines are above)"
             exit 1
           fi
 

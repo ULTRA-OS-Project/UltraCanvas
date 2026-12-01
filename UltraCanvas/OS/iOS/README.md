@@ -4,15 +4,15 @@ The investigation and the phased plan are in
 [`Docs/UltraCanvas/iOSPortInvestigation.md`](../../../Docs/UltraCanvas/iOSPortInvestigation.md).
 This directory holds phase 1, the dependency packaging (`packaging/`), phase
 2, the UIKit backend, most of phase 3 (the keyboards and composition, host
-appearance, the document picker for opening and saving) and the start of
-phase 4: UltraNet.
+appearance, the document picker for opening and saving) and phase 4:
+UltraNet, audio and video.
 
 **Status: DemoApp runs and draws on the simulator; nothing has run on a
 device.** `.github/workflows/ios-build.yml` builds the sysroot, compiles the
 core library and DemoApp for the simulator, installs `UltraCanvasDemo.app` on
 a booted simulator, launches it, and fails when it is not running 45 s later
 or its screenshot is one colour. It then runs UltraNet's check program in the
-same simulator. The workflow runs on a push to `main` and by hand (Actions,
+same simulator, and an app that plays a video and an MP3 there. The workflow runs on a push to `main` and by hand (Actions,
 iOS build, Run workflow, on a branch), not on pull requests: a pull request
 that changes this directory or its sysroot runs it by hand. What it does not
 drive yet: the keyboards, composition and the document picker.
@@ -29,6 +29,7 @@ drive yet: the keyboards, composition and the document picker.
 | `UltraCanvasiOSSystemLanguage.mm` | `NSLocale.preferredLanguages`. |
 | `UltraCanvasiOSFileLoader.mm` | `NotifyRecentFile`: a no-op. |
 | `UltraCanvasSpellCheckSupport.cpp` | No native spell checker yet (`UITextChecker` later). |
+| `UltraCanvasiOSAudioSession.{h,mm}` | The app's `AVAudioSession`. Nothing is set at launch, so an app that plays nothing never stops the user's music. The first audio stream or video player that plays makes it Playback (heard with the silent switch on) and activates it; the first that records makes it PlayAndRecord, from the speaker. The last one released deactivates it, and the audio it interrupted resumes. Also the microphone permission (`AVAudioApplication` from iOS 17, `AVAudioSession` before). Audio is miniaudio on Core Audio (`libspecific/Audio/AudioBackendMiniaudio.cpp`, Objective-C++ on iOS, told to leave the session alone), video the macOS AVFoundation backend (`libspecific/Video/VideoBackendAVFoundation.mm`) as it is. `packaging/Info.plist.in` says why the app may use the microphone and camera, without which iOS ends an app that opens them. |
 | `UltraNetAppleTrust.{h,cpp}` | Part of UltraNet, not of the core (the platform glob leaves `UltraNet*` files to it). UltraNet's TLS on iOS is OpenSSL, the file Linux and Android build (`OS/Linux/UltraNetTlsImpl.cpp`). iOS has no CA file to give it, so this verifies a chain OpenSSL's own store does not vouch for through SecTrust, the system's trust store, with the connection's host name. A CA bundle the caller gives still replaces the system's roots. libcurl does the same by itself (vcpkg builds it with Apple's SecTrust), because UltraNet hands it no CA file on iOS. The proxy is CFNetwork's, through the macOS `UltraNetSupport.mm`, and DNS is c-ares. UltraNet's protocol plug-ins are off: each is a module loaded at run time. |
 | `packaging/` | Phase 1: the vcpkg manifest and triplets for `scripts/ios-bootstrap-sysroot.sh`, and `Info.plist.in`, the template an app bundle's `MACOSX_BUNDLE_INFO_PLIST` names. Its `UILaunchScreen` is what makes iOS run the app at the device's own size. |
 
@@ -57,13 +58,25 @@ The iOS branch of `UltraCanvas/CMakeLists.txt` sets these:
 - a static core;
 - `ULTRACANVAS_IOS`, a public compile definition: what a source tests where
   `__APPLE__` alone would mean macOS;
-- GL, audio and video off, and UltraNet's plug-ins.
+- GL off, and UltraNet's plug-ins; audio and video on (they need nothing
+  from the sysroot).
 
 With UltraNet on, `UltraNetIosCheck` is a target too: a command-line program
 the workflow runs in the simulator.
 
 ```bash
-xcrun simctl spawn booted build-ios/UltraNetIosCheck
+xcrun simctl spawn booted build-ios/UltraNetIosCheck.app/UltraNetIosCheck
+```
+
+`UltraCanvasMediaIosCheck` is an app that plays a video and an MP3 and quits
+with its verdict as its last line of output.
+
+```bash
+xcrun simctl install booted build-ios/UltraCanvasMediaIosCheck.app
+```
+
+```bash
+xcrun simctl launch --console-pty booted org.ultraos.UltraCanvasMediaIosCheck
 ```
 
 The root `CMakeLists.txt` builds DemoApp only, as `UltraCanvasDemo.app`. Its
@@ -79,8 +92,12 @@ The root `CMakeLists.txt` builds DemoApp only, as `UltraCanvasDemo.app`. Its
   `UltraCrypt_CheckCertificate` with the system's roots finds none there
   (`core/UltraCrypt/UltraCryptSystemRoots.cpp`). A check through SecTrust,
   as UltraNet's TLS does, would close it.
-- **Phase 4, the rest:** audio (miniaudio, with the audio session's
-  category) and video (AVFoundation).
+- **Recording:** the microphone and the camera are wired (the permission,
+  the session, the usage strings), but no check records on a simulator,
+  which has no camera.
+- **The audio codecs beyond miniaudio's own** (FLAC, Vorbis, Opus encode,
+  AAC through FAAD2 / fdk-aac): not in the sysroot, so those formats are not
+  offered. AVFoundation could decode AAC instead.
 - **Phase 5:** GL surfaces through ANGLE on Metal.
 - **Phase 6:** a signed device build.
 - **The safe area:** the window covers the whole screen, with the status bar

@@ -9,6 +9,11 @@
   warns will soon be required; one scene, whose configuration (the scene
   delegate class) the application delegate gives in code
   (OS/iOS/UltraCanvasiOSMain.mm).
+  NSMicrophoneUsageDescription and NSCameraUsageDescription are what iOS
+  shows when it asks the user; without them it ends an app the moment the
+  app opens the microphone or a camera (the audio and video backends do when
+  asked to record). An application that shows other text gives its own
+  Info.plist.
 -->
 <plist version="1.0">
 <dict>
@@ -32,6 +37,10 @@
     <string>${MACOSX_BUNDLE_BUNDLE_VERSION}</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>The microphone records sound when you ask the app to.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>The camera records video or takes pictures when you ask the app to.</string>
     <key>UILaunchScreen</key>
     <dict/>
     <key>UIApplicationSceneManifest</key>
