@@ -7,8 +7,9 @@ every platform:
 - the folder shown as a breadcrumb, as in UltraFiler (a leading **Computer**
   whose drop-down lists the drives, then one segment per folder: a click
   opens it, its drop-down lists the folders inside; the whole path on
-  hover), with an **Up** button and six view buttons (Details, List and
-  four icon sizes);
+  hover), after a **Home** button (the user's home folder), a **Computer**
+  button (a drop-down of every drive and mounted volume) and an **Up**
+  button, and with six view buttons (Details, List and four icon sizes);
 - a folder tree (Home, the user's places and every mounted drive, loaded as
   each node is expanded) beside the listing of the current folder, which is an
   `UltraCanvasFilerWidget` with its icons, thumbnails, sorting and keyboard -
@@ -32,6 +33,10 @@ the buttons on a band of their own under a hairline. The colours are the
 theme's (`UltraCanvasTheme::Current()` when the dialog is made, or the one
 `ApplyTheme` gives it): the panel, the `ground` band, `line` frames and
 divider, and the fields and buttons in the theme's own styles.
+
+The window can be resized by its frame and maximized from its title bar (it
+has no minimize button: the window it belongs to stays disabled while it is
+open); it never gets smaller than 520 × 380.
 
 ## Opening one
 
@@ -96,7 +101,7 @@ A config starts without filters: the dialog then lists every file under an
 | `FileDialogConfig` field | |
 |---|---|
 | `dialogType` | `Open`, `OpenMultiple`, `Save` or `SelectFolder` |
-| `initialDirectory` | Where it opens. Empty means the last used folder (below), else the working directory - but the home folder when the working directory is the root of the drive (where Finder starts a macOS application) or the Windows folder (where a packaged Windows application starts: System32). A relative folder is read against the working directory, under the same rule |
+| `initialDirectory` | Where it opens. Empty means the last used folder (below), else the user's home folder. A relative folder, or one that is gone, is read against the working directory - but the home folder when the working directory is the root of the drive (where Finder starts a macOS application) or the Windows folder (where a packaged Windows application starts: System32) |
 | `defaultFileName` | Put into the name field (Save) |
 | `defaultExtension` | Save: added to a name that still has no extension after the chosen type's - under All files, or with no filters (undotted, e.g. `"png"`) |
 | `filters`, `selectedFilterIndex` | `FileFilter{description, extensions}`; the index is the dropdown's first choice |
@@ -525,7 +530,8 @@ leaves out a kind the build cannot show.
 
 ## What it remembers
 
-The view, the window size, the Details column widths and the last used folder
+The view, the window size (not a maximized one: the next dialog opens at the
+size it had before), the Details column widths and the last used folder
 are kept between showings in `FileDialog.conf` in the UltraCanvas settings
 folder (`UltraCanvasFileDialogSettings.h`); the [save settings](#save-settings)
 are in `SaveSettings.conf` beside it. That folder is
