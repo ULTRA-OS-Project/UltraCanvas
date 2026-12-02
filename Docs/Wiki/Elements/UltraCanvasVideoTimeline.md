@@ -114,6 +114,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ClipAt` | `std::string ClipAt(float x, float y, std::string* trackId = nullptr) const` | The clip under a local point, or "" (and the track, when `trackId` is given) |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` | A finger's drag that starts here is this element's own, never a scroll of the view around it (UltraCanvasUIElement). |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 

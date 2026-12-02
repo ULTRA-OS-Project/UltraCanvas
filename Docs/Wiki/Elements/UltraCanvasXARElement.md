@@ -605,7 +605,7 @@ Methods: `GetFontSizeInPixels`
 
 ### struct `XARLineSpan`
 
-One span of a list line, for XARLayoutListLine: the tabs before it, its width (in the caller's units), whether it is a marker character (TAG_TEXT_CHAR) or a kern (an advance only).
+One span of a line, for XARLayoutTabbedLine: the tabs before it, its width (in the caller's units), whether it is a marker character (TAG_TEXT_CHAR) or a kern (an advance only).
 
 | Field | Declaration | Notes |
 |---|---|---|
@@ -613,6 +613,16 @@ One span of a list line, for XARLayoutListLine: the tabs before it, its width (i
 | `width` | `double width = 0` |  |
 | `fromCharRecord` | `bool fromCharRecord = false` |  |
 | `kern` | `bool kern = false` |  |
+
+### enum `XARLineRole`
+
+What a line is to XARLayoutTabbedLine: ordinary text, a list item (its marker and its text), or a line a list item's text wraps onto.
+
+| Value | Meaning |
+|---|---|
+| `Plain` |  |
+| `ListItem` |  |
+| `ListContinuation` |  |
 
 ### struct `XARRenderingContext`
 

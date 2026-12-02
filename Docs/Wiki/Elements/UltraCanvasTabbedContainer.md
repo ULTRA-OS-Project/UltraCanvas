@@ -77,6 +77,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetContentTopPadding` | `void SetContentTopPadding(int padding)` |  |
 | `SetContentLeftPadding` | `void SetContentLeftPadding(int padding)` |  |
 | `SetIconSize` | `void SetIconSize(int size)` |  |
+| `SetIconAfterTitle` | `void SetIconAfterTitle(bool after)` |  |
 | `SetNewTabButtonWidth` | `void SetNewTabButtonWidth(int w)` |  |
 | `SetNewTabButtonGap` | `void SetNewTabButtonGap(int gap)` |  |
 | `SetNewTabButtonShape` | `void SetNewTabButtonShape(NewTabButtonShape shape)` |  |
@@ -98,6 +99,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetPillCornerRadius` | `void SetPillCornerRadius(float radius)` | 0 keeps the full capsule; a positive radius makes a rounded chip. |
 | `SetActiveTabIndicatorColor` | `void SetActiveTabIndicatorColor(const Color& c)` |  |
 | `SetActiveTabIndicatorThickness` | `void SetActiveTabIndicatorThickness(int px)` |  |
+| `SetKeyboardFocusOnRequest` | `void SetKeyboardFocusOnRequest(bool on)` | A strip that takes the keyboard only when asked - FocusTabStrip(), as an application's F6 does going from pane to pane - and never from a click, so a click on a tab leaves the keyboard in the page. While it has it, Left and Right go from tab to tab and a focus ring is drawn round the open tab. Off by default: the … |
+| `SetFocusRingColor` | `void SetFocusRingColor(const Color& c)` |  |
 | `SetActiveTabBorderColor` | `void SetActiveTabBorderColor(const Color& c)` |  |
 | `SetInactiveTabBorderColor` | `void SetInactiveTabBorderColor(const Color& c)` |  |
 | `SetHoveredTabBorderColor` | `void SetHoveredTabBorderColor(const Color& c)` |  |
@@ -159,6 +162,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetContentTopPadding` | `int GetContentTopPadding() const` |  |
 | `GetContentLeftPadding` | `int GetContentLeftPadding() const` |  |
 | `GetIconSize` | `int GetIconSize() const` |  |
+| `IsIconAfterTitle` | `bool IsIconAfterTitle() const` |  |
 | `GetNewTabButtonGap` | `int GetNewTabButtonGap() const` |  |
 | `GetNewTabButtonShape` | `NewTabButtonShape GetNewTabButtonShape() const` |  |
 | `GetNewTabButtonSize` | `int GetNewTabButtonSize() const` |  |
@@ -170,6 +174,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetPillBorderWidth` | `float GetPillBorderWidth() const` |  |
 | `GetPillCornerRadius` | `float GetPillCornerRadius() const` |  |
 | `GetActiveTabIndicatorColor` | `Color GetActiveTabIndicatorColor() const` |  |
+| `IsKeyboardFocusOnRequest` | `bool IsKeyboardFocusOnRequest() const` |  |
+| `GetFocusRingColor` | `Color GetFocusRingColor() const` |  |
 | `GetActiveTabIndicatorThickness` | `int GetActiveTabIndicatorThickness() const` |  |
 | `GetActiveTabBorderColor` | `Color GetActiveTabBorderColor() const` |  |
 | `GetInactiveTabBorderColor` | `Color GetInactiveTabBorderColor() const` |  |
@@ -229,6 +235,8 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `InvalidateTabbar` | `void InvalidateTabbar()` |  |
 | `CalcBadgeDimensions` | `bool CalcBadgeDimensions(TabData* tabData)` |  |
+| `FocusTabStrip` | `bool FocusTabStrip()` | Gives the strip the keyboard; false when it is not on request, or cannot take it (hidden, disabled). |
+| `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 | `InitializeOverflowDropdown` | `void InitializeOverflowDropdown()` |  |
 | `UpdateOverflowDropdown` | `void UpdateOverflowDropdown()` |  |
 | `UpdateOverflowDropdownVisibility` | `void UpdateOverflowDropdownVisibility()` |  |
@@ -300,6 +308,7 @@ Fields set directly (often the element's style or state struct).
 | `fontSize` | `int fontSize = 11` |  |
 | `iconSize` | `int iconSize = 16` |  |
 | `iconPadding` | `int iconPadding = 4` |  |
+| `iconAfterTitle` | `bool iconAfterTitle = false` | false: the icon leads the title (the default); true: it sits at the tab's right end, after the title and before a badge or the X. |
 | `closeButtonSize` | `int closeButtonSize = 16` |  |
 | `closeButtonMargin` | `int closeButtonMargin = 4` |  |
 | `showTabSeparators` | `bool showTabSeparators = false` |  |
@@ -318,6 +327,9 @@ Fields set directly (often the element's style or state struct).
 | `inactiveTabBorderColor` | `Color inactiveTabBorderColor = Colors::Transparent` |  |
 | `hoveredTabBorderColor` | `Color hoveredTabBorderColor = Colors::Transparent` |  |
 | `activeTabIndicatorColor` | `Color activeTabIndicatorColor = Color(33, 150, 243)` | The line under (beside) the open tab in TabStyle::Modern. |
+| `focusRingColor` | `Color focusRingColor = Color(0, 120, 215)` | The ring round the open tab while the strip has the keyboard (SetKeyboardFocusOnRequest). |
+| `focusOnRequest` | `bool focusOnRequest = false` |  |
+| `focusRequested` | `bool focusRequested = false` |  |
 | `activeTabIndicatorThickness` | `int activeTabIndicatorThickness = 2` |  |
 | `activeTabTextColor` | `Color activeTabTextColor = Colors::Black` |  |
 | `inactiveTabTextColor` | `Color inactiveTabTextColor = Color(80, 80, 80)` |  |

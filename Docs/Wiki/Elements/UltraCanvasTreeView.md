@@ -66,6 +66,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetRootVisible` | `void SetRootVisible(bool visible)` | Hide the root row and draw its children as the top level, so the tree shows a forest rather than one node with everything under it. The root still owns the nodes (SetRootNode / AddNode are unchanged) and is kept expanded while it is hidden — it is simply never drawn, hit-tested or counted as a row. Default: the root … |
 | `AddNode` | `TreeNode* AddNode(const std::string& parentId, const TreeNodeData& nodeData)` |  |
 | `RemoveNode` | `void RemoveNode(const std::string& nodeId)` | Removes the node AND its whole subtree, dropping every pointer the view holds into any of it (selection, hover, focus) - a node with children is a normal thing to remove: a drive that was unmounted, a folder deleted from under the tree. |
+| `SetNodeVisible` | `void SetNodeVisible(TreeNode* node, bool visible)` | Shows or hides a node with its subtree (data.visible) and measures the rows again, so the scrollbar and the scroll range follow at once. Use it instead of setting node-&gt;data.visible by hand: that changes what is drawn but leaves the scrollbar sized for the rows there were before. |
 | `ClearSelection` | `void ClearSelection()` |  |
 | `SetFilterText` | `void SetFilterText(const std::string& text)` | Show only the rows whose text contains `text` - in any case and any script - with the rows above them, expanded so every match is on screen, and the rows below a match (a heading that matches keeps its entries; expand it to see them). The other rows are hidden, not removed, and the tree scrolls to the top. An empty … |
 | `ClearFilter` | `void ClearFilter()` |  |
@@ -161,6 +162,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetShowScrollToSelectionButton` | `bool GetShowScrollToSelectionButton() const` |  |
 | `IsScrollToSelectionButtonActive` | `bool IsScrollToSelectionButtonActive() const` | True while the button is actually on screen. |
 | `GetScrollToSelectionButtonRect` | `Rect2Di GetScrollToSelectionButtonRect() const` | Element-local rect the button occupies right now; empty when not active. |
+| `CanScrollByTouch` | `bool CanScrollByTouch(int dx, int dy) const override` | A finger's drag scrolls the rows (UltraCanvasUIElement); one that starts on a scrollbar is the bar's. |
 
 ## Other methods
 
@@ -176,6 +178,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ExpandAll` | `void ExpandAll()` |  |
 | `CollapseAll` | `void CollapseAll()` |  |
 | `ToggleNodeCheck` | `void ToggleNodeCheck(TreeNode* node)` | Unchecked/Mixed -&gt; Checked, Checked -&gt; Unchecked (what a click on the box does). |
+| `SelectedRowTextColor` | `Color SelectedRowTextColor() const` | The text colour a selected row is drawn in: the one set, else white, or black on a selection too light for white (under 3:1). |
 | `SortNodeChildren` | `void SortNodeChildren(const std::string& nodeId, bool recursive = false, bool ascending = true)` | On-demand sort of a specified node's children (no-op if not found / null). |
 | `SortNodeChildren` | `void SortNodeChildren(TreeNode* node, bool recursive = false, bool ascending = true)` |  |
 | `SortAllNodes` | `void SortAllNodes(bool ascending = true)` | Convenience: sort the entire tree from the root, recursively. |
@@ -185,6 +188,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `ScrollToSelection` | `void ScrollToSelection()` | Bring the first selected node into the middle of the view, expanding its collapsed ancestors first (animated when the scrollbar has smooth scrolling on). Does nothing without a selection. |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The theme's roles onto the tree's colours: the well behind the rows with the control border round it, ink for the labels at the body size (a size set with SetFontSize stays), the accent for the selection with the text on the accent (under a dark theme the soft accent with ink, so a coloured icon on the selected row … |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` | The tree takes the keyboard focus - by Tab, or by a click on it - and while it holds it the arrow keys move the selection: Up / Down to the previous / next row, Left collapses or goes to the parent, Right expands or goes to the first child, Page Up / Page Down move a page of rows, Home / End go to the first / last … |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` | TreeView is externally sized (explicit size or parent stretch); it has no intrinsic size, so the base block measure is sufficient. We only hook Arrange to recompute scrollbar geometry against the resolved finalBounds. |

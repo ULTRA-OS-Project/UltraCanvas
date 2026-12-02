@@ -108,7 +108,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetModel` | `ColorPickerModel GetModel() const` |  |
 | `GetModeSelector` | `ColorPickerModeSelector GetModeSelector() const` | How the HSV/HSL/RGB model selector is presented: a clickable tab bar OR a dropdown button — never both at the same time. |
 | `GetSliderStyle` | `ColorPickerSliderStyle GetSliderStyle() const` | Channel slider presentation: thin track with an overhanging handle, or a thick bar that encloses the control point (Slider-demo style). |
-| `GetWheelStyle` | `ColorPickerWheelStyle GetWheelStyle() const` | Hue/SV presentation: circular ring with the inscribed SV square, a maximised SV rectangle with the full hue range as a bar underneath, a hue x lightness field, or a hue slider plus an intensity (white -&gt; colour -&gt; black) slider. The last two pick at full saturation; the channel sliders below still edit any colour. |
+| `GetWheelStyle` | `ColorPickerWheelStyle GetWheelStyle() const` | Hue/SV presentation: circular ring with the inscribed SV square, a maximised SV rectangle with the full hue range as a bar underneath, a hue x lightness field, or a hue slider plus an intensity (white -&gt; colour -&gt; black) slider. The last two pick at full saturation; the channel sliders below still edit any colour. … |
 | `GetShowWheelStyleSelector` | `bool GetShowWheelStyleSelector() const` | Optional design selector: a small dropdown in the top-right corner that lets the user switch between the four designs, each shown by its icon - colour circle (Ring), colour slider + square (Bar), colour rectangle (HueLightnessField) and colour + brightness sliders (HueLightnessSliders). Off by default. On the two … |
 | `GetSVAreaShape` | `ColorPickerSVAreaShape GetSVAreaShape() const` | Shape of the Bar style's saturation/value area: stretched over the space above the controls (default), square, or square at PixelExactSVSide pixels. A square area is centred, the hue bar takes its width, and the controls follow straight under it; height the area does not use stays free at the bottom. That free space … |
 | `GetShowValueSpinners` | `bool GetShowValueSpinners() const` | Show &lt; and &gt; step arrows inside each numeric value field. |
@@ -229,6 +229,7 @@ No TextDrag member: selecting text by dragging is the editor child's own gesture
 | `SVSquare` |  |
 | `HLField` |  |
 | `LightnessBar` |  |
+| `AlphaBar` |  |
 | `Channel0` |  |
 | `Channel1` |  |
 | `Channel2` |  |

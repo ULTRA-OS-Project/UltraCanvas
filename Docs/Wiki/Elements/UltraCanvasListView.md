@@ -106,6 +106,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetCellRect` | `Rect2Di GetCellRect(int row, int column) const` | Where a cell is, element-local, as it is drawn now (scrolled): its column's left edge and width, its row's top and height. An owner lays an editor over it (GetPositionInWindow for the window's coordinates). Empty for a row or column that does not exist; a row scrolled out of view lies outside the viewport. |
 | `GetHeaderColumnAt` | `int GetHeaderColumnAt(int x, int y, int* columnStartX = nullptr) const` | Header column under an element-local point (-1 when the header is hidden or the point is outside it). columnStartX receives the column's element-local left edge. |
 | `GetTooltipTextAt` | `std::string GetTooltipTextAt(int row, int column) const` | Tooltip text for a cell (row &gt;= 0) or a column header (row == -1), as the hover tooltip would show it. Empty when there is none. |
+| `CanScrollByTouch` | `bool CanScrollByTouch(int dx, int dy) const override` | A finger's drag scrolls the rows (UltraCanvasUIElement); one that starts on a scrollbar is the bar's. |
 | `GetFocusRingColor` | `Color GetFocusRingColor() const` |  |
 
 ## Other methods
@@ -126,6 +127,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` | ListView is externally sized (explicit size or parent stretch); the base block measure is sufficient. We hook Arrange to recompute the scrollbar against the resolved finalBounds. SetBounds is kept because dropdown/ autocomplete popups size this view imperatively (SetSize -&gt; SetBounds) and the window popup pass does … |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` | A view takes the keyboard focus (Tab, a click) by default. A list that is part of another element - a dropdown's popup list - turns it off, so the focus stays with that element while the list is open and a click on a row does not leave it on a list that then closes. |
 | `SelectsOnContextMenu` | `bool SelectsOnContextMenu() const` |  |
 

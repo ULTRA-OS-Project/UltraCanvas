@@ -99,6 +99,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Paste` | `void Paste()` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` | A finger's drag that starts here is this element's own, never a scroll of the view around it (UltraCanvasUIElement). |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 | `SlideRect` | `Rect2Dd SlideRect() const` | Where the slide is drawn, in the element's coordinates, and the slide's EMU per pixel there (for a host placing something over it). |
 | `EmuPerPixel` | `double EmuPerPixel() const` |  |

@@ -53,6 +53,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onRotationCenterChanged` | `std::function<void()> onRotationCenterChanged` | The rotation centre was moved, or dropped with the selection. |
 | `onGuidesChanged` | `std::function<void()> onGuidesChanged` | _Guides changed_ |
 | `onFilesDropped` | `std::function<void(const std::vector<std::string>&)> onFilesDropped` | _Files dropped_ |
+| `onFilesDroppedAt` | `std::function<void(const std::vector<std::string>&, const Point2Dd&)> onFilesDroppedAt` | The same with the document point under the drop; when set it is called instead of onFilesDropped. |
 
 **Inherited callbacks:**
 
@@ -79,7 +80,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetGuidesDraggable` | `void SetGuidesDraggable(bool draggable)` | Guides can be dragged out of the rulers with the mouse and dragged back onto a ruler to delete them; off by default for tools that own the whole drag. |
 | `SetSnapOptions` | `void SetSnapOptions(const VectorSnapOptions& options)` |  |
 | `SetShowPage` | `void SetShowPage(bool show)` |  |
-| `SetPasteboardColor` | `void SetPasteboardColor(const Color& c)` |  |
+| `SetPasteboardColor` | `void SetPasteboardColor(const Color& c)` | A colour set here stays: the theme no longer sets the pasteboard. |
 | `SetPageColor` | `void SetPageColor(const Color& c)` |  |
 | `SetShowSelection` | `void SetShowSelection(bool show)` |  |
 | `SetDisplayQuality` | `void SetDisplayQuality(VectorDisplayQuality quality)` | How much of the drawing is painted: outlines only, fills and lines without antialiasing, or everything antialiased (the default). The selection handles, guides and rulers are drawn the same in each. |
@@ -133,6 +134,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `PixelsToDoc` | `double PixelsToDoc(double pixels) const` |  |
 | `VisibleDocRect` | `Rect2Dd VisibleDocRect() const` | The document rectangle the canvas area currently shows. |
 | `Snap` | `Point2Dd Snap(const Point2Dd& doc, VectorSnapResult* result = nullptr) const` | Snaps a document point per the options; says what it snapped to. |
+| `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The surround follows the theme (UltraCanvasTheme::ForThisLook of the light colours): the pasteboard, the rulers' ground, lines, ticks and numbers. The page is the drawing's and keeps its colour. |
 | `SelectionFrame` | `std::array<Point2Dd, 4> SelectionFrame() const` | The selection's frame in document units, corners top left, top right, bottom right, bottom left. In rotate mode one selected object shows its own box turned (and sheared) as the object is; otherwise, and for several objects, it is the upright bounds. The handles sit on it. |
 | `SelectionFramePoint` | `Point2Dd SelectionFramePoint(double fx, double fy) const` | A point across the frame from fractions of it (0, 0 its top left corner, 1, 1 its bottom right), and the fractions of a point. |
 | `SelectionFrameFraction` | `Point2Dd SelectionFrameFraction(const Point2Dd& docPoint) const` |  |
@@ -143,6 +145,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ElementsIn` | `std::vector<VectorEdit::ElementPtr> ElementsIn(const Rect2Dd& docRect, bool fullyInside) const` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` | A finger's drag that starts here is this element's own, never a scroll of the view around it (UltraCanvasUIElement). |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 | `InvalidateDoc` | `void InvalidateDoc(const Rect2Dd& docRect)` | Something in the document changed: redraw that document rectangle (or everything). |
 | `Refresh` | `void Refresh()` |  |

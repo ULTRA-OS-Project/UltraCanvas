@@ -8,7 +8,7 @@
 
 ## What it is for
 
-Pick one of a list (a row can be drawn in a font of its own: a font list, `DropdownItem::fontFamily`)
+Pick one of a list (a row can be drawn in a font of its own: `DropdownItem::fontFamily`; for a font list use the font picker below)
 
 ## Guides and examples
 

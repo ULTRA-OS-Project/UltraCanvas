@@ -55,8 +55,10 @@ Everything that configures the element: appearance, behaviour and content.
 | Member | Signature | Notes |
 |---|---|---|
 | `SetHistoryLimit` | `void SetHistoryLimit(int rows)` |  |
+| `SetKeepRowsDismissedElsewhere` | `void SetKeepRowsDismissedElsewhere(bool keep)` | Whether a row stays when its message is dismissed somewhere else - the toast closed, or cleared from the system's notification list, another client dismissing it - and when a Refresh no longer finds it in the journal. On: a row goes only by Dismiss (or RemoveEntry) here, for as long as the element runs. Off (the … |
 | `SetSection` | `void SetSection(MessageCenterSection section)` |  |
 | `SetSource` | `void SetSource(const std::string& sourceKey)` | A source key from the tree ("" = every source of the section). |
+| `SetSourceService` | `void SetSourceService(const std::string& service)` | The messenger group of the tree's Chats ("" = every service); what selecting a group's node there sets. |
 | `SetServiceFilter` | `void SetServiceFilter(const std::string& service)` | A service chip ("" = every service). |
 | `SetUnreadOnly` | `void SetUnreadOnly(bool unreadOnly)` |  |
 | `SetSearchText` | `void SetSearchText(const std::string& text)` |  |
@@ -71,8 +73,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsConnected` | `bool IsConnected() const` |  |
 | `GetEndpoint` | `UltraMsgHandle GetEndpoint() const` |  |
 | `GetHistoryLimit` | `int GetHistoryLimit() const` |  |
+| `GetKeepRowsDismissedElsewhere` | `bool GetKeepRowsDismissedElsewhere() const` |  |
 | `GetSection` | `MessageCenterSection GetSection() const` |  |
 | `GetSource` | `const std::string& GetSource() const` |  |
+| `GetSourceService` | `const std::string& GetSourceService() const` |  |
 | `IsUnreadOnly` | `bool IsUnreadOnly() const` |  |
 | `GetUnreadCount` | `int GetUnreadCount() const` | over every entry, whatever the filters |
 | `GetVisibleCount` | `int GetVisibleCount() const` |  |
@@ -85,6 +89,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSearchInput` | `std::shared_ptr<UltraCanvasTextInput> GetSearchInput() const` |  |
 | `GetDetailPane` | `std::shared_ptr<UltraCanvasContainer> GetDetailPane() const` |  |
 | `GetStatusLabel` | `std::shared_ptr<UltraCanvasLabel> GetStatusLabel() const` |  |
+| `GetDismissButton` | `std::shared_ptr<UltraCanvasButton> GetDismissButton() const` | The detail pane's Dismiss: a host may name it after what it does there. |
 
 ## Other methods
 
@@ -150,6 +155,7 @@ One row of the feed, as the element understands it.
 | `message` | `UltraMsgMessage message` |  |
 | `section` | `MessageCenterSection section = MessageCenterSection::System` |  |
 | `service` | `std::string service` | "telegram", "mail", "org.example.app", ... |
+| `serviceTitle` | `std::string serviceTitle` | the service's name to show: "WhatsApp", "Telegram", the mail account |
 | `sourceKey` | `std::string sourceKey` | conversation key / mail account / application id |
 | `sourceTitle` | `std::string sourceTitle` | what the sources tree shows for it |
 | `sender` | `std::string sender` | who: chat sender, mail from, application name |
@@ -161,6 +167,7 @@ One row of the feed, as the element understands it.
 | `timeMs` | `int64_t timeMs = 0` |  |
 | `actions` | `std::vector<UltraMessage::NotificationAction> actions` | system notifications only |
 | `mirrorOf` | `std::string mirrorOf` | a chat / mail row mirrored from a notification: its id |
+| `icon` | `std::string icon` | the application's icon: a file path, file:// URI or icon-theme name; "" = none |
 
 ---
 

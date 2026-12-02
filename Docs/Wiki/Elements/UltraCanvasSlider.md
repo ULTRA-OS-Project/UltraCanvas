@@ -170,6 +170,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ComputeIntrinsicSizes` | `void ComputeIntrinsicSizes(const CSSLayout::LayoutContext& ctx) override` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` | A finger's drag along the slider is the thumb's; one across it scrolls the view the slider sits in (UltraCanvasUIElement). |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
 
 ## Public fields

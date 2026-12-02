@@ -83,6 +83,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetScrollPosition` | `int GetScrollPosition() const` |  |
 | `GetScrollPositionPercent` | `int GetScrollPositionPercent() const` | Scroll percentage (0.0 to 1.0) |
 | `GetMaxScrollPosition` | `int GetMaxScrollPosition() const` |  |
+| `CanFollowFinger` | `bool CanFollowFinger(int finger) const` | A finger dragging the content this bar scrolls, `finger` points along the bar (positive: down or right). The content follows the finger, so a finger moving up needs room further down. Whether it can, and the move (UltraCanvasUIElement::ScrollByTouch). |
 | `IsScrollAnimating` | `bool IsScrollAnimating() const` |  |
 | `IsScrollable` | `bool IsScrollable() const` |  |
 | `GetScrollState` | `const ScrollbarScrollState& GetScrollState() const` |  |
@@ -99,6 +100,7 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
 | `ScrollBy` | `bool ScrollBy(int delta)` |  |
+| `FollowFinger` | `bool FollowFinger(int finger)` |  |
 | `ScrollToTop` | `bool ScrollToTop()` |  |
 | `ScrollToBottom` | `bool ScrollToBottom()` |  |
 | `ScrollToStart` | `bool ScrollToStart()` |  |
@@ -113,6 +115,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ShouldBeVisible` | `bool ShouldBeVisible() const` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` | A finger's drag on the bar moves its thumb (UltraCanvasUIElement). |
 | `HandleMouseWheel` | `bool HandleMouseWheel(const UCEvent& event)` |  |
 
 ## Option types in this header

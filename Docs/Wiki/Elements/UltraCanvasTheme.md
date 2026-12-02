@@ -39,6 +39,7 @@ Everything that configures the element: appearance, behaviour and content.
 | Member | Signature | Notes |
 |---|---|---|
 | `HasRole` | `bool HasRole(const std::string& role) const` |  |
+| `IsStockBlue` | `static bool IsStockBlue(const Color& color)` | The stock blue an element's style was given as its default before that colour came from the theme - Colors::Selection (0,120,215) and the 0,122,204 some diagrams chose - stands for the accent: Accented gives the accent of the theme in force with the colour's own alpha (a 40-alpha selection wash stays a wash), any … |
 
 ## Other methods
 
@@ -56,7 +57,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `ForDarkLook` | `static Color ForDarkLook(const Color& lightLookColour)` | A colour an element or a page chose for the light look - a pale panel, a grey caption, an unlit segment - for a dark one: its lightness turned over into the dark look's range (white lands near the panel, black near white ink), its hue kept and a pale tint's saturation softened, so a pale green panel becomes a dark … |
 | `ForThisLook` | `Color ForThisLook(const Color& lightLookColour) const` | ForDarkLook under a dark theme, the colour unchanged under a light one |
 | `TakeHostFonts` | `void TakeHostFonts(const HostAppearance& host)` | The host's fonts and text scale onto this theme, as FromHost puts them: the interface font and the monospace font where the host names one, the scale where it is positive; the theme's own stay otherwise. An Own provider calls it on the theme it built, so the application's colours come with the desktop's fonts. |
-| `DeriveAccent` | `static ThemeRoles DeriveAccent(ThemeRoles roles, const Color& accent, bool dark, double onAccentContrast = 4.5)` | One accent into the five accent roles, over the roles' surfaces: `accent` is darkened or lightened until `onAccent` (white or the dark ink, whichever reads better) reaches `onAccentContrast` on it (4.5:1, 7:1 for high contrast); `accentHover` is the accent moved 8 % toward the ink; `accentSoft` the accent at 18 % over … |
+| `DeriveAccent` | `static ThemeRoles DeriveAccent(ThemeRoles roles, const Color& accent, bool dark, double onAccentContrast = 4.5)` | One accent into the five accent roles, over the roles' surfaces: `onAccent` is white on any accent white already reaches 3:1 on (the blues, reds, purples a desktop offers - never black on a mid blue, which WCAG 2 scores high but reads badly), the dark ink only on a light accent (yellow, pastels); `accent` is darkened … |
+| `Accented` | `static Color Accented(const Color& color)` |  |
 | `Luminance` | `static double Luminance(const Color& color)` | WCAG 2 relative luminance and contrast ratio (1 to 21). Pure. |
 | `Contrast` | `static double Contrast(const Color& a, const Color& b)` |  |
 | `Current` | `static const UltraCanvasTheme& Current()` | The theme in force: Light until an application sets another. Read it where a style is built with no theme given; set it before building the window, and again to switch: every change handler is called after it, and the application's walks its windows so that each element that follows the theme … |
