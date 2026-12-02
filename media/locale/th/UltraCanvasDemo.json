@@ -3381,6 +3381,7 @@
   "Knob with Arc": "ปุ่มหมุนพร้อมเส้นโค้ง",
   "Knob with Dot Ring": "ปุ่มหมุนพร้อมวงแหวนจุด",
   "Knowledge Skill Transfer": "การถ่ายทอดความรู้และทักษะ",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "ข้อจำกัดที่ทราบ: หน้าต่างตัวเลือกคำของวิธีป้อนข้อมูลไม่ได้วางไว้ที่เคอร์เซอร์บน X11 และ Windows ข้อความในกรอบข้อความแก้ไขไม่ได้ และโปรแกรมอ่านหน้าจอทดสอบบน Linux เท่านั้นในขณะนี้ (ยังไม่ได้ทดสอบสะพานเชื่อมบน Windows และ macOS) ดู UltraCanvasRichTextEdit.md",
   "Known: (0.0001,0.001]": "ทราบแล้ว: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "ทราบแล้ว: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "ทราบแล้ว: (1e-06,1e-05]",

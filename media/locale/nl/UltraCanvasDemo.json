@@ -3394,6 +3394,7 @@
   "Knob with Arc": "Draaiknop met boog",
   "Knob with Dot Ring": "Draaiknop met puntenring",
   "Knowledge Skill Transfer": "Overdracht van kennis en vaardigheden",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Bekende beperkingen: het kandidatenvenster van de invoermethode wordt op X11 en Windows niet bij de cursor geplaatst, de tekst van een tekstkader kan niet worden bewerkt, en schermlezers zijn tot nu toe alleen op Linux getest (de bruggen voor Windows en macOS zijn ongetest). Zie UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Bekend: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Bekend: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Bekend: (1e-06,1e-05]",

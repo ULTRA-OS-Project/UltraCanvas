@@ -3407,6 +3407,7 @@
   "Knob with Arc": "Регулятор із дугою",
   "Knob with Dot Ring": "Регулятор із кільцем точок",
   "Knowledge Skill Transfer": "Передача знань і навичок",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Відомі обмеження: вікно кандидатів методу введення не розміщується біля курсора в X11 і Windows, текст текстової рамки не можна редагувати, а програми зчитування з екрана поки що перевірено лише в Linux (мости Windows і macOS не перевірено). Див. UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Відомо: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Відомо: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Відомо: (1e-06,1e-05]",

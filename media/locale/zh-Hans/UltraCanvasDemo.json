@@ -3381,6 +3381,7 @@
   "Knob with Arc": "带弧线的旋钮",
   "Knob with Dot Ring": "带点环的旋钮",
   "Knowledge Skill Transfer": "知识技能转移",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "已知限制：在 X11 和 Windows 上，输入法的候选窗口不会放置在插入符处，文本框中的文字无法编辑，屏幕阅读器目前仅在 Linux 上测试过（Windows 和 macOS 桥接尚未测试）。请参阅 UltraCanvasRichTextEdit.md。",
   "Known: (0.0001,0.001]": "已知：(0.0001,0.001]",
   "Known: (1e-05,0.0001]": "已知：(1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "已知：(1e-06,1e-05]",

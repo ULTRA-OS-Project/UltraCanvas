@@ -3394,6 +3394,7 @@
   "Knob with Arc": "Kiertonuppi ja kaari",
   "Knob with Dot Ring": "Kiertonuppi ja pisterengas",
   "Knowledge Skill Transfer": "Tietämyksen ja taitojen siirto",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Tunnetut rajoitukset: syöttömenetelmän ehdokasikkunaa ei sijoiteta kohdistimen kohdalle X11:ssä ja Windowsissa, tekstikehyksen tekstiä ei voi muokata, ja näytönlukuohjelmia on toistaiseksi testattu vain Linuxilla (Windows- ja macOS-sillat ovat testaamattomia). Katso UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Tunnettu: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Tunnettu: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Tunnettu: (1e-06,1e-05]",

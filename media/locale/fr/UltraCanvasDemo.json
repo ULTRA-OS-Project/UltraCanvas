@@ -3394,6 +3394,7 @@
   "Knob with Arc": "Bouton rotatif avec arc",
   "Knob with Dot Ring": "Bouton rotatif avec anneau de points",
   "Knowledge Skill Transfer": "Transfert de connaissances et de compétences",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Limites connues : la fenêtre de candidats de la méthode de saisie n'est pas placée au niveau du curseur sous X11 et Windows, le texte d'un cadre de texte ne peut pas être modifié, et les lecteurs d'écran ne sont testés que sous Linux pour l'instant (les passerelles Windows et macOS ne sont pas testées). Voir UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Connu : (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Connu : (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Connu : (1e-06,1e-05]",

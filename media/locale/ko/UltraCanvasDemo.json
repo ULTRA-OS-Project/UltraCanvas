@@ -3381,6 +3381,7 @@
   "Knob with Arc": "원호 노브",
   "Knob with Dot Ring": "점 링 노브",
   "Knowledge Skill Transfer": "지식 기술 전수",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "알려진 제한 사항: X11 및 Windows에서는 입력기의 후보 창이 캐럿 위치에 놓이지 않고, 텍스트 프레임의 텍스트는 편집할 수 없으며, 화면 읽기 프로그램은 지금까지 Linux에서만 테스트되었습니다(Windows 및 macOS 브리지는 테스트되지 않음). UltraCanvasRichTextEdit.md를 참조하세요.",
   "Known: (0.0001,0.001]": "알려짐: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "알려짐: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "알려짐: (1e-06,1e-05]",

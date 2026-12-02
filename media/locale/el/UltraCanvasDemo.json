@@ -3394,6 +3394,7 @@
   "Knob with Arc": "Περιστροφικό κουμπί με τόξο",
   "Knob with Dot Ring": "Περιστροφικό κουμπί με δακτύλιο κουκκίδων",
   "Knowledge Skill Transfer": "Μεταφορά γνώσεων και δεξιοτήτων",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Γνωστοί περιορισμοί: το παράθυρο υποψηφίων της μεθόδου εισαγωγής δεν τοποθετείται στον δρομέα σε X11 και Windows, το κείμενο ενός πλαισίου κειμένου δεν μπορεί να επεξεργαστεί και οι αναγνώστες οθόνης έχουν δοκιμαστεί μέχρι στιγμής μόνο σε Linux (οι γέφυρες Windows και macOS δεν έχουν δοκιμαστεί). Δείτε το UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Γνωστό: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Γνωστό: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Γνωστό: (1e-06,1e-05]",

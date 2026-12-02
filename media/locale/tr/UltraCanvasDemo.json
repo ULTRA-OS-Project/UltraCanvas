@@ -3394,6 +3394,7 @@
   "Knob with Arc": "Yay göstergeli döner düğme",
   "Knob with Dot Ring": "Nokta halkalı döner düğme",
   "Knowledge Skill Transfer": "Bilgi ve beceri aktarımı",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Bilinen sınırlamalar: giriş yönteminin aday penceresi X11 ve Windows'ta imlecin yanına yerleştirilmez, bir metin çerçevesinin metni düzenlenemez ve ekran okuyucular şimdiye kadar yalnızca Linux'ta test edilmiştir (Windows ve macOS köprüleri test edilmemiştir). Bkz. UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Bilinen: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Bilinen: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Bilinen: (1e-06,1e-05]",

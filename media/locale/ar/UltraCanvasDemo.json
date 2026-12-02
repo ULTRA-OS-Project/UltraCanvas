@@ -3446,6 +3446,7 @@
   "Knob with Arc": "مقبض دوّار مع قوس",
   "Knob with Dot Ring": "مقبض دوّار مع حلقة نقاط",
   "Knowledge Skill Transfer": "نقل المعرفة والمهارات",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "قيود معروفة: لا توضع نافذة مرشحي طريقة الإدخال عند المؤشر على X11 وWindows، ولا يمكن تحرير نص إطار النص، وقارئات الشاشة مختبرة على Linux فقط حتى الآن (جسرا Windows وmacOS غير مختبرين). انظر UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "معروف: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "معروف: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "معروف: (1e-06,1e-05]",

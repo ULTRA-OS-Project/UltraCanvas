@@ -3420,6 +3420,7 @@
   "Knob with Arc": "כפתור סיבובי עם קשת",
   "Knob with Dot Ring": "כפתור סיבובי עם טבעת נקודות",
   "Knowledge Skill Transfer": "העברת ידע וכישורים",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "מגבלות ידועות: חלון המועמדים של שיטת הקלט אינו ממוקם בסמן ב-X11 וב-Windows, לא ניתן לערוך את הטקסט של מסגרת טקסט, וקוראי מסך נבדקו עד כה רק ב-Linux (הגשרים של Windows ו-macOS לא נבדקו). ראו UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "ידוע: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "ידוע: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "ידוע: (1e-06,1e-05]",

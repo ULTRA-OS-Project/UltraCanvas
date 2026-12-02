@@ -3407,6 +3407,7 @@
   "Knob with Arc": "Otočný knoflík s obloukem",
   "Knob with Dot Ring": "Otočný knoflík s prstencem teček",
   "Knowledge Skill Transfer": "Přenos znalostí a dovedností",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Známá omezení: okno kandidátů vstupní metody není v X11 a ve Windows umístěno u kurzoru, text textového rámečku nelze upravovat a čtečky obrazovky jsou zatím testovány jen v Linuxu (mosty pro Windows a macOS nejsou otestovány). Viz UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Známé: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Známé: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Známé: (1e-06,1e-05]",

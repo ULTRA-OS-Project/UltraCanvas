@@ -3394,6 +3394,7 @@
   "Knob with Arc": "Drejeknap med bue",
   "Knob with Dot Ring": "Drejeknap med prikring",
   "Knowledge Skill Transfer": "Overførsel af viden og færdigheder",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Kendte begrænsninger: inputmetodens kandidatvindue placeres ikke ved markøren på X11 og Windows, teksten i en tekstramme kan ikke redigeres, og skærmlæsere er indtil videre kun testet på Linux (Windows- og macOS-broerne er ikke testet). Se UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Kendt: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Kendt: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Kendt: (1e-06,1e-05]",

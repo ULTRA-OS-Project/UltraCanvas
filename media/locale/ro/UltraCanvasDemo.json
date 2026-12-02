@@ -3407,6 +3407,7 @@
   "Knob with Arc": "Buton rotativ cu arc",
   "Knob with Dot Ring": "Buton rotativ cu inel de puncte",
   "Knowledge Skill Transfer": "Transfer de cunoștințe și competențe",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Limitări cunoscute: fereastra de candidați a metodei de introducere nu este plasată la cursor pe X11 și Windows, textul unui cadru de text nu poate fi editat, iar cititoarele de ecran au fost testate deocamdată doar pe Linux (punțile pentru Windows și macOS nu sunt testate). Vedeți UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Cunoscut: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Cunoscut: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Cunoscut: (1e-06,1e-05]",

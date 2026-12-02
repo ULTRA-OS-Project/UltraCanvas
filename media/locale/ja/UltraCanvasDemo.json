@@ -3381,6 +3381,7 @@
   "Knob with Arc": "円弧付きノブ",
   "Knob with Dot Ring": "ドットリング付きノブ",
   "Knowledge Skill Transfer": "知識とスキルの移転",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "既知の制限: X11 と Windows では入力メソッドの候補ウィンドウがキャレットの位置に置かれず、テキスト フレームのテキストは編集できず、スクリーン リーダーは今のところ Linux でしかテストしていません (Windows と macOS のブリッジは未テスト)。UltraCanvasRichTextEdit.md を参照してください。",
   "Known: (0.0001,0.001]": "既知: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "既知: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "既知: (1e-06,1e-05]",

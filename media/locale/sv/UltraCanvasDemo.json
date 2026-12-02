@@ -3394,6 +3394,7 @@
   "Knob with Arc": "Vridreglage med båge",
   "Knob with Dot Ring": "Vridreglage med punktring",
   "Knowledge Skill Transfer": "Överföring av kunskap och färdigheter",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Kända begränsningar: inmatningsmetodens kandidatfönster placeras inte vid markören i X11 och Windows, texten i en textram kan inte redigeras, och skärmläsare har hittills bara testats på Linux (bryggorna för Windows och macOS är otestade). Se UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Känd: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Känd: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Känd: (1e-06,1e-05]",

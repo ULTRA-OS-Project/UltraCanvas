@@ -3381,6 +3381,7 @@
   "Knob with Arc": "Núm xoay có cung",
   "Knob with Dot Ring": "Núm xoay có vòng chấm",
   "Knowledge Skill Transfer": "Chuyển giao kiến thức kỹ năng",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Giới hạn đã biết: cửa sổ ứng viên của bộ gõ không được đặt tại con trỏ chèn trên X11 và Windows, không thể sửa văn bản trong khung văn bản, và trình đọc màn hình mới chỉ được kiểm thử trên Linux (cầu nối Windows và macOS chưa được kiểm thử). Xem UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Đã biết: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Đã biết: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Đã biết: (1e-06,1e-05]",

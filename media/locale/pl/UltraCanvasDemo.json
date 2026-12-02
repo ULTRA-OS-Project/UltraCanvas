@@ -3407,6 +3407,7 @@
   "Knob with Arc": "Pokrętło z łukiem",
   "Knob with Dot Ring": "Pokrętło z pierścieniem kropek",
   "Knowledge Skill Transfer": "Transfer wiedzy i umiejętności",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Znane ograniczenia: okno kandydatów metody wprowadzania nie jest umieszczane przy kursorze w X11 i Windows, tekstu w ramce tekstowej nie można edytować, a czytniki ekranu są na razie testowane tylko w Linuksie (mosty Windows i macOS nie są testowane). Zobacz UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Znane: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Znane: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Znane: (1e-06,1e-05]",
