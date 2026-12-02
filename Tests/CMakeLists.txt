@@ -6091,6 +6091,12 @@ if(TARGET UltraCanvasXARPlugin)
         target_include_directories(XARProbeTest PRIVATE ${XARPROBE_CAIRO_INCLUDE_DIRS})
         target_link_libraries(XARProbeTest PRIVATE ${XARPROBE_CAIRO_LIBRARIES})
     endif()
+    # --render also draws the converter's VectorDocument (<stem>-model.png),
+    # what the Filer's preview pane shows, when the Vector plugin is built.
+    if(TARGET UltraCanvasVectorPlugin)
+        target_compile_definitions(XARProbeTest PRIVATE XARPROBE_HAVE_VECTOR)
+        target_link_libraries(XARProbeTest PRIVATE UltraCanvasVectorPlugin)
+    endif()
     set_target_properties(XARProbeTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )

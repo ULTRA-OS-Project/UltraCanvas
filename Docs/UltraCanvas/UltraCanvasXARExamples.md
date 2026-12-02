@@ -156,7 +156,10 @@ enum class XARNodeType {
     Text, TextStory, TextLine, TextString,
     Bitmap, ContonedBitmap,
     Blend, Mould, Bevel, Contour, Shadow,
-    ClipView, Feather, LiveEffect, Brush, Unknown
+    ClipView, Feather, LiveEffect, Brush, Unknown,
+    ClipViewMarker, ContourSteps, Blender, MouldPath, MouldGroup, BevelInk,
+    Extrude,   // TAG_EXTRUDE: a shape turned in 3D (see "3D extrude" below)
+    Skipped    // an unknown atomic record: its subtree, read, never drawn
 };
 ```
 
@@ -237,12 +240,57 @@ not):
 - `warnings` — structural parse problems (bad signature, truncated record,
   failed decompression). These are parser defects or corrupt files.
 - `recordCount` — how much of the file was walked before parsing stopped.
+- `atomicRecordsHidden` — unknown records the file itself lists as atomic
+  (`TAG_ATOMICTAGS`), see *Unknown records* below.
 
 `Tests/XARProbeTest` (built with `-DBUILD_TESTS=ON` whenever the XAR plugin
 target exists) runs this triage from the command line: it prints the node
 tree by type, the unhandled tags and the warnings for the repo's `media/vector/XAR/`
 samples or for any `.xar` files passed as arguments — the first thing to run
-on a file that renders wrong.
+on a file that renders wrong. With `--render <dir>` it writes two pictures per
+file: `<stem>.png`, the plugin's own renderer (what `UltraCanvasXARElement`
+draws), and `<stem>-model.png`, the file read by the Vector plugin's
+`XARConverter` into a `VectorDocument` and drawn by the vector renderer — what
+the Filer's preview pane, the media viewer and ArtCreator show — with the
+converter's "approximated or dropped" report printed beside it. The two differ
+where one of them approximates.
+
+#### Unknown records
+
+Newer Xara writers add records the published specification does not have. The
+file says which of them are *atomic* - their children are part of the record
+and mean nothing drawn on their own - in `TAG_ATOMICTAGS`. An unknown atomic
+record becomes an `XARNodeType::Skipped` node: its subtree is still read,
+because definitions inside it are referred to from outside (a paragraph style
+carries the font and colour definitions its text uses), but neither renderer
+draws it. The children of any other unknown record stay in the scope the
+record is in. Before 2026-12 both kinds handed their children to whatever
+object came before them, so a MAGIX Designer 3D extrude drew its shape inside
+the mould ahead of it.
+
+#### 3D extrude
+
+MAGIX Photo & Graphic Designer 16 writes its 3D extrude as records the
+specification does not have; they were read off a Designer file against
+Xara's own PDF export of it, which clips each extruded object's bitmap with
+the turned outline - the reference geometry:
+
+| Tag | Body | Meaning |
+|---|---|---|
+| `TAG_EXTRUDE = 4301` | MATRIX | the object; scales and places the turned shape |
+| `TAG_EXTRUDE_ROTATE_X / _Y / _Z = 4143 / 4144 / 4145` | INT32 | the turn, whole degrees |
+| `TAG_EXTRUDE_DEPTH = 4302` | INT32 | the extrusion's depth (kept, not drawn) |
+| `TAG_EXTRUDE_SOURCE = 4148` | none | holds the flat shape that is turned |
+
+The shape is turned about its own centre - Z, then Y, then X - and seen
+straight on, so the turn is a 2D affine map (`XARExtrudeNode::projection`).
+The source sits in spread coordinates, so the matrix places its centre plus
+the spread margin (`TAG_SPREADINFORMATION`). The face is lit from the viewer:
+its colours are scaled by how squarely it faces the eye, which reproduced
+Xara's colour exactly (a green turned 34 and 43 degrees came out at 0.606 of
+itself in both). The side walls are not drawn; in the files seen they are a
+hair's breadth, and Xara's lighting of them is not known. The records
+4303 - 4315 in the same scope (lighting, by their values) stay unhandled.
 
 `Tests/XARFidelityTest` covers the other half of "parses fine, looks wrong":
 it checks that the samples' colours, winding rules and text kerns resolve to
@@ -294,8 +342,17 @@ bitmap's luminance between the fill's two colours and keeps that alpha).
 Soft shadows (`TAG_SHADOWCONTROLLER`) render as flat silhouettes of the
 shadowed objects — glows as a symmetric halo, wall/floor shadows offset —
 with the penumbra approximated by widened fainter strokes instead of a true
-blur. Regular shapes render as plain polygons/ellipses — stellation and
-rounded corners are ignored.
+blur. Regular shapes (QuickShapes) render as polygons and ellipses with
+their rounded corners (`XARPolygonNode::GenerateOutline`: Xara cuts each
+corner at `curvature` times the centre-to-corner distance and pulls the
+curve's handles 0.552 of the way back to the corner); stellation is ignored.
+A mould draws in the plugin's renderer only when the file stores its moulded
+result - the converter's model warps the sources itself. Absolute path
+records (`TAG_PATH`, `TAG_MOULD_PATH`, ...) carry their coordinates straight
+after the verbs; this reader padded to 4 bytes first until 2026-12, and so
+read a perspective mould's five-verb outline three bytes off. The framework's
+own writer padded the same way; a record whose size says it was padded is
+still read with the padding.
 
 ### XARNode
 

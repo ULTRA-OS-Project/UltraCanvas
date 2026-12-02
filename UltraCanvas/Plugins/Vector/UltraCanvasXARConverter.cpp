@@ -1,5 +1,8 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.cpp
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
+// Version: 2.4.0 - rounded QuickShapes read as rounded (XARPolygonNode::GenerateOutline), not
+//                 as their sharp polygon; Xara Designer's 3D extrude read as its shape turned
+//                 and shaded (a group whose Transform is the turn), not the flat source
 // Version: 2.3.0 - fractal fills (TAG_FRACTALFILL) and fractal, noise and bitmap transparencies both ways:
 //                 fractal clouds (VectorFractal) and Picture transparencies
 // Version: 2.2.0 - pictures and bitmap fills written (TAG_DEFINEBITMAP_JPEG / _PNG, TAG_NODE_BITMAP,
@@ -686,6 +689,8 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                         case XARNodeType::Contour: made = MakeContoured(static_cast<const UltraCanvas::XARContourNode&>(*n)); break;
                         case XARNodeType::Blend: made = MakeBlend(static_cast<const UltraCanvas::XARBlendNode&>(*n)); break;
                         case XARNodeType::Mould: made = MakeMould(static_cast<const UltraCanvas::XARMouldNode&>(*n)); break;
+                        case XARNodeType::Extrude: made = MakeExtrude(static_cast<const UltraCanvas::XARExtrudeNode&>(*n)); break;
+                        case XARNodeType::Skipped:   // an unknown atomic record's subtree
                         case XARNodeType::ClipViewMarker:
                         case XARNodeType::ContourSteps:
                         case XARNodeType::Blender:
@@ -915,6 +920,30 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     return mould;
                 }
 
+                // Designer's 3D extrude: the plugin has turned it into a 2D
+                // affine map (orthographic view) and lit the source's colours,
+                // so the source becomes a group carrying the map. The map is
+                // millipoints Y-up; the group's Transform works in points
+                // Y-down, so it is conjugated by Pt's flip. The extrusion's
+                // side walls are not drawn (see XARExtrudeNode).
+                std::shared_ptr<VectorElement> MakeExtrude(const UltraCanvas::XARExtrudeNode& x) {
+                    auto g = std::make_shared<VectorGroup>();
+                    for (const auto& c : x.children) Translate(c, *g);
+                    if (g->Children.empty()) return nullptr;
+                    if (!x.resolved) {
+                        Skip("3D extrude (drawn flat)");
+                        return g;
+                    }
+                    const UltraCanvas::XARMatrix& m = x.projection;
+                    Matrix3x3 t = Matrix3x3::Identity();
+                    t.m[0][0] = m.a;  t.m[0][1] = -m.c; t.m[0][2] = m.c * pageH + m.e / 1000.0;
+                    t.m[1][0] = -m.b; t.m[1][1] = m.d;  t.m[1][2] = pageH * (1.0 - m.d) - m.f / 1000.0;
+                    g->Transform = t;
+                    if (x.depth > 0) Skip("3D extrude depth (the face is drawn, not the sides)");
+                    if (x.hasTransparency) ApplyTransparency(x.transparency, g->Style);
+                    return g;
+                }
+
                 std::shared_ptr<VectorElement> MakeBevelled(const UltraCanvas::XARBevelNode& b) {
                     auto target = ElementOf(ChildrenExcept(b, UltraCanvas::XARNodeType::BevelInk));
                     if (!target) return nullptr;
@@ -1039,13 +1068,22 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                 }
 
                 std::shared_ptr<VectorElement> MakePolygon(const UltraCanvas::XARPolygonNode& n) {
+                    if (n.HasRoundedCorners()) {
+                        // Rounded corners: the outline the plugin builds
+                        // (millipoints through the node transform, Y up).
+                        UltraCanvas::XARPathNode outline;
+                        outline.commands = n.GenerateOutline();
+                        auto path = MakePath(outline);
+                        if (!path) return nullptr;
+                        ApplyAttributes(n, path->Style, true, true);
+                        return path;
+                    }
                     // GeneratePolygonPoints applies the node transform and gives
                     // Y-up points; flip against the page.
                     auto pts = n.GeneratePolygonPoints(1.0f);
                     if (pts.size() < 3) return nullptr;
                     auto poly = std::make_shared<VectorPolygon>();
                     for (const auto& p : pts) poly->Points.emplace_back(p.x, pageH - p.y);
-                    if (n.isRounded && n.curvature != 0.0f) Skip("rounded quick shape corners");
                     ApplyAttributes(n, poly->Style, true, true);
                     return poly;
                 }
@@ -2455,8 +2493,11 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
 
                 // ===== PATHS =====
 
-                // A path record's body: UINT32 count, the verbs (4-byte
-                // aligned), the coordinates.
+                // A path record's body: UINT32 count, the verbs, the
+                // coordinates straight after them - Xara's layout. (Until
+                // 2026-12 the verbs were padded to 4 bytes, which Xara reads
+                // as the first coordinate; the plugin's reader still accepts
+                // a padded record by its size.)
                 void EncodePath(const std::vector<XarPathSeg>& segs, const Matrix3x3& ctm, XarBody& b) const {
                     std::vector<uint8_t> verbs;
                     std::vector<Point2Dd> coords;
@@ -2482,7 +2523,6 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     }
                     b.U32(static_cast<uint32_t>(verbs.size()));
                     for (uint8_t v : verbs) b.U8(v);
-                    while (b.bytes.size() % 4 != 0) b.U8(0);
                     for (const auto& c : coords) Coord(b, c);
                 }
 

@@ -1,12 +1,18 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.h
 // Xara XAR vector graphics format plugin for UltraCanvas
+// Version: 2.6.0 - Xara Designer's 3D extrude (TAG_EXTRUDE, the rotation records) read and drawn
+//                 as the turned shape; rounded QuickShapes keep their rounded corners
+//                 (XARPolygonNode::GenerateOutline); TAG_ATOMICTAGS honoured - the subtree of
+//                 an unknown record the file lists as atomic is read but not drawn (a Skipped
+//                 node), and the children of any other unknown record stay in their parent;
+//                 absolute paths read without the 4-byte padding Xara never writes
 // Version: 2.5.0 - fractal and noise fills and transparencies keep their seed, graininess, gravity,
 //                 squash, resolution and tileable flag
 // Version: 2.4.0 - XARBitmapToPng: an embedded bitmap as a plain PNG (alpha the right way round,
 //                 a contone tint applied) for readers that hand it on
 // Version: 2.3.1 - the element draws at its own origin, not at its position in the parent
 // Version: 2.3.0
-// Last Modified: 2026-10-27
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 //
 // Tag values are taken verbatim from the Xar Format Specification, Appendix A
@@ -429,6 +435,21 @@ namespace UltraCanvas {
         TAG_SPREAD_FLASHPROPS2 = 4140,
         TAG_TEXT_LINESPACE_LEADING = 4141,
 
+        // The 3D extrude (seen in MAGIX Photo & Graphic Designer 16 files): not in the
+        // published specification. Read off a Designer file against Xara's
+        // own PDF export of it, which clips each extruded object's bitmap
+        // with the turned outline - see XARExtrudeNode. TAG_EXTRUDE is the
+        // object (a MATRIX), the rotations are attributes in its scope (one
+        // INT32 each, whole degrees) and TAG_EXTRUDE_SOURCE (no body) holds
+        // the flat shape that is turned.
+        TAG_EXTRUDE_FLAGS = 4142,
+        TAG_EXTRUDE_ROTATE_X = 4143,
+        TAG_EXTRUDE_ROTATE_Y = 4144,
+        TAG_EXTRUDE_ROTATE_Z = 4145,
+        TAG_EXTRUDE_SOURCE = 4148,
+        TAG_EXTRUDE = 4301,
+        TAG_EXTRUDE_DEPTH = 4302,
+
         // New text records
         TAG_TEXT_TAB = 4200,
         // List records written by modern Xara (observed in Designer Pro X19
@@ -722,7 +743,9 @@ namespace UltraCanvas {
         Blender,          // TAG_BLENDER: between two blended objects
         MouldPath,        // TAG_MOULD_PATH: the mould's shape
         MouldGroup,       // TAG_MOULD_GROUP: the unmoulded sources (invisible)
-        BevelInk          // TAG_BEVELINK: the node Xara regenerates the bevel into
+        BevelInk,         // TAG_BEVELINK: the node Xara regenerates the bevel into
+        Extrude,          // TAG_EXTRUDE: a shape turned in 3D (XARExtrudeNode)
+        Skipped           // an unknown atomic record: its subtree, read, never drawn
     };
 
     class XARNode {
@@ -823,6 +846,18 @@ namespace UltraCanvas {
         XARPolygonNode() { type = XARNodeType::Polygon; }
         void Render(IRenderContext* ctx, float scale = 1.0f) override;
         std::vector<Point2Dd> GeneratePolygonPoints(float scale) const;
+        // True when the corners are rounded: a polygon (not circular) with
+        // TAG_REGULAR_SHAPE's primary-curvature flag and a curvature above 0.
+        bool HasRoundedCorners() const;
+        // The outline in millipoints, through `transform`, Y up: the polygon
+        // for a plain shape, and for a rounded one each corner replaced by a
+        // quarter-circle-like curve. Xara cuts a corner at `curvature` times
+        // the centre-to-corner distance along both edges (the unit circle the
+        // vertices sit on) and pulls the curve's handles 0.552 of the way
+        // back to the corner - measured on a Designer QuickShape against
+        // Xara's PDF export of it (a 56.69 pt square, curvature 0.2774:
+        // 11.12 pt cut, 6.14 pt handles).
+        std::vector<XARPathCommand> GenerateOutline() const;
     };
 
     class XARTextStoryNode : public XARNode {
@@ -1059,6 +1094,34 @@ namespace UltraCanvas {
     };
 
     // The empty marker records inside the controllers above.
+    // TAG_EXTRUDE: Xara Designer's 3D extrude. The flat shape under
+    // TAG_EXTRUDE_SOURCE is turned in 3D about its own centre - by Z (in its
+    // plane), then Y, then X, whole degrees - and seen straight on (an
+    // orthographic projection, so the turn is a 2D affine map), then scaled
+    // and placed by the record's matrix. Two details were read off Xara's
+    // own export rather than any document: the source sits in spread
+    // coordinates, so the matrix places its centre plus the spread margin;
+    // and the face is lit from the viewer, its colour scaled by how squarely
+    // it faces the eye (the Z of its turned normal) - a green face tilted
+    // 34 and 43 degrees came out at 0.606 of its colour, as Xara drew it.
+    // The extrusion's depth (TAG_EXTRUDE_DEPTH) and its side walls are not
+    // drawn: in the files seen the walls are a hair's breadth and Xara's
+    // lighting of them is unknown.
+    class XARExtrudeNode : public XARNode {
+    public:
+        XARMatrix transform;           // the record's matrix
+        int32_t rotateX = 0, rotateY = 0, rotateZ = 0;   // degrees
+        int32_t depth = 0;             // TAG_EXTRUDE_DEPTH, kept, not drawn
+        int32_t spreadMargin = 0;      // of the spread the node is in (millipoints)
+        // Resolved when the record's scope closes (XARDocument::ResolveExtrude):
+        // source millipoints to page millipoints, and the light on the face.
+        XARMatrix projection;
+        float shade = 1.0f;
+        bool resolved = false;
+        XARExtrudeNode() { type = XARNodeType::Extrude; }
+        void Render(IRenderContext* ctx, float scale = 1.0f) override;
+    };
+
     class XARMarkerNode : public XARNode {
     public:
         explicit XARMarkerNode(XARNodeType t) { type = t; }
@@ -1201,6 +1264,10 @@ namespace UltraCanvas {
             size_t recordCount = 0;                            // records dispatched
             std::unordered_map<uint32_t, size_t> unhandledTags; // tag value -> occurrences
             std::vector<std::string> warnings;                  // structural problems
+            // Unknown records the file lists as atomic (they are also in
+            // unhandledTags): each became a Skipped node, its subtree read
+            // but not drawn.
+            size_t atomicRecordsHidden = 0;
         };
         const XARParseDiagnostics& GetDiagnostics() const { return diagnostics; }
 
@@ -1376,6 +1443,15 @@ namespace UltraCanvas {
         bool havePendingBlendProfiles = false;
         Point2Di pendingMouldLo, pendingMouldHi;
         bool havePendingMouldBounds = false;
+        // TAG_SPREADINFORMATION's margin: the 3D extrude's source is placed
+        // in spread coordinates (see XARExtrudeNode).
+        int32_t spreadMarginMP = 0;
+        // TAG_ATOMICTAGS: records whose children are part of the record.
+        // One this parser does not know becomes an XARNodeType::Skipped
+        // node: its subtree is read (definitions in it are referred to from
+        // outside) and never drawn.
+        std::vector<uint32_t> atomicTags;
+        void ResolveExtrude(XARExtrudeNode& node);
 
         std::string fileType;
         uint32_t refinementFlags = 0;
