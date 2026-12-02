@@ -425,6 +425,7 @@ settings**.
 | **Layout** | Three pictures: **Taskbar and right bar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
 | **Taskbar** | **Left**, **Top** or **Bottom** edge. Greyed out in the two layouts without a taskbar. |
 | **Theme** | **Dark** or **Light** bars. |
+| **Traffic graph** | **Last 15 minutes**, **30 minutes**, **60 minutes** or **2 hours**: what the graph of the traffic panel shows (section 4.10). The same choice as on the panel. |
 | **Dropped files** | **Sticker board (Unsorted)** or **Desktop (as icons)**: where files dragged onto the wallpaper go (section 4.13). |
 | **Wallpaper** | A picture file (**Browse...**). Empty: the framework's landscape picture. |
 | **RAM disc** | The folder the RAM disc button opens. Empty: no button. On Linux it is `/dev/shm` unless you change it; on Windows it is empty unless you set one. |

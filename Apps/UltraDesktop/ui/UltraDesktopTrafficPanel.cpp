@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopTrafficPanel.cpp
 // The traffic panel. See the header.
+// Version: 0.2.0 - SetSpan
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -198,6 +199,7 @@ void UltraDesktopTrafficPanel::Build(UltraCanvasWindow& window) {
         if (onSpan_) onSpan_(minutes_);
     };
     window.AddChild(spans);
+    spans_ = spans;
 
     auto monitor = std::make_shared<UltraCanvasButton>("traffic.monitor", 0, 0, kInner, 28,
                                                        Tr("Network monitor..."));
@@ -225,6 +227,18 @@ void UltraDesktopTrafficPanel::Unbuild() {
     up_.reset();
     peak_.reset();
     graph_.reset();
+    spans_.reset();
+}
+
+void UltraDesktopTrafficPanel::SetSpan(int minutes) {
+    if (!IsTrafficSpan(minutes) || minutes == minutes_) return;
+    minutes_ = minutes;
+    if (spans_) {
+        for (size_t i = 0; i < std::size(kTrafficSpans); ++i) {
+            if (kTrafficSpans[i] == minutes) spans_->SetSelectedIndex(static_cast<int>(i));
+        }
+    }
+    Refresh();
 }
 
 void UltraDesktopTrafficPanel::Refresh() {

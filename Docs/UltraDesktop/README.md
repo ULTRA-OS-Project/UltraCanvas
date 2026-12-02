@@ -228,7 +228,8 @@ the right-hand monitor the primary.
   filled blue line, upload as an orange one, on a scale from zero to the
   highest rate shown, which is said under it - and the span on a segmented
   control: the last **15 min**, **30 min**, **60 min** or **2 hours**, kept
-  as `trafficMinutes` in the settings. *Network monitor...* opens
+  as `trafficMinutes` in the settings (also *Desktop > Traffic graph* in
+  UOS-Settings, which an open panel follows). *Network monitor...* opens
   UltraNetMonitor. The rates are the desktop's own readings, one every two
   seconds (`TrafficHistory`, kept for two hours and laid out by
   `LayOutTraffic` as one column for every two pixels, each the highest rate

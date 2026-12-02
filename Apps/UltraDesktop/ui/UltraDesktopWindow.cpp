@@ -2798,6 +2798,11 @@ void UltraDesktopWindow::CheckSettingsFile() {
     }
     // The battery's badge: shown or taken away, nothing to rebuild.
     if (written.batteryPercent != settings_.batteryPercent) SetBatteryPercentShown(written.batteryPercent);
+    // The traffic graph's span: the panel takes it, open or at its next opening.
+    if (written.trafficMinutes != settings_.trafficMinutes) {
+        settings_.trafficMinutes = written.trafficMinutes;
+        if (trafficPanel_) trafficPanel_->SetSpan(written.trafficMinutes);
+    }
     if (!changed) return;
     settings_.taskbarEdge = written.taskbarEdge;
     settings_.layout = written.layout;

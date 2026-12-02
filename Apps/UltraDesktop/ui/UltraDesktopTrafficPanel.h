@@ -5,6 +5,7 @@
 // button on to UltraNetMonitor. The history is the desktop's own
 // (TrafficHistory, a sample per device poll), so the graph starts where the
 // desktop did.
+// Version: 0.2.0 - SetSpan
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -18,6 +19,7 @@
 
 namespace UltraCanvas {
     class UltraCanvasLabel;
+    class UltraCanvasSegmentedControl;
 }
 
 namespace UltraDesktop {
@@ -35,6 +37,9 @@ public:
 
     // A new sample is in: an open panel shows it.
     void Refresh();
+    // The span was chosen elsewhere (UOS-Settings): an open panel shows it
+    // now, a closed one at its next opening.
+    void SetSpan(int minutes);
 
 protected:
     void Build(UltraCanvas::UltraCanvasWindow& window) override;
@@ -49,6 +54,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> up_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> peak_;
     std::shared_ptr<TrafficGraph> graph_;
+    std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> spans_;
 };
 
 } // namespace UltraDesktop
