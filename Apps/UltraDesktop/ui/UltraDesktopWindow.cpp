@@ -1450,7 +1450,7 @@ void UltraDesktopWindow::ApplyTrafficIcons() {
     };
     show("download", downloading_, down);
     show("upload", uploading_, up);
-    // The panel layout's one row: blue while anything comes in, else red
+    // The panel layout's one row: blue while anything comes in, else orange
     // while something goes out.
     if (infoRows_) show("traffic", downloading_ || uploading_, downloading_ ? down : up);
 }

@@ -202,7 +202,7 @@ the right-hand monitor the primary.
   | red dot | a device is on, or a link is down | webcam in use, microphone recording, Bluetooth powered; Internet/LAN with no link, Wi-Fi present but not joined |
   | green dot | a link is up | Wi-Fi joined |
   | yellow dot | activity | loudspeaker playing, VPN up; download or upload traffic when `trafficIconColors` is off |
-  | the icon in colour | traffic | the Download icon blue, the Upload icon red while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else red while something goes out |
+  | the icon in colour | traffic | the Download icon blue, the Upload icon orange while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else orange while something goes out |
   | grey pill | a count or a value | Email unread (from UltraMail), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red below 25 %), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
@@ -227,7 +227,7 @@ the right-hand monitor the primary.
 - **The traffic panel** (`UltraDesktopTrafficPanel`, a click on Upload or
   Download): the rate in each direction now and under each, in small type, how much came
   in or went out in the span shown (`SumTraffic`), a graph of both - download as a
-  filled blue line, upload as a red one, on a scale from zero to the
+  filled blue line, upload as an orange one, on a scale from zero to the
   highest rate shown, which is said under it - and the span on a segmented
   control: the last **15 min**, **30 min**, **60 min** or **2 hours**, kept
   as `trafficMinutes` in the settings (also *Desktop > Traffic graph* in

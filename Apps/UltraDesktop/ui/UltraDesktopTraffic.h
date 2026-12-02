@@ -27,9 +27,9 @@ struct TrafficSample {
 
 // The two directions' colours, on the traffic panel's graph and on the bars'
 // icons while data moves (DesktopSettings::trafficIconColors): download
-// blue, upload red. {r, g, b}.
+// blue, upload orange. {r, g, b}.
 inline constexpr unsigned char kTrafficDownRgb[3] = {64, 156, 255};
-inline constexpr unsigned char kTrafficUpRgb[3] = {240, 82, 82};
+inline constexpr unsigned char kTrafficUpRgb[3] = {255, 159, 67};
 
 // The spans the traffic panel offers, in minutes; the first is the default.
 inline constexpr int kTrafficSpans[] = {15, 30, 60, 120};

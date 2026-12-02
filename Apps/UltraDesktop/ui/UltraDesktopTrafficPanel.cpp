@@ -1,6 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopTrafficPanel.cpp
 // The traffic panel. See the header.
-// Version: 0.3.1 - upload in red, the colour its icon takes on the bars
+// Version: 0.3.1 - the two colours are the ones the icons take on the bars
 // Version: 0.3.0 - the totals of the span under the two rates
 // Version: 0.2.0 - SetSpan
 // Version: 0.1.0

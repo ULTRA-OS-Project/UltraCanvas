@@ -654,7 +654,7 @@ void UOSSettingsWindow::BuildDesktopPage() {
 
     // The download and upload icons while data moves.
     trafficIcons_ = std::make_shared<UltraCanvasDropdown>("uos-dt-traffic-icons", 0, 0, 220, 28);
-    trafficIcons_->AddItem(Tr("Blue and red while data moves"), "colours");
+    trafficIcons_->AddItem(Tr("Blue and orange while data moves"), "colours");
     trafficIcons_->AddItem(Tr("Yellow dot while data moves"), "dot");
     trafficIcons_->onSelectionChanged = [this](int, const DropdownItem&) {
         if (!refreshing_) SaveDesktopPage();

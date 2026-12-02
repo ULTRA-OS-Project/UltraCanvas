@@ -1,5 +1,5 @@
 - **The download and upload icons change colour while data moves**: Download
-  blue, Upload red, the bar's own white (black in the light theme) when
+  blue, Upload orange, the bar's own white (black in the light theme) when
   nothing moves, in place of the yellow dot. The dot is still there to
   choose: *Desktop > Traffic icons* in UOS-Settings (`trafficIconColors`).
 - **A traffic panel on the download and upload icons.** A click on either

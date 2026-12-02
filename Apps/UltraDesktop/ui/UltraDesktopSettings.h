@@ -165,7 +165,7 @@ struct DesktopSettings {
     // The traffic panel's graph: the last 15, 30, 60 or 120 minutes.
     int trafficMinutes = 15;
     // The download and upload icons while data moves: in colour (blue,
-    // red; the bars' own colour when idle), or with the yellow dot.
+    // orange; the bars' own colour when idle), or with the yellow dot.
     bool trafficIconColors = true;
     // The tool applications that have a button of their own on the right
     // bar's tool group (UltraClipboard, UltraSnip, UltraToDo): false (the
