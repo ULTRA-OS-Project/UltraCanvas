@@ -28,6 +28,7 @@
 // iOS's own and are not exercised here. A docked software keyboard appears
 // only where the simulator has no hardware keyboard connected; the check of
 // the window above it is a skip otherwise.
+// Version: 0.2.1 - the drag waits for the trackpad's scroll to end, and must move the list as far as the finger
 // Version: 0.2.0 - a finger's drag scrolls the list
 // Version: 0.1.0
 // Last Modified: 2026-12-02
@@ -303,6 +304,9 @@ void RunUiChecks(const CheckFn& check, const SkipFn& skip) {
         const Rect2Df bounds = list->GetBoundsInWindow();
         const float x = bounds.x + bounds.width / 2.0f;
         const float y = bounds.y + bounds.height * 0.75f;
+        // The trackpad's scroll animates: let it end, so what moves the list
+        // now is the finger alone.
+        Pump(app, 2.0, [&] { return !list->GetVerticalScrollBar().IsScrollAnimating(); });
         const int before = list->GetVerticalScrollPosition();
         // Up 100 points over 200 ms, then a rest before lifting: no fling.
         const double t = CACurrentMediaTime();
@@ -314,8 +318,11 @@ void RunUiChecks(const CheckFn& check, const SkipFn& skip) {
         }
         Pump(app, 0.15);
         app.HandleTouch(2, 0, x, y - 100.0f, 1.0f, 0, t + 0.4);
-        const bool moved = Pump(app, 1.0, [&] { return list->GetVerticalScrollPosition() >= before + 80; });
-        check(moved, "UI: a finger's drag scrolls a list",
+        // As far as the finger went past the 10-point slop, and no further:
+        // it rested before lifting, so nothing flings.
+        Pump(app, 0.5);
+        const int moved = list->GetVerticalScrollPosition() - before;
+        check(moved >= 80 && moved <= 100, "UI: a finger's drag scrolls a list as far as it moved",
               "scroll position " + std::to_string(before) + " -> " +
                   std::to_string(list->GetVerticalScrollPosition()));
     }
