@@ -337,7 +337,11 @@ jobs:
           sleep 45
           xcrun simctl io "$udid" screenshot ios-run/screenshot.png || true
           running=0
-          if xcrun simctl spawn "$udid" launchctl list | grep -q UltraCanvasDemo; then running=1; fi
+          # The list is read whole before it is searched: piped into grep -q,
+          # which stops at its first match, launchctl can die of SIGPIPE while
+          # still writing, and under pipefail a running app reads as gone.
+          services="$(xcrun simctl spawn "$udid" launchctl list 2>/dev/null || true)"
+          if grep -q UltraCanvasDemo <<<"$services"; then running=1; fi
           echo "--- stdout"; tail -n 80 ios-run/stdout.txt || true
           echo "--- stderr"; tail -n 80 ios-run/stderr.txt || true
           xcrun simctl spawn "$udid" log show --last 2m --style compact \
