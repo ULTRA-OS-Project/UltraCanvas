@@ -1,5 +1,7 @@
 // Apps/DemoApp/UltraCanvasDemo.cpp
 // Comprehensive demonstration program implementation
+// Version: 1.0.36 - Text Document Support: "Word Documents (.docx, .doc, .odt)" (was "ODT Documents"), and
+//                  "Presentations (.pptx, .ppt, .odp)" (UltraCanvasPresentationExamples.cpp)
 // Version: 1.0.35 - Ridgeline Chart, Spiral Chart and WYSIWYG Editor: status Fully Implemented
 // Version: 1.0.34 - Widgets > Colour Picker: the description names the transparency slider
 // Version: 1.0.33 - Charts > Ternary Chart: status Fully Implemented (Phases 1-3 done)
@@ -2173,14 +2175,37 @@ namespace UltraCanvas {
                                "DemoApp/UltraCanvasSpreadsheetExamples.cpp",
                                "Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md");
 
-        textDocBuilder.AddItem("textdocuments_odt", Tr("ODT Documents"),
-                               Tr("OpenDocument Text / Word document viewing: loads "
-                               "media/docs/document.odt and any .odt/.docx/.doc via a "
-                               "file dialog, rendered through UCRichDocument as markdown"),
+        // Word and OpenDocument text: one page, one reader for the three
+        // formats (UltraCanvasFileLoader::LoadTextDocument), so one entry with
+        // the formats in its label - the tree's filter finds "docx" or "doc".
+        textDocBuilder.AddItem("textdocuments_odt", Tr("Word Documents (.docx, .doc, .odt)"),
+                               Tr("Word (.docx, and Word 97-2003 .doc) and OpenDocument Text (.odt) "
+                               "documents shown read-only in the WYSIWYG view, in their own page size, "
+                               "margins, headers and footers: media/docs/document.odt on entry, any "
+                               "other through the file dialog"),
                                ImplementationStatus::FullyImplemented,
                                [this]() { return CreateODTExamples(); },
                                "DemoApp/UltraCanvasODTExamples.cpp",
-                               "Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md");
+                               "Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md")
+                .AddVariant("textdocuments_odt", Tr("Word (.docx)"))
+                .AddVariant("textdocuments_odt", Tr("Word 97-2003 (.doc)"))
+                .AddVariant("textdocuments_odt", Tr("OpenDocument Text (.odt)"));
+
+        // Decks: a page of their own - slides are shown, edited and played,
+        // not read as a document's outline.
+        textDocBuilder.AddItem("presentations", Tr("Presentations (.pptx, .ppt, .odp)"),
+                               Tr("PowerPoint (.pptx, and PowerPoint 97-2003 .ppt) and OpenDocument (.odp) "
+                               "decks: the slides in the slide editor, the slide sorter, a slide show "
+                               "with transitions in the page or full screen, and Save As .pptx or .odp"),
+                               ImplementationStatus::FullyImplemented,
+                               [this]() { return CreatePresentationExamples(); },
+                               "DemoApp/UltraCanvasPresentationExamples.cpp",
+                               "Docs/UltraCanvas/UltraCanvasSlideEdit.md")
+                .AddVariant("presentations", Tr("PowerPoint (.pptx)"))
+                .AddVariant("presentations", Tr("PowerPoint 97-2003 (.ppt)"))
+                .AddVariant("presentations", Tr("OpenDocument Presentation (.odp)"))
+                .AddVariant("presentations", Tr("Slide sorter"))
+                .AddVariant("presentations", Tr("Slide show"));
 
 
         // ===== AUDIO ELEMENTS =====

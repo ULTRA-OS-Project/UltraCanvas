@@ -8,6 +8,7 @@
 // document's own page size, margins, headers and footers, like Writer's
 // print layout. A standard sample document is loaded from
 // media/docs/document.odt on entry.
+// Version: 1.5.1 - titled "Word Documents (.docx, .doc, .odt)", as its entry in the tree
 // Version: 1.5.0 - the shared page look (UltraCanvasDemoPageKit): the view
 //                  fills the page area and scrolls inside, the button and the
 //                  status sized to their text
@@ -70,7 +71,7 @@ namespace UltraCanvas {
     } // namespace
 
     std::shared_ptr<UltraCanvasUIElement> UltraCanvasDemoApplication::CreateODTExamples() {
-        auto page = DemoKit::CreatePage("ODTExamples", Tr("OpenDocument Text (.odt) / Word (.docx) Documents"),
+        auto page = DemoKit::CreatePage("ODTExamples", Tr("Word Documents (.docx, .doc, .odt)"),
                 Tr("Documents parsed by UltraCanvasFileLoader::LoadTextDocument and shown read-only "
                 "in the WYSIWYG view, in the document's own page size, margins, headers and footers"));
         // The document view scrolls its pages itself: the page is the area's
