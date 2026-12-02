@@ -3,6 +3,8 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "FeedbackWindow.h"
 
+#include "FeedbackFiles.h"
+
 #include "UltraCanvasDesktopShell.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -520,10 +522,23 @@ void FeedbackWindow::ShowDetail(const Item& item) {
         }
         pane.AddChild(value);
     }
-    if (!item.attachments.empty()) {
-        std::string names;
-        for (const Attachment& a : item.attachments) names += (names.empty() ? "" : ", ") + a.name;
-        pane.AddChild(Ui::MakeWrapped("fbdFiles", TrF("Attached: {0}", names), Ui::SizeSmall(), LabelVariant::Muted));
+    // ----- its files: opened and saved by whoever sent them, and added to -----
+    const bool mayAttach = item.own && SignedIn() && static_cast<int>(item.attachments.size()) < kMaxAttachments;
+    if (!item.attachments.empty() || mayAttach)
+        pane.AddChild(Ui::MakeWrapped("fbdFilesCaption", Tr("Files"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
+    if (!item.attachments.empty())
+        pane.AddChild(Files::MakeList(
+            "fbdFile", window_.get(), async_, item.attachments,
+            [client = client_, token = session_.token, id = item.id](const Attachment& a) { return client.GetAttachment(token, id, a.id); },
+            [this](const std::string& text) { SetNotice(text); }));
+    if (mayAttach) {
+        auto row = Ui::MakeRow("fbdAttachRow");
+        auto attach = Ui::MakePill("fbdAttach", Tr("Attach files"), 110);
+        attach->SetTooltip(Tr("A screenshot, a log, a file that shows the problem"));
+        attach->onClick = [this]() { AttachFiles(); };
+        row->AddChild(attach);
+        row->AddStretchSpacer(1);
+        pane.AddChild(row);
     }
     if (item.duplicateOf > 0)
         pane.AddChild(Ui::MakeWrapped("fbdDuplicate", TrF("This repeats item {0}; its votes were counted there.", item.duplicateOf),
@@ -632,10 +647,11 @@ void FeedbackWindow::OpenForm(const NewItemPreset& preset) {
         return;
     }
     SetNotice("");
-    NewItemDialog::Show(window_.get(), async_, client_, session_.token, products_, preset, [this](const Item& sent) {
+    NewItemDialog::Show(window_.get(), async_, client_, session_.token, products_, preset, [this](const Item& sent, const std::string& problem) {
         selected_ = sent.id;
         ShowView(View::Mine);
         SelectItem(sent.id);
+        SetNotice(problem);
     });
 }
 
@@ -673,6 +689,36 @@ void FeedbackWindow::Follow() {
                    if (view_ == View::Following) Reload();
                    if (selected_ == id) SelectItem(id);
                });
+}
+
+void FeedbackWindow::AttachFiles() {
+    const int64_t id = detail_.id;
+    const int room = kMaxAttachments - static_cast<int>(detail_.attachments.size());
+    Files::Pick(nullptr, [this, id, room](std::vector<PickedFile> picked, const std::string& problem) {
+        std::string refused = problem;
+        if (static_cast<int>(picked.size()) > room) {
+            picked.resize(static_cast<size_t>(room > 0 ? room : 0));
+            refused += (refused.empty() ? "" : "\n") + TrF("An item carries at most {0} files.", kMaxAttachments);
+        }
+        if (picked.empty()) {
+            SetNotice(refused);
+            return;
+        }
+        SetNotice(Tr("Sending the files"));
+        async_.Run(
+            [client = client_, token = session_.token, id, picked, refused]() {
+                std::string failed = refused;
+                for (const PickedFile& file : picked) {
+                    const auto added = client.AddAttachment(token, id, file.name, file.bytes);
+                    if (!added) failed += (failed.empty() ? "" : "\n") + TrF("{0} was not attached: {1}", file.name, added.error.message);
+                }
+                return failed;
+            },
+            [this, id](const std::string& failed) {
+                if (selected_ == id) SelectItem(id);
+                SetNotice(failed);
+            });
+    });
 }
 
 void FeedbackWindow::SendComment() {

@@ -63,6 +63,21 @@ visibility.
 - **Following** - the items of others the person follows.
 - **New feedback** - the form.
 
+## Files
+
+*Attach files* under the form adds a screenshot, a log or a file that shows
+the problem - up to eight, each at most 10 MB; they are sent with the item.
+One's own item shows its files with their sizes: *Open* shows a picture or
+a text in the window, *Save* keeps a copy, and *Attach files* adds more
+later, when the team asks for a log. Only the sender and the team can open
+a file; on the board others see that there is one, not what is in it.
+
+## The language of an answer
+
+The form tells the service which language the app speaks. The team's
+standard replies are kept in several languages, and the one in the sender's
+language is what the team sends - English where a reply has no such text.
+
 ## Opened from another application
 
 ```
@@ -75,7 +90,6 @@ id from the list (`app.<name>`, `lib.<name>`) or `other`.
 
 ## Not in this version
 
-Attaching files from the app (the service takes them), drafts kept while
-offline, desktop notifications for an answer, and the "Report a problem"
+Drafts kept while offline, desktop notifications for an answer, and the "Report a problem"
 entries in the other applications' menus. The team's side is
 [UltraFeedback Admin](../UltraFeedbackAdmin/README.md).

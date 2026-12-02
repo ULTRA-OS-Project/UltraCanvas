@@ -3,6 +3,8 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewItemDialog.h"
 
+#include "FeedbackFiles.h"
+
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFormLayout.h"
@@ -93,7 +95,10 @@ struct FieldRow {
 struct Form {
     std::vector<Product> products;
     std::shared_ptr<UltraCanvasDropdown> kind, product, component;
-    std::shared_ptr<UltraCanvasLabel> otherCaption, componentCaption, bodyCaption, similar, visibility, error;
+    std::shared_ptr<UltraCanvasLabel> otherCaption, componentCaption, bodyCaption, similar, visibility, error, fileNames;
+    std::shared_ptr<UltraCanvasButton> clearFiles, send;
+    std::vector<PickedFile> files;         // what goes with the item
+    std::string problem;                   // the files that did not go with it
     std::shared_ptr<UltraCanvasTextInput> other, title;
     std::shared_ptr<UltraCanvasTextArea> body;
     std::shared_ptr<UltraCanvasCheckbox> hidden;
@@ -147,6 +152,7 @@ struct Form {
         if (const DropdownItem* part = component->IsVisible() ? component->GetSelectedItem() : nullptr) out.component = part->value;
         out.title = Trimmed(title->GetText());
         out.body = Trimmed(body->GetText());
+        out.language = UltraLocalisation::CurrentLanguage();
         out.isPrivate = out.kind == "inquiry" || (out.kind == "error" && hidden->IsChecked());
         const Product* chosen = ChosenProduct();
         const bool library = chosen && chosen->kind == "library";
@@ -191,7 +197,7 @@ DropdownItem GroupHeading(const std::string& text) {
 } // namespace
 
 void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Client& client, const std::string& token,
-                         const std::vector<Product>& products, const NewItemPreset& preset, std::function<void(const Item&)> onSent) {
+                         const std::vector<Product>& products, const NewItemPreset& preset, std::function<void(const Item&, const std::string& problem)> onSent) {
     DialogConfig config;
     config.title = Tr("New feedback");
     config.width = 720;
@@ -298,6 +304,21 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
     form->visibility = Ui::MakeWrapped("nfVisibility", "", Ui::SizeSmall(), LabelVariant::Muted);
     AddFormWideRow(grid, form->visibility);
 
+    // ----- a screenshot, a log: under the form, always in sight -----
+    auto fileRow = Ui::MakeRow("nfFiles");
+    fileRow->size.height = CSSLayout::Dimension::Auto();
+    auto attach = Ui::MakePill("nfAttach", Tr("Attach files"), 110);
+    attach->SetTooltip(Tr("A screenshot, a log, a file that shows the problem"));
+    fileRow->AddChild(attach);
+    form->clearFiles = Ui::MakePill("nfClearFiles", Tr("Remove them"), 100);
+    form->clearFiles->SetVisible(false);
+    fileRow->AddChild(form->clearFiles);
+    form->fileNames = Ui::MakeWrapped("nfFileNames", Tr("Only you and the team can open the files you attach."), Ui::SizeSmall(),
+                                      LabelVariant::Muted);
+    form->fileNames->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    fileRow->AddChild(form->fileNames);
+    dialog->AddChild(fileRow);
+
     // ----- the foot -----
     form->error = Ui::MakeWrapped("nfError", "", Ui::SizeBody());
     form->error->SetTextColor(Ui::Roles().danger);
@@ -309,6 +330,7 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
     cancel->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
     buttons->AddChild(cancel);
     auto send = Ui::MakePill("nfSend", Tr("Send"), 110, ButtonVariant::Primary);
+    form->send = send;
     buttons->AddChild(send);
     dialog->AddChild(buttons);
 
@@ -353,7 +375,41 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
             f->open);
     };
 
-    send->onClick = [dlg, weak, client, token]() {
+    auto showFiles = [](Form& f) {
+        f.fileNames->SetText(f.files.empty() ? Tr("Only you and the team can open the files you attach.") : Files::Names(f.files));
+        f.clearFiles->SetVisible(!f.files.empty());
+    };
+    attach->onClick = [weak, showFiles]() {
+        auto f = weak.lock();
+        if (!f) return;
+        Files::Pick(f->open, [weak, showFiles](std::vector<PickedFile> picked, const std::string& problem) {
+            auto f = weak.lock();
+            if (!f) return;
+            std::string refused = problem;
+            for (PickedFile& file : picked) {
+                if (static_cast<int>(f->files.size()) >= kMaxAttachments) {
+                    refused += (refused.empty() ? "" : "\n") + TrF("An item carries at most {0} files.", kMaxAttachments);
+                    break;
+                }
+                f->files.push_back(std::move(file));
+            }
+            f->error->SetText(refused);
+            showFiles(*f);
+        });
+    };
+    form->clearFiles->onClick = [weak, showFiles]() {
+        auto f = weak.lock();
+        if (!f) return;
+        f->files.clear();
+        showFiles(*f);
+    };
+
+    // The item, then its files one by one - off the UI thread: a screenshot takes a moment.
+    struct Sent {
+        Result<Item> item;
+        std::string problem;
+    };
+    send->onClick = [dlg, weak, &async, client, token]() {
         auto f = weak.lock();
         if (!f) return;
         NewItem item;
@@ -362,14 +418,33 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
             f->error->SetText(problem);
             return;
         }
-        f->error->SetText("");
-        const auto sent = client.AddItem(token, item);
-        if (!sent) {
-            f->error->SetText(sent.error.message);
-            return;
-        }
-        f->sent = sent.Value();
-        dlg->CloseDialog(DialogResult::OK);
+        f->error->SetTextColor(Ui::Roles().inkMuted);
+        f->error->SetText(f->files.empty() ? Tr("Sending") : Tr("Sending the item and its files"));
+        f->send->SetDisabled(true);
+        async.Run(
+            [client, token, item, files = f->files]() {
+                Sent out{client.AddItem(token, item), {}};
+                if (!out.item) return out;
+                for (const PickedFile& file : files) {
+                    const auto added = client.AddAttachment(token, out.item.Value().id, file.name, file.bytes);
+                    if (!added) out.problem += (out.problem.empty() ? "" : "\n") + TrF("{0} was not attached: {1}", file.name, added.error.message);
+                }
+                return out;
+            },
+            [dlg, weak](const Sent& sent) {
+                auto f = weak.lock();
+                if (!f) return;
+                if (!sent.item) {
+                    f->send->SetDisabled(false);
+                    f->error->SetTextColor(Ui::Roles().danger);
+                    f->error->SetText(sent.item.error.message);
+                    return;
+                }
+                f->sent = sent.item.Value();
+                f->problem = sent.problem;
+                dlg->CloseDialog(DialogResult::OK);
+            },
+            f->open);
     };
 
     dialog->SetFollowTheme(true);
@@ -377,7 +452,7 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
         dialog,
         [form, onSent](DialogResult result) {
             *form->open = false;
-            if (result == DialogResult::OK && onSent) onSent(form->sent);
+            if (result == DialogResult::OK && onSent) onSent(form->sent, form->problem);
         },
         parent);
     dlg->SetFocusedElement(form->title.get());

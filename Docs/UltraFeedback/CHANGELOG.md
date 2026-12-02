@@ -30,5 +30,14 @@
   review*, *Planned*, *In progress*, *Shipped*, *Rejected* and *Forwarded to
   email*; an inquiry also *Quoted*, *In work* and *Delivered*. Each change
   and each answer of the team counts as unread under *My items*.
-- The service is `Server/UltraFeedback`. Attaching files from the form,
-  drafts and desktop notifications are not in this release.
+- **Files**: *Attach files* under the form sends a screenshot, a log or a
+  file that shows the problem with the item (up to eight, 10 MB each), and
+  more can be added to one's own item later. An item lists its files with
+  their sizes; whoever sent them opens a picture or a text in the window
+  (*Open*) or keeps a copy (*Save*). Others on the board see that there is
+  a file, never its content.
+- **Answers in the sender's language**: the form says which language the
+  app speaks, so the team's standard reply arrives in it (English where a
+  reply has no such text yet).
+- The service is `Server/UltraFeedback`. Drafts and desktop notifications
+  are not in this release.

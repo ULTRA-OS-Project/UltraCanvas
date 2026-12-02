@@ -35,7 +35,11 @@ works too; SQLite for tests and development only) through
   `confirmed`). A dozen come with the service; the team changes, adds and
   removes them (`/v1/admin/replies`), and `POST
   /v1/admin/items/{id}/comments` takes a `status` so the answer and the
-  status are one call;
+  status are one call. A reply's `body` is its English text and `texts` the
+  same in other languages, by language tag (`{"de": "Vielen Dank ..."}`;
+  the dozen come in English and German). An item keeps the `language` its
+  sender's app spoke (`POST /v1/items` takes it; only the team reads it),
+  and the team's app sends the text in that language;
 - each item's **thread**: the comments, the team's answers, the team's
   internal notes (read by the team alone) and every change of status as an
   entry of its own;

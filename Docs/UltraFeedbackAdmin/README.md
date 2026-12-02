@@ -75,7 +75,11 @@ that is *High* or *Urgent*.
   changed. A kind that changes starts again at *New*; an inquiry is always
   private.
 - **The form as it was filled in**, the answers the board never shows
-  (system, output, contact, budget) included.
+  (system, output, contact, budget) included, and under the title the
+  language the sender's app spoke (*Writes in Deutsch*).
+- **Files**: what the sender attached, each with its size. *Open* shows a
+  picture or a text in the window - nothing of a file is run - and *Save*
+  keeps a copy.
 - **Conversation**: every change of status with who made it, the sender's
   and the team's messages, and the team's notes, framed more heavily.
   *Send* posts an answer; with *A note for the team* ticked it is read by
@@ -85,7 +89,9 @@ that is *High* or *Urgent*.
   in the list beside it, the status that goes with it (*Bug verified* sets
   *Verified*); the text and the status can both be changed before *Send*,
   which posts the answer and sets the status in one step. The sender finds
-  both as unread on the item under *My items*.
+  both as unread on the item under *My items*. The text filled in is the
+  one in the sender's language; where the reply has none, the English one
+  is filled in and the window says so.
 - **Merge into another**: the items of the same kind whose titles share
   words with this one are offered, or a number is typed. The votes and
   followers move to that item and this one is closed as a duplicate. An
@@ -97,7 +103,14 @@ The page lists every standard reply with the kinds it is offered for and
 the status it sets. A reply has a name the team picks it by, the kinds it
 is for (none ticked: every kind), the status it sets (or none), and the
 text. In the text `{name}` becomes the sender's name, `{title}` the item's
-title and `{product}` what it is about. The service starts with a dozen:
+title and `{product}` what it is about.
+
+A reply's text is kept **per language**: *Language* in its dialog switches
+between English, which every reply has, and the languages the applications
+speak; the line under the text names those written so far, and the page
+lists them on each reply. A sender whose language is `de-AT` gets the `de`
+text, one whose language has no text the English one. The service starts
+with a dozen, in English and German:
 
 | Reply | For | Sets |
 |---|---|---|
@@ -129,6 +142,6 @@ here appears in UltraFeedback's form at its next start, without a new build.
 
 ## Not in this version
 
-Attachments opened from the window, the quote and the stages of an inquiry
+The quote and the stages of an inquiry
 beyond its status, new-item notifications on the desktop, saved filters,
 and a link from an item to a GitHub issue.

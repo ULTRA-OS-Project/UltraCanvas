@@ -10,7 +10,7 @@ Anyone (the public board is read without signing in):
   GET  /healthz
 A signed-in person (Authorization: Bearer <UltraAccount session token>, checked with the account service):
   GET  /v1/me                           {id, name}
-  POST /v1/items                        {kind, product, product_other?, component?, title, body, fields?, private?} -> the item
+  POST /v1/items                        {kind, product, product_other?, component?, title, body, fields?, private?, language?} -> the item
   GET  /v1/me/items                     their own items, the private ones too, each with `unread`; GET /v1/me/following the ones they follow
   GET  /v1/items/{id}                   as above, and their own private ones, with the private fields and `voted`, `following`
   POST /v1/items/{id}/comments          {body}
@@ -62,6 +62,15 @@ REPLY_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 FIELD_NAME = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 
 
+LANGUAGE_TAG = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$")
+
+
+def language_tag(tag: str) -> str:
+    """A language tag as it is kept, or "" for what is none."""
+    tag = tag.strip().replace("_", "-")
+    return tag if LANGUAGE_TAG.match(tag) else ""
+
+
 class ItemBody(BaseModel):
     kind: str = Field(max_length=16)
     product: str = Field(default="", max_length=80)
@@ -71,6 +80,7 @@ class ItemBody(BaseModel):
     body: str = Field(default="", max_length=20000)
     fields: dict[str, str] = Field(default_factory=dict)
     private: bool = False
+    language: str = Field(default="", max_length=16)   # the language the sender's app speaks: "de", "pt-BR"
 
 
 class CommentBody(BaseModel):
@@ -90,6 +100,7 @@ class ReplyBody(BaseModel):
     status: str = Field(default="", max_length=16)
     kinds: list[str] = Field(default_factory=list, max_length=8)
     position: int | None = None
+    texts: dict[str, str] | None = None                 # the text in other languages, by language tag; None keeps them
 
 
 class ItemUpdate(BaseModel):
@@ -295,7 +306,8 @@ def create_app(settings: Settings | None = None, verifier: Verifier | None = Non
         # An inquiry is between the person and the team, always.
         private = True if body.kind == "inquiry" else body.private
         return store.add_item(kind=body.kind, product=product, product_other=product_other, component=component, title=title, body=body.body.strip(),
-                              fields=clean_fields(body.fields), private=private, author_id=who.id, author_name=who.name)
+                              fields=clean_fields(body.fields), private=private, author_id=who.id, author_name=who.name,
+                              language=language_tag(body.language))
 
     def own_items(who: Person, items: list[dict]) -> list[dict]:
         for found in items:
@@ -509,8 +521,16 @@ def create_app(settings: Settings | None = None, verifier: Verifier | None = Non
         status = body.status.strip()
         if status and not all(status in STATUSES[k] for k in (kinds or KINDS)):
             raise error(400, "bad_status", "Not every kind this reply is for has that status")
+        texts = None
+        if body.texts is not None:
+            texts = {}
+            for tag, text in body.texts.items():
+                if not language_tag(tag) or len(text) > 20000:
+                    raise error(400, "bad_language", "A text's language is a tag such as de or pt-BR")
+                if text.strip() and language_tag(tag) != "en":   # English is the body itself
+                    texts[language_tag(tag)] = text.strip()
         return store.put_reply(reply_id, title=" ".join(body.title.split()), body=body.body.strip(), status=status, kinds=kinds,
-                               position=body.position)
+                               position=body.position, texts=texts)
 
     @app.delete("/v1/admin/replies/{reply_id}")
     async def admin_delete_reply(reply_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:

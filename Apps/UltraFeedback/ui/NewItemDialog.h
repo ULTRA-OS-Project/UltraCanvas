@@ -31,9 +31,10 @@ struct NewItemPreset {
 
 class NewItemDialog {
 public:
-    // `onSent` runs once, with the item the service made of the form.
+    // `onSent` runs once, with the item the service made of the form and,
+    // in `problem`, the files that did not go with it ("" when all did).
     static void Show(UltraCanvas::UltraCanvasWindowBase* parent, Async& async, const Client& client, const std::string& token,
-                     const std::vector<Product>& products, const NewItemPreset& preset, std::function<void(const Item&)> onSent);
+                     const std::vector<Product>& products, const NewItemPreset& preset, std::function<void(const Item&, const std::string& problem)> onSent);
 };
 
 } // namespace UltraFeedback

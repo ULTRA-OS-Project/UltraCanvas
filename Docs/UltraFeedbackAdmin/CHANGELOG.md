@@ -25,6 +25,13 @@
   the answer and sets the status in one step. The *Standard replies* page
   changes, adds and removes them; `{name}`, `{title}` and `{product}` in a
   text become the sender's name, the item's title and what it is about.
+- **Replies per language**: a standard reply keeps its text in several
+  languages (*Language* in its dialog; the dozen that come with the service
+  are in English and German). An item shows the language its sender's app
+  spoke, and picking a reply fills in the text in that language - the
+  English one, with a note, where the reply has none.
+- **Files**: an item lists what the sender attached, with sizes; *Open*
+  shows a picture or a text in the window and *Save* keeps a copy.
 - **Merge into another**: the items whose titles resemble this one are
   offered, or a number is typed; votes and followers move, and the item is
   closed as a duplicate.

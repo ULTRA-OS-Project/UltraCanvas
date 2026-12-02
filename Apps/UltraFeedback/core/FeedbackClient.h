@@ -23,6 +23,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -73,6 +74,7 @@ struct Attachment {
     int64_t id = 0;
     std::string name;
     int64_t size = 0;
+    bool readable = false;     // whether whoever asked may fetch it: its sender and the team
 };
 
 struct Item {
@@ -94,6 +96,7 @@ struct Item {
     std::vector<Attachment> attachments;   // filled by GetItem
     // For the team (AdminClient): how urgent, whose it is, who sent it.
     std::string priority, assignee, authorId;
+    std::string language;                  // the language the sender's app spoke: "de", "pt-BR"; "" unknown
 
     std::string Field(const std::string& name) const;
 };
@@ -121,6 +124,7 @@ struct NewItem {
     std::string kind, product, productOther, component, title, body;
     std::vector<std::pair<std::string, std::string>> fields;
     bool isPrivate = false;
+    std::string language;      // the language the app speaks, for the team's answer
 };
 
 struct Person {
@@ -157,6 +161,10 @@ public:
     Result<int> SetVote(const std::string& token, int64_t id, bool on) const;
     Result<Done> SetFollow(const std::string& token, int64_t id, bool on) const;
     Result<Done> MarkSeen(const std::string& token, int64_t id) const;
+    // A file on one's own item (a screenshot, a log), and one fetched back.
+    Result<Attachment> AddAttachment(const std::string& token, int64_t id, const std::string& name,
+                                     const std::vector<uint8_t>& bytes) const;
+    Result<std::vector<uint8_t>> GetAttachment(const std::string& token, int64_t id, int64_t attachmentId) const;
 
 private:
     Result<std::string> Ask(const std::string& method, const std::string& path, const std::string& token,
@@ -217,8 +225,14 @@ struct StandardReply {
     std::string status;                // the status set with it, or empty: left as it is
     std::vector<std::string> kinds;    // the kinds of item it is for; empty: every kind
     int position = 0;
+    std::map<std::string, std::string> texts;   // the body in other languages, by language tag; `body` is the English
     bool For(const std::string& kind) const;
-    std::string Filled(const std::string& name, const std::string& title, const std::string& product) const;
+    // The language the text for `language` is in: that one, its base
+    // ("de-AT": "de"), or "en" when there is neither.
+    std::string LanguageFor(const std::string& language) const;
+    const std::string& Text(const std::string& language) const;   // `body` for "en" and for what there is no text in
+    // The text in the sender's language, {name}, {title} and {product} filled in.
+    std::string Filled(const std::string& language, const std::string& name, const std::string& title, const std::string& product) const;
 };
 
 struct ProductCount {
@@ -263,6 +277,8 @@ public:
     Result<std::vector<Product>> Products() const;
     Result<Product> PutProduct(const Product& product) const;
     Result<Stats> GetStats() const;
+    // A file a sender attached.
+    Result<std::vector<uint8_t>> GetAttachment(int64_t id, int64_t attachmentId) const;
 
 private:
     Result<std::string> Ask(const std::string& method, const std::string& path, const std::string& jsonBody = {}) const;

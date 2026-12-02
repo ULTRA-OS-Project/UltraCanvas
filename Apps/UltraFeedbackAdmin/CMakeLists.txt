@@ -16,6 +16,7 @@ add_executable(UltraFeedbackAdmin
     main.cpp
     ui/AdminWindow.cpp
     ui/AdminDialogs.cpp
+    ${CMAKE_SOURCE_DIR}/Apps/UltraFeedback/ui/FeedbackFiles.cpp
     ${CMAKE_SOURCE_DIR}/Apps/UltraFeedback/ui/FeedbackUi.cpp
 )
 set_target_properties(UltraFeedbackAdmin PROPERTIES ENABLE_EXPORTS ON)

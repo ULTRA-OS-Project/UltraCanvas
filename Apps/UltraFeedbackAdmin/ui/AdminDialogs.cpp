@@ -13,6 +13,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <map>
 #include <cctype>
 #include <cstdlib>
 #include <sstream>
@@ -33,6 +34,11 @@ BadgeVariant PriorityVariant(const std::string& priority) {
     if (priority == "urgent") return BadgeVariant::Danger;
     if (priority == "high") return BadgeVariant::Warning;
     return BadgeVariant::Neutral;
+}
+
+std::string LanguageName(const std::string& language) {
+    const std::string name = UltraLocalisation::NativeName(language);
+    return name.empty() ? language : name;
 }
 
 std::string RoleLabel(const std::string& role) {
@@ -427,7 +433,7 @@ void EditProduct(UltraCanvasWindowBase* parent, const AdminClient& service, cons
 // ===========================================================================
 void EditReply(UltraCanvasWindowBase* parent, const AdminClient& service, const StandardReply& reply, bool isNew,
                const std::vector<std::string>& taken, std::function<void()> onChanged) {
-    auto dialog = MakeDialog(isNew ? Tr("Add a standard reply") : TrF("Change \"{0}\"", reply.title), 620, 560);
+    auto dialog = MakeDialog(isNew ? Tr("Add a standard reply") : TrF("Change \"{0}\"", reply.title), 620, 640);
     auto* dlg = dialog.get();
 
     auto grid = CreateFormGrid("rpGrid");
@@ -464,6 +470,26 @@ void EditReply(UltraCanvasWindowBase* parent, const AdminClient& service, const 
     status->SetSelectedIndex(statusIndex, false);
     AddFormRow(grid, "rpStatusRow", Tr("Sets the status"), status);
 
+    // One language's text at a time: English, which every reply has, then
+    // the languages the applications speak and any the reply is written in.
+    struct Texts {
+        std::map<std::string, std::string> byLanguage;   // "en" is the reply's body
+        std::string shown = "en";
+    };
+    auto texts = std::make_shared<Texts>();
+    texts->byLanguage = reply.texts;
+    texts->byLanguage["en"] = reply.body;
+    std::vector<std::string> languages = {"en"};
+    auto offer = [&languages](const std::string& tag) {
+        if (!tag.empty() && std::find(languages.begin(), languages.end(), tag) == languages.end()) languages.push_back(tag);
+    };
+    for (const auto& text : reply.texts) offer(text.first);
+    for (const std::string& tag : UltraLocalisation::AvailableLanguages()) offer(tag);
+    auto language = CreateDropdown("rpLanguage", 0, 0, 0, Ui::kControlHeight);
+    for (const std::string& tag : languages) language->AddItem(LanguageName(tag), tag);
+    language->SetSelectedIndex(0, false);
+    AddFormRow(grid, "rpLanguageRow", Tr("Language"), language);
+
     auto body = std::make_shared<UltraCanvasTextArea>("rpBody", 0, 0, 0, 170);
     body->SetWordWrap(true);
     body->SetShowLineNumbers(false);
@@ -474,6 +500,21 @@ void EditReply(UltraCanvasWindowBase* parent, const AdminClient& service, const 
     dialog->AddChild(grid);
     dialog->AddChild(Ui::MakeWrapped("rpHint", Tr("{name} becomes the sender's name, {title} the item's title, {product} what it is about."),
                                      Ui::SizeSmall(), LabelVariant::Muted));
+    auto written = Ui::MakeWrapped("rpWritten", "", Ui::SizeSmall(), LabelVariant::Muted);
+    dialog->AddChild(written);
+    auto showWritten = [](UltraCanvasLabel* label, const Texts& t) {
+        std::string names = LanguageName("en");   // English first: it is the one every reply has
+        for (const auto& text : t.byLanguage)
+            if (text.first != "en" && !Trimmed(text.second).empty()) names += ", " + LanguageName(text.first);
+        label->SetText(TrF("Written in: {0}. A sender whose language has no text gets the English one.", names));
+    };
+    showWritten(written.get(), *texts);
+    language->onSelectionChanged = [texts, showWritten, bodyArea = body.get(), writtenOut = written.get()](int, const DropdownItem& chosen) {
+        texts->byLanguage[texts->shown] = bodyArea->GetText();
+        texts->shown = chosen.value;
+        bodyArea->SetText(texts->byLanguage[texts->shown], false);
+        showWritten(writtenOut, *texts);
+    };
 
     auto error = MakeError("rpError");
     dialog->AddChild(error);
@@ -506,14 +547,18 @@ void EditReply(UltraCanvasWindowBase* parent, const AdminClient& service, const 
     UltraCanvasTextInput* titleIn = title.get();
     UltraCanvasDropdown* statusIn = status.get();
     UltraCanvasTextArea* bodyIn = body.get();
-    save->onClick = [dlg, service, reply, isNew, taken, kindBoxes, titleIn, statusIn, bodyIn, errorOut]() {
+    save->onClick = [dlg, service, reply, isNew, taken, kindBoxes, titleIn, statusIn, bodyIn, errorOut, texts]() {
         StandardReply next = reply;
         next.title = Trimmed(titleIn->GetText());
-        next.body = Trimmed(bodyIn->GetText());
+        texts->byLanguage[texts->shown] = bodyIn->GetText();
+        next.body = Trimmed(texts->byLanguage["en"]);
         if (next.title.empty() || next.body.empty()) {
-            errorOut->SetText(Tr("Give it a name and the text the sender reads."));
+            errorOut->SetText(Tr("Give it a name and the English text: a sender whose language has no text reads that one."));
             return;
         }
+        next.texts.clear();
+        for (const auto& text : texts->byLanguage)
+            if (text.first != "en" && !Trimmed(text.second).empty()) next.texts[text.first] = Trimmed(text.second);
         next.kinds.clear();
         for (const auto& box : kindBoxes)
             if (box.second->IsChecked()) next.kinds.push_back(box.first);

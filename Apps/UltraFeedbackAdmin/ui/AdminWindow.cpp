@@ -3,6 +3,8 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AdminWindow.h"
 
+#include "../../UltraFeedback/ui/FeedbackFiles.h"
+
 #include "AdminDialogs.h"
 
 #include "UltraCanvasFormLayout.h"
@@ -562,6 +564,8 @@ void AdminWindow::ShowDetail(const Item& item) {
     const std::string product = ProductText(products_, item);
     if (!product.empty()) origin = product + "  ·  " + origin;
     origin += "  ·  " + TrN("{n} vote", "{n} votes", item.votes);
+    // The language the sender's app spoke: the one a standard reply is filled in.
+    if (!item.language.empty()) origin += "  ·  " + TrF("Writes in {0}", LanguageName(item.language));
     pane.AddChild(Ui::MakeWrapped("fadOrigin", origin, Ui::SizeSmall(), LabelVariant::Muted));
 
     // ----- the triage -----
@@ -680,9 +684,11 @@ void AdminWindow::ShowDetail(const Item& item) {
         pane.AddChild(value);
     }
     if (!item.attachments.empty()) {
-        std::string names;
-        for (const Attachment& a : item.attachments) names += (names.empty() ? "" : ", ") + a.name;
-        pane.AddChild(Ui::MakeWrapped("fadFiles", TrF("Attached: {0}", names), Ui::SizeSmall(), LabelVariant::Muted));
+        pane.AddChild(Ui::MakeWrapped("fadFilesCaption", Tr("Files"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
+        pane.AddChild(Files::MakeList(
+            "fadFile", window_.get(), async_, item.attachments,
+            [service = Service(), id = item.id](const Attachment& a) { return service.GetAttachment(id, a.id); },
+            [this](const std::string& text) { SetNotice(text); }));
     }
     if (item.duplicateOf > 0)
         pane.AddChild(Ui::MakeWrapped("fadDuplicate", TrF("Merged into item {0}.", item.duplicateOf), Ui::SizeSmall(), LabelVariant::Muted));
@@ -986,7 +992,13 @@ void AdminWindow::UseReply() {
     const std::string id = ValueOf(reply_);
     for (const StandardReply& reply : replies_) {
         if (reply.id != id) continue;
-        answer_->SetText(reply.Filled(detail_.authorName, detail_.title, ProductText(products_, detail_)), false);
+        answer_->SetText(reply.Filled(detail_.language, detail_.authorName, detail_.title, ProductText(products_, detail_)), false);
+        // The sender's language, when the reply is written in it; else English, and said so.
+        const std::string base = detail_.language.substr(0, detail_.language.find('-'));
+        const bool english = reply.LanguageFor(detail_.language) == "en";
+        SetNotice(english && !base.empty() && base != "en"
+                      ? TrF("This reply has no text in {0} yet: the English one is filled in.", LanguageName(detail_.language))
+                      : std::string());
         if (internal_) internal_->SetChecked(false);   // a standard reply is for the sender
         // The status it sets - unless the item has it already, or its kind has none such.
         int index = 0;
@@ -1020,6 +1032,9 @@ void AdminWindow::ShowReplies() {
         std::string kinds;
         for (const std::string& kind : reply.kinds) kinds += (kinds.empty() ? "" : ", ") + KindPlural(kind);
         if (kinds.empty()) kinds = Tr("Every kind");
+        std::string languages = LanguageName("en");
+        for (const auto& text : reply.texts) languages += ", " + LanguageName(text.first);
+        kinds += "  ·  " + languages;
         auto card = CreateCard("farReply." + reply.id, reply.title, kinds);
         card->layoutItem.SetFlexShrink(0);
         Ui::QuietCard(card);

@@ -66,32 +66,46 @@ def _json(text: str | None, default: Any) -> Any:
 # The standard replies the service starts with: a text the team sends with
 # one click, and the status the item takes with it. `kinds` empty: every
 # kind. {name} is the sender's name, {title} the item's, {product} what it is
-# about. The team changes, adds and removes them in UltraFeedback Admin.
+# about. `body` is the English text; `texts` the same in other languages, by
+# language tag - the team's app fills in the one in the sender's language.
+# The team changes, adds and removes them in UltraFeedback Admin.
 SEED_REPLIES: tuple[dict, ...] = (
     {"id": "accepted", "title": "Accepted", "status": "accepted", "kinds": [],
-     "body": "Thanks for your feedback entry. We have accepted it and will look into it."},
+     "body": "Thanks for your feedback entry. We have accepted it and will look into it.",
+     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Wir haben sie angenommen und sehen sie uns an."}},
     {"id": "bug-verified", "title": "Bug verified", "status": "confirmed", "kinds": ["error"],
-     "body": "Thanks for your feedback entry. We could reproduce the problem and will inform you when the bug is fixed."},
+     "body": "Thanks for your feedback entry. We could reproduce the problem and will inform you when the bug is fixed.",
+     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Wir konnten den Fehler nachvollziehen und informieren Sie, sobald er behoben ist."}},
     {"id": "feature-considered", "title": "Feature will be considered", "status": "under_review", "kinds": ["feature"],
-     "body": "Thanks for your feedback entry. We will consider your feature request to be implemented in the near future."},
+     "body": "Thanks for your feedback entry. We will consider your feature request to be implemented in the near future.",
+     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Wir werden Ihren Funktionswunsch für eine der nächsten Versionen berücksichtigen."}},
     {"id": "proposal-considered", "title": "Proposal will be considered", "status": "under_review", "kinds": ["proposal"],
-     "body": "Thanks for your proposal. We will consider it when we plan the next apps and services, and tell you what we decide."},
+     "body": "Thanks for your proposal. We will consider it when we plan the next apps and services, and tell you what we decide.",
+     "texts": {"de": "Vielen Dank für Ihren Vorschlag. Wir berücksichtigen ihn bei der Planung der nächsten Apps und Dienste und teilen Ihnen mit, wie wir entscheiden."}},
     {"id": "question", "title": "Question to the sender", "status": "clarifying", "kinds": [],
-     "body": "Thanks for your feedback entry. To go on with it we need a little more from you: "},
+     "body": "Thanks for your feedback entry. To go on with it we need a little more from you: ",
+     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Um weiterzukommen, brauchen wir noch etwas von Ihnen: "}},
     {"id": "forwarded", "title": "Forwarded to email", "status": "forwarded", "kinds": [],
-     "body": "Thanks for your feedback entry. We have forwarded it to the colleagues in charge, who will answer you by email."},
+     "body": "Thanks for your feedback entry. We have forwarded it to the colleagues in charge, who will answer you by email.",
+     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Wir haben sie an die zuständigen Kolleginnen und Kollegen weitergeleitet, die Ihnen per E-Mail antworten."}},
     {"id": "rejected", "title": "Rejected", "status": "declined", "kinds": [],
-     "body": "Thanks for your feedback entry. We have looked at it and decided not to follow it up. "},
+     "body": "Thanks for your feedback entry. We have looked at it and decided not to follow it up. ",
+     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Wir haben sie geprüft und uns entschieden, sie nicht weiterzuverfolgen. "}},
     {"id": "planned", "title": "Planned", "status": "planned", "kinds": ["error", "feature", "proposal"],
-     "body": "Good news: this is now planned. We will inform you when work on it starts."},
+     "body": "Good news: this is now planned. We will inform you when work on it starts.",
+     "texts": {"de": "Gute Nachricht: Das ist jetzt eingeplant. Wir informieren Sie, sobald die Arbeit daran beginnt."}},
     {"id": "in-progress", "title": "Work has started", "status": "in_progress", "kinds": ["error", "feature", "proposal"],
-     "body": "We have started working on this. We will inform you when it is released."},
+     "body": "We have started working on this. We will inform you when it is released.",
+     "texts": {"de": "Wir haben mit der Arbeit daran begonnen. Wir informieren Sie, sobald es veröffentlicht ist."}},
     {"id": "bug-fixed", "title": "Bug fixed", "status": "shipped", "kinds": ["error"],
-     "body": "The bug you reported is fixed in the latest release. Thanks for your help - tell us if it still happens."},
+     "body": "The bug you reported is fixed in the latest release. Thanks for your help - tell us if it still happens.",
+     "texts": {"de": "Der von Ihnen gemeldete Fehler ist in der neuesten Version behoben. Danke für Ihre Hilfe - sagen Sie uns, falls er weiterhin auftritt."}},
     {"id": "feature-shipped", "title": "Feature released", "status": "shipped", "kinds": ["feature", "proposal"],
-     "body": "What you asked for is in the latest release. Thanks for the suggestion - tell us how it works for you."},
+     "body": "What you asked for is in the latest release. Thanks for the suggestion - tell us how it works for you.",
+     "texts": {"de": "Was Sie sich gewünscht haben, ist in der neuesten Version enthalten. Danke für die Anregung - sagen Sie uns, wie es für Sie funktioniert."}},
     {"id": "inquiry-received", "title": "Inquiry received", "status": "accepted", "kinds": ["inquiry"],
-     "body": "Thanks for your inquiry. We are looking at the task and will come back to you with an offer."},
+     "body": "Thanks for your inquiry. We are looking at the task and will come back to you with an offer.",
+     "texts": {"de": "Vielen Dank für Ihre Anfrage. Wir sehen uns die Aufgabe an und melden uns mit einem Angebot bei Ihnen."}},
 )
 
 
@@ -135,7 +149,7 @@ class FeedbackStore:
                 assignee TEXT NOT NULL DEFAULT '', release_target TEXT NOT NULL DEFAULT '', duplicate_of BIGINT NOT NULL DEFAULT 0,
                 author_id {db.text_key} NOT NULL, author_name TEXT NOT NULL, votes INTEGER NOT NULL DEFAULT 0,
                 comments INTEGER NOT NULL DEFAULT 0, created_at {db.text_key} NOT NULL, updated_at {db.text_key} NOT NULL,
-                team_activity_at {db.text_key} NOT NULL DEFAULT '')""",
+                team_activity_at {db.text_key} NOT NULL DEFAULT '', language {db.text_key} NOT NULL DEFAULT '')""",
             f"""CREATE TABLE IF NOT EXISTS entries (
                 id {db.serial} PRIMARY KEY, item_id BIGINT NOT NULL, kind TEXT NOT NULL, author_id {db.text_key} NOT NULL,
                 author_name TEXT NOT NULL, staff INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, created_at {db.text_key} NOT NULL)""",
@@ -148,8 +162,13 @@ class FeedbackStore:
                 sha256 TEXT NOT NULL, author_id {db.text_key} NOT NULL, created_at TEXT NOT NULL)""",
             f"""CREATE TABLE IF NOT EXISTS replies (
                 id {db.text_key} PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT '',
-                kinds TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0)""",
+                kinds TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, texts TEXT)""",
         ])
+        # Columns a database made by an earlier version does not have yet.
+        if "language" not in db.columns("items"):
+            db.execute(f"ALTER TABLE items ADD COLUMN language {db.text_key} NOT NULL DEFAULT ''")
+        if "texts" not in db.columns("replies"):
+            db.execute("ALTER TABLE replies ADD COLUMN texts TEXT")
         db.create_index("items_author", "items", "author_id")
         db.create_index("items_listing", "items", "private, kind, status")
         db.create_index("entries_item", "entries", "item_id")
@@ -182,14 +201,23 @@ class FeedbackStore:
         if not self.meta("replies_seeded"):
             for position, r in enumerate(SEED_REPLIES):
                 if not self.reply(r["id"]):
-                    self.put_reply(r["id"], title=r["title"], body=r["body"], status=r["status"], kinds=list(r["kinds"]), position=position * 10)
+                    self.put_reply(r["id"], title=r["title"], body=r["body"], status=r["status"], kinds=list(r["kinds"]), position=position * 10,
+                                   texts=dict(r.get("texts", {})))
             self.set_meta("replies_seeded", "1")
+        # The translations that came later: given to a seeded reply that has none and still reads as it was seeded.
+        if not self.meta("reply_texts_seeded"):
+            for r in SEED_REPLIES:
+                have = self.reply(r["id"])
+                if have and not have["texts"] and have["body"] == r["body"] and r.get("texts"):
+                    self.put_reply(r["id"], title=have["title"], body=have["body"], status=have["status"], kinds=have["kinds"],
+                                   texts=dict(r["texts"]))
+            self.set_meta("reply_texts_seeded", "1")
 
     # ----- the standard replies -----
     @staticmethod
     def _reply(row: dict) -> dict:
         return {"id": row["id"], "title": row["title"], "body": row["body"], "status": row["status"], "kinds": _json(row["kinds"], []),
-                "position": int(row["position"])}
+                "position": int(row["position"]), "texts": _json(row.get("texts"), {})}
 
     def replies(self) -> list[dict]:
         rows = [self._reply(r) for r in self._db.fetchall("SELECT * FROM replies")]
@@ -201,15 +229,19 @@ class FeedbackStore:
         return self._reply(row) if row else None
 
     def put_reply(self, reply_id: str, *, title: str, body: str, status: str = "", kinds: list[str] | None = None,
-                  position: int | None = None) -> dict:
+                  position: int | None = None, texts: dict[str, str] | None = None) -> dict:
         have = self.reply(reply_id)
+        if texts is None:
+            texts = have["texts"] if have else {}
         if position is None:
             position = have["position"] if have else max([r["position"] for r in self.replies()] + [0]) + 10
-        values = (title, body, status, json.dumps(kinds or []), int(position))
+        values = (title, body, status, json.dumps(kinds or []), int(position), json.dumps(texts, ensure_ascii=False))
         if have:
-            self._db.execute("UPDATE replies SET title = ?, body = ?, status = ?, kinds = ?, position = ? WHERE id = ?", values + (reply_id,))
+            self._db.execute("UPDATE replies SET title = ?, body = ?, status = ?, kinds = ?, position = ?, texts = ? WHERE id = ?",
+                             values + (reply_id,))
         else:
-            self._db.execute("INSERT INTO replies (title, body, status, kinds, position, id) VALUES (?, ?, ?, ?, ?, ?)", values + (reply_id,))
+            self._db.execute("INSERT INTO replies (title, body, status, kinds, position, texts, id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                             values + (reply_id,))
         return self.reply(reply_id)   # type: ignore[return-value]
 
     def delete_reply(self, reply_id: str) -> None:
@@ -260,7 +292,9 @@ class FeedbackStore:
                "author_name": row["author_name"], "own": own, "votes": int(row["votes"]), "comments": int(row["comments"]),
                "created_at": row["created_at"], "updated_at": row["updated_at"]}
         if staff:
-            out.update({"priority": row["priority"], "assignee": row["assignee"], "author_id": row["author_id"]})
+            # The language the sender's app spoke: the one the team answers in.
+            out.update({"priority": row["priority"], "assignee": row["assignee"], "author_id": row["author_id"],
+                        "language": row.get("language") or ""})
         if viewer:
             out["voted"] = self._db.fetchone("SELECT 1 AS x FROM votes WHERE item_id = ? AND user_id = ?", (row["id"], viewer)) is not None
             out["following"] = self._db.fetchone("SELECT 1 AS x FROM follows WHERE item_id = ? AND user_id = ?", (row["id"], viewer)) is not None
@@ -279,14 +313,14 @@ class FeedbackStore:
         return self._item(row, viewer=viewer, staff=staff)
 
     def add_item(self, *, kind: str, product: str, product_other: str, component: str, title: str, body: str, fields: dict[str, str],
-                 private: bool, author_id: str, author_name: str) -> dict:
+                 private: bool, author_id: str, author_name: str, language: str = "") -> dict:
         now = now_iso()
         assignee = (self.product(product) or {}).get("assignee", "")
         self._db.execute(
             "INSERT INTO items (kind, product, product_other, component, title, title_lower, body, fields, private, status, assignee, author_id, "
-            "author_name, votes, comments, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, 1, 0, ?, ?)",
+            "author_name, votes, comments, created_at, updated_at, language) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, 1, 0, ?, ?, ?)",
             (kind, product, product_other, component, title, title.lower(), body, json.dumps(fields, ensure_ascii=False), int(private), assignee,
-             author_id, author_name, now, now))
+             author_id, author_name, now, now, language))
         item_id = self._db.last_id()
         # Whoever writes an item votes for it and follows it.
         self._db.execute("INSERT INTO votes (item_id, user_id) VALUES (?, ?)", (item_id, author_id))

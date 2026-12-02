@@ -64,6 +64,7 @@ target_link_libraries(UltraFeedbackCore PUBLIC UltraAccountCore ${ULTRACANVAS_LI
 
 add_executable(UltraFeedback
     main.cpp
+    ui/FeedbackFiles.cpp
     ui/FeedbackUi.cpp
     ui/FeedbackWindow.cpp
     ui/NewItemDialog.cpp

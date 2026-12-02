@@ -10,6 +10,9 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include "UltraNet/UltraNetCore.h"
+#include "UltraNet/UltraNetHttp.h"
+
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -54,6 +57,37 @@ std::optional<JSONValue> ParseObject(const std::string& body) {
     JSONValue v = UltraCanvas::JSON::Parse(body, &parse);
     if (!parse.success || !v.IsObject()) return std::nullopt;
     return v;
+}
+
+// A file sent or fetched: the one call that is not JSON, so not the
+// account client's (which also stops at a megabyte). `sent` set: a POST of
+// those bytes; else a GET.
+struct FileReply {
+    int status = 0;
+    std::vector<uint8_t> body;
+    std::string error;
+};
+
+FileReply FileCall(const std::string& url, const std::string& token, const std::vector<uint8_t>* sent) {
+    FileReply out;
+    if (!UltraNet_IsInitialized()) UltraNet_Initialize();
+    UltraNetHttpRequest request;
+    request.url = url;
+    request.method = sent ? UltraNetHttpMethod::Post : UltraNetHttpMethod::Get;
+    request.options.httpsOnlyRedirects = true;
+    request.options.maxReceiveSize = int64_t(64) << 20;
+    if (!token.empty()) request.headers.Set("Authorization", "Bearer " + token);
+    if (sent) {
+        request.headers.Set("Content-Type", "application/octet-stream");
+        request.body = *sent;
+    }
+    UltraNetResponse response;
+    const UltraNetResult r = UltraNet_HttpRequest(request, response);
+    out.status = response.statusCode;
+    out.body.assign(response.body.begin(), response.body.end());
+    if (!r && r.code != UltraNetResultCode::HttpError) out.error = r.message.empty() ? "no answer" : r.message;
+    if (!response.IsComplete()) out.error = response.transferError;
+    return out;
 }
 
 Error ParseError() {
@@ -101,6 +135,28 @@ Entry EntryOf(const JSONValue& v) {
     return e;
 }
 
+Attachment AttachmentOf(const JSONValue& a) {
+    return Attachment{a.Get("id").GetInteger(0), a.Get("name").GetString(), a.Get("size").GetInteger(0), a.Get("readable").GetBoolean(false)};
+}
+
+// What a file call that failed says.
+Error FileError(const FileReply& reply) {
+    if (!reply.error.empty() && reply.status == 0) return Error{"network", Tr("The feedback service could not be reached"), 0};
+    Error error{"error", {}, reply.status};
+    if (const std::optional<JSONValue> v = ParseObject(std::string(reply.body.begin(), reply.body.end()))) {
+        const std::string code = v->Get("error").GetString();
+        if (!code.empty()) error.code = code;
+        error.message = v->Get("error_description").GetString();
+    }
+    if (error.message.empty()) error.message = Tr("The feedback service refused the request");
+    return error;
+}
+
+Result<std::vector<uint8_t>> Fetched(const FileReply& reply) {
+    if (reply.status >= 200 && reply.status < 300 && reply.error.empty()) return Result<std::vector<uint8_t>>::Succeed(reply.body);
+    return Result<std::vector<uint8_t>>::Fail(FileError(reply));
+}
+
 Item ItemOf(const JSONValue& v) {
     Item item;
     item.id = v.Get("id").GetInteger(0);
@@ -129,11 +185,12 @@ Item ItemOf(const JSONValue& v) {
     item.priority = v.Get("priority").GetString();
     item.assignee = v.Get("assignee").GetString();
     item.authorId = v.Get("author_id").GetString();
+    item.language = v.Get("language").GetString();
     if (v.Get("entries").IsArray())
         for (const JSONValue& e : v.Get("entries").GetElements()) item.entries.push_back(EntryOf(e));
     if (v.Get("attachments").IsArray())
         for (const JSONValue& a : v.Get("attachments").GetElements())
-            item.attachments.push_back(Attachment{a.Get("id").GetInteger(0), a.Get("name").GetString(), a.Get("size").GetInteger(0)});
+            item.attachments.push_back(AttachmentOf(a));
     return item;
 }
 
@@ -261,11 +318,29 @@ Result<Item> Client::AddItem(const std::string& token, const NewItem& item) cons
     body.Set("title", JSONValue(item.title));
     body.Set("body", JSONValue(item.body));
     body.Set("private", JSONValue(item.isPrivate));
+    body.Set("language", JSONValue(item.language));
     JSONValue fields = JSONValue::MakeObject();
     for (const auto& field : item.fields)
         if (!field.second.empty()) fields.Set(field.first, JSONValue(field.second));
     body.Set("fields", std::move(fields));
     return Map<Item>(Ask("POST", "/v1/items", token, Serialize(body)), ItemOf);
+}
+
+Result<Attachment> Client::AddAttachment(const std::string& token, int64_t id, const std::string& name,
+                                         const std::vector<uint8_t>& bytes) const {
+    std::string path = ItemPath(id) + "/attachments";
+    AddQuery(path, "name", name);
+    const FileReply reply = FileCall(url_ + path, token, &bytes);
+    if (reply.status < 200 || reply.status >= 300 || !reply.error.empty()) return Result<Attachment>::Fail(FileError(reply));
+    const std::optional<JSONValue> v = ParseObject(std::string(reply.body.begin(), reply.body.end()));
+    if (!v) return Result<Attachment>::Fail(ParseError());
+    Attachment made = AttachmentOf(*v);
+    made.readable = true;
+    return Result<Attachment>::Succeed(made);
+}
+
+Result<std::vector<uint8_t>> Client::GetAttachment(const std::string& token, int64_t id, int64_t attachmentId) const {
+    return Fetched(FileCall(url_ + ItemPath(id) + "/attachments/" + std::to_string(attachmentId), token, nullptr));
 }
 
 Result<ItemPage> Client::MyItems(const std::string& token) const {
@@ -476,6 +551,9 @@ StandardReply ReplyOf(const JSONValue& v) {
     r.position = static_cast<int>(v.Get("position").GetInteger(0));
     if (v.Get("kinds").IsArray())
         for (const JSONValue& k : v.Get("kinds").GetElements()) r.kinds.push_back(k.GetString());
+    if (v.Get("texts").IsObject())
+        for (const JSONValue::Member& text : v.Get("texts").GetMembers())
+            if (!text.second.GetString().empty()) r.texts[text.first] = text.second.GetString();
     return r;
 }
 } // namespace
@@ -487,8 +565,25 @@ bool StandardReply::For(const std::string& kind) const {
     return false;
 }
 
-std::string StandardReply::Filled(const std::string& name, const std::string& title, const std::string& product) const {
-    std::string out = body;
+std::string StandardReply::LanguageFor(const std::string& language) const {
+    if (texts.count(language)) return language;
+    const std::string base = language.substr(0, language.find('-'));
+    if (texts.count(base)) return base;
+    // "pt" asked and only "pt-BR" written, or the other way round: closer than English.
+    if (base != "en")
+        for (const auto& text : texts)
+            if (text.first.substr(0, text.first.find('-')) == base) return text.first;
+    return "en";
+}
+
+const std::string& StandardReply::Text(const std::string& language) const {
+    const auto found = texts.find(language);
+    return found == texts.end() ? body : found->second;
+}
+
+std::string StandardReply::Filled(const std::string& language, const std::string& name, const std::string& title,
+                                  const std::string& product) const {
+    std::string out = Text(LanguageFor(language));
     const std::pair<const char*, const std::string*> marks[] = {{"{name}", &name}, {"{title}", &title}, {"{product}", &product}};
     for (const auto& mark : marks) {
         const std::string what = mark.first;
@@ -496,6 +591,10 @@ std::string StandardReply::Filled(const std::string& name, const std::string& ti
             out.replace(at, what.size(), *mark.second);
     }
     return out;
+}
+
+Result<std::vector<uint8_t>> AdminClient::GetAttachment(int64_t id, int64_t attachmentId) const {
+    return Fetched(FileCall(url_ + ItemPath(id) + "/attachments/" + std::to_string(attachmentId), token_, nullptr));
 }
 
 Result<std::vector<StandardReply>> AdminClient::Replies() const {
@@ -515,6 +614,9 @@ Result<StandardReply> AdminClient::PutReply(const StandardReply& reply) const {
     JSONValue kinds = JSONValue::MakeArray();
     for (const std::string& k : reply.kinds) kinds.Append(JSONValue(k));
     body.Set("kinds", std::move(kinds));
+    JSONValue texts = JSONValue::MakeObject();
+    for (const auto& text : reply.texts) texts.Set(text.first, JSONValue(text.second));
+    body.Set("texts", std::move(texts));
     return Map<StandardReply>(Ask("PUT", "/v1/admin/replies/" + Escaped(reply.id), Serialize(body)), ReplyOf);
 }
 

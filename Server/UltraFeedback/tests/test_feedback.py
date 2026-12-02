@@ -404,3 +404,25 @@ def test_standard_replies(client):
     assert client.put("/v1/admin/replies/Bad Id", json={"title": "x", "body": "x"}, headers=STAFF).status_code == 400
     assert client.delete("/v1/admin/replies/rejected", headers=STAFF).status_code == 200
     assert "rejected" not in {r["id"] for r in client.get("/v1/admin/replies", headers=STAFF).json()["replies"]}
+
+
+def test_replies_in_the_senders_language(client):
+    # The app says which language it speaks; only the team reads it.
+    item = new_item(client, kind="error", title="Die Liste bleibt leer", language="de_AT")
+    assert "language" not in client.get(f"/v1/items/{item['id']}", headers=BEN).json()
+    assert client.get(f"/v1/admin/items/{item['id']}", headers=STAFF).json()["language"] == "de-AT"
+    odd = new_item(client, kind="error", title="No language worth the name", language="<b>")
+    assert client.get(f"/v1/admin/items/{odd['id']}", headers=STAFF).json()["language"] == ""
+
+    # The seeded replies come in German too.
+    by_id = {r["id"]: r for r in client.get("/v1/admin/replies", headers=STAFF).json()["replies"]}
+    assert by_id["bug-verified"]["texts"]["de"].startswith("Vielen Dank")
+
+    # A save without texts keeps them; one with texts sets them, an empty one dropped.
+    kept = client.put("/v1/admin/replies/accepted", json={"title": "Accepted", "body": "Got it, thanks."}, headers=STAFF).json()
+    assert kept["texts"] == by_id["accepted"]["texts"]
+    put = client.put("/v1/admin/replies/accepted", json={"title": "Accepted", "body": "Got it, thanks.",
+                                                           "texts": {"fr": " Bien reçu, merci. ", "de": "", "en": "ignored"}}, headers=STAFF).json()
+    assert put["texts"] == {"fr": "Bien reçu, merci."}
+    bad = client.put("/v1/admin/replies/accepted", json={"title": "Accepted", "body": "x", "texts": {"not a tag": "x"}}, headers=STAFF)
+    assert bad.status_code == 400 and bad.json()["error"] == "bad_language"

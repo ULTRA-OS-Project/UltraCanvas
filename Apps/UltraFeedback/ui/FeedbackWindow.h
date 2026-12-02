@@ -72,6 +72,7 @@ private:
     void Vote();
     void Follow();
     void SendComment();
+    void AttachFiles();                 // to one's own item, after it was sent
     void Tick();
 
     UltraCanvas::UltraCanvasApplication& app_;

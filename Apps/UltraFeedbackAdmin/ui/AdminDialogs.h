@@ -1,7 +1,8 @@
 // Apps/UltraFeedbackAdmin/ui/AdminDialogs.h
 // UltraFeedback Admin's dialogs: the sign-in with an operator account (or the
 // service's staff token), an item merged into the one it repeats, and an app
-// or a library of the list the form offers.
+// or a library of the list the form offers, and a standard reply with its
+// text in each language.
 //
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -23,6 +24,7 @@ namespace UltraFeedback {
 std::string PriorityLabel(const std::string& priority);   // "Urgent"; "No priority" for ""
 UltraCanvas::BadgeVariant PriorityVariant(const std::string& priority);
 std::string RoleLabel(const std::string& role);           // "Support"
+std::string LanguageName(const std::string& language);    // "Deutsch" for "de"; the tag itself for what has no name
 
 namespace AdminDialogs {
 
@@ -41,7 +43,8 @@ void Merge(UltraCanvas::UltraCanvasWindowBase* parent, Async& async, const Admin
 void EditProduct(UltraCanvas::UltraCanvasWindowBase* parent, const AdminClient& service, const Product& product, bool isNew,
                  std::function<void(const Product&)> onSaved);
 
-// A standard reply, changed, new or removed. `taken` are the ids there are,
+// A standard reply, changed, new or removed: its English text and the same
+// in the other languages, one shown at a time. `taken` are the ids there are,
 // so a new one gets its own. `onChanged` runs after a save or a removal.
 void EditReply(UltraCanvas::UltraCanvasWindowBase* parent, const AdminClient& service, const StandardReply& reply, bool isNew,
                const std::vector<std::string>& taken, std::function<void()> onChanged);
