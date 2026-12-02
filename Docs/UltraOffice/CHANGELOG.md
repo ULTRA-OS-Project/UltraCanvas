@@ -1,3 +1,8 @@
+#### 2026-12-02 *0.8.0*
+- **File > Open recent, More recent files...** When more files are kept
+  than the menu lists (12), the menu ends with **More recent files...**. It
+  goes to the Start tab with every recent file shown, up to 50.
+
 #### 2026-12-01 *0.7.0*
 - **A new Start tab.** On a wide window "UltraOffice" and its overview sit
   at the left of the choices. The six files opened last show as pictures
