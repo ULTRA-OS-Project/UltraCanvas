@@ -3043,7 +3043,7 @@
   "HRI: Both": "HRI: दोनों",
   "HRI: Off": "HRI: बंद",
   "HSV / HSL / RGB Modes": "HSV / HSL / RGB मोड",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "संतृप्ति/मान वर्ग, पूर्वावलोकन नमूने, हेक्स इनपुट, HSV/HSL/RGB चैनल स्लाइडर और अल्फ़ा के साथ HSV रंग चक्र; ह्यू x लाइटनेस क्षेत्र और रंग + तीव्रता स्लाइडर शैलियाँ",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "संतृप्ति/मान वर्ग, पूर्वावलोकन नमूने, हेक्स इनपुट, HSV/HSL/RGB चैनल स्लाइडर और अल्फ़ा के साथ HSV रंग चक्र; ह्यू x लाइटनेस क्षेत्र और रंग + तीव्रता + पारदर्शिता स्लाइडर शैलियाँ",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "एक रीढ़ वलय पर पिरोए गए हब-एंड-स्पोक नोड, प्रत्येक के साथ लीडर रेखाओं पर उपग्रहों का पंखा",
   "Hue x lightness field": "Hue x lightness क्षेत्र",
   "Human\nResource": "मानव\nसंसाधन",

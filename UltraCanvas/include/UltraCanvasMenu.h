@@ -1,5 +1,7 @@
 // include/UltraCanvasMenu.h
 // Interactive menu component with styling options and submenu support
+// Version: 1.22.0 - MenuItemData::closesMenu: a Checkbox or Radio entry that closes the menu once
+//                  toggled, like an Action - for a tick that is the only choice the menu offers
 // Version: 1.21.0 - HasScrollbar: whether the open menu scrolls
 // Version: 1.20.0 - MenuStyle::headerBackgroundColor: a header row on a darker band; the header text dark grey
 // Version: 1.19.0 - FromTheme sets the entries' font at the body size; the SetStyle rule and the constructor tail
@@ -104,6 +106,12 @@ namespace UltraCanvas {
         bool visible = true;
         bool checked = false;
         int radioGroup = 0;
+        // A Checkbox or Radio entry leaves the menu open once toggled, so
+        // several ticks can be set in one visit. Set closesMenu to close the
+        // whole menu after the toggle, as an Action does - for a tick that is
+        // the only thing left to choose there. Ignored by the other types and
+        // in a menu bar.
+        bool closesMenu = false;
 
         // Callbacks. onClick on a Submenu item makes the parent entry itself
         // actionable: hovering opens the child list as always, activating the

@@ -96,6 +96,9 @@ TEST(adapter_app_kind_is_guessed_from_identity) {
     REQUIRE(GuessAppKind("org.gnome.Evolution", "Evolution") == AppKind::Mail);
     REQUIRE(GuessAppKind("org.ultraos.ultramail", "UltraMail") == AppKind::Mail);
     REQUIRE(GuessAppKind("org.gnome.Calculator", "Calculator") == AppKind::Unknown);
+    REQUIRE(GuessAppKind("NAVER.LINEWIN8_8ptj331gd3tyt!LINE", "LINE") == AppKind::Messenger);
+    REQUIRE(GuessAppKind("", "LINE") == AppKind::Messenger);
+    REQUIRE(GuessAppKind("org.example.pipeline", "Pipeline Online") == AppKind::Unknown);
     REQUIRE(GuessAppKind("", "") == AppKind::Unknown);
     REQUIRE_EQ(CategoryForAppKind(AppKind::Messenger), std::string("im.received"));
     REQUIRE_EQ(CategoryForAppKind(AppKind::Mail), std::string("email.arrived"));

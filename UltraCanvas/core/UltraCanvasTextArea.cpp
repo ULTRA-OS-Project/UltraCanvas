@@ -1,5 +1,6 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.16.0 - a finger's drag scrolls the text, as far as the wheel can; one on a thumb is the thumb's
 // Version: 3.15.0 - the caret's line in Markdown is formatted like the rendered lines
 //                 (StyleMarkdownCaretLine, after the tables are sized)
 // Version: 3.14.2 - a selection or a search match paints inside a Markdown table's cells, and a
@@ -36,7 +37,7 @@
 //                 says "Remote image:" / "Missing image:" instead of "🌐" / "⚠"
 // Version: 3.7.3 - style.scrollbarWidth / scrollbarCornerRadius / scrollbarThumbInset
 //                 replace the fixed 15px square scrollbar
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -2023,6 +2024,53 @@ namespace UltraCanvas {
         }
 
         return wasHandled;
+    }
+
+    // ===== FINGER-DRAG SCROLLING =====
+
+    bool UltraCanvasTextArea::CanScrollByTouch(int dx, int dy) const {
+        if (editingMode == TextAreaEditingMode::Hex) return false;
+        // The range queries keep their layout caches up to date, so they are
+        // not const; asking them changes nothing the caller can see.
+        auto* self = const_cast<UltraCanvasTextArea*>(this);
+        if (std::abs(dy) >= std::abs(dx)) {
+            if (dy < 0) return verticalScrollOffset < self->MaxVerticalScroll();
+            return dy > 0 && verticalScrollOffset > 0.0f;
+        }
+        if (wordWrap) return false;
+        if (dx < 0) return horizontalScrollOffset < MaxHorizontalScroll();
+        return dx > 0 && horizontalScrollOffset > 0.0f;
+    }
+
+    bool UltraCanvasTextArea::ScrollByTouch(int dx, int dy) {
+        if (editingMode == TextAreaEditingMode::Hex) return false;
+        bool moved = false;
+        if (dy != 0) {
+            const float before = verticalScrollOffset;
+            // Jump: the finger leads, no glide behind it.
+            scrollAnimV.Jump(static_cast<double>(verticalScrollOffset - static_cast<float>(dy)), 0.0,
+                             MaxVerticalScroll());
+            moved = verticalScrollOffset != before;
+        }
+        if (dx != 0 && !wordWrap) {
+            const float before = horizontalScrollOffset;
+            scrollAnimH.Jump(static_cast<double>(horizontalScrollOffset - static_cast<float>(dx)), 0.0,
+                             MaxHorizontalScroll());
+            moved = moved || horizontalScrollOffset != before;
+        }
+        if (moved) RequestRedraw();
+        return moved;
+    }
+
+    bool UltraCanvasTextArea::ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const {
+        (void)dx;
+        (void)dy;
+        auto* self = const_cast<UltraCanvasTextArea*>(this);
+        const Point2Df origin = GetPositionInWindow();
+        const Point2Df local(static_cast<float>(pressInWindow.x) - origin.x,
+                             static_cast<float>(pressInWindow.y) - origin.y);
+        return (self->IsNeedVerticalScrollbar() && verticalScrollThumb.Contains(local)) ||
+               (self->IsNeedHorizontalScrollbar() && horizontalScrollThumb.Contains(local));
     }
 
     bool UltraCanvasTextArea::HandleMouseWheel(const UCEvent& event) {

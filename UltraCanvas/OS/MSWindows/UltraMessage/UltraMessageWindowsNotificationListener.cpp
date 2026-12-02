@@ -16,6 +16,9 @@
 // process without package identity the listener may be unavailable
 // altogether; the state says so. A toast the windows-presenter adapter put
 // up for an application on the bus is skipped: it is on the bus already.
+// Version: 0.2.2 - a notification carries its application's logo (icon): the
+//                  Start menu's, saved once per application under
+//                  <local data>/UltraMessage/icons
 // Version: 0.2.1 - a notification says it is on screen (displayed)
 // Version: 0.2.0 - the presenter's own notifications are not read back
 // Version: 0.1.0 (Phase 2)
@@ -24,10 +27,13 @@
 #include "../../../core/UltraMessage/UltraMessageAdapter.h"
 #include "../../../core/UltraMessage/UltraMessageInternal.h"
 #include "UltraMessage/UltraMessageEndpoint.h"
+#include "UltraCanvasDataFolder.h"   // UltraCanvasLocalDataFolderRoot
+#include "UltraCanvasPathUtf8.h"     // PathToUtf8
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.ApplicationModel.h>
+#include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.UI.Notifications.h>
 #include <winrt/Windows.UI.Notifications.Management.h>
 
@@ -35,6 +41,8 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>   // std::snprintf
+#include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <map>
 #include <mutex>
@@ -51,6 +59,7 @@ namespace {
 namespace WF = winrt::Windows::Foundation;
 namespace WUN = winrt::Windows::UI::Notifications;
 namespace WUNM = winrt::Windows::UI::Notifications::Management;
+namespace WSS = winrt::Windows::Storage::Streams;
 
 constexpr const char* kAdapterName = "windows-notification-listener";
 constexpr auto kPollInterval = std::chrono::seconds(2);
@@ -67,6 +76,50 @@ std::string ErrorText(const winrt::hresult_error& error) {
     while (!message.empty() && (message.back() == '\r' || message.back() == '\n' || message.back() == ' '))
         message.pop_back();
     return message.empty() ? std::string(code) : message + " (" + code + ")";
+}
+
+// The file an application's logo is kept in: one per AppUserModelID, its
+// characters outside [A-Za-z0-9._-] made '_'.
+std::filesystem::path IconCachePath(const std::string& appId, const std::string& extension) {
+    std::string name;
+    for (char c : appId) {
+        const bool plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                           c == '.' || c == '-' || c == '_';
+        name += plain ? c : '_';
+    }
+    return UltraCanvas::UltraCanvasLocalDataFolderRoot() / "UltraMessage" / "icons" / (name + extension);
+}
+
+// The logo Windows shows for the application (its Start menu / taskbar
+// icon), saved to the icon cache the first time it is asked for; "" when
+// the application has none to give.
+std::string SaveAppLogo(const winrt::Windows::ApplicationModel::AppInfo& info, const std::string& appId) {
+    if (!info || appId.empty()) return std::string();
+    try {
+        auto display = info.DisplayInfo();
+        if (!display) return std::string();
+        WSS::RandomAccessStreamReference logo = display.GetLogo(WF::Size(64.0f, 64.0f));
+        if (!logo) return std::string();
+        WSS::IRandomAccessStreamWithContentType stream = logo.OpenReadAsync().get();
+        const std::string type = Utf8(stream.ContentType());
+        const char* extension = type == "image/jpeg" ? ".jpg" : type == "image/bmp" ? ".bmp" : ".png";
+        const uint32_t size = static_cast<uint32_t>(stream.Size());
+        if (size == 0) return std::string();
+        WSS::DataReader reader(stream);
+        reader.LoadAsync(size).get();
+        std::vector<uint8_t> bytes(size);
+        reader.ReadBytes(bytes);
+        const std::filesystem::path path = IconCachePath(appId, extension);
+        std::error_code ec;
+        std::filesystem::create_directories(path.parent_path(), ec);
+        std::ofstream out(path, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        if (!out) return std::string();
+        return UltraCanvas::PathToUtf8(path);
+    } catch (const winrt::hresult_error&) {
+        // A desktop program without a registered logo: no icon.
+    }
+    return std::string();
 }
 
 class WindowsNotificationListenerAdapter final : public IAdapter {
@@ -290,6 +343,7 @@ private:
                 n.appId = Utf8(info.AppUserModelId());
                 auto display = info.DisplayInfo();
                 if (display) n.appName = Utf8(display.DisplayName());
+                n.icon = AppIcon(info, n.appId);
             }
         } catch (const winrt::hresult_error&) {
             // An application without display info: the toast still counts.
@@ -345,6 +399,15 @@ private:
         PublishMirror(*host_, kAdapterName, n, ulid);
     }
 
+    // The application's logo file, saved once a run (misses remembered too).
+    std::string AppIcon(const winrt::Windows::ApplicationModel::AppInfo& info, const std::string& appId) {
+        auto known = icons_.find(appId);
+        if (known != icons_.end()) return known->second;
+        std::string file = SaveAppLogo(info, appId);
+        icons_[appId] = file;
+        return file;
+    }
+
     void Forget(uint32_t id) {
         std::lock_guard<std::mutex> lock(idsMutex_);
         auto it = byId_.find(id);
@@ -374,6 +437,7 @@ private:
     std::map<uint32_t, std::string> byId_;     // Action Center id -> journal / bus id
     std::map<std::string, uint32_t> byUlid_;
     std::set<uint32_t> presented_;              // toasts the windows-presenter adapter put up
+    std::map<std::string, std::string> icons_;  // AppUserModelID -> its logo file ("" = none); the poll thread's
 };
 
 } // namespace

@@ -21,9 +21,10 @@
 // draws the maps grey.
 //
 // Docs: Docs/UltraCanvas/UltraCanvasMapView.md
+// Version: 1.1.0 - a finger's drag on the map moves the map; it never scrolls the view around it
 // Version: 1.0.1 - no tiles without UltraNet (WebAssembly)
 // Version: 1.0.0 - from ChatCube's location window, made a framework element
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASMAPVIEW_H
@@ -117,6 +118,12 @@ public:
 
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
+    // A finger's drag that starts here is this element's own, never a
+    // scroll of the view around it (UltraCanvasUIElement).
+    bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override {
+        (void)pressInWindow; (void)dx; (void)dy;
+        return true;
+    }
 
 private:
     Point2Dd centre_;           // world pixels at zoom_

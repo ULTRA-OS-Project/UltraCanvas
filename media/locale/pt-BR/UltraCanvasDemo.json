@@ -126,7 +126,7 @@
   "Horizontal Slider": "Controle deslizante horizontal",
   "Hospital (pastel, spine layout)": "Hospital (pastel, layout em espinha)",
   "Hover tooltips: plain text, inline markup and structured content": "Dicas de ferramenta ao passar o mouse: texto sem formatação, marcação embutida e conteúdo estruturado",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "Roda de cores HSV com quadrado de saturação/valor, amostras de visualização, entrada hexadecimal, controles deslizantes de canal HSV/HSL/RGB e alfa; campo de matiz x luminosidade e estilos de controle deslizante de cor + intensidade",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "Roda de cores HSV com quadrado de saturação/valor, amostras de visualização, entrada hexadecimal, controles deslizantes de canal HSV/HSL/RGB e alfa; campo de matiz x luminosidade e estilos de controle deslizante de cor + intensidade + transparência",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Nós radiais (hub-and-spoke) enfiados em um anel central, cada um com um leque de satélites ligados por linhas de chamada",
   "Info Graphics": "Infográficos",
   "Inline Pango Markup": "Marcação Pango embutida",

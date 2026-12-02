@@ -1,6 +1,8 @@
 // core/UltraCanvasTreeView.cpp
 // Hierarchical tree view with icons and text for each row
 // The history is in the header (include/UltraCanvasTreeView.h).
+// Version: 1.20.0 - a finger's drag scrolls the rows; one on the scrollbar is the bar's
+// Version: 1.19.0 - SetNodeVisible: shows / hides a node and measures the rows again
 // Version: 1.18.0 - the stock selection blue drawn as the theme's accent (UltraCanvasTheme::Accented)
 // Version: 1.17.0 - SelectedRowTextColor: a selected row's text contrasts with the selection
 // Version: 1.11.0 - the +/- box in its own border and symbol colours (SetExpandButtonColors)
@@ -409,6 +411,25 @@ namespace UltraCanvas {
         out.push_back(node);
         for (const std::unique_ptr<TreeNode> &child : node->children)
             CollectSubtree(child.get(), out);
+    }
+
+    void UltraCanvasTreeView::SetNodeVisible(TreeNode *node, bool visible) {
+        if (!node) return;
+        if (node->data.visible != visible) {
+            node->data.visible = visible;
+            if (!visible) {
+                // A hidden row can be neither hovered nor dragged.
+                std::vector<TreeNode *> hidden;
+                CollectSubtree(node, hidden);
+                const auto inSubtree = [&hidden](const TreeNode *candidate) {
+                    return std::find(hidden.begin(), hidden.end(), candidate) != hidden.end();
+                };
+                if (inSubtree(hoveredNode)) hoveredNode = nullptr;
+                if (inSubtree(dropTargetNode)) dropTargetNode = nullptr;
+            }
+        }
+        UpdateScrollbars();
+        RequestRedraw();
     }
 
     TreeNode *UltraCanvasTreeView::FindNode(const std::string &nodeId) {
@@ -1966,6 +1987,39 @@ namespace UltraCanvas {
             return true;
         }
         return false;
+    }
+
+    // ===== FINGER-DRAG SCROLLING =====
+
+    bool UltraCanvasTreeView::CanScrollByTouch(int dx, int dy) const {
+        if (std::abs(dy) < std::abs(dx)) return false;   // the rows move up and down only
+        if (dy < 0) return scrollOffsetY < maxScrollY;
+        return dy > 0 && scrollOffsetY > 0;
+    }
+
+    bool UltraCanvasTreeView::ScrollByTouch(int dx, int dy) {
+        (void)dx;
+        if (dy == 0) return false;
+        if (verticalScrollbar && verticalScrollbar->IsVisible()) {
+            // onScrollChange writes scrollOffsetY back.
+            return verticalScrollbar->FollowFinger(dy);
+        }
+        const int before = scrollOffsetY;
+        scrollOffsetY -= dy;
+        ClampScrollOffset();
+        if (scrollOffsetY == before) return false;
+        RequestRedraw();
+        return true;
+    }
+
+    bool UltraCanvasTreeView::ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const {
+        (void)dx;
+        (void)dy;
+        if (!verticalScrollbar || !verticalScrollbar->IsVisible()) return false;
+        const Point2Df origin = GetPositionInWindow();
+        const Point2Df local(static_cast<float>(pressInWindow.x) - origin.x,
+                             static_cast<float>(pressInWindow.y) - origin.y);
+        return verticalScrollbar->GetBounds().Contains(local);
     }
 
     bool UltraCanvasTreeView::HandleMouseWheel(const UCEvent &event) {

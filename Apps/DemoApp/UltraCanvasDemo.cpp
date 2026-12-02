@@ -1,5 +1,6 @@
 // Apps/DemoApp/UltraCanvasDemo.cpp
 // Comprehensive demonstration program implementation
+// Version: 1.0.34 - Widgets > Colour Picker: the description names the transparency slider
 // Version: 1.0.33 - Charts > Ternary Chart: status Fully Implemented (Phases 1-3 done)
 // Version: 1.0.32 - Charts > Spiral Chart (UltraCanvasSpiralChart)
 // Version: 1.0.31 - Charts > Ridgeline Chart: the Sleep variant (Phase 2)
@@ -2508,7 +2509,7 @@ namespace UltraCanvas {
         widgetsBuilder.AddItem("colorpicker", Tr("Colour Picker"),
                                Tr("HSV colour wheel with saturation/value square, preview "
                                "swatches, hex input, HSV/HSL/RGB channel sliders and alpha; "
-                               "hue x lightness field and colour + intensity slider styles"),
+                               "hue x lightness field and colour + intensity + transparency slider styles"),
                                ImplementationStatus::FullyImplemented,
                                [this]() { return CreateColorPickerExamples(); },
                                "DemoApp/UltraCanvasColorPickerExamples.cpp",

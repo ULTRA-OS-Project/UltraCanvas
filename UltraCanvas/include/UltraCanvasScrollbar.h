@@ -1,11 +1,13 @@
 // include/UltraCanvasScrollbar.h
 // Standalone scrollbar UI control with full interaction support
+// Version: 2.5.0 - a finger's drag on a scrollbar is the bar's, never a scroll of the view around it;
+//                  CanFollowFinger / FollowFinger for the views that scroll by a finger
 // Version: 2.4.0 - FromTheme under a dark theme: a thumb mixed from the track toward the ink (visible, not
 //                  the bright control-border grey it was)
 // Version: 2.3.0 - ScrollbarStyle::FromTheme, ApplyTheme: a standalone bar follows the theme (an owner's
 //                  bar takes the owner's FromTheme); a SetStyle by hand stops the following
 // Version: 2.2.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -316,6 +318,19 @@ namespace UltraCanvas {
             return SetScrollPosition(scrollState.position + delta);
         }
 
+        // A finger dragging the content this bar scrolls, `finger` points
+        // along the bar (positive: down or right). The content follows the
+        // finger, so a finger moving up needs room further down. Whether it
+        // can, and the move (UltraCanvasUIElement::ScrollByTouch).
+        bool CanFollowFinger(int finger) const {
+            if (finger < 0) return scrollState.position < scrollState.maxPosition;
+            if (finger > 0) return scrollState.position > 0;
+            return false;
+        }
+        bool FollowFinger(int finger) {
+            return finger != 0 && ScrollBy(-finger);
+        }
+
         bool ScrollToTop() {
             return SetScrollPosition(0);
         }
@@ -401,6 +416,11 @@ namespace UltraCanvas {
 
         // ===== EVENT HANDLING =====
         bool OnEvent(const UCEvent& event) override;
+        // A finger's drag on the bar moves its thumb (UltraCanvasUIElement).
+        bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override {
+            (void)pressInWindow; (void)dx; (void)dy;
+            return true;
+        }
         bool HandleMouseWheel(const UCEvent& event);
 
     private:

@@ -126,6 +126,7 @@ cancel the work when the element goes away.
 | `ctrl`, `shift`, `alt`, `meta` | modifier keys |
 | `compositionCursor` | IME pre-edit caret (with `TextComposition`) |
 | `pressure`, `pointerId`, `touchPointCount`, `scale`, `rotation` | touch and gestures |
+| `fromTouch` | a mouse event a touch backend (iOS, Android) made from a finger |
 | `dragData`, `dragMimeType`, `droppedFiles` | drag and drop payload |
 | `width`, `height` | new size (window resize) |
 | `timestamp`, `targetElement`, `targetWindow` | when and where |
@@ -177,6 +178,37 @@ window->InstallEventFilter("Shortcuts", [](const UCEvent& e) {
 
 Most applications define commands once in `UltraCanvasCommandRegistry` and
 bind them to menus, toolbars and keys rather than filtering keys by hand.
+
+### A finger's drag scrolls
+
+On a touchscreen the first finger also arrives as mouse events, marked
+`fromTouch`, so every widget written for the mouse works under a finger. A
+finger that presses and then drags more than 10 pixels over a scroll view
+scrolls it instead. `DispatchEvent` looks from the element under the finger
+out through its parents for the first that can move that way: a scrollable
+container (`CreateScrollableContainer`), a list view, a tree view or a text
+area. It ends the press with a release far outside, so a button under the
+finger does not click, and moves the content with the finger from then on. A
+quick release flings it on, slowing down. A press during the fling stops it
+and does nothing else. A mouse's or a trackpad's drag is never a scroll.
+
+An element that uses a finger's drag itself says so with `ClaimsTouchDrag`,
+and the search stops there. The element then gets the drag as mouse events, as
+before. The core's own are: a slider along its axis, a scrollbar, and the
+canvases that paint, draw or pan (paint surface, vector canvas, curve and
+gradient editors, map, slide editor, video timeline, zoom-pan image, file drag
+icon). A scroll view of your own answers `CanScrollByTouch(dx, dy)` (can the
+content still follow a finger that moved by `dx`, `dy`; `dy < 0` is upwards)
+and `ScrollByTouch(dx, dy)` (move it, and say whether anything moved).
+
+```cpp
+class Knob : public UltraCanvasUIElement {
+public:
+    using UltraCanvasUIElement::UltraCanvasUIElement;
+    // The finger turns the knob whichever way it moves; it never scrolls the page.
+    bool ClaimsTouchDrag(const Point2Di&, int, int) const override { return true; }
+};
+```
 
 ## Focus and the keyboard
 

@@ -3043,7 +3043,7 @@
   "HRI: Both": "HRI: begge",
   "HRI: Off": "HRI: av",
   "HSV / HSL / RGB Modes": "HSV-/HSL-/RGB-moduser",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "HSV-fargehjul med metnings-/verdikvadrat, forhåndsvisningsfelt, heks-inndata, HSV/HSL/RGB-kanalglidebrytere og alfa; fargetone x lyshet-felt og glidebryterstiler for farge + intensitet",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "HSV-fargehjul med metnings-/verdikvadrat, forhåndsvisningsfelt, heks-inndata, HSV/HSL/RGB-kanalglidebrytere og alfa; fargetone x lyshet-felt og glidebryterstiler for farge + intensitet + gjennomsiktighet",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Nav-og-eiker-noder tredd på en ryggradsring, hver med en vifte av satellitter på henvisningslinjer",
   "Hue x lightness field": "Felt for fargetone x lyshet",
   "Human\nResource": "Menneskelige\nressurser",

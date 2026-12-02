@@ -1,5 +1,6 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.21.0 - a finger's drag scrolls the text (CanScrollByTouch / ScrollByTouch)
 // Version: 3.20.0 - MarkdownHybridStyle::styleCaretLine / markupColor: the caret's line is
 //                 formatted like the rendered lines, its markup dimmed, a table row's
 //                 cells under their columns (StyleMarkdownCaretLine)
@@ -34,7 +35,7 @@
 // Version: 3.9.2 - SetCursorPosition(pos, true) extends the selection from its anchor
 //                 (the flag was ignored); GetCursorPosition() is const
 // Version: 3.9.1 - TextAreaStyle: scrollbarWidth, scrollbarCornerRadius, scrollbarThumbInset
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -570,6 +571,12 @@ namespace UltraCanvas {
 
         // Event handling
         virtual bool OnEvent(const UCEvent& event) override;
+        // A finger's drag scrolls the text (UltraCanvasUIElement); one that
+        // starts on a scrollbar's thumb is the thumb's. Not in hex mode,
+        // which scrolls by rows.
+        bool CanScrollByTouch(int dx, int dy) const override;
+        bool ScrollByTouch(int dx, int dy) override;
+        bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override;
         // The theme's roles over the light or dark token colours: the well
         // behind the text, ink, the hover fill for the current line, the
         // accent behind a selection, faint ink for line numbers

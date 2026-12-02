@@ -3054,7 +3054,7 @@
   "HRI: Both": "HRI: обидва",
   "HRI: Off": "HRI: вимк.",
   "HSV / HSL / RGB Modes": "Режими HSV / HSL / RGB",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "Колірне коло HSV із квадратом насиченості/яскравості, зразками попереднього перегляду, введенням шістнадцяткового значення, повзунками каналів HSV/HSL/RGB та альфа-каналом; стилі «поле тон × світлота» та «повзунок кольору + інтенсивності»",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "Колірне коло HSV із квадратом насиченості/яскравості, зразками попереднього перегляду, введенням шістнадцяткового значення, повзунками каналів HSV/HSL/RGB та альфа-каналом; стилі «поле тон × світлота» та «повзунок кольору + інтенсивності + прозорості»",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Вузли «маточина й спиці», нанизані на опорне кільце, у кожного — віяло супутників на виносних лініях",
   "Hue x lightness field": "Поле відтінок x світлість",
   "Human\nResource": "Людські\nресурси",

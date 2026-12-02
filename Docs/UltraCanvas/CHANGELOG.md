@@ -1,3 +1,106 @@
+#### 2026-12-02 *0.9.634*
+- **UltraCanvasMessageCenter 0.3.0.**
+  - Each row starts with its application's icon (`MessageCenterEntry::icon`:
+    a file, a `file://` URI or an icon-theme name, from the notification's
+    `icon` or a mirror's), else the application's initial on a disc.
+  - The sources tree shows only the chosen section (all three under *All*),
+    and groups the chats under their messenger
+    (`MessageCenterEntry::serviceTitle`: *WhatsApp*, *LINE*, *Telegram*);
+    selecting a messenger shows its chats (`SetSourceService`). The tree is
+    rebuilt in place, so it keeps its scroll position and repaints its
+    counts when a row is read, and takes the list's thin, rounded
+    scrollbar.
+  - `SetKeepRowsDismissedElsewhere(true)`: a row goes only by *Dismiss* (or
+    `RemoveEntry`) - not with a `system.notification.dismissed` or
+    `feed.dismissed` from elsewhere, and not when a *Refresh* no longer
+    finds it in the journal. `GetDismissButton()` lets a host name that
+    button.
+- **UltraMessage notification adapters.**
+  - LINE is a messenger (`GuessAppKind`: Windows' `NAVER.LINEWIN8` package,
+    macOS' `jp.naver.line`, an application named *LINE*), so its
+    notifications get a chat mirror.
+  - A chat or mail mirror carries the notification's `icon`.
+  - Windows' notification listener saves each application's logo (the
+    Start menu's, `AppDisplayInfo::GetLogo`) once under
+    `<local data>/UltraMessage/icons` and gives it as the notification's
+    `icon`.
+- **Windows: the caption buttons' tooltip no longer stays on the screen.**
+  A window hidden or closed while Windows showed its "Maximise" (or
+  "Close") tooltip - UltraNotifications' Close, which only hides the window
+  while it runs in the background - left the tooltip standing until the
+  pointer passed over it. Hiding or destroying a window now takes the
+  system's caption tooltip down with it.
+
+#### 2026-12-02 *0.9.633*
+- **iOS: the simulator check drives the UI.** `UltraCanvasIosCheck` now ends
+  with a window of widgets (`Tests/iOS/UltraCanvasIosUiCheck.mm`, Objective-C++)
+  fed through the entry points UIKit calls, so phase 3 of
+  `iOSPortInvestigation.md` is checked in CI rather than only written:
+  - the window is the safe area (its size is the root view's content frame,
+    inside the safe-area insets);
+  - a tap (`HandleTouch`) clicks a button, and a tap on a text field makes the
+    view the keyboard's first responder, correcting for plain text, secure
+    and uncorrected for a password, the email keyboard for an email field;
+  - text arrives as the keyboard sends it - `insertText:`, an
+    autocorrection's `replaceRange:withText:`, a composition
+    (`setMarkedText:` / `unmarkText`) and `deleteBackward` - and the field
+    holds the result after each; the keyboard's document is the text before
+    the caret;
+  - the window gives way to a docked software keyboard (a skip where the
+    simulator shows none);
+  - a trackpad's two-finger scroll (`HandlePointerScroll`) moves a scroll
+    view;
+  - the document picker is presented for opening and for saving and cancelled
+    as a user would; `OpenFile` answers nothing and `SaveContent` false.
+  The root `CMakeLists.txt` enables Objective-C++ for iOS builds.
+  The check found that a text field or text area gave the keyboard no
+  document: the text before the caret was read only through `IAccessibleText`,
+  which neither has, so each loop turn wiped the view's copy and a correction
+  was typed after the text instead of replacing the word. `TextBeforeCaret`
+  now reads their own text and caret.
+- **A finger's drag scrolls, on iOS and Android.** The first finger was only
+  the mouse, so on a touchscreen a scroll view moved by its bar alone. Now the
+  core (`UltraCanvasApplicationBase::HandleTouchScroll`, before
+  `DispatchEvent` routes a press) turns a press that drags more than 10 pixels
+  over a scroll view into scrolling:
+  - the scroll view is the first element, from the one under the finger out
+    through its parents, that can move the way the finger went, so an inner
+    list at its top hands a downward drag to the page around it;
+  - the press it began ends with a release far outside, so the button or row
+    under the finger neither clicks nor stays pressed, and hover and tooltips
+    are cleared;
+  - a quick release flings the content on, slowing down; a press during the
+    fling stops it and does nothing else; a second finger's arrival ends the
+    scroll without a fling.
+
+  `UCEvent::fromTouch` marks the mouse events the iOS and Android backends
+  make from a finger; a mouse's or a trackpad's drag never scrolls. Elements
+  gain `CanScrollByTouch` / `ScrollByTouch`, which a scroll view answers, and
+  `ClaimsTouchDrag`, for an element whose own drag is the finger's.
+  `UltraCanvasContainer` (with scrollbars), `UltraCanvasListView`,
+  `UltraCanvasTreeView` and `UltraCanvasTextArea` scroll. A scrollbar, a
+  slider along its axis, the paint surface, vector canvas, curve and gradient
+  editors, map, slide editor, video timeline, zoom-pan image and file drag
+  icon keep their drags. `Tests/TouchScrollTest.cpp` covers it on Linux, and
+  the iOS simulator's UI check drags a list.
+
+#### 2026-12-02 *0.9.632*
+- **`UltraCanvasTreeView::SetNodeVisible`: show or hide a node and keep the
+  scrollbar right.** Setting `node->data.visible` by hand changes what is
+  drawn but not the scroll range, so the scrollbar stayed sized for the rows
+  there were before. `SetNodeVisible(node, visible)` sets the flag, measures
+  the rows again, drops a hover or drop target inside a hidden subtree and
+  repaints.
+- **`MenuItemData::closesMenu`: a tick that closes the menu.** A Checkbox or
+  Radio entry leaves the menu open once toggled, so several can be set in one
+  visit; with `closesMenu` set it closes the menu like an Action - for a tick
+  that is the only choice the menu offers.
+
+#### 2026-12-02 *0.9.631*
+- **DemoApp: the Colour Picker entry names the transparency slider.** Its
+  description now reads "... colour + intensity + transparency slider
+  styles", in English and in the 30 translations of the demo's catalogue.
+
 #### 2026-12-02 *0.9.630*
 - **iOS: audio and video.** The rest of phase 4 of the iOS port
   (`Docs/UltraCanvas/iOSPortInvestigation.md`).

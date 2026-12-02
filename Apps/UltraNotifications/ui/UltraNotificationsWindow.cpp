@@ -1,5 +1,7 @@
 // Apps/UltraNotifications/ui/UltraNotificationsWindow.cpp
 // UltraNotifications' main window. See the header.
+// Version: 0.1.2 - no chip row; a row goes only by "Delete message" while it runs
+//                  (SetKeepRowsDismissedElsewhere)
 // Version: 0.1.1 - the look from the theme (UltraCanvasTheme roles): the window, the
 //                  footer and the message centre's colours follow a dark look
 // Version: 0.1.0
@@ -64,6 +66,10 @@ bool UltraNotificationsWindow::Create() {
     center_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
     center_->onOpen = [this](const MessageCenterEntry& entry) { Open(entry); };
     center_->onUnreadCountChanged = [this](int unread) { UnreadChanged(unread); };
+    // What is here stays here: a toast closed or cleared from the system's
+    // list does not take its row along; the user deletes it.
+    center_->SetKeepRowsDismissedElsewhere(true);
+    if (auto remove = center_->GetDismissButton()) remove->SetText(Tr("Delete message"));
     window->AddChild(center_);
 
     // Quit, while closing only hides the window (SetKeepRunning).
@@ -188,6 +194,8 @@ void UltraNotificationsWindow::ApplyLook() {
         style.textSecondary = r.inkMuted;
         style.unreadMark = r.accent;
         style.urgentMark = r.danger;
+        // No chip row: the sections and the sources tree narrow the list.
+        style.showFilters = false;
         center_->SetStyle(style);
         // The chosen source sits on the soft accent: ink on it, not the
         // text for the full accent the tree takes from the theme.

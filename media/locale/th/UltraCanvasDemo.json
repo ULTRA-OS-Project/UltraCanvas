@@ -3032,7 +3032,7 @@
   "HRI: Both": "HRI: ทั้งสอง",
   "HRI: Off": "HRI: ปิด",
   "HSV / HSL / RGB Modes": "โหมด HSV / HSL / RGB",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "วงล้อสี HSV พร้อมสี่เหลี่ยมความอิ่มตัว/ค่าความสว่าง ตัวอย่างสีสำหรับแสดงตัวอย่าง ช่องป้อนเลขฐานสิบหก ตัวเลื่อนช่องสัญญาณ HSV/HSL/RGB และอัลฟา; ช่องเฉดสี x ความสว่าง และสไตล์ตัวเลื่อนสี + ความเข้ม",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "วงล้อสี HSV พร้อมสี่เหลี่ยมความอิ่มตัว/ค่าความสว่าง ตัวอย่างสีสำหรับแสดงตัวอย่าง ช่องป้อนเลขฐานสิบหก ตัวเลื่อนช่องสัญญาณ HSV/HSL/RGB และอัลฟา; ช่องเฉดสี x ความสว่าง และสไตล์ตัวเลื่อนสี + ความเข้ม + ความโปร่งใส",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "โหนดแบบศูนย์กลางและซี่ล้อที่ร้อยอยู่บนวงแหวนแกนหลัก แต่ละโหนดมีกลุ่มดาวบริวารแผ่ออกบนเส้นนำ",
   "Hue x lightness field": "ฟิลด์เฉดสี x ความสว่าง",
   "Human\nResource": "ทรัพยากร\nบุคคล",

@@ -137,6 +137,7 @@ struct MenuItemData {
     bool visible = true;            // Item is visible
     bool checked = false;           // For checkbox/radio items
     int radioGroup = 0;             // Radio button group ID
+    bool closesMenu = false;        // Checkbox/radio: close the menu once toggled
 
     // Callbacks
     std::function<void()> onClick;          // Action and radio items (and a clickable submenu entry)
@@ -655,6 +656,15 @@ contextMenu->AddItem(MenuItemData::Separator());
 contextMenu->AddItem(MenuItemData::Checkbox("Show Grid", true, [](bool checked) {
     std::cerr << "Grid visibility: " << checked << std::endl;
 }));
+
+// A tick leaves the menu open, so several can be set in one visit. When it is
+// the only choice left, closesMenu closes the menu after the toggle, as an
+// Action does.
+MenuItemData snap = MenuItemData::Checkbox("Snap to Grid", false, [](bool checked) {
+    std::cerr << "Snap: " << checked << std::endl;
+});
+snap.closesMenu = true;
+contextMenu->AddItem(snap);
 
 // Show on right-click
 element->SetEventCallback([contextMenu, owner = element.get()](const UCEvent& event) {

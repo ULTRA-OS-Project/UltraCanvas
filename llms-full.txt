@@ -54820,6 +54820,7 @@ struct MenuItemData {
     bool visible = true;            // Item is visible
     bool checked = false;           // For checkbox/radio items
     int radioGroup = 0;             // Radio button group ID
+    bool closesMenu = false;        // Checkbox/radio: close the menu once toggled
 
     // Callbacks
     std::function<void()> onClick;          // Action and radio items (and a clickable submenu entry)
@@ -55339,6 +55340,15 @@ contextMenu->AddItem(MenuItemData::Checkbox("Show Grid", true, [](bool checked) 
     std::cerr << "Grid visibility: " << checked << std::endl;
 }));
 
+// A tick leaves the menu open, so several can be set in one visit. When it is
+// the only choice left, closesMenu closes the menu after the toggle, as an
+// Action does.
+MenuItemData snap = MenuItemData::Checkbox("Snap to Grid", false, [](bool checked) {
+    std::cerr << "Snap: " << checked << std::endl;
+});
+snap.closesMenu = true;
+contextMenu->AddItem(snap);
+
 // Show on right-click
 element->SetEventCallback([contextMenu, owner = element.get()](const UCEvent& event) {
     if (event.type == UCEventType::MouseDown && event.button == UCMouseButton::Right) {
@@ -55586,9 +55596,9 @@ FILE: Docs/UltraCanvas/UltraCanvasMessageCenter.md
 # UltraCanvasMessageCenter — The Desktop Message Centre
 
 **Status:** Phase 2 of UltraMessage (first UI consumer of the feed)
-**Version:** 0.2.0 - follows the theme (`MessageCenterStyle::FromTheme`, `ApplyTheme`); its texts through `Tr`
+**Version:** 0.3.0 - the application's icon on each row; the sources tree shows the chosen section only and groups the chats by messenger; `SetKeepRowsDismissedElsewhere`
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-11-14
+**Last Modified:** 2026-12-02
 
 `UltraCanvasMessageCenter` is the desktop message centre as one composite
 element: every chat message, mail and system notification on the UltraMessage
@@ -55624,15 +55634,16 @@ modules › Ultra Message)
 ┌ All | Chats | Mail | System ──── (3) ──────── [Search messages] [Refresh] ┐
 │ [Unread] [telegram] [mail] [org.ultraos.filer]                              │
 ├───────────────┬──────────────────────────────────┬─────────────────────────┤
-│ Sources       │ ● Ada Lovelace            09:12  │ Ada Lovelace            │
-│  All messages │   engine review at 9?            │ Ada Lovelace · telegram │
-│  Chats (2)    │ ● Konrad Zuse             Mon    │   · 09:12 · via Demo    │
-│   Ada (1)     │   Z3 relay order                 │                         │
-│   Engine (1)  │   Downloads               21.09. │ Are we still on for the │
-│  Mail (1)     │   Download finished — archive…   │ engine review at 9?     │
-│   erika@…     │                                  │                         │
-│  System       │                                  │ [Open] [Mark unread]    │
-│   Downloads   │                                  │ [Dismiss]               │
+│ Sources       │ ● [T] Ada Lovelace        09:12  │ Ada Lovelace            │
+│  All messages │       engine review at 9?        │ Ada Lovelace · telegram │
+│  Chats (2)    │ ● [M] Konrad Zuse         Mon    │   · 09:12 · via Demo    │
+│   Telegram (2)│       Z3 relay order             │                         │
+│    Ada (1)    │   [D] Downloads           21.09. │ Are we still on for the │
+│    Engine (1) │       Download finished — arch…  │ engine review at 9?     │
+│  Mail (1)     │                                  │                         │
+│   erika@…     │                                  │ [Open] [Mark unread]    │
+│  System       │                                  │ [Dismiss]               │
+│   Downloads   │                                  │                         │
 └───────────────┴──────────────────────────────────┴─────────────────────────┘
  Connected to /run/user/1000/ultramessage/bus.sock
 ```
@@ -55643,8 +55654,8 @@ modules › Ultra Message)
 | Unread count | `UltraCanvasBadge` | every unread row, whatever the filters |
 | Search | `UltraCanvasTextInput` | matches sender, title, snippet, body and source, case-insensitively |
 | Filters | `UltraCanvasChip` | *Unread*, and one chip per service seen (`telegram`, `mail`, an application id) |
-| Sources | `UltraCanvasTreeView` | *All messages*, then each section with its sources: conversations, mail accounts, applications, with unread counts |
-| Rows | `UltraCanvasListView` | newest first; unread mark (red when urgent), who, what, time — the row delegate paints the two lines |
+| Sources | `UltraCanvasTreeView` | under *All*: *All messages*, then each section with its sources; under *Chats*, *Mail* or *System* only that section. The chats grouped by messenger (*WhatsApp*, *LINE*, *Telegram*), then their conversations; mail accounts; applications - each with its unread count. Rebuilt in place (the scroll position stays), with the list's thin, rounded scrollbar |
+| Rows | `UltraCanvasListView` | newest first; unread mark (red when urgent), the application's icon, who, what, time — the row delegate paints them |
 | Detail | `UltraCanvasLabel` ×3 + `UltraCanvasButton` | title, source · service · time · via, the text; *Open*, *Mark read / unread*, *Dismiss*, and one button per notification action |
 | Status | `UltraCanvasLabel` | the bus it is on, or why it is not |
 
@@ -55655,6 +55666,13 @@ A row is one of:
 | `messaging.message` | the sender (`· group` for a group chat) | the text's first line | the conversation (`<service>:<conversationId>`) |
 | `mail.message` | the sender | the subject | the account |
 | `system.notification` | the application | summary — body | the application |
+
+The icon is `MessageCenterEntry::icon`: the `icon` of the message's body
+(a notification's own, or the one an adapter copied into its mirror) - an
+image file, a `file://` URI or an icon-theme name (`FindDesktopIconFile`).
+Windows' notification listener gives each notification its application's
+logo, the one the Start menu and the taskbar show. A row without one shows
+the application's initial on a disc.
 
 A chat or mail row an adapter *mirrored* from a notification (its body has
 `mirrorOf`) replaces the notification's own row, so a Telegram toast is listed
@@ -55700,14 +55718,15 @@ a demo or a test is `DefaultConnectOptions()` with `busPath` and
 |---|---|
 | `Connect(options)`, `Disconnect()`, `IsConnected()`, `GetEndpoint()` | the bus; `DefaultConnectOptions()` is the starting point |
 | `Refresh()`, `SetHistoryLimit(n)` | re-read the journal (default 500 rows) |
-| `SetSection(s)`, `SetSource(key)`, `SetServiceFilter(service)`, `SetUnreadOnly(b)`, `SetSearchText(t)` | what is shown; the controls call these, a host may too |
+| `SetSection(s)`, `SetSource(key)`, `SetSourceService(service)`, `SetServiceFilter(service)`, `SetUnreadOnly(b)`, `SetSearchText(t)` | what is shown; the controls call these, a host may too (`SetSourceService` is a messenger's node in the tree) |
+| `SetKeepRowsDismissedElsewhere(b)` | on: a row goes only by `Dismiss` (or `RemoveEntry`) here - not with a `system.notification.dismissed` or `feed.dismissed` from elsewhere (a toast closed, cleared from the system's list), nor when `Refresh` no longer finds it. Off by default |
 | `GetUnreadCount()`, `GetVisibleCount()`, `GetEntries()`, `GetSelectedEntry()` | state |
 | `Ingest(message)`, `RemoveEntry(id)`, `Clear()` | rows without a bus (a host feeding its own, tests) |
 | `MarkRead(id, read)`, `Dismiss(id)`, `InvokeAction(id, actionId)`, `Open(id)` | what the buttons do |
 | `onOpen`, `onSelectionChanged`, `onUnreadCountChanged`, `onError` | callbacks |
 | `SetStyle(MessageCenterStyle)` | colours, sizes, and `showSources` / `showDetail` / `showSearch` / `showFilters` for a compact embedding; a style set here stops the element following the theme |
 | `MessageCenterStyle::FromTheme(theme, base)`, `ApplyTheme(theme)` | the theme's roles over a style's sizes and flags (below) |
-| `GetListView()`, `GetSourcesTree()`, `GetSectionControl()`, `GetSearchInput()`, `GetDetailPane()`, `GetStatusLabel()` | the parts, for a host that restyles them |
+| `GetListView()`, `GetSourcesTree()`, `GetSectionControl()`, `GetSearchInput()`, `GetDetailPane()`, `GetStatusLabel()`, `GetDismissButton()` | the parts, for a host that restyles or renames them |
 | `BuildEntry(message, out)`, `SectionForTopic(topic)`, `FormatTime(ms, nowMs)` | the translation, static, for tests |
 
 Under the theme policy the element follows the framework theme
@@ -92008,9 +92027,23 @@ tree->AddNode("root", TreeNodeData("pinned", "Pinned"));
 tree->AddNode("root", TreeNodeData("computer", "Computer"));
 ```
 
-A section can be taken out of the tree without removing its nodes by clearing
-`node->data.visible` — the UltraFiler's folder tree hides its whole "Pinned"
+A section can be taken out of the tree without removing its nodes with
+`SetNodeVisible` — the UltraFiler's folder tree hides its whole "Pinned"
 section that way while nothing is pinned.
+
+#### `SetNodeVisible`
+```cpp
+void SetNodeVisible(TreeNode* node, bool visible);
+```
+Shows or hides `node` with its subtree (`node->data.visible`) and measures the
+rows again, so the scrollbar and the scroll range follow at once. Prefer it to
+setting `node->data.visible` by hand on a tree already on screen: that changes
+what is drawn but leaves the scrollbar sized for the rows there were before.
+
+```cpp
+if (TreeNode* pinned = tree->FindNode("pinned"))
+    tree->SetNodeVisible(pinned, !pinned->children.empty());
+```
 
 #### `AddNode`
 ```cpp
@@ -101306,8 +101339,8 @@ cmake -B build-ios-sim -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=ipho
 |---|---|---|
 | 0 | this document; the `#error` and `FATAL_ERROR` guards | done |
 | 1 | `scripts/ios-bootstrap-sysroot.sh`, triplets and manifest, `scripts/ios-check-sysroot.sh`, `ios-build.yml`; `cmake/UltraCanvasMacOSDeps.cmake` skips iOS | `ios-build.yml` builds both sysroots and the check passes. **Done: green in CI** |
-| 2 | the `__APPLE__` audit of §2 and the CMake branch of §6.2; `OS/iOS/` application, window, main, touch, run loop (§3.2 option A), presentation (§3.3), clipboard (text, PNG), message and input dialogs (`UIAlertController`); the core library for `arm64-ios-simulator` with GL off; DemoApp as an `.app` | `ios-build.yml` builds the core library and DemoApp, and DemoApp is still running 45 s after launch on a simulator (screenshot in the run's artifact). **Done: green in CI**, which also fails a screenshot of one colour. Scrolling under a simulated touch is not tested yet |
-| 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. The safe area is done too (§3.3): the window is the area inside it and above the keyboard, with the status bar and home indicator shown. Autocorrection is written as well: the keyboard's document is the focused widget's text before its caret, and a correction is Backspaces then the new word. None of it has been driven on a simulator |
+| 2 | the `__APPLE__` audit of §2 and the CMake branch of §6.2; `OS/iOS/` application, window, main, touch, run loop (§3.2 option A), presentation (§3.3), clipboard (text, PNG), message and input dialogs (`UIAlertController`); the core library for `arm64-ios-simulator` with GL off; DemoApp as an `.app` | `ios-build.yml` builds the core library and DemoApp, and DemoApp is still running 45 s after launch on a simulator (screenshot in the run's artifact). **Done: green in CI**, which also fails a screenshot of one colour. Scrolling: a trackpad scroll and a finger's drag are checked in phase 3's UI check. A finger's drag scrolls in the core (`HandleTouchScroll`, shared with Android), with a fling on a quick release |
+| 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. The safe area is done too (§3.3): the window is the area inside it and above the keyboard, with the status bar and home indicator shown. Autocorrection is written as well: the keyboard's document is the focused widget's text before its caret, and a correction is Backspaces then the new word. **Checked in the simulator** by `UltraCanvasIosCheck` (`Tests/iOS/UltraCanvasIosUiCheck.mm`), through the entry points UIKit calls: the window is the safe area; a tap clicks a button and focuses a field, which makes the view first responder with the field's traits (secure entry for a password, the email keyboard); `insertText:`, an autocorrection's `replaceRange:withText:`, a composition and `deleteBackward` reach the field, and the keyboard's document is the text before the caret; a trackpad scroll moves a list; the document picker is presented for opening and for saving, and cancelled. UIKit's own gesture and keyboard objects are not driven (that needs an XCUITest), and the window giving way to a docked keyboard is checked only where the simulator shows one. A finger's drag scrolls a scroll view: one finger is still the mouse, its events marked `fromTouch`, and the core turns a press that drags over a scroll view into scrolling. The check drags a list up with `HandleTouch` |
 | 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. **Audio and video written:** miniaudio on Core Audio, the AVFoundation backend, the audio session per stream, the microphone and camera usage strings, and `UltraCanvasIosCheck`, an app the workflow runs in the simulator, which plays a video and an MP3. Nothing records in CI (the simulator has no camera) |
 | 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render. **GL surfaces written** (§5, option 3): ANGLE on Metal from the overlay port, the EGL context manager Android has, the GLES branches of the GL code; `UltraCanvasIosCheck` renders through a GL context in the simulator and reads the pixel back. **iPad pointer and Pencil written:** a trackpad's or mouse's presses are mouse events with their buttons and iPadOS's click count (`UIApplicationSupportsIndirectInputEvents`); hover - a Pencil's too - moves the pointer with nothing pressed; two-finger scrolling and the wheel are wheel notches; the pointer is the I-beam over text and hidden for `NoCursor`. A Pencil's pressure was there already (each touch's force). No CI step can drive a pointer on the simulator. |
 | 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad. **Written:** `ios-build.yml`'s device job builds DemoApp for devices (unsigned) and checks its binary's platform and the manifest; `scripts/ios-sign-app.sh` signs a build with a profile (`OS/iOS/README.md`, "A device"); `PrivacyInfo.xcprivacy` in every app bundle; the bundle identifiers' prefix is `ULTRACANVAS_IOS_BUNDLE_PREFIX`; the home screen icon compiled by `actool` into every app (`scripts/ios-app-icon.sh`); `scripts/ios-package-ipa.sh` packs a signed app. Not yet run on a device |
@@ -119256,15 +119289,17 @@ count for the desktop and what *Open* does.
 | Part | What it does |
 |---|---|
 | *All / Chats / Mail / System* | the feed's three kinds, or all of them |
-| Sources (left) | each chat, mail account and application, with its unread count |
-| Search, *Unread*, the service chips | narrow the list |
-| The list | newest first; unread ones marked, urgent ones in red |
-| The detail (right) | the whole text; *Open*, *Mark read / unread*, *Dismiss*, and the notification's own buttons |
+| Sources (left) | the chosen section (all three under *All*): the chats under their messenger (WhatsApp, LINE, ...), each mail account and application, with its unread count |
+| Search | narrows the list |
+| The list | newest first, each with its application's icon; unread ones marked, urgent ones in red |
+| The detail (right) | the whole text; *Open*, *Mark read / unread*, *Delete message*, and the notification's own buttons |
 
 Selecting a row marks it read. *Open* (or a double-click) opens a mail in
 UltraMail, a ChatCube chat in ChatCube, and does a notification's first
-action. *Dismiss* removes the row and, for a notification, closes its
-pop-up too.
+action. *Delete message* removes the row and, for a notification, closes
+its pop-up too. Nothing else removes a row while UltraNotifications runs: a
+notification Windows (or the application) takes off the screen or out of
+the notification list stays here until it is deleted.
 
 ## In the background
 
@@ -119300,6 +119335,29 @@ UltraNotifications --version | --help
 `BUILD_ULTRANOTIFICATIONS` (on by default) builds it wherever the
 `UltraMessageCenter` library is built. It is packaged with the other
 applications on Linux, Windows and macOS.
+
+==============================================================================
+FILE: Docs/UltraNotifications/changelog.d/sources-icons-and-keeping-rows.md
+==============================================================================
+
+- **A message stays until you delete it.** A WhatsApp or other notification
+  that Windows takes out of its notification list (read on the phone,
+  cleared in the Action Center) used to vanish from UltraNotifications too;
+  now a row goes only with *Delete message* in the detail pane (the button
+  that was *Dismiss*), for as long as UltraNotifications runs - *Refresh*
+  keeps it as well.
+- **No more chip row.** The *Unread* chip and the chips named after
+  application ids (`5319275a.whatsappdesktop_…`) are gone; the sections and
+  the sources tree narrow the list.
+- **Each message has its application's icon** in front of it - on Windows
+  the one the Start menu and the taskbar show, else the application's
+  initial.
+- **The sources tree** shows only the chosen section when *Chats*, *Mail* or
+  *System* is picked, groups the chats under their messenger (*WhatsApp*,
+  *LINE*, …) with its unread count, keeps its scroll position while the
+  counts change, and has the list's thin, rounded scrollbar.
+- **LINE is a chat.** New LINE notifications are listed under *Chats*, not
+  *System* (framework: the notification adapters recognise LINE).
 
 ==============================================================================
 FILE: Docs/UltraSnip/README.md

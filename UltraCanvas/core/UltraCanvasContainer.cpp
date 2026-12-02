@@ -2,6 +2,8 @@
 // Container with scrollbars and child management. Child storage lives on
 // CSSLayout::Element (via UltraCanvasUIElement); we iterate it through
 // Children() and static_pointer_cast each element to UltraCanvasUIElement.
+// Version: 4.10.0 - a finger's drag scrolls it (CanScrollByTouch / ScrollByTouch), along the
+//                   axes the wheel scrolls; a drag that starts on its scrollbar is the bar's
 // Version: 4.8.1 - the wheel scrolls a container whose bar autoShowScrollbars showed, not only a forced one
 // Version: 4.7.0 - with a vertical scrollbar showing, the children are laid out
 //                 a track narrower: they were laid out across the full width
@@ -17,7 +19,7 @@
 //                 scrolled text, slivers below it); FinishArrange
 // Version: 4.3.0 - clipChildren = false draws children unclipped (overflow: visible)
 // Version: 4.2.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -26,6 +28,7 @@
 #include "UltraCanvasElementDebug.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace UltraCanvas {
     namespace {
@@ -324,10 +327,8 @@ namespace UltraCanvas {
         // Until 4.8.1 only the forced one answered, so an auto-shown list
         // (the store's pages, a settings form) could be dragged by its bar
         // but not rolled.
-        const bool scrollsX = style.forceShowHorizontalScrollbar ||
-                              (style.autoShowScrollbars && horizontalScrollbar->IsVisible());
-        const bool scrollsY = style.forceShowVerticalScrollbar ||
-                              (style.autoShowScrollbars && verticalScrollbar->IsVisible());
+        const bool scrollsX = ScrollsHorizontally();
+        const bool scrollsY = ScrollsVertically();
         if (event.shift && scrollsX) {
             horizontalScrollbar->ScrollByWheel(event.wheelDelta);
             return true;
@@ -641,6 +642,52 @@ namespace UltraCanvas {
 
     bool UltraCanvasContainer::ScrollByHorizontal(int delta) {
         return horizontalScrollbar->ScrollBy(delta);
+    }
+
+    bool UltraCanvasContainer::ScrollsVertically() const {
+        return style.forceShowVerticalScrollbar ||
+               (style.autoShowScrollbars && verticalScrollbar->IsVisible());
+    }
+
+    bool UltraCanvasContainer::ScrollsHorizontally() const {
+        return style.forceShowHorizontalScrollbar ||
+               (style.autoShowScrollbars && horizontalScrollbar->IsVisible());
+    }
+
+    // ===== FINGER-DRAG SCROLLING =====
+
+    bool UltraCanvasContainer::CanScrollByTouch(int dx, int dy) const {
+        // Along the axis the finger mostly moves on.
+        if (std::abs(dy) >= std::abs(dx)) {
+            return ScrollsVertically() && verticalScrollbar->CanFollowFinger(dy);
+        }
+        return ScrollsHorizontally() && horizontalScrollbar->CanFollowFinger(dx);
+    }
+
+    bool UltraCanvasContainer::ScrollByTouch(int dx, int dy) {
+        bool moved = false;
+        if (ScrollsVertically()) moved = verticalScrollbar->FollowFinger(dy) || moved;
+        if (ScrollsHorizontally()) moved = horizontalScrollbar->FollowFinger(dx) || moved;
+        return moved;
+    }
+
+    bool UltraCanvasContainer::ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const {
+        (void)dx;
+        (void)dy;
+        // The press in the container's own coordinates, against the bars'
+        // bounds there (the content box's, as HandleScrollbarEvents has them).
+        const Point2Df origin = GetPositionInWindow();
+        const Point2Di local(pressInWindow.x - static_cast<int>(std::lround(origin.x)),
+                             pressInWindow.y - static_cast<int>(std::lround(origin.y)));
+        const int contentX = GetBorderLeftWidth() + GetPaddingLeft();
+        const int contentY = GetBorderTopWidth() + GetPaddingTop();
+        auto onBar = [&](const UltraCanvasScrollbar& bar) {
+            if (!bar.IsVisible()) return false;
+            const auto b = bar.GetBounds();
+            return Rect2Di(static_cast<int>(b.x) + contentX, static_cast<int>(b.y) + contentY,
+                           static_cast<int>(b.width), static_cast<int>(b.height)).Contains(local);
+        };
+        return onBar(*verticalScrollbar) || onBar(*horizontalScrollbar);
     }
 
     bool UltraCanvasContainer::ScrollByVertical(int delta) {

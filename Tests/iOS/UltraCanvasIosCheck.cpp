@@ -24,12 +24,19 @@
 //     manager makes an OpenGL ES context through ANGLE on Metal, a
 //     framebuffer is cleared to a colour and read back, and the pixel must be
 //     that colour - the path every GL surface takes to the screen.
+//   - The UI (Tests/iOS/UltraCanvasIosUiCheck.mm): a window of widgets
+//     driven through the backend's touch, trackpad and keyboard entry points
+//     - a tap clicks, a field raises the keyboard with its traits, typing,
+//     an autocorrection, a composition and Backspace reach the field, a
+//     trackpad scroll moves a list - and the document picker presented and
+//     cancelled, for opening and for saving.
 //
 // Both samples are copied into the bundle's share/ (CMakeLists.txt).
+// Version: 0.4.0 - the UI: touch, keyboard, trackpad scroll, document picker
 // Version: 0.3.0 - spelling through UITextChecker
 // Version: 0.2.0 - GL: a context through ANGLE, a cleared framebuffer read back
 // Version: 0.1.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioDevices.h"
@@ -58,6 +65,11 @@
 #include <string>
 
 using namespace UltraCanvas;
+
+// Tests/iOS/UltraCanvasIosUiCheck.mm: the UI checks, reported through
+// `check` (a verdict) and `skip`.
+void RunUiChecks(const std::function<void(bool, const std::string&, const std::string&)>& check,
+                const std::function<void(const std::string&, const std::string&)>& skip);
 
 namespace {
 
@@ -230,9 +242,16 @@ extern "C" int ultracanvas_app_main(int argc, char** argv) {
 #ifdef ULTRACANVAS_ENABLE_GL
     CheckGl();
 #endif
+    RunUiChecks(Check, [](const std::string& what, const std::string& detail) {
+        Report("SKIP", what, detail);
+    });
 
     std::printf("UltraCanvasIosCheck: %s (%d failed)\n", g_failures == 0 ? "passed" : "FAILED",
                 g_failures);
     std::fflush(stdout);
+    // `simctl launch --console-pty` forwards the output through a pty that
+    // closes with the process: an exit straight after the last lines can
+    // lose them, verdict and all. Give it a second to drain.
+    PumpUntil([] { return false; }, 1.0);
     return g_failures == 0 ? 0 : 1;
 }

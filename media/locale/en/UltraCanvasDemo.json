@@ -3309,7 +3309,7 @@
   "HRI: Both": "HRI: Both",
   "HRI: Off": "HRI: Off",
   "HSV / HSL / RGB Modes": "HSV / HSL / RGB Modes",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines",
   "Hue x lightness field": "Hue x lightness field",
   "Human\nResource": "Human\nResource",

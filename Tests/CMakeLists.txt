@@ -1636,6 +1636,30 @@ else()
     message(STATUS "  ElementPressTakenTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TOUCH SCROLL TEST =====
+# A finger's drag scrolls a scroll view (the application's HandleTouchScroll):
+# a tap still clicks, a drag scrolls and clicks nothing, a mouse never
+# scrolls, a slider and a scrollbar keep their drags, nested views hand the
+# drag on, a fast release flings. Opens a window, so it skips itself without a
+# DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TouchScrollTest...")
+    add_executable(TouchScrollTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TouchScrollTest.cpp
+    )
+    target_include_directories(TouchScrollTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TouchScrollTest PRIVATE cxx_std_20)
+    target_link_libraries(TouchScrollTest PRIVATE UltraCanvas)
+    set_target_properties(TouchScrollTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TouchScrollTest COMMAND TouchScrollTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TouchScrollTest")
+else()
+    message(STATUS "  TouchScrollTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== MOUSE CLICK BUBBLING TEST =====
 # A press the element under the pointer does not take climbs to the elements
 # around it (a label inside a clickable card), stops at the one that takes it,
