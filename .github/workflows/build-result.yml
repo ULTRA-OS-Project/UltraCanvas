@@ -59,13 +59,24 @@ permissions:
   statuses: write
 
 concurrency:
-  # One status per commit: events of the same commit wait for each other.
-  group: build-result-${{ github.event.workflow_run.head_sha }}
+  # The events of one Build run (its requested, its completed, a re-run's)
+  # wait for each other, so its pending never lands after its result. Runs
+  # of the same commit do NOT wait for each other: which of them may set the
+  # status is the newest-run check below, read when the job runs, not the
+  # order the jobs ran in. Keyed by the commit until 2026-12-02, every event
+  # of a commit queued behind the one before it, each waiting for a runner
+  # of its own: on 2026-12-01 and 02 a status job waited up to 48 minutes
+  # for the jobs of earlier runs of its commit, on top of up to 48 minutes
+  # for a runner (the account's concurrent jobs taken by the build legs -
+  # every runner label queued alike), and "Build result" of pull request
+  # #1439 read pending long after its Build run had succeeded.
+  group: build-result-${{ github.event.workflow_run.id }}
   cancel-in-progress: false
 
 jobs:
   status:
     runs-on: ubuntu-22.04   # the pool the build legs use (see build.yml)
+    timeout-minutes: 5      # seconds of API calls; a hung call must not hold the run's next event
     steps:
       - name: Set "Build result" on the commit
         shell: bash
@@ -109,6 +120,15 @@ jobs:
           }
 
           if [ "$ACTION" = "requested" ]; then
+            # A run that failed to start is over in seconds, and its completed
+            # event's job may have been queued for a runner as long as this
+            # one: once the run has ended, its result is set by that event's
+            # job (same concurrency group, so it runs after this one).
+            state=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '"\(.status) \(.run_attempt)"')
+            if [ "$state" = "completed $ATTEMPT" ]; then
+              echo "Run $RUN_ID attempt $ATTEMPT has already ended: pending not set."
+              exit 0
+            fi
             set_status pending "Build run $RUN_ID (attempt $ATTEMPT) is running"
             exit 0
           fi
