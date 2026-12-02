@@ -2863,6 +2863,96 @@ int main() {
         edit->SetRightToLeft(true);
         window->UpdateAndRender();
         TEST("A paragraph marked right-to-left", edit->IsRightToLeft() && edit->GetCaretRectForTest().x > leftStart.x + 200.0f);
+        // A right-to-left paragraph's indents are the mirror image: its left
+        // indent on the right, its right indent on the left, a hanging first
+        // line reaching out to the right (18 pt = 24 px, 36 pt = 48 px).
+        auto hebrewStart = [&](float leftPt, float rightPt, float firstLinePt) {
+            editor.SetCaret(RichDocPosition(0, 0));
+            RichParagraphFormat format;
+            format.leftIndentPt = leftPt;
+            format.rightIndentPt = rightPt;
+            format.firstLineIndentPt = firstLinePt;
+            edit->SetParagraphFormat(format);
+            window->UpdateAndRender();
+            editor.SetCaret(RichDocPosition(0, 0));
+            window->UpdateAndRender();
+            return edit->GetCaretRectForTest().x;
+        };
+        const float flush = hebrewStart(0.0f, 0.0f, 0.0f);
+        const float leftIndented = hebrewStart(36.0f, 0.0f, 0.0f);
+        TEST("A right-to-left paragraph's left indent is on the right: " + std::to_string(flush - leftIndented)
+             + " in from it", std::abs(flush - leftIndented - 48.0f) < 2.0f);
+        const float rightIndented = hebrewStart(0.0f, 36.0f, 0.0f);
+        TEST("...its right indent on the left: the first letter stays at the right edge "
+             + std::to_string(rightIndented - flush), std::abs(rightIndented - flush) < 2.0f);
+        const float firstIndented = hebrewStart(0.0f, 0.0f, 18.0f);
+        TEST("...its first line indented in from the right: " + std::to_string(flush - firstIndented),
+             std::abs(flush - firstIndented - 24.0f) < 2.0f);
+        const float hanging = hebrewStart(36.0f, 0.0f, -18.0f);
+        TEST("...and a hanging first line reaching out to the right: " + std::to_string(hanging - leftIndented),
+             std::abs(hanging - leftIndented - 24.0f) < 2.0f);
+        // A left-to-right paragraph keeps its left indent on the left.
+        editor.SetCaret(RichDocPosition(1, 0));
+        edit->SetRightToLeft(false);
+        RichParagraphFormat ltr;
+        ltr.leftIndentPt = 36.0f;
+        edit->SetParagraphFormat(ltr);
+        window->UpdateAndRender();
+        editor.SetCaret(RichDocPosition(1, 0));
+        window->UpdateAndRender();
+        TEST("A left-to-right paragraph's left indent stays on the left: "
+             + std::to_string(edit->GetCaretRectForTest().x - leftStart.x),
+             std::abs(edit->GetCaretRectForTest().x - leftStart.x - 48.0f) < 2.0f);
+        // Its tab stops are measured from the column's right edge, not from
+        // its indent: "shalom<tab>olam" with a stop at 72 pt (96 px) and a
+        // 36 pt indent puts "olam" 96 px in from the right edge.
+        edit->SetMarkdown("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D\t\xD7\xA2\xD7\x95\xD7\x9C\xD7\x9D\n");
+        window->UpdateAndRender();
+        TEST("The paragraph keeps its tab",
+             UCRichDocumentEditor::RunsText(editor.GetBlock(0).runs).find('\t') != std::string::npos);
+        RichParagraphFormat tabbed;
+        tabbed.leftIndentPt = 36.0f;
+        tabbed.tabStops = {RichTabStop{72.0f, RichTabKind::Left}};
+        editor.SetCaret(RichDocPosition(0, 0));
+        edit->SetParagraphFormat(tabbed);
+        window->UpdateAndRender();
+        editor.SetCaret(RichDocPosition(0, 0));
+        window->UpdateAndRender();
+        const float tabbedStart = edit->GetCaretRectForTest().x;
+        editor.SetCaret(RichDocPosition(0, 9));         // after the tab: the start of "olam"
+        window->UpdateAndRender();
+        const float afterTab = edit->GetCaretRectForTest().x;
+        TEST("A right-to-left paragraph's tab stop is measured from the column's right edge: "
+             + std::to_string(flush - afterTab) + " in from it, the paragraph starting "
+             + std::to_string(flush - tabbedStart) + " in",
+             std::abs(flush - tabbedStart - 48.0f) < 2.0f && std::abs(flush - afterTab - 96.0f) < 2.0f);
+        // A paragraph marked right-to-left runs right to left whatever its
+        // first letter: "ab<tab>cd" puts "ab" at the right and "cd" at the
+        // stop, measured from the right edge - a stop 36 pt further on puts
+        // "cd" 48 px further left (laid out left to right and pushed to the
+        // right edge, "cd" stayed at the edge wherever the stop was).
+        edit->SetMarkdown("ab\tcd\n");
+        window->UpdateAndRender();
+        editor.SetCaret(RichDocPosition(0, 0));
+        edit->SetRightToLeft(true);
+        window->UpdateAndRender();
+        auto cdAt = [&](float stopPt) {
+            RichParagraphFormat format;
+            format.tabStops = {RichTabStop{stopPt, RichTabKind::Left}};
+            editor.SetCaret(RichDocPosition(0, 0));
+            edit->SetParagraphFormat(format);
+            window->UpdateAndRender();
+            editor.SetCaret(RichDocPosition(0, 3));     // before "cd"
+            window->UpdateAndRender();
+            return edit->GetCaretRectForTest().x;
+        };
+        const float closeStop = cdAt(72.0f), farStop = cdAt(108.0f);
+        editor.SetCaret(RichDocPosition(0, 0));
+        window->UpdateAndRender();
+        const float abStart = edit->GetCaretRectForTest().x;
+        TEST("A paragraph marked right-to-left measures a Latin line's tabs from the right: \"cd\" "
+             + std::to_string(closeStop - farStop) + " further left for a stop 36 pt further on, \"ab\" right of it",
+             std::abs(closeStop - farStop - 48.0f) < 2.0f && abStart > closeStop);
     }
 
     // ===== ACCESSIBILITY =====

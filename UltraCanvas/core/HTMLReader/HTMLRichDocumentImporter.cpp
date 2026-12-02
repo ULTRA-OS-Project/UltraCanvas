@@ -1,5 +1,6 @@
 // core/HTMLReader/HTMLRichDocumentImporter.cpp
 // HTML → UCRichDocument. See the header for what is mapped and what is not.
+// Version: 1.4.1 - a right-to-left paragraph's left margin is its right indent (its indents are mirrored)
 // Version: 1.4.0 - with HTMLRichImportOptions::fontInstalled, a run's font is the first
 //                  installed entry of its font-family list, as the reading pane draws it
 // Version: 1.3.0 - letter-spacing: a run's own (RichTextRun::letterSpacingPt), with the fonts
@@ -453,7 +454,11 @@ private:
             block.listStartNumber = proto_.listStart;
             proto_.listStart = 0;   // the item after it counts on
         } else {
-            block.leftIndentPt = std::min(proto_.indentPx, kMaxIndentPx) * kPxToPt;
+            // CSS margins are physical: in a right-to-left paragraph, whose
+            // indents are mirrored (RichDocBlock::rightToLeft), the left one
+            // is the "right" indent.
+            const float indentPt = std::min(proto_.indentPx, kMaxIndentPx) * kPxToPt;
+            (proto_.rightToLeft ? block.rightIndentPt : block.leftIndentPt) = indentPt;
         }
         block.align = proto_.align;
         block.rightToLeft = proto_.rightToLeft;

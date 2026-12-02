@@ -165,7 +165,6 @@
   "One editor for a program's menus and toolbars: command registry, groups, live Apply": "Um único editor para os menus e barras de ferramentas de um programa: registro de comandos, grupos, Aplicar em tempo real",
   "Open & save .odt / .docx": "Abrir e salvar .odt / .docx",
   "OpenDocument Spreadsheet (.ods) viewing & editing: opens the bundled media/docs/spreadsheet.ods demo in the Spreadsheet widget with live SUM totals, and loads any .ods/.xlsx/.csv via a file dialog": "Visualização e edição de planilhas OpenDocument (.ods): abre a demonstração incluída media/docs/spreadsheet.ods no widget Spreadsheet com totais SUM em tempo real, e carrega qualquer .ods/.xlsx/.csv por meio de uma caixa de diálogo de arquivo",
-  "OpenDocument Text / Word document viewing: loads media/docs/document.odt and any .odt/.docx/.doc via a file dialog, rendered through UCRichDocument as markdown": "Visualização de documentos de texto OpenDocument / Word: carrega media/docs/document.odt e qualquer .odt/.docx/.doc por meio de uma caixa de diálogo de arquivo, renderizados pelo UCRichDocument como markdown",
   "OpenGL 3D support": "Suporte a OpenGL 3D",
   "Optical Character Recognition": "Reconhecimento óptico de caracteres",
   "Outside Labels": "Rótulos externos",

@@ -1,6 +1,7 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
+// Version: 1.16.0 - AddPresentationLoadTypes
 // Version: 1.15.1 - LoadVectorDocument / CanLoadVectorDocument / GetVectorLoadExtensions: the formats
 //                  opened for editing only (ImportableVectorExtensions - PDF) as well
 // Version: 1.15.0 - LoadPresentation (.pptx, .odp, and PowerPoint 97-2003 .ppt by content);
@@ -1112,6 +1113,19 @@ namespace UltraCanvas {
         if (!documents.empty()) opts.AddFilter(Tr("Documents"), documents);
         if (!sheets.empty()) opts.AddFilter(Tr("Spreadsheets"), sheets);
         if (!decks.empty()) opts.AddFilter(Tr("Presentations"), decks);
+    }
+
+    void UltraCanvasFileLoader::AddPresentationLoadTypes(FileDialogOptions& opts) {
+        std::vector<MediaFormatInfo> formats;
+        std::vector<std::string> all;
+        for (const MediaFormatInfo& format : GetSupportedFormats(MediaFormatCategory::Document)) {
+            if (!format.canLoad || !IsDeckExtension(format.extension)) continue;
+            formats.push_back(format);
+            for (const std::string& ext : ExtensionsOf(format)) all.push_back(ext);
+        }
+        if (all.empty()) return;
+        opts.AddFilter(Tr("Presentations"), all);
+        for (const MediaFormatInfo& format : formats) opts.AddFilter(format.description, ExtensionsOf(format));
     }
 
     void UltraCanvasFileLoader::AddPresentationSaveTypes(FileDialogOptions& opts) {

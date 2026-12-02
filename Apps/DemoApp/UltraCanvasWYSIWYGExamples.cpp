@@ -14,6 +14,7 @@
 // the table are exactly the formatting Markdown cannot spell, and they are the
 // reason this element exists next to UltraCanvasTextArea.
 //
+// Version: 1.5.1 - the Known limits note follows the documentation (right-to-left indents are mirrored now)
 // Version: 1.5.0 - the Font list shows each font in itself (DropdownItem::fontFamily)
 // Version: 1.4.0 - the shared page look (UltraCanvasDemoPageKit): both pages fill the
 //                  page area with the toolbars and the editor in one card, the
@@ -732,10 +733,10 @@ namespace UltraCanvas {
         page->status = status.get();
 
         auto notes = DemoKit::AddCaption(root, "wysiwygNotes",
-                Tr("Known limits: columns in a multi-column section are not balanced, a right-to-left "
-                "paragraph keeps left-to-right indents, the input method's candidate window is not "
-                "placed at the caret, and screen readers are tested on Linux only so far (the Windows "
-                "and macOS bridges are untested). See UltraCanvasRichTextEdit.md."));
+                Tr("Known limits: the input method's candidate window is not placed at the caret on "
+                "X11 and Windows, a text frame's text cannot be edited, and screen readers are tested "
+                "on Linux only so far (the Windows and macOS bridges are untested). See "
+                "UltraCanvasRichTextEdit.md."));
         notes->SetFontSize(11);
 
         // ===== KEEPING THE TOOLBARS IN STEP =====

@@ -1,5 +1,6 @@
 // include/UltraCanvasRenderContext.h
 // Cross-platform rendering interface with improved context management
+// Version: 2.16.0 - ITextLayout::SetBaseDirection: a paragraph laid out right to left whatever its first letter
 // Version: 2.15.0 - ITextLayout::GetCursorRect: the strong cursor in fractional pixels (GetCursorPos rounds
 //                   toward zero)
 // Version: 2.14.0 - LayoutLineExtent::fontHeight: the height of a line's fonts, line gap included, which a
@@ -881,6 +882,14 @@ namespace UltraCanvas {
         FONT_SCALE = 37,        /* PangoAttrInt */
     };
 
+    // The direction a layout's paragraphs run in: from each paragraph's first
+    // strong letter (Auto, the default), or the one given whatever the letters.
+    enum class TextBaseDirection {
+        Auto,
+        LeftToRight,
+        RightToLeft
+    };
+
     enum class UCLayoutTabAlignment {
         TabLeft = 0,
         TabRight = 1,
@@ -1119,6 +1128,14 @@ namespace UltraCanvas {
         virtual bool GetSingleParagraphMode() const = 0;
         virtual void SetAutoDir(bool autoDir) = 0;
         virtual bool GetAutoDir() const = 0;
+        // The paragraphs' base direction. Under a fixed direction left and
+        // right alignment are where they say on the page (Auto mirrors them in
+        // a paragraph that starts with a right-to-left letter), tabs are
+        // measured from the side the lines start on, and a justified
+        // paragraph's last line sits on that side. False where the layout
+        // cannot take one: only a layout with its own font context can
+        // (CreateDocumentTextLayout's).
+        virtual bool SetBaseDirection(TextBaseDirection direction) = 0;
 
         // ===== ATTRIBUTES =====
         virtual void InsertAttribute(std::unique_ptr<ITextAttribute> attr) = 0;

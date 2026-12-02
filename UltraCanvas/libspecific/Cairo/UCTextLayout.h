@@ -90,6 +90,11 @@ namespace UltraCanvas {
     class UCTextLayout : public ITextLayout {
     private:
         PangoLayout* layout = nullptr;
+        // The layout has a font context of its own (a document's), so its
+        // base direction can be set without changing anyone else's.
+        bool ownsContext = false;
+        PangoDirection contextBaseDirection = PANGO_DIRECTION_LTR;
+        TextBaseDirection baseDirection = TextBaseDirection::Auto;
         double explicitHeight = -1;
         VerticalAlignment valign = VerticalAlignment::Top;
         UCLayoutExtents extents;
@@ -165,6 +170,7 @@ namespace UltraCanvas {
         bool GetSingleParagraphMode() const override;
         void SetAutoDir(bool autoDir) override;
         bool GetAutoDir() const override;
+        bool SetBaseDirection(TextBaseDirection direction) override;
 
         // ===== ATTRIBUTES =====
 //        void SetAttributes(const UCTextAttributeList& attrs) override;

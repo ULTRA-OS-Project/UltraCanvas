@@ -1321,6 +1321,7 @@ if(BUILD_DEMO_APP)
             Apps/DemoApp/UltraCanvasTreeViewExamples.cpp
             Apps/DemoApp/UltraCanvasSpreadsheetExamples.cpp
             Apps/DemoApp/UltraCanvasODTExamples.cpp
+            Apps/DemoApp/UltraCanvasPresentationExamples.cpp
             Apps/DemoApp/UltraCanvasWYSIWYGExamples.cpp
             Apps/DemoApp/UltraCanvasListViewExamples.cpp
             Apps/DemoApp/UltraCanvasDependenciesExamples.cpp
