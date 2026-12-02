@@ -87,6 +87,8 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.34.0 - Auto-replay (SetAutoReplay, the repeat toggle): the list plays through,
+//                  clips and sounds moving on by themselves, and starts again at the front
 // Version: 1.33.0 - a PowerPoint 97-2003 deck (.ppt, .pps, .pot) is a presentation (IsPresentationFile)
 // Version: 1.32.0 - a word-processing document (.odt, .docx, .doc) opens in the document view as its
 //                   pages, laid out as print lays them out (IsWordProcessingFile); a password-protected
@@ -143,7 +145,7 @@
 // Version: 1.13.0 - one compact toolbar row (flat, 16 px icons, scrolls when
 //                   narrow); Details only in the info bar
 // Version: 1.12.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -545,6 +547,28 @@ public:
     bool IsSlideshowPlaying() const { return slideshowPlaying; }
     void SetSlideshowIntervalSeconds(double sec);
     double GetSlideshowIntervalSeconds() const { return slideshowIntervalSec; }
+
+    // ===== AUTO-REPLAY =====
+    // Play the whole list and start it again at the front (the repeat toggle
+    // on the toolbar). On: a video or a sound that ends moves on to the next
+    // entry by itself - slideshow or not - and the entry after the last is
+    // the first, so the list plays round for as long as it is left (a list
+    // of one replays that file). The slideshow does not cut a clip or a
+    // sound short while it plays: the entry moves on when it has ended.
+    // Off (the default): a clip or sound that ends stays on show unless the
+    // slideshow plays, and the slideshow stops on the last entry instead of
+    // going round. The arrows and Next / Previous go round either way.
+    void SetAutoReplay(bool on);
+    bool GetAutoReplay() const { return autoReplay; }
+    // The toggle was flipped (by the user or SetAutoReplay) - for a host
+    // that keeps the choice in its settings.
+    std::function<void(bool on)> onAutoReplayChanged;
+    // What the viewer does when the entry on show has finished - a clip or a
+    // sound ended (`mediaEnded`), or the slideshow interval passed (false).
+    // Returns true when it moved to another entry (or replayed the only
+    // one). Called by the players and the slideshow timer; public so a host
+    // with a player of its own, and a test, can drive it.
+    bool AdvanceAfterEntryFinished(bool mediaEnded);
 
     // ===== PRESENTATIONS =====
     // A deck (.pptx, .odp ...) is shown as its slides, drawn as pages in the
@@ -1146,6 +1170,8 @@ private:
     bool   slideshowPlaying = false;
     double slideshowIntervalSec = 5.0;
     TimerId slideshowTimer = 0;
+    bool   autoReplay = false;
+    std::shared_ptr<UltraCanvasButton> replayButton;
 
     VideoPreviewMode videoPreviewMode = VideoPreviewMode::Autoplay;
     float videoPreviewClipSec = 5.0f;

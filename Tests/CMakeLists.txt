@@ -8736,6 +8736,27 @@ else()
     message(STATUS "  MediaViewerToolsTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# ===== MEDIA VIEWER AUTO-REPLAY TEST =====
+# Auto-replay: a finished entry moves the list on and the list starts again at
+# the front; off, the slideshow stops on the last entry. Headless.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerAutoReplayTest...")
+    add_executable(MediaViewerAutoReplayTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerAutoReplayTest.cpp
+    )
+    target_include_directories(MediaViewerAutoReplayTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerAutoReplayTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerAutoReplayTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerAutoReplayTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerAutoReplayTest COMMAND MediaViewerAutoReplayTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerAutoReplayTest")
+else()
+    message(STATUS "  MediaViewerAutoReplayTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
 # MediaViewerDetailsPanelTest - the Details panel is a group box (the title as
 # its caption, a close button), a GIF's colour table is shown as swatches, and
 # a Markdown table's header fill meets its one-pixel grid. Headless.

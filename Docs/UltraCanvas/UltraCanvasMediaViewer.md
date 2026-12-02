@@ -20,6 +20,7 @@ caption, with the key where there is one:
 | Browse | `folder-open` | Open a file or folder |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
 | Browse | `slideshow` (toggle) | Slideshow (Space) |
+| Browse | `repeat` (toggle) | Auto-replay: play every entry, then start the list again |
 | Browse | text dropdowns | Slideshow interval (`5 s` …), Slideshow transition (`Cross fade` …) |
 | View | `zoom-out`, `zoom-in`, `zoom-fit` | Zoom out (-), Zoom in (+), Fit to window |
 | View | text dropdown | Zoom level (`Fit`, `25%` … `400%`) |
@@ -38,6 +39,8 @@ The three dropdowns stay text because a value picker shows its value; the
 interval and transition ones start on the defaults. The Slideshow toggle
 follows the state however it changed: Space and `PlaySlideshow()` /
 `PauseSlideshow()` press and release it too.
+The repeat toggle follows `SetAutoReplay()` the same way - see
+[Auto-replay](#auto-replay).
 
 Used full-window by the **UltraViewer** app (`Apps/UltraViewer`) and as the
 embedded preview pane of **UltraFiler** (`Apps/UltraFiler`, with
@@ -610,7 +613,32 @@ viewer->GoTo(3, true);           // animated jump
 viewer->SetSlideshowIntervalSeconds(5.0);
 viewer->SetTransition(MediaTransition::CrossFade);
 viewer->PlaySlideshow();
+
+// Auto-replay: play the whole list, then start it again at the front
+viewer->SetAutoReplay(true);
+viewer->onAutoReplayChanged = [](bool on) { /* keep it in the settings */ };
 ```
+
+### Auto-replay
+
+`SetAutoReplay(true)` (the repeat toggle on the toolbar) plays the whole list
+and starts it again at the front:
+
+| The entry on show… | Auto-replay off (default) | Auto-replay on |
+|---|---|---|
+| a video or sound ends, no slideshow | stays on show | the next entry |
+| a video or sound ends in a slideshow | the next entry; on the last, the slideshow stops | the next entry |
+| the slideshow interval passes | the next entry; on the last, the slideshow stops | the next entry, unless a video or sound is still playing - it moves on when that ends |
+| it is the last entry | - | the first entry is next (a list of one replays its file) |
+
+Images move on only while the slideshow plays, so a list of pictures and
+sounds that should go round unattended wants both the slideshow and
+Auto-replay on. Next / Previous and the arrow keys go round the list either
+way. `onAutoReplayChanged` hears every change, from the toggle or the API -
+UltraViewer keeps the choice in its settings (`playback.autoreplay`).
+`AdvanceAfterEntryFinished(mediaEnded)` is what the players and the
+slideshow timer call when an entry has finished; a host with a player of its
+own can call it too. It returns true when it moved on.
 
 *No media* (on the display and in the info bar) means the viewer was asked
 for nothing. A host that shows its window and then opens a file calls

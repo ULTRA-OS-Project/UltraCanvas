@@ -1,6 +1,9 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.33.0 - Auto-replay: the repeat toggle; a clip or sound that ends moves on, the slideshow
+//                   waits for it, and the list starts again at the front (off: the slideshow stops
+//                   on the last entry)
 // Version: 1.32.0 - the folder path bar in UltraFiler's design: arrow segments, #0078D7 for the folder shown
 // Version: 1.31.0 - a PowerPoint 97-2003 deck (.ppt, .pps, .pot) is a presentation too
 // Version: 1.30.0 - a word-processing document (.odt, .docx, .doc) opens in the document view as its
@@ -77,7 +80,7 @@
 // Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
 //                  encryption line names the key source the spec defines
 // Version: 1.9.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-02
 // V1.9.0: Save image as offers FileLoader's types - every bitmap type this
 //   build writes - instead of six of its own; and another size in a bitmap
 //   type's Settings - the
@@ -1894,6 +1897,9 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     playButton = IconOnly(toolbar->AddToggleButton("mv_play", "", ViewerIconPath("slideshow.svg"),
             [this](bool on) { if (on) PlaySlideshow(); else PauseSlideshow(); }),
             "Slideshow (Space)");
+    replayButton = IconOnly(toolbar->AddToggleButton("mv_replay", "", ViewerIconPath("repeat.svg"),
+            [this](bool on) { SetAutoReplay(on); }),
+            Tr("Auto-replay: play every entry, then start the list again"));
     // The two dropdowns show their current value - "5 s", "Cross fade" - which
     // is what a value picker is for; the tooltip says which value it is.
     {
@@ -2242,8 +2248,8 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         auto vp = std::make_shared<UltraCanvasVideoPlayerElement>("MV_Video", 0, 0, 0, 0);
         vp->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        // Auto-advance to the next file when a clip ends during a slideshow.
-        vp->onEnded = [this] { if (slideshowPlaying) Next(); };
+        // Move on when a clip ends (during a slideshow, or with Auto-replay).
+        vp->onEnded = [this] { AdvanceAfterEntryFinished(true); };
         // A finished PreviewClip is left paused *and muted*; the sound comes
         // back the moment the user resumes it from the transport bar, which is
         // the only point where the pipeline is certain to be playing again.
@@ -2266,7 +2272,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         auto ap = std::make_shared<UltraCanvasAudioPlayerElement>("MV_Audio", 0, 0, 0, 0);
         ap->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        ap->onEnded = [this] { if (slideshowPlaying) Next(); };
+        ap->onEnded = [this] { AdvanceAfterEntryFinished(true); };
         ap->SetVisible(false);
         audioPlayer = ap;
         AddChild(audioPlayer);
@@ -5755,7 +5761,7 @@ void UltraCanvasMediaViewer::PlaySlideshow() {
     if (!app) return;
     if (slideshowTimer) app->StopTimer(slideshowTimer);
     unsigned ms = static_cast<unsigned>(std::max(0.5, slideshowIntervalSec) * 1000.0);
-    slideshowTimer = app->StartTimer(ms, true, [this](TimerId) { Next(); });
+    slideshowTimer = app->StartTimer(ms, true, [this](TimerId) { AdvanceAfterEntryFinished(false); });
 }
 
 void UltraCanvasMediaViewer::PauseSlideshow() {
@@ -5770,6 +5776,39 @@ void UltraCanvasMediaViewer::PauseSlideshow() {
 void UltraCanvasMediaViewer::ToggleSlideshow() {
     if (slideshowPlaying) PauseSlideshow();
     else                  PlaySlideshow();
+}
+
+// ===== AUTO-REPLAY =====
+
+void UltraCanvasMediaViewer::SetAutoReplay(bool on) {
+    if (replayButton && replayButton->IsPressed() != on) replayButton->SetPressed(on);
+    if (autoReplay == on) return;
+    autoReplay = on;
+    if (onAutoReplayChanged) onAutoReplayChanged(on);
+}
+
+bool UltraCanvasMediaViewer::AdvanceAfterEntryFinished(bool mediaEnded) {
+    if (playlist.empty()) return false;
+    if (mediaEnded) {
+        // A clip or a sound ran out: it moves on during a slideshow, and
+        // with Auto-replay whether a slideshow plays or not.
+        if (!slideshowPlaying && !autoReplay) return false;
+    } else {
+        // The slideshow interval passed. A clip or a sound still playing is
+        // left to finish - with Auto-replay its end moves the list on.
+        if (!slideshowPlaying) return false;
+        if (autoReplay && IsPlayingMedia()) return false;
+    }
+    const bool atLast = currentIndex + 1 >= playlist.size();
+    if (atLast && !autoReplay) {
+        // The end of the list: the slideshow stops there rather than going round.
+        if (slideshowPlaying) PauseSlideshow();
+        return false;
+    }
+    // Next() goes round to the front; a list of one shows its file again,
+    // which plays a clip or a sound from the start.
+    Next();
+    return true;
 }
 
 bool UltraCanvasMediaViewer::ShowingSlides() const {

@@ -143,6 +143,7 @@
   "Attributes": "Attribut",
   "Audio": "Ljud",
   "Auto": "Automatiskt",
+  "Auto-replay: play every entry, then start the list again": "Automatisk upprepning: spela upp alla poster och börja sedan om listan",
   "Automatic proxy configuration URL": "URL för automatisk proxykonfiguration",
   "Available commands": "Tillgängliga kommandon",
   "Average": "Medel",
