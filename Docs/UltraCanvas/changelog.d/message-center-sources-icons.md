@@ -23,3 +23,9 @@
     Start menu's, `AppDisplayInfo::GetLogo`) once under
     `<local data>/UltraMessage/icons` and gives it as the notification's
     `icon`.
+- **Windows: the caption buttons' tooltip no longer stays on the screen.**
+  A window hidden or closed while Windows showed its "Maximise" (or
+  "Close") tooltip - UltraNotifications' Close, which only hides the window
+  while it runs in the background - left the tooltip standing until the
+  pointer passed over it. Hiding or destroying a window now takes the
+  system's caption tooltip down with it.
