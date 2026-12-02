@@ -1,3 +1,120 @@
+#### 2026-12-02 *0.9.630*
+- **iOS: audio and video.** The rest of phase 4 of the iOS port
+  (`Docs/UltraCanvas/iOSPortInvestigation.md`).
+  - Audio is miniaudio on Core Audio and video the AVFoundation backend
+    macOS uses. Both are on for iOS: they need nothing from the sysroot.
+    miniaudio's file is compiled as Objective-C++ there, as miniaudio
+    requires on iOS.
+  - The audio session is the backend's (`OS/iOS/UltraCanvasiOSAudioSession.mm`).
+    Nothing is set at launch, so an app that plays nothing never stops the
+    user's music. A stream or video player that plays makes it Playback,
+    heard with the silent switch on; one that records makes it
+    PlayAndRecord, from the speaker. The last one released deactivates it,
+    and the audio it interrupted resumes. miniaudio is told to leave the
+    session alone.
+  - The microphone permission is iOS's (`AVAudioApplication` from iOS 17).
+    The Info.plist template says why an app may use the microphone and the
+    camera; without that, iOS ends an app that opens them.
+  - `ios-build.yml` launches `UltraCanvasIosCheck` on the simulator, an
+    app that plays a video and an MP3 and quits with its verdict.
+- **iOS: autocorrection, and a keyboard for each kind of field.**
+  - The software keyboard now sees the text it types into: its document is
+    the focused widget's text before the caret, in its paragraph. So it
+    corrects a misspelt word, offers completions and capitalises the start
+    of a sentence.
+  - A correction reaches the widget as Backspaces back to the word's start,
+    then the new word. After each loop turn that had input, the keyboard's
+    copy of the text is compared with the widget's. When a tap moved the
+    caret or a field refused a character, the keyboard is told, so it does
+    not correct a word that is no longer there.
+  - A text input's type picks the keyboard: email address, URL, number pad,
+    decimal pad, phone pad or search. Those fields, and passwords, are
+    never corrected. A password field shows the keyboard no text at all
+    (secure entry).
+  - Not driven in CI: no step types on the simulator's keyboard.
+- **iOS: a device build, signing and the privacy manifest.** Phase 6 of the
+  iOS port (`Docs/UltraCanvas/iOSPortInvestigation.md`), short of a run on
+  a device.
+  - `ios-build.yml`'s device job builds DemoApp for iPhones and iPads,
+    unsigned. It checks that the binary is a device one and that the
+    privacy manifest is in the bundle.
+  - `scripts/ios-sign-app.sh` signs such a build for a device: it embeds a
+    provisioning profile and signs with the entitlements the profile
+    grants. It refuses a profile for another bundle identifier and a
+    simulator binary. `ULTRACANVAS_IOS_BUNDLE_PREFIX` gives the apps' bundle
+    identifiers a developer's own prefix; `OS/iOS/README.md` has the steps.
+  - Every iOS app bundle carries `PrivacyInfo.xcprivacy`: no tracking, no
+    data collected, and the reasons for the file-timestamp and boot-time
+    APIs the binary uses.
+- **iOS: GL surfaces through ANGLE on Metal.** Phase 5 of the iOS port
+  (`Docs/UltraCanvas/iOSPortInvestigation.md` §5, option 3).
+  - `-DULTRACANVAS_ENABLE_GL=ON` gives iOS GL surfaces: OpenGL ES 3 and EGL
+    through ANGLE, translated to Metal - iOS's own OpenGL ES is deprecated.
+    ANGLE is built static into the sysroot (`scripts/ios-bootstrap-sysroot.sh
+    --with-gl`) from `UltraCanvas/OS/iOS/packaging/ports/angle`. That is an
+    overlay of vcpkg's port, which had no iOS build, with an iOS platform
+    file for the Metal back end.
+  - The context manager is Android's EGL one, and the GL code takes Android's
+    OpenGL ES branches on iOS too: the framebuffer, the read-back's channel
+    order, the GL charts and model view, and the demo's GL pages.
+  - `ios-build.yml` builds both sysroots with ANGLE and both apps with GL.
+    `UltraCanvasIosCheck` (formerly the media check) makes a GL context in the
+    simulator, clears a framebuffer to a colour and reads it back.
+  - ANGLE is listed in `Docs/Dependencies.md`, `master_dependencies.yaml` and
+    `THIRD_PARTY_LICENSES.md`.
+- **iOS: the app icon and the .ipa.**
+  - Every iOS app gets its home screen icon after each link
+    (`scripts/ios-app-icon.sh`). Its `media/appicon` picture is fitted into
+    a 1024-point square and compiled into the bundle's `Assets.car` by
+    `actool`, as Xcode would, and the icon keys are merged into its
+    `Info.plist`. The device build in CI checks the icon is there.
+  - `scripts/ios-package-ipa.sh` packs a signed app as an `.ipa`, for Apple
+    Configurator, an MDM or TestFlight's Transporter.
+- **iOS: an iPad's trackpad, mouse and Pencil.** The input part of phase 5 of
+  the iOS port (`Docs/UltraCanvas/iOSPortInvestigation.md`).
+  - A trackpad's or mouse's presses are mouse events, not fingers: the right
+    button opens context menus, and a double click is iPadOS's own click
+    count. The Info.plist template opts in with
+    `UIApplicationSupportsIndirectInputEvents`.
+  - Moving the pointer with nothing pressed - or a Pencil above the screen -
+    moves the framework's mouse, so hover highlights and tooltips work.
+  - Two-finger scrolling and a mouse wheel arrive as wheel notches in the
+    core's directions, at 10 points of travel each. A gesture smaller than
+    that still scrolls once.
+  - The pointer becomes the I-beam over text and hides for `NoCursor`
+    (`UIPointerInteraction`). iPadOS has no arrows or resize cursors, so
+    every other shape is its round pointer.
+  - Not driven in CI: the simulator cannot press, hover or scroll with a
+    pointer from the command line.
+- **iOS: the safe area and the keyboard.** The window is laid out inside the
+  safe area, with the status bar and home indicator shown, and above the
+  software keyboard while it is docked. A field near the bottom of the screen
+  is no longer hidden under the keyboard it raised.
+  - No new API: the window's size is the area inside the safe area and above
+    the keyboard, and its frames are shown in a layer placed there. Touches,
+    the pointer and the input method's caret rectangle are shifted by that
+    layer's origin.
+  - The margins - under the status bar, beside the notch or Dynamic Island,
+    below the home indicator - take the colour of the frame's top-left
+    pixel, and the status bar's text is light or dark to contrast with it.
+  - A floating or split keyboard on an iPad covers nothing, and the window
+    keeps its size.
+- **iOS: spell checking through UITextChecker.** The iOS backend's spell
+  checker was a stub; it is now `UITextChecker`, the system checker behind
+  UIKit's text views. It knows the languages iOS has dictionaries for, uses
+  the user's first one by default, and keeps the words they taught it. A word
+  added to the dictionary is learnt for every app, as UIKit's own "Learn
+  Spelling" does. `UltraCanvasIosCheck` checks a misspelling and its
+  correction in the simulator.
+- **iOS: UltraCrypt trusts what the system trusts.** iOS has no way to list
+  the roots it trusts, so OpenSSL's store has none of them there. Now, when
+  OpenSSL finds no root for a certificate, `UltraCrypt_CheckCertificate`
+  asks the system about the whole chain through SecTrust, with the S/MIME
+  policy for mail signing and encryption, at the time asked for. iOS's
+  verdict is the answer: trusted, expired, not yet valid or revoked.
+  Mail certificates from public authorities verify on iOS as they do
+  elsewhere.
+
 #### 2026-12-01 *0.9.629*
 - **The fixed blue follows the desktop's accent colour.** Elements whose
   style is not built from the theme kept the stock Windows blue
