@@ -391,9 +391,23 @@ tree->AddNode("root", TreeNodeData("pinned", "Pinned"));
 tree->AddNode("root", TreeNodeData("computer", "Computer"));
 ```
 
-A section can be taken out of the tree without removing its nodes by clearing
-`node->data.visible` — the UltraFiler's folder tree hides its whole "Pinned"
+A section can be taken out of the tree without removing its nodes with
+`SetNodeVisible` — the UltraFiler's folder tree hides its whole "Pinned"
 section that way while nothing is pinned.
+
+#### `SetNodeVisible`
+```cpp
+void SetNodeVisible(TreeNode* node, bool visible);
+```
+Shows or hides `node` with its subtree (`node->data.visible`) and measures the
+rows again, so the scrollbar and the scroll range follow at once. Prefer it to
+setting `node->data.visible` by hand on a tree already on screen: that changes
+what is drawn but leaves the scrollbar sized for the rows there were before.
+
+```cpp
+if (TreeNode* pinned = tree->FindNode("pinned"))
+    tree->SetNodeVisible(pinned, !pinned->children.empty());
+```
 
 #### `AddNode`
 ```cpp

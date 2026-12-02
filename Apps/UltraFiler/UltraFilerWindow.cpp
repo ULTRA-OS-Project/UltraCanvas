@@ -3479,7 +3479,7 @@ void UltraFilerWindow::ApplyRamDiskList(const std::vector<UltraFilerRamDisks::Ra
 
     // Empty stays hidden, like "Remote Drives" above it.
     const bool any = !treeRamDiskNodeIds.empty();
-    section->data.visible = any;
+    folderTree->SetNodeVisible(section, any);
     if (any) folderTree->ExpandNode(section);
     folderTree->RequestRedraw();
     ScheduleTreeFit();
@@ -3684,7 +3684,7 @@ void UltraFilerWindow::RefreshRemoteDriveNodes() {
     // Empty stays hidden, like "Pinned" and "Cloud Storage": a section that
     // is only ever a header is noise.
     const bool any = !treeRemoteDriveNodeIds.empty();
-    section->data.visible = any;
+    folderTree->SetNodeVisible(section, any);
     if (any) folderTree->ExpandNode(section);
     ApplyTreeColors();
     folderTree->RequestRedraw();
@@ -5892,7 +5892,7 @@ void UltraFilerWindow::RefreshWslNodes() {
         treeWslNodeIds.push_back(d.path);
         AddRemoteTreePlaceholder(d.path);
     }
-    section->data.visible = !treeWslNodeIds.empty();
+    folderTree->SetNodeVisible(section, !treeWslNodeIds.empty());
     folderTree->RequestRedraw();
     ScheduleTreeFit();
 }
@@ -6473,7 +6473,7 @@ void UltraFilerWindow::ApplyCloudStorageFolders(
     if (cloud->children.empty()) return;   // every folder vanished meanwhile
     // Shown open: a section of two or three entries that has to be unfolded
     // first hides exactly what it was added to surface.
-    cloud->data.visible = true;
+    folderTree->SetNodeVisible(cloud, true);
     folderTree->ExpandNode(cloud);
     folderTree->RequestRedraw();
     ScheduleTreeFit();
@@ -6663,7 +6663,9 @@ void UltraFilerWindow::RefreshPinnedTreeNodes() {
     }
     // An empty section is just a header over nothing: hide it entirely while
     // nothing is pinned, and show it open — its entries are the point of it.
-    pinned->data.visible = !pinned->children.empty();
+    // SetNodeVisible measures the rows again: setting data.visible by hand
+    // left the scrollbar sized for the section after its last entry went.
+    folderTree->SetNodeVisible(pinned, !pinned->children.empty());
     if (pinned->data.visible) folderTree->ExpandNode(pinned);
     folderTree->RequestRedraw();
     ScheduleTreeFit();
