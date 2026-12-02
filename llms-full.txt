@@ -33712,9 +33712,10 @@ theme's (`UltraCanvasTheme::Current()` when the dialog is made, or the one
 `ApplyTheme` gives it): the panel, the `ground` band, `line` frames and
 divider, and the fields and buttons in the theme's own styles.
 
-The window can be resized by its frame and maximized from its title bar (it
-has no minimize button: the window it belongs to stays disabled while it is
-open); it never gets smaller than 520 × 380.
+The window can be resized by its frame, and minimized and maximized from its
+title bar (minimized, it is restored from the taskbar or the Dock; the window
+it belongs to stays disabled until it closes); it never gets smaller than
+520 × 380.
 
 ## Opening one
 
