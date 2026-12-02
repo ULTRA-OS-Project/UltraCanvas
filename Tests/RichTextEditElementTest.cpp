@@ -2872,7 +2872,7 @@ int main() {
             format.leftIndentPt = leftPt;
             format.rightIndentPt = rightPt;
             format.firstLineIndentPt = firstLinePt;
-            editor.SetParagraphFormat(format);
+            edit->SetParagraphFormat(format);
             window->UpdateAndRender();
             editor.SetCaret(RichDocPosition(0, 0));
             window->UpdateAndRender();
@@ -2896,7 +2896,7 @@ int main() {
         edit->SetRightToLeft(false);
         RichParagraphFormat ltr;
         ltr.leftIndentPt = 36.0f;
-        editor.SetParagraphFormat(ltr);
+        edit->SetParagraphFormat(ltr);
         window->UpdateAndRender();
         editor.SetCaret(RichDocPosition(1, 0));
         window->UpdateAndRender();
