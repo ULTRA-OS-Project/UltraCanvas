@@ -120,13 +120,17 @@ name, description, box, and selected and focused states:
   `StateChanged:focused`), so Orca follows the active cell.
 - **UI Automation** - a part is a fragment; a grid offers the Grid and Table
   patterns, its cells GridItem, TableItem and SelectionItem. Hit-testing and
-  `GetFocus` reach the part; the active cell's move raises ElementSelected
-  and, while the grid has the keyboard focus, a focus change.
+  `GetFocus` reach the part, and a grid that gets the keyboard focus hands it
+  to its active cell; the active cell's move raises ElementSelected and,
+  while the grid has the keyboard focus, a focus change.
 - **NSAccessibility** - a part is an accessibility element of its own (rows
   and cells of a table, a slide editor's slides and shapes); a grid answers
-  rows, row and column counts, selected cells and the cell at a row and
-  column, and a cell its row and column. Hit-testing and the focused element
-  reach the part, and the active cell's move is a focus change.
+  its rows (all, visible, selected), row and column counts, selected cells
+  and the cell at a row and column, a row its index and a cell its row and
+  column. Hit-testing and the focused element reach the part, and a grid
+  that gets the keyboard focus hands it to its active cell; the active
+  cell's move posts a selected-cells change and, while the grid has the
+  keyboard focus, a focus change, so VoiceOver reads the new cell.
 
 A cell's headers are in its name ("B3 42"), not header objects.
 
