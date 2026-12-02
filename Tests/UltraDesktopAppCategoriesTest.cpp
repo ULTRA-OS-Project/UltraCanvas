@@ -491,8 +491,11 @@ void TestTraffic() {
     DesktopSettings settings;
     Check(settings.trafficMinutes == 15, "a new settings file shows the last 15 minutes");
     settings.trafficMinutes = 120;
+    Check(settings.trafficIconColors, "the traffic icons show activity in colour by default");
+    settings.trafficIconColors = false;
     DesktopSettings loaded;
     Check(loaded.FromJson(settings.ToJson()) && loaded.trafficMinutes == 120, "the span is kept across a save");
+    Check(!loaded.trafficIconColors, "the yellow dot in place of the colours is kept across a save");
     DesktopSettings odd;
     Check(odd.FromJson(R"({"trafficMinutes":45})") && odd.trafficMinutes == 15, "a span the panel does not offer reads as 15");
 

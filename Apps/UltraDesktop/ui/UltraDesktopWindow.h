@@ -292,6 +292,10 @@ private:
     void SetLayout(const std::string& layout);
     // The traffic panel, beside the download or upload icon that was clicked.
     void OpenTrafficPanel(const std::string& item);
+    // Shows on the download and upload icons (the panel layout's traffic
+    // row) whether data moves: the icon in its direction's colour, or the
+    // yellow dot (DesktopSettings::trafficIconColors).
+    void ApplyTrafficIcons();
     // The bars' colours in the settings' theme (dark or light).
     const BarPalette& Bars() const;
     // The menu entries that move the taskbar to another edge, and the
@@ -526,6 +530,8 @@ private:
     // sample per device poll, for as long as its longest span.
     std::shared_ptr<UltraDesktopTrafficPanel> trafficPanel_;
     TrafficHistory traffic_;
+    bool downloading_ = false;
+    bool uploading_ = false;
     // The services FitInfoPanel last moved to the end of the info panel.
     std::set<std::string> infoFolded_;
     // The overflow chevron last given the bar's look (it is the toolbar's).

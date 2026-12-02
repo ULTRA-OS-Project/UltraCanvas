@@ -652,6 +652,15 @@ void UOSSettingsWindow::BuildDesktopPage() {
     };
     addRow("uos-dt-traffic-row", Tr("Traffic graph"), traffic_);
 
+    // The download and upload icons while data moves.
+    trafficIcons_ = std::make_shared<UltraCanvasDropdown>("uos-dt-traffic-icons", 0, 0, 220, 28);
+    trafficIcons_->AddItem(Tr("Blue and red while data moves"), "colours");
+    trafficIcons_->AddItem(Tr("Yellow dot while data moves"), "dot");
+    trafficIcons_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveDesktopPage();
+    };
+    addRow("uos-dt-traffic-icons-row", Tr("Traffic icons"), trafficIcons_);
+
     wallpaper_ = std::make_shared<UltraCanvasTextInput>("uos-dt-wallpaper", 0, 0, 260, 28);
     wallpaper_->SetPlaceholder(Tr("ULTRA OS A (the default picture)"));
     wireText(wallpaper_);
@@ -866,6 +875,7 @@ void UOSSettingsWindow::RefreshDesktopPage() {
     }
     if (dropFiles_) dropFiles_->SetSelectedIndex(settings.dropFilesOn == "desktop" ? 1 : 0, false);
     if (battery_) battery_->SetSelectedIndex(settings.batteryPercent ? 0 : 1, false);
+    if (trafficIcons_) trafficIcons_->SetSelectedIndex(settings.trafficIconColors ? 0 : 1, false);
     if (traffic_) {
         int index = 0;
         for (size_t i = 0; i < std::size(UltraDesktop::kTrafficSpans); ++i) {
@@ -933,6 +943,7 @@ void UOSSettingsWindow::SaveDesktopPage() {
     }
     if (dropFiles_) settings.dropFilesOn = dropFiles_->GetSelectedIndex() == 1 ? "desktop" : "board";
     if (battery_) settings.batteryPercent = battery_->GetSelectedIndex() != 1;
+    if (trafficIcons_) settings.trafficIconColors = trafficIcons_->GetSelectedIndex() != 1;
     if (traffic_) {
         const int index = traffic_->GetSelectedIndex();
         if (index >= 0 && index < static_cast<int>(std::size(UltraDesktop::kTrafficSpans)))

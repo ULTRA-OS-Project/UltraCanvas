@@ -47,6 +47,7 @@
   "At sign-in, for this account: beside Explorer, UltraDesktop starts with the session and Explorer's taskbar hides itself, while Explorer's tray, notifications and Start menu keep working - from now on. Instead of Explorer, UltraDesktop is the whole desktop from the next sign-in: it shows the programs' tray icons and offers sign out, restart and shut down; Explorer does not start, and with it go the parts of Windows it hosts (the Start menu, the quick settings, the notification centre). Should UltraDesktop fail, Explorer starts in its place for that session.": "At sign-in, for this account: beside Explorer, UltraDesktop starts with the session and Explorer's taskbar hides itself, while Explorer's tray, notifications and Start menu keep working - from now on. Instead of Explorer, UltraDesktop is the whole desktop from the next sign-in: it shows the programs' tray icons and offers sign out, restart and shut down; Explorer does not start, and with it go the parts of Windows it hosts (the Start menu, the quick settings, the notification centre). Should UltraDesktop fail, Explorer starts in its place for that session.",
   "Black and white": "Black and white",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.",
+  "Blue and red while data moves": "Blue and red while data moves",
   "Browse...": "Browse...",
   "Button": "Button",
   "Categories and a list": "Categories and a list",
@@ -170,6 +171,7 @@
   "Tiles": "Tiles",
   "Tool applications": "Tool applications",
   "Traffic graph": "Traffic graph",
+  "Traffic icons": "Traffic icons",
   "Translate applications...": "Translate applications...",
   "Translator:": "Translator:",
   "Trusted certificates": "Trusted certificates",
@@ -186,5 +188,6 @@
   "What Windows keeps for each application whose notifications were shown: its name and icon, and the program a click on one of its notifications starts. The uninstaller removes it; a folder unpacked from the ZIP package has no uninstaller, so remove it here before deleting the folder.": "What Windows keeps for each application whose notifications were shown: its name and icon, and the program a click on one of its notifications starts. The uninstaller removes it; a folder unpacked from the ZIP package has no uninstaller, so remove it here before deleting the folder.",
   "Where the file dialog of an application opens when the application does not ask for a folder itself - \"Attach file\" in UltraMail, for one.": "Where the file dialog of an application opens when the application does not ask for a folder itself - \"Attach file\" in UltraMail, for one.",
   "Written to Appearance.conf in the UltraCanvas settings folder; a running application follows it within a moment, as it follows a change of the desktop.": "Written to Appearance.conf in the UltraCanvas settings folder; a running application follows it within a moment, as it follows a change of the desktop.",
+  "Yellow dot while data moves": "Yellow dot while data moves",
   "Your name, for the catalogues you edit": "Your name, for the catalogues you edit"
 }

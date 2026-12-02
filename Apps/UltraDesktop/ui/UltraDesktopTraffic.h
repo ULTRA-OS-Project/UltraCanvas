@@ -2,6 +2,7 @@
 // The network traffic the desktop has seen: one sample per device poll (the
 // bytes a second received and sent), kept for the longest time the traffic
 // panel can show, and laid out as the columns of its graph. No UI.
+// Version: 0.3.0 - the two directions' colours
 // Version: 0.2.0 - a sample's bytes, SumTraffic: the totals of a span
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -23,6 +24,12 @@ struct TrafficSample {
     unsigned long long downBytes = 0;
     unsigned long long upBytes = 0;
 };
+
+// The two directions' colours, on the traffic panel's graph and on the bars'
+// icons while data moves (DesktopSettings::trafficIconColors): download
+// blue, upload red. {r, g, b}.
+inline constexpr unsigned char kTrafficDownRgb[3] = {64, 156, 255};
+inline constexpr unsigned char kTrafficUpRgb[3] = {240, 82, 82};
 
 // The spans the traffic panel offers, in minutes; the first is the default.
 inline constexpr int kTrafficSpans[] = {15, 30, 60, 120};

@@ -134,6 +134,7 @@ std::string DesktopSettings::ToJson() const {
     root.Set("dropFilesOn", dropFilesOn);
     root.Set("batteryPercent", batteryPercent);
     root.Set("trafficMinutes", trafficMinutes);
+    root.Set("trafficIconColors", trafficIconColors);
     root.Set("toolAppsOnTaskbar", toolAppsOnTaskbar);
     root.Set("lookMigrated", lookMigrated);
     JSONValue hidden = JSONValue::MakeArray();
@@ -220,6 +221,7 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     if (loaded.ramDiscPath == "/dev/shm") loaded.ramDiscPath = kRamDiscFromFiler;
     loaded.filerProgram = root.Get("filerProgram").GetString(loaded.filerProgram);
     loaded.batteryPercent = root.Get("batteryPercent").GetBoolean(loaded.batteryPercent);
+    loaded.trafficIconColors = root.Get("trafficIconColors").GetBoolean(loaded.trafficIconColors);
     if (const int span = static_cast<int>(root.Get("trafficMinutes").GetInteger(loaded.trafficMinutes));
         IsTrafficSpan(span)) {
         loaded.trafficMinutes = span;

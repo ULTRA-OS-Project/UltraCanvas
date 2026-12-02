@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopTrafficPanel.cpp
 // The traffic panel. See the header.
+// Version: 0.3.1 - upload in red, the colour its icon takes on the bars
 // Version: 0.3.0 - the totals of the span under the two rates
 // Version: 0.2.0 - SetSpan
 // Version: 0.1.0
@@ -34,8 +35,8 @@ constexpr int kInner = kPanelWidth - 28;
 constexpr int kGraphHeight = 120;
 
 // The two directions' colours, the same on a dark and a light panel.
-const Color kDownColor(64, 156, 255);
-const Color kUpColor(255, 159, 67);
+const Color kDownColor(kTrafficDownRgb[0], kTrafficDownRgb[1], kTrafficDownRgb[2]);
+const Color kUpColor(kTrafficUpRgb[0], kTrafficUpRgb[1], kTrafficUpRgb[2]);
 
 std::string Rate(double bytesPerSecond) {
     return TrF("{0}/s", UltraLocalisation::FormatFileSize(

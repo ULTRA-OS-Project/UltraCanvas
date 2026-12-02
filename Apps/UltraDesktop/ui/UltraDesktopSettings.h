@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.17.0 - trafficIconColors
 // Version: 0.16.0 - trafficMinutes: the span of the traffic panel's graph
 // Version: 0.15.0 - layout: the desktop's arrangement ("bars", "dock" or "panel")
 // Version: 0.14.0 - theme follows the system look (Appearance.conf); lookMigrated:
@@ -163,6 +164,9 @@ struct DesktopSettings {
     bool batteryPercent = true;
     // The traffic panel's graph: the last 15, 30, 60 or 120 minutes.
     int trafficMinutes = 15;
+    // The download and upload icons while data moves: in colour (blue,
+    // red; the bars' own colour when idle), or with the yellow dot.
+    bool trafficIconColors = true;
     // The tool applications that have a button of their own on the right
     // bar's tool group (UltraClipboard, UltraSnip, UltraToDo): false (the
     // default) keeps their windows off the taskbar's running applications,

@@ -1,3 +1,7 @@
+- **The download and upload icons change colour while data moves**: Download
+  blue, Upload red, the bar's own white (black in the light theme) when
+  nothing moves, in place of the yellow dot. The dot is still there to
+  choose: *Desktop > Traffic icons* in UOS-Settings (`trafficIconColors`).
 - **A traffic panel on the download and upload icons.** A click on either
   now opens a small panel instead of starting UltraNetMonitor: the download
   and upload rate now, under each how much was downloaded or uploaded in

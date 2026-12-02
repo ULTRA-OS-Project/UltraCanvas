@@ -2,6 +2,7 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.9.2 - ApplyTrafficIcons: the download and upload icons in colour while data moves; the panel layout's traffic row
 // Version: 0.9.1 - the download and upload icons open the traffic panel; a rate sample per device poll
 // Version: 0.9.0 - the "dock" (top strip and dock) and "panel" (one panel with labels) layouts beside the bars
 // Version: 0.8.5 - the Sticker board open on another virtual desktop comes to this one on a
@@ -1425,6 +1426,35 @@ void UltraDesktopWindow::OpenVolumePanel() {
 
 // ===== THE NETWORK TRAFFIC =====
 
+void UltraDesktopWindow::ApplyTrafficIcons() {
+    if (!info_) return;
+    const bool colours = settings_.trafficIconColors;
+    const Color down(kTrafficDownRgb[0], kTrafficDownRgb[1], kTrafficDownRgb[2]);
+    const Color up(kTrafficUpRgb[0], kTrafficUpRgb[1], kTrafficUpRgb[2]);
+    // `tint`: the icon's colour (the mask's), the bars' own when idle.
+    const auto show = [this, colours](const char* id, bool active, const Color& tint) {
+        UltraCanvasToolbar* bar = InfoBar(id);
+        if (!bar) return;
+        if (active && !colours) bar->SetItemBadgeDot(id, kMarkerActive);
+        else bar->ClearItemBadge(id);
+        auto button = std::dynamic_pointer_cast<UltraCanvasButton>(bar->GetWidget(id));
+        if (!button) return;
+        const Color ink = active && colours ? tint : Bars().ink;
+        ButtonStyle style = button->GetStyle();
+        if (style.normalTextColor == ink) return;
+        style.normalTextColor = ink;
+        style.hoverTextColor = ink;
+        style.pressedTextColor = ink;
+        button->SetStyle(style);
+        button->RequestRedraw();
+    };
+    show("download", downloading_, down);
+    show("upload", uploading_, up);
+    // The panel layout's one row: blue while anything comes in, else red
+    // while something goes out.
+    if (infoRows_) show("traffic", downloading_ || uploading_, downloading_ ? down : up);
+}
+
 void UltraDesktopWindow::OpenTrafficPanel(const std::string& item) {
     if (!window_ || !info_) return;
     if (!trafficPanel_) {
@@ -2807,6 +2837,10 @@ void UltraDesktopWindow::CheckSettingsFile() {
     }
     // The battery's badge: shown or taken away, nothing to rebuild.
     if (written.batteryPercent != settings_.batteryPercent) SetBatteryPercentShown(written.batteryPercent);
+    if (written.trafficIconColors != settings_.trafficIconColors) {
+        settings_.trafficIconColors = written.trafficIconColors;
+        ApplyTrafficIcons();
+    }
     // The traffic graph's span: the panel takes it, open or at its next opening.
     if (written.trafficMinutes != settings_.trafficMinutes) {
         settings_.trafficMinutes = written.trafficMinutes;
@@ -3434,9 +3468,9 @@ void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
     // which adds the volume.)
     const bool downloading = haveBefore && now.bytesReceived > before.bytesReceived + kActivityBytesPerPoll;
     const bool uploading = haveBefore && now.bytesSent > before.bytesSent + kActivityBytesPerPoll;
-    marker("download", downloading, kMarkerActive);
-    marker("upload", uploading, kMarkerActive);
-    if (infoRows_) marker("traffic", downloading || uploading, kMarkerActive);
+    downloading_ = downloading;
+    uploading_ = uploading;
+    ApplyTrafficIcons();
     if (haveBefore) {
         const uint64_t down = (now.bytesReceived - std::min(now.bytesReceived, before.bytesReceived)) / kDevicePollSeconds;
         const uint64_t up = (now.bytesSent - std::min(now.bytesSent, before.bytesSent)) / kDevicePollSeconds;
