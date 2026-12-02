@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.9.2 - ApplyTrafficIcons: the download and upload icons in colour while data moves; the panel layout's traffic row
+// Version: 0.9.1 - the download and upload icons open the traffic panel; a rate sample per device poll
 // Version: 0.9.0 - the "dock" (top strip and dock) and "panel" (one panel with labels) layouts beside the bars
 // Version: 0.8.5 - the Sticker board open on another virtual desktop comes to this one on a
 //                  click on its button (it was hidden there instead), and when files are dropped
@@ -74,6 +76,7 @@
 #include "UltraDesktopStickerboard.h"
 #include "UltraDesktopTasksWindow.h"
 #include "UltraDesktopVolumePanel.h"
+#include "UltraDesktopTrafficPanel.h"
 #include "UltraDesktopWifiPanel.h"
 #include "UltraDesktopBluetoothPanel.h"
 #include "UltraDesktopDevicePanel.h"
@@ -357,6 +360,7 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     clipboardPanel_.reset();
     clockPanel_.reset();
     volumePanel_.reset();
+    trafficPanel_.reset();
     wifiPanel_.reset();
     if (boardWindow_) {
         boardWindow_->onWindowClosed = nullptr;
@@ -550,6 +554,7 @@ void UltraDesktopWindow::BuildLayout() {
     SetPanelTheme(settings_.theme);
     if (clockPanel_ && clockPanel_->IsOpen()) clockPanel_->Close();
     if (volumePanel_ && volumePanel_->IsOpen()) volumePanel_->Close();
+    if (trafficPanel_ && trafficPanel_->IsOpen()) trafficPanel_->Close();
     if (wifiPanel_ && wifiPanel_->IsOpen()) wifiPanel_->Close();
 
     root_ = CreateContainer("Desktop", 0, 0, 0, 0);
@@ -1419,6 +1424,59 @@ void UltraDesktopWindow::OpenVolumePanel() {
     OpenBeside(*volumePanel_, bounds, 60);
 }
 
+// ===== THE NETWORK TRAFFIC =====
+
+void UltraDesktopWindow::ApplyTrafficIcons() {
+    if (!info_) return;
+    const bool colours = settings_.trafficIconColors;
+    const Color down(kTrafficDownRgb[0], kTrafficDownRgb[1], kTrafficDownRgb[2]);
+    const Color up(kTrafficUpRgb[0], kTrafficUpRgb[1], kTrafficUpRgb[2]);
+    // `tint`: the icon's colour (the mask's), the bars' own when idle.
+    const auto show = [this, colours](const char* id, bool active, const Color& tint) {
+        UltraCanvasToolbar* bar = InfoBar(id);
+        if (!bar) return;
+        if (active && !colours) bar->SetItemBadgeDot(id, kMarkerActive);
+        else bar->ClearItemBadge(id);
+        auto button = std::dynamic_pointer_cast<UltraCanvasButton>(bar->GetWidget(id));
+        if (!button) return;
+        const Color ink = active && colours ? tint : Bars().ink;
+        ButtonStyle style = button->GetStyle();
+        if (style.normalTextColor == ink) return;
+        style.normalTextColor = ink;
+        style.hoverTextColor = ink;
+        style.pressedTextColor = ink;
+        button->SetStyle(style);
+        button->RequestRedraw();
+    };
+    show("download", downloading_, down);
+    show("upload", uploading_, up);
+    // The panel layout's one row: blue while anything comes in, else orange
+    // while something goes out.
+    if (infoRows_) show("traffic", downloading_ || uploading_, downloading_ ? down : up);
+}
+
+void UltraDesktopWindow::OpenTrafficPanel(const std::string& item) {
+    if (!window_ || !info_) return;
+    if (!trafficPanel_) {
+        trafficPanel_ = std::make_shared<UltraDesktopTrafficPanel>(
+            [this]() -> const TrafficHistory& { return traffic_; }, settings_.trafficMinutes,
+            [this](int minutes) {
+                // Kept for the next opening; nothing on the bars changes.
+                if (settings_.trafficMinutes == minutes) return;
+                settings_.trafficMinutes = minutes;
+                SaveSettings();
+            },
+            []() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
+    }
+    if (trafficPanel_->IsOpen()) {
+        trafficPanel_->Close();
+        return;
+    }
+    auto icon = InfoWidget(item);
+    const Rect2Df bounds = icon ? icon->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
+    OpenBeside(*trafficPanel_, bounds, 150);
+}
+
 // ===== THE PROGRAMS THAT START WITH THE DESKTOP =====
 
 // Each one listed in settings_.startWithDesktop, minimized, unless it runs
@@ -1919,8 +1977,17 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vert
     add("mail", Tr("Email"), "mail.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraMail"); });
     add("notifications", Tr("Notifications"), "notifications.svg",
         [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNotifications"); });
-    add("upload", Tr("Upload"), "upload.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
-    add("download", Tr("Download"), "download.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
+    if (infoRows_) {
+        // The panel layout says the two rates on one row ("traffic"), in
+        // place of the two icons; hidden only when both of them are.
+        if (settings_.ShowsInfoItem("upload") || settings_.ShowsInfoItem("download")) {
+            AddBarButton(infoRows_, "traffic", Tr("Network traffic"), IconPath("download.svg"),
+                         [this]() { OpenTrafficPanel("traffic"); });
+        }
+    } else {
+        add("upload", Tr("Upload"), "upload.svg", [this]() { OpenTrafficPanel("upload"); });
+        add("download", Tr("Download"), "download.svg", [this]() { OpenTrafficPanel("download"); });
+    }
     add("lan", Tr("Internet / LAN"), "lan.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
     add("vpn", "VPN", "vpn.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
     add("bluetooth", "Bluetooth", "bluetooth.svg", [this]() { OpenBluetoothPanel(); });
@@ -2770,6 +2837,15 @@ void UltraDesktopWindow::CheckSettingsFile() {
     }
     // The battery's badge: shown or taken away, nothing to rebuild.
     if (written.batteryPercent != settings_.batteryPercent) SetBatteryPercentShown(written.batteryPercent);
+    if (written.trafficIconColors != settings_.trafficIconColors) {
+        settings_.trafficIconColors = written.trafficIconColors;
+        ApplyTrafficIcons();
+    }
+    // The traffic graph's span: the panel takes it, open or at its next opening.
+    if (written.trafficMinutes != settings_.trafficMinutes) {
+        settings_.trafficMinutes = written.trafficMinutes;
+        if (trafficPanel_) trafficPanel_->SetSpan(written.trafficMinutes);
+    }
     if (!changed) return;
     settings_.taskbarEdge = written.taskbarEdge;
     settings_.layout = written.layout;
@@ -3392,13 +3468,21 @@ void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
     // which adds the volume.)
     const bool downloading = haveBefore && now.bytesReceived > before.bytesReceived + kActivityBytesPerPoll;
     const bool uploading = haveBefore && now.bytesSent > before.bytesSent + kActivityBytesPerPoll;
-    marker("download", downloading, kMarkerActive);
-    marker("upload", uploading, kMarkerActive);
+    downloading_ = downloading;
+    uploading_ = uploading;
+    ApplyTrafficIcons();
     if (haveBefore) {
         const uint64_t down = (now.bytesReceived - std::min(now.bytesReceived, before.bytesReceived)) / kDevicePollSeconds;
         const uint64_t up = (now.bytesSent - std::min(now.bytesSent, before.bytesSent)) / kDevicePollSeconds;
         tooltip("download", TrF("Download: {0}/s", FormatFileSize(static_cast<size_t>(down))));
         tooltip("upload", TrF("Upload: {0}/s", FormatFileSize(static_cast<size_t>(up))));
+        // The panel layout's row: both rates, which SyncInfoRows writes on it.
+        tooltip("traffic", TrF("↓ {0}/s   ↑ {1}/s", FormatFileSize(static_cast<size_t>(down)),
+                               FormatFileSize(static_cast<size_t>(up))));
+        traffic_.Add({std::chrono::steady_clock::now(), static_cast<double>(down), static_cast<double>(up),
+                      now.bytesReceived - std::min(now.bytesReceived, before.bytesReceived),
+                      now.bytesSent - std::min(now.bytesSent, before.bytesSent)});
+        if (trafficPanel_) trafficPanel_->Refresh();
     }
 
     // Links: a red marker means the link is down, none means fine; Wi-Fi

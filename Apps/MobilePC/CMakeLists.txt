@@ -48,6 +48,7 @@ add_library(MobilePC SHARED
     ${_mpc_desktop}/UltraDesktopDesktopIcons.cpp
     ${_mpc_desktop}/UltraDesktopTasksWindow.cpp
     ${_mpc_desktop}/UltraDesktopVolumePanel.cpp
+    ${_mpc_desktop}/UltraDesktopTrafficPanel.cpp
     ${_mpc_desktop}/UltraDesktopWifiPanel.cpp
     ${_mpc_desktop}/UltraDesktopWindow.cpp
     ${_mpc_desktop}/UltraDesktopWindowPreviews.cpp

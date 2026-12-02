@@ -923,6 +923,18 @@ private:
     // "drive.png" for a drive entry, "home-user.svg" for Home, "cloud.svg"
     // under Cloud Storage, else the plain folder.
     std::string DefaultTreeIconFile(const TreeNode* node) const;
+    // The icon file of a folder's bookmark under "Pinned": the one its own
+    // row has (DefaultTreeIconFile of that row), or - with no row in the tree
+    // yet - Home's, a drive's for a filesystem root, a folder's otherwise.
+    std::string PinnedTreeIconFile(const std::string& path) const;
+    // The name of a folder's bookmark under "Pinned": its own row's ("Home",
+    // "File System", a volume name), or - with no row yet - those names for
+    // the home folder and "/", the folder's name otherwise.
+    std::string PinnedTreeLabel(const std::string& path) const;
+    // Gives every bookmark under "Pinned" the icon and the name its folder's
+    // own row shows. Run once the bookmarks are made and after a section
+    // (drives, cloud folders, RAM discs, remote drives, Home) gains rows.
+    void SyncPinnedTreeRows();
     // Installs FolderIconPath as a freshly created file display's
     // folderIconProvider, so every view of it draws the icons.
     void WireFolderIconProvider(UltraCanvasFilerWidget* target);

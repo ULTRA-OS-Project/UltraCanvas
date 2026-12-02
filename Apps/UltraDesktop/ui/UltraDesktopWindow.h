@@ -33,6 +33,7 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.10.1 - OpenTrafficPanel, traffic_: the download and upload icons open the traffic panel
 // Version: 0.10.0 - the layouts: BuildBarsLayout / BuildDockLayout / BuildPanelLayout from shared group builders, PlaceDock, OpenBeside
 // Version: 0.9.1 - OpenToDo, SetToolAppsOnTaskbar, OnDesktopButton
 // Version: 0.9.0 - files dropped on the wallpaper go to the Sticker board's
@@ -70,6 +71,7 @@
 #pragma once
 
 #include "UltraDesktopSettings.h"
+#include "UltraDesktopTraffic.h"
 
 #include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasTimer.h"
@@ -110,6 +112,7 @@ class UltraDesktopAppStarter;
 class UltraDesktopClipboardPanel;
 class UltraDesktopClockPanel;
 class UltraDesktopVolumePanel;
+class UltraDesktopTrafficPanel;
 class UltraDesktopWifiPanel;
 class UltraDesktopBluetoothPanel;
 class UltraDesktopDevicePanel;
@@ -287,6 +290,12 @@ private:
     void OpenBeside(UltraDesktopPopupPanel& panel, const UltraCanvas::Rect2Df& anchor, float lift);
     std::vector<UltraCanvas::MenuItemData> LayoutItems();
     void SetLayout(const std::string& layout);
+    // The traffic panel, beside the download or upload icon that was clicked.
+    void OpenTrafficPanel(const std::string& item);
+    // Shows on the download and upload icons (the panel layout's traffic
+    // row) whether data moves: the icon in its direction's colour, or the
+    // yellow dot (DesktopSettings::trafficIconColors).
+    void ApplyTrafficIcons();
     // The bars' colours in the settings' theme (dark or light).
     const BarPalette& Bars() const;
     // The menu entries that move the taskbar to another edge, and the
@@ -517,6 +526,12 @@ private:
     std::string clockStamp_;
     std::shared_ptr<UltraDesktopClockPanel> clockPanel_;
     std::shared_ptr<UltraDesktopVolumePanel> volumePanel_;
+    // The download and upload icons' panel, and the rates it graphs: a
+    // sample per device poll, for as long as its longest span.
+    std::shared_ptr<UltraDesktopTrafficPanel> trafficPanel_;
+    TrafficHistory traffic_;
+    bool downloading_ = false;
+    bool uploading_ = false;
     // The services FitInfoPanel last moved to the end of the info panel.
     std::set<std::string> infoFolded_;
     // The overflow chevron last given the bar's look (it is the toolbar's).
