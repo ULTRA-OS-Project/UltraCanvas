@@ -32,5 +32,4 @@
     by warping the sources into the shape (`XARDocument::ResolveMould`,
     `XARMouldNode::warped`) through the vector model's mould,
     `VectorMould::Warp`. The cube's orange stripes lie on its top in both
-    renderers, within one grey level of each other. The corner order the two
-    share moved from the converter into `VectorMould::ShapeStartingNearest`.
+    renderers, within one grey level of each other.

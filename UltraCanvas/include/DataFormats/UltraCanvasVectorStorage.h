@@ -1,6 +1,8 @@
 // UltraCanvasVectorStorage.h
 // Internal Vector Graphics Storage System for UltraCanvas
-// Version: 2.5.0 - VectorMould::ShapeStartingNearest: a mould shape read from its top-left corner
+// Version: 2.5.0 - VectorMould::ShapeStartingAt: a mould shape turned to start at another corner;
+//                 Xara's stock arrowheads drawn at Xara's size (a third of what they were);
+//                 VectorMould::AffineAt: the straight map nearest a mould, for text and pictures
 // Version: 2.4.0 - FractalParameters (PatternData::Fractal): a fractal cloud fill; TransparencyShape::Picture
 //                 (TransparencyData::Picture): a picture's brightness as the transparency; IsPicture, IsMasked
 // Version: 2.3.0 - MakeBitmapFill / BitmapFillImage: a picture as a repeating pattern fill
@@ -309,7 +311,8 @@ namespace UltraCanvas {
         // placement (they reach past the line's end, as in Xara; Spot and
         // SolidDiamond sit centred on it) - the XAR converter writes them as
         // Xara's own line attributes. For them Scale 1 is Xara's default
-        // arrow size (its size 3: a StraightArrow is 10.5 widths long).
+        // arrow size (its size 3: a StraightArrow is 3.5 widths long and 3
+        // across, as Xara's PDF export draws it), Scale 8 / 3 its size 8.
         // Scale 0 draws nothing.
         enum class ArrowheadKind {
             NoArrowhead, Triangle, OpenArrow, Circle, Square, Diamond, Bar,
@@ -827,12 +830,21 @@ namespace UltraCanvas {
             static PathData IdentityShape(MouldKind kind, const Rect2Dd& bounds);
             // Maps a point of the source rectangle into the shape.
             Point2Dd Warp(const Point2Dd& p) const;
-            // A four-sided shape rebuilt to start at the corner nearest the
-            // top-left of its corners' box (Y down) - the order Shape is
-            // read in - or, `topLeft` false, at the bottom-left, running the
-            // same way round. Xara's mould paths start at the bottom-left.
-            // Any other shape comes back as it is.
-            static PathData ShapeStartingNearest(const PathData& shape, bool topLeft = true);
+            // The straight (affine) map nearest the warp, placed on `anchor`:
+            // the scale, slant and turn the mould gives the source as a whole
+            // (from where it takes the source's middle and the middles of its
+            // sides), shifted so `anchor` lands where Warp takes it. What the
+            // warp cannot bend - text, a picture - is drawn through this.
+            Matrix3x3 AffineAt(const Point2Dd& anchor) const;
+            // A four-sided shape rebuilt to start at its corner `corner`
+            // (0 to 3, in the order the path visits them), running the same
+            // way round; any other shape comes back as it is. The order of
+            // the corners is what maps the source onto the shape - the
+            // first takes the source's top-left, the next its top-right -
+            // so a format that starts elsewhere turns its shape with this:
+            // Xara's start at the source's bottom-left (corner 1 is its
+            // top-left).
+            static PathData ShapeStartingAt(const PathData& shape, int corner);
         };
 
         class VectorUse : public VectorElement {

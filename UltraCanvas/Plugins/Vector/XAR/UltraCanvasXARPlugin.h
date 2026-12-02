@@ -1064,7 +1064,9 @@ namespace UltraCanvas {
     // the shape when the record's scope closes (XARDocument::ResolveMould),
     // through the vector model's own mould (VectorMould::Warp): `warped`
     // holds the copies, paths and QuickShapes flattened and bent, gradient
-    // points moved with them. Other kinds of source are not drawn.
+    // and bitmap fill points moved with them; a text story is moved unbent
+    // by where the mould takes its start. Other kinds of source are not
+    // drawn.
     class XARMouldNode : public XARNode {
     public:
         bool isPerspective = false;

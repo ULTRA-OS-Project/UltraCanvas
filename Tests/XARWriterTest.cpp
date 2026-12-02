@@ -16,8 +16,8 @@
 // The export is kept on disk (default: xar_writer_roundtrip.xar in the
 // working directory) so it can be inspected with XARProbeTest --render or
 // opened in Xara. Exit code is the number of failed checks.
-// Version: 1.1.0
-// Last Modified: 2026-09-18
+// Version: 1.2.0 - turned text round-trips as a complex story (TAG_TEXT_STORY_COMPLEX)
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.h"
@@ -660,6 +660,61 @@ int main(int argc, char** argv) {
             Check(moulds == 1, "the mould comes back as a perspective with its shape corners in order and its source bounds");
             Check(bevelled == 1, "the bevel comes back as an effect with its profile, indent, light and contrast");
             for (const auto& w : warnings) std::printf("  (import note) %s\n", w.c_str());
+        }
+    }
+
+    // ===== Turned text: a complex story with its matrix =====
+    // Xara stores a turned story as TAG_TEXT_STORY_COMPLEX, whose matrix
+    // comes first and carries the story's start in e,f. A label reading up
+    // the page, as 3Dfiler.xar's axis labels do, must come back turned and
+    // in place.
+    {
+        auto turnedDoc = std::make_shared<VectorDocument>();
+        turnedDoc->Size = Size2Dd{400, 300};
+        auto turnedLayer = turnedDoc->AddLayer("Artwork");
+        auto label = std::make_shared<VectorText>();
+        label->Position = Point2Dd(0, 0);
+        label->BaseStyle.FontFamily = "Liberation Sans";
+        label->BaseStyle.FontSize = 10.0f;
+        TextSpanData span;
+        span.Text = "Folder name A";
+        span.Style = label->BaseStyle;
+        label->Spans.push_back(span);
+        label->Style.Fill = Color(0, 0, 0, 255);
+        label->Transform = Matrix3x3::FromValues(0, 1, -1, 0, 100, 200);   // reads upwards, starts at (100, 200)
+        turnedLayer->AddChild(label);
+
+        const std::string turnedPath = outPath + ".turned.xar";
+        Check(converter.Export(*turnedDoc, turnedPath), "the turned label exports");
+        XARDocument turnedReader;
+        Check(turnedReader.LoadFromFile(turnedPath), "XARDocument loads the turned label");
+        std::vector<XARNodePtr> stories;
+        Collect(turnedReader.GetRoot(), XARNodeType::TextStory, stories);
+        Check(stories.size() == 1, "one text story");
+        if (stories.size() == 1) {
+            const auto& st = static_cast<const XARTextStoryNode&>(*stories[0]);
+            const XARMatrix& m = st.transform;
+            Check(st.hasTransform && std::fabs(m.a) < 1e-4 && std::fabs(m.b - 1) < 1e-4 &&
+                  std::fabs(m.c + 1) < 1e-4 && std::fabs(m.d) < 1e-4,
+                  "the story is a complex one with a quarter turn (a 0, b 1, c -1, d 0)");
+            Check(std::fabs(m.e - 100000) < 1 && std::fabs(m.f - 100000) < 1 && st.position.x == 0 && st.position.y == 0,
+                  "the matrix carries the story's start (100000, 100000 mp) and the position is its origin");
+        }
+        auto back = converter.Import(turnedPath, VectorConverter::ConversionOptions());
+        std::shared_ptr<VectorElement> found;
+        std::function<void(const std::shared_ptr<VectorElement>&)> find = [&](const std::shared_ptr<VectorElement>& e) {
+            if (!e || found) return;
+            if (e->Type == VectorElementType::Text) { found = e; return; }
+            if (IsGroupType(e->Type))
+                for (const auto& c : std::static_pointer_cast<VectorGroup>(e)->Children) find(c);
+        };
+        if (back) for (const auto& l : back->Layers) find(l);
+        Check(found && found->Transform.has_value(), "the label comes back with a Transform");
+        if (found && found->Transform) {
+            const Point2Dd start = found->Transform->Transform(std::static_pointer_cast<VectorText>(found)->Position);
+            const Point2Dd along = found->Transform->Transform(Point2Dd(10, 0));
+            Check(std::fabs(start.x - 100) < 0.01 && std::fabs(start.y - 200) < 0.01, "the label starts at (100, 200)");
+            Check(std::fabs(along.x - 100) < 0.01 && std::fabs(along.y - 190) < 0.01, "the label reads up the page");
         }
     }
 

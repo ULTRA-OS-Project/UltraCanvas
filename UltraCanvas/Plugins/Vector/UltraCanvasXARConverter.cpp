@@ -1,7 +1,10 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.cpp
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
-// Version: 2.4.1 - a mould's corner order comes from VectorMould::ShapeStartingNearest, shared with
-//                 the XAR plugin's renderer
+// Version: 2.4.1 - a mould maps its source by the order of its shape's corners, as Xara does
+//                 (VectorMould::ShapeStartingAt), not by which corner lies nearest the
+//                 top-left: a mould on a cube's top drew its dollar sign mirrored
+//                 Turned text reads as a text with its Transform and is written as a
+//                 complex story (TAG_TEXT_STORY_COMPLEX) with its matrix
 // Version: 2.4.0 - rounded QuickShapes read as rounded (XARPolygonNode::GenerateOutline), not
 //                 as their sharp polygon; Xara Designer's 3D extrude read as its shape turned
 //                 and shaded (a group whose Transform is the turn), not the flat source
@@ -334,6 +337,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                 constexpr uint32_t RectangleSimpleRounded = 1104;
                 constexpr uint32_t FontDefTrueType = 2000;
                 constexpr uint32_t TextStorySimple = 2100;
+                constexpr uint32_t TextStoryComplex = 2101;
                 constexpr uint32_t TextLine = 2200;
                 constexpr uint32_t TextString = 2201;
                 constexpr uint32_t TextEOL = 2203;
@@ -831,7 +835,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                         if (!ch) continue;
                         if (ch->type == UltraCanvas::XARNodeType::MouldPath) {
                             if (auto p = MakePath(static_cast<const UltraCanvas::XARPathNode&>(*ch))) {
-                                mould->Shape = VectorMould::ShapeStartingNearest(p->Path, true);
+                                mould->Shape = VectorMould::ShapeStartingAt(p->Path, 1);   // Xara starts at the source's bottom-left
                                 haveShape = true;
                             }
                         } else if (ch->type == UltraCanvas::XARNodeType::MouldGroup) {
@@ -1029,9 +1033,19 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     auto text = std::make_shared<VectorText>();
                     Point2Dd origin = Pt(n.position);
                     if (n.hasTransform) {
-                        const Point2Dd t = Through(n.transform, n.position.x, n.position.y);
-                        origin = PtD(t.x, t.y);
-                        if (std::fabs(n.transform.b) > 1e-9 || std::fabs(n.transform.c) > 1e-9) Skip("rotated text (set upright)");
+                        const UltraCanvas::XARMatrix& m = n.transform;
+                        const Point2Dd t = Through(m, n.position.x, n.position.y);
+                        if (std::fabs(m.b) > 1e-9 || std::fabs(m.c) > 1e-9 ||
+                            std::fabs(m.a - 1) > 1e-9 || std::fabs(m.d - 1) > 1e-9) {
+                            // Turned, scaled or skewed: laid out from (0, 0) in
+                            // the story's own frame (pt, Y down), which the
+                            // matrix - flipped into the page's Y-down space -
+                            // carries onto the page.
+                            text->Transform = Matrix3x3::FromValues(m.a, -m.c, -m.b, m.d, t.x / 1000.0, pageH - t.y / 1000.0);
+                            origin = Point2Dd(0, 0);
+                        } else {
+                            origin = PtD(t.x, t.y);
+                        }
                     }
                     text->Position = origin;
                     const UltraCanvas::XARTextStringNode* firstString = nullptr;
@@ -1055,7 +1069,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                             span.Style.Underline = str.textAttr.underline;
                             if (firstInLine) {
                                 double y;
-                                if (line.hasYOffset) y = pageH - (n.position.y + line.yOffsetMP) / 1000.0;
+                                if (line.hasYOffset) y = origin.y - line.yOffsetMP / 1000.0;
                                 else y = origin.y + lineIndex * span.Style.FontSize * 1.15;
                                 span.Position = Point2Dd(origin.x + Len(line.leftIndentMP), y);
                                 firstInLine = false;
@@ -2044,7 +2058,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     Down();
                     {
                         XarBody pb;
-                        EncodePath(NormalizePath(VectorMould::ShapeStartingNearest(m.Shape, false)), ctm, pb);
+                        EncodePath(NormalizePath(VectorMould::ShapeStartingAt(m.Shape, 3)), ctm, pb);   // from the bottom-left, Xara's way
                         Rec(XarOut::MouldPath, pb);
                     }
                     {
@@ -2765,15 +2779,25 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
 
                 void EmitText(const VectorText& text, const VectorStyle& style,
                               const Matrix3x3& ctm) {
-                    if (!AxisAligned(ctm)) {
-                        warn("XAR export: rotated/skewed text is exported without its "
-                             "rotation (story matrices are not written yet)");
-                    }
-
                     XarBody sb;
-                    Coord(sb, ctm.Transform(text.Position));
-                    sb.U32(0);
-                    Rec(XarOut::TextStorySimple, sb);
+                    if (AxisAligned(ctm)) {
+                        Coord(sb, ctm.Transform(text.Position));
+                        sb.U32(0);
+                        Rec(XarOut::TextStorySimple, sb);
+                    } else {
+                        // Turned or skewed: a complex story, whose matrix (a-d
+                        // as FIXED16, e,f the story's start in millipoints)
+                        // takes the place of the simple story's position. The
+                        // linear part flips between Y down and Xara's Y up.
+                        auto fixed16 = [](double v) { return static_cast<int32_t>(std::lround(v * 65536.0)); };
+                        sb.I32(fixed16(ctm.m[0][0]));
+                        sb.I32(fixed16(-ctm.m[1][0]));
+                        sb.I32(fixed16(-ctm.m[0][1]));
+                        sb.I32(fixed16(ctm.m[1][1]));
+                        Coord(sb, ctm.Transform(text.Position));
+                        sb.U32(0);
+                        Rec(XarOut::TextStoryComplex, sb);
+                    }
                     Down();
 
                     switch (text.BaseStyle.Anchor) {

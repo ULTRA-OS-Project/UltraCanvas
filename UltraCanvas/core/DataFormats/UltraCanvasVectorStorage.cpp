@@ -1,7 +1,9 @@
 // UltraCanvasVectorStorage.cpp
 // Implementation of the Vector Graphics Storage System for UltraCanvas
-// Version: 1.2.0 - VectorMould::ShapeStartingNearest (from the XAR converter, which the XAR
-//                  plugin's renderer now shares)
+// Version: 1.2.0 - VectorMould::ShapeStartingAt: a mould shape turned to start at another
+//                  corner (the XAR converter's and the XAR plugin's renderer's); Xara's stock
+//                  arrowheads a third of the size they were, as Xara draws them;
+//                  VectorMould::AffineAt, the straight map nearest a mould
 // Version: 1.1.3 - VectorText::GetBoundingBox counts every line of a text set over several
 //                  (a span with a Position of its own starts one), anchored each on its own,
 //                  in characters, not bytes, with their letter spacing
@@ -1096,7 +1098,24 @@ namespace {
     }
 }
 
-PathData VectorMould::ShapeStartingNearest(const PathData& shape, bool topLeft) {
+Matrix3x3 VectorMould::AffineAt(const Point2Dd& anchor) const {
+    const Point2Dd moved = Warp(anchor);
+    Matrix3x3 a = Matrix3x3::Translate(moved.x - anchor.x, moved.y - anchor.y);
+    const Rect2Dd src = EffectiveSourceBounds();
+    if (src.width <= 1e-9 || src.height <= 1e-9) return a;
+    const double midX = src.x + src.width / 2, midY = src.y + src.height / 2;
+    const Point2Dd l = Warp(Point2Dd(src.x, midY)), r = Warp(Point2Dd(src.x + src.width, midY));
+    const Point2Dd t = Warp(Point2Dd(midX, src.y)), b = Warp(Point2Dd(midX, src.y + src.height));
+    const double m00 = (r.x - l.x) / src.width, m01 = (b.x - t.x) / src.height;
+    const double m10 = (r.y - l.y) / src.width, m11 = (b.y - t.y) / src.height;
+    const double det = m00 * m11 - m01 * m10;
+    if (!std::isfinite(det) || std::fabs(det) < 1e-12) return a;   // flattened: moved only
+    return Matrix3x3::FromValues(m00, m01, m10, m11,
+                                 moved.x - (m00 * anchor.x + m01 * anchor.y),
+                                 moved.y - (m10 * anchor.x + m11 * anchor.y));
+}
+
+PathData VectorMould::ShapeStartingAt(const PathData& shape, int corner) {
     // The four sides as written (a LineTo or CurveTo each, the last possibly
     // the ClosePath back to the start) and the corners they start from.
     std::vector<PathCommand> sides;
@@ -1125,15 +1144,7 @@ PathData VectorMould::ShapeStartingNearest(const PathData& shape, bool topLeft) 
         }
     }
     if (sides.size() != 4) return shape;
-    double minX = 1e300, minY = 1e300, maxY = -1e300;
-    for (const auto& c : starts) { minX = std::min(minX, c.x); minY = std::min(minY, c.y); maxY = std::max(maxY, c.y); }
-    const Point2Dd target(minX, topLeft ? minY : maxY);
-    int first = 0;
-    double bestD = 1e300;
-    for (int i = 0; i < 4; ++i) {
-        const double d = std::hypot(starts[i].x - target.x, starts[i].y - target.y);
-        if (d < bestD) { bestD = d; first = i; }
-    }
+    const int first = ((corner % 4) + 4) % 4;
     PathData out;
     PathCommand m; m.Type = PathCommandType::MoveTo;
     m.Parameters = {static_cast<float>(starts[first].x), static_cast<float>(starts[first].y)};
@@ -1772,11 +1783,17 @@ bool PathEndpoints(const PathData& path, Point2Dd& start, Point2Dd& startDir, Po
 
 // Xara's default arrowheads, as its source defines them (Kernel/arrows.cpp,
 // ArrowRec::CreateStockArrow): path data in millipoints for a line 36000
-// millipoints wide, x pointing away from the line's end, scaled by
-// (arrow size * line width / 36000) and placed with `centre` on the end
-// point (Kernel/arrows.cpp, ArrowRec::GetArrowMatrix). Xara's default size
-// is 3, which is this model's Scale 1. The hollow diamond's inner subpath
-// is wound the other way so a non-zero fill leaves the hole.
+// millipoints wide, x pointing away from the line's end, placed with
+// `centre` on the end point (Kernel/arrows.cpp, ArrowRec::GetArrowMatrix).
+// The shape as defined is Xara's default size, 3 - this model's Scale 1 -
+// and an arrow of size s is s / 3 times that: scaled by
+// (Scale * line width / 36000). Measured on Xara's own PDF export of a
+// MAGIX Designer 16 file: a 1 pt line with arrows of size 8 has a straight
+// head 8 pt across and 9.33 pt from base to tip, and a solid diamond
+// 4.67 pt from centre to corner. (Scaled by three times that, as here
+// until 2026-12, every Xara arrowhead drew three times too big.) The
+// hollow diamond's inner subpath is wound the other way so a non-zero fill
+// leaves the hole.
 namespace {
     struct XaraStock { const char* Spec; double Cx, Cy; };
     const XaraStock* StockArrow(ArrowheadKind k) {
@@ -1816,7 +1833,7 @@ namespace {
         PathData out;
         const XaraStock* stock = StockArrow(arrow.Kind);
         if (!stock) return out;
-        const double k = 3.0 * arrow.Scale * W / 36000.0;
+        const double k = arrow.Scale * W / 36000.0;
         const Point2Dd n(-d.y, d.x);
         // Stock x runs away from the line, stock y across it.
         auto at = [&](double x, double y) {

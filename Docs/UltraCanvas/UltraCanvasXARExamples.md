@@ -350,11 +350,31 @@ A mould draws its moulded result when the file stores one. When it does not
 (Designer 16 stores only the sources), the plugin's renderer warps the sources
 into the shape when the mould's scope closes (`XARDocument::ResolveMould`,
 the copies in `XARMouldNode::warped`), through the vector model's own mould
-(`VectorMould::Warp`, the corners ordered by
-`VectorMould::ShapeStartingNearest`) - so the plugin and the converter's model
-bend a mould the same way. Paths and QuickShapes are flattened and bent, a
-gradient's points move with them; text, bitmaps and effect nodes among the
-sources are not drawn by the plugin. Absolute path
+(`VectorMould::Warp`) - so the plugin and the converter's model bend a mould
+the same way. Xara maps by the order of the mould path's corners, not by where
+they lie: the path's first corner takes the source's bottom-left, the second
+its top-left, the third its top-right (`VectorMould::ShapeStartingAt(shape, 1)`
+gives the model's order, which starts at the top-left). Paths and QuickShapes
+are flattened and bent, a gradient's and a bitmap fill's points move with
+them; a text story is not bent but drawn through the straight map nearest
+the mould (`VectorMould::AffineAt`), its start where the mould takes it - so
+text on a cube's face slants with the face; bitmaps and effect nodes among the sources are not drawn by
+the plugin.
+
+Arrowheads (`TAG_ARROWHEAD` for the line's start, `TAG_ARROWTAIL` for its end:
+Xara's stock reference, -2 straight to -9 hollow diamond, and the FIXED16 size,
+3 by default) are drawn by the plugin after the stroke, with the vector
+model's geometry (`VectorStorage::ArrowheadOutline`), so both renderers agree:
+at size 3 a straight arrow is 3.5 line widths long and 3 across, and the head
+grows with the size and with the line width.
+
+A text story turned, scaled or skewed in Xara is a complex story
+(`TAG_TEXT_STORY_COMPLEX` and its four start / end variants): the record
+starts with the story's matrix (a-d as FIXED16, e,f in millipoints - the
+story's start) where a simple story has its position, then Xara's 4-byte
+autokern flag. The reader took the first eight bytes as a position until
+2026-12, so turned labels lost their turn and landed near the page's corner.
+Absolute path
 records (`TAG_PATH`, `TAG_MOULD_PATH`, ...) carry their coordinates straight
 after the verbs; this reader padded to 4 bytes first until 2026-12, and so
 read a perspective mould's five-verb outline three bytes off. The framework's

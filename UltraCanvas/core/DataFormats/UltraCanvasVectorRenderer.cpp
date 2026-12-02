@@ -2,7 +2,8 @@
 // Vector Graphics Rendering for UltraCanvas
 // Version: 2.6.0 - ApplyStroke: in artwork with fills a stroke thinner than the hairline keeps
 //                  the ink of its own width (VectorRenderOptions::MinStrokeOpacity); line art
-//                  keeps solid hairlines
+//                  keeps solid hairlines; a moulded element's gradient or picture fill follows
+//                  the warp (RenderMoulded)
 // Version: 2.5.0 - gradients honour their Transform (SVG gradientTransform, elliptical
 //                  radials) and their spread method (pad / reflect / repeat)
 // Version: 2.4.0 - a shape's fill honours VectorStyle::ShapeFillRule (even-odd)
@@ -1782,13 +1783,15 @@ namespace UltraCanvas {
         }
         PathData pd;
         if (!BuildOutlinePath(e, pd)) {
-            // Text and images are not warped: they move to where the mould
-            // takes their anchor and draw as they are.
+            // Text and images are not bent: they are drawn through the
+            // straight map nearest the mould, their anchor (bottom-left)
+            // where the mould takes it - slanted onto a cube's face, not
+            // only moved there.
             const Rect2Dd box = e.GetBoundingBox();
             const Point2Dd anchor = M.Transform(Point2Dd(box.x, box.y + box.height));
-            const Point2Dd moved = mould.Warp(anchor);
+            const Matrix3x3 A = mould.AffineAt(anchor);
             ctx->PushState();
-            ctx->Translate(moved.x - anchor.x, moved.y - anchor.y);
+            ApplyTransform(Singular(A) ? Matrix3x3::Identity() : A);
             ApplyTransform(parentToMould);
             RenderElement(ctx, e);
             ctx->PopState();
@@ -1799,12 +1802,15 @@ namespace UltraCanvas {
         ctx->PushState();
         ApplyStyle(e.Style);
         ctx->ClearPath();
+        double loX = 1e300, loY = 1e300, hiX = -1e300, hiY = -1e300;   // the outline's own box
         for (const FlatSubpath &sub: FlattenPathData(pd)) {
             std::vector<Point2Dd> pts = sub.Points;
             if (pts.empty()) continue;
             if (sub.Closed) pts.push_back(pts.front());
             bool first = true;
             for (size_t i = 0; i < pts.size(); ++i) {
+                loX = std::min(loX, pts[i].x); hiX = std::max(hiX, pts[i].x);
+                loY = std::min(loY, pts[i].y); hiY = std::max(hiY, pts[i].y);
                 const Point2Dd p = M.Transform(pts[i]);
                 if (first) {
                     const Point2Dd w = mould.Warp(p);
@@ -1823,7 +1829,42 @@ namespace UltraCanvas {
             }
             if (sub.Closed) ctx->ClosePath();
         }
-        FillAndStroke(e.Style);
+        // A gradient or a picture fill is laid out in the element's own
+        // space, which the outline has left: it goes on under the warp's
+        // affine nearest the element - the bend of its middle - or a bitmap
+        // stays where the source was and tiles through the bent outline.
+        const bool paintFill = HasFill(e.Style) && !std::holds_alternative<Color>(e.Style.Fill.value()) &&
+                               !OutlineMode() && !silhouetteMode && hiX > loX && hiY > loY;
+        if (!paintFill) {
+            FillAndStroke(e.Style);
+            ctx->PopState();
+            return;
+        }
+        const Rect2Dd own(loX, loY, hiX - loX, hiY - loY);
+        const double midX = (loX + hiX) / 2, midY = (loY + hiY) / 2;
+        const Point2Dd l = mould.Warp(M.Transform(Point2Dd(loX, midY))), r = mould.Warp(M.Transform(Point2Dd(hiX, midY)));
+        const Point2Dd t = mould.Warp(M.Transform(Point2Dd(midX, loY))), b = mould.Warp(M.Transform(Point2Dd(midX, hiY)));
+        const Point2Dd c = mould.Warp(M.Transform(Point2Dd(midX, midY)));
+        // own space -> mould space: x along l..r, y along t..b, the middle on c.
+        Matrix3x3 A = Matrix3x3::Identity();
+        A.m[0][0] = (r.x - l.x) / own.width;  A.m[0][1] = (b.x - t.x) / own.height;
+        A.m[1][0] = (r.y - l.y) / own.width;  A.m[1][1] = (b.y - t.y) / own.height;
+        A.m[0][2] = c.x - A.m[0][0] * midX - A.m[0][1] * midY;
+        A.m[1][2] = c.y - A.m[1][0] * midX - A.m[1][1] * midY;
+        if (Singular(A)) {
+            FillAndStroke(e.Style);
+            ctx->PopState();
+            return;
+        }
+        ApplyTransform(A);
+        ApplyFill(e.Style.Fill.value(), own, e.Style.FillOpacity);
+        FillCurrentPath(e.Style);
+        ApplyTransform(A.Inverse());
+        if (HasStroke(e.Style)) {
+            ApplyStroke(e.Style.Stroke.value(), ctx->GetPathExtents(), e.Style.StrokeOpacity);
+            ctx->StrokePathPreserve();
+        }
+        ctx->ClearPath();
         ctx->PopState();
     }
 
