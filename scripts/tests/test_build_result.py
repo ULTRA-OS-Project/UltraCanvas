@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""What .github/workflows/build-result.yml sets as a commit's "Build result"
+status, for the events GitHub sends it and the run listings it reads. The
+step's script is taken from the workflow file and run with bash against a
+stand-in `gh` that serves the run listing, each run as it is now, its jobs
+and their annotations, and records every status and re-run it is sent.
+
+The cases are the ones the file's head describes: a run the build's
+concurrency cancelled for a newer one never sets the status, whatever the
+listing shows (2026-12-02, pull request #1453); the run an event is about
+counts before the listing has it; any event after the newest run ended sets
+what that run ended with. Run with
+
+    python3 -m unittest discover -s scripts/tests -v
+
+which .github/workflows/source-checks.yml does on every change under
+scripts/tests.
+"""
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+WORKFLOW = ROOT / ".github" / "workflows" / "build-result.yml"
+REPO = "owner/repo"
+SHA = "2fbb1f88ecab8162d37af2c0d1670c1ed3fc9eee"
+WORKFLOW_ID = "1234"
+SUPERSEDED = "Canceling since a higher priority waiting request for Build-claude/branch exists"
+BY_HAND = "The run was canceled by @someone."
+
+# The stand-in for `gh api`: GETs are answered from the JSON state file,
+# POSTs are appended to the log. An endpoint it does not know fails, so a
+# call the script was not expected to make shows up as a failure.
+FAKE_GH = r'''#!/usr/bin/env python3
+import json, os, re, subprocess, sys
+
+args = sys.argv[1:]
+assert args and args[0] == "api", args
+args = args[1:]
+method, endpoint, fields, jq = "GET", None, {}, None
+i = 0
+while i < len(args):
+    a = args[i]
+    if a == "-X":
+        method = args[i + 1]; i += 2
+    elif a in ("-f", "-F"):
+        k, v = args[i + 1].split("=", 1); fields[k] = v; i += 2
+    elif a == "--jq":
+        jq = args[i + 1]; i += 2
+    elif a == "--paginate":
+        i += 1
+    else:
+        endpoint = a; i += 1
+
+state = json.load(open(os.environ["FAKE_GH_STATE"]))
+if method != "GET":
+    with open(os.environ["FAKE_GH_LOG"], "a") as log:
+        log.write(json.dumps({"method": method, "endpoint": endpoint, "fields": fields}) + "\n")
+    print("{}")
+    sys.exit(0)
+
+path = endpoint.split("?")[0]
+m = re.fullmatch(r"repos/[^/]+/[^/]+/actions/workflows/[^/]+/runs", path)
+if m:
+    body = {"workflow_runs": state["listing"]}
+elif (m := re.fullmatch(r"repos/[^/]+/[^/]+/actions/runs/(\d+)", path)):
+    body = state["runs"][m.group(1)]
+elif (m := re.fullmatch(r"repos/[^/]+/[^/]+/actions/runs/(\d+)/attempts/(\d+)/jobs", path)):
+    jobs = state["jobs"].get(f"{m.group(1)}/{m.group(2)}", [])
+    body = {"total_count": len(jobs), "jobs": jobs}
+elif (m := re.fullmatch(r"repos/[^/]+/[^/]+/check-runs/(\d+)/annotations", path)):
+    body = [{"message": text} for text in state["annotations"].get(m.group(1), [])]
+else:
+    sys.stderr.write(f"fake gh: unknown endpoint {endpoint}\n")
+    sys.exit(1)
+text = json.dumps(body)
+if jq is not None:
+    text = subprocess.run(["jq", "-r", jq], input=text, capture_output=True, text=True,
+                          check=True).stdout
+    sys.stdout.write(text)
+else:
+    print(text)
+'''
+
+
+def script():
+    """The status step's shell script, as the workflow runs it."""
+    steps = yaml.safe_load(WORKFLOW.read_text())["jobs"]["status"]["steps"]
+    return steps[0]["run"]
+
+
+def run(run_id, attempt=1, status="queued", conclusion=None):
+    """A run as the run endpoint answers for it now."""
+    return {"id": run_id, "run_attempt": attempt, "status": status, "conclusion": conclusion,
+            "html_url": f"https://github.com/{REPO}/actions/runs/{run_id}"}
+
+
+def listed(r):
+    """A run as the listing shows it (the listing may be older than the run)."""
+    return {k: r[k] for k in ("id", "run_attempt", "status", "conclusion")}
+
+
+def job(job_id, conclusion, ran=True):
+    return {"id": job_id, "name": f"job {job_id}", "conclusion": conclusion,
+            "runner_id": 7 if ran else 0, "steps": [{"name": "x"}] if ran else []}
+
+
+class World:
+    """Runs, their jobs and annotations, the listing, and what was posted."""
+
+    def __init__(self):
+        self.runs, self.jobs, self.annotations, self.listing = {}, {}, {}, []
+        self.dir = Path(tempfile.mkdtemp(prefix="build-result-test-"))
+        gh = self.dir / "gh"
+        gh.write_text(FAKE_GH)
+        gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
+        self.log = self.dir / "posted.jsonl"
+        self.log.write_text("")
+
+    def close(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def superseded_run(self, run_id, first_job):
+        """A run the build's concurrency cancelled: its jobs carry the note
+        (the second is a job that never started, which carries none)."""
+        self.runs[str(run_id)] = run(run_id, status="completed", conclusion="cancelled")
+        self.jobs[f"{run_id}/1"] = [job(first_job, "cancelled", ran=False),
+                                   job(first_job + 1, "cancelled", ran=False)]
+        self.annotations[str(first_job)] = [SUPERSEDED]
+
+    def event(self, action, run_id, attempt=1, conclusion=""):
+        """Sends one workflow_run event; returns the step's output."""
+        state = self.dir / "state.json"
+        state.write_text(json.dumps({"runs": self.runs, "jobs": self.jobs,
+                                     "annotations": self.annotations, "listing": self.listing}))
+        env = dict(os.environ, PATH=f"{self.dir}{os.pathsep}{os.environ['PATH']}",
+                   FAKE_GH_STATE=str(state), FAKE_GH_LOG=str(self.log), GH_TOKEN="x",
+                   REPO=REPO, ACTION=action, RUN_ID=str(run_id), ATTEMPT=str(attempt), SHA=SHA,
+                   CONCLUSION=conclusion, WORKFLOW_ID=WORKFLOW_ID,
+                   RUN_URL=f"https://github.com/{REPO}/actions/runs/{run_id}")
+        done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script()],
+                              env=env, capture_output=True, text=True)
+        if done.returncode != 0:
+            raise AssertionError(f"the step failed ({done.returncode}):\n{done.stdout}\n{done.stderr}")
+        return done.stdout
+
+    def posted(self):
+        return [json.loads(line) for line in self.log.read_text().splitlines() if line]
+
+    def statuses(self):
+        return [(p["fields"]["state"], p["fields"]["target_url"].rsplit("/", 1)[-1])
+                for p in self.posted() if p["endpoint"].endswith(f"/statuses/{SHA}")]
+
+    def reruns(self):
+        return [p["endpoint"] for p in self.posted() if p["endpoint"].endswith("/rerun-failed-jobs")]
+
+
+@unittest.skipUnless(shutil.which("jq") and shutil.which("bash"), "needs jq and bash")
+class BuildResult(unittest.TestCase):
+    def setUp(self):
+        self.world = World()
+
+    def tearDown(self):
+        self.world.close()
+
+    # ----- a run cancelled for a newer one -----
+
+    def test_a_superseded_run_never_sets_the_status_while_the_listing_lacks_the_newer(self):
+        # 2026-12-02, 19:19: the listing had the two cancelled runs, not the
+        # third, which was building every row.
+        w = self.world
+        w.superseded_run(101, first_job=1001)
+        w.superseded_run(102, first_job=1021)
+        w.runs["103"] = run(103, status="in_progress")
+        w.listing = [listed(w.runs["101"]), listed(w.runs["102"])]
+        w.event("completed", 101, conclusion="cancelled")
+        w.event("completed", 102, conclusion="cancelled")
+        self.assertEqual(w.statuses(), [])
+
+    def test_a_run_cancelled_by_hand_is_red(self):
+        w = self.world
+        w.runs["201"] = run(201, status="completed", conclusion="cancelled")
+        w.jobs["201/1"] = [job(2001, "cancelled")]
+        w.annotations["2001"] = [BY_HAND]
+        w.listing = [listed(w.runs["201"])]
+        w.event("completed", 201, conclusion="cancelled")
+        self.assertEqual(w.statuses(), [("error", "201")])
+
+    def test_a_cancelled_job_with_no_note_is_passed_over_for_one_with_it(self):
+        w = self.world
+        w.runs["301"] = run(301, status="completed", conclusion="cancelled")
+        w.jobs["301/1"] = [job(3001, "cancelled", ran=False), job(3002, "cancelled")]
+        w.annotations["3002"] = [SUPERSEDED, "The operation was canceled."]
+        w.listing = [listed(w.runs["301"])]
+        w.event("completed", 301, conclusion="cancelled")
+        self.assertEqual(w.statuses(), [])
+
+    # ----- the listing behind the events -----
+
+    def test_a_run_the_listing_does_not_have_yet_is_pending(self):
+        w = self.world
+        w.runs["401"] = run(401, status="in_progress")
+        w.listing = []
+        w.event("requested", 401)
+        self.assertEqual(w.statuses(), [("pending", "401")])
+
+    def test_the_events_of_2026_12_02_in_the_order_they_ran(self):
+        # Three runs, the first two cancelled for the third; the listing
+        # empty for the "requested" events, then lacking the third.
+        w = self.world
+        w.superseded_run(501, first_job=5001)
+        w.superseded_run(502, first_job=5021)
+        w.runs["503"] = run(503, status="in_progress")
+        w.listing = []
+        w.event("requested", 501)
+        w.event("requested", 503)
+        w.event("requested", 502)
+        w.listing = [listed(w.runs["501"]), listed(w.runs["502"])]
+        w.event("completed", 501, conclusion="cancelled")
+        w.event("completed", 502, conclusion="cancelled")
+        self.assertEqual(w.statuses(), [("pending", "503")])
+        w.runs["503"] = run(503, status="completed", conclusion="success")
+        w.jobs["503/1"] = [job(5031, "success"), job(5032, "success")]
+        w.listing.append(listed(w.runs["503"]))
+        w.event("completed", 503, conclusion="success")
+        self.assertEqual(w.statuses(), [("pending", "503"), ("success", "503")])
+
+    # ----- events late or lost -----
+
+    def test_a_late_event_of_an_older_run_sets_what_the_newest_ended_with(self):
+        # The newest run's own "completed" event never ran (this workflow's
+        # concurrency replaced it while it waited).
+        w = self.world
+        w.superseded_run(601, first_job=6001)
+        w.runs["602"] = run(602, status="completed", conclusion="success")
+        w.jobs["602/1"] = [job(6021, "success")]
+        w.listing = [listed(w.runs["601"]), listed(w.runs["602"])]
+        w.event("completed", 601, conclusion="cancelled")
+        self.assertEqual(w.statuses(), [("success", "602")])
+
+    def test_a_late_requested_event_does_not_undo_a_finished_result(self):
+        w = self.world
+        w.runs["701"] = run(701, status="completed", conclusion="success")
+        w.jobs["701/1"] = [job(7011, "success")]
+        w.listing = [listed(w.runs["701"])]
+        w.event("requested", 701)
+        self.assertEqual(w.statuses(), [("success", "701")])
+
+    def test_a_new_attempt_is_followed_not_the_attempt_the_event_names(self):
+        w = self.world
+        w.runs["801"] = run(801, attempt=2, status="in_progress")
+        w.listing = [listed(run(801, attempt=1, status="completed", conclusion="failure"))]
+        w.event("completed", 801, attempt=1, conclusion="failure")
+        self.assertEqual(w.statuses(), [("pending", "801")])
+
+    # ----- what a finished run reports (as before) -----
+
+    def test_jobs_github_never_started_are_re_run_once(self):
+        w = self.world
+        w.runs["901"] = run(901, status="completed", conclusion="failure")
+        w.jobs["901/1"] = [job(9011, "success"), job(9012, "cancelled", ran=False)]
+        w.listing = [listed(w.runs["901"])]
+        w.event("completed", 901, conclusion="failure")
+        self.assertEqual(w.reruns(), [f"repos/{REPO}/actions/runs/901/rerun-failed-jobs"])
+        self.assertEqual(w.statuses(), [("pending", "901")])
+
+    def test_a_job_that_failed_is_red(self):
+        w = self.world
+        w.runs["1001"] = run(1001, status="completed", conclusion="failure")
+        w.jobs["1001/1"] = [job(10011, "success"), job(10012, "failure")]
+        w.listing = [listed(w.runs["1001"])]
+        w.event("completed", 1001, conclusion="failure")
+        self.assertEqual(w.reruns(), [])
+        self.assertEqual(w.statuses(), [("failure", "1001")])
+
+    def test_success_with_no_jobs_is_red(self):
+        w = self.world
+        w.runs["1101"] = run(1101, status="completed", conclusion="success")
+        w.listing = [listed(w.runs["1101"])]
+        w.event("completed", 1101, conclusion="success")
+        self.assertEqual(w.statuses(), [("failure", "1101")])
+
+    def test_a_cancelled_duplicate_never_stands_in_for_the_running_run(self):
+        # 2026-11-25, pull request #1402: two runs in the same second, the
+        # older cancelled and listed first.
+        w = self.world
+        w.superseded_run(1201, first_job=12001)
+        w.runs["1202"] = run(1202, status="in_progress")
+        w.listing = [listed(w.runs["1201"]), listed(w.runs["1202"])]
+        w.event("requested", 1202)
+        w.event("completed", 1201, conclusion="cancelled")
+        self.assertTrue(w.statuses())
+        self.assertEqual(set(w.statuses()), {("pending", "1202")})
+
+
+if __name__ == "__main__":
+    unittest.main()
