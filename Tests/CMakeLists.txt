@@ -8760,6 +8760,69 @@ else()
     message(STATUS "  MediaViewerToolsTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# ===== MEDIA VIEWER AUTO-REPLAY TEST =====
+# Auto-replay: a finished entry moves the list on and the list starts again at
+# the front; off, the slideshow stops on the last entry. Headless.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerAutoReplayTest...")
+    add_executable(MediaViewerAutoReplayTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerAutoReplayTest.cpp
+    )
+    target_include_directories(MediaViewerAutoReplayTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerAutoReplayTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerAutoReplayTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerAutoReplayTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerAutoReplayTest COMMAND MediaViewerAutoReplayTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerAutoReplayTest")
+else()
+    message(STATUS "  MediaViewerAutoReplayTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# ===== MEDIA VIEWER DETAILS FACTS TEST =====
+# The Details panel says only what is true of the file: an SVG by its own size,
+# view box and markup metadata (not the rendering's channels and 72 dpi), a GIF
+# as indexed with its transparency, no Metadata section for a file without any.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerDetailsFactsTest...")
+    add_executable(MediaViewerDetailsFactsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerDetailsFactsTest.cpp
+    )
+    target_include_directories(MediaViewerDetailsFactsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerDetailsFactsTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerDetailsFactsTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerDetailsFactsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerDetailsFactsTest COMMAND MediaViewerDetailsFactsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerDetailsFactsTest")
+else()
+    message(STATUS "  MediaViewerDetailsFactsTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# ===== AUDIO FILE INFO TEST =====
+# ReadAudioFileInfo: a sound file's facts and tags from its headers - MP3
+# (ID3v2 / v1, Xing / LAME), FLAC, Ogg Opus / Vorbis, WAVE, AIFF, M4A, ADTS -
+# each written byte by byte, so no encoder is needed.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AudioFileInfoTest...")
+    add_executable(AudioFileInfoTest ${CMAKE_CURRENT_SOURCE_DIR}/AudioFileInfoTest.cpp)
+    target_include_directories(AudioFileInfoTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(AudioFileInfoTest PRIVATE cxx_std_20)
+    target_link_libraries(AudioFileInfoTest PRIVATE UltraCanvas)
+    set_target_properties(AudioFileInfoTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AudioFileInfoTest COMMAND AudioFileInfoTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: AudioFileInfoTest")
+else()
+    message(STATUS "  AudioFileInfoTest skipped (UltraCanvas target not present)")
+endif()
+
 # MediaViewerDetailsPanelTest - the Details panel is a group box (the title as
 # its caption, a close button), a GIF's colour table is shown as swatches, and
 # a Markdown table's header fill meets its one-pixel grid. Headless.

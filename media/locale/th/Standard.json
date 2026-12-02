@@ -138,6 +138,7 @@
   "Attributes": "แอตทริบิวต์",
   "Audio": "เสียง",
   "Auto": "อัตโนมัติ",
+  "Auto-replay: play every entry, then start the list again": "เล่นซ้ำอัตโนมัติ: เล่นทุกรายการ แล้วเริ่มรายการใหม่ตั้งแต่ต้น",
   "Automatic proxy configuration URL": "URL การกำหนดค่าพร็อกซีอัตโนมัติ",
   "Available commands": "คำสั่งที่มี",
   "Average": "ค่าเฉลี่ย",

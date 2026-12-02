@@ -143,6 +143,7 @@
   "Attributes": "Atributos",
   "Audio": "Audio",
   "Auto": "Automático",
+  "Auto-replay: play every entry, then start the list again": "Repetición automática: reproducir todas las entradas y volver a empezar la lista",
   "Automatic proxy configuration URL": "URL de configuración automática del proxy",
   "Available commands": "Comandos disponibles",
   "Average": "Media",

@@ -138,6 +138,7 @@
   "Attributes": "属性",
   "Audio": "音频",
   "Auto": "自动",
+  "Auto-replay: play every entry, then start the list again": "自动重播：播放所有条目，然后从头开始重新播放列表",
   "Automatic proxy configuration URL": "自动代理配置 URL",
   "Available commands": "可用命令",
   "Average": "平均",

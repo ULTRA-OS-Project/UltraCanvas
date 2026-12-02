@@ -143,6 +143,7 @@
   "Attributes": "Öznitelikler",
   "Audio": "Ses",
   "Auto": "Otomatik",
+  "Auto-replay: play every entry, then start the list again": "Otomatik tekrar: tüm öğeleri oynat, ardından listeyi baştan başlat",
   "Automatic proxy configuration URL": "Otomatik proxy yapılandırma URL'si",
   "Available commands": "Kullanılabilir komutlar",
   "Average": "Ortalama",

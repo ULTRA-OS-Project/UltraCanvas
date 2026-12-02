@@ -1,11 +1,12 @@
 // PixelFX/include/PixelFX.h
 // Comprehensive bitmap processing module for UltraCanvas powered by libvips
+// Version: 1.6.0 - PXImageFileInfo: fileBitsPerSample, paletteBitDepth, resolutionFromFile; hasAlpha from libvips (CMYK is no alpha)
 // Version: 1.5.1 - Conversion::FromMemory(const void*, ...) is defined (the definition took void*)
 // Version: 1.5.0 - LoadPdf takes the password of a protected PDF
 // Version: 1.4.0 - GetSupportedLoadFormats / GetSupportedSaveFormats are
 //                  FileLoader's lists
 // Version: 1.3.0
-// Last Modified: 2026-10-19
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -782,6 +783,18 @@ namespace PixelFX {
         int bitsPerChannel;
         std::string bandFormat;
         std::string loader;
+
+        // What the file itself holds, where its loader says (0 = not said):
+        // the bits of each sample in the file (a 1-bit or 16-bit PNG decodes
+        // to 8 / 16 bits per channel either way), and for an indexed image
+        // (a GIF, a palette PNG) the bits of its palette index - such a file
+        // has no channels of its own, only colours from its table.
+        int fileBitsPerSample = 0;
+        int paletteBitDepth = 0;
+        // Whether the file stores a resolution. libvips reports one either
+        // way - a PNG without a pHYs chunk comes back at 72 dpi - so dpiX /
+        // dpiY are the file's own only when this is true.
+        bool resolutionFromFile = false;
 
         // Color information
         std::string colorSpace;
