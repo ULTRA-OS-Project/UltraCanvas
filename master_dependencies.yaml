@@ -676,3 +676,20 @@ web_publishing:
       brew: "brotli"
       msys2: "mingw-w64-x86_64-brotli"
       vcpkg: "brotli"
+
+# ===== GL SURFACES ON iOS (UltraCanvasGLSurface) =====
+#
+# GL surfaces are OpenGL ES 3 and EGL on iOS too, as on Android, through
+# ANGLE translated to Metal (iOS's own OpenGL ES is deprecated). Built
+# static into the iOS sysroot (scripts/ios-bootstrap-sysroot.sh --with-gl)
+# from an overlay of vcpkg's angle port with an iOS build of its own
+# (UltraCanvas/OS/iOS/packaging/ports/angle). Absence is tolerated: GL
+# surfaces are then off on iOS, as ULTRACANVAS_ENABLE_GL=OFF.
+gl_surfaces:
+  core:
+    angle:
+      min_version: "chromium/7258"
+      purpose: "OpenGL ES 3 and EGL on Metal for iOS GL surfaces (BSD-3-Clause)"
+      required: false
+      platforms: ["ios"]
+      vcpkg: "angle[metal]"           # the overlay in UltraCanvas/OS/iOS/packaging/ports/angle

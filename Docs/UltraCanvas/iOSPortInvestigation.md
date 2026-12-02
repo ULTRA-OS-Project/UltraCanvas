@@ -2,7 +2,9 @@
 
 **Status:** Investigation / planning document, written before any iOS code
 existed. **Phases 1 and 2 (§8) build green in CI; phase 3 is mostly written,
-and phase 4 has begun with UltraNet.** Phase 1 is the dependency sysroot:
+phase 4 (UltraNet, audio, video) and phase 5 (GL surfaces through ANGLE,
+an iPad's trackpad, mouse and Pencil) are written, and so is phase 6 short
+of a run on a device.** Phase 1 is the dependency sysroot:
 `scripts/ios-bootstrap-sysroot.sh` and `UltraCanvas/OS/iOS/packaging/`,
 checked by `scripts/ios-check-sysroot.sh`. Phase 2 is the UIKit backend in
 `UltraCanvas/OS/iOS/` (its [README](../../UltraCanvas/OS/iOS/README.md) says
@@ -10,8 +12,9 @@ what is there), the iOS branch of the CMake files, and DemoApp as
 `UltraCanvasDemo.app`. `.github/workflows/ios-build.yml` builds the sysroot
 for the simulator and for devices on GitHub's macOS runner. It then compiles
 the core and DemoApp for the simulator, launches the app on a booted
-simulator and checks that it draws, and runs UltraNet's check program there
-(phase 4). It runs on a push to `main` and by hand, not on pull requests.
+simulator and checks that it draws, and runs UltraNet's check program and
+an app that plays a video and an MP3 and renders through GL there (phases 4
+and 5). It runs on a push to `main` and by hand, not on pull requests.
 tvOS, visionOS and watchOS still stop: in the configure and at the headers'
 `#error`.
 **Goal:** Bring UltraCanvas to iPhone and iPad with the support the Android
@@ -142,7 +145,7 @@ there). Today `UltraCanvasApplicationBase` has 20 pure virtuals and
 | `UltraCanvasiOSFileLoader.mm` | `NotifyRecentFile` stub | `UltraCanvasAndroidFileLoader.cpp` |
 | `UltraCanvasiOSSystemLanguage.mm` | `NSLocale.preferredLanguages` | macOS `UltraCanvasMacOSSystemLanguage.mm` (Foundation only, so likely shared) |
 | `UltraCanvasiOSHostAppearance.mm` | dark mode, contrast, accent, Dynamic Type from `UITraitCollection` | macOS `UltraCanvasMacOSHostAppearance.mm` |
-| `UltraCanvasSpellCheckSupport.mm` | `UITextChecker` in place of `NSSpellChecker` | macOS `UltraCanvasSpellCheckSupport.mm` |
+| `UltraCanvasSpellCheckSupport.mm` | `UITextChecker` in place of `NSSpellChecker`. **Done:** the macOS backend's shape on `UITextChecker`, checked in the simulator by `UltraCanvasIosCheck` | macOS `UltraCanvasSpellCheckSupport.mm` |
 | `UltraCanvasiOSAssets.mm` | `SetResourcesDir` arm: the app bundle's resource directory is a real, read-only file system, so `media/` and the rest are read in place, with no Android-style unpacking; writable state goes under `Library/Application Support` and `Library/Caches` | Android `UltraCanvasAndroidAssets.cpp` (what it had to work around) |
 | `UltraNetSupport.mm` | proxy settings (`CFNetworkCopySystemProxySettings` exists on iOS) | **Done (phase 4):** the macOS `OS/MacOS/UltraNetSupport.mm`, built for iOS as it is - every call it makes is in the iOS SDK |
 | `UltraNetTlsImpl.mm` | TLS | **Done (phase 4):** not the macOS file, which imports `Security/SecImportExport.h` (macOS only) and is built on SecureTransport, deprecated on every Apple OS. iOS builds the OpenSSL implementation (`OS/Linux/UltraNetTlsImpl.cpp`), as Android does; `OS/iOS/UltraNetAppleTrust.cpp` verifies a chain OpenSSL's store does not vouch for through `SecTrustEvaluateWithError`. libcurl does the same by itself (vcpkg builds it with `USE_APPLE_SECTRUST` for Apple targets) when UltraNet gives it no CA file, which on iOS it does not |
@@ -238,10 +241,16 @@ iOS:
   `traitCollection.displayScale` (2 or 3). The shared `deviceScale` /
   `LogicalToPhysical` machinery does the rest
   (`include/UltraCanvasWindow.h`), as on Android.
-- **Safe area:** the window's logical size is the view's bounds. The
-  application lays out inside `safeAreaInsets`, which the backend should
-  expose. That is new API, and it belongs on the window base so Android's
-  display cut-outs can use it too.
+- **Safe area:** first planned as new API (the insets on the window base,
+  for the application to lay out inside). **Done differently:** the window
+  *is* the safe area. The frames go into a sublayer placed inside
+  `safeAreaInsets`, and above a docked keyboard while it is up, and the
+  window's size is that rectangle's. Every application stays inside it
+  without a line changed, and a text field near the bottom is not hidden
+  under the keyboard. The margins - under the status bar, beside the notch,
+  below the home indicator - take the colour of the frame's edge, and the
+  status bar's text contrasts with it. Android's cut-outs could use the same
+  arrangement.
 
 ### 3.4 Input
 
@@ -352,8 +361,8 @@ configuration.
 | c-ares | replaces the resolver file, as on Android |
 | sqlite3 | the SDK has `libsqlite3`, but vendoring the amalgamation keeps every platform on the same version |
 | libcurl | the vendored `third_party/curl` against the OpenSSL above; its Linux-only selection logic (the `objdump -T` probe) must not run |
-| miniaudio | vendored, and already has the iOS path (`AVAudioSession`, `MA_APPLE_MOBILE`); no build work, but the app must configure the audio session category |
-| GStreamer | not used; video is AVFoundation, which iOS has. `libspecific/Video/VideoBackendAVFoundation.mm` already draws into a raw `CGBitmapContext` rather than an AppKit view, so it is a candidate to compile as it is |
+| miniaudio | vendored, and already has the iOS path (`AVAudioSession`, `MA_APPLE_MOBILE`). **Done (phase 4):** its file is compiled as Objective-C++ on iOS, as miniaudio requires there, and links Core Audio directly. The session category is the backend's, not miniaudio's: `OS/iOS/UltraCanvasiOSAudioSession.mm` sets Playback or PlayAndRecord per open stream and deactivates after the last |
+| GStreamer | not used; video is AVFoundation, which iOS has. **Done (phase 4):** `libspecific/Video/VideoBackendAVFoundation.mm` builds for iOS as it is; a player with sound holds the playback session while it exists |
 | MuPDF, tesseract/leptonica, zbar, libcdr/ICU, MicroTeX, the Rust vectorizer | off for phase 1; each is a later, separate decision. MuPDF has its own iOS build; the vectorizer needs a Rust `aarch64-apple-ios` target |
 
 ### 4.3 No plug-in DSOs
@@ -397,6 +406,22 @@ matters. EAGL would be work spent on an API Apple has scheduled for removal.
 Rendering 2D through Metal (uploading the Cairo surface as an `MTLTexture`
 each frame) is a presentation detail that can replace `layer.contents`
 later if profiling asks for it. It is not a reason to start with Metal.
+
+**Done (phase 5): option 3.** vcpkg's `angle` port builds ANGLE with
+WebKit's CMake files, which have no iOS port: on iOS it fell to the Linux
+one. `UltraCanvas/OS/iOS/packaging/ports/angle` is an overlay of it with
+three marked edits: the iOS port selected in the portfile, "iOS" among the
+CMake files' ports, and `PlatformiOS.cmake`, the Metal back end with the
+sources and frameworks ANGLE's own GN build uses for `target_os="ios"`. The
+sysroot's `gl` feature builds it static (`--with-gl`), and
+`-DULTRACANVAS_ENABLE_GL=ON` links its EGL and OpenGL ES. The context
+manager is Android's (`OS/Android/GLContextManagerEGL_Android.cpp`, plain
+EGL and GLES 3), and the GL code takes Android's OpenGL ES branches on iOS
+too (`ULTRACANVAS_IOS` beside `__ANDROID__`, ahead of `__APPLE__`'s desktop
+GL): the framebuffer, the read-back's channel order, the GL charts and model
+view, and the demo's GL pages, whose GLSL 3.30 is rewritten as GLSL ES 3.00
+as on Android. ANGLE is in `Docs/Dependencies.md`,
+`master_dependencies.yaml` and `THIRD_PARTY_LICENSES.md`.
 
 ---
 
@@ -514,10 +539,10 @@ cmake -B build-ios-sim -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=ipho
 | 0 | this document; the `#error` and `FATAL_ERROR` guards | done |
 | 1 | `scripts/ios-bootstrap-sysroot.sh`, triplets and manifest, `scripts/ios-check-sysroot.sh`, `ios-build.yml`; `cmake/UltraCanvasMacOSDeps.cmake` skips iOS | `ios-build.yml` builds both sysroots and the check passes. **Done: green in CI** |
 | 2 | the `__APPLE__` audit of §2 and the CMake branch of §6.2; `OS/iOS/` application, window, main, touch, run loop (§3.2 option A), presentation (§3.3), clipboard (text, PNG), message and input dialogs (`UIAlertController`); the core library for `arm64-ios-simulator` with GL off; DemoApp as an `.app` | `ios-build.yml` builds the core library and DemoApp, and DemoApp is still running 45 s after launch on a simulator (screenshot in the run's artifact). **Done: green in CI**, which also fails a screenshot of one colour. Scrolling under a simulated touch is not tested yet |
-| 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. Autocorrection is open, and none of it has been driven on a simulator |
-| 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. Audio and video are not started |
-| 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render |
-| 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad |
+| 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. The safe area is done too (§3.3): the window is the area inside it and above the keyboard, with the status bar and home indicator shown. Autocorrection is written as well: the keyboard's document is the focused widget's text before its caret, and a correction is Backspaces then the new word. None of it has been driven on a simulator |
+| 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. **Audio and video written:** miniaudio on Core Audio, the AVFoundation backend, the audio session per stream, the microphone and camera usage strings, and `UltraCanvasIosCheck`, an app the workflow runs in the simulator, which plays a video and an MP3. Nothing records in CI (the simulator has no camera) |
+| 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render. **GL surfaces written** (§5, option 3): ANGLE on Metal from the overlay port, the EGL context manager Android has, the GLES branches of the GL code; `UltraCanvasIosCheck` renders through a GL context in the simulator and reads the pixel back. **iPad pointer and Pencil written:** a trackpad's or mouse's presses are mouse events with their buttons and iPadOS's click count (`UIApplicationSupportsIndirectInputEvents`); hover - a Pencil's too - moves the pointer with nothing pressed; two-finger scrolling and the wheel are wheel notches; the pointer is the I-beam over text and hidden for `NoCursor`. A Pencil's pressure was there already (each touch's force). No CI step can drive a pointer on the simulator. |
+| 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad. **Written:** `ios-build.yml`'s device job builds DemoApp for devices (unsigned) and checks its binary's platform and the manifest; `scripts/ios-sign-app.sh` signs a build with a profile (`OS/iOS/README.md`, "A device"); `PrivacyInfo.xcprivacy` in every app bundle; the bundle identifiers' prefix is `ULTRACANVAS_IOS_BUNDLE_PREFIX`; the home screen icon compiled by `actool` into every app (`scripts/ios-app-icon.sh`); `scripts/ios-package-ipa.sh` packs a signed app. Not yet run on a device |
 
 Phase 1 is entirely build work and needs no UIKit. It also tells, early,
 whether glib and libvips are a day's work on iOS or a week's. Compiling the

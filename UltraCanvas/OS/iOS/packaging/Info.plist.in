@@ -9,6 +9,16 @@
   warns will soon be required; one scene, whose configuration (the scene
   delegate class) the application delegate gives in code
   (OS/iOS/UltraCanvasiOSMain.mm).
+  NSMicrophoneUsageDescription and NSCameraUsageDescription are what iOS
+  shows when it asks the user; without them it ends an app the moment the
+  app opens the microphone or a camera (the audio and video backends do when
+  asked to record). An application that shows other text gives its own
+  Info.plist.
+  The status bar shows (no UIStatusBarHidden): the window is laid out in the
+  safe area below it, and the view controller sets its style.
+  UIApplicationSupportsIndirectInputEvents makes an iPad's trackpad or mouse
+  press as touches of its own kind, which the backend turns into mouse events
+  with their buttons, rather than as fingers.
 -->
 <plist version="1.0">
 <dict>
@@ -32,6 +42,10 @@
     <string>${MACOSX_BUNDLE_BUNDLE_VERSION}</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>The microphone records sound when you ask the app to.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>The camera records video or takes pictures when you ask the app to.</string>
     <key>UILaunchScreen</key>
     <dict/>
     <key>UIApplicationSceneManifest</key>
@@ -39,9 +53,9 @@
         <key>UIApplicationSupportsMultipleScenes</key>
         <false/>
     </dict>
-    <key>UIRequiresFullScreen</key>
+    <key>UIApplicationSupportsIndirectInputEvents</key>
     <true/>
-    <key>UIStatusBarHidden</key>
+    <key>UIRequiresFullScreen</key>
     <true/>
     <key>UIDeviceFamily</key>
     <array>

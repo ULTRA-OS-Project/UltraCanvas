@@ -1,9 +1,11 @@
 // OS/iOS/UltraCanvasiOSApplication.mm
 // iOS platform implementation for UltraCanvas Framework.
+// Version: 1.4.0 - autocorrection: the focused text before the caret as the keyboard's document; field kinds
+// Version: 1.3.0 - an iPad's trackpad or mouse: buttons, hover, scrolling, the pointer's shape
 // Version: 1.2.0 - composition: marked text as TextComposition, the caret rect for the IME
 // Version: 1.1.0 - the software and hardware keyboards, host appearance
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -18,6 +20,7 @@
 #include "UltraCanvasHostAppearance.h"
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasAccessibility.h"
+#include "UltraCanvasTextInput.h"
 
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
@@ -116,6 +119,13 @@ namespace UltraCanvas {
     // need not fire in a turn that returned after one source (the macOS
     // backend's RunInEventLoop, for the same reason).
     void UltraCanvasiOSApplication::RunInEventLoop() {
+        // The turn's input has been processed: the focused element's text is
+        // what the keyboard should now see (a tap moved the caret, a field
+        // refused a character, focus moved to another field).
+        if (textContextDirty) {
+            textContextDirty = false;
+            RefreshiOSTextContext();
+        }
         @autoreleasepool {
             [CATransaction flush];
         }
@@ -164,12 +174,15 @@ namespace UltraCanvas {
     void UltraCanvasiOSApplication::CaptureMouseNative() {}
     void UltraCanvasiOSApplication::ReleaseMouseNative() {}
 
-    bool UltraCanvasiOSApplication::SelectMouseCursorNative(UltraCanvasWindowBase*, UCMouseCursor) {
+    bool UltraCanvasiOSApplication::SelectMouseCursorNative(UltraCanvasWindowBase*, UCMouseCursor cur) {
+        SetiOSPointerCursor(static_cast<int>(cur));
         return true;
     }
 
     bool UltraCanvasiOSApplication::SelectMouseCursorNative(UltraCanvasWindowBase*, UCMouseCursor,
                                                             const char*, int, int) {
+        // An image cursor iPadOS cannot show: the system pointer.
+        SetiOSPointerCursor(static_cast<int>(UCMouseCursor::Default));
         return true;
     }
 
@@ -229,6 +242,7 @@ namespace UltraCanvas {
 
     void UltraCanvasiOSApplication::HandleTouch(int phase, int fingerId, float x, float y,
                                                 float pressure, int fingersDown, double timestamp) {
+        textContextDirty = true;   // a tap can move the caret
         auto* win = GetPrimaryWindow();
         if (!win) return;
         const int px = static_cast<int>(std::lround(x));
@@ -288,9 +302,124 @@ namespace UltraCanvas {
         }
     }
 
+    // ===== A POINTER: AN iPAD'S TRACKPAD OR MOUSE =====
+
+    void UltraCanvasiOSApplication::PushMouseEvent(UltraCanvasiOSWindow* win, UCEventType type,
+                                                   int x, int y, UCMouseButton button,
+                                                   int wheelDelta, bool shift, bool ctrl,
+                                                   bool alt, bool meta) {
+        UCEvent event;
+        event.type = type;
+        event.targetWindow = win->GetWindowWeakPtr();
+        event.nativeWindowHandle = win->GetNativeHandle();
+        event.pointerWindow = Point2Di{x, y};
+        event.pointer = event.pointerWindow;
+        event.pointerGlobal = event.pointerWindow;
+        event.button = button;
+        event.wheelDelta = wheelDelta;
+        event.shift = shift;
+        event.ctrl = ctrl;
+        event.alt = alt;
+        event.meta = meta;
+        PushEvent(event);
+    }
+
+    void UltraCanvasiOSApplication::HandlePointerButton(int phase, float x, float y, int buttons,
+                                                        int clicks, bool shift, bool ctrl,
+                                                        bool alt, bool meta) {
+        textContextDirty = true;   // a click can move the caret
+        auto* win = GetPrimaryWindow();
+        if (!win) return;
+        pointerX = static_cast<int>(std::lround(x));
+        pointerY = static_cast<int>(std::lround(y));
+        switch (phase) {
+            case 0: {
+                pointerButton = (buttons & 2) ? UCMouseButton::Right
+                              : (buttons & 4) ? UCMouseButton::Middle
+                                              : UCMouseButton::Left;
+                // iPadOS counts the clicks itself (tapCount): the second
+                // press of a double click is the double click, as the touch
+                // path and the desktop backends deliver it.
+                const UCEventType type = (clicks == 2 && pointerButton == UCMouseButton::Left)
+                                       ? UCEventType::MouseDoubleClick : UCEventType::MouseDown;
+                PushMouseEvent(win, type, pointerX, pointerY, pointerButton, 0, shift, ctrl, alt, meta);
+                break;
+            }
+            case 1:
+                PushMouseEvent(win, UCEventType::MouseMove, pointerX, pointerY, pointerButton, 0,
+                               shift, ctrl, alt, meta);
+                break;
+            default:
+                PushMouseEvent(win, UCEventType::MouseUp, pointerX, pointerY, pointerButton, 0,
+                               shift, ctrl, alt, meta);
+                pointerButton = UCMouseButton::NoneButton;
+                break;
+        }
+    }
+
+    void UltraCanvasiOSApplication::HandlePointerHover(float x, float y, bool inside) {
+        auto* win = GetPrimaryWindow();
+        // A press in progress moves through HandlePointerButton.
+        if (!win || pointerButton != UCMouseButton::NoneButton) return;
+        if (!inside) {
+            PushMouseEvent(win, UCEventType::MouseLeave, pointerX, pointerY,
+                           UCMouseButton::NoneButton, 0, false, false, false, false);
+            return;
+        }
+        pointerX = static_cast<int>(std::lround(x));
+        pointerY = static_cast<int>(std::lround(y));
+        PushMouseEvent(win, UCEventType::MouseMove, pointerX, pointerY,
+                       UCMouseButton::NoneButton, 0, false, false, false, false);
+    }
+
+    void UltraCanvasiOSApplication::HandlePointerScroll(float x, float y, float dx, float dy,
+                                                        bool ended) {
+        auto* win = GetPrimaryWindow();
+        if (!win) return;
+        pointerX = static_cast<int>(std::lround(x));
+        pointerY = static_cast<int>(std::lround(y));
+        // The core's sense (the desktop backends'): a notch away from the
+        // user is +1 on the wheel, a tilt to the right +1 sideways. Content
+        // that moved down (dy > 0) reveals what is above: away from the
+        // user. Content that moved left reveals what is to the right.
+        // A notch is so many points of travel; what is left over waits for
+        // the next call.
+        constexpr float kPointsPerNotch = 10.0f;
+        scrollRestY += dy;
+        scrollRestX -= dx;
+        auto deliver = [&](float& rest, UCEventType type) {
+            const int notches = static_cast<int>(rest / kPointsPerNotch);
+            if (notches == 0) return;
+            rest -= static_cast<float>(notches) * kPointsPerNotch;
+            scrollNotched = true;
+            PushMouseEvent(win, type, pointerX, pointerY, UCMouseButton::NoneButton, notches,
+                           false, false, false, false);
+        };
+        deliver(scrollRestY, UCEventType::MouseWheel);
+        deliver(scrollRestX, UCEventType::MouseWheelHorizontal);
+        if (!ended) return;
+        // A gesture too small for a whole notch - one slow tick of a wheel -
+        // still scrolls once, in its direction (the macOS backend's rule).
+        if (!scrollNotched) {
+            if (scrollRestY != 0.0f) {
+                PushMouseEvent(win, UCEventType::MouseWheel, pointerX, pointerY,
+                               UCMouseButton::NoneButton, scrollRestY > 0 ? 1 : -1,
+                               false, false, false, false);
+            } else if (scrollRestX != 0.0f) {
+                PushMouseEvent(win, UCEventType::MouseWheelHorizontal, pointerX, pointerY,
+                               UCMouseButton::NoneButton, scrollRestX > 0 ? 1 : -1,
+                               false, false, false, false);
+            }
+        }
+        scrollRestX = 0.0f;
+        scrollRestY = 0.0f;
+        scrollNotched = false;
+    }
+
     // ===== KEYBOARD =====
 
     void UltraCanvasiOSApplication::OnTextEditingChanged(bool active) {
+        textContextDirty = true;
         if (active) {
             pendingKeyboardHide = false;
             SetiOSKeyboardWanted(true);
@@ -302,6 +431,7 @@ namespace UltraCanvas {
     void UltraCanvasiOSApplication::HandleKey(bool down, UCKeys key, int nativeKeyCode, bool shift,
                                               bool ctrl, bool alt, bool meta,
                                               const std::string& text) {
+        textContextDirty = true;
         auto* win = GetPrimaryWindow();
         if (!win) return;
         UCEvent event;
@@ -326,6 +456,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasiOSApplication::HandleInsertText(const std::string& utf8) {
+        textContextDirty = true;
         // insertText: replaces whatever was being composed: the pre-edit
         // ends before the text arrives, so it never shows next to the same
         // text typed for real.
@@ -392,6 +523,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasiOSApplication::HandleUnmarkText() {
+        textContextDirty = true;
         const std::string text = imeComposing;
         EndShownComposition();
         imeComposing.clear();
@@ -408,7 +540,72 @@ namespace UltraCanvas {
         return focused->GetBoundsInWindow();
     }
 
+    bool UltraCanvasiOSApplication::TextBeforeCaret(int maxChars, std::string& out, bool& truncated) {
+        out.clear();
+        truncated = false;
+        UltraCanvasUIElement* focused = GetFocusedElement();
+        if (!focused || focused->IsAccessiblePassword()) return false;
+        IAccessibleText* text = focused->GetAccessibleTextInterface();
+        if (!text) return false;
+        // Code points throughout (IAccessibleText's unit). The caret's
+        // paragraph is the keyboard's context: what came before it, back to
+        // the paragraph's start, is what a correction or a capital looks at.
+        const int caret = text->GetCaretOffset();
+        if (caret <= 0) return true;   // at the start of the text
+        // The paragraph of the character before the caret (the caret's own
+        // offset is clamped to the last character at the end of the text).
+        int start = 0, end = 0;
+        const std::string paragraph =
+                text->GetTextAtOffset(caret - 1, AccessibleTextBoundary::Paragraph, start, end);
+        int before = caret - start;
+        if (before <= 0 || paragraph.empty()) return true;
+        int skip = 0;
+        if (before > maxChars) {
+            skip = before - maxChars;
+            before = maxChars;
+            truncated = true;
+        }
+        // UTF-8: step over `skip` code points, take the next `before`.
+        size_t at = 0;
+        auto next = [&](size_t i) {
+            const unsigned char c = static_cast<unsigned char>(paragraph[i]);
+            const size_t n = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 1;
+            return std::min(i + n, paragraph.size());
+        };
+        for (int i = 0; i < skip && at < paragraph.size(); ++i) at = next(at);
+        size_t stop = at;
+        for (int i = 0; i < before && stop < paragraph.size(); ++i) stop = next(stop);
+        out = paragraph.substr(at, stop - at);
+        // Right after a line feed the caret starts a new paragraph, whose
+        // text so far is nothing.
+        const size_t newline = out.find_last_of('\n');
+        if (newline != std::string::npos) out.erase(0, newline + 1);
+        return true;
+    }
+
+    iOSTextKind UltraCanvasiOSApplication::FocusedTextKind() {
+        UltraCanvasUIElement* focused = GetFocusedElement();
+        if (!focused) return iOSTextKind::Text;
+        if (focused->IsAccessiblePassword()) return iOSTextKind::Password;
+        if (auto* input = dynamic_cast<UltraCanvasTextInput*>(focused)) {
+            switch (input->GetInputType()) {
+                case TextInputType::Password: return iOSTextKind::Password;
+                case TextInputType::Email:    return iOSTextKind::Email;
+                case TextInputType::URL:      return iOSTextKind::Url;
+                case TextInputType::Integer:
+                case TextInputType::Number:   return iOSTextKind::Number;
+                case TextInputType::Decimal:
+                case TextInputType::Currency: return iOSTextKind::Decimal;
+                case TextInputType::Phone:    return iOSTextKind::Phone;
+                case TextInputType::Search:   return iOSTextKind::Search;
+                default:                      break;
+            }
+        }
+        return iOSTextKind::Text;
+    }
+
     void UltraCanvasiOSApplication::HandleDeleteBackward() {
+        textContextDirty = true;
         // The framework has no "delete one character" event; text widgets
         // implement Backspace, so the deletion is a press of it.
         HandleKey(true, UCKeys::Backspace, 0, false, false, false, false, "");

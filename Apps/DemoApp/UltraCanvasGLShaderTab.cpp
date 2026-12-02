@@ -753,7 +753,7 @@ inline void RenderCaterpillar(ShaderGLResources& g, int W, int H, float t){
                  pts.data(), GL_DYNAMIC_DRAW);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-#ifndef __ANDROID__
+#ifndef UC_GLDEMO_GLES
     glPointSize(1.0f);   // OpenGL ES has none: kCircles2DVS sets gl_PointSize
 #endif
     glDrawArrays(GL_POINTS, 0, (GLsizei)(pts.size()/2));

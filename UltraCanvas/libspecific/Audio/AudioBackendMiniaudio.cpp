@@ -5,8 +5,16 @@
 // beyond that are delegated to AudioCodecsExtra: FLAC/OGG/Opus/MP3 encode
 // and OGG/Opus decode via the optional system codec libraries.
 // Only compiled when ULTRACANVAS_ENABLE_AUDIO is ON.
+//
+// iOS: compiled as Objective-C++ there (UltraCanvas/CMakeLists.txt), as
+// miniaudio's Core Audio backend requires on iOS (it talks to AVAudioSession).
+// miniaudio is told to leave the audio session alone: each stream takes it
+// through OS/iOS/UltraCanvasiOSAudioSession, which sets the category the open
+// streams need and deactivates it after the last one, so an app does not stop
+// the user's music by merely starting. The microphone permission is iOS's.
+// Version: 0.3.0 - iOS: the audio session per stream, iOS's microphone permission
+// Last Modified: 2026-12-01
 // Version: 0.2.0
-// Last Modified: 2026-08-06
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_ENABLE_AUDIO
@@ -17,6 +25,9 @@
 #include "IAudioBackend.h"
 #include "AudioCodecsExtra.h"
 #include "UltraCanvasUtils.h"
+#if defined(ULTRACANVAS_IOS)
+#include "../../OS/iOS/UltraCanvasiOSAudioSession.h"
+#endif
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -58,9 +69,21 @@ public:
             ma_device_uninit(&device);
             initialized = false;
         }
+        ReleaseSession();
     }
 
     bool Init(ma_context* ctx) {
+#if defined(ULTRACANVAS_IOS)
+        // The session first: Core Audio opens the device in the category
+        // that is active, and a capture device needs PlayAndRecord.
+        sessionUse = direction == AudioStreamDirection::Output ? iOSAudioUse::Playback
+                                                               : iOSAudioUse::Recording;
+        if (!iOSAudioSessionAcquire(sessionUse)) {
+            if (errorCallback) errorCallback("the iOS audio session could not be activated");
+            return false;
+        }
+        holdsSession = true;
+#endif
         ma_device_config dc = ma_device_config_init(
             direction == AudioStreamDirection::Output ?
                 ma_device_type_playback : ma_device_type_capture);
@@ -81,6 +104,7 @@ public:
 
         if (ma_device_init(ctx, &dc, &device) != MA_SUCCESS) {
             if (errorCallback) errorCallback("ma_device_init failed");
+            ReleaseSession();
             return false;
         }
         initialized = true;
@@ -116,6 +140,13 @@ public:
     AudioStreamDirection GetDirection() const override { return direction; }
 
 private:
+    void ReleaseSession() {
+#if defined(ULTRACANVAS_IOS)
+        if (holdsSession) iOSAudioSessionRelease(sessionUse);
+        holdsSession = false;
+#endif
+    }
+
     static void OnData(ma_device* pDevice, void* pOutput, const void* pInput,
                        ma_uint32 frameCount) {
         auto* self = static_cast<MiniaudioStream*>(pDevice->pUserData);
@@ -141,6 +172,10 @@ private:
     bool initialized = false;
     bool running = false;
     float volume = 1.0f;
+#if defined(ULTRACANVAS_IOS)
+    iOSAudioUse sessionUse = iOSAudioUse::Playback;
+    bool holdsSession = false;
+#endif
 };
 
 // ===== BACKEND =====
@@ -149,7 +184,16 @@ public:
     bool Initialize() override {
         std::lock_guard<std::mutex> lock(mutex);
         if (initialized) return true;
-        if (ma_context_init(nullptr, 0, nullptr, &context) != MA_SUCCESS) {
+        ma_context_config contextConfig = ma_context_config_init();
+#if defined(ULTRACANVAS_IOS)
+        // The streams manage the session (see the top of this file):
+        // miniaudio would otherwise make it PlayAndRecord and activate it
+        // here, stopping other apps' audio as soon as the backend starts.
+        contextConfig.coreaudio.sessionCategory = ma_ios_session_category_none;
+        contextConfig.coreaudio.noAudioSessionActivate = MA_TRUE;
+        contextConfig.coreaudio.noAudioSessionDeactivate = MA_TRUE;
+#endif
+        if (ma_context_init(nullptr, 0, &contextConfig, &context) != MA_SUCCESS) {
             return false;
         }
         initialized = true;
@@ -182,12 +226,25 @@ public:
     }
 
     MicrophonePermission GetMicrophonePermission() override {
+#if defined(ULTRACANVAS_IOS)
+        switch (iOSMicrophonePermission()) {
+            case 1:  return MicrophonePermission::Granted;
+            case 2:  return MicrophonePermission::Denied;
+            default: return MicrophonePermission::Undetermined;
+        }
+#else
         // miniaudio doesn't expose OS permission state. On Linux this is always
         // implicit; on macOS/Windows the OS prompts on first capture init.
         return MicrophonePermission::Granted;
+#endif
     }
 
     void RequestMicrophonePermission(std::function<void(bool)> cb) override {
+#if defined(ULTRACANVAS_IOS)
+        // iOS's own prompt: opening a capture device without permission
+        // succeeds there and records silence, so it would answer true.
+        iOSRequestMicrophonePermission(std::move(cb));
+#else
         // Trigger by opening + closing a transient capture device. If init
         // fails because the OS denied access, propagate false.
         AudioStreamConfig cfg;
@@ -197,6 +254,7 @@ public:
         auto stream = OpenInputStream(cfg);
         bool granted = stream != nullptr;
         if (cb) cb(granted);
+#endif
     }
 
     std::unique_ptr<IAudioStream> OpenOutputStream(const AudioStreamConfig& cfg) override {

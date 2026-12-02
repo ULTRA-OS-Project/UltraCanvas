@@ -74,6 +74,7 @@ their *License* is likewise marked **—** (OS component).
 | Library | Website | Source code | License |
 |---|---|---|---|
 | ALSA | [alsa-project.org](https://www.alsa-project.org/) | [github.com/alsa-project/alsa-lib](https://github.com/alsa-project/alsa-lib) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| ANGLE | [angleproject.org](https://angleproject.org/) | [chromium.googlesource.com/angle/angle](https://chromium.googlesource.com/angle/angle) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | aom (libaom) | [aomedia.org](https://aomedia.org/) | [aomedia.googlesource.com/aom](https://aomedia.googlesource.com/aom) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
 | AVFoundation | [developer.apple.com](https://developer.apple.com/documentation/avfoundation) | — | — |
 | brotli | [brotli.org](https://www.brotli.org/) | [github.com/google/brotli](https://github.com/google/brotli) | [MIT](https://spdx.org/licenses/MIT.html) |
@@ -223,6 +224,12 @@ their *License* is likewise marked **—** (OS component).
 | FFT / spectrogram | KissFFT (bundled) | KissFFT (bundled) | KissFFT (bundled) |
 | Spell checking | enchant-2 (optional) → Hunspell/Aspell/Nuspell | NSSpellChecker (system) | ISpellChecker, Windows 8+ (system) |
 | Spell checking fallback | Hunspell (optional) | Hunspell (optional) | Hunspell (optional) |
+
+On **iOS** the OpenGL 3D surface is ANGLE (optional): OpenGL ES 3 and EGL
+translated to Metal, built static into the iOS sysroot from the overlay port in
+`UltraCanvas/OS/iOS/packaging/ports/angle` (`scripts/ios-bootstrap-sysroot.sh
+--with-gl`). iOS's own OpenGL ES is deprecated; see
+[UltraCanvas/iOSPortInvestigation.md](UltraCanvas/iOSPortInvestigation.md) §5.
 
 ### Spell checking (all optional)
 

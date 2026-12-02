@@ -18,11 +18,14 @@
 // resources are the bundle's share/ (core/UltraCanvasConfig.cpp's
 // exeDir + "/share/"), so path-based resource, settings and font code works
 // unchanged. See Docs/UltraCanvas/iOSPortInvestigation.md 3.2 (option A).
+// Version: 1.6.0 - autocorrection: the focused text before the caret is the keyboard's document; field kinds pick the keyboard
+// Version: 1.5.0 - the safe area and the keyboard: the frame inside them, the status bar and home indicator shown
+// Version: 1.4.0 - an iPad's trackpad or mouse (indirect-pointer touches, hover, scrolling) and the pointer's shape
 // Version: 1.3.0 - UITextInput: composition (marked text) and the hardware keyboard through the text system while editing
 // Version: 1.2.0 - the UIScene lifecycle: a scene delegate owns the window and the foreground events
 // Version: 1.1.0 - the view takes the software keyboard (UIKeyInput) and hardware keys
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -163,16 +166,40 @@ namespace {
 // widget holds the caret. Typed text is committed to the widget at once;
 // what an input method is still composing is the view's marked text, which
 // the widget sees as TextComposition events when it draws compositions
-// (CJK input methods, the hardware keyboard's dead keys). Autocorrection
-// stays off: it rewrites text already typed, and that text is the widget's,
-// not the view's (iOSPortInvestigation.md 3.1).
-@interface UltraCanvasiOSView : UIView <UITextInput>
+// (CJK input methods, the hardware keyboard's dead keys).
+//
+// The keyboard's document is the focused widget's text before its caret, in
+// its paragraph (the context), followed by the marked text: what the
+// keyboard reads to correct a word, complete it or capitalise a sentence.
+// The view keeps its own copy as it sends text, and after each loop turn
+// that had input compares it with the widget's (RefreshiOSTextContext),
+// telling the keyboard when the two parted - a tap moved the caret, a field
+// refused a character. A correction (replaceRange:withText:) is sent as
+// Backspaces back to the word's start, then the new word and whatever
+// followed it. The field's kind picks the keyboard (an email address, a
+// number, a phone number) and whether it corrects; a password field shows
+// no text and corrects nothing.
+@interface UltraCanvasiOSView : UIView <UITextInput, UIPointerInteractionDelegate>
 @property (nonatomic) BOOL wantsKeyboard;
+// The pointer's shape over the view, an UCMouseCursor (SetiOSPointerCursor).
+@property (nonatomic) int pointerCursor;
+@property (nonatomic, strong) UIPointerInteraction* pointerInteraction;
+// The layer the window's frames are shown in: the view less the safe area
+// and the keyboard (contentFrame). The view's own background fills the rest.
+@property (nonatomic, readonly) CALayer* contentLayer;
+- (CGRect)contentFrame;
+// Whether the margins around the content are dark (the status bar's text
+// is then light).
+@property (nonatomic) BOOL marginIsDark;
+// The keyboard follows the focused field (RefreshiOSTextContext).
+- (void)applyTraits;
+- (void)refreshContext;
 @property (nonatomic) UITextAutocorrectionType autocorrectionType;
 @property (nonatomic) UITextAutocapitalizationType autocapitalizationType;
 @property (nonatomic) UITextSpellCheckingType spellCheckingType;
 @property (nonatomic) UITextSmartQuotesType smartQuotesType;
 @property (nonatomic) UITextSmartDashesType smartDashesType;
+@property (nonatomic, getter=isSecureTextEntry) BOOL secureTextEntry;
 @property (nonatomic) UIKeyboardType keyboardType;
 @property (nonatomic, copy) NSDictionary<NSAttributedStringKey, id>* markedTextStyle;
 @property (nonatomic, weak) id<UITextInputDelegate> inputDelegate;
@@ -186,7 +213,16 @@ namespace {
     // The composition: the marked text and the selection in it.
     NSString* _marked;
     NSRange _selected;
+    // The focused text before the caret, in its paragraph: the document's
+    // first part, the marked text its second.
+    NSString* _context;
     UITextInputStringTokenizer* _tokenizer;
+    // The scroll gesture's translation at its last report.
+    CGPoint _lastScroll;
+    // Where the frames are shown, and the top of the docked keyboard in the
+    // view's coordinates (CGFLOAT_MAX while none covers the view).
+    CALayer* _content;
+    CGFloat _keyboardTop;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -197,16 +233,156 @@ namespace {
         _lastSize = CGSizeZero;
         _marked = @"";
         _selected = NSMakeRange(0, 0);
-        // Text arrives as typed: the framework's widgets do their own
-        // editing, and an autocorrection would replace text behind them.
+        _context = @"";
+        // Until a field has the focus (applyTraits): no corrections.
+        self.secureTextEntry = NO;
         self.autocorrectionType = UITextAutocorrectionTypeNo;
         self.autocapitalizationType = UITextAutocapitalizationTypeNone;
         self.spellCheckingType = UITextSpellCheckingTypeNo;
         self.smartQuotesType = UITextSmartQuotesTypeNo;
         self.smartDashesType = UITextSmartDashesTypeNo;
         self.keyboardType = UIKeyboardTypeDefault;
+
+        // An iPad's trackpad or mouse. Its presses come as touches of
+        // their own kind (Info.plist: UIApplicationSupportsIndirectInputEvents);
+        // these three give what has no touch: moving with nothing pressed
+        // (a Pencil above the screen too), scrolling - from the trackpad's
+        // two fingers or a wheel only, so fingers on the screen stay
+        // touches - and the pointer's shape.
+        UIHoverGestureRecognizer* hover =
+                [[UIHoverGestureRecognizer alloc] initWithTarget:self action:@selector(pointerHovered:)];
+        hover.cancelsTouchesInView = NO;
+        [self addGestureRecognizer:hover];
+        UIPanGestureRecognizer* scroll =
+                [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(pointerScrolled:)];
+        scroll.allowedScrollTypesMask = UIScrollTypeMaskAll;
+        scroll.allowedTouchTypes = @[];
+        scroll.cancelsTouchesInView = NO;
+        [self addGestureRecognizer:scroll];
+        _lastScroll = CGPointZero;
+        self.pointerCursor = static_cast<int>(UltraCanvas::UCMouseCursor::Default);
+        self.pointerInteraction = [[UIPointerInteraction alloc] initWithDelegate:self];
+        [self addInteraction:self.pointerInteraction];
+
+        // The frames go into a layer of their own, inside the safe area -
+        // clear of the status bar, the notch or Dynamic Island, the home
+        // indicator - and above the keyboard while it is up, so a field near
+        // the bottom stays visible while it is typed in. No implicit
+        // animations: a frame is shown where and when it is set.
+        _content = [CALayer layer];
+        _content.contentsGravity = kCAGravityTopLeft;
+        _content.actions = @{ @"bounds": [NSNull null], @"position": [NSNull null],
+                              @"contents": [NSNull null], @"frame": [NSNull null] };
+        [self.layer addSublayer:_content];
+        _keyboardTop = CGFLOAT_MAX;
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardChanging:)
+                                                     name:UIKeyboardWillChangeFrameNotification object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardHiding:)
+                                                     name:UIKeyboardWillHideNotification object:nil];
     }
     return self;
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+// ===== The safe area and the keyboard =====
+
+- (CALayer*)contentLayer {
+    return _content;
+}
+
+- (CGRect)contentFrame {
+    CGRect frame = UIEdgeInsetsInsetRect(self.bounds, self.safeAreaInsets);
+    if (_keyboardTop < CGRectGetMaxY(frame)) {
+        frame.size.height = std::max<CGFloat>(0, _keyboardTop - frame.origin.y);
+    }
+    // Whole points: the window's size is in whole logical units.
+    const CGFloat x = std::ceil(frame.origin.x), y = std::ceil(frame.origin.y);
+    return CGRectMake(x, y, std::floor(CGRectGetMaxX(frame) - x), std::floor(CGRectGetMaxY(frame) - y));
+}
+
+// A point in the view as the window's: relative to the content.
+- (CGPoint)contentPoint:(CGPoint)p {
+    const CGPoint origin = _content.frame.origin;
+    return CGPointMake(p.x - origin.x, p.y - origin.y);
+}
+
+- (void)safeAreaInsetsDidChange {
+    [super safeAreaInsetsDidChange];
+    [self setNeedsLayout];
+}
+
+- (void)keyboardChanging:(NSNotification*)note {
+    const CGRect screenFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    UIWindow* window = self.window;
+    if (!window) return;
+    const CGRect frame = [self convertRect:screenFrame fromCoordinateSpace:window.screen.coordinateSpace];
+    // Only a keyboard docked at the bottom covers the content; a floating or
+    // split one on an iPad, or one off screen, is left over it.
+    const bool docked = CGRectGetHeight(frame) > 0 && CGRectIntersectsRect(frame, self.bounds) &&
+                        CGRectGetMaxY(frame) >= CGRectGetMaxY(self.bounds) - 1;
+    const CGFloat top = docked ? CGRectGetMinY(frame) : CGFLOAT_MAX;
+    if (top == _keyboardTop) return;
+    _keyboardTop = top;
+    [self setNeedsLayout];
+}
+
+- (void)keyboardHiding:(NSNotification*)note {
+    if (_keyboardTop == CGFLOAT_MAX) return;
+    _keyboardTop = CGFLOAT_MAX;
+    [self setNeedsLayout];
+}
+
+// ===== An iPad's trackpad or mouse =====
+
+- (void)pointerHovered:(UIHoverGestureRecognizer*)recognizer {
+    auto* app = App();
+    if (!app) return;
+    const CGPoint p = [self contentPoint:[recognizer locationInView:self]];
+    const UIGestureRecognizerState state = recognizer.state;
+    const bool inside = state == UIGestureRecognizerStateBegan || state == UIGestureRecognizerStateChanged;
+    app->HandlePointerHover(static_cast<float>(p.x), static_cast<float>(p.y), inside);
+    app->WakeUpEventLoopFromView();
+}
+
+- (void)pointerScrolled:(UIPanGestureRecognizer*)recognizer {
+    auto* app = App();
+    if (!app) return;
+    const UIGestureRecognizerState state = recognizer.state;
+    if (state == UIGestureRecognizerStateBegan) _lastScroll = CGPointZero;
+    const CGPoint moved = [recognizer translationInView:self];
+    const CGPoint p = [self contentPoint:[recognizer locationInView:self]];
+    const bool ended = state == UIGestureRecognizerStateEnded ||
+                       state == UIGestureRecognizerStateCancelled ||
+                       state == UIGestureRecognizerStateFailed;
+    app->HandlePointerScroll(static_cast<float>(p.x), static_cast<float>(p.y),
+                             static_cast<float>(moved.x - _lastScroll.x),
+                             static_cast<float>(moved.y - _lastScroll.y), ended);
+    _lastScroll = ended ? CGPointZero : moved;
+    app->WakeUpEventLoopFromView();
+}
+
+- (UIPointerRegion*)pointerInteraction:(UIPointerInteraction*)interaction
+                      regionForRequest:(UIPointerRegionRequest*)request
+                         defaultRegion:(UIPointerRegion*)defaultRegion {
+    return defaultRegion;   // one region, the whole view; its style follows the cursor
+}
+
+- (UIPointerStyle*)pointerInteraction:(UIPointerInteraction*)interaction
+                       styleForRegion:(UIPointerRegion*)region {
+    using UltraCanvas::UCMouseCursor;
+    switch (static_cast<UCMouseCursor>(self.pointerCursor)) {
+        case UCMouseCursor::NoCursor:
+            return [UIPointerStyle hiddenPointerStyle];
+        case UCMouseCursor::Text:
+            return [UIPointerStyle styleWithShape:[UIPointerShape beamWithPreferredLength:20
+                                                                                     axis:UIAxisVertical]
+                                  constrainedAxes:UIAxisNeither];
+        default:
+            return nil;   // the system's round pointer
+    }
 }
 
 // ===== The keyboard: committing and deleting =====
@@ -226,8 +402,18 @@ namespace {
     _selected = NSMakeRange(0, 0);
 }
 
+// The context after `text` was typed at the caret: a new line starts a new
+// paragraph, and with it a context of its own.
+- (void)appendToContext:(NSString*)text {
+    const NSRange newline = [text rangeOfCharacterFromSet:[NSCharacterSet newlineCharacterSet]
+                                                  options:NSBackwardsSearch];
+    _context = newline.location == NSNotFound ? [_context stringByAppendingString:text]
+                                              : [text substringFromIndex:NSMaxRange(newline)];
+}
+
 - (void)insertText:(NSString*)text {
     [self clearComposition];   // what was composed is replaced by the text
+    [self appendToContext:text];
     if (auto* app = App()) {
         app->HandleInsertText(ToUtf8(text));
         app->WakeUpEventLoopFromView();
@@ -244,6 +430,10 @@ namespace {
               selectedRange:NSMakeRange(last.location, 0)];
         return;
     }
+    if (_context.length > 0) {
+        const NSRange last = [_context rangeOfComposedCharacterSequenceAtIndex:_context.length - 1];
+        _context = [_context substringToIndex:last.location];
+    }
     app->HandleDeleteBackward();
     app->WakeUpEventLoopFromView();
 }
@@ -252,7 +442,7 @@ namespace {
 
 - (UITextRange*)markedTextRange {
     if (_marked.length == 0) return nil;
-    return [UltraCanvasiOSTextRange with:NSMakeRange(0, _marked.length)];
+    return [UltraCanvasiOSTextRange with:NSMakeRange(_context.length, _marked.length)];
 }
 
 - (void)setMarkedText:(NSString*)markedText selectedRange:(NSRange)selectedRange {
@@ -270,6 +460,7 @@ namespace {
 
 - (void)unmarkText {
     if (_marked.length == 0) return;
+    [self appendToContext:_marked];   // the widget types it (HandleUnmarkText)
     [self clearComposition];
     if (auto* app = App()) {
         app->HandleUnmarkText();
@@ -277,30 +468,64 @@ namespace {
     }
 }
 
-// ===== The document: the marked text =====
+// ===== The document: the context, then the marked text =====
+
+- (NSString*)documentText {
+    return [_context stringByAppendingString:_marked];
+}
+
+- (NSUInteger)documentLength {
+    return _context.length + _marked.length;
+}
 
 - (NSString*)textInRange:(UITextRange*)range {
     if (![range isKindOfClass:[UltraCanvasiOSTextRange class]]) return @"";
     const NSRange r = ((UltraCanvasiOSTextRange*)range).range;
-    if (r.location > _marked.length) return @"";
-    return [_marked substringWithRange:NSMakeRange(r.location,
-            std::min<NSUInteger>(r.length, _marked.length - r.location))];
+    NSString* document = [self documentText];
+    if (r.location > document.length) return @"";
+    return [document substringWithRange:NSMakeRange(r.location,
+            std::min<NSUInteger>(r.length, document.length - r.location))];
 }
 
 - (void)replaceRange:(UITextRange*)range withText:(NSString*)text {
-    // Only the composition is the view's to replace; anything else the
-    // input method replaces is a word it settled on - typed as it is.
-    [self insertText:text];
+    auto* app = App();
+    const NSUInteger contextLength = _context.length;
+    if (![range isKindOfClass:[UltraCanvasiOSTextRange class]] || !app || _marked.length > 0 ||
+        ((UltraCanvasiOSTextRange*)range).range.location >= contextLength) {
+        // The composition, or nothing typed yet: the text as typed.
+        [self insertText:text];
+        return;
+    }
+    // Text already typed, before the caret - a correction. The widget edits
+    // at its caret only, so: Backspace back to the range's start (one per
+    // character as the user sees it), then the new text and what followed
+    // the range.
+    const NSRange r = ((UltraCanvasiOSTextRange*)range).range;
+    const NSUInteger end = std::min(NSMaxRange(r), contextLength);
+    NSString* typed = [text stringByAppendingString:[_context substringFromIndex:end]];
+    __block int backspaces = 0;
+    [_context enumerateSubstringsInRange:NSMakeRange(r.location, contextLength - r.location)
+                                 options:NSStringEnumerationByComposedCharacterSequences |
+                                         NSStringEnumerationSubstringNotRequired
+                              usingBlock:^(NSString*, NSRange, NSRange, BOOL*) { ++backspaces; }];
+    for (int i = 0; i < backspaces; ++i) app->HandleDeleteBackward();
+    if (typed.length > 0) app->HandleInsertText(ToUtf8(typed));
+    _context = [_context substringToIndex:r.location];
+    [self appendToContext:typed];
+    app->WakeUpEventLoopFromView();
 }
 
 - (UITextRange*)selectedTextRange {
-    return [UltraCanvasiOSTextRange with:_selected];
+    return [UltraCanvasiOSTextRange with:NSMakeRange(_context.length + _selected.location, _selected.length)];
 }
 
 - (void)setSelectedTextRange:(UITextRange*)selectedTextRange {
+    // Only inside the composition: the widget's caret is the widget's.
     if ([selectedTextRange isKindOfClass:[UltraCanvasiOSTextRange class]]) {
         const NSRange r = ((UltraCanvasiOSTextRange*)selectedTextRange).range;
-        if (NSMaxRange(r) <= _marked.length) _selected = r;
+        if (r.location >= _context.length && NSMaxRange(r) <= [self documentLength]) {
+            _selected = NSMakeRange(r.location - _context.length, r.length);
+        }
     }
 }
 
@@ -309,7 +534,7 @@ namespace {
 }
 
 - (UITextPosition*)endOfDocument {
-    return [UltraCanvasiOSTextPosition at:_marked.length];
+    return [UltraCanvasiOSTextPosition at:[self documentLength]];
 }
 
 - (UITextRange*)textRangeFromPosition:(UITextPosition*)fromPosition toPosition:(UITextPosition*)toPosition {
@@ -320,7 +545,7 @@ namespace {
 
 - (UITextPosition*)positionFromPosition:(UITextPosition*)position offset:(NSInteger)offset {
     const NSInteger at = ((UltraCanvasiOSTextPosition*)position).index + offset;
-    if (at < 0 || at > static_cast<NSInteger>(_marked.length)) return nil;
+    if (at < 0 || at > static_cast<NSInteger>([self documentLength])) return nil;
     return [UltraCanvasiOSTextPosition at:at];
 }
 
@@ -354,7 +579,8 @@ namespace {
                                       inDirection:(UITextLayoutDirection)direction {
     const NSInteger at = ((UltraCanvasiOSTextPosition*)position).index;
     const bool back = direction == UITextLayoutDirectionLeft || direction == UITextLayoutDirectionUp;
-    const NSInteger other = std::clamp<NSInteger>(back ? at - 1 : at + 1, 0, _marked.length);
+    const NSInteger other = std::clamp<NSInteger>(back ? at - 1 : at + 1, 0,
+                                                  static_cast<NSInteger>([self documentLength]));
     return [UltraCanvasiOSTextRange with:NSMakeRange(std::min(at, other), std::labs(other - at))];
 }
 
@@ -372,7 +598,9 @@ namespace {
     auto* app = App();
     if (!app) return CGRectZero;
     const UltraCanvas::Rect2Df caret = app->CaretRectInWindow();
-    return CGRectMake(caret.x, caret.y, std::max(1.0f, caret.width), std::max(1.0f, caret.height));
+    const CGPoint origin = _content.frame.origin;   // the window's (0,0) in the view
+    return CGRectMake(origin.x + caret.x, origin.y + caret.y,
+                      std::max(1.0f, caret.width), std::max(1.0f, caret.height));
 }
 
 - (CGRect)firstRectForRange:(UITextRange*)range {
@@ -396,7 +624,70 @@ namespace {
 }
 
 - (UITextRange*)characterRangeAtPoint:(CGPoint)point {
-    return [UltraCanvasiOSTextRange with:NSMakeRange(_marked.length, 0)];
+    return [UltraCanvasiOSTextRange with:NSMakeRange([self documentLength], 0)];
+}
+
+// ===== The keyboard's copy of the focused text, and its traits =====
+
+// The field's kind picks the keyboard and whether it corrects; reloaded
+// while it is up, when focus moved to another kind of field.
+- (void)applyTraits {
+    auto* app = App();
+    if (!app) return;
+    using UltraCanvas::iOSTextKind;
+    UIKeyboardType keyboard = UIKeyboardTypeDefault;
+    BOOL secure = NO;
+    BOOL corrects = YES;
+    switch (app->FocusedTextKind()) {
+        case iOSTextKind::Password: secure = YES; corrects = NO; break;
+        case iOSTextKind::Email:    keyboard = UIKeyboardTypeEmailAddress; corrects = NO; break;
+        case iOSTextKind::Url:      keyboard = UIKeyboardTypeURL; corrects = NO; break;
+        case iOSTextKind::Number:   keyboard = UIKeyboardTypeNumberPad; corrects = NO; break;
+        case iOSTextKind::Decimal:  keyboard = UIKeyboardTypeDecimalPad; corrects = NO; break;
+        case iOSTextKind::Phone:    keyboard = UIKeyboardTypePhonePad; corrects = NO; break;
+        case iOSTextKind::Search:   keyboard = UIKeyboardTypeWebSearch; break;
+        case iOSTextKind::Text:     break;
+    }
+    const UITextAutocorrectionType correction = corrects ? UITextAutocorrectionTypeDefault
+                                                         : UITextAutocorrectionTypeNo;
+    const UITextAutocapitalizationType capitals = corrects ? UITextAutocapitalizationTypeSentences
+                                                           : UITextAutocapitalizationTypeNone;
+    const UITextSpellCheckingType spelling = corrects ? UITextSpellCheckingTypeDefault
+                                                      : UITextSpellCheckingTypeNo;
+    if (self.keyboardType == keyboard && self.secureTextEntry == secure &&
+        self.autocorrectionType == correction && self.autocapitalizationType == capitals &&
+        self.spellCheckingType == spelling) {
+        return;
+    }
+    self.keyboardType = keyboard;
+    self.secureTextEntry = secure;
+    self.autocorrectionType = correction;
+    self.autocapitalizationType = capitals;
+    self.spellCheckingType = spelling;
+    if (self.isFirstResponder) [self reloadInputViews];
+}
+
+// Take the widget's text before its caret when it is not what the view
+// sent: the keyboard is told the document changed under it, so it does not
+// correct a word that is no longer there. Never under a composition.
+- (void)refreshContext {
+    auto* app = App();
+    if (!app || _marked.length > 0) return;
+    std::string before;
+    bool truncated = false;
+    NSString* text = @"";
+    if (self.wantsKeyboard && app->TextBeforeCaret(1000, before, truncated)) {
+        text = [NSString stringWithUTF8String:before.c_str()] ?: @"";
+    }
+    if ([text isEqualToString:_context]) return;
+    // A long paragraph is read back to its last 1000 characters only, while
+    // the view's copy kept growing as it was typed: the same text.
+    if (truncated && [_context hasSuffix:text]) return;
+    [self.inputDelegate selectionWillChange:self];
+    [self.inputDelegate textWillChange:self];
+    _context = text;
+    [self.inputDelegate textDidChange:self];
+    [self.inputDelegate selectionDidChange:self];
 }
 
 // ===== A hardware keyboard =====
@@ -478,13 +769,28 @@ namespace {
     return candidate;
 }
 
-- (void)deliver:(NSSet<UITouch*>*)touches phase:(int)phase {
+- (void)deliver:(NSSet<UITouch*>*)touches event:(UIEvent*)event phase:(int)phase {
     auto* app = App();
     for (UITouch* touch in touches) {
+        if (touch.type == UITouchTypeIndirectPointer) {
+            // A trackpad's or mouse's press: mouse events, no finger.
+            if (app) {
+                const CGPoint p = [self contentPoint:[touch locationInView:self]];
+                const UIKeyModifierFlags flags = event.modifierFlags;
+                app->HandlePointerButton(phase, static_cast<float>(p.x), static_cast<float>(p.y),
+                                         static_cast<int>(event.buttonMask),
+                                         static_cast<int>(touch.tapCount),
+                                         (flags & UIKeyModifierShift) != 0,
+                                         (flags & UIKeyModifierControl) != 0,
+                                         (flags & UIKeyModifierAlternate) != 0,
+                                         (flags & UIKeyModifierCommand) != 0);
+            }
+            continue;
+        }
         const int fingerId = [self idForTouch:touch create:(phase == 0)];
         if (fingerId < 0) continue;
         if (phase >= 2) _fingerIds.erase((__bridge void*)touch);
-        const CGPoint p = [touch locationInView:self];
+        const CGPoint p = [self contentPoint:[touch locationInView:self]];
         float pressure = 1.0f;
         if (touch.maximumPossibleForce > 0) {
             pressure = static_cast<float>(touch.force / touch.maximumPossibleForce);
@@ -498,30 +804,48 @@ namespace {
 }
 
 - (void)touchesBegan:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
-    [self deliver:touches phase:0];
+    [self deliver:touches event:event phase:0];
 }
 
 - (void)touchesMoved:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
-    [self deliver:touches phase:1];
+    [self deliver:touches event:event phase:1];
 }
 
 - (void)touchesEnded:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
-    [self deliver:touches phase:2];
+    [self deliver:touches event:event phase:2];
 }
 
 - (void)touchesCancelled:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
-    [self deliver:touches phase:3];
+    [self deliver:touches event:event phase:3];
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    const CGSize size = self.bounds.size;
+    const CGRect frame = [self contentFrame];
+    if (!CGRectEqualToRect(frame, _content.frame)) {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        _content.frame = frame;
+        [CATransaction commit];
+    }
+    // The window is the content: rotation, split view, the keyboard coming
+    // or going and the safe area changing all resize it.
+    const CGSize size = frame.size;
     if (CGSizeEqualToSize(size, _lastSize)) return;
     _lastSize = size;
     if (auto* app = App()) {
         if (auto* win = app->GetPrimaryWindow()) {
             win->HandleViewResized(static_cast<int>(size.width), static_cast<int>(size.height));
         }
+    }
+}
+
+- (void)setMarginIsDark:(BOOL)dark {
+    if (_marginIsDark == dark) return;
+    _marginIsDark = dark;
+    // The view controller picks the status bar's style from it.
+    if ([self.nextResponder isKindOfClass:[UIViewController class]]) {
+        [(UIViewController*)self.nextResponder setNeedsStatusBarAppearanceUpdate];
     }
 }
 
@@ -538,15 +862,20 @@ namespace {
     self.view = [[UltraCanvasiOSView alloc] initWithFrame:[UIScreen mainScreen].bounds];
 }
 
-// The whole screen is the window's: the status bar and the home indicator
-// stay out of the way until the safe area reaches the core
-// (iOSPortInvestigation.md 3.3).
+// The status bar and the home indicator show: the window is laid out in
+// the safe area between them (the view's contentFrame). The status bar's
+// text contrasts with the margin colour, the colour of the frame's edge.
 - (BOOL)prefersStatusBarHidden {
-    return YES;
+    return NO;
 }
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
-    return YES;
+    return NO;
+}
+
+- (UIStatusBarStyle)preferredStatusBarStyle {
+    UltraCanvasiOSView* view = (UltraCanvasiOSView*)self.view;
+    return view.marginIsDark ? UIStatusBarStyleLightContent : UIStatusBarStyleDarkContent;
 }
 
 @end
@@ -646,11 +975,54 @@ namespace {
 
 namespace UltraCanvas {
 
+    void* GetiOSContentLayer() {
+        UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
+        return view ? (__bridge void*)view.contentLayer : nullptr;
+    }
+
+    bool GetiOSContentSize(int& width, int& height) {
+        UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
+        if (!view) return false;
+        const CGRect frame = [view contentFrame];
+        width = static_cast<int>(std::lround(frame.size.width));
+        height = static_cast<int>(std::lround(frame.size.height));
+        return width > 0 && height > 0;
+    }
+
+    void SetiOSMarginColor(uint8_t red, uint8_t green, uint8_t blue) {
+        UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
+        if (!view) return;
+        view.backgroundColor = [UIColor colorWithRed:red / 255.0 green:green / 255.0
+                                                blue:blue / 255.0 alpha:1.0];
+        // Rec. 601 luma: below the middle, the status bar's text goes light.
+        view.marginIsDark = (red * 299 + green * 587 + blue * 114) / 1000 < 128;
+    }
+
+    void SetiOSPointerCursor(int cursor) {
+        UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
+        if (!view || view.pointerCursor == cursor) return;
+        view.pointerCursor = cursor;
+        [view.pointerInteraction invalidate];   // asks styleForRegion: again
+    }
+
+    void RefreshiOSTextContext() {
+        UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
+        if (!view) return;
+        if (view.wantsKeyboard) [view applyTraits];
+        [view refreshContext];
+    }
+
     void SetiOSKeyboardWanted(bool wanted) {
         UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
-        if (!view || view.wantsKeyboard == wanted) return;
+        if (!view) return;
+        if (view.wantsKeyboard == wanted) {
+            // The caret moved to another field: its kind of keyboard.
+            if (wanted) [view applyTraits];
+            return;
+        }
         view.wantsKeyboard = wanted;
         if (wanted) {
+            [view applyTraits];   // before the keyboard comes up
             [view becomeFirstResponder];
         } else {
             // A composition still open when editing stops is kept as typed,

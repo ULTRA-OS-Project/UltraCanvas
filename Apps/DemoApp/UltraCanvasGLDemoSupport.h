@@ -22,11 +22,14 @@ std::shared_ptr<UltraCanvasUIElement> CreateGLZarchTab();
 
 #ifdef ULTRACANVAS_ENABLE_GL
 
-#if defined(__ANDROID__)
-// Android's GL surfaces are OpenGL ES 3 (OS/Android/GLContextManagerEGL_Android.cpp).
-// Everything these pages call exists there but glPolygonMode, glPointSize and
-// GL_PROGRAM_POINT_SIZE, which their call sites leave out on Android, and the
-// shaders are translated as they are compiled (CompileShader below).
+#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
+// Android's GL surfaces are OpenGL ES 3 (OS/Android/GLContextManagerEGL_Android.cpp),
+// and so are iOS's, through ANGLE on Metal (the same context manager; tested
+// before __APPLE__, which is macOS's desktop GL). Everything these pages call
+// exists there but glPolygonMode, glPointSize and GL_PROGRAM_POINT_SIZE,
+// which their call sites leave out under UC_GLDEMO_GLES, and the shaders are
+// translated as they are compiled (CompileShader below).
+#define UC_GLDEMO_GLES 1
 #include <GLES3/gl3.h>
 #elif defined(__APPLE__)
 #include <OpenGL/gl3.h>
@@ -192,7 +195,7 @@ inline std::array<float, 9> NormalMatrix(const Mat4& mv) {
 }
 
 // ============================================================= shader utils
-#ifdef __ANDROID__
+#ifdef UC_GLDEMO_GLES
 // The pages' shaders are written as GLSL 3.30 core, which an OpenGL ES driver
 // refuses. What they use is in GLSL ES 3.00 as well, so swapping the version
 // line is the translation, plus the default float precision that ES requires
@@ -210,7 +213,7 @@ inline std::string ToGlslEs(const char* source) {
 
 inline GLuint CompileShader(GLenum type, const char* source) {
     GLuint shader = glCreateShader(type);
-#ifdef __ANDROID__
+#ifdef UC_GLDEMO_GLES
     const std::string esSource = ToGlslEs(source);
     source = esSource.c_str();
 #endif
