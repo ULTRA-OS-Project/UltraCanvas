@@ -2,6 +2,8 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.6.0 - the account's JSON service: v1/me/recovery-keys, v1/recovery-keys/<id>;
+                 account/recovery-keys/<id>/remove/
 Version: 0.5.0 - advertising: promote/, console apps/<id>/promote/,
                  operator promote/, v1/promote/
 Version: 0.4.0 - the OpenID Connect endpoints; the account's pages on the
@@ -18,6 +20,7 @@ from django.views.static import serve
 from .api import affiliates as referrals
 from .api import billing as buying
 from .api import promote as ads
+from .api import recovery as recovery_keys
 from .api import views as api
 from .identity import sso
 from .identity import views as oidc
@@ -69,6 +72,7 @@ account_patterns = ([
     path("password/reset/<uidb64>/<token>/", account_page(account.PasswordResetConfirm.as_view()), name="password_reset_confirm"),
     path("password/", account_page(account.PasswordChange.as_view()), name="password_change"),
     path("services/<slug:client_id>/forget/", account_page(account.forget_service), name="forget_service"),
+    path("recovery-keys/<str:key_id>/remove/", account_page(account.remove_recovery_key), name="remove_recovery_key"),
     path("leave/", account_page(account.leave), name="leave"),
     path("leave/keep/", account_page(account.keep), name="keep"),
     path("reactivate/", account_page(account.reactivate), name="reactivate"),
@@ -90,6 +94,17 @@ oidc_patterns = ([
     path("oauth/logout", oidc.logout, name="logout"),
     path("oauth/logout/confirm", oidc.logout_confirm, name="logout_confirm"),
 ], "oidc")
+
+# The account's own JSON service (api/recovery.py): the recovery keys
+# applications leave with the account. Like the OpenID Connect endpoints it
+# exists at the issuer, under <account root>/v1/.
+account_api_patterns = ([
+    path("me/recovery-keys", recovery_keys.mine, name="recovery_keys"),
+    path("me/recovery-keys/<str:key_id>", recovery_keys.mine_one, name="recovery_key"),
+    path("recovery-keys/<str:key_id>", recovery_keys.info, name="recovery_key_info"),
+    path("recovery-keys/<str:key_id>/code", recovery_keys.code, name="recovery_key_code"),
+    path("recovery-keys/<str:key_id>/release", recovery_keys.release, name="recovery_key_release"),
+], "account_api")
 
 pay_patterns = ([
     path("pay/<str:public_id>/", pay.handoff, name="handoff"),
@@ -266,6 +281,7 @@ urlpatterns = [
     path("console/", include(console_patterns)),
     path("promote/", include(promote_patterns)),
     path("operator/", include(operator_patterns)),
+    path("v1/", include(account_api_patterns)),
     path("v1/", include(api_patterns)),
     path("healthz", api.healthz, name="healthz"),
     path("admin/", admin.site.urls),

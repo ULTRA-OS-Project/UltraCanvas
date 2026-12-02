@@ -1,12 +1,14 @@
 // Apps/UltraAccount/main.cpp
-// UltraAccount: the one ULTRA OS account - registration, the email and the
-// phone number verified, the subscription, the recovery keys applications
-// leave with it (ui/AccountWindow.h). The service is
-// Server/UltraStoreAccount; the client every application shares is
-// core/UltraAccountClient.h.
+// UltraAccount: the one ULTRA OS account - signing in on this machine for
+// every application, and the recovery keys applications leave with the
+// account (ui/AccountWindow.h). The account is the UltraStore portal's
+// (Server/UltraStorePortal), signed in to through the browser; the client
+// every application shares is core/UltraAccountClient.h.
 //
-//   UltraAccount [--service URL]
+//   UltraAccount [--service URL]     the account's address (the issuer);
+//                                    https://account.ultraos.eu without it
 //
+// Version: 0.2.0 - the UltraStore portal's account
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/AccountWindow.h"
@@ -29,8 +31,9 @@ int main(int argc, char* argv[]) {
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "-h" || a == "--help") {
-            std::cout << "UltraAccount - the ULTRA OS account: sign up, verify the email and the phone, the subscription.\n"
-                      << "Usage: " << argv[0] << " [--service URL]\n";
+            std::cout << "UltraAccount - the ULTRA OS account: sign in on this machine, the recovery keys of your applications.\n"
+                      << "Usage: " << argv[0] << " [--service URL]\n"
+                      << "  --service URL   the account's address (default " << UltraAccount::kDefaultServiceUrl << ")\n";
             return 0;
         }
         if (a == "-v" || a == "--version") {
@@ -41,7 +44,10 @@ int main(int argc, char* argv[]) {
     }
     if (service.empty()) {
         const UltraAccount::Session saved = UltraAccount::Session::Load();
-        service = saved.url.empty() ? UltraAccount::kDefaultServiceUrl : saved.url;
+        // A session names the account it came from; a file left by the
+        // earlier account service names an address that is gone, and is no
+        // session.
+        service = saved.SignedIn() ? saved.url : UltraAccount::kDefaultServiceUrl;
     }
 
     UltraCanvas::UltraCanvasSingleInstance instance("org.ultraos.ultraaccount", "UltraAccount");

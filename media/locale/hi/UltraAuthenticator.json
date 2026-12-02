@@ -1,7 +1,7 @@
 {
   "@language": "hi",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "आपके UltraAccount ईमेल पर - या UltraAccount Plus के साथ आपके फ़ोन पर - भेजा गया कोड, या नीचे दिखाया गया रिकवरी कोड, नया पासवर्ड सेट करने के लिए वॉल्ट को एक बार खोलता है। इस वॉल्ट फ़ाइल के बिना इनमें से कोई कुछ नहीं खोलता।",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "आपके UltraAccount ईमेल पर भेजा गया कोड, या नीचे दिखाया गया रिकवरी कोड, नया पासवर्ड सेट करने के लिए वॉल्ट को एक बार खोलता है। इस वॉल्ट फ़ाइल के बिना इनमें से कोई कुछ नहीं खोलता।",
   "A code went to {0}. It is good for ten minutes.": "{0} पर एक कोड भेजा गया। यह दस मिनट तक मान्य है।",
   "A way back in when the master password is forgotten": "मास्टर पासवर्ड भूल जाने पर वापस आने का रास्ता",
   "Choose a new master password.": "नया मास्टर पासवर्ड चुनें।",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "अपना रिकवरी कोड दर्ज करें।",
   "Forgot password": "पासवर्ड भूल गए",
   "Forgot the master password": "मास्टर पासवर्ड भूल गए",
-  "Its two-factor code, if two-factor sign-in is on": "इसका दो-चरणीय कोड, यदि दो-चरणीय साइन इन चालू है",
   "Keep the recovery key with my UltraAccount": "रिकवरी कुंजी मेरे UltraAccount के साथ रखें",
   "Mail {0}": "{0} को मेल करें",
   "Master password of this vault": "इस वॉल्ट का मास्टर पासवर्ड",
   "New master password": "नया मास्टर पासवर्ड",
   "New master password again": "नया मास्टर पासवर्ड दोबारा",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "इस मशीन पर साइन इन नहीं है: नीचे साइन इन करें, या UltraAccount ऐप से।",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "इस मशीन पर साइन इन नहीं है: UltraAccount ऐप से साइन इन करें, फिर इसे दोबारा खोलें।",
   "Or the recovery code you wrote down:": "या वह रिकवरी कोड जो आपने लिख रखा है:",
   "Recover": "रिकवर करें",
   "Recover the vault": "वॉल्ट रिकवर करें",
@@ -43,8 +42,6 @@
   "Turn off": "बंद करें",
   "Turn on": "चालू करें",
   "Type the recovery code you wrote down when you turned recovery on:": "रिकवरी चालू करते समय आपने जो रिकवरी कोड लिखा था, वह टाइप करें:",
-  "UltraAccount email": "UltraAccount ईमेल",
-  "UltraAccount password": "UltraAccount पासवर्ड",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "आपका रिकवरी कोड। इसे लिखकर इस कंप्यूटर से दूर रखें: यह केवल अभी दिखाया जाता है, और इस वॉल्ट फ़ाइल के साथ यह आपके दूसरे फ़ैक्टर खोलता है।",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "आपकी रिकवरी कुंजी आपके UltraAccount के साथ रखी है। चुनें कि कोड कहाँ जाए:"
 }

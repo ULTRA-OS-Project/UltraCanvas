@@ -1,7 +1,7 @@
 {
   "@language": "nb",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "En kode til UltraAccount-e-posten din – eller, med UltraAccount Plus, telefonen din – eller gjenopprettingskoden som vises under, åpner hvelvet én gang slik at du kan velge et nytt passord. Ingen av dem åpner noe uten denne hvelvfilen.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "En kode til UltraAccount-e-posten din, eller gjenopprettingskoden som vises under, åpner hvelvet én gang slik at du kan velge et nytt passord. Ingen av dem åpner noe uten denne hvelvfilen.",
   "A code went to {0}. It is good for ten minutes.": "En kode ble sendt til {0}. Den er gyldig i ti minutter.",
   "A way back in when the master password is forgotten": "En vei inn igjen når hovedpassordet er glemt",
   "Choose a new master password.": "Velg et nytt hovedpassord.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Skriv inn gjenopprettingskoden din.",
   "Forgot password": "Glemt passord",
   "Forgot the master password": "Glemt hovedpassordet",
-  "Its two-factor code, if two-factor sign-in is on": "Tofaktorkoden, hvis tofaktorpålogging er på",
   "Keep the recovery key with my UltraAccount": "Behold gjenopprettingsnøkkelen hos UltraAccount-en min",
   "Mail {0}": "E-post til {0}",
   "Master password of this vault": "Hovedpassord for dette hvelvet",
   "New master password": "Nytt hovedpassord",
   "New master password again": "Nytt hovedpassord igjen",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Ikke logget på på denne maskinen: logg på under, eller med UltraAccount-programmet.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Ikke logget på på denne maskinen: logg på med UltraAccount-programmet, og åpne deretter dette igjen.",
   "Or the recovery code you wrote down:": "Eller gjenopprettingskoden du skrev ned:",
   "Recover": "Gjenopprett",
   "Recover the vault": "Gjenopprett hvelvet",
@@ -43,8 +42,6 @@
   "Turn off": "Slå av",
   "Turn on": "Slå på",
   "Type the recovery code you wrote down when you turned recovery on:": "Skriv inn gjenopprettingskoden du skrev ned da du slo på gjenoppretting:",
-  "UltraAccount email": "UltraAccount-e-post",
-  "UltraAccount password": "UltraAccount-passord",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Gjenopprettingskoden din. Skriv den ned og oppbevar den unna denne datamaskinen: den vises bare nå, og sammen med denne hvelvfilen åpner den de andre faktorene dine.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Gjenopprettingsnøkkelen din ligger hos UltraAccount-en din. Velg hvor koden skal sendes:"
 }

@@ -1,7 +1,7 @@
 {
   "@language": "da",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "En kode til din UltraAccount-mail – eller til din telefon med UltraAccount Plus – eller gendannelseskoden herunder åbner boksen én gang, så du kan sætte en ny adgangskode. Ingen af delene åbner noget uden denne boksfil.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "En kode til din UltraAccount-mail eller gendannelseskoden herunder åbner boksen én gang, så du kan sætte en ny adgangskode. Ingen af delene åbner noget uden denne boksfil.",
   "A code went to {0}. It is good for ten minutes.": "En kode er sendt til {0}. Den gælder i ti minutter.",
   "A way back in when the master password is forgotten": "En vej ind igen, hvis hovedadgangskoden er glemt",
   "Choose a new master password.": "Vælg en ny hovedadgangskode.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Indtast din gendannelseskode.",
   "Forgot password": "Glemt adgangskode",
   "Forgot the master password": "Glemt hovedadgangskoden",
-  "Its two-factor code, if two-factor sign-in is on": "Dens tofaktorkode, hvis tofaktorlogin er slået til",
   "Keep the recovery key with my UltraAccount": "Opbevar gendannelsesnøglen hos min UltraAccount",
   "Mail {0}": "Mail {0}",
   "Master password of this vault": "Hovedadgangskode til denne boks",
   "New master password": "Ny hovedadgangskode",
   "New master password again": "Ny hovedadgangskode igen",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Du er ikke logget ind på denne maskine: log ind herunder eller med UltraAccount-programmet.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Du er ikke logget ind på denne maskine: log ind med UltraAccount-programmet, og åbn derefter dette igen.",
   "Or the recovery code you wrote down:": "Eller den gendannelseskode, du skrev ned:",
   "Recover": "Gendan",
   "Recover the vault": "Gendan boksen",
@@ -43,8 +42,6 @@
   "Turn off": "Slå fra",
   "Turn on": "Slå til",
   "Type the recovery code you wrote down when you turned recovery on:": "Skriv den gendannelseskode, du skrev ned, da du slog gendannelse til:",
-  "UltraAccount email": "UltraAccount-mail",
-  "UltraAccount password": "UltraAccount-adgangskode",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Din gendannelseskode. Skriv den ned, og opbevar den væk fra denne computer: den vises kun nu, og sammen med denne boksfil åbner den dine andre faktorer.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Din gendannelsesnøgle opbevares hos din UltraAccount. Vælg, hvortil koden skal sendes:"
 }

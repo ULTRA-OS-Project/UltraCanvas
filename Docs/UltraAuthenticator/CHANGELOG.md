@@ -1,3 +1,22 @@
+#### 2026-12-02 *0.2.13*
+- **Recovery uses the machine's UltraAccount sign-in.** The account moved to
+  the UltraStore portal (`Docs/UltraAccount/CHANGELOG.md`, 0.2.0), where
+  signing in is the browser's, so the *Recovery* dialog no longer asks for
+  the account's email, password and authenticator code: it says who is
+  signed in with the UltraAccount app, or to sign in there first, and *Keep
+  the recovery key with my UltraAccount* is offered when someone is.
+  Turning recovery on and off and removing the account's copy after a
+  recovery take the shared session (`UltraAccount::CurrentSession()`,
+  renewed when it has run out).
+  - **A code goes to the account's email only**: the portal has no phone
+    numbers, so the texted code (UltraAccount Plus) is gone from the texts.
+  - **A recovery key left with the earlier account service is not in the
+    portal.** *Forgot password* then finds no key at the account; the
+    printed recovery code opens the vault as before. Turn *Recovery* off and
+    on again to leave a new key with the account.
+  - The two changed texts in all 29 languages (machine drafts, reviewed
+    by -).
+
 #### 2026-11-26 *0.2.12*
 - **Every text in 29 languages.** The application had no translation, so
   it showed English whatever the language; its whole catalogue is now

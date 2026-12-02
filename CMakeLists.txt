@@ -3105,6 +3105,22 @@ if (BUILD_TESTS)
     add_test(NAME UltraAuthenticatorStoreTests COMMAND UltraAuthenticatorStoreTests
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
+    # The ULTRA OS account's client (Apps/UltraAccount/core): what it believes
+    # of the account's discovery document, a token renewed and the shared
+    # session written back, the recovery keys - against an account answered
+    # from a table. Headless, no network.
+    if(TARGET UltraAccountCore)
+        add_executable(UltraAccountClientTests Tests/UltraAccountClientTests.cpp)
+        target_include_directories(UltraAccountClientTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
+        target_link_libraries(UltraAccountClientTests PRIVATE UltraAccountCore)
+        target_compile_features(UltraAccountClientTests PRIVATE cxx_std_20)
+        set_target_properties(UltraAccountClientTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAccountClientTests COMMAND UltraAccountClientTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Password vault core: model, encrypted vault file / export round trips,
     # wrong-password refusal, tamper detection, CSV exchange and the
     # generator. Links only UltraCrypt, so it runs headless.

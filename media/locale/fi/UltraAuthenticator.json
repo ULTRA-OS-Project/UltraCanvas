@@ -1,7 +1,7 @@
 {
   "@language": "fi",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Koodi UltraAccount-sähköpostiisi – tai UltraAccount Plus -tilauksella puhelimeesi – tai alla näkyvä palautuskoodi avaa holvin kerran uuden salasanan asettamista varten. Kumpikaan ei avaa mitään ilman tätä holvitiedostoa.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Koodi UltraAccount-sähköpostiisi tai alla näkyvä palautuskoodi avaa holvin kerran uuden salasanan asettamista varten. Kumpikaan ei avaa mitään ilman tätä holvitiedostoa.",
   "A code went to {0}. It is good for ten minutes.": "Koodi lähetettiin osoitteeseen {0}. Se on voimassa kymmenen minuuttia.",
   "A way back in when the master password is forgotten": "Tie takaisin sisään, kun pääsalasana on unohtunut",
   "Choose a new master password.": "Valitse uusi pääsalasana.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Anna palautuskoodisi.",
   "Forgot password": "Unohtunut salasana",
   "Forgot the master password": "Pääsalasana unohtui",
-  "Its two-factor code, if two-factor sign-in is on": "Sen kaksivaiheinen koodi, jos kaksivaiheinen kirjautuminen on käytössä",
   "Keep the recovery key with my UltraAccount": "Säilytä palautusavain UltraAccountissani",
   "Mail {0}": "Lähetä sähköpostia: {0}",
   "Master password of this vault": "Tämän holvin pääsalasana",
   "New master password": "Uusi pääsalasana",
   "New master password again": "Uusi pääsalasana uudelleen",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Ei kirjautuneena tällä koneella: kirjaudu alla tai UltraAccount-sovelluksella.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Ei kirjautuneena tällä koneella: kirjaudu UltraAccount-sovelluksella ja avaa tämä sitten uudelleen.",
   "Or the recovery code you wrote down:": "Tai muistiin kirjoittamasi palautuskoodi:",
   "Recover": "Palauta",
   "Recover the vault": "Palauta holvi",
@@ -43,8 +42,6 @@
   "Turn off": "Poista käytöstä",
   "Turn on": "Ota käyttöön",
   "Type the recovery code you wrote down when you turned recovery on:": "Kirjoita palautuskoodi, jonka merkitsit muistiin, kun otit palautuksen käyttöön:",
-  "UltraAccount email": "UltraAccountin sähköpostiosoite",
-  "UltraAccount password": "UltraAccountin salasana",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Palautuskoodisi. Kirjoita se muistiin ja säilytä sitä erillään tästä tietokoneesta: se näytetään vain nyt, ja tämän holvitiedoston kanssa se avaa toiset tunnistustekijäsi.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Palautusavaimesi säilytetään UltraAccountissasi. Valitse, minne koodi lähetetään:"
 }
