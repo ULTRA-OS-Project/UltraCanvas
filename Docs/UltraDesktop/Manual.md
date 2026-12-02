@@ -103,7 +103,7 @@ with. There are two more, with the same buttons in other places:
 - **One panel with labels**: everything in one panel on the left, with
   words - each running application as a row with its window's title, and
   Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their
-  state.
+  state, and one row with the download and upload speed.
 
 Choose one under **Layout** in the settings (section 5), or right-click the
 wallpaper or a bar and open **Desktop layout**. The rest of this manual

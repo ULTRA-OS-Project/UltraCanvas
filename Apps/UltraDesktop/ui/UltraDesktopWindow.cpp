@@ -1947,8 +1947,17 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vert
     add("mail", Tr("Email"), "mail.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraMail"); });
     add("notifications", Tr("Notifications"), "notifications.svg",
         [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNotifications"); });
-    add("upload", Tr("Upload"), "upload.svg", [this]() { OpenTrafficPanel("upload"); });
-    add("download", Tr("Download"), "download.svg", [this]() { OpenTrafficPanel("download"); });
+    if (infoRows_) {
+        // The panel layout says the two rates on one row ("traffic"), in
+        // place of the two icons; hidden only when both of them are.
+        if (settings_.ShowsInfoItem("upload") || settings_.ShowsInfoItem("download")) {
+            AddBarButton(infoRows_, "traffic", Tr("Network traffic"), IconPath("download.svg"),
+                         [this]() { OpenTrafficPanel("traffic"); });
+        }
+    } else {
+        add("upload", Tr("Upload"), "upload.svg", [this]() { OpenTrafficPanel("upload"); });
+        add("download", Tr("Download"), "download.svg", [this]() { OpenTrafficPanel("download"); });
+    }
     add("lan", Tr("Internet / LAN"), "lan.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
     add("vpn", "VPN", "vpn.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
     add("bluetooth", "Bluetooth", "bluetooth.svg", [this]() { OpenBluetoothPanel(); });
@@ -3427,11 +3436,15 @@ void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
     const bool uploading = haveBefore && now.bytesSent > before.bytesSent + kActivityBytesPerPoll;
     marker("download", downloading, kMarkerActive);
     marker("upload", uploading, kMarkerActive);
+    if (infoRows_) marker("traffic", downloading || uploading, kMarkerActive);
     if (haveBefore) {
         const uint64_t down = (now.bytesReceived - std::min(now.bytesReceived, before.bytesReceived)) / kDevicePollSeconds;
         const uint64_t up = (now.bytesSent - std::min(now.bytesSent, before.bytesSent)) / kDevicePollSeconds;
         tooltip("download", TrF("Download: {0}/s", FormatFileSize(static_cast<size_t>(down))));
         tooltip("upload", TrF("Upload: {0}/s", FormatFileSize(static_cast<size_t>(up))));
+        // The panel layout's row: both rates, which SyncInfoRows writes on it.
+        tooltip("traffic", TrF("↓ {0}/s   ↑ {1}/s", FormatFileSize(static_cast<size_t>(down)),
+                               FormatFileSize(static_cast<size_t>(up))));
         traffic_.Add({std::chrono::steady_clock::now(), static_cast<double>(down), static_cast<double>(up),
                       now.bytesReceived - std::min(now.bytesReceived, before.bytesReceived),
                       now.bytesSent - std::min(now.bytesSent, before.bytesSent)});

@@ -6,4 +6,6 @@
   remembered (`trafficMinutes` in `desktop.json`). The graph is drawn from
   the readings the desktop takes every two seconds, so it begins where the
   desktop started. **Network monitor...** on the panel opens UltraNetMonitor
-  as the click did before.
+  as the click did before. In the *One panel with labels* layout the two
+  icons are one row that says both rates ("↓ 1.2 MB/s   ↑ 14 KB/s") and
+  opens the same panel.
