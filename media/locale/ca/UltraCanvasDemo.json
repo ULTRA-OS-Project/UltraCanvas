@@ -3043,7 +3043,7 @@
   "HRI: Both": "HRI: tots dos",
   "HRI: Off": "HRI: desactivat",
   "HSV / HSL / RGB Modes": "Modes HSV / HSL / RGB",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "Roda de colors HSV amb quadrat de saturació/valor, mostres de previsualització, entrada hexadecimal, controls lliscants de canal HSV/HSL/RGB i alfa; estils de camp to x lluminositat i de control lliscant de color + intensitat",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "Roda de colors HSV amb quadrat de saturació/valor, mostres de previsualització, entrada hexadecimal, controls lliscants de canal HSV/HSL/RGB i alfa; estils de camp to x lluminositat i de control lliscant de color + intensitat + transparència",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Nodes en estrella enfilats en un anell troncal, cadascun amb un ventall de satèl·lits en línies guia",
   "Hue x lightness field": "Camp de to x lluminositat",
   "Human\nResource": "Recursos\nhumans",

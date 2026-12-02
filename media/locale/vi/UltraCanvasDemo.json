@@ -3032,7 +3032,7 @@
   "HRI: Both": "HRI: Cả hai",
   "HRI: Off": "HRI: Tắt",
   "HSV / HSL / RGB Modes": "Chế độ HSV / HSL / RGB",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "Bánh xe màu HSV với ô vuông độ bão hòa/giá trị, mẫu màu xem trước, ô nhập hex, thanh trượt kênh HSV/HSL/RGB và alpha; trường sắc độ x độ sáng và kiểu thanh trượt màu + cường độ",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "Bánh xe màu HSV với ô vuông độ bão hòa/giá trị, mẫu màu xem trước, ô nhập hex, thanh trượt kênh HSV/HSL/RGB và alpha; trường sắc độ x độ sáng và kiểu thanh trượt màu + cường độ + độ trong suốt",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Các nút trục - nan hoa xâu trên một vòng xương sống, mỗi nút có một chùm vệ tinh trên đường dẫn",
   "Hue x lightness field": "Trường sắc độ x độ sáng",
   "Human\nResource": "Nguồn\nnhân lực",

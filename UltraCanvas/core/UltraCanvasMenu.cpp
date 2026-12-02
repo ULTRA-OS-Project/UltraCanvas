@@ -1,5 +1,6 @@
 // UltraCanvasMenu.cpp
 // Interactive menu component with styling options and submenu support
+// Version: 1.20.0 - a Checkbox or Radio entry with closesMenu closes the menu after its toggle
 // Version: 1.19.0 - a menu opened at a point that fits the window moves up to fit it whole, rather
 //                  than taking a scrollbar when it fits neither below nor above the point
 // Version: 1.18.0 - a header row on a band darker than the panel (headerBackgroundColor), reaching the border
@@ -1394,6 +1395,10 @@ namespace UltraCanvas {
         // own callback.
         const bool submenuAction = item.type == MenuItemType::Submenu &&
                                    static_cast<bool>(item.onClick);
+        // A tick that asks to close the menu once toggled (closesMenu) -
+        // read before the callbacks too, as one may rebuild the items.
+        const bool closingTick = item.closesMenu &&
+                (item.type == MenuItemType::Checkbox || item.type == MenuItemType::Radio);
 
         UltraCanvasTooltipManager::HideTooltip();
 
@@ -1477,8 +1482,9 @@ namespace UltraCanvas {
 
         // An activated submenu entry (one with its own action) closes the
         // menu like a plain action would; one that only opened its child
-        // list leaves the tree standing.
-        if ((item.type == MenuItemType::Action || submenuAction) &&
+        // list leaves the tree standing. A tick stays open unless its entry
+        // asks to close (closesMenu).
+        if ((item.type == MenuItemType::Action || submenuAction || closingTick) &&
             menuType != MenuType::Menubar) {
             CloseMenutree();
         }

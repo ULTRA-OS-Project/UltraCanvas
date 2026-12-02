@@ -3043,7 +3043,7 @@
   "HRI: Both": "HRI: mindkettő",
   "HRI: Off": "HRI: ki",
   "HSV / HSL / RGB Modes": "HSV / HSL / RGB módok",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "HSV színkerék telítettség/érték négyzettel, előnézeti mintákkal, hexa beviteli mezővel, HSV/HSL/RGB csatornacsúszkákkal és alfával; színárnyalat × világosság mező és szín + intenzitás csúszkás stílusok",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "HSV színkerék telítettség/érték négyzettel, előnézeti mintákkal, hexa beviteli mezővel, HSV/HSL/RGB csatornacsúszkákkal és alfával; színárnyalat × világosság mező és szín + intenzitás + átlátszóság csúszkás stílusok",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Gerincgyűrűre fűzött csillagpontos csomópontok, mindegyik mutatóvonalakon elhelyezett műholdak legyezőjével",
   "Hue x lightness field": "Színárnyalat x világosság mező",
   "Human\nResource": "Emberi\nerőforrás",
