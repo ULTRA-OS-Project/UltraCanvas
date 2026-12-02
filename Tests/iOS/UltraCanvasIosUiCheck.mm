@@ -129,14 +129,25 @@ namespace {
         });
     }
 
+    // The application, driven a turn at a time (RunOnce) rather than by
+    // Run(): marked running as Run() would mark it, since ProcessEvents()
+    // discards the queue of an application that is not - every tap, key and
+    // scroll queued below would be dropped (Tests/FilerPaneDragTest.cpp does
+    // the same).
+    class CheckApplication : public UltraCanvasApplication {
+    public:
+        void MarkRunning() { running = true; }
+    };
+
 } // namespace
 
 void RunUiChecks(const CheckFn& check, const SkipFn& skip) {
-    UltraCanvasApplication app;
+    CheckApplication app;
     if (!app.Initialize("UltraCanvasIosCheck")) {
         check(false, "UI: application", "did not initialise");
         return;
     }
+    app.MarkRunning();
     // Every turn of the loop ends within 20 ms (RunOnce waits for the next
     // timer when nothing else is due).
     const TimerId tick = app.StartTimer(20, true, [](TimerId) {});

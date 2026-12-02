@@ -249,5 +249,9 @@ extern "C" int ultracanvas_app_main(int argc, char** argv) {
     std::printf("UltraCanvasIosCheck: %s (%d failed)\n", g_failures == 0 ? "passed" : "FAILED",
                 g_failures);
     std::fflush(stdout);
+    // `simctl launch --console-pty` forwards the output through a pty that
+    // closes with the process: an exit straight after the last lines can
+    // lose them, verdict and all. Give it a second to drain.
+    PumpUntil([] { return false; }, 1.0);
     return g_failures == 0 ? 0 : 1;
 }
