@@ -2,7 +2,8 @@
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
 // Version: 2.4.2 - a numbered or bulleted list set on its tab ruler: the number ends on its
 //                 right tab and the item's text starts on the next stop, instead of
-//                 following the number with no gap ("1.short")
+//                 following the number with no gap ("1.short"), by the layout the XAR
+//                 plugin's renderer uses (XARLayoutListLine)
 // Version: 2.4.1 - a mould maps its source by the order of its shape's corners, as Xara does
 //                 (VectorMould::ShapeStartingAt), not by which corner lies nearest the
 //                 top-left: a mould on a cube's top drew its dollar sign mirrored
@@ -1103,51 +1104,28 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                             carriedTabs = 0;
                         }
                         // A list item (and the lines its text wraps onto) is
-                        // set on the paragraph's tab ruler: Xara writes the
-                        // number between tabs ("%t%1.%t"), so it ends on a
-                        // right tab and the text starts on the next stop -
-                        // the text glued to its number ("1.short") without
-                        // them. Left-aligned lines only: a centred or
+                        // laid out as the XAR plugin's renderer lays it out
+                        // (XARLayoutListLine): on the paragraph's tab ruler -
+                        // Xara writes the number between tabs ("%t%1.%t"),
+                        // so it ends on a right tab and the text starts on
+                        // the next stop; the text was glued to its number
+                        // ("1.short") without them. The widths are estimated
+                        // here; a span the layout moves the caret for starts
+                        // a positioned chunk, the rest follow by their real
+                        // width. Left-aligned lines only: a centred or
                         // right-aligned text anchors every positioned span.
                         std::vector<double> tabX(strs.size(), -1.0);
                         if (!strs.empty() && (line.isListItem || line.hangingIndent) &&
                             (strs.front().first->textAttr.justification == UltraCanvas::XARTextAttribute::Justification::Left ||
                              strs.front().first->textAttr.justification == UltraCanvas::XARTextAttribute::Justification::Full)) {
-                            const auto& attr = strs.front().first->textAttr;
-                            double x = line.isListItem ? 0.0 : Len(attr.leftIndentMP);
-                            if (!line.isListItem) tabX[0] = x;
+                            std::vector<UltraCanvas::XARLineSpan> spans;
+                            for (const auto& [str, tabs] : strs)
+                                spans.push_back({tabs, EstimateTextWidth(str->text, Len(str->textAttr.fontSize), str->textAttr.bold),
+                                                 str->fromCharRecord, false});
+                            const std::vector<double> starts =
+                                    UltraCanvas::XARLayoutListLine(spans, line.isListItem, strs.front().first->textAttr, 1.0 / 1000.0);
                             for (size_t i = 0; i < strs.size(); ++i) {
-                                const auto& str = *strs[i].first;
-                                const double size = std::max(1e-3, Len(str.textAttr.fontSize));
-                                if (strs[i].second > 0) {
-                                    // The text up to the next tab: what a
-                                    // right or centred stop lines up.
-                                    double segment = 0;
-                                    for (size_t j = i; j < strs.size() && (j == i || strs[j].second == 0); ++j)
-                                        segment += EstimateTextWidth(strs[j].first->text, Len(strs[j].first->textAttr.fontSize), strs[j].first->textAttr.bold);
-                                    for (int t = 0; t < strs[i].second; ++t) {
-                                        const UltraCanvas::XARTabStop* stop = nullptr;
-                                        for (const auto& ts : attr.tabStops) {
-                                            if (Len(ts.positionMP) > x + 1e-3) { stop = &ts; break; }
-                                        }
-                                        const bool last = t + 1 == strs[i].second;
-                                        if (!stop) {
-                                            // Past the ruler: the left indent if it
-                                            // is still ahead, else Xara's default
-                                            // stops every half inch.
-                                            const double indent = Len(attr.leftIndentMP);
-                                            x = indent > x + 1e-3 ? indent : (std::floor(x / 36.0) + 1.0) * 36.0;
-                                            continue;
-                                        }
-                                        const double at = Len(stop->positionMP);
-                                        using Kind = UltraCanvas::XARTabStop::Kind;
-                                        if (last && (stop->kind == Kind::Right || stop->kind == Kind::Decimal)) x = std::max(x, at - segment);
-                                        else if (last && stop->kind == Kind::Centre) x = std::max(x, at - segment / 2.0);
-                                        else x = at;
-                                    }
-                                    tabX[i] = x;
-                                }
-                                x += EstimateTextWidth(str.text, size, str.textAttr.bold);
+                                if (i == 0 || std::fabs(starts[i] - (starts[i - 1] + spans[i - 1].width)) > 1e-6) tabX[i] = starts[i];
                             }
                         }
                         bool firstInLine = true;

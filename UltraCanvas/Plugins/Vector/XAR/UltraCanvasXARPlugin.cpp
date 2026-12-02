@@ -1,7 +1,9 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.cpp
 // Xara XAR vector graphics format plugin implementation for UltraCanvas
 // Version: 2.7.0 - a text's tab ruler (TAG_TEXT_RULER), its story-level left indent and the
-//                  tabs before each span (TAG_TEXT_TAB) read, for the converter's list layout
+//                  tabs before each span (TAG_TEXT_TAB) read; a list line drawn on its tab
+//                  stops (XARLayoutListLine, shared with the converter) instead of the fixed
+//                  0.375 em / 1.5 em indents, which stay for a list line without tabs
 // Version: 2.6.0 - rounded QuickShapes, Designer's 3D extrude (XARExtrudeNode), absolute
 //                  paths without 4-byte padding, unknown atomic records as Skipped nodes, a
 //                  mould without its stored result drawn from its sources (ResolveMould),
@@ -1301,11 +1303,6 @@ namespace UltraCanvas {
         // our measurement so the anchor is exact even where fonts differ.
         float fontEm = textAttr.GetFontSizeInPixels() * scale;
         if (fontEm <= 0.01f) fontEm = 12.0f * scale;
-        // List geometry, calibrated against a Designer Pro X19 PDF export:
-        // marker glyphs from 0.375 em, the item text (and every wrapped
-        // continuation line) from 1.5 em.
-        const double markerIndent = isListItem ? 0.375 * fontEm : 0.0;
-        const double hangIndent = 1.5 * fontEm;
         const bool inList = isListItem || hangingIndent;
 
         double total = 0;
@@ -1359,35 +1356,56 @@ namespace UltraCanvas {
             }
         }
 
-        double x = hangingIndent ? hangIndent : markerIndent;
-        switch (textAttr.justification) {
-            case XARTextAttribute::Justification::Centre: x = -anchorWidth / 2.0; break;
-            case XARTextAttribute::Justification::Right:  x = -anchorWidth; break;
-            default:
-                // The line's own left indent shifts a left-anchored line;
-                // centre/right lines anchor on the story origin regardless.
-                x += leftIndentMP * XARConstants::MILLIPOINTS_TO_PIXELS * scale;
-                break;
+        double x = 0;
+        const double lineIndent = leftIndentMP * XARConstants::MILLIPOINTS_TO_PIXELS * scale;
+        // A left-aligned list line: every span where the list layout the
+        // converter shares puts it (on the tab stops, or the fixed indents
+        // when the line has no tabs). The spans' strings carry the
+        // paragraph's ruler; the line's own attributes may predate it.
+        std::vector<double> starts;
+        const bool leftAligned = textAttr.justification == XARTextAttribute::Justification::Left ||
+                                 textAttr.justification == XARTextAttribute::Justification::Full;
+        if (inList && leftAligned) {
+            std::vector<XARLineSpan> spans;
+            const XARTextAttribute* attr = nullptr;
+            size_t wj = 0;
+            for (const auto& c : children) {
+                if (c->type == XARNodeType::TextString) {
+                    const auto& s = static_cast<const XARTextStringNode&>(*c);
+                    if (!attr) attr = &s.textAttr;
+                    spans.push_back({s.tabsBefore, widths[wj++], s.fromCharRecord, false});
+                } else if (c->type == XARNodeType::TextKern) {
+                    const auto& k = static_cast<const XARTextKernNode&>(*c);
+                    spans.push_back({0, k.kernMP * XARConstants::MILLIPOINTS_TO_PIXELS * scale, false, true});
+                }
+            }
+            XARTextAttribute lineAttr = attr ? *attr : textAttr;
+            if (lineAttr.fontSize <= 0) lineAttr.fontSize = textAttr.fontSize > 0 ? textAttr.fontSize : 12000;
+            starts = XARLayoutListLine(spans, isListItem, lineAttr, XARConstants::MILLIPOINTS_TO_PIXELS * scale);
+        } else {
+            switch (textAttr.justification) {
+                case XARTextAttribute::Justification::Centre: x = -anchorWidth / 2.0; break;
+                case XARTextAttribute::Justification::Right:  x = -anchorWidth; break;
+                default:
+                    // The line's own left indent shifts a left-anchored line;
+                    // centre/right lines anchor on the story origin regardless.
+                    x += lineIndent;
+                    break;
+            }
         }
 
-        size_t wi = 0;
-        bool listTextStarted = false;
+        size_t wi = 0, si = 0;
         for (const auto& c : children) {
             if (c->type == XARNodeType::TextString) {
-                auto s = std::static_pointer_cast<XARTextStringNode>(c);
-                // Marker-to-text transition of a list item: the item text
-                // starts at the hanging indent, or at least half an em past
-                // wherever the marker glyphs ended.
-                if (isListItem && !s->fromCharRecord && !listTextStarted) {
-                    listTextStarted = true;
-                    x = std::max(x + 0.5 * fontEm, hangIndent);
-                }
+                if (si < starts.size()) x = lineIndent + starts[si];
+                ++si;
                 ctx->PushState();
                 ctx->Translate(x, 0);
                 c->Render(ctx, scale);
                 ctx->PopState();
                 x += widths[wi++];
             } else if (c->type == XARNodeType::TextKern) {
+                ++si;
                 auto k = std::static_pointer_cast<XARTextKernNode>(c);
                 x += k->kernMP * XARConstants::MILLIPOINTS_TO_PIXELS * scale;
             } else {
@@ -1395,6 +1413,51 @@ namespace UltraCanvas {
             }
         }
         ctx->PopState();
+    }
+
+    std::vector<double> XARLayoutListLine(const std::vector<XARLineSpan>& spans, bool isListItem,
+                                          const XARTextAttribute& attr, double mpToUnits) {
+        std::vector<double> starts(spans.size(), 0.0);
+        const double em = (attr.fontSize > 0 ? attr.fontSize : 12000) * mpToUnits;
+        const double leftIndent = attr.leftIndentMP * mpToUnits;
+        bool tabbed = false;
+        for (const auto& s : spans) tabbed = tabbed || s.tabsBefore > 0;
+
+        double x;
+        if (!isListItem) x = leftIndent > 0 ? leftIndent : 1.5 * em;   // a line the item wraps onto
+        else x = tabbed ? 0.0 : 0.375 * em;
+        bool textStarted = false;
+        for (size_t i = 0; i < spans.size(); ++i) {
+            const XARLineSpan& s = spans[i];
+            if (tabbed && s.tabsBefore > 0) {
+                // The text up to the next tab: what a right or centred stop lines up.
+                double segment = 0;
+                for (size_t j = i; j < spans.size() && (j == i || spans[j].tabsBefore == 0); ++j) segment += spans[j].width;
+                for (int t = 0; t < s.tabsBefore; ++t) {
+                    const XARTabStop* stop = nullptr;
+                    for (const auto& ts : attr.tabStops) {
+                        if (ts.positionMP * mpToUnits > x + 1e-3 * em) { stop = &ts; break; }
+                    }
+                    if (!stop) {
+                        const double halfInch = 36000.0 * mpToUnits;
+                        x = leftIndent > x + 1e-3 * em ? leftIndent : (std::floor(x / halfInch + 1e-9) + 1.0) * halfInch;
+                        continue;
+                    }
+                    const double at = stop->positionMP * mpToUnits;
+                    const bool last = t + 1 == s.tabsBefore;
+                    if (last && (stop->kind == XARTabStop::Kind::Right || stop->kind == XARTabStop::Kind::Decimal)) x = std::max(x, at - segment);
+                    else if (last && stop->kind == XARTabStop::Kind::Centre) x = std::max(x, at - segment / 2.0);
+                    else x = at;
+                }
+            } else if (!tabbed && isListItem && !s.fromCharRecord && !s.kern && !textStarted) {
+                // A list item without tabs: its text after its marker glyphs.
+                x = std::max(x + 0.5 * em, 1.5 * em);
+            }
+            if (!s.fromCharRecord && !s.kern) textStarted = true;
+            starts[i] = x;
+            x += s.width;
+        }
+        return starts;
     }
 
     // Word-spread layout for fully-justified lines. Returns false when the

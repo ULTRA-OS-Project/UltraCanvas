@@ -17,7 +17,8 @@
 // working directory) so it can be inspected with XARProbeTest --render or
 // opened in Xara. Exit code is the number of failed checks.
 // Version: 1.3.0 - a numbered list set on its tab ruler: the number ends on its right tab, the
-//                 text starts on the next stop (records spliced into an exported story)
+//                 text starts on the next stop (records spliced into an exported story);
+//                 XARLayoutListLine, the layout the plugin's renderer shares, and its fallbacks
 // Version: 1.2.0 - turned text round-trips as a complex story (TAG_TEXT_STORY_COMPLEX); a diamond
 //                 fill as Xara's diamond record
 // Last Modified: 2026-12-02
@@ -837,6 +838,25 @@ int main(int argc, char** argv) {
             Check(stops.size() == 2 && stops[0].kind == XARTabStop::Kind::Right && stops[0].positionMP == 13379 &&
                   stops[1].kind == XARTabStop::Kind::Left && stops[1].positionMP == 18779 && text.textAttr.leftIndentMP == 18779,
                   "the ruler reads as a right tab at 13379 mp and a left one at 18779 mp, the left indent 18779 mp");
+
+            // The layout the plugin's renderer and the converter share, in
+            // points, with "1" 5.56pt and "." 2.78pt wide (10pt Arial).
+            const std::vector<XARLineSpan> spans = {{1, 5.56, true, false}, {0, 2.78, true, false}, {1, 25.0, false, false}};
+            const auto starts = XARLayoutListLine(spans, true, text.textAttr, 1.0 / 1000.0);
+            Check(starts.size() == 3 && std::fabs(starts[0] - (13.379 - 8.34)) < 1e-6 && std::fabs(starts[1] - (13.379 - 2.78)) < 1e-6 &&
+                  std::fabs(starts[2] - 18.779) < 1e-6,
+                  "XARLayoutListLine: the number ends on the right tab, the text starts on the left one");
+            XARTextAttribute noRuler = text.textAttr;
+            noRuler.tabStops.clear();
+            noRuler.leftIndentMP = 0;
+            const std::vector<XARLineSpan> untabbed = {{0, 5.56, true, false}, {0, 2.78, true, false}, {0, 25.0, false, false}};
+            const auto plain = XARLayoutListLine(untabbed, true, noRuler, 1.0 / 1000.0);
+            Check(plain.size() == 3 && std::fabs(plain[0] - 3.75) < 1e-6 && std::fabs(plain[2] - (3.75 + 8.34 + 5.0)) < 1e-6,
+                  "without tabs: the marker from 0.375 em, the text half an em past it (past 1.5 em)");
+            const std::vector<XARLineSpan> wrapped = {{0, 40.0, false, false}};
+            Check(std::fabs(XARLayoutListLine(wrapped, false, text.textAttr, 1.0 / 1000.0)[0] - 18.779) < 1e-6 &&
+                  std::fabs(XARLayoutListLine(wrapped, false, noRuler, 1.0 / 1000.0)[0] - 15.0) < 1e-6,
+                  "a line the item wraps onto starts on the left indent (1.5 em without one)");
         }
         auto back = converter.Import(listPath, VectorConverter::ConversionOptions());
         std::shared_ptr<VectorText> found;

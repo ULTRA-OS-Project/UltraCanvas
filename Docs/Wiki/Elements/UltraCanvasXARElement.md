@@ -603,6 +603,17 @@ One stop of a text ruler (TAG_TEXT_RULER): where the text after a tab goes. Left
 
 Methods: `GetFontSizeInPixels`
 
+### struct `XARLineSpan`
+
+One span of a list line, for XARLayoutListLine: the tabs before it, its width (in the caller's units), whether it is a marker character (TAG_TEXT_CHAR) or a kern (an advance only).
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `tabsBefore` | `int tabsBefore = 0` |  |
+| `width` | `double width = 0` |  |
+| `fromCharRecord` | `bool fromCharRecord = false` |  |
+| `kern` | `bool kern = false` |  |
+
 ### struct `XARRenderingContext`
 
 | Field | Declaration | Notes |

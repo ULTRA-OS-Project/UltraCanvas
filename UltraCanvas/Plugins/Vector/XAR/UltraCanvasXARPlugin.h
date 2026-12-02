@@ -2,7 +2,8 @@
 // Xara XAR vector graphics format plugin for UltraCanvas
 // Version: 2.7.0 - a text's tab ruler (TAG_TEXT_RULER: XARTabStop), story-level left indent
 //                 and the tabs before each span (XARTextStringNode::tabsBefore) kept, so a
-//                 numbered list sets its number and its text on their tab stops
+//                 numbered list sets its number and its text on their tab stops;
+//                 XARLayoutListLine - the list layout the renderer and the converter share
 // Version: 2.6.0 - Xara Designer's 3D extrude (TAG_EXTRUDE, the rotation records) read and drawn
 //                 as the turned shape; rounded QuickShapes keep their rounded corners
 //                 (XARPolygonNode::GenerateOutline); TAG_ATOMICTAGS honoured - the subtree of
@@ -718,6 +719,32 @@ namespace UltraCanvas {
             return static_cast<float>(fontSize) * XARConstants::MILLIPOINTS_TO_PIXELS;
         }
     };
+
+    // One span of a list line, for XARLayoutListLine: the tabs before it, its
+    // width (in the caller's units), whether it is a marker character
+    // (TAG_TEXT_CHAR) or a kern (an advance only).
+    struct XARLineSpan {
+        int tabsBefore = 0;
+        double width = 0;
+        bool fromCharRecord = false;
+        bool kern = false;
+    };
+
+    // Where each span of a list line starts, from the line's start, in the
+    // units of the spans' widths (mpToUnits converts millipoints to them).
+    // The plugin's renderer and the converter's model both lay list lines
+    // out with it, so the two place a list's numbers and text alike.
+    //  - A line with tabs (Xara writes a numbered item as "%t%1.%t") goes
+    //    by the paragraph's ruler: after its tabs a span starts on the next
+    //    stop past the caret - a right (or decimal) stop ends the text up
+    //    to the next tab there, a centred one centres it. Past the ruler,
+    //    the left indent if still ahead, else a stop every half inch.
+    //  - A list item without tabs: its marker from 0.375 em, its text from
+    //    1.5 em or half an em past the marker, whichever is further.
+    //  - A line the item's text wraps onto starts on the left indent (1.5 em
+    //    when the paragraph has none).
+    std::vector<double> XARLayoutListLine(const std::vector<XARLineSpan>& spans, bool isListItem,
+                                          const XARTextAttribute& attr, double mpToUnits);
 
 // ===== RENDERING CONTEXT (attribute stack) =====
 
