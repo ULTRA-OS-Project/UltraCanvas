@@ -97183,6 +97183,18 @@ two fills (the far colour under everything, the near colour up to the curve)
 so there is never a seam against either neighbour whatever the pixel
 rounding.
 
+**Overlapping the group before it.** A bar that wants the curve to begin
+close to a group's last icon gives the separator a negative margin on that
+side (top on a vertical bar, left on a horizontal one), so it reaches over
+the button's inner margin. That strip stays the group's: the group is painted
+first, and the separator paints there only the sliver of the far colour the
+curve cuts off, never the near colour. A hover or pressed highlight on the
+button therefore shows whole, with the wave under it.
+
+```cpp
+wave->SetMargin(-4, 0, 0, 0);   // vertical bar: 4 px over the group above
+```
+
 ## API
 
 | Call | Meaning |
@@ -120241,6 +120253,23 @@ the tools, and the info panel at the bottom.
 
 Maximised windows stop beside the bars instead of covering them.
 
+This is the **Taskbar and right bar** layout, the one UltraDesktop starts
+with. There are two more, with the same buttons in other places:
+
+- **Top strip and dock**: the ULTRA OS settings, the desktops, the tools,
+  the service icons and the clock on a strip along the top; **Applications**,
+  the running applications and your pins on a dock at the foot of the
+  screen, which grows and shrinks with what is running.
+- **One panel with labels**: everything in one panel on the left, with
+  words - each running application as a row with its window's title, and
+  Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their
+  state.
+
+Choose one under **Layout** in the settings (section 5), or right-click the
+wallpaper or a bar and open **Desktop layout**. The rest of this manual
+describes the first layout; in the others the same buttons do the same
+things.
+
 Every button has a tooltip: rest the pointer on it to see what it is, or what
 it is showing.
 
@@ -120502,7 +120531,10 @@ Right-click the **wallpaper** for the desktop's menu:
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
   pictures - follow it.
-- **Taskbar position**: on the left, at the top or at the bottom.
+- **Desktop layout**: **Taskbar and right bar**, **Top strip and dock** or
+  **One panel with labels** (section 3).
+- **Taskbar position**: on the left, at the top or at the bottom (with the
+  taskbar and right bar layout).
 - **Drop files**: where files you drag onto the wallpaper go.
   - **Drop on sticker board** (the default): they join the Sticker board's
     **Unsorted** category, which is added when the board has none, and the
@@ -120549,7 +120581,8 @@ settings**.
 
 | Setting | What it does |
 |---|---|
-| **Taskbar** | **Left**, **Top** or **Bottom** edge. |
+| **Layout** | Three pictures: **Taskbar and right bar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
+| **Taskbar** | **Left**, **Top** or **Bottom** edge. Greyed out in the two layouts without a taskbar. |
 | **Theme** | **Dark** or **Light** bars. |
 | **Dropped files** | **Sticker board (Unsorted)** or **Desktop (as icons)**: where files dragged onto the wallpaper go (section 4.13). |
 | **Wallpaper** | A picture file (**Browse...**). Empty: the framework's landscape picture. |
@@ -120879,6 +120912,11 @@ system.
 └────┴──────────────────────────────────────────────────────────────┴────┘
  taskbar                                                               right bar
 ```
+
+The picture is the **Taskbar and right bar** layout, the default. The
+setting `layout` chooses between it and two others built from the same
+groups (`UltraDesktopWindow::BuildBarsLayout`, `BuildDockLayout`,
+`BuildPanelLayout`); see [The other layouts](#the-other-layouts).
 
 ### Taskbar
 
@@ -121305,6 +121343,31 @@ The toasts are the framework's
 element and host, in windows that stay above everything and never take the
 keyboard focus.
 
+### The other layouts
+
+Chosen in UOS-Settings (*Desktop > Layout*, three pictures) or under
+**Desktop layout** on the wallpaper's and the bars' right-click menus; the
+desktop rebuilds itself in place. The groups, their buttons, menus, badges
+and panels are the ones described above - only where they sit differs.
+
+| `layout` | What is where |
+|---|---|
+| `bars` | The taskbar on its edge and the right bar, as above. |
+| `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
+| `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
+
+In `dock` and `panel` the clock is a box with the time over the date: the
+`digital*` styles as they are, the `analog*` ones as their digital
+counterparts (the face needs the right bar's box). **Taskbar position** and
+`taskbarEdge` apply to `bars` only; the setting is kept for the return.
+`ReserveBarEdges` reserves the strip and the dock's band (top 52, bottom 88),
+or the panel's 264 px on the left, so maximised windows stop short of them,
+and `PlaceNotifications` keeps the toasts clear of the same edges.
+
+The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
+`layout-dock.svg` and `layout-panel.svg`, named by
+the `Layouts` table in `UltraDesktopSettings.cpp`.
+
 ## Command line
 
 ```
@@ -121342,6 +121405,7 @@ earlier versions kept under `~/.config` is moved on the first start):
 ```json
 {
   "taskbarEdge": "left",
+  "layout": "bars",
   "wallpaper": "",
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
@@ -121538,6 +121602,27 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/desktop-layouts.md
+==============================================================================
+
+- **Two more layouts for the desktop**, beside the taskbar and the right
+  bar. *Top strip and dock*: the ULTRA OS settings, the desktop organiser,
+  the info panel and the clock on one strip along the top, and the
+  Applications button, the running applications and the pins on a rounded
+  dock that floats over the wallpaper's foot and grows and shrinks with what
+  runs. *One panel with labels*: everything in one panel on the left that
+  says what the bars' icons only show - each running application as a row
+  with its window's title, Wi-Fi, Bluetooth, the loudspeaker and the battery
+  as rows with their state, the desktops and the pins under headings. The
+  layout is chosen in UOS-Settings (*Desktop > Layout*, with a picture of
+  each) or under **Desktop layout** on the wallpaper's and the bars'
+  right-click menus, and kept as `layout` (`bars`, `dock`, `panel`) in
+  `desktop.json`. Maximised windows, the notifications, the window pictures
+  and the panels the icons open follow the layout in use. In the two new
+  layouts the clock shows the time over the date (the analog styles as the
+  digital ones), and **Taskbar position** is offered only with the bars.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
