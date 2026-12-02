@@ -65,6 +65,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.56.1 - the tree's sections come and go through SetNodeVisible (the scrollbar follows);
+//                  pinning a file closes the menu, pinning a folder keeps it open for the other flag
 // Version: 1.56.0 - EntryCountOf (a host asks what a folder it handed over lists)
 // Version: 1.55.1 - a conflict's sizes as the person's formats write them (FormatFileSize)
 // Version: 1.55.0 - the Computer page is a step of Back / Forward; a drive's ring opens it from
@@ -2579,6 +2581,15 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
             [this](bool) { UnpinTargetsFromFavorites(); });
     unpinFavorites.enabled = anyInFavorites;
 
+    // A folder can go to both places, so its Pin / Unpin lists stay open for
+    // the other flag. A file (an app, or a selection with a file in it) can
+    // only go to Favorites: there is nothing else to choose, so the menu
+    // closes once the flag is set.
+    if (!allFolders) {
+        pinFavorites.closesMenu = true;
+        unpinFavorites.closesMenu = true;
+    }
+
     // Folder icons act on the folders among the targets: "Set folder icon"
     // opens the image dialog, and "Remove folder icon" only lights up while
     // one of them actually carries an icon of its own.
@@ -3479,7 +3490,7 @@ void UltraFilerWindow::ApplyRamDiskList(const std::vector<UltraFilerRamDisks::Ra
 
     // Empty stays hidden, like "Remote Drives" above it.
     const bool any = !treeRamDiskNodeIds.empty();
-    section->data.visible = any;
+    folderTree->SetNodeVisible(section, any);
     if (any) folderTree->ExpandNode(section);
     folderTree->RequestRedraw();
     ScheduleTreeFit();
@@ -3684,7 +3695,7 @@ void UltraFilerWindow::RefreshRemoteDriveNodes() {
     // Empty stays hidden, like "Pinned" and "Cloud Storage": a section that
     // is only ever a header is noise.
     const bool any = !treeRemoteDriveNodeIds.empty();
-    section->data.visible = any;
+    folderTree->SetNodeVisible(section, any);
     if (any) folderTree->ExpandNode(section);
     ApplyTreeColors();
     folderTree->RequestRedraw();
@@ -5892,7 +5903,7 @@ void UltraFilerWindow::RefreshWslNodes() {
         treeWslNodeIds.push_back(d.path);
         AddRemoteTreePlaceholder(d.path);
     }
-    section->data.visible = !treeWslNodeIds.empty();
+    folderTree->SetNodeVisible(section, !treeWslNodeIds.empty());
     folderTree->RequestRedraw();
     ScheduleTreeFit();
 }
@@ -6473,7 +6484,7 @@ void UltraFilerWindow::ApplyCloudStorageFolders(
     if (cloud->children.empty()) return;   // every folder vanished meanwhile
     // Shown open: a section of two or three entries that has to be unfolded
     // first hides exactly what it was added to surface.
-    cloud->data.visible = true;
+    folderTree->SetNodeVisible(cloud, true);
     folderTree->ExpandNode(cloud);
     folderTree->RequestRedraw();
     ScheduleTreeFit();
@@ -6663,7 +6674,9 @@ void UltraFilerWindow::RefreshPinnedTreeNodes() {
     }
     // An empty section is just a header over nothing: hide it entirely while
     // nothing is pinned, and show it open — its entries are the point of it.
-    pinned->data.visible = !pinned->children.empty();
+    // SetNodeVisible measures the rows again: setting data.visible by hand
+    // left the scrollbar sized for the section after its last entry went.
+    folderTree->SetNodeVisible(pinned, !pinned->children.empty());
     if (pinned->data.visible) folderTree->ExpandNode(pinned);
     folderTree->RequestRedraw();
     ScheduleTreeFit();
@@ -6771,6 +6784,9 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
         }
     });
     pinToFavorites.enabled = isFolder;
+    // An application bundle can only go to Favorites, so the menu closes
+    // once it is pinned; a folder's list stays open for the other flag.
+    pinToFavorites.closesMenu = isApp;
 
     MenuItemData pinSubmenu = MenuItemData::Submenu(Tr("Pin"),
             {pinToTree, pinToFavorites});

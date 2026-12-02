@@ -1,5 +1,8 @@
 // include/UltraCanvasTreeView.h
 // Hierarchical tree view with icons and text for each row
+// Version: 1.19.0 - 2026-12-02 - SetNodeVisible: a node (and its rows) shown or hidden with the
+//                   rows measured again, so the scrollbar follows - setting data.visible by
+//                   hand left it sized for the rows before
 // Version: 1.17.0 - 2026-11-27 - a selected row's text reads on the selection: with no selection
 //                   text colour set it is white (black only on a light selection, under 3:1
 //                   for white) - it was the row's black on the blue - and it wins over a
@@ -53,7 +56,7 @@
 //                  into the removed subtree
 // Version: 1.0.0 - the tree view: rows with icons and text, expanders, check flags, lines
 //                  (the numbers before 1.6.0 were given afterwards, from the framework changelog)
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-02
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"
@@ -517,6 +520,11 @@ public:
     // from under the tree.
     void RemoveNode(const std::string& nodeId);
     TreeNode* FindNode(const std::string& nodeId);
+    // Shows or hides a node with its subtree (data.visible) and measures the
+    // rows again, so the scrollbar and the scroll range follow at once. Use
+    // it instead of setting node->data.visible by hand: that changes what is
+    // drawn but leaves the scrollbar sized for the rows there were before.
+    void SetNodeVisible(TreeNode* node, bool visible);
     // The row at element-local y (as scrolled: MapToLocal of a window
     // point), null below the last row - where something dragged from
     // another element (a list's row) is dropped. Null as well for a y outside

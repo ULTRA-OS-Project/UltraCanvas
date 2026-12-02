@@ -1,6 +1,7 @@
 // core/UltraCanvasTreeView.cpp
 // Hierarchical tree view with icons and text for each row
 // The history is in the header (include/UltraCanvasTreeView.h).
+// Version: 1.19.0 - SetNodeVisible: shows / hides a node and measures the rows again
 // Version: 1.18.0 - the stock selection blue drawn as the theme's accent (UltraCanvasTheme::Accented)
 // Version: 1.17.0 - SelectedRowTextColor: a selected row's text contrasts with the selection
 // Version: 1.11.0 - the +/- box in its own border and symbol colours (SetExpandButtonColors)
@@ -409,6 +410,25 @@ namespace UltraCanvas {
         out.push_back(node);
         for (const std::unique_ptr<TreeNode> &child : node->children)
             CollectSubtree(child.get(), out);
+    }
+
+    void UltraCanvasTreeView::SetNodeVisible(TreeNode *node, bool visible) {
+        if (!node) return;
+        if (node->data.visible != visible) {
+            node->data.visible = visible;
+            if (!visible) {
+                // A hidden row can be neither hovered nor dragged.
+                std::vector<TreeNode *> hidden;
+                CollectSubtree(node, hidden);
+                const auto inSubtree = [&hidden](const TreeNode *candidate) {
+                    return std::find(hidden.begin(), hidden.end(), candidate) != hidden.end();
+                };
+                if (inSubtree(hoveredNode)) hoveredNode = nullptr;
+                if (inSubtree(dropTargetNode)) dropTargetNode = nullptr;
+            }
+        }
+        UpdateScrollbars();
+        RequestRedraw();
     }
 
     TreeNode *UltraCanvasTreeView::FindNode(const std::string &nodeId) {
