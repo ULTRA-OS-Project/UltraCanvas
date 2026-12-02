@@ -1,11 +1,12 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
+// Version: 1.4.0 - a finger's mouse events are marked fromTouch, so its drag over a scroll view scrolls it
 // Version: 1.3.0 - desktop mode: input, the keyboard's window and the composite (UltraCanvasAndroidDesktop)
 // Version: 1.2.0 - the first tap is logged with the element it landed on
 // Version: 1.1.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
 // Version: 1.0.1 - InitializeNative marks the application initialized, so Run() runs
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -583,6 +584,10 @@ namespace UltraCanvas {
             cancelMouse.pointer = cancelMouse.pointerWindow;
             cancelMouse.pointerGlobal = cancelMouse.pointerWindow;
             cancelMouse.button = UCMouseButton::Left;
+            // A finger's, and the second one's arrival: a scroll it ends does
+            // not fling (the core's HandleTouchScroll).
+            cancelMouse.fromTouch = true;
+            cancelMouse.touchPointCount = static_cast<int>(pointerCount);
             PushEvent(cancelMouse);
             return 1;
         }
@@ -606,6 +611,9 @@ namespace UltraCanvas {
         event.pointerGlobal = event.pointerWindow;  // single fullscreen surface
         event.pressure = AMotionEvent_getPressure(motionEvent, 0);
         event.button = UCMouseButton::Left;
+        // A finger's: its drag over a scroll view scrolls it (the core's
+        // HandleTouchScroll).
+        event.fromTouch = true;
 
         switch (maskedAction) {
             case AMOTION_EVENT_ACTION_DOWN: {

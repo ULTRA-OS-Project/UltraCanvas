@@ -2,13 +2,14 @@
 // Reusable lightbox image viewer: a zoomable / pannable image above a dark
 // info panel, opened in its own window. Shared by the markdown renderer's
 // image-click action and the Album photo viewer.
+// Version: 1.4.0 - ZoomPanImage: a finger's drag pans the image; it never scrolls the view around it
 // Version: 1.3.0 - ZoomPanImage: SetSharpPixelsFrom (each pixel a hard-edged square once
 //   enlarged that far, as a paint program shows it)
 // Version: 1.2.0 - ZoomPanImage: SetFitEnlarges (a small image starts at its own
 //   size) and SetPanKeptInView (moves only while zoomed past the view, never
 //   off it); GetZoom
 // Version: 1.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-02
 // V1.1.0: Animated images (GIF / animated WebP) now play in the lightbox — the
 //   zoom / pan surface steps them with a UCImageAnimationController, matching
 //   UltraCanvasImageElement.
@@ -67,6 +68,12 @@ public:
 
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
+    // A finger's drag that starts here is this element's own, never a
+    // scroll of the view around it (UltraCanvasUIElement).
+    bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override {
+        (void)pressInWindow; (void)dx; (void)dy;
+        return true;
+    }
     UCMouseCursor GetMouseCursor() const override;
 
 private:

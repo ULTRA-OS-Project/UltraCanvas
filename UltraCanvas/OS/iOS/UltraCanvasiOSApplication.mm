@@ -1,5 +1,6 @@
 // OS/iOS/UltraCanvasiOSApplication.mm
 // iOS platform implementation for UltraCanvas Framework.
+// Version: 1.6.0 - a finger's mouse events are marked fromTouch, so its drag over a scroll view scrolls it
 // Version: 1.5.0 - the keyboard's context from a text input or text area too (neither has an IAccessibleText)
 // Version: 1.4.0 - autocorrection: the focused text before the caret as the keyboard's document; field kinds
 // Version: 1.3.0 - an iPad's trackpad or mouse: buttons, hover, scrolling, the pointer's shape
@@ -239,6 +240,9 @@ namespace UltraCanvas {
         if (type == UCEventType::MouseDown || type == UCEventType::MouseUp ||
             type == UCEventType::MouseMove || type == UCEventType::MouseDoubleClick) {
             event.button = UCMouseButton::Left;
+            // A finger's: its drag over a scroll view scrolls it (the core's
+            // HandleTouchScroll). The pointer's (PushMouseEvent) are a mouse's.
+            event.fromTouch = true;
         }
         PushEvent(event);
     }

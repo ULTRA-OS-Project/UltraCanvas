@@ -20,6 +20,7 @@
 // left to the end of the clip before it (or to 0); Shift+click moves every
 // clip after the gap with it. Both are reported as one Move change.
 //
+// Version: 1.8.0 - a finger's drag on the timeline is the timeline's; it never scrolls the view around it
 // Version: 1.7.0 - FromTheme takes the theme's families; the SetStyle rule and the constructor tail
 // Version: 1.6.0 - MakeVideoTimelineDescriptor / RegisterVideoTimelineElement: the element in
 //                  the element registry as "video-timeline", bundled or as a runtime module
@@ -29,7 +30,7 @@
 // Version: 1.2.0 - SetDropTargetClip: the clip an application-carried drop (an effect) would land on
 // Version: 1.1.0 - ApplyTheme
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -239,6 +240,12 @@ public:
     // ===== UIElement OVERRIDES =====
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
+    // A finger's drag that starts here is this element's own, never a
+    // scroll of the view around it (UltraCanvasUIElement).
+    bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override {
+        (void)pressInWindow; (void)dx; (void)dy;
+        return true;
+    }
     void ApplyTheme(const UltraCanvasTheme& theme) override { SetStyle(VideoTimelineStyle::FromTheme(theme)); }
     bool AcceptsFocus() const override { return true; }
     UCMouseCursor GetMouseCursor() const override;

@@ -17,7 +17,8 @@
 //   - A password field turns secure entry on; an email field asks for the
 //     email keyboard and no corrections.
 //   - Scrolling: a trackpad's two-finger scroll (HandlePointerScroll, what the
-//     scroll recognizer calls) moves a container's content.
+//     scroll recognizer calls) moves a container's content, and so does a
+//     finger dragged over it (HandleTouch, the core's finger-drag scrolling).
 //   - The document picker: the real UIDocumentPickerViewController for opening
 //     and for saving (export) is presented, found on screen and cancelled as a
 //     user would; the calls then answer "nothing picked".
@@ -27,6 +28,7 @@
 // iOS's own and are not exercised here. A docked software keyboard appears
 // only where the simulator has no hardware keyboard connected; the check of
 // the window above it is a skip otherwise.
+// Version: 0.2.0 - a finger's drag scrolls the list
 // Version: 0.1.0
 // Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
@@ -294,6 +296,28 @@ void RunUiChecks(const CheckFn& check, const SkipFn& skip) {
         const bool moved = Pump(app, 1.0, [&] { return list->GetVerticalScrollPosition() > 0; });
         check(moved, "UI: a trackpad's scroll moves a list",
               "scroll position " + std::to_string(list->GetVerticalScrollPosition()));
+    }
+
+    // ===== A finger's drag scrolls the list =====
+    {
+        const Rect2Df bounds = list->GetBoundsInWindow();
+        const float x = bounds.x + bounds.width / 2.0f;
+        const float y = bounds.y + bounds.height * 0.75f;
+        const int before = list->GetVerticalScrollPosition();
+        // Up 100 points over 200 ms, then a rest before lifting: no fling.
+        const double t = CACurrentMediaTime();
+        app.HandleTouch(0, 0, x, y, 1.0f, 1, t);
+        Pump(app, 0.03);
+        for (int i = 1; i <= 10; ++i) {
+            app.HandleTouch(1, 0, x, y - static_cast<float>(i) * 10.0f, 1.0f, 1, t + i * 0.02);
+            Pump(app, 0.02);
+        }
+        Pump(app, 0.15);
+        app.HandleTouch(2, 0, x, y - 100.0f, 1.0f, 0, t + 0.4);
+        const bool moved = Pump(app, 1.0, [&] { return list->GetVerticalScrollPosition() >= before + 80; });
+        check(moved, "UI: a finger's drag scrolls a list",
+              "scroll position " + std::to_string(before) + " -> " +
+                  std::to_string(list->GetVerticalScrollPosition()));
     }
 
     // ===== The document picker opens and cancels =====

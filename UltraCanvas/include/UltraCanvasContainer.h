@@ -2,6 +2,8 @@
 // Container component with scrollbars and child element management.
 // Children storage lives in CSSLayout::Element (inherited via UltraCanvasUIElement);
 // this class provides typed UI accessors over that storage.
+// Version: 4.10.0 - a finger's drag scrolls it (CanScrollByTouch / ScrollByTouch); its own
+//                   scrollbar keeps a drag that starts on it (ClaimsTouchDrag)
 // Version: 4.9.0 - ContainerStyle::FromTheme, ApplyTheme: a container's scrollbars follow the theme; the
 //                  constructor tail of a container that follows by default
 // Version: 4.8.1 - the wheel scrolls a container whose bar autoShowScrollbars showed, not only a forced one
@@ -12,7 +14,7 @@
 // Version: 4.5.0 - FinishArrange for subclasses that place their own children
 // Version: 4.4.0 - ContainerStyle::clipChildren (false: CSS overflow: visible)
 // Version: 4.3.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -228,6 +230,14 @@ namespace UltraCanvas {
         void SetWindow(UltraCanvasWindowBase *win) override;
         bool SetFocus(bool on) override;
 
+        // ===== FINGER-DRAG SCROLLING (UltraCanvasUIElement) =====
+        // Along the axes the wheel scrolls (a forced bar, or one
+        // autoShowScrollbars showed); a drag that starts on a showing
+        // scrollbar is the bar's.
+        bool CanScrollByTouch(int dx, int dy) const override;
+        bool ScrollByTouch(int dx, int dy) override;
+        bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override;
+
     protected:
         // Arrange()'s post-layout steps (z-order, scroll ranges) for a subclass
         // that places its children itself after ArrangeOwnBox().
@@ -241,6 +251,10 @@ namespace UltraCanvas {
         // Event handling helpers
         bool HandleScrollbarEvents(const UCEvent &event);
         bool HandleScrollWheel(const UCEvent &event);
+        // Whether the wheel - and a finger - scroll this axis: its bar is
+        // forced, or autoShowScrollbars showed it.
+        bool ScrollsVertically() const;
+        bool ScrollsHorizontally() const;
 
         // Scrolling helpers
         void OnScrollChanged();

@@ -54,6 +54,7 @@
 //   edit->SetDeck(deck);
 //   edit->onEditText = [edit](int shape) { /* ask for the text */ edit->Editor().SetShapeText(shape, "Hello"); };
 //
+// Version: 1.6.0 - a finger's drag on the slide moves its shapes; it never scrolls the view around it
 // Version: 1.5.0 - groups (Ctrl+G, Ctrl+Shift+G, a double-click selects inside), a group framed and
 //                  turned as one; crop mode (SetCropMode); the slide sorter (SetView); onEditChart
 // Version: 1.4.0 - Copy / Cut / Paste through the system clipboard (cells, text, pictures, charts);
@@ -140,6 +141,12 @@ public:
     // ===== ELEMENT =====
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
+    // A finger's drag that starts here is this element's own, never a
+    // scroll of the view around it (UltraCanvasUIElement).
+    bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override {
+        (void)pressInWindow; (void)dx; (void)dy;
+        return true;
+    }
     bool AcceptsFocus() const override { return true; }
 
     // ===== ACCESSIBILITY =====
