@@ -1,5 +1,8 @@
 // include/UltraCanvasTextInput.h
 // Advanced text input component with validation, formatting, and feedback systems
+// Version: 1.15.0 - IAccessibleText: a screen reader gets the text, caret, selection and
+//                  character boxes (never in password mode), and hears the text, caret
+//                  and selection change
 // Version: 1.14.0 - FromTheme sets the body font; the SetStyle rule and the constructor tail
 // Version: 1.13.0 - the text and the placeholder are shaped once and kept (UltraCanvasTextLayoutCache)
 // Version: 1.12.0 - SetClearButtonText: the clear button can carry a word
@@ -484,6 +487,9 @@ public:
     std::string GetAccessibleName() const override;
     std::string GetAccessibleValueText() const override;
     bool SetAccessibleValueText(const std::string& newText) override;
+    // The text, caret, selection and character boxes, in characters; null in
+    // password mode, whose text is not to be read out.
+    IAccessibleText* GetAccessibleTextInterface() override;
 
     // ===== INPUT TYPE AND BEHAVIOR =====
     void SetInputType(TextInputType type);
@@ -644,7 +650,20 @@ private:
     
     void SaveState();
     
+    // Keeps the caret in view. Every caret move and selection change ends
+    // here, so it also tells assistive technology (AnnounceAccessibility).
     void UpdateScrollOffset();
+    // Tells assistive technology what changed since it last heard: the text
+    // first, then the selection or the caret - the order a screen reader
+    // expects after a keystroke. Nothing in password mode.
+    void AnnounceAccessibility();
+    class AccessibleText;
+    std::shared_ptr<AccessibleText> accessibleText;
+    std::string announcedText;
+    size_t announcedCaret = 0;
+    size_t announcedSelectionStart = 0;
+    size_t announcedSelectionEnd = 0;
+    bool announcedSelection = false;
     // A new font: the scroll is clamped again, the layout invalidated, a redraw.
     void FontChanged();
 

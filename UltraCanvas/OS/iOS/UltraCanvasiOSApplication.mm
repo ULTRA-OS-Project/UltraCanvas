@@ -1,5 +1,7 @@
 // OS/iOS/UltraCanvasiOSApplication.mm
 // iOS platform implementation for UltraCanvas Framework.
+// Version: 1.7.0 - the text input and text area have an IAccessibleText now: the 1.5.0 stand-ins
+//                  for the keyboard's context are gone, and their caret rect is the caret's own
 // Version: 1.6.0 - a finger's mouse events are marked fromTouch, so its drag over a scroll view scrolls it
 // Version: 1.5.0 - the keyboard's context from a text input or text area too (neither has an IAccessibleText)
 // Version: 1.4.0 - autocorrection: the focused text before the caret as the keyboard's document; field kinds
@@ -23,7 +25,6 @@
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasAccessibility.h"
 #include "UltraCanvasTextInput.h"
-#include "UltraCanvasTextArea.h"
 #include "UltraCanvasUtilsUtf8.h"
 
 #import <UIKit/UIKit.h>
@@ -567,15 +568,6 @@ namespace UltraCanvas {
                     text->GetTextAtOffset(caret - 1, AccessibleTextBoundary::Paragraph, start, end);
             if (caret - start <= 0 || paragraph.empty()) return true;
             before = paragraph.substr(0, utf8_bytes_for_chars(paragraph, caret - start));
-        } else if (auto* input = dynamic_cast<UltraCanvasTextInput*>(focused)) {
-            // A text field: its caret is a byte offset into its text.
-            const std::string& all = input->GetText();
-            before = all.substr(0, std::min(input->GetCaretPosition(), all.size()));
-        } else if (auto* area = dynamic_cast<UltraCanvasTextArea*>(focused)) {
-            // A text area: its caret is a line and a code point in it.
-            const LineColumnIndex caret = area->GetCursorPosition();
-            if (!caret.IsValid() || caret.lineIndex >= area->GetLineCount()) return true;
-            before = utf8_substr(area->GetLine(caret.lineIndex), 0, caret.columnIndex);
         } else {
             return false;
         }

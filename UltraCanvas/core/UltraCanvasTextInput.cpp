@@ -1,5 +1,8 @@
 // UltraCanvasTextInput.cpp
 // Advanced text input component with validation, formatting, and feedback systems
+// Version: 1.13.0 - IAccessibleText (AccessibleText): the text, caret, selection and character
+//                  boxes in characters; AnnounceAccessibility from UpdateScrollOffset tells the
+//                  bridges of a text change, then of the caret or selection moving
 // Version: 1.12.0 - the text and the placeholder are shaped once and kept
 // Version: 1.11.1 - OnEvent's switch says the events it ignores (default; -Wswitch)
 // Version: 1.11.0 - SetClearButtonText: a clear button with a word on it;
@@ -104,6 +107,7 @@ namespace UltraCanvas {
     void UltraCanvasTextInput::TextChanged() {
         if (onTextChanged) onTextChanged(text);
         NotifyAccessibility(AccessibilityEventType::ValueChanged);
+        AnnounceAccessibility();
     }
 
     std::string UltraCanvasTextInput::GetAccessibleName() const {
@@ -120,6 +124,111 @@ namespace UltraCanvas {
         SetText(newText);
         TextChanged();   // as typing would: the owner hears of it
         return true;
+    }
+
+    // ===== ACCESSIBLE TEXT =====
+    // The field's text as a screen reader moves through it. IAccessibleText
+    // counts characters (code points); the field keeps byte offsets.
+    class UltraCanvasTextInput::AccessibleText : public IAccessibleText {
+    public:
+        explicit AccessibleText(UltraCanvasTextInput& owner) : input(owner) {}
+
+        std::string GetAccessibleText() const override { return input.text; }
+        int GetCharacterCount() const override { return UltraCanvasAccessibility::CharacterCount(input.text); }
+        int GetCaretOffset() const override { return CharacterAt(input.caretPosition); }
+        bool SetCaretOffset(int offset) override {
+            input.SetCaretPosition(ByteAt(offset));
+            return true;
+        }
+        bool GetSelection(int& start, int& end) const override {
+            if (!input.hasSelection) {
+                start = end = GetCaretOffset();
+                return false;
+            }
+            const auto [from, to] = input.GetSelectionRange();
+            start = CharacterAt(from);
+            end = CharacterAt(to);
+            return true;
+        }
+        bool SetSelection(int start, int end) override {
+            input.SetSelection(ByteAt(start), ByteAt(end));
+            input.RequestRedraw();
+            return true;
+        }
+        bool IsReadOnly() const override { return input.readOnly || input.IsDisabled(); }
+
+        Rect2Df GetCharacterBounds(int offset) const override {
+            IRenderContext* ctx = input.GetRenderContext();
+            const int count = GetCharacterCount();
+            if (!ctx || offset < 0 || offset > count) return Rect2Df(0, 0, 0, 0);
+            // Measured on the text as drawn, where the caret is drawn: the
+            // offset past the last character is the caret's box at the end.
+            const std::string shown = input.GetRenderText();
+            ctx->SetFontStyle(input.style.fontStyle);
+            auto widthTo = [&](size_t byte) {
+                const size_t rendered = input.ToRenderOffset(byte);
+                return rendered == 0 ? 0.0f : static_cast<float>(ctx->GetTextLineWidth(shown.substr(0, rendered)));
+            };
+            const float left = widthTo(ByteAt(offset));
+            const float right = offset < count ? widthTo(ByteAt(offset + 1)) : left;
+            const Rect2Dd area = input.GetTextArea();
+            const Rect2Dd line = input.GetTextLineBox(area, ctx);
+            const Point2Df origin = input.GetPositionInWindow();
+            return Rect2Df(origin.x + static_cast<float>(area.x) + left - static_cast<float>(input.scrollOffset),
+                           origin.y + static_cast<float>(line.y), right - left, static_cast<float>(line.height));
+        }
+        int GetOffsetAtPoint(const Point2Df& windowPoint) const override {
+            const Point2Df origin = input.GetPositionInWindow();
+            const Point2Df local(windowPoint.x - origin.x, windowPoint.y - origin.y);
+            if (!input.GetRenderContext() || !input.GetLocalBounds().Contains(local)) return -1;
+            return CharacterAt(input.GetTextPositionFromPoint(
+                    Point2Di(static_cast<int>(local.x), static_cast<int>(local.y))));
+        }
+        AccessibleTextAttributes GetAttributesAt(int offset, int& runStart, int& runEnd) const override {
+            (void)offset;
+            // One font and colour for the whole line.
+            runStart = 0;
+            runEnd = GetCharacterCount();
+            return AccessibleTextAttributes();
+        }
+
+    private:
+        int CharacterAt(size_t byte) const { return UltraCanvasAccessibility::CharacterOffsetOfByte(input.text, byte); }
+        size_t ByteAt(int character) const { return UltraCanvasAccessibility::ByteOffsetOfCharacter(input.text, character); }
+
+        UltraCanvasTextInput& input;
+    };
+
+    IAccessibleText* UltraCanvasTextInput::GetAccessibleTextInterface() {
+        if (passwordMode) return nullptr;
+        if (!accessibleText) accessibleText = std::make_shared<AccessibleText>(*this);
+        return accessibleText.get();
+    }
+
+    void UltraCanvasTextInput::AnnounceAccessibility() {
+        // A password field's text is not handed out, so neither is news of it,
+        // and no copy of the secret is kept for comparing.
+        if (passwordMode) {
+            announcedText.clear();
+            return;
+        }
+        if (!UltraCanvasAccessibility::HasListeners()) return;
+        // The bridges work out what was inserted or deleted themselves.
+        if (text != announcedText) {
+            announcedText = text;
+            NotifyAccessibility(AccessibilityEventType::TextChanged);
+        }
+        const auto [from, to] = GetSelectionRange();
+        const bool selectionMoved = hasSelection != announcedSelection ||
+                                    (hasSelection && (from != announcedSelectionStart || to != announcedSelectionEnd));
+        const bool caretMoved = caretPosition != announcedCaret;
+        announcedSelection = hasSelection;
+        announcedSelectionStart = from;
+        announcedSelectionEnd = to;
+        announcedCaret = caretPosition;
+        // The bridges report a selection change with the caret's place in it.
+        if (selectionMoved) NotifyAccessibility(AccessibilityEventType::SelectionChanged);
+        else if (caretMoved) NotifyAccessibility(AccessibilityEventType::CaretMoved);
     }
 
     std::string UltraCanvasTextInput::GetRenderText() const {
@@ -627,6 +736,9 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasTextInput::UpdateScrollOffset() {
+        // Every caret move and selection change comes through here, laid out
+        // or not.
+        AnnounceAccessibility();
         auto ctx = GetRenderContext();
         if (!ctx) return;
 
