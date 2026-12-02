@@ -217,11 +217,24 @@ the right-hand monitor the primary.
   The tooltip of every icon says it in words ("Wi-Fi: HomeNet", "Download:
   1.2 MB/s", "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
   opens what the icon is about: Email starts UltraMail, the bell
-  UltraNotifications (every notification after its pop-up has gone), the traffic, LAN and
+  UltraNotifications (every notification after its pop-up has gone), Upload and
+  Download the traffic panel (below), the LAN and
   VPN icons UltraNetMonitor, Wi-Fi and Bluetooth their panels (below), USB,
   keyboard, webcam, microphone and battery a panel saying what is attached
   or in use with a button on to Device Explorer or the Task Manager, the
   loudspeaker its volume panel, and the last icon the Task Manager.
+- **The traffic panel** (`UltraDesktopTrafficPanel`, a click on Upload or
+  Download): the rate in each direction now, a graph of both - download as a
+  filled blue line, upload as an orange one, on a scale from zero to the
+  highest rate shown, which is said under it - and the span on a segmented
+  control: the last **15 min**, **30 min**, **60 min** or **2 hours**, kept
+  as `trafficMinutes` in the settings. *Network monitor...* opens
+  UltraNetMonitor. The rates are the desktop's own readings, one every two
+  seconds (`TrafficHistory`, kept for two hours and laid out by
+  `LayOutTraffic` as one column for every two pixels, each the highest rate
+  of its samples), so the graph begins where the desktop started and shows a
+  gap for a time it has no reading of; the panel redraws with every reading
+  while it is open.
 - **USB**: the USB panel lists the drives plugged in (USB sticks, external
   disks, memory cards - never the system's own) with their size and where
   they are mounted, each with *Safely remove*: its volumes are unmounted once
@@ -547,6 +560,7 @@ earlier versions kept under `~/.config` is moved on the first start):
   "theme": "dark",
   "dropFilesOn": "board",
   "batteryPercent": true,
+  "trafficMinutes": 15,
   "hiddenInfoItems": [ "vpn" ],
   "desktopIcons": { "report.pdf": { "x": 16, "y": 56 } },
   "stickerboardVisible": false,

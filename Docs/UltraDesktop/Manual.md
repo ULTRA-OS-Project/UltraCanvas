@@ -319,7 +319,8 @@ A click opens the program for that icon:
 | Icon | Opens |
 |---|---|
 | Email | UltraMail |
-| Upload, Download, Internet/LAN, VPN, Wi-Fi | UltraNetMonitor |
+| Upload, Download | the traffic panel: how fast data is coming in and going out now, and a graph of both over the last **15 min**, **30 min**, **60 min** or **2 hours** - click the span you want; it is remembered. The graph starts when the desktop did. **Network monitor...** opens UltraNetMonitor. |
+| Internet/LAN, VPN, Wi-Fi | UltraNetMonitor |
 | USB, Keyboard, Webcam | DeviceExplorer |
 | Loudspeaker | the volume panel (section 4.9) |
 | Bluetooth, Microphone, Battery, Task Manager | the Task Manager |

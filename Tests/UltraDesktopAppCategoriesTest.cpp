@@ -18,6 +18,9 @@
 
 #include "UltraDesktopAppCategories.h"
 #include "UltraDesktopSettings.h"
+#include "UltraDesktopTraffic.h"
+
+#include <chrono>
 
 #include <iostream>
 #include <iterator>
@@ -481,6 +484,42 @@ void TestLayout() {
     Check(whole, "each layout has a name and its own picture");
 }
 
+// The traffic panel: the span kept across a save, and the samples laid out
+// as the graph's columns.
+void TestTraffic() {
+    std::cout << "\nThe traffic panel's span and graph\n";
+    DesktopSettings settings;
+    Check(settings.trafficMinutes == 15, "a new settings file shows the last 15 minutes");
+    settings.trafficMinutes = 120;
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()) && loaded.trafficMinutes == 120, "the span is kept across a save");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"trafficMinutes":45})") && odd.trafficMinutes == 15, "a span the panel does not offer reads as 15");
+
+    using Clock = std::chrono::steady_clock;
+    const Clock::time_point now = Clock::now();
+    TrafficHistory history;
+    history.Add({now - std::chrono::minutes(125), 9000, 9000});   // older than the longest span
+    history.Add({now - std::chrono::minutes(40), 500, 50});
+    history.Add({now - std::chrono::minutes(10), 2000, 100});
+    history.Add({now - std::chrono::seconds(2), 1000, 300});
+    Check(history.Latest().down == 1000 && history.Latest().up == 300, "the newest sample is the rate now");
+
+    const TrafficColumns quarter = LayOutTraffic(history.Samples(), now, 15, 30);
+    Check(quarter.down.size() == 30 && quarter.peak == 2000, "15 minutes: the peak is the highest rate inside them");
+    Check(quarter.down[29] == 1000 && quarter.up[29] == 300, "the newest sample is the last column");
+    Check(quarter.down[9] == 2000 || quarter.down[10] == 2000, "ten minutes ago is a third of the way in");
+    Check(quarter.down[0] < 0 && quarter.down[20] < 0, "columns without a sample are gaps");
+    const TrafficColumns hour = LayOutTraffic(history.Samples(), now, 60, 30);
+    Check(hour.down[9] == 500 || hour.down[10] == 500, "60 minutes takes in the sample of 40 minutes ago");
+    history.Add({now, 1, 1});
+    bool dropped = true;
+    for (const TrafficSample& sample : history.Samples()) dropped = dropped && sample.down != 9000;
+    Check(dropped, "samples past the longest span are dropped");
+    Check(IsTrafficSpan(15) && IsTrafficSpan(30) && IsTrafficSpan(60) && IsTrafficSpan(120) && !IsTrafficSpan(0),
+          "the four spans are known");
+}
+
 void TestStartupDefaults() {
     std::cout << "\nWhat starts with the desktop by default\n";
     DesktopSettings fresh;
@@ -576,6 +615,7 @@ int main() {
     TestSettings();
     TestStartupDefaults();
     TestLayout();
+    TestTraffic();
     TestBatteryAndRamDisc();
     std::cout << (g_failures == 0 ? "All passed\n" : std::to_string(g_failures) + " failed\n");
     return g_failures == 0 ? 0 : 1;
