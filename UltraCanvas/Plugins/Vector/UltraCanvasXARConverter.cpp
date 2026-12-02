@@ -3,7 +3,8 @@
 // Version: 2.4.2 - a numbered or bulleted list set on its tab ruler: the number ends on its
 //                 right tab and the item's text starts on the next stop, instead of
 //                 following the number with no gap ("1.short"), by the layout the XAR
-//                 plugin's renderer uses (XARLayoutListLine)
+//                 plugin's renderer uses (XARLayoutTabbedLine); ordinary text with tabs set on
+//                 its tab stops too
 // Version: 2.4.1 - a mould maps its source by the order of its shape's corners, as Xara does
 //                 (VectorMould::ShapeStartingAt), not by which corner lies nearest the
 //                 top-left: a mould on a cube's top drew its dollar sign mirrored
@@ -1103,27 +1104,34 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                             strs.emplace_back(&str, carriedTabs);
                             carriedTabs = 0;
                         }
-                        // A list item (and the lines its text wraps onto) is
-                        // laid out as the XAR plugin's renderer lays it out
-                        // (XARLayoutListLine): on the paragraph's tab ruler -
-                        // Xara writes the number between tabs ("%t%1.%t"),
-                        // so it ends on a right tab and the text starts on
-                        // the next stop; the text was glued to its number
-                        // ("1.short") without them. The widths are estimated
-                        // here; a span the layout moves the caret for starts
-                        // a positioned chunk, the rest follow by their real
-                        // width. Left-aligned lines only: a centred or
-                        // right-aligned text anchors every positioned span.
+                        // A list item (and the lines its text wraps onto),
+                        // and any line with tabs, is laid out as the XAR
+                        // plugin's renderer lays it out (XARLayoutTabbedLine):
+                        // on the paragraph's tab ruler - Xara writes a
+                        // number between tabs ("%t%1.%t"), so it ends on a
+                        // right tab and the text starts on the next stop;
+                        // without the tabs the text was glued to its number
+                        // ("1.short") and tabbed columns ran together. The
+                        // widths are estimated here; a span the layout moves
+                        // the caret for starts a positioned chunk, the rest
+                        // follow by their real width. Left-aligned lines
+                        // only: a centred or right-aligned text anchors every
+                        // positioned span.
                         std::vector<double> tabX(strs.size(), -1.0);
-                        if (!strs.empty() && (line.isListItem || line.hangingIndent) &&
+                        bool hasTabs = false;
+                        for (const auto& st : strs) hasTabs = hasTabs || st.second > 0;
+                        if (!strs.empty() && (line.isListItem || line.hangingIndent || hasTabs) &&
                             (strs.front().first->textAttr.justification == UltraCanvas::XARTextAttribute::Justification::Left ||
                              strs.front().first->textAttr.justification == UltraCanvas::XARTextAttribute::Justification::Full)) {
                             std::vector<UltraCanvas::XARLineSpan> spans;
                             for (const auto& [str, tabs] : strs)
                                 spans.push_back({tabs, EstimateTextWidth(str->text, Len(str->textAttr.fontSize), str->textAttr.bold),
                                                  str->fromCharRecord, false});
+                            using UltraCanvas::XARLineRole;
+                            const XARLineRole role = line.isListItem ? XARLineRole::ListItem
+                                                   : line.hangingIndent ? XARLineRole::ListContinuation : XARLineRole::Plain;
                             const std::vector<double> starts =
-                                    UltraCanvas::XARLayoutListLine(spans, line.isListItem, strs.front().first->textAttr, 1.0 / 1000.0);
+                                    UltraCanvas::XARLayoutTabbedLine(spans, role, strs.front().first->textAttr, 1.0 / 1000.0);
                             for (size_t i = 0; i < strs.size(); ++i) {
                                 if (i == 0 || std::fabs(starts[i] - (starts[i - 1] + spans[i - 1].width)) > 1e-6) tabX[i] = starts[i];
                             }

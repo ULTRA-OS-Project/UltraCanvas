@@ -25,15 +25,25 @@
 // them as one lifted "AB Designs - February 1992" 4pt off the baseline it
 // shares with "Produced by".
 //
+// Numbered lists (text_test_2.xar). Xara writes a numbered item as a tab,
+// the number, a tab and the text ("%t%1.%t"), set on the paragraph's tab
+// ruler: the number ends on a right tab at 13.379pt and the text starts on
+// the left indent at 18.779pt, as Xara's PDF export of the file has them.
+// Read without the tabs, the text followed its number with no gap.
+// Diamond fills: the same file's green ball has one; it was read as its
+// first colour, white on a white page.
+//
 // Usage: XARFidelityTest [samples-dir]
 // Exit code is the number of failed expectations.
+// Version: 1.2.0 - text_test_2.xar: numbered list items on their tab ruler, the diamond fill
 // Version: 1.1.0
-// Last Modified: 2026-09-14
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/XAR/UltraCanvasXARPlugin.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -159,6 +169,59 @@ int main(int argc, char** argv) {
         for (int32_t k : sorted) got += (got.empty() ? "" : ", ") + std::to_string(k);
         Check(sorted == expected, "text kerns",
               "expected {-1, 1, 2, 3, 55, 73, 74} millipoints, got {" + got + "}");
+    }
+
+    // ===== text_test_2.xar =====
+    {
+        const std::string path = dir + "/text_test_2.xar";
+        std::printf("%s\n", path.c_str());
+        XARDocument doc;
+        if (!doc.LoadFromFile(path)) {
+            Check(false, "load", path);
+        } else {
+            const std::vector<XARNode*> nodes = AllNodes(doc);
+            // Each numbered item: its spans on the ruler, laid out by the
+            // layout both renderers use, with "1"-"9" 5560 and "." 2780
+            // millipoints wide (10pt Arial) - widths in millipoints, so the
+            // positions come out in millipoints too.
+            int items = 0, onRuler = 0;
+            std::string misplaced;
+            for (XARNode* n : nodes) {
+                if (n->type != XARNodeType::TextLine) continue;
+                const auto* line = static_cast<XARTextLineNode*>(n);
+                if (!line->isListItem) continue;
+                ++items;
+                std::vector<const XARTextStringNode*> strs;
+                for (const auto& c : line->children)
+                    if (c && c->type == XARNodeType::TextString) strs.push_back(static_cast<const XARTextStringNode*>(c.get()));
+                std::vector<XARLineSpan> spans;
+                size_t textAt = strs.size();
+                for (size_t i = 0; i < strs.size(); ++i) {
+                    const double w = strs[i]->fromCharRecord ? (strs[i]->text == "." ? 2780.0 : 5560.0) : 100000.0;
+                    spans.push_back({strs[i]->tabsBefore, w, strs[i]->fromCharRecord, false});
+                    if (!strs[i]->fromCharRecord && textAt == strs.size()) textAt = i;
+                }
+                if (strs.empty() || textAt == 0 || textAt == strs.size()) {
+                    misplaced += " (item " + std::to_string(items) + ": no number and text)";
+                    continue;
+                }
+                const auto starts = XARLayoutTabbedLine(spans, XARLineRole::ListItem, strs.front()->textAttr, 1.0);
+                const long numberEnd = std::lround(starts[textAt - 1] + spans[textAt - 1].width);
+                const long textStart = std::lround(starts[textAt]);
+                if (numberEnd == 13379 && textStart == 18779) ++onRuler;
+                else misplaced += " (item " + std::to_string(items) + ": number ends " + std::to_string(numberEnd) +
+                                  ", text starts " + std::to_string(textStart) + ")";
+            }
+            Check(items == 6 && onRuler == 6, "numbered list on its ruler",
+                  "expected 6 items, number ending at 13379 mp, text from 18779 mp; got " + std::to_string(items) +
+                  " item(s), " + std::to_string(onRuler) + " in place" + misplaced);
+
+            int diamonds = 0;
+            for (XARNode* n : nodes)
+                if (n->hasFill && n->fill.type == XARFillType::Diamond) ++diamonds;
+            Check(diamonds >= 1, "diamond fill", "the green ball's fill reads as a diamond; got " +
+                  std::to_string(diamonds) + " diamond-filled object(s)");
+        }
     }
 
     std::printf("\n%s (%d failed expectation(s))\n",

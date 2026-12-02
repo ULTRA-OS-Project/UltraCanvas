@@ -2,8 +2,9 @@
 // Xara XAR vector graphics format plugin implementation for UltraCanvas
 // Version: 2.7.0 - a text's tab ruler (TAG_TEXT_RULER), its story-level left indent and the
 //                  tabs before each span (TAG_TEXT_TAB) read; a list line drawn on its tab
-//                  stops (XARLayoutListLine, shared with the converter) instead of the fixed
-//                  0.375 em / 1.5 em indents, which stay for a list line without tabs
+//                  stops (XARLayoutTabbedLine, shared with the converter) instead of the fixed
+//                  0.375 em / 1.5 em indents, which stay for a list line without tabs; ordinary
+//                  text with tabs set on its tab stops too
 // Version: 2.6.0 - rounded QuickShapes, Designer's 3D extrude (XARExtrudeNode), absolute
 //                  paths without 4-byte padding, unknown atomic records as Skipped nodes, a
 //                  mould without its stored result drawn from its sources (ResolveMould),
@@ -1304,6 +1305,12 @@ namespace UltraCanvas {
         float fontEm = textAttr.GetFontSizeInPixels() * scale;
         if (fontEm <= 0.01f) fontEm = 12.0f * scale;
         const bool inList = isListItem || hangingIndent;
+        // Text after a tab (TAG_TEXT_TAB) starts on the paragraph's next tab
+        // stop. Xara's line width counts the tab gaps, so such a line is
+        // neither spread nor scaled to it.
+        bool hasTabs = false;
+        for (const auto& c : children)
+            if (c->type == XARNodeType::TextString && static_cast<const XARTextStringNode&>(*c).tabsBefore > 0) hasTabs = true;
 
         double total = 0;
         std::vector<double> widths;
@@ -1333,7 +1340,7 @@ namespace UltraCanvas {
         // line of a paragraph) across the line's word gaps. The line that
         // ends its paragraph stays at natural width, as Xara leaves it.
         if (textAttr.justification == XARTextAttribute::Justification::Full &&
-            lineWidthMP > 0 && !inList && !endsParagraph &&
+            lineWidthMP > 0 && !inList && !hasTabs && !endsParagraph &&
             RenderJustified(ctx, scale, anchorWidth)) {
             ctx->PopState();
             return;
@@ -1345,11 +1352,11 @@ namespace UltraCanvas {
         // line width is authoritative: scale the measured widths so their
         // sum lands every span boundary where Xara put it. List lines skip
         // this — their indents make the measured and stored widths disagree
-        // by design.
+        // by design — and so do lines with tabs.
         double measuredSum = 0;
         for (double w : widths) measuredSum += w;
         double kernSum = total - measuredSum;
-        if (lineWidthMP > 0 && measuredSum > 0.001 && !inList) {
+        if (lineWidthMP > 0 && measuredSum > 0.001 && !inList && !hasTabs) {
             double factor = (anchorWidth - kernSum) / measuredSum;
             if (factor > 0.01 && factor < 100.0) {
                 for (double& w : widths) w *= factor;
@@ -1358,14 +1365,14 @@ namespace UltraCanvas {
 
         double x = 0;
         const double lineIndent = leftIndentMP * XARConstants::MILLIPOINTS_TO_PIXELS * scale;
-        // A left-aligned list line: every span where the list layout the
-        // converter shares puts it (on the tab stops, or the fixed indents
-        // when the line has no tabs). The spans' strings carry the
-        // paragraph's ruler; the line's own attributes may predate it.
+        // A left-aligned list line or line with tabs: every span where the
+        // layout the converter shares puts it (on the tab stops, or a list's
+        // fixed indents when the line has no tabs). The spans' strings carry
+        // the paragraph's ruler; the line's own attributes may predate it.
         std::vector<double> starts;
         const bool leftAligned = textAttr.justification == XARTextAttribute::Justification::Left ||
                                  textAttr.justification == XARTextAttribute::Justification::Full;
-        if (inList && leftAligned) {
+        if ((inList || hasTabs) && leftAligned) {
             std::vector<XARLineSpan> spans;
             const XARTextAttribute* attr = nullptr;
             size_t wj = 0;
@@ -1381,7 +1388,9 @@ namespace UltraCanvas {
             }
             XARTextAttribute lineAttr = attr ? *attr : textAttr;
             if (lineAttr.fontSize <= 0) lineAttr.fontSize = textAttr.fontSize > 0 ? textAttr.fontSize : 12000;
-            starts = XARLayoutListLine(spans, isListItem, lineAttr, XARConstants::MILLIPOINTS_TO_PIXELS * scale);
+            const XARLineRole role = isListItem ? XARLineRole::ListItem
+                                   : hangingIndent ? XARLineRole::ListContinuation : XARLineRole::Plain;
+            starts = XARLayoutTabbedLine(spans, role, lineAttr, XARConstants::MILLIPOINTS_TO_PIXELS * scale);
         } else {
             switch (textAttr.justification) {
                 case XARTextAttribute::Justification::Centre: x = -anchorWidth / 2.0; break;
@@ -1415,17 +1424,18 @@ namespace UltraCanvas {
         ctx->PopState();
     }
 
-    std::vector<double> XARLayoutListLine(const std::vector<XARLineSpan>& spans, bool isListItem,
-                                          const XARTextAttribute& attr, double mpToUnits) {
+    std::vector<double> XARLayoutTabbedLine(const std::vector<XARLineSpan>& spans, XARLineRole role,
+                                            const XARTextAttribute& attr, double mpToUnits) {
+        const bool isListItem = role == XARLineRole::ListItem;
         std::vector<double> starts(spans.size(), 0.0);
         const double em = (attr.fontSize > 0 ? attr.fontSize : 12000) * mpToUnits;
         const double leftIndent = attr.leftIndentMP * mpToUnits;
         bool tabbed = false;
         for (const auto& s : spans) tabbed = tabbed || s.tabsBefore > 0;
 
-        double x;
-        if (!isListItem) x = leftIndent > 0 ? leftIndent : 1.5 * em;   // a line the item wraps onto
-        else x = tabbed ? 0.0 : 0.375 * em;
+        double x = 0;
+        if (role == XARLineRole::ListContinuation) x = leftIndent > 0 ? leftIndent : 1.5 * em;
+        else if (isListItem && !tabbed) x = 0.375 * em;
         bool textStarted = false;
         for (size_t i = 0; i < spans.size(); ++i) {
             const XARLineSpan& s = spans[i];

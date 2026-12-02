@@ -18,7 +18,8 @@
 // opened in Xara. Exit code is the number of failed checks.
 // Version: 1.3.0 - a numbered list set on its tab ruler: the number ends on its right tab, the
 //                 text starts on the next stop (records spliced into an exported story);
-//                 XARLayoutListLine, the layout the plugin's renderer shares, and its fallbacks
+//                 XARLayoutTabbedLine, the layout the plugin's renderer shares, and its fallbacks;
+//                 ordinary text with tabs on its ruler
 // Version: 1.2.0 - turned text round-trips as a complex story (TAG_TEXT_STORY_COMPLEX); a diamond
 //                 fill as Xara's diamond record
 // Last Modified: 2026-12-02
@@ -777,52 +778,54 @@ int main(int argc, char** argv) {
             if (terminate) { v.push_back(0); v.push_back(0); }
             return v;
         };
-        // The line: TAG_TEXT_LINE (2200) with its children, up to its TAG_UP.
-        size_t lineAt = recs.size();
-        for (size_t i = 0; i < recs.size(); ++i) if (recs[i].tag == 2200) { lineAt = i; break; }
-        Check(lineAt + 1 < recs.size() && recs[lineAt + 1].tag == 1, "the exported story has a line with children");
-        if (lineAt + 1 < recs.size()) {
+        // The exported file with its story's line (TAG_TEXT_LINE, 2200, with
+        // its children up to its TAG_UP) replaced by the records given.
+        auto writeWithLine = [&](const std::vector<Rec>& replacement, const std::string& path) {
+            std::vector<Rec> edited = recs;
+            size_t lineAt = edited.size();
+            for (size_t i = 0; i < edited.size(); ++i) if (edited[i].tag == 2200) { lineAt = i; break; }
+            if (lineAt + 1 >= edited.size() || edited[lineAt + 1].tag != 1) return false;
             size_t end = lineAt + 2;
-            for (int depth = 1; end < recs.size() && depth > 0; ++end) {
-                if (recs[end].tag == 1) ++depth;
-                else if (recs[end].tag == 0) --depth;
+            for (int depth = 1; end < edited.size() && depth > 0; ++end) {
+                if (edited[end].tag == 1) ++depth;
+                else if (edited[end].tag == 0) --depth;
             }
-            std::vector<Rec> list;
-            std::vector<uint8_t> ruler = {2, 0, 1};      // two stops: right at 13.379pt ...
-            le32(ruler, 13379);
-            ruler.push_back(0);                           // ... and left at 18.779pt
-            le32(ruler, 18779);
-            list.push_back({4204, ruler});                // TAG_TEXT_RULER
-            std::vector<uint8_t> indent;
-            le32(indent, 18779);
-            list.push_back({4201, indent});               // TAG_TEXT_LEFT_INDENT (the story's)
-            list.push_back({2200, {}});
-            list.push_back({1, {}});
-            std::vector<uint8_t> numbered = {0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0};
-            const auto format = utf16("%t%1.%t", true);
-            numbered.insert(numbered.end(), format.begin(), format.end());
-            list.push_back({4410, numbered});             // TAG_TEXT_LIST_NUMBERED
-            list.push_back({4200, {}});                   // TAG_TEXT_TAB
-            list.push_back({2202, utf16("1", false)});    // TAG_TEXT_CHAR
-            list.push_back({2202, utf16(".", false)});
-            list.push_back({4200, {}});
-            list.push_back({2201, utf16("short", true)}); // TAG_TEXT_STRING
-            list.push_back({2203, {}});                   // TAG_TEXT_EOL
-            list.push_back({0, {}});
-            recs.erase(recs.begin() + lineAt, recs.begin() + end);
-            recs.insert(recs.begin() + lineAt, list.begin(), list.end());
-        }
-        std::vector<uint8_t> out(bytes.begin(), bytes.begin() + 8);
-        for (const auto& r : recs) {
-            le32(out, static_cast<int32_t>(r.tag));
-            le32(out, static_cast<int32_t>(r.data.size()));
-            out.insert(out.end(), r.data.begin(), r.data.end());
-        }
-        const std::string listPath = outPath + ".list.xar";
-        {
-            std::ofstream o(listPath, std::ios::binary);
+            edited.erase(edited.begin() + lineAt, edited.begin() + end);
+            edited.insert(edited.begin() + lineAt, replacement.begin(), replacement.end());
+            std::vector<uint8_t> out(bytes.begin(), bytes.begin() + 8);
+            for (const auto& r : edited) {
+                le32(out, static_cast<int32_t>(r.tag));
+                le32(out, static_cast<int32_t>(r.data.size()));
+                out.insert(out.end(), r.data.begin(), r.data.end());
+            }
+            std::ofstream o(path, std::ios::binary);
             o.write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()));
-        }
+            return static_cast<bool>(o);
+        };
+        std::vector<Rec> list;
+        std::vector<uint8_t> ruler = {2, 0, 1};      // two stops: right at 13.379pt ...
+        le32(ruler, 13379);
+        ruler.push_back(0);                           // ... and left at 18.779pt
+        le32(ruler, 18779);
+        list.push_back({4204, ruler});                // TAG_TEXT_RULER
+        std::vector<uint8_t> indent;
+        le32(indent, 18779);
+        list.push_back({4201, indent});               // TAG_TEXT_LEFT_INDENT (the story's)
+        list.push_back({2200, {}});
+        list.push_back({1, {}});
+        std::vector<uint8_t> numbered = {0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0};
+        const auto format = utf16("%t%1.%t", true);
+        numbered.insert(numbered.end(), format.begin(), format.end());
+        list.push_back({4410, numbered});             // TAG_TEXT_LIST_NUMBERED
+        list.push_back({4200, {}});                   // TAG_TEXT_TAB
+        list.push_back({2202, utf16("1", false)});    // TAG_TEXT_CHAR
+        list.push_back({2202, utf16(".", false)});
+        list.push_back({4200, {}});
+        list.push_back({2201, utf16("short", true)}); // TAG_TEXT_STRING
+        list.push_back({2203, {}});                   // TAG_TEXT_EOL
+        list.push_back({0, {}});
+        const std::string listPath = outPath + ".list.xar";
+        Check(writeWithLine(list, listPath), "the exported story's line is replaced by the numbered item");
 
         XARDocument listReader;
         Check(listReader.LoadFromFile(listPath), "XARDocument loads the numbered list");
@@ -842,20 +845,20 @@ int main(int argc, char** argv) {
             // The layout the plugin's renderer and the converter share, in
             // points, with "1" 5.56pt and "." 2.78pt wide (10pt Arial).
             const std::vector<XARLineSpan> spans = {{1, 5.56, true, false}, {0, 2.78, true, false}, {1, 25.0, false, false}};
-            const auto starts = XARLayoutListLine(spans, true, text.textAttr, 1.0 / 1000.0);
+            const auto starts = XARLayoutTabbedLine(spans, XARLineRole::ListItem, text.textAttr, 1.0 / 1000.0);
             Check(starts.size() == 3 && std::fabs(starts[0] - (13.379 - 8.34)) < 1e-6 && std::fabs(starts[1] - (13.379 - 2.78)) < 1e-6 &&
                   std::fabs(starts[2] - 18.779) < 1e-6,
-                  "XARLayoutListLine: the number ends on the right tab, the text starts on the left one");
+                  "XARLayoutTabbedLine: the number ends on the right tab, the text starts on the left one");
             XARTextAttribute noRuler = text.textAttr;
             noRuler.tabStops.clear();
             noRuler.leftIndentMP = 0;
             const std::vector<XARLineSpan> untabbed = {{0, 5.56, true, false}, {0, 2.78, true, false}, {0, 25.0, false, false}};
-            const auto plain = XARLayoutListLine(untabbed, true, noRuler, 1.0 / 1000.0);
+            const auto plain = XARLayoutTabbedLine(untabbed, XARLineRole::ListItem, noRuler, 1.0 / 1000.0);
             Check(plain.size() == 3 && std::fabs(plain[0] - 3.75) < 1e-6 && std::fabs(plain[2] - (3.75 + 8.34 + 5.0)) < 1e-6,
                   "without tabs: the marker from 0.375 em, the text half an em past it (past 1.5 em)");
             const std::vector<XARLineSpan> wrapped = {{0, 40.0, false, false}};
-            Check(std::fabs(XARLayoutListLine(wrapped, false, text.textAttr, 1.0 / 1000.0)[0] - 18.779) < 1e-6 &&
-                  std::fabs(XARLayoutListLine(wrapped, false, noRuler, 1.0 / 1000.0)[0] - 15.0) < 1e-6,
+            Check(std::fabs(XARLayoutTabbedLine(wrapped, XARLineRole::ListContinuation, text.textAttr, 1.0 / 1000.0)[0] - 18.779) < 1e-6 &&
+                  std::fabs(XARLayoutTabbedLine(wrapped, XARLineRole::ListContinuation, noRuler, 1.0 / 1000.0)[0] - 15.0) < 1e-6,
                   "a line the item wraps onto starts on the left indent (1.5 em without one)");
         }
         auto back = converter.Import(listPath, VectorConverter::ConversionOptions());
@@ -878,6 +881,67 @@ int main(int argc, char** argv) {
                   sp[0].Position && std::fabs(sp[2].Position->y - sp[0].Position->y) < 1e-6,
                   "the text starts on the next stop (18.779pt in), on the number's baseline");
         }
+
+        // Ordinary text with tabs: "Name<tab>Value<tab>42" on a ruler with a
+        // left stop at 50pt and a right one at 120pt. Its columns ran
+        // together ("NameValue42") without the tabs.
+        std::vector<Rec> table;
+        std::vector<uint8_t> columns = {2, 0, 0};    // left at 50pt, right at 120pt
+        le32(columns, 50000);
+        columns.push_back(1);
+        le32(columns, 120000);
+        table.push_back({4204, columns});
+        table.push_back({2200, {}});
+        table.push_back({1, {}});
+        table.push_back({2201, utf16("Name", true)});
+        table.push_back({4200, {}});
+        table.push_back({2201, utf16("Value", true)});
+        table.push_back({4200, {}});
+        table.push_back({2201, utf16("42", true)});
+        table.push_back({2203, {}});
+        table.push_back({0, {}});
+        const std::string tablePath = outPath + ".tabs.xar";
+        Check(writeWithLine(table, tablePath), "the exported story's line is replaced by a tabbed line");
+        XARDocument tableReader;
+        Check(tableReader.LoadFromFile(tablePath), "XARDocument loads the tabbed line");
+        std::vector<XARNodePtr> cells;
+        Collect(tableReader.GetRoot(), XARNodeType::TextString, cells);
+        Check(cells.size() == 3 && static_cast<const XARTextStringNode&>(*cells[0]).tabsBefore == 0 &&
+              static_cast<const XARTextStringNode&>(*cells[1]).tabsBefore == 1 &&
+              static_cast<const XARTextStringNode&>(*cells[2]).tabsBefore == 1,
+              "the tabbed line reads as three spans, a tab before the second and the third");
+        auto tableBack = converter.Import(tablePath, VectorConverter::ConversionOptions());
+        std::shared_ptr<VectorText> tableText;
+        std::function<void(const std::shared_ptr<VectorElement>&)> findTable = [&](const std::shared_ptr<VectorElement>& e) {
+            if (!e || tableText) return;
+            if (e->Type == VectorElementType::Text) { tableText = std::static_pointer_cast<VectorText>(e); return; }
+            if (IsGroupType(e->Type))
+                for (const auto& c : std::static_pointer_cast<VectorGroup>(e)->Children) findTable(c);
+        };
+        if (tableBack) for (const auto& l : tableBack->Layers) findTable(l);
+        Check(tableText && tableText->Spans.size() == 3, "the tabbed line comes back as a text of three spans");
+        if (tableText && tableText->Spans.size() == 3) {
+            const auto& sp = tableText->Spans;
+            // "42" is 11.12pt wide in 10pt Arial.
+            Check(sp[0].Position && std::fabs(sp[0].Position->x - 50) < 1e-6 &&
+                  sp[1].Position && std::fabs(sp[1].Position->x - 100) < 1e-6 &&
+                  sp[2].Position && std::fabs(sp[2].Position->x - (50 + 120 - 11.12)) < 0.05,
+                  "\"Name\" at the line's start, \"Value\" on the left stop (50pt in), \"42\" ending on the right one (120pt in)");
+        }
+
+        // The layout itself, in points: past the ruler a tab goes to the next
+        // half inch; an ordinary line without tabs flows from its start.
+        XARTextAttribute plainAttr;
+        plainAttr.fontSize = 10000;
+        plainAttr.tabStops = {{XARTabStop::Kind::Left, 50000}, {XARTabStop::Kind::Right, 120000}};
+        const auto pastRuler = XARLayoutTabbedLine({{0, 20, false, false}, {1, 30, false, false}, {1, 15, false, false}, {1, 5, false, false}},
+                                                   XARLineRole::Plain, plainAttr, 1.0 / 1000.0);
+        Check(pastRuler.size() == 4 && std::fabs(pastRuler[1] - 50) < 1e-6 && std::fabs(pastRuler[2] - 105) < 1e-6 &&
+              std::fabs(pastRuler[3] - 144) < 1e-6,
+              "XARLayoutTabbedLine: left stop, right stop, then the next half inch past the ruler (144pt)");
+        const auto untabbedPlain = XARLayoutTabbedLine({{0, 20, false, false}, {0, 30, false, false}}, XARLineRole::Plain, plainAttr, 1.0 / 1000.0);
+        Check(untabbedPlain.size() == 2 && std::fabs(untabbedPlain[0]) < 1e-6 && std::fabs(untabbedPlain[1] - 20) < 1e-6,
+              "an ordinary line without tabs flows from its start");
     }
 
     // ===== A diamond fill: Xara's own record, read back as a diamond =====
