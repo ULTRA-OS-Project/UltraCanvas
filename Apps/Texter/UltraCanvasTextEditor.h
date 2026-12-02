@@ -1,5 +1,7 @@
 // Apps/Texter/UltraCanvasTextEditor.h
 // Complete text editor application with multi-file tabs, autosave, and enhanced features
+// Version: 2.10.0 - LineCountOf: how many lines the tab holding a file has (a host that handed
+//                   Texter a file asks it - MobilePC's emulator test)
 // Version: 2.9.0 - the navigator beside a word-processing document (View > Navigator, F5):
 //                  TextEditorConfig::documentNavigator, DocumentTab::navigator, ApplyNavigator
 // Version: 2.8.0 - OpenDocumentFromPath asks for a protected document's password; DocumentTab::password
@@ -12,7 +14,7 @@
 //                  opened twice across windows
 // Version: 2.3.0 - DialogFileFilters: the Word Processing filter is FileLoader's text document types
 // Version: 2.2.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -972,6 +974,11 @@ namespace UltraCanvas {
         /// the way OpenFile compares it before it switches to that tab instead
         /// of opening a second one.
         bool HasOpenFile(const std::string& filePath) const;
+
+        /// How many lines the tab holding `filePath` has (compared as
+        /// HasOpenFile compares it); -1 when no tab holds it. What a host that
+        /// handed Texter a file asks to know it was read.
+        int LineCountOf(const std::string& filePath) const;
     };
 
 // ===== FACTORY FUNCTIONS =====

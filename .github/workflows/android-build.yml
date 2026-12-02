@@ -728,8 +728,8 @@ jobs:
           retention-days: 14
 
   # MobilePC on the emulator with a second display: the desktop must be drawn
-  # there; UltraPaint, UltraFiler and ArtCreator must start on it with a JPEG, a folder and an SVG
-  # the APK carries and report having read each (size, entries, shapes); and the desktop must come back to the
+  # there; every application MobilePC carries must start on it with something the APK carries (a
+  # JPEG, a folder, an SVG, a PNG, a JSON file) and report having read it; and the desktop must come back to the
   # phone's screen when the display goes (scripts/android-mobilepc-smoke.sh).
   # It needs only the x86_64 APK: an arm64 leg that failed (a vcpkg mirror
   # timing out on a source download) must not keep it from running, and the

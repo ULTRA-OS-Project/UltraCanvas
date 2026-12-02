@@ -103,7 +103,7 @@ adb shell am start -n org.ultraos.mobilepc/org.ultraos.ultracanvas.UltraCanvasAc
 | Argument | Does |
 |---|---|
 | `--launch <id>` | starts that application once the desktop is up: `ultrafiler`, `texter`, `ultraviewer`, `ultrapaint`, `artcreator`; give it again for another |
-| `--open <id> <file>` | the same, with a file to open in it; a relative path is taken from the app's home (`$HOME`, where the APK's media are unpacked under `share/`). UltraPaint, UltraFiler and ArtCreator log whether they read it - `MobilePC: ultrapaint opened <file> (<w>x<h> px)`, `MobilePC: ultrafiler opened <folder> (<n> entries)`, `MobilePC: artcreator opened <file> (<n> objects)`, or `... did not open ...` |
+| `--open <id> <file>` | the same, with a file to open in it; a relative path is taken from the app's home (`$HOME`, where the APK's media are unpacked under `share/`). every application logs whether it read it - `MobilePC: ultrapaint opened <file> (<w>x<h> px)`, `MobilePC: ultrafiler opened <folder> (<n> entries)`, `MobilePC: artcreator opened <file> (<n> objects)`, `MobilePC: ultraviewer opened <file> (<w>x<h> px)` (once the viewer shows it, up to 30 s), `MobilePC: texter opened <file> (<n> lines)`, or `... did not open ...` |
 | `--debug` | the framework's diagnostics to logcat |
 
 ## Not yet
