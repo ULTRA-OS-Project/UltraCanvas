@@ -1515,16 +1515,27 @@ void Raise(UltraCanvasUIElement* element, EVENTID event) {
     provider->Release();
 }
 
-// The part of `element` the keys act on now (the active cell): selected,
-// and - while the element has the keyboard focus - the focused element.
-void RaisePartFocus(UltraCanvasUIElement* element, const std::vector<int>& part) {
+// The part of `element` the keys act on (the active cell). When it moves
+// (`moved`) it is selected and - while the element has the keyboard focus -
+// the focused element; when the element gets the focus, the focus is the
+// part's.
+void RaisePartFocus(UltraCanvasUIElement* element, const std::vector<int>& part, bool moved) {
     if (!element || part.empty() || !gUia.RaiseAutomationEvent) return;
     if (gUia.ClientsAreListening && !gUia.ClientsAreListening()) return;
     if (AB::Part(element, part).role == AccessibleRole::Unknown) return;
     IRawElementProviderSimple* provider = PartProviderFor(element, part);
-    gUia.RaiseAutomationEvent(provider, UIA_SelectionItem_ElementSelectedEventId);
-    if (element->IsFocused()) gUia.RaiseAutomationEvent(provider, UIA_AutomationFocusChangedEventId);
+    if (moved) gUia.RaiseAutomationEvent(provider, UIA_SelectionItem_ElementSelectedEventId);
+    if (!moved || element->IsFocused()) gUia.RaiseAutomationEvent(provider, UIA_AutomationFocusChangedEventId);
     provider->Release();
+}
+
+// The part of an element its keys act on, or none.
+std::vector<int> FocusedPart(UltraCanvasUIElement* element) {
+    IAccessibleParts* parts = AB::PartsInterface(element);
+    if (!parts) return {};
+    std::vector<int> part = parts->GetFocusedPart();
+    if (part.empty() || AB::Part(element, part).role == AccessibleRole::Unknown) return {};
+    return part;
 }
 
 // A property's new value (the old one unknown: VT_EMPTY, which UIA allows).
@@ -1553,6 +1564,12 @@ void OnAccessibilityEvent(const AccessibilityEvent& event) {
             gBridge.partIds.Forget(element);
             break;
         case AccessibilityEventType::FocusChanged:
+            // An element whose keys act on one of its parts (a grid's active
+            // cell) hands the focus to that part, as GetFocus answers.
+            if (const std::vector<int> part = FocusedPart(element); !part.empty()) {
+                RaisePartFocus(element, part, false);
+                break;
+            }
             Raise(element, UIA_AutomationFocusChangedEventId);
             break;
         case AccessibilityEventType::TextChanged:
@@ -1561,7 +1578,7 @@ void OnAccessibilityEvent(const AccessibilityEvent& event) {
         case AccessibilityEventType::CaretMoved:
         case AccessibilityEventType::SelectionChanged:
             if (event.type == AccessibilityEventType::SelectionChanged && !event.part.empty()) {
-                RaisePartFocus(element, event.part);
+                RaisePartFocus(element, event.part, true);
                 break;
             }
             // UI Automation reports the caret as a (degenerate) selection.
