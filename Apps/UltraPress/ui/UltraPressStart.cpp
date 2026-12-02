@@ -1,5 +1,7 @@
 // Apps/UltraPress/ui/UltraPressStart.cpp
 // See UltraPressStart.h.
+// Version: 0.9.0 - the title and the hint in a column at the left; the sites opened last as tiles, each with a
+//                  picture of the site (its front page's social card or first picture) and its folder's name
 // Version: 0.8.6 - the form's rows laid out by the page (AddField, AddButton, AddNote)
 // Version: 0.8.5 - BuildPage builds the page without a window
 // Version: 0.8.4 - on the framework's UltraCanvasStartPage
@@ -12,11 +14,14 @@
 #include "UltraPressModel.h"
 #include "UltraPressPublish.h"
 
+#include "UltraCanvasConfig.h"   // GetResourcesDir: the sign of a site with no picture
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTheme.h"
+#include "UltraCanvasUtils.h"   // NormalizePath
 
 #include <filesystem>
+#include <functional>
 
 #ifndef ULTRAPRESS_VERSION
 #error "ULTRAPRESS_VERSION comes from the first line of Docs/UltraPress/CHANGELOG.md through CMake; never a literal here"
@@ -28,12 +33,45 @@ namespace UltraPress {
 
 namespace {
 
-const int kWidth = 620;
+// The window: the title and the hint in a column at the left, the sites
+// opened last as tiles beside them, five to a row, and the new site's form.
+const int kWidth = 980;
+const int kSideWidth = 260;
+const int kRecentShown = 5;
 
 // Whether a folder holds a site: the one file every site has.
 bool HoldsSite(const std::string& dir) {
     std::error_code ec;
     return std::filesystem::is_regular_file(PathFromUtf8(dir) / "site.json", ec);
+}
+
+// A picture of the site for its tile: the front page's social card
+// picture, else the first picture on it - else UltraPress's own sign.
+std::string SitePicture(const std::string& dir) {
+    Site site;
+    std::vector<std::string> errors;
+    if (LoadSite(dir, site, errors)) {
+        const Page* page = site.FindPage("home");
+        if (!page && !site.pages.empty()) page = &site.pages.front();
+        auto existing = [&dir](const std::string& relative) {
+            if (relative.empty()) return std::string();
+            std::error_code ec;
+            const std::filesystem::path file = PathFromUtf8(dir) / PathFromUtf8(relative);
+            return std::filesystem::is_regular_file(file, ec) ? PathToUtf8(file) : std::string();
+        };
+        if (page) {
+            if (std::string picture = existing(page->seo.image); !picture.empty()) return picture;
+            std::function<std::string(const std::vector<Block>&)> first = [&](const std::vector<Block>& blocks) {
+                for (const Block& block : blocks) {
+                    if (std::string picture = existing(block.Text("picture")); !picture.empty()) return picture;
+                    if (std::string picture = first(block.children); !picture.empty()) return picture;
+                }
+                return std::string();
+            };
+            if (std::string picture = first(page->blocks); !picture.empty()) return picture;
+        }
+    }
+    return NormalizePath(GetResourcesDir() + "media/appicon/UltraPress.svg");
 }
 
 // The site's name from its folder's name, for a new site: "my-shop" is "My shop".
@@ -65,10 +103,10 @@ std::shared_ptr<UltraCanvasWindow> StartWindow::Build(const std::string& hint, c
 std::shared_ptr<UltraCanvasStartPage> StartWindow::BuildPage(const std::string& hint, const std::string& suggestion,
                                                              const std::vector<std::string>& recent) {
     suggestion_ = suggestion;
-    page_ = std::make_shared<UltraCanvasStartPage>("Start", kWidth);
+    page_ = std::make_shared<UltraCanvasStartPage>("Start", kWidth, kSideWidth);
     page_->SetTitle("UltraPress");
     page_->SetHint(hint);
-    page_->SetRecent("Opened last", recent, [this](const std::string& dir) {
+    page_->SetRecentTiles("Opened last", recent, [this](const std::string& dir) {
         if (HoldsSite(dir)) {
             HandOver(dir);
             return;
@@ -76,7 +114,7 @@ std::shared_ptr<UltraCanvasStartPage> StartWindow::BuildPage(const std::string& 
         // Gone since: said here, and dropped from the list for next time.
         Say("\"" + dir + "\" holds no site any more.", true);
         if (onSiteGone) onSiteGone(dir);
-    });
+    }, kRecentShown, kRecentShown, SitePicture);
     page_->AddAction("Open a site folder\xE2\x80\xA6", [this]() { OpenExisting(); },
                      "A folder with a site.json - one made by UltraPress, or by `ultrapress new`.");
 

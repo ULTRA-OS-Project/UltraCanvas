@@ -12,7 +12,10 @@
 // here; this window closes itself only once it has, because the
 // application ends the moment it has no window left. The same move as
 // UltraFIBU's start window - and the same page: the framework's
-// UltraCanvasStartPage, with UltraPress's words and its one field.
+// UltraCanvasStartPage, with UltraPress's words and its one field: the
+// title and the hint in a column at the left, the sites opened last as
+// tiles with a picture of each.
+// Version: 0.9.0 - the title column, the sites opened last as tiles
 // Version: 0.8.6 - the form's rows laid out by the page
 // Version: 0.8.5 - BuildPage builds the page without a window, for the render tests
 // Version: 0.8.4 - on the framework's UltraCanvasStartPage
@@ -46,8 +49,8 @@ public:
 
     // `hint` says why this window is showing instead of a site; `suggestion`
     // is the folder that was given and could not be opened, offered for a new
-    // site; `recent` the folders opened last, first first, each a button
-    // (the five newest). Returns the window, to Show().
+    // site; `recent` the folders opened last, first first, each a tile (the
+    // five newest). Returns the window, to Show().
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> Build(const std::string& hint, const std::string& suggestion,
                                                           const std::vector<std::string>& recent = {});
     // The page alone, without a window - what Build puts into one. A test
