@@ -1,3 +1,67 @@
+#### 2026-12-02 *0.9.639*
+- **Demo: Word documents and presentations in the tree.** *Document support*
+  lists **Word Documents (.docx, .doc, .odt)** (was *ODT Documents*, with a
+  description that still said "rendered as markdown") and a new
+  **Presentations (.pptx, .ppt, .odp)** page
+  (`Apps/DemoApp/UltraCanvasPresentationExamples.cpp`): a sample deck in each
+  of the three formats (`media/docs/presentation.pptx` / `.ppt` / `.odp`),
+  Open and Save As through `UltraCanvasFileLoader`, the slides in
+  `UltraCanvasSlideEdit` and the slide sorter, and the show with
+  `UltraCanvasSlideShowPlayer` in the page or full screen. The formats are
+  in the labels, so the tree's filter finds "docx", "ppt" or "odp".
+- **FileLoader: `AddPresentationLoadTypes`** - the Open dialog's types for a
+  deck: one "Presentations" filter with every type `LoadPresentation` reads,
+  then each under its name.
+- **Slides draw Windows metafile pictures.** `RenderPptxSlide` / `DrawPptxSlide`
+  draw an EMF or WMF picture - what a `.ppt` keeps of an OLE object or a
+  chart - as vectors through the vector readers
+  (`RegisterVectorFormatsPlugin()`), in thumbnails, the slide editor, the show
+  and PDF export alike; before, the slide showed an empty grey box. The
+  demo's sample `.ppt` shows its chart.
+- **.ppt / .doc: shapes LibreOffice wrote with outlines of their own.** A
+  shape of type 0xFFF is read from its vertices; vertices that refer to the
+  shape's formulas (`pGuides`, [MS-ODRAW] SG) are worked out; a geometry
+  space of 0 x 0 is the outline's own extent; LibreOffice's `arcTo`s (two
+  vertices in a run of lines) are drawn as arcs. An oval a `.pptx` gave
+  LibreOffice comes back an ellipse. An outline that leaves its box or has no
+  area - LibreOffice writes DrawingML's 100000 as 32767, which breaks the
+  formulas of most presets with adjust values - is left a rectangle (in a
+  `.doc`, its shape type's outline) instead of drawn wrong or not at all.
+- **Demo: Ridgeline Chart, Spiral Chart and WYSIWYG Editor marked Fully
+  Implemented.** The component browser lists **Charts > Ridgeline Chart**,
+  **Charts > Spiral Chart** and **Text Documents > WYSIWYG Editor** with the
+  green *Fully Implemented* tick instead of *Partially Implemented*.
+- **The demo's sample .ppt keeps its shapes.** `media/docs/presentation.ppt`
+  is written from LibreOffice's own shapes (rounded rectangle, ellipse, right
+  arrow, hexagon), which its `.ppt` export gives their shape types, instead of
+  the DrawingML presets it read from the `.pptx`, whose formulas it damages:
+  slide 6 now shows all four (in LibreOffice too), and the file is 93 KB
+  without LibreOffice's 400 KB thumbnail. `scripts/make_presentation_samples.py`
+  rebuilds the three samples (or, with `--ppt-only`, the `.ppt` from the
+  checked-in `.pptx`). The damaged outlines are kept as a fixture,
+  `Tests/fixtures/ppt-libreoffice-shapes.ppt`: PresentationPptTest reads its
+  oval as an ellipse and leaves the arrow and the hexagon rectangles.
+- **WYSIWYG: right-to-left paragraphs indent from the right.** A right-to-left
+  paragraph's indents are now the mirror image of a left-to-right one's: its
+  left indent is on the right, its right indent on the left, a first-line
+  indent moves the first line in from the right and a hanging first line
+  reaches out to the right. The limit is gone from *What is not implemented
+  yet* in `UltraCanvasRichTextEdit.md`.
+- **WYSIWYG: right-to-left tab stops from the right.** In a paragraph whose
+  first letter is right-to-left, tab stops (and the default ones after them)
+  are measured from the column's right edge instead of from the paragraph's
+  indented right edge. A paragraph marked right-to-left that starts with a
+  left-to-right letter still measures them from where each line starts; that
+  is listed under *What is not implemented yet*.
+- **WYSIWYG: a paragraph marked right-to-left runs right to left whatever its
+  first letter.** `RichDocBlock::rightToLeft` is now the paragraph's base
+  direction (`ITextLayout::SetBaseDirection`), not only its alignment: a line
+  of mixed text is ordered as a right-to-left paragraph orders it, its tab
+  stops are measured from the right edge even when it starts with a Latin
+  letter, a justified paragraph's last line ends on the right, and Left and
+  Right off its ends go the way the arrow points. That removes the last
+  right-to-left tab limit.
+
 #### 2026-12-02 *0.9.638*
 - **CI: "Build result" no longer waits for the status jobs of other runs of its commit** (`.github/workflows/build-result.yml`). The status jobs were serialised per commit, so each Build event of a commit waited for the one before it, and each of those waited for a runner of its own. On 2026-12-01 and 02 a status job waited up to 48 minutes for earlier jobs of its commit, on top of up to 48 minutes for a runner, and "Build result" of #1439 read pending long after its Build run had succeeded. The jobs are now serialised per Build run. Which run may set the status is still decided by the newest-run check when the job runs. A `requested` event whose run has already ended no longer sets pending, and a status job times out after 5 minutes. The wait for a runner itself remains: the account's concurrent jobs are taken by the build legs, and every runner label queues alike.
 
