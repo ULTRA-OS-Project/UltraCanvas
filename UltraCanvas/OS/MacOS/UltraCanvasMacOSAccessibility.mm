@@ -12,6 +12,7 @@
 // NSString (UTF-16) ranges here and code points in UltraCanvas; the helpers
 // below convert. Element objects only hold an id: one whose element is gone
 // answers as an empty, ignored element.
+// Version: 1.2.0 - the attributed string marks misspelled words
 // Version: 1.1.0 - the roles TableRow, TableCell and Canvas
 // Version: 1.0.0
 // Last Modified: 2026-11-25
@@ -504,7 +505,30 @@ void CollectChildren(UltraCanvasUIElement* element, NSMutableArray* out) {
 - (NSAttributedString*)accessibilityAttributedStringForRange:(NSRange)range {
     NSString* plain = [self accessibilityStringForRange:range];
     if (!plain) return nil;
-    NSAttributedString* attributed = [[NSAttributedString alloc] initWithString:plain];
+    NSMutableAttributedString* attributed = [[NSMutableAttributedString alloc] initWithString:plain];
+    // The range's runs of formatting (GetAttributesAt): a word the spell
+    // checker flagged is marked, and VoiceOver says it is misspelled.
+    IAccessibleText* text = [self ucText];
+    if (text && plain.length > 0) {
+        const std::string all = text->GetAccessibleText();
+        const int first = CodePointIndex(all, range.location);
+        const int last = CodePointIndex(all, range.location + plain.length);
+        for (int at = first; at < last;) {
+            int start = at, end = at + 1;
+            const AccessibleTextAttributes attributes = text->GetAttributesAt(at, start, end);
+            end = std::min(std::max(end, at + 1), last);
+            // In the string's own indices, inside it (a range may start or
+            // end inside a character's surrogate pair).
+            const NSUInteger from = std::max(Utf16Index(all, at), range.location) - range.location;
+            const NSUInteger to = std::min(Utf16Index(all, end), range.location + plain.length) - range.location;
+            if (attributes.misspelled && to > from) {
+                [attributed addAttribute:NSAccessibilityMarkedMisspelledTextAttribute
+                                   value:@YES
+                                   range:NSMakeRange(from, to - from)];
+            }
+            at = end;
+        }
+    }
     return UC_AUTORELEASE(attributed);
 }
 

@@ -1,5 +1,9 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.18.0 - accessibility: in Markdown mode the text is read as rendered (markup gone,
+//                  list markers, cells between tabs, alt text), headings and list items as
+//                  attributes; spelling errors are misspelled runs; the text change is told
+//                  with the caret, at the end of the frame
 // Version: 3.17.0 - accessibility: GetAccessibleName, the text interface (AccessibleText) in
 //                  characters over the lines; SetText and RebuildText announce the text,
 //                  Render the caret and selection moves since the last frame
@@ -328,20 +332,45 @@ namespace UltraCanvas {
         return GetAccessibleNameOverride().empty() ? placeholderText : GetAccessibleNameOverride();
     }
 
-    // The text as a screen reader moves through it: GetText() in characters
-    // (code points), where the area keeps a line and a column. A long line
-    // is kept in several shards with no line feed between them; the end of
-    // one is the start of the next.
+    // The text as a screen reader moves through it, in characters (code
+    // points) where the area keeps a line and a column. Each line is read as
+    // it is shown:
+    //   - plain text: the line itself;
+    //   - Markdown mode, in a window: the line as rendered - its markup gone,
+    //     a list item with its bullet or number, a table row's cells between
+    //     tabs, a picture's alt text, a rule or a table's separator row as an
+    //     empty line, a formula's lines as written. The line the caret is on
+    //     reads so too, although it shows its source while it is edited, so
+    //     the text does not change under a screen reader as the caret moves.
+    //     Until the area is first drawn in a window nothing is rendered,
+    //     and the source is read.
+    // A long line is kept in several shards with no line feed between them;
+    // the end of one is the start of the next.
     class UltraCanvasTextArea::AccessibleText : public IAccessibleText {
     public:
         explicit AccessibleText(UltraCanvasTextArea& owner) : area(owner) {}
 
-        std::string GetAccessibleText() const override { return area.textContent; }
-        int GetCharacterCount() const override { return UltraCanvasAccessibility::CharacterCount(area.textContent); }
+        std::string GetAccessibleText() const override {
+            if (!Rendered()) return area.textContent;
+            std::string all;
+            for (int i = 0; i < area.GetLineCount(); i++) {
+                all += Shown(i).text;
+                if (area.LineHasNewline(i)) all += '\n';
+            }
+            return all;
+        }
+        int GetCharacterCount() const override {
+            if (!Rendered()) return UltraCanvasAccessibility::CharacterCount(area.textContent);
+            int count = 0;
+            for (int i = 0; i < area.GetLineCount(); i++) {
+                count += ShownLength(i) + (area.LineHasNewline(i) ? 1 : 0);
+            }
+            return count;
+        }
         int GetCaretOffset() const override { return OffsetOf(area.cursorPosition); }
         bool SetCaretOffset(int offset) override {
             area.ClearSelection();
-            area.SetCursorPosition(PositionOf(offset));
+            area.SetCursorPosition(SourceOf(offset));
             return true;
         }
         bool GetSelection(int& start, int& end) const override {
@@ -356,8 +385,8 @@ namespace UltraCanvas {
         }
         bool SetSelection(int start, int end) override {
             if (start == end) return SetCaretOffset(start);
-            const LineColumnIndex to = PositionOf(end);
-            area.SetSelection(PositionOf(start), to);
+            const LineColumnIndex to = SourceOf(end);
+            area.SetSelection(SourceOf(start), to);
             area.SetCursorPosition(to);
             return true;
         }
@@ -365,34 +394,74 @@ namespace UltraCanvas {
 
         Rect2Df GetCharacterBounds(int offset) const override {
             if (offset < 0 || offset > GetCharacterCount()) return Rect2Df(0, 0, 0, 0);
-            const LineColumnIndex at = PositionOf(offset);
-            const Rect2Di caret = area.LineColumnToCursorPos(at);
-            if (caret.height <= 0) return Rect2Df(0, 0, 0, 0);
-            // As wide as the step to the next character on the same row; a
-            // line feed, or the last character before a wrap, has no width.
-            int width = 0;
-            if (at.columnIndex < area.GetLineVisibleLength(at.lineIndex)) {
-                const Rect2Di next = area.LineColumnToCursorPos({at.lineIndex, at.columnIndex + 1});
-                if (next.height > 0 && next.y == caret.y) width = std::abs(next.x - caret.x);
+            const ShownPosition at = PositionOf(offset);
+            const ShownLine line = Shown(at.line);
+            const Rect2Di box = BoxOf(at.line, line, at.column);
+            if (box.height <= 0) return Rect2Df(0, 0, 0, 0);
+            // A picture or a formula is one box; a character is as wide as
+            // the step to the next one on the same row - a line feed, or the
+            // last character before a wrap, has no width.
+            int width = box.width;
+            if (width <= 0 && at.column < utf8_length(line.text)) {
+                const Rect2Di next = BoxOf(at.line, line, at.column + 1);
+                if (next.height > 0 && next.y == box.y) width = std::abs(next.x - box.x);
             }
             const Point2Df origin = area.GetPositionInWindow();
-            return Rect2Df(origin.x + static_cast<float>(caret.x), origin.y + static_cast<float>(caret.y),
-                           static_cast<float>(width), static_cast<float>(caret.height));
+            return Rect2Df(origin.x + static_cast<float>(box.x), origin.y + static_cast<float>(box.y),
+                           static_cast<float>(std::max(0, width)), static_cast<float>(box.height));
         }
         int GetOffsetAtPoint(const Point2Df& windowPoint) const override {
             const Point2Df origin = area.GetPositionInWindow();
             const Point2Df local(windowPoint.x - origin.x, windowPoint.y - origin.y);
             if (!area.GetLocalBounds().Contains(local)) return -1;
-            const LineColumnIndex at =
-                    area.PosToLineColumn(Point2Di(static_cast<int>(local.x), static_cast<int>(local.y)));
-            return at.IsValid() ? OffsetOf(at) : -1;
+            LineColumnIndex at = area.PosToLineColumn(Point2Di(static_cast<int>(local.x), static_cast<int>(local.y)));
+            if (!at.IsValid()) return -1;
+            // A click on a table row puts the caret at the row's start, where
+            // its source is then shown; a screen reader asks for the text of
+            // the cell under the point.
+            if (Rendered()) {
+                if (auto* table = dynamic_cast<TableLineLayout*>(area.GetActualLineLayout(at.lineIndex))) {
+                    const float x = area.visibleTextArea.x + table->bounds.x - area.horizontalScrollOffset;
+                    const float y = area.visibleTextArea.y + table->bounds.y - area.verticalScrollOffset;
+                    const float padding = area.markdownStyle.tableCellPadding;
+                    const LineLayoutBase* under = nullptr;
+                    for (const auto& cell : table->cellsLayouts) {
+                        if (cell && cell->layout && (!under || local.x >= x + cell->bounds.x - padding)) under = cell.get();
+                    }
+                    if (under) {
+                        const UCLayoutHitResult hit = under->layout->XYToIndex(
+                                std::max(0, static_cast<int>(local.x - x - under->bounds.x)),
+                                std::max(0, static_cast<int>(local.y - y - under->bounds.y)));
+                        const std::string cellText = under->layout->GetText();
+                        const int cp = utf8_byte_to_cp(cellText, hit.index) + hit.trailing;
+                        at.columnIndex = VisibleCpToSourceCp(under->cpMap, cp);
+                    }
+                }
+            }
+            return OffsetOf(at);
         }
+
         AccessibleTextAttributes GetAttributesAt(int offset, int& runStart, int& runEnd) const override {
-            (void)offset;
-            // Plain text: one font and colour throughout.
+            AccessibleTextAttributes attributes;
+            const int count = GetCharacterCount();
             runStart = 0;
-            runEnd = GetCharacterCount();
-            return AccessibleTextAttributes();
+            runEnd = count;
+            if (count == 0) return attributes;
+            offset = std::clamp(offset, 0, count - 1);
+            const ShownPosition at = PositionOf(offset);
+            // In Markdown mode a line's own look - a heading, a list item -
+            // holds for that line alone.
+            if (Rendered()) {
+                runStart = offset - at.column;
+                runEnd = runStart + ShownLength(at.line) + (area.LineHasNewline(at.line) ? 1 : 0);
+                attributes.headingLevel = HeadingLevel(at.line);
+                if (LineLayoutBase* line = RenderedLayout(at.line)) {
+                    attributes.listItem = line->layoutType == LineLayoutType::UnorderedListItem ||
+                                          line->layoutType == LineLayoutType::OrderedListItem;
+                }
+            }
+            NarrowToSpelling(offset, at, attributes.misspelled, runStart, runEnd);
+            return attributes;
         }
 
         std::string GetTextAtOffset(int offset, AccessibleTextBoundary boundary, int& start, int& end) const override {
@@ -402,27 +471,27 @@ namespace UltraCanvas {
                 return "";
             }
             offset = std::clamp(offset, 0, count - 1);
-            const LineColumnIndex at = PositionOf(offset);
-            const std::string& line = area.lines[static_cast<size_t>(at.lineIndex)];
+            const ShownPosition at = PositionOf(offset);
+            const ShownLine line = Shown(at.line);
 
-            // A line as laid out: the columns whose caret sits on the same
+            // A line as laid out: the characters whose caret sits on the same
             // row as this one's, with the line feed at the end of the last.
             if (boundary == AccessibleTextBoundary::Line) {
-                const Rect2Di here = area.LineColumnToCursorPos(at);
+                const Rect2Di here = BoxOf(at.line, line, at.column);
                 if (here.height > 0) {
-                    const int length = area.GetLineVisibleLength(at.lineIndex);
+                    const int length = utf8_length(line.text);
                     auto onThisRow = [&](int column) {
-                        const Rect2Di box = area.LineColumnToCursorPos({at.lineIndex, column});
+                        const Rect2Di box = BoxOf(at.line, line, column);
                         return box.height > 0 && box.y == here.y;
                     };
-                    int from = at.columnIndex;
-                    int to = at.columnIndex + 1;
+                    int from = at.column;
+                    int to = at.column + 1;
                     while (from > 0 && onThisRow(from - 1)) from--;
                     while (to < length && onThisRow(to)) to++;
-                    if (to >= length) to = area.LineHasNewline(at.lineIndex) ? length + 1 : length;
-                    start = offset - (at.columnIndex - from);
-                    end = offset + (to - at.columnIndex);
-                    return utf8_substr(line, from, to - from);
+                    if (to >= length) to = area.LineHasNewline(at.line) ? length + 1 : length;
+                    start = offset - (at.column - from);
+                    end = offset + (to - at.column);
+                    return utf8_substr(line.text + (area.LineHasNewline(at.line) ? "\n" : ""), from, to - from);
                 }
                 // Not laid out yet: the line up to its line feed.
             }
@@ -430,15 +499,17 @@ namespace UltraCanvas {
             // Words, sentences and paragraphs never reach past a line feed, so
             // they are looked for in the paragraph alone - the shards from the
             // last line feed to the next - not in all of the text.
-            int first = at.lineIndex;
-            int last = at.lineIndex;
+            int first = at.line;
+            int last = at.line;
             while (first > 0 && !area.LineHasNewline(first - 1)) first--;
             while (last + 1 < area.GetLineCount() && !area.LineHasNewline(last)) last++;
             std::string paragraph;
-            int ahead = at.columnIndex;   // the paragraph's characters before `offset`
+            int ahead = at.column;   // the paragraph's characters before `offset`
             for (int i = first; i <= last; i++) {
-                if (i < at.lineIndex) ahead += utf8_length(area.lines[static_cast<size_t>(i)]);
-                paragraph += area.lines[static_cast<size_t>(i)];
+                const std::string text = i == at.line ? line.text : Shown(i).text;
+                if (i < at.line) ahead += utf8_length(text);
+                paragraph += text;
+                if (area.LineHasNewline(i)) paragraph += '\n';
             }
             const int paragraphStart = offset - ahead;
             const std::string unit = UltraCanvasAccessibility::TextUnitAt(paragraph, ahead, boundary, start, end);
@@ -448,20 +519,248 @@ namespace UltraCanvas {
         }
 
     private:
+        // One line as it is read: its text without the line feed, and where
+        // each of its characters is in the source line (empty: the same).
+        struct ShownLine {
+            std::string text;
+            std::vector<CpRun> cpMap;
+        };
+        // A place in the text read: a line, and a character of its ShownLine.
+        struct ShownPosition {
+            int line = 0;
+            int column = 0;
+        };
+
+        // Lines are read as rendered: Markdown mode, in a window, once the
+        // area has been measured for its first frame (layouts built before
+        // that would be laid out at no width).
+        bool Rendered() const {
+            return area.editingMode == TextAreaEditingMode::MarkdownHybrid && area.GetRenderContext() != nullptr &&
+                   area.visibleTextArea.width > 0.0f;
+        }
+
+        // The line's rendered layout - never the source the caret's line is
+        // edited in - built if it is not yet; null when it cannot be.
+        LineLayoutBase* RenderedLayout(int i) const {
+            if (i < 0 || i >= area.GetLineCount()) return nullptr;
+            const bool stale = area.isNeedRebuildLineLayouts || area.lineLayouts.size() != area.lines.size() ||
+                               !area.lineLayouts[static_cast<size_t>(i)];
+            if (stale) {
+                IRenderContext* ctx = area.GetRenderContext();
+                if (!ctx) return nullptr;
+                area.UpdateLineLayouts(ctx);
+                if (area.lineLayouts.size() != area.lines.size()) return nullptr;
+            }
+            return area.lineLayouts[static_cast<size_t>(i)].get();
+        }
+
+        // Appends a step of a map, keeping it in order: a step at the same
+        // place as the last one replaces it.
+        static void AddStep(std::vector<CpRun>& map, CpRun step) {
+            while (!map.empty() && map.back().visibleCp >= step.visibleCp) map.pop_back();
+            map.push_back(step);
+        }
+
+        ShownLine Shown(int i) const {
+            ShownLine shown;
+            LineLayoutBase* line = Rendered() ? RenderedLayout(i) : nullptr;
+            if (!line) {
+                shown.text = area.GetLineContent(i);
+                return shown;
+            }
+            switch (line->layoutType) {
+                case LineLayoutType::TableSeparatorRow:
+                case LineLayoutType::HorizontalLine:
+                case LineLayoutType::MathBlock:
+                    // Nothing but lines (the closing fence draws the formula,
+                    // whose lines read as written).
+                    shown.cpMap = {{0, 0}};
+                    return shown;
+                case LineLayoutType::MathBlockCollapsed:
+                    shown.text = area.GetLineContent(i);
+                    return shown;
+                case LineLayoutType::MarkdownImage:
+                    if (auto* image = dynamic_cast<ImageLineLayout*>(line)) shown.text = image->altText;
+                    shown.cpMap = {{0, 0}};
+                    return shown;
+                case LineLayoutType::TableHederRow:
+                case LineLayoutType::TableRow:
+                    if (auto* table = dynamic_cast<TableLineLayout*>(line)) {
+                        // The cells, a tab between each two; a tab stands
+                        // where the previous cell ends in the source.
+                        int length = 0;
+                        int lastSource = 0;
+                        for (size_t c = 0; c < table->cellsLayouts.size(); c++) {
+                            if (c > 0) {
+                                AddStep(shown.cpMap, {length, lastSource});
+                                shown.text += '\t';
+                                length++;
+                            }
+                            const auto& cell = table->cellsLayouts[c];
+                            if (!cell || !cell->layout) continue;
+                            const std::string text = cell->layout->GetText();
+                            const int cellLength = utf8_length(text);
+                            if (cell->cpMap.empty()) AddStep(shown.cpMap, {length, 0});
+                            for (const CpRun& step : cell->cpMap) AddStep(shown.cpMap, {length + step.visibleCp, step.sourceCp});
+                            shown.text += text;
+                            length += cellLength;
+                            lastSource = VisibleCpToSourceCp(cell->cpMap, cellLength);
+                        }
+                        if (shown.cpMap.empty()) shown.cpMap = {{0, 0}};
+                        return shown;
+                    }
+                    break;
+                default:
+                    break;
+            }
+            if (!line->layout) {
+                shown.cpMap = {{0, 0}};
+                return shown;
+            }
+            // A list item's bullet or number is drawn beside its text; it is
+            // read as part of it, as it would be in a document.
+            std::string marker;
+            if (auto* bulleted = dynamic_cast<UnorderedListItemLayout*>(line)) {
+                const auto& bullets = area.markdownStyle.nestedBulletCharacters;
+                const int depth = std::clamp(bulleted->listDepth - 1, 0, static_cast<int>(bullets.size()) - 1);
+                marker = bullets[static_cast<size_t>(depth)] + " ";
+            } else if (auto* numbered = dynamic_cast<OrderedListItemLayout*>(line)) {
+                marker = std::to_string(numbered->orderedItemNumber) + ". ";
+            }
+            const int markerLength = utf8_length(marker);
+            shown.text = marker + line->layout->GetText();
+            if (markerLength > 0) AddStep(shown.cpMap, {0, 0});
+            if (line->cpMap.empty() && markerLength > 0) AddStep(shown.cpMap, {markerLength, 0});
+            for (const CpRun& step : line->cpMap) AddStep(shown.cpMap, {markerLength + step.visibleCp, step.sourceCp});
+            return shown;
+        }
+
+        int ShownLength(int i) const {
+            return Rendered() ? utf8_length(Shown(i).text) : area.GetLineVisibleLength(i);
+        }
+
+        // A source line's character as read, and back.
+        int ShownColumn(int i, int sourceColumn) const {
+            if (!Rendered()) return sourceColumn;
+            const ShownLine line = Shown(i);
+            return std::clamp(SourceCpToVisibleCp(line.cpMap, sourceColumn), 0, utf8_length(line.text));
+        }
+        int SourceColumn(int i, const ShownLine& line, int column) const {
+            if (!Rendered()) return column;
+            return std::clamp(VisibleCpToSourceCp(line.cpMap, column), 0, area.GetLineVisibleLength(i));
+        }
+
         int OffsetOf(const LineColumnIndex& position) const {
             if (!position.IsValid()) return 0;
-            return area.GetPositionFromLineColumn(position.lineIndex, position.columnIndex);
+            if (!Rendered()) return area.GetPositionFromLineColumn(position.lineIndex, position.columnIndex);
+            int offset = 0;
+            for (int i = 0; i < position.lineIndex && i < area.GetLineCount(); i++) {
+                offset += ShownLength(i) + (area.LineHasNewline(i) ? 1 : 0);
+            }
+            return offset + ShownColumn(position.lineIndex, position.columnIndex);
         }
-        LineColumnIndex PositionOf(int offset) const {
+        ShownPosition PositionOf(int offset) const {
             int remaining = std::max(0, offset);
             const int lineCount = area.GetLineCount();
             for (int i = 0; i < lineCount; i++) {
-                const int length = area.GetLineVisibleLength(i);
+                const int length = ShownLength(i);
                 const bool newline = area.LineHasNewline(i);
                 if (remaining < length || (remaining == length && (newline || i + 1 == lineCount))) return {i, remaining};
                 remaining -= length + (newline ? 1 : 0);
             }
-            return {std::max(0, lineCount - 1), area.GetLineVisibleLength(lineCount - 1)};
+            return {std::max(0, lineCount - 1), ShownLength(lineCount - 1)};
+        }
+        LineColumnIndex SourceOf(int offset) const {
+            const ShownPosition at = PositionOf(offset);
+            return {at.line, SourceColumn(at.line, Shown(at.line), at.column)};
+        }
+
+        // Where the caret before a character is drawn, in the element: in
+        // Markdown mode on whatever the line shows now (its rendering, or its
+        // source while the caret is on it).
+        Rect2Di BoxOf(int i, const ShownLine& line, int column) const {
+            if (!Rendered()) return area.LineColumnToCursorPos({i, column});
+            const int sourceColumn = SourceColumn(i, line, column);
+            LineLayoutBase* drawn = area.GetActualLineLayout(i);
+            if (!drawn) return Rect2Di(0, 0, 0, 0);
+            const float x = area.visibleTextArea.x + drawn->bounds.x - area.horizontalScrollOffset;
+            const float y = area.visibleTextArea.y + drawn->bounds.y - area.verticalScrollOffset;
+            auto caretIn = [&](const ITextLayout& layout, const std::vector<CpRun>& cpMap, float dx, float dy) {
+                const std::string text = layout.GetText();
+                const int at = std::clamp(SourceCpToVisibleCp(cpMap, sourceColumn), 0, utf8_length(text));
+                Rect2Di caret = layout.GetCursorPos(static_cast<int>(utf8_cp_to_byte(text, at))).strongPos;
+                caret.x += static_cast<int>(dx);
+                caret.y += static_cast<int>(dy);
+                return caret;
+            };
+            if (auto* table = dynamic_cast<TableLineLayout*>(drawn)) {
+                // The cell whose source holds the character, else the last.
+                const LineLayoutBase* last = nullptr;
+                for (const auto& cell : table->cellsLayouts) {
+                    if (!cell || !cell->layout) continue;
+                    last = cell.get();
+                    const int end = VisibleCpToSourceCp(cell->cpMap, utf8_length(cell->layout->GetText()));
+                    if (sourceColumn <= end) break;
+                }
+                if (last) return caretIn(*last->layout, last->cpMap, x + last->bounds.x, y + last->bounds.y);
+            }
+            if (!drawn->layout) {
+                // A picture, a formula, a rule: the whole of it.
+                return Rect2Di(static_cast<int>(x + drawn->layoutShift.x), static_cast<int>(y + drawn->layoutShift.y),
+                               static_cast<int>(drawn->bounds.width), static_cast<int>(drawn->bounds.height));
+            }
+            return caretIn(*drawn->layout, drawn->cpMap, x + drawn->layoutShift.x, y + drawn->layoutShift.y);
+        }
+
+        // A Markdown heading's level (# to ######), else 0.
+        int HeadingLevel(int i) const {
+            LineLayoutBase* line = RenderedLayout(i);
+            if (!line || line->layoutType != LineLayoutType::MarkDownLine) return 0;
+            const std::string source = area.GetLineContent(i);
+            size_t at = source.find_first_not_of(' ');
+            if (at == std::string::npos || at > 3) return 0;
+            int level = 0;
+            while (at < source.size() && source[at] == '#') { level++; at++; }
+            return (level >= 1 && level <= 6 && (at == source.size() || source[at] == ' ')) ? level : 0;
+        }
+
+        // The offset of a byte of the source text.
+        int OffsetOfByte(size_t byte) const {
+            LineColumnIndex position;
+            if (!area.ByteOffsetToLineColumn(byte, position)) return byte == 0 ? 0 : GetCharacterCount();
+            return OffsetOf(position);
+        }
+
+        // Narrows [runStart, runEnd) to the word the spell checker flagged at
+        // `offset`, or to the stretch between the flagged words around it.
+        void NarrowToSpelling(int offset, const ShownPosition& at, bool& misspelled, int& runStart, int& runEnd) const {
+            misspelled = false;
+            if (!area.spellCheckEnabled) return;
+            area.RebaseSpellErrors();   // carried over the edits since the last check, as drawn
+            if (area.spellErrors.empty() || area.spellErrorsText != area.textContent) return;
+            size_t byte = 0;
+            if (!area.LineColumnToByteOffset({at.line, SourceColumn(at.line, Shown(at.line), at.column)}, byte)) return;
+            bool before = false, after = false;
+            size_t lastEnd = 0, nextStart = 0;
+            for (const SpellError& error : area.spellErrors) {
+                const size_t from = error.startByte;
+                const size_t to = error.startByte + error.byteLength;
+                if (byte >= from && byte < to) {
+                    misspelled = true;
+                    runStart = std::max(runStart, OffsetOfByte(from));
+                    runEnd = std::min(runEnd, OffsetOfByte(to));
+                    break;
+                }
+                if (to <= byte && (!before || to > lastEnd)) { lastEnd = to; before = true; }
+                if (from > byte && (!after || from < nextStart)) { nextStart = from; after = true; }
+            }
+            if (!misspelled) {
+                if (before) runStart = std::max(runStart, OffsetOfByte(lastEnd));
+                if (after) runEnd = std::min(runEnd, OffsetOfByte(nextStart));
+            }
+            // Whatever the mapping did, the run holds the character asked about.
+            runStart = std::min(runStart, offset);
+            runEnd = std::max(runEnd, offset + 1);
         }
 
         UltraCanvasTextArea& area;
@@ -474,12 +773,21 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasTextArea::AnnounceTextChange() {
-        // The bridges work out what was inserted or deleted themselves.
-        if (editingMode != TextAreaEditingMode::Hex) NotifyAccessibility(AccessibilityEventType::TextChanged);
+        // Told when the area is next drawn, when the layouts a Markdown area's
+        // text is read from are built again for it.
+        accessibleTextChanged = true;
     }
 
-    void UltraCanvasTextArea::AnnounceCaretMoves() {
-        if (editingMode == TextAreaEditingMode::Hex || !UltraCanvasAccessibility::HasListeners()) return;
+    void UltraCanvasTextArea::AnnounceAccessibility() {
+        if (editingMode == TextAreaEditingMode::Hex || !UltraCanvasAccessibility::HasListeners()) {
+            accessibleTextChanged = false;
+            return;
+        }
+        // The text first; the bridges work out what was inserted or deleted.
+        if (accessibleTextChanged) {
+            accessibleTextChanged = false;
+            NotifyAccessibility(AccessibilityEventType::TextChanged);
+        }
         auto same = [](const LineColumnIndex& a, const LineColumnIndex& b) {
             return a.lineIndex == b.lineIndex && a.columnIndex == b.columnIndex;
         };
@@ -1374,9 +1682,6 @@ namespace UltraCanvas {
             EnsureCursorVisible();
             isCursorMoved = false;
         }
-        // However many steps moved the caret since the last frame, a screen
-        // reader hears of where it is now once.
-        AnnounceCaretMoves();
 
         UltraCanvasUIElement::Render(ctx, dirtyRect);
 
@@ -1440,6 +1745,11 @@ namespace UltraCanvas {
         }
 
         DrawScrollbars(ctx);
+
+        // However many edits and steps since the last frame, a screen reader
+        // hears once of the text, and of where the caret is now - with the
+        // layouts it reads a Markdown area's text from built for this frame.
+        AnnounceAccessibility();
     }
 
     // DrawPlainText / DrawHighlightedText removed in Step 8 — rendering goes through
