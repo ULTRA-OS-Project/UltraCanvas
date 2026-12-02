@@ -24,7 +24,7 @@ from ultrafeedback.store import KINDS, STATUSES, seed_products, words_of
 STAFF = {"Authorization": "Bearer staff-token"}
 ANNA = {"Authorization": "Bearer us_anna"}
 BEN = {"Authorization": "Bearer us_ben"}
-TABLES = ["attachments", "seen", "follows", "votes", "entries", "items", "products", "meta"]
+TABLES = ["replies", "attachments", "seen", "follows", "votes", "entries", "items", "products", "meta"]
 PEOPLE = {"us_anna": Person("u-anna", "Anna", "anna@example.org"), "us_ben": Person("u-ben", "Ben", "ben@example.org")}
 
 
@@ -370,3 +370,37 @@ def test_statuses_cover_every_kind():
     for statuses in STATUSES.values():
         assert statuses[0] == "new" and len(statuses) == len(set(statuses))
     assert json.dumps(STATUSES)
+
+
+def test_standard_replies(client):
+    replies = client.get("/v1/admin/replies", headers=STAFF).json()["replies"]
+    by_id = {r["id"]: r for r in replies}
+    assert {"accepted", "bug-verified", "feature-considered", "question", "forwarded", "rejected"} <= set(by_id)
+    assert by_id["bug-verified"]["status"] == "confirmed" and by_id["bug-verified"]["kinds"] == ["error"]
+    assert client.get("/v1/admin/replies", headers=ANNA).status_code == 401
+
+    # A standard reply sent: the answer and the status in one call, both read by the sender.
+    item = new_item(client, kind="error")
+    sent = client.post(f"/v1/admin/items/{item['id']}/comments", json={"body": by_id["bug-verified"]["body"], "status": "confirmed"}, headers=STAFF)
+    assert sent.status_code == 200
+    seen = client.get(f"/v1/items/{item['id']}", headers=ANNA).json()
+    assert seen["status"] == "confirmed"
+    assert [e["kind"] for e in seen["entries"]] == ["comment", "status"] and seen["entries"][0]["body"].startswith("Thanks for your feedback entry")
+    assert client.get("/v1/me/items", headers=ANNA).json()["unread"] == 2, "the answer and the new status"
+    bad = client.post(f"/v1/admin/items/{item['id']}/comments", json={"body": "x", "status": "quoted"}, headers=STAFF)
+    assert bad.status_code == 400 and bad.json()["error"] == "bad_status"
+    for status in ("accepted", "clarifying", "forwarded", "declined"):
+        assert client.put(f"/v1/admin/items/{item['id']}", json={"status": status}, headers=STAFF).json()["status"] == status
+
+    # The team's own: changed, added, removed - and a removed one does not come back.
+    changed = client.put("/v1/admin/replies/accepted", json={"title": "Accepted", "body": "Got it, thanks.", "status": "accepted"}, headers=STAFF)
+    assert changed.json()["body"] == "Got it, thanks."
+    added = client.put("/v1/admin/replies/needs-log", json={"title": "Needs a log", "body": "Please attach the log.", "status": "clarifying",
+                                                              "kinds": ["error"]}, headers=STAFF)
+    assert added.status_code == 200 and added.json()["kinds"] == ["error"]
+    assert client.get("/v1/admin/replies", headers=STAFF).json()["replies"][-1]["id"] == "needs-log"
+    wrong = client.put("/v1/admin/replies/quote", json={"title": "Quote", "body": "x", "status": "quoted", "kinds": ["error"]}, headers=STAFF)
+    assert wrong.status_code == 400 and wrong.json()["error"] == "bad_status"
+    assert client.put("/v1/admin/replies/Bad Id", json={"title": "x", "body": "x"}, headers=STAFF).status_code == 400
+    assert client.delete("/v1/admin/replies/rejected", headers=STAFF).status_code == 200
+    assert "rejected" not in {r["id"] for r in client.get("/v1/admin/replies", headers=STAFF).json()["replies"]}

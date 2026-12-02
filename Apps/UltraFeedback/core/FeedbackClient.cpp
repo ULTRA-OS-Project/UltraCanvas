@@ -187,8 +187,8 @@ const std::vector<std::string>& Kinds() {
 }
 
 const std::vector<std::string>& BoardStatuses() {
-    static const std::vector<std::string> statuses = {"new", "confirmed", "under_review", "planned", "in_progress",
-                                                      "shipped", "declined", "duplicate"};
+    static const std::vector<std::string> statuses = {"new", "accepted", "clarifying", "confirmed", "under_review", "planned",
+                                                      "in_progress", "shipped", "declined", "forwarded", "duplicate"};
     return statuses;
 }
 
@@ -304,15 +304,19 @@ const std::vector<std::string>& Priorities() {
 }
 
 const std::vector<std::string>& StatusesOf(const std::string& kind) {
-    static const std::vector<std::string> error = {"new", "confirmed", "planned", "in_progress", "shipped", "declined", "duplicate"};
-    static const std::vector<std::string> wish = {"new", "under_review", "planned", "in_progress", "shipped", "declined", "duplicate"};
-    static const std::vector<std::string> inquiry = {"new", "clarifying", "quoted", "accepted", "in_work", "delivered", "declined"};
+    static const std::vector<std::string> error = {"new", "accepted", "clarifying", "confirmed", "planned", "in_progress",
+                                                   "shipped", "declined", "forwarded", "duplicate"};
+    static const std::vector<std::string> wish = {"new", "accepted", "clarifying", "under_review", "planned", "in_progress",
+                                                  "shipped", "declined", "forwarded", "duplicate"};
+    static const std::vector<std::string> inquiry = {"new", "clarifying", "quoted", "accepted", "in_work", "delivered", "declined",
+                                                     "forwarded"};
     return kind == "error" ? error : kind == "inquiry" ? inquiry : wish;
 }
 
 const std::vector<std::string>& AllStatuses() {
-    static const std::vector<std::string> statuses = {"new", "confirmed", "under_review", "clarifying", "quoted", "accepted", "planned",
-                                                      "in_progress", "in_work", "shipped", "delivered", "declined", "duplicate"};
+    static const std::vector<std::string> statuses = {"new", "accepted", "clarifying", "confirmed", "under_review", "quoted", "planned",
+                                                      "in_progress", "in_work", "shipped", "delivered", "declined", "forwarded",
+                                                      "duplicate"};
     return statuses;
 }
 
@@ -424,10 +428,11 @@ Result<Item> AdminClient::Update(int64_t id, const ItemChange& change) const {
     return Map<Item>(Ask("PUT", "/v1/admin/items/" + std::to_string(id), Serialize(body)), ItemOf);
 }
 
-Result<Entry> AdminClient::AddComment(int64_t id, const std::string& text, bool internal) const {
+Result<Entry> AdminClient::AddComment(int64_t id, const std::string& text, bool internal, const std::string& status) const {
     JSONValue body = JSONValue::MakeObject();
     body.Set("body", JSONValue(text));
     body.Set("internal", JSONValue(internal));
+    if (!status.empty()) body.Set("status", JSONValue(status));
     return Map<Entry>(Ask("POST", "/v1/admin/items/" + std::to_string(id) + "/comments", Serialize(body)), EntryOf);
 }
 
@@ -459,6 +464,62 @@ Result<Product> AdminClient::PutProduct(const Product& product) const {
     for (const std::string& c : product.components) components.Append(JSONValue(c));
     body.Set("components", std::move(components));
     return Map<Product>(Ask("PUT", "/v1/admin/products/" + Escaped(product.id), Serialize(body)), ProductOf);
+}
+
+namespace {
+StandardReply ReplyOf(const JSONValue& v) {
+    StandardReply r;
+    r.id = v.Get("id").GetString();
+    r.title = v.Get("title").GetString();
+    r.body = v.Get("body").GetString();
+    r.status = v.Get("status").GetString();
+    r.position = static_cast<int>(v.Get("position").GetInteger(0));
+    if (v.Get("kinds").IsArray())
+        for (const JSONValue& k : v.Get("kinds").GetElements()) r.kinds.push_back(k.GetString());
+    return r;
+}
+} // namespace
+
+bool StandardReply::For(const std::string& kind) const {
+    if (kinds.empty()) return true;
+    for (const std::string& k : kinds)
+        if (k == kind) return true;
+    return false;
+}
+
+std::string StandardReply::Filled(const std::string& name, const std::string& title, const std::string& product) const {
+    std::string out = body;
+    const std::pair<const char*, const std::string*> marks[] = {{"{name}", &name}, {"{title}", &title}, {"{product}", &product}};
+    for (const auto& mark : marks) {
+        const std::string what = mark.first;
+        for (size_t at = out.find(what); at != std::string::npos; at = out.find(what, at + mark.second->size()))
+            out.replace(at, what.size(), *mark.second);
+    }
+    return out;
+}
+
+Result<std::vector<StandardReply>> AdminClient::Replies() const {
+    return Map<std::vector<StandardReply>>(Ask("GET", "/v1/admin/replies"), [](const JSONValue& v) {
+        std::vector<StandardReply> out;
+        if (v.Get("replies").IsArray())
+            for (const JSONValue& r : v.Get("replies").GetElements()) out.push_back(ReplyOf(r));
+        return out;
+    });
+}
+
+Result<StandardReply> AdminClient::PutReply(const StandardReply& reply) const {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("title", JSONValue(reply.title));
+    body.Set("body", JSONValue(reply.body));
+    body.Set("status", JSONValue(reply.status));
+    JSONValue kinds = JSONValue::MakeArray();
+    for (const std::string& k : reply.kinds) kinds.Append(JSONValue(k));
+    body.Set("kinds", std::move(kinds));
+    return Map<StandardReply>(Ask("PUT", "/v1/admin/replies/" + Escaped(reply.id), Serialize(body)), ReplyOf);
+}
+
+Result<Done> AdminClient::DeleteReply(const std::string& id) const {
+    return Nothing(Ask("DELETE", "/v1/admin/replies/" + Escaped(id)));
 }
 
 Result<Stats> AdminClient::GetStats() const {

@@ -26,11 +26,15 @@ SCHEMA = 1
 KINDS = ("error", "feature", "proposal", "inquiry")
 # What an item can be, per kind, in the order a person meets them.
 STATUSES: dict[str, tuple[str, ...]] = {
-    "error": ("new", "confirmed", "planned", "in_progress", "shipped", "declined", "duplicate"),
-    "feature": ("new", "under_review", "planned", "in_progress", "shipped", "declined", "duplicate"),
-    "proposal": ("new", "under_review", "planned", "in_progress", "shipped", "declined", "duplicate"),
-    "inquiry": ("new", "clarifying", "quoted", "accepted", "in_work", "delivered", "declined"),
+    "error": ("new", "accepted", "clarifying", "confirmed", "planned", "in_progress", "shipped", "declined", "forwarded", "duplicate"),
+    "feature": ("new", "accepted", "clarifying", "under_review", "planned", "in_progress", "shipped", "declined", "forwarded", "duplicate"),
+    "proposal": ("new", "accepted", "clarifying", "under_review", "planned", "in_progress", "shipped", "declined", "forwarded", "duplicate"),
+    "inquiry": ("new", "clarifying", "quoted", "accepted", "in_work", "delivered", "declined", "forwarded"),
 }
+# What the people read for them: accepted "Accepted", clarifying
+# "Questioned" (the team asked the sender something), confirmed "Verified",
+# declined "Rejected", forwarded "Forwarded to email" (the conversation goes
+# on by email with whoever is in charge).
 ROADMAP_STATUSES = ("planned", "in_progress", "shipped")
 CLOSED_STATUSES = ("shipped", "declined", "duplicate", "delivered")
 PRIORITIES = ("", "low", "normal", "high", "urgent")
@@ -57,6 +61,38 @@ def _json(text: str | None, default: Any) -> Any:
         return json.loads(text) if text else default
     except ValueError:
         return default
+
+
+# The standard replies the service starts with: a text the team sends with
+# one click, and the status the item takes with it. `kinds` empty: every
+# kind. {name} is the sender's name, {title} the item's, {product} what it is
+# about. The team changes, adds and removes them in UltraFeedback Admin.
+SEED_REPLIES: tuple[dict, ...] = (
+    {"id": "accepted", "title": "Accepted", "status": "accepted", "kinds": [],
+     "body": "Thanks for your feedback entry. We have accepted it and will look into it."},
+    {"id": "bug-verified", "title": "Bug verified", "status": "confirmed", "kinds": ["error"],
+     "body": "Thanks for your feedback entry. We could reproduce the problem and will inform you when the bug is fixed."},
+    {"id": "feature-considered", "title": "Feature will be considered", "status": "under_review", "kinds": ["feature"],
+     "body": "Thanks for your feedback entry. We will consider your feature request to be implemented in the near future."},
+    {"id": "proposal-considered", "title": "Proposal will be considered", "status": "under_review", "kinds": ["proposal"],
+     "body": "Thanks for your proposal. We will consider it when we plan the next apps and services, and tell you what we decide."},
+    {"id": "question", "title": "Question to the sender", "status": "clarifying", "kinds": [],
+     "body": "Thanks for your feedback entry. To go on with it we need a little more from you: "},
+    {"id": "forwarded", "title": "Forwarded to email", "status": "forwarded", "kinds": [],
+     "body": "Thanks for your feedback entry. We have forwarded it to the colleagues in charge, who will answer you by email."},
+    {"id": "rejected", "title": "Rejected", "status": "declined", "kinds": [],
+     "body": "Thanks for your feedback entry. We have looked at it and decided not to follow it up. "},
+    {"id": "planned", "title": "Planned", "status": "planned", "kinds": ["error", "feature", "proposal"],
+     "body": "Good news: this is now planned. We will inform you when work on it starts."},
+    {"id": "in-progress", "title": "Work has started", "status": "in_progress", "kinds": ["error", "feature", "proposal"],
+     "body": "We have started working on this. We will inform you when it is released."},
+    {"id": "bug-fixed", "title": "Bug fixed", "status": "shipped", "kinds": ["error"],
+     "body": "The bug you reported is fixed in the latest release. Thanks for your help - tell us if it still happens."},
+    {"id": "feature-shipped", "title": "Feature released", "status": "shipped", "kinds": ["feature", "proposal"],
+     "body": "What you asked for is in the latest release. Thanks for the suggestion - tell us how it works for you."},
+    {"id": "inquiry-received", "title": "Inquiry received", "status": "accepted", "kinds": ["inquiry"],
+     "body": "Thanks for your inquiry. We are looking at the task and will come back to you with an offer."},
+)
 
 
 def seed_products() -> list[dict]:
@@ -110,6 +146,9 @@ class FeedbackStore:
             f"""CREATE TABLE IF NOT EXISTS attachments (
                 id {db.serial} PRIMARY KEY, item_id BIGINT NOT NULL, name TEXT NOT NULL, media_type TEXT NOT NULL, size BIGINT NOT NULL,
                 sha256 TEXT NOT NULL, author_id {db.text_key} NOT NULL, created_at TEXT NOT NULL)""",
+            f"""CREATE TABLE IF NOT EXISTS replies (
+                id {db.text_key} PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT '',
+                kinds TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0)""",
         ])
         db.create_index("items_author", "items", "author_id")
         db.create_index("items_listing", "items", "private, kind, status")
@@ -139,6 +178,42 @@ class FeedbackStore:
             if p["id"] not in have:
                 self.put_product(p["id"], name=p["name"], kind=p["kind"], description=p.get("description", ""), icon=p.get("icon", ""),
                                  internal=bool(p.get("internal")), retired=False, components=list(p.get("components", [])))
+        # The standard replies once: one the team removed stays removed.
+        if not self.meta("replies_seeded"):
+            for position, r in enumerate(SEED_REPLIES):
+                if not self.reply(r["id"]):
+                    self.put_reply(r["id"], title=r["title"], body=r["body"], status=r["status"], kinds=list(r["kinds"]), position=position * 10)
+            self.set_meta("replies_seeded", "1")
+
+    # ----- the standard replies -----
+    @staticmethod
+    def _reply(row: dict) -> dict:
+        return {"id": row["id"], "title": row["title"], "body": row["body"], "status": row["status"], "kinds": _json(row["kinds"], []),
+                "position": int(row["position"])}
+
+    def replies(self) -> list[dict]:
+        rows = [self._reply(r) for r in self._db.fetchall("SELECT * FROM replies")]
+        rows.sort(key=lambda r: (r["position"], r["title"].lower()))
+        return rows
+
+    def reply(self, reply_id: str) -> dict | None:
+        row = self._db.fetchone("SELECT * FROM replies WHERE id = ?", (reply_id,))
+        return self._reply(row) if row else None
+
+    def put_reply(self, reply_id: str, *, title: str, body: str, status: str = "", kinds: list[str] | None = None,
+                  position: int | None = None) -> dict:
+        have = self.reply(reply_id)
+        if position is None:
+            position = have["position"] if have else max([r["position"] for r in self.replies()] + [0]) + 10
+        values = (title, body, status, json.dumps(kinds or []), int(position))
+        if have:
+            self._db.execute("UPDATE replies SET title = ?, body = ?, status = ?, kinds = ?, position = ? WHERE id = ?", values + (reply_id,))
+        else:
+            self._db.execute("INSERT INTO replies (title, body, status, kinds, position, id) VALUES (?, ?, ?, ?, ?, ?)", values + (reply_id,))
+        return self.reply(reply_id)   # type: ignore[return-value]
+
+    def delete_reply(self, reply_id: str) -> None:
+        self._db.execute("DELETE FROM replies WHERE id = ?", (reply_id,))
 
     @staticmethod
     def _product(row: dict) -> dict:

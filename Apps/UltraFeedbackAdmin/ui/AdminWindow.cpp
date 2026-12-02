@@ -20,7 +20,7 @@ namespace {
 constexpr unsigned kTickMs = 60000;       // the inbox's count follows the service once a minute
 constexpr float kSidebarWidth = 190.0f;
 constexpr float kListWidth = 400.0f;
-constexpr int kViews = 7;
+constexpr int kViews = 8;
 
 std::string Trimmed(const std::string& text) {
     const auto first = text.find_first_not_of(" \t\r\n");
@@ -217,7 +217,7 @@ std::shared_ptr<UltraCanvasContainer> AdminWindow::BuildSidebar() {
     const std::pair<View, std::string> entries[kViews] = {
         {View::Inbox, Tr("Inbox")},       {View::Open, Tr("Open")},           {View::Mine, Tr("Assigned to me")},
         {View::Inquiries, Tr("Inquiries")}, {View::All, Tr("Everything")},    {View::Dashboard, Tr("Numbers")},
-        {View::Products, Tr("Apps and libraries")}};
+        {View::Replies, Tr("Standard replies")}, {View::Products, Tr("Apps and libraries")}};
     for (int i = 0; i < kViews; ++i) {
         navs_[i] = MakeNav("faNav" + std::to_string(i), entries[i].second);
         navs_[i]->onClick = [this, view = entries[i].first]() { ShowView(view); };
@@ -372,7 +372,7 @@ void AdminWindow::UpdateAccount() {
 
 void AdminWindow::UpdateNav() {
     navs_[0]->SetText(inbox_ > 0 ? TrF("Inbox ({0})", inbox_) : Tr("Inbox"));
-    const View views[kViews] = {View::Inbox, View::Open, View::Mine, View::Inquiries, View::All, View::Dashboard, View::Products};
+    const View views[kViews] = {View::Inbox, View::Open, View::Mine, View::Inquiries, View::All, View::Dashboard, View::Replies, View::Products};
     for (int i = 0; i < kViews; ++i) navs_[i]->SetThemeVariant(views[i] == view_ ? ButtonVariant::Selected : ButtonVariant::Ghost);
 }
 
@@ -415,7 +415,7 @@ void AdminWindow::ShowView(View view) {
     }
     view_ = view;
     SetNotice("");
-    const bool wide = view == View::Dashboard || view == View::Products;
+    const bool wide = view == View::Dashboard || view == View::Products || view == View::Replies;
     itemsPane_->SetVisible(!wide);
     widePane_->SetVisible(wide);
     filters_->SetVisible(view == View::All);
@@ -432,6 +432,19 @@ void AdminWindow::Reload() {
                        if (turn != listTurn_) return;
                        if (!stats) Failed(stats.error);
                        else ShowDashboard(stats.Value());
+                   });
+        return;
+    }
+    if (view_ == View::Replies) {
+        async_.Run([service = Service()]() { return service.Replies(); },
+                   [this, turn](const Result<std::vector<StandardReply>>& replies) {
+                       if (turn != listTurn_) return;
+                       if (!replies) {
+                           Failed(replies.error);
+                           return;
+                       }
+                       replies_ = replies.Value();
+                       ShowReplies();
                    });
         return;
     }
@@ -520,7 +533,7 @@ void AdminWindow::SelectItem(int64_t id) {
 
 void AdminWindow::ShowEmptyDetail(const std::string& text) {
     detail_ = Item{};
-    status_.reset(); priority_.reset(); kind_.reset(); product_.reset(); component_.reset();
+    status_.reset(); priority_.reset(); kind_.reset(); product_.reset(); component_.reset(); reply_.reset(); thenStatus_.reset();
     assignee_.reset(); release_.reset(); productOther_.reset(); private_.reset(); internal_.reset(); answer_.reset();
     detailPane_->ClearChildren();
     if (!text.empty()) detailPane_->AddChild(Ui::MakeWrapped("faDetailEmpty", text, Ui::SizeBody(), LabelVariant::Muted));
@@ -701,6 +714,23 @@ void AdminWindow::ShowDetail(const Item& item) {
     }
 
     if (!write) return;
+    // ----- a standard reply, and the status that goes with the answer -----
+    auto quick = Ui::MakeRow("fadQuick");
+    reply_ = CreateDropdown("fadReply", 0, 0, 0, Ui::kControlHeight);
+    reply_->layoutItem.SetFlexGrow(3).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    reply_->SetTooltip(Tr("A standard reply fills the answer in and sets the status that goes with it; change either before sending"));
+    FillReplyPicker();
+    reply_->onSelectionChanged = [this](int, const DropdownItem&) { UseReply(); };
+    quick->AddChild(reply_);
+    thenStatus_ = CreateDropdown("fadThenStatus", 0, 0, 0, Ui::kControlHeight);
+    thenStatus_->layoutItem.SetFlexGrow(2).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    thenStatus_->AddItem(Tr("Leave the status"), "");
+    for (const std::string& status : StatusesOf(item.kind))
+        if (status != "duplicate" && status != item.status) thenStatus_->AddItem(TrF("Set: {0}", StatusLabel(status)), status);
+    thenStatus_->SetSelectedIndex(0, false);
+    quick->AddChild(thenStatus_);
+    pane.AddChild(quick);
+
     answer_ = std::make_shared<UltraCanvasTextArea>("fadAnswer", 0, 0, 0, 96);
     answer_->SetWordWrap(true);
     answer_->SetShowLineNumbers(false);
@@ -855,6 +885,7 @@ void AdminWindow::Connect() {
                    products_ = products.Value();
                    FillProductFilter();
                });
+    LoadReplies();
     RefreshInboxCount();
 }
 
@@ -915,15 +946,100 @@ void AdminWindow::SendAnswer() {
     if (text.empty()) return;
     const int64_t id = detail_.id;
     const bool internal = internal_ && internal_->IsChecked();
-    async_.Run([service = Service(), id, text, internal]() { return service.AddComment(id, text, internal); },
-               [this, id](const Result<Entry>& entry) {
+    const std::string status = ValueOf(thenStatus_);
+    async_.Run([service = Service(), id, text, internal, status]() { return service.AddComment(id, text, internal, status); },
+               [this, id, changed = !status.empty()](const Result<Entry>& entry) {
                    if (!entry) {
                        Failed(entry.error);
                        return;
                    }
                    SetNotice("");
                    if (selected_ == id) SelectItem(id);
+                   if (changed) {
+                       // The lists are by status: the item may have left this one.
+                       Reload();
+                       RefreshInboxCount();
+                   }
                });
+}
+
+void AdminWindow::LoadReplies() {
+    async_.Run([service = Service()]() { return service.Replies(); },
+               [this](const Result<std::vector<StandardReply>>& replies) {
+                   if (!replies) return;
+                   replies_ = replies.Value();
+                   FillReplyPicker();
+               });
+}
+
+void AdminWindow::FillReplyPicker() {
+    if (!reply_) return;
+    reply_->ClearItems();
+    reply_->AddItem(Tr("Standard reply"), "");
+    for (const StandardReply& reply : replies_)
+        if (reply.For(detail_.kind)) reply_->AddItem(reply.title, reply.id);
+    reply_->SetSelectedIndex(0, false);
+}
+
+void AdminWindow::UseReply() {
+    if (!reply_ || !answer_ || !thenStatus_) return;
+    const std::string id = ValueOf(reply_);
+    for (const StandardReply& reply : replies_) {
+        if (reply.id != id) continue;
+        answer_->SetText(reply.Filled(detail_.authorName, detail_.title, ProductText(products_, detail_)), false);
+        if (internal_) internal_->SetChecked(false);   // a standard reply is for the sender
+        // The status it sets - unless the item has it already, or its kind has none such.
+        int index = 0;
+        for (int i = 0; i < thenStatus_->GetItemCount(); ++i) {
+            const DropdownItem* choice = thenStatus_->GetItem(i);
+            if (choice && !reply.status.empty() && choice->value == reply.status) index = i;
+        }
+        thenStatus_->SetSelectedIndex(index, false);
+        return;
+    }
+}
+
+void AdminWindow::ShowReplies() {
+    auto& pane = *widePane_;
+    pane.ClearChildren();
+    auto head = Ui::MakeRow("farHead");
+    auto intro = Ui::MakeWrapped("farIntro",
+                                 Tr("Texts sent with one click from an item's answer box, each with the status the item takes. In a text "
+                                    "{name} becomes the sender's name, {title} the item's title and {product} what it is about."),
+                                 Ui::SizeBody(), LabelVariant::Muted);
+    intro->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    head->size.height = CSSLayout::Dimension::Auto();
+    head->AddChild(intro);
+    if (MayWrite()) {
+        auto add = Ui::MakePill("farAdd", Tr("Add"), 90, ButtonVariant::Primary);
+        add->onClick = [this]() { OpenReply(StandardReply{}, true); };
+        head->AddChild(add);
+    }
+    pane.AddChild(head);
+    for (const StandardReply& reply : replies_) {
+        std::string kinds;
+        for (const std::string& kind : reply.kinds) kinds += (kinds.empty() ? "" : ", ") + KindPlural(kind);
+        if (kinds.empty()) kinds = Tr("Every kind");
+        auto card = CreateCard("farReply." + reply.id, reply.title, kinds);
+        card->layoutItem.SetFlexShrink(0);
+        Ui::QuietCard(card);
+        if (!reply.status.empty())
+            Ui::SetCardBadge(card, CreateBadge("farStatus." + reply.id, 0, 0, StatusLabel(reply.status), StatusVariant(reply.status)));
+        card->AddContent(Ui::MakeWrapped("farBody." + reply.id, reply.body, Ui::SizeBody()));
+        if (MayWrite()) card->onClick = [this, reply]() { OpenReply(reply, false); };
+        pane.AddChild(card);
+    }
+    if (replies_.empty())
+        pane.AddChild(Ui::MakeWrapped("farNone", Tr("No standard reply yet."), Ui::SizeBody(), LabelVariant::Faint));
+}
+
+void AdminWindow::OpenReply(const StandardReply& reply, bool isNew) {
+    std::vector<std::string> taken;
+    for (const StandardReply& r : replies_) taken.push_back(r.id);
+    AdminDialogs::EditReply(window_.get(), Service(), reply, isNew, taken, [this]() {
+        if (view_ == View::Replies) Reload();
+        else LoadReplies();
+    });
 }
 
 void AdminWindow::OpenMerge() {

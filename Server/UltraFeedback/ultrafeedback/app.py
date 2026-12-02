@@ -58,6 +58,7 @@ from .store import (CLOSED_STATUSES, KINDS, MAX_FIELD_CHARS, MAX_FIELDS, OTHER_P
 
 WRITING_ROLES = ("admin", "support", "reviewer")
 PRODUCT_ID = re.compile(r"^(app|lib)\.[a-z0-9][a-z0-9_-]{0,62}$")
+REPLY_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 FIELD_NAME = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 
 
@@ -79,6 +80,16 @@ class CommentBody(BaseModel):
 class StaffCommentBody(BaseModel):
     body: str = Field(min_length=1, max_length=20000)
     internal: bool = False
+    # The status the item takes with the answer (a standard reply sets one).
+    status: str | None = Field(default=None, max_length=16)
+
+
+class ReplyBody(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    body: str = Field(min_length=1, max_length=20000)
+    status: str = Field(default="", max_length=16)
+    kinds: list[str] = Field(default_factory=list, max_length=8)
+    position: int | None = None
 
 
 class ItemUpdate(BaseModel):
@@ -472,9 +483,40 @@ def create_app(settings: Settings | None = None, verifier: Verifier | None = Non
     @app.post("/v1/admin/items/{item_id}/comments")
     async def admin_comment(item_id: int, body: StaffCommentBody, authorization: str | None = Header(default=None)) -> dict[str, Any]:
         who = staff(authorization, writing=True)
-        item_or_404(item_id, as_staff=True)
-        return store.add_entry(item_id, kind="note" if body.internal else "comment", author_id="staff:" + who["id"], author_name=who["name"], staff=True,
-                               body=body.body.strip())
+        found = item_or_404(item_id, as_staff=True)
+        if body.status is not None and body.status not in STATUSES[found["kind"]]:
+            raise error(400, "bad_status", f"A {found['kind']} item is one of " + ", ".join(STATUSES[found["kind"]]))
+        entry = store.add_entry(item_id, kind="note" if body.internal else "comment", author_id="staff:" + who["id"], author_name=who["name"],
+                                staff=True, body=body.body.strip())
+        if body.status is not None and body.status != found["status"]:
+            set_status(item_id, who, body.status)
+        return entry
+
+    # ----- the standard replies -----
+    @app.get("/v1/admin/replies")
+    async def admin_replies(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        staff(authorization)
+        return {"replies": store.replies()}
+
+    @app.put("/v1/admin/replies/{reply_id}")
+    async def admin_put_reply(reply_id: str, body: ReplyBody, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        staff(authorization, writing=True)
+        if not REPLY_ID.match(reply_id):
+            raise error(400, "bad_id", "A standard reply's id is lower-case letters, digits and hyphens")
+        kinds = [k for k in KINDS if k in body.kinds]
+        if len(kinds) != len(set(body.kinds)):
+            raise error(400, "bad_kind", "The kind is one of " + ", ".join(KINDS))
+        status = body.status.strip()
+        if status and not all(status in STATUSES[k] for k in (kinds or KINDS)):
+            raise error(400, "bad_status", "Not every kind this reply is for has that status")
+        return store.put_reply(reply_id, title=" ".join(body.title.split()), body=body.body.strip(), status=status, kinds=kinds,
+                               position=body.position)
+
+    @app.delete("/v1/admin/replies/{reply_id}")
+    async def admin_delete_reply(reply_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        staff(authorization, writing=True)
+        store.delete_reply(reply_id)
+        return {"deleted": reply_id}
 
     @app.post("/v1/admin/items/{item_id}/merge")
     async def admin_merge(item_id: int, body: MergeBody, authorization: str | None = Header(default=None)) -> dict[str, Any]:

@@ -41,6 +41,11 @@ void Merge(UltraCanvas::UltraCanvasWindowBase* parent, Async& async, const Admin
 void EditProduct(UltraCanvas::UltraCanvasWindowBase* parent, const AdminClient& service, const Product& product, bool isNew,
                  std::function<void(const Product&)> onSaved);
 
+// A standard reply, changed, new or removed. `taken` are the ids there are,
+// so a new one gets its own. `onChanged` runs after a save or a removal.
+void EditReply(UltraCanvas::UltraCanvasWindowBase* parent, const AdminClient& service, const StandardReply& reply, bool isNew,
+               const std::vector<std::string>& taken, std::function<void()> onChanged);
+
 } // namespace AdminDialogs
 } // namespace UltraFeedback
 

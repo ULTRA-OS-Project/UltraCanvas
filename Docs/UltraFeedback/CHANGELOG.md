@@ -25,5 +25,10 @@
 - The window follows the theme, light and dark, and rebuilds its lists
   when the desktop changes its look. Headings are kept small: a card's title
   is the body size in bold, and its status sits at the card's top right.
+- **Statuses a sender can follow**: *New*, *Accepted*, *Questioned* (the
+  team asked something), *Verified* (an error the team reproduced), *Under
+  review*, *Planned*, *In progress*, *Shipped*, *Rejected* and *Forwarded to
+  email*; an inquiry also *Quoted*, *In work* and *Delivered*. Each change
+  and each answer of the team counts as unread under *My items*.
 - The service is `Server/UltraFeedback`. Attaching files from the form,
   drafts and desktop notifications are not in this release.

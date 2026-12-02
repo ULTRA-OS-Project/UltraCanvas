@@ -15,6 +15,16 @@
   item is on the board - or a note only the team reads, marked as such in
   the thread. The private answers of the form (system, output, contact,
   budget) are shown here.
+- **Standard replies**: above the answer box a list of ready-made texts
+  for the item's kind - *Accepted*, *Bug verified* ("Thanks for your
+  feedback entry. We could reproduce the problem and will inform you when
+  the bug is fixed."), *Feature will be considered*, *Question to the
+  sender*, *Forwarded to email*, *Rejected*, *Planned*, *Work has started*,
+  *Bug fixed* and more. Picking one fills the answer in and chooses the
+  status that goes with it; both can be changed before *Send*, which posts
+  the answer and sets the status in one step. The *Standard replies* page
+  changes, adds and removes them; `{name}`, `{title}` and `{product}` in a
+  text become the sender's name, the item's title and what it is about.
 - **Merge into another**: the items whose titles resemble this one are
   offered, or a number is typed; votes and followers move, and the item is
   closed as a duplicate.

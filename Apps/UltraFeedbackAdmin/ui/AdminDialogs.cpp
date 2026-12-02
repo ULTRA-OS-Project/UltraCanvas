@@ -12,6 +12,7 @@
 #include "UltraCanvasTextInput.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <sstream>
@@ -419,6 +420,135 @@ void EditProduct(UltraCanvasWindowBase* parent, const AdminClient& service, cons
         },
         parent);
     dlg->SetFocusedElement(isNew ? id.get() : name.get());
+}
+
+// ===========================================================================
+// A standard reply
+// ===========================================================================
+void EditReply(UltraCanvasWindowBase* parent, const AdminClient& service, const StandardReply& reply, bool isNew,
+               const std::vector<std::string>& taken, std::function<void()> onChanged) {
+    auto dialog = MakeDialog(isNew ? Tr("Add a standard reply") : TrF("Change \"{0}\"", reply.title), 620, 560);
+    auto* dlg = dialog.get();
+
+    auto grid = CreateFormGrid("rpGrid");
+    auto title = MakeInput("rpTitle", reply.title);
+    title->SetPlaceholder(Tr("What the team picks it by"));
+    AddFormRow(grid, "rpTitleRow", Tr("Name"), title);
+
+    // The kinds it is offered for; none ticked is every kind.
+    auto kinds = Ui::MakeColumn("rpKinds", 2);
+    std::vector<std::pair<std::string, UltraCanvasCheckbox*>> kindBoxes;
+    std::shared_ptr<UltraCanvasContainer> pair;
+    for (const std::string& kind : Kinds()) {
+        // Two a row: four beside each other are wider than the dialog.
+        if (!pair || kindBoxes.size() % 2 == 0) {
+            pair = Ui::MakeRow("rpKindRow" + std::to_string(kindBoxes.size() / 2));
+            kinds->AddChild(pair);
+        }
+        auto box = UltraCanvasCheckbox::CreateCheckbox("rpKind_" + kind, 0, 0, 0, Ui::kControlHeight, KindPlural(kind),
+                                                       !reply.kinds.empty() && reply.For(kind));
+        box->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        kindBoxes.emplace_back(kind, box.get());
+        pair->AddChild(box);
+    }
+    AddFormRow(grid, "rpKindsRow", Tr("Only for"), kinds);
+
+    auto status = CreateDropdown("rpStatus", 0, 0, 0, Ui::kControlHeight);
+    status->AddItem(Tr("Leave the status"), "");
+    int statusIndex = 0;
+    for (const std::string& name : AllStatuses()) {
+        if (name == "new" || name == "duplicate") continue;
+        if (name == reply.status) statusIndex = status->GetItemCount();
+        status->AddItem(StatusLabel(name), name);
+    }
+    status->SetSelectedIndex(statusIndex, false);
+    AddFormRow(grid, "rpStatusRow", Tr("Sets the status"), status);
+
+    auto body = std::make_shared<UltraCanvasTextArea>("rpBody", 0, 0, 0, 170);
+    body->SetWordWrap(true);
+    body->SetShowLineNumbers(false);
+    body->SetHighlightSyntax(false);
+    body->SetText(reply.body, false);
+    body->SetPlaceholder(Tr("What the sender reads"));
+    AddFormRow(grid, "rpBodyRow", Tr("Text"), body);
+    dialog->AddChild(grid);
+    dialog->AddChild(Ui::MakeWrapped("rpHint", Tr("{name} becomes the sender's name, {title} the item's title, {product} what it is about."),
+                                     Ui::SizeSmall(), LabelVariant::Muted));
+
+    auto error = MakeError("rpError");
+    dialog->AddChild(error);
+    auto spacer = CreateContainer("rpSpace", 0, 0, 0, 0);
+    spacer->layoutItem.SetFlexGrow(1);
+    dialog->AddChild(spacer);
+    auto buttons = Ui::MakeRow("rpButtons", Ui::kControlHeight + 4);
+    UltraCanvasLabel* errorOut = error.get();
+    if (!isNew) {
+        auto remove = Ui::MakePill("rpRemove", Tr("Remove"), 100);
+        remove->SetTooltip(Tr("Take it off the list; what was already sent with it stays"));
+        remove->onClick = [dlg, service, id = reply.id, errorOut]() {
+            const auto gone = service.DeleteReply(id);
+            if (!gone) {
+                errorOut->SetText(gone.error.message);
+                return;
+            }
+            dlg->CloseDialog(DialogResult::OK);
+        };
+        buttons->AddChild(remove);
+    }
+    buttons->AddStretchSpacer(1);
+    auto cancel = Ui::MakePill("rpCancel", Tr("Cancel"), 90);
+    cancel->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
+    buttons->AddChild(cancel);
+    auto save = Ui::MakePill("rpSave", Tr("Save"), 110, ButtonVariant::Primary);
+    buttons->AddChild(save);
+    dialog->AddChild(buttons);
+
+    UltraCanvasTextInput* titleIn = title.get();
+    UltraCanvasDropdown* statusIn = status.get();
+    UltraCanvasTextArea* bodyIn = body.get();
+    save->onClick = [dlg, service, reply, isNew, taken, kindBoxes, titleIn, statusIn, bodyIn, errorOut]() {
+        StandardReply next = reply;
+        next.title = Trimmed(titleIn->GetText());
+        next.body = Trimmed(bodyIn->GetText());
+        if (next.title.empty() || next.body.empty()) {
+            errorOut->SetText(Tr("Give it a name and the text the sender reads."));
+            return;
+        }
+        next.kinds.clear();
+        for (const auto& box : kindBoxes)
+            if (box.second->IsChecked()) next.kinds.push_back(box.first);
+        if (next.kinds.size() == kindBoxes.size()) next.kinds.clear();   // all of them is every kind
+        const DropdownItem* chosen = statusIn->GetSelectedItem();
+        next.status = chosen ? chosen->value : std::string();
+        if (isNew) {
+            // Its id from its name: "Needs a log" is needs-a-log, with a number when that is taken.
+            std::string slug;
+            for (unsigned char c : next.title) {
+                if (std::isalnum(c) && c < 0x80) slug += static_cast<char>(std::tolower(c));
+                else if (!slug.empty() && slug.back() != '-') slug += '-';
+            }
+            while (!slug.empty() && slug.back() == '-') slug.pop_back();
+            if (slug.empty()) slug = "reply";
+            slug = slug.substr(0, 32);
+            std::string id = slug;
+            for (int n = 2; std::find(taken.begin(), taken.end(), id) != taken.end(); ++n) id = slug + "-" + std::to_string(n);
+            next.id = id;
+        }
+        const auto answer = service.PutReply(next);
+        if (!answer) {
+            errorOut->SetText(answer.error.message);
+            return;
+        }
+        dlg->CloseDialog(DialogResult::OK);
+    };
+
+    UltraCanvasDialogManager::ShowDialog(
+        dialog,
+        [onChanged](DialogResult answer) {
+            if (answer == DialogResult::OK && onChanged) onChanged();
+        },
+        parent);
+    dlg->SetFocusedElement(title.get());
 }
 
 } // namespace AdminDialogs

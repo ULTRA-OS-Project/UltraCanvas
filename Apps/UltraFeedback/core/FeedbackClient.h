@@ -207,6 +207,20 @@ struct ItemChange {
     }
 };
 
+// A text the team sends with one click, and the status the item takes with
+// it. In the text {name} is the sender's name, {title} the item's title and
+// {product} what it is about.
+struct StandardReply {
+    std::string id;                    // "bug-verified": lower-case letters, digits, hyphens
+    std::string title;                 // what the team picks it by
+    std::string body;                  // what the sender reads
+    std::string status;                // the status set with it, or empty: left as it is
+    std::vector<std::string> kinds;    // the kinds of item it is for; empty: every kind
+    int position = 0;
+    bool For(const std::string& kind) const;
+    std::string Filled(const std::string& name, const std::string& title, const std::string& product) const;
+};
+
 struct ProductCount {
     std::string product;
     int open = 0;
@@ -236,7 +250,12 @@ public:
     Result<Item> GetItem(int64_t id) const;
     Result<Item> Update(int64_t id, const ItemChange& change) const;
     // An answer the sender reads, or a note only the team does.
-    Result<Entry> AddComment(int64_t id, const std::string& body, bool internal) const;
+    // `status`, when given, is set with it - a standard reply's.
+    Result<Entry> AddComment(int64_t id, const std::string& body, bool internal, const std::string& status = {}) const;
+    // The standard replies, in the team's order.
+    Result<std::vector<StandardReply>> Replies() const;
+    Result<StandardReply> PutReply(const StandardReply& reply) const;
+    Result<Done> DeleteReply(const std::string& id) const;
     // `id` becomes a duplicate of `into`, which takes its votes and
     // followers; the answer is `into`.
     Result<Item> Merge(int64_t id, int64_t into) const;

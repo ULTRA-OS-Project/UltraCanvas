@@ -80,10 +80,43 @@ that is *High* or *Urgent*.
   and the team's messages, and the team's notes, framed more heavily.
   *Send* posts an answer; with *A note for the team* ticked it is read by
   the team alone.
+- **Standard replies**: the list above the answer box offers the ready-made
+  texts for the item's kind. Picking one fills the answer in and selects,
+  in the list beside it, the status that goes with it (*Bug verified* sets
+  *Verified*); the text and the status can both be changed before *Send*,
+  which posts the answer and sets the status in one step. The sender finds
+  both as unread on the item under *My items*.
 - **Merge into another**: the items of the same kind whose titles share
   words with this one are offered, or a number is typed. The votes and
   followers move to that item and this one is closed as a duplicate. An
   inquiry is not merged, nor a private item into a public one.
+
+### Standard replies
+
+The page lists every standard reply with the kinds it is offered for and
+the status it sets. A reply has a name the team picks it by, the kinds it
+is for (none ticked: every kind), the status it sets (or none), and the
+text. In the text `{name}` becomes the sender's name, `{title}` the item's
+title and `{product}` what it is about. The service starts with a dozen:
+
+| Reply | For | Sets |
+|---|---|---|
+| Accepted | every kind | Accepted |
+| Bug verified | error reports | Verified |
+| Feature will be considered | feature wishes | Under review |
+| Proposal will be considered | proposals | Under review |
+| Question to the sender | every kind | Questioned |
+| Forwarded to email | every kind | Forwarded to email |
+| Rejected | every kind | Rejected |
+| Planned | reports, wishes, proposals | Planned |
+| Work has started | reports, wishes, proposals | In progress |
+| Bug fixed | error reports | Shipped |
+| Feature released | wishes, proposals | Shipped |
+| Inquiry received | inquiries | Accepted |
+
+A reply the team removed does not come back with the next start of the
+service. *Forwarded to email* is a status and a text: the service sends no
+mail itself, whoever takes the item over writes to the sender.
 
 ### Apps and libraries
 

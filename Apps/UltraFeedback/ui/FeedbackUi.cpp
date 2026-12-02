@@ -36,14 +36,15 @@ std::string KindPlural(const std::string& kind) {
 
 std::string StatusLabel(const std::string& status) {
     if (status == "new") return Tr("New");
-    if (status == "confirmed") return Tr("Confirmed");
+    if (status == "confirmed") return Tr("Verified");
     if (status == "under_review") return Tr("Under review");
     if (status == "planned") return Tr("Planned");
     if (status == "in_progress") return Tr("In progress");
     if (status == "shipped") return Tr("Shipped");
-    if (status == "declined") return Tr("Declined");
+    if (status == "declined") return Tr("Rejected");
     if (status == "duplicate") return Tr("Duplicate");
-    if (status == "clarifying") return Tr("Clarifying");
+    if (status == "clarifying") return Tr("Questioned");
+    if (status == "forwarded") return Tr("Forwarded to email");
     if (status == "quoted") return Tr("Quoted");
     if (status == "accepted") return Tr("Accepted");
     if (status == "in_work") return Tr("In work");
@@ -54,7 +55,7 @@ std::string StatusLabel(const std::string& status) {
 BadgeVariant StatusVariant(const std::string& status) {
     if (status == "shipped" || status == "delivered") return BadgeVariant::Successful;
     if (status == "planned" || status == "accepted" || status == "quoted") return BadgeVariant::Primary;
-    if (status == "in_progress" || status == "in_work") return BadgeVariant::Info;
+    if (status == "in_progress" || status == "in_work" || status == "forwarded") return BadgeVariant::Info;
     if (status == "confirmed" || status == "under_review" || status == "clarifying") return BadgeVariant::Warning;
     if (status == "declined") return BadgeVariant::Danger;
     return BadgeVariant::Neutral;

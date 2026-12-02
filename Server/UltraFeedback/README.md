@@ -19,11 +19,23 @@ works too; SQLite for tests and development only) through
 
   | kind | statuses | on the board |
   |---|---|---|
-  | `error` | new, confirmed, planned, in_progress, shipped, declined, duplicate | yes, unless written as private |
-  | `feature` | new, under_review, planned, in_progress, shipped, declined, duplicate | yes |
+  | `error` | new, accepted, clarifying, confirmed, planned, in_progress, shipped, declined, forwarded, duplicate | yes, unless written as private |
+  | `feature` | new, accepted, clarifying, under_review, planned, in_progress, shipped, declined, forwarded, duplicate | yes |
   | `proposal` | the same | yes |
-  | `inquiry` | new, clarifying, quoted, accepted, in_work, delivered, declined | never: between the person and the team |
+  | `inquiry` | new, clarifying, quoted, accepted, in_work, delivered, declined, forwarded | never: between the person and the team |
 
+  What a person reads for them: `accepted` is *Accepted*, `clarifying`
+  *Questioned* (the team asked the sender something), `confirmed`
+  *Verified*, `declined` *Rejected*, `forwarded` *Forwarded to email* (the
+  conversation goes on by email with whoever is in charge; the service
+  itself sends no mail);
+- the **standard replies**: a text the team sends with one click and the
+  status the item takes with it ("Thanks for your feedback entry. We could
+  reproduce the problem and will inform you when the bug is fixed." →
+  `confirmed`). A dozen come with the service; the team changes, adds and
+  removes them (`/v1/admin/replies`), and `POST
+  /v1/admin/items/{id}/comments` takes a `status` so the answer and the
+  status are one call;
 - each item's **thread**: the comments, the team's answers, the team's
   internal notes (read by the team alone) and every change of status as an
   entry of its own;

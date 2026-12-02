@@ -43,7 +43,7 @@ public:
     void Show();
 
 private:
-    enum class View { Inbox, Open, Mine, Inquiries, All, Dashboard, Products };
+    enum class View { Inbox, Open, Mine, Inquiries, All, Dashboard, Replies, Products };
 
     // ----- building -----
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildTopBar();
@@ -62,6 +62,7 @@ private:
     void ShowEmptyDetail(const std::string& text);
     void ShowDashboard(const Stats& stats);
     void ShowProducts();
+    void ShowReplies();
     void SetNotice(const std::string& text);
     void UpdateAccount();
     void UpdateNav();
@@ -79,12 +80,17 @@ private:
     void SendAnswer();
     void OpenMerge();
     void OpenProduct(const Product& product, bool isNew);
+    void OpenReply(const StandardReply& reply, bool isNew);
+    void LoadReplies();
+    void FillReplyPicker();
+    void UseReply();                    // the picked standard reply into the answer, its status beside it
     void Failed(const Error& error);    // a refusal shown; a session that is over asks for the sign-in
 
     UltraCanvas::UltraCanvasApplication& app_;
     AdminSettings settings_;
     Staff staff_;
     std::vector<Product> products_;     // every product, the internal and the retired ones too
+    std::vector<StandardReply> replies_;
 
     View view_ = View::Inbox;
     Listing filter_;                    // the filters of "Everything", and the search
@@ -101,13 +107,13 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> search_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> account_;
-    std::shared_ptr<UltraCanvas::UltraCanvasButton> navs_[7];
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> navs_[8];
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> notice_, listInfo_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> itemsPane_, widePane_, filters_, list_, detailPane_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> kindFilter_, productFilter_, statusFilter_, sortFilter_;
 
     // The open item's triage and answer; gone with the item.
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> status_, priority_, kind_, product_, component_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> status_, priority_, kind_, product_, component_, reply_, thenStatus_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> assignee_, release_, productOther_;
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> private_, internal_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> answer_;
