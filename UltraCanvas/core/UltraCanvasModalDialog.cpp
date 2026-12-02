@@ -3656,9 +3656,11 @@ namespace UltraCanvas {
         width = 900;
         height = 560;
         // A browser wants room: the frame can be dragged larger, and the
-        // title bar has a maximize button. Not minimize - the window it
-        // belongs to stays disabled while it is open.
+        // title bar has minimize and maximize buttons. Minimized, it is
+        // restored from the taskbar (Windows) or the Dock (macOS); the
+        // window it belongs to stays disabled until it closes.
         resizable = true;
+        minimizable = true;
         maximizable = true;
         minWidth = kFileDialogMinWidth;
         minHeight = kFileDialogMinHeight;

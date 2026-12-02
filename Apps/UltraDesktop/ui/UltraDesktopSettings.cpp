@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.16.0 - trafficMinutes
 // Version: 0.15.0 - layout, Layouts
 // Version: 0.14.0 - toolAppsOnTaskbar, IsToolApplication
 // Version: 0.13.0 - lookMigrated
@@ -27,6 +28,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopSettings.h"
+#include "UltraDesktopTraffic.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasPathUtf8.h"
@@ -131,6 +133,8 @@ std::string DesktopSettings::ToJson() const {
     root.Set("theme", theme);
     root.Set("dropFilesOn", dropFilesOn);
     root.Set("batteryPercent", batteryPercent);
+    root.Set("trafficMinutes", trafficMinutes);
+    root.Set("trafficIconColors", trafficIconColors);
     root.Set("toolAppsOnTaskbar", toolAppsOnTaskbar);
     root.Set("lookMigrated", lookMigrated);
     JSONValue hidden = JSONValue::MakeArray();
@@ -217,6 +221,11 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     if (loaded.ramDiscPath == "/dev/shm") loaded.ramDiscPath = kRamDiscFromFiler;
     loaded.filerProgram = root.Get("filerProgram").GetString(loaded.filerProgram);
     loaded.batteryPercent = root.Get("batteryPercent").GetBoolean(loaded.batteryPercent);
+    loaded.trafficIconColors = root.Get("trafficIconColors").GetBoolean(loaded.trafficIconColors);
+    if (const int span = static_cast<int>(root.Get("trafficMinutes").GetInteger(loaded.trafficMinutes));
+        IsTrafficSpan(span)) {
+        loaded.trafficMinutes = span;
+    }
     loaded.toolAppsOnTaskbar = root.Get("toolAppsOnTaskbar").GetBoolean(loaded.toolAppsOnTaskbar);
     loaded.lookMigrated = root.Get("lookMigrated").GetBoolean(false);
     const JSONValue& hidden = root.Get("hiddenInfoItems");
