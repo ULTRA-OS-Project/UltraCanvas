@@ -3,8 +3,11 @@
 // editor, a password field and a row of common widgets (button, checkbox,
 // slider, text field, label), published to AT-SPI by the Linux bridge. When
 // an assistive technology moves the caret to offset 8 it types "XY" there, and
-// shortly after deletes it again, so the client can watch both events arrive.
+// shortly after deletes it again, so the client can watch both events arrive;
+// then it makes cell B3 of the spreadsheet below the active cell, which the
+// client hears as the grid's new active descendant.
 // Quits after 20 s if nobody stops it.
+// Version: 1.3.0 - a spreadsheet, whose cells the client walks as objects
 // Version: 1.2.0
 // Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
@@ -17,6 +20,7 @@
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasSlider.h"
+#include "UltraCanvasSpreadsheet.h"
 
 #include <iostream>
 
@@ -28,7 +32,7 @@ int main() {
     WindowConfig config;
     config.title = "Accessibility Test";
     config.width = 600;
-    config.height = 520;
+    config.height = 720;
     auto window = CreateWindow(config);
     window->Show();
 
@@ -59,22 +63,34 @@ int main() {
     for (auto element : std::vector<std::shared_ptr<UltraCanvasUIElement>>{apply, wrap, volume, name, status}) {
         window->AddChild(element);
     }
+    // A grid of cells: rows and cells the client walks as objects.
+    auto grid = std::make_shared<UltraCanvasSpreadsheet>("grid", 10, 520, 580, 190);
+    grid->SetCellValue(0, 0, std::string("Item"));
+    grid->SetCellValue(0, 1, std::string("Price"));
+    grid->SetCellValue(2, 1, 42.0);
+    grid->SetCellFormula(3, 1, "=B3*2");
+    window->AddChild(grid);
     edit->SetFocus(true);
 
     bool typed = false;
     UltraCanvasRichTextEdit* editor = edit.get();
-    edit->onSelectionChanged = [&app, &typed, editor]() {
+    UltraCanvasSpreadsheet* sheet = grid.get();
+    edit->onSelectionChanged = [&app, &typed, editor, sheet]() {
         IAccessibleText* text = editor->GetAccessibleTextInterface();
         if (typed || !text || text->GetCaretOffset() != 8) return;
         typed = true;
-        app.StartTimer(200, false, [&app, editor](TimerId) {
+        app.StartTimer(200, false, [&app, editor, sheet](TimerId) {
             editor->InsertText("XY");
             std::cerr << "APP: typed XY" << std::endl;
-            app.StartTimer(300, false, [editor](TimerId) {
+            app.StartTimer(300, false, [&app, editor, sheet](TimerId) {
                 IAccessibleText* text = editor->GetAccessibleTextInterface();
                 text->SetSelection(8, 10);
                 editor->DeleteSelection();
                 std::cerr << "APP: deleted XY" << std::endl;
+                app.StartTimer(300, false, [sheet](TimerId) {
+                    sheet->SelectCell(2, 1);
+                    std::cerr << "APP: selected B3" << std::endl;
+                });
             });
         });
     };
