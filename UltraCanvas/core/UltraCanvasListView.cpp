@@ -1,5 +1,6 @@
 // core/UltraCanvasListView.cpp
 // Model-View-Delegate ListView widget implementation
+// Version: 1.10.0 - a finger's drag scrolls the rows, either way; one on a scrollbar is the bar's
 // Version: 1.9.0 - the focused row carries a dashed focus ring while the list holds the focus
 // Version: 1.8.0 - the theme reaches the delegate (IItemDelegate::ApplyTheme), also one set after construction
 // Version: 1.7.0 - SetSelectsOnContextMenu(false): a right press leaves the selection as it is
@@ -9,7 +10,7 @@
 // Version: 1.3.0 - the hover follows the rows when they scroll under a still pointer
 // Version: 1.2.0 - model callbacks inert once the view is destroyed; OnModelChanged
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-02
 #include "UltraCanvasListView.h"
 #include "UltraCanvasListSortFilterProxy.h"
 #include "UltraCanvasApplication.h"
@@ -1308,6 +1309,38 @@ namespace UltraCanvas {
             return true;
         }
         return false;
+    }
+
+    // ===== FINGER-DRAG SCROLLING =====
+
+    bool UltraCanvasListView::CanScrollByTouch(int dx, int dy) const {
+        if (std::abs(dy) >= std::abs(dx)) {
+            return verticalScrollbar->IsVisible() && verticalScrollbar->CanFollowFinger(dy);
+        }
+        return horizontalScrollbar->IsVisible() && horizontalScrollbar->CanFollowFinger(dx);
+    }
+
+    bool UltraCanvasListView::ScrollByTouch(int dx, int dy) {
+        bool moved = false;
+        if (verticalScrollbar->IsVisible()) moved = verticalScrollbar->FollowFinger(dy) || moved;
+        if (horizontalScrollbar->IsVisible()) moved = horizontalScrollbar->FollowFinger(dx) || moved;
+        if (moved) {
+            // Rows move out from under the finger, as under the wheel.
+            HideHoverTooltip();
+            hoveredColumn = -1;
+            hoveredHeaderColumn = -1;
+        }
+        return moved;
+    }
+
+    bool UltraCanvasListView::ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const {
+        (void)dx;
+        (void)dy;
+        const Point2Df origin = GetPositionInWindow();
+        const Point2Df local(static_cast<float>(pressInWindow.x) - origin.x,
+                             static_cast<float>(pressInWindow.y) - origin.y);
+        return (verticalScrollbar->IsVisible() && verticalScrollbar->GetBounds().Contains(local)) ||
+               (horizontalScrollbar->IsVisible() && horizontalScrollbar->GetBounds().Contains(local));
     }
 
     bool UltraCanvasListView::HandleMouseWheel(const UCEvent& event) {

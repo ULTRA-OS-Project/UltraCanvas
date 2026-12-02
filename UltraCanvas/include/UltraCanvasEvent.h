@@ -1,7 +1,8 @@
 // include/UltraCanvasEvent.h - Enhanced Version
 // Event system for UltraCanvas Framework with Linux optimizations
+// Version: 2.4.0 - UCEvent::fromTouch: a mouse event a touch backend made from a finger
 // Version: 2.3.0
-// Last Modified: 2026-07-02
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #ifndef ULTRA_CANVAS_EVENT_H
@@ -321,6 +322,12 @@ namespace UltraCanvas {
         // A widget can use `touchPointCount >= 2` to tell a gesture from a
         // plain touch without tracking individual pointers itself.
         int touchPointCount = 0;
+        // A mouse event a touch backend made from a finger (iOS, Android: the
+        // first finger drives the mouse path, so every widget works). The
+        // application turns such a press that drags over a scroll view into
+        // scrolling (UltraCanvasUIElement::ScrollByTouch); a widget can
+        // ignore it, or tell a finger from a mouse by it.
+        bool fromTouch = false;
 
         // Two-finger transform, on PinchZoom events only. Both are measured
         // against the moment the gesture began, NOT the previous event, so a

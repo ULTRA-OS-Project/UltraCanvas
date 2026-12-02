@@ -1,5 +1,7 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.20.0 - finger-drag scrolling: a press a finger made that drags over a scroll view
+//                  scrolls it, and flings on when let go (HandleTouchScroll)
 // Version: 1.19.2 - GetInstalledFontFamilies on the installed fonts' catalogue's enumeration
 //                  (UltraCanvasInstalledFonts.h)
 // Version: 1.19.1 - iOS: the UIKit backend in OS/iOS; fontconfig paths compiled for iOS too
@@ -22,7 +24,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -314,6 +316,51 @@ namespace UltraCanvas {
         // TouchMove / TouchEnd only; PinchZoom itself never re-enters.
         void UpdateTouchGesture(const UCEvent& touchEvent);
         void ResetTouchGesture();
+
+        // ===== FINGER-DRAG SCROLLING =====
+        // A press a finger made (UCEvent::fromTouch) that drags past a few
+        // points over a scroll view scrolls it, and a release while moving
+        // flings it on (UltraCanvasUIElement::ScrollByTouch has the rules).
+        // Raw pointers, as hoveredElement: CleanupElementReferences and
+        // CleanupWindowReferences clear them.
+        struct TouchScrollState {
+            bool tracking = false;    // a finger's press is down, and may turn into a scroll
+            bool scrolling = false;   // it did: its moves go to `scroller`
+            bool swallow = false;     // the press stopped a fling, which is all it does
+            UltraCanvasWindowBase* window = nullptr;
+            UltraCanvasUIElement* pressed = nullptr;    // what the press landed on
+            UltraCanvasUIElement* scroller = nullptr;
+            Point2Di start;
+            Point2Di last;
+            // The finger's latest positions, for its speed when it lets go.
+            std::deque<std::pair<std::chrono::steady_clock::time_point, Point2Di>> samples;
+        };
+        TouchScrollState touchScroll;
+        struct TouchFlingState {
+            TimerId timer = InvalidTimerId;
+            UltraCanvasUIElement* scroller = nullptr;
+            float vx = 0.0f, vy = 0.0f;         // the finger's direction, points per second
+            float restX = 0.0f, restY = 0.0f;   // movement under a point, not delivered yet
+            std::chrono::steady_clock::time_point lastTick;
+        };
+        TouchFlingState touchFling;
+        bool endingTouchPress = false;   // EndTouchPress's own release is going out
+
+        // Called by DispatchEvent for every mouse event: true when the
+        // gesture took it (a move of a scroll, its release, a press that
+        // stopped a fling), which then goes nowhere else.
+        bool HandleTouchScroll(const UCEvent& event, UltraCanvasWindowBase* window);
+        // The press a drag turned into a scroll, ended where nothing can be
+        // clicked: a release far outside, to the element holding the mouse
+        // or the one pressed; the hover is left.
+        void EndTouchPress(UltraCanvasWindowBase* window);
+        // The innermost element under `start` that scrolls with a drag of
+        // (dx, dy), or none - also when an element on the way claims it.
+        UltraCanvasUIElement* FindTouchScroller(UltraCanvasWindowBase* window, const Point2Di& start,
+                                                int dx, int dy);
+        void StartTouchFling(UltraCanvasUIElement* scroller, float vx, float vy);
+        bool StopTouchFling();   // whether one was running
+        void TouchFlingTick();
 
         UCMouseButton capturedMouseButtonDown = UCMouseButton::NoneButton;
         UCEvent currentEvent;

@@ -1,5 +1,6 @@
 // include/UltraCanvasSlider.h
 // Interactive slider control with multiple styles, value display options, and dual-handle range support
+// Version: 3.11.0 - a finger dragging along the slider moves its thumb; across it, the view around scrolls
 // Version: 3.10.0 - sizes itself: MeasureOwnContent / ComputeIntrinsicSizes, GetMinimumSize, and a
 //                   size given too small across the bar for its ticks, labels or value grows to fit
 //                   (SetGrowToFit)
@@ -14,7 +15,7 @@
 // Version: 3.6.0 - SliderVisualStyle::FromTheme, ApplyTheme
 // Version: 3.5.0 - a slider to screen readers, with a value they can read and set
 // Version: 3.3.1
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -25,6 +26,7 @@
 #include <string>
 #include <functional>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -513,6 +515,13 @@ namespace UltraCanvas {
 
         // ===== EVENT HANDLING (REQUIRED OVERRIDE) =====
         bool OnEvent(const UCEvent& event) override;
+        // A finger's drag along the slider is the thumb's; one across it
+        // scrolls the view the slider sits in (UltraCanvasUIElement).
+        bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override {
+            (void)pressInWindow;
+            return orientation == SliderOrientation::Vertical ? std::abs(dy) > std::abs(dx)
+                                                               : std::abs(dx) >= std::abs(dy);
+        }
         void ApplyTheme(const UltraCanvasTheme& theme) override { SetStyle(SliderVisualStyle::FromTheme(theme, GetStyle())); }
 
     private:

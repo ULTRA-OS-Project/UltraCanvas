@@ -1,5 +1,7 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.27.0 - finger-drag scrolling: HandleTouchScroll turns a finger's press that drags
+//                  over a scroll view into scrolling (ScrollByTouch) and flings it on when let go
 // Version: 1.26.3 - Escape closes one popup per press (UltraCanvasWindowBase::HandlePopupEscapeKey):
 //                  the release no longer closes the popup under it (a submenu's parent menu)
 // Version: 1.26.2 - GetInstalledFontFamilies moved to UltraCanvasInstalledFonts.cpp, on the catalogue's
@@ -61,7 +63,7 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -1707,6 +1709,8 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasApplicationBase::CleanupWindowReferences(UltraCanvasWindowBase* win) {
+        if (touchScroll.window == win) touchScroll = TouchScrollState{};
+        if (touchFling.scroller && touchFling.scroller->GetWindow() == win) StopTouchFling();
         UnregisterModalWindow(win);
         // A tooltip of the window goes with it, and so does the tooltip's own
         // window, which would otherwise outlive it and keep Run() going.
@@ -1756,6 +1760,10 @@ namespace UltraCanvas {
         if (capturedElement == elem) {
             ReleaseMouse();
         }
+        // The finger's scroll goes on moving nothing; a fling stops.
+        if (touchScroll.pressed == elem) touchScroll.pressed = nullptr;
+        if (touchScroll.scroller == elem) touchScroll.scroller = nullptr;
+        if (touchFling.scroller == elem) StopTouchFling();
         if (hoveredElement == elem) {
             hoveredElement = nullptr;
         }
@@ -2198,6 +2206,12 @@ namespace UltraCanvas {
             return;
         }
 
+        // A finger's press that drags over a scroll view scrolls it: the
+        // gesture takes the moves of a scroll and its release.
+        if (event.IsMouseEvent() && HandleTouchScroll(event, targetWindow)) {
+            return;
+        }
+
        if (event.type == UCEventType::MouseDown) {
            if (targetWindow && GetFocusedWindow() != targetWindow) {
                debugOutput << "Window clicked but not focused, set focus. target=" << targetWindow << " focused=" << GetFocusedWindow() << std::endl;
@@ -2557,6 +2571,208 @@ namespace UltraCanvas {
         }
 
         return elem->OnEvent(event);
+    }
+
+    // ===== FINGER-DRAG SCROLLING =====
+
+    namespace {
+        // How far a finger moves before its press is taken for a drag, in
+        // logical pixels: Android's touch slop is 8 dp, iOS's about 10 points.
+        constexpr int kTouchScrollSlop = 10;
+        // The finger's speed when it lets go is measured over its last
+        // positions in this window; a finger that rested this long before
+        // lifting has stopped, and the content stays where it is.
+        constexpr auto kTouchVelocityWindow = std::chrono::milliseconds(100);
+        constexpr auto kTouchRestBeforeLift = std::chrono::milliseconds(50);
+        // A release slower than this does not fling; a fling below the
+        // second speed stops. Points per second.
+        constexpr float kTouchFlingMinSpeed = 150.0f;
+        constexpr float kTouchFlingStopSpeed = 15.0f;
+        // A fling's speed falls by this factor every millisecond (a
+        // UIScrollView's normal deceleration), and it moves every frame.
+        constexpr double kTouchFlingDecayPerMs = 0.998;
+        constexpr unsigned kTouchFlingTickMs = 16;
+        // Where the release that ends a press a scroll took lands: outside
+        // every element, so nothing takes it for a click.
+        constexpr int kFarOutside = -1000000;
+    }
+
+    bool UltraCanvasApplicationBase::HandleTouchScroll(const UCEvent& event,
+                                                       UltraCanvasWindowBase* window) {
+        if (endingTouchPress) return false;   // EndTouchPress's own release
+        TouchScrollState& ts = touchScroll;
+        const auto now = std::chrono::steady_clock::now();
+        auto addSample = [&](const Point2Di& at) {
+            ts.samples.emplace_back(now, at);
+            while (ts.samples.size() > 2 && now - ts.samples.front().first > kTouchVelocityWindow) {
+                ts.samples.pop_front();
+            }
+        };
+
+        switch (event.type) {
+            case UCEventType::MouseDown:
+            case UCEventType::MouseDoubleClick: {
+                // Any press stops a fling. A finger's that did is spent on
+                // it, as on every touch platform: no click, no drag.
+                const bool stoppedFling = StopTouchFling();
+                ts = TouchScrollState{};
+                if (!event.fromTouch || event.button != UCMouseButton::Left || !window) return false;
+                ts.tracking = true;
+                ts.swallow = stoppedFling;
+                ts.window = window;
+                ts.start = ts.last = event.pointerWindow;
+                if (!stoppedFling) {
+                    ts.pressed = window->FindElementAtPoint(event.pointerWindow, true);
+                }
+                addSample(event.pointerWindow);
+                return stoppedFling;
+            }
+
+            case UCEventType::MouseMove: {
+                if (!ts.tracking || !event.fromTouch || window != ts.window) return false;
+                const Point2Di at = event.pointerWindow;
+                addSample(at);
+                if (!ts.scrolling) {
+                    const int dx = at.x - ts.start.x;
+                    const int dy = at.y - ts.start.y;
+                    if (dx * dx + dy * dy < kTouchScrollSlop * kTouchScrollSlop) return ts.swallow;
+                    UltraCanvasUIElement* scroller = FindTouchScroller(window, ts.start, dx, dy);
+                    if (!scroller) {
+                        // Nothing scrolls that way, or the element under the
+                        // finger keeps its drag: the press goes on as it
+                        // began (a swallowed one stays swallowed).
+                        if (!ts.swallow) ts = TouchScrollState{};
+                        return ts.swallow;
+                    }
+                    if (!ts.swallow) EndTouchPress(window);
+                    ts.scrolling = true;
+                    ts.scroller = scroller;
+                    // The content follows the finger from here: the slop
+                    // it crossed is not made up, so nothing jumps.
+                    ts.last = at;
+                    return true;
+                }
+                const int dx = at.x - ts.last.x;
+                const int dy = at.y - ts.last.y;
+                ts.last = at;
+                if (ts.scroller && (dx != 0 || dy != 0)) ts.scroller->ScrollByTouch(dx, dy);
+                return true;
+            }
+
+            case UCEventType::MouseUp: {
+                if (!ts.tracking) return false;
+                const bool taken = ts.scrolling || ts.swallow;
+                // A second finger ending the mouse path (a pinch beginning)
+                // is no fling.
+                if (ts.scrolling && ts.scroller && event.touchPointCount < 2) {
+                    if (event.fromTouch && window == ts.window) addSample(event.pointerWindow);
+                    const auto& newest = ts.samples.back();
+                    const auto& oldest = ts.samples.front();
+                    const double seconds = std::chrono::duration<double>(newest.first - oldest.first).count();
+                    if (seconds > 0.0 && now - newest.first <= kTouchRestBeforeLift) {
+                        const float vx = static_cast<float>((newest.second.x - oldest.second.x) / seconds);
+                        const float vy = static_cast<float>((newest.second.y - oldest.second.y) / seconds);
+                        if (std::hypot(vx, vy) >= kTouchFlingMinSpeed) StartTouchFling(ts.scroller, vx, vy);
+                    }
+                }
+                ts = TouchScrollState{};
+                return taken;
+            }
+
+            default:
+                return false;
+        }
+    }
+
+    UltraCanvasUIElement* UltraCanvasApplicationBase::FindTouchScroller(UltraCanvasWindowBase* window,
+                                                                         const Point2Di& start,
+                                                                         int dx, int dy) {
+        UltraCanvasUIElement* under = window->FindElementAtPoint(start, true);
+        for (UltraCanvasUIElement* element = under ? under : window; element;
+             element = element->GetParentContainer()) {
+            if (!element->IsVisible() || element->IsDisabled()) continue;
+            if (element->ClaimsTouchDrag(start, dx, dy)) return nullptr;
+            if (element->CanScrollByTouch(dx, dy)) return element;
+        }
+        return nullptr;
+    }
+
+    void UltraCanvasApplicationBase::EndTouchPress(UltraCanvasWindowBase* window) {
+        UCEvent release;
+        release.type = UCEventType::MouseUp;
+        release.button = UCMouseButton::Left;
+        release.fromTouch = true;
+        release.targetWindow = window->GetWindowWeakPtr();
+        release.nativeWindowHandle = window->GetNativeHandle();
+        release.pointerWindow = Point2Di(kFarOutside, kFarOutside);
+        release.pointer = release.pointerWindow;
+        release.pointerGlobal = release.pointerWindow;
+
+        endingTouchPress = true;
+        if (capturedElement) {
+            DispatchEventToElement(capturedElement, release);
+            ReleaseMouse();
+        } else if (touchScroll.pressed) {
+            HandleEventWithBubbling(touchScroll.pressed, release);
+        }
+        // A finger hovers over nothing: the element it pressed is left now,
+        // not when the next press lands somewhere else.
+        if (hoveredElement) {
+            UltraCanvasUIElement* left = hoveredElement;
+            hoveredElement = nullptr;
+            if (left->IsVisible()) {
+                UCEvent leave = release;
+                leave.type = UCEventType::MouseLeave;
+                leave.button = UCMouseButton::NoneButton;
+                DispatchEventToElement(left, leave);
+            }
+        }
+        UltraCanvasTooltipManager::HideTooltip();
+        endingTouchPress = false;
+        touchScroll.pressed = nullptr;
+    }
+
+    void UltraCanvasApplicationBase::StartTouchFling(UltraCanvasUIElement* scroller, float vx, float vy) {
+        StopTouchFling();
+        touchFling.scroller = scroller;
+        touchFling.vx = vx;
+        touchFling.vy = vy;
+        touchFling.restX = 0.0f;
+        touchFling.restY = 0.0f;
+        touchFling.lastTick = std::chrono::steady_clock::now();
+        touchFling.timer = StartTimer(kTouchFlingTickMs, true, [this](TimerId) { TouchFlingTick(); });
+    }
+
+    bool UltraCanvasApplicationBase::StopTouchFling() {
+        const bool running = touchFling.timer != InvalidTimerId;
+        if (running) StopTimer(touchFling.timer);
+        touchFling = TouchFlingState{};
+        return running;
+    }
+
+    void UltraCanvasApplicationBase::TouchFlingTick() {
+        TouchFlingState& fling = touchFling;
+        if (!fling.scroller) {
+            StopTouchFling();
+            return;
+        }
+        const auto now = std::chrono::steady_clock::now();
+        const double seconds = std::chrono::duration<double>(now - fling.lastTick).count();
+        fling.lastTick = now;
+        fling.restX += static_cast<float>(fling.vx * seconds);
+        fling.restY += static_cast<float>(fling.vy * seconds);
+        const int dx = static_cast<int>(fling.restX);   // toward zero: what is left waits
+        const int dy = static_cast<int>(fling.restY);
+        fling.restX -= static_cast<float>(dx);
+        fling.restY -= static_cast<float>(dy);
+        if ((dx != 0 || dy != 0) && !fling.scroller->ScrollByTouch(dx, dy)) {
+            StopTouchFling();   // at the end of the content
+            return;
+        }
+        const float decay = static_cast<float>(std::pow(kTouchFlingDecayPerMs, seconds * 1000.0));
+        fling.vx *= decay;
+        fling.vy *= decay;
+        if (std::hypot(fling.vx, fling.vy) < kTouchFlingStopSpeed) StopTouchFling();
     }
 
     // ===== TOUCH GESTURE RECOGNITION =====

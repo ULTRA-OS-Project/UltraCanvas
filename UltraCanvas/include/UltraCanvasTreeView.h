@@ -1,5 +1,7 @@
 // include/UltraCanvasTreeView.h
 // Hierarchical tree view with icons and text for each row
+// Version: 1.20.0 - 2026-12-02 - a finger's drag scrolls the rows (CanScrollByTouch /
+//                   ScrollByTouch); a press on the visible scrollbar is the bar's
 // Version: 1.19.0 - 2026-12-02 - SetNodeVisible: a node (and its rows) shown or hidden with the
 //                   rows measured again, so the scrollbar follows - setting data.visible by
 //                   hand left it sized for the rows before
@@ -832,6 +834,11 @@ public:
 
     // ===== EVENT HANDLING =====
     bool OnEvent(const UCEvent& event) override;
+    // A finger's drag scrolls the rows (UltraCanvasUIElement); one that
+    // starts on a scrollbar is the bar's.
+    bool CanScrollByTouch(int dx, int dy) const override;
+    bool ScrollByTouch(int dx, int dy) override;
+    bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override;
     // The tree takes the keyboard focus - by Tab, or by a click on it - and
     // while it holds it the arrow keys move the selection: Up / Down to the
     // previous / next row, Left collapses or goes to the parent, Right expands

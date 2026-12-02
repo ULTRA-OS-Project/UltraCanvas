@@ -11,8 +11,9 @@
 //
 // The tone curve editor is the precedent for "drag control points on a
 // strip"; this is its colour-ramp sibling.
+// Version: 1.1.0 - a finger's drag on the editor moves its stops; it never scrolls the view around it
 // Version: 1.0.0
-// Last Modified: 2026-09-15
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -64,6 +65,12 @@ public:
     // ===== ELEMENT =====
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
+    // A finger's drag that starts here is this element's own, never a
+    // scroll of the view around it (UltraCanvasUIElement).
+    bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override {
+        (void)pressInWindow; (void)dx; (void)dy;
+        return true;
+    }
     bool AcceptsFocus() const override { return true; }
 
 private:

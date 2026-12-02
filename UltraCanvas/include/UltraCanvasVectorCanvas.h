@@ -9,6 +9,7 @@
 //
 // The raster twin is UltraCanvasPaintSurface; the read-only viewer is
 // UltraCanvasVectorElement. This one edits.
+// Version: 1.6.0 - a finger's drag on the canvas is the canvas's; it never scrolls the view around it
 // Version: 1.5.0 - follows the theme: the pasteboard and the rulers take the look (the page keeps its colour)
 // Version: 1.4.0 - onFilesDroppedAt: dropped files with the document point they were dropped on
 // Version: 1.3.0 - Make/Register descriptor: "vector-canvas" in the element registry, bundled or as a runtime module
@@ -22,7 +23,7 @@
 //                  onRotationCenterChanged; a moved centre stays while the same objects stay
 //                  selected
 // Version: 1.0.0
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -281,6 +282,12 @@ public:
     // ===== ELEMENT =====
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
+    // A finger's drag that starts here is this element's own, never a
+    // scroll of the view around it (UltraCanvasUIElement).
+    bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override {
+        (void)pressInWindow; (void)dx; (void)dy;
+        return true;
+    }
     bool AcceptsFocus() const override { return true; }
     // Something in the document changed: redraw that document rectangle
     // (or everything).
