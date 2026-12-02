@@ -65,6 +65,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.56.1 - the tree's sections come and go through SetNodeVisible (the scrollbar follows);
+//                  pinning a file closes the menu, pinning a folder keeps it open for the other flag
 // Version: 1.56.0 - EntryCountOf (a host asks what a folder it handed over lists)
 // Version: 1.55.1 - a conflict's sizes as the person's formats write them (FormatFileSize)
 // Version: 1.55.0 - the Computer page is a step of Back / Forward; a drive's ring opens it from
@@ -2578,6 +2580,15 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
     MenuItemData unpinFavorites = MenuItemData::Checkbox(Tr("To Favorites"), allInFavorites,
             [this](bool) { UnpinTargetsFromFavorites(); });
     unpinFavorites.enabled = anyInFavorites;
+
+    // A folder can go to both places, so its Pin / Unpin lists stay open for
+    // the other flag. A file (an app, or a selection with a file in it) can
+    // only go to Favorites: there is nothing else to choose, so the menu
+    // closes once the flag is set.
+    if (!allFolders) {
+        pinFavorites.closesMenu = true;
+        unpinFavorites.closesMenu = true;
+    }
 
     // Folder icons act on the folders among the targets: "Set folder icon"
     // opens the image dialog, and "Remove folder icon" only lights up while
@@ -6773,6 +6784,9 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
         }
     });
     pinToFavorites.enabled = isFolder;
+    // An application bundle can only go to Favorites, so the menu closes
+    // once it is pinned; a folder's list stays open for the other flag.
+    pinToFavorites.closesMenu = isApp;
 
     MenuItemData pinSubmenu = MenuItemData::Submenu(Tr("Pin"),
             {pinToTree, pinToFavorites});

@@ -4,3 +4,7 @@
   there were before. `SetNodeVisible(node, visible)` sets the flag, measures
   the rows again, drops a hover or drop target inside a hidden subtree and
   repaints.
+- **`MenuItemData::closesMenu`: a tick that closes the menu.** A Checkbox or
+  Radio entry leaves the menu open once toggled, so several can be set in one
+  visit; with `closesMenu` set it closes the menu like an Action - for a tick
+  that is the only choice the menu offers.
