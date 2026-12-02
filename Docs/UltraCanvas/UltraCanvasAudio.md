@@ -11,6 +11,7 @@ Cross-platform audio **playback** and **recording** for UltraCanvas.
   - [AAC and M4A](#aac-and-m4a)
 - [Public API surface](#public-api-surface)
   - [Resource](#resource)
+  - [File facts and tags — `UltraCanvasAudioFileInfo.h`](#file-facts-and-tags--ultracanvasaudiofileinfoh)
   - [Adding a codec](#adding-a-codec)
   - [Playback (non-visual)](#playback-non-visual)
   - [Recording (non-visual)](#recording-non-visual)
@@ -120,6 +121,52 @@ VBR with a Xing header, mono/stereo only. `Tests/AudioCodecTests.cpp`
 `UltraCanvasAudio.h` — `UCAudio` holds decoded PCM + `AudioBufferInfo`. Mirrors
 `UCImage`. Decoders are pluggable (`Plugins/Audio/`); WAV will be the built-in
 default.
+
+### File facts and tags — `UltraCanvasAudioFileInfo.h`
+
+`ReadAudioFileInfo(path, info)` reads a sound file's facts and tags from its
+headers - no decoder, no playback, the same answer on every platform; the
+audio twin of `ReadVideoFileInfo` (`UltraCanvasVideo.md`). It reads MP3
+(ID3v2.2 / 2.3 / 2.4 and ID3v1; the Xing / Info / VBRI header for a VBR
+file's frame count, the LAME tag for the encoder and its delay and padding),
+AAC in ADTS frames, FLAC (STREAMINFO, Vorbis comments, the picture), Ogg
+Vorbis / Opus / FLAC (the length from the last page), WAVE and RF64 (fmt,
+RIFF INFO, an ID3 chunk), AIFF / AIFF-C, MPEG-4 (through `ReadVideoFileInfo`,
+plus the iTunes `ilst` tags and cover), Matroska audio (plus its `Tags`) and
+ASF / WMA (file and stream properties, the content and extended content
+descriptions), and returns `false` for anything else.
+
+`AudioFileInfo` holds the format and codec (`"MPEG-1 Layer III"`, `"FLAC"`,
+`"Opus"`, `"AAC LC"`, `"PCM"`, `"WMA 2"`), length, sample rate, channels,
+the MP3 channel mode, bit depth (lossless and PCM), average bit rate and
+whether it varies, and the encoder; the tags as `(label, value)` pairs in a
+fixed order - Title, Artist, Album, Album artist, Track (`"3 of 12"`), Disc,
+Date, Genre (an ID3 number named: `"(8)"` is `"Jazz"`), Composer ... Comment -
+then any other tag under its own name; the cover's type, size in bytes and,
+where the file states it, its pixel size; and the tag format (`"ID3v2.3 +
+ID3v1"`, `"Vorbis comments"`, `"RIFF INFO"`, `"iTunes"`, `"Matroska"`,
+`"ASF"`). Text in Latin-1 or UTF-16 comes back as UTF-8. Bookkeeping is
+left out: iTunes' `iTunNORM` comments, `dc:`-style format fields, a
+Matroska track's statistics. A fact the file does not state is 0 or empty.
+
+```cpp
+#include "UltraCanvasAudioFileInfo.h"
+#include "UltraCanvasVideoFileInfo.h"   // the formatting helpers
+using namespace UltraCanvas;
+
+AudioFileInfo info;
+if (ReadAudioFileInfo("song.flac", info)) {
+    std::string line = info.Tag("Artist") + " - " + info.Tag("Title") + ", " +
+                       FormatMediaDuration(info.duration) + ", " + info.codec + " " +
+                       FormatSampleRate(info.sampleRate) + " " + DescribeAudioChannels(info.channels);
+    // "The Artist - Song Title, 3:45, FLAC 44.1 kHz Stereo"
+    for (const auto& [label, value] : info.tags) { /* "Album", "An Album" ... */ }
+    bool hasCover = !info.coverArtType.empty();
+    (void)line; (void)hasCover;
+}
+```
+
+`UltraCanvasMediaViewer` uses it for a sound's Details panel and info bar.
 
 ### Adding a codec
 

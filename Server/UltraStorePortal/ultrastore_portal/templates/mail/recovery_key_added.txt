@@ -1,0 +1,14 @@
+Hello {{ user.display_name }},
+
+{{ key.app }}{% if key.label %} ({{ key.label }}){% endif %} left a recovery key with your {{ brand }} account.
+
+If you forget that application's password, it can ask for a code to be sent
+to this address, and the account releases its half of the key for that
+code. The half kept here opens nothing without the application's own file.
+
+If this was not you, remove the key on your account's page and change your
+password:
+
+{{ account }}
+
+{{ brand|default:"UltraStore" }}

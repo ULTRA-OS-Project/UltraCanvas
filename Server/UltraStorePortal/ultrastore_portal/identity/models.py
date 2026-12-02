@@ -10,11 +10,15 @@ through it (OpenID Connect, identity/provider.py).
     Code        the authorization code of a grant: good once, for two minutes
     Token       an access or a refresh token of a grant
     SigningKey  the keys the identity tokens are signed with
+    RecoveryKey   half of a key an application left with the account, sealed
+    RecoveryCode  a mailed code that releases one (identity/recovery.py)
 
 No secret is kept as it was handed out: a client's secret, a code and a
 token are stored as their SHA-256, which is enough for values that are
 256 random bits and lets a request find its row by one indexed lookup.
 
+Version: 0.5.0 - the recovery keys applications leave with the account, and
+                 the scope that manages them (recovery_keys)
 Version: 0.4.0
 """
 
@@ -34,6 +38,7 @@ SCOPES = {
     "profile": "Your name",
     "email": "Your email address",
     "offline_access": "Stay signed in while you are away",
+    "recovery_keys": "Keep and remove the recovery keys of your applications",
 }
 LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
@@ -94,7 +99,7 @@ class Client(models.Model):
     secret_hash = models.CharField(max_length=64, blank=True, editable=False)
     redirect_uris = models.TextField(help_text="One address per line, matched exactly. http://127.0.0.1/... stands for any port on the person's machine.")
     post_logout_redirect_uris = models.TextField(blank=True, help_text="Where a person may be sent after signing out, one per line.")
-    scopes = models.CharField(max_length=200, default="openid profile email", help_text="What the service may ask for: openid profile email offline_access.")
+    scopes = models.CharField(max_length=200, default="openid profile email", help_text="What the service may ask for: openid profile email offline_access recovery_keys.")
     trusted = models.BooleanField("ours", default=False, help_text="One of our own services: no consent page, and the same subject as our other services see.")
     require_pkce = models.BooleanField(default=True, help_text="Refuse a request without a code challenge. Always on for a public client.")
     resource_server = models.BooleanField(default=False, help_text="A service that is handed other services' tokens and may ask whether one is good (introspection).")
@@ -120,7 +125,7 @@ class Client(models.Model):
             raise ValidationError({"redirect_uris": error.messages}) from error
         unknown = [scope for scope in self.scopes.split() if scope not in SCOPES]
         if unknown or "openid" not in self.scopes.split():
-            raise ValidationError({"scopes": "The scopes are openid and any of profile, email, offline_access."})
+            raise ValidationError({"scopes": "The scopes are openid and any of profile, email, offline_access, recovery_keys."})
         if self.kind == self.PUBLIC:
             self.require_pkce = True
             if self.resource_server:
@@ -286,3 +291,50 @@ class SigningKey(models.Model):
 
     def __str__(self) -> str:
         return self.kid
+
+
+def new_recovery_key_id() -> str:
+    """Unguessable: the id is what an application's file names its recovery
+    key by, and anyone holding it may ask for a code to be sent to the owner."""
+    return "e-" + secrets.token_hex(16)
+
+
+class RecoveryKey(models.Model):
+    """Half of a recovery key an application left with the account
+    (identity/recovery.py): UltraAuthenticator's vault is opened by a key
+    made of two halves, one in the vault's own file and one here. Kept
+    sealed with the service's escrow key, never as it was handed in."""
+
+    key_id = models.CharField(max_length=40, unique=True, default=new_recovery_key_id, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recovery_keys")
+    app = models.CharField(max_length=64)
+    label = models.CharField(max_length=120, blank=True)
+    sealed = models.TextField(editable=False)
+    created = models.DateTimeField(default=timezone.now)
+    released_at = models.DateTimeField(null=True, blank=True)
+    releases = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["created", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.app} of {self.user}" + (f" ({self.label})" if self.label else "")
+
+
+class RecoveryCode(models.Model):
+    """A six-digit code mailed to the owner of a recovery key. Good for one
+    key, once, for a few minutes, and for five tries; kept salted and hashed.
+    The rows are also what the limits count: one code a minute and a few a
+    day for an account, over all its keys."""
+
+    key = models.ForeignKey(RecoveryKey, on_delete=models.CASCADE, related_name="codes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recovery_codes")
+    code_hash = models.CharField(max_length=64)
+    salt = models.CharField(max_length=32)
+    created = models.DateTimeField(default=timezone.now, db_index=True)
+    expires = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]

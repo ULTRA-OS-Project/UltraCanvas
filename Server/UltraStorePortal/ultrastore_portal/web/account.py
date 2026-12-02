@@ -4,6 +4,8 @@ With two hosts (identity/hosts.py) these pages are the account's own, at
 its address; what they link to and send people on to in the store is named
 by its whole address then.
 
+Version: 0.9.0 - the recovery keys applications left with the account, on its
+                 page, each with *Remove*
 Version: 0.8.0 - closing the account, deleting it, taking a deletion back,
                  and reactivating a closed one from the sign-in page
                  (accounts/closure.py)
@@ -28,7 +30,7 @@ from django.views.decorators.http import require_POST
 from django.conf import settings
 
 from ..accounts import closure
-from ..identity import hosts, provider, sessions
+from ..identity import hosts, provider, recovery, sessions
 from ..identity.models import Client
 from .forms import ClosedAccountResetForm, EmailForm, LeaveForm, ProfileForm, SignInForm, SignUpForm
 from .utils import too_many
@@ -211,7 +213,18 @@ def profile(request):
     from ..affiliates import services as affiliates
     return render(request, "account/profile.html", {
         "form": form, "console_url": hosts.store_url("console:home"), "services": provider.services_of(request.user),
+        "recovery_keys": recovery.keys_of(request.user),
         "referred_by": affiliates.binding_of(request.user) if affiliates.enabled() else None})
+
+
+@login_required
+@require_POST
+def remove_recovery_key(request, key_id: str):
+    """A recovery key an application left with the account, taken off it:
+    no code releases it again."""
+    if recovery.remove(request.user, key_id):
+        messages.success(request, "The recovery key is removed. The application it was for can no longer be recovered with a code from this account.")
+    return redirect("account:profile")
 
 
 @login_required

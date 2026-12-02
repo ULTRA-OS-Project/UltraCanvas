@@ -44,6 +44,7 @@
 - [Links in Markdown mode](#links-in-markdown-mode)
 - [The caret's line in Markdown mode](#the-carets-line-in-markdown-mode)
 - [Math in Markdown mode](#math-in-markdown-mode)
+- [Accessibility](#accessibility)
 - [Notes and Best Practices](#notes-and-best-practices)
 - [Related Components](#related-components)
 - [Platform-Specific Notes](#platform-specific-notes)
@@ -54,8 +55,8 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.15.0 - auto-completion  
-**Last Modified:** 2026-10-24  
+**Version:** 3.22.0 - accessibility  
+**Last Modified:** 2026-12-02  
 **Author:** UltraCanvas Framework  
 
 <!-- doc-check: void SendChatText(); void SaveNote(const std::string& text); std::vector<std::pair<size_t, size_t>> FindNoSpellRanges(const std::string& text); bool RangesOverlap(const std::vector<std::pair<size_t, size_t>>& ranges, size_t startByte, size_t byteLength); std::vector<std::string> lines; std::vector<size_t> matchOffsets; std::string term; -->
@@ -1243,6 +1244,30 @@ Word and ODT documents keep their equations this way: the importers turn
 OMML / MathML into `$latex$` runs, the Markdown serializer leaves them
 unescaped, and the document view typesets them.
 
+## Accessibility
+
+To a screen reader a text area is a `TextArea`, named by `SetAccessibleName()`
+or else by its placeholder. `GetAccessibleTextInterface()` hands out its text
+(`GetText()`, the lines joined by line feeds - in Markdown mode the source),
+the caret and the selection, settable, in characters rather than lines and
+columns; each character's box and the character under a point once it is laid
+out; and its lines as drawn, so a wrapped paragraph reads as several lines. It
+is read-only when the area is read-only, display-only or disabled. The area
+announces a change of text as it happens and its caret and selection when it
+is next drawn, once a frame. In hex mode it hands out no text. See
+[UltraCanvasAccessibility](UltraCanvasAccessibility.md).
+
+```cpp
+auto notes = std::make_shared<UltraCanvasTextArea>("notes", 10, 10, 400, 200);
+notes->SetPlaceholder("Notes");            // its name to a screen reader
+notes->SetText("First line\nSecond line");
+if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
+    text->SetCaretOffset(13);              // "Se|cond": line 1, column 2
+    int start = 0, end = 0;
+    std::string line = text->GetTextAtOffset(13, AccessibleTextBoundary::Line, start, end);
+}
+```
+
 ## Notes and Best Practices
 
 1. **Memory Management**: Use smart pointers for component lifecycle management
@@ -1265,6 +1290,7 @@ unescaped, and the document view typesets them.
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.22.0** (2026-12-02): Accessibility - role `TextArea`, named by the placeholder; `GetAccessibleTextInterface()` with the text, caret, selection, character boxes and drawn lines; the events when they change
 - **3.20.0** (2026-11-26): `MarkdownHybridStyle::styleCaretLine` and `markupColor` - the caret's line in Markdown mode is formatted like the rendered lines, its markup dimmed and a table row under its columns; a selection shows in table cells and over rules, pictures and formulas
 - **3.19.0** (2026-11-25): `GetLineSpans()` (protected, virtual) and `TextAreaLineSpan` - a subclass styles ranges of a plain line; `InvalidateLineSpans()`
 - **3.16.0** (2026-10-28): `SetShowHiddenCharacters()` / `GetShowHiddenCharacters()` and `TextAreaStyle::hiddenCharacterColor` - spaces, tabs, no-break and zero-width characters and line ends drawn as marks, with each one's name and code in a tooltip

@@ -1,11 +1,10 @@
 # Apps/UltraAccount/CMakeLists.txt
-# UltraAccount - the one ULTRA OS account: registration, the email and the
-# phone number verified, the subscription, the recovery keys applications
-# leave with it.
+# UltraAccount - the one ULTRA OS account: signing in on this machine, and
+# the recovery keys applications leave with the account.
 #
 # Two targets:
-#   UltraAccountCore  static lib: the client of the account service
-#                     (Server/UltraStoreAccount) and the session every
+#   UltraAccountCore  static lib: the client of the account (the UltraStore
+#                     portal, Server/UltraStorePortal) and the session every
 #                     application on the machine shares. Linked by the
 #                     UltraAccount app and by the applications that rest on
 #                     the account - UltraAuthenticator's recovery today.

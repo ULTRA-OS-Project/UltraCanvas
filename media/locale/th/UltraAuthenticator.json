@@ -1,7 +1,7 @@
 {
   "@language": "th",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "รหัสที่ส่งไปยังอีเมล UltraAccount ของคุณ (หรือโทรศัพท์ของคุณหากใช้ UltraAccount Plus) หรือรหัสกู้คืนที่แสดงด้านล่าง จะเปิดห้องนิรภัยได้หนึ่งครั้งเพื่อตั้งรหัสผ่านใหม่ ทั้งสองอย่างนี้ไม่สามารถเปิดอะไรได้หากไม่มีไฟล์ห้องนิรภัยนี้",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "รหัสที่ส่งไปยังอีเมล UltraAccount ของคุณ หรือรหัสกู้คืนที่แสดงด้านล่าง จะเปิดห้องนิรภัยได้หนึ่งครั้งเพื่อตั้งรหัสผ่านใหม่ ทั้งสองอย่างนี้ไม่สามารถเปิดอะไรได้หากไม่มีไฟล์ห้องนิรภัยนี้",
   "A code went to {0}. It is good for ten minutes.": "ส่งรหัสไปที่ {0} แล้ว ใช้ได้ภายในสิบนาที",
   "A way back in when the master password is forgotten": "ทางกลับเข้าใช้งานเมื่อลืมรหัสผ่านหลัก",
   "Choose a new master password.": "เลือกรหัสผ่านหลักใหม่",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "ป้อนรหัสกู้คืนของคุณ",
   "Forgot password": "ลืมรหัสผ่าน",
   "Forgot the master password": "ลืมรหัสผ่านหลัก",
-  "Its two-factor code, if two-factor sign-in is on": "รหัสสองขั้นตอนของบัญชีนี้ หากเปิดการลงชื่อเข้าใช้สองขั้นตอนไว้",
   "Keep the recovery key with my UltraAccount": "เก็บคีย์กู้คืนไว้กับ UltraAccount ของฉัน",
   "Mail {0}": "ส่งอีเมลถึง {0}",
   "Master password of this vault": "รหัสผ่านหลักของห้องนิรภัยนี้",
   "New master password": "รหัสผ่านหลักใหม่",
   "New master password again": "รหัสผ่านหลักใหม่อีกครั้ง",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "ยังไม่ได้ลงชื่อเข้าใช้บนเครื่องนี้ โปรดลงชื่อเข้าใช้ด้านล่าง หรือผ่านแอป UltraAccount",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "ยังไม่ได้ลงชื่อเข้าใช้บนเครื่องนี้ โปรดลงชื่อเข้าใช้ผ่านแอป UltraAccount แล้วเปิดหน้านี้อีกครั้ง",
   "Or the recovery code you wrote down:": "หรือรหัสกู้คืนที่คุณจดไว้:",
   "Recover": "กู้คืน",
   "Recover the vault": "กู้คืนห้องนิรภัย",
@@ -43,8 +42,6 @@
   "Turn off": "ปิด",
   "Turn on": "เปิด",
   "Type the recovery code you wrote down when you turned recovery on:": "พิมพ์รหัสกู้คืนที่คุณจดไว้ตอนเปิดการกู้คืน:",
-  "UltraAccount email": "อีเมล UltraAccount",
-  "UltraAccount password": "รหัสผ่าน UltraAccount",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "รหัสกู้คืนของคุณ โปรดจดไว้และเก็บให้ห่างจากคอมพิวเตอร์เครื่องนี้ รหัสนี้จะแสดงเพียงครั้งนี้เท่านั้น และเมื่อใช้ร่วมกับไฟล์ห้องนิรภัยนี้จะเปิดปัจจัยที่สองของคุณได้",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "คีย์กู้คืนของคุณเก็บไว้กับ UltraAccount เลือกว่าจะส่งรหัสไปที่ใด:"
 }

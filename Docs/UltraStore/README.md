@@ -938,6 +938,18 @@ on, the payment service sells without one. The design's `Account*` pages
 (`design/README.md`) draw what follows a person from machine to machine;
 this section settles where it lives, and what of it is built.
 
+> **2026-12-02: the account service this section describes,
+> `Server/UltraStoreAccount`, is removed from the repository.** The
+> accounts are the UltraStore portal's (`Server/UltraStorePortal`, *One
+> sign-in for every service*), and the UltraAccount application signs in
+> there ([`Docs/UltraAccount/README.md`](../UltraAccount/README.md)). What
+> follows is the record of what was decided and built on that service, and
+> of what the native store's *Sign in* (`Apps/UltraStore/core/Account.*`)
+> and the operator's *Users* page still expect of it; both have nothing to
+> speak to until they are moved to the portal's sign-in (the portal's
+> README, *What comes next*, 3). The service's code is in the history
+> before that date.
+
 | Question | Decision |
 |---|---|
 | Where does a person's identity live? | **In an account service, `Server/UltraStoreAccount`, beside the payment service and the marketplace service** (built 2026-11-19, its own README): one HTTPS service the ULTRA OS Project runs, its own database on MySQL (the shared layer `Server/UltraStoreDb`; SQLite for tests and development). It holds the email, the password as an scrypt hash, the display name and handle, the language, the country (VAT, currency) and the year of birth (age ratings, never shown), the second factor, the sessions, the licences attached, the notices, the archives, the audit log. The store's window and command line are its clients (`Account.h`); the catalog names it (`account_url`), the way it names the payment and marketplace services. |
@@ -1102,7 +1114,8 @@ UltraMail on it (`UltraCanvas-runtime-store-<os>-<arch>`).
    so an app's package can leave the runtime out.
 
 9. **The account tier** (*The account tier*): the account service
-   (`Server/UltraStoreAccount`) - sign up with the mailed code, sign in
+   (`Server/UltraStoreAccount`, removed 2026-12-02 - the portal keeps the
+   accounts now) - sign up with the mailed code, sign in
    with the password and the second factor, the devices, the licences
    attached with their seats, the notices, the archive and the deletion,
    the operator's users API with its audit log; the store's *Sign in* and

@@ -51,7 +51,8 @@ struct OperatorSettings {
     std::string token;
     std::string name;    // who sits at the window: the account's name after a sign-in; shown, and the assignee of a report
     std::string role;    // the signed-in account's role (admin, reviewer, support, auditor); empty with the static token
-    // The account service (Server/UltraStoreAccount) the Users page drives.
+    // The account service (the earlier Server/UltraStoreAccount, removed
+    // from the repository 2026-12) the Users page drives.
     // Its own operator token (ULTRASTORE_ACCOUNT_OPERATOR_TOKEN) when set;
     // otherwise the session, which the account service verifies with the
     // secret the two services share.

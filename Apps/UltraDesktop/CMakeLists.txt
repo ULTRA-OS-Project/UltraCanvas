@@ -35,6 +35,7 @@ add_executable(UltraDesktop
     ui/UltraDesktopDesktopIcons.cpp
     ui/UltraDesktopTasksWindow.cpp
     ui/UltraDesktopVolumePanel.cpp
+    ui/UltraDesktopTrafficPanel.cpp
     ui/UltraDesktopWifiPanel.cpp
     ui/UltraDesktopWindow.cpp
     ui/UltraDesktopWindowPreviews.cpp

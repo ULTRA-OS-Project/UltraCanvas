@@ -33,6 +33,8 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.10.1 - OpenTrafficPanel, traffic_: the download and upload icons open the traffic panel
+// Version: 0.10.0 - the layouts: BuildBarsLayout / BuildDockLayout / BuildPanelLayout from shared group builders, PlaceDock, OpenBeside
 // Version: 0.9.1 - OpenToDo, SetToolAppsOnTaskbar, OnDesktopButton
 // Version: 0.9.0 - files dropped on the wallpaper go to the Sticker board's
 //                  "Unsorted" category or into the Desktop folder, shown as
@@ -69,6 +71,7 @@
 #pragma once
 
 #include "UltraDesktopSettings.h"
+#include "UltraDesktopTraffic.h"
 
 #include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasTimer.h"
@@ -109,6 +112,7 @@ class UltraDesktopAppStarter;
 class UltraDesktopClipboardPanel;
 class UltraDesktopClockPanel;
 class UltraDesktopVolumePanel;
+class UltraDesktopTrafficPanel;
 class UltraDesktopWifiPanel;
 class UltraDesktopBluetoothPanel;
 class UltraDesktopDevicePanel;
@@ -116,6 +120,7 @@ class UltraDesktopStickerboard;
 class UltraDesktopDesktopIcons;
 class UltraDesktopCategoryBoard;
 class UltraDesktopTasksWindow;
+class UltraDesktopPopupPanel;
 class UltraDesktopWindowPreviews;
 struct BarPalette;
 
@@ -249,8 +254,48 @@ private:
     // Tell the window manager where the bars are, so maximised windows stop short of them.
     void ReserveBarEdges();
     int  DesiredDesktopCount() const;
+    // The layouts (DesktopSettings::layout): "bars" - the taskbar and the
+    // right bar; "dock" - a strip along the top and a dock floating over
+    // the wallpaper's foot; "panel" - one panel on the left with words.
+    bool DockLayout() const;
+    bool PanelLayout() const;
+    void BuildBarsLayout();
+    void BuildDockLayout();
+    void BuildPanelLayout();
+    // Centres the dock in the work area for the applications it holds now.
+    void PlaceDock();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildTaskbar(bool vertical);
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildRightBar();
+    // The groups the layouts are put together from. `clearGround`: the
+    // group lies on a ground of its own shape, which shows through.
+    std::shared_ptr<UltraCanvas::UltraCanvasToolbar> BuildSystemGroup(bool vertical, bool withApps,
+                                                                       bool clearGround = false);
+    std::shared_ptr<UltraCanvas::UltraCanvasToolbar> BuildRunningGroup(bool vertical);
+    std::shared_ptr<UltraCanvas::UltraCanvasToolbar> BuildPinnedGroup(bool vertical, bool clearGround = false);
+    // Sets organiser_ and desktopBar_ (`desktopsApart`: the desktops on a
+    // toolbar of their own), info_ and infoRows_ (`rowsApart`: Wi-Fi,
+    // Bluetooth, loudspeaker and battery as rows with words).
+    std::shared_ptr<UltraCanvas::UltraCanvasToolbar> BuildOrganiserGroup(bool vertical, bool desktopsApart);
+    std::shared_ptr<UltraCanvas::UltraCanvasToolbar> BuildInfoGroup(bool vertical, bool rowsApart);
+    // A row of the panel layout: icon, then words, from the left.
+    void StyleRowButton(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& button, float width);
+    void SizeGroupItems(const std::shared_ptr<UltraCanvas::UltraCanvasToolbar>& group, int box, int icon);
+    // The info rows' words follow their tooltips ("Wi-Fi: HomeNet").
+    void SyncInfoRows();
+    // The toolbar an info item is on (info_ or infoRows_), and the item.
+    UltraCanvas::UltraCanvasToolbar* InfoBar(const std::string& id) const;
+    std::shared_ptr<UltraCanvas::UltraCanvasUIElement> InfoWidget(const std::string& id) const;
+    // Opens a bar's panel beside `anchor` (in the window), on the side the
+    // layout has room on.
+    void OpenBeside(UltraDesktopPopupPanel& panel, const UltraCanvas::Rect2Df& anchor, float lift);
+    std::vector<UltraCanvas::MenuItemData> LayoutItems();
+    void SetLayout(const std::string& layout);
+    // The traffic panel, beside the download or upload icon that was clicked.
+    void OpenTrafficPanel(const std::string& item);
+    // Shows on the download and upload icons (the panel layout's traffic
+    // row) whether data moves: the icon in its direction's colour, or the
+    // yellow dot (DesktopSettings::trafficIconColors).
+    void ApplyTrafficIcons();
     // The bars' colours in the settings' theme (dark or light).
     const BarPalette& Bars() const;
     // The menu entries that move the taskbar to another edge, and the
@@ -275,6 +320,8 @@ private:
     // element's analog clock or the digital time, with or without the date
     // (right-click to choose), the whole date and time in the tooltip.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildClock();
+    // The dock and panel layouts' clock: the time over the date in a box.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildFlatClock(bool inPanel);
     // The clock's right-click menu: its display types.
     void ShowClockMenu(int windowX, int windowY);
     void UpdateClock();
@@ -283,7 +330,7 @@ private:
     // the pins, the running apps' entries and the clipboard panel's targets.
     const std::vector<UltraCanvas::UCDesktopEntry>& Applications();
     std::shared_ptr<UltraCanvas::UltraCanvasToolbar> MakeGroup(const std::string& id, bool vertical,
-                                                                bool inset);
+                                                                bool inset, bool clearGround = false);
     std::shared_ptr<UltraCanvas::UltraCanvasButton> AddBarButton(
             const std::shared_ptr<UltraCanvas::UltraCanvasToolbar>& group, const std::string& id,
             const std::string& tooltip, const std::string& icon, std::function<void()> onClick);
@@ -297,6 +344,11 @@ private:
     void TuckAgainstWave(const std::shared_ptr<UltraCanvas::UltraCanvasToolbar>& group,
                          const std::shared_ptr<UltraCanvas::UltraCanvasWaveSeparator>& wave,
                          bool vertical, bool waveAfterGroup);
+    // The same for buttons of another size: `reach` over the button, the
+    // group's padding `pad` across the bar's ends and `side` along it.
+    void TuckAgainstWave(const std::shared_ptr<UltraCanvas::UltraCanvasToolbar>& group,
+                         const std::shared_ptr<UltraCanvas::UltraCanvasWaveSeparator>& wave,
+                         bool vertical, bool waveAfterGroup, float reach, float pad, float side);
     std::string IconPath(const std::string& name) const;
     // The settings' wallpaper, else DefaultWallpaperPath.
     std::string WallpaperPath() const;
@@ -438,6 +490,17 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasToolbar> running_;
     std::shared_ptr<UltraCanvas::UltraCanvasToolbar> organiser_;
     std::shared_ptr<UltraCanvas::UltraCanvasToolbar> info_;
+    // The toolbar the desktop toggles are on: organiser_, or a row of
+    // their own in the panel layout.
+    std::shared_ptr<UltraCanvas::UltraCanvasToolbar> desktopBar_;
+    // The panel layout's services with words (Wi-Fi, Bluetooth, ...).
+    std::shared_ptr<UltraCanvas::UltraCanvasToolbar> infoRows_;
+    // The dock layout's dock, where PlaceDock last put it, the width it
+    // gave the running band (-1: its own) and the number of pins.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> dock_;
+    float dockLeft_ = -1.0f;
+    float dockRunningWidth_ = -1.0f;
+    int dockPinnedCount_ = 0;
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> popupMenu_;
     std::shared_ptr<UltraDesktopStickerboard> stickerboard_;
     std::shared_ptr<UltraDesktopDesktopIcons> desktopIcons_;
@@ -463,6 +526,12 @@ private:
     std::string clockStamp_;
     std::shared_ptr<UltraDesktopClockPanel> clockPanel_;
     std::shared_ptr<UltraDesktopVolumePanel> volumePanel_;
+    // The download and upload icons' panel, and the rates it graphs: a
+    // sample per device poll, for as long as its longest span.
+    std::shared_ptr<UltraDesktopTrafficPanel> trafficPanel_;
+    TrafficHistory traffic_;
+    bool downloading_ = false;
+    bool uploading_ = false;
     // The services FitInfoPanel last moved to the end of the info panel.
     std::set<std::string> infoFolded_;
     // The overflow chevron last given the bar's look (it is the toolbar's).

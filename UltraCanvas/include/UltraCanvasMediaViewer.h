@@ -87,6 +87,10 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.35.0 - a sound file's facts and tags (ShownAudioInfo, ReadAudioFileInfo) in the Details
+//                  panel and the info bar
+// Version: 1.34.0 - Auto-replay (SetAutoReplay, the repeat toggle): the list plays through,
+//                  clips and sounds moving on by themselves, and starts again at the front
 // Version: 1.33.0 - a PowerPoint 97-2003 deck (.ppt, .pps, .pot) is a presentation (IsPresentationFile)
 // Version: 1.32.0 - a word-processing document (.odt, .docx, .doc) opens in the document view as its
 //                   pages, laid out as print lays them out (IsWordProcessingFile); a password-protected
@@ -143,7 +147,7 @@
 // Version: 1.13.0 - one compact toolbar row (flat, 16 px icons, scrolls when
 //                   narrow); Details only in the info bar
 // Version: 1.12.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -157,6 +161,7 @@
 #include "Models/STL/UltraCanvas3DTypes.h"  // Mesh3D / ModelViewPose for the 3D pane
 #include "UltraCanvasTimer.h"
 #include "UltraCanvasVideoFileInfo.h"  // VideoFileInfo for the Details panel / status bar
+#include "UltraCanvasAudioFileInfo.h"  // AudioFileInfo: a sound's facts and tags, likewise
 #include "UltraCanvasSessionLock.h"   // ForgetPasswords when the session locks
 #include <string>
 #include <vector>
@@ -541,10 +546,34 @@ public:
     // ===== SLIDESHOW =====
     void PlaySlideshow();
     void PauseSlideshow();
+    // Space and the toolbar toggle. Without Auto-replay, starting the
+    // slideshow on the last entry begins it at the first.
     void ToggleSlideshow();
     bool IsSlideshowPlaying() const { return slideshowPlaying; }
     void SetSlideshowIntervalSeconds(double sec);
     double GetSlideshowIntervalSeconds() const { return slideshowIntervalSec; }
+
+    // ===== AUTO-REPLAY =====
+    // Play the whole list and start it again at the front (the repeat toggle
+    // on the toolbar). On: a video or a sound that ends moves on to the next
+    // entry by itself - slideshow or not - and the entry after the last is
+    // the first, so the list plays round for as long as it is left (a list
+    // of one replays that file). The slideshow does not cut a clip or a
+    // sound short while it plays: the entry moves on when it has ended.
+    // Off (the default): a clip or sound that ends stays on show unless the
+    // slideshow plays, and the slideshow stops on the last entry instead of
+    // going round. The arrows and Next / Previous go round either way.
+    void SetAutoReplay(bool on);
+    bool GetAutoReplay() const { return autoReplay; }
+    // The toggle was flipped (by the user or SetAutoReplay) - for a host
+    // that keeps the choice in its settings.
+    std::function<void(bool on)> onAutoReplayChanged;
+    // What the viewer does when the entry on show has finished - a clip or a
+    // sound ended (`mediaEnded`), or the slideshow interval passed (false).
+    // Returns true when it moved to another entry (or replayed the only
+    // one). Called by the players and the slideshow timer; public so a host
+    // with a player of its own, and a test, can drive it.
+    bool AdvanceAfterEntryFinished(bool mediaEnded);
 
     // ===== PRESENTATIONS =====
     // A deck (.pptx, .odp ...) is shown as its slides, drawn as pages in the
@@ -865,6 +894,10 @@ private:
     // (ReadVideoFileInfo), with what the playback backend reports filling the
     // gaps of a container that reader does not know (WMV, MPEG-TS).
     const VideoFileInfo& ShownVideoInfo(const std::string& path);
+    // The shown sound's facts and tags, read once per file
+    // (ReadAudioFileInfo), the player's length filling in for a format that
+    // reader does not know.
+    const AudioFileInfo& ShownAudioInfo(const std::string& path);
     // Unlock's question; `note` heads it when it is asked again.
     void AskForPassword(const std::string& note);
     // What a locked PDF shows: a note in the text view.
@@ -1146,6 +1179,9 @@ private:
     bool   slideshowPlaying = false;
     double slideshowIntervalSec = 5.0;
     TimerId slideshowTimer = 0;
+    bool   autoReplay = false;
+    void StartSlideshowByUser();
+    std::shared_ptr<UltraCanvasButton> replayButton;
 
     VideoPreviewMode videoPreviewMode = VideoPreviewMode::Autoplay;
     float videoPreviewClipSec = 5.0f;
@@ -1158,6 +1194,12 @@ private:
     std::string videoFileInfoPath;
     uintmax_t videoFileInfoSize = 0;
     VideoFileInfo shownVideoInfo;      // videoFileInfo plus the backend's facts
+    // ShownAudioInfo's last read, and the file (path and size) it is for.
+    AudioFileInfo audioFileInfo;
+    std::string audioFileInfoPath;
+    uintmax_t audioFileInfoSize = 0;
+    bool audioFileInfoRead = false;    // the reader knew the format
+    AudioFileInfo shownAudioInfo;      // audioFileInfo plus the player's length
     MediaTransition transition = MediaTransition::CrossFade;
     int transitionDurationMs = 450;
 

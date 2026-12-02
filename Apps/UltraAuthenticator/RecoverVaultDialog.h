@@ -3,10 +3,9 @@
 // key instead of the master password, and sets a new master password.
 //
 // The vault's header names where its recovery key is kept (it is readable
-// without the password, VaultRecoveryInfo): the account service and the
-// recovery key's id. The person chooses where the code goes - the
-// account's email, or on UltraAccount Plus its phone - types the code, and
-// the service releases the key. Or they type the recovery code they wrote
+// without the password, VaultRecoveryInfo): the account and the recovery
+// key's id. The person has a code sent to the account's email, types it,
+// and the account releases the key. Or they type the recovery code they wrote
 // down when recovery was turned on. Either way the key is used once: the
 // vault's recovery slot is spent by the recovery, the account's copy is
 // removed when this machine is signed in, and the person is asked to turn

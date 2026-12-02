@@ -1,6 +1,7 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
+Version: 0.16.0 - recovery keys (ESCROW_KEY, RECOVERY_CODE_MINUTES, RECOVERY_CODES_PER_DAY)
 Version: 0.12.0 - the affiliates' holdback and payout minimum (AFFILIATE_HOLDBACK_..., _PAYOUT_MINIMUM)
 Version: 0.11.0 - the binding's win-back (AFFILIATE_WINBACK_MONTHS, _WINBACK_DAYS)
 Version: 0.10.0 - affiliates (AFFILIATES, AFFILIATE_..., TEXT_GATEWAY_...)
@@ -219,6 +220,25 @@ OIDC_CODE_TTL = int(env("OIDC_CODE_TTL", "120"))
 OIDC_ACCESS_TOKEN_TTL = int(env("OIDC_ACCESS_TOKEN_TTL", "3600"))
 OIDC_ID_TOKEN_TTL = int(env("OIDC_ID_TOKEN_TTL", "3600"))
 OIDC_REFRESH_TOKEN_TTL = int(env("OIDC_REFRESH_TOKEN_TTL", str(90 * 24 * 3600)))
+
+# Recovery keys (identity/recovery.py): the half of a key an application
+# leaves with the account is kept sealed with this key - 32 bytes as 64 hex
+# digits (python3 -c "import secrets; print(secrets.token_hex(32))"). It is
+# in no database, so a copy of the database alone opens nothing; lose it and
+# every recovery key kept so far is lost with it. Unset, no recovery key is
+# kept or released (503 not_configured). Then how long a mailed code is
+# good, in minutes, and how many an account is sent in a day.
+ESCROW_KEY = env("ESCROW_KEY").lower()
+if ESCROW_KEY:
+    try:
+        if len(bytes.fromhex(ESCROW_KEY)) != 32:
+            raise ValueError
+    except ValueError:
+        raise ImproperlyConfigured("ULTRASTORE_PORTAL_ESCROW_KEY is 32 bytes as 64 hex digits") from None
+RECOVERY_CODE_MINUTES = int(env("RECOVERY_CODE_MINUTES", "10"))
+RECOVERY_CODES_PER_DAY = int(env("RECOVERY_CODES_PER_DAY", "5"))
+if RECOVERY_CODE_MINUTES < 1 or RECOVERY_CODES_PER_DAY < 1:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_RECOVERY_CODE_MINUTES and ULTRASTORE_PORTAL_RECOVERY_CODES_PER_DAY are at least 1")
 
 LANGUAGE_CODE = "en"
 TIME_ZONE = "UTC"

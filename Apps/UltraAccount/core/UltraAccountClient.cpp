@@ -1,20 +1,27 @@
 // Apps/UltraAccount/core/UltraAccountClient.cpp
+// Version: 0.2.0 - the UltraStore portal's account (UltraAccountClient.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraAccountClient.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasDataFolder.h"
+#include "UltraCanvasInstanceLock.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetOAuth2.h"
 
 #include <cctype>
+#include <chrono>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <sstream>
+#include <thread>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -36,8 +43,8 @@ std::string TrimSlash(std::string s) {
     return s;
 }
 
-// A path segment: the ids the service hands out are letters, digits and
-// dashes, but one read from a vault file is untrusted.
+// A path segment, and a value of a form: the ids the service hands out are
+// letters, digits and dashes, but one read from a vault file is untrusted.
 std::string Segment(const std::string& text) {
     static const char* hex = "0123456789ABCDEF";
     std::string out;
@@ -58,10 +65,6 @@ JSONValue Object(std::initializer_list<std::pair<const char*, std::string>> fiel
     return v;
 }
 
-JSONValue DeviceJson(const DeviceInfo& device) {
-    return Object({{"name", device.name}, {"os", device.os}, {"client", device.client}});
-}
-
 std::optional<JSONValue> ParseObject(const std::string& body) {
     UltraCanvas::JSONParseResult parse;
     JSONValue v = UltraCanvas::JSON::Parse(body, &parse);
@@ -73,41 +76,54 @@ Error ParseError() {
     return Error{"parse", Tr("The account service's answer could not be read"), 0};
 }
 
-Plan PlanOf(const JSONValue& v) {
-    Plan p;
-    if (!v.IsObject()) return p;
-    p.plan = v.Get("plan").GetString();
-    if (p.plan.empty()) p.plan = "free";
-    p.paid = v.Get("paid").GetBoolean(false);
-    p.validUntil = v.Get("valid_until").GetString();
-    p.source = v.Get("source").GetString();
-    p.sms = v.Get("features").Get("sms").GetBoolean(false);
-    return p;
+constexpr const char* kJson = "application/json";
+constexpr const char* kForm = "application/x-www-form-urlencoded";
+
+// The addresses a token-carrying request may go to, and a page the browser
+// is sent to: https, or http on this machine for a developer's portal. And
+// nothing but the characters an address is written with: the account's
+// document names some of these, and one that is opened in the browser is
+// handed to the system - where a quote, a dollar sign or a backslash would
+// mean something else than an address.
+bool Allowed(const std::string& url) {
+    for (unsigned char c : url) {
+        if (c <= 0x20 || c >= 0x7F || c == '"' || c == '\'' || c == '$' || c == '`' || c == '\\' || c == '<' || c == '>' ||
+            c == '{' || c == '}' || c == '|' || c == '^') {
+            return false;
+        }
+    }
+    if (url.rfind("https://", 0) == 0) return url.size() > 8;
+    for (const char* local : {"http://127.0.0.1", "http://localhost"}) {
+        const std::string prefix = local;
+        if (url.rfind(prefix, 0) != 0) continue;
+        if (url.size() == prefix.size() || url[prefix.size()] == ':' || url[prefix.size()] == '/') return true;
+    }
+    return false;
+}
+
+int64_t Now() {
+    return static_cast<int64_t>(std::time(nullptr));
 }
 
 Profile ProfileOf(const JSONValue& v) {
     Profile p;
-    p.id = v.Get("id").GetString();
+    p.id = v.Get("sub").GetString();
     p.email = v.Get("email").GetString();
-    p.displayName = v.Get("display_name").GetString();
-    p.phone = v.Get("phone").GetString();
-    p.state = v.Get("state").GetString();
-    p.createdAt = v.Get("created_at").GetString();
+    p.displayName = v.Get("name").GetString();
     p.emailVerified = v.Get("email_verified").GetBoolean(false);
-    p.phoneVerified = v.Get("phone_verified").GetBoolean(false);
-    p.twoFactor = v.Get("two_factor").GetBoolean(false);
     return p;
 }
 
-Me MeOf(const JSONValue& v) {
-    Me me;
-    me.profile = ProfileOf(v);
-    me.plan = PlanOf(v.Get("subscription"));
-    me.recoveryKeys = static_cast<int>(v.Get("recovery_keys").GetInteger(0));
-    me.devices = v.Get("devices").IsArray() ? static_cast<int>(v.Get("devices").GetElements().size()) : 0;
-    me.unreadNotices = static_cast<int>(v.Get("unread_notices").GetInteger(0));
-    me.deviceId = v.Get("device").Get("id").GetString();
-    return me;
+// The tokens of a token endpoint's answer, onto the session they are for.
+bool TakeTokens(const JSONValue& v, Session& session) {
+    const std::string access = v.Get("access_token").GetString();
+    if (access.empty()) return false;
+    session.token = access;
+    const std::string refresh = v.Get("refresh_token").GetString();
+    if (!refresh.empty()) session.refreshToken = refresh;
+    const int64_t seconds = v.Get("expires_in").GetInteger(0);
+    session.expiresAt = seconds > 0 ? Now() + seconds : 0;
+    return true;
 }
 
 RecoveryKey RecoveryKeyOf(const JSONValue& v) {
@@ -155,19 +171,20 @@ Result<Done> Nothing(const Result<std::string>& body) {
 // The HTTP call, the machine
 // ===========================================================================
 HttpCall UltraNetCall() {
-    return [](const std::string& method, const std::string& url, const std::string& authorization, const std::string& jsonBody) {
+    return [](const HttpRequest& asked) {
         HttpReply out;
         if (!UltraNet_IsInitialized()) UltraNet_Initialize();
         UltraNetHttpRequest request;
-        request.url = url;
-        request.method = method == "POST" ? UltraNetHttpMethod::Post : method == "PUT" ? UltraNetHttpMethod::Put
-                       : method == "DELETE" ? UltraNetHttpMethod::Delete : UltraNetHttpMethod::Get;
+        request.url = asked.url;
+        request.method = asked.method == "POST" ? UltraNetHttpMethod::Post : asked.method == "PUT" ? UltraNetHttpMethod::Put
+                       : asked.method == "DELETE" ? UltraNetHttpMethod::Delete : UltraNetHttpMethod::Get;
         request.options.httpsOnlyRedirects = true;
         request.options.maxReceiveSize = int64_t(1) << 20;
-        if (!authorization.empty()) request.headers.Set("Authorization", authorization);
-        if (method == "POST" || method == "PUT") {
-            request.headers.Set("Content-Type", "application/json");
-            request.body.assign(jsonBody.begin(), jsonBody.end());
+        request.headers.Set("Accept", kJson);
+        if (!asked.authorization.empty()) request.headers.Set("Authorization", asked.authorization);
+        if (asked.method == "POST" || asked.method == "PUT") {
+            request.headers.Set("Content-Type", asked.contentType.empty() ? kJson : asked.contentType);
+            request.body.assign(asked.body.begin(), asked.body.end());
         }
         UltraNetResponse response;
         const UltraNetResult r = UltraNet_HttpRequest(request, response);
@@ -191,18 +208,6 @@ std::string DefaultDeviceName() {
     return Tr("This machine");
 }
 
-std::string CurrentOs() {
-#if defined(_WIN32)
-    return "windows";
-#elif defined(__APPLE__)
-    return "macos";
-#elif defined(__linux__)
-    return "linux";
-#else
-    return "unix";
-#endif
-}
-
 // ===========================================================================
 // The session on disk
 // ===========================================================================
@@ -214,11 +219,15 @@ Session Session::Load(const std::string& path) {
     Session s;
     std::optional<JSONValue> v = ParseObject(ReadWhole(UltraCanvas::PathFromUtf8(path)));
     if (!v) return s;
+    // A file of the earlier account service has a "token" and no
+    // "access_token": that service is gone, and so is its session.
     s.url = TrimSlash(v->Get("url").GetString());
-    s.token = v->Get("token").GetString();
+    s.token = v->Get("access_token").GetString();
+    s.refreshToken = v->Get("refresh_token").GetString();
+    s.expiresAt = v->Get("expires_at").GetInteger(0);
     s.userId = v->Get("user_id").GetString();
     s.email = v->Get("email").GetString();
-    s.deviceId = v->Get("device_id").GetString();
+    s.displayName = v->Get("name").GetString();
     return s;
 }
 
@@ -226,12 +235,14 @@ bool Session::Save(const std::string& path) const {
     const fs::path file = UltraCanvas::PathFromUtf8(path);
     std::error_code ec;
     fs::create_directories(file.parent_path(), ec);
-    const JSONValue v = Object({{"url", TrimSlash(url)}, {"token", token}, {"user_id", userId}, {"email", email}, {"device_id", deviceId}});
+    JSONValue v = Object({{"url", TrimSlash(url)}, {"access_token", token}, {"refresh_token", refreshToken},
+                          {"user_id", userId}, {"email", email}, {"name", displayName}});
+    v.Set("expires_at", JSONValue(expiresAt));
     const fs::path temporary = UltraCanvas::PathFromUtf8(path + ".tmp");
     {
         std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
         if (!out) return false;
-        // Owner-only before the token is in it.
+        // Owner-only before the tokens are in it.
         fs::permissions(temporary, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::replace, ec);
         const std::string text = Serialize(v) + "\n";
         out.write(text.data(), static_cast<std::streamsize>(text.size()));
@@ -249,17 +260,30 @@ void Session::Clear(const std::string& path) {
 // ===========================================================================
 // The client
 // ===========================================================================
-Client::Client(std::string serviceUrl, HttpCall call) : url_(TrimSlash(std::move(serviceUrl))), call_(std::move(call)) {}
+struct Client::Remembered {
+    std::mutex mutex;
+    std::optional<Service> service;
+};
 
-Result<std::string> Client::Ask(const std::string& method, const std::string& path, const std::string& token,
-                                const std::string& jsonBody) const {
+Client::Client(std::string serviceUrl, HttpCall call)
+    : url_(TrimSlash(std::move(serviceUrl))), call_(std::move(call)), remembered_(std::make_shared<Remembered>()) {}
+
+Result<std::string> Client::Ask(const std::string& method, const std::string& url, const std::string& token,
+                                const std::string& body, const std::string& contentType) const {
     using R = Result<std::string>;
     if (url_.empty()) return R::Fail(Error{"network", Tr("No account service is set"), 0});
-    if (url_.rfind("https://", 0) != 0 && url_.rfind("http://127.0.0.1", 0) != 0 && url_.rfind("http://localhost", 0) != 0) {
-        // The password and the session token travel in these requests.
+    if (!Allowed(url_) || !Allowed(url)) {
+        // The session's tokens travel in these requests.
         return R::Fail(Error{"network", Tr("The account service must be an https:// address"), 0});
     }
-    const HttpReply reply = call_(method, url_ + path, token.empty() ? std::string() : "Bearer " + token, jsonBody);
+    if (!call_) return R::Fail(Error{"network", Tr("The account service could not be reached"), 0});
+    HttpRequest request;
+    request.method = method;
+    request.url = url;
+    if (!token.empty()) request.authorization = "Bearer " + token;
+    request.body = body;
+    request.contentType = contentType;
+    const HttpReply reply = call_(request);
     if (!reply.error.empty() || reply.status == 0) {
         return R::Fail(Error{"network", Tr("The account service could not be reached"), reply.status});
     }
@@ -273,80 +297,135 @@ Result<std::string> Client::Ask(const std::string& method, const std::string& pa
     return R::Succeed(reply.body);
 }
 
-Result<Done> Client::SignUp(const std::string& email, const std::string& password, const std::string& country,
-                            const std::string& language) const {
-    return Nothing(Ask("POST", "/v1/signup", {}, Serialize(Object({{"email", email}, {"password", password}, {"country", country},
-                                                                    {"language", language}}))));
+Result<std::string> Client::AskApi(const std::string& method, const std::string& path, const std::string& token,
+                                   const std::string& jsonBody) const {
+    return Ask(method, url_ + "/v1" + path, token, jsonBody, kJson);
 }
 
-static Session SessionOf(const std::string& url, const JSONValue& v) {
-    Session s;
-    s.url = url;
-    s.token = v.Get("token").GetString();
-    s.userId = v.Get("user").Get("id").GetString();
-    s.email = v.Get("user").Get("email").GetString();
-    s.deviceId = v.Get("device").Get("id").GetString();
-    return s;
+Result<Service> Client::Discover() const {
+    using R = Result<Service>;
+    {
+        std::lock_guard<std::mutex> lock(remembered_->mutex);
+        if (remembered_->service) return R::Succeed(*remembered_->service);
+    }
+    const Result<std::string> body = Ask("GET", url_ + "/.well-known/openid-configuration", {}, {}, {});
+    if (!body) {
+        Error e = body.error;
+        // Not an account at all - the store's root where the account has a
+        // host of its own, a mistyped --service: say so, not "HTTP 404".
+        if (e.status == 404) e.message = TrF("No ULTRA OS account answers at {0}", url_);
+        return R::Fail(e);
+    }
+    std::optional<JSONValue> v = ParseObject(body.Value());
+    if (!v) return R::Fail(ParseError());
+    Service s;
+    s.issuer = TrimSlash(v->Get("issuer").GetString());
+    s.authorizationEndpoint = v->Get("authorization_endpoint").GetString();
+    s.tokenEndpoint = v->Get("token_endpoint").GetString();
+    s.userinfoEndpoint = v->Get("userinfo_endpoint").GetString();
+    s.revocationEndpoint = v->Get("revocation_endpoint").GetString();
+    s.signupPage = v->Get("ultraos_signup_page").GetString();
+    s.accountPage = v->Get("ultraos_account_page").GetString();
+    // The document is the account's only if it names the address it was
+    // read from (OpenID Connect Discovery, 4.3), and what it names must be
+    // as safe to send a token to as the account itself.
+    if (s.issuer != url_ || !Allowed(s.authorizationEndpoint) || !Allowed(s.tokenEndpoint) || !Allowed(s.userinfoEndpoint)) {
+        return R::Fail(ParseError());
+    }
+    if (!s.revocationEndpoint.empty() && !Allowed(s.revocationEndpoint)) s.revocationEndpoint.clear();
+    if (!s.signupPage.empty() && !Allowed(s.signupPage)) s.signupPage.clear();
+    if (!s.accountPage.empty() && !Allowed(s.accountPage)) s.accountPage.clear();
+    std::lock_guard<std::mutex> lock(remembered_->mutex);
+    remembered_->service = s;
+    return R::Succeed(s);
 }
 
-Result<Session> Client::VerifySignUp(const std::string& email, const std::string& code, const DeviceInfo& device) const {
-    JSONValue body = Object({{"email", email}, {"code", code}});
-    body.Set("device", DeviceJson(device));
-    return Map<Session>(Ask("POST", "/v1/signup/verify", {}, Serialize(body)), [this](const JSONValue& v) { return SessionOf(url_, v); });
+Result<Session> Client::SignIn(const std::function<void(const std::string& url)>& openUrl, const std::function<bool()>& isCancelled,
+                               int timeoutMs) const {
+    using R = Result<Session>;
+    const Result<Service> service = Discover();
+    if (!service) return R::Fail(service.error);
+
+    if (!UltraNet_IsInitialized()) UltraNet_Initialize();
+    UltraNetOAuth2Config config;
+    config.authorizationEndpoint = service.Value().authorizationEndpoint;
+    config.tokenEndpoint = service.Value().tokenEndpoint;
+    config.clientId = kClientId;
+    {
+        std::istringstream words(kScopes);
+        for (std::string scope; words >> scope;) config.scopes.push_back(scope);
+    }
+    // Port 0: whatever port is free. The account takes any port of this
+    // machine for a client registered with http://127.0.0.1/callback.
+    config.redirectUri = "http://127.0.0.1:0/callback";
+    UltraNetOAuth2Token token;
+    const UltraNetResult flow = UltraNet_OAuth2AuthorizeInteractive(config, openUrl, token, timeoutMs, isCancelled);
+    if (!flow) {
+        if (flow.code == UltraNetResultCode::Cancelled) return R::Fail(Error{"cancelled", Tr("The sign-in was cancelled"), 0});
+        if (flow.code == UltraNetResultCode::Timeout || flow.code == UltraNetResultCode::ConnectionTimeout) {
+            return R::Fail(Error{"timeout", Tr("The sign-in was not finished in the browser in time"), 0});
+        }
+        if (flow.message.find("access_denied") != std::string::npos) {
+            return R::Fail(Error{"denied", Tr("The sign-in was declined in the browser"), 0});
+        }
+        return R::Fail(Error{"sign_in_failed", TrF("The sign-in did not work: {0}", flow.message), flow.httpStatus});
+    }
+    if (!token.IsValid()) return R::Fail(ParseError());
+
+    Session session;
+    session.url = url_;
+    session.token = token.accessToken;
+    session.refreshToken = token.refreshToken;
+    session.expiresAt = token.expiresInSeconds > 0 ? Now() + token.expiresInSeconds : 0;
+    const Result<Profile> who = GetProfile(session.token);
+    if (!who) return R::Fail(who.error);
+    session.userId = who.Value().id;
+    session.email = who.Value().email;
+    session.displayName = who.Value().displayName;
+    return R::Succeed(session);
 }
 
-Result<Done> Client::ResendCode(const std::string& email) const {
-    return Nothing(Ask("POST", "/v1/signup/resend", {}, Serialize(Object({{"email", email}}))));
+Result<Session> Client::Renewed(const Session& session) const {
+    using R = Result<Session>;
+    const Error signedOut{"signed_out", Tr("You are signed out of your UltraAccount: sign in again"), 0};
+    if (!session.SignedIn()) return R::Fail(signedOut);
+    if (session.Fresh(Now())) return R::Succeed(session);
+    if (session.refreshToken.empty()) return R::Fail(signedOut);
+    const Result<Service> service = Discover();
+    if (!service) return R::Fail(service.error);
+    const std::string form = "grant_type=refresh_token&refresh_token=" + Segment(session.refreshToken) + "&client_id=" + Segment(kClientId);
+    const Result<std::string> body = Ask("POST", service.Value().tokenEndpoint, {}, form, kForm);
+    if (!body) {
+        // The refresh token ran out, was used, or was taken back - a new
+        // password, the access taken back on the account's page.
+        if (body.error.code == "invalid_grant" || body.error.code == "invalid_client") return R::Fail(signedOut);
+        return R::Fail(body.error);
+    }
+    std::optional<JSONValue> v = ParseObject(body.Value());
+    Session renewed = session;
+    if (!v || !TakeTokens(*v, renewed)) return R::Fail(ParseError());
+    return R::Succeed(renewed);
 }
 
-Result<Session> Client::SignIn(const std::string& email, const std::string& password, const DeviceInfo& device,
-                               const std::string& totp) const {
-    JSONValue body = Object({{"email", email}, {"password", password}, {"totp", totp}});
-    body.Set("device", DeviceJson(device));
-    return Map<Session>(Ask("POST", "/v1/signin", {}, Serialize(body)), [this](const JSONValue& v) { return SessionOf(url_, v); });
+Result<Done> Client::SignOut(const Session& session) const {
+    const Result<Service> service = Discover();
+    if (!service) return Result<Done>::Fail(service.error);
+    if (service.Value().revocationEndpoint.empty()) return Result<Done>::Succeed(Done{});
+    // The refresh token takes the whole sign-in with it; without one, the
+    // access token alone.
+    const std::string& value = session.refreshToken.empty() ? session.token : session.refreshToken;
+    if (value.empty()) return Result<Done>::Succeed(Done{});
+    return Nothing(Ask("POST", service.Value().revocationEndpoint, {}, "token=" + Segment(value) + "&client_id=" + Segment(kClientId), kForm));
 }
 
-Result<Done> Client::ForgotPassword(const std::string& email) const {
-    return Nothing(Ask("POST", "/v1/password/forgot", {}, Serialize(Object({{"email", email}}))));
-}
-
-Result<Done> Client::ResetPassword(const std::string& email, const std::string& code, const std::string& newPassword,
-                                   const std::string& totp) const {
-    return Nothing(Ask("POST", "/v1/password/reset", {},
-                       Serialize(Object({{"email", email}, {"code", code}, {"new_password", newPassword}, {"totp", totp}}))));
-}
-
-Result<Me> Client::GetMe(const std::string& token) const {
-    return Map<Me>(Ask("GET", "/v1/me", token, {}), MeOf);
-}
-
-Result<Done> Client::SignOut(const std::string& token) const {
-    return Nothing(Ask("POST", "/v1/me/signout", token, "{}"));
-}
-
-Result<Plan> Client::GetPlan(const std::string& token) const {
-    return Map<Plan>(Ask("GET", "/v1/me/subscription", token, {}), PlanOf);
-}
-
-Result<Plan> Client::Subscribe(const std::string& token, const std::string& licence) const {
-    return Map<Plan>(Ask("POST", "/v1/me/subscription", token, Serialize(Object({{"licence", licence}}))), PlanOf);
-}
-
-Result<std::string> Client::AddPhone(const std::string& token, const std::string& phone, const std::string& password) const {
-    return Map<std::string>(Ask("POST", "/v1/me/phone", token, Serialize(Object({{"phone", phone}, {"password", password}}))),
-                            [](const JSONValue& v) { return v.Get("phone").GetString(); });
-}
-
-Result<Me> Client::VerifyPhone(const std::string& token, const std::string& code) const {
-    return Map<Me>(Ask("POST", "/v1/me/phone/verify", token, Serialize(Object({{"code", code}}))), MeOf);
-}
-
-Result<Me> Client::RemovePhone(const std::string& token, const std::string& password) const {
-    return Map<Me>(Ask("POST", "/v1/me/phone/remove", token, Serialize(Object({{"password", password}}))), MeOf);
+Result<Profile> Client::GetProfile(const std::string& token) const {
+    const Result<Service> service = Discover();
+    if (!service) return Result<Profile>::Fail(service.error);
+    return Map<Profile>(Ask("GET", service.Value().userinfoEndpoint, token, {}, {}), ProfileOf);
 }
 
 Result<std::vector<RecoveryKey>> Client::RecoveryKeys(const std::string& token) const {
-    return Map<std::vector<RecoveryKey>>(Ask("GET", "/v1/me/recovery-keys", token, {}), [](const JSONValue& v) {
+    return Map<std::vector<RecoveryKey>>(AskApi("GET", "/me/recovery-keys", token, {}), [](const JSONValue& v) {
         std::vector<RecoveryKey> out;
         if (v.Get("recovery_keys").IsArray()) {
             for (const JSONValue& k : v.Get("recovery_keys").GetElements()) out.push_back(RecoveryKeyOf(k));
@@ -357,17 +436,17 @@ Result<std::vector<RecoveryKey>> Client::RecoveryKeys(const std::string& token) 
 
 Result<RecoveryKey> Client::StoreRecoveryKey(const std::string& token, const std::string& app, const std::string& label,
                                              const std::string& secretHex) const {
-    return Map<RecoveryKey>(Ask("POST", "/v1/me/recovery-keys", token,
-                                Serialize(Object({{"app", app}, {"label", label}, {"secret", secretHex}}))),
+    return Map<RecoveryKey>(AskApi("POST", "/me/recovery-keys", token,
+                                   Serialize(Object({{"app", app}, {"label", label}, {"secret", secretHex}}))),
                             [](const JSONValue& v) { return RecoveryKeyOf(v.Get("recovery_key")); });
 }
 
 Result<Done> Client::DeleteRecoveryKey(const std::string& token, const std::string& id) const {
-    return Nothing(Ask("DELETE", "/v1/me/recovery-keys/" + Segment(id), token, {}));
+    return Nothing(AskApi("DELETE", "/me/recovery-keys/" + Segment(id), token, {}));
 }
 
 Result<RecoveryKeyInfo> Client::GetRecoveryKeyInfo(const std::string& id) const {
-    return Map<RecoveryKeyInfo>(Ask("GET", "/v1/recovery-keys/" + Segment(id), {}, {}), [](const JSONValue& v) {
+    return Map<RecoveryKeyInfo>(AskApi("GET", "/recovery-keys/" + Segment(id), {}, {}), [](const JSONValue& v) {
         RecoveryKeyInfo info;
         info.id = v.Get("id").GetString();
         info.app = v.Get("app").GetString();
@@ -378,13 +457,47 @@ Result<RecoveryKeyInfo> Client::GetRecoveryKeyInfo(const std::string& id) const 
 }
 
 Result<std::string> Client::SendRecoveryCode(const std::string& id, const std::string& channel) const {
-    return Map<std::string>(Ask("POST", "/v1/recovery-keys/" + Segment(id) + "/code", {}, Serialize(Object({{"channel", channel}}))),
+    return Map<std::string>(AskApi("POST", "/recovery-keys/" + Segment(id) + "/code", {}, Serialize(Object({{"channel", channel}}))),
                             [](const JSONValue& v) { return v.Get("to").GetString(); });
 }
 
 Result<std::string> Client::ReleaseRecoveryKey(const std::string& id, const std::string& code) const {
-    return Map<std::string>(Ask("POST", "/v1/recovery-keys/" + Segment(id) + "/release", {}, Serialize(Object({{"code", code}}))),
+    return Map<std::string>(AskApi("POST", "/recovery-keys/" + Segment(id) + "/release", {}, Serialize(Object({{"code", code}}))),
                             [](const JSONValue& v) { return v.Get("secret").GetString(); });
+}
+
+// ===========================================================================
+// The machine's session, renewed by one application at a time
+// ===========================================================================
+Result<Session> CurrentSession(const HttpCall& call, const std::string& path) {
+    using R = Result<Session>;
+    // This process's threads one at a time, then the machine's processes: a
+    // refresh token is good once, and two renewals with the same one would
+    // end the sign-in for both (the account takes the second for a copy).
+    static std::mutex inProcess;
+    std::lock_guard<std::mutex> guard(inProcess);
+    UltraCanvas::InstanceLock lock;
+    for (int tries = 0; tries < 300; ++tries) {
+        // Held elsewhere: another application is renewing right now - a
+        // moment's work. No backend, or no file: go on without.
+        if (lock.Acquire(path + ".lock") != UltraCanvas::InstanceLockResult::HeldElsewhere) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+
+    const Session saved = Session::Load(path);   // after the lock: what the other application wrote
+    if (!saved.SignedIn()) {
+        return R::Fail(Error{"signed_out", Tr("Not signed in to an UltraAccount on this machine"), 0});
+    }
+    if (saved.Fresh(Now())) return R::Succeed(saved);
+    const Result<Session> renewed = Client(saved.url, call).Renewed(saved);
+    if (!renewed) {
+        if (renewed.error.code == "signed_out") Session::Clear(path);
+        return renewed;
+    }
+    // The old refresh token is spent: if the new one cannot be written, the
+    // session works until the access token runs out and is then signed out.
+    renewed.Value().Save(path);
+    return renewed;
 }
 
 std::string Describe(const Error& error) {

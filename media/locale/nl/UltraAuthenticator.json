@@ -1,7 +1,7 @@
 {
   "@language": "nl",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Een code naar uw UltraAccount-e-mail - of, met UltraAccount Plus, uw telefoon - of de hieronder getoonde herstelcode opent de kluis eenmalig om een nieuw wachtwoord in te stellen. Zonder dit kluisbestand opent geen van beide iets.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Een code naar uw UltraAccount-e-mail, of de hieronder getoonde herstelcode, opent de kluis eenmalig om een nieuw wachtwoord in te stellen. Zonder dit kluisbestand opent geen van beide iets.",
   "A code went to {0}. It is good for ten minutes.": "Er is een code verzonden naar {0}. De code is tien minuten geldig.",
   "A way back in when the master password is forgotten": "Een weg terug naar binnen als het hoofdwachtwoord is vergeten",
   "Choose a new master password.": "Kies een nieuw hoofdwachtwoord.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Voer uw herstelcode in.",
   "Forgot password": "Wachtwoord vergeten",
   "Forgot the master password": "Hoofdwachtwoord vergeten",
-  "Its two-factor code, if two-factor sign-in is on": "De tweestapscode, als aanmelden in twee stappen aan staat",
   "Keep the recovery key with my UltraAccount": "De herstelsleutel bewaren bij mijn UltraAccount",
   "Mail {0}": "Mail {0}",
   "Master password of this vault": "Hoofdwachtwoord van deze kluis",
   "New master password": "Nieuw hoofdwachtwoord",
   "New master password again": "Nieuw hoofdwachtwoord nogmaals",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Niet aangemeld op dit apparaat: meld u hieronder aan, of met de UltraAccount-app.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Niet aangemeld op dit apparaat: meld u aan met de UltraAccount-app en open dit daarna opnieuw.",
   "Or the recovery code you wrote down:": "Of de herstelcode die u hebt opgeschreven:",
   "Recover": "Herstellen",
   "Recover the vault": "De kluis herstellen",
@@ -43,8 +42,6 @@
   "Turn off": "Uitschakelen",
   "Turn on": "Inschakelen",
   "Type the recovery code you wrote down when you turned recovery on:": "Typ de herstelcode die u hebt opgeschreven toen u herstel inschakelde:",
-  "UltraAccount email": "UltraAccount-e-mail",
-  "UltraAccount password": "UltraAccount-wachtwoord",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Uw herstelcode. Schrijf hem op en bewaar hem buiten deze computer: hij wordt alleen nu getoond en opent met dit kluisbestand uw tweede factoren.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Uw herstelsleutel wordt bewaard bij uw UltraAccount. Kies waar de code naartoe gaat:"
 }

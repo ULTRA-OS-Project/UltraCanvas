@@ -35,5 +35,17 @@
     {% endfor %}
   </ul>
   {% endif %}
+  {% if recovery_keys %}
+  <h2 class="h5 mt-5">Recovery keys</h2>
+  <p class="text-secondary small">Applications whose data only you can open left half of a recovery key here. If you forget such an application's password, a code sent to {{ user.email }} releases that half to it. Neither half opens anything alone. A removed key can no longer be released.</p>
+  <ul class="list-group">
+    {% for key in recovery_keys %}
+    <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+      <div class="me-auto"><b>{{ key.app }}</b>{% if key.label %} - {{ key.label }}{% endif %}<div class="small text-secondary">since {{ key.created|date:"Y-m-d" }}{% if key.released_at %} - released on {{ key.released_at|date:"Y-m-d" }}{% endif %}</div></div>
+      <form method="post" action="{% url 'account:remove_recovery_key' key.key_id %}">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Remove</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
 </div>
 {% endblock %}

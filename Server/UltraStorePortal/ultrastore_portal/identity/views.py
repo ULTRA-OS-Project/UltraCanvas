@@ -145,6 +145,12 @@ def discovery(request):
         "request_parameter_supported": False,
         "request_uri_parameter_supported": False,
         "authorization_response_iss_parameter_supported": True,
+        # Not OpenID Connect's: where an application that has no pages of
+        # its own sends a person - to register, and to their account - and
+        # where the account's own JSON service is (api/recovery.py).
+        "ultraos_signup_page": hosts.account_url("signup"),
+        "ultraos_account_page": hosts.account_url("profile"),
+        "ultraos_account_api": provider.issuer() + "/v1",
     })
     response["Cache-Control"] = "public, max-age=3600"
     del response["Pragma"]

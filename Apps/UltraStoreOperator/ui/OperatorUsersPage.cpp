@@ -1,7 +1,7 @@
 // Apps/UltraStoreOperator/ui/OperatorUsersPage.cpp
 // The Users page after the design's SuperUsers artboard, on the account
-// service's operator API (Server/UltraStoreAccount; Operator.h, the user
-// calls): the counts, the users by state with a search, one user's file
+// service's operator API (the earlier Server/UltraStoreAccount, removed from
+// the repository 2026-12; Operator.h, the user calls): the counts, the users by state with a search, one user's file
 // with the devices, licences, notices, archives and history, and the
 // actions - a notice, sign out every device, reset two-factor, release the
 // archive, suspend or reinstate, delete on request - each with a reason

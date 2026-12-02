@@ -1,5 +1,8 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.17.0 - accessibility: GetAccessibleName, the text interface (AccessibleText) in
+//                  characters over the lines; SetText and RebuildText announce the text,
+//                  Render the caret and selection moves since the last frame
 // Version: 3.16.0 - a finger's drag scrolls the text, as far as the wheel can; one on a thumb is the thumb's
 // Version: 3.15.0 - the caret's line in Markdown is formatted like the rendered lines
 //                 (StyleMarkdownCaretLine, after the tables are sized)
@@ -305,6 +308,7 @@ namespace UltraCanvas {
         isNeedRecalculateVisibleArea = true;
         RequestRedraw();
         QueueSpellCheck();
+        AnnounceTextChange();   // whether or not the owner is told
         if (runNotifications && onTextChanged) {
             onTextChanged(textContent);
         }
@@ -315,6 +319,181 @@ namespace UltraCanvas {
 
     std::string UltraCanvasTextArea::GetText() const {
         return textContent;
+    }
+
+// ===== ACCESSIBILITY =====
+
+    std::string UltraCanvasTextArea::GetAccessibleName() const {
+        // The placeholder says what belongs in the area when nothing else does.
+        return GetAccessibleNameOverride().empty() ? placeholderText : GetAccessibleNameOverride();
+    }
+
+    // The text as a screen reader moves through it: GetText() in characters
+    // (code points), where the area keeps a line and a column. A long line
+    // is kept in several shards with no line feed between them; the end of
+    // one is the start of the next.
+    class UltraCanvasTextArea::AccessibleText : public IAccessibleText {
+    public:
+        explicit AccessibleText(UltraCanvasTextArea& owner) : area(owner) {}
+
+        std::string GetAccessibleText() const override { return area.textContent; }
+        int GetCharacterCount() const override { return UltraCanvasAccessibility::CharacterCount(area.textContent); }
+        int GetCaretOffset() const override { return OffsetOf(area.cursorPosition); }
+        bool SetCaretOffset(int offset) override {
+            area.ClearSelection();
+            area.SetCursorPosition(PositionOf(offset));
+            return true;
+        }
+        bool GetSelection(int& start, int& end) const override {
+            if (!area.HasSelection()) {
+                start = end = GetCaretOffset();
+                return false;
+            }
+            start = OffsetOf(area.selectionStart);
+            end = OffsetOf(area.selectionEnd);
+            if (start > end) std::swap(start, end);
+            return true;
+        }
+        bool SetSelection(int start, int end) override {
+            if (start == end) return SetCaretOffset(start);
+            const LineColumnIndex to = PositionOf(end);
+            area.SetSelection(PositionOf(start), to);
+            area.SetCursorPosition(to);
+            return true;
+        }
+        bool IsReadOnly() const override { return area.isReadOnly || area.displayOnly || area.IsDisabled(); }
+
+        Rect2Df GetCharacterBounds(int offset) const override {
+            if (offset < 0 || offset > GetCharacterCount()) return Rect2Df(0, 0, 0, 0);
+            const LineColumnIndex at = PositionOf(offset);
+            const Rect2Di caret = area.LineColumnToCursorPos(at);
+            if (caret.height <= 0) return Rect2Df(0, 0, 0, 0);
+            // As wide as the step to the next character on the same row; a
+            // line feed, or the last character before a wrap, has no width.
+            int width = 0;
+            if (at.columnIndex < area.GetLineVisibleLength(at.lineIndex)) {
+                const Rect2Di next = area.LineColumnToCursorPos({at.lineIndex, at.columnIndex + 1});
+                if (next.height > 0 && next.y == caret.y) width = std::abs(next.x - caret.x);
+            }
+            const Point2Df origin = area.GetPositionInWindow();
+            return Rect2Df(origin.x + static_cast<float>(caret.x), origin.y + static_cast<float>(caret.y),
+                           static_cast<float>(width), static_cast<float>(caret.height));
+        }
+        int GetOffsetAtPoint(const Point2Df& windowPoint) const override {
+            const Point2Df origin = area.GetPositionInWindow();
+            const Point2Df local(windowPoint.x - origin.x, windowPoint.y - origin.y);
+            if (!area.GetLocalBounds().Contains(local)) return -1;
+            const LineColumnIndex at =
+                    area.PosToLineColumn(Point2Di(static_cast<int>(local.x), static_cast<int>(local.y)));
+            return at.IsValid() ? OffsetOf(at) : -1;
+        }
+        AccessibleTextAttributes GetAttributesAt(int offset, int& runStart, int& runEnd) const override {
+            (void)offset;
+            // Plain text: one font and colour throughout.
+            runStart = 0;
+            runEnd = GetCharacterCount();
+            return AccessibleTextAttributes();
+        }
+
+        std::string GetTextAtOffset(int offset, AccessibleTextBoundary boundary, int& start, int& end) const override {
+            const int count = GetCharacterCount();
+            if (count == 0) {
+                start = end = 0;
+                return "";
+            }
+            offset = std::clamp(offset, 0, count - 1);
+            const LineColumnIndex at = PositionOf(offset);
+            const std::string& line = area.lines[static_cast<size_t>(at.lineIndex)];
+
+            // A line as laid out: the columns whose caret sits on the same
+            // row as this one's, with the line feed at the end of the last.
+            if (boundary == AccessibleTextBoundary::Line) {
+                const Rect2Di here = area.LineColumnToCursorPos(at);
+                if (here.height > 0) {
+                    const int length = area.GetLineVisibleLength(at.lineIndex);
+                    auto onThisRow = [&](int column) {
+                        const Rect2Di box = area.LineColumnToCursorPos({at.lineIndex, column});
+                        return box.height > 0 && box.y == here.y;
+                    };
+                    int from = at.columnIndex;
+                    int to = at.columnIndex + 1;
+                    while (from > 0 && onThisRow(from - 1)) from--;
+                    while (to < length && onThisRow(to)) to++;
+                    if (to >= length) to = area.LineHasNewline(at.lineIndex) ? length + 1 : length;
+                    start = offset - (at.columnIndex - from);
+                    end = offset + (to - at.columnIndex);
+                    return utf8_substr(line, from, to - from);
+                }
+                // Not laid out yet: the line up to its line feed.
+            }
+
+            // Words, sentences and paragraphs never reach past a line feed, so
+            // they are looked for in the paragraph alone - the shards from the
+            // last line feed to the next - not in all of the text.
+            int first = at.lineIndex;
+            int last = at.lineIndex;
+            while (first > 0 && !area.LineHasNewline(first - 1)) first--;
+            while (last + 1 < area.GetLineCount() && !area.LineHasNewline(last)) last++;
+            std::string paragraph;
+            int ahead = at.columnIndex;   // the paragraph's characters before `offset`
+            for (int i = first; i <= last; i++) {
+                if (i < at.lineIndex) ahead += utf8_length(area.lines[static_cast<size_t>(i)]);
+                paragraph += area.lines[static_cast<size_t>(i)];
+            }
+            const int paragraphStart = offset - ahead;
+            const std::string unit = UltraCanvasAccessibility::TextUnitAt(paragraph, ahead, boundary, start, end);
+            start += paragraphStart;
+            end += paragraphStart;
+            return unit;
+        }
+
+    private:
+        int OffsetOf(const LineColumnIndex& position) const {
+            if (!position.IsValid()) return 0;
+            return area.GetPositionFromLineColumn(position.lineIndex, position.columnIndex);
+        }
+        LineColumnIndex PositionOf(int offset) const {
+            int remaining = std::max(0, offset);
+            const int lineCount = area.GetLineCount();
+            for (int i = 0; i < lineCount; i++) {
+                const int length = area.GetLineVisibleLength(i);
+                const bool newline = area.LineHasNewline(i);
+                if (remaining < length || (remaining == length && (newline || i + 1 == lineCount))) return {i, remaining};
+                remaining -= length + (newline ? 1 : 0);
+            }
+            return {std::max(0, lineCount - 1), area.GetLineVisibleLength(lineCount - 1)};
+        }
+
+        UltraCanvasTextArea& area;
+    };
+
+    IAccessibleText* UltraCanvasTextArea::GetAccessibleTextInterface() {
+        if (editingMode == TextAreaEditingMode::Hex) return nullptr;
+        if (!accessibleText) accessibleText = std::make_shared<AccessibleText>(*this);
+        return accessibleText.get();
+    }
+
+    void UltraCanvasTextArea::AnnounceTextChange() {
+        // The bridges work out what was inserted or deleted themselves.
+        if (editingMode != TextAreaEditingMode::Hex) NotifyAccessibility(AccessibilityEventType::TextChanged);
+    }
+
+    void UltraCanvasTextArea::AnnounceCaretMoves() {
+        if (editingMode == TextAreaEditingMode::Hex || !UltraCanvasAccessibility::HasListeners()) return;
+        auto same = [](const LineColumnIndex& a, const LineColumnIndex& b) {
+            return a.lineIndex == b.lineIndex && a.columnIndex == b.columnIndex;
+        };
+        const bool selected = HasSelection();
+        const bool selectionMoved = selected != announcedSelectionStart.IsValid() ||
+                                    (selected && (!same(selectionStart, announcedSelectionStart) ||
+                                                  !same(selectionEnd, announcedSelectionEnd)));
+        const bool caretMoved = !same(cursorPosition, announcedCursor);
+        announcedCursor = cursorPosition;
+        announcedSelectionStart = selected ? selectionStart : LineColumnIndex::INVALID;
+        announcedSelectionEnd = selected ? selectionEnd : LineColumnIndex::INVALID;
+        // The bridges report a selection change with the caret's place in it.
+        if (selectionMoved) NotifyAccessibility(AccessibilityEventType::SelectionChanged);
+        else if (caretMoved) NotifyAccessibility(AccessibilityEventType::CaretMoved);
     }
 
     void UltraCanvasTextArea::InsertText(const std::string& textToInsert) {
@@ -1195,6 +1374,9 @@ namespace UltraCanvas {
             EnsureCursorVisible();
             isCursorMoved = false;
         }
+        // However many steps moved the caret since the last frame, a screen
+        // reader hears of where it is now once.
+        AnnounceCaretMoves();
 
         UltraCanvasUIElement::Render(ctx, dirtyRect);
 
@@ -2707,6 +2889,7 @@ namespace UltraCanvas {
         RequestRedraw();
 
         QueueSpellCheck();
+        AnnounceTextChange();
         if (onTextChanged) {
             onTextChanged(textContent);
         }

@@ -1,4 +1,6 @@
 // Apps/UltraAuthenticator/RecoveryDialog.cpp
+// Version: 0.2.0 - the machine's UltraAccount session (the UltraAccount app
+//                  signs in, in the browser); no password is typed here
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -69,8 +71,8 @@ void RecoveryDialog::CreateRecoveryDialog() {
     y += 40;
 
     Caption(*this, "rec-intro", margin, y, width, 80,
-            Tr("A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown "
-               "below opens the vault once, to set a new password. Neither opens anything without this vault file."));
+            Tr("A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new "
+               "password. Neither opens anything without this vault file."));
     y += 86;
 
     useAccount_ = std::make_shared<UltraCanvasCheckbox>("rec-use-account", margin, y, width, 22,
@@ -78,24 +80,6 @@ void RecoveryDialog::CreateRecoveryDialog() {
     AddChild(useAccount_);
     y += 28;
     accountLabel_ = Caption(*this, "rec-account", margin, y, width, 36, "");
-    y += 40;
-
-    const long half = (width - 12) / 2;
-    emailCaption_ = Caption(*this, "rec-email-lbl", margin, y, half, 18, Tr("UltraAccount email"));
-    passwordCaption_ = Caption(*this, "rec-pw-lbl", margin + half + 12, y, half, 18, Tr("UltraAccount password"));
-    y += 20;
-    accountEmail_ = CreateTextInput("rec-email", margin, y, half, 28);
-    Theme::StyleInput(accountEmail_);
-    AddChild(accountEmail_);
-    accountPassword_ = CreatePasswordInput("rec-account-pw", margin + half + 12, y, half, 28);
-    Theme::StyleInput(accountPassword_);
-    AddChild(accountPassword_);
-    y += 36;
-    totpCaption_ = Caption(*this, "rec-totp-lbl", margin, y, width, 18, Tr("Its two-factor code, if two-factor sign-in is on"));
-    y += 20;
-    accountTotp_ = CreateTextInput("rec-totp", margin, y, 160, 28);
-    Theme::StyleInput(accountTotp_);
-    AddChild(accountTotp_);
     y += 40;
 
     Caption(*this, "rec-master-lbl", margin, y, width, 18, Tr("Master password of this vault"));
@@ -161,26 +145,18 @@ void RecoveryDialog::Refresh() {
     offButton_->SetDisabled(!info.enabled);
 
 #ifdef ULTRAAUTHENTICATOR_HAVE_ACCOUNT
+    // Signing in to the account is the UltraAccount app's, in the browser:
+    // no account password is typed into this application.
     const UltraAccount::Session session = UltraAccount::Session::Load();
     const bool signedIn = session.SignedIn();
     accountLabel_->SetText(signedIn ? TrF("Signed in to UltraAccount as {0}.", session.email)
-                                    : Tr("Not signed in on this machine: sign in below, or with the UltraAccount app."));
-    for (UltraCanvasUIElement* element : {static_cast<UltraCanvasUIElement*>(accountEmail_.get()), static_cast<UltraCanvasUIElement*>(accountPassword_.get()),
-                                          static_cast<UltraCanvasUIElement*>(accountTotp_.get()), static_cast<UltraCanvasUIElement*>(emailCaption_.get()),
-                                          static_cast<UltraCanvasUIElement*>(passwordCaption_.get()), static_cast<UltraCanvasUIElement*>(totpCaption_.get())}) {
-        element->SetVisible(!signedIn);
-    }
-    if (signedIn) accountEmail_->SetText(session.email);
-    useAccount_->SetChecked(true);
+                                    : Tr("Not signed in on this machine: sign in with the UltraAccount app, then open this again."));
+    useAccount_->SetChecked(signedIn);
+    useAccount_->SetDisabled(!signedIn);
 #else
     accountLabel_->SetText(Tr("This build has no UltraAccount: recovery works with the recovery code alone."));
     useAccount_->SetChecked(false);
     useAccount_->SetDisabled(true);
-    for (UltraCanvasUIElement* element : {static_cast<UltraCanvasUIElement*>(accountEmail_.get()), static_cast<UltraCanvasUIElement*>(accountPassword_.get()),
-                                          static_cast<UltraCanvasUIElement*>(accountTotp_.get()), static_cast<UltraCanvasUIElement*>(emailCaption_.get()),
-                                          static_cast<UltraCanvasUIElement*>(passwordCaption_.get()), static_cast<UltraCanvasUIElement*>(totpCaption_.get())}) {
-        element->SetVisible(false);
-    }
 #endif
 }
 
@@ -225,24 +201,15 @@ void RecoveryDialog::TurnOn() {
             SetError(verified.message);
             return;
         }
-        session = UltraAccount::Session::Load();
-        UltraAccount::Client client(session.SignedIn() ? session.url : UltraAccount::kDefaultServiceUrl);
-        if (!session.SignedIn()) {
-            std::string password = accountPassword_->GetText();
-            accountPassword_->SetText("");
-            const auto signedIn = client.SignIn(accountEmail_->GetText(), password,
-                                                UltraAccount::DeviceInfo{UltraAccount::DefaultDeviceName(), UltraAccount::CurrentOs(),
-                                                                         "UltraAuthenticator " ULTRAAUTHENTICATOR_VERSION},
-                                                accountTotp_->GetText());
-            Wipe(password);
-            if (!signedIn) {
-                SetError(UltraAccount::Describe(signedIn.error));
-                return;
-            }
-            session = signedIn.Value();
-            session.Save();
-            accountTotp_->SetText("");
+        // The machine's session, its access token renewed when it has run out.
+        const auto current = UltraAccount::CurrentSession();
+        if (!current) {
+            SetError(UltraAccount::Describe(current.error));
+            Refresh();   // signed out meanwhile: the dialog says so
+            return;
         }
+        session = current.Value();
+        UltraAccount::Client client(session.url);
         std::string hex = ShareToHex(share);
         const auto stored = client.StoreRecoveryKey(session.token, "UltraAuthenticator", UltraAccount::DefaultDeviceName(), hex);
         Wipe(hex);
@@ -298,9 +265,9 @@ void RecoveryDialog::TurnOff() {
         return;
     }
 #ifdef ULTRAAUTHENTICATOR_HAVE_ACCOUNT
-    const UltraAccount::Session session = UltraAccount::Session::Load();
-    if (!before.escrowId.empty() && session.SignedIn()) {
-        UltraAccount::Client(session.url).DeleteRecoveryKey(session.token, before.escrowId);
+    if (!before.escrowId.empty()) {
+        const auto session = UltraAccount::CurrentSession();
+        if (session) UltraAccount::Client(session.Value().url).DeleteRecoveryKey(session.Value().token, before.escrowId);
     }
 #else
     (void)before;

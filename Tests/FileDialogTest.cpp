@@ -728,8 +728,8 @@ int main() {
                 TEST("Home opens the home folder", crumb->GetTooltip() == Canonical(PathFromUtf8(homeVar)));
             }
         }
-        TEST("The file dialog's window can be resized and maximized",
-             config.resizable && config.maximizable && !config.minimizable && config.minWidth >= 520);
+        TEST("The file dialog's window can be resized, minimized and maximized",
+             config.resizable && config.maximizable && config.minimizable && config.minWidth >= 520);
     }
     {
         // A fresh settings folder: nothing remembered, no folder given.

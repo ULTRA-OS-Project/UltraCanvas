@@ -223,9 +223,9 @@ void RecoverVaultDialog::Recover() {
 #ifdef ULTRAAUTHENTICATOR_HAVE_ACCOUNT
     // The key has been out: the account's copy goes too, when this machine
     // can ask for that. Otherwise the UltraAccount app lists it to remove.
-    const UltraAccount::Session session = UltraAccount::Session::Load();
-    if (!info_.escrowId.empty() && session.SignedIn()) {
-        UltraAccount::Client(session.url).DeleteRecoveryKey(session.token, info_.escrowId);
+    if (!info_.escrowId.empty()) {
+        const auto session = UltraAccount::CurrentSession();
+        if (session) UltraAccount::Client(session.Value().url).DeleteRecoveryKey(session.Value().token, info_.escrowId);
     }
 #endif
     CloseDialog(DialogResult::OK);
