@@ -140,15 +140,30 @@ headings, list items, links, tracked insertions and deletions and comments.
 **The text field and the text area.** `UltraCanvasTextInput` keeps byte
 offsets and `UltraCanvasTextArea` a line and a column; their text interfaces
 count characters over `GetText()`, as the platform APIs do. The text area's
-text is its lines joined by line feeds - in Markdown mode the source, with its
-markup - and a line is a line as drawn: a wrapped paragraph is several, each
-with the characters whose caret sits on the same row. Words, sentences and
-paragraphs are looked for in the caret's paragraph alone, not in the whole
-text, so a long document costs a screen reader no more than a short one.
-Before an element is laid out in a window it has no character boxes
-(`GetCharacterBounds` is empty, `GetOffsetAtPoint` is -1) and a text area's
-lines are its paragraphs. Both are plain text: one run of default attributes.
-A text field in password mode has no text interface at all.
+text is its lines joined by line feeds, and a line is a line as drawn: a
+wrapped paragraph is several, each with the characters whose caret sits on the
+same row. Words, sentences and paragraphs are looked for in the caret's
+paragraph alone, not in the whole text, so a long document costs a screen
+reader no more than a short one. Before an element is laid out in a window it
+has no character boxes (`GetCharacterBounds` is empty, `GetOffsetAtPoint` is
+-1) and a text area's lines are its paragraphs. A text field in password mode
+has no text interface at all.
+
+A text area in Markdown mode reads as it is shown once it has been drawn: the
+markup gone, a list item with its bullet or number, a table row's cells
+between tabs, a picture's alt text, a rule or a table's separator row an empty
+line. The caret, the selection, character boxes and hit-testing are mapped
+back to the source, so `SetCaretOffset` on a word puts the caret in that word
+in the source and a point on a table cell is that cell's text. The line the
+caret is on reads the same, although it shows its source while it is edited.
+Until it is first drawn the area reads its source. A heading is a run with
+`headingLevel`, a list item one with `listItem`.
+
+The text field is one run of default attributes. In the text area a word its
+spell checker flagged (`SetSpellCheckEnabled`) is a run with `misspelled`,
+and the stretches between such words are runs of their own: AT-SPI reports
+`invalid:spelling`, UI Automation a spelling-error annotation, and VoiceOver
+says the word is misspelled.
 
 ## Events
 
@@ -167,8 +182,9 @@ without an offset (the bridges work out what was inserted or deleted), and a
 selection change rather than a caret move when both happen. A text field
 announces as it changes - the text first, then the caret, the order a screen
 reader expects after a keystroke - and nothing in password mode. A text area
-announces its text as it changes and its caret and selection when it is next
-drawn: once a frame, however many steps moved them. Every element
+announces its text, its caret and its selection when it is next drawn, in
+that order: once a frame, however many edits and steps there were, and with
+the text a Markdown area reads already laid out for that frame. Every element
 announces `ElementDestroyed` from its destructor, so a bridge can drop the id
 it gave it. Elements build events only while someone listens
 (`HasListeners()`), so the layer costs nothing otherwise. Listeners are called
