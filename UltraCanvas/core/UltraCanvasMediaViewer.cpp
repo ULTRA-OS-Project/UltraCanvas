@@ -1,6 +1,9 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.34.0 - Details say only what is true of the file: an SVG by its own size, view box and
+//                   markup metadata (UltraCanvasSvgFileInfo); no Metadata section without any; a GIF
+//                   indexed with its transparency; the file's bit depth; a resolution only when set
 // Version: 1.33.0 - Auto-replay: the repeat toggle; a clip or sound that ends moves on, the slideshow
 //                   waits for it, and the list starts again at the front (off: the slideshow stops
 //                   on the last entry)
@@ -126,6 +129,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasConfig.h"     // GetResourcesDir, for the toolbar icons
 #include "UltraCanvasFileLoader.h"   // FileDialogOptions, DialogResult, FileFilter
+#include "UltraCanvasSvgFileInfo.h"
 #include "UltraCanvasSpreadsheet.h"  // ODS / CSV / TSV (always built into the core lib)
 #include "Models/STL/UltraCanvasSTLElement.h"  // STL 3D viewer (GL or 2D fallback)
 #include "UltraCanvasModelPreview.h"    // which 3D formats this build reads
@@ -324,6 +328,11 @@ static std::string ShortNumber(double v) {
 // which comes out as 25.4 dpi and describes nothing.
 static std::string ResolutionText(double dpiX, double dpiY) {
     if (dpiX <= 0 && dpiY <= 0) return "";
+    // libvips keeps pixels per millimetre, so a file's whole 72 dpi comes
+    // back as 71.98; a value that close to a whole number is that number.
+    auto snap = [](double v) { const double r = std::round(v); return std::fabs(v - r) < 0.05 ? r : v; };
+    dpiX = snap(dpiX);
+    dpiY = snap(dpiY);
     if (std::fabs(dpiX - 25.4) < 0.001 && std::fabs(dpiY - 25.4) < 0.001) return "";
     const std::string x = ShortNumber(dpiX), y = ShortNumber(dpiY);
     return (x == y ? x : x + " x " + y) + " dpi";
@@ -5317,6 +5326,51 @@ std::vector<Color> ReadGifPalette(const std::string& path, bool& isGlobal) {
     }
     return out;
 }
+
+// Whether a GIF marks a colour transparent: a Graphic Control Extension
+// (0x21 0xF9) with its transparency flag set, in any frame. libvips always
+// decodes a GIF to four bands, so its alpha band says nothing about the file.
+bool GifHasTransparency(const std::string& path) {
+    std::FILE* f = OpenFileUtf8(path, "rb");
+    if (!f) return false;
+    struct Closer { std::FILE* f; ~Closer() { std::fclose(f); } } closer{f};
+    unsigned char header[13];
+    if (std::fread(header, 1, sizeof(header), f) != sizeof(header)) return false;
+    if (std::memcmp(header, "GIF87a", 6) != 0 && std::memcmp(header, "GIF89a", 6) != 0) return false;
+    auto skipTable = [&](unsigned char packed) {
+        return std::fseek(f, long(3) << ((packed & 7) + 1), SEEK_CUR) == 0;
+    };
+    auto skipSubBlocks = [&]() {
+        for (;;) {
+            const int length = std::fgetc(f);
+            if (length == EOF) return false;
+            if (length == 0) return true;
+            if (std::fseek(f, length, SEEK_CUR) != 0) return false;
+        }
+    };
+    if ((header[10] & 0x80) && !skipTable(header[10])) return false;
+    for (int blocks = 0; blocks < 100000; ++blocks) {
+        const int introducer = std::fgetc(f);
+        if (introducer == 0x2C) {   // an image: its descriptor, table and data
+            unsigned char descriptor[9];
+            if (std::fread(descriptor, 1, sizeof(descriptor), f) != sizeof(descriptor)) return false;
+            if ((descriptor[8] & 0x80) && !skipTable(descriptor[8])) return false;
+            if (std::fgetc(f) == EOF || !skipSubBlocks()) return false;   // LZW size, data
+            continue;
+        }
+        if (introducer != 0x21) return false;   // the trailer, or not a GIF
+        const int label = std::fgetc(f);
+        if (label == 0xF9) {
+            unsigned char gce[5];   // size 4, packed, delay x2, index
+            if (std::fread(gce, 1, sizeof(gce), f) != sizeof(gce)) return false;
+            if (gce[1] & 0x01) return true;
+            if (!skipSubBlocks()) return false;
+            continue;
+        }
+        if (label == EOF || !skipSubBlocks()) return false;
+    }
+    return false;
+}
 } // namespace
 
 void UltraCanvasMediaViewer::UpdateDetailedInfo() {
@@ -5424,46 +5478,49 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
         if (!vi.encoder.empty()) vos << "Encoder: " << vi.encoder << "\n";
         if (!vi.creationTime.empty()) vos << "Created: " << vi.creationTime << " UTC\n";
 
-        vos << "\n## Video\n";
-        if (!vi.hasVideo && vi.width <= 0) {
-            vos << (vi.container.empty() ? "Not known for this kind of file.\n"
-                                         : "No picture track was found in the file's header.\n");
-        } else {
-            if (!vi.videoCodec.empty()) vos << "Codec: " << vi.videoCodec << "\n";
-            if (!vi.videoProfile.empty()) vos << "Profile: " << vi.videoProfile << "\n";
-            if (vi.width > 0 && vi.height > 0) {
-                vos << "Dimensions: " << vi.width << " x " << vi.height << " px\n";
-                if (vi.displayWidth > 0 && vi.displayHeight > 0 &&
-                    (vi.displayWidth != vi.width || vi.displayHeight != vi.height))
-                    vos << "Display size: " << vi.displayWidth << " x " << vi.displayHeight << " px\n";
-                const std::string aspect = DescribeAspectRatio(
-                        vi.displayWidth > 0 ? vi.displayWidth : vi.width,
-                        vi.displayHeight > 0 ? vi.displayHeight : vi.height);
-                if (!aspect.empty()) vos << "Aspect ratio: " << aspect << "\n";
+        // A file whose header was not read (no container known) gets no
+        // Video / Audio sections rather than two that say "not known".
+        const bool headerRead = !vi.container.empty() || vi.hasVideo || vi.width > 0 || vi.hasAudio;
+        if (headerRead) {
+            vos << "\n## Video\n";
+            if (!vi.hasVideo && vi.width <= 0) {
+                vos << "No picture track was found in the file's header.\n";
+            } else {
+                if (!vi.videoCodec.empty()) vos << "Codec: " << vi.videoCodec << "\n";
+                if (!vi.videoProfile.empty()) vos << "Profile: " << vi.videoProfile << "\n";
+                if (vi.width > 0 && vi.height > 0) {
+                    vos << "Dimensions: " << vi.width << " x " << vi.height << " px\n";
+                    if (vi.displayWidth > 0 && vi.displayHeight > 0 &&
+                        (vi.displayWidth != vi.width || vi.displayHeight != vi.height))
+                        vos << "Display size: " << vi.displayWidth << " x " << vi.displayHeight << " px\n";
+                    const std::string aspect = DescribeAspectRatio(
+                            vi.displayWidth > 0 ? vi.displayWidth : vi.width,
+                            vi.displayHeight > 0 ? vi.displayHeight : vi.height);
+                    if (!aspect.empty()) vos << "Aspect ratio: " << aspect << "\n";
+                }
+                if (vi.frameRate > 0) vos << "Frame rate: " << FormatFrameRate(vi.frameRate) << " fps\n";
+                if (vi.frameCount > 0) vos << "Frames: " << vi.frameCount << "\n";
+                if (vi.videoBitRate > 0) vos << "Bit rate: " << FormatBitRate(vi.videoBitRate) << "\n";
+                if (vi.bitDepth > 0) vos << "Bit depth: " << vi.bitDepth << " bits\n";
+                if (vi.rotation) vos << "Rotation: " << vi.rotation << "\xC2\xB0 clockwise\n";
             }
-            if (vi.frameRate > 0) vos << "Frame rate: " << FormatFrameRate(vi.frameRate) << " fps\n";
-            if (vi.frameCount > 0) vos << "Frames: " << vi.frameCount << "\n";
-            if (vi.videoBitRate > 0) vos << "Bit rate: " << FormatBitRate(vi.videoBitRate) << "\n";
-            if (vi.bitDepth > 0) vos << "Bit depth: " << vi.bitDepth << " bits\n";
-            if (vi.rotation) vos << "Rotation: " << vi.rotation << "\xC2\xB0 clockwise\n";
-        }
 
-        vos << "\n## Audio\n";
-        if (!vi.hasAudio) {
-            vos << (vi.container.empty() ? "Not known for this kind of file.\n"
-                                         : "No sound track.\n");
-        } else {
-            if (!vi.audioCodec.empty()) vos << "Codec: " << vi.audioCodec << "\n";
-            if (vi.sampleRate > 0) vos << "Sample rate: " << FormatSampleRate(vi.sampleRate) << "\n";
-            if (vi.channels > 0) {
-                vos << "Channels: " << vi.channels;
-                if (vi.channels <= 2 || vi.channels == 6 || vi.channels == 8)
-                    vos << " (" << DescribeAudioChannels(vi.channels) << ")";
-                vos << "\n";
+            vos << "\n## Audio\n";
+            if (!vi.hasAudio) {
+                vos << "No sound track.\n";
+            } else {
+                if (!vi.audioCodec.empty()) vos << "Codec: " << vi.audioCodec << "\n";
+                if (vi.sampleRate > 0) vos << "Sample rate: " << FormatSampleRate(vi.sampleRate) << "\n";
+                if (vi.channels > 0) {
+                    vos << "Channels: " << vi.channels;
+                    if (vi.channels <= 2 || vi.channels == 6 || vi.channels == 8)
+                        vos << " (" << DescribeAudioChannels(vi.channels) << ")";
+                    vos << "\n";
+                }
+                if (vi.bitsPerSample > 0) vos << "Bit depth: " << vi.bitsPerSample << " bits\n";
+                if (vi.audioBitRate > 0) vos << "Bit rate: " << FormatBitRate(vi.audioBitRate) << "\n";
+                if (!vi.audioLanguage.empty()) vos << "Language: " << vi.audioLanguage << "\n";
             }
-            if (vi.bitsPerSample > 0) vos << "Bit depth: " << vi.bitsPerSample << " bits\n";
-            if (vi.audioBitRate > 0) vos << "Bit rate: " << FormatBitRate(vi.audioBitRate) << "\n";
-            if (!vi.audioLanguage.empty()) vos << "Language: " << vi.audioLanguage << "\n";
         }
 
         if (vi.videoTracks > 1 || vi.audioTracks > 1 || vi.subtitleTracks > 0) {
@@ -5509,7 +5566,14 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
     }
 
     std::ostringstream os;
-    os << "Image information\n\n";
+    // An SVG reaches here as a picture: the image pipeline rasterizes it.
+    // What that rendering is - its pixels, four channels, 72 dpi, the loader
+    // - is no fact about the file, so a drawing is described by what its
+    // markup says (size with units, view box, metadata) and the size it is
+    // shown at.
+    const std::string lowerExt = LowerExt(path);
+    const bool drawing = lowerExt == "svg" || lowerExt == "svgz";
+    os << (drawing ? "Drawing information\n\n" : "Image information\n\n");
     os << "File: " << BaseName(path) << "\n";
     os << "Path: " << path << "\n";
 
@@ -5517,7 +5581,38 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
     auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
     if (!ec) os << "Size: " << HumanSize(sz) << "\n";
 
+    // The section under the facts, written only when the file has some.
+    std::ostringstream meta;
+    size_t metaShown = 0, metaTotal = 0;
+
+    if (drawing) {
+        const SvgFileInfo si = ReadSvgFileInfo(path);
+        os << "Type: Vector drawing (" << (lowerExt == "svgz" ? "SVGZ" : "SVG") << ")\n";
+        if (si.valid) {
+            os << "Drawing size: " << DescribeSvgSize(si) << "\n";
+            const std::string viewBox = DescribeSvgViewBox(si);
+            if (!viewBox.empty()) os << "View box: " << viewBox << "\n";
+        }
+        if (auto img = surface->GetImage()) {
+            if (img->GetWidth() > 0 && img->GetHeight() > 0)
+                os << "Shown at: " << img->GetWidth() << " x " << img->GetHeight() << " px\n";
+            if (surface->HasDecodeFailure())
+                os << "Decoding: failed - " << DecodeFailureReason(img->errorMessage) << "\n";
+        }
+        if (!si.generator.empty()) os << "Created with: " << si.generator << "\n";
+        for (const auto& [key, value] : si.metadata) {
+            meta << key << ": " << value << "\n";
+            ++metaShown;
+            ++metaTotal;
+        }
+        if (metaTotal > 0) os << "\n## Metadata\n" << meta.str();
+        ShowDetailsText(os.str());
+        return;
+    }
+
+    bool animated = false;
     if (auto img = surface->GetImage()) {
+        animated = img->IsAnimated();
         os << "Dimensions: " << img->GetWidth() << " x " << img->GetHeight() << " px\n";
         if (surface->HasDecodeFailure())
             os << "Decoding: failed - " << DecodeFailureReason(img->errorMessage) << "\n";
@@ -5538,11 +5633,29 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
 #ifdef HAS_LIBVIPS
     try {
         PixelFX::PXImageFileInfo fi = PixelFX::ExtractImageInfo(path);
-        os << "Channels: " << fi.channels << "\n";
-        os << "Bits/channel: " << fi.bitsPerChannel << "\n";
-        if (!fi.colorSpace.empty()) os << "Colour space: " << fi.colorSpace << "\n";
-        os << "Alpha: " << (fi.hasAlpha ? "yes" : "no") << "\n";
-        const std::string resolution = ResolutionText(fi.dpiX, fi.dpiY);
+        // What libvips decoded is not always what the file holds: an indexed
+        // image (a GIF, a palette PNG) has no channels of its own, only
+        // colours from its table, and a GIF always decodes with an alpha band.
+        const bool gif = lowerExt == "gif";
+        const bool indexed = gif || fi.paletteBitDepth > 0;
+        if (indexed) {
+            os << "Colour type: indexed";
+            if (fi.paletteBitDepth > 0) os << " (" << fi.paletteBitDepth << " bits per pixel)";
+            os << "\n";
+        } else {
+            os << "Channels: " << fi.channels << "\n";
+            os << "Bits/channel: "
+               << (fi.fileBitsPerSample > 0 ? fi.fileBitsPerSample : fi.bitsPerChannel) << "\n";
+        }
+        if (!fi.colorSpace.empty() && !gif)
+            os << "Colour space: "
+               << (fi.colorSpace == "Black and White" ? std::string("Greyscale")
+                   : fi.colorSpace == "Grey16"        ? std::string("Greyscale")
+                                                      : fi.colorSpace) << "\n";
+        if (gif) os << "Transparency: " << (GifHasTransparency(path) ? "yes" : "no") << "\n";
+        else     os << "Alpha: " << (fi.hasAlpha ? "yes" : "no") << "\n";
+        // Only a resolution the file sets: libvips makes one up otherwise.
+        const std::string resolution = fi.resolutionFromFile ? ResolutionText(fi.dpiX, fi.dpiY) : "";
         if (!resolution.empty()) os << "Resolution: " << resolution << "\n";
         if (!fi.loader.empty()) os << "Loader: " << fi.loader << "\n";
     } catch (...) {
@@ -5551,34 +5664,37 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
 
     // The file's own metadata blocks (EXIF, IPTC, XMP, ICC, PNG text chunks),
     // one sub-heading per block. The "Image" group repeats the facts above.
+    // A file without any gets no Metadata section at all.
     try {
         PixelFX::PFXImage header = PixelFX::PFXImage::FromFile(path);
         const auto entries = PixelFX::Header::ReadMetadata(header);
         constexpr size_t kMaxEntries = 400;   // the panel scrolls; this only bounds a runaway file
-        size_t shown = 0, total = 0;
         std::string group;
-        os << "\n## Metadata\n";
         for (const auto& e : entries) {
             if (e.group == "Image") continue;
             // The Palette row above, and the swatches, already say it.
             if (!palette.empty() && e.key == "GIF palette") continue;
-            ++total;
-            if (shown >= kMaxEntries) continue;
+            // What the loader says of the decoding - the rows above have it;
+            // it is nothing the file carries as metadata.
+            if (e.group == "Other" && (e.key == "Bits per sample" || e.key == "Palette")) continue;
+            // An animation's frames are its pages; the Animation row has them.
+            if (animated && e.group == "Other" && e.key == "Pages") continue;
+            ++metaTotal;
+            if (metaShown >= kMaxEntries) continue;
             if (e.group != group) {
                 group = e.group;
-                os << "\n### " << group << "\n";
+                meta << "\n### " << group << "\n";
             }
-            os << e.key << ": " << e.value << "\n";
-            ++shown;
+            meta << e.key << ": " << e.value << "\n";
+            ++metaShown;
         }
-        if (total == 0)
-            os << "No embedded metadata (EXIF, IPTC, XMP, ICC profile or text chunks).\n";
-        else if (total > shown)
-            os << "\n" << (total - shown) << " more entries not shown.\n";
+        if (metaTotal > metaShown)
+            meta << "\n" << (metaTotal - metaShown) << " more entries not shown.\n";
     } catch (...) {
         // Metadata extraction is best-effort.
     }
 #endif
+    if (metaTotal > 0) os << "\n## Metadata\n" << meta.str();
 
     ShowDetailsText(os.str());
     if (!palette.empty())

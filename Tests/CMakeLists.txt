@@ -8757,6 +8757,28 @@ else()
     message(STATUS "  MediaViewerAutoReplayTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# ===== MEDIA VIEWER DETAILS FACTS TEST =====
+# The Details panel says only what is true of the file: an SVG by its own size,
+# view box and markup metadata (not the rendering's channels and 72 dpi), a GIF
+# as indexed with its transparency, no Metadata section for a file without any.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerDetailsFactsTest...")
+    add_executable(MediaViewerDetailsFactsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerDetailsFactsTest.cpp
+    )
+    target_include_directories(MediaViewerDetailsFactsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerDetailsFactsTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerDetailsFactsTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerDetailsFactsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerDetailsFactsTest COMMAND MediaViewerDetailsFactsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerDetailsFactsTest")
+else()
+    message(STATUS "  MediaViewerDetailsFactsTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
 # MediaViewerDetailsPanelTest - the Details panel is a group box (the title as
 # its caption, a close button), a GIF's colour table is shown as swatches, and
 # a Markdown table's header fill meets its one-pixel grid. Headless.

@@ -535,11 +535,37 @@ colour space, dpi and loader for an image; title / author for an e-book; page
 count for a PDF; container fields for a `*.ucd`) and, for images, the
 file's own **metadata** read with `PixelFX::Header::ReadMetadata` — one
 section per block (EXIF, IPTC, XMP, Colour / ICC, Other such as PNG text
-chunks), or a line saying the file carries none.
+chunks). A file that carries none gets no Metadata section at all.
+
+The panel lists only what is true of the **file**, not of the copy libvips
+decoded to show it:
+
+| File | What the panel says | What it leaves out |
+|---|---|---|
+| SVG / SVGZ (*Drawing information*) | *Type* vector drawing; *Drawing size* as the root element gives it, units kept (`120 x 80 mm`, `321 x 208 px`; *not set - it scales to fit* when only a view box or a percentage is given); *View box*; *Shown at* (the rendering's pixels); *Created with* (Inkscape, Illustrator ...); a Metadata section from `<title>`, `<desc>` and the RDF in `<metadata>` (creator, licence, keywords ...) when there is any | channels, bits, colour space, alpha, the 72 dpi and the loader - all the rendering's, none the drawing's |
+| GIF | *Colour type* indexed (bits per pixel); *Transparency*: whether a frame marks a colour transparent | *Channels* and *Alpha*: libvips always decodes a GIF to four bands |
+| palette PNG | *Colour type* indexed | *Channels* / *Bits/channel* of the decoded copy |
+| any image | *Bits/channel* as the file stores it (a 1-bit or 16-bit PNG says so); *Alpha* as libvips reads the bands (a CMYK image's fourth band is no alpha); *Resolution* only when the file sets one, a whole number shown whole (`72 dpi`, not `71.98`) | the 72 dpi libvips reports for a file without one; *Bits per sample*, *Palette* and an animation's *Pages* in Metadata (the rows above say them) |
+| video whose header was not read | the file's name, size and type | empty *Video* / *Audio* sections that could only say *not known* |
+
+The SVG side is `ReadSvgFileInfo` / `DescribeSvgSize` /
+`DescribeSvgViewBox` (`UltraCanvasSvgFileInfo.h`), usable on its own:
+
+```cpp
+#include "UltraCanvasSvgFileInfo.h"
+using namespace UltraCanvas;
+
+SvgFileInfo info = ReadSvgFileInfo("/home/me/card.svg");   // .svgz too
+if (info.valid) {
+    std::string size = DescribeSvgSize(info);       // "120 x 80 mm"
+    std::string box = DescribeSvgViewBox(info);     // "120 x 80"
+    for (const auto& [key, value] : info.metadata) { /* "Creator", "A. Designer" */ }
+}
+```
 
 The panel is an `UltraCanvasGroupBox` in the `Header` frame style, dark
 themed: its caption names what is shown (*Image information*, *Document
-information*, *eBook information* ...) and the **x** at the right end of the
+information*, *Drawing information* for an SVG, *eBook information* ...) and the **x** at the right end of the
 caption closes it. Inside is an `UltraCanvasTextArea` in `MarkdownHybrid`
 mode at 11 px, so each section is a heading over a two-column *Property /
 Value* table. For a GIF the table has a *Palette* row (the size of the

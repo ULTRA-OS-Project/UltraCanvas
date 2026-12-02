@@ -1611,7 +1611,8 @@ set(UC_WIDGET_VectorCanvas_ANCHORS
 set(UC_WIDGET_MediaViewer_KEBAB    "media-viewer")
 set(UC_WIDGET_MediaViewer_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaViewer.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaViewerWindow.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaViewerWindow.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSvgFileInfo.cpp)
 set(UC_WIDGET_MediaViewer_PLUGIN
     ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Widgets/UltraCanvasMediaViewerPlugin.cpp)
 set(UC_WIDGET_MediaViewer_HEADER   "UltraCanvasMediaViewer.h")

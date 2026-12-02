@@ -1205,6 +1205,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   zoom and pan over a dark lightbox; this is the general one.
   See `Docs/UltraCanvas/UltraCanvasMediaViewerWindow.md`.
 
+- **UltraCanvasSvgFileInfo** (`UltraCanvasSvgFileInfo.h`) — what an SVG
+  (or `.svgz`) says about itself, for a details panel: the root's size with
+  its units, the view box, the program that wrote it (Inkscape, Illustrator)
+  and its metadata (`<title>`, `<desc>`, the Dublin Core / Creative Commons
+  RDF in `<metadata>`). `ReadSvgFileInfo(path)`, `ParseSvgFileInfo(xml)`,
+  `DescribeSvgSize`, `DescribeSvgViewBox`. tinyxml2 and miniz, no libvips;
+  built with the MediaViewer widget, whose Details panel uses it instead of
+  the facts of the rasterized copy. See the *Details* part of
+  `Docs/UltraCanvas/UltraCanvasMediaViewer.md`.
+
 - **UltraCanvasScreenAreaPicker** (`UltraCanvasScreenAreaPicker.h`) — an
   area of the screen chosen over a frozen capture: dimmed, a rectangle
   dragged or a window clicked, Enter for the window under the pointer or the
