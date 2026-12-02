@@ -2936,17 +2936,14 @@ message(STATUS "    Test registered: SpreadsheetNumberFormatTest")
 message(STATUS "  Building SpreadsheetColumnSizingTest...")
 add_executable(SpreadsheetColumnSizingTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetColumnSizingTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    # SpreadsheetLengthToPixels reads lengths with TryParseFloat, which lives
-    # in UltraCanvasTextUtils.cpp; see HTMLReaderTest above.
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetColumnSizingTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetColumnSizingTest PRIVATE cxx_std_20)
-# Data validation's default messages go through Tr; UltraLocalisation is UI-free.
-target_link_libraries(SpreadsheetColumnSizingTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetColumnSizingTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetColumnSizingTest PROPERTIES
     OUTPUT_NAME "SpreadsheetColumnSizingTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -2965,15 +2962,14 @@ message(STATUS "    Test registered: SpreadsheetColumnSizingTest")
 message(STATUS "  Building SpreadsheetRangeSortTest...")
 add_executable(SpreadsheetRangeSortTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetRangeSortTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetRangeSortTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetRangeSortTest PRIVATE cxx_std_20)
-# Data validation's default messages go through Tr; UltraLocalisation is UI-free.
-target_link_libraries(SpreadsheetRangeSortTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetRangeSortTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetRangeSortTest PROPERTIES
     OUTPUT_NAME "SpreadsheetRangeSortTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -2992,15 +2988,14 @@ message(STATUS "    Test registered: SpreadsheetRangeSortTest")
 message(STATUS "  Building SpreadsheetAutoFillTest...")
 add_executable(SpreadsheetAutoFillTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetAutoFillTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetAutoFillTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetAutoFillTest PRIVATE cxx_std_20)
-# Data validation's default messages go through Tr; UltraLocalisation is UI-free.
-target_link_libraries(SpreadsheetAutoFillTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetAutoFillTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetAutoFillTest PROPERTIES
     OUTPUT_NAME "SpreadsheetAutoFillTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -3018,15 +3013,14 @@ message(STATUS "    Test registered: SpreadsheetAutoFillTest")
 message(STATUS "  Building SpreadsheetSheetNameTest...")
 add_executable(SpreadsheetSheetNameTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetSheetNameTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetSheetNameTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetSheetNameTest PRIVATE cxx_std_20)
-# Data validation's default messages go through Tr; UltraLocalisation is UI-free.
-target_link_libraries(SpreadsheetSheetNameTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetSheetNameTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetSheetNameTest PROPERTIES
     OUTPUT_NAME "SpreadsheetSheetNameTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -3045,14 +3039,14 @@ message(STATUS "    Test registered: SpreadsheetSheetNameTest")
 message(STATUS "  Building SpreadsheetValidationTest...")
 add_executable(SpreadsheetValidationTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetValidationTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetValidationTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetValidationTest PRIVATE cxx_std_20)
-target_link_libraries(SpreadsheetValidationTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetValidationTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetValidationTest PROPERTIES
     OUTPUT_NAME "SpreadsheetValidationTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -3071,14 +3065,14 @@ message(STATUS "    Test registered: SpreadsheetValidationTest")
 message(STATUS "  Building SpreadsheetMoveReferencesTest...")
 add_executable(SpreadsheetMoveReferencesTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetMoveReferencesTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetMoveReferencesTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetMoveReferencesTest PRIVATE cxx_std_20)
-target_link_libraries(SpreadsheetMoveReferencesTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetMoveReferencesTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetMoveReferencesTest PROPERTIES
     OUTPUT_NAME "SpreadsheetMoveReferencesTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
