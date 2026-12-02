@@ -1,3 +1,8 @@
+#### 2026-12-02 *0.9.631*
+- **DemoApp: the Colour Picker entry names the transparency slider.** Its
+  description now reads "... colour + intensity + transparency slider
+  styles", in English and in the 30 translations of the demo's catalogue.
+
 #### 2026-12-02 *0.9.630*
 - **iOS: audio and video.** The rest of phase 4 of the iOS port
   (`Docs/UltraCanvas/iOSPortInvestigation.md`).
