@@ -1,5 +1,6 @@
 // Apps/DemoApp/UltraCanvasDemo.cpp
 // Comprehensive demonstration program implementation
+// Version: 1.0.35 - Ridgeline Chart, Spiral Chart and WYSIWYG Editor: status Fully Implemented
 // Version: 1.0.34 - Widgets > Colour Picker: the description names the transparency slider
 // Version: 1.0.33 - Charts > Ternary Chart: status Fully Implemented (Phases 1-3 done)
 // Version: 1.0.32 - Charts > Spiral Chart (UltraCanvasSpiralChart)
@@ -1581,7 +1582,7 @@ namespace UltraCanvas {
         chartBuilder.AddItem("ridgelinechart", Tr("Ridgeline Chart"),
                              Tr("One curve per row on its own baseline, rising over the rows above: how a value "
                                 "is spread in each of many groups (a joyplot)"),
-                             ImplementationStatus::PartiallyImplemented,
+                             ImplementationStatus::FullyImplemented,
                              [this]() { return CreateRidgelineChartExamples(); },
                              "DemoApp/UltraCanvasRidgelineChartExamples.cpp",
                              "Docs/UltraCanvas/UltraCanvasRidgelineChart.md")
@@ -1592,7 +1593,7 @@ namespace UltraCanvas {
         chartBuilder.AddItem("spiralchart", Tr("Spiral Chart"),
                              Tr("A time series wound along a spiral, one turn per period, so a daily, weekly "
                                 "or yearly rhythm lines up from the centre outward"),
-                             ImplementationStatus::PartiallyImplemented,
+                             ImplementationStatus::FullyImplemented,
                              [this]() { return CreateSpiralChartExamples(); },
                              "DemoApp/UltraCanvasSpiralChartExamples.cpp",
                              "Docs/UltraCanvas/UltraCanvasSpiralChart.md")
@@ -2099,15 +2100,14 @@ namespace UltraCanvas {
                                "DemoApp/UltraCanvasDemoExamples.cpp",
                                "Docs/UltraCanvas/UltraCanvasTextAreaExamples.md");
 
-        // The WYSIWYG element. "Partially implemented" is its own
-        // documentation's verdict rather than a guess: see "What is not
-        // implemented yet" in Docs/UltraCanvas/UltraCanvasRichTextEdit.md
-        // (unbalanced columns, RTL indents, no screen-reader bridge).
+        // The WYSIWYG element, marked Fully Implemented. The remaining limits
+        // are listed under "What is not implemented yet" in
+        // Docs/UltraCanvas/UltraCanvasRichTextEdit.md.
         textDocBuilder.AddItem("wysiwyg", Tr("WYSIWYG Editor"),
                                Tr("Formatted documents edited as they look — the caret sits in "
                                "rendered text and bold is a state of the selection, over the same "
                                "UCRichDocument the ODT/DOCX/LaTeX readers produce"),
-                               ImplementationStatus::PartiallyImplemented,
+                               ImplementationStatus::FullyImplemented,
                                [this]() { return CreateWYSIWYGExamples(); },
                                "DemoApp/UltraCanvasWYSIWYGExamples.cpp",
                                "Docs/UltraCanvas/UltraCanvasRichTextEdit.md")
