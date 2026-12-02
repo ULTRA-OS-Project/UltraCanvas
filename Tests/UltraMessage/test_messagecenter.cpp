@@ -22,6 +22,7 @@ using namespace std::chrono_literals;
 using UltraCanvas::JSONValue;
 using UltraCanvas::MessageCenterEntry;
 using UltraCanvas::MessageCenterSection;
+using UltraCanvas::TreeNode;
 using UltraCanvas::UltraCanvasMessageCenter;
 using ultramsg_test::Connect;
 using ultramsg_test::Scoped;
@@ -211,6 +212,73 @@ TEST(message_center_sections_sources_filters_and_search) {
     center->Clear();
     REQUIRE_EQ(center->GetEntries().size(), size_t(0));
     REQUIRE_EQ(center->GetUnreadCount(), 0);
+}
+
+TEST(message_center_tree_shows_the_chosen_section_and_groups_chats_by_messenger) {
+    auto center = MakeCenter("mc-tree");
+    const int64_t now = Now();
+    // Two messengers' notifications, mirrored as chats (what the Windows
+    // listener does), and a plain notification.
+    center->Ingest(Message("n1", UltraMsgTopics::SystemNotification,
+                           Toast("WhatsApp", "5319275a.whatsappdesktop_cv1g1gvanyjgm!app", "Martha", "Buenos dias"),
+                           now - 3000));
+    JSONValue wa = Chat("5319275a.whatsappdesktop_cv1g1gvanyjgm!app", "Martha", "Martha", "Buenos dias");
+    wa.Set("mirrorOf", "n1");
+    wa.Set("account", "WhatsApp");
+    wa.Set("icon", "/tmp/whatsapp.png");
+    center->Ingest(Message("c1", UltraMsgTopics::MessagingMessage, wa, now - 2900, false,
+                           "5319275a.whatsappdesktop_cv1g1gvanyjgm!app:Martha"));
+    JSONValue line = Chat("naver.line", "Ken", "Ken", "hello");
+    line.Set("mirrorOf", "n2");
+    line.Set("account", "LINE");
+    center->Ingest(Message("c2", UltraMsgTopics::MessagingMessage, line, now - 2000, false, "naver.line:Ken"));
+    center->Ingest(Message("n3", UltraMsgTopics::SystemNotification,
+                           Toast("Snipping Tool", "microsoft.screensketch", "Saved", ""), now - 1000));
+
+    REQUIRE_EQ(center->GetEntries().size(), size_t(3));
+    for (const auto& e : center->GetEntries()) {
+        if (e.message.envelope.id == "c1") {
+            REQUIRE_EQ(e.serviceTitle, std::string("WhatsApp"));
+            REQUIRE_EQ(e.icon, std::string("/tmp/whatsapp.png"));
+        }
+        if (e.message.envelope.id == "c2") REQUIRE_EQ(e.serviceTitle, std::string("LINE"));
+    }
+
+    auto tree = center->GetSourcesTree();
+    // All: every section, the chats under their messenger.
+    REQUIRE(tree->FindNode("all") != nullptr);
+    REQUIRE(tree->FindNode("sec:3") != nullptr);
+    REQUIRE(tree->FindNode("svc:1:5319275a.whatsappdesktop_cv1g1gvanyjgm!app") != nullptr);
+    REQUIRE(tree->FindNode("svc:1:naver.line") != nullptr);
+    TreeNode* martha = tree->FindNode("src:1:5319275a.whatsappdesktop_cv1g1gvanyjgm!app:Martha");
+    REQUIRE(martha != nullptr);
+    REQUIRE(martha->parent != nullptr);
+    REQUIRE_EQ(martha->parent->data.nodeId, std::string("svc:1:5319275a.whatsappdesktop_cv1g1gvanyjgm!app"));
+    REQUIRE_EQ(martha->parent->data.text, std::string("WhatsApp (1)"));
+
+    // Chats: only that section.
+    center->SetSection(MessageCenterSection::Chats);
+    REQUIRE(tree->FindNode("all") == nullptr);
+    REQUIRE(tree->FindNode("sec:1") != nullptr);
+    REQUIRE(tree->FindNode("sec:2") == nullptr);
+    REQUIRE(tree->FindNode("sec:3") == nullptr);
+    REQUIRE_EQ(center->GetVisibleCount(), 2);
+    center->SetSourceService("naver.line");
+    REQUIRE_EQ(center->GetVisibleCount(), 1);
+
+    // Reading a row updates the counts in the tree.
+    center->SetSourceService("");
+    center->MarkRead("c1", true);
+    martha = tree->FindNode("src:1:5319275a.whatsappdesktop_cv1g1gvanyjgm!app:Martha");
+    REQUIRE(martha != nullptr);
+    REQUIRE_EQ(martha->data.text, std::string("Martha"));
+    REQUIRE_EQ(martha->parent->data.text, std::string("WhatsApp"));
+
+    // The keep switch is off by default.
+    REQUIRE(!center->GetKeepRowsDismissedElsewhere());
+    center->SetKeepRowsDismissedElsewhere(true);
+    REQUIRE(center->GetKeepRowsDismissedElsewhere());
+    REQUIRE(center->GetDismissButton() != nullptr);
 }
 
 TEST(message_center_mirrors_and_replacements_keep_one_row) {

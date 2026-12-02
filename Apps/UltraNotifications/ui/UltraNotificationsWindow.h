@@ -11,6 +11,7 @@
 //
 // Started in the background (SetKeepRunning), closing the window hides it
 // and the program stays connected and counting; Ctrl+Q or Quit ends it.
+// Version: 0.1.2 - no chip row; rows dismissed elsewhere stay until "Delete message"
 // Version: 0.1.1 - ApplyLook: the window, the footer and the message centre
 //                  from the theme (a dark look, and a change while it runs)
 // Version: 0.1.0
