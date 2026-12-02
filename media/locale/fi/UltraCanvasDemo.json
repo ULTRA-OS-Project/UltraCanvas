@@ -3394,7 +3394,6 @@
   "Knob with Arc": "Kiertonuppi ja kaari",
   "Knob with Dot Ring": "Kiertonuppi ja pisterengas",
   "Knowledge Skill Transfer": "Tietämyksen ja taitojen siirto",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Tunnetut rajoitukset: monisarakkeisen osion sarakkeita ei tasapainoteta, oikealta vasemmalle -kappale säilyttää vasemmalta oikealle -sisennykset, syöttömenetelmän ehdokasikkunaa ei sijoiteta kohdistimen kohdalle, ja näytönlukuohjelmia on toistaiseksi testattu vain Linuxilla (Windows- ja macOS-sillat ovat testaamattomia). Katso UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Tunnettu: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Tunnettu: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Tunnettu: (1e-06,1e-05]",

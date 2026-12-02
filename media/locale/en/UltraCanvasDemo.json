@@ -3671,7 +3671,7 @@
   "Knob with Arc": "Knob with Arc",
   "Knob with Dot Ring": "Knob with Dot Ring",
   "Knowledge Skill Transfer": "Knowledge Skill Transfer",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.",
+  "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Known limits: the input method's candidate window is not placed at the caret on X11 and Windows, a text frame's text cannot be edited, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Known: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Known: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Known: (1e-06,1e-05]",

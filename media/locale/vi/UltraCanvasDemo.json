@@ -3381,7 +3381,6 @@
   "Knob with Arc": "Núm xoay có cung",
   "Knob with Dot Ring": "Núm xoay có vòng chấm",
   "Knowledge Skill Transfer": "Chuyển giao kiến thức kỹ năng",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Giới hạn đã biết: các cột trong mục nhiều cột không được cân bằng, đoạn văn phải sang trái giữ thụt lề trái sang phải, cửa sổ ứng viên của bộ gõ không được đặt tại con trỏ chèn, và trình đọc màn hình mới chỉ được kiểm thử trên Linux (cầu nối Windows và macOS chưa được kiểm thử). Xem UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Đã biết: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Đã biết: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Đã biết: (1e-06,1e-05]",

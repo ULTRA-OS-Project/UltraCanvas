@@ -7,6 +7,8 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.25.2 - a right-to-left paragraph's indents are the mirror image: its left indent on the right,
+//                   its right indent on the left, a hanging first line reaching out to the right
 // Version: 1.25.1 - the caret where the layout puts it, to the fraction of a pixel (ITextLayout::GetCursorRect):
 //                   a paragraph's second line in DejaVu Serif showed its caret 0.6 px above the line
 // Version: 1.25.0 - GetEffectiveParagraphFormat, GetEffectiveTableProperties, lists and cell shading; a paragraph
@@ -484,6 +486,40 @@ void DrawBorderLine(IRenderContext* ctx, const RichBorder& border, const Point2D
             break;
     }
     ctx->PopState();
+}
+
+// A right-to-left paragraph - marked so, or starting with a right-to-left
+// letter as its layout does - is the mirror image of a left-to-right one: its
+// "left" indent is on the right and its "right" indent on the left (see
+// RichDocBlock::rightToLeft).
+bool IndentsMirrored(const RichDocBlock& block) {
+    return block.rightToLeft
+        || UCRichDocumentEditor::FirstStrongDirection(UCRichDocumentEditor::RunsText(block.runs)) > 0;
+}
+
+// The indent on the paragraph's left side, and on its right, in points.
+float LeftSideIndentPt(const RichDocBlock& block) {
+    return IndentsMirrored(block) ? block.rightIndentPt : block.leftIndentPt;
+}
+
+float RightSideIndentPt(const RichDocBlock& block) {
+    return IndentsMirrored(block) ? block.leftIndentPt : block.rightIndentPt;
+}
+
+// Whether a hanging first line reaches out to the right: in a right-to-left
+// paragraph whose lines the text layout sets against the right edge, where it
+// puts the first-line indent (MakeRunsLayout: Default and Right are on the
+// right, Justify is where a right-to-left first letter puts it).
+bool HangsToTheRight(const RichDocBlock& block) {
+    if (block.type == RichBlockType::ListItem || block.firstLineIndentPt >= 0.0f) return false;
+    const int firstStrong = UCRichDocumentEditor::FirstStrongDirection(UCRichDocumentEditor::RunsText(block.runs));
+    if (!block.rightToLeft && firstStrong <= 0) return false;
+    switch (block.align) {
+        case RichTextAlign::Default:
+        case RichTextAlign::Right:   return true;
+        case RichTextAlign::Justify: return firstStrong > 0;
+        default:                     return false;
+    }
 }
 
 TextAlignment ToTextAlignment(RichTextAlign align) {
@@ -2058,10 +2094,11 @@ float UltraCanvasRichTextEdit::QuoteInset(const RichDocBlock& block) const {
 
 float UltraCanvasRichTextEdit::BlockIndentFor(const RichDocBlock& block) const {
     // A document's own left indent adds to the view's indent for the block's
-    // kind. List items keep the view's list indentation only (see the model).
+    // kind (a right-to-left paragraph's right indent: its sides are mirrored).
+    // List items keep the view's list indentation only (see the model).
     // Every kind of block moves right by its quote levels, a table or a
     // picture as much as a paragraph.
-    const float documentIndent = Px(std::max(0.0f, block.leftIndentPt));
+    const float documentIndent = Px(std::max(0.0f, LeftSideIndentPt(block)));
     const float quote = QuoteInset(block);
     switch (block.type) {
         case RichBlockType::ListItem:
@@ -2821,7 +2858,7 @@ void UltraCanvasRichTextEdit::SplitBesideFloat(IRenderContext* ctx, const RichDo
     const float left = std::max(0.0f, fullIndent);
     const float width = block.type == RichBlockType::ListItem
         ? std::max(1.0f, ColumnWidth() - left)
-        : std::max(1.0f, ColumnWidth() - left - Px(std::max(0.0f, block.rightIndentPt)));
+        : std::max(1.0f, ColumnWidth() - left - Px(std::max(0.0f, RightSideIndentPt(block))));
     std::vector<BlockLayout::InlineImage> unused;      // the head already placed its pictures
     std::unique_ptr<ITextLayout> tail = MakeRunsLayout(ctx, rest, RunsFrom(block.runs, split), width,
                                                        nullptr, blockIndex, &unused, left);
@@ -3148,9 +3185,19 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
         // starts there, and its (negative) indent moves the rest back in.
         // (Left of the column even, where the indent is smaller than the
         // hang - Writer's headings - as far as the page's margin reaches.)
+        // A right-to-left paragraph's first line hangs out to the right, as
+        // far as the right margin: the layout ends there, and the text layout
+        // moves the other lines back in from the right.
         const float hang = Px(std::min(0.0f, block.firstLineIndentPt));
-        bl.textLeft = std::max(pageView ? -Px(EffectivePageSetup().marginLeftPt) : 0.0f, indent + hang);
-        wrapWidth = std::max(1.0f, columnSpan - bl.textLeft - Px(std::max(0.0f, block.rightIndentPt)));
+        const float rightIndent = Px(std::max(0.0f, RightSideIndentPt(block)));
+        if (HangsToTheRight(block)) {
+            const float rightEdge = std::min(columnSpan + (pageView ? Px(EffectivePageSetup().marginRightPt) : 0.0f),
+                                             columnSpan - rightIndent - hang);
+            wrapWidth = std::max(1.0f, rightEdge - bl.textLeft);
+        } else {
+            bl.textLeft = std::max(pageView ? -Px(EffectivePageSetup().marginLeftPt) : 0.0f, indent + hang);
+            wrapWidth = std::max(1.0f, columnSpan - bl.textLeft - rightIndent);
+        }
     }
 
     switch (block.type) {
@@ -3177,11 +3224,11 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
             float height = size.height;
             // Set out into the margin where its paragraph's left indent is
             // negative (a letterhead's logo), as far as the page's edge.
-            if (pageView && block.leftIndentPt < 0.0f) {
-                bl.textLeft = std::max(-Px(EffectivePageSetup().marginLeftPt), indent + Px(block.leftIndentPt));
+            if (pageView && LeftSideIndentPt(block) < 0.0f) {
+                bl.textLeft = std::max(-Px(EffectivePageSetup().marginLeftPt), indent + Px(LeftSideIndentPt(block)));
             }
             // Never wider than the text column; keep the aspect ratio.
-            const float room = std::max(8.0f, columnSpan - bl.textLeft - Px(std::max(0.0f, block.rightIndentPt)));
+            const float room = std::max(8.0f, columnSpan - bl.textLeft - Px(std::max(0.0f, RightSideIndentPt(block))));
             if (width > room && width > 0) {
                 height *= room / width;
                 width = room;
@@ -3673,7 +3720,8 @@ void UltraCanvasRichTextEdit::EnsureLayouts(IRenderContext* ctx) {
             bl.bounds.width = ColumnWidth();
             bl.bounds.height = static_cast<float>(style.baseFont.fontSize)
                              * (block.type == RichBlockType::Heading ? 2.0f : 1.4f);
-            bl.textLeft = std::max(0.0f, BlockIndentFor(block) + Px(std::min(0.0f, block.firstLineIndentPt)));
+            bl.textLeft = std::max(0.0f, BlockIndentFor(block)
+                                       + (HangsToTheRight(block) ? 0.0f : Px(std::min(0.0f, block.firstLineIndentPt))));
         }
         y += bl.bounds.height + GapAfterBlock(i);
     }
@@ -4151,8 +4199,8 @@ void UltraCanvasRichTextEdit::DrawParagraphFrame(IRenderContext* ctx, const std:
     const bool withNext = at + 1 < blocks.size() && blocks[at + 1].HasParagraphFrame()
                           && blocks[at + 1].SameParagraphFrame(block);
     const float padding = kParagraphFramePadding;
-    const double left = originX + QuoteInset(block) + Px(std::max(0.0f, block.leftIndentPt)) - padding;
-    const double right = originX + ColumnWidth() - Px(std::max(0.0f, block.rightIndentPt));
+    const double left = originX + QuoteInset(block) + Px(std::max(0.0f, LeftSideIndentPt(block))) - padding;
+    const double right = originX + ColumnWidth() - Px(std::max(0.0f, RightSideIndentPt(block)));
     // Grouped paragraphs meet halfway across the gap between them.
     const float gapBelow = GapAfterBlock(blocks, blockIndex);
     const float gapAbove = blockIndex > 0 ? GapAfterBlock(blocks, blockIndex - 1) : 0.0f;

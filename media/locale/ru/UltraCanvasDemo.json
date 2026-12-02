@@ -3407,7 +3407,6 @@
   "Knob with Arc": "Регулятор с дугой",
   "Knob with Dot Ring": "Регулятор с кольцом точек",
   "Knowledge Skill Transfer": "Передача знаний и навыков",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Известные ограничения: столбцы в многоколоночном разделе не балансируются, абзац справа налево сохраняет отступы слева направо, окно кандидатов метода ввода не размещается у курсора, а программы чтения с экрана пока проверены только в Linux (мосты для Windows и macOS не проверены). См. UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Известно: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Известно: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Известно: (1e-06,1e-05]",

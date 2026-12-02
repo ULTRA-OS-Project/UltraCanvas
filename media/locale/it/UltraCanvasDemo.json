@@ -3394,7 +3394,6 @@
   "Knob with Arc": "Manopola con arco",
   "Knob with Dot Ring": "Manopola con anello di punti",
   "Knowledge Skill Transfer": "Trasferimento di conoscenze e competenze",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Limiti noti: le colonne in una sezione a più colonne non sono bilanciate, un paragrafo da destra a sinistra mantiene i rientri da sinistra a destra, la finestra dei candidati del metodo di input non viene posizionata al cursore e i lettori di schermo sono finora testati solo su Linux (i bridge per Windows e macOS non sono testati). Vedi UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Noto: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Noto: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Noto: (1e-06,1e-05]",

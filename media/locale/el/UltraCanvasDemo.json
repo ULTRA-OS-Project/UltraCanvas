@@ -3394,7 +3394,6 @@
   "Knob with Arc": "Περιστροφικό κουμπί με τόξο",
   "Knob with Dot Ring": "Περιστροφικό κουμπί με δακτύλιο κουκκίδων",
   "Knowledge Skill Transfer": "Μεταφορά γνώσεων και δεξιοτήτων",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Γνωστοί περιορισμοί: οι στήλες σε ενότητα πολλών στηλών δεν εξισορροπούνται, μια παράγραφος από δεξιά προς τα αριστερά διατηρεί εσοχές από αριστερά προς τα δεξιά, το παράθυρο υποψηφίων της μεθόδου εισαγωγής δεν τοποθετείται στον δρομέα και οι αναγνώστες οθόνης έχουν δοκιμαστεί μέχρι στιγμής μόνο σε Linux (οι γέφυρες Windows και macOS δεν έχουν δοκιμαστεί). Δείτε το UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Γνωστό: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Γνωστό: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Γνωστό: (1e-06,1e-05]",

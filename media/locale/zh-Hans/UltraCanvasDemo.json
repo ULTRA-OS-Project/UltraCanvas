@@ -3381,7 +3381,6 @@
   "Knob with Arc": "带弧线的旋钮",
   "Knob with Dot Ring": "带点环的旋钮",
   "Knowledge Skill Transfer": "知识技能转移",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "已知限制：多列区段中的列不会平衡，从右到左的段落保留从左到右的缩进，输入法的候选窗口不会放置在插入符处，屏幕阅读器目前仅在 Linux 上测试过（Windows 和 macOS 桥接尚未测试）。请参阅 UltraCanvasRichTextEdit.md。",
   "Known: (0.0001,0.001]": "已知：(0.0001,0.001]",
   "Known: (1e-05,0.0001]": "已知：(1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "已知：(1e-06,1e-05]",

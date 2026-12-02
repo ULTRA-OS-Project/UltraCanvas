@@ -3394,7 +3394,6 @@
   "Knob with Arc": "Dreieknapp med bue",
   "Knob with Dot Ring": "Dreieknapp med prikkring",
   "Knowledge Skill Transfer": "Overføring av kunnskap og ferdigheter",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Kjente begrensninger: kolonner i en seksjon med flere kolonner balanseres ikke, et avsnitt fra høyre mot venstre beholder innrykk fra venstre mot høyre, inndatametodens kandidatvindu plasseres ikke ved markøren, og skjermlesere er så langt bare testet på Linux (broene for Windows og macOS er ikke testet). Se UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Kjent: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Kjent: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Kjent: (1e-06,1e-05]",

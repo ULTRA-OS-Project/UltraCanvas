@@ -2863,6 +2863,46 @@ int main() {
         edit->SetRightToLeft(true);
         window->UpdateAndRender();
         TEST("A paragraph marked right-to-left", edit->IsRightToLeft() && edit->GetCaretRectForTest().x > leftStart.x + 200.0f);
+        // A right-to-left paragraph's indents are the mirror image: its left
+        // indent on the right, its right indent on the left, a hanging first
+        // line reaching out to the right (18 pt = 24 px, 36 pt = 48 px).
+        auto hebrewStart = [&](float leftPt, float rightPt, float firstLinePt) {
+            editor.SetCaret(RichDocPosition(0, 0));
+            RichParagraphFormat format;
+            format.leftIndentPt = leftPt;
+            format.rightIndentPt = rightPt;
+            format.firstLineIndentPt = firstLinePt;
+            editor.SetParagraphFormat(format);
+            window->UpdateAndRender();
+            editor.SetCaret(RichDocPosition(0, 0));
+            window->UpdateAndRender();
+            return edit->GetCaretRectForTest().x;
+        };
+        const float flush = hebrewStart(0.0f, 0.0f, 0.0f);
+        const float leftIndented = hebrewStart(36.0f, 0.0f, 0.0f);
+        TEST("A right-to-left paragraph's left indent is on the right: " + std::to_string(flush - leftIndented)
+             + " in from it", std::abs(flush - leftIndented - 48.0f) < 2.0f);
+        const float rightIndented = hebrewStart(0.0f, 36.0f, 0.0f);
+        TEST("...its right indent on the left: the first letter stays at the right edge "
+             + std::to_string(rightIndented - flush), std::abs(rightIndented - flush) < 2.0f);
+        const float firstIndented = hebrewStart(0.0f, 0.0f, 18.0f);
+        TEST("...its first line indented in from the right: " + std::to_string(flush - firstIndented),
+             std::abs(flush - firstIndented - 24.0f) < 2.0f);
+        const float hanging = hebrewStart(36.0f, 0.0f, -18.0f);
+        TEST("...and a hanging first line reaching out to the right: " + std::to_string(hanging - leftIndented),
+             std::abs(hanging - leftIndented - 24.0f) < 2.0f);
+        // A left-to-right paragraph keeps its left indent on the left.
+        editor.SetCaret(RichDocPosition(1, 0));
+        edit->SetRightToLeft(false);
+        RichParagraphFormat ltr;
+        ltr.leftIndentPt = 36.0f;
+        editor.SetParagraphFormat(ltr);
+        window->UpdateAndRender();
+        editor.SetCaret(RichDocPosition(1, 0));
+        window->UpdateAndRender();
+        TEST("A left-to-right paragraph's left indent stays on the left: "
+             + std::to_string(edit->GetCaretRectForTest().x - leftStart.x),
+             std::abs(edit->GetCaretRectForTest().x - leftStart.x - 48.0f) < 2.0f);
     }
 
     // ===== ACCESSIBILITY =====

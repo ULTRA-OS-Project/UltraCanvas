@@ -3381,7 +3381,6 @@
   "Knob with Arc": "円弧付きノブ",
   "Knob with Dot Ring": "ドットリング付きノブ",
   "Knowledge Skill Transfer": "知識とスキルの移転",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "既知の制限: 段組みセクションの列は均等化されず、右から左への段落は左から右のインデントのままで、入力メソッドの候補ウィンドウはキャレットの位置に置かれず、スクリーン リーダーは今のところ Linux でしかテストしていません (Windows と macOS のブリッジは未テスト)。UltraCanvasRichTextEdit.md を参照してください。",
   "Known: (0.0001,0.001]": "既知: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "既知: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "既知: (1e-06,1e-05]",

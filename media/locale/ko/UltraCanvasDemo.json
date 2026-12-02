@@ -3381,7 +3381,6 @@
   "Knob with Arc": "원호 노브",
   "Knob with Dot Ring": "점 링 노브",
   "Knowledge Skill Transfer": "지식 기술 전수",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "알려진 제한 사항: 다단 구역의 열은 균형이 맞춰지지 않고, 오른쪽에서 왼쪽으로 쓰는 단락은 왼쪽에서 오른쪽 들여쓰기를 유지하며, 입력기의 후보 창이 캐럿 위치에 놓이지 않고, 화면 읽기 프로그램은 지금까지 Linux에서만 테스트되었습니다(Windows 및 macOS 브리지는 테스트되지 않음). UltraCanvasRichTextEdit.md를 참조하세요.",
   "Known: (0.0001,0.001]": "알려짐: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "알려짐: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "알려짐: (1e-06,1e-05]",

@@ -3394,7 +3394,6 @@
   "Knob with Arc": "Vridreglage med båge",
   "Knob with Dot Ring": "Vridreglage med punktring",
   "Knowledge Skill Transfer": "Överföring av kunskap och färdigheter",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Kända begränsningar: kolumner i ett avsnitt med flera kolumner balanseras inte, ett stycke från höger till vänster behåller indrag från vänster till höger, inmatningsmetodens kandidatfönster placeras inte vid markören, och skärmläsare har hittills bara testats på Linux (bryggorna för Windows och macOS är otestade). Se UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Känd: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Känd: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Känd: (1e-06,1e-05]",

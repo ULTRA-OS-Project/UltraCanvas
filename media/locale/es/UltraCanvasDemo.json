@@ -3394,7 +3394,6 @@
   "Knob with Arc": "Mando giratorio con arco",
   "Knob with Dot Ring": "Mando giratorio con anillo de puntos",
   "Knowledge Skill Transfer": "Transferencia de conocimientos y competencias",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Limitaciones conocidas: las columnas de una sección de varias columnas no se equilibran, un párrafo de derecha a izquierda conserva las sangrías de izquierda a derecha, la ventana de candidatos del método de entrada no se coloca en el cursor y los lectores de pantalla solo se han probado en Linux por ahora (los puentes de Windows y macOS no se han probado). Consulte UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Conocido: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Conocido: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Conocido: (1e-06,1e-05]",

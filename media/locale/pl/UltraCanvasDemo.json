@@ -3407,7 +3407,6 @@
   "Knob with Arc": "Pokrętło z łukiem",
   "Knob with Dot Ring": "Pokrętło z pierścieniem kropek",
   "Knowledge Skill Transfer": "Transfer wiedzy i umiejętności",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Znane ograniczenia: kolumny w sekcji wielokolumnowej nie są wyrównywane, akapit od prawej do lewej zachowuje wcięcia od lewej do prawej, okno kandydatów metody wprowadzania nie jest umieszczane przy kursorze, a czytniki ekranu są na razie testowane tylko w Linuksie (mosty Windows i macOS nie są testowane). Zobacz UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Znane: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Znane: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Znane: (1e-06,1e-05]",

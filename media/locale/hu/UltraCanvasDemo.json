@@ -3394,7 +3394,6 @@
   "Knob with Arc": "Forgatógomb ívvel",
   "Knob with Dot Ring": "Forgatógomb pontgyűrűvel",
   "Knowledge Skill Transfer": "Tudás- és készségátadás",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Ismert korlátok: a többhasábos szakasz hasábjai nincsenek kiegyenlítve, a jobbról balra író bekezdés megtartja a balról jobbra behúzásokat, a beviteli módszer jelöltablaka nem a kurzornál jelenik meg, a képernyőolvasókat pedig eddig csak Linuxon tesztelték (a Windows- és macOS-hidak teszteletlenek). Lásd: UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Ismert: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Ismert: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Ismert: (1e-06,1e-05]",

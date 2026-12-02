@@ -3381,7 +3381,6 @@
   "Knob with Arc": "Kenop dengan busur",
   "Knob with Dot Ring": "Kenop dengan cincin titik",
   "Knowledge Skill Transfer": "Transfer Pengetahuan Keterampilan",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Batasan yang diketahui: kolom di bagian multikolom tidak diseimbangkan, paragraf kanan-ke-kiri mempertahankan indentasi kiri-ke-kanan, jendela kandidat metode input tidak ditempatkan di kursor, dan pembaca layar sejauh ini hanya diuji di Linux (jembatan Windows dan macOS belum diuji). Lihat UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Diketahui: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Diketahui: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Diketahui: (1e-06,1e-05]",

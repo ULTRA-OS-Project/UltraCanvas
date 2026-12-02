@@ -3407,7 +3407,6 @@
   "Knob with Arc": "Otočný knoflík s obloukem",
   "Knob with Dot Ring": "Otočný knoflík s prstencem teček",
   "Knowledge Skill Transfer": "Přenos znalostí a dovedností",
-  "Known limits: columns in a multi-column section are not balanced, a right-to-left paragraph keeps left-to-right indents, the input method's candidate window is not placed at the caret, and screen readers are tested on Linux only so far (the Windows and macOS bridges are untested). See UltraCanvasRichTextEdit.md.": "Známá omezení: sloupce ve vícesloupcovém oddílu nejsou vyvážené, odstavec zprava doleva si ponechává odsazení zleva doprava, okno kandidátů vstupní metody není umístěno u kurzoru a čtečky obrazovky jsou zatím testovány jen v Linuxu (mosty pro Windows a macOS nejsou otestovány). Viz UltraCanvasRichTextEdit.md.",
   "Known: (0.0001,0.001]": "Známé: (0.0001,0.001]",
   "Known: (1e-05,0.0001]": "Známé: (1e-05,0.0001]",
   "Known: (1e-06,1e-05]": "Známé: (1e-06,1e-05]",
