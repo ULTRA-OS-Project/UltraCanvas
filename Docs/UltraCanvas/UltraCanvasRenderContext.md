@@ -259,6 +259,23 @@ layout puts it:
 const Rect2Df caret = layout->GetCursorRect(byteIndex);   // y 18.625 on the second line
 ```
 
+A layout's paragraphs take their direction from their first strong letter.
+`SetBaseDirection` fixes it instead - a paragraph a document marks
+right-to-left (Word's `w:bidi`) runs right to left even where it starts with
+a Latin word:
+
+```cpp
+layout->SetBaseDirection(TextBaseDirection::RightToLeft);
+layout->SetAlignment(TextAlignment::Right);       // where it says on the page: not mirrored
+```
+
+Under a fixed direction left and right alignment are where they say on the
+page (under `Auto` they are mirrored in a paragraph that starts with a
+right-to-left letter), tabs are measured from the side the lines start on,
+and a justified paragraph's last line sits on that side. Only a layout with
+a font context of its own takes one - `CreateDocumentTextLayout`'s; an
+ordinary layout shares its context, and `SetBaseDirection` answers false.
+
 ## Centring text on its capitals
 
 ```cpp

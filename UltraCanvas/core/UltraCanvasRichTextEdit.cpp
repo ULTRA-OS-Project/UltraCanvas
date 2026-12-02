@@ -7,6 +7,9 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.26.0 - a paragraph marked right-to-left is laid out right to left whatever its first letter (its
+//                   base direction): its mixed text ordered so, its tab stops from the right, Left and Right
+//                   off its ends
 // Version: 1.25.3 - a right-to-left paragraph's tab stops are measured from the column's right edge
 // Version: 1.25.2 - a right-to-left paragraph's indents are the mirror image: its left indent on the right,
 //                   its right indent on the left, a hanging first line reaching out to the right
@@ -285,6 +288,7 @@ public:
     void SetSingleParagraphMode(bool single) override { head_->SetSingleParagraphMode(single); }
     bool GetSingleParagraphMode() const override { return head_->GetSingleParagraphMode(); }
     void SetAutoDir(bool autoDir) override { head_->SetAutoDir(autoDir); }
+    bool SetBaseDirection(TextBaseDirection direction) override { return head_->SetBaseDirection(direction); }
     bool GetAutoDir() const override { return head_->GetAutoDir(); }
     // Attributes go to the head only: the view styles both parts while it
     // builds them (and the selection through ApplySelectionAttributes).
@@ -509,18 +513,12 @@ float RightSideIndentPt(const RichDocBlock& block) {
 
 // Whether a hanging first line reaches out to the right: in a right-to-left
 // paragraph whose lines the text layout sets against the right edge, where it
-// puts the first-line indent (MakeRunsLayout: Default and Right are on the
-// right, Justify is where a right-to-left first letter puts it).
+// puts the first-line indent (MakeRunsLayout: Default, Right and Justify).
 bool HangsToTheRight(const RichDocBlock& block) {
     if (block.type == RichBlockType::ListItem || block.firstLineIndentPt >= 0.0f) return false;
-    const int firstStrong = UCRichDocumentEditor::FirstStrongDirection(UCRichDocumentEditor::RunsText(block.runs));
-    if (!block.rightToLeft && firstStrong <= 0) return false;
-    switch (block.align) {
-        case RichTextAlign::Default:
-        case RichTextAlign::Right:   return true;
-        case RichTextAlign::Justify: return firstStrong > 0;
-        default:                     return false;
-    }
+    if (!IndentsMirrored(block)) return false;
+    return block.align == RichTextAlign::Default || block.align == RichTextAlign::Right
+        || block.align == RichTextAlign::Justify;
 }
 
 TextAlignment ToTextAlignment(RichTextAlign align) {
@@ -2301,11 +2299,11 @@ void UltraCanvasRichTextEdit::ApplyParagraphGeometry(ITextLayout* layout, const 
 
     // Tab stops are measured from the column's edge where the lines start:
     // its left edge, or its right one in a paragraph the text layout sets
-    // right to left (its first letter is right-to-left), whose tabs the
-    // layout measures from its own right edge - a right-to-left paragraph's
-    // tab stops are the mirror image, as its indents are. `edge` is how far
-    // the layout's starting side is in from that column edge.
-    const bool fromRight = UCRichDocumentEditor::FirstStrongDirection(text) > 0;
+    // right to left (marked so, or its first letter is right-to-left), whose
+    // tabs the layout measures from its own right edge - a right-to-left
+    // paragraph's tab stops are the mirror image, as its indents are. `edge`
+    // is how far the layout's starting side is in from that column edge.
+    const bool fromRight = block.rightToLeft || UCRichDocumentEditor::FirstStrongDirection(text) > 0;
     const float edge = fromRight ? std::max(0.0f, ColumnWidth() - originX - std::max(wrapWidth, 0.0f)) : originX;
     std::vector<UCLayoutTabPos> tabs;
     float last = 0.0f;
@@ -2959,13 +2957,17 @@ std::unique_ptr<ITextLayout> UltraCanvasRichTextEdit::MakeRunsLayout(
     }
     // Right-to-left: the text layout takes its base direction from the first
     // letter, and mirrors left and right alignment in a paragraph that starts
-    // with a right-to-left one. A paragraph marked right-to-left starts at
-    // the right whatever its first letter.
+    // with a right-to-left one. A paragraph marked right-to-left runs right to
+    // left whatever its first letter (its base direction: its mixed text is
+    // ordered so and its tabs measured from the right); there left and right
+    // alignment are not mirrored.
     const int firstStrong = UCRichDocumentEditor::FirstStrongDirection(text);
+    if (block.rightToLeft) layout->SetBaseDirection(TextBaseDirection::RightToLeft);
     if (block.rightToLeft || firstStrong > 0) {
         RichTextAlign visual = block.align;
         if (visual == RichTextAlign::Default) visual = RichTextAlign::Right;
-        if (firstStrong > 0 && (visual == RichTextAlign::Left || visual == RichTextAlign::Right)) {
+        if (!block.rightToLeft && firstStrong > 0
+            && (visual == RichTextAlign::Left || visual == RichTextAlign::Right)) {
             visual = visual == RichTextAlign::Left ? RichTextAlign::Right : RichTextAlign::Left;
         }
         layout->SetAlignment(ToTextAlignment(visual));
@@ -4559,7 +4561,8 @@ bool UltraCanvasRichTextEdit::VisualStep(const RichDocPosition& pos, int directi
     // Off either end of the paragraph: the logical neighbour (previous or
     // next paragraph) takes over.
     if (moved.newIndex < 0 || moved.newIndex > static_cast<int>(text.size())) {
-        const bool rtlBlock = UCRichDocumentEditor::FirstStrongDirection(text) > 0;
+        const bool rtlBlock = editor.GetBlock(pos.blockIndex).rightToLeft
+                              || UCRichDocumentEditor::FirstStrongDirection(text) > 0;
         const bool forward = (direction > 0) != rtlBlock;
         out = forward ? editor.NextCharacter(editor.ContainerEnd(pos)) : editor.PreviousCharacter(editor.ContainerStart(pos));
         if (out == pos) return false;

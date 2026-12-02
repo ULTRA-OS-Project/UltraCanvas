@@ -2926,6 +2926,33 @@ int main() {
              + std::to_string(flush - afterTab) + " in from it, the paragraph starting "
              + std::to_string(flush - tabbedStart) + " in",
              std::abs(flush - tabbedStart - 48.0f) < 2.0f && std::abs(flush - afterTab - 96.0f) < 2.0f);
+        // A paragraph marked right-to-left runs right to left whatever its
+        // first letter: "ab<tab>cd" puts "ab" at the right and "cd" at the
+        // stop, measured from the right edge - a stop 36 pt further on puts
+        // "cd" 48 px further left (laid out left to right and pushed to the
+        // right edge, "cd" stayed at the edge wherever the stop was).
+        edit->SetMarkdown("ab\tcd\n");
+        window->UpdateAndRender();
+        editor.SetCaret(RichDocPosition(0, 0));
+        edit->SetRightToLeft(true);
+        window->UpdateAndRender();
+        auto cdAt = [&](float stopPt) {
+            RichParagraphFormat format;
+            format.tabStops = {RichTabStop{stopPt, RichTabKind::Left}};
+            editor.SetCaret(RichDocPosition(0, 0));
+            edit->SetParagraphFormat(format);
+            window->UpdateAndRender();
+            editor.SetCaret(RichDocPosition(0, 3));     // before "cd"
+            window->UpdateAndRender();
+            return edit->GetCaretRectForTest().x;
+        };
+        const float near = cdAt(72.0f), far = cdAt(108.0f);
+        editor.SetCaret(RichDocPosition(0, 0));
+        window->UpdateAndRender();
+        const float abStart = edit->GetCaretRectForTest().x;
+        TEST("A paragraph marked right-to-left measures a Latin line's tabs from the right: \"cd\" "
+             + std::to_string(near - far) + " further left for a stop 36 pt further on, \"ab\" right of it",
+             std::abs(near - far - 48.0f) < 2.0f && abStart > near);
     }
 
     // ===== ACCESSIBILITY =====

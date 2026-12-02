@@ -10,3 +10,11 @@
   indented right edge. A paragraph marked right-to-left that starts with a
   left-to-right letter still measures them from where each line starts; that
   is listed under *What is not implemented yet*.
+- **WYSIWYG: a paragraph marked right-to-left runs right to left whatever its
+  first letter.** `RichDocBlock::rightToLeft` is now the paragraph's base
+  direction (`ITextLayout::SetBaseDirection`), not only its alignment: a line
+  of mixed text is ordered as a right-to-left paragraph orders it, its tab
+  stops are measured from the right edge even when it starts with a Latin
+  letter, a justified paragraph's last line ends on the right, and Left and
+  Right off its ends go the way the arrow points. That removes the last
+  right-to-left tab limit.
