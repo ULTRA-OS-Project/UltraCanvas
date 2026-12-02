@@ -1028,7 +1028,7 @@ void ReadIlst(const uint8_t* p, size_t n, TagSet& tags, AudioFileInfo& info) {
 
 // moov / udta / meta / ilst: walked by hand, since the video reader does not
 // keep tags.
-bool FindAtom(FileBytes& file, uint64_t start, uint64_t end, const char* type, uint64_t& bodyStart, uint64_t& bodyEnd) {
+bool FindMp4Box(FileBytes& file, uint64_t start, uint64_t end, const char* type, uint64_t& bodyStart, uint64_t& bodyEnd) {
     for (uint64_t pos = start; pos + 8 <= end;) {
         const Bytes h = file.Read(pos, 16);
         if (h.size() < 8) return false;
@@ -1045,13 +1045,13 @@ bool FindAtom(FileBytes& file, uint64_t start, uint64_t end, const char* type, u
 
 void ReadMp4Tags(FileBytes& file, TagSet& tags, AudioFileInfo& info) {
     uint64_t moovS, moovE, udtaS, udtaE, metaS, metaE, ilstS, ilstE;
-    if (!FindAtom(file, 0, file.Size(), "moov", moovS, moovE)) return;
-    if (!FindAtom(file, moovS, moovE, "udta", udtaS, udtaE)) return;
-    if (!FindAtom(file, udtaS, udtaE, "meta", metaS, metaE)) return;
+    if (!FindMp4Box(file, 0, file.Size(), "moov", moovS, moovE)) return;
+    if (!FindMp4Box(file, moovS, moovE, "udta", udtaS, udtaE)) return;
+    if (!FindMp4Box(file, udtaS, udtaE, "meta", metaS, metaE)) return;
     // ISO's meta is a full box (4 bytes of version and flags); QuickTime's is not.
     const Bytes peek = file.Read(metaS, 12);
     if (peek.size() == 12 && std::memcmp(peek.data() + 4, "hdlr", 4) != 0) metaS += 4;
-    if (!FindAtom(file, metaS, metaE, "ilst", ilstS, ilstE)) return;
+    if (!FindMp4Box(file, metaS, metaE, "ilst", ilstS, ilstE)) return;
     const Bytes ilst = file.Read(ilstS, std::min<uint64_t>(ilstE - ilstS, kMaxTagBytes));
     ReadIlst(ilst.data(), ilst.size(), tags, info);
     if (!tags.items.empty() || !info.coverArtType.empty()) info.tagFormat = "iTunes";
