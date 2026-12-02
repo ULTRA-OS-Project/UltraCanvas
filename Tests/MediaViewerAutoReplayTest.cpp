@@ -87,6 +87,11 @@ int main() {
     Check(!viewer->AdvanceAfterEntryFinished(false) && viewer->GetCurrentIndex() == 2,
           "the last entry: the slideshow does not go round");
     Check(!viewer->IsSlideshowPlaying(), "... it stops there");
+    viewer->ToggleSlideshow();
+    Check(viewer->IsSlideshowPlaying() && viewer->GetCurrentIndex() == 0,
+          "started again on the last entry, it begins at the first");
+    viewer->PauseSlideshow();
+    viewer->GoTo(2, false);
     viewer->Next();
     Check(viewer->GetCurrentIndex() == 0, "Next still goes round by hand");
 

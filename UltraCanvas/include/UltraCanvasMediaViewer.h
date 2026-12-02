@@ -543,6 +543,8 @@ public:
     // ===== SLIDESHOW =====
     void PlaySlideshow();
     void PauseSlideshow();
+    // Space and the toolbar toggle. Without Auto-replay, starting the
+    // slideshow on the last entry begins it at the first.
     void ToggleSlideshow();
     bool IsSlideshowPlaying() const { return slideshowPlaying; }
     void SetSlideshowIntervalSeconds(double sec);
@@ -1171,6 +1173,7 @@ private:
     double slideshowIntervalSec = 5.0;
     TimerId slideshowTimer = 0;
     bool   autoReplay = false;
+    void StartSlideshowByUser();
     std::shared_ptr<UltraCanvasButton> replayButton;
 
     VideoPreviewMode videoPreviewMode = VideoPreviewMode::Autoplay;

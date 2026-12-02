@@ -1895,7 +1895,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
              "Next file (Right)");
     toolbar->AddSeparator("mv_sep1");
     playButton = IconOnly(toolbar->AddToggleButton("mv_play", "", ViewerIconPath("slideshow.svg"),
-            [this](bool on) { if (on) PlaySlideshow(); else PauseSlideshow(); }),
+            [this](bool on) { if (on) StartSlideshowByUser(); else PauseSlideshow(); }),
             "Slideshow (Space)");
     replayButton = IconOnly(toolbar->AddToggleButton("mv_replay", "", ViewerIconPath("repeat.svg"),
             [this](bool on) { SetAutoReplay(on); }),
@@ -5775,7 +5775,16 @@ void UltraCanvasMediaViewer::PauseSlideshow() {
 
 void UltraCanvasMediaViewer::ToggleSlideshow() {
     if (slideshowPlaying) PauseSlideshow();
-    else                  PlaySlideshow();
+    else                  StartSlideshowByUser();
+}
+
+void UltraCanvasMediaViewer::StartSlideshowByUser() {
+    // Without Auto-replay the slideshow stops on the last entry; started
+    // again from there it begins at the first, rather than stopping again
+    // after one interval with nothing shown to move.
+    if (!autoReplay && playlist.size() > 1 && currentIndex + 1 >= playlist.size())
+        GoTo(0, true);
+    PlaySlideshow();
 }
 
 // ===== AUTO-REPLAY =====

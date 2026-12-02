@@ -634,7 +634,8 @@ and starts it again at the front:
 Images move on only while the slideshow plays, so a list of pictures and
 sounds that should go round unattended wants both the slideshow and
 Auto-replay on. Next / Previous and the arrow keys go round the list either
-way. `onAutoReplayChanged` hears every change, from the toggle or the API -
+way. Without Auto-replay, starting the slideshow (Space, the toggle) on the
+last entry begins it at the first. `onAutoReplayChanged` hears every change, from the toggle or the API -
 UltraViewer keeps the choice in its settings (`playback.autoreplay`).
 `AdvanceAfterEntryFinished(mediaEnded)` is what the players and the
 slideshow timer call when an entry has finished; a host with a player of its
