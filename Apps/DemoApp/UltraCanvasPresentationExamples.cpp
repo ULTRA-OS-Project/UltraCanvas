@@ -7,9 +7,11 @@
 // UltraCanvasSlideShowPlayer in the page or full screen (StartSlideShow, with
 // the presenter view on a second monitor), and saved through
 // SavePresentation as .pptx or .odp. The samples are media/docs/
-// presentation.pptx / .ppt / .odp: one deck, each file read by its own reader.
+// presentation.pptx / .ppt / .odp (scripts/make_presentation_samples.py): one
+// deck, each file read by its own reader.
 // A shape's text is not edited here: that is the host's in-place editor
 // (UltraOffice's presentation tab).
+// Version: 1.0.2 - the note: the sample .ppt's shapes are whole (LibreOffice's own shapes)
 // Version: 1.0.1 - the note: the .ppt's chart is drawn; its damaged shapes said as they are
 // Version: 1.0.0
 // Author: UltraCanvas Framework
@@ -153,11 +155,9 @@ namespace UltraCanvas {
 
         DemoKit::AddCaption(card, "presentationNotes",
                 Tr("The three samples are one deck saved as .pptx, .ppt and .odp, each read by its own "
-                "reader. The .ppt keeps its chart as a Windows metafile picture. LibreOffice, which wrote "
-                "it, damaged the formulas of the last slide's rounded rectangle, arrow and hexagon (it "
-                "cannot draw them back itself): the corners come out too round, the arrow and the hexagon "
-                "as rectangles. Shape text is edited in UltraOffice's presentation tab; here slides and "
-                "shapes are moved, resized, turned, reordered and saved."));
+                "reader; the .ppt keeps its chart as a Windows metafile picture. Shape text is edited in "
+                "UltraOffice's presentation tab; here slides and shapes are moved, resized, turned, "
+                "reordered and saved."));
 
         // ===== SAMPLES =====
         const std::string samples = NormalizePath(GetResourcesDir() + "media/docs/");

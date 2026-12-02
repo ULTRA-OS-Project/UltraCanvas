@@ -116,8 +116,13 @@ come back right when LibreOffice damaged the formulas on the way - it writes
 a constant past 32767 (DrawingML's 100000, a whole) as 32767: a rounded
 rectangle's corners come out too round, and an outline that then leaves its
 box or has no area (a right arrow, a hexagon) is left a rectangle.
-LibreOffice cannot draw these shapes from its own `.ppt` either. Saving the
-deck as `.pptx` or `.odp` keeps them.
+LibreOffice cannot draw these shapes from its own `.ppt` either
+(`Tests/fixtures/ppt-libreoffice-shapes.ppt` is such a file). Saving the deck
+as `.pptx` or `.odp` keeps them; so does a `.ppt` written from LibreOffice's
+own shapes (an `.odp` whose `draw:type` is `ellipse`, `round-rectangle`,
+`right-arrow`, `hexagon` ... rather than `ooxml-...`), which it gives their
+shape types - as `scripts/make_presentation_samples.py` writes the demo's
+sample `media/docs/presentation.ppt`.
 
 ## A damaged file
 
@@ -143,8 +148,9 @@ UltraFiler previews its first slide. Their desktop entries list
 
 ## Fixtures
 
-`Tests/fixtures/ppt-features.ppt` and `office-pptx-sample.ppt` are written
-by LibreOffice ("MS PowerPoint 97") from decks python-pptx builds -
+`Tests/fixtures/ppt-features.ppt`, `office-pptx-sample.ppt` and
+`ppt-libreoffice-shapes.ppt` are written by LibreOffice ("MS PowerPoint 97")
+from decks python-pptx builds -
 `Tests/fixtures/make-ppt-fixtures.py` rebuilds them, and its head says what
 each slide holds. The test also builds a deck record by record, as
 PowerPoint writes one: text in the slide list, looks from the master, two

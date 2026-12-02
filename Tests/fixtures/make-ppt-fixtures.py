@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuilds the PowerPoint 97-2003 (.ppt) fixtures PresentationPptTest reads.
 
-    python3 Tests/fixtures/make-ppt-fixtures.py
+    python3 Tests/fixtures/make-ppt-fixtures.py [name ...]   # all, or the ones named
 
     ppt-features.ppt         a deck python-pptx builds here, as LibreOffice
                              Impress saves it as "MS PowerPoint 97": a 4:3
@@ -17,6 +17,13 @@
                              fixtures.py) the same way: five slides on 16:9 -
                              titles, bullets on two levels, a text box, notes,
                              a table, a picture, a hidden slide, sixty bullets
+    ppt-libreoffice-shapes.ppt  one 16:9 slide of four DrawingML presets -
+                             a rounded rectangle, an oval, a right arrow and a
+                             hexagon, labelled so - which LibreOffice writes
+                             as outlines of their own (shape type 0xFFF, their
+                             vertices its formulas' results, its arcs as two
+                             vertices); the oval's formulas whole, the others'
+                             damaged (DrawingML's 100000 written as 32767)
 
 Both are written by producers independent of UltraCanvas: the deck by
 python-pptx (pip install python-pptx pillow), the .ppt by LibreOffice
@@ -182,6 +189,21 @@ def write_compound_file(streams, out_path):
         f.write(header + b"".join(sectors))
 
 
+def build_libreoffice_shapes_deck(path):
+    from pptx import Presentation
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.util import Inches
+
+    deck = Presentation()
+    deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    for i, (kind, text) in enumerate([(MSO_SHAPE.ROUNDED_RECTANGLE, "Rounded"), (MSO_SHAPE.OVAL, "Oval"),
+                                      (MSO_SHAPE.RIGHT_ARROW, "Arrow"), (MSO_SHAPE.HEXAGON, "Hexagon")]):
+        shape = slide.shapes.add_shape(kind, Inches(0.8 + i * 3.1), Inches(2.5), Inches(2.4), Inches(2.0))
+        shape.text_frame.text = text
+    deck.save(path)
+
+
 def strip_thumbnail(ppt_path, out_path):
     import olefile
     with olefile.OleFileIO(ppt_path) as ole:
@@ -196,9 +218,12 @@ def main() -> int:
         return 1
     with tempfile.TemporaryDirectory() as work:
         build_features_deck(os.path.join(work, "ppt-features.pptx"))
+        build_libreoffice_shapes_deck(os.path.join(work, "ppt-libreoffice-shapes.pptx"))
         shutil.copyfile(os.path.join(HERE, "office-pptx-sample.pptx"), os.path.join(work, "office-pptx-sample.pptx"))
         profile = "file://" + os.path.join(work, "profile")
-        for name in ("ppt-features", "office-pptx-sample"):
+        names = [n for n in ("ppt-features", "office-pptx-sample", "ppt-libreoffice-shapes")
+                 if not sys.argv[1:] or n in sys.argv[1:]]
+        for name in names:
             subprocess.run([soffice, "-env:UserInstallation=" + profile, "--headless", "--convert-to", "ppt",
                             "--outdir", work, os.path.join(work, name + ".pptx")],
                            check=True, stdout=subprocess.DEVNULL)

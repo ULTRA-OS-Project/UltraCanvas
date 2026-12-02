@@ -319,30 +319,22 @@ int main() {
               std::string(name) + ": the second slide's transition");
         // The .ppt's chart is a Windows metafile picture (EMF): drawn by the
         // vector readers, in colour, where its box is.
-        // Slide 6's shapes: in the .ppt LibreOffice wrote them as outlines of
-        // their own (shape type 0xFFF), their vertices its formulas' results.
-        // The oval's are whole: an ellipse of four arcs. (The rounded
-        // rectangle's, the arrow's and the hexagon's formulas lost their
-        // 100000s to 32767 on the way: LibreOffice cannot draw them back
-        // either - the reader leaves an outline that leaves its box, or has no
-        // area, a rectangle.)
-        if (legacy && deck.slides.size() > 5) {
+        // Slide 6's shapes, in every format: a rounded rectangle, an oval, a
+        // right arrow and a hexagon (the .ppt's written from LibreOffice's own
+        // shapes, which it gives their shape types - make_presentation_samples.py),
+        // and the oval drawn round.
+        if (deck.slides.size() > 5) {
+            std::string kinds;
             const PptxShape* oval = nullptr;
-            for (const PptxShape& shape : deck.slides[5].shapes)
-                if (!shape.paragraphs.empty() && !shape.paragraphs.front().runs.empty() &&
-                    shape.paragraphs.front().runs.front().text == "Oval")
-                    oval = &shape;
-            int curves = 0;
-            bool inside = oval != nullptr;
-            if (oval)
-                for (const RichShape::PathPoint& point : oval->customPath) {
-                    if (point.op == RichShape::PathPoint::Op::Curve) ++curves;
-                    if (point.op != RichShape::PathPoint::Op::Close &&
-                        (point.x < -0.01f || point.x > 1.01f || point.y < -0.01f || point.y > 1.01f))
-                        inside = false;
-                }
-            Check(oval && curves == 4 && inside, "presentation.ppt: slide 6's oval is an ellipse (" +
-                                                     std::to_string(curves) + " arcs in its box)");
+            for (const PptxShape& shape : deck.slides[5].shapes) {
+                if (shape.paragraphs.empty() || shape.paragraphs.front().runs.empty()) continue;
+                const std::string label = shape.paragraphs.front().runs.front().text;
+                if (label == "Oval") oval = &shape;
+                if (label == "Rounded" || label == "Oval" || label == "Arrow" || label == "Hexagon")
+                    kinds += (kinds.empty() ? "" : " ") + shape.geometry;
+            }
+            Check(kinds == "roundRect ellipse rightArrow hexagon",
+                  std::string(name) + ": slide 6's shapes (" + kinds + ")");
             const auto pixmap = oval ? RenderPptxSlide(deck, 5, 1000) : nullptr;
             if (pixmap && deck.slideWidth > 0) {
                 const double perEmu = 1000.0 / static_cast<double>(deck.slideWidth);
@@ -350,7 +342,7 @@ int main() {
                 const int w = static_cast<int>(oval->width * perEmu), h = static_cast<int>(oval->height * perEmu);
                 auto white = [&](int x, int y) { return (pixmap->GetPixel(x, y) & 0xFFFFFF) == 0xFFFFFF; };
                 Check(white(x0 + w / 20, y0 + h / 20) && !white(x0 + w / 2, y0 + h / 4),
-                      "presentation.ppt: slide 6's oval is drawn round (its corner empty, inside it filled)");
+                      std::string(name) + ": slide 6's oval drawn round (its corner empty, inside it filled)");
             }
         }
 #ifdef OFFICETEST_HAS_VECTOR_PLUGIN
