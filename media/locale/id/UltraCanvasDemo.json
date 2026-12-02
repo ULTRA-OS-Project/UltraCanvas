@@ -3032,7 +3032,7 @@
   "HRI: Both": "HRI: Keduanya",
   "HRI: Off": "HRI: Mati",
   "HSV / HSL / RGB Modes": "Mode HSV / HSL / RGB",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "Roda warna HSV dengan kotak saturasi/nilai, contoh pratinjau, input heksadesimal, penggeser kanal HSV/HSL/RGB, dan alfa; gaya bidang rona x kecerahan dan penggeser warna + intensitas",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "Roda warna HSV dengan kotak saturasi/nilai, contoh pratinjau, input heksadesimal, penggeser kanal HSV/HSL/RGB, dan alfa; gaya bidang rona x kecerahan dan penggeser warna + intensitas + transparansi",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Node hub-and-spoke yang dirangkai pada cincin tulang punggung, masing-masing dengan kipas satelit pada garis penunjuk",
   "Hue x lightness field": "Bidang hue x kecerahan",
   "Human\nResource": "Sumber Daya\nManusia",

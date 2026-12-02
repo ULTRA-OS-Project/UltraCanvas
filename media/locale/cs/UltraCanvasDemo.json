@@ -3054,7 +3054,7 @@
   "HRI: Both": "HRI: obojí",
   "HRI: Off": "HRI: vypnuto",
   "HSV / HSL / RGB Modes": "Režimy HSV / HSL / RGB",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "Barevné kolo HSV se čtvercem sytosti/jasu, náhledovými vzorky, zadáním hex, posuvníky kanálů HSV/HSL/RGB a alfou; styly s polem odstín × světlost a s posuvníkem barva + intenzita",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "Barevné kolo HSV se čtvercem sytosti/jasu, náhledovými vzorky, zadáním hex, posuvníky kanálů HSV/HSL/RGB a alfou; styly s polem odstín × světlost a s posuvníkem barva + intenzita + průhlednost",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Uzly hvězdicové topologie navlečené na páteřní prstenec, každý s vějířem satelitů na odkazových čarách",
   "Hue x lightness field": "Pole odstín x světlost",
   "Human\nResource": "Lidské\nzdroje",

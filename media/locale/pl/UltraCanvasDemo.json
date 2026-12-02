@@ -3054,7 +3054,7 @@
   "HRI: Both": "HRI: oba",
   "HRI: Off": "HRI: wył.",
   "HSV / HSL / RGB Modes": "Tryby HSV / HSL / RGB",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "Koło kolorów HSV z kwadratem nasycenia/jasności, próbkami podglądu, polem wartości szesnastkowej, suwakami kanałów HSV/HSL/RGB i kanałem alfa; style „pole barwa × jasność” oraz „suwak koloru + intensywności”",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "Koło kolorów HSV z kwadratem nasycenia/jasności, próbkami podglądu, polem wartości szesnastkowej, suwakami kanałów HSV/HSL/RGB i kanałem alfa; style „pole barwa × jasność” oraz „suwak koloru + intensywności + przezroczystości”",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Węzły typu piasta i szprychy nanizane na pierścień szkieletowy, każdy z wachlarzem satelitów na liniach odniesienia",
   "Hue x lightness field": "Pole odcień x jasność",
   "Human\nResource": "Zasoby\nludzkie",

@@ -3054,7 +3054,7 @@
   "HRI: Both": "HRI: ambele",
   "HRI: Off": "HRI: dezactivat",
   "HSV / HSL / RGB Modes": "Moduri HSV / HSL / RGB",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "Roată de culori HSV cu pătrat de saturație/valoare, mostre de previzualizare, introducere hex, glisoare de canal HSV/HSL/RGB și alfa; stiluri cu câmp nuanță × luminozitate și cu glisor culoare + intensitate",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "Roată de culori HSV cu pătrat de saturație/valoare, mostre de previzualizare, introducere hex, glisoare de canal HSV/HSL/RGB și alfa; stiluri cu câmp nuanță × luminozitate și cu glisor culoare + intensitate + transparență",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "Noduri în stea înșirate pe un inel central, fiecare cu un evantai de sateliți pe linii de legătură",
   "Hue x lightness field": "Câmp nuanță x luminozitate",
   "Human\nResource": "Resurse\numane",

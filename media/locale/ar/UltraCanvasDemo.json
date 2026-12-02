@@ -3087,7 +3087,7 @@
   "HRI: Both": "HRI: كلاهما",
   "HRI: Off": "HRI: متوقف",
   "HSV / HSL / RGB Modes": "أوضاع HSV / HSL / RGB",
-  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity slider styles": "عجلة ألوان HSV مع مربع التشبع/القيمة، وعيّنات معاينة، وإدخال ست عشري، ومنزلقات قنوات HSV/HSL/RGB، وقناة ألفا؛ وأنماط حقل تدرج اللون x الإضاءة ومنزلق اللون + الشدة",
+  "HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles": "عجلة ألوان HSV مع مربع التشبع/القيمة، وعيّنات معاينة، وإدخال ست عشري، ومنزلقات قنوات HSV/HSL/RGB، وقناة ألفا؛ وأنماط حقل تدرج اللون x الإضاءة ومنزلق اللون + الشدة + الشفافية",
   "Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines": "عُقد محورية وشعاعية منظومة على حلقة فقرية، لكل منها مروحة من التوابع على خطوط إرشادية",
   "Hue x lightness field": "حقل درجة اللون x الإضاءة",
   "Human\nResource": "الموارد\nالبشرية",
