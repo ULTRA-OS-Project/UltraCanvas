@@ -17,8 +17,14 @@
 // child like UltraCanvasSeparator, only shaped: it takes no events and
 // publishes its own size, so a flex container needs nothing more than the
 // AddChild.
+//
+// A negative margin on the side of the group before it (top on a vertical
+// bar, left on a horizontal one) lays the separator over that group's edge.
+// That strip stays the group's: the separator paints only the far colour's
+// sliver there, so a button's hover highlight under it is not cut off.
+// Version: 1.0.1 - a strip laid over the group before it by a negative margin is not painted over
 // Version: 1.0.0
-// Last Modified: 2026-09-29
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
