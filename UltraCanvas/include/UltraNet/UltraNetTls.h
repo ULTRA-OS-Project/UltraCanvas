@@ -1,8 +1,9 @@
 // include/UltraNet/UltraNetTls.h
 // TLS over an UltraNet TCP handle: UltraNet_TlsWrap a connected TCP handle,
 // UltraNet_TlsHandshake it, then read and write through the TCP calls as
-// usual. Implemented on every platform - OpenSSL on Linux and Android
-// (OS/Linux/UltraNetTlsImpl.cpp), Schannel on Windows
+// usual. Implemented on every platform - OpenSSL on Linux, Android and iOS
+// (OS/Linux/UltraNetTlsImpl.cpp; on iOS against the system's trust store,
+// OS/iOS/UltraNetAppleTrust.cpp), Schannel on Windows
 // (OS/MSWindows/UltraNetTlsImpl.cpp), SecureTransport on macOS
 // (OS/MacOS/UltraNetTlsImpl.mm) - with peer and host-name verification
 // against the system roots, a CA bundle or certificates added at run time,

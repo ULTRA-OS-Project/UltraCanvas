@@ -4436,6 +4436,7 @@ their *License* is likewise marked **—** (OS component).
 | Library | Website | Source code | License |
 |---|---|---|---|
 | ALSA | [alsa-project.org](https://www.alsa-project.org/) | [github.com/alsa-project/alsa-lib](https://github.com/alsa-project/alsa-lib) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| ANGLE | [angleproject.org](https://angleproject.org/) | [chromium.googlesource.com/angle/angle](https://chromium.googlesource.com/angle/angle) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | aom (libaom) | [aomedia.org](https://aomedia.org/) | [aomedia.googlesource.com/aom](https://aomedia.googlesource.com/aom) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
 | AVFoundation | [developer.apple.com](https://developer.apple.com/documentation/avfoundation) | — | — |
 | brotli | [brotli.org](https://www.brotli.org/) | [github.com/google/brotli](https://github.com/google/brotli) | [MIT](https://spdx.org/licenses/MIT.html) |
@@ -4585,6 +4586,12 @@ their *License* is likewise marked **—** (OS component).
 | FFT / spectrogram | KissFFT (bundled) | KissFFT (bundled) | KissFFT (bundled) |
 | Spell checking | enchant-2 (optional) → Hunspell/Aspell/Nuspell | NSSpellChecker (system) | ISpellChecker, Windows 8+ (system) |
 | Spell checking fallback | Hunspell (optional) | Hunspell (optional) | Hunspell (optional) |
+
+On **iOS** the OpenGL 3D surface is ANGLE (optional): OpenGL ES 3 and EGL
+translated to Metal, built static into the iOS sysroot from the overlay port in
+`UltraCanvas/OS/iOS/packaging/ports/angle` (`scripts/ios-bootstrap-sysroot.sh
+--with-gl`). iOS's own OpenGL ES is deprecated; see
+[UltraCanvas/iOSPortInvestigation.md](UltraCanvas/iOSPortInvestigation.md) §5.
 
 ### Spell checking (all optional)
 
@@ -23129,8 +23136,12 @@ natively with the framework's `IRenderContext` primitives.
   single click or drag picks colour and intensity together.
 - ✅ **Colour + intensity sliders** — `HueLightnessSliders` wheel style: a
   colour (hue) bar and an intensity bar running from white through the pure
-  colour to black. Compact: the bars take only their own height, so size the
-  widget with `PreferredHeightForWidth`.
+  colour to black, and - while the alpha channel is shown (`SetShowAlpha`,
+  on by default) - a third, **transparency** bar running from fully
+  transparent (left) to the opaque colour (right) over a checkerboard.
+  `SetShowAlpha(false)` removes it with the alpha channel row. Compact: the
+  bars take only their own height, so size the widget with
+  `PreferredHeightForWidth`.
   Both hue × lightness styles pick at **full saturation** (HSL S = 1); the
   hue is kept at black and white so the markers stay on the chosen colour,
   and the channel sliders below still edit any colour.
@@ -23143,8 +23154,8 @@ natively with the framework's `IRenderContext` primitives.
   the list names each one. On the two rectangular designs it sits over the
   corner of the colour area, so it **hides while a drag on the colour area or
   the colour bar runs** and comes back on release; beside the circle the
-  corner is free and it stays, and the two sliders end short of it, so all of
-  the colour range stays left of it. `onWheelStyleChanged` reports the user's
+  corner is free and it stays, and the sliders (colour, intensity and
+  transparency) end short of it, so all of the colour range stays left of it. `onWheelStyleChanged` reports the user's
   choice (not `SetWheelStyle`), for a host that remembers it;
   `ColorPickerWheelStyleName` and `ColorPickerWheelStyleFromName` give each
   design the name a settings file keeps it under - `circle`, `square`,
@@ -23362,12 +23373,13 @@ picker->SetElementSize(UltraCanvas::Size2Df(290, picker->PreferredHeightForWidth
 // Hue x lightness field (hue top -> bottom, black -> colour -> white):
 picker->SetWheelStyle(UltraCanvas::ColorPickerWheelStyle::HueLightnessField);
 
-// Colour slider + intensity slider (white -> colour -> black); the bars are
-// short, so size the widget to fit what is left:
+// Colour slider + intensity slider (white -> colour -> black), and a
+// transparency slider under them while the alpha channel is shown; the bars
+// are short, so size the widget to fit what is left:
 picker->SetWheelStyle(UltraCanvas::ColorPickerWheelStyle::HueLightnessSliders);
 picker->SetElementSize(UltraCanvas::Size2Df(290, picker->PreferredHeightForWidth(290)));
 
-// Let the user choose the design (circle, slider + square, rectangle, two
+// Let the user choose the design (circle, slider + square, rectangle,
 // sliders) from a dropdown in the top-right corner, and remember the choice
 // under its name ("circle", "square", "rectangle", "sliders"):
 picker->SetShowWheelStyleSelector(true);
@@ -23483,6 +23495,7 @@ picker->ClearSurfacePreview();                        // the pointer left it
 | Press the SV marker and drag | Moves the marker from where it was grabbed, without first jumping |
 | Drag inside the hue × lightness field | Sets hue (vertical) and lightness (horizontal) at full saturation |
 | Drag the intensity bar | Sets lightness: white (left) → pure colour → black (right) |
+| Drag the transparency bar (slider design, alpha shown) | Sets alpha: transparent (left) → opaque (right) |
 | Click the design selector (top right, when shown) | Lists colour circle / colour slider + square / colour rectangle; picking one switches the design |
 | Drag on a rectangular design's colour area or bar | Hides the design selector until the button is released |
 | Hover a swatch | Floods the whole widget surface with that colour for a big-area preview |
@@ -33583,8 +33596,9 @@ every platform:
 - the folder shown as a breadcrumb, as in UltraFiler (a leading **Computer**
   whose drop-down lists the drives, then one segment per folder: a click
   opens it, its drop-down lists the folders inside; the whole path on
-  hover), with an **Up** button and six view buttons (Details, List and
-  four icon sizes);
+  hover), after a **Home** button (the user's home folder), a **Computer**
+  button (a drop-down of every drive and mounted volume) and an **Up**
+  button, and with six view buttons (Details, List and four icon sizes);
 - a folder tree (Home, the user's places and every mounted drive, loaded as
   each node is expanded) beside the listing of the current folder, which is an
   `UltraCanvasFilerWidget` with its icons, thumbnails, sorting and keyboard -
@@ -33608,6 +33622,10 @@ the buttons on a band of their own under a hairline. The colours are the
 theme's (`UltraCanvasTheme::Current()` when the dialog is made, or the one
 `ApplyTheme` gives it): the panel, the `ground` band, `line` frames and
 divider, and the fields and buttons in the theme's own styles.
+
+The window can be resized by its frame and maximized from its title bar (it
+has no minimize button: the window it belongs to stays disabled while it is
+open); it never gets smaller than 520 × 380.
 
 ## Opening one
 
@@ -33672,7 +33690,7 @@ A config starts without filters: the dialog then lists every file under an
 | `FileDialogConfig` field | |
 |---|---|
 | `dialogType` | `Open`, `OpenMultiple`, `Save` or `SelectFolder` |
-| `initialDirectory` | Where it opens. Empty means the last used folder (below), else the working directory - but the home folder when the working directory is the root of the drive (where Finder starts a macOS application) or the Windows folder (where a packaged Windows application starts: System32). A relative folder is read against the working directory, under the same rule |
+| `initialDirectory` | Where it opens. Empty means the last used folder (below), else the user's home folder. A relative folder, or one that is gone, is read against the working directory - but the home folder when the working directory is the root of the drive (where Finder starts a macOS application) or the Windows folder (where a packaged Windows application starts: System32) |
 | `defaultFileName` | Put into the name field (Save) |
 | `defaultExtension` | Save: added to a name that still has no extension after the chosen type's - under All files, or with no filters (undotted, e.g. `"png"`) |
 | `filters`, `selectedFilterIndex` | `FileFilter{description, extensions}`; the index is the dropdown's first choice |
@@ -34101,7 +34119,8 @@ leaves out a kind the build cannot show.
 
 ## What it remembers
 
-The view, the window size, the Details column widths and the last used folder
+The view, the window size (not a maximized one: the next dialog opens at the
+size it had before), the Details column widths and the last used folder
 are kept between showings in `FileDialog.conf` in the UltraCanvas settings
 folder (`UltraCanvasFileDialogSettings.h`); the [save settings](#save-settings)
 are in `SaveSettings.conf` beside it. That folder is
@@ -81791,7 +81810,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.1.1
+**Version**: 1.3.0
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 
@@ -81805,6 +81824,19 @@ page with their own words and their own "new" fields.
 - ✅ **Recent entries** as buttons: the last path part and the whole entry,
   shortened in the middle where it does not fit (the drive and the name
   stay), the whole entry as the tooltip
+- ✅ On a wide page, the **title and the hint in a column of their own** at
+  the left (the constructor's `sideWidth`), the parts beside them from the top
+- ✅ **Recent files as tiles** (`SetRecentTiles`): a picture of each file
+  from the file preview providers, drawn one per tick after the page shows
+  (an icon of the caller's until then), the name under it, a row of six
+- ✅ **More recent files in a scrolled box**: `SetRecentTiles`' `visibleRows`
+  puts more rows than that in a box with a scrollbar (2.5: two rows and half
+  of the third, which says there is more)
+- ✅ **A second button beside the action** (`AddActionBeside`): "Show more
+  recent files" at the right of "Open a file...", the action narrowed to
+  make room
+- ✅ **A choice as tiles** (`AddTiles`): an icon above each text, clicked as
+  a whole, three to a row
 - ✅ The **action** as the theme's primary button, with a muted note under it
 - ✅ A **section** for the application's own fields: a heading and a
   container of the named height, the fields placed in it from (0, 0)
@@ -81821,14 +81853,24 @@ page with their own words and their own "new" fields.
 ## Class Reference
 
 ```cpp
-explicit UltraCanvasStartPage(const std::string& identifier, int width);
+explicit UltraCanvasStartPage(const std::string& identifier, int width, int sideWidth = 0);
 
 void SetTitle(const std::string& text);
 void SetHint(const std::string& text);                       // up to three lines
 void SetRecent(const std::string& heading, const std::vector<std::string>& entries,
                std::function<void(const std::string&)> onPick, int shown = 5);
+void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
+                    std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6,
+                    std::function<std::string(const std::string&)> iconFor = nullptr,
+                    float visibleRows = 0.0f);              // more rows: a box that tall, scrolled
+std::shared_ptr<UltraCanvasContainer> AddTiles(const std::string& heading, const std::vector<StartPageTile>& tiles,
+                                               int perRow = 3);     // StartPageTile: text, icon, tooltip, onClick
+int TileWidth(int perRow) const;
+static int TileGap();                                        // 12
 std::shared_ptr<UltraCanvasButton> AddAction(const std::string& text, std::function<void()> onClick,
                                              const std::string& note = std::string(), bool primary = true);
+std::shared_ptr<UltraCanvasButton> AddActionBeside(const std::string& text, std::function<void()> onClick,
+                                                   int width = 0);   // 0: a third of the column
 std::shared_ptr<UltraCanvasContainer> AddSection(const std::string& heading, int height = 0);
 int AddField(const std::string& caption, const std::shared_ptr<UltraCanvasUIElement>& input,
              int captionWidth = 190);                        // a row of the current section
@@ -81842,6 +81884,9 @@ void Say(const std::string& text, bool error);
 int PreferredHeight() const;
 int Width() const;
 static int Margin();            // the content column's distance from the edge
+static int SideGap();           // 40: between the title's column and the content's
+int SideWidth() const;
+int ContentLeft() const;        // where the content column starts
 int ContentWidth() const;       // the column's width: the sections are this wide
 ```
 
@@ -81874,6 +81919,33 @@ window->AddChild(page);
 window->SetWindowSize(page->Width(), page->PreferredHeight());
 ```
 
+A page in a wide tab - UltraOffice's Start tab - puts the title and the
+hint at the left and shows the recent files and the new things as tiles:
+
+```cpp
+auto wide = std::make_shared<UltraCanvas::UltraCanvasStartPage>("office-start", 1100, 300);
+wide->SetTitle("UltraOffice");
+wide->SetHint("Documents, spreadsheets and presentations in one window.");
+wide->SetRecentTiles("Recent", {"/home/erika/Brief.odt", "/home/erika/Budget.ods"},
+                     [](const std::string& path) { OpenSite(path); }, 6, 6,
+                     [](const std::string&) { return std::string("media/icons/office/document.svg"); });
+wide->AddTiles("Start something new",
+               {{"New document", "media/icons/office/document.svg", "An empty document", [] {}},
+                {"New spreadsheet", "media/icons/office/spreadsheet.svg", "An empty spreadsheet", [] {}},
+                {"New presentation", "media/icons/office/presentation.svg", "An empty presentation", [] {}}},
+               3);
+```
+
+All the recent files - up to fifty - in a box two and a half rows tall, and
+the button that shows them beside the action:
+
+```cpp
+std::vector<std::string> fifty;   // the application's recent list
+wide->SetRecentTiles("Recent", fifty, [](const std::string& path) { OpenSite(path); }, 50, 6, nullptr, 2.5f);
+wide->AddAction("Open a file...", []() { PickFolder(); });
+wide->AddActionBeside("Show fewer recent files", []() { /* build the page again with one row */ });
+```
+
 Why something could not be done goes on the status line:
 
 ```cpp
@@ -81882,6 +81954,11 @@ page->Say("Creating the site\xE2\x80\xA6", false);                        // mut
 ```
 
 ## Notes
+
+- A recent tile shows the file's name without its extension (two lines of
+  12 px), the picture and the tooltip's whole path telling the rest. The
+  pictures are kept while a file is unchanged, so the page rebuilt shows
+  them at once.
 
 - The page is a container with absolute children; add it to a window at
   (0, 0) and size the window to `Width()` by `PreferredHeight()`.
@@ -86912,6 +86989,7 @@ those elements, the tabbed container and the text area
   - [Colours chosen for the light look](#colours-chosen-for-the-light-look)
 - [Fonts and text roles](#fonts-and-text-roles)
 - [The theme from the host](#the-theme-from-the-host)
+  - [The stock blue is the accent](#the-stock-blue-is-the-accent)
 - [The policy](#the-policy)
 - [The setting](#the-setting)
 - [Related](#related)
@@ -87280,6 +87358,30 @@ not enough - a black accent) until the tint reaches 1.4:1 on the panel,
 with `ink` keeping 7:1 and `inkMuted` 4.5:1 on it, so a selected row shows
 under a navy, purple or black desktop accent too;
 `focus` the accent unless it fails 3:1 on the ground, then `lineStrong`.
+
+### The stock blue is the accent
+
+Before the theme, an element's style defaulted to a fixed blue -
+`Colors::Selection` (`0,120,215`), or `0,122,204` in some diagrams - for its
+selection, hover outline, rubber band or minimap viewport. Where an element
+is not built from the theme (the charts and diagrams, the spreadsheet, the
+notification toast, a tree styled by hand), it reads those colours through
+`UltraCanvasTheme::Accented` when it draws: the stock blue becomes the
+accent of the theme in force with its own alpha, so a selection wash stays
+a wash in the desktop's colour, while any colour the application chose is
+drawn as it is. The presets that wore the blue - `ButtonStyles::PrimaryStyle`
+and `SecondaryStyle`, `SegmentedControlStyle::Modern` and `Flat`,
+`BreadcrumbStyle::Pills`, `Arrow` and `Steps` - take the accent (and the
+text that reads on it) when they are built.
+
+```cpp
+Color wash = UltraCanvasTheme::Accented(Color(0, 120, 215, 40));   // the accent at alpha 40
+bool stock = UltraCanvasTheme::IsStockBlue(Colors::Selection);     // true
+```
+
+An application that wants the fixed blue whatever the desktop's accent -
+UltraFiler's path bar, whose colours are a setting - sets a colour of its
+own on the style after the preset.
 
 ## The policy
 
@@ -100667,16 +100769,22 @@ FILE: Docs/UltraCanvas/iOSPortInvestigation.md
 # iOS Port Investigation
 
 **Status:** Investigation / planning document, written before any iOS code
-existed. **Phases 1 and 2 (§8) are written but have not yet built green in
-CI.** Phase 1 is the dependency sysroot: `scripts/ios-bootstrap-sysroot.sh`
-and `UltraCanvas/OS/iOS/packaging/`, checked by `scripts/ios-check-sysroot.sh`.
-Phase 2 is the UIKit backend in `UltraCanvas/OS/iOS/` (its
-[README](../../UltraCanvas/OS/iOS/README.md) says what is there), the iOS
-branch of the CMake files, and DemoApp as `UltraCanvasDemo.app`.
-`.github/workflows/ios-build.yml` builds the sysroot for the simulator and
-for devices on GitHub's macOS runner. It then compiles the core and DemoApp
-for the simulator and launches the app on a booted simulator. tvOS, visionOS
-and watchOS still stop: in the configure and at the headers' `#error`.
+existed. **Phases 1 and 2 (§8) build green in CI; phase 3 is mostly written,
+phase 4 (UltraNet, audio, video) and phase 5 (GL surfaces through ANGLE,
+an iPad's trackpad, mouse and Pencil) are written, and so is phase 6 short
+of a run on a device.** Phase 1 is the dependency sysroot:
+`scripts/ios-bootstrap-sysroot.sh` and `UltraCanvas/OS/iOS/packaging/`,
+checked by `scripts/ios-check-sysroot.sh`. Phase 2 is the UIKit backend in
+`UltraCanvas/OS/iOS/` (its [README](../../UltraCanvas/OS/iOS/README.md) says
+what is there), the iOS branch of the CMake files, and DemoApp as
+`UltraCanvasDemo.app`. `.github/workflows/ios-build.yml` builds the sysroot
+for the simulator and for devices on GitHub's macOS runner. It then compiles
+the core and DemoApp for the simulator, launches the app on a booted
+simulator and checks that it draws, and runs UltraNet's check program and
+an app that plays a video and an MP3 and renders through GL there (phases 4
+and 5). It runs on a push to `main` and by hand, not on pull requests.
+tvOS, visionOS and watchOS still stop: in the configure and at the headers'
+`#error`.
 **Goal:** Bring UltraCanvas to iPhone and iPad with the support the Android
 backend has: one full-screen surface, touch and gestures, the on-screen
 keyboard with composition, clipboard, message dialogs, document picking and
@@ -100805,11 +100913,11 @@ there). Today `UltraCanvasApplicationBase` has 20 pure virtuals and
 | `UltraCanvasiOSFileLoader.mm` | `NotifyRecentFile` stub | `UltraCanvasAndroidFileLoader.cpp` |
 | `UltraCanvasiOSSystemLanguage.mm` | `NSLocale.preferredLanguages` | macOS `UltraCanvasMacOSSystemLanguage.mm` (Foundation only, so likely shared) |
 | `UltraCanvasiOSHostAppearance.mm` | dark mode, contrast, accent, Dynamic Type from `UITraitCollection` | macOS `UltraCanvasMacOSHostAppearance.mm` |
-| `UltraCanvasSpellCheckSupport.mm` | `UITextChecker` in place of `NSSpellChecker` | macOS `UltraCanvasSpellCheckSupport.mm` |
+| `UltraCanvasSpellCheckSupport.mm` | `UITextChecker` in place of `NSSpellChecker`. **Done:** the macOS backend's shape on `UITextChecker`, checked in the simulator by `UltraCanvasIosCheck` | macOS `UltraCanvasSpellCheckSupport.mm` |
 | `UltraCanvasiOSAssets.mm` | `SetResourcesDir` arm: the app bundle's resource directory is a real, read-only file system, so `media/` and the rest are read in place, with no Android-style unpacking; writable state goes under `Library/Application Support` and `Library/Caches` | Android `UltraCanvasAndroidAssets.cpp` (what it had to work around) |
-| `UltraNetSupport.mm` | proxy settings (`CFNetworkCopySystemProxySettings` exists on iOS) | macOS `UltraNetSupport.mm`; check each call against the iOS SDK |
-| `UltraNetTlsImpl.mm` | TLS | **not** the macOS file as it is: it imports `Security/SecImportExport.h` (macOS only) and is built on SecureTransport, deprecated on every Apple OS. Use the OpenSSL implementation the other platforms build, and verify peers against the system roots through `SecTrustEvaluateWithError` |
-| `UltraNetDnsImpl.mm` | DNS | macOS file uses `<arpa/nameser.h>` / libresolv, which the iOS SDK has; or use the c-ares path, as Android does, and drop the file |
+| `UltraNetSupport.mm` | proxy settings (`CFNetworkCopySystemProxySettings` exists on iOS) | **Done (phase 4):** the macOS `OS/MacOS/UltraNetSupport.mm`, built for iOS as it is - every call it makes is in the iOS SDK |
+| `UltraNetTlsImpl.mm` | TLS | **Done (phase 4):** not the macOS file, which imports `Security/SecImportExport.h` (macOS only) and is built on SecureTransport, deprecated on every Apple OS. iOS builds the OpenSSL implementation (`OS/Linux/UltraNetTlsImpl.cpp`), as Android does; `OS/iOS/UltraNetAppleTrust.cpp` verifies a chain OpenSSL's store does not vouch for through `SecTrustEvaluateWithError`. libcurl does the same by itself (vcpkg builds it with `USE_APPLE_SECTRUST` for Apple targets) when UltraNet gives it no CA file, which on iOS it does not |
+| `UltraNetDnsImpl.mm` | DNS | **Done (phase 4):** c-ares, from the sysroot's net feature, as on Android; the macOS file (libresolv, which the iOS SDK has) only where c-ares is missing |
 | `GLContextManager*_iOS.*` | phase 3 only (§5) | Android `GLContextManagerEGL_Android.cpp` if ANGLE is chosen |
 
 Not ported (the core fallbacks answer, with a note saying what is
@@ -100901,10 +101009,16 @@ iOS:
   `traitCollection.displayScale` (2 or 3). The shared `deviceScale` /
   `LogicalToPhysical` machinery does the rest
   (`include/UltraCanvasWindow.h`), as on Android.
-- **Safe area:** the window's logical size is the view's bounds. The
-  application lays out inside `safeAreaInsets`, which the backend should
-  expose. That is new API, and it belongs on the window base so Android's
-  display cut-outs can use it too.
+- **Safe area:** first planned as new API (the insets on the window base,
+  for the application to lay out inside). **Done differently:** the window
+  *is* the safe area. The frames go into a sublayer placed inside
+  `safeAreaInsets`, and above a docked keyboard while it is up, and the
+  window's size is that rectangle's. Every application stays inside it
+  without a line changed, and a text field near the bottom is not hidden
+  under the keyboard. The margins - under the status bar, beside the notch,
+  below the home indicator - take the colour of the frame's edge, and the
+  status bar's text contrasts with it. Android's cut-outs could use the same
+  arrangement.
 
 ### 3.4 Input
 
@@ -101015,8 +101129,8 @@ configuration.
 | c-ares | replaces the resolver file, as on Android |
 | sqlite3 | the SDK has `libsqlite3`, but vendoring the amalgamation keeps every platform on the same version |
 | libcurl | the vendored `third_party/curl` against the OpenSSL above; its Linux-only selection logic (the `objdump -T` probe) must not run |
-| miniaudio | vendored, and already has the iOS path (`AVAudioSession`, `MA_APPLE_MOBILE`); no build work, but the app must configure the audio session category |
-| GStreamer | not used; video is AVFoundation, which iOS has. `libspecific/Video/VideoBackendAVFoundation.mm` already draws into a raw `CGBitmapContext` rather than an AppKit view, so it is a candidate to compile as it is |
+| miniaudio | vendored, and already has the iOS path (`AVAudioSession`, `MA_APPLE_MOBILE`). **Done (phase 4):** its file is compiled as Objective-C++ on iOS, as miniaudio requires there, and links Core Audio directly. The session category is the backend's, not miniaudio's: `OS/iOS/UltraCanvasiOSAudioSession.mm` sets Playback or PlayAndRecord per open stream and deactivates after the last |
+| GStreamer | not used; video is AVFoundation, which iOS has. **Done (phase 4):** `libspecific/Video/VideoBackendAVFoundation.mm` builds for iOS as it is; a player with sound holds the playback session while it exists |
 | MuPDF, tesseract/leptonica, zbar, libcdr/ICU, MicroTeX, the Rust vectorizer | off for phase 1; each is a later, separate decision. MuPDF has its own iOS build; the vectorizer needs a Rust `aarch64-apple-ios` target |
 
 ### 4.3 No plug-in DSOs
@@ -101060,6 +101174,22 @@ matters. EAGL would be work spent on an API Apple has scheduled for removal.
 Rendering 2D through Metal (uploading the Cairo surface as an `MTLTexture`
 each frame) is a presentation detail that can replace `layer.contents`
 later if profiling asks for it. It is not a reason to start with Metal.
+
+**Done (phase 5): option 3.** vcpkg's `angle` port builds ANGLE with
+WebKit's CMake files, which have no iOS port: on iOS it fell to the Linux
+one. `UltraCanvas/OS/iOS/packaging/ports/angle` is an overlay of it with
+three marked edits: the iOS port selected in the portfile, "iOS" among the
+CMake files' ports, and `PlatformiOS.cmake`, the Metal back end with the
+sources and frameworks ANGLE's own GN build uses for `target_os="ios"`. The
+sysroot's `gl` feature builds it static (`--with-gl`), and
+`-DULTRACANVAS_ENABLE_GL=ON` links its EGL and OpenGL ES. The context
+manager is Android's (`OS/Android/GLContextManagerEGL_Android.cpp`, plain
+EGL and GLES 3), and the GL code takes Android's OpenGL ES branches on iOS
+too (`ULTRACANVAS_IOS` beside `__ANDROID__`, ahead of `__APPLE__`'s desktop
+GL): the framebuffer, the read-back's channel order, the GL charts and model
+view, and the demo's GL pages, whose GLSL 3.30 is rewritten as GLSL ES 3.00
+as on Android. ANGLE is in `Docs/Dependencies.md`,
+`master_dependencies.yaml` and `THIRD_PARTY_LICENSES.md`.
 
 ---
 
@@ -101175,12 +101305,12 @@ cmake -B build-ios-sim -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=ipho
 | Phase | Delivers | Exit test |
 |---|---|---|
 | 0 | this document; the `#error` and `FATAL_ERROR` guards | done |
-| 1 | `scripts/ios-bootstrap-sysroot.sh`, triplets and manifest, `scripts/ios-check-sysroot.sh`, `ios-build.yml`; `cmake/UltraCanvasMacOSDeps.cmake` skips iOS | `ios-build.yml` builds both sysroots and the check passes. **Landed; first CI run pending** |
-| 2 | the `__APPLE__` audit of §2 and the CMake branch of §6.2; `OS/iOS/` application, window, main, touch, run loop (§3.2 option A), presentation (§3.3), clipboard (text, PNG), message and input dialogs (`UIAlertController`); the core library for `arm64-ios-simulator` with GL off; DemoApp as an `.app` | `ios-build.yml` builds the core library and DemoApp, and DemoApp is still running 45 s after launch on a simulator (screenshot in the run's artifact). **Written; first CI run pending.** Scrolling under a simulated touch is not tested yet |
-| 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. Autocorrection is open, and none of it has been driven on a simulator |
-| 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays |
-| 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render |
-| 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad |
+| 1 | `scripts/ios-bootstrap-sysroot.sh`, triplets and manifest, `scripts/ios-check-sysroot.sh`, `ios-build.yml`; `cmake/UltraCanvasMacOSDeps.cmake` skips iOS | `ios-build.yml` builds both sysroots and the check passes. **Done: green in CI** |
+| 2 | the `__APPLE__` audit of §2 and the CMake branch of §6.2; `OS/iOS/` application, window, main, touch, run loop (§3.2 option A), presentation (§3.3), clipboard (text, PNG), message and input dialogs (`UIAlertController`); the core library for `arm64-ios-simulator` with GL off; DemoApp as an `.app` | `ios-build.yml` builds the core library and DemoApp, and DemoApp is still running 45 s after launch on a simulator (screenshot in the run's artifact). **Done: green in CI**, which also fails a screenshot of one colour. Scrolling under a simulated touch is not tested yet |
+| 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. The safe area is done too (§3.3): the window is the area inside it and above the keyboard, with the status bar and home indicator shown. Autocorrection is written as well: the keyboard's document is the focused widget's text before its caret, and a correction is Backspaces then the new word. None of it has been driven on a simulator |
+| 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. **Audio and video written:** miniaudio on Core Audio, the AVFoundation backend, the audio session per stream, the microphone and camera usage strings, and `UltraCanvasIosCheck`, an app the workflow runs in the simulator, which plays a video and an MP3. Nothing records in CI (the simulator has no camera) |
+| 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render. **GL surfaces written** (§5, option 3): ANGLE on Metal from the overlay port, the EGL context manager Android has, the GLES branches of the GL code; `UltraCanvasIosCheck` renders through a GL context in the simulator and reads the pixel back. **iPad pointer and Pencil written:** a trackpad's or mouse's presses are mouse events with their buttons and iPadOS's click count (`UIApplicationSupportsIndirectInputEvents`); hover - a Pencil's too - moves the pointer with nothing pressed; two-finger scrolling and the wheel are wheel notches; the pointer is the I-beam over text and hidden for `NoCursor`. A Pencil's pressure was there already (each touch's force). No CI step can drive a pointer on the simulator. |
+| 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad. **Written:** `ios-build.yml`'s device job builds DemoApp for devices (unsigned) and checks its binary's platform and the manifest; `scripts/ios-sign-app.sh` signs a build with a profile (`OS/iOS/README.md`, "A device"); `PrivacyInfo.xcprivacy` in every app bundle; the bundle identifiers' prefix is `ULTRACANVAS_IOS_BUNDLE_PREFIX`; the home screen icon compiled by `actool` into every app (`scripts/ios-app-icon.sh`); `scripts/ios-package-ipa.sh` packs a signed app. Not yet run on a device |
 
 Phase 1 is entirely build work and needs no UIKit. It also tells, early,
 whether glib and libvips are a day's work on iOS or a week's. Compiling the

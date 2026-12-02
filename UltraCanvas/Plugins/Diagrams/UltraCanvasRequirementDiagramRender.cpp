@@ -1,10 +1,12 @@
 // Plugins/Diagrams/UltraCanvasRequirementDiagramRender.cpp
 // UltraCanvasRequirementDiagram - rendering, events, editing and serialization
+// Version: 3.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 3.0.0
 // Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasRequirementDiagram.h"
+#include "UltraCanvasTheme.h"
 #include "DataFormats/UltraCanvasJSON.h"
 #include <algorithm>
 #include <cmath>
@@ -135,7 +137,7 @@ void UltraCanvasRequirementDiagram::RenderContainmentBuses(IRenderContext* ctx) 
 
             const bool dimmed = parent->dimmed && !selectedPass;
             const Color color = ApplyDim(
-                selectedPass ? palette.selectionColor
+                selectedPass ? UltraCanvasTheme::Accented(palette.selectionColor)
                              : palette.ColorForRelation(RequirementRelationKind::Containment),
                 dimmed);
             const double width = selectedPass ? style.selectionWidth : style.relationLineWidth;
@@ -233,7 +235,7 @@ void UltraCanvasRequirementDiagram::RenderRelation(IRenderContext* ctx,
                                     : palette.ColorForRelation(relation.kind);
     double width = relation.lineWidth > 0.0 ? relation.lineWidth : style.relationLineWidth;
     if (relation.isSelected) {
-        color = palette.selectionColor;
+        color = UltraCanvasTheme::Accented(palette.selectionColor);
         width = style.selectionWidth;
     } else if (relation.isHovered) {
         color = palette.hoverColor;
@@ -306,7 +308,7 @@ void UltraCanvasRequirementDiagram::RenderRelationLabel(IRenderContext* ctx,
                 dim.width + padding * 2.0, dim.height + padding * 2.0),
         3.0);
 
-    ctx->SetTextPaint(ApplyDim(relation.isSelected ? palette.selectionColor
+    ctx->SetTextPaint(ApplyDim(relation.isSelected ? UltraCanvasTheme::Accented(palette.selectionColor)
                                                    : palette.relationLabelColor,
                                relation.dimmed));
     ctx->DrawText(label, Point2Dd(midX - dim.width / 2.0, midY - dim.height / 2.0));
@@ -450,7 +452,7 @@ void UltraCanvasRequirementDiagram::RenderNode(IRenderContext* ctx,
     double borderWidth = node.borderWidth > 0.0 ? node.borderWidth : style.borderWidth;
 
     if (node.isSelected) {
-        border = palette.selectionColor;
+        border = UltraCanvasTheme::Accented(palette.selectionColor);
         borderWidth = style.selectionWidth;
     } else if (node.isHovered) {
         border = palette.hoverColor;
@@ -631,7 +633,7 @@ void UltraCanvasRequirementDiagram::RenderCallouts(IRenderContext* ctx) {
 
         const Rect2Dd rect(callout.x, callout.y, callout.width, callout.height);
         const Color fill = callout.hasFillColor ? callout.fillColor : palette.calloutFill;
-        const Color border = callout.isSelected ? palette.selectionColor
+        const Color border = callout.isSelected ? UltraCanvasTheme::Accented(palette.selectionColor)
                                                  : palette.calloutBorder;
 
         // Dashed leader first, so the box covers the stub.
@@ -748,9 +750,9 @@ void UltraCanvasRequirementDiagram::RenderSelectionBox(IRenderContext* ctx) {
     const double h = std::abs(selectionBoxEnd.y - selectionBoxStart.y);
 
     ctx->SetLineDash(UCDashPattern::EMPTY);
-    ctx->SetFillPaint(style.selectionBoxFill);
+    ctx->SetFillPaint(UltraCanvasTheme::Accented(style.selectionBoxFill));
     ctx->FillRectangle(Rect2Dd(x, y, w, h));
-    ctx->SetStrokePaint(style.selectionBoxStroke);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.selectionBoxStroke));
     ctx->SetStrokeWidth(1.0 / std::max(0.0001, zoomLevel));
     ctx->DrawRectangle(Rect2Dd(x, y, w, h));
 }
@@ -804,7 +806,7 @@ void UltraCanvasRequirementDiagram::RenderRenameEditor(IRenderContext* ctx) {
 
     ctx->SetFillPaint(Color(255, 255, 255, 245));
     ctx->FillRectangle(Rect2Dd(boxX, y - 1.0, boxWidth, dim.height + 2.0));
-    ctx->SetStrokePaint(palette.selectionColor);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(palette.selectionColor));
     ctx->SetStrokeWidth(1.0);
     ctx->DrawRectangle(Rect2Dd(boxX, y - 1.0, boxWidth, dim.height + 2.0));
 
@@ -2258,7 +2260,7 @@ void UltraCanvasRequirementDiagram::RenderMinimap(IRenderContext* ctx) {
                           originY + (node->y - content.y) * scale,
                           std::max(1.0, node->width * scale),
                           std::max(1.0, node->height * scale));
-        ctx->SetFillPaint(node->isSelected ? palette.selectionColor : minimapConfig.nodeColor);
+        ctx->SetFillPaint(node->isSelected ? UltraCanvasTheme::Accented(palette.selectionColor) : minimapConfig.nodeColor);
         ctx->FillRectangle(box);
     }
 
@@ -2270,9 +2272,9 @@ void UltraCanvasRequirementDiagram::RenderMinimap(IRenderContext* ctx) {
                            originY + (topLeft.y - content.y) * scale,
                            (bottomRight.x - topLeft.x) * scale,
                            (bottomRight.y - topLeft.y) * scale);
-    ctx->SetFillPaint(minimapConfig.viewportFill);
+    ctx->SetFillPaint(UltraCanvasTheme::Accented(minimapConfig.viewportFill));
     ctx->FillRectangle(viewport);
-    ctx->SetStrokePaint(minimapConfig.viewportStroke);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(minimapConfig.viewportStroke));
     ctx->SetStrokeWidth(1.0);
     ctx->DrawRectangle(viewport);
 }

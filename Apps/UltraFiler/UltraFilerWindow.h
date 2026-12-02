@@ -81,6 +81,7 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.45.0 - EntryCountOf: what a tab lists for a folder (MobilePC's emulator test)
 // Version: 1.44.0 - RecordHistoryStep, GoToHistoryStep: the Computer page is a step of Back / Forward
 // Version: 1.43.0 - ClipboardNote: the status line after Copy / Cut
 // Version: 1.42.0 - BuildOpenMenuItems: "Edit in ArtCreator" on a drawing's context menu too
@@ -124,7 +125,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -210,6 +211,11 @@ public:
     // UltraFiler (MobilePC) hands a later start's folders to it, as the one
     // copy per user does, and makes a new UltraFilerWindow otherwise.
     bool IsOpen() const;
+    // How many entries the tab showing `folder` lists ("/a/b/" and "/a/b"
+    // alike); -1 when no tab shows it. A local folder is listed when it is
+    // opened, so a host that handed UltraFiler a folder asks right after -
+    // MobilePC logs it, and its emulator test waits for that line.
+    int EntryCountOf(const std::string& folder) const;
 
 private:
     // Per-tab browsing state: the folder widget of the tab plus its own

@@ -43,8 +43,9 @@ bool CompositeStrategyCPU::Composite(GLFramebuffer& framebuffer,
     }
 
     if (readback) {
-#ifdef __ANDROID__
-        // Core GLES only guarantees GL_RGBA/GL_UNSIGNED_BYTE for glReadPixels
+#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
+        // Core GLES (Android's, ANGLE's on iOS) only guarantees
+        // GL_RGBA/GL_UNSIGNED_BYTE for glReadPixels
         // (GL_BGRA needs EXT_read_format_bgra); the pixmap copy below swaps
         // R and B into Cairo's word order instead.
         PixelFormat format = PixelFormat::RGBA8();
@@ -94,7 +95,7 @@ bool CompositeStrategyCPU::Composite(GLFramebuffer& framebuffer,
         for (int y = 0; y < fbHeight; ++y) {
             uint32_t* srcRow = reinterpret_cast<uint32_t*>(data + y * impl_->buffer.rowStride);
             uint32_t* dstRow = pixmapData + y * fbWidth;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
             // RGBA words (R,G,B,A bytes on little-endian) -> Cairo's ARGB32
             // (B,G,R,A bytes): swap the R and B channels.
             for (int x = 0; x < fbWidth; ++x) {

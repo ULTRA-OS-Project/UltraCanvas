@@ -1,5 +1,6 @@
 // core/UltraCanvasEBookViewer.cpp
 // eBook reading widget: engine chapters → HTML::ElementBuilder → CSSLayout.
+// Version: 2.3.0 - the open contents button in the theme's accent
 // Version: 2.2.2 - Prev, Next and Theme show flat icons, not "◀" "▶" "☾"
 // Version: 2.2.1 - the system font size (pt) is converted to the builder's CSS px
 // Last Modified: 2026-10-11
@@ -415,15 +416,16 @@ void UltraCanvasEBookViewer::RefreshTocButtonHighlight() {
     // color, so setting light text also lightens the icon when active.
     ButtonStyle style = btnToc->GetStyle();
     if (tocVisible) {
-        // Accent fill with light content so the button reads as "on". The blue
-        // contrasts on all three reading themes' toolbar backgrounds.
-        style.normalColor = Color(45, 110, 210, 255);
-        style.hoverColor = Color(35, 95, 190, 255);
-        style.pressedColor = Color(30, 85, 175, 255);
-        style.normalTextColor = Colors::White;
-        style.hoverTextColor = Colors::White;
-        style.pressedTextColor = Colors::White;
-        style.borderColor = Color(30, 85, 175, 255);
+        // The theme's accent with the text that reads on it, so the button
+        // reads as "on" in the desktop's accent colour.
+        const ThemeRoles& r = UltraCanvasTheme::Current().roles;
+        style.normalColor = r.accent;
+        style.hoverColor = r.accentHover;
+        style.pressedColor = r.accentHover;
+        style.normalTextColor = r.onAccent;
+        style.hoverTextColor = r.onAccent;
+        style.pressedTextColor = r.onAccent;
+        style.borderColor = r.accentHover;
     } else {
         style.normalColor = Colors::ButtonFace;
         style.hoverColor = Colors::SelectionHover;

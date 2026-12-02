@@ -2,12 +2,14 @@
 // Gantt chart element: project schedule visualization with a task table,
 // timeline grid, hierarchy, dependencies, milestones, progress tracking,
 // critical path analysis, and a preset-based design/palette system.
+// Version: 1.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 1.0.1 - a click off the rows (deselect, pan) is the chart's
 // Version: 1.0.0
 // Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasGanttChart.h"
+#include "UltraCanvasTheme.h"
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -1110,10 +1112,10 @@ void UltraCanvasGanttChartElement::RenderRowBands(IRenderContext* ctx) {
             ctx->DrawFilledRectangle(band, style.summaryRowColor);
         }
         if (static_cast<int>(i) == hoveredRowIndex && style.hoverColor.a != 0) {
-            ctx->DrawFilledRectangle(band, style.hoverColor);
+            ctx->DrawFilledRectangle(band, UltraCanvasTheme::Accented(style.hoverColor));
         }
         if (rows[i].taskId == selectedTaskId && style.selectionColor.a != 0) {
-            ctx->DrawFilledRectangle(band, style.selectionColor);
+            ctx->DrawFilledRectangle(band, UltraCanvasTheme::Accented(style.selectionColor));
         }
     }
 
@@ -1390,10 +1392,10 @@ void UltraCanvasGanttChartElement::RenderTable(IRenderContext* ctx) {
             ctx->DrawFilledRectangle(band, style.summaryRowColor);
         }
         if (static_cast<int>(i) == hoveredRowIndex && style.hoverColor.a != 0) {
-            ctx->DrawFilledRectangle(band, style.hoverColor);
+            ctx->DrawFilledRectangle(band, UltraCanvasTheme::Accented(style.hoverColor));
         }
         if (row.taskId == selectedTaskId && style.selectionColor.a != 0) {
-            ctx->DrawFilledRectangle(band, style.selectionColor);
+            ctx->DrawFilledRectangle(band, UltraCanvasTheme::Accented(style.selectionColor));
         }
 
         bool bold = row.isSummary && style.boldSummaryRows;

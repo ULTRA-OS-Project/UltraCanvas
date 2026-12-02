@@ -22,15 +22,16 @@
 
 // GL headers must live at global scope (not inside namespace UltraCanvas).
 // Include strategy matches Plugins/Models/STL/UltraCanvasSTLElement.cpp.
-#if defined(__APPLE__)
+#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
+    // OpenGL ES 3 (the EGL context GLContextManagerEGL_Android creates - on
+    // iOS through ANGLE on Metal, ahead of the __APPLE__ branch below, which
+    // is macOS's desktop GL): every call below is in it.
+    #include <GLES3/gl3.h>
+#elif defined(__APPLE__)
     #include <OpenGL/gl3.h>
     #include <OpenGL/gl3ext.h>
 #elif defined(_WIN32)
     #include <GL/glew.h>
-#elif defined(__ANDROID__)
-    // OpenGL ES 3 (the EGL context GLContextManagerEGL_Android creates): every
-    // call below is in it.
-    #include <GLES3/gl3.h>
 #else
     #ifndef GL_GLEXT_PROTOTYPES
     #define GL_GLEXT_PROTOTYPES
@@ -41,7 +42,7 @@
 
 // The shaders' first lines: GLSL 3.30 on desktop OpenGL, GLSL ES 3.00 (with a
 // float precision, which ES fragment shaders must name) on OpenGL ES.
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
     #define UC_CONTOUR_GLSL_VERTEX   "#version 300 es\n"
     #define UC_CONTOUR_GLSL_FRAGMENT "#version 300 es\nprecision highp float;\n"
 #else

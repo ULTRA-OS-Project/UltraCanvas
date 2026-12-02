@@ -1,8 +1,9 @@
 // OS/iOS/UltraCanvasiOSWindow.mm
 // iOS window implementation for UltraCanvas Framework.
+// Version: 1.1.0 - the frame shown inside the safe area (the view's content layer), the margins in its edge colour
 // Version: 1.0.1 - the bitmap info's two enums combined without a mixed-enum warning
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -37,6 +38,12 @@ namespace UltraCanvas {
         UIView* RootView(void* opaque) {
             return (__bridge UIView*)opaque;
         }
+
+        // Where frames are shown: the view's content layer, inside the safe
+        // area (OS/iOS/UltraCanvasiOSMain.mm).
+        CALayer* ContentLayer() {
+            return (__bridge CALayer*)GetiOSContentLayer();
+        }
     }
 
     void* GetiOSRootView() { return (__bridge void*)g_rootView; }
@@ -60,22 +67,24 @@ namespace UltraCanvas {
             return false;
         }
 
-        // The window always covers the whole view: replace the requested size
-        // with the view's (points are the framework's logical units) before
-        // building the surface, and re-anchor the bounds Create() set.
+        // The window always covers the view's content area - the view less
+        // the safe area and the keyboard: replace the requested size with it
+        // (points are the framework's logical units) before building the
+        // surface, and re-anchor the bounds Create() set.
         RefreshDeviceScale();
-        const CGSize size = view.bounds.size;
-        const int w = static_cast<int>(std::lround(size.width));
-        const int h = static_cast<int>(std::lround(size.height));
-        if (w > 0 && h > 0) {
+        int w = 0;
+        int h = 0;
+        if (GetiOSContentSize(w, h)) {
             config_.x = 0;
             config_.y = 0;
             config_.width = w;
             config_.height = h;
             SetBounds(Rect2Di(0, 0, w, h));
         }
-        view.layer.contentsScale = deviceScale;
-        view.layer.contentsGravity = kCAGravityTopLeft;
+        if (CALayer* content = ContentLayer()) {
+            content.contentsScale = deviceScale;
+            content.contentsGravity = kCAGravityTopLeft;
+        }
 
         if (!CreateNativeCairoSurface()) {
             rootView = nullptr;
@@ -86,8 +95,8 @@ namespace UltraCanvas {
 
     void UltraCanvasiOSWindow::DestroyNative() {
         DestroyNativeCairoSurface();
-        if (UIView* view = RootView(rootView)) {
-            view.layer.contents = nil;
+        if (CALayer* content = ContentLayer()) {
+            content.contents = nil;
         }
         rootView = nullptr;   // borrowed from the view controller, never released here
     }
@@ -155,8 +164,8 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasiOSWindow::PresentSurface() {
-        UIView* view = RootView(rootView);
-        if (!nativeSurface || !view) return;
+        CALayer* content = ContentLayer();
+        if (!nativeSurface || !content) return;
 
         auto* surface = static_cast<cairo_surface_t*>(nativeSurface);
         cairo_surface_flush(surface);
@@ -189,10 +198,21 @@ namespace UltraCanvas {
 
             [CATransaction begin];
             [CATransaction setDisableActions:YES];   // no cross-fade between frames
-            view.layer.contentsScale = deviceScale;
-            SetLayerContents(view.layer, image);
+            content.contentsScale = deviceScale;
+            SetLayerContents(content, image);
             [CATransaction commit];
             CGImageRelease(image);
+
+            // The margins around the content (under the status bar, beside
+            // the notch) take the colour of the frame's top-left pixel - the
+            // edge of whatever the window draws there - so the bars read as
+            // part of it. xRGB in a native-endian word: B, G, R on arm64.
+            const uint8_t blue = data[0], green = data[1], red = data[2];
+            const uint32_t edge = (uint32_t(red) << 16) | (uint32_t(green) << 8) | blue;
+            if (edge != marginColor) {
+                marginColor = edge;
+                SetiOSMarginColor(red, green, blue);
+            }
         }
     }
 

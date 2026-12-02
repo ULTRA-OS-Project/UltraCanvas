@@ -61,7 +61,7 @@ namespace UltraCanvas {
                         statusLabel->SetText(TrF("Opened in the media viewer: {0}", path));
                         return true;
                     case UCEventType::MouseEnter:
-                        tile->SetBordersColor(Color(0, 122, 204, 255));
+                        tile->SetBordersColor(UltraCanvasTheme::Current().roles.accent);
                         return true;
                     case UCEventType::MouseLeave:
                         tile->SetBordersColor(Color(180, 180, 180, 255));

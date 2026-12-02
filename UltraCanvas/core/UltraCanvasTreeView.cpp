@@ -1,6 +1,7 @@
 // core/UltraCanvasTreeView.cpp
 // Hierarchical tree view with icons and text for each row
 // The history is in the header (include/UltraCanvasTreeView.h).
+// Version: 1.18.0 - the stock selection blue drawn as the theme's accent (UltraCanvasTheme::Accented)
 // Version: 1.17.0 - SelectedRowTextColor: a selected row's text contrasts with the selection
 // Version: 1.11.0 - the +/- box in its own border and symbol colours (SetExpandButtonColors)
 // Version: 1.8.0 - TreeExpanderStyle::Chevron, the expand button as an arrow
@@ -219,7 +220,7 @@ namespace UltraCanvas {
         autoExpandSelectedNode = false;
 
         // Color defaults
-        selectionColor = Colors::Selection;       // Blue selection
+        selectionColor = Colors::Selection;       // the accent when drawn (UltraCanvasTheme::Accented)
         hoverColor = Color(0xE5, 0xF3, 0xFF);          // Light blue hover
         lineColor = Color(0x80, 0x80, 0x80);           // Gray lines
         textColor = Colors::Black;           // Black text
@@ -261,7 +262,7 @@ namespace UltraCanvas {
         autoExpandSelectedNode = false;
 
         // Color defaults
-        selectionColor = Colors::Selection;       // Blue selection
+        selectionColor = Colors::Selection;       // the accent when drawn (UltraCanvasTheme::Accented)
         hoverColor = Color(0xE5, 0xF3, 0xFF);          // Light blue hover
         lineColor = Color(0x80, 0x80, 0x80);           // Gray lines
         textColor = Colors::Black;           // Black text
@@ -303,7 +304,7 @@ namespace UltraCanvas {
         autoExpandSelectedNode = false;
 
         // Color defaults
-        selectionColor = Colors::Selection;       // Blue selection
+        selectionColor = Colors::Selection;       // the accent when drawn (UltraCanvasTheme::Accented)
         hoverColor = Color(0xE5, 0xF3, 0xFF);          // Light blue hover
         lineColor = Color(0x80, 0x80, 0x80);           // Gray lines
         textColor = Colors::Black;           // Black text
@@ -1449,7 +1450,7 @@ namespace UltraCanvas {
             if (node == dropTargetNode) {
                 bgColor = dropTargetColor;
             } else if (node->selected) {
-                bgColor = selectionColor;
+                bgColor = UltraCanvasTheme::Accented(selectionColor);
             } else if (node->hovered) {
                 bgColor = hoverColor;
             } else if (node->data.backgroundColor != Colors::Transparent) {
@@ -1471,7 +1472,7 @@ namespace UltraCanvas {
             if (node == focusedNode && IsFocused()) {
                 const Color onSelection = SelectedRowTextColor();
                 const Color ring = focusRingColor.a > 0 ? focusRingColor
-                                 : (bgColor == selectionColor ? onSelection : selectionColor);
+                                 : (bgColor == UltraCanvasTheme::Accented(selectionColor) ? onSelection : UltraCanvasTheme::Accented(selectionColor));
                 ctx->PushState();
                 ctx->SetLineDash(UCDashPattern({2.0, 2.0}));
                 ctx->DrawFilledRectangle(Rect2Di(contentRect.x + 2, nodeY + 1, nodeWidth - 4, rowHeight - 2),
@@ -2300,7 +2301,7 @@ namespace UltraCanvas {
         // score a hair higher by the numbers (4.7 against 4.5), yet black on
         // a saturated blue is the pairing that reads worst. Black only on a
         // light selection.
-        return UltraCanvasTheme::Contrast(Colors::White, selectionColor) >= 3.0
+        return UltraCanvasTheme::Contrast(Colors::White, UltraCanvasTheme::Accented(selectionColor)) >= 3.0
                ? Colors::White : Colors::Black;
     }
 

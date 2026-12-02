@@ -3,17 +3,18 @@
 #include "GL/GLFramebuffer.h"
 #include "UltraCanvasGLSurface.h"
 
-#if defined(__APPLE__)
+#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
+// Before the desktop-GL fallback (bionic defines __linux__) and before
+// __APPLE__'s desktop GL: GLES 3 headers - Android's, or ANGLE's on iOS - the
+// FBO entry points used here are core in ES 3.0.
+#include <GLES3/gl3.h>
+#include <GLES2/gl2ext.h>
+#elif defined(__APPLE__)
 #include <OpenGL/gl3.h>
 #include <OpenGL/gl3ext.h>
 #elif defined(_WIN32)
 // Windows: opengl32 only exports GL 1.1, so modern entry points come from GLEW.
 #include <GL/glew.h>
-#elif defined(__ANDROID__)
-// Before the desktop-GL fallback (bionic defines __linux__): GLES 3 headers,
-// the FBO entry points used here are core in ES 3.0.
-#include <GLES3/gl3.h>
-#include <GLES2/gl2ext.h>
 #else
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>

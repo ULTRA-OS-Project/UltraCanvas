@@ -1,6 +1,8 @@
 // core/UltraNet/UltraNetHttpEasy.cpp
 // Shared libcurl easy-handle plumbing: callbacks, option-setting,
 // finalisation. Used by both the sync and the async HTTP code paths.
+// Version: 0.5.3 - iOS: no CA file, so libcurl verifies against the system's
+//                  trust store (SecTrust)
 // Version: 0.5.2 - the proxy through UltraNet_ResolveProxy (the system's by
 //                  default; never libcurl's own reading of the environment)
 // Version: 0.5.1 - the per-thread share is off unless UltraNetConfig::
@@ -13,7 +15,7 @@
 // Version: 0.4.0 - OpenBodyFile / ApplyBodyFile: a request body read from a file as it is sent
 // Version: 0.3.2 - a synchronous transfer ends when its thread's abort check
 //                  says so (UltraNet_SetThreadAbortCheck)
-// Last Modified: 2026-10-27
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNetHttpEasy.h"
@@ -118,6 +120,17 @@ namespace {
                     return t;
                 }
             }
+
+#if defined(ULTRACANVAS_IOS)
+            // iOS: no file at all. libcurl's OpenSSL backend is built with
+            // Apple's SecTrust there (vcpkg turns USE_APPLE_SECTRUST on for
+            // every Apple target), and verifies against the system's trust
+            // store exactly when it was given no CA file or directory. iOS
+            // has none an app could read anyway - but the simulator runs on
+            // the Mac's file system, where the probe below would find the
+            // Mac's /etc/ssl/cert.pem and test something a device never does.
+            return t;
+#endif
 
 #ifdef _WIN32
             // Schannel (the Windows TLS stack) verifies against the Windows
@@ -980,6 +993,9 @@ std::string UltraNet_DescribeTrustRoots() {
     // Every UltraNet handle sets CURLSSLOPT_NATIVE_CA (UltraNetCurlTls.h), and
     // Schannel is given no file at all (DiscoverCaTrust).
     roots += (roots.empty() ? "" : " and ") + std::string("the Windows certificate store");
+#elif defined(ULTRACANVAS_IOS)
+    // libcurl's SecTrust takes over where it was given no file (DiscoverCaTrust).
+    if (roots.empty()) roots = "the iOS trust store (SecTrust)";
 #endif
     if (roots.empty()) roots = "libcurl's built-in default";
     return roots;

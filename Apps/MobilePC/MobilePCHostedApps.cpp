@@ -7,6 +7,8 @@
 // (HostedAppInfo::programs), so UltraDesktop's taskbar button that starts
 // "UltraFiler", and UltraFiler's double-click that starts "UltraViewer" with a
 // picture, start the hosted one.
+// Version: 0.4.0 - UltraPaint and UltraFiler log what they were handed, read or not
+//                  (ImageSizeOf, EntryCountOf), as ArtCreator does
 // Version: 0.3.0 - ArtCreator logs each file it was handed, read or not (ObjectCountOf)
 // Version: 0.2.0 - UltraFiler; every application answers its program's name
 // Version: 0.1.0
@@ -33,8 +35,6 @@
 #endif
 #ifdef MOBILEPC_WITH_ARTCREATOR
 #include "ArtCreatorWindow.h"
-
-#include <android/log.h>
 #endif
 #ifdef MOBILEPC_WITH_ULTRAFILER
 #include "UltraCanvasAlert.h"
@@ -44,6 +44,8 @@
 
 #include <filesystem>
 #endif
+
+#include <android/log.h>
 
 #include <algorithm>
 #include <memory>
@@ -55,6 +57,13 @@ using namespace UltraCanvas;
 namespace MobilePC {
 
     namespace {
+        // What an application made of a file or folder it was handed, straight
+        // to logcat (tag UltraCanvas): the emulator test
+        // (scripts/android-mobilepc-smoke.sh) waits for these lines.
+        [[maybe_unused]] void LogHandedOver(const std::string& line, bool read) {
+            __android_log_write(read ? ANDROID_LOG_INFO : ANDROID_LOG_WARN, "UltraCanvas", line.c_str());
+        }
+
         std::string AppIcon(const char* name) {
             return NormalizePath(GetResourcesDir() + "media/appicon/" + name);
         }
@@ -96,10 +105,9 @@ namespace MobilePC {
                                 const std::vector<std::string>& files) {
             for (const std::string& file : files) {
                 const int objects = window ? window->ObjectCountOf(file) : -1;
-                const std::string line = objects >= 0
+                LogHandedOver(objects >= 0
                         ? "MobilePC: artcreator opened " + file + " (" + std::to_string(objects) + " objects)"
-                        : "MobilePC: artcreator did not open " + file;
-                __android_log_write(objects >= 0 ? ANDROID_LOG_INFO : ANDROID_LOG_WARN, "UltraCanvas", line.c_str());
+                        : "MobilePC: artcreator did not open " + file, objects >= 0);
             }
         }
 #endif
@@ -151,6 +159,17 @@ namespace MobilePC {
                     });
         }
 
+        // Each folder UltraFiler was handed, as a tab lists it - its entries,
+        // or that no tab shows it - for the emulator test (LogHandedOver).
+        void LogFilerFolders(const UltraFilerWindow& filer, const std::vector<std::string>& folders) {
+            for (const std::string& folder : folders) {
+                const int entries = filer.EntryCountOf(folder);
+                LogHandedOver(entries >= 0
+                        ? "MobilePC: ultrafiler opened " + folder + " (" + std::to_string(entries) + " entries)"
+                        : "MobilePC: ultrafiler did not open " + folder, entries >= 0);
+            }
+        }
+
         // Its command line, as its main() reads it: folders, and --ram-disc.
         bool LaunchFiler(const std::vector<std::string>& arguments) {
             std::vector<std::string> folders;
@@ -169,6 +188,7 @@ namespace MobilePC {
                 // window forward (OpenFolders with none just brings it).
                 if (!folders.empty() || !ramDisc) running.OpenFolders(folders);
                 if (ramDisc) running.OpenRamDisc();
+                LogFilerFolders(running, folders);
                 return true;
             }
             auto filer = std::make_unique<UltraFilerWindow>();
@@ -176,6 +196,7 @@ namespace MobilePC {
             filer->Show();
             if (folders.size() > 1) filer->OpenFolders({folders.begin() + 1, folders.end()});
             if (ramDisc) filer->OpenRamDisc();
+            LogFilerFolders(*filer, folders);
             filers.push_back(std::move(filer));
             OfferPhoneFiles();
             return true;
@@ -227,8 +248,19 @@ namespace MobilePC {
             [](const std::vector<std::string>& files) {
                 // A file goes into the window open already, as a second
                 // start of the program would hand it there.
-                if (!files.empty() && UltraPaintWindow::OpenInRunningWindow(files)) return true;
-                return UltraPaintWindow::OpenWindow(files) != nullptr;
+                std::shared_ptr<UltraPaintWindow> window;
+                if (!files.empty()) window = UltraPaintWindow::OpenInRunningWindow(files);
+                if (!window) window = UltraPaintWindow::OpenWindow(files);
+                if (!window) return false;
+                // Each file as it was read: its size, or that it is not open.
+                for (const std::string& file : files) {
+                    int width = 0, height = 0;
+                    const bool read = window->ImageSizeOf(file, width, height);
+                    LogHandedOver(read ? "MobilePC: ultrapaint opened " + file + " (" + std::to_string(width) + "x" +
+                                                 std::to_string(height) + " px)"
+                                       : "MobilePC: ultrapaint did not open " + file, read);
+                }
+                return true;
             },
             {"UltraPaint"}});
 #endif

@@ -1,3 +1,208 @@
+#### 2026-12-02 *0.9.630*
+- **iOS: audio and video.** The rest of phase 4 of the iOS port
+  (`Docs/UltraCanvas/iOSPortInvestigation.md`).
+  - Audio is miniaudio on Core Audio and video the AVFoundation backend
+    macOS uses. Both are on for iOS: they need nothing from the sysroot.
+    miniaudio's file is compiled as Objective-C++ there, as miniaudio
+    requires on iOS.
+  - The audio session is the backend's (`OS/iOS/UltraCanvasiOSAudioSession.mm`).
+    Nothing is set at launch, so an app that plays nothing never stops the
+    user's music. A stream or video player that plays makes it Playback,
+    heard with the silent switch on; one that records makes it
+    PlayAndRecord, from the speaker. The last one released deactivates it,
+    and the audio it interrupted resumes. miniaudio is told to leave the
+    session alone.
+  - The microphone permission is iOS's (`AVAudioApplication` from iOS 17).
+    The Info.plist template says why an app may use the microphone and the
+    camera; without that, iOS ends an app that opens them.
+  - `ios-build.yml` launches `UltraCanvasIosCheck` on the simulator, an
+    app that plays a video and an MP3 and quits with its verdict.
+- **iOS: autocorrection, and a keyboard for each kind of field.**
+  - The software keyboard now sees the text it types into: its document is
+    the focused widget's text before the caret, in its paragraph. So it
+    corrects a misspelt word, offers completions and capitalises the start
+    of a sentence.
+  - A correction reaches the widget as Backspaces back to the word's start,
+    then the new word. After each loop turn that had input, the keyboard's
+    copy of the text is compared with the widget's. When a tap moved the
+    caret or a field refused a character, the keyboard is told, so it does
+    not correct a word that is no longer there.
+  - A text input's type picks the keyboard: email address, URL, number pad,
+    decimal pad, phone pad or search. Those fields, and passwords, are
+    never corrected. A password field shows the keyboard no text at all
+    (secure entry).
+  - Not driven in CI: no step types on the simulator's keyboard.
+- **iOS: a device build, signing and the privacy manifest.** Phase 6 of the
+  iOS port (`Docs/UltraCanvas/iOSPortInvestigation.md`), short of a run on
+  a device.
+  - `ios-build.yml`'s device job builds DemoApp for iPhones and iPads,
+    unsigned. It checks that the binary is a device one and that the
+    privacy manifest is in the bundle.
+  - `scripts/ios-sign-app.sh` signs such a build for a device: it embeds a
+    provisioning profile and signs with the entitlements the profile
+    grants. It refuses a profile for another bundle identifier and a
+    simulator binary. `ULTRACANVAS_IOS_BUNDLE_PREFIX` gives the apps' bundle
+    identifiers a developer's own prefix; `OS/iOS/README.md` has the steps.
+  - Every iOS app bundle carries `PrivacyInfo.xcprivacy`: no tracking, no
+    data collected, and the reasons for the file-timestamp and boot-time
+    APIs the binary uses.
+- **iOS: GL surfaces through ANGLE on Metal.** Phase 5 of the iOS port
+  (`Docs/UltraCanvas/iOSPortInvestigation.md` §5, option 3).
+  - `-DULTRACANVAS_ENABLE_GL=ON` gives iOS GL surfaces: OpenGL ES 3 and EGL
+    through ANGLE, translated to Metal - iOS's own OpenGL ES is deprecated.
+    ANGLE is built static into the sysroot (`scripts/ios-bootstrap-sysroot.sh
+    --with-gl`) from `UltraCanvas/OS/iOS/packaging/ports/angle`. That is an
+    overlay of vcpkg's port, which had no iOS build, with an iOS platform
+    file for the Metal back end.
+  - The context manager is Android's EGL one, and the GL code takes Android's
+    OpenGL ES branches on iOS too: the framebuffer, the read-back's channel
+    order, the GL charts and model view, and the demo's GL pages.
+  - `ios-build.yml` builds both sysroots with ANGLE and both apps with GL.
+    `UltraCanvasIosCheck` (formerly the media check) makes a GL context in the
+    simulator, clears a framebuffer to a colour and reads it back.
+  - ANGLE is listed in `Docs/Dependencies.md`, `master_dependencies.yaml` and
+    `THIRD_PARTY_LICENSES.md`.
+- **iOS: the app icon and the .ipa.**
+  - Every iOS app gets its home screen icon after each link
+    (`scripts/ios-app-icon.sh`). Its `media/appicon` picture is fitted into
+    a 1024-point square and compiled into the bundle's `Assets.car` by
+    `actool`, as Xcode would, and the icon keys are merged into its
+    `Info.plist`. The device build in CI checks the icon is there.
+  - `scripts/ios-package-ipa.sh` packs a signed app as an `.ipa`, for Apple
+    Configurator, an MDM or TestFlight's Transporter.
+- **iOS: an iPad's trackpad, mouse and Pencil.** The input part of phase 5 of
+  the iOS port (`Docs/UltraCanvas/iOSPortInvestigation.md`).
+  - A trackpad's or mouse's presses are mouse events, not fingers: the right
+    button opens context menus, and a double click is iPadOS's own click
+    count. The Info.plist template opts in with
+    `UIApplicationSupportsIndirectInputEvents`.
+  - Moving the pointer with nothing pressed - or a Pencil above the screen -
+    moves the framework's mouse, so hover highlights and tooltips work.
+  - Two-finger scrolling and a mouse wheel arrive as wheel notches in the
+    core's directions, at 10 points of travel each. A gesture smaller than
+    that still scrolls once.
+  - The pointer becomes the I-beam over text and hides for `NoCursor`
+    (`UIPointerInteraction`). iPadOS has no arrows or resize cursors, so
+    every other shape is its round pointer.
+  - Not driven in CI: the simulator cannot press, hover or scroll with a
+    pointer from the command line.
+- **iOS: the safe area and the keyboard.** The window is laid out inside the
+  safe area, with the status bar and home indicator shown, and above the
+  software keyboard while it is docked. A field near the bottom of the screen
+  is no longer hidden under the keyboard it raised.
+  - No new API: the window's size is the area inside the safe area and above
+    the keyboard, and its frames are shown in a layer placed there. Touches,
+    the pointer and the input method's caret rectangle are shifted by that
+    layer's origin.
+  - The margins - under the status bar, beside the notch or Dynamic Island,
+    below the home indicator - take the colour of the frame's top-left
+    pixel, and the status bar's text is light or dark to contrast with it.
+  - A floating or split keyboard on an iPad covers nothing, and the window
+    keeps its size.
+- **iOS: spell checking through UITextChecker.** The iOS backend's spell
+  checker was a stub; it is now `UITextChecker`, the system checker behind
+  UIKit's text views. It knows the languages iOS has dictionaries for, uses
+  the user's first one by default, and keeps the words they taught it. A word
+  added to the dictionary is learnt for every app, as UIKit's own "Learn
+  Spelling" does. `UltraCanvasIosCheck` checks a misspelling and its
+  correction in the simulator.
+- **iOS: UltraCrypt trusts what the system trusts.** iOS has no way to list
+  the roots it trusts, so OpenSSL's store has none of them there. Now, when
+  OpenSSL finds no root for a certificate, `UltraCrypt_CheckCertificate`
+  asks the system about the whole chain through SecTrust, with the S/MIME
+  policy for mail signing and encryption, at the time asked for. iOS's
+  verdict is the answer: trusted, expired, not yet valid or revoked.
+  Mail certificates from public authorities verify on iOS as they do
+  elsewhere.
+
+#### 2026-12-01 *0.9.629*
+- **The fixed blue follows the desktop's accent colour.** Elements whose
+  style is not built from the theme kept the stock Windows blue
+  (`0,120,215`, `0,122,204`) for selections, hover outlines, rubber bands and
+  minimap viewports whatever accent the desktop chose. They now read it
+  through the new `UltraCanvasTheme::Accented` when they draw - the stock
+  blue becomes the theme's accent with its own alpha, any colour an
+  application set stays: the Gantt chart, Kanban board, class, ER, flow,
+  git graph, mind map, node, PERT, requirement and sequence diagrams, the
+  diagram viewport, the spreadsheet and its charts, the notification toast,
+  a tree styled by hand. `ButtonStyles::PrimaryStyle` / `SecondaryStyle`,
+  `SegmentedControlStyle::Modern` / `Flat` and `BreadcrumbStyle::Pills` /
+  `Arrow` / `Steps` take the accent (and `onAccent`) when built - the file
+  dialog's path bar among them; the eBook viewer's open contents button, the
+  drag badge's outline and the compact clipboard row's selection bar too.
+  UltraFiler's own path bar keeps the colours of its setting (#0078D7 by
+  default).
+- **The media viewer's folder path bar has UltraFiler's design**: arrow
+  segments, the folders on the way in the dark look's raised grey, the
+  folder shown in #0078D7 with white on it (it was the orange parallelogram
+  strip).
+- Apps: UltraPaint's and ArtCreator's active tool wash, the desktop
+  clipboard panel's search focus ring, UltraAI's model download bar and the
+  demo's OCR button and vector-tile hover border take the accent.
+
+#### 2026-12-01 *0.9.628*
+- **iOS: UltraNet.** Phase 4 of the iOS port (`Docs/UltraCanvas/iOSPortInvestigation.md`)
+  begins with networking.
+  - `-DULTRACANVAS_ENABLE_NET=ON` builds UltraNet for iOS. It needs the
+    sysroot's net feature (`scripts/ios-bootstrap-sysroot.sh --with-net`), and
+    is off unless asked for, as on Android. UltraNet's protocol plug-ins stay
+    off: each is a module loaded at run time, which an iOS app may not do.
+  - TLS is OpenSSL, the file Linux and Android build. iOS has no CA file to
+    give it, so `OS/iOS/UltraNetAppleTrust.cpp` asks the system's trust store
+    (SecTrust) about a chain OpenSSL's own store does not vouch for. libcurl
+    does the same by itself, because UltraNet hands it no CA file on iOS - not
+    even the Mac's, which the simulator could otherwise read.
+  - The proxy comes from CFNetwork through the macOS file, and DNS from
+    c-ares.
+  - `ios-build.yml` builds the sysroots with the net feature and runs
+    `UltraNetIosCheck` in the simulator: a lookup, an HTTPS fetch through
+    libcurl and a handshake on UltraNet's own socket, each also refused for a
+    server's wrong name.
+  - UltraCrypt builds against the same OpenSSL. iOS cannot list the roots
+    it trusts, so its certificate check finds no system roots there yet.
+
+#### 2026-12-01 *0.9.627*
+- **Start pages with tiles.** `UltraCanvasStartPage` can put its title and
+  hint in a column of their own at the left of a wide page (the
+  constructor's `sideWidth`), with every other part beside them from the
+  top. `SetRecentTiles` shows the files opened last as tiles: a picture of
+  each, drawn by the file preview providers one per tick after the page
+  shows, with its name under it. `AddTiles` shows a choice as tiles, an
+  icon above each text. `AddActionBeside` puts a second button at the right
+  of the action, and `SetRecentTiles`' `visibleRows` puts more rows than
+  that in a box with a scrollbar.
+
+#### 2026-12-01 *0.9.626*
+- **The MobilePC emulator test checks what each application read.** UltraPaint
+  opens a JPEG, UltraFiler a folder and ArtCreator an SVG from the APK's own
+  media, and `scripts/android-mobilepc-smoke.sh` fails unless each reports
+  the picture's size, the folder's entries and the drawing's shapes - so
+  libvips decoding a JPEG and a folder listing on Android are checked on every
+  run, not only that the applications start.
+
+#### 2026-12-01 *0.9.625*
+- **The colour picker's slider design has a transparency bar.**
+  `UltraCanvasColorPicker` with `ColorPickerWheelStyle::HueLightnessSliders`
+  shows a third bar under the colour and intensity bars while the alpha
+  channel is shown (`SetShowAlpha`, on by default): the current colour from
+  fully transparent (left) to opaque (right) over a checkerboard, its handle
+  the colour as it is. A drag on it sets the alpha (with the right button, the
+  background colour's, as the other bars do); `SetShowAlpha(false)` removes it
+  and `PreferredHeightForWidth` counts it. `ColorPickerDesignSelectorTest`
+  checks both ends and the height; `ColorPickerAutoHeightTest` follows the
+  taller bar block.
+- **The file dialog: Home and Computer buttons, the home folder first, and a
+  window that resizes and maximizes.** The toolbar starts with a **Home**
+  button (the user's home folder) and a **Computer** button (a drop-down of
+  every drive and mounted volume) before **Up**. A dialog given no folder and
+  with none remembered opens in the home folder, no longer in the working
+  directory (the install folder of a program started from a shortcut). On
+  Windows a `WindowType::Dialog` window now honours `resizable`,
+  `maximizable` and `minimizable` (it had a fixed frame whatever its config
+  said): the file dialog has a sizing frame and a maximize box, and never
+  gets smaller than 520 × 380. A maximized dialog does not leave its
+  screen-filling size behind for the next one.
+
 #### 2026-12-01 *0.9.624*
 - **PDF import builds against MuPDF 1.28** (`UltraCanvasPDFVectorImport.cpp`): the blend-mode mask MuPDF named `FZ_BLEND_MODEMASK` left its headers with 1.28, which the Windows runner now installs; the value is spelled out, and the import of blend modes is unchanged.
 

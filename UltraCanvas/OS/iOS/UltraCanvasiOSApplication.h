@@ -6,10 +6,12 @@
 // CollectAndProcessNativeEvents runs the main run loop one turn at a time, so
 // UIKit's touch and lifecycle callbacks arrive inside it
 // (Docs/UltraCanvas/iOSPortInvestigation.md 3.2, option A).
+// Version: 1.4.0 - autocorrection: the focused text before the caret as the keyboard's document; field kinds
+// Version: 1.3.0 - an iPad's trackpad or mouse: buttons, hover, scrolling, the pointer's shape
 // Version: 1.2.0 - composition: marked text as TextComposition, the caret rect for the IME
 // Version: 1.1.0 - the software and hardware keyboards, host appearance
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -28,6 +30,10 @@
 namespace UltraCanvas {
 
     class UltraCanvasiOSWindow;
+
+    // The kind of field that has the focus, for the software keyboard's
+    // layout and whether it corrects (OS/iOS/UltraCanvasiOSMain.mm).
+    enum class iOSTextKind { Text, Password, Email, Url, Number, Decimal, Phone, Search };
 
     // ===== iOS APPLICATION CLASS =====
     class UltraCanvasiOSApplication : public UltraCanvasApplicationBase {
@@ -51,6 +57,16 @@ namespace UltraCanvas {
         bool multiTouchGesture = false;
         int touchesDown = 0;
 
+        // The trackpad's or mouse's button held since its press, none when
+        // nothing is; the last point it was seen at; the scrolling not yet
+        // delivered as a whole notch, and whether this gesture delivered one.
+        UCMouseButton pointerButton = UCMouseButton::NoneButton;
+        int pointerX = 0;
+        int pointerY = 0;
+        float scrollRestX = 0.0f;
+        float scrollRestY = 0.0f;
+        bool scrollNotched = false;
+
     public:
         UltraCanvasiOSApplication();
         ~UltraCanvasiOSApplication() override;
@@ -70,6 +86,23 @@ namespace UltraCanvas {
         // finger on the screen after this change.
         void HandleTouch(int phase, int fingerId, float x, float y, float pressure,
                          int fingersDown, double timestamp);
+        // ===== A POINTER: AN iPAD'S TRACKPAD OR MOUSE (main thread) =====
+        // Its presses arrive as indirect-pointer touches (Info.plist's
+        // UIApplicationSupportsIndirectInputEvents) and become mouse events
+        // only - not touch events, it is no finger. `phase` as HandleTouch's;
+        // `buttons` the UIEventButtonMask bits of the press (1 primary,
+        // 2 secondary, 4 middle); `clicks` the touch's tapCount, 2 a double
+        // click.
+        void HandlePointerButton(int phase, float x, float y, int buttons, int clicks,
+                                 bool shift, bool ctrl, bool alt, bool meta);
+        // The pointer - or a Pencil above the screen - moved with nothing
+        // pressed (UIHoverGestureRecognizer); `inside` false when it left.
+        void HandlePointerHover(float x, float y, bool inside);
+        // Two-finger scrolling on the trackpad or a mouse wheel
+        // (UIPanGestureRecognizer for scroll events only): how far the
+        // content moved since the last call, in points, as the system's
+        // scrolling direction has it. `ended` closes the gesture.
+        void HandlePointerScroll(float x, float y, float dx, float dy, bool ended);
         // The view queued events: end the run-loop turn now. (A UIKit
         // callback is a handled source, so the turn returns anyway; this
         // also covers one delivered outside it.)
@@ -100,14 +133,25 @@ namespace UltraCanvas {
         // The trait collection changed (dark mode, contrast, Dynamic Type).
         void HandleTraitsChanged();
 
+        // ===== THE KEYBOARD'S VIEW OF THE TEXT (main thread) =====
+        // What the focused element holds before its caret, in the caret's
+        // paragraph and at most `maxChars` code points of it; `truncated`
+        // when the paragraph went on further back. False when the element
+        // shows no text (no IAccessibleText), or hides it (a password). The
+        // software keyboard reads it to correct, complete and capitalise.
+        bool TextBeforeCaret(int maxChars, std::string& out, bool& truncated);
+        iOSTextKind FocusedTextKind();
+
         // Application lifecycle (UIApplicationDelegate).
         void HandleDidEnterBackground();
         void HandleWillEnterForeground();
         void HandleDidBecomeActive();
         void HandleWillResignActive();
 
-        // iOS has no pointer cursor (an iPad pointer is a later phase); both
-        // are accepted no-ops.
+        // The pointer's shape on an iPad with a trackpad or mouse: the
+        // I-beam over text, hidden for NoCursor, the system's round pointer
+        // for every other shape (iPadOS has no arrows or resize cursors). A
+        // cursor from an image file is the system pointer too.
         bool SelectMouseCursorNative(UltraCanvasWindowBase* win, UCMouseCursor cur) override;
         bool SelectMouseCursorNative(UltraCanvasWindowBase* win, UCMouseCursor cur,
                                      const char* filename, int hotspotX, int hotspotY) override;
@@ -135,6 +179,10 @@ namespace UltraCanvas {
         // between two text fields does not flicker it (the Android rule).
         void OnTextEditingChanged(bool active);
         bool pendingKeyboardHide = false;
+        // Input reached the focused element this turn: once the turn has
+        // processed it, the keyboard's copy of the text is compared with the
+        // element's (RunInEventLoop).
+        bool textContextDirty = false;
 
         // ===== COMPOSITION STATE =====
         std::string imeComposing;           // the marked text, as composed so far
@@ -147,6 +195,10 @@ namespace UltraCanvas {
         void PushWindowEvent(UCEventType type);
         void PushPointerEvent(UltraCanvasiOSWindow* win, UCEventType type, int x, int y,
                               float pressure, int fingerId, int fingersDown);
+        // A mouse event of the trackpad or mouse: no finger, no pressure.
+        void PushMouseEvent(UltraCanvasiOSWindow* win, UCEventType type, int x, int y,
+                            UCMouseButton button, int wheelDelta,
+                            bool shift, bool ctrl, bool alt, bool meta);
     };
 
 } // namespace UltraCanvas

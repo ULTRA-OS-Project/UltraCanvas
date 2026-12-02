@@ -7,11 +7,13 @@
 # .github/workflows/ios-build.yml runs this on GitHub's macOS runner and
 # checks that every archive was built for the platform it names.
 #
-# Usage: scripts/ios-bootstrap-sysroot.sh [--with-net] [simulator|device]
+# Usage: scripts/ios-bootstrap-sysroot.sh [--with-net] [--with-gl] [simulator|device]
 #   simulator (default)  arm64-ios-simulator-ultracanvas: the iphonesimulator SDK
 #   device               arm64-ios-ultracanvas: the iphoneos SDK
 #   --with-net           also OpenSSL, c-ares and curl (the manifest's net
 #                        feature), for UltraNet
+#   --with-gl            also ANGLE on Metal (the manifest's gl feature, from
+#                        packaging/ports/angle), for GL surfaces
 #   Prints the install prefix (<sysroot>/<triplet>) as its last line.
 #
 # Environment:
@@ -36,10 +38,12 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 manifest_dir="$repo/UltraCanvas/OS/iOS/packaging"
 
 with_net=0
+with_gl=0
 kind="simulator"
 for arg in "$@"; do
     case "$arg" in
         --with-net) with_net=1 ;;
+        --with-gl) with_gl=1 ;;
         simulator|device) kind="$arg" ;;
         -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
         *) echo "ios-bootstrap-sysroot: unknown argument: $arg" >&2; exit 2 ;;
@@ -107,6 +111,7 @@ install_args=(
     --clean-after-build
 )
 [ "$with_net" -eq 1 ] && install_args+=(--x-feature=net)
+[ "$with_gl" -eq 1 ] && install_args+=(--x-feature=gl)
 [ "${UC_VCPKG_KEEP_GOING:-}" = "1" ] && install_args+=(--keep-going)
 
 {

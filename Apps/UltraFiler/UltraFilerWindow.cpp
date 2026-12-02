@@ -65,6 +65,7 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.56.0 - EntryCountOf (a host asks what a folder it handed over lists)
 // Version: 1.55.1 - a conflict's sizes as the person's formats write them (FormatFileSize)
 // Version: 1.55.0 - the Computer page is a step of Back / Forward; a drive's ring opens it from
 //                  anywhere on it (DriveRingChart); the RAM disc and network symbols half the size
@@ -170,7 +171,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -1044,11 +1045,13 @@ namespace {
     // goes to rather than steps through, wear it.
     void StyleFlatToolButton(const std::shared_ptr<UltraCanvasButton>& b) { StyleToggleButton(b, false); }
 
-    // White or a near-black, whichever reads better on `ground`.
+    // White on any colour it reaches 3:1 on, a near-black only on a light
+    // one - the theme's rule for text on the accent (DeriveAccent). Not
+    // "whichever measures higher": by the WCAG 2 numbers the near-black
+    // wins on a mid blue such as #0078D7 or a little lighter, yet dark
+    // text on a saturated blue is the pairing that reads worst.
     Color InkOn(const Color& ground) {
-        const Color dark(32, 32, 36, 255);
-        return UltraCanvasTheme::Contrast(ground, Colors::White) >= UltraCanvasTheme::Contrast(ground, dark)
-                   ? Colors::White : dark;
+        return UltraCanvasTheme::Contrast(ground, Colors::White) >= 3.0 ? Colors::White : Color(32, 32, 36, 255);
     }
 
     // The path bar: the arrow shape in the colours of Settings > Display >
@@ -1849,6 +1852,24 @@ void UltraFilerWindow::Show() {
 
 bool UltraFilerWindow::IsOpen() const {
     return window && window->GetState() != WindowState::Closed;
+}
+
+int UltraFilerWindow::EntryCountOf(const std::string& folder) const {
+    // "/a/b/" and "/a/b" are one folder, as OpenFolders takes them.
+    const auto folderKey = [](const std::string& path) {
+        fs::path normal = UltraCanvas::PathFromUtf8(path).lexically_normal();
+        if (!normal.has_filename() && normal != normal.root_path()) normal = normal.parent_path();
+        return normal;
+    };
+    if (folder.empty()) return -1;
+    const fs::path wanted = folderKey(folder);
+    for (const auto& tab : tabStates) {
+        if (!tab || !tab->filer) continue;
+        const std::string& shown = tab->filer->GetPath();
+        if (!shown.empty() && folderKey(shown) == wanted)
+            return static_cast<int>(tab->filer->GetEntries().size());
+    }
+    return -1;
 }
 
 void UltraFilerWindow::OpenFolders(const std::vector<std::string>& paths) {
@@ -6072,11 +6093,7 @@ void UltraFilerWindow::ApplyTreeColors() {
     // The selected row's text by its own background, as the drive rows'
     // below: the theme's text on the accent is dark under a dark theme (its
     // accent is a light blue), unreadable on the default mid blue
-    const Color& selected = settings.treeSelectedFolderColor;
-    const Color selectedDark(32, 32, 36, 255);
-    folderTree->SetSelectionTextColor(
-        UltraCanvasTheme::Contrast(selected, Colors::White) >= UltraCanvasTheme::Contrast(selected, selectedDark)
-            ? Colors::White : selectedDark);
+    folderTree->SetSelectionTextColor(InkOn(settings.treeSelectedFolderColor));
     // A dark drive background needs light text: the drive rows are the only
     // ones painted with a user-chosen colour, and black on dark blue is
     // unreadable - as the tree's own ink would be on a light drive row under

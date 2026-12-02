@@ -1,10 +1,12 @@
 // Plugins/Diagrams/UltraCanvasDiagramViewport.cpp
 // Shared pan/zoom/minimap/controls viewport for canvas-style diagram elements
+// Version: 1.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 1.0.0
 // Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasDiagramViewport.h"
+#include "UltraCanvasTheme.h"
 
 namespace UltraCanvas {
 
@@ -174,9 +176,9 @@ void UltraCanvasDiagramViewport::RenderMinimap(
                                             visible.y + visible.height);
     Rect2Dd indicator(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
 
-    ctx->SetFillPaint(minimapConfig.viewportFill);
+    ctx->SetFillPaint(UltraCanvasTheme::Accented(minimapConfig.viewportFill));
     ctx->FillRectangle(indicator);
-    ctx->SetStrokePaint(minimapConfig.viewportStroke);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(minimapConfig.viewportStroke));
     ctx->SetStrokeWidth(1.5);
     ctx->DrawRectangle(indicator);
 }

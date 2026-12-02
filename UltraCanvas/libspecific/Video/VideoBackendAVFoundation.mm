@@ -1,7 +1,14 @@
 // libspecific/Video/VideoBackendAVFoundation.mm
-// AVFoundation-backed video backend (macOS platform-native). Objective-C++.
-// Compiled with -fobjc-arc when ULTRACANVAS_ENABLE_VIDEO is ON and the platform
-// is macOS; otherwise the null backend is used.
+// AVFoundation-backed video backend (macOS and iOS platform-native).
+// Objective-C++. Compiled with -fobjc-arc when ULTRACANVAS_ENABLE_VIDEO is ON
+// and the platform is macOS or iOS; otherwise the null backend is used.
+//
+// iOS uses it as it is - every class here is in the iOS SDK - with two
+// additions: a player with sound takes the app's audio session for playback
+// when it starts (OS/iOS/UltraCanvasiOSAudioSession.h), so it is heard with
+// the silent switch on, and gives it back when it is torn down; and the app's
+// Info.plist names why it uses the camera and microphone, without which iOS
+// ends an app that opens them (OS/iOS/packaging/Info.plist.in).
 //
 //   Playback : AVPlayer + AVPlayerItemVideoOutput. AVPlayer renders the audio
 //              track itself, so A/V stays in sync against its clock; we pull
@@ -9,8 +16,10 @@
 //   Capture  : AVCaptureSession with an AVCaptureVideoDataOutput (live preview)
 //              and an AVCaptureMovieFileOutput (records video + audio to file).
 //
-// Version: 0.1.3
-// Last Modified: 2026-07-28
+// Version: 0.2.0
+// Last Modified: 2026-12-01
+// V0.2.0: iOS. A player with sound holds the app's audio session (Playback)
+//   from its first Play() until its teardown.
 // V0.1.3: Native fast poster-frame grab. AVFBackend now implements GrabThumbnail
 //   via AVAssetImageGenerator (synchronous, no playback / audio device), so video
 //   thumbnails no longer fall back to the generic decode-session path that spins
@@ -24,6 +33,9 @@
 // Author: UltraCanvas Framework
 
 #include "IVideoBackend.h"
+#if defined(ULTRACANVAS_IOS)
+#include "../../OS/iOS/UltraCanvasiOSAudioSession.h"
+#endif
 
 #import <AVFoundation/AVFoundation.h>
 #import <CoreVideo/CoreVideo.h>
@@ -97,7 +109,7 @@ UCVideoFramePtr FrameFromCGImage(CGImageRef img, double pts) {
     if (!cs) return nullptr;
     CGContextRef ctx = CGBitmapContextCreate(
         out.data(), (size_t)w, (size_t)h, 8, stride, cs,
-        kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+        static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedFirst) | kCGBitmapByteOrder32Little);
     CGColorSpaceRelease(cs);
     if (!ctx) return nullptr;
 
@@ -201,7 +213,21 @@ public:
         return true;
     }
 
-    bool Play() override  { [player play]; player.rate = rate; return true; }
+    bool Play() override {
+#if defined(ULTRACANVAS_IOS)
+        if (!holdsAudioSession && !audioDisabled)
+            holdsAudioSession = iOSAudioSessionAcquire(iOSAudioUse::Playback);
+#endif
+        [player play]; player.rate = rate; return true;
+    }
+    // OpenDecoder's disableAudio: the player is muted and takes no audio
+    // session, so a silent preview does not stop the user's music.
+    void DisableAudio() {
+#if defined(ULTRACANVAS_IOS)
+        audioDisabled = true;
+#endif
+        SetMute(true);
+    }
     bool Pause() override { [player pause]; return true; }
     bool Stop() override  { [player pause]; [player seekToTime:kCMTimeZero]; return true; }
     bool Seek(double seconds) override {
@@ -272,6 +298,10 @@ private:
         }
         if (player) [player pause];
         player = nil; item = nil; videoOutput = nil;
+#if defined(ULTRACANVAS_IOS)
+        if (holdsAudioSession) iOSAudioSessionRelease(iOSAudioUse::Playback);
+        holdsAudioSession = false;
+#endif
     }
 
     std::string sourceStr;
@@ -285,6 +315,10 @@ private:
     std::atomic<bool> infoReady{false};
     bool looping = false;
     float rate = 1.0f;
+#if defined(ULTRACANVAS_IOS)
+    bool audioDisabled = false;
+    bool holdsAudioSession = false;
+#endif
 };
 
 // ---- Capture session ------------------------------------------------------
@@ -475,7 +509,7 @@ public:
         if (!s->Build()) return nullptr;
         // disableAudio degrades to a hard mute here (AVPlayer manages its own
         // audio session; a muted player doesn't hold the output device open).
-        if (opts.disableAudio) s->SetMute(true);
+        if (opts.disableAudio) s->DisableAudio();
         return s;
     }
     std::unique_ptr<IVideoCaptureSession> OpenCapture(const VideoCaptureParams& p) override {

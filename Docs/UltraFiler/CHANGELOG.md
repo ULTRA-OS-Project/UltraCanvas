@@ -1,3 +1,19 @@
+#### 2026-12-01 *1.107.35*
+- **White text on a blue path bar segment or selected folder, never dark.**
+  The text on the path bar's segments and on the folder tree's selected row
+  was white or dark "whichever measures higher" by the WCAG 2 numbers, which
+  gives dark text on a slightly lighter blue than the default #0078D7 -
+  (0,140,230), (30,144,255) - the pairing that reads worst. It is now white
+  on any colour white reaches 3:1 on, dark only on a light one (the grey
+  folder segments, a pale selection), the rule the theme uses for text on
+  the accent.
+
+#### 2026-12-01 *1.107.34*
+- **A program that starts UltraFiler with a folder can ask what it lists.**
+  `UltraFilerWindow::EntryCountOf` gives how many entries the tab showing a
+  folder lists, or says that no tab shows it - what MobilePC logs after
+  handing UltraFiler a folder. Nothing changes in UltraFiler itself.
+
 #### 2026-11-29 *1.107.33*
 - **Sizes and dates as you write them.** The file list's sizes and dates,
   the status bar, a copy conflict's sizes, the RAM disks' sizes and the

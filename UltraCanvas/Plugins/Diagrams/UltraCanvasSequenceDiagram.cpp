@@ -1,10 +1,12 @@
 // Plugins/Diagrams/UltraCanvasSequenceDiagram.cpp
 // UML sequence diagram element
+// Version: 1.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 1.0.0
 // Last Modified: 2026-08-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasSequenceDiagram.h"
+#include "UltraCanvasTheme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1003,7 +1005,7 @@ void UltraCanvasSequenceDiagram::RenderHead(IRenderContext* ctx,
                                             const Rect2Dd& rect) {
     bool selected = lifeline.id == selectedLifelineId;
     bool hovered = lifeline.id == hoveredLifelineId;
-    Color border = selected ? style.selectionColor : style.headBorderColor;
+    Color border = selected ? UltraCanvasTheme::Accented(style.selectionColor) : style.headBorderColor;
 
     ctx->SetFontFace(style.fontFamily, FontWeight::Bold, FontSlant::Normal);
     ctx->SetFontSize(style.headFontSize);
@@ -1040,7 +1042,7 @@ void UltraCanvasSequenceDiagram::RenderHead(IRenderContext* ctx,
         }
     }
     if (hovered && !selected) {
-        ctx->SetStrokePaint(style.hoverColor);
+        ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.hoverColor));
         ctx->SetStrokeWidth(style.selectionWidth);
         ctx->DrawRoundedRectangle(rect, style.headCornerRadius);
     }
@@ -1226,7 +1228,7 @@ void UltraCanvasSequenceDiagram::RenderMessage(IRenderContext* ctx,
                                                const MessageGeometry& geometry,
                                                const SequenceMessage& message,
                                                bool highlighted) {
-    Color lineColor = highlighted ? style.selectionColor : style.messageColor;
+    Color lineColor = highlighted ? UltraCanvasTheme::Accented(style.selectionColor) : style.messageColor;
     double lineWidth = highlighted ? style.messageLineWidth + 0.8 : style.messageLineWidth;
     bool dashed = message.kind == SequenceMessageKind::Return ||
                   message.kind == SequenceMessageKind::Create;
@@ -1271,7 +1273,7 @@ void UltraCanvasSequenceDiagram::RenderMessage(IRenderContext* ctx,
     if (!geometry.displayLabel.empty()) {
         ctx->SetFontFace(style.fontFamily, FontWeight::Normal, FontSlant::Normal);
         ctx->SetFontSize(style.messageFontSize);
-        ctx->SetTextPaint(highlighted ? style.selectionColor : style.messageTextColor);
+        ctx->SetTextPaint(highlighted ? UltraCanvasTheme::Accented(style.selectionColor) : style.messageTextColor);
         ctx->DrawText(geometry.displayLabel,
                       Point2Dd(geometry.labelRect.x, geometry.labelRect.y));
     }

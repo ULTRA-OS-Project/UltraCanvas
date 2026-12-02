@@ -194,13 +194,24 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     # their own); the core also carries it PUBLIC to what links it.
     add_compile_definitions(ULTRACANVAS_IOS=1)
     # Static, and nothing loaded at run time: see ULTRACANVAS_BUILD_SHARED.
-    # No GL surfaces yet (iOSPortInvestigation.md 5: ANGLE on Metal later),
-    # and audio, video and UltraNet wait for their phase of the port.
+    # GL surfaces are OpenGL ES 3 through ANGLE on Metal
+    # (iOSPortInvestigation.md 5), from the sysroot's gl feature; the root
+    # CMakeLists.txt leaves them off unless asked for, and the platform
+    # dependencies below turn them off when ANGLE is not there.
+    # Audio (the vendored miniaudio on Core Audio) and video (AVFoundation)
+    # need nothing from the sysroot, so they keep their defaults.
     set(ULTRACANVAS_BUILD_SHARED OFF CACHE BOOL "Build shared library instead of static" FORCE)
-    set(ULTRACANVAS_ENABLE_GL OFF CACHE BOOL "Enable OpenGL 3D surface support" FORCE)
-    set(ULTRACANVAS_ENABLE_AUDIO OFF CACHE BOOL "Enable audio playback & recording (requires backend lib)" FORCE)
-    set(ULTRACANVAS_ENABLE_VIDEO OFF CACHE BOOL "Enable video playback & recording (requires platform media framework)" FORCE)
-    set(ULTRACANVAS_ENABLE_NET OFF CACHE BOOL "Build the UltraNet networking library" FORCE)
+    # UltraNet builds (ULTRACANVAS_ENABLE_NET, which the root CMakeLists.txt
+    # leaves off on iOS unless asked for: it needs the sysroot's net feature,
+    # scripts/ios-bootstrap-sysroot.sh --with-net). Its protocol plug-ins do
+    # not: each is a MODULE library loaded at run time, which an iOS app may
+    # not do.
+    foreach(_uc_net_plugin SMTP IMAP POP3 JMAP WEBDAV LDAP TELNET RTSP MQTT AMQP
+                           COAP SNMP SSH MDNS RTMP GRPC SIP RTP)
+        set(ULTRACANVAS_PLUGIN_${_uc_net_plugin} OFF CACHE BOOL
+            "Build the UltraNet ${_uc_net_plugin} plug-in (not on iOS: a loadable module)" FORCE)
+    endforeach()
+    unset(_uc_net_plugin)
 elseif(CMAKE_SYSTEM_NAME MATCHES "^(tvOS|visionOS|watchOS)$")
     # Tested before APPLE for the same reason as iOS above. No backend: the
     # iOS one (OS/iOS) is the nearest start for any of them.
@@ -600,6 +611,31 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
     if(ULTRACANVAS_ENABLE_GL)
         set(ULTRACANVAS_HAS_EGL TRUE)
         message(STATUS "  EGL: NDK sysroot (OpenGL ES context backend)")
+    endif()
+elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+    # iOS's own OpenGL ES (EAGL) is deprecated; GL surfaces are OpenGL ES 3
+    # and EGL through ANGLE on Metal, static, from the sysroot's gl feature
+    # (OS/iOS/packaging/ports/angle). The EGL context manager is Android's,
+    # which is plain EGL + GLES 3.
+    if(ULTRACANVAS_ENABLE_GL)
+        find_package(unofficial-angle CONFIG QUIET)
+        if(TARGET unofficial::angle::libEGL AND TARGET unofficial::angle::libGLESv2)
+            set(ULTRACANVAS_HAS_EGL TRUE)
+            # Global, so the applications that link the static core resolve
+            # its link line wherever they are defined.
+            foreach(_uc_angle_target libEGL libGLESv2 libANGLE)
+                if(TARGET unofficial::angle::${_uc_angle_target})
+                    set_target_properties(unofficial::angle::${_uc_angle_target}
+                                          PROPERTIES IMPORTED_GLOBAL TRUE)
+                endif()
+            endforeach()
+            unset(_uc_angle_target)
+            message(STATUS "  EGL: ANGLE on Metal (OpenGL ES context backend)")
+        else()
+            message(WARNING "  ANGLE not found in the iOS sysroot - no GL surfaces "
+                            "(build it with scripts/ios-bootstrap-sysroot.sh --with-gl)")
+            set(ULTRACANVAS_ENABLE_GL OFF CACHE BOOL "Enable OpenGL 3D surface support" FORCE)
+        endif()
     endif()
 endif()
 
@@ -1888,7 +1924,8 @@ if(ULTRACANVAS_PLATFORM STREQUAL "Linux" AND ENCHANT_FOUND)
     set(_uc_spell_backend_available TRUE)
 elseif(ULTRACANVAS_PLATFORM STREQUAL "Windows" AND ULTRACANVAS_HAVE_SPELLCHECK_API)
     set(_uc_spell_backend_available TRUE)
-elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
+elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS" OR ULTRACANVAS_PLATFORM STREQUAL "iOS")
+    # NSSpellChecker on macOS, UITextChecker on iOS (OS/<Platform>/UltraCanvasSpellCheckSupport.mm).
     set(_uc_spell_backend_available TRUE)
 endif()
 if(NOT _uc_spell_backend_available)
@@ -2134,6 +2171,14 @@ if(ULTRACANVAS_ENABLE_AUDIO)
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioCodecsAAC.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/Mp4AudioDemux.cpp
     )
+    # On iOS miniaudio's Core Audio backend talks to AVAudioSession, so the
+    # file that holds its implementation is Objective-C++ there (miniaudio.h,
+    # "macOS and iOS"); ARC, as the rest of the iOS backend.
+    if(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        set_source_files_properties(
+            ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioBackendMiniaudio.cpp
+            PROPERTIES LANGUAGE OBJCXX COMPILE_OPTIONS "-xobjective-c++;-fobjc-arc")
+    endif()
     message(STATUS "Audio backend: miniaudio (${miniaudio_SOURCE_DIR})")
 
     # Optional codec libraries (system packages, detected via pkg-config /
@@ -2209,7 +2254,8 @@ if(ULTRACANVAS_ENABLE_VIDEO)
         )
         set(ULTRACANVAS_VIDEO_BACKEND_FOUND ON)
         message(STATUS "Video backend: Media Foundation")
-    elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS" OR ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        # The same file on iOS: every class it uses is in the iOS SDK.
         list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
             ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Video/VideoBackendAVFoundation.mm
         )
@@ -2263,7 +2309,8 @@ if(ULTRACANVAS_ENABLE_GL)
                 ${CMAKE_CURRENT_SOURCE_DIR}/OS/MSWindows/GLContextManagerWGL_MSWindows.cpp
             )
         endif()
-    elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "Android" OR ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        # iOS builds Android's: it is plain EGL + GLES 3, which ANGLE gives.
         if(ULTRACANVAS_HAS_EGL)
             list(APPEND ULTRACANVAS_PLATFORM_SOURCES
                 ${CMAKE_CURRENT_SOURCE_DIR}/OS/Android/GLContextManagerEGL_Android.cpp
@@ -3050,7 +3097,8 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
     target_compile_definitions(${ULTRACANVAS_LIB_NAME} PUBLIC ULTRACANVAS_IOS=1)
     # UIKit for the backend (OS/iOS), QuartzCore for the layer the window
     # presents into, CoreGraphics for the image it presents, Foundation and
-    # CoreFoundation for the run loop. fontconfig is not an Apple library on
+    # CoreFoundation for the run loop, AVFoundation for the audio session
+    # (OS/iOS/UltraCanvasiOSAudioSession.mm, built whether audio is or not). fontconfig is not an Apple library on
     # iOS: it comes from the sysroot (scripts/ios-bootstrap-sysroot.sh).
     target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
             "-framework UIKit"
@@ -3061,8 +3109,15 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
             "-framework CoreText"
             "-framework Security"
             "-framework UniformTypeIdentifiers"
+            "-framework AVFoundation"
             ${FONTCONFIG_LIBRARIES}
     )
+    # GL surfaces: ANGLE's EGL and OpenGL ES (static; their targets bring
+    # Metal, IOSurface and the rest with them).
+    if(ULTRACANVAS_HAS_EGL)
+        target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
+                unofficial::angle::libEGL unofficial::angle::libGLESv2)
+    endif()
     # The sysroot's libraries are static archives named by pkg-config as bare
     # -l names (configure with -DPKG_CONFIG_ARGN=--static for the full list),
     # so their directories travel with the core to the application's link.
@@ -3350,6 +3405,14 @@ if(ULTRACANVAS_ENABLE_AUDIO)
             ${COREAUDIO_FRAMEWORK}
             ${COREFOUNDATION_FRAMEWORK}
         )
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        # No run-time linking on iOS (miniaudio links Core Audio directly
+        # there); AVFoundation for the audio session. Named as the iOS link
+        # arm above names its frameworks.
+        target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
+            "-framework AudioToolbox"
+            "-framework CoreAudio"
+            "-framework AVFoundation")
     endif()
 
     # Optional codec libraries found above. The ULTRACANVAS_HAS_* defines are
@@ -3443,6 +3506,11 @@ if(ULTRACANVAS_ENABLE_VIDEO AND ULTRACANVAS_VIDEO_BACKEND_FOUND)
         target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
             ${AVFOUNDATION_FRAMEWORK} ${COREMEDIA_FRAMEWORK} ${COREVIDEO_FRAMEWORK}
             ${COREFOUNDATION_FRAMEWORK} ${FOUNDATION_FRAMEWORK})
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
+            "-framework AVFoundation"
+            "-framework CoreMedia"
+            "-framework CoreVideo")
     elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
         # All from the NDK sysroot (minSdk 28 has every one of them):
         # mediandk = MediaCodec/Extractor/Muxer + AImageReader, camera2ndk =
@@ -3817,10 +3885,11 @@ if(ULTRACANVAS_ENABLE_NET)
         message(STATUS "  [i] UltraNet libcurl: SYSTEM ${CURL_VERSION_STRING} "
                        "(WebSocket: libcurl's where it has them, UltraNet's own otherwise)")
     endif()
-    # OpenSSL is the TLS backend for UltraNet_TlsWrap on Linux and Android
-    # (which reuses the Linux implementation). Windows and macOS use
-    # Schannel / SecureTransport (no extra dependency).
-    if(ULTRACANVAS_PLATFORM STREQUAL "Linux" OR ULTRACANVAS_PLATFORM STREQUAL "Android")
+    # OpenSSL is the TLS backend for UltraNet_TlsWrap on Linux, Android and
+    # iOS (both of which reuse the Linux implementation). Windows and macOS
+    # use Schannel / SecureTransport (no extra dependency).
+    if(ULTRACANVAS_PLATFORM STREQUAL "Linux" OR ULTRACANVAS_PLATFORM STREQUAL "Android"
+       OR ULTRACANVAS_PLATFORM STREQUAL "iOS")
         find_package(OpenSSL REQUIRED)
     endif()
 
@@ -3910,6 +3979,26 @@ if(ULTRACANVAS_ENABLE_NET)
             ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetTlsImpl.mm
             ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetDnsImpl.mm
             PROPERTIES LANGUAGE OBJCXX COMPILE_FLAGS "-x objective-c++ -fobjc-arc")
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        # TLS is OpenSSL, as on Android: the Linux file, which verifies peers
+        # against the system's trust store through SecTrust on iOS
+        # (OS/iOS/UltraNetAppleTrust.cpp) - the macOS file is SecureTransport
+        # and imports SecImportExport.h, which iOS lacks. The proxy comes from
+        # CFNetwork, as on macOS, whose file uses nothing iOS lacks. DNS is
+        # c-ares when the sysroot has it (its net feature does), otherwise
+        # the macOS file's libresolv, which the iOS SDK has too.
+        list(APPEND ULTRANET_SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetSupport.mm
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/UltraNetTlsImpl.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/iOS/UltraNetAppleTrust.cpp)
+        if(NOT ULTRANET_HAS_CARES)
+            list(APPEND ULTRANET_SOURCES
+                ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetDnsImpl.mm)
+        endif()
+        set_source_files_properties(
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetSupport.mm
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/MacOS/UltraNetDnsImpl.mm
+            PROPERTIES LANGUAGE OBJCXX COMPILE_FLAGS "-x objective-c++ -fobjc-arc")
     endif()
 
     # The archive is uc-net; UltraNet is its home ("MODULE HOMES" above).
@@ -3986,6 +4075,19 @@ if(ULTRACANVAS_ENABLE_NET)
             ${SYSTEM_CONFIG_FRAMEWORK}
             ${SECURITY_FRAMEWORK}
             resolv)
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        # Security for SecTrust, CFNetwork for the proxy settings; resolv for
+        # the DNS file when c-ares is not there. Named as the core names its
+        # frameworks (find_library looks in the sysroot only, see the iOS
+        # configure in OS/iOS/README.md).
+        target_link_libraries(uc-net PUBLIC
+            OpenSSL::SSL OpenSSL::Crypto
+            "-framework Security"
+            "-framework CFNetwork"
+            "-framework CoreFoundation")
+        if(NOT ULTRANET_HAS_CARES)
+            target_link_libraries(uc-net PUBLIC resolv)
+        endif()
     endif()
     target_compile_definitions(uc-net PUBLIC ULTRACANVAS_HAS_NET=1)
     # The OAuth2 sign-in service built into this UltraNet (Server/OAuthCallback

@@ -1,3 +1,6 @@
+#### 2026-12-01 *0.1.33*
+- The model download bar on the Local models page is the desktop's accent colour, not a fixed blue.
+
 #### 2026-11-26 *0.1.32*
 - **Every text in 29 languages.** The application had no translation, so
   it showed English whatever the language; its whole catalogue is now

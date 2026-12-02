@@ -1,6 +1,8 @@
 // include/UltraCanvasModalDialog.h
 // Cross-platform modal dialog system - Window-based implementation with layout managers
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.16.0 - The file dialog: Home and Computer buttons before Up (ShowDrivesMenu), the home
+//                  folder when nothing is given or remembered, resizable and maximizable.
 // Version: 3.15.0 - The redesigned alert: a round badge tinted in the type colour with a drawn
 //                  glyph (media/icons/dialog/), an optional heading above the message
 //                  (DialogConfig::heading, SetHeading), the buttons at the trailing edge with
@@ -637,6 +639,7 @@ namespace UltraCanvas {
     class UltraCanvasSegmentedControl;
     class UltraCanvasFileDragIcon;
     class UltraCanvasBreadcrumb;
+    class UltraCanvasMenu;
     struct FilerEntry;
     class UltraCanvasDialogManager {
         friend class UltraCanvasModalDialog;
@@ -789,8 +792,8 @@ namespace UltraCanvas {
 // ===== FILE DIALOG CLASS =====
     // The framework's own open / save / select-folder dialog, used whenever
     // native dialogs are off (UltraCanvasFileLoader's file dialogs, Cloud
-    // pickers). It is assembled from elements: an editable path field with an
-    // "up" button, a folder tree (the user's places and every mounted drive,
+    // pickers). It is assembled from elements: the path as a breadcrumb after
+    // Home, Computer (the drives) and "up" buttons, a folder tree (the user's places and every mounted drive,
     // loaded as it is expanded) beside the listing of the current folder, and
     // the file-name field and file-type dropdown below them. Typing a name
     // narrows the listing to the files whose name has it in. A Save dialog
@@ -827,6 +830,12 @@ namespace UltraCanvas {
         // segments open their folder and whose drop-downs list the folders
         // inside. A path is typed in the name field.
         std::shared_ptr<UltraCanvasBreadcrumb> pathBreadcrumb;
+        // The toolbar's first buttons: Home opens the user's home folder,
+        // Computer drops down every drive and mounted volume, Up opens the
+        // folder above.
+        std::shared_ptr<UltraCanvasButton> homeButton;
+        std::shared_ptr<UltraCanvasButton> computerButton;
+        std::shared_ptr<UltraCanvasMenu> drivesMenu;
         std::shared_ptr<UltraCanvasButton> upButton;
         std::shared_ptr<UltraCanvasTreeView> folderTree;
         // The listing of the current folder: the framework's file display.
@@ -978,6 +987,9 @@ namespace UltraCanvas {
         void SaveIntoDroppedFolder(const std::string& folder);
         // Points the breadcrumb at currentDirectory.
         void ShowPathInBreadcrumb();
+        // The Computer button: a menu of every drive and mounted volume
+        // under it; picking one opens it.
+        void ShowDrivesMenu();
         // Puts the size and proportions of what is saved, in the type chosen,
         // under the type (pictureSizeLabel).
         void UpdatePictureSizeLabel();

@@ -1,10 +1,12 @@
 // Plugins/Diagrams/UltraCanvasClassDiagram.cpp
 // UML class diagram element
+// Version: 1.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 1.0.0
 // Last Modified: 2026-08-02
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasClassDiagram.h"
+#include "UltraCanvasTheme.h"
 #include "Plugins/Diagrams/UltraCanvasUMLNotation.h"
 
 #include <algorithm>
@@ -1039,13 +1041,13 @@ void UltraCanvasClassDiagram::RenderBox(IRenderContext* ctx, const BoxMetrics& b
     }
 
     bool selected = (box.classifierId == selectedClassifierId);
-    ctx->SetStrokePaint(selected ? style.selectionColor : box.borderColor);
+    ctx->SetStrokePaint(selected ? UltraCanvasTheme::Accented(style.selectionColor) : box.borderColor);
     ctx->SetStrokeWidth(selected ? style.selectionWidth : style.borderWidth);
     if (radius > 0.0) ctx->DrawRoundedRectangle(rect, radius);
     else ctx->DrawRectangle(rect);
 
     if (box.classifierId == hoveredClassifierId && !selected) {
-        ctx->SetStrokePaint(style.hoverColor);
+        ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.hoverColor));
         ctx->SetStrokeWidth(style.selectionWidth);
         if (radius > 0.0) ctx->DrawRoundedRectangle(rect, radius);
         else ctx->DrawRectangle(rect);
@@ -1069,7 +1071,7 @@ void UltraCanvasClassDiagram::RenderRows(IRenderContext* ctx, const BoxMetrics& 
         bool highlighted = (box.classifierId == hoveredClassifierId) &&
                            (hoveredRowIndex == i) && (hoveredRowKind == row.kind);
         if (highlighted) {
-            ctx->SetFillPaint(style.rowHighlightColor);
+            ctx->SetFillPaint(UltraCanvasTheme::Accented(style.rowHighlightColor));
             ctx->FillRectangle(Rect2Dd(rect.x + 1, y - 1, rect.width - 2, box.rowHeight));
         }
 
@@ -1236,7 +1238,7 @@ void UltraCanvasClassDiagram::RenderEdge(IRenderContext* ctx,
     if (geometry.path.size() < 2) return;
 
     bool selected = (relationship.id == selectedRelationshipId);
-    Color lineColor = selected ? style.selectionColor : style.lineColor;
+    Color lineColor = selected ? UltraCanvasTheme::Accented(style.selectionColor) : style.lineColor;
 
     ctx->SetStrokePaint(lineColor);
     ctx->SetStrokeWidth(selected ? style.lineWidth + 1.0 : style.lineWidth);

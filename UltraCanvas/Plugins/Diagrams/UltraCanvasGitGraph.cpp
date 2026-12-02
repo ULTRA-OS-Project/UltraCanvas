@@ -1,11 +1,13 @@
 // Plugins/Diagrams/UltraCanvasGitGraph.cpp
 // Git commit-graph element implementation.
 //
+// Version: 1.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 1.0.0
 // Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGitGraph.h"
+#include "UltraCanvasTheme.h"
 #include "Plugins/Diagrams/UltraCanvasGitGraphMermaid.h"
 
 #include <algorithm>
@@ -1713,7 +1715,7 @@ void UltraCanvasGitGraph::DrawNode(IRenderContext* ctx, const GitGraphPlacedComm
     }
 
     if (selected || hovered) {
-        ctx->SetStrokePaint(selected ? style.selectionColor : style.hoverColor);
+        ctx->SetStrokePaint(selected ? UltraCanvasTheme::Accented(style.selectionColor) : style.hoverColor);
         ctx->SetStrokeWidth(style.selectionWidth);
         ctx->DrawCircle(center, radius + 4.0);
     }
@@ -2745,7 +2747,7 @@ void UltraCanvasGitGraph::DrawAuthoringDrag(IRenderContext* ctx) {
     const Point2Dd from = WorldToScreen(NodePoint(source->row, source->lane));
     const Point2Dd to(authoringDragPoint.x, authoringDragPoint.y);
 
-    ctx->SetStrokePaint(style.authoringLineColor);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.authoringLineColor));
     ctx->SetStrokeWidth(style.authoringLineWidth);
     ctx->SetLineDash(UCDashPattern({5.0, 3.0}));
     ctx->DrawLine(from, to);
@@ -2755,10 +2757,10 @@ void UltraCanvasGitGraph::DrawAuthoringDrag(IRenderContext* ctx) {
     // over a commit (merge), hollow over empty space (branch).
     const std::string target = FindCommitAt(ScreenToWorld(authoringDragPoint));
     if (!target.empty() && target != authoringDragSha) {
-        ctx->SetFillPaint(style.authoringLineColor.WithAlpha(60));
+        ctx->SetFillPaint(UltraCanvasTheme::Accented(style.authoringLineColor).WithAlpha(60));
         ctx->FillCircle(to, 9.0);
     }
-    ctx->SetStrokePaint(style.authoringLineColor);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.authoringLineColor));
     ctx->DrawCircle(to, 9.0);
 }
 
@@ -2833,13 +2835,13 @@ void UltraCanvasGitGraph::DrawMinimap(IRenderContext* ctx) {
     const double viewY = bounds.y + inset + fromFraction * plotHeight;
     const double viewH = std::max(3.0, (toFraction - fromFraction) * plotHeight);
 
-    ctx->SetFillPaint(style.minimapViewportColor);
+    ctx->SetFillPaint(UltraCanvasTheme::Accented(style.minimapViewportColor));
     ctx->ClearPath();
     ctx->Rect(bounds.x + inset, viewY, plotWidth, viewH);
     ctx->FillPathPreserve();
     ctx->ClearPath();
 
-    ctx->SetStrokePaint(style.selectionColor);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(style.selectionColor));
     ctx->SetStrokeWidth(1.0);
     ctx->DrawRectangle(Rect2Dd(bounds.x + inset, viewY, plotWidth, viewH));
 }

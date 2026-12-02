@@ -1,5 +1,6 @@
 // core/UltraCanvasSpreadsheet.cpp
 // Main spreadsheet UI component implementation
+// Version: 1.15.0 - the stock selection blue drawn as the theme's accent
 // Version: 1.14.0 - pivot tables: their cells read-only (typing, pasting, cutting, a double-click drills
 //                   in or opens the field list), refreshed when their source changes, before drawing
 // Version: 1.13.0 - Ctrl+Shift+Enter enters a formula as a legacy array formula over the selection
@@ -22,6 +23,7 @@
 
 #include <stdexcept>
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasCSVImport.h"
 #include "UltraCanvasSpreadsheet.h"
@@ -311,7 +313,7 @@ void UltraCanvasSpreadsheet::RenderColumnHeaders(IRenderContext* ctx) {
         }
         
         // Background
-        ctx->SetFillPaint(isSelected ? activeHeaderColor_ : headerBackgroundColor_);
+        ctx->SetFillPaint(isSelected ? UltraCanvasTheme::Accented(activeHeaderColor_) : headerBackgroundColor_);
         ctx->FillRectangle(Rect2Df(x, headerY, colWidth, headerHeight));
 
         // Border
@@ -445,7 +447,7 @@ void UltraCanvasSpreadsheet::RenderRowHeaders(IRenderContext* ctx) {
         }
         
         // Background
-        ctx->SetFillPaint(isSelected ? activeHeaderColor_ : headerBackgroundColor_);
+        ctx->SetFillPaint(isSelected ? UltraCanvasTheme::Accented(activeHeaderColor_) : headerBackgroundColor_);
         ctx->FillRectangle(Rect2Df(headerX, y, headerWidth, rowHeight));
 
         // Border
@@ -720,7 +722,7 @@ void UltraCanvasSpreadsheet::RenderSelection(IRenderContext* ctx) {
     ctx->ClipRect(CellAreaRect());
 
     // Draw selection ranges (fill)
-    ctx->SetFillPaint(selectionColor_);
+    ctx->SetFillPaint(UltraCanvasTheme::Accented(selectionColor_));
     for (const auto& range : selection.selections) {
         Point2Di topLeft = CellToScreen(range.start.row, range.start.col);
         Point2Di bottomRight = CellToScreen(range.end.row + 1, range.end.col + 1);
@@ -730,7 +732,7 @@ void UltraCanvasSpreadsheet::RenderSelection(IRenderContext* ctx) {
     }
 
     // Draw selection border
-    ctx->SetStrokePaint(selectionBorderColor_);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
     ctx->SetStrokeWidth(2.0f);
     for (const auto& range : selection.selections) {
         Point2Di topLeft = CellToScreen(range.start.row, range.start.col);
@@ -753,7 +755,7 @@ void UltraCanvasSpreadsheet::RenderSelection(IRenderContext* ctx) {
                Rect2Di(activeTopLeft.x, activeTopLeft.y, activeBounds.width, activeBounds.height));
 
     // Active cell border
-    ctx->SetStrokePaint(selectionBorderColor_);
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
     ctx->SetStrokeWidth(2.0f);
     ctx->DrawRectangle(Rect2Df(activeTopLeft.x, activeTopLeft.y, activeBounds.width, activeBounds.height));
 
@@ -1191,7 +1193,7 @@ void UltraCanvasSpreadsheet::RenderAutoFillHandle(IRenderContext* ctx) {
 
     // Draw small square handle
     int handleSize = 6;
-    ctx->SetFillPaint(selectionBorderColor_);
+    ctx->SetFillPaint(UltraCanvasTheme::Accented(selectionBorderColor_));
     ctx->FillRectangle(Rect2Df(corner.x - handleSize, corner.y - handleSize, handleSize, handleSize));
 
     // While the handle is dragged, a dashed outline shows the range the
@@ -1199,7 +1201,7 @@ void UltraCanvasSpreadsheet::RenderAutoFillHandle(IRenderContext* ctx) {
     if (editMode_ == SpreadsheetEditMode::AutoFilling && !(autoFillTarget_ == autoFillSource_)) {
         Point2Di topLeft = CellToScreen(autoFillTarget_.start.row, autoFillTarget_.start.col);
         Point2Di bottomRight = CellToScreen(autoFillTarget_.end.row + 1, autoFillTarget_.end.col + 1);
-        ctx->SetStrokePaint(selectionBorderColor_);
+        ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
         ctx->SetStrokeWidth(1.5f);
         ctx->SetLineDash(UCDashPattern({ 4.0, 3.0 }));
         ctx->DrawRectangle(Rect2Df(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y));
