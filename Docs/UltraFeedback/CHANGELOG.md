@@ -1,0 +1,26 @@
+#### 2026-12-02 *0.1.0*
+- **UltraFeedback: tell the ULTRA OS Project what goes wrong, what is
+  missing, what should exist and what you need programmed.** Four kinds of
+  item, each with a short form of its own: an error report, a feature wish,
+  a proposal for an app or a service, and an inquiry about programming work.
+  Every form names what it is about from one list - every ULTRA OS app, the
+  framework and each of its libraries (FileLoader, UltraAI, UltraNet and the
+  rest), or *Other* with a name typed in; internal tools are not offered. A
+  report about a library asks a developer's questions instead: the version
+  or commit, platform and compiler, the smallest code that shows it. While
+  the title is typed, the items already on the board that resemble it are
+  named, so a vote can take the place of a duplicate.
+- **The public board, read without signing in.** Search it, filter it by
+  kind, product and status, order it by votes, age or activity; open an item
+  to read its conversation; see what is planned, in progress and shipped on
+  the roadmap. Voting, following, commenting and sending take an
+  **UltraAccount**: *Sign in* opens UltraAccount, and this window follows
+  the session the two share.
+- **My items**, with what is new on each: the team's answers and every
+  change of status count as unread until the item is opened. An inquiry is
+  always between the person and the team; an error report can be kept so
+  too, and what a machine says about itself is read by the team alone.
+- **Started by another application**: `UltraFeedback --kind error --product
+  app.texter --app-version 1.70` opens the form filled in that far.
+- The service is `Server/UltraFeedback`. Attaching files from the form,
+  drafts and desktop notifications are not in this release.

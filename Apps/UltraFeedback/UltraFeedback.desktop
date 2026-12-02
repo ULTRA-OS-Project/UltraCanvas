@@ -1,0 +1,17 @@
+[Desktop Entry]
+# The freedesktop shortcut for UltraFeedback. `Icon=UltraFeedback` is resolved
+# through the icon themes; the install rules put media/appicon/UltraFeedback.png
+# and .svg into share/icons/hicolor.
+Type=Application
+Version=1.5
+Name=UltraFeedback
+GenericName=Feedback
+Comment=Report errors, wish for features, propose apps and services, ask about programming work
+Exec=UltraFeedback
+TryExec=UltraFeedback
+Icon=UltraFeedback
+Terminal=false
+StartupNotify=true
+StartupWMClass=UltraFeedback
+Categories=Utility;
+Keywords=feedback;bug;error;report;feature;wish;proposal;roadmap;support;
