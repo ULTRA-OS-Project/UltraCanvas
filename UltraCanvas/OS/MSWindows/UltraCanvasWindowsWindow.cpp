@@ -239,12 +239,16 @@ namespace {
             case WindowType::Dialog:
                 style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
                 exStyle |= WS_EX_DLGMODALFRAME;
-                // A fixed frame unless the dialog asks for more: a sizing
-                // border, and the minimize / maximize boxes (a file dialog
-                // is resizable and maximizable; DialogConfig turns them off).
-                if (config_.resizable)   style |= WS_THICKFRAME;
-                if (config_.minimizable) style |= WS_MINIMIZEBOX;
-                if (config_.maximizable) style |= WS_MAXIMIZEBOX;
+                // A fixed frame unless the dialog is resizable: then a
+                // sizing border, and the minimize / maximize boxes it asks
+                // for (the file dialog). A fixed-size dialog never gets them,
+                // whatever its config - a plain WindowConfig has both on by
+                // default, and an about box with a maximize button is wrong.
+                if (config_.resizable) {
+                    style |= WS_THICKFRAME;
+                    if (config_.minimizable) style |= WS_MINIMIZEBOX;
+                    if (config_.maximizable) style |= WS_MAXIMIZEBOX;
+                }
                 break;
             case WindowType::Popup:
                 // A popup's own window: out of the taskbar and Alt+Tab, and
