@@ -270,7 +270,7 @@ std::shared_ptr<UltraCanvasContainer> FeedbackWindow::BuildRoadmapPane() {
         auto column = CreateContainer("fbRoad" + std::to_string(i), 0, 0, 0, 0);
         column->layout.SetFlexColumn().SetFlexGap(Ui::kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
         column->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-        column->AddChild(Ui::MakeLine("fbRoadHead" + std::to_string(i), StatusLabel(statuses[i]), Ui::SizeBody(),
+        column->AddChild(Ui::MakeWrapped("fbRoadHead" + std::to_string(i), StatusLabel(statuses[i]), Ui::SizeBody(),
                                       LabelVariant::Heading, FontWeight::Bold));
         roadmapColumns_[i] = Ui::MakeScrollColumn("fbRoadList" + std::to_string(i));
         column->AddChild(roadmapColumns_[i]);
@@ -305,9 +305,9 @@ std::shared_ptr<UltraCanvasCard> FeedbackWindow::MakeItemCard(const std::string&
     Ui::QuietCard(card);
     if (item.unread > 0) {
         auto news = CreateBadge(id + ".unread", 0, 0, TrN("{n} new", "{n} new", item.unread), BadgeVariant::Primary);
-        card->SetTrailing(news);
+        Ui::SetCardBadge(card, news);
     } else if (withStatus) {
-        card->SetTrailing(CreateBadge(id + ".status", 0, 0, StatusLabel(item.status), StatusVariant(item.status)));
+        Ui::SetCardBadge(card, CreateBadge(id + ".status", 0, 0, StatusLabel(item.status), StatusVariant(item.status)));
     }
     return card;
 }
@@ -423,7 +423,7 @@ void FeedbackWindow::ShowRoadmap(const Roadmap& roadmap) {
         for (const Item& item : *columns[i]) {
             auto card = MakeItemCard("fbRoadItem" + std::to_string(item.id), item, false);
             if (!item.releaseTarget.empty())
-                card->SetTrailing(CreateBadge("fbRoadTarget" + std::to_string(item.id), 0, 0, item.releaseTarget, BadgeVariant::Neutral));
+                Ui::SetCardBadge(card, CreateBadge("fbRoadTarget" + std::to_string(item.id), 0, 0, item.releaseTarget, BadgeVariant::Neutral));
             // The item opens on the board, where its thread is.
             card->onClick = [this, id = item.id]() {
                 app_.PostToUIThread([this, id]() {
@@ -530,7 +530,7 @@ void FeedbackWindow::ShowDetail(const Item& item) {
                                       Ui::SizeSmall(), LabelVariant::Muted));
 
     // ----- the thread -----
-    pane.AddChild(Ui::MakeLine("fbdThread", Tr("Conversation"), Ui::SizeBody(), LabelVariant::Heading, FontWeight::Bold));
+    pane.AddChild(Ui::MakeWrapped("fbdThread", Tr("Conversation"), Ui::SizeBody(), LabelVariant::Heading, FontWeight::Bold));
     if (item.entries.empty())
         pane.AddChild(Ui::MakeWrapped("fbdNoEntries", Tr("Nobody has answered yet."), Ui::SizeBody(), LabelVariant::Faint));
     for (const Entry& entry : item.entries) {

@@ -22,6 +22,7 @@
 #include "UltraAccountClient.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -50,12 +51,17 @@ struct Product {
     std::string description;
     std::string icon;          // the name of its picture under media/appicon, or empty
     std::vector<std::string> components;   // the parts a report can name; the framework has some
+    // For the team (AdminClient::Products): not offered in the form, no
+    // longer shipped, and who new items about it go to.
+    bool internal = false;
+    bool retired = false;
+    std::string assignee;
 };
 
 // One entry of an item's thread.
 struct Entry {
     int64_t id = 0;
-    std::string kind;          // "comment", or "status" (the body is the new status)
+    std::string kind;          // "comment", "status" (the body is the new status), or for the team "note"
     std::string authorName;
     std::string body;
     std::string createdAt;
@@ -86,6 +92,8 @@ struct Item {
     bool following = false;
     std::vector<Entry> entries;            // filled by GetItem
     std::vector<Attachment> attachments;   // filled by GetItem
+    // For the team (AdminClient): how urgent, whose it is, who sent it.
+    std::string priority, assignee, authorId;
 
     std::string Field(const std::string& name) const;
 };
@@ -156,6 +164,109 @@ private:
 
     std::string url_;
     HttpCall call_;
+};
+
+// ===========================================================================
+// The team's side (UltraFeedback Admin)
+// ===========================================================================
+// The priorities an item can have, the lowest first; "" is none set.
+const std::vector<std::string>& Priorities();
+// The statuses an item of that kind goes through, in order.
+const std::vector<std::string>& StatusesOf(const std::string& kind);
+// Every status there is, each once.
+const std::vector<std::string>& AllStatuses();
+// Whether nothing more happens to an item in that status.
+bool IsClosed(const std::string& status);
+
+// Who the bearer is: the service's static token is "The ULTRA OS team" as
+// admin, an operator's session the account and its role.
+struct Staff {
+    std::string id, name, role;   // admin, support, reviewer, auditor
+    bool MayWrite() const { return role == "admin" || role == "support" || role == "reviewer"; }
+};
+
+// What the sign-in at the operator accounts' service answers.
+struct StaffSession {
+    std::string token, name, role;
+    int hours = 0;
+};
+
+// What the team's list is asked for.
+struct AdminListing {
+    Listing listing;           // sort also takes "old"
+    bool byAssignee = false;   // only the items of `assignee` ("" is nobody's)
+    std::string assignee;
+};
+
+// What to change on an item; a field left unset stays.
+struct ItemChange {
+    std::optional<std::string> status, priority, assignee, releaseTarget, kind, product, productOther, component, title;
+    std::optional<bool> isPrivate;
+    bool Empty() const {
+        return !status && !priority && !assignee && !releaseTarget && !kind && !product && !productOther && !component && !title && !isPrivate;
+    }
+};
+
+struct ProductCount {
+    std::string product;
+    int open = 0;
+};
+
+struct Stats {
+    int items = 0, open = 0, unassigned = 0, newThisWeek = 0;
+    std::vector<std::pair<std::string, int>> byKind, openByKind, byStatus;   // in the kinds' and the statuses' own order
+    std::vector<ProductCount> byProduct;                                      // the most open items first
+};
+
+class AdminClient {
+public:
+    AdminClient(std::string serviceUrl, std::string token, HttpCall call = UltraAccount::UltraNetCall());
+
+    const std::string& Url() const { return url_; }
+
+    // The sign-in of an operator account, at the service that keeps them
+    // (Server/UltraStoreMarket): `code` is the authenticator's six digits or
+    // a recovery code when the account has a second factor - without one the
+    // error's code is "two_factor_required".
+    static Result<StaffSession> SignIn(const std::string& signInUrl, const std::string& email, const std::string& password,
+                                       const std::string& code = {}, const HttpCall& call = UltraAccount::UltraNetCall());
+
+    Result<Staff> Me() const;
+    Result<ItemPage> Items(const AdminListing& listing) const;
+    Result<Item> GetItem(int64_t id) const;
+    Result<Item> Update(int64_t id, const ItemChange& change) const;
+    // An answer the sender reads, or a note only the team does.
+    Result<Entry> AddComment(int64_t id, const std::string& body, bool internal) const;
+    // `id` becomes a duplicate of `into`, which takes its votes and
+    // followers; the answer is `into`.
+    Result<Item> Merge(int64_t id, int64_t into) const;
+    // Every product, the internal and the retired ones too.
+    Result<std::vector<Product>> Products() const;
+    Result<Product> PutProduct(const Product& product) const;
+    Result<Stats> GetStats() const;
+
+private:
+    Result<std::string> Ask(const std::string& method, const std::string& path, const std::string& jsonBody = {}) const;
+
+    std::string url_, token_;
+    HttpCall call_;
+};
+
+// What UltraFeedback Admin keeps between runs, in its data folder
+// (<data>/UltraFeedbackAdmin/settings.json, the user's alone: the token acts
+// for the team).
+struct AdminSettings {
+    std::string url = kDefaultServiceUrl;                              // the feedback service
+    std::string signInUrl = "https://store.ultraos.eu/market";         // where the operator accounts sign in
+    std::string token;                                                 // an operator's session, or the service's static staff token
+    std::string email;                                                 // the account last signed in with, to fill the form
+    bool Complete() const { return !url.empty() && !token.empty(); }
+
+    static std::string DefaultPath();
+    static AdminSettings Load(const std::string& pathUtf8 = DefaultPath());
+    bool Save(const std::string& pathUtf8 = DefaultPath()) const;
+    // The environment over the file: ULTRAFEEDBACK_ADMIN_URL, _SIGNIN_URL, _TOKEN.
+    AdminSettings WithEnvironment() const;
 };
 
 // ----- the product list a form starts with -----

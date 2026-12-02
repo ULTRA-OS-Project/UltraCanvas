@@ -5,8 +5,10 @@
 # Two targets:
 #   UltraFeedbackCore  static lib: the client of the feedback service
 #                      (Server/UltraFeedback) and the product list a form
-#                      starts with. Linked by the UltraFeedback app; the
-#                      team's UltraFeedback Admin will link it too.
+#                      starts with. Linked by the UltraFeedback app and by
+#                      the team's UltraFeedback Admin
+#                      (Apps/UltraFeedbackAdmin), whose client
+#                      (AdminClient) and settings are in it too.
 #   UltraFeedback      the window.
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS

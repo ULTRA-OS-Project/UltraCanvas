@@ -1,0 +1,47 @@
+// Apps/UltraFeedbackAdmin/ui/AdminDialogs.h
+// UltraFeedback Admin's dialogs: the sign-in with an operator account (or the
+// service's staff token), an item merged into the one it repeats, and an app
+// or a library of the list the form offers.
+//
+// Version: 0.1.0
+// Author: UltraCanvas Framework / ULTRA OS
+#pragma once
+#ifndef ULTRAFEEDBACKADMIN_ADMINDIALOGS_H
+#define ULTRAFEEDBACKADMIN_ADMINDIALOGS_H
+
+#include "../../UltraFeedback/ui/FeedbackUi.h"
+
+#include "UltraCanvasWindow.h"
+
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace UltraFeedback {
+
+// The texts of what only the team sets.
+std::string PriorityLabel(const std::string& priority);   // "Urgent"; "No priority" for ""
+UltraCanvas::BadgeVariant PriorityVariant(const std::string& priority);
+std::string RoleLabel(const std::string& role);           // "Support"
+
+namespace AdminDialogs {
+
+// The services' addresses, then an operator account's email, password and
+// second factor - or the service's staff token. `onSignedIn` gets the
+// settings with the session in them; they are not saved here.
+void SignIn(UltraCanvas::UltraCanvasWindowBase* parent, const AdminSettings& settings,
+            std::function<void(const AdminSettings&)> onSignedIn);
+
+// The item `duplicate` repeats another: the open items that resemble it are
+// offered, or a number is typed. `onMerged` gets the item it went into.
+void Merge(UltraCanvas::UltraCanvasWindowBase* parent, Async& async, const AdminClient& service, const Item& duplicate,
+           const std::vector<Product>& products, std::function<void(const Item&)> onMerged);
+
+// An app or a library of the form's list, changed or new.
+void EditProduct(UltraCanvas::UltraCanvasWindowBase* parent, const AdminClient& service, const Product& product, bool isNew,
+                 std::function<void(const Product&)> onSaved);
+
+} // namespace AdminDialogs
+} // namespace UltraFeedback
+
+#endif // ULTRAFEEDBACKADMIN_ADMINDIALOGS_H

@@ -1,0 +1,17 @@
+[Desktop Entry]
+# The freedesktop shortcut for UltraFeedback Admin. `Icon=UltraFeedbackAdmin`
+# is resolved through the icon themes; the install rules put
+# media/appicon/UltraFeedbackAdmin.png and .svg into share/icons/hicolor.
+Type=Application
+Version=1.5
+Name=UltraFeedback Admin
+GenericName=Feedback administration
+Comment=Triage, answer and merge what came in through UltraFeedback
+Exec=UltraFeedbackAdmin
+TryExec=UltraFeedbackAdmin
+Icon=UltraFeedbackAdmin
+Terminal=false
+StartupNotify=true
+StartupWMClass=UltraFeedbackAdmin
+Categories=Development;
+Keywords=feedback;triage;support;admin;

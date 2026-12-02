@@ -22,5 +22,8 @@
   too, and what a machine says about itself is read by the team alone.
 - **Started by another application**: `UltraFeedback --kind error --product
   app.texter --app-version 1.70` opens the form filled in that far.
+- The window follows the theme, light and dark, and rebuilds its lists
+  when the desktop changes its look. Headings are kept small: a card's title
+  is the body size in bold, and its status sits at the card's top right.
 - The service is `Server/UltraFeedback`. Attaching files from the form,
   drafts and desktop notifications are not in this release.

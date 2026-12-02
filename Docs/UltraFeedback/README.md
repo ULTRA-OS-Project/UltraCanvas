@@ -77,5 +77,5 @@ id from the list (`app.<name>`, `lib.<name>`) or `other`.
 
 Attaching files from the app (the service takes them), drafts kept while
 offline, desktop notifications for an answer, and the "Report a problem"
-entries in the other applications' menus. The team's side is the
-UltraFeedback Admin app, which follows.
+entries in the other applications' menus. The team's side is
+[UltraFeedback Admin](../UltraFeedbackAdmin/README.md).

@@ -105,6 +105,14 @@ inline void QuietCard(const std::shared_ptr<UltraCanvas::UltraCanvasCard>& card)
     if (auto subtitle = card->GetSubtitleLabel()) subtitle->SetFontSize(SizeSmall());
 }
 
+// A badge at a card's top right corner, beside the first line of its title
+// however many lines the card has.
+inline void SetCardBadge(const std::shared_ptr<UltraCanvas::UltraCanvasCard>& card,
+                         const std::shared_ptr<UltraCanvas::UltraCanvasUIElement>& badge) {
+    badge->layoutItem.SetAlignSelf(UltraCanvas::CSSLayout::AlignSelf::Start);
+    card->SetTrailing(badge);
+}
+
 // A button as wide as its text, and never narrower than `minWidth`.
 inline std::shared_ptr<UltraCanvas::UltraCanvasButton>
 MakePill(const std::string& id, const std::string& text, float minWidth = 72.0f,
