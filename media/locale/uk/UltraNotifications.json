@@ -2,6 +2,7 @@
   "@language": "uk",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 unread notification": "1 непрочитане сповіщення",
+  "Delete message": "Видалити повідомлення",
   "No unread notifications": "Немає непрочитаних сповіщень",
   "Stop UltraNotifications running in the background (Ctrl+Q)": "Зупинити роботу UltraNotifications у фоновому режимі (Ctrl+Q)",
   "{0} unread notifications": "Непрочитаних сповіщень: {0}"
