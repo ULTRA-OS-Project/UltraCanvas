@@ -15,6 +15,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasBadge.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasCard.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTheme.h"
@@ -90,6 +91,18 @@ MakeWrapped(const std::string& id, const std::string& text, float size,
     label->size.height = UltraCanvas::CSSLayout::Dimension::Auto();
     label->layoutItem.SetFlexShrink(0);
     return label;
+}
+
+// A card of a list: its title at the body size in bold and the line under
+// it small, so a list reads as a list rather than as a row of headlines. The
+// colours stay the theme's; the sizes are set again when the theme changes
+// (the windows rebuild their lists then).
+inline void QuietCard(const std::shared_ptr<UltraCanvas::UltraCanvasCard>& card) {
+    if (auto title = card->GetTitleLabel()) {
+        title->SetFontSize(SizeBody());
+        title->SetFontWeight(UltraCanvas::FontWeight::Bold);
+    }
+    if (auto subtitle = card->GetSubtitleLabel()) subtitle->SetFontSize(SizeSmall());
 }
 
 // A button as wide as its text, and never narrower than `minWidth`.

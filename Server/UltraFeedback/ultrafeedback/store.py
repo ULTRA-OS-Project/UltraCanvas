@@ -387,6 +387,22 @@ class FeedbackStore:
 
     # ----- the numbers -----
     def counts(self) -> dict[str, Any]:
+        """What the team's dashboard shows: how many items there are by kind
+        and by status, how many are open, how many of those nobody has taken
+        or looked at yet, how many came in the last seven days, and the
+        products with the most open items."""
         by_kind = {r["kind"]: int(r["n"]) for r in self._db.fetchall("SELECT kind, COUNT(*) AS n FROM items GROUP BY kind")}
         by_status = {r["status"]: int(r["n"]) for r in self._db.fetchall("SELECT status, COUNT(*) AS n FROM items GROUP BY status")}
-        return {"items": sum(by_kind.values()), "by_kind": by_kind, "by_status": by_status}
+        marks = ", ".join("?" for _ in CLOSED_STATUSES)
+        is_open = f"status NOT IN ({marks})"
+        one = lambda sql, params=(): int((self._db.fetchone(sql, tuple(params)) or {"n": 0})["n"])   # noqa: E731
+        open_by_kind = {r["kind"]: int(r["n"]) for r in
+                        self._db.fetchall(f"SELECT kind, COUNT(*) AS n FROM items WHERE {is_open} GROUP BY kind", CLOSED_STATUSES)}
+        by_product = [{"product": r["product"], "open": int(r["n"])} for r in
+                      self._db.fetchall(f"SELECT product, COUNT(*) AS n FROM items WHERE {is_open} GROUP BY product", CLOSED_STATUSES)]
+        by_product.sort(key=lambda r: (-r["open"], r["product"]))
+        return {"items": sum(by_kind.values()), "by_kind": by_kind, "by_status": by_status,
+                "open": sum(open_by_kind.values()), "open_by_kind": open_by_kind,
+                "unassigned": one(f"SELECT COUNT(*) AS n FROM items WHERE {is_open} AND assignee = ?", CLOSED_STATUSES + ("",)),
+                "new_week": one("SELECT COUNT(*) AS n FROM items WHERE created_at >= ?", (iso_before(7 * 86400),)),
+                "by_product": by_product[:12]}

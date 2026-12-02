@@ -91,6 +91,7 @@ private:
     int detailTurn_ = 0;
     int ticks_ = 0;
     UltraCanvas::TimerId timer_ = 0;
+    int themeHandler_ = -1;
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> search_;

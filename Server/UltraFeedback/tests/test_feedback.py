@@ -278,6 +278,9 @@ def test_the_team_changes_an_item(client):
     assert client.get("/v1/admin/items", headers=ANNA).status_code == 401, "a person's session is not the team's"
     stats = client.get("/v1/admin/stats", headers=STAFF).json()
     assert stats["items"] == 1 and stats["by_kind"] == {"error": 1}
+    assert stats["open"] == 1 and stats["open_by_kind"] == {"error": 1} and stats["new_week"] == 1
+    assert stats["by_product"][0]["open"] == 1
+    assert stats["unassigned"] == (0 if client.get("/v1/admin/items", headers=STAFF).json()["items"][0]["assignee"] else 1)
 
 
 def test_a_duplicate_is_merged(client):

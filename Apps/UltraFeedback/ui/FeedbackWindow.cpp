@@ -62,6 +62,7 @@ FeedbackWindow::FeedbackWindow(UltraCanvasApplication& app, std::string serviceU
 
 FeedbackWindow::~FeedbackWindow() {
     if (timer_) app_.StopTimer(timer_);
+    if (themeHandler_ >= 0) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
 }
 
 // ===========================================================================
@@ -110,6 +111,15 @@ bool FeedbackWindow::Create() {
     // one reads the session the two share.
     window->onWindowFocus = [this]() { FollowSession(); };
     timer_ = app_.StartTimer(kTickMs, true, [this](TimerId) { Tick(); });
+    // The lists and the item are built with the theme's sizes and a few of
+    // its colours (a card's title, the team's answers): built again when the
+    // desktop changes its look.
+    themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) {
+        app_.PostToUIThread([this]() {
+            Reload();
+            if (selected_ > 0) SelectItem(selected_);
+        });
+    });
 
     UpdateAccount();
     ShowView(View::Board);
@@ -140,7 +150,7 @@ void FeedbackWindow::Show() {
 
 std::shared_ptr<UltraCanvasContainer> FeedbackWindow::BuildTopBar() {
     auto bar = Ui::MakeRow("fbTop", Ui::kControlHeight + 6);
-    auto title = Ui::MakeLine("fbTitle", "UltraFeedback", Ui::SizeTitle(), LabelVariant::Heading, FontWeight::Bold);
+    auto title = Ui::MakeLine("fbTitle", "UltraFeedback", Ui::SizeHeading(), LabelVariant::Heading, FontWeight::Bold);
     title->SetElementSize(Size2Df(kSidebarWidth, Ui::kControlHeight + 6));
     title->layoutItem.SetFlexShrink(0);
     bar->AddChild(title);
@@ -260,7 +270,7 @@ std::shared_ptr<UltraCanvasContainer> FeedbackWindow::BuildRoadmapPane() {
         auto column = CreateContainer("fbRoad" + std::to_string(i), 0, 0, 0, 0);
         column->layout.SetFlexColumn().SetFlexGap(Ui::kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
         column->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-        column->AddChild(Ui::MakeLine("fbRoadHead" + std::to_string(i), StatusLabel(statuses[i]), Ui::SizeHeading(),
+        column->AddChild(Ui::MakeLine("fbRoadHead" + std::to_string(i), StatusLabel(statuses[i]), Ui::SizeBody(),
                                       LabelVariant::Heading, FontWeight::Bold));
         roadmapColumns_[i] = Ui::MakeScrollColumn("fbRoadList" + std::to_string(i));
         column->AddChild(roadmapColumns_[i]);
@@ -292,6 +302,7 @@ void FeedbackWindow::FillProductFilter() {
 std::shared_ptr<UltraCanvasCard> FeedbackWindow::MakeItemCard(const std::string& id, const Item& item, bool withStatus) {
     auto card = CreateCard(id, item.title, CardLine(products_, item));
     card->layoutItem.SetFlexShrink(0);
+    Ui::QuietCard(card);
     if (item.unread > 0) {
         auto news = CreateBadge(id + ".unread", 0, 0, TrN("{n} new", "{n} new", item.unread), BadgeVariant::Primary);
         card->SetTrailing(news);
@@ -462,7 +473,7 @@ void FeedbackWindow::ShowDetail(const Item& item) {
     detailPane_->ClearChildren();
     auto& pane = *detailPane_;
 
-    pane.AddChild(Ui::MakeWrapped("fbdTitle", item.title, Ui::SizeTitle(), LabelVariant::Heading, FontWeight::Bold));
+    pane.AddChild(Ui::MakeWrapped("fbdTitle", item.title, Ui::SizeHeading(), LabelVariant::Heading, FontWeight::Bold));
 
     // ----- what it is, where it stands -----
     auto marks = Ui::MakeRow("fbdMarks", 24);
@@ -519,7 +530,7 @@ void FeedbackWindow::ShowDetail(const Item& item) {
                                       Ui::SizeSmall(), LabelVariant::Muted));
 
     // ----- the thread -----
-    pane.AddChild(Ui::MakeLine("fbdThread", Tr("Conversation"), Ui::SizeHeading(), LabelVariant::Heading, FontWeight::Bold));
+    pane.AddChild(Ui::MakeLine("fbdThread", Tr("Conversation"), Ui::SizeBody(), LabelVariant::Heading, FontWeight::Bold));
     if (item.entries.empty())
         pane.AddChild(Ui::MakeWrapped("fbdNoEntries", Tr("Nobody has answered yet."), Ui::SizeBody(), LabelVariant::Faint));
     for (const Entry& entry : item.entries) {
