@@ -72,6 +72,8 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.13.1 - the Wayland GL check waits 45 s for the child's first frame and reports its
+//                  exit code, so a slow runner and a child that died read apart
 // Version: 1.13.0 - KeepMinimizedWindowsHidden: beside Explorer nothing, on a desktop without it
 //                  a minimized window off the screen
 // Version: 1.12.0 - ShowWindowThumbnail: a minimized window's live thumbnail (Windows), none elsewhere
@@ -2642,12 +2644,22 @@ int main(int argc, char** argv) {
 #if defined(ULTRACANVAS_ENABLE_GL)
             // ----- a GL surface -----
             {
+                // Mesa on a machine without a GPU looks for a device and a
+                // Vulkan driver before it settles on its software renderer,
+                // and on a CI runner this check has failed with no verdict
+                // at all - the child was still in there after the 15 s the
+                // other children get, or ended in it. So the
+                // verdict gets 45 s, and is read once more when the child
+                // has ended. The child itself still says "gl=none" when the
+                // surface has no context 5 s after its window is shown.
                 const pid_t child = SpawnSelf({"--wayland-gl", "DesktopShellTest GL"}, scratch / "gl.out");
-                const std::string verdict = FirstLine(scratch / "gl.out", 15000, "gl=");
+                std::string verdict = FirstLine(scratch / "gl.out", 45000, "gl=");
                 const int exit = WaitChild(child, 10000);
                 if (exit < 0) EndChild(child);
+                if (verdict.empty()) verdict = FirstLine(scratch / "gl.out", 0, "gl=");
                 Check(verdict.rfind("gl=", 0) == 0 && verdict != "gl=none" && exit == 0,
-                      "a GL surface gets a context from EGL on Wayland and draws (" + verdict + ")");
+                      "a GL surface gets a context from EGL on Wayland and draws (" + verdict + ", exit " +
+                          std::to_string(exit) + ")");
             }
 #endif
             FinishesWithin([&monitor]() { monitor.Stop(); }, 5000, "the monitor stops within seconds");
