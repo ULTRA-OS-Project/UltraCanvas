@@ -3,7 +3,6 @@
 // feeds it the command-line paths. Everything else — browsing, slideshow,
 // zoom, image adjustments, the per-kind display views and the audio/video
 // player transport controls — lives in the viewer widget.
-// Version: 1.4.0 - ShownImageSize (a host asks whether a picture it handed over is on show)
 // Version: 1.3.0 - the window shows at once with a loading ring and the file's name, and
 //                  opens the file after that; the title names the file on show
 // Version: 1.2.0 - the settings dialog behind the viewer's gear: how long before
