@@ -1,7 +1,7 @@
 {
   "@language": "ru",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Код на электронную почту вашей UltraAccount (а с UltraAccount Plus — на телефон) или показанный ниже код восстановления один раз открывает хранилище, чтобы задать новый пароль. Без файла этого хранилища они ничего не открывают.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Код на электронную почту вашей UltraAccount или показанный ниже код восстановления один раз открывает хранилище, чтобы задать новый пароль. Без файла этого хранилища они ничего не открывают.",
   "A code went to {0}. It is good for ten minutes.": "Код отправлен на {0}. Он действует десять минут.",
   "A way back in when the master password is forgotten": "Способ вернуть доступ, если мастер-пароль забыт",
   "Choose a new master password.": "Выберите новый мастер-пароль.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Введите код восстановления.",
   "Forgot password": "Забыли пароль",
   "Forgot the master password": "Забыли мастер-пароль",
-  "Its two-factor code, if two-factor sign-in is on": "Его код двухфакторной аутентификации, если она включена",
   "Keep the recovery key with my UltraAccount": "Хранить ключ восстановления в моей UltraAccount",
   "Mail {0}": "Написать на {0}",
   "Master password of this vault": "Мастер-пароль этого хранилища",
   "New master password": "Новый мастер-пароль",
   "New master password again": "Новый мастер-пароль ещё раз",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "На этом компьютере вход не выполнен: войдите ниже или в приложении UltraAccount.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "На этом компьютере вход не выполнен: войдите в приложении UltraAccount, затем откройте это окно снова.",
   "Or the recovery code you wrote down:": "Или записанный вами код восстановления:",
   "Recover": "Восстановить",
   "Recover the vault": "Восстановить хранилище",
@@ -43,8 +42,6 @@
   "Turn off": "Выключить",
   "Turn on": "Включить",
   "Type the recovery code you wrote down when you turned recovery on:": "Введите код восстановления, который вы записали при включении восстановления:",
-  "UltraAccount email": "Электронная почта UltraAccount",
-  "UltraAccount password": "Пароль UltraAccount",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Ваш код восстановления. Запишите его и храните отдельно от этого компьютера: он показывается только сейчас, а вместе с файлом этого хранилища открывает ваши вторые факторы.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Ваш ключ восстановления хранится в вашей UltraAccount. Выберите, куда отправлять код:"
 }

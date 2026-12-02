@@ -3,6 +3,7 @@
 // feeds it the command-line paths. Everything else — browsing, slideshow,
 // zoom, image adjustments, the per-kind display views and the audio/video
 // player transport controls — lives in the viewer widget.
+// Version: 1.4.0 - the viewer's Auto-replay toggle is kept in the settings
 // Version: 1.3.0 - the window shows at once with a loading ring and the file's name, and
 //                  opens the file after that; the title names the file on show
 // Version: 1.2.0 - the settings dialog behind the viewer's gear: how long before
@@ -10,7 +11,7 @@
 // Version: 1.1.0 - ShowPaths / BringForward (what a second start hands over);
 //                  a folder is told apart through PathFromUtf8
 // Version: 1.0.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraViewerWindow.h"
@@ -61,6 +62,12 @@ bool UltraViewerWindow::Initialize(const std::vector<std::string>& paths) {
     settings.Load();
     ApplySettings();
     viewer->SetSettingsAction([this]() { ShowSettings(); });
+    // The repeat toggle on the viewer's toolbar is remembered for next time.
+    viewer->onAutoReplayChanged = [this](bool on) {
+        if (settings.autoReplay == on) return;
+        settings.autoReplay = on;
+        settings.Save();
+    };
     // "<file> - UltraViewer <version>", following the file on show.
     UltraCanvasWindow* titled = window.get();
     viewer->onCurrentFileChanged = [titled](const std::string& path) {
@@ -91,6 +98,7 @@ void UltraViewerWindow::ShowPaths(const std::vector<std::string>& paths) {
 void UltraViewerWindow::ApplySettings() {
     if (!viewer) return;
     viewer->SetForgetPasswordsAfterIdle(std::chrono::minutes(settings.forgetPasswordsAfterMinutes));
+    viewer->SetAutoReplay(settings.autoReplay);
 }
 
 void UltraViewerWindow::ShowSettings() {

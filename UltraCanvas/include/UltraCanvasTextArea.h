@@ -1,5 +1,8 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.22.0 - accessibility: role TextArea, named by SetAccessibleName() or the placeholder;
+//                  IAccessibleText gives a screen reader the text, caret, selection, character
+//                  boxes and laid-out lines (none in hex mode), and it hears them change
 // Version: 3.21.0 - a finger's drag scrolls the text (CanScrollByTouch / ScrollByTouch)
 // Version: 3.20.0 - MarkdownHybridStyle::styleCaretLine / markupColor: the caret's line is
 //                 formatted like the rendered lines, its markup dimmed, a table row's
@@ -542,6 +545,15 @@ namespace UltraCanvas {
         // focus, so no caret is drawn and no key ever reaches them (see
         // SetDisplayOnly).
         bool AcceptsFocus() const override { return !displayOnly; }
+
+        // ===== ACCESSIBILITY =====
+        // Multi-line text to a screen reader, named by SetAccessibleName(),
+        // else by its placeholder. The text interface counts characters over
+        // GetText() (lines joined by line feeds); none in hex mode, whose
+        // bytes are not text.
+        AccessibleRole GetAccessibleRole() const override { return AccessibleRole::TextArea; }
+        std::string GetAccessibleName() const override;
+        IAccessibleText* GetAccessibleTextInterface() override;
 
         // An input method's composition is shown in the caret's line,
         // underlined, at the caret (TextComposition events), not in a window
@@ -1349,6 +1361,17 @@ namespace UltraCanvas {
         bool isDraggingHorizontalThumb = false;
         bool isDraggingVerticalThumb = false;
         bool isCursorMoved = false;
+        // Accessibility: the text interface, and what assistive technology
+        // last heard. The text is told as it changes (TextChanged); the caret
+        // and the selection when the area is next drawn (AnnounceCaretMoves),
+        // after however many steps moved them.
+        class AccessibleText;
+        std::shared_ptr<AccessibleText> accessibleText;
+        void AnnounceTextChange();
+        void AnnounceCaretMoves();
+        LineColumnIndex announcedCursor = {0, 0};
+        LineColumnIndex announcedSelectionStart = LineColumnIndex::INVALID;
+        LineColumnIndex announcedSelectionEnd = LineColumnIndex::INVALID;
         bool isTextChanged = false;
 
         // Spell checking. spellContextId identifies this element to the shared

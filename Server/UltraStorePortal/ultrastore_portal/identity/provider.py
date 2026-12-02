@@ -11,6 +11,7 @@ or hybrid flow, no password grant, no request objects.
     issue_tokens     the access token, the identity token, the refresh token
     refresh          a refresh token for the next set, the old one spent
     userinfo, introspect, revoke
+    person_of, person_with_scope   who an access token speaks for, to the portal's own JSON service
     forget           a person takes one service's access back
     password_changed every grant and every other sign-in ends
 
@@ -320,6 +321,17 @@ def person_of(access_token: str):
     JSON service, which takes the account's token to know who is buying."""
     row = find_token(access_token, Token.ACCESS) if access_token else None
     if row is None or not row.live or not row.grant.user.is_active:
+        return None
+    return row.grant.user
+
+
+def person_with_scope(access_token: str, scope: str):
+    """The person an access token speaks for when it was granted `scope`,
+    or None: for what only an application that asked for it may do - the
+    recovery keys (recovery_keys), which no service that merely signed a
+    person in may list or remove."""
+    row = find_token(access_token, Token.ACCESS) if access_token else None
+    if row is None or not row.live or not row.grant.user.is_active or scope not in row.scope.split():
         return None
     return row.grant.user
 

@@ -4,9 +4,10 @@
 // config.ini - ~/.config/UltraCanvas/UltraViewer/config.ini on Linux). The
 // settings dialog (the gear in the viewer's info bar) applies a change at
 // once and saves it right away.
+// Version: 1.1.0 - Auto-replay (playback.autoreplay): the viewer's repeat toggle
 // Version: 1.0.0 - how long the viewer may be left alone before it forgets
 //                  the passwords Unlock was given
-// Last Modified: 2026-10-19
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -32,6 +33,12 @@ public:
     static constexpr int kMaxForgetPasswordsMinutes     = 120;
     static constexpr int kDefaultForgetPasswordsMinutes = 10;
     int forgetPasswordsAfterMinutes = kDefaultForgetPasswordsMinutes;
+
+    // ===== PLAYBACK =====
+    // The viewer's Auto-replay toggle (UltraCanvasMediaViewer::SetAutoReplay):
+    // the list plays through and starts again at the front. Saved as the
+    // toggle is flipped.
+    bool autoReplay = false;
 
     // ===== THE FILE =====
     // Empty when the environment names no home to keep settings in.
@@ -59,6 +66,8 @@ public:
         }
         auto it = kv.find("passwords.forget.minutes");
         if (it != kv.end()) ParseInt(it->second, forgetPasswordsAfterMinutes, 0, kMaxForgetPasswordsMinutes);
+        it = kv.find("playback.autoreplay");
+        if (it != kv.end()) ParseBool(it->second, autoReplay);
         return true;
     }
 
@@ -71,6 +80,7 @@ public:
         if (!file.is_open()) return false;
         file << "# UltraViewer configuration\n\n";
         file << "passwords.forget.minutes = " << forgetPasswordsAfterMinutes << "\n";
+        file << "playback.autoreplay = " << (autoReplay ? "true" : "false") << "\n";
         return file.good();
     }
 
@@ -80,6 +90,13 @@ private:
         if (a == std::string::npos) return {};
         const size_t b = s.find_last_not_of(" \t");
         return s.substr(a, b - a + 1);
+    }
+    // true / false, yes / no, on / off or 1 / 0; anything else leaves `out`.
+    static void ParseBool(const std::string& s, bool& out) {
+        std::string v;
+        for (char c : s) v += static_cast<char>((c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c);
+        if (v == "true" || v == "yes" || v == "on" || v == "1")       out = true;
+        else if (v == "false" || v == "no" || v == "off" || v == "0") out = false;
     }
     // A whole number in the file: one that is not a number leaves `out` as
     // it was; one outside [lo, hi] is brought into it.

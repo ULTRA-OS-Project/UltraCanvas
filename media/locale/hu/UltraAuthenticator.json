@@ -1,7 +1,7 @@
 {
   "@language": "hu",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Az UltraAccount e-mail-címére küldött kód – vagy UltraAccount Plus esetén a telefonjára küldött kód – vagy az alább látható helyreállítási kód egyszer megnyitja a széfet, hogy új jelszót állítson be. Ez a széffájl nélkül egyiket sem nyitja meg.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Az UltraAccount e-mail-címére küldött kód vagy az alább látható helyreállítási kód egyszer megnyitja a széfet, hogy új jelszót állítson be. E széffájl nélkül egyik sem nyit meg semmit.",
   "A code went to {0}. It is good for ten minutes.": "A kód ide ment: {0}. Tíz percig érvényes.",
   "A way back in when the master password is forgotten": "Visszaút arra az esetre, ha elfelejtette a mesterjelszót",
   "Choose a new master password.": "Válasszon új mesterjelszót.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Adja meg a helyreállítási kódot.",
   "Forgot password": "Elfelejtett jelszó",
   "Forgot the master password": "Elfelejtettem a mesterjelszót",
-  "Its two-factor code, if two-factor sign-in is on": "Kétlépcsős kódja, ha a kétlépcsős bejelentkezés be van kapcsolva",
   "Keep the recovery key with my UltraAccount": "A helyreállítási kulcs megőrzése az UltraAccounttal",
   "Mail {0}": "E-mail: {0}",
   "Master password of this vault": "A széf mesterjelszava",
   "New master password": "Új mesterjelszó",
   "New master password again": "Új mesterjelszó még egyszer",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Nincs bejelentkezve ezen a gépen: jelentkezzen be lent, vagy az UltraAccount alkalmazással.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Nincs bejelentkezve ezen a gépen: jelentkezzen be az UltraAccount alkalmazással, majd nyissa meg ezt újra.",
   "Or the recovery code you wrote down:": "Vagy a leírt helyreállítási kód:",
   "Recover": "Helyreállítás",
   "Recover the vault": "A széf helyreállítása",
@@ -43,8 +42,6 @@
   "Turn off": "Kikapcsolás",
   "Turn on": "Bekapcsolás",
   "Type the recovery code you wrote down when you turned recovery on:": "Írja be a helyreállítási kódot, amelyet a helyreállítás bekapcsolásakor leírt:",
-  "UltraAccount email": "UltraAccount e-mail-cím",
-  "UltraAccount password": "UltraAccount jelszó",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "A helyreállítási kódja. Írja le, és tartsa távol ettől a számítógéptől: csak most látható, és ezzel a széffájllal megnyitja a második tényezőit.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "A helyreállítási kulcsot az UltraAccount őrzi. Válassza ki, hová menjen a kód:"
 }

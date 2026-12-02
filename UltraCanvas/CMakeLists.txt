@@ -1036,6 +1036,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasVideo.cpp
         # A clip's technical facts from its container headers (no decoder)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasVideoFileInfo.cpp
+        # A sound file's facts and tags from its headers (no decoder)
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAudioFileInfo.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasVideoDevices.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasVideoPlayer.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasVideoThumbnail.cpp
@@ -1611,7 +1613,8 @@ set(UC_WIDGET_VectorCanvas_ANCHORS
 set(UC_WIDGET_MediaViewer_KEBAB    "media-viewer")
 set(UC_WIDGET_MediaViewer_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaViewer.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaViewerWindow.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaViewerWindow.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSvgFileInfo.cpp)
 set(UC_WIDGET_MediaViewer_PLUGIN
     ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Widgets/UltraCanvasMediaViewerPlugin.cpp)
 set(UC_WIDGET_MediaViewer_HEADER   "UltraCanvasMediaViewer.h")

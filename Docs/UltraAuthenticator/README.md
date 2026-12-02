@@ -181,9 +181,8 @@ own; each is stated here so the app is not credited with more than it does.
   its own passphrase) somewhere safe.
 - **Someone with your vault file *and* your mailbox.** With Recovery kept
   with your UltraAccount, the vault file plus a code mailed to the account's
-  address (or texted to its phone) opens the vault. That is the trade
-  Recovery makes; the account tells you by mail and notice every time a
-  recovery key is released, and *Remove* in UltraAccount, or *Turn off*
+  address opens the vault. That is the trade Recovery makes; the account
+  tells you by mail every time a recovery key is released, and *Remove* in UltraAccount, or *Turn off*
   here, withdraws it. The same goes for the vault file plus the paper with
   the recovery code.
 - **A wrong clock.** Time-based codes are computed from the system clock. If
@@ -200,18 +199,17 @@ master password is gone. Turning it on asks for the master password, then:
 
 - draws a random **recovery key** in two halves: one is kept in the vault
   file's header, the other leaves the vault;
-- with *Keep the recovery key with my UltraAccount* (the default when
-  UltraAccount is signed in on this machine, or signed in from the dialog),
-  that other half is left with your
+- with *Keep the recovery key with my UltraAccount* (offered when the
+  UltraAccount app is signed in on this machine - signing in is done there,
+  in the browser, not in this dialog), that other half is left with your
   [UltraAccount](../UltraAccount/README.md), which releases it only for a
-  code sent to the account's verified email - or, with UltraAccount Plus, by
-  text message to its verified phone;
+  code sent to the account's verified email;
 - and shows that half once as a **recovery code** - thirteen groups of four
   letters and digits - to write down and keep away from the computer. It
   works without the account and without a network.
 
 On the lock screen, **Forgot password** opens the recovery: choose where the
-code goes (the masked address and number are shown), type the code - or the
+code goes (the masked address is shown), type the code - or the
 recovery code - and a new master password, twice. The vault opens with it.
 
 What holds it together: neither half opens anything alone. The account

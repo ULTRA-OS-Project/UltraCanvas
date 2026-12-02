@@ -1,7 +1,7 @@
 {
   "@language": "ar",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "يفتح رمز يُرسل إلى بريد UltraAccount الإلكتروني (أو إلى هاتفك مع UltraAccount Plus) أو رمز الاسترداد الموضح أدناه الخزنة مرة واحدة لتعيين كلمة مرور جديدة. ولا يفتح أيٌّ منهما شيئًا بدون ملف هذه الخزنة.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "يفتح رمز يُرسل إلى بريد UltraAccount الإلكتروني أو رمز الاسترداد الموضح أدناه الخزنة مرة واحدة لتعيين كلمة مرور جديدة. ولا يفتح أيٌّ منهما شيئًا بدون ملف هذه الخزنة.",
   "A code went to {0}. It is good for ten minutes.": "أُرسل رمز إلى {0}. صالح لمدة عشر دقائق.",
   "A way back in when the master password is forgotten": "طريقة للعودة عند نسيان كلمة المرور الرئيسية",
   "Choose a new master password.": "اختر كلمة مرور رئيسية جديدة.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "أدخل رمز الاسترداد.",
   "Forgot password": "نسيت كلمة المرور",
   "Forgot the master password": "نسيت كلمة المرور الرئيسية",
-  "Its two-factor code, if two-factor sign-in is on": "رمز المصادقة الثنائية الخاص به، إذا كان تسجيل الدخول الثنائي مفعّلًا",
   "Keep the recovery key with my UltraAccount": "الاحتفاظ بمفتاح الاسترداد في حساب UltraAccount الخاص بي",
   "Mail {0}": "مراسلة {0}",
   "Master password of this vault": "كلمة المرور الرئيسية لهذه الخزنة",
   "New master password": "كلمة مرور رئيسية جديدة",
   "New master password again": "أعد إدخال كلمة المرور الرئيسية الجديدة",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "لم تسجّل الدخول على هذا الجهاز: سجّل الدخول أدناه أو عبر تطبيق UltraAccount.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "لم تسجّل الدخول على هذا الجهاز: سجّل الدخول عبر تطبيق UltraAccount، ثم افتح هذا مرة أخرى.",
   "Or the recovery code you wrote down:": "أو رمز الاسترداد الذي دوّنته:",
   "Recover": "استرداد",
   "Recover the vault": "استرداد الخزنة",
@@ -43,8 +42,6 @@
   "Turn off": "إيقاف",
   "Turn on": "تفعيل",
   "Type the recovery code you wrote down when you turned recovery on:": "اكتب رمز الاسترداد الذي دوّنته عند تفعيل الاسترداد:",
-  "UltraAccount email": "البريد الإلكتروني لـ UltraAccount",
-  "UltraAccount password": "كلمة مرور UltraAccount",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "رمز الاسترداد الخاص بك. دوّنه واحتفظ به بعيدًا عن هذا الحاسوب: يُعرض الآن فقط، ومع ملف هذه الخزنة يفتح عوامل المصادقة الثانية لديك.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "مفتاح الاسترداد محفوظ في حساب UltraAccount الخاص بك. اختر وجهة إرسال الرمز:"
 }

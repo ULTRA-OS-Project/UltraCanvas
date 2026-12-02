@@ -1,7 +1,7 @@
 {
   "@language": "zh-Hans",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "发送到您 UltraAccount 电子邮件的验证码（若使用 UltraAccount Plus，也可发送到您的手机），或下方显示的恢复码，可一次性打开保险库以设置新密码。没有此保险库文件，二者都无法打开任何内容。",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "发送到您 UltraAccount 电子邮件的验证码，或下方显示的恢复码，可一次性打开保险库以设置新密码。没有此保险库文件，二者都无法打开任何内容。",
   "A code went to {0}. It is good for ten minutes.": "验证码已发送到 {0}，十分钟内有效。",
   "A way back in when the master password is forgotten": "忘记主密码时的找回方式",
   "Choose a new master password.": "请选择新的主密码。",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "请输入您的恢复码。",
   "Forgot password": "忘记密码",
   "Forgot the master password": "忘记主密码",
-  "Its two-factor code, if two-factor sign-in is on": "其两步验证码（若已开启两步验证登录）",
   "Keep the recovery key with my UltraAccount": "将恢复密钥保存在我的 UltraAccount 中",
   "Mail {0}": "发送邮件到 {0}",
   "Master password of this vault": "此保险库的主密码",
   "New master password": "新主密码",
   "New master password again": "再次输入新主密码",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "此设备未登录：请在下方登录，或使用 UltraAccount 应用登录。",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "此设备未登录：请使用 UltraAccount 应用登录，然后重新打开此窗口。",
   "Or the recovery code you wrote down:": "或您记下的恢复码：",
   "Recover": "恢复",
   "Recover the vault": "恢复保险库",
@@ -43,8 +42,6 @@
   "Turn off": "关闭",
   "Turn on": "开启",
   "Type the recovery code you wrote down when you turned recovery on:": "请输入您开启恢复功能时记下的恢复码：",
-  "UltraAccount email": "UltraAccount 电子邮件",
-  "UltraAccount password": "UltraAccount 密码",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "您的恢复码。请将其记下并存放在远离此计算机的地方：它仅在此刻显示，配合此保险库文件即可打开您的第二重验证。",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "您的恢复密钥保存在 UltraAccount 中。请选择验证码的发送方式："
 }

@@ -1,6 +1,8 @@
 // Apps/UltraStore/core/Account.h
-// The store's side of the account service (Server/UltraStoreAccount, the
-// store's README, *The account tier*): sign up with the mailed code, sign
+// The store's side of the earlier account service (Server/UltraStoreAccount,
+// removed from the repository 2026-12; the store's README, *The account
+// tier* - the UltraStore portal keeps the accounts now, and this client is
+// still to be moved to its sign-in): sign up with the mailed code, sign
 // in with the password and the second factor, this machine as one of the
 // account's devices, the profile and the settings, two-factor sign-in, the
 // licences that follow the person from machine to machine, the notices, the

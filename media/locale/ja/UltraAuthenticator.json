@@ -1,7 +1,7 @@
 {
   "@language": "ja",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "UltraAccount のメールアドレス(UltraAccount Plus の場合は電話番号)に届くコード、または下に表示される復元コードで、新しいパスワードを設定するために一度だけ保管庫を開けます。このコードだけでは、この保管庫ファイルがなければ何も開けません。",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "UltraAccount のメールアドレスに届くコード、または下に表示される復元コードで、新しいパスワードを設定するために一度だけ保管庫を開けます。どちらも、この保管庫ファイルがなければ何も開けません。",
   "A code went to {0}. It is good for ten minutes.": "{0} にコードを送信しました。有効期間は10分です。",
   "A way back in when the master password is forgotten": "マスターパスワードを忘れたときの復元手段",
   "Choose a new master password.": "新しいマスターパスワードを選んでください。",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "復元コードを入力してください。",
   "Forgot password": "パスワードを忘れた場合",
   "Forgot the master password": "マスターパスワードを忘れた場合",
-  "Its two-factor code, if two-factor sign-in is on": "二要素認証コード(二要素サインインがオンの場合)",
   "Keep the recovery key with my UltraAccount": "復元キーを UltraAccount に保管する",
   "Mail {0}": "{0} にメール",
   "Master password of this vault": "この保管庫のマスターパスワード",
   "New master password": "新しいマスターパスワード",
   "New master password again": "新しいマスターパスワード(確認)",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "このマシンではサインインしていません。下からサインインするか、UltraAccount アプリを使ってください。",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "このマシンではサインインしていません。UltraAccount アプリでサインインしてから、もう一度開いてください。",
   "Or the recovery code you wrote down:": "または、書き留めた復元コード:",
   "Recover": "復元",
   "Recover the vault": "保管庫を復元",
@@ -43,8 +42,6 @@
   "Turn off": "オフにする",
   "Turn on": "オンにする",
   "Type the recovery code you wrote down when you turned recovery on:": "復元をオンにしたときに書き留めた復元コードを入力してください:",
-  "UltraAccount email": "UltraAccount のメールアドレス",
-  "UltraAccount password": "UltraAccount のパスワード",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "あなたの復元コードです。書き留めて、このコンピューターとは別の場所に保管してください。表示されるのは今だけで、この保管庫ファイルと合わせて二要素認証を開けます。",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "復元キーは UltraAccount に保管されています。コードの送信先を選んでください:"
 }

@@ -126,7 +126,7 @@ The settings in `admin.sqlite`:
 |---|---|
 | `catalog.base_url` | where `catalog.json` will be served: `https://store.example/v1` |
 | `packages.base_url` | where `packages/` and `restricted/` are served; the catalog's URL when unset |
-| `account.url` | the account service the store signs in to (`Server/UltraStoreAccount`), written into the catalog as `account_url`; unset, the store has no *Sign in* |
+| `account.url` | the account service the store signs in to (the earlier `Server/UltraStoreAccount`, removed from the repository 2026-12-02), written into the catalog as `account_url`; unset, the store has no *Sign in* |
 | `store.contact` | how a future partner reaches the store's team to sign up (an address, a page); printed on the partners' join pages and the web store's |
 | `web.output` | which web store `publish` lays beside the catalog. `html` is the store as HTML + JavaScript (`WebStoreHtml.h`). `wasm` is the WebAssembly store from `web.site_dir`. `off` writes none. Unset, a store with `web.site_dir` keeps the WebAssembly store and any other gets the HTML one |
 | `web.navigation` | `swap` gives the HTML web store the swap navigation: in browsers that do not prerender pages, a click swaps the new page in place instead of loading it (UltraSite's *The swap navigation*). Unset or `load`: every click is a page load |

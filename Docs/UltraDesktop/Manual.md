@@ -93,6 +93,23 @@ the tools, and the info panel at the bottom.
 
 Maximised windows stop beside the bars instead of covering them.
 
+This is the **Taskbar and right bar** layout, the one UltraDesktop starts
+with. There are two more, with the same buttons in other places:
+
+- **Top strip and dock**: the ULTRA OS settings, the desktops, the tools,
+  the service icons and the clock on a strip along the top; **Applications**,
+  the running applications and your pins on a dock at the foot of the
+  screen, which grows and shrinks with what is running.
+- **One panel with labels**: everything in one panel on the left, with
+  words - each running application as a row with its window's title, and
+  Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their
+  state, and one row with the download and upload speed.
+
+Choose one under **Layout** in the settings (section 5), or right-click the
+wallpaper or a bar and open **Desktop layout**. The rest of this manual
+describes the first layout; in the others the same buttons do the same
+things.
+
 Every button has a tooltip: rest the pointer on it to see what it is, or what
 it is showing.
 
@@ -291,7 +308,8 @@ Webcam, Microphone, Loudspeaker, Battery and Task Manager.
 | Marker | Means | For example |
 |---|---|---|
 | red dot | a device is on, or a link is down | the webcam is in use, the microphone is recording, Bluetooth is on; no network link; Wi-Fi present but not joined |
-| yellow dot | activity | something is downloading or uploading, the loudspeaker is playing, the VPN is up |
+| yellow dot | activity | the loudspeaker is playing, the VPN is up |
+| the icon turns blue or orange | traffic | Download is blue while something is downloading, Upload orange while something is uploading; white (black in the light theme) when nothing moves. With **Traffic icons** set to the yellow dot (section 5) they stay white and get the dot instead. |
 | grey pill | a count or a value | unread mail, attached USB devices, the battery level (green while charging, red at 15 % and below), the keyboard layout |
 
 The tooltips say it in words, such as "Wi-Fi: HomeNet", "Download: 1.2 MB/s"
@@ -302,7 +320,8 @@ A click opens the program for that icon:
 | Icon | Opens |
 |---|---|
 | Email | UltraMail |
-| Upload, Download, Internet/LAN, VPN, Wi-Fi | UltraNetMonitor |
+| Upload, Download | the traffic panel: how fast data is coming in and going out now, under each speed how much was downloaded or uploaded in the time shown, and a graph of both over the last **15 min**, **30 min**, **60 min** or **2 hours** - click the span you want; it is remembered. The graph starts when the desktop did. **Network monitor...** opens UltraNetMonitor. |
+| Internet/LAN, VPN, Wi-Fi | UltraNetMonitor |
 | USB, Keyboard, Webcam | DeviceExplorer |
 | Loudspeaker | the volume panel (section 4.9) |
 | Bluetooth, Microphone, Battery, Task Manager | the Task Manager |
@@ -354,7 +373,10 @@ Right-click the **wallpaper** for the desktop's menu:
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
   pictures - follow it.
-- **Taskbar position**: on the left, at the top or at the bottom.
+- **Desktop layout**: **Taskbar and right bar**, **Top strip and dock** or
+  **One panel with labels** (section 3).
+- **Taskbar position**: on the left, at the top or at the bottom (with the
+  taskbar and right bar layout).
 - **Drop files**: where files you drag onto the wallpaper go.
   - **Drop on sticker board** (the default): they join the Sticker board's
     **Unsorted** category, which is added when the board has none, and the
@@ -401,8 +423,11 @@ settings**.
 
 | Setting | What it does |
 |---|---|
-| **Taskbar** | **Left**, **Top** or **Bottom** edge. |
+| **Layout** | Three pictures: **Taskbar and right bar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
+| **Taskbar** | **Left**, **Top** or **Bottom** edge. Greyed out in the two layouts without a taskbar. |
 | **Theme** | **Dark** or **Light** bars. |
+| **Traffic graph** | **Last 15 minutes**, **30 minutes**, **60 minutes** or **2 hours**: what the graph of the traffic panel shows (section 4.10). The same choice as on the panel. |
+| **Traffic icons** | **Blue and orange while data moves** (the Download icon blue, the Upload icon orange, in the bar's own colour when idle) or **Yellow dot while data moves**. |
 | **Dropped files** | **Sticker board (Unsorted)** or **Desktop (as icons)**: where files dragged onto the wallpaper go (section 4.13). |
 | **Wallpaper** | A picture file (**Browse...**). Empty: the framework's landscape picture. |
 | **RAM disc** | The folder the RAM disc button opens. Empty: no button. On Linux it is `/dev/shm` unless you change it; on Windows it is empty unless you set one. |

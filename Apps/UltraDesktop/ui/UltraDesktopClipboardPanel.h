@@ -19,6 +19,7 @@
 // Keys: typing searches; Up / Down choose; Enter copies; F2 or Ctrl+E edits
 // (in UltraClipboard); Delete deletes while the search field is empty
 // (Ctrl+Delete always); Escape closes.
+// Version: 0.2.1 - Width
 // Version: 0.2.0 - SetParentWindow: the desktop window, which places the panel on Wayland
 // Version: 0.1.1 - SetScreenArea: centred on and kept on the desktop's own monitor
 // Version: 0.1.0
@@ -89,6 +90,8 @@ public:
     void SetParentWindow(UltraCanvas::UltraCanvasWindowBase* parent) { parent_ = parent; }
     void Close();
     bool IsOpen() const;
+    // The panel's width in logical pixels (to place its top-right corner).
+    static int Width();
     // The history changed (in this process or another): list it again.
     void Refresh();
 

@@ -46,6 +46,11 @@ system.
  taskbar                                                               right bar
 ```
 
+The picture is the **Taskbar and right bar** layout, the default. The
+setting `layout` chooses between it and two others built from the same
+groups (`UltraDesktopWindow::BuildBarsLayout`, `BuildDockLayout`,
+`BuildPanelLayout`); see [The other layouts](#the-other-layouts).
+
 ### Taskbar
 
 On the left by default; the settings move it to the top or bottom edge, and
@@ -196,7 +201,8 @@ the right-hand monitor the primary.
   |---|---|---|
   | red dot | a device is on, or a link is down | webcam in use, microphone recording, Bluetooth powered; Internet/LAN with no link, Wi-Fi present but not joined |
   | green dot | a link is up | Wi-Fi joined |
-  | yellow dot | activity | download or upload traffic (more than 4 KB in two seconds), loudspeaker playing, VPN up |
+  | yellow dot | activity | loudspeaker playing, VPN up; download or upload traffic when `trafficIconColors` is off |
+  | the icon in colour | traffic | the Download icon blue, the Upload icon orange while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else orange while something goes out |
   | grey pill | a count or a value | Email unread (from UltraMail), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red below 25 %), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
@@ -212,11 +218,26 @@ the right-hand monitor the primary.
   The tooltip of every icon says it in words ("Wi-Fi: HomeNet", "Download:
   1.2 MB/s", "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
   opens what the icon is about: Email starts UltraMail, the bell
-  UltraNotifications (every notification after its pop-up has gone), the traffic, LAN and
+  UltraNotifications (every notification after its pop-up has gone), Upload and
+  Download the traffic panel (below), the LAN and
   VPN icons UltraNetMonitor, Wi-Fi and Bluetooth their panels (below), USB,
   keyboard, webcam, microphone and battery a panel saying what is attached
   or in use with a button on to Device Explorer or the Task Manager, the
   loudspeaker its volume panel, and the last icon the Task Manager.
+- **The traffic panel** (`UltraDesktopTrafficPanel`, a click on Upload or
+  Download): the rate in each direction now and under each, in small type, how much came
+  in or went out in the span shown (`SumTraffic`), a graph of both - download as a
+  filled blue line, upload as an orange one, on a scale from zero to the
+  highest rate shown, which is said under it - and the span on a segmented
+  control: the last **15 min**, **30 min**, **60 min** or **2 hours**, kept
+  as `trafficMinutes` in the settings (also *Desktop > Traffic graph* in
+  UOS-Settings, which an open panel follows). *Network monitor...* opens
+  UltraNetMonitor. The rates are the desktop's own readings, one every two
+  seconds (`TrafficHistory`, kept for two hours and laid out by
+  `LayOutTraffic` as one column for every two pixels, each the highest rate
+  of its samples), so the graph begins where the desktop started and shows a
+  gap for a time it has no reading of; the panel redraws with every reading
+  while it is open.
 - **USB**: the USB panel lists the drives plugged in (USB sticks, external
   disks, memory cards - never the system's own) with their size and where
   they are mounted, each with *Safely remove*: its volumes are unmounted once
@@ -471,6 +492,31 @@ The toasts are the framework's
 element and host, in windows that stay above everything and never take the
 keyboard focus.
 
+### The other layouts
+
+Chosen in UOS-Settings (*Desktop > Layout*, three pictures) or under
+**Desktop layout** on the wallpaper's and the bars' right-click menus; the
+desktop rebuilds itself in place. The groups, their buttons, menus, badges
+and panels are the ones described above - only where they sit differs.
+
+| `layout` | What is where |
+|---|---|
+| `bars` | The taskbar on its edge and the right bar, as above. |
+| `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
+| `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the two traffic rates on one row ("↓ 1.2 MB/s   ↑ 14 KB/s", which opens the traffic panel, in place of the Upload and Download icons); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
+
+In `dock` and `panel` the clock is a box with the time over the date: the
+`digital*` styles as they are, the `analog*` ones as their digital
+counterparts (the face needs the right bar's box). **Taskbar position** and
+`taskbarEdge` apply to `bars` only; the setting is kept for the return.
+`ReserveBarEdges` reserves the strip and the dock's band (top 52, bottom 88),
+or the panel's 264 px on the left, so maximised windows stop short of them,
+and `PlaceNotifications` keeps the toasts clear of the same edges.
+
+The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
+`layout-dock.svg` and `layout-panel.svg`, named by
+the `Layouts` table in `UltraDesktopSettings.cpp`.
+
 ## Command line
 
 ```
@@ -508,6 +554,7 @@ earlier versions kept under `~/.config` is moved on the first start):
 ```json
 {
   "taskbarEdge": "left",
+  "layout": "bars",
   "wallpaper": "",
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
@@ -516,6 +563,8 @@ earlier versions kept under `~/.config` is moved on the first start):
   "theme": "dark",
   "dropFilesOn": "board",
   "batteryPercent": true,
+  "trafficMinutes": 15,
+  "trafficIconColors": true,
   "hiddenInfoItems": [ "vpn" ],
   "desktopIcons": { "report.pdf": { "x": 16, "y": 56 } },
   "stickerboardVisible": false,

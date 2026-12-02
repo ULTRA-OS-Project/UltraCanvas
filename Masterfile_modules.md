@@ -1205,6 +1205,26 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   zoom and pan over a dark lightbox; this is the general one.
   See `Docs/UltraCanvas/UltraCanvasMediaViewerWindow.md`.
 
+- **UltraCanvasAudioFileInfo** (`UltraCanvasAudioFileInfo.h`) — a sound
+  file's facts and tags from its headers, without a decoder: format, codec,
+  length, sample rate, channels, bit depth, bit rate, encoder; title, artist,
+  album, track, genre ... in a fixed order, the cover and the tag format.
+  MP3 (ID3v2 / v1, Xing / VBRI / LAME), ADTS AAC, FLAC, Ogg Vorbis / Opus /
+  FLAC, WAVE / RF64, AIFF, MPEG-4 (iTunes tags), Matroska, ASF / WMA.
+  `ReadAudioFileInfo(path, info)`, `AudioFileInfo::Tag(label)`,
+  `Id3GenreName(n)`. The audio twin of `UltraCanvasVideoFileInfo`; the media
+  viewer's Details panel and info bar use it. See `Docs/UltraCanvas/UltraCanvasAudio.md`.
+
+- **UltraCanvasSvgFileInfo** (`UltraCanvasSvgFileInfo.h`) — what an SVG
+  (or `.svgz`) says about itself, for a details panel: the root's size with
+  its units, the view box, the program that wrote it (Inkscape, Illustrator)
+  and its metadata (`<title>`, `<desc>`, the Dublin Core / Creative Commons
+  RDF in `<metadata>`). `ReadSvgFileInfo(path)`, `ParseSvgFileInfo(xml)`,
+  `DescribeSvgSize`, `DescribeSvgViewBox`. tinyxml2 and miniz, no libvips;
+  built with the MediaViewer widget, whose Details panel uses it instead of
+  the facts of the rasterized copy. See the *Details* part of
+  `Docs/UltraCanvas/UltraCanvasMediaViewer.md`.
+
 - **UltraCanvasScreenAreaPicker** (`UltraCanvasScreenAreaPicker.h`) — an
   area of the screen chosen over a frozen capture: dimmed, a rectangle
   dragged or a window clicked, Enter for the window under the pointer or the

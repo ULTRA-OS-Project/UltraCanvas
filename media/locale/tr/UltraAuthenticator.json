@@ -1,7 +1,7 @@
 {
   "@language": "tr",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "UltraAccount e-postanıza (veya UltraAccount Plus ile telefonunuza) gelen bir kod ya da aşağıda gösterilen kurtarma kodu, yeni bir parola belirlemek için kasayı bir kez açar. İkisi de bu kasa dosyası olmadan hiçbir şey açmaz.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "UltraAccount e-postanıza gelen bir kod ya da aşağıda gösterilen kurtarma kodu, yeni bir parola belirlemek için kasayı bir kez açar. İkisi de bu kasa dosyası olmadan hiçbir şey açmaz.",
   "A code went to {0}. It is good for ten minutes.": "{0} adresine bir kod gönderildi. On dakika geçerlidir.",
   "A way back in when the master password is forgotten": "Ana parola unutulduğunda geri dönmenin bir yolu",
   "Choose a new master password.": "Yeni bir ana parola seçin.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Kurtarma kodunuzu girin.",
   "Forgot password": "Parolamı unuttum",
   "Forgot the master password": "Ana parolamı unuttum",
-  "Its two-factor code, if two-factor sign-in is on": "İki adımlı oturum açma açıksa iki adımlı kodu",
   "Keep the recovery key with my UltraAccount": "Kurtarma anahtarını UltraAccount’umda sakla",
   "Mail {0}": "{0} adresine e-posta gönder",
   "Master password of this vault": "Bu kasanın ana parolası",
   "New master password": "Yeni ana parola",
   "New master password again": "Yeni ana parola yeniden",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Bu makinede oturum açılmadı: aşağıdan veya UltraAccount uygulamasıyla oturum açın.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Bu makinede oturum açılmadı: UltraAccount uygulamasıyla oturum açın, ardından burayı yeniden açın.",
   "Or the recovery code you wrote down:": "Veya not ettiğiniz kurtarma kodu:",
   "Recover": "Kurtar",
   "Recover the vault": "Kasayı kurtar",
@@ -43,8 +42,6 @@
   "Turn off": "Kapat",
   "Turn on": "Aç",
   "Type the recovery code you wrote down when you turned recovery on:": "Kurtarmayı açarken not ettiğiniz kurtarma kodunu yazın:",
-  "UltraAccount email": "UltraAccount e-postası",
-  "UltraAccount password": "UltraAccount parolası",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Kurtarma kodunuz. Not edin ve bu bilgisayardan uzak tutun: yalnızca şimdi gösterilir ve bu kasa dosyasıyla ikinci adımlarınızı açar.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Kurtarma anahtarınız UltraAccount’unuzla birlikte saklanır. Kodun nereye gideceğini seçin:"
 }

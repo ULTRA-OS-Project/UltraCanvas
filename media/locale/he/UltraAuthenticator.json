@@ -1,7 +1,7 @@
 {
   "@language": "he",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "קוד שנשלח לדואר האלקטרוני של UltraAccount שלך - או, עם UltraAccount Plus, לטלפון שלך - או קוד השחזור המוצג למטה פותחים את הכספת פעם אחת כדי להגדיר סיסמה חדשה. אף אחד מהם אינו פותח דבר בלי קובץ הכספת הזה.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "קוד שנשלח לדואר האלקטרוני של UltraAccount שלך, או קוד השחזור המוצג למטה, פותחים את הכספת פעם אחת כדי להגדיר סיסמה חדשה. אף אחד מהם אינו פותח דבר בלי קובץ הכספת הזה.",
   "A code went to {0}. It is good for ten minutes.": "קוד נשלח אל {0}. הוא תקף למשך עשר דקות.",
   "A way back in when the master password is forgotten": "דרך חזרה כשהסיסמה הראשית נשכחה",
   "Choose a new master password.": "בחירת סיסמה ראשית חדשה.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "יש להזין את קוד השחזור.",
   "Forgot password": "שכחתי סיסמה",
   "Forgot the master password": "שכחתי את הסיסמה הראשית",
-  "Its two-factor code, if two-factor sign-in is on": "קוד האימות הדו-שלבי שלו, אם הכניסה הדו-שלבית מופעלת",
   "Keep the recovery key with my UltraAccount": "שמירת מפתח השחזור ב-UltraAccount שלי",
   "Mail {0}": "דואר אל {0}",
   "Master password of this vault": "הסיסמה הראשית של הכספת הזו",
   "New master password": "סיסמה ראשית חדשה",
   "New master password again": "סיסמה ראשית חדשה, שוב",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "לא מחובר במחשב זה: יש להתחבר למטה, או באמצעות היישום UltraAccount.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "לא מחובר במחשב זה: יש להתחבר באמצעות היישום UltraAccount, ואז לפתוח את זה שוב.",
   "Or the recovery code you wrote down:": "או קוד השחזור שרשמת:",
   "Recover": "שחזור",
   "Recover the vault": "שחזור הכספת",
@@ -43,8 +42,6 @@
   "Turn off": "כיבוי",
   "Turn on": "הפעלה",
   "Type the recovery code you wrote down when you turned recovery on:": "יש להקליד את קוד השחזור שרשמת בעת הפעלת השחזור:",
-  "UltraAccount email": "דואר אלקטרוני של UltraAccount",
-  "UltraAccount password": "סיסמת UltraAccount",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "קוד השחזור שלך. יש לרשום אותו ולשמור אותו הרחק ממחשב זה: הוא מוצג רק עכשיו, ויחד עם קובץ הכספת הזה הוא פותח את גורמי האימות השניים שלך.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "מפתח השחזור שלך נשמר ב-UltraAccount שלך. יש לבחור לאן הקוד יישלח:"
 }

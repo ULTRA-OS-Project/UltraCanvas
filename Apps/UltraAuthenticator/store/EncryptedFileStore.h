@@ -39,9 +39,9 @@
 // the *local share*, kept in this file's header, and the *server share*,
 // which the person keeps as a printed recovery code and/or leaves with their
 // UltraAccount (the escrow, released only after a code sent to the account's
-// verified email or phone). Neither half opens anything alone: the account
+// verified email). Neither half opens anything alone: the account
 // service never sees the file, and the file never holds the server share. A
-// thief needs the file *and* the person's mailbox (or phone, or paper).
+// thief needs the file *and* the person's mailbox (or the paper).
 // Version 1 files still open; the next write upgrades them.
 //
 // What this does NOT defend against, stated plainly: a live attacker running

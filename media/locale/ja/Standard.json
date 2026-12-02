@@ -138,6 +138,7 @@
   "Attributes": "属性",
   "Audio": "オーディオ",
   "Auto": "自動",
+  "Auto-replay: play every entry, then start the list again": "自動リピート: すべての項目を再生し、リストを最初からやり直します",
   "Automatic proxy configuration URL": "プロキシ自動構成 URL",
   "Available commands": "使用可能なコマンド",
   "Average": "平均",

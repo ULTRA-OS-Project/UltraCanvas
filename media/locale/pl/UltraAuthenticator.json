@@ -1,7 +1,7 @@
 {
   "@language": "pl",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Kod wysłany na e-mail UltraAccount – lub, z UltraAccount Plus, na telefon – albo kod odzyskiwania pokazany poniżej jednorazowo otwiera sejf, aby ustawić nowe hasło. Żaden z nich nie otwiera niczego bez pliku tego sejfu.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Kod wysłany na e-mail UltraAccount albo kod odzyskiwania pokazany poniżej jednorazowo otwiera sejf, aby ustawić nowe hasło. Żaden z nich nie otwiera niczego bez pliku tego sejfu.",
   "A code went to {0}. It is good for ten minutes.": "Kod został wysłany na {0}. Jest ważny przez dziesięć minut.",
   "A way back in when the master password is forgotten": "Sposób na odzyskanie dostępu po zapomnieniu hasła głównego",
   "Choose a new master password.": "Wybierz nowe hasło główne.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Wpisz swój kod odzyskiwania.",
   "Forgot password": "Nie pamiętam hasła",
   "Forgot the master password": "Nie pamiętam hasła głównego",
-  "Its two-factor code, if two-factor sign-in is on": "Jego kod dwuskładnikowy, jeśli logowanie dwuskładnikowe jest włączone",
   "Keep the recovery key with my UltraAccount": "Przechowuj klucz odzyskiwania w moim UltraAccount",
   "Mail {0}": "Wyślij e-mail: {0}",
   "Master password of this vault": "Hasło główne tego sejfu",
   "New master password": "Nowe hasło główne",
   "New master password again": "Nowe hasło główne ponownie",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Nie zalogowano na tym komputerze: zaloguj się poniżej lub w aplikacji UltraAccount.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Nie zalogowano na tym komputerze: zaloguj się w aplikacji UltraAccount, a potem otwórz to ponownie.",
   "Or the recovery code you wrote down:": "Albo zapisany kod odzyskiwania:",
   "Recover": "Odzyskaj",
   "Recover the vault": "Odzyskaj sejf",
@@ -43,8 +42,6 @@
   "Turn off": "Wyłącz",
   "Turn on": "Włącz",
   "Type the recovery code you wrote down when you turned recovery on:": "Wpisz kod odzyskiwania zapisany po włączeniu odzyskiwania:",
-  "UltraAccount email": "E-mail UltraAccount",
-  "UltraAccount password": "Hasło UltraAccount",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Twój kod odzyskiwania. Zapisz go i przechowuj z dala od tego komputera: jest pokazywany tylko teraz i razem z plikiem tego sejfu otwiera Twoje drugie składniki.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Twój klucz odzyskiwania jest przechowywany w Twoim UltraAccount. Wybierz, dokąd trafi kod:"
 }

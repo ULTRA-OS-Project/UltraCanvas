@@ -1,7 +1,7 @@
 {
   "@language": "zh-Hant",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "寄到 UltraAccount 電子郵件的驗證碼（若使用 UltraAccount Plus，則為手機簡訊），或下方顯示的復原碼，可開啟保管庫一次以設定新密碼。沒有此保管庫檔案，兩者都無法開啟任何內容。",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "寄到 UltraAccount 電子郵件的驗證碼，或下方顯示的復原碼，可開啟保管庫一次以設定新密碼。沒有此保管庫檔案，兩者都無法開啟任何內容。",
   "A code went to {0}. It is good for ten minutes.": "驗證碼已傳送至 {0}，有效時間為十分鐘。",
   "A way back in when the master password is forgotten": "忘記主密碼時重新進入的方法",
   "Choose a new master password.": "請選擇新的主密碼。",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "請輸入您的復原碼。",
   "Forgot password": "忘記密碼",
   "Forgot the master password": "忘記主密碼",
-  "Its two-factor code, if two-factor sign-in is on": "其雙重驗證碼（若已開啟雙重驗證登入）",
   "Keep the recovery key with my UltraAccount": "將復原金鑰保存在我的 UltraAccount",
   "Mail {0}": "寄信至 {0}",
   "Master password of this vault": "此保管庫的主密碼",
   "New master password": "新的主密碼",
   "New master password again": "再次輸入新的主密碼",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "此電腦尚未登入：請在下方登入，或使用 UltraAccount 應用程式。",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "此電腦尚未登入：請使用 UltraAccount 應用程式登入，然後再次開啟此視窗。",
   "Or the recovery code you wrote down:": "或輸入您寫下的復原碼：",
   "Recover": "復原",
   "Recover the vault": "復原保管庫",
@@ -43,8 +42,6 @@
   "Turn off": "關閉",
   "Turn on": "開啟",
   "Type the recovery code you wrote down when you turned recovery on:": "請輸入您開啟復原功能時寫下的復原碼：",
-  "UltraAccount email": "UltraAccount 電子郵件",
-  "UltraAccount password": "UltraAccount 密碼",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "您的復原碼。請寫下並妥善存放在遠離此電腦之處：它只會顯示這一次，搭配此保管庫檔案即可開啟您的第二重驗證。",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "您的復原金鑰保存在 UltraAccount。請選擇驗證碼的寄送方式："
 }

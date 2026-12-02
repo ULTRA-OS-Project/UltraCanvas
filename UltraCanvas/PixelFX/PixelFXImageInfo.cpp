@@ -1,7 +1,8 @@
 // PixelFXImageInfo.cpp
 // Comprehensive image information extraction using libvips
+// Version: 1.1.0 - the file's own bit depth, palette depth and whether it sets a resolution; alpha as libvips reads the bands
 // Version: 1.0.0
-// Last Modified: 2025-06-24
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "PixelFX/PixelFX.h"
@@ -144,7 +145,15 @@ namespace PixelFX {
 
             // ===== COLOR INFORMATION =====
             info.colorSpace = InterpretationToString(image.interpretation());
-            info.hasAlpha = (info.channels == 4 || info.channels == 2);
+            // libvips' own reading of the bands: a CMYK image's four bands
+            // are no alpha, a grey one with alpha has two.
+            info.hasAlpha = image.has_alpha();
+            if (image.get_typeof("bits-per-sample"))
+                info.fileBitsPerSample = image.get_int("bits-per-sample");
+            if (image.get_typeof("palette-bit-depth"))
+                info.paletteBitDepth = image.get_int("palette-bit-depth");
+            // Loaders set the unit only when the file gives a resolution.
+            info.resolutionFromFile = image.get_typeof("resolution-unit") != 0;
 
             // ===== RESOLUTION =====
             info.xResolution = GetSafeDouble(image, "xres", 0.0);
