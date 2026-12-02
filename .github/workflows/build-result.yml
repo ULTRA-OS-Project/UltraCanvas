@@ -50,10 +50,18 @@ name: Build result
 #
 # Reading the newest run's state afresh, rather than taking the event's
 # word, also covers an event that never runs: this workflow's concurrency
-# keeps one waiting job per commit and replaces it when another event
-# comes, and that day's events ran out of order (the third run's
-# "requested" before the second's). Any event after the newest run ended
-# sets the status that run's own "completed" event would have set.
+# keeps one waiting job per Build run and replaces it when another event of
+# that run comes (per commit until 2026-12-02), and that day's events ran
+# out of order (the third run's "requested" before the second's). Any event
+# after the newest run ended sets the status that run's own "completed"
+# event would have set.
+#
+# The jobs of different Build runs of one commit run side by side, so the
+# newest run can end between a job reading it and that job setting the
+# status, and its own "completed" job can set the result first: the older
+# read would then land on top of it as "pending". So each job reads the run
+# again after setting the status, and sets it again until a read matches
+# what it set.
 #
 # A job GitHub never started is re-run, not reported. On 2026-11-23 the
 # macos-15 leg of pull request #1371 sat queued for 20 minutes and then 15
@@ -87,13 +95,24 @@ permissions:
   statuses: write
 
 concurrency:
-  # One status per commit: events of the same commit wait for each other.
-  group: build-result-${{ github.event.workflow_run.head_sha }}
+  # The events of one Build run (its requested, its completed, a re-run's)
+  # wait for each other, so its pending never lands after its result. Runs
+  # of the same commit do NOT wait for each other: which of them may set the
+  # status is the newest-run check below, read when the job runs, not the
+  # order the jobs ran in. Keyed by the commit until 2026-12-02, every event
+  # of a commit queued behind the one before it, each waiting for a runner
+  # of its own: on 2026-12-01 and 02 a status job waited up to 48 minutes
+  # for the jobs of earlier runs of its commit, on top of up to 48 minutes
+  # for a runner (the account's concurrent jobs taken by the build legs -
+  # every runner label queued alike), and "Build result" of pull request
+  # #1439 read pending long after its Build run had succeeded.
+  group: build-result-${{ github.event.workflow_run.id }}
   cancel-in-progress: false
 
 jobs:
   status:
     runs-on: ubuntu-22.04   # the pool the build legs use (see build.yml)
+    timeout-minutes: 5      # seconds of API calls; a hung call must not hold the run's next event
     steps:
       - name: Set "Build result" on the commit
         shell: bash
@@ -126,25 +145,22 @@ jobs:
           # started in the same second are listed in no useful order - among
           # the runs not cancelled, so a run its successor cancelled never
           # stands in for it; among all of them when every one was cancelled.
-          newest_id=$(gh api \
-            "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?head_sha=$SHA&per_page=100" \
-            --jq '.workflow_runs' | jq -r --argjson own "$event_run" '
-              ([ .[] | select(.id != $own.id) ]
-               + [ first(.[] | select(.id == $own.id and .run_attempt > $own.run_attempt))
-                   // $own ]) as $all
-              | ([ $all[] | select(.status != "completed" or .conclusion != "cancelled") ]
-                 | if length > 0 then . else $all end)
-              | max_by(.id) | .id')
-
-          # What that run is doing now - its latest attempt, read from the run
-          # itself and not from the listing or the event.
-          read -r attempt state conclusion url < <(gh api "repos/$REPO/actions/runs/$newest_id" \
-            --jq '"\(.run_attempt) \(.status) \(.conclusion // "-") \(.html_url)"')
-          if [ "$conclusion" = "-" ]; then conclusion=""; fi
-          if [ "$newest_id" != "$RUN_ID" ] || [ "$attempt" != "$ATTEMPT" ]; then
-            echo "Run $RUN_ID attempt $ATTEMPT is not the newest for $SHA: run $newest_id" \
-                 "attempt $attempt is ($state${conclusion:+, $conclusion}), and the status follows it."
-          fi
+          # Then what that run is doing now - its latest attempt, read from
+          # the run itself and not from the listing or the event.
+          read_newest() {
+            newest_id=$(gh api \
+              "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?head_sha=$SHA&per_page=100" \
+              --jq '.workflow_runs' | jq -r --argjson own "$event_run" '
+                ([ .[] | select(.id != $own.id) ]
+                 + [ first(.[] | select(.id == $own.id and .run_attempt > $own.run_attempt))
+                     // $own ]) as $all
+                | ([ $all[] | select(.status != "completed" or .conclusion != "cancelled") ]
+                   | if length > 0 then . else $all end)
+                | max_by(.id) | .id')
+            read -r attempt state conclusion url < <(gh api "repos/$REPO/actions/runs/$newest_id" \
+              --jq '"\(.run_attempt) \(.status) \(.conclusion // "-") \(.html_url)"')
+            if [ "$conclusion" = "-" ]; then conclusion=""; fi
+          }
 
           set_status() {   # state, description
             gh api -X POST "repos/$REPO/statuses/$SHA" \
@@ -169,52 +185,85 @@ jobs:
             return 1
           }
 
-          if [ "$state" != "completed" ]; then
-            set_status pending "Build run $newest_id (attempt $attempt) is running"
-            exit 0
-          fi
-
-          jobs=$(gh api "repos/$REPO/actions/runs/$newest_id/attempts/$attempt/jobs?per_page=1" \
-                   --jq '.total_count')
-
-          # A failed run whose only unsuccessful jobs are ones GitHub dropped
-          # before they started (cancelled, no runner, no step): re-run them
-          # instead of reporting the run (see the head of this file). The
-          # events of one commit run one at a time, and the re-run makes a new
-          # attempt that is not yet completed, so only one event re-runs it.
-          if [ "$conclusion" = "failure" ] && [ "$jobs" -gt 0 ] && [ "$attempt" -lt 3 ]; then
-            read -r unsuccessful dropped names < <(gh api --paginate \
-              "repos/$REPO/actions/runs/$newest_id/attempts/$attempt/jobs?per_page=100" \
-              --jq '.jobs[]' | jq -rs '
-                [ .[] | select(.conclusion != "success" and .conclusion != "skipped"
-                               and .conclusion != "neutral") ] as $bad
-                | [ $bad[] | select(.conclusion == "cancelled"
-                                    and ((.runner_id // 0) == 0)
-                                    and ((.steps // []) | length) == 0) ] as $dropped
-                | "\($bad | length) \($dropped | length) \([$dropped[].name] | join(", ") | gsub(" "; "_"))"')
-            if [ "$unsuccessful" -gt 0 ] && [ "$unsuccessful" = "$dropped" ]; then
-              gh api -X POST "repos/$REPO/actions/runs/$newest_id/rerun-failed-jobs" > /dev/null
-              set_status pending "GitHub never started ${names//_/ } - re-running it (attempt $((attempt + 1)))"
-              exit 0
+          # Sets the status for the run read_newest read. Sets rerun_done when
+          # it re-ran the run's dropped jobs, and again when GitHub refused
+          # that re-run, so the run is read again before anything is set.
+          report() {
+            if [ "$state" != "completed" ]; then
+              set_status pending "Build run $newest_id (attempt $attempt) is running"
+              return 0
             fi
-          fi
-          case "$conclusion" in
-            success)
-              if [ "$jobs" -gt 0 ]; then
-                set_status success "Built: $jobs job(s) of run $newest_id passed"
-              else
-                set_status failure "The Build run ended with no jobs - re-run it"
-              fi ;;
-            cancelled)
-              if superseded; then
-                echo "Run $newest_id was cancelled for a newer Build run of its branch: status left as it is."
-                exit 0
+
+            jobs=$(gh api "repos/$REPO/actions/runs/$newest_id/attempts/$attempt/jobs?per_page=1" \
+                     --jq '.total_count')
+
+            # A failed run whose only unsuccessful jobs are ones GitHub dropped
+            # before they started (cancelled, no runner, no step): re-run them
+            # instead of reporting the run (see the head of this file). Jobs of
+            # two runs of the commit can get here at once; GitHub refuses to
+            # re-run a run that is already running again, and the job it
+            # refused reads the run again - and, if the run has not moved,
+            # reports it as it ended.
+            if [ "$conclusion" = "failure" ] && [ "$jobs" -gt 0 ] && [ "$attempt" -lt 3 ] \
+               && [ -z "$rerun_refused" ]; then
+              read -r unsuccessful dropped names < <(gh api --paginate \
+                "repos/$REPO/actions/runs/$newest_id/attempts/$attempt/jobs?per_page=100" \
+                --jq '.jobs[]' | jq -rs '
+                  [ .[] | select(.conclusion != "success" and .conclusion != "skipped"
+                                 and .conclusion != "neutral") ] as $bad
+                  | [ $bad[] | select(.conclusion == "cancelled"
+                                      and ((.runner_id // 0) == 0)
+                                      and ((.steps // []) | length) == 0) ] as $dropped
+                  | "\($bad | length) \($dropped | length) \([$dropped[].name] | join(", ") | gsub(" "; "_"))"')
+              if [ "$unsuccessful" -gt 0 ] && [ "$unsuccessful" = "$dropped" ]; then
+                if gh api -X POST "repos/$REPO/actions/runs/$newest_id/rerun-failed-jobs" > /dev/null; then
+                  set_status pending "GitHub never started ${names//_/ } - re-running it (attempt $((attempt + 1)))"
+                  rerun_done=1
+                else
+                  echo "GitHub refused to re-run run $newest_id: reading it again."
+                  rerun_refused=1 again=1
+                fi
+                return 0
               fi
-              set_status error "The Build run was cancelled - re-run it" ;;
-            *)
-              if [ "$jobs" -eq 0 ]; then
-                set_status failure "The Build run failed to start (${conclusion:-no conclusion}, no jobs) - re-run it"
-              else
-                set_status failure "The Build run ended: ${conclusion:-no conclusion}"
-              fi ;;
-          esac
+            fi
+            case "$conclusion" in
+              success)
+                if [ "$jobs" -gt 0 ]; then
+                  set_status success "Built: $jobs job(s) of run $newest_id passed"
+                else
+                  set_status failure "The Build run ended with no jobs - re-run it"
+                fi ;;
+              cancelled)
+                if superseded; then
+                  echo "Run $newest_id was cancelled for a newer Build run of its branch: status left as it is."
+                  return 0
+                fi
+                set_status error "The Build run was cancelled - re-run it" ;;
+              *)
+                if [ "$jobs" -eq 0 ]; then
+                  set_status failure "The Build run failed to start (${conclusion:-no conclusion}, no jobs) - re-run it"
+                else
+                  set_status failure "The Build run ended: ${conclusion:-no conclusion}"
+                fi ;;
+            esac
+          }
+
+          # Read, set, and read again until a read matches what was set (see
+          # the head of this file). After a re-run the run's new attempt may
+          # not read yet, and reading the old one would re-run it again.
+          last="" rerun_done="" rerun_refused=""
+          for pass in 1 2 3 4; do
+            read_newest
+            now="$newest_id $attempt $state ${conclusion:--}"
+            if [ "$now" = "$last" ]; then break; fi
+            if [ -n "$last" ]; then
+              echo "Run $newest_id moved on while the status was set: now $now."
+            elif [ "$newest_id" != "$RUN_ID" ] || [ "$attempt" != "$ATTEMPT" ]; then
+              echo "Run $RUN_ID attempt $ATTEMPT is not the newest for $SHA: run $newest_id" \
+                   "attempt $attempt is ($state${conclusion:+, $conclusion}), and the status follows it."
+            fi
+            again=""
+            report
+            if [ -n "$rerun_done" ]; then break; fi
+            if [ -z "$again" ]; then last=$now; fi
+          done

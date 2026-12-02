@@ -7,6 +7,7 @@
 //
 // Builds without the UI stack (the parser, the style resolver, the model and
 // the editing core are all UI-free), so it needs no display.
+// Version: 1.3.1 - a right-to-left paragraph's left margin is its right indent (its indents are mirrored)
 // Version: 1.3.0 - ToHTML writes a run's font size dot-decimal under a
 //                  comma-decimal locale
 // Version: 1.2.0 - Word list paragraphs; the newlines of a <pre>
@@ -371,6 +372,18 @@ static void TestDirectionAndPasteOptions() {
         CHECK(doc.blocks[0].rightToLeft);
         CHECK(!doc.blocks[1].rightToLeft);
         CHECK(doc.blocks[2].type == RichBlockType::ListItem && doc.blocks[2].rightToLeft);
+    }
+    // CSS margins are physical: a right-to-left paragraph's left margin is
+    // its "right" indent (its indents are mirrored), a left-to-right one's
+    // its left indent.
+    doc = ImportHTMLToRichDocument(
+        "<p dir=\"rtl\" style=\"margin-left: 48px\">first</p><p style=\"margin-left: 48px\">second</p>");
+    CHECK(doc.blocks.size() == 2);
+    if (doc.blocks.size() == 2) {
+        CHECK_EQ(doc.blocks[0].leftIndentPt, 0.0f);
+        CHECK_EQ(doc.blocks[0].rightIndentPt, 36.0f);
+        CHECK_EQ(doc.blocks[1].leftIndentPt, 36.0f);
+        CHECK_EQ(doc.blocks[1].rightIndentPt, 0.0f);
     }
 
     // <pre>: monospaced lines of a paragraph by default (a mail's quoted

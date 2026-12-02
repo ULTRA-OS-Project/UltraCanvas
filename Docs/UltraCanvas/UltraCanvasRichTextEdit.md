@@ -177,7 +177,7 @@ UltraSite's Markdown pages are written through both
 | `<blockquote>` | the blocks' quote level (below) |
 | `<b> <i> <u> <s> <sub> <sup> <code> <a href>` | run formatting and links (`javascript:` links are dropped) |
 | colours, `background-color` on inline text, font family and size | run colour, highlight, font; text at the base size gets no size of its own |
-| `text-align`, `align`, `<center>`, left margin/padding | alignment and left indent |
+| `text-align`, `align`, `<center>`, left margin/padding | alignment and left indent (the right indent of a right-to-left paragraph, whose indents are mirrored) |
 | `<img>` | a picture paragraph when it is alone in its block, else a picture in the line; sizes kept; 1×1 tracking pixels dropped |
 | `<table>` with several columns | a table (spans, cell colours, borders, padding, widths) |
 | a one-column `<table>` | unwrapped into the text flow: that is mail layout scaffolding |
@@ -1230,9 +1230,16 @@ focus and whose `compositionupdate` / `compositionend` events are forwarded.
 Text is shaped and ordered by the Unicode bidirectional rules, so Arabic,
 Hebrew and mixed lines display correctly; a paragraph whose first letter is
 right-to-left starts at the right. `SetRightToLeft(true)` marks the selected
-paragraphs right-to-left (`RichDocBlock::rightToLeft`), so they start at the
-right whatever their first letter; left and right alignment mean what they say
-on the page; a right-to-left list item has its number or bullet on the right. In a paragraph with right-to-left letters Left and Right move the
+paragraphs right-to-left (`RichDocBlock::rightToLeft`), so they run right to
+left whatever their first letter: that is their base direction, so a line of
+mixed text is ordered as a right-to-left paragraph orders it (a Latin word
+first is at the right end) and a justified paragraph's last line ends on the
+right. Left and right alignment mean what they say on the page; a right-to-left list item has its number or bullet on the right.
+A right-to-left paragraph's indents are the mirror image of a left-to-right
+one's: its left indent (`leftIndentPt`, Word's and Writer's "before text") is
+on the right, its right indent on the left, a first-line indent moves the
+first line in from the right and a hanging first line reaches out to the
+right. Its tab stops are measured from the column's right edge. In a paragraph with right-to-left letters Left and Right move the
 caret the way the arrow points; Home/End and word steps stay logical. DOCX
 `w:bidi`, ODT `style:writing-mode` and HTML `dir="rtl"` carry the direction.
 
@@ -1464,7 +1471,8 @@ out:
   document built from Markdown looks as before.
 - **Line spacing:** `lineSpacing` (1.5 = one and a half lines).
 - **Tab stops:** `tabStops` (left, centre, right, decimal) measured from the
-  text column's edge, then every `UCRichDocument::defaultTabStopPt` (or
+  text column's edge where the lines start (the right edge in a right-to-left
+  paragraph), then every `UCRichDocument::defaultTabStopPt` (or
   `style.defaultTabStop` when the document states none).
 
 - **List labels:** an ordered item draws `RichDocListLabel()` - its
@@ -1786,8 +1794,6 @@ will be ([text layers](UltraCanvasPaintSurface.md#text-layers)).
 
 Honest limits of this first version — none of them silently misbehave:
 
-- **Right-to-left paragraphs keep left-to-right indents**: a right-to-left
-  paragraph's left indent is still on the left.
 - **Screen readers on Windows and macOS are untested.** The UI Automation
   and NSAccessibility bridges compile but have not yet been run against
   Narrator, NVDA, JAWS or VoiceOver; the AT-SPI bridge is tested end to end.

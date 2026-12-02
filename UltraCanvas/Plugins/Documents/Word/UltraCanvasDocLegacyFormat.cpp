@@ -18,6 +18,8 @@
 // column widths and cell alignment, hyperlinks and embedded PNG/JPEG
 // pictures. There is deliberately no .doc writer — save as .docx or .odt.
 // Specification: [MS-DOC] Word (.doc) Binary File Format.
+// Version: 2.9.2 - a freeform whose vertices make no outline drawn as its type (else a rectangle),
+//                 not as nothing
 // Version: 2.9.1 - the OfficeArt records (properties, BStore, BLIPs, freeforms) read through
 //                 UltraCanvasOfficeArt.h, shared with the .ppt reader
 // Version: 2.9.0 - footnotes and endnotes: their references (PlcffndRef / PlcfendRef) and words
@@ -1822,8 +1824,10 @@ private:
                 shape.mediaIndex = doc_.AddMedia(name, mimeType, std::move(bytes));
             }
         }
-        if (!source.vertices.empty()) {
-            ReadFreeform(source, shape);
+        // An outline its vertices cannot make (OfficeArt::FreeformPath: none)
+        // is its type's, else a rectangle.
+        if (!source.vertices.empty()) ReadFreeform(source, shape);
+        if (shape.kind == RichShape::Kind::Path && !shape.path.empty()) {
         } else if (!WordFormatInternal::ApplyOfficeArtShapeType(source.type, shape)) {
             shape.kind = RichShape::Kind::Rectangle;
         }

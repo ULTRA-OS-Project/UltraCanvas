@@ -1,5 +1,7 @@
 // libspecific/Cairo/UCTextLayout.cpp
 // Pango text layout wrapper for UltraCanvas Framework
+// Version: 1.5.0 - SetBaseDirection: a document layout's paragraphs right to left (or left to right) whatever
+//                  their first letter; a justified right-to-left paragraph ends on the right
 // Version: 1.4.0 - GetCursorRect: the strong cursor in fractional pixels
 // Version: 1.3.0 - GetLineExtents gives each line's font height (LayoutLineExtent::fontHeight)
 // Version: 1.2.0 - a layout with glyph positions left unrounded (a document's text); CreateFontFeatures
@@ -452,6 +454,8 @@ namespace UltraCanvas {
                 pango_context_set_round_glyph_positions(exact, FALSE);
                 layout = pango_layout_new(exact);
                 g_object_unref(exact);
+                ownsContext = layout != nullptr;
+                contextBaseDirection = pango_context_get_base_dir(pangoCtx);
             }
         } else if (pangoCtx) {
             layout = pango_layout_new(pangoCtx);
@@ -634,7 +638,10 @@ namespace UltraCanvas {
     void UCTextLayout::SetAlignment(TextAlignment align) {
         extentsDirty = true;
         if (align == TextAlignment::Justify) {
-            pango_layout_set_alignment(layout, PANGO_ALIGN_LEFT);
+            // The last line on the side the lines start on: under a fixed
+            // right-to-left direction Pango does not mirror the alignment.
+            pango_layout_set_alignment(layout, baseDirection == TextBaseDirection::RightToLeft
+                                               ? PANGO_ALIGN_RIGHT : PANGO_ALIGN_LEFT);
             pango_layout_set_justify(layout, TRUE);
         } else {
             pango_layout_set_justify(layout, FALSE);
@@ -738,6 +745,25 @@ namespace UltraCanvas {
     bool UCTextLayout::GetAutoDir() const {
         if (!layout) return true;
         return pango_layout_get_auto_dir(layout) != FALSE;
+    }
+
+    bool UCTextLayout::SetBaseDirection(TextBaseDirection direction) {
+        if (!layout) return false;
+        // Pango takes a fixed direction from the layout's context, which only
+        // a layout with a context of its own may change.
+        if (direction != TextBaseDirection::Auto && !ownsContext) return false;
+        baseDirection = direction;
+        if (ownsContext) {
+            pango_context_set_base_dir(pango_layout_get_context(layout),
+                                       direction == TextBaseDirection::RightToLeft ? PANGO_DIRECTION_RTL
+                                       : direction == TextBaseDirection::LeftToRight ? PANGO_DIRECTION_LTR
+                                       : contextBaseDirection);
+        }
+        pango_layout_set_auto_dir(layout, direction == TextBaseDirection::Auto ? TRUE : FALSE);
+        pango_layout_context_changed(layout);
+        if (pango_layout_get_justify(layout)) SetAlignment(TextAlignment::Justify);
+        extentsDirty = true;
+        return true;
     }
 
     // ===== ATTRIBUTES =====

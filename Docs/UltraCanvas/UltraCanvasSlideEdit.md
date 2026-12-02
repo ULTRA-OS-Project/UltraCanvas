@@ -4,6 +4,19 @@
 
 ## Contents
 
+- [Overview](#overview)
+- [The core](#the-core)
+- [The element](#the-element)
+- [Groups](#groups)
+- [Pictures and charts](#pictures-and-charts)
+- [The slide sorter and the notes](#the-slide-sorter-and-the-notes)
+- [Copy and paste](#copy-and-paste)
+- [Accessibility](#accessibility)
+- [Drawing and print](#drawing-and-print)
+- [Text and tables in place](#text-and-tables-in-place)
+- [Not yet](#not-yet)
+- [Tests](#tests)
+
 ## Overview
 
 The **slide editor** edits a presentation: the deck model that the
@@ -14,7 +27,11 @@ It follows the rich-text editor's split: a core without a window holds the
 deck, the selection and the history, and an element draws it and turns the
 pointer and the keys into the core's commands. The design is
 [`Docs/Research/UltraOfficeDesignProposal.md`](../Research/UltraOfficeDesignProposal.md),
-§5.3; UltraOffice's presentation tab is its first host.
+§5.3; UltraOffice's presentation tab is its first host. The demo application's
+**Document support > Presentations (.pptx, .ppt, .odp)** page
+(`Apps/DemoApp/UltraCanvasPresentationExamples.cpp`) is a small one: it opens a
+deck of any of the three kinds, edits its slides and shapes, plays it with
+`UltraCanvasSlideShowPlayer` and saves it as .pptx or .odp.
 
 | Class | What it is | Files |
 |---|---|---|

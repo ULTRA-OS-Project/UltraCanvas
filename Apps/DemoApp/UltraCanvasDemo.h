@@ -330,8 +330,10 @@ namespace UltraCanvas {
         std::shared_ptr<UltraCanvasUIElement> CreateDialogExamples();
         std::shared_ptr<UltraCanvasUIElement> CreateTextAreaExamples();
         std::shared_ptr<UltraCanvasUIElement> CreateSegmentedControlExamples();
-        // Word-processing documents (.odt/.docx/.doc) rendered as markdown
+        // Word-processing documents (.docx/.doc/.odt) in the WYSIWYG view, page by page
         std::shared_ptr<UltraCanvasUIElement> CreateODTExamples();
+        // Presentations (.pptx/.ppt/.odp): the slide editor, the slide show, Save As
+        std::shared_ptr<UltraCanvasUIElement> CreatePresentationExamples();
 
         // UltraNet integration demo
         std::shared_ptr<UltraCanvasUIElement> CreateNetworkingExamples();

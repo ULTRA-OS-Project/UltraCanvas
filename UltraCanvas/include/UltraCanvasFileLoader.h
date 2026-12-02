@@ -4,6 +4,7 @@
 // UltraCanvasNativeDialogs. NotifyRecentFile is implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.22.0 - AddPresentationLoadTypes: the Open dialog's types for a deck (what LoadPresentation reads)
 // Version: 1.21.0 - LoadPresentation: a deck of any kind read into the deck model - .pptx and kin,
 //                  .odp and kin, and PowerPoint 97-2003 .ppt / .pps / .pot (UltraCanvasPresentationPpt.h);
 //                  LoadTextDocument and DetectOfficeDocumentKind take a .ppt; IsOfficeTemplate a .pot
@@ -394,6 +395,11 @@ namespace UltraCanvas {
         // documents here, as AddTextDocumentLoadTypes offers them (an
         // outline), but as presentations.
         static void AddOfficeDocumentLoadTypes(FileDialogOptions& opts);
+        // The Open dialog's types for a deck: one "Presentations" filter with
+        // every type LoadPresentation reads (.pptx and kin, .odp and kin,
+        // PowerPoint 97-2003 .ppt / .pps / .pot, the templates among them),
+        // then each under its name.
+        static void AddPresentationLoadTypes(FileDialogOptions& opts);
         // The Save dialog's types for a deck: every type SavePresentation
         // writes, each under its name, PowerPoint first - but the templates,
         // which AddOfficeTemplateSaveTypes offers.

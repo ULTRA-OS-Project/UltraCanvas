@@ -4,7 +4,8 @@
 // when the name says nothing (an OpenDocument mimetype, an Office Open XML
 // main part). And the Open dialog's types for the three kinds
 // (AddOfficeDocumentLoadTypes), where a deck is a presentation, not a
-// document as AddTextDocumentLoadTypes offers it. And the templates of the
+// document as AddTextDocumentLoadTypes offers it, and a deck's own
+// (AddPresentationLoadTypes). And the templates of the
 // three kinds (.ott / .dotx, .ots / .xltx, .otp / .potx): their kind, that
 // they are templates (IsOfficeTemplate, which an office suite opens as a new,
 // untitled document), "Save as template"'s types, and each written by its
@@ -17,9 +18,14 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasPresentationOdp.h"
 #include "UltraCanvasPresentationPptx.h"
+#include "UltraCanvasPptxSlideRender.h"
 #include "UltraCanvasRichDocument.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasZipPackage.h"
+
+#ifdef OFFICETEST_HAS_VECTOR_PLUGIN
+#include "Vector/UltraCanvasVectorFormatsPlugin.h"
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -82,6 +88,9 @@ bool Contains(const std::string& text, const std::string& part) { return text.fi
 } // namespace
 
 int main() {
+#ifdef OFFICETEST_HAS_VECTOR_PLUGIN
+    RegisterVectorFormatsPlugin();   // the vector readers draw a metafile picture
+#endif
     std::printf("=== FileLoader: office document kinds ===\n");
 
     std::printf("\n-- by extension --\n");
@@ -143,6 +152,16 @@ int main() {
     Check(documents && !Holds(documents, "pptx") && !Holds(documents, "xlsx"), "Documents holds no deck or sheet");
     Check(sheets && Holds(sheets, "xlsx") && !Holds(sheets, "docx"), "Spreadsheets holds .xlsx");
     Check(decks && Holds(decks, "pptx") && !Holds(decks, "docx"), "Presentations holds .pptx and .odp");
+
+    std::printf("\n-- the Open dialog's types for a deck --\n");
+    FileDialogOptions deckOpen;
+    UltraCanvasFileLoader::AddPresentationLoadTypes(deckOpen);
+    Check(!deckOpen.filters.empty() && Holds(&deckOpen.filters.front(), "pptx") &&
+          Holds(&deckOpen.filters.front(), "ppt") && Holds(&deckOpen.filters.front(), "odp"),
+          "the first filter holds .pptx, .ppt and .odp");
+    Check(!AnyHolds(deckOpen, "docx") && !AnyHolds(deckOpen, "odt") && !AnyHolds(deckOpen, "xlsx"),
+          "no document or spreadsheet is offered");
+    Check(deckOpen.filters.size() > 1, "each type follows under its name");
 
     std::printf("\n-- the Save dialog's types for a deck --\n");
     FileDialogOptions save;
@@ -270,6 +289,89 @@ int main() {
           "the Open dialog offers the templates");
 
     std::filesystem::remove_all(dir, ec);
+    // The demo's sample deck (media/docs), one deck in the three formats the
+    // Presentations page opens, each read by its own reader: six slides with
+    // their table, chart, picture, speaker notes and transitions.
+    std::printf("\n-- the demo's sample decks --\n");
+    for (const char* name : {"presentation.pptx", "presentation.ppt", "presentation.odp"}) {
+        const std::string path = std::string(OFFICETEST_MEDIA_DOCS_DIR) + "/" + name;
+        PptxPresentation deck;
+        std::string error;
+        const bool loaded = UltraCanvasFileLoader::LoadPresentation(path, deck, error, std::string(), true);
+        Check(loaded, std::string(name) + " loads" + (error.empty() ? "" : ": " + error));
+        if (!loaded) continue;
+        Check(deck.slides.size() == 6, std::string(name) + ": six slides (" + std::to_string(deck.slides.size()) + ")");
+        auto has = [&](PptxShapeKind kind) {
+            for (const PptxSlide& slide : deck.slides)
+                for (const PptxShape& shape : slide.shapes)
+                    if (shape.kind == kind) return true;
+            return false;
+        };
+        // A .ppt keeps a chart as an OLE object, which the reader draws from
+        // the picture the file keeps of it (UltraCanvasPresentationPpt.md).
+        const bool legacy = std::string(name).ends_with(".ppt");
+        Check(has(PptxShapeKind::Table) && has(PptxShapeKind::Picture) && (legacy || has(PptxShapeKind::Chart)),
+              std::string(name) + (legacy ? ": a table and pictures (the chart's among them)"
+                                          : ": a table, a chart and a picture"));
+        Check(!deck.pictures.empty(), std::string(name) + ": the picture's bytes");
+        Check(!deck.slides.empty() && !deck.slides.front().notes.empty(), std::string(name) + ": the first slide's notes");
+        Check(deck.slides.size() > 1 && deck.slides[1].transition.kind != PptxTransitionKind::NoTransition,
+              std::string(name) + ": the second slide's transition");
+        // The .ppt's chart is a Windows metafile picture (EMF): drawn by the
+        // vector readers, in colour, where its box is.
+        // Slide 6's shapes, in every format: a rounded rectangle, an oval, a
+        // right arrow and a hexagon (the .ppt's written from LibreOffice's own
+        // shapes, which it gives their shape types - make_presentation_samples.py),
+        // and the oval drawn round.
+        if (deck.slides.size() > 5) {
+            std::string kinds;
+            const PptxShape* oval = nullptr;
+            for (const PptxShape& shape : deck.slides[5].shapes) {
+                if (shape.paragraphs.empty() || shape.paragraphs.front().runs.empty()) continue;
+                const std::string label = shape.paragraphs.front().runs.front().text;
+                if (label == "Oval") oval = &shape;
+                if (label == "Rounded" || label == "Oval" || label == "Arrow" || label == "Hexagon")
+                    kinds += (kinds.empty() ? "" : " ") + shape.geometry;
+            }
+            Check(kinds == "roundRect ellipse rightArrow hexagon",
+                  std::string(name) + ": slide 6's shapes (" + kinds + ")");
+            const auto pixmap = oval ? RenderPptxSlide(deck, 5, 1000) : nullptr;
+            if (pixmap && deck.slideWidth > 0) {
+                const double perEmu = 1000.0 / static_cast<double>(deck.slideWidth);
+                const int x0 = static_cast<int>(oval->x * perEmu), y0 = static_cast<int>(oval->y * perEmu);
+                const int w = static_cast<int>(oval->width * perEmu), h = static_cast<int>(oval->height * perEmu);
+                auto white = [&](int x, int y) { return (pixmap->GetPixel(x, y) & 0xFFFFFF) == 0xFFFFFF; };
+                Check(white(x0 + w / 20, y0 + h / 20) && !white(x0 + w / 2, y0 + h / 4),
+                      std::string(name) + ": slide 6's oval drawn round (its corner empty, inside it filled)");
+            }
+        }
+#ifdef OFFICETEST_HAS_VECTOR_PLUGIN
+        if (legacy && deck.slides.size() > 3) {
+            const PptxShape* chart = nullptr;
+            for (const PptxShape& shape : deck.slides[3].shapes)
+                if (shape.kind == PptxShapeKind::Picture && shape.pictureTarget.ends_with(".emf")) chart = &shape;
+            Check(chart != nullptr, "presentation.ppt: slide 4's chart is an EMF picture");
+            const int widthPx = 1000;
+            const auto pixmap = chart ? RenderPptxSlide(deck, 3, widthPx) : nullptr;
+            int coloured = 0;
+            if (pixmap && deck.slideWidth > 0) {
+                const double perEmu = static_cast<double>(widthPx) / static_cast<double>(deck.slideWidth);
+                const int x0 = static_cast<int>(chart->x * perEmu), y0 = static_cast<int>(chart->y * perEmu);
+                const int x1 = std::min(pixmap->GetWidth(), static_cast<int>((chart->x + chart->width) * perEmu));
+                const int y1 = std::min(pixmap->GetHeight(), static_cast<int>((chart->y + chart->height) * perEmu));
+                for (int y = std::max(0, y0); y < y1; ++y)
+                    for (int x = std::max(0, x0); x < x1; ++x) {
+                        const uint32_t p = pixmap->GetPixel(x, y);
+                        const int r = (p >> 16) & 0xFF, g = (p >> 8) & 0xFF, b = p & 0xFF;
+                        if (std::max({r, g, b}) - std::min({r, g, b}) > 60) ++coloured;
+                    }
+            }
+            Check(coloured > 500, "presentation.ppt: slide 4's chart picture is drawn (" + std::to_string(coloured) +
+                                      " coloured pixels in its box)");
+        }
+#endif
+    }
+
     std::printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures;
 }

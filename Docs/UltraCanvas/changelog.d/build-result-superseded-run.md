@@ -17,5 +17,12 @@
     this workflow's own concurrency dropped, or one that ran out of order,
     no longer leaves the status behind. A late "requested" event no longer
     turns a finished result back to "pending".
+  - Since the status jobs of different Build runs of a commit run side by
+    side (they wait only for their own run's events now), each job reads
+    the run again after setting the status, and sets it again until a read
+    matches, so a "pending" read just before the run ended cannot land on
+    top of its result. A re-run of dropped jobs that GitHub refuses, because
+    another job re-ran the run first, is read again instead of failing the
+    job.
   - `scripts/tests/test_build_result.py` runs the step's script against a
     stand-in `gh`, including that day's events in the order they ran.

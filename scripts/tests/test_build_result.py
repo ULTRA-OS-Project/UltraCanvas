@@ -38,7 +38,10 @@ BY_HAND = "The run was canceled by @someone."
 
 # The stand-in for `gh api`: GETs are answered from the JSON state file,
 # POSTs are appended to the log. An endpoint it does not know fails, so a
-# call the script was not expected to make shows up as a failure.
+# call the script was not expected to make shows up as a failure. A POST to
+# an endpoint in "refuse" fails as GitHub refusing it, and the first POST
+# applies "after_post" to the state: what another job, or the run itself,
+# did meanwhile.
 FAKE_GH = r'''#!/usr/bin/env python3
 import json, os, re, subprocess, sys
 
@@ -62,8 +65,17 @@ while i < len(args):
 
 state = json.load(open(os.environ["FAKE_GH_STATE"]))
 if method != "GET":
+    refused = endpoint in state.get("refuse", [])
     with open(os.environ["FAKE_GH_LOG"], "a") as log:
-        log.write(json.dumps({"method": method, "endpoint": endpoint, "fields": fields}) + "\n")
+        log.write(json.dumps({"method": method, "endpoint": endpoint, "fields": fields,
+                              "refused": refused}) + "\n")
+    if state.get("after_post"):
+        for key, value in state.pop("after_post").items():
+            state[key].update(value) if isinstance(value, dict) else state.__setitem__(key, value)
+        json.dump(state, open(os.environ["FAKE_GH_STATE"], "w"))
+    if refused:
+        sys.stderr.write("gh: HTTP 403\n")
+        sys.exit(1)
     print("{}")
     sys.exit(0)
 
@@ -118,6 +130,7 @@ class World:
 
     def __init__(self):
         self.runs, self.jobs, self.annotations, self.listing = {}, {}, {}, []
+        self.refuse, self.after_post = [], None
         self.dir = Path(tempfile.mkdtemp(prefix="build-result-test-"))
         gh = self.dir / "gh"
         gh.write_text(FAKE_GH)
@@ -140,7 +153,8 @@ class World:
         """Sends one workflow_run event; returns the step's output."""
         state = self.dir / "state.json"
         state.write_text(json.dumps({"runs": self.runs, "jobs": self.jobs,
-                                     "annotations": self.annotations, "listing": self.listing}))
+                                     "annotations": self.annotations, "listing": self.listing,
+                                     "refuse": self.refuse, "after_post": self.after_post}))
         env = dict(os.environ, PATH=f"{self.dir}{os.pathsep}{os.environ['PATH']}",
                    FAKE_GH_STATE=str(state), FAKE_GH_LOG=str(self.log), GH_TOKEN="x",
                    REPO=REPO, ACTION=action, RUN_ID=str(run_id), ATTEMPT=str(attempt), SHA=SHA,
@@ -150,17 +164,22 @@ class World:
                               env=env, capture_output=True, text=True)
         if done.returncode != 0:
             raise AssertionError(f"the step failed ({done.returncode}):\n{done.stdout}\n{done.stderr}")
+        after = json.loads(state.read_text())
+        self.runs, self.jobs, self.listing = after["runs"], after["jobs"], after["listing"]
+        self.after_post = after.get("after_post")
         return done.stdout
 
-    def posted(self):
-        return [json.loads(line) for line in self.log.read_text().splitlines() if line]
+    def posted(self, refused=False):
+        return [p for p in (json.loads(line) for line in self.log.read_text().splitlines() if line)
+                if p.get("refused", False) == refused]
 
     def statuses(self):
         return [(p["fields"]["state"], p["fields"]["target_url"].rsplit("/", 1)[-1])
                 for p in self.posted() if p["endpoint"].endswith(f"/statuses/{SHA}")]
 
-    def reruns(self):
-        return [p["endpoint"] for p in self.posted() if p["endpoint"].endswith("/rerun-failed-jobs")]
+    def reruns(self, refused=False):
+        return [p["endpoint"] for p in self.posted(refused)
+                if p["endpoint"].endswith("/rerun-failed-jobs")]
 
 
 @unittest.skipUnless(shutil.which("jq") and shutil.which("bash"), "needs jq and bash")
@@ -260,6 +279,41 @@ class BuildResult(unittest.TestCase):
         w.listing = [listed(run(801, attempt=1, status="completed", conclusion="failure"))]
         w.event("completed", 801, attempt=1, conclusion="failure")
         self.assertEqual(w.statuses(), [("pending", "801")])
+
+    # ----- jobs of two runs side by side -----
+
+    def test_a_run_that_ends_while_its_pending_is_set_is_read_again(self):
+        # The status jobs of different runs of a commit run side by side: the
+        # run ends, and its own job sets "success", between this job reading
+        # it and this job's "pending" landing.
+        w = self.world
+        w.runs["1301"] = run(1301, status="in_progress")
+        w.listing = [listed(w.runs["1301"])]
+        w.after_post = {"runs": {"1301": run(1301, status="completed", conclusion="success")},
+                        "jobs": {"1301/1": [job(13011, "success")]}}
+        w.event("requested", 1301)
+        self.assertEqual(w.statuses(), [("pending", "1301"), ("success", "1301")])
+
+    def test_a_re_run_another_job_started_first_is_followed(self):
+        w = self.world
+        w.runs["1401"] = run(1401, status="completed", conclusion="failure")
+        w.jobs["1401/1"] = [job(14011, "success"), job(14012, "cancelled", ran=False)]
+        w.listing = [listed(w.runs["1401"])]
+        w.refuse = [f"repos/{REPO}/actions/runs/1401/rerun-failed-jobs"]
+        w.after_post = {"runs": {"1401": run(1401, attempt=2, status="queued")}}
+        w.event("completed", 1401, conclusion="failure")
+        self.assertEqual(w.reruns(refused=True), [f"repos/{REPO}/actions/runs/1401/rerun-failed-jobs"])
+        self.assertEqual(w.statuses(), [("pending", "1401")])
+
+    def test_a_re_run_github_refuses_reports_the_run_as_it_ended(self):
+        w = self.world
+        w.runs["1501"] = run(1501, status="completed", conclusion="failure")
+        w.jobs["1501/1"] = [job(15011, "success"), job(15012, "cancelled", ran=False)]
+        w.listing = [listed(w.runs["1501"])]
+        w.refuse = [f"repos/{REPO}/actions/runs/1501/rerun-failed-jobs"]
+        w.event("completed", 1501, conclusion="failure")
+        self.assertEqual(len(w.reruns(refused=True)), 1)
+        self.assertEqual(w.statuses(), [("failure", "1501")])
 
     # ----- what a finished run reports (as before) -----
 

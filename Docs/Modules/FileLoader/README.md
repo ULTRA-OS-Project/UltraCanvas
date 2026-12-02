@@ -423,7 +423,10 @@ then each type under its name.
 An office suite has its own pair: `AddOfficeDocumentLoadTypes(opts)` (every
 document, spreadsheet and presentation type, then one filter per kind) and,
 per kind, `AddTextDocumentSaveTypes`, `AddSpreadsheetSaveTypes` and
-`AddPresentationSaveTypes`. Those leave out the templates - .ott / .dotx,
+`AddPresentationSaveTypes`. A program that opens only decks offers
+`AddPresentationLoadTypes(opts)`: one "Presentations" filter with every type
+`LoadPresentation` reads (.pptx, .ppt, .odp and their kin, templates
+included), then each under its name. The Save types leave out the templates - .ott / .dotx,
 .ots / .xltx, .otp / .potx, each its document's package under the template's
 media type - which "Save as template" offers with
 `AddOfficeTemplateSaveTypes(opts, kind)`; the writers write a template by its

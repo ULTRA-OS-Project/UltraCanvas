@@ -747,12 +747,72 @@ void TestFileLoader() {
 
 } // namespace
 
+// Four DrawingML presets as LibreOffice writes them into a .ppt: outlines of
+// their own (shape type 0xFFF, no geometry space, vertices that are the
+// formulas' results, arcTo's as two vertices in a run of lines). The oval's
+// formulas are whole: it is read as an ellipse of four arcs in its box. The
+// others' lost DrawingML's 100000 to 32767: the rounded rectangle's corners
+// come out too round (still a closed outline in its box), and the arrow's
+// leaves its box and the hexagon's has no area - both left rectangles, not
+// drawn wrong.
+void TestLibreOfficeShapes() {
+    std::cout << "\n-- ppt-libreoffice-shapes.ppt --\n";
+    PptxPresentation deck;
+    std::string error;
+    const bool read = ReadPptPresentation(Fixture("ppt-libreoffice-shapes.ppt"), deck, error, true);
+    Check(read && deck.slides.size() == 1, "read, one slide (" + error + ")");
+    if (!read || deck.slides.empty()) return;
+    auto labelled = [&](const std::string& text) -> const PptxShape* {
+        for (const PptxShape& shape : deck.slides[0].shapes)
+            if (!shape.paragraphs.empty() && shape.paragraphs[0].Text() == text) return &shape;
+        return nullptr;
+    };
+    auto inBox = [](const PptxShape& shape) {
+        for (const RichShape::PathPoint& point : shape.customPath)
+            if (point.op != RichShape::PathPoint::Op::Close &&
+                (point.x < -0.01f || point.x > 1.01f || point.y < -0.01f || point.y > 1.01f))
+                return false;
+        return true;
+    };
+    auto count = [](const PptxShape& shape, RichShape::PathPoint::Op op) {
+        int n = 0;
+        for (const RichShape::PathPoint& point : shape.customPath) n += point.op == op ? 1 : 0;
+        return n;
+    };
+    using Op = RichShape::PathPoint::Op;
+    const PptxShape* oval = labelled("Oval");
+    Check(oval && oval->geometry.empty() && count(*oval, Op::Curve) == 4 && count(*oval, Op::Line) == 0 &&
+              count(*oval, Op::Close) == 1 && inBox(*oval),
+          "the oval: an ellipse of four arcs in its box");
+    if (oval) {
+        // Its arcs meet the box's sides at their middles: left, top, right, bottom.
+        bool sides = oval->customPath.size() >= 5;
+        if (sides) {
+            const auto& p = oval->customPath;
+            sides = Close(p[0].x, 0.0, 0.01) && Close(p[0].y, 0.5, 0.01) && Close(p[1].x, 0.5, 0.01) &&
+                    Close(p[1].y, 0.0, 0.01) && Close(p[2].x, 1.0, 0.01) && Close(p[2].y, 0.5, 0.01) &&
+                    Close(p[3].x, 0.5, 0.01) && Close(p[3].y, 1.0, 0.01) && Close(p[4].x, 0.0, 0.01) &&
+                    Close(p[4].y, 0.5, 0.01);
+        }
+        Check(sides, "... its arcs through the middles of the box's sides");
+    }
+    const PptxShape* rounded = labelled("Rounded");
+    Check(rounded && count(*rounded, Op::Curve) == 4 && count(*rounded, Op::Line) == 3 && inBox(*rounded),
+          "the rounded rectangle: four corners and three sides in its box");
+    for (const char* name : {"Arrow", "Hexagon"}) {
+        const PptxShape* shape = labelled(name);
+        Check(shape && shape->customPath.empty() && shape->geometry.empty(),
+              std::string("the ") + name + "'s damaged outline left a rectangle");
+    }
+}
+
 int main() {
     std::cout << "PresentationPptTest\n";
     TestFeatures();
     TestSample();
     TestBuiltDeck();
     TestDamagedFixtures();
+    TestLibreOfficeShapes();
     TestFileLoader();
     std::cout << "\n" << (g_failures == 0 ? "ALL PASSED" : std::to_string(g_failures) + " FAILED") << "\n";
     return g_failures == 0 ? 0 : 1;
