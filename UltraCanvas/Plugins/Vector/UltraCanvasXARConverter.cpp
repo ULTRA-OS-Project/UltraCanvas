@@ -4,7 +4,8 @@
 //                 (VectorMould::ShapeStartingAt), not by which corner lies nearest the
 //                 top-left: a mould on a cube's top drew its dollar sign mirrored
 //                 Turned text reads as a text with its Transform and is written as a
-//                 complex story (TAG_TEXT_STORY_COMPLEX) with its matrix
+//                 complex story (TAG_TEXT_STORY_COMPLEX) with its matrix. Diamond fills read
+//                 and written as such (MakeDiamondFill); a non-repeating bitmap fill drawn once
 // Version: 2.4.0 - rounded QuickShapes read as rounded (XARPolygonNode::GenerateOutline), not
 //                 as their sharp polygon; Xara Designer's 3D extrude read as its shape turned
 //                 and shaded (a group whose Transform is the turn), not the flat source
@@ -305,6 +306,10 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                 constexpr uint32_t DefineBitmapPng = 68;
                 constexpr uint32_t BitmapFill = 157;
                 constexpr uint32_t FractalFill = 159;
+                constexpr uint32_t FillRepeating = 163;
+                constexpr uint32_t FillNonRepeating = 164;
+                constexpr uint32_t DiamondFill = 200;
+                constexpr uint32_t DiamondFillMultistage = 4088;   // TAG_SQUAREFILLMULTISTAGE
                 constexpr uint32_t BitmapTransparentFill = 171;
                 constexpr uint32_t FractalTransparentFill = 172;
                 constexpr uint32_t NodeBitmap = 198;
@@ -1212,7 +1217,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                         case XARFillType::ContoneBitmap: {
                             // The picture on the fill's parallelogram (start:
                             // bottom-left, end: bottom-right, end2: top-left),
-                            // repeated as Xara tiles it.
+                            // repeated when the fill repeats (TAG_FILL_REPEATING).
                             std::vector<uint8_t> png;
                             const Point2Dd bl = Pt(f.startPoint), br = Pt(f.endPoint), tl = Pt(f.endPoint2);
                             const Point2Dd tr(tl.x + (br.x - bl.x), tl.y + (br.y - bl.y));
@@ -1222,8 +1227,12 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                                     if (auto image = UCImage::LoadFromMemory(png)) { pw = image->GetWidth(); ph = image->GetHeight(); }
                                 }
                                 if (pw > 0 && ph > 0) {
-                                    return MakeBitmapFill("data:image/png;base64," + Base64Encode(png, false), "image/png",
-                                                          pw, ph, tl, tr, bl);
+                                    // Not repeating: drawn once, nothing
+                                    // beyond it.
+                                    PatternData p = MakeBitmapFill("data:image/png;base64," + Base64Encode(png, false), "image/png",
+                                                                   pw, ph, tl, tr, bl);
+                                    if (f.repeat == UltraCanvas::XARFillRepeat::NonRepeating) p.Extend = PatternExtend::NoExtend;
+                                    return p;
                                 }
                             }
                             Skip("bitmap fill whose bitmap does not decode (read as flat grey)");
@@ -1243,8 +1252,16 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                             fp.EndColour = f.endColor;
                             return MakeFractalFill(fp, tl, tr, bl);
                         }
+                        case XARFillType::Diamond: {
+                            // Contours like the fill's parallelogram, the end
+                            // colour beyond it - or the parallelogram tiled
+                            // when the fill repeats.
+                            PatternData p = MakeDiamondFill(StopsFrom(f), Pt(f.startPoint), Pt(f.endPoint), Pt(f.endPoint2));
+                            if (f.repeat != UltraCanvas::XARFillRepeat::NonRepeating) p.Extend = PatternExtend::Repeat;
+                            return p;
+                        }
                         default:
-                            Skip("fractal / noise / diamond / multi-colour fill (read as its first colour)");
+                            Skip("three- / four-colour fill (read as its first colour)");
                             return f.startColor;
                     }
                 }
@@ -2552,6 +2569,9 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                         } else if (const GradientData* g = std::get_if<GradientData>(&fill)) {
                             EmitGradientFill(*g, ctm, attrBounds);
                         } else if (const PatternData* pat = std::get_if<PatternData>(&fill);
+                                   pat && pat->Diamond && EmitDiamondFill(*pat, ctm)) {
+                            // TAG_DIAMONDFILL written
+                        } else if (const PatternData* pat = std::get_if<PatternData>(&fill);
                                    pat && pat->Fractal && EmitFractalFill(*pat, ctm)) {
                             // TAG_FRACTALFILL written
                         } else if (const PatternData* pat = std::get_if<PatternData>(&fill);
@@ -2686,6 +2706,28 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     return true;
                 }
 
+                // TAG_DIAMONDFILL (TAG_SQUAREFILLMULTISTAGE with more than
+                // two stops): the centre and the middles of two sides of the
+                // picture's parallelogram, the stops, a neutral profile; and
+                // whether it repeats.
+                bool EmitDiamondFill(const PatternData& p, const Matrix3x3& ctm) {
+                    Point2Dd tl, tr, bl;
+                    if (!p.Diamond || p.Diamond->empty() || !PatternTileCorners(p, attrBounds, tl, tr, bl)) return false;
+                    const Point2Dd a((tr.x - tl.x) / 2, (tr.y - tl.y) / 2), b((bl.x - tl.x) / 2, (bl.y - tl.y) / 2);
+                    const Point2Dd c(tl.x + a.x + b.x, tl.y + a.y + b.y);
+                    const bool multi = p.Diamond->size() > 2;
+                    XarBody body;
+                    Coord(body, ctm.Transform(c));
+                    Coord(body, ctm.Transform(Point2Dd(c.x + a.x, c.y + a.y)));
+                    Coord(body, ctm.Transform(Point2Dd(c.x + b.x, c.y + b.y)));
+                    EmitStops(body, *p.Diamond, multi);
+                    body.F64(0.0);   // profile bias
+                    body.F64(0.0);   // profile gain
+                    Rec(multi ? XarOut::DiamondFillMultistage : XarOut::DiamondFill, body);
+                    Rec(p.Extend == PatternExtend::Repeat ? XarOut::FillRepeating : XarOut::FillNonRepeating);
+                    return true;
+                }
+
                 // TAG_BITMAPFILL: the picture's tile as Xara's three points
                 // (bottom-left, bottom-right, top-left) and the bitmap.
                 bool EmitBitmapFill(const PatternData& p, const Matrix3x3& ctm) {
@@ -2702,6 +2744,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     b.F64(0.0);   // profile bias
                     b.F64(0.0);   // profile gain
                     Rec(XarOut::BitmapFill, b);
+                    Rec(p.Extend == PatternExtend::Repeat ? XarOut::FillRepeating : XarOut::FillNonRepeating);
                     return true;
                 }
 

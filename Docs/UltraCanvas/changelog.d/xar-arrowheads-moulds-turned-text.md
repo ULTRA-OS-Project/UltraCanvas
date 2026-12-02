@@ -17,10 +17,11 @@
     The importer and the plugin matched corners by position, which mirrored or
     turned whatever the mould held. `VectorMould::ShapeStartingAt` rebuilds a
     four-sided shape from a given corner; the XAR writer stores the shape in Xara's order.
-  - In the vector renderer, a moulded shape with a gradient, pattern or bitmap
-    fill lays the fill on the moulded shape through the straight map that
-    takes the source's middle and edge midpoints where the mould takes them.
-    The cube's smiley bitmap was drawn twice.
+  - In the vector renderer, a moulded shape's gradient, pattern or bitmap
+    fill is not bent: as Xara does, its handles (a picture's bottom-left,
+    bottom-right and top-left corners, a gradient's start, end and a point
+    square to them) go where the mould takes them, and the fill follows them
+    straight. The cube's smiley bitmap was drawn twice.
   - Text and pictures inside a mould are drawn through the straight map
     nearest the mould, `VectorMould::AffineAt` (new): their start where the
     mould takes it, slanted and scaled as the mould slants its source as a

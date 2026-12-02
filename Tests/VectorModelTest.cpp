@@ -9,7 +9,8 @@
 // Usage: VectorModelTest
 // Exit code is the number of failed checks.
 // Version: 1.5.0 - Xara's stock arrowheads at Xara's own size (a third of what was tested);
-//                 VectorMould::AffineAt, the straight map nearest a mould
+//                 VectorMould::AffineAt, the straight map nearest a mould; Xara's diamond fill
+//                 (MakeDiamondFill)
 // Version: 1.4.0 - a span in its own colour is painted in it (TestSpanColours)
 // Version: 1.3.0 - text bounds: every line of a multi-line text, anchored on its own, with
 //                  letter spacing
@@ -236,6 +237,32 @@ void TestSpanColours() {
 
 } // namespace
 
+// Xara's diamond fill: square contours along its two axes, the first stop
+// at the centre, the last on the parallelogram's edge and beyond it.
+void TestDiamondFill() {
+    VectorDocument doc;
+    doc.Size = Size2Dd{200, 200};
+    doc.ViewBox = Rect2Dd{0, 0, 200, 200};
+    auto layer = doc.AddLayer("main");
+    auto box = MakeRect(0, 0, 200, 200);
+    box->Style.Fill = MakeDiamondFill({GradientStop(0.0, Color(255, 255, 255, 255)), GradientStop(1.0, Color(0, 128, 0, 255))},
+                                      Point2Dd(100, 100), Point2Dd(150, 100), Point2Dd(100, 150));
+    layer->AddChild(box);
+    const Rgba centre = RenderAndSample(doc, 200, 200, 100, 100);
+    const Rgba along = RenderAndSample(doc, 200, 200, 125, 100);     // half way along one axis
+    const Rgba corner = RenderAndSample(doc, 200, 200, 125, 125);    // half way to a corner
+    const Rgba outside = RenderAndSample(doc, 200, 200, 185, 185);   // beyond the parallelogram
+    const Rgba pastAxis = RenderAndSample(doc, 200, 200, 100, 15);
+    Check(centre.r > 240 && centre.g > 240, "a diamond fill is its first colour at the centre");
+    Check(std::abs(along.r - 128) < 12 && std::abs(along.r - corner.r) < 6,
+          "half way along an axis and half way to a corner match (square contours)");
+    Check(outside.r < 6 && std::abs(outside.g - 128) < 6 && pastAxis.r < 6,
+          "beyond the parallelogram the last colour carries on (the tile is not repeated)");
+    const auto* p = std::get_if<PatternData>(&*box->Style.Fill);
+    Check(p && p->Diamond && p->Diamond->size() == 2 && p->Extend == PatternExtend::Pad,
+          "the pattern keeps its stops and is drawn once, padded");
+}
+
 int main() {
     TestPathBounds();
     TestTextBounds();
@@ -386,6 +413,7 @@ int main() {
     // ===== Renderer: arcs, gradient bounds, fill opacity, clip =====
     {
         UCImage::InitializeImageSubsysterm("VectorModelTest");
+        TestDiamondFill();
 
         // A half-disc drawn with one SVG arc, filled red. Before 0.8.50 the
         // renderer drew the arc as a straight chord, so the bulge was empty.

@@ -3,7 +3,8 @@
 // Version: 1.2.0 - VectorMould::ShapeStartingAt: a mould shape turned to start at another
 //                  corner (the XAR converter's and the XAR plugin's renderer's); Xara's stock
 //                  arrowheads a third of the size they were, as Xara draws them;
-//                  VectorMould::AffineAt, the straight map nearest a mould
+//                  VectorMould::AffineAt, the straight map nearest a mould; MakeDiamondFill,
+//                  Xara's diamond fill as a padded picture
 // Version: 1.1.3 - VectorText::GetBoundingBox counts every line of a text set over several
 //                  (a span with a Position of its own starts one), anchored each on its own,
 //                  in characters, not bytes, with their letter spacing
@@ -12,6 +13,7 @@
 
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / ParseFloatClassic - dot-decimal, non-throwing
+#include "UltraCanvasClipboardDib.h" // EncodePng (diamond fills)
 #include "DataFormats/UltraCanvasVectorPathOps.h"
 #include <cmath>
 #include <cstdlib>
@@ -2645,6 +2647,63 @@ const VectorImage* BitmapFillImage(const PatternData& pattern) {
     const auto& child = pattern.Content->Children.front();
     if (!child || child->Type != VectorElementType::Image) return nullptr;
     return static_cast<const VectorImage*>(child.get());
+}
+
+Color GradientColourAt(const std::vector<GradientStop>& stops, double t) {
+    if (stops.empty()) return Color(0, 0, 0, 255);
+    if (t <= stops.front().position) return stops.front().color;
+    for (size_t i = 1; i < stops.size(); ++i) {
+        const GradientStop& a = stops[i - 1];
+        const GradientStop& b = stops[i];
+        if (t > b.position) continue;
+        const double span = b.position - a.position;
+        const double k = span > 1e-12 ? (t - a.position) / span : 1.0;
+        auto mix = [k](uint8_t x, uint8_t y) {
+            return static_cast<uint8_t>(std::clamp(std::lround(x + (y - x) * k), 0L, 255L));
+        };
+        return Color(mix(a.color.r, b.color.r), mix(a.color.g, b.color.g), mix(a.color.b, b.color.b),
+                     mix(a.color.a, b.color.a));
+    }
+    return stops.back().color;
+}
+
+std::vector<uint8_t> DiamondGradientPixels(const std::vector<GradientStop>& stops, int size) {
+    const int n = std::max(2, size);
+    // A colour per step of max(|u|, |v|): the half-width in pixels.
+    const int half = n / 2;
+    std::vector<Color> ramp(static_cast<size_t>(half) + 1);
+    for (int k = 0; k <= half; ++k) ramp[k] = GradientColourAt(stops, half > 0 ? static_cast<double>(k) / half : 1.0);
+    std::vector<uint8_t> out(static_cast<size_t>(n) * n * 4);
+    const double mid = (n - 1) / 2.0;
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x) {
+            // -1..1 across, the edge on the outermost pixels.
+            const double u = std::fabs(x - mid) / mid, v = std::fabs(y - mid) / mid;
+            const double t = std::min(1.0, std::max(u, v));
+            const Color& c = ramp[static_cast<size_t>(std::lround(t * half))];
+            uint8_t* p = &out[(static_cast<size_t>(y) * n + x) * 4];
+            p[0] = c.r; p[1] = c.g; p[2] = c.b; p[3] = c.a;
+        }
+    return out;
+}
+
+PatternData MakeDiamondFill(const std::vector<GradientStop>& stops, const Point2Dd& centre,
+                            const Point2Dd& end1, const Point2Dd& end2) {
+    constexpr int kSize = 512;
+    ClipboardDib::RgbaImage image;
+    image.width = image.height = kSize;
+    image.pixels = DiamondGradientPixels(stops, kSize);
+    std::vector<uint8_t> png;
+    std::string source;
+    if (ClipboardDib::EncodePng(image, png)) source = "data:image/png;base64," + Base64Encode(png, false);
+    const Point2Dd a(end1.x - centre.x, end1.y - centre.y), b(end2.x - centre.x, end2.y - centre.y);
+    PatternData p = MakeBitmapFill(source, "image/png", kSize, kSize,
+                                   Point2Dd(centre.x - a.x - b.x, centre.y - a.y - b.y),
+                                   Point2Dd(centre.x + a.x - b.x, centre.y + a.y - b.y),
+                                   Point2Dd(centre.x - a.x + b.x, centre.y - a.y + b.y));
+    p.Diamond = stops;
+    p.Extend = PatternExtend::Pad;
+    return p;
 }
 
 const PatternData* PatternOf(const std::optional<FillData>& fill) {

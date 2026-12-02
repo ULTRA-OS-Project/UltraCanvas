@@ -329,8 +329,8 @@ first INT32 is the kern, in millipoints, and it is horizontal; applying the
 second as a Y offset puts a visible step in the middle of a line of text.
 
 Known renderer gaps (parse succeeds, display is approximate): conical
-gradients fall back to a linear ramp and diamond fills to a radial one (cairo
-has neither primitive), fractal /
+gradients fall back to a linear ramp (cairo
+has no such primitive), fractal /
 noise fills fall back to simplified paints, transparency tiling modes are
 treated as flat, brush strokes render as plain lines, and some text layout remains
 approximate (explicit tab stops and ruler indents are not applied; lines,
@@ -374,6 +374,13 @@ starts with the story's matrix (a-d as FIXED16, e,f in millipoints - the
 story's start) where a simple story has its position, then Xara's 4-byte
 autokern flag. The reader took the first eight bytes as a position until
 2026-12, so turned labels lost their turn and landed near the page's corner.
+A diamond fill (`TAG_DIAMONDFILL`, and `TAG_SQUAREFILLMULTISTAGE` with
+its stops) draws as Xara draws it: every contour a parallelogram like the
+fill's own (centre plus and minus each axis), the end colour beyond it - the
+vector model's diamond picture (`VectorStorage::DiamondGradientPixels`) laid
+on that parallelogram with its edge carried outward. It was drawn as a radial
+fill, and the multistage record was read as an elliptical one.
+
 Absolute path
 records (`TAG_PATH`, `TAG_MOULD_PATH`, ...) carry their coordinates straight
 after the verbs; this reader padded to 4 bytes first until 2026-12, and so

@@ -2,7 +2,8 @@
 // Internal Vector Graphics Storage System for UltraCanvas
 // Version: 2.5.0 - VectorMould::ShapeStartingAt: a mould shape turned to start at another corner;
 //                 Xara's stock arrowheads drawn at Xara's size (a third of what they were);
-//                 VectorMould::AffineAt: the straight map nearest a mould, for text and pictures
+//                 VectorMould::AffineAt: the straight map nearest a mould, for text and pictures;
+//                 MakeDiamondFill (Xara's diamond fill) and PatternData::Extend
 // Version: 2.4.0 - FractalParameters (PatternData::Fractal): a fractal cloud fill; TransparencyShape::Picture
 //                 (TransparencyData::Picture): a picture's brightness as the transparency; IsPicture, IsMasked
 // Version: 2.3.0 - MakeBitmapFill / BitmapFillImage: a picture as a repeating pattern fill
@@ -297,6 +298,15 @@ namespace UltraCanvas {
             // cloud from these: a tool can make it again, a writer that has
             // fractal fills (XAR) writes the fractal instead of the pixels.
             std::optional<FractalParameters> Fractal;
+            // Set when the picture is a diamond gradient made from these
+            // stops (MakeDiamondFill): a writer that has diamond fills (XAR)
+            // writes the gradient instead of the pixels.
+            std::optional<std::vector<GradientStop>> Diamond;
+            // Beyond the tile: Repeat (the default) tiles it; Pad draws it
+            // once with each edge pixel carried on outward (a diamond fill's
+            // outer colour); NoExtend draws it once and nothing beyond (a
+            // Xara bitmap fill that does not repeat).
+            PatternExtend Extend = PatternExtend::Repeat;
         };
         using FillData = std::variant<std::monostate, Color, GradientData, PatternData, std::string>;
 
@@ -1098,6 +1108,23 @@ namespace UltraCanvas {
         // The picture of a bitmap fill (a pattern that holds exactly one
         // image), or nullptr for any other pattern.
         const VectorImage *BitmapFillImage(const PatternData &pattern);
+
+        // ===== DIAMOND FILLS =====
+        // Xara's diamond fill: the colour runs from the first stop at
+        // `centre` to the last at the edge of the parallelogram whose sides'
+        // middles are `end1` and `end2` (its corners centre +- (end1 -
+        // centre) +- (end2 - centre)); every contour is a smaller
+        // parallelogram like it - the value is max(|u|, |v|) along the two
+        // axes - and beyond it the last stop's colour carries on. Kept as a
+        // picture of the parallelogram in a padded pattern, with the stops
+        // in PatternData::Diamond (Extend Pad).
+        PatternData MakeDiamondFill(const std::vector<GradientStop> &stops, const Point2Dd &centre,
+                                    const Point2Dd &end1, const Point2Dd &end2);
+        // The picture: `size` x `size` RGBA pixels (not premultiplied), row
+        // by row, the parallelogram's edge on the outermost pixels.
+        std::vector<uint8_t> DiamondGradientPixels(const std::vector<GradientStop> &stops, int size);
+        // A gradient's colour at t (0 to 1) between its stops.
+        Color GradientColourAt(const std::vector<GradientStop> &stops, double t);
         // The fill's pattern when it is one (inline, not a reference).
         const PatternData *PatternOf(const std::optional<FillData> &fill);
     } // namespace VectorStorage

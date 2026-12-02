@@ -16,7 +16,8 @@
 // The export is kept on disk (default: xar_writer_roundtrip.xar in the
 // working directory) so it can be inspected with XARProbeTest --render or
 // opened in Xara. Exit code is the number of failed checks.
-// Version: 1.2.0 - turned text round-trips as a complex story (TAG_TEXT_STORY_COMPLEX)
+// Version: 1.2.0 - turned text round-trips as a complex story (TAG_TEXT_STORY_COMPLEX); a diamond
+//                 fill as Xara's diamond record
 // Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
@@ -716,6 +717,50 @@ int main(int argc, char** argv) {
             Check(std::fabs(start.x - 100) < 0.01 && std::fabs(start.y - 200) < 0.01, "the label starts at (100, 200)");
             Check(std::fabs(along.x - 100) < 0.01 && std::fabs(along.y - 190) < 0.01, "the label reads up the page");
         }
+    }
+
+    // ===== A diamond fill: Xara's own record, read back as a diamond =====
+    {
+        auto diamondDoc = std::make_shared<VectorDocument>();
+        diamondDoc->Size = Size2Dd{400, 300};
+        auto diamondLayer = diamondDoc->AddLayer("Artwork");
+        auto ball = std::make_shared<VectorEllipse>();
+        ball->Center = Point2Dd(200, 150);
+        ball->RadiusX = ball->RadiusY = 80;
+        ball->Style.Fill = MakeDiamondFill({GradientStop(0.0, Color(255, 255, 255, 255)), GradientStop(0.4, Color(255, 0, 0, 255)),
+                                            GradientStop(1.0, Color(0, 128, 0, 255))},
+                                           Point2Dd(170, 130), Point2Dd(230, 140), Point2Dd(160, 190));
+        diamondLayer->AddChild(ball);
+        const std::string diamondPath = outPath + ".diamond.xar";
+        Check(converter.Export(*diamondDoc, diamondPath), "the diamond fill exports");
+        XARDocument diamondReader;
+        Check(diamondReader.LoadFromFile(diamondPath), "XARDocument loads the diamond fill");
+        Check(diamondReader.GetDiagnostics().unhandledTags.empty(), "the diamond fill's records are all known");
+        std::vector<XARNodePtr> shapes;
+        Collect(diamondReader.GetRoot(), XARNodeType::Ellipse, shapes);
+        Check(shapes.size() == 1, "one ellipse");
+        if (shapes.size() == 1) {
+            const XARFillAttribute& f = shapes[0]->fill;
+            Check(f.type == XARFillType::Diamond && f.stops.size() == 3 && f.stops[1].color.r == 255 && f.stops[1].color.g == 0,
+                  "the fill is a diamond with its three stops (TAG_SQUAREFILLMULTISTAGE)");
+            Check(f.startPoint.x == 170000 && f.startPoint.y == 170000 && f.endPoint.x == 230000 && f.endPoint.y == 160000 &&
+                  f.endPoint2.x == 160000 && f.endPoint2.y == 110000,
+                  "its centre and two axis ends are where they were (Y up, millipoints)");
+            Check(f.repeat == XARFillRepeat::NonRepeating, "and it does not repeat");
+        }
+        auto back = converter.Import(diamondPath, VectorConverter::ConversionOptions());
+        const PatternData* pat = nullptr;
+        if (back) {
+            std::function<void(const std::shared_ptr<VectorElement>&)> find = [&](const std::shared_ptr<VectorElement>& e) {
+                if (!e || pat) return;
+                if (e->Style.Fill) pat = std::get_if<PatternData>(&*e->Style.Fill);
+                if (IsGroupType(e->Type))
+                    for (const auto& c : std::static_pointer_cast<VectorGroup>(e)->Children) find(c);
+            };
+            for (const auto& l : back->Layers) find(l);
+        }
+        Check(pat && pat->Diamond && pat->Diamond->size() == 3 && pat->Extend == PatternExtend::Pad,
+              "the model reads it back as a diamond fill with its stops, drawn once");
     }
 
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);

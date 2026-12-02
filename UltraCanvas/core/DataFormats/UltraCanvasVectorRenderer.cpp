@@ -3,7 +3,8 @@
 // Version: 2.6.0 - ApplyStroke: in artwork with fills a stroke thinner than the hairline keeps
 //                  the ink of its own width (VectorRenderOptions::MinStrokeOpacity); line art
 //                  keeps solid hairlines; a moulded element's gradient or picture fill follows
-//                  the warp (RenderMoulded)
+//                  its handles through the warp (FillHandles), text and pictures in a mould through
+//                  VectorMould::AffineAt (RenderMoulded); a pattern drawn once (PatternData::Extend)
 // Version: 2.5.0 - gradients honour their Transform (SVG gradientTransform, elliptical
 //                  radials) and their spread method (pad / reflect / repeat)
 // Version: 2.4.0 - a shape's fill honours VectorStyle::ShapeFillRule (even-odd)
@@ -79,6 +80,38 @@ namespace UltraCanvas {
         // page, and every later frame drawn into it.
         bool Singular(const Matrix3x3 &m) {
             return !(std::fabs(m.Determinant()) > 1e-12);   // false for NaN too
+        }
+
+        // Three points that fix where a fill lies in its element's space (for
+        // an element whose outline spans `own`): a picture's tile corners
+        // (bottom-left, bottom-right, top-left); a gradient's start, its end and a
+        // point as far from the start square to them. False for a flat fill.
+        bool FillHandles(const FillData &fill, const Rect2Dd &own, Point2Dd out[3]) {
+            if (const PatternData *p = std::get_if<PatternData>(&fill)) {
+                // Xara's bitmap fill handles: bottom-left, bottom-right, top-left.
+                Point2Dd tl, tr, bl;
+                if (!PatternTileCorners(*p, own, tl, tr, bl)) return false;
+                out[0] = bl; out[1] = Point2Dd(bl.x + tr.x - tl.x, bl.y + tr.y - tl.y); out[2] = tl;
+                return true;
+            }
+            const GradientData *g = std::get_if<GradientData>(&fill);
+            if (!g) return false;
+            auto place = [&own](GradientUnits units, const std::optional<Matrix3x3> &t, Point2Dd q) {
+                if (t) q = t->Transform(q);
+                if (units == GradientUnits::ObjectBoundingBox) q = Point2Dd(own.x + q.x * own.width, own.y + q.y * own.height);
+                return q;
+            };
+            auto three = [&](GradientUnits units, const std::optional<Matrix3x3> &t, const Point2Dd &a, const Point2Dd &b) {
+                const Point2Dd c(a.x - (b.y - a.y), a.y + (b.x - a.x));
+                out[0] = place(units, t, a); out[1] = place(units, t, b); out[2] = place(units, t, c);
+                return true;
+            };
+            if (const auto *l = std::get_if<LinearGradientData>(g)) return three(l->Units, l->Transform, l->Start, l->End);
+            if (const auto *r = std::get_if<RadialGradientData>(g))
+                return three(r->Units, r->Transform, r->Center, Point2Dd(r->Center.x + std::max(1e-6f, r->Radius), r->Center.y));
+            if (const auto *c = std::get_if<ConicalGradientData>(g))
+                return three(c->Units, c->Transform, c->Center, Point2Dd(c->Center.x + 1.0, c->Center.y));
+            return false;
         }
 
         // Counts the drawn elements under `e`: those that paint an area (a
@@ -1218,7 +1251,7 @@ namespace UltraCanvas {
         Matrix3x3 T = Matrix3x3::Identity();
         std::shared_ptr<UCPixmap> pm = PatternTilePixmap(p, b, opacity, tile, T);
         if (!pm) return nullptr;
-        auto paint = ctx->CreatePixmapPattern(*pm, tile, PatternExtend::Repeat);
+        auto paint = ctx->CreatePixmapPattern(*pm, tile, p.Extend);
         if (paint && p.Transform) Place(paint, T);
         return paint;
     }
@@ -1263,7 +1296,7 @@ namespace UltraCanvas {
             m.dark = dark;
             m.light = light;
         }
-        auto paint = ctx->CreatePixmapPattern(*mask, tile, PatternExtend::Repeat);
+        auto paint = ctx->CreatePixmapPattern(*mask, tile, t.Picture->Extend);
         if (paint && t.Picture->Transform) Place(paint, T);
         return paint;
     }
@@ -1799,40 +1832,47 @@ namespace UltraCanvas {
         }
         const Rect2Dd src = mould.EffectiveSourceBounds();
         const double maxSeg = std::max(0.5, std::min(src.width, src.height) / 40.0);
+        const std::vector<FlatSubpath> flat = FlattenPathData(pd);
+        double loX = 1e300, loY = 1e300, hiX = -1e300, hiY = -1e300;   // the outline's own box
+        // The outline bent: each segment cut into pieces short enough to
+        // follow the warp.
+        auto traceOutline = [&]() {
+            ctx->ClearPath();
+            for (const FlatSubpath &sub: flat) {
+                std::vector<Point2Dd> pts = sub.Points;
+                if (pts.empty()) continue;
+                if (sub.Closed) pts.push_back(pts.front());
+                bool first = true;
+                for (size_t i = 0; i < pts.size(); ++i) {
+                    loX = std::min(loX, pts[i].x); hiX = std::max(hiX, pts[i].x);
+                    loY = std::min(loY, pts[i].y); hiY = std::max(hiY, pts[i].y);
+                    const Point2Dd p = M.Transform(pts[i]);
+                    if (first) {
+                        const Point2Dd w = mould.Warp(p);
+                        ctx->MoveTo(w.x, w.y);
+                        first = false;
+                        continue;
+                    }
+                    const Point2Dd prev = M.Transform(pts[i - 1]);
+                    const double len = std::hypot(p.x - prev.x, p.y - prev.y);
+                    const int pieces = std::max(1, static_cast<int>(std::ceil(len / maxSeg)));
+                    for (int k = 1; k <= pieces; ++k) {
+                        const double t = static_cast<double>(k) / pieces;
+                        const Point2Dd w = mould.Warp(Point2Dd(prev.x + (p.x - prev.x) * t, prev.y + (p.y - prev.y) * t));
+                        ctx->LineTo(w.x, w.y);
+                    }
+                }
+                if (sub.Closed) ctx->ClosePath();
+            }
+        };
         ctx->PushState();
         ApplyStyle(e.Style);
-        ctx->ClearPath();
-        double loX = 1e300, loY = 1e300, hiX = -1e300, hiY = -1e300;   // the outline's own box
-        for (const FlatSubpath &sub: FlattenPathData(pd)) {
-            std::vector<Point2Dd> pts = sub.Points;
-            if (pts.empty()) continue;
-            if (sub.Closed) pts.push_back(pts.front());
-            bool first = true;
-            for (size_t i = 0; i < pts.size(); ++i) {
-                loX = std::min(loX, pts[i].x); hiX = std::max(hiX, pts[i].x);
-                loY = std::min(loY, pts[i].y); hiY = std::max(hiY, pts[i].y);
-                const Point2Dd p = M.Transform(pts[i]);
-                if (first) {
-                    const Point2Dd w = mould.Warp(p);
-                    ctx->MoveTo(w.x, w.y);
-                    first = false;
-                    continue;
-                }
-                const Point2Dd prev = M.Transform(pts[i - 1]);
-                const double len = std::hypot(p.x - prev.x, p.y - prev.y);
-                const int pieces = std::max(1, static_cast<int>(std::ceil(len / maxSeg)));
-                for (int k = 1; k <= pieces; ++k) {
-                    const double t = static_cast<double>(k) / pieces;
-                    const Point2Dd w = mould.Warp(Point2Dd(prev.x + (p.x - prev.x) * t, prev.y + (p.y - prev.y) * t));
-                    ctx->LineTo(w.x, w.y);
-                }
-            }
-            if (sub.Closed) ctx->ClosePath();
-        }
+        traceOutline();
         // A gradient or a picture fill is laid out in the element's own
-        // space, which the outline has left: it goes on under the warp's
-        // affine nearest the element - the bend of its middle - or a bitmap
-        // stays where the source was and tiles through the bent outline.
+        // space, which the outline has left. As Xara does, the fill is not
+        // bent: its handles (a picture's tile corners, a gradient's start,
+        // end and a point square to them) go where the mould takes them,
+        // and the fill follows them straight.
         const bool paintFill = HasFill(e.Style) && !std::holds_alternative<Color>(e.Style.Fill.value()) &&
                                !OutlineMode() && !silhouetteMode && hiX > loX && hiY > loY;
         if (!paintFill) {
@@ -1841,21 +1881,23 @@ namespace UltraCanvas {
             return;
         }
         const Rect2Dd own(loX, loY, hiX - loX, hiY - loY);
-        const double midX = (loX + hiX) / 2, midY = (loY + hiY) / 2;
-        const Point2Dd l = mould.Warp(M.Transform(Point2Dd(loX, midY))), r = mould.Warp(M.Transform(Point2Dd(hiX, midY)));
-        const Point2Dd t = mould.Warp(M.Transform(Point2Dd(midX, loY))), b = mould.Warp(M.Transform(Point2Dd(midX, hiY)));
-        const Point2Dd c = mould.Warp(M.Transform(Point2Dd(midX, midY)));
-        // own space -> mould space: x along l..r, y along t..b, the middle on c.
-        Matrix3x3 A = Matrix3x3::Identity();
-        A.m[0][0] = (r.x - l.x) / own.width;  A.m[0][1] = (b.x - t.x) / own.height;
-        A.m[1][0] = (r.y - l.y) / own.width;  A.m[1][1] = (b.y - t.y) / own.height;
-        A.m[0][2] = c.x - A.m[0][0] * midX - A.m[0][1] * midY;
-        A.m[1][2] = c.y - A.m[1][0] * midX - A.m[1][1] * midY;
-        if (Singular(A)) {
+        Point2Dd ref[3];
+        if (!FillHandles(e.Style.Fill.value(), own, ref)) {
+            ref[0] = Point2Dd(loX, loY); ref[1] = Point2Dd(hiX, loY); ref[2] = Point2Dd(loX, hiY);
+        }
+        Point2Dd w[3];
+        for (int k = 0; k < 3; ++k) w[k] = mould.Warp(M.Transform(ref[k]));
+        // own -> mould through the three handles.
+        const Matrix3x3 P = Matrix3x3::FromValues(ref[1].x - ref[0].x, ref[2].x - ref[0].x, ref[1].y - ref[0].y,
+                                                  ref[2].y - ref[0].y, ref[0].x, ref[0].y);
+        const Matrix3x3 W = Matrix3x3::FromValues(w[1].x - w[0].x, w[2].x - w[0].x, w[1].y - w[0].y,
+                                                  w[2].y - w[0].y, w[0].x, w[0].y);
+        if (Singular(P) || Singular(W)) {
             FillAndStroke(e.Style);
             ctx->PopState();
             return;
         }
+        const Matrix3x3 A = W * P.Inverse();
         ApplyTransform(A);
         ApplyFill(e.Style.Fill.value(), own, e.Style.FillOpacity);
         FillCurrentPath(e.Style);

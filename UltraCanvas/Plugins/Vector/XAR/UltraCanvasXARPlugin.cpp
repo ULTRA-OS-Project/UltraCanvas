@@ -4,7 +4,8 @@
 //                  paths without 4-byte padding, unknown atomic records as Skipped nodes, a
 //                  mould without its stored result drawn from its sources (ResolveMould),
 //                  Xara's default arrowheads drawn (DrawXaraArrowheads), a complex text
-//                  story's matrix read first (it has no position before it)
+//                  story's matrix read first (it has no position before it), diamond fills
+//                  drawn with square contours (DiamondPixmap), not as radial ones
 // Version: 2.3.1 - the element draws at its own origin: it placed the page by its
 //                  position in the parent a second time, so a drawing anywhere but
 //                  the parent's top-left corner sat that far down and right, cut off
@@ -21,6 +22,8 @@
 #include <algorithm>
 #include <iostream>
 #include <zlib.h>
+#include <map>
+#include <string>
 #include "UltraCanvasPathUtf8.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"   // VectorMould: the mould warp
 
@@ -125,6 +128,40 @@ namespace UltraCanvas {
         return stops;
     }
 
+    // A diamond fill's picture (VectorStorage::DiamondGradientPixels) as a
+    // pixmap, kept per ramp: a drawing repaints its fills every frame.
+    static std::shared_ptr<UCPixmap> DiamondPixmap(const std::vector<GradientStop>& stops) {
+        constexpr int kSize = 256;
+        // The ramp's bytes as the key: each stop's position and colour.
+        std::string key;
+        for (const auto& st : stops) {
+            char bytes[sizeof(double)];
+            std::memcpy(bytes, &st.position, sizeof(double));
+            key.append(bytes, sizeof(double));
+            key += static_cast<char>(st.color.r);
+            key += static_cast<char>(st.color.g);
+            key += static_cast<char>(st.color.b);
+            key += static_cast<char>(st.color.a);
+        }
+        static std::map<std::string, std::shared_ptr<UCPixmap>> cache;
+        auto it = cache.find(key);
+        if (it != cache.end()) return it->second;
+        const std::vector<uint8_t> rgba = VectorStorage::DiamondGradientPixels(stops, kSize);
+        auto pm = std::make_shared<UCPixmap>();
+        if (!pm->Init(kSize, kSize)) return nullptr;
+        for (int y = 0; y < kSize; ++y)
+            for (int x = 0; x < kSize; ++x) {
+                const uint8_t* p = &rgba[(static_cast<size_t>(y) * kSize + x) * 4];
+                const uint32_t a = p[3];
+                const uint32_t r = p[0] * a / 255, g = p[1] * a / 255, b = p[2] * a / 255;   // premultiplied
+                pm->SetPixel(x, y, (a << 24) | (r << 16) | (g << 8) | b);
+            }
+        pm->MarkDirty();
+        if (cache.size() > 32) cache.clear();
+        cache[key] = pm;
+        return pm;
+    }
+
 // ===== XAR NODE BOUNDS =====
 
     Rect2Dd XARNode::CalculateBounds() const {
@@ -214,13 +251,26 @@ namespace UltraCanvas {
                 break;
             }
             case XARFillType::Diamond: {
-                // Render as radial best-effort
-                Point2Dd c = MillipointsToPixels(f.startPoint, scale);
-                Point2Dd ed = MillipointsToPixels(f.endPoint, scale);
-                float r = std::sqrt((ed.x - c.x) * (ed.x - c.x) + (ed.y - c.y) * (ed.y - c.y));
+                // Contours that are parallelograms like the fill's own
+                // (centre +- axis 1 +- axis 2): the vector model's diamond
+                // picture on that parallelogram, its edge colour carried on
+                // outward, as Xara draws it.
+                const Point2Dd c = MillipointsToPixels(f.startPoint, scale);
+                const Point2Dd e1 = MillipointsToPixels(f.endPoint, scale);
+                const Point2Dd e2 = MillipointsToPixels(f.endPoint2, scale);
+                const Point2Dd a(e1.x - c.x, e1.y - c.y), b(e2.x - c.x, e2.y - c.y);
+                const Point2Dd tl(c.x - a.x - b.x, c.y - a.y - b.y);
+                const Point2Dd tr(c.x + a.x - b.x, c.y + a.y - b.y);
+                const Point2Dd bl(c.x - a.x + b.x, c.y - a.y + b.y);
                 auto stops = BuildGradientStops(f);
-                auto pat = ctx->CreateRadialGradientPattern(c.x, c.y, 0, c.x, c.y, r, stops);
-                if (pat) ctx->SetFillPaint(pat); else ctx->SetFillPaint(f.startColor);
+                std::shared_ptr<IPaintPattern> pat;
+                if (std::fabs(a.x * b.y - a.y * b.x) > 1e-9) {
+                    if (auto pm = DiamondPixmap(stops)) {
+                        pat = ctx->CreatePixmapPattern(*pm, Rect2Dd(0, 0, 1, 1), PatternExtend::Pad);
+                        if (pat) pat->SetMatrix(tr.x - tl.x, tr.y - tl.y, bl.x - tl.x, bl.y - tl.y, tl.x, tl.y);
+                    }
+                }
+                if (pat) ctx->SetFillPaint(pat); else ctx->SetFillPaint(f.endColor);
                 break;
             }
             case XARFillType::ThreeColour:
@@ -2013,8 +2063,8 @@ namespace UltraCanvas {
             case XARTag::TAG_DIAMONDFILL: ParseDiamondFillRecord(record); break;
             case XARTag::TAG_THREECOLFILL: ParseThreeFourColFillRecord(record, false); break;
             case XARTag::TAG_FOURCOLFILL: ParseThreeFourColFillRecord(record, true); break;
-            case XARTag::TAG_SQUAREFILLMULTISTAGE:
-                ParseRadialFillRecord(record, XARFillType::EllipticalGradient, true, true); break;
+            case XARTag::TAG_SQUAREFILLMULTISTAGE:   // the diamond fill with stops
+                ParseRadialFillRecord(record, XARFillType::Diamond, true, true); break;
 
             // Fill repeat
             case XARTag::TAG_FILL_REPEATING:
@@ -3466,17 +3516,9 @@ namespace UltraCanvas {
     }
 
     void XARDocument::ParseDiamondFillRecord(const XARRecord& record) {
-        const uint8_t* d = record.data.data();
-        size_t off = 0;
-        size_t total = record.data.size();
-        BeginFillRecord(currentContext.fill, XARFillType::Diamond);
-        if (off + 24 > total) return;
-        currentContext.fill.startPoint = ReadCoord(d, off);
-        currentContext.fill.endPoint = ReadCoord(d, off);
-        currentContext.fill.endPoint2 = ReadCoord(d, off);
-        if (off + 4 <= total) currentContext.fill.startColor = ResolveColorRef(ReadInt32(d, off));
-        if (off + 4 <= total) currentContext.fill.endColor = ResolveColorRef(ReadInt32(d, off));
-        currentContext.hasFill = true;
+        // Laid out as an elliptical fill: centre, the two axes' ends, the
+        // colours, the profile.
+        ParseRadialFillRecord(record, XARFillType::Diamond, true, false);
     }
 
     void XARDocument::ParseThreeFourColFillRecord(const XARRecord& record, bool four) {
