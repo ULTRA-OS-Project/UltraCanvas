@@ -27,5 +27,10 @@
   - `XARProbeTest --render` also writes `<stem>-model.png`: the converter's
     `VectorDocument` drawn by the vector renderer. That is what the Filer's
     preview pane shows.
-  - Still open: the plugin's own renderer (`UltraCanvasXARElement`) draws a
-    mould only when the file stores the moulded result.
+  - The plugin's own renderer (`UltraCanvasXARElement`) draws a mould the file
+    stored without its moulded result - Designer 16 stores only the sources -
+    by warping the sources into the shape (`XARDocument::ResolveMould`,
+    `XARMouldNode::warped`) through the vector model's mould,
+    `VectorMould::Warp`. The cube's orange stripes lie on its top in both
+    renderers, within one grey level of each other. The corner order the two
+    share moved from the converter into `VectorMould::ShapeStartingNearest`.

@@ -5,7 +5,9 @@
 //                 (XARPolygonNode::GenerateOutline); TAG_ATOMICTAGS honoured - the subtree of
 //                 an unknown record the file lists as atomic is read but not drawn (a Skipped
 //                 node), and the children of any other unknown record stay in their parent;
-//                 absolute paths read without the 4-byte padding Xara never writes
+//                 absolute paths read without the 4-byte padding Xara never writes;
+//                 a mould stored without its moulded result draws its sources warped
+//                 into the shape (XARMouldNode::warped, through VectorMould::Warp)
 // Version: 2.5.0 - fractal and noise fills and transparencies keep their seed, graininess, gravity,
 //                 squash, resolution and tileable flag
 // Version: 2.4.0 - XARBitmapToPng: an embedded bitmap as a plain PNG (alpha the right way round,
@@ -1057,11 +1059,17 @@ namespace UltraCanvas {
 
     // TAG_MOULD_ENVELOPE / TAG_MOULD_PERSPECTIVE (INT32 threshold). Its
     // children: the MouldPath (the shape), the MouldGroup (the sources,
-    // with their TAG_MOULD_BOUNDS) and the moulded results.
+    // with their TAG_MOULD_BOUNDS) and the moulded results. Xara may leave
+    // the results out (Designer 16 does); the sources are then warped into
+    // the shape when the record's scope closes (XARDocument::ResolveMould),
+    // through the vector model's own mould (VectorMould::Warp): `warped`
+    // holds the copies, paths and QuickShapes flattened and bent, gradient
+    // points moved with them. Other kinds of source are not drawn.
     class XARMouldNode : public XARNode {
     public:
         bool isPerspective = false;
         int32_t threshold = 64;
+        std::vector<XARNodePtr> warped;
         XARMouldNode() { type = XARNodeType::Mould; }
         void Render(IRenderContext* ctx, float scale = 1.0f) override;
     };
@@ -1452,6 +1460,7 @@ namespace UltraCanvas {
         // outside) and never drawn.
         std::vector<uint32_t> atomicTags;
         void ResolveExtrude(XARExtrudeNode& node);
+        void ResolveMould(XARMouldNode& node);
 
         std::string fileType;
         uint32_t refinementFlags = 0;

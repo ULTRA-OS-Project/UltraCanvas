@@ -1,11 +1,13 @@
 // UltraCanvasVectorRenderer.h
 // Vector Graphics Rendering for UltraCanvas
+// Version: 2.5.0 - MinStrokeOpacity: in artwork with fills a stroke thinner than MinStrokePixels
+//                  is drawn with the ink of its own width; line art keeps solid hairlines
 // Version: 2.4.0 - a Picture transparency (a picture's brightness as the level) drawn as a mask
 // Version: 2.3.0 - pattern fills and strokes (PatternData, a VectorPattern reference): the tile
 //                 drawn at device resolution and repeated - bitmap fills among them
 // Version: 2.2.0 - FillCurrentPath: the fill under the style's fill rule
 // Version: 2.1.1
-// Last Modified: 2026-09-26
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 //
 // REFACTORED: Removed IVectorRenderer, IVectorVisitor, SoftwareVectorRenderer,
@@ -82,6 +84,16 @@ namespace UltraCanvas {
         // plan 10,000 units wide shown at 7 %) stays a visible line at any
         // zoom instead of fading to nothing. 0 draws widths exactly.
         float MinStrokePixels = 1.0f;
+        // In artwork with fills, a stroke narrower than MinStrokePixels is
+        // drawn that wide with the ink of its own width - a 0.15 px line as
+        // one pixel at 15 % - so a 0.25 pt frame round an icon seen at half
+        // size stays as light as the artist drew it, but never fainter than
+        // this. Line art - a drawing of strokes alone, a CAD plan or a
+        // cutting outline, where every line is the content - keeps its
+        // hairlines solid, as does a stroke of width 0 (a declared
+        // hairline), and an element drawn without a document. 1 draws every
+        // thin stroke solid.
+        float MinStrokeOpacity = 0.3f;
     };
 
 // ===== RENDER STATISTICS =====
@@ -109,7 +121,7 @@ namespace UltraCanvas {
         // referenced by id) are looked up in. RenderDocument sets it for its
         // own call; a caller that draws layers itself (the editing canvas)
         // sets it around them, or clips and references resolve to nothing.
-        void SetDocument(const VectorDocument* document) { currentDocument = document; }
+        void SetDocument(const VectorDocument* document) { currentDocument = document; inkDocument = nullptr; }
 
         void SetOptions(const VectorRenderOptions& opts) { options = opts; }
         const VectorRenderOptions& GetOptions() const { return options; }
@@ -142,6 +154,12 @@ namespace UltraCanvas {
         Matrix3x3 cullMatrix = Matrix3x3::Identity();
         float currentOpacity = 1.0f;
         const VectorDocument* currentDocument = nullptr;
+        // Whether currentDocument is line art (MinStrokeOpacity), worked out
+        // at its first thin stroke; inkDocument is the document it was
+        // worked out for.
+        const VectorDocument* inkDocument = nullptr;
+        bool inkDocumentIsLineArt = true;
+        bool IsLineArt();
 
         // Puts the element's outline on the context (rect, rounded rect,
         // circle, ellipse, line, polyline, polygon, path); false for kinds

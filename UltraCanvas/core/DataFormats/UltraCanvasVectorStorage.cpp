@@ -1,9 +1,11 @@
 // UltraCanvasVectorStorage.cpp
 // Implementation of the Vector Graphics Storage System for UltraCanvas
+// Version: 1.2.0 - VectorMould::ShapeStartingNearest (from the XAR converter, which the XAR
+//                  plugin's renderer now shares)
 // Version: 1.1.3 - VectorText::GetBoundingBox counts every line of a text set over several
 //                  (a span with a Position of its own starts one), anchored each on its own,
 //                  in characters, not bytes, with their letter spacing
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorStorage.h"
@@ -1092,6 +1094,55 @@ namespace {
         return Point2Dd(a * s.p0.x + b * s.p1.x + c * s.p2.x + d * s.p3.x,
                         a * s.p0.y + b * s.p1.y + c * s.p2.y + d * s.p3.y);
     }
+}
+
+PathData VectorMould::ShapeStartingNearest(const PathData& shape, bool topLeft) {
+    // The four sides as written (a LineTo or CurveTo each, the last possibly
+    // the ClosePath back to the start) and the corners they start from.
+    std::vector<PathCommand> sides;
+    std::vector<Point2Dd> starts;
+    Point2Dd cur(0, 0), start(0, 0);
+    for (const auto& c : shape.commands) {
+        const auto& p = c.Parameters;
+        switch (c.Type) {
+            case PathCommandType::MoveTo:
+                if (p.size() >= 2 && sides.empty()) cur = start = Point2Dd(p[0], p[1]);
+                break;
+            case PathCommandType::LineTo:
+                if (p.size() >= 2 && sides.size() < 4) { starts.push_back(cur); sides.push_back(c); cur = Point2Dd(p[0], p[1]); }
+                break;
+            case PathCommandType::CurveTo:
+                if (p.size() >= 6 && sides.size() < 4) { starts.push_back(cur); sides.push_back(c); cur = Point2Dd(p[4], p[5]); }
+                break;
+            case PathCommandType::ClosePath:
+                if (sides.size() == 3) {
+                    PathCommand l; l.Type = PathCommandType::LineTo;
+                    l.Parameters = {static_cast<float>(start.x), static_cast<float>(start.y)};
+                    starts.push_back(cur); sides.push_back(l); cur = start;
+                }
+                break;
+            default: break;
+        }
+    }
+    if (sides.size() != 4) return shape;
+    double minX = 1e300, minY = 1e300, maxY = -1e300;
+    for (const auto& c : starts) { minX = std::min(minX, c.x); minY = std::min(minY, c.y); maxY = std::max(maxY, c.y); }
+    const Point2Dd target(minX, topLeft ? minY : maxY);
+    int first = 0;
+    double bestD = 1e300;
+    for (int i = 0; i < 4; ++i) {
+        const double d = std::hypot(starts[i].x - target.x, starts[i].y - target.y);
+        if (d < bestD) { bestD = d; first = i; }
+    }
+    PathData out;
+    PathCommand m; m.Type = PathCommandType::MoveTo;
+    m.Parameters = {static_cast<float>(starts[first].x), static_cast<float>(starts[first].y)};
+    out.commands.push_back(m);
+    for (int i = 0; i < 4; ++i) out.commands.push_back(sides[(first + i) % 4]);
+    PathCommand z; z.Type = PathCommandType::ClosePath;
+    out.commands.push_back(z);
+    out.Closed = true;
+    return out;
 }
 
 bool VectorMould::ShapeCorners(Point2Dd corners[4]) const {

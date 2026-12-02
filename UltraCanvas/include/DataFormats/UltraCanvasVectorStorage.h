@@ -1,12 +1,13 @@
 // UltraCanvasVectorStorage.h
 // Internal Vector Graphics Storage System for UltraCanvas
+// Version: 2.5.0 - VectorMould::ShapeStartingNearest: a mould shape read from its top-left corner
 // Version: 2.4.0 - FractalParameters (PatternData::Fractal): a fractal cloud fill; TransparencyShape::Picture
 //                 (TransparencyData::Picture): a picture's brightness as the transparency; IsPicture, IsMasked
 // Version: 2.3.0 - MakeBitmapFill / BitmapFillImage: a picture as a repeating pattern fill
 // Version: 2.2.0 - VectorStyle::ShapeFillRule: a shape filled even-odd
 // Version: 2.1.0 - VectorTextStyle::FillColor: a span of a text in its own colour
 // Version: 2.0.0
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 //
 // REFACTORED: Uses types from UltraCanvasRenderContext.h (GradientStop, FontWeight, FontSlant)
@@ -826,6 +827,12 @@ namespace UltraCanvas {
             static PathData IdentityShape(MouldKind kind, const Rect2Dd& bounds);
             // Maps a point of the source rectangle into the shape.
             Point2Dd Warp(const Point2Dd& p) const;
+            // A four-sided shape rebuilt to start at the corner nearest the
+            // top-left of its corners' box (Y down) - the order Shape is
+            // read in - or, `topLeft` false, at the bottom-left, running the
+            // same way round. Xara's mould paths start at the bottom-left.
+            // Any other shape comes back as it is.
+            static PathData ShapeStartingNearest(const PathData& shape, bool topLeft = true);
         };
 
         class VectorUse : public VectorElement {

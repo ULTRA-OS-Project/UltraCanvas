@@ -1,5 +1,8 @@
 // UltraCanvasVectorRenderer.cpp
 // Vector Graphics Rendering for UltraCanvas
+// Version: 2.6.0 - ApplyStroke: in artwork with fills a stroke thinner than the hairline keeps
+//                  the ink of its own width (VectorRenderOptions::MinStrokeOpacity); line art
+//                  keeps solid hairlines
 // Version: 2.5.0 - gradients honour their Transform (SVG gradientTransform, elliptical
 //                  radials) and their spread method (pad / reflect / repeat)
 // Version: 2.4.0 - a shape's fill honours VectorStyle::ShapeFillRule (even-odd)
@@ -9,7 +12,7 @@
 //                  its own starts one - a line of a text set over several) on its own start,
 //                  and draws underline, strikethrough and letter spacing
 // Version: 2.1.2
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 //
 // Draws a VectorStorage::VectorDocument into any IRenderContext. Every
@@ -76,6 +79,19 @@ namespace UltraCanvas {
         bool Singular(const Matrix3x3 &m) {
             return !(std::fabs(m.Determinant()) > 1e-12);   // false for NaN too
         }
+
+        // Counts the drawn elements under `e`: those that paint an area (a
+        // fill, an image, text) and those that only stroke.
+        void CountInk(const VectorElement &e, size_t &painted, size_t &strokedOnly) {
+            if (IsGroupType(e.Type)) {
+                for (const auto &child: static_cast<const VectorGroup &>(e).Children)
+                    if (child) CountInk(*child, painted, strokedOnly);
+                return;
+            }
+            if (e.Type == VectorElementType::Image || e.Type == VectorElementType::Text ||
+                e.Type == VectorElementType::TextPath || HasFill(e.Style)) ++painted;
+            else if (HasStroke(e.Style)) ++strokedOnly;
+        }
     }
 
     VectorRenderer::VectorRenderer() = default;
@@ -86,6 +102,7 @@ namespace UltraCanvas {
         auto startTime = std::chrono::high_resolution_clock::now();
         ctx = context;
         currentDocument = &document;
+        inkDocument = nullptr;
         stats.Reset();
 
         ctx->PushState();
@@ -622,8 +639,31 @@ namespace UltraCanvas {
         return static_cast<float>(pixels / scale);
     }
 
+    // Line art: nine in ten of the drawn elements only stroke (a DXF plan
+    // with a few solid hatches is still one).
+    bool VectorRenderer::IsLineArt() {
+        if (!currentDocument) return true;
+        if (inkDocument != currentDocument) {
+            size_t painted = 0, strokedOnly = 0;
+            for (const auto &layer: currentDocument->Layers)
+                if (layer) CountInk(*layer, painted, strokedOnly);
+            inkDocumentIsLineArt = painted * 9 < strokedOnly;
+            inkDocument = currentDocument;
+        }
+        return inkDocumentIsLineArt;
+    }
+
     void VectorRenderer::ApplyStroke(const StrokeData &stroke, const Rect2Dd &bounds, float opacity) {
-        const float strokeOpacity = opacity * stroke.Opacity;
+        // In artwork with fills a stroke thinner than the hairline is drawn
+        // hairline-wide with the ink of its own width (MinStrokeOpacity):
+        // solid, a 0.25 pt frame round an icon at half size read as a black
+        // pixel line, much heavier than the art. Line art keeps it solid.
+        const float hairline = HairlineWidth();
+        float thinInk = 1.0f;
+        if (stroke.Width > 0.0f && stroke.Width < hairline && options.MinStrokeOpacity < 1.0f &&
+            !silhouetteMode && !IsLineArt())
+            thinInk = std::min(1.0f, std::max(options.MinStrokeOpacity, stroke.Width / hairline));
+        const float strokeOpacity = opacity * stroke.Opacity * thinInk;
         if (silhouetteMode) ctx->SetStrokePaint(Colors::Black);
         else if (auto *c = std::get_if<Color>(&stroke.Fill)) ctx->SetStrokePaint(WithOpacity(*c, strokeOpacity));
         else if (auto *g = std::get_if<GradientData>(&stroke.Fill)) SetupGradient(*g, bounds, strokeOpacity, true);
@@ -637,7 +677,7 @@ namespace UltraCanvas {
                     if (auto *gd = dynamic_cast<VectorGradient *>(d.get()))
                         SetupGradient(gd->Data, bounds, strokeOpacity, true);
         }
-        ctx->SetStrokeWidth(std::max(stroke.Width, HairlineWidth()));
+        ctx->SetStrokeWidth(std::max(stroke.Width, hairline));
         LineCap cap = stroke.LineCap == StrokeLineCap::Round ? LineCap::Round : (stroke.LineCap == StrokeLineCap::Square
                                                                                  ? LineCap::Square : LineCap::Butt);
         LineJoin join =

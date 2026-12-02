@@ -346,8 +346,15 @@ blur. Regular shapes (QuickShapes) render as polygons and ellipses with
 their rounded corners (`XARPolygonNode::GenerateOutline`: Xara cuts each
 corner at `curvature` times the centre-to-corner distance and pulls the
 curve's handles 0.552 of the way back to the corner); stellation is ignored.
-A mould draws in the plugin's renderer only when the file stores its moulded
-result - the converter's model warps the sources itself. Absolute path
+A mould draws its moulded result when the file stores one. When it does not
+(Designer 16 stores only the sources), the plugin's renderer warps the sources
+into the shape when the mould's scope closes (`XARDocument::ResolveMould`,
+the copies in `XARMouldNode::warped`), through the vector model's own mould
+(`VectorMould::Warp`, the corners ordered by
+`VectorMould::ShapeStartingNearest`) - so the plugin and the converter's model
+bend a mould the same way. Paths and QuickShapes are flattened and bent, a
+gradient's points move with them; text, bitmaps and effect nodes among the
+sources are not drawn by the plugin. Absolute path
 records (`TAG_PATH`, `TAG_MOULD_PATH`, ...) carry their coordinates straight
 after the verbs; this reader padded to 4 bytes first until 2026-12, and so
 read a perspective mould's five-verb outline three bytes off. The framework's

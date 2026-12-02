@@ -1,7 +1,8 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.cpp
 // Xara XAR vector graphics format plugin implementation for UltraCanvas
 // Version: 2.6.0 - rounded QuickShapes, Designer's 3D extrude (XARExtrudeNode), absolute
-//                  paths without 4-byte padding, unknown atomic records as Skipped nodes
+//                  paths without 4-byte padding, unknown atomic records as Skipped nodes, a
+//                  mould without its stored result drawn from its sources (ResolveMould)
 // Version: 2.3.1 - the element draws at its own origin: it placed the page by its
 //                  position in the parent a second time, so a drawing anywhere but
 //                  the parent's top-left corner sat that far down and right, cut off
@@ -19,6 +20,7 @@
 #include <iostream>
 #include <zlib.h>
 #include "UltraCanvasPathUtf8.h"
+#include "DataFormats/UltraCanvasVectorStorage.h"   // VectorMould: the mould warp
 
 namespace UltraCanvas {
 
@@ -783,6 +785,198 @@ namespace UltraCanvas {
         }
     }   // namespace
 
+// ===== MOULD =====
+
+    namespace {
+        // A mould read the vector model's way: Y down (millipoints with Y
+        // negated), its shape starting at the top-left corner, so that
+        // VectorMould::Warp - the converter's and the vector renderer's
+        // mould - does the bending.
+        struct MouldWarp {
+            VectorStorage::VectorMould mould;
+            double maxSegment = 1000.0;   // millipoints: curves and lines cut into pieces this long
+
+            Point2Di Map(const Point2Dd& p) const {
+                const Point2Dd w = mould.Warp(Point2Dd(p.x, -p.y));
+                return Point2Di(static_cast<int>(std::lround(w.x)), static_cast<int>(std::lround(-w.y)));
+            }
+            int Pieces(double length) const {
+                return std::min(512, std::max(1, static_cast<int>(std::ceil(length / maxSegment))));
+            }
+
+            // The path flattened and bent: MoveTo / LineTo / ClosePath alone.
+            std::vector<XARPathCommand> Commands(const std::vector<XARPathCommand>& in, const XARMatrix* own) const {
+                auto at = [own](const Point2Di& p) {
+                    if (!own) return Point2Dd(p.x, p.y);
+                    return Point2Dd(own->a * p.x + own->c * p.y + own->e, own->b * p.x + own->d * p.y + own->f);
+                };
+                std::vector<XARPathCommand> out;
+                auto lineTo = [&out, this](const Point2Dd& p) {
+                    XARPathCommand c(XARPathVerb::LineTo);
+                    c.points.push_back(Map(p));
+                    out.push_back(std::move(c));
+                };
+                auto segment = [&](const Point2Dd& from, const Point2Dd& to) {
+                    const int n = Pieces(std::hypot(to.x - from.x, to.y - from.y));
+                    for (int k = 1; k <= n; ++k) {
+                        const double t = static_cast<double>(k) / n;
+                        lineTo(Point2Dd(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t));
+                    }
+                };
+                Point2Dd current(0, 0), start(0, 0);
+                for (const auto& cmd : in) {
+                    switch (cmd.verb) {
+                        case XARPathVerb::MoveTo:
+                            if (cmd.points.empty()) break;
+                            current = start = at(cmd.points[0]);
+                            {
+                                XARPathCommand c(XARPathVerb::MoveTo);
+                                c.points.push_back(Map(current));
+                                out.push_back(std::move(c));
+                            }
+                            break;
+                        case XARPathVerb::LineTo:
+                            if (cmd.points.empty()) break;
+                            {
+                                const Point2Dd p = at(cmd.points[0]);
+                                segment(current, p);
+                                current = p;
+                            }
+                            break;
+                        case XARPathVerb::BezierTo: {
+                            if (cmd.points.size() < 3) break;
+                            const Point2Dd p1 = at(cmd.points[0]), p2 = at(cmd.points[1]), p3 = at(cmd.points[2]);
+                            const double hull = std::hypot(p1.x - current.x, p1.y - current.y) +
+                                                std::hypot(p2.x - p1.x, p2.y - p1.y) + std::hypot(p3.x - p2.x, p3.y - p2.y);
+                            const int n = std::max(4, Pieces(hull));
+                            for (int k = 1; k <= n; ++k) {
+                                const double t = static_cast<double>(k) / n, u = 1.0 - t;
+                                lineTo(Point2Dd(u * u * u * current.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+                                                u * u * u * current.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y));
+                            }
+                            current = p3;
+                            break;
+                        }
+                        case XARPathVerb::ClosePath:
+                            segment(current, start);
+                            out.emplace_back(XARPathVerb::ClosePath);
+                            current = start;
+                            break;
+                    }
+                }
+                return out;
+            }
+
+            // A gradient's or a transparency's points move with the shape
+            // (a flat one has none that matter).
+            template <typename Attr>
+            void MovePoints(Attr& a, const XARMatrix* own) const {
+                for (Point2Di* p : {&a.startPoint, &a.endPoint, &a.endPoint2}) {
+                    Point2Dd q(p->x, p->y);
+                    if (own) q = Point2Dd(own->a * p->x + own->c * p->y + own->e, own->b * p->x + own->d * p->y + own->f);
+                    *p = Map(q);
+                }
+            }
+
+            // A warped copy of a source: a path or a QuickShape as a path, a
+            // group with its members warped; null for anything else.
+            XARNodePtr Copy(const XARNode& src) const {
+                if (src.type == XARNodeType::Path || src.type == XARNodeType::Polygon) {
+                    auto out = std::make_shared<XARPathNode>();
+                    static_cast<XARNode&>(*out) = src;
+                    out->type = XARNodeType::Path;
+                    out->children.clear();
+                    out->boundsCached = false;
+                    const XARMatrix* own = nullptr;
+                    if (src.type == XARNodeType::Path) {
+                        const auto& path = static_cast<const XARPathNode&>(src);
+                        out->isFilled = path.isFilled;
+                        out->isStroked = path.isStroked;
+                        if (path.hasTransform) own = &path.transform;
+                        out->commands = Commands(path.commands, own);
+                    } else {
+                        // The outline is through the shape's transform already.
+                        out->commands = Commands(static_cast<const XARPolygonNode&>(src).GenerateOutline(), nullptr);
+                    }
+                    if (out->hasFill && out->fill.type != XARFillType::Flat && out->fill.type != XARFillType::NoneFill)
+                        MovePoints(out->fill, own);
+                    if (out->hasTransparency && out->transparency.type != XARTransparencyType::NoTrans &&
+                        out->transparency.type != XARTransparencyType::Flat)
+                        MovePoints(out->transparency, own);
+                    return out->commands.size() > 1 ? out : nullptr;
+                }
+                if (src.type == XARNodeType::Group) {
+                    auto out = std::make_shared<XARGroupNode>();
+                    for (const auto& child : src.children)
+                        if (child)
+                            if (auto c = Copy(*child)) out->AddChild(c);
+                    return out->children.empty() ? nullptr : out;
+                }
+                return nullptr;
+            }
+        };
+    }   // namespace
+
+    void XARDocument::ResolveMould(XARMouldNode& node) {
+        node.warped.clear();
+        const XARMouldPathNode* shape = nullptr;
+        const XARMouldGroupNode* sources = nullptr;
+        for (const auto& c : node.children) {
+            if (!c) continue;
+            if (c->type == XARNodeType::MouldPath) shape = static_cast<const XARMouldPathNode*>(c.get());
+            else if (c->type == XARNodeType::MouldGroup) sources = static_cast<const XARMouldGroupNode*>(c.get());
+            else return;   // Xara stored the moulded result: that is drawn
+        }
+        if (!shape || !sources) return;
+
+        MouldWarp warp;
+        warp.mould.Kind = node.isPerspective ? VectorStorage::MouldKind::Perspective : VectorStorage::MouldKind::Envelope;
+        VectorStorage::PathData pd;
+        for (const auto& cmd : shape->commands) {
+            VectorStorage::PathCommand pc;
+            auto add = [&pc](const Point2Di& p) {
+                pc.Parameters.push_back(static_cast<float>(p.x));
+                pc.Parameters.push_back(static_cast<float>(-p.y));
+            };
+            switch (cmd.verb) {
+                case XARPathVerb::MoveTo: pc.Type = VectorStorage::PathCommandType::MoveTo; break;
+                case XARPathVerb::LineTo: pc.Type = VectorStorage::PathCommandType::LineTo; break;
+                case XARPathVerb::BezierTo: pc.Type = VectorStorage::PathCommandType::CurveTo; break;
+                case XARPathVerb::ClosePath: pc.Type = VectorStorage::PathCommandType::ClosePath; break;
+            }
+            if (cmd.verb != XARPathVerb::ClosePath)
+                for (const auto& p : cmd.points) add(p);
+            pd.commands.push_back(std::move(pc));
+        }
+        warp.mould.Shape = VectorStorage::VectorMould::ShapeStartingNearest(pd, true);
+        Point2Dd corners[4];
+        if (!warp.mould.ShapeCorners(corners)) return;
+
+        // The sources' rectangle: TAG_MOULD_BOUNDS, or else their outline's box.
+        double loX, loY, hiX, hiY;
+        if (sources->hasBounds) {
+            loX = sources->boundsLo.x; loY = sources->boundsLo.y;
+            hiX = sources->boundsHi.x; hiY = sources->boundsHi.y;
+        } else {
+            std::vector<Point2Dd> pts;
+            for (const auto& c : sources->children)
+                if (c) CollectOutlinePoints(*c, pts);
+            if (pts.empty()) return;
+            loX = hiX = pts[0].x; loY = hiY = pts[0].y;
+            for (const auto& p : pts) {
+                loX = std::min(loX, p.x); hiX = std::max(hiX, p.x);
+                loY = std::min(loY, p.y); hiY = std::max(hiY, p.y);
+            }
+        }
+        if (!(hiX > loX && hiY > loY)) return;
+        warp.mould.SourceBounds = Rect2Dd(loX, -hiY, hiX - loX, hiY - loY);
+        warp.maxSegment = std::max(50.0, std::min(hiX - loX, hiY - loY) / 40.0);
+
+        for (const auto& c : sources->children)
+            if (c)
+                if (auto w = warp.Copy(*c)) node.warped.push_back(w);
+    }
+
     void XARDocument::ResolveExtrude(XARExtrudeNode& node) {
         if (node.resolved) return;
         std::vector<Point2Dd> pts;
@@ -1265,10 +1459,13 @@ namespace UltraCanvas {
     void XARBlendNode::Render(IRenderContext* ctx, float scale) {
         for (const auto& c : children) if (c && c->type != XARNodeType::Blender) c->Render(ctx, scale);
     }
-    // A mould's visible children are the moulded results Xara stored.
+    // A mould's visible children are the moulded results Xara stored, or,
+    // when it stored none, its sources warped into the shape.
     void XARMouldNode::Render(IRenderContext* ctx, float scale) {
         for (const auto& c : children)
             if (c && c->type != XARNodeType::MouldPath && c->type != XARNodeType::MouldGroup) c->Render(ctx, scale);
+        for (const auto& c : warped)
+            if (c) c->Render(ctx, scale);
     }
 
 // ===== XAR DOCUMENT =====
@@ -1494,6 +1691,9 @@ namespace UltraCanvas {
                 // A 3D extrude is placed once its whole source is read.
                 if (auto extrude = std::dynamic_pointer_cast<XARExtrudeNode>(CurrentNode()))
                     ResolveExtrude(*extrude);
+                // So is a mould without its moulded result.
+                if (auto mould = std::dynamic_pointer_cast<XARMouldNode>(CurrentNode()))
+                    ResolveMould(*mould);
                 if (!contextStack.empty()) {
                     currentContext = contextStack.top();
                     contextStack.pop();

@@ -1,5 +1,7 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.cpp
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
+// Version: 2.4.1 - a mould's corner order comes from VectorMould::ShapeStartingNearest, shared with
+//                 the XAR plugin's renderer
 // Version: 2.4.0 - rounded QuickShapes read as rounded (XARPolygonNode::GenerateOutline), not
 //                 as their sharp polygon; Xara Designer's 3D extrude read as its shape turned
 //                 and shaded (a group whose Transform is the turn), not the flat source
@@ -405,72 +407,6 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
             // The record's FIXED16 scale is Xara's arrow size (default 3);
             // the model's Scale 1 is that default.
             constexpr float kXaraDefaultArrowSize = 3.0f;
-
-            // A mould shape's four sides (each a LineTo or CurveTo, the last
-            // possibly a ClosePath back to the start) and their start
-            // corners. False unless the path is exactly four-sided.
-            bool MouldSidesOf(const PathData& shape, std::vector<PathCommand>& sides, Point2Dd corners[4]) {
-                sides.clear();
-                Point2Dd cur(0, 0), start(0, 0);
-                std::vector<Point2Dd> starts;
-                for (const auto& c : shape.commands) {
-                    const auto& p = c.Parameters;
-                    switch (c.Type) {
-                        case PathCommandType::MoveTo:
-                            if (p.size() >= 2 && sides.empty()) cur = start = Point2Dd(p[0], p[1]);
-                            break;
-                        case PathCommandType::LineTo:
-                            if (p.size() >= 2 && sides.size() < 4) { starts.push_back(cur); sides.push_back(c); cur = Point2Dd(p[0], p[1]); }
-                            break;
-                        case PathCommandType::CurveTo:
-                            if (p.size() >= 6 && sides.size() < 4) { starts.push_back(cur); sides.push_back(c); cur = Point2Dd(p[4], p[5]); }
-                            break;
-                        case PathCommandType::ClosePath:
-                            if (sides.size() == 3) {
-                                PathCommand l; l.Type = PathCommandType::LineTo;
-                                l.Parameters = {static_cast<float>(start.x), static_cast<float>(start.y)};
-                                starts.push_back(cur); sides.push_back(l); cur = start;
-                            }
-                            break;
-                        default: break;
-                    }
-                }
-                if (sides.size() != 4) return false;
-                for (int i = 0; i < 4; ++i) corners[i] = starts[i];
-                return true;
-            }
-            // The shape rebuilt to start at side `first` (0..3), closed.
-            PathData MouldShapeFrom(const std::vector<PathCommand>& sides, const Point2Dd corners[4], int first) {
-                PathData out;
-                PathCommand m; m.Type = PathCommandType::MoveTo;
-                m.Parameters = {static_cast<float>(corners[first].x), static_cast<float>(corners[first].y)};
-                out.commands.push_back(m);
-                for (int i = 0; i < 4; ++i) out.commands.push_back(sides[(first + i) % 4]);
-                PathCommand z; z.Type = PathCommandType::ClosePath;
-                out.commands.push_back(z);
-                out.Closed = true;
-                return out;
-            }
-            // The model's order starts at the top-left corner (Y down);
-            // Xara's stock mould paths start at the bottom-left corner
-            // (Kernel/moldenv.cpp, MakeValidFrom: corner 0 is nearest
-            // the bounds' lo, its bottom-left, corner 1 the top-left) and
-            // run the same way round, so the two differ by one side.
-            PathData MouldShapeStartingNearest(const PathData& shape, bool topLeft) {
-                std::vector<PathCommand> sides;
-                Point2Dd corners[4];
-                if (!MouldSidesOf(shape, sides, corners)) return shape;
-                double minX = 1e300, minY = 1e300, maxY = -1e300;
-                for (int i = 0; i < 4; ++i) { minX = std::min(minX, corners[i].x); minY = std::min(minY, corners[i].y); maxY = std::max(maxY, corners[i].y); }
-                const Point2Dd target(minX, topLeft ? minY : maxY);
-                int best = 0;
-                double bestD = 1e300;
-                for (int i = 0; i < 4; ++i) {
-                    const double d = std::hypot(corners[i].x - target.x, corners[i].y - target.y);
-                    if (d < bestD) { bestD = d; best = i; }
-                }
-                return MouldShapeFrom(sides, corners, best);
-            }
 
             // The user values this converter writes on objects: what it baked
             // into shapes, so the reader can rebuild the stroke.
@@ -895,7 +831,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                         if (!ch) continue;
                         if (ch->type == UltraCanvas::XARNodeType::MouldPath) {
                             if (auto p = MakePath(static_cast<const UltraCanvas::XARPathNode&>(*ch))) {
-                                mould->Shape = MouldShapeStartingNearest(p->Path, true);
+                                mould->Shape = VectorMould::ShapeStartingNearest(p->Path, true);
                                 haveShape = true;
                             }
                         } else if (ch->type == UltraCanvas::XARNodeType::MouldGroup) {
@@ -2108,7 +2044,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     Down();
                     {
                         XarBody pb;
-                        EncodePath(NormalizePath(MouldShapeStartingNearest(m.Shape, false)), ctm, pb);
+                        EncodePath(NormalizePath(VectorMould::ShapeStartingNearest(m.Shape, false)), ctm, pb);
                         Rec(XarOut::MouldPath, pb);
                     }
                     {
