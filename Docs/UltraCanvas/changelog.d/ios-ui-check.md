@@ -19,3 +19,8 @@
   - the document picker is presented for opening and for saving and cancelled
     as a user would; `OpenFile` answers nothing and `SaveContent` false.
   The root `CMakeLists.txt` enables Objective-C++ for iOS builds.
+  The check found that a text field or text area gave the keyboard no
+  document: the text before the caret was read only through `IAccessibleText`,
+  which neither has, so each loop turn wiped the view's copy and a correction
+  was typed after the text instead of replacing the word. `TextBeforeCaret`
+  now reads their own text and caret.
