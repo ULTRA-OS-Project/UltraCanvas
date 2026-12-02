@@ -1,3 +1,55 @@
+#### 2026-12-02 *0.9.635*
+- **MediaViewer: Auto-replay.** A repeat toggle on the viewer's toolbar
+  (`SetAutoReplay` / `GetAutoReplay`, `onAutoReplayChanged`) plays the whole
+  list and starts it again at the front: a video or sound that ends moves on
+  to the next entry, slideshow or not; the slideshow lets a playing clip or
+  sound finish; a list of one replays its file. With it off, the slideshow
+  now stops on the last entry instead of going round, and starting it again
+  there begins at the first. `AdvanceAfterEntryFinished` is the one place
+  the players and the slideshow timer move the list on.
+- **MediaViewer Details: only what is true of the file.**
+  - An SVG is described as a drawing (*Drawing information*): its own size
+    with its units (`120 x 80 mm`, or *not set* when it only has a view box),
+    the view box, the size it is shown at, the program that wrote it, and a
+    Metadata section from `<title>`, `<desc>` and the RDF in `<metadata>`
+    when there is any - no longer the rasterized copy's channels, alpha,
+    72 dpi and loader. New `UltraCanvasSvgFileInfo.h` (`ReadSvgFileInfo`,
+    `DescribeSvgSize`, `DescribeSvgViewBox`), `.svgz` included.
+  - A file without embedded metadata gets no Metadata section, rather than
+    one saying there is none; loader facts (*Bits per sample*, *Palette*, an
+    animation's *Pages*) are not listed as metadata.
+  - A GIF is *indexed* with its *Transparency* read from the file, not
+    *Channels: 4, Alpha: yes* from libvips' four-band decoding; a palette
+    PNG is *indexed* too; *Bits/channel* is the file's (a 1-bit or 16-bit
+    PNG); *Alpha* is libvips' reading of the bands (a CMYK image's fourth
+    band is no alpha); *Resolution* only when the file sets one (a PNG
+    without pHYs is no "72 dpi"), a whole number shown whole (`72 dpi`, not
+    `71.98`).
+  - A video whose header was not read gets no empty *Video* / *Audio*
+    sections.
+  - `PixelFX::PXImageFileInfo`: `fileBitsPerSample`, `paletteBitDepth`,
+    `resolutionFromFile`; `hasAlpha` from `VImage::has_alpha`.
+- **A sound's facts and tags.** New `UltraCanvasAudioFileInfo.h`:
+  `ReadAudioFileInfo` reads a sound file's format, codec, length, sample
+  rate, channels, bit depth, bit rate and encoder, and its tags (title,
+  artist, album, track, disc, date, genre, composer ... and the cover) from
+  the headers, without a decoder - MP3 (ID3v2.2-2.4, ID3v1, Xing / VBRI /
+  LAME), ADTS AAC, FLAC, Ogg Vorbis / Opus / FLAC, WAVE / RF64, AIFF,
+  MPEG-4 (iTunes tags), Matroska and ASF / WMA. The media viewer's Details
+  panel for a sound shows all of it (a *Tags* section only when there are
+  tags), where it showed only the name, path, size and type; the info bar
+  reads `Artist - Title · MP3 192 kb/s 44.1 kHz Stereo · 3:45`.
+- **A wave separator cut off the highlight of the button next to it.** A
+  bar tucks its `UltraCanvasWaveSeparator` a few pixels over the last button
+  of the group before it (a negative margin), and the separator, painted
+  after that group, filled the strip with the group's colour again - over the
+  button's hover or pressed highlight, whose edge then ended in a straight
+  cut. The separator now leaves that strip to the group and paints there only
+  the sliver of the next group's colour the curve cuts off, so the highlight
+  shows whole with the wave under it. Seen on UltraDesktop's right bar, on
+  the last icon of the desktop organiser, and on the taskbar's Applications
+  button.
+
 #### 2026-12-02 *0.9.634*
 - **UltraCanvasMessageCenter 0.3.0.**
   - Each row starts with its application's icon (`MessageCenterEntry::icon`:
