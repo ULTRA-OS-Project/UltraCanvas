@@ -32,7 +32,8 @@ project that is, in one place, what a store like Google Play is in two:
   (*Advertising*). Off until it is switched on.
 
 It is built to replace the store's small services (`Server/UltraStoreMarket`,
-`UltraStoreAccount`, `UltraStorePay`) and the two desktop tools on them
+`UltraStorePay`, and `UltraStoreAccount`, which it has replaced: that one
+was removed from the repository 2026-12-02) and the two desktop tools on them
 (`ultrastoreadmin`, `ultrastoreop`). 0.1.0 was the essential path - register
 a publisher, publish an app, show and serve the catalog; 0.2.0 sells; 0.4.0
 is the account for every service; 0.5.0 is advertising's first phase and

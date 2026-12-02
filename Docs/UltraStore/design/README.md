@@ -265,8 +265,9 @@ placeholders.
 The `Account*` pages are the **account** every shop on the canvas shares:
 sign up, sign in and the profile, security, devices, notifications,
 privacy, payment methods, subscriptions, licences and orders. **Built**
-(2026-11-19, the store's README, *The account tier*): the account service
-`Server/UltraStoreAccount` holds the person, the sessions as devices, the
+(2026-11-19, the store's README, *The account tier*; that service was
+removed 2026-12-02, the UltraStore portal keeps the accounts now): the
+account service `Server/UltraStoreAccount` held the person, the sessions as devices, the
 second factor, the licences with their seats, the notices, the archive and
 the deletion; the store's window has the *Sign in* pill, the sign-in page
 with its steps and the account page with its rail

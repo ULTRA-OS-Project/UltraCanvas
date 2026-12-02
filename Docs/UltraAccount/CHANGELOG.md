@@ -2,7 +2,8 @@
 - **UltraAccount signs in to the UltraStore portal's account.** The
   application still spoke to the earlier account service
   (`Server/UltraStoreAccount`, `https://store.ultraos.eu/account/v1/…`),
-  which is no longer run, so *Create an account* answered HTTP 404. The
+  which is no longer run (and is removed from the repository with this
+  change), so *Create an account* answered HTTP 404. The
   account is the portal's now (`Server/UltraStorePortal`, an OpenID Connect
   provider); the default address is `https://account.ultraos.eu`.
   - **Sign in with the browser**: the window opens the account's own sign-in

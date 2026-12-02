@@ -8,7 +8,9 @@ the merchants and where they stand with the terms, the review of what they
 submit and the publish that releases it into the one signed catalog, the
 reports from users and merchants, the notices and the strikes, the terms
 and the enforcement policy, the audit log - and, with its own token, of
-the account service ([`Server/UltraStoreAccount`](../../Server/UltraStoreAccount/README.md)):
+the account service (`Server/UltraStoreAccount` - removed from the
+repository 2026-12-02, the UltraStore portal's operator pages replace it; the
+*Users* page has nothing to speak to until it is moved to the portal):
 the people with an account, their requests, the actions on them. One program, `ultrastoreop`:
 the window when started plainly, the commands when given one. The design
 it follows is the `Super*` pages of

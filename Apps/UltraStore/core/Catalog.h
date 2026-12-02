@@ -249,7 +249,8 @@ struct Catalog {
     // The marketplace service (Server/UltraStoreMarket) the store's app page
     // reports a problem to; empty when the publisher runs no operator tier.
     std::string marketUrl;
-    // The account service (Server/UltraStoreAccount) the store signs in to;
+    // The account service (the earlier Server/UltraStoreAccount, removed
+    // from the repository 2026-12) the store signs in to;
     // empty when the publisher runs none (the store then has no Sign in).
     std::string accountUrl;
     std::vector<Publisher> publishers;

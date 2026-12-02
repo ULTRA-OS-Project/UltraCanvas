@@ -135,7 +135,8 @@ against canned answers, without a network.
 
 Up to 0.1.1 the application spoke to `Server/UltraStoreAccount`, an account
 service of its own under `https://store.ultraos.eu/account`. That service is
-no longer run - the portal keeps the accounts - and what only it had is not
+no longer run and was removed from the repository (2026-12-02) - the portal
+keeps the accounts - and what only it had is not
 in the window any more: the password typed into the application, the
 **phone number** with its texted codes, and the **UltraAccount Plus**
 subscription that paid for them. A recovery key left with the earlier
