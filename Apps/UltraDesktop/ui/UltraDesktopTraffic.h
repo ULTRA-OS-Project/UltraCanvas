@@ -2,6 +2,7 @@
 // The network traffic the desktop has seen: one sample per device poll (the
 // bytes a second received and sent), kept for the longest time the traffic
 // panel can show, and laid out as the columns of its graph. No UI.
+// Version: 0.2.0 - a sample's bytes, SumTraffic: the totals of a span
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -18,6 +19,9 @@ struct TrafficSample {
     std::chrono::steady_clock::time_point at;
     double down = 0;   // bytes a second received
     double up = 0;     // bytes a second sent
+    // The bytes received and sent since the sample before this one.
+    unsigned long long downBytes = 0;
+    unsigned long long upBytes = 0;
 };
 
 // The spans the traffic panel offers, in minutes; the first is the default.
@@ -69,6 +73,27 @@ inline TrafficColumns LayOutTraffic(const std::deque<TrafficSample>& samples,
         out.peak = std::max({out.peak, sample.down, sample.up});
     }
     return out;
+}
+
+// What came in and went out in the last `minutes` before `now`: the bytes of
+// the samples inside them. For a span that reaches back before the desktop
+// started, what the desktop saw.
+struct TrafficTotals {
+    unsigned long long down = 0;
+    unsigned long long up = 0;
+};
+
+inline TrafficTotals SumTraffic(const std::deque<TrafficSample>& samples,
+                                std::chrono::steady_clock::time_point now, int minutes) {
+    TrafficTotals totals;
+    const double span = minutes * 60.0;
+    for (const TrafficSample& sample : samples) {
+        const double age = std::chrono::duration<double>(now - sample.at).count();
+        if (age < 0 || age >= span) continue;
+        totals.down += sample.downBytes;
+        totals.up += sample.upBytes;
+    }
+    return totals;
 }
 
 } // namespace UltraDesktop

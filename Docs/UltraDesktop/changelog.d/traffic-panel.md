@@ -1,6 +1,7 @@
 - **A traffic panel on the download and upload icons.** A click on either
   now opens a small panel instead of starting UltraNetMonitor: the download
-  and upload rate now, and a graph of both over the last 15 minutes, 30
+  and upload rate now, under each how much was downloaded or uploaded in
+  the time shown, and a graph of both over the last 15 minutes, 30
   minutes, 60 minutes or 2 hours - the span is chosen on the panel and
   remembered (`trafficMinutes` in `desktop.json`). The graph is drawn from
   the readings the desktop takes every two seconds, so it begins where the

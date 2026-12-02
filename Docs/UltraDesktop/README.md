@@ -224,7 +224,8 @@ the right-hand monitor the primary.
   or in use with a button on to Device Explorer or the Task Manager, the
   loudspeaker its volume panel, and the last icon the Task Manager.
 - **The traffic panel** (`UltraDesktopTrafficPanel`, a click on Upload or
-  Download): the rate in each direction now, a graph of both - download as a
+  Download): the rate in each direction now and under each, in small type, how much came
+  in or went out in the span shown (`SumTraffic`), a graph of both - download as a
   filled blue line, upload as an orange one, on a scale from zero to the
   highest rate shown, which is said under it - and the span on a segmented
   control: the last **15 min**, **30 min**, **60 min** or **2 hours**, kept

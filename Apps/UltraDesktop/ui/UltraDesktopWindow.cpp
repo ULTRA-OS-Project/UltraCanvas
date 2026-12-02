@@ -3432,7 +3432,9 @@ void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
         const uint64_t up = (now.bytesSent - std::min(now.bytesSent, before.bytesSent)) / kDevicePollSeconds;
         tooltip("download", TrF("Download: {0}/s", FormatFileSize(static_cast<size_t>(down))));
         tooltip("upload", TrF("Upload: {0}/s", FormatFileSize(static_cast<size_t>(up))));
-        traffic_.Add({std::chrono::steady_clock::now(), static_cast<double>(down), static_cast<double>(up)});
+        traffic_.Add({std::chrono::steady_clock::now(), static_cast<double>(down), static_cast<double>(up),
+                      now.bytesReceived - std::min(now.bytesReceived, before.bytesReceived),
+                      now.bytesSent - std::min(now.bytesSent, before.bytesSent)});
         if (trafficPanel_) trafficPanel_->Refresh();
     }
 

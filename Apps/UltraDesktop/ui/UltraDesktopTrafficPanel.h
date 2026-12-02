@@ -5,6 +5,7 @@
 // button on to UltraNetMonitor. The history is the desktop's own
 // (TrafficHistory, a sample per device poll), so the graph starts where the
 // desktop did.
+// Version: 0.3.0 - the totals of the span under the two rates
 // Version: 0.2.0 - SetSpan
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -52,6 +53,8 @@ private:
     std::function<void()> onMonitor_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> down_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> up_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> downTotal_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> upTotal_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> peak_;
     std::shared_ptr<TrafficGraph> graph_;
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> spans_;

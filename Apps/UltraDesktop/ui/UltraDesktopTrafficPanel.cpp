@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopTrafficPanel.cpp
 // The traffic panel. See the header.
+// Version: 0.3.0 - the totals of the span under the two rates
 // Version: 0.2.0 - SetSpan
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -28,7 +29,7 @@ namespace UltraDesktop {
 
 namespace {
 constexpr int kPanelWidth = 360;
-constexpr int kPanelHeight = 300;
+constexpr int kPanelHeight = 326;
 constexpr int kInner = kPanelWidth - 28;
 constexpr int kGraphHeight = 120;
 
@@ -161,6 +162,23 @@ void UltraDesktopTrafficPanel::Build(UltraCanvasWindow& window) {
     up_ = rate("traffic.up", kUpColor);
     window.AddChild(rates);
 
+    // Under each rate, small: how much came in and went out in the span.
+    auto totals = std::make_shared<UltraCanvasContainer>("traffic.totals");
+    totals->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    totals->layoutItem.SetFlexShrink(0.0f);
+    totals->SetMargin(-6, 0, 0, 0);   // close under its rate
+    const auto total = [&totals](const std::string& id) {
+        auto label = CreateLabel(id, 0, 0, (kInner - 10) / 2, 16, "");
+        label->SetFontSize(9.0f);
+        label->SetTextColor(PanelColors().muted);
+        label->layoutItem.SetFlexGrow(1.0f);
+        totals->AddChild(label);
+        return label;
+    };
+    downTotal_ = total("traffic.downTotal");
+    upTotal_ = total("traffic.upTotal");
+    window.AddChild(totals);
+
     graph_ = std::make_shared<TrafficGraph>();
     graph_->layoutItem.SetFlexShrink(0.0f);
     window.AddChild(graph_);
@@ -225,6 +243,8 @@ void UltraDesktopTrafficPanel::Build(UltraCanvasWindow& window) {
 void UltraDesktopTrafficPanel::Unbuild() {
     down_.reset();
     up_.reset();
+    downTotal_.reset();
+    upTotal_.reset();
     peak_.reset();
     graph_.reset();
     spans_.reset();
@@ -248,8 +268,12 @@ void UltraDesktopTrafficPanel::Refresh() {
     const TrafficSample latest = history.Latest();
     down_->SetText(TrF("Download: {0}", Rate(latest.down)));
     up_->SetText(TrF("Upload: {0}", Rate(latest.up)));
+    const auto now = std::chrono::steady_clock::now();
+    const TrafficTotals sums = SumTraffic(history.Samples(), now, minutes_);
+    downTotal_->SetText(TrF("{0} in the last {1}", UltraLocalisation::FormatFileSize(sums.down), SpanLabel(minutes_)));
+    upTotal_->SetText(TrF("{0} in the last {1}", UltraLocalisation::FormatFileSize(sums.up), SpanLabel(minutes_)));
     TrafficColumns columns =
-        LayOutTraffic(history.Samples(), std::chrono::steady_clock::now(), minutes_, graph_->Columns());
+        LayOutTraffic(history.Samples(), now, minutes_, graph_->Columns());
     peak_->SetText(history.Samples().empty() ? Tr("No reading yet")
                                              : TrF("Highest in this time: {0}", Rate(columns.peak)));
     graph_->Show(std::move(columns));

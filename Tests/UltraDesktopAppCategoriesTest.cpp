@@ -500,9 +500,13 @@ void TestTraffic() {
     const Clock::time_point now = Clock::now();
     TrafficHistory history;
     history.Add({now - std::chrono::minutes(125), 9000, 9000});   // older than the longest span
-    history.Add({now - std::chrono::minutes(40), 500, 50});
-    history.Add({now - std::chrono::minutes(10), 2000, 100});
-    history.Add({now - std::chrono::seconds(2), 1000, 300});
+    history.Add({now - std::chrono::minutes(40), 500, 50, 1000, 100});
+    history.Add({now - std::chrono::minutes(10), 2000, 100, 4000, 200});
+    history.Add({now - std::chrono::seconds(2), 1000, 300, 2000, 600});
+    const TrafficTotals lastQuarter = SumTraffic(history.Samples(), now, 15);
+    Check(lastQuarter.down == 6000 && lastQuarter.up == 800, "15 minutes: the bytes of the samples inside them");
+    const TrafficTotals lastHour = SumTraffic(history.Samples(), now, 60);
+    Check(lastHour.down == 7000 && lastHour.up == 900, "60 minutes adds the sample of 40 minutes ago");
     Check(history.Latest().down == 1000 && history.Latest().up == 300, "the newest sample is the rate now");
 
     const TrafficColumns quarter = LayOutTraffic(history.Samples(), now, 15, 30);
