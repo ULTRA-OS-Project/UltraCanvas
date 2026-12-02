@@ -108,12 +108,27 @@ if (IAccessibleParts* parts = element->GetAccessiblePartsInterface()) {
 
 An `AccessibilityEvent` about a part carries its path in `part`.
 
-**Not yet on the platforms.** The bridges map the roles `TableRow`,
-`TableCell` and `Canvas`, and an element's own name, value text and events
-reach the screen reader as before - the grid's active cell is its value text.
-They do not yet publish the parts as objects of their own (AT-SPI's `Table`
-and child objects, UI Automation's Grid pattern and fragments, AppKit's rows
-and cells), so a screen reader cannot yet walk from cell to cell by itself.
+**On the platforms.** Every bridge publishes the parts as objects of their
+own, children of the element after its child elements, each with its role,
+name, description, box, and selected and focused states:
+
+- **AT-SPI** - a part is an object of its own (`Accessible`, `Component`); a
+  grid answers `Table` (cells by row and column, the headers as row and
+  column descriptions, the selected block) and its cells `TableCell` (their
+  place, their table). The element manages its descendants: the part with the
+  focus is its active descendant (`ActiveDescendantChanged`, the part
+  `StateChanged:focused`), so Orca follows the active cell.
+- **UI Automation** - a part is a fragment; a grid offers the Grid and Table
+  patterns, its cells GridItem, TableItem and SelectionItem. Hit-testing and
+  `GetFocus` reach the part; the active cell's move raises ElementSelected
+  and, while the grid has the keyboard focus, a focus change.
+- **NSAccessibility** - a part is an accessibility element of its own (rows
+  and cells of a table, a slide editor's slides and shapes); a grid answers
+  rows, row and column counts, selected cells and the cell at a row and
+  column, and a cell its row and column. Hit-testing and the focused element
+  reach the part, and the active cell's move is a focus change.
+
+A cell's headers are in its name ("B3 42"), not header objects.
 
 ## Text
 
@@ -288,9 +303,12 @@ when VoiceOver first asks a window for its children.
 **Testing.** `Tests/AtspiBridgeTest` runs a libatspi client - the library Orca
 uses - against a test application on a private accessibility bus: the tree,
 names, roles, states, text, words, sentences, attributes, extents, hit
-testing, moving the caret, the insert/delete events of typing, and the common
+testing, moving the caret, the insert/delete events of typing, the common
 widgets - pressing a button, ticking a checkbox, reading and setting a
-slider, reading a text field. It is built when the `atspi-2` development
+slider, reading a text field - and a spreadsheet walked as Orca walks a
+table: its `Table` interface, its rows and cells as objects, `TableCell`, the
+cell under a point, and the new active cell as the grid's focused active
+descendant. It is built when the `atspi-2` development
 package is installed and skips itself without a display or at-spi2-core.
 `Tests/WidgetAccessibilityTest` checks every widget's answers headless. The
 UI Automation and NSAccessibility bridges have no automated test yet: they
