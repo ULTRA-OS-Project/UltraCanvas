@@ -93,6 +93,23 @@ the tools, and the info panel at the bottom.
 
 Maximised windows stop beside the bars instead of covering them.
 
+This is the **Taskbar and right bar** layout, the one UltraDesktop starts
+with. There are two more, with the same buttons in other places:
+
+- **Top strip and dock**: the ULTRA OS settings, the desktops, the tools,
+  the service icons and the clock on a strip along the top; **Applications**,
+  the running applications and your pins on a dock at the foot of the
+  screen, which grows and shrinks with what is running.
+- **One panel with labels**: everything in one panel on the left, with
+  words - each running application as a row with its window's title, and
+  Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their
+  state.
+
+Choose one under **Layout** in the settings (section 5), or right-click the
+wallpaper or a bar and open **Desktop layout**. The rest of this manual
+describes the first layout; in the others the same buttons do the same
+things.
+
 Every button has a tooltip: rest the pointer on it to see what it is, or what
 it is showing.
 
@@ -354,7 +371,10 @@ Right-click the **wallpaper** for the desktop's menu:
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
   pictures - follow it.
-- **Taskbar position**: on the left, at the top or at the bottom.
+- **Desktop layout**: **Taskbar and right bar**, **Top strip and dock** or
+  **One panel with labels** (section 3).
+- **Taskbar position**: on the left, at the top or at the bottom (with the
+  taskbar and right bar layout).
 - **Drop files**: where files you drag onto the wallpaper go.
   - **Drop on sticker board** (the default): they join the Sticker board's
     **Unsorted** category, which is added when the board has none, and the
@@ -401,7 +421,8 @@ settings**.
 
 | Setting | What it does |
 |---|---|
-| **Taskbar** | **Left**, **Top** or **Bottom** edge. |
+| **Layout** | Three pictures: **Taskbar and right bar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
+| **Taskbar** | **Left**, **Top** or **Bottom** edge. Greyed out in the two layouts without a taskbar. |
 | **Theme** | **Dark** or **Light** bars. |
 | **Dropped files** | **Sticker board (Unsorted)** or **Desktop (as icons)**: where files dragged onto the wallpaper go (section 4.13). |
 | **Wallpaper** | A picture file (**Browse...**). Empty: the framework's landscape picture. |
