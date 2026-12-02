@@ -1660,6 +1660,30 @@ else()
     message(STATUS "  TouchScrollTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TEXT ACCESSIBILITY WINDOW TEST =====
+# What a screen reader learns from a laid-out text field and text area: each
+# character's box in window coordinates, the character under a point, a
+# wrapped paragraph's drawn lines, and the text area's caret and selection
+# moves, told once a frame. Opens a window, so it skips itself without a
+# DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAccessibilityWindowTest...")
+    add_executable(TextAccessibilityWindowTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAccessibilityWindowTest.cpp
+    )
+    target_include_directories(TextAccessibilityWindowTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAccessibilityWindowTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAccessibilityWindowTest PRIVATE UltraCanvas)
+    set_target_properties(TextAccessibilityWindowTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAccessibilityWindowTest COMMAND TextAccessibilityWindowTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAccessibilityWindowTest")
+else()
+    message(STATUS "  TextAccessibilityWindowTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== MOUSE CLICK BUBBLING TEST =====
 # A press the element under the pointer does not take climbs to the elements
 # around it (a label inside a clickable card), stops at the one that takes it,
