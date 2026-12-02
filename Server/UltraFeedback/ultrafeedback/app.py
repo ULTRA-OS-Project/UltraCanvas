@@ -8,7 +8,7 @@ Anyone (the public board is read without signing in):
   GET  /v1/items/{id}                   a public item with its thread and the names of its attachments
   GET  /v1/roadmap                      the public items planned, in progress and shipped -> {planned, in_progress, shipped}
   GET  /healthz
-A signed-in person (Authorization: Bearer <UltraAccount session token>, checked with the account service):
+A signed-in person (Authorization: Bearer <UltraAccount access token>, checked with the account's userinfo):
   GET  /v1/me                           {id, name, mail}: mail - whether the team's answers are mailed too
   PUT  /v1/me/settings                  {mail}
   POST /v1/items                        {kind, product, product_other?, component?, title, body, fields?, private?, language?} -> the item

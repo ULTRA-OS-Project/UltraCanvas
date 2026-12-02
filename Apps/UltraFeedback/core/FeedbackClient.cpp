@@ -256,7 +256,7 @@ Client::Client(std::string serviceUrl, HttpCall call) : url_(TrimSlash(std::move
 
 Result<std::string> Client::Ask(const std::string& method, const std::string& path, const std::string& token,
                                 const std::string& jsonBody) const {
-    const HttpReply reply = call_(method, url_ + path, token.empty() ? std::string() : "Bearer " + token, jsonBody);
+    const HttpReply reply = call_({method, url_ + path, token.empty() ? std::string() : "Bearer " + token, jsonBody, {}});
     if (!reply.error.empty() && reply.status == 0)
         return Result<std::string>::Fail(Error{"network", Tr("The feedback service could not be reached"), 0});
     if (reply.status >= 200 && reply.status < 300) return Result<std::string>::Succeed(reply.body);
@@ -415,7 +415,7 @@ AdminClient::AdminClient(std::string serviceUrl, std::string token, HttpCall cal
 Result<std::string> AdminClient::Ask(const std::string& method, const std::string& path, const std::string& jsonBody) const {
     if (token_.empty())
         return Result<std::string>::Fail(Error{"unauthorized", Tr("Sign in with your operator account first"), 401});
-    const HttpReply reply = call_(method, url_ + path, "Bearer " + token_, jsonBody);
+    const HttpReply reply = call_({method, url_ + path, "Bearer " + token_, jsonBody, {}});
     if (!reply.error.empty() && reply.status == 0)
         return Result<std::string>::Fail(Error{"network", Tr("The feedback service could not be reached"), 0});
     if (reply.status >= 200 && reply.status < 300) return Result<std::string>::Succeed(reply.body);
@@ -443,7 +443,7 @@ Result<StaffSession> AdminClient::SignIn(const std::string& signInUrl, const std
         for (unsigned char c : plain) digits = digits && std::isdigit(c) != 0;
         body.Set(digits ? "totp" : "recovery_code", JSONValue(plain));
     }
-    const HttpReply reply = call("POST", TrimSlash(signInUrl) + "/v1/operators/signin", {}, Serialize(body));
+    const HttpReply reply = call({"POST", TrimSlash(signInUrl) + "/v1/operators/signin", {}, Serialize(body), {}});
     if (!reply.error.empty() && reply.status == 0)
         return R::Fail(Error{"network", Tr("The sign-in service could not be reached"), 0});
     const std::optional<JSONValue> v = ParseObject(reply.body);

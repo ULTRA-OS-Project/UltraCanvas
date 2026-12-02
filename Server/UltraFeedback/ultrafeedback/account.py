@@ -2,9 +2,10 @@
 
 A person signs in once, with UltraAccount, and every application on the
 machine carries that session's token (Apps/UltraAccount/core). This service
-keeps no passwords and no sessions of its own: it asks the account service
-whose token it was handed (GET /v1/me, the token as the bearer) and believes
-the answer for a few minutes. What it keeps of a person is their account id
+keeps no passwords and no sessions of its own: it asks the account whose
+access token it was handed (GET <account>/oauth/userinfo, the token as the
+bearer - OpenID Connect, Server/UltraStorePortal) and believes the answer
+for a few minutes. What it keeps of a person is their account id
 and the name they show.
 
 `Verifier` is the call, so a test answers from a dict and nothing here
@@ -42,13 +43,13 @@ Verifier = Callable[[str], Person]
 
 
 def shown_name(profile: dict) -> str:
-    name = str(profile.get("display_name") or "").strip() or str(profile.get("handle") or "").strip()
-    return name[:80] if name else "User " + str(profile.get("id", ""))[-4:].upper()
+    name = str(profile.get("name") or "").strip()
+    return name[:80] if name else "User " + str(profile.get("sub", ""))[-4:].upper()
 
 
 def account_service_verifier(account_url: str, timeout: float = 10.0) -> Verifier:
     def verify(token: str) -> Person:
-        request = urllib.request.Request(account_url.rstrip("/") + "/v1/me", headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
+        request = urllib.request.Request(account_url.rstrip("/") + "/oauth/userinfo", headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
         try:
             with urllib.request.urlopen(request, timeout=timeout) as reply:
                 profile = json.loads(reply.read().decode("utf-8"))
@@ -63,11 +64,11 @@ def account_service_verifier(account_url: str, timeout: float = 10.0) -> Verifie
             raise AccountError(503, "account_unavailable", "The account service could not be asked: try again in a moment") from e
         except (OSError, ValueError) as e:
             raise AccountError(503, "account_unavailable", "The account service could not be asked: try again in a moment") from e
-        if not isinstance(profile, dict) or not profile.get("id"):
+        if not isinstance(profile, dict) or not profile.get("sub"):
             raise AccountError(503, "account_unavailable", "The account service's answer could not be read")
         if not profile.get("email_verified", True):
             raise AccountError(403, "email_not_verified", "Verify your email address in UltraAccount first")
-        return Person(id=str(profile["id"]), name=shown_name(profile), email=str(profile.get("email") or ""))
+        return Person(id=str(profile["sub"]), name=shown_name(profile), email=str(profile.get("email") or ""))
     return verify
 
 

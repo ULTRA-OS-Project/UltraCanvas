@@ -14,6 +14,7 @@
 #endif
 
 #include <cstdlib>
+#include <ctime>
 
 #include "UltraCanvasDesktopShell.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -32,6 +33,7 @@ const char* const kAppId = "org.ultraos.ultrafeedback";
 
 constexpr unsigned kTickMs = 5000;        // how often the shared session is looked at again
 constexpr int kTicksPerUnread = 12;       // the unread count follows the service once a minute
+constexpr int kTicksPerRenewal = 2;       // an access token that ran out is asked for again every ten seconds
 constexpr float kSidebarWidth = 190.0f;
 constexpr float kListWidth = 400.0f;
 
@@ -159,7 +161,9 @@ bool FeedbackWindow::Create() {
                    SaveProductCache(products_);
                    FillProductFilter();
                });
-    if (SignedIn()) {
+    if (SignedIn() && !session_.Fresh(std::time(nullptr))) {
+        RenewSession();   // an access token lasts an hour: the next one first, then FollowSession asks
+    } else if (SignedIn()) {
         async_.Run([client = client_, token = session_.token]() { return client.Me(token); },
                    [this](const Result<Person>& me) { GotPerson(me); });
         RefreshUnread();
@@ -403,7 +407,7 @@ void FeedbackWindow::Reload() {
             if (!page) {
                 listInfo_->SetText("");
                 SetNotice(page.error.message);
-                // A session the account service no longer knows: this machine was signed out elsewhere.
+                // A session the account no longer knows: this machine was signed out elsewhere.
                 if (page.error.status == 401 && SignedIn()) FollowSession();
                 return;
             }
@@ -628,13 +632,21 @@ void FeedbackWindow::AskToSignIn() {
 
 void FeedbackWindow::FollowSession() {
     const UltraAccount::Session now = UltraAccount::Session::Load();
-    if (now.token == session_.token) return;
+    if (now.token == session_.token && now.refreshToken == session_.refreshToken) return;
+    // The same person with the next access token (this application or
+    // another renewed it): nothing on screen changes, unless the old token
+    // had run out and what was asked with it was refused.
+    const bool samePerson = now.SignedIn() && SignedIn() && now.userId == session_.userId;
+    const bool wasFresh = session_.Fresh(std::time(nullptr));
     session_ = now;
-    personName_.clear();
-    mail_->SetVisible(false);
-    told_.clear();
-    toldKnown_ = false;
-    unread_ = 0;
+    if (samePerson && wasFresh) return;
+    if (!samePerson) {
+        personName_.clear();
+        mail_->SetVisible(false);
+        told_.clear();
+        toldKnown_ = false;
+        unread_ = 0;
+    }
     SetNotice("");
     UpdateAccount();
     if (SignedIn()) {
@@ -650,6 +662,21 @@ void FeedbackWindow::FollowSession() {
     // The lists and the item say who is reading them: voted, own, unread.
     Reload();
     if (selected_ > 0) SelectItem(selected_);
+}
+
+void FeedbackWindow::RenewSession() {
+    if (renewing_ || !SignedIn()) return;
+    renewing_ = true;
+    // The machine's session with an access token that is good: renewed by
+    // one application at a time, and written back for the others.
+    async_.Run([]() { return UltraAccount::CurrentSession(); },
+               [this](const Result<UltraAccount::Session>&) {
+                   renewing_ = false;
+                   // Renewed: the session file has the next token. Signed
+                   // out: the file is gone. Not reached: nothing changed,
+                   // and the next tick but one asks again.
+                   FollowSession();
+               });
 }
 
 void FeedbackWindow::RefreshUnread() {
@@ -774,7 +801,12 @@ void FeedbackWindow::PresentItem(int64_t id) {
 
 void FeedbackWindow::Tick() {
     FollowSession();
-    if (++ticks_ % kTicksPerUnread == 0) RefreshUnread();
+    ++ticks_;
+    if (SignedIn() && !session_.Fresh(std::time(nullptr))) {
+        if (ticks_ % kTicksPerRenewal == 0) RenewSession();
+        return;   // nothing is asked with a token that has run out
+    }
+    if (ticks_ % kTicksPerUnread == 0) RefreshUnread();
 }
 
 void FeedbackWindow::OpenForm(const NewItemPreset& preset) {

@@ -121,9 +121,16 @@ std::string DayText(const std::string& iso) {
 }
 
 std::string SystemText() {
-    const std::string os = UltraAccount::CurrentOs();
-    const std::string name = os == "windows" ? "Windows" : os == "macos" ? "macOS" : os == "linux" ? "Linux" : os;
-    return name + ", UltraFeedback " ULTRAFEEDBACK_VERSION;
+#if defined(_WIN32)
+    const char* name = "Windows";
+#elif defined(__APPLE__)
+    const char* name = "macOS";
+#elif defined(__linux__)
+    const char* name = "Linux";
+#else
+    const char* name = "Other";
+#endif
+    return std::string(name) + ", UltraFeedback " ULTRAFEEDBACK_VERSION;
 }
 
 } // namespace UltraFeedback

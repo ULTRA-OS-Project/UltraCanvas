@@ -71,6 +71,7 @@ private:
     bool SignedIn() const { return session_.SignedIn(); }
     void AskToSignIn();
     void FollowSession();               // the shared session, read again
+    void RenewSession();                // the next access token, when this one ran out
     void RefreshUnread();
     void Vote();
     void Follow();
@@ -104,6 +105,7 @@ private:
     int themeHandler_ = -1;
     std::map<int64_t, int> told_;       // the unread entries of each of the person's items already told of
     bool mailWanted_ = true;            // as the service last said
+    bool renewing_ = false;             // RenewSession is asking
     bool toldKnown_ = false;            // false until the first list: what was unread at the start is not news
     uint64_t endpoint_ = 0;             // the UltraMessage bus, connected with the first notification
     bool busFailed_ = false;

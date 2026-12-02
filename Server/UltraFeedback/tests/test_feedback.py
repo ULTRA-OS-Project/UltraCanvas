@@ -362,9 +362,36 @@ def test_the_verifier_is_cached_and_names_are_never_the_email():
     with pytest.raises(AccountError):
         cached("us_nobody")
     assert calls == ["us_anna", "us_nobody", "us_nobody"], "a refusal is asked again"
-    assert shown_name({"id": "u-12ab", "display_name": "", "handle": "", "email": "x@example.org"}) == "User 12AB"
-    assert shown_name({"id": "u-1", "display_name": " Ada ", "handle": "ada"}) == "Ada"
-    assert shown_name({"id": "u-1", "handle": "ada"}) == "ada"
+    assert shown_name({"sub": "u-12ab", "name": "", "email": "x@example.org"}) == "User 12AB"
+    assert shown_name({"sub": "u-1", "name": " Ada "}) == "Ada"
+
+
+def test_the_account_is_asked_with_the_token(monkeypatch):
+    import io
+    import urllib.error
+    import urllib.request
+
+    from ultrafeedback.account import account_service_verifier
+
+    answers = {"good": {"sub": "p-7", "name": "Ada", "email": "ada@example.org", "email_verified": True},
+               "unverified": {"sub": "p-8", "name": "Bo", "email": "bo@example.org", "email_verified": False}}
+
+    def urlopen(request, timeout=0):
+        assert request.full_url == "https://account.example/oauth/userinfo"
+        token = request.get_header("Authorization").removeprefix("Bearer ")
+        if token not in answers:
+            raise urllib.error.HTTPError(request.full_url, 401, "Unauthorized", {}, io.BytesIO(b'{"error": "invalid_token"}'))
+        return io.BytesIO(json.dumps(answers[token]).encode())
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    verify = account_service_verifier("https://account.example/")
+    assert verify("good") == Person(id="p-7", name="Ada", email="ada@example.org")
+    with pytest.raises(AccountError) as refused:
+        verify("stale")
+    assert (refused.value.status, refused.value.code) == (401, "invalid_token")
+    with pytest.raises(AccountError) as unverified:
+        verify("unverified")
+    assert unverified.value.code == "email_not_verified"
 
 
 def test_statuses_cover_every_kind():

@@ -14,10 +14,10 @@ class Settings:
     database: str = "sqlite:///ultrafeedback.sqlite3"
     host: str = "127.0.0.1"
     port: int = 8795
-    # The account service a person's session token is checked with (GET
-    # /v1/me there), and for how long an answer is believed before it is
-    # asked again.
-    account_url: str = "https://store.ultraos.eu/account"
+    # The account a person's access token is checked with (GET
+    # /oauth/userinfo there), and for how long an answer is believed before
+    # it is asked again.
+    account_url: str = "https://account.ultraos.eu"
     account_cache_seconds: int = 300
     # The team: the static token is the bootstrap admin; an operator signed
     # in to the marketplace service carries a session verified with the

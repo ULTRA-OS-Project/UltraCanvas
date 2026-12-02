@@ -62,9 +62,10 @@ works too; SQLite for tests and development only) through
   part of an answer the service gives.
 
 What it never holds: a password or a session. A person signs in once, with
-their **UltraAccount**; the app sends that session's token, and the service
-asks the account service whose it is (`GET /v1/me` there), believing the
-answer for five minutes. What others read beside a person's words is their
+their **UltraAccount**; the app sends that session's access token, and the
+service asks the account whose it is (`GET <account>/oauth/userinfo`, the
+portal's OpenID Connect - `Server/UltraStorePortal`), believing the answer
+for five minutes. What others read beside a person's words is their
 display name, never their email.
 
 ## Who is asking
@@ -93,7 +94,7 @@ ULTRAFEEDBACK_STAFF_TOKEN=... .venv/bin/ultrafeedback
 |---|---|
 | `ULTRAFEEDBACK_DB` | the database URL; `sqlite:///ultrafeedback.sqlite3` when unset |
 | `ULTRAFEEDBACK_HOST`, `ULTRAFEEDBACK_PORT` | `127.0.0.1`, `8795` |
-| `ULTRAFEEDBACK_ACCOUNT_URL` | the account service the tokens are checked with |
+| `ULTRAFEEDBACK_ACCOUNT_URL` | the account (the portal's issuer, `https://account.ultraos.eu`) the tokens are checked with |
 | `ULTRAFEEDBACK_ACCOUNT_CACHE_SECONDS` | how long an answer of it is believed (300) |
 | `ULTRAFEEDBACK_STAFF_TOKEN` | the team's bootstrap token |
 | `ULTRAFEEDBACK_OPERATOR_SESSION_SECRET` | the secret the operator sessions are signed with; empty: only the staff token |
