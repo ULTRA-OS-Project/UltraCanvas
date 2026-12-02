@@ -1408,6 +1408,26 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   zoom and pan over a dark lightbox; this is the general one.
   See `Docs/UltraCanvas/UltraCanvasMediaViewerWindow.md`.
 
+- **UltraCanvasAudioFileInfo** (`UltraCanvasAudioFileInfo.h`) — a sound
+  file's facts and tags from its headers, without a decoder: format, codec,
+  length, sample rate, channels, bit depth, bit rate, encoder; title, artist,
+  album, track, genre ... in a fixed order, the cover and the tag format.
+  MP3 (ID3v2 / v1, Xing / VBRI / LAME), ADTS AAC, FLAC, Ogg Vorbis / Opus /
+  FLAC, WAVE / RF64, AIFF, MPEG-4 (iTunes tags), Matroska, ASF / WMA.
+  `ReadAudioFileInfo(path, info)`, `AudioFileInfo::Tag(label)`,
+  `Id3GenreName(n)`. The audio twin of `UltraCanvasVideoFileInfo`; the media
+  viewer's Details panel and info bar use it. See `Docs/UltraCanvas/UltraCanvasAudio.md`.
+
+- **UltraCanvasSvgFileInfo** (`UltraCanvasSvgFileInfo.h`) — what an SVG
+  (or `.svgz`) says about itself, for a details panel: the root's size with
+  its units, the view box, the program that wrote it (Inkscape, Illustrator)
+  and its metadata (`<title>`, `<desc>`, the Dublin Core / Creative Commons
+  RDF in `<metadata>`). `ReadSvgFileInfo(path)`, `ParseSvgFileInfo(xml)`,
+  `DescribeSvgSize`, `DescribeSvgViewBox`. tinyxml2 and miniz, no libvips;
+  built with the MediaViewer widget, whose Details panel uses it instead of
+  the facts of the rasterized copy. See the *Details* part of
+  `Docs/UltraCanvas/UltraCanvasMediaViewer.md`.
+
 - **UltraCanvasScreenAreaPicker** (`UltraCanvasScreenAreaPicker.h`) — an
   area of the screen chosen over a frozen capture: dimmed, a rectangle
   dragged or a window clicked, Enter for the window under the pointer or the
@@ -13328,6 +13348,7 @@ Cross-platform audio **playback** and **recording** for UltraCanvas.
   - [AAC and M4A](#aac-and-m4a)
 - [Public API surface](#public-api-surface)
   - [Resource](#resource)
+  - [File facts and tags — `UltraCanvasAudioFileInfo.h`](#file-facts-and-tags--ultracanvasaudiofileinfoh)
   - [Adding a codec](#adding-a-codec)
   - [Playback (non-visual)](#playback-non-visual)
   - [Recording (non-visual)](#recording-non-visual)
@@ -13437,6 +13458,52 @@ VBR with a Xing header, mono/stereo only. `Tests/AudioCodecTests.cpp`
 `UltraCanvasAudio.h` — `UCAudio` holds decoded PCM + `AudioBufferInfo`. Mirrors
 `UCImage`. Decoders are pluggable (`Plugins/Audio/`); WAV will be the built-in
 default.
+
+### File facts and tags — `UltraCanvasAudioFileInfo.h`
+
+`ReadAudioFileInfo(path, info)` reads a sound file's facts and tags from its
+headers - no decoder, no playback, the same answer on every platform; the
+audio twin of `ReadVideoFileInfo` (`UltraCanvasVideo.md`). It reads MP3
+(ID3v2.2 / 2.3 / 2.4 and ID3v1; the Xing / Info / VBRI header for a VBR
+file's frame count, the LAME tag for the encoder and its delay and padding),
+AAC in ADTS frames, FLAC (STREAMINFO, Vorbis comments, the picture), Ogg
+Vorbis / Opus / FLAC (the length from the last page), WAVE and RF64 (fmt,
+RIFF INFO, an ID3 chunk), AIFF / AIFF-C, MPEG-4 (through `ReadVideoFileInfo`,
+plus the iTunes `ilst` tags and cover), Matroska audio (plus its `Tags`) and
+ASF / WMA (file and stream properties, the content and extended content
+descriptions), and returns `false` for anything else.
+
+`AudioFileInfo` holds the format and codec (`"MPEG-1 Layer III"`, `"FLAC"`,
+`"Opus"`, `"AAC LC"`, `"PCM"`, `"WMA 2"`), length, sample rate, channels,
+the MP3 channel mode, bit depth (lossless and PCM), average bit rate and
+whether it varies, and the encoder; the tags as `(label, value)` pairs in a
+fixed order - Title, Artist, Album, Album artist, Track (`"3 of 12"`), Disc,
+Date, Genre (an ID3 number named: `"(8)"` is `"Jazz"`), Composer ... Comment -
+then any other tag under its own name; the cover's type, size in bytes and,
+where the file states it, its pixel size; and the tag format (`"ID3v2.3 +
+ID3v1"`, `"Vorbis comments"`, `"RIFF INFO"`, `"iTunes"`, `"Matroska"`,
+`"ASF"`). Text in Latin-1 or UTF-16 comes back as UTF-8. Bookkeeping is
+left out: iTunes' `iTunNORM` comments, `dc:`-style format fields, a
+Matroska track's statistics. A fact the file does not state is 0 or empty.
+
+```cpp
+#include "UltraCanvasAudioFileInfo.h"
+#include "UltraCanvasVideoFileInfo.h"   // the formatting helpers
+using namespace UltraCanvas;
+
+AudioFileInfo info;
+if (ReadAudioFileInfo("song.flac", info)) {
+    std::string line = info.Tag("Artist") + " - " + info.Tag("Title") + ", " +
+                       FormatMediaDuration(info.duration) + ", " + info.codec + " " +
+                       FormatSampleRate(info.sampleRate) + " " + DescribeAudioChannels(info.channels);
+    // "The Artist - Song Title, 3:45, FLAC 44.1 kHz Stereo"
+    for (const auto& [label, value] : info.tags) { /* "Album", "An Album" ... */ }
+    bool hasCover = !info.coverArtType.empty();
+    (void)line; (void)hasCover;
+}
+```
+
+`UltraCanvasMediaViewer` uses it for a sound's Details panel and info bar.
 
 ### Adding a codec
 
@@ -53560,6 +53627,7 @@ caption, with the key where there is one:
 | Browse | `folder-open` | Open a file or folder |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
 | Browse | `slideshow` (toggle) | Slideshow (Space) |
+| Browse | `repeat` (toggle) | Auto-replay: play every entry, then start the list again |
 | Browse | text dropdowns | Slideshow interval (`5 s` …), Slideshow transition (`Cross fade` …) |
 | View | `zoom-out`, `zoom-in`, `zoom-fit` | Zoom out (-), Zoom in (+), Fit to window |
 | View | text dropdown | Zoom level (`Fit`, `25%` … `400%`) |
@@ -53578,6 +53646,8 @@ The three dropdowns stay text because a value picker shows its value; the
 interval and transition ones start on the defaults. The Slideshow toggle
 follows the state however it changed: Space and `PlaySlideshow()` /
 `PauseSlideshow()` press and release it too.
+The repeat toggle follows `SetAutoReplay()` the same way - see
+[Auto-replay](#auto-replay).
 
 Used full-window by the **UltraViewer** app (`Apps/UltraViewer`) and as the
 embedded preview pane of **UltraFiler** (`Apps/UltraFiler`, with
@@ -54072,11 +54142,38 @@ colour space, dpi and loader for an image; title / author for an e-book; page
 count for a PDF; container fields for a `*.ucd`) and, for images, the
 file's own **metadata** read with `PixelFX::Header::ReadMetadata` — one
 section per block (EXIF, IPTC, XMP, Colour / ICC, Other such as PNG text
-chunks), or a line saying the file carries none.
+chunks). A file that carries none gets no Metadata section at all.
+
+The panel lists only what is true of the **file**, not of the copy libvips
+decoded to show it:
+
+| File | What the panel says | What it leaves out |
+|---|---|---|
+| SVG / SVGZ (*Drawing information*) | *Type* vector drawing; *Drawing size* as the root element gives it, units kept (`120 x 80 mm`, `321 x 208 px`; *not set - it scales to fit* when only a view box or a percentage is given); *View box*; *Shown at* (the rendering's pixels); *Created with* (Inkscape, Illustrator ...); a Metadata section from `<title>`, `<desc>` and the RDF in `<metadata>` (creator, licence, keywords ...) when there is any | channels, bits, colour space, alpha, the 72 dpi and the loader - all the rendering's, none the drawing's |
+| GIF | *Colour type* indexed (bits per pixel); *Transparency*: whether a frame marks a colour transparent | *Channels* and *Alpha*: libvips always decodes a GIF to four bands |
+| palette PNG | *Colour type* indexed | *Channels* / *Bits/channel* of the decoded copy |
+| any image | *Bits/channel* as the file stores it (a 1-bit or 16-bit PNG says so); *Alpha* as libvips reads the bands (a CMYK image's fourth band is no alpha); *Resolution* only when the file sets one, a whole number shown whole (`72 dpi`, not `71.98`) | the 72 dpi libvips reports for a file without one; *Bits per sample*, *Palette* and an animation's *Pages* in Metadata (the rows above say them) |
+| video whose header was not read | the file's name, size and type | empty *Video* / *Audio* sections that could only say *not known* |
+| sound without tags | its length, sample rate, channels, bit depth / rate, encoder | an empty *Tags* section |
+
+The SVG side is `ReadSvgFileInfo` / `DescribeSvgSize` /
+`DescribeSvgViewBox` (`UltraCanvasSvgFileInfo.h`), usable on its own:
+
+```cpp
+#include "UltraCanvasSvgFileInfo.h"
+using namespace UltraCanvas;
+
+SvgFileInfo info = ReadSvgFileInfo("/home/me/card.svg");   // .svgz too
+if (info.valid) {
+    std::string size = DescribeSvgSize(info);       // "120 x 80 mm"
+    std::string box = DescribeSvgViewBox(info);     // "120 x 80"
+    for (const auto& [key, value] : info.metadata) { /* "Creator", "A. Designer" */ }
+}
+```
 
 The panel is an `UltraCanvasGroupBox` in the `Header` frame style, dark
 themed: its caption names what is shown (*Image information*, *Document
-information*, *eBook information* ...) and the **x** at the right end of the
+information*, *Drawing information* for an SVG, *eBook information* ...) and the **x** at the right end of the
 caption closes it. Inside is an `UltraCanvasTextArea` in `MarkdownHybrid`
 mode at 11 px, so each section is a heading over a two-column *Property /
 Value* table. For a GIF the table has a *Palette* row (the size of the
@@ -54106,6 +54203,23 @@ rate, language) and, for a file with more than one video or sound track or
 with subtitles, a *Tracks* section. For a container the reader does not know
 (WMV, MPEG-TS) the size, frame rate and length come from the playback
 backend's `VideoStreamInfo` once it has opened the file.
+
+A **sound** is read through `ReadAudioFileInfo` (`UltraCanvasAudioFileInfo.h`,
+see `UltraCanvasAudio.md`): its headers and tags once per file, the same on
+every platform. The info bar names who and what, then the sound and its
+length: `song.mp3 · AUDIO · The Artist - Song Title · MP3 192 kb/s 44.1 kHz
+Stereo · 3:45 · 7.5 MB · 2 / 5` (a lossless file gives its bit depth instead
+of a bit rate: `FLAC 24-bit 96 kHz Stereo`). The Details panel (*Audio
+information*) lists the container when it says more than the extension
+(*MPEG-4* for an `.m4a`, *ASF* for a `.wma`), the codec, the exact length,
+sample rate, channels (with the MP3 channel mode: *Joint stereo*), bit depth,
+bit rate (*variable* for a VBR MP3) and encoder, then a *Tags* section only
+when the file has tags: title, artist, album, album artist, track (`3 of
+12`), disc, date, genre, composer and the rest in that order, any other tag
+under its own name, the cover (`JPEG, 600 x 600 px, 45.2 KB`) and the tag
+format (`ID3v2.4 + ID3v1`, `Vorbis comments`, `iTunes` ...). For a format
+the reader does not know, the length comes from the player once it has the
+file.
 
 A picture whose header reads but whose pixels do not decode (a HEIC on a
 build without an HEVC decoder, a truncated file) says so instead of leaving
@@ -54150,7 +54264,33 @@ viewer->GoTo(3, true);           // animated jump
 viewer->SetSlideshowIntervalSeconds(5.0);
 viewer->SetTransition(MediaTransition::CrossFade);
 viewer->PlaySlideshow();
+
+// Auto-replay: play the whole list, then start it again at the front
+viewer->SetAutoReplay(true);
+viewer->onAutoReplayChanged = [](bool on) { /* keep it in the settings */ };
 ```
+
+### Auto-replay
+
+`SetAutoReplay(true)` (the repeat toggle on the toolbar) plays the whole list
+and starts it again at the front:
+
+| The entry on show… | Auto-replay off (default) | Auto-replay on |
+|---|---|---|
+| a video or sound ends, no slideshow | stays on show | the next entry |
+| a video or sound ends in a slideshow | the next entry; on the last, the slideshow stops | the next entry |
+| the slideshow interval passes | the next entry; on the last, the slideshow stops | the next entry, unless a video or sound is still playing - it moves on when that ends |
+| it is the last entry | - | the first entry is next (a list of one replays its file) |
+
+Images move on only while the slideshow plays, so a list of pictures and
+sounds that should go round unattended wants both the slideshow and
+Auto-replay on. Next / Previous and the arrow keys go round the list either
+way. Without Auto-replay, starting the slideshow (Space, the toggle) on the
+last entry begins it at the first. `onAutoReplayChanged` hears every change, from the toggle or the API -
+UltraViewer keeps the choice in its settings (`playback.autoreplay`).
+`AdvanceAfterEntryFinished(mediaEnded)` is what the players and the
+slideshow timer call when an entry has finished; a host with a player of its
+own can call it too. It returns true when it moved on.
 
 *No media* (on the display and in the info bar) means the viewer was asked
 for nothing. A host that shows its window and then opens a file calls
@@ -119335,29 +119475,6 @@ UltraNotifications --version | --help
 `BUILD_ULTRANOTIFICATIONS` (on by default) builds it wherever the
 `UltraMessageCenter` library is built. It is packaged with the other
 applications on Linux, Windows and macOS.
-
-==============================================================================
-FILE: Docs/UltraNotifications/changelog.d/sources-icons-and-keeping-rows.md
-==============================================================================
-
-- **A message stays until you delete it.** A WhatsApp or other notification
-  that Windows takes out of its notification list (read on the phone,
-  cleared in the Action Center) used to vanish from UltraNotifications too;
-  now a row goes only with *Delete message* in the detail pane (the button
-  that was *Dismiss*), for as long as UltraNotifications runs - *Refresh*
-  keeps it as well.
-- **No more chip row.** The *Unread* chip and the chips named after
-  application ids (`5319275a.whatsappdesktop_…`) are gone; the sections and
-  the sources tree narrow the list.
-- **Each message has its application's icon** in front of it - on Windows
-  the one the Start menu and the taskbar show, else the application's
-  initial.
-- **The sources tree** shows only the chosen section when *Chats*, *Mail* or
-  *System* is picked, groups the chats under their messenger (*WhatsApp*,
-  *LINE*, …) with its unread count, keeps its scroll position while the
-  counts change, and has the list's thin, rounded scrollbar.
-- **LINE is a chat.** New LINE notifications are listed under *Chats*, not
-  *System* (framework: the notification adapters recognise LINE).
 
 ==============================================================================
 FILE: Docs/UltraSnip/README.md
