@@ -1,0 +1,314 @@
+// Tests/iOS/UltraCanvasIosUiCheck.mm
+// The iOS backend's user-facing paths, driven inside the simulator by
+// UltraCanvasIosCheck: a real application, window and widgets, fed through the
+// same entry points UIKit uses.
+//
+//   - The window is the safe area: its size is the root view's content frame,
+//     which lies inside the safe-area insets.
+//   - A tap (HandleTouch, what touchesBegan/Ended call) clicks a button and
+//     gives a text field the focus, which makes the root view the first
+//     responder - the software keyboard's owner - with the field's traits.
+//   - Typing goes through the root view's UITextInput methods exactly as the
+//     iOS keyboard sends it: insertText:, an autocorrection's
+//     replaceRange:withText:, a composition (setMarkedText: / unmarkText) and
+//     deleteBackward. The field's text is checked after each, and the
+//     keyboard's document (the text before the caret) after the loop has
+//     compared it with the field's.
+//   - A password field turns secure entry on; an email field asks for the
+//     email keyboard and no corrections.
+//   - Scrolling: a trackpad's two-finger scroll (HandlePointerScroll, what the
+//     scroll recognizer calls) moves a container's content.
+//   - The document picker: the real UIDocumentPickerViewController for opening
+//     and for saving (export) is presented, found on screen and cancelled as a
+//     user would; the calls then answer "nothing picked".
+//
+// What this does not do is touch the screen through UIKit itself (an XCUITest
+// would): the gesture and keyboard objects that call these entry points are
+// iOS's own and are not exercised here. A docked software keyboard appears
+// only where the simulator has no hardware keyboard connected; the check of
+// the window above it is a skip otherwise.
+// Version: 0.1.0
+// Last Modified: 2026-12-02
+// Author: UltraCanvas Framework
+
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasContainer.h"
+#include "UltraCanvasLabel.h"
+#include "UltraCanvasNativeDialogs.h"
+#include "UltraCanvasTextInput.h"
+#include "UltraCanvasWindow.h"
+
+#import <QuartzCore/QuartzCore.h>
+#import <UIKit/UIKit.h>
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
+#include <memory>
+#include <string>
+
+// The root view's content frame (OS/iOS/UltraCanvasiOSMain.mm): declared here
+// so the call compiles; the root view implements it.
+@interface UIView (UltraCanvasIosUiCheck)
+- (CGRect)contentFrame;
+@end
+
+using namespace UltraCanvas;
+
+namespace {
+
+    using CheckFn = std::function<void(bool, const std::string&, const std::string&)>;
+    using SkipFn = std::function<void(const std::string&, const std::string&)>;
+
+    std::string Utf8(NSString* text) {
+        return text.UTF8String ? std::string(text.UTF8String) : std::string();
+    }
+
+    // Turns of the framework's loop for up to `seconds`, or until `done`.
+    bool Pump(UltraCanvasApplication& app, double seconds, const std::function<bool()>& done = {}) {
+        const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+        while (std::chrono::steady_clock::now() < end) {
+            app.RunOnce();
+            if (done && done()) return true;
+        }
+        return done ? done() : true;
+    }
+
+    // A finger down and up on `element`'s centre, as touchesBegan/Ended
+    // deliver it.
+    void Tap(UltraCanvasApplication& app, UltraCanvasUIElement* element) {
+        const Rect2Df bounds = element->GetBoundsInWindow();
+        const float x = bounds.x + bounds.width / 2.0f;
+        const float y = bounds.y + bounds.height / 2.0f;
+        const double now = CACurrentMediaTime();
+        app.HandleTouch(0, 0, x, y, 1.0f, 1, now);
+        Pump(app, 0.1);
+        app.HandleTouch(2, 0, x, y, 1.0f, 0, now + 0.08);
+        // Apart from the next tap by more than a double tap's time.
+        Pump(app, 0.45);
+    }
+
+    // What a watch for the document picker saw. Shared with the blocks that
+    // look for it, which can outlive the call it watched.
+    struct PickerWatch {
+        bool shown = false;   // found on screen, and cancelled
+        bool over = false;    // the call returned: stop looking
+    };
+
+    // The presented document picker, cancelled as a user would cancel it -
+    // after `delay` seconds, looked for again until it is on screen. Ends the
+    // process with a FAIL line when it never is while the call still waits:
+    // the call that presented it would otherwise wait for an answer for ever.
+    void CancelPickerWhenShown(UIView* root, double delay, std::shared_ptr<PickerWatch> watch,
+                               int attempts = 20) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, static_cast<int64_t>(delay * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            if (watch->over) return;
+            UIViewController* top = root.window.rootViewController;
+            while (top.presentedViewController) top = top.presentedViewController;
+            if ([top isKindOfClass:[UIDocumentPickerViewController class]]) {
+                watch->shown = true;
+                UIDocumentPickerViewController* picker = (UIDocumentPickerViewController*)top;
+                id<UIDocumentPickerDelegate> delegate = picker.delegate;
+                // As the picker's Cancel does it: gone, then the delegate told.
+                [picker dismissViewControllerAnimated:NO completion:^{
+                    [delegate documentPickerWasCancelled:picker];
+                }];
+                return;
+            }
+            if (attempts <= 1) {
+                std::printf("FAIL UI: the document picker: never on screen, and the call still waits\n"
+                            "UltraCanvasIosCheck: FAILED (the document picker did not appear)\n");
+                std::fflush(stdout);
+                std::exit(1);
+            }
+            CancelPickerWhenShown(root, 0.5, watch, attempts - 1);
+        });
+    }
+
+} // namespace
+
+void RunUiChecks(const CheckFn& check, const SkipFn& skip) {
+    UltraCanvasApplication app;
+    if (!app.Initialize("UltraCanvasIosCheck")) {
+        check(false, "UI: application", "did not initialise");
+        return;
+    }
+    // Every turn of the loop ends within 20 ms (RunOnce waits for the next
+    // timer when nothing else is due).
+    const TimerId tick = app.StartTimer(20, true, [](TimerId) {});
+
+    WindowConfig config;
+    config.title = "UltraCanvasIosCheck";
+    auto window = CreateWindow(config);
+    if (!window) {
+        check(false, "UI: window", "could not be created");
+        return;
+    }
+    window->Show();
+    // The window's size in whole points (an element's geometry is float).
+    auto width = [&] { return static_cast<int>(std::lround(window->GetWidth())); };
+    auto height = [&] { return static_cast<int>(std::lround(window->GetHeight())); };
+
+    auto button = std::make_shared<UltraCanvasButton>("check-button", 16, 16, 160, 44, "Tap");
+    auto text = std::make_shared<UltraCanvasTextInput>("check-text", 16, 76, 280, 40);
+    auto password = std::make_shared<UltraCanvasTextInput>("check-password", 16, 128, 280, 40);
+    password->SetInputType(TextInputType::Password);
+    auto email = std::make_shared<UltraCanvasTextInput>("check-email", 16, 180, 280, 40);
+    email->SetInputType(TextInputType::Email);
+    // A scroll view: a plain container clips, and does not scroll.
+    auto list = CreateScrollableContainer("check-list", 16, 236, 280, 240);
+    for (int i = 0; i < 40; ++i) {
+        list->AddChild(std::make_shared<UltraCanvasLabel>("row-" + std::to_string(i), 0,
+                                                          static_cast<float>(i * 40), 260, 36,
+                                                          "Row " + std::to_string(i)));
+    }
+    window->AddChild(button);
+    window->AddChild(text);
+    window->AddChild(password);
+    window->AddChild(email);
+    window->AddChild(list);
+    Pump(app, 0.5);
+
+    UIView* root = (__bridge UIView*)GetiOSRootView();
+    id<UITextInput> keyboardInput = (id<UITextInput>)root;
+
+    // ===== The window is the safe area =====
+    {
+        const CGRect content = [root contentFrame];
+        const CGRect safe = UIEdgeInsetsInsetRect(root.bounds, root.safeAreaInsets);
+        const bool sized = width() == static_cast<int>(std::lround(content.size.width)) &&
+                           height() == static_cast<int>(std::lround(content.size.height));
+        const bool inside = CGRectContainsRect(CGRectInset(safe, -1, -1), content);
+        check(sized && inside, "UI: the window is the safe area",
+              std::to_string(width()) + "x" + std::to_string(height()) + " of " +
+                  std::to_string(static_cast<int>(root.bounds.size.width)) + "x" +
+                  std::to_string(static_cast<int>(root.bounds.size.height)) + ", insets top " +
+                  std::to_string(static_cast<int>(root.safeAreaInsets.top)) + " bottom " +
+                  std::to_string(static_cast<int>(root.safeAreaInsets.bottom)));
+    }
+
+    // ===== A tap clicks =====
+    {
+        bool clicked = false;
+        button->SetOnClick([&clicked] { clicked = true; });
+        Tap(app, button.get());
+        check(clicked, "UI: a tap clicks a button", clicked ? "" : "onClick did not fire");
+        button->SetOnClick(nullptr);   // `clicked` ends here
+    }
+
+    // ===== A tap on a field raises the keyboard =====
+    __block bool keyboardShown = false;
+    id observer = [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardDidShowNotification
+                                                                    object:nil
+                                                                     queue:nil
+                                                                usingBlock:^(NSNotification*) {
+        keyboardShown = true;
+    }];
+    const int heightBefore = height();
+    Tap(app, text.get());
+    const bool responder = Pump(app, 2.0, [&] { return root.isFirstResponder; });
+    check(text->IsFocused() && responder, "UI: a tap on a text field makes the view the keyboard's",
+          std::string(text->IsFocused() ? "focused" : "NOT focused") + ", " +
+              (responder ? "first responder" : "NOT first responder"));
+    check(keyboardInput.autocorrectionType == UITextAutocorrectionTypeDefault &&
+              !keyboardInput.secureTextEntry,
+          "UI: a text field's keyboard corrects", "");
+
+    // ===== Typing, as the keyboard sends it =====
+    auto textIs = [&](const std::string& want) {
+        Pump(app, 1.0, [&] { return text->GetText() == want; });
+        return text->GetText() == want;
+    };
+    [keyboardInput insertText:@"Helo wor"];
+    check(textIs("Helo wor"), "UI: typed text reaches the field", "\"" + text->GetText() + "\"");
+
+    UITextPosition* start = keyboardInput.beginningOfDocument;
+    UITextRange* word = [keyboardInput textRangeFromPosition:start
+                                                  toPosition:[keyboardInput positionFromPosition:start offset:4]];
+    const std::string seen = Utf8([keyboardInput textInRange:word]);
+    [keyboardInput replaceRange:word withText:@"Hello"];
+    check(seen == "Helo" && textIs("Hello wor"), "UI: an autocorrection replaces the word",
+          "the keyboard read \"" + seen + "\", the field holds \"" + text->GetText() + "\"");
+
+    [keyboardInput setMarkedText:@"ld" selectedRange:NSMakeRange(2, 0)];
+    Pump(app, 0.3);
+    [keyboardInput unmarkText];
+    check(textIs("Hello world"), "UI: a composition is typed when it ends", "\"" + text->GetText() + "\"");
+
+    [keyboardInput deleteBackward];
+    check(textIs("Hello worl"), "UI: the keyboard's backspace deletes", "\"" + text->GetText() + "\"");
+
+    Pump(app, 0.3);
+    UITextRange* whole = [keyboardInput textRangeFromPosition:keyboardInput.beginningOfDocument
+                                                   toPosition:keyboardInput.endOfDocument];
+    const std::string document = Utf8([keyboardInput textInRange:whole]);
+    check(document == "Hello worl", "UI: the keyboard's document is the text before the caret",
+          "\"" + document + "\"");
+
+    if (keyboardShown) {
+        const bool shrank = Pump(app, 1.0, [&] { return height() < heightBefore; });
+        check(shrank, "UI: the window gives way to the keyboard",
+              std::to_string(heightBefore) + " -> " + std::to_string(height()) + " points");
+    } else {
+        skip("UI: the window gives way to the keyboard",
+             "no software keyboard shown (the simulator has a hardware keyboard connected)");
+    }
+    [[NSNotificationCenter defaultCenter] removeObserver:observer];
+
+    // ===== The kind of field picks the keyboard =====
+    Tap(app, password.get());
+    Pump(app, 0.5);
+    check(password->IsFocused() && keyboardInput.secureTextEntry &&
+              keyboardInput.autocorrectionType == UITextAutocorrectionTypeNo,
+          "UI: a password field is secure entry, uncorrected", "");
+    Tap(app, email.get());
+    Pump(app, 0.5);
+    check(email->IsFocused() && keyboardInput.keyboardType == UIKeyboardTypeEmailAddress &&
+              keyboardInput.autocorrectionType == UITextAutocorrectionTypeNo,
+          "UI: an email field asks for the email keyboard", "");
+
+    // ===== A trackpad's scroll moves a list =====
+    {
+        const Rect2Df bounds = list->GetBoundsInWindow();
+        const float x = bounds.x + bounds.width / 2.0f;
+        const float y = bounds.y + bounds.height / 2.0f;
+        // Fingers moving up: the content follows them up, showing what is
+        // below - as far down as 30 points over five reports.
+        for (int i = 0; i < 5; ++i) app.HandlePointerScroll(x, y, 0.0f, -30.0f, false);
+        app.HandlePointerScroll(x, y, 0.0f, 0.0f, true);
+        const bool moved = Pump(app, 1.0, [&] { return list->GetVerticalScrollPosition() > 0; });
+        check(moved, "UI: a trackpad's scroll moves a list",
+              "scroll position " + std::to_string(list->GetVerticalScrollPosition()));
+    }
+
+    // ===== The document picker opens and cancels =====
+    {
+        auto watch = std::make_shared<PickerWatch>();
+        CancelPickerWhenShown(root, 1.5, watch);
+        FileDialogOptions options;
+        options.title = "Open";
+        const std::string picked = UltraCanvasNativeDialogs::OpenFile(options);
+        watch->over = true;
+        check(watch->shown && picked.empty(), "UI: the document picker opens, and cancelling picks nothing",
+              watch->shown ? (picked.empty() ? "" : "picked \"" + picked + "\"") : "never shown");
+    }
+    Pump(app, 0.5);
+    {
+        auto watch = std::make_shared<PickerWatch>();
+        CancelPickerWhenShown(root, 1.5, watch);
+        FileDialogOptions options;
+        options.title = "Save";
+        options.defaultFileName = "UltraCanvasIosCheck.txt";
+        const std::string content = "UltraCanvasIosCheck";
+        const bool saved = UltraCanvasNativeDialogs::SaveContent(content, options);
+        watch->over = true;
+        check(watch->shown && !saved, "UI: the save picker opens, and cancelling saves nothing",
+              watch->shown ? (saved ? "saved" : "") : "never shown");
+    }
+
+    app.StopTimer(tick);
+}

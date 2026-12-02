@@ -74,8 +74,13 @@ xcrun simctl spawn booted build-ios/UltraNetIosCheck.app/UltraNetIosCheck
 ```
 
 `UltraCanvasIosCheck` is an app that plays a video and an MP3, renders
-through a GL context when the build has GL, and quits with its verdict as its
-last line of output.
+through a GL context when the build has GL, then drives a window of widgets
+(`Tests/iOS/UltraCanvasIosUiCheck.mm`): taps, the keyboard's typing,
+corrections, compositions and Backspace, a field's keyboard traits, a
+trackpad scroll and the document picker, opened and cancelled. It quits with
+its verdict as its last line of output. It calls the view's and the
+application's entry points as UIKit would; the touches and keys of UIKit's
+own gesture and keyboard objects are not simulated.
 
 ```bash
 xcrun simctl install booted build-ios/UltraCanvasIosCheck.app

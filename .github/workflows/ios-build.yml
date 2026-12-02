@@ -392,11 +392,13 @@ jobs:
             exit 1
           fi
 
-      # Phase 4: audio and video, played by an app on the same simulator
-      # (Tests/iOS/UltraCanvasIosCheck.cpp). `launch --console-pty`
+      # Phases 3-5: audio, video, GL and the UI - taps, the keyboard's text,
+      # a trackpad scroll, the document picker - checked by an app on the
+      # same simulator (Tests/iOS/UltraCanvasIosCheck.cpp and
+      # UltraCanvasIosUiCheck.mm). `launch --console-pty`
       # waits for the app to end - it ends itself with its verdict - and
       # passes its output through; the verdict is the last line.
-      - name: Build the media check (simulator)
+      - name: Build the media and UI check (simulator)
         if: (success() || failure()) && matrix.kind == 'simulator' && steps.sysroot.outputs.prefix != ''
         id: ioscheck-build
         run: |
@@ -411,7 +413,7 @@ jobs:
           ls -la "$app/share/media/videos" "$app/share/media/audios"
           echo "IOSCHECK=$app" >> "$GITHUB_ENV"
 
-      - name: Run the media check on the simulator
+      - name: Run the media and UI check on the simulator
         if: (success() || failure()) && matrix.kind == 'simulator' && steps.ioscheck-build.outcome == 'success' && env.UDID != ''
         timeout-minutes: 10
         run: |
