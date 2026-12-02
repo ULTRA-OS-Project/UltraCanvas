@@ -65,8 +65,9 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
-// Version: 1.56.2 - a folder pinned to the tree carries the icon of its own row: a drive, a cloud
-//                  folder, a RAM disc or Home no longer shows as a plain folder under Pinned
+// Version: 1.56.2 - a folder pinned to the tree carries the icon and name of its own row: a drive,
+//                  a cloud folder, a RAM disc or Home no longer shows as a plain folder under
+//                  Pinned, and Home / File System keep those names there
 // Version: 1.56.1 - the tree's sections come and go through SetNodeVisible (the scrollbar follows);
 //                  pinning a file closes the menu, pinning a folder keeps it open for the other flag
 // Version: 1.56.0 - EntryCountOf (a host asks what a folder it handed over lists)
@@ -2909,11 +2910,23 @@ std::string UltraFilerWindow::PinnedTreeIconFile(const std::string& path) const 
     return "folder-brown.svg";
 }
 
-void UltraFilerWindow::SyncPinnedTreeIcons() {
+std::string UltraFilerWindow::PinnedTreeLabel(const std::string& path) const {
+    // The folder's own row says what it is called here: "Home", "File
+    // System", a drive's volume name, a localised user folder ("Bilder").
+    if (TreeNode* row = folderTree ? folderTree->FindNode(path) : nullptr)
+        if (!row->data.text.empty()) return row->data.text;
+    if (IsUserHomeDir(path)) return "Home";   // what the Home row is called
+    if (path == "/") return Tr("File System");
+    std::string label = PathToUtf8(PathFromUtf8(path).filename());
+    return label.empty() ? path : label;      // another filesystem root ("C:\")
+}
+
+void UltraFilerWindow::SyncPinnedTreeRows() {
     TreeNode* pinned = folderTree ? folderTree->FindNode(kPinnedNodeId) : nullptr;
     if (!pinned || pinned->children.empty()) return;
     for (const std::unique_ptr<TreeNode>& entry : pinned->children) {
         const std::string path = TreeNodeTargetPath(entry.get());
+        entry->data.text = PinnedTreeLabel(path);
         // The same order as the folder's own row: an icon of its own (set by
         // the user, or a well-known folder's) first, then what the row is.
         const std::string icon = FolderIconPath(path);
@@ -3525,7 +3538,7 @@ void UltraFilerWindow::ApplyRamDiskList(const std::vector<UltraFilerRamDisks::Ra
     if (any) folderTree->ExpandNode(section);
     folderTree->RequestRedraw();
     ScheduleTreeFit();
-    SyncPinnedTreeIcons();   // a pinned copy of a row just added takes its icon
+    SyncPinnedTreeRows();   // a pinned copy of a row just added takes its icon and name
 }
 
 void UltraFilerWindow::ConfirmEjectRamDisk(const std::string& mountPath) {
@@ -3736,7 +3749,7 @@ void UltraFilerWindow::RefreshRemoteDriveNodes() {
     UpdateConnectionLogButton();
     // A drive added or removed has its card on the Computer page.
     if (computerShown) RefreshComputerPage();
-    SyncPinnedTreeIcons();   // a pinned copy of a row just added takes its icon
+    SyncPinnedTreeRows();   // a pinned copy of a row just added takes its icon and name
 }
 
 void UltraFilerWindow::ConfirmRemoveRemoteDrive(const std::string& rootPath) {
@@ -4920,7 +4933,7 @@ void UltraFilerWindow::BuildFolderTree() {
     const std::string home = UserHomeDir();
     if (!home.empty()) {
         AddTreeFolderNode(kComputerNodeId, home, "Home", "home-user.svg");
-        SyncPinnedTreeIcons();   // the Pinned section was filled before Home had its row
+        SyncPinnedTreeRows();   // the Pinned section was filled before Home had its row
     }
 
     // "Cloud Storage" sits between Home and the drives: OneDrive, Google Drive,
@@ -5756,7 +5769,7 @@ void UltraFilerWindow::ApplyDriveLists(const std::vector<UltraFilerRamDisks::Ram
     if (computerShown) RefreshComputerPage();
     folderTree->RequestRedraw();
     ScheduleTreeFit();
-    SyncPinnedTreeIcons();   // a pinned copy of a row just added takes its icon
+    SyncPinnedTreeRows();   // a pinned copy of a row just added takes its icon and name
 }
 
 void UltraFilerWindow::DropDriveNode(const std::string& path) {
@@ -6525,7 +6538,7 @@ void UltraFilerWindow::ApplyCloudStorageFolders(
     ScheduleTreeFit();
     // The Computer page lists the same folders.
     if (computerShown) RefreshComputerFolders();
-    SyncPinnedTreeIcons();   // a pinned copy of a row just added takes its icon
+    SyncPinnedTreeRows();   // a pinned copy of a row just added takes its icon and name
 }
 
 // ===== FOLDER TREE: BACKGROUND "HAS SUBFOLDERS?" PROBE =====
@@ -6699,13 +6712,12 @@ void UltraFilerWindow::RefreshPinnedTreeNodes() {
     // Paths() drops pins whose folder no longer exists, so the section heals
     // itself like the History lists do.
     for (const std::string& path : favorites.Paths(FilerFavoriteKind::Tree)) {
-        std::string label = PathToUtf8(PathFromUtf8(path).filename());
-        if (label.empty()) label = path;   // a filesystem root
         folderTree->AddNode(kPinnedNodeId, MakeFolderNodeData(kPinnedChildPrefix + path,
-                                                              label, "folder-brown.svg"));
+                                                              PinnedTreeLabel(path),
+                                                              "folder-brown.svg"));
     }
-    // Each bookmark shows the icon of the folder's own row (SyncPinnedTreeIcons).
-    SyncPinnedTreeIcons();
+    // Each bookmark shows the icon and name of the folder's own row.
+    SyncPinnedTreeRows();
     // An empty section is just a header over nothing: hide it entirely while
     // nothing is pinned, and show it open — its entries are the point of it.
     // SetNodeVisible measures the rows again: setting data.visible by hand
