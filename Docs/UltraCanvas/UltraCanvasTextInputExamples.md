@@ -78,8 +78,8 @@
 
 **UltraCanvasTextInput** is an advanced text input component within the UltraCanvas Framework that provides comprehensive text editing capabilities with validation, formatting, and feedback systems. It supports multiple input types, real-time validation, custom formatting, undo/redo functionality, and extensive customization options. It is a single-line field; for multi-line text use `UltraCanvasTextArea`.
 
-**Version:** 1.4.0  
-**Last Modified:** 2026-10-07  
+**Version:** 1.5.0  
+**Last Modified:** 2026-12-02  
 **Author:** UltraCanvas Framework
 
 ## Key Features
@@ -866,7 +866,11 @@ state is reset automatically when the field is switched away from password mode.
 To assistive technology a text input is a text field, and in password mode a
 password field (`IsAccessiblePassword()`, revealed or not): screen readers on
 Windows (UI Automation `IsPassword`) and Linux (AT-SPI password text) then say
-"password" instead of speaking what is typed. See
+"password" instead of speaking what is typed. Outside password mode
+`GetAccessibleTextInterface()` hands a screen reader the text, the caret, the
+selection and each character's box, in characters rather than the field's
+bytes, and the field announces the text, then the caret or the selection, as
+they change; in password mode it hands out nothing. See
 [UltraCanvasAccessibility](UltraCanvasAccessibility.md).
 
 ## Factory Functions
@@ -1077,6 +1081,7 @@ bool AcceptsFocus() const override { return true; }
 
 ## Version History
 
+- **1.5.0** (2026-12-02): `GetAccessibleTextInterface()` - the text, caret, selection and character boxes for a screen reader (none in password mode), and the events when they change
 - **1.4.0** (2026-10-07): `SetFormatter` keeps a placeholder you set and fills an empty one; the rules a type adds are replaced when the type changes; losing the focus validates; one key press is one undo step; float geometry for every factory and the builder; when to use `unformatFunction`
 - **1.3.1** (2026-10-07): Matched the API to the header: constructors, validation and formatter members, callbacks, builder; removed members that do not exist (Multiline type, auto-complete setters, history settings)
 - **1.1.0** (2025-01-06): Enhanced validation, formatting, and multiline support

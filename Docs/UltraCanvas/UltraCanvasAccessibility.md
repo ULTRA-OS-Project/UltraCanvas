@@ -47,7 +47,8 @@ beyond the tooltip.
 | `UltraCanvasRadio` | `RadioButton` | label | toggle state, action *select* |
 | `UltraCanvasSwitch` | `Switch` | label | toggle state, action *toggle* |
 | `UltraCanvasLabel` | `Label` | text | |
-| `UltraCanvasTextInput` | `TextField` | placeholder | value text = content (never in password mode), settable |
+| `UltraCanvasTextInput` | `TextField` | placeholder | the full text interface, its value text the content, settable - neither in password mode |
+| `UltraCanvasTextArea` | `TextArea` | placeholder | the full text interface (none in hex mode); read-only when read-only or display-only |
 | `UltraCanvasDropdown` | `ComboBox` | `SetAccessibleName` | value text = the shown selection |
 | `UltraCanvasSlider` | `Slider` | `SetAccessibleName` | range, settable (no single value in range mode) |
 | `UltraCanvasSpinner` | `SpinButton` | `SetAccessibleName` | range, settable; value text = what it shows |
@@ -131,10 +132,23 @@ int under = text->GetOffsetAtPoint(Point2Df(120, 80));
 
 Words, sentences and paragraphs come from the text
 (`UltraCanvasAccessibility::TextUnitAt`); an element can override
-`GetTextAtOffset` for units only its layout knows — the rich text element does
-so for lines. In the rich text element the text is the paragraphs one per line,
+`GetTextAtOffset` for units only its layout knows — the rich text element and
+the text area do so for lines. In the rich text element the text is the paragraphs one per line,
 a table's cells separated by tabs and its rows by line breaks; attributes include
 headings, list items, links, tracked insertions and deletions and comments.
+
+**The text field and the text area.** `UltraCanvasTextInput` keeps byte
+offsets and `UltraCanvasTextArea` a line and a column; their text interfaces
+count characters over `GetText()`, as the platform APIs do. The text area's
+text is its lines joined by line feeds - in Markdown mode the source, with its
+markup - and a line is a line as drawn: a wrapped paragraph is several, each
+with the characters whose caret sits on the same row. Words, sentences and
+paragraphs are looked for in the caret's paragraph alone, not in the whole
+text, so a long document costs a screen reader no more than a short one.
+Before an element is laid out in a window it has no character boxes
+(`GetCharacterBounds` is empty, `GetOffsetAtPoint` is -1) and a text area's
+lines are its paragraphs. Both are plain text: one run of default attributes.
+A text field in password mode has no text interface at all.
 
 ## Events
 
@@ -147,7 +161,14 @@ UltraCanvasAccessibility::RemoveListener(id);
 ```
 
 The window announces `FocusChanged` when an element gains the focus; the rich
-text element announces edits, caret moves and selection changes. Every element
+text element, the text field and the text area announce edits, caret moves and
+selection changes. The text field and the text area announce `TextChanged`
+without an offset (the bridges work out what was inserted or deleted), and a
+selection change rather than a caret move when both happen. A text field
+announces as it changes - the text first, then the caret, the order a screen
+reader expects after a keystroke - and nothing in password mode. A text area
+announces its text as it changes and its caret and selection when it is next
+drawn: once a frame, however many steps moved them. Every element
 announces `ElementDestroyed` from its destructor, so a bridge can drop the id
 it gave it. Elements build events only while someone listens
 (`HasListeners()`), so the layer costs nothing otherwise. Listeners are called
@@ -155,7 +176,8 @@ on the thread that made the change (the UI thread).
 
 `IAccessibleText::IsReadOnly()` (default false) tells a screen reader not to
 announce the text as editable; the rich text element answers its
-`IsReadOnly()`.
+`IsReadOnly()`, the text field and the text area theirs, or true while
+disabled (and for a display-only text area).
 
 ## Helpers
 

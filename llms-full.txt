@@ -10663,7 +10663,8 @@ beyond the tooltip.
 | `UltraCanvasRadio` | `RadioButton` | label | toggle state, action *select* |
 | `UltraCanvasSwitch` | `Switch` | label | toggle state, action *toggle* |
 | `UltraCanvasLabel` | `Label` | text | |
-| `UltraCanvasTextInput` | `TextField` | placeholder | value text = content (never in password mode), settable |
+| `UltraCanvasTextInput` | `TextField` | placeholder | the full text interface, its value text the content, settable - neither in password mode |
+| `UltraCanvasTextArea` | `TextArea` | placeholder | the full text interface (none in hex mode); read-only when read-only or display-only |
 | `UltraCanvasDropdown` | `ComboBox` | `SetAccessibleName` | value text = the shown selection |
 | `UltraCanvasSlider` | `Slider` | `SetAccessibleName` | range, settable (no single value in range mode) |
 | `UltraCanvasSpinner` | `SpinButton` | `SetAccessibleName` | range, settable; value text = what it shows |
@@ -10747,10 +10748,23 @@ int under = text->GetOffsetAtPoint(Point2Df(120, 80));
 
 Words, sentences and paragraphs come from the text
 (`UltraCanvasAccessibility::TextUnitAt`); an element can override
-`GetTextAtOffset` for units only its layout knows — the rich text element does
-so for lines. In the rich text element the text is the paragraphs one per line,
+`GetTextAtOffset` for units only its layout knows — the rich text element and
+the text area do so for lines. In the rich text element the text is the paragraphs one per line,
 a table's cells separated by tabs and its rows by line breaks; attributes include
 headings, list items, links, tracked insertions and deletions and comments.
+
+**The text field and the text area.** `UltraCanvasTextInput` keeps byte
+offsets and `UltraCanvasTextArea` a line and a column; their text interfaces
+count characters over `GetText()`, as the platform APIs do. The text area's
+text is its lines joined by line feeds - in Markdown mode the source, with its
+markup - and a line is a line as drawn: a wrapped paragraph is several, each
+with the characters whose caret sits on the same row. Words, sentences and
+paragraphs are looked for in the caret's paragraph alone, not in the whole
+text, so a long document costs a screen reader no more than a short one.
+Before an element is laid out in a window it has no character boxes
+(`GetCharacterBounds` is empty, `GetOffsetAtPoint` is -1) and a text area's
+lines are its paragraphs. Both are plain text: one run of default attributes.
+A text field in password mode has no text interface at all.
 
 ## Events
 
@@ -10763,7 +10777,14 @@ UltraCanvasAccessibility::RemoveListener(id);
 ```
 
 The window announces `FocusChanged` when an element gains the focus; the rich
-text element announces edits, caret moves and selection changes. Every element
+text element, the text field and the text area announce edits, caret moves and
+selection changes. The text field and the text area announce `TextChanged`
+without an offset (the bridges work out what was inserted or deleted), and a
+selection change rather than a caret move when both happen. A text field
+announces as it changes - the text first, then the caret, the order a screen
+reader expects after a keystroke - and nothing in password mode. A text area
+announces its text as it changes and its caret and selection when it is next
+drawn: once a frame, however many steps moved them. Every element
 announces `ElementDestroyed` from its destructor, so a bridge can drop the id
 it gave it. Elements build events only while someone listens
 (`HasListeners()`), so the layer costs nothing otherwise. Listeners are called
@@ -10771,7 +10792,8 @@ on the thread that made the change (the UI thread).
 
 `IAccessibleText::IsReadOnly()` (default false) tells a screen reader not to
 announce the text as editable; the rich text element answers its
-`IsReadOnly()`.
+`IsReadOnly()`, the text field and the text area theirs, or true while
+disabled (and for a display-only text area).
 
 ## Helpers
 
@@ -33690,9 +33712,10 @@ theme's (`UltraCanvasTheme::Current()` when the dialog is made, or the one
 `ApplyTheme` gives it): the panel, the `ground` band, `line` frames and
 divider, and the fields and buttons in the theme's own styles.
 
-The window can be resized by its frame and maximized from its title bar (it
-has no minimize button: the window it belongs to stays disabled while it is
-open); it never gets smaller than 520 × 380.
+The window can be resized by its frame, and minimized and maximized from its
+title bar (minimized, it is restored from the taskbar or the Dock; the window
+it belongs to stays disabled until it closes); it never gets smaller than
+520 × 380.
 
 ## Opening one
 
@@ -84324,6 +84347,7 @@ FILE: Docs/UltraCanvas/UltraCanvasTextAreaExamples.md
 - [Links in Markdown mode](#links-in-markdown-mode)
 - [The caret's line in Markdown mode](#the-carets-line-in-markdown-mode)
 - [Math in Markdown mode](#math-in-markdown-mode)
+- [Accessibility](#accessibility)
 - [Notes and Best Practices](#notes-and-best-practices)
 - [Related Components](#related-components)
 - [Platform-Specific Notes](#platform-specific-notes)
@@ -84334,8 +84358,8 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.15.0 - auto-completion  
-**Last Modified:** 2026-10-24  
+**Version:** 3.22.0 - accessibility  
+**Last Modified:** 2026-12-02  
 **Author:** UltraCanvas Framework  
 
 <!-- doc-check: void SendChatText(); void SaveNote(const std::string& text); std::vector<std::pair<size_t, size_t>> FindNoSpellRanges(const std::string& text); bool RangesOverlap(const std::vector<std::pair<size_t, size_t>>& ranges, size_t startByte, size_t byteLength); std::vector<std::string> lines; std::vector<size_t> matchOffsets; std::string term; -->
@@ -85523,6 +85547,30 @@ Word and ODT documents keep their equations this way: the importers turn
 OMML / MathML into `$latex$` runs, the Markdown serializer leaves them
 unescaped, and the document view typesets them.
 
+## Accessibility
+
+To a screen reader a text area is a `TextArea`, named by `SetAccessibleName()`
+or else by its placeholder. `GetAccessibleTextInterface()` hands out its text
+(`GetText()`, the lines joined by line feeds - in Markdown mode the source),
+the caret and the selection, settable, in characters rather than lines and
+columns; each character's box and the character under a point once it is laid
+out; and its lines as drawn, so a wrapped paragraph reads as several lines. It
+is read-only when the area is read-only, display-only or disabled. The area
+announces a change of text as it happens and its caret and selection when it
+is next drawn, once a frame. In hex mode it hands out no text. See
+[UltraCanvasAccessibility](UltraCanvasAccessibility.md).
+
+```cpp
+auto notes = std::make_shared<UltraCanvasTextArea>("notes", 10, 10, 400, 200);
+notes->SetPlaceholder("Notes");            // its name to a screen reader
+notes->SetText("First line\nSecond line");
+if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
+    text->SetCaretOffset(13);              // "Se|cond": line 1, column 2
+    int start = 0, end = 0;
+    std::string line = text->GetTextAtOffset(13, AccessibleTextBoundary::Line, start, end);
+}
+```
+
 ## Notes and Best Practices
 
 1. **Memory Management**: Use smart pointers for component lifecycle management
@@ -85545,6 +85593,7 @@ unescaped, and the document view typesets them.
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.22.0** (2026-12-02): Accessibility - role `TextArea`, named by the placeholder; `GetAccessibleTextInterface()` with the text, caret, selection, character boxes and drawn lines; the events when they change
 - **3.20.0** (2026-11-26): `MarkdownHybridStyle::styleCaretLine` and `markupColor` - the caret's line in Markdown mode is formatted like the rendered lines, its markup dimmed and a table row under its columns; a selection shows in table cells and over rules, pictures and formulas
 - **3.19.0** (2026-11-25): `GetLineSpans()` (protected, virtual) and `TextAreaLineSpan` - a subclass styles ranges of a plain line; `InvalidateLineSpans()`
 - **3.16.0** (2026-10-28): `SetShowHiddenCharacters()` / `GetShowHiddenCharacters()` and `TextAreaStyle::hiddenCharacterColor` - spaces, tabs, no-break and zero-width characters and line ends drawn as marks, with each one's name and code in a tooltip
@@ -85804,8 +85853,8 @@ FILE: Docs/UltraCanvas/UltraCanvasTextInputExamples.md
 
 **UltraCanvasTextInput** is an advanced text input component within the UltraCanvas Framework that provides comprehensive text editing capabilities with validation, formatting, and feedback systems. It supports multiple input types, real-time validation, custom formatting, undo/redo functionality, and extensive customization options. It is a single-line field; for multi-line text use `UltraCanvasTextArea`.
 
-**Version:** 1.4.0  
-**Last Modified:** 2026-10-07  
+**Version:** 1.5.0  
+**Last Modified:** 2026-12-02  
 **Author:** UltraCanvas Framework
 
 ## Key Features
@@ -86592,7 +86641,11 @@ state is reset automatically when the field is switched away from password mode.
 To assistive technology a text input is a text field, and in password mode a
 password field (`IsAccessiblePassword()`, revealed or not): screen readers on
 Windows (UI Automation `IsPassword`) and Linux (AT-SPI password text) then say
-"password" instead of speaking what is typed. See
+"password" instead of speaking what is typed. Outside password mode
+`GetAccessibleTextInterface()` hands a screen reader the text, the caret, the
+selection and each character's box, in characters rather than the field's
+bytes, and the field announces the text, then the caret or the selection, as
+they change; in password mode it hands out nothing. See
 [UltraCanvasAccessibility](UltraCanvasAccessibility.md).
 
 ## Factory Functions
@@ -86803,6 +86856,7 @@ bool AcceptsFocus() const override { return true; }
 
 ## Version History
 
+- **1.5.0** (2026-12-02): `GetAccessibleTextInterface()` - the text, caret, selection and character boxes for a screen reader (none in password mode), and the events when they change
 - **1.4.0** (2026-10-07): `SetFormatter` keeps a placeholder you set and fills an empty one; the rules a type adds are replaced when the type changes; losing the focus validates; one key press is one undo step; float geometry for every factory and the builder; when to use `unformatFunction`
 - **1.3.1** (2026-10-07): Matched the API to the header: constructors, validation and formatter members, callbacks, builder; removed members that do not exist (Multiline type, auto-complete setters, history settings)
 - **1.1.0** (2025-01-06): Enhanced validation, formatting, and multiline support
@@ -120301,7 +120355,7 @@ with. There are two more, with the same buttons in other places:
 - **One panel with labels**: everything in one panel on the left, with
   words - each running application as a row with its window's title, and
   Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their
-  state.
+  state, and one row with the download and upload speed.
 
 Choose one under **Layout** in the settings (section 5), or right-click the
 wallpaper or a bar and open **Desktop layout**. The rest of this manual
@@ -120506,7 +120560,8 @@ Webcam, Microphone, Loudspeaker, Battery and Task Manager.
 | Marker | Means | For example |
 |---|---|---|
 | red dot | a device is on, or a link is down | the webcam is in use, the microphone is recording, Bluetooth is on; no network link; Wi-Fi present but not joined |
-| yellow dot | activity | something is downloading or uploading, the loudspeaker is playing, the VPN is up |
+| yellow dot | activity | the loudspeaker is playing, the VPN is up |
+| the icon turns blue or orange | traffic | Download is blue while something is downloading, Upload orange while something is uploading; white (black in the light theme) when nothing moves. With **Traffic icons** set to the yellow dot (section 5) they stay white and get the dot instead. |
 | grey pill | a count or a value | unread mail, attached USB devices, the battery level (green while charging, red at 15 % and below), the keyboard layout |
 
 The tooltips say it in words, such as "Wi-Fi: HomeNet", "Download: 1.2 MB/s"
@@ -120517,7 +120572,8 @@ A click opens the program for that icon:
 | Icon | Opens |
 |---|---|
 | Email | UltraMail |
-| Upload, Download, Internet/LAN, VPN, Wi-Fi | UltraNetMonitor |
+| Upload, Download | the traffic panel: how fast data is coming in and going out now, under each speed how much was downloaded or uploaded in the time shown, and a graph of both over the last **15 min**, **30 min**, **60 min** or **2 hours** - click the span you want; it is remembered. The graph starts when the desktop did. **Network monitor...** opens UltraNetMonitor. |
+| Internet/LAN, VPN, Wi-Fi | UltraNetMonitor |
 | USB, Keyboard, Webcam | DeviceExplorer |
 | Loudspeaker | the volume panel (section 4.9) |
 | Bluetooth, Microphone, Battery, Task Manager | the Task Manager |
@@ -120622,6 +120678,8 @@ settings**.
 | **Layout** | Three pictures: **Taskbar and right bar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
 | **Taskbar** | **Left**, **Top** or **Bottom** edge. Greyed out in the two layouts without a taskbar. |
 | **Theme** | **Dark** or **Light** bars. |
+| **Traffic graph** | **Last 15 minutes**, **30 minutes**, **60 minutes** or **2 hours**: what the graph of the traffic panel shows (section 4.10). The same choice as on the panel. |
+| **Traffic icons** | **Blue and orange while data moves** (the Download icon blue, the Upload icon orange, in the bar's own colour when idle) or **Yellow dot while data moves**. |
 | **Dropped files** | **Sticker board (Unsorted)** or **Desktop (as icons)**: where files dragged onto the wallpaper go (section 4.13). |
 | **Wallpaper** | A picture file (**Browse...**). Empty: the framework's landscape picture. |
 | **RAM disc** | The folder the RAM disc button opens. Empty: no button. On Linux it is `/dev/shm` unless you change it; on Windows it is empty unless you set one. |
@@ -121106,7 +121164,8 @@ the right-hand monitor the primary.
   |---|---|---|
   | red dot | a device is on, or a link is down | webcam in use, microphone recording, Bluetooth powered; Internet/LAN with no link, Wi-Fi present but not joined |
   | green dot | a link is up | Wi-Fi joined |
-  | yellow dot | activity | download or upload traffic (more than 4 KB in two seconds), loudspeaker playing, VPN up |
+  | yellow dot | activity | loudspeaker playing, VPN up; download or upload traffic when `trafficIconColors` is off |
+  | the icon in colour | traffic | the Download icon blue, the Upload icon orange while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else orange while something goes out |
   | grey pill | a count or a value | Email unread (from UltraMail), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red below 25 %), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
@@ -121122,11 +121181,26 @@ the right-hand monitor the primary.
   The tooltip of every icon says it in words ("Wi-Fi: HomeNet", "Download:
   1.2 MB/s", "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
   opens what the icon is about: Email starts UltraMail, the bell
-  UltraNotifications (every notification after its pop-up has gone), the traffic, LAN and
+  UltraNotifications (every notification after its pop-up has gone), Upload and
+  Download the traffic panel (below), the LAN and
   VPN icons UltraNetMonitor, Wi-Fi and Bluetooth their panels (below), USB,
   keyboard, webcam, microphone and battery a panel saying what is attached
   or in use with a button on to Device Explorer or the Task Manager, the
   loudspeaker its volume panel, and the last icon the Task Manager.
+- **The traffic panel** (`UltraDesktopTrafficPanel`, a click on Upload or
+  Download): the rate in each direction now and under each, in small type, how much came
+  in or went out in the span shown (`SumTraffic`), a graph of both - download as a
+  filled blue line, upload as an orange one, on a scale from zero to the
+  highest rate shown, which is said under it - and the span on a segmented
+  control: the last **15 min**, **30 min**, **60 min** or **2 hours**, kept
+  as `trafficMinutes` in the settings (also *Desktop > Traffic graph* in
+  UOS-Settings, which an open panel follows). *Network monitor...* opens
+  UltraNetMonitor. The rates are the desktop's own readings, one every two
+  seconds (`TrafficHistory`, kept for two hours and laid out by
+  `LayOutTraffic` as one column for every two pixels, each the highest rate
+  of its samples), so the graph begins where the desktop started and shows a
+  gap for a time it has no reading of; the panel redraws with every reading
+  while it is open.
 - **USB**: the USB panel lists the drives plugged in (USB sticks, external
   disks, memory cards - never the system's own) with their size and where
   they are mounted, each with *Safely remove*: its volumes are unmounted once
@@ -121392,7 +121466,7 @@ and panels are the ones described above - only where they sit differs.
 |---|---|
 | `bars` | The taskbar on its edge and the right bar, as above. |
 | `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
-| `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
+| `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the two traffic rates on one row ("↓ 1.2 MB/s   ↑ 14 KB/s", which opens the traffic panel, in place of the Upload and Download icons); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
 
 In `dock` and `panel` the clock is a box with the time over the date: the
 `digital*` styles as they are, the `analog*` ones as their digital
@@ -121452,6 +121526,8 @@ earlier versions kept under `~/.config` is moved on the first start):
   "theme": "dark",
   "dropFilesOn": "board",
   "batteryPercent": true,
+  "trafficMinutes": 15,
+  "trafficIconColors": true,
   "hiddenInfoItems": [ "vpn" ],
   "desktopIcons": { "report.pdf": { "x": 16, "y": 56 } },
   "stickerboardVisible": false,

@@ -31,6 +31,7 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.18.0 - Desktop > Traffic graph (traffic_)
 // Version: 0.17.0 - Desktop > Layout (layoutTiles_, layout_, ShowChosenLayout)
 // Version: 0.16.0 - Language > Formats (formats_, formatsExample_, ShowFormatsExample)
 // Version: 0.15.0 - Language > Translations moved out: the localisation editor is
@@ -153,6 +154,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> theme_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> dropFiles_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> battery_;   // the percentage badge or the icon only
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> trafficIcons_;   // coloured icons or the yellow dot
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> traffic_;   // the span of the traffic panel's graph
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> wallpaper_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> ramDisc_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> filer_;
