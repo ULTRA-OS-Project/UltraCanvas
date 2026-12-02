@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.15.0 - layout, Layouts
 // Version: 0.14.0 - toolAppsOnTaskbar, IsToolApplication
 // Version: 0.13.0 - lookMigrated
 // Version: 0.12.0 - hiddenInfoItems, InfoItems
@@ -121,6 +122,7 @@ bool DesktopSettings::Save(const std::string& path, std::string* error) const {
 
 std::string DesktopSettings::ToJson() const {
     JSONValue root = JSONValue::MakeObject();
+    root.Set("layout", layout);
     root.Set("taskbarEdge", TaskbarEdgeName(taskbarEdge));
     root.Set("wallpaper", wallpaper);
     root.Set("ramDiscPath", ramDiscPath);
@@ -205,6 +207,9 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     DesktopSettings loaded;
     TaskbarEdge edge;
     if (ParseTaskbarEdge(root.Get("taskbarEdge").GetString(), edge)) loaded.taskbarEdge = edge;
+    // A layout this desktop does not know (a newer one's) falls back to the bars.
+    const std::string layoutName = root.Get("layout").GetString(loaded.layout);
+    if (IsLayout(layoutName)) loaded.layout = layoutName;
     loaded.wallpaper = root.Get("wallpaper").GetString();
     loaded.ramDiscPath = root.Get("ramDiscPath").GetString(loaded.ramDiscPath);
     // The earlier default opened the tmpfs itself, where UltraFiler's discs
@@ -314,6 +319,32 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     }
     *this = std::move(loaded);
     return true;
+}
+
+const std::vector<DesktopLayoutChoice>& DesktopSettings::Layouts() {
+    // The labels stay English here; DesktopLayoutLabel translates them.
+    static const std::vector<DesktopLayoutChoice> kLayouts = {
+        {"bars", "Taskbar and right bar", "media/images/desktop/layout-bars.svg"},
+        {"dock", "Top strip and dock", "media/images/desktop/layout-dock.svg"},
+        {"panel", "One panel with labels", "media/images/desktop/layout-panel.svg"},
+    };
+    return kLayouts;
+}
+
+// One Tr literal per text, for the extractor.
+std::string DesktopLayoutLabel(const DesktopLayoutChoice& choice) {
+    const std::string id = choice.id;
+    if (id == "bars") return Tr("Taskbar and right bar");
+    if (id == "dock") return Tr("Top strip and dock");
+    if (id == "panel") return Tr("One panel with labels");
+    return choice.label;
+}
+
+bool DesktopSettings::IsLayout(const std::string& layout) {
+    for (const DesktopLayoutChoice& choice : Layouts()) {
+        if (layout == choice.id) return true;
+    }
+    return false;
 }
 
 bool DesktopSettings::IsClockStyle(const std::string& style) {

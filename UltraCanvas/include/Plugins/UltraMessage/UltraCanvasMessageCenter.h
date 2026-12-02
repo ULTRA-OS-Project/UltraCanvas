@@ -28,6 +28,10 @@
 // UltraMsg_ProcessPending itself. Journal calls are short blocking round trips
 // to the local broker.
 //
+// Version: 0.3.0 - the application's icon in front of each row (MessageCenterEntry::icon, else its
+//                  initial); the sources tree shows only the chosen section, and groups the
+//                  chats under their messenger (WhatsApp, LINE, ...); the tree's scrollbar is the
+//                  list's; SetKeepRowsDismissedElsewhere: rows go only by Dismiss; GetDismissButton
 // Version: 0.2.0 - MessageCenterStyle::FromTheme and ApplyTheme: the message centre follows the theme (a
 //                  dark one under a dark desktop); a SetStyle by hand stops the following. Its own
 //                  texts (the sections, Search messages, Unread, Refresh, the detail pane's) through Tr
@@ -95,6 +99,7 @@ struct MessageCenterEntry {
     UltraMsgMessage message;
     MessageCenterSection section = MessageCenterSection::System;
     std::string service;        // "telegram", "mail", "org.example.app", ...
+    std::string serviceTitle;   // the service's name to show: "WhatsApp", "Telegram", the mail account
     std::string sourceKey;      // conversation key / mail account / application id
     std::string sourceTitle;    // what the sources tree shows for it
     std::string sender;         // who: chat sender, mail from, application name
@@ -106,6 +111,7 @@ struct MessageCenterEntry {
     int64_t timeMs = 0;
     std::vector<UltraMessage::NotificationAction> actions;   // system notifications only
     std::string mirrorOf;       // a chat / mail row mirrored from a notification: its id
+    std::string icon;           // the application's icon: a file path, file:// URI or icon-theme name; "" = none
 };
 
 class UltraCanvasMessageCenter : public UltraCanvasContainer {
@@ -131,6 +137,14 @@ public:
     void SetHistoryLimit(int rows) { historyLimit_ = rows > 0 ? rows : 1; }
     int  GetHistoryLimit() const { return historyLimit_; }
 
+    // Whether a row stays when its message is dismissed somewhere else - the
+    // toast closed, or cleared from the system's notification list, another
+    // client dismissing it - and when a Refresh no longer finds it in the
+    // journal. On: a row goes only by Dismiss (or RemoveEntry) here, for as
+    // long as the element runs. Off (the default): it goes with the message.
+    void SetKeepRowsDismissedElsewhere(bool keep) { keepDismissedElsewhere_ = keep; }
+    bool GetKeepRowsDismissedElsewhere() const { return keepDismissedElsewhere_; }
+
     // ---- what is shown ---------------------------------------------------
 
     void SetSection(MessageCenterSection section);
@@ -138,6 +152,10 @@ public:
     // A source key from the tree ("" = every source of the section).
     void SetSource(const std::string& sourceKey);
     const std::string& GetSource() const { return sourceKey_; }
+    // The messenger group of the tree's Chats ("" = every service); what
+    // selecting a group's node there sets.
+    void SetSourceService(const std::string& service);
+    const std::string& GetSourceService() const { return sourceService_; }
     // A service chip ("" = every service).
     void SetServiceFilter(const std::string& service);
     void SetUnreadOnly(bool unreadOnly);
@@ -190,6 +208,8 @@ public:
     std::shared_ptr<UltraCanvasTextInput>        GetSearchInput() const { return search_; }
     std::shared_ptr<UltraCanvasContainer>        GetDetailPane() const { return detail_; }
     std::shared_ptr<UltraCanvasLabel>            GetStatusLabel() const { return status_; }
+    // The detail pane's Dismiss: a host may name it after what it does there.
+    std::shared_ptr<UltraCanvasButton>           GetDismissButton() const { return dismissButton_; }
 
     // Section of a topic, and the entry the element builds from a message
     // (exposed for tests).
@@ -233,7 +253,9 @@ private:
     std::vector<int> visible_;              // indexes into entries_, newest first
     MessageCenterSection section_ = MessageCenterSection::All;
     std::string sourceKey_;
+    std::string sourceService_;
     std::string serviceFilter_;
+    bool keepDismissedElsewhere_ = false;
     bool unreadOnly_ = false;
     std::string searchText_;
     std::string selectedId_;

@@ -1,7 +1,7 @@
 {
   "@language": "sv",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "En kod till din UltraAccount-e-post – eller, med UltraAccount Plus, din telefon – eller återställningskoden som visas nedan öppnar valvet en gång så att du kan ange ett nytt lösenord. Ingen av dem öppnar något utan den här valvfilen.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "En kod till din UltraAccount-e-post, eller återställningskoden som visas nedan, öppnar valvet en gång så att du kan ange ett nytt lösenord. Ingen av dem öppnar något utan den här valvfilen.",
   "A code went to {0}. It is good for ten minutes.": "En kod skickades till {0}. Den gäller i tio minuter.",
   "A way back in when the master password is forgotten": "Ett sätt tillbaka om du glömt huvudlösenordet",
   "Choose a new master password.": "Välj ett nytt huvudlösenord.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Ange din återställningskod.",
   "Forgot password": "Glömt lösenord",
   "Forgot the master password": "Glömt huvudlösenordet",
-  "Its two-factor code, if two-factor sign-in is on": "Dess tvåfaktorskod, om tvåfaktorsinloggning är på",
   "Keep the recovery key with my UltraAccount": "Behåll återställningsnyckeln hos mitt UltraAccount",
   "Mail {0}": "Skicka e-post till {0}",
   "Master password of this vault": "Huvudlösenord för det här valvet",
   "New master password": "Nytt huvudlösenord",
   "New master password again": "Nytt huvudlösenord igen",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Inte inloggad på den här datorn: logga in nedan eller med UltraAccount-appen.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Inte inloggad på den här datorn: logga in med UltraAccount-appen och öppna sedan det här igen.",
   "Or the recovery code you wrote down:": "Eller återställningskoden du skrev ner:",
   "Recover": "Återställ",
   "Recover the vault": "Återställ valvet",
@@ -43,8 +42,6 @@
   "Turn off": "Slå av",
   "Turn on": "Slå på",
   "Type the recovery code you wrote down when you turned recovery on:": "Skriv återställningskoden du skrev ner när du slog på återställning:",
-  "UltraAccount email": "UltraAccount-e-post",
-  "UltraAccount password": "UltraAccount-lösenord",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Din återställningskod. Skriv ner den och förvara den på avstånd från den här datorn: den visas bara nu, och tillsammans med den här valvfilen öppnar den dina andra faktorer.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Din återställningsnyckel förvaras hos ditt UltraAccount. Välj vart koden ska skickas:"
 }

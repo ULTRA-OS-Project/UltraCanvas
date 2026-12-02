@@ -11,13 +11,14 @@ command line.
     oidc issuer      the issuer and where its documents are
     oidc rotate-key  a new signing key; the earlier ones stay published
     oidc retire-key <kid>
-    oidc cleanup     tokens and grants that ran out, removed (a daily timer)
+    oidc cleanup     tokens and grants that ran out and recovery codes of no
+                     more use, removed (a daily timer)
 """
 
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 
-from ultrastore_portal.identity import hosts, keys, provider
+from ultrastore_portal.identity import hosts, keys, provider, recovery
 from ultrastore_portal.identity.models import Client
 from ultrastore_portal.store.services import audit
 
@@ -97,4 +98,4 @@ class Command(BaseCommand):
 
     def cleanup(self, **_):
         removed = provider.cleanup()
-        self.stdout.write(f"removed {removed['tokens']} tokens, {removed['grants']} grants")
+        self.stdout.write(f"removed {removed['tokens']} tokens, {removed['grants']} grants, {recovery.cleanup()} recovery codes")

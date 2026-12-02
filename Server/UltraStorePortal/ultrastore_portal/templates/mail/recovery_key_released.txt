@@ -1,0 +1,13 @@
+Hello {{ user.display_name }},
+
+{{ what }} was released just now, with a code sent to this address.
+
+If this was you, there is nothing to do: the application makes a new
+recovery key when you turn its recovery on again.
+
+If this was not you, change the password of your {{ brand }} account and
+the master password of that application at once:
+
+{{ account }}
+
+{{ brand|default:"UltraStore" }}

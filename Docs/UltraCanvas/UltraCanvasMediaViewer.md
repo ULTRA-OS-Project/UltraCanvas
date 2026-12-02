@@ -20,6 +20,7 @@ caption, with the key where there is one:
 | Browse | `folder-open` | Open a file or folder |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
 | Browse | `slideshow` (toggle) | Slideshow (Space) |
+| Browse | `repeat` (toggle) | Auto-replay: play every entry, then start the list again |
 | Browse | text dropdowns | Slideshow interval (`5 s` …), Slideshow transition (`Cross fade` …) |
 | View | `zoom-out`, `zoom-in`, `zoom-fit` | Zoom out (-), Zoom in (+), Fit to window |
 | View | text dropdown | Zoom level (`Fit`, `25%` … `400%`) |
@@ -38,6 +39,8 @@ The three dropdowns stay text because a value picker shows its value; the
 interval and transition ones start on the defaults. The Slideshow toggle
 follows the state however it changed: Space and `PlaySlideshow()` /
 `PauseSlideshow()` press and release it too.
+The repeat toggle follows `SetAutoReplay()` the same way - see
+[Auto-replay](#auto-replay).
 
 Used full-window by the **UltraViewer** app (`Apps/UltraViewer`) and as the
 embedded preview pane of **UltraFiler** (`Apps/UltraFiler`, with
@@ -532,11 +535,38 @@ colour space, dpi and loader for an image; title / author for an e-book; page
 count for a PDF; container fields for a `*.ucd`) and, for images, the
 file's own **metadata** read with `PixelFX::Header::ReadMetadata` — one
 section per block (EXIF, IPTC, XMP, Colour / ICC, Other such as PNG text
-chunks), or a line saying the file carries none.
+chunks). A file that carries none gets no Metadata section at all.
+
+The panel lists only what is true of the **file**, not of the copy libvips
+decoded to show it:
+
+| File | What the panel says | What it leaves out |
+|---|---|---|
+| SVG / SVGZ (*Drawing information*) | *Type* vector drawing; *Drawing size* as the root element gives it, units kept (`120 x 80 mm`, `321 x 208 px`; *not set - it scales to fit* when only a view box or a percentage is given); *View box*; *Shown at* (the rendering's pixels); *Created with* (Inkscape, Illustrator ...); a Metadata section from `<title>`, `<desc>` and the RDF in `<metadata>` (creator, licence, keywords ...) when there is any | channels, bits, colour space, alpha, the 72 dpi and the loader - all the rendering's, none the drawing's |
+| GIF | *Colour type* indexed (bits per pixel); *Transparency*: whether a frame marks a colour transparent | *Channels* and *Alpha*: libvips always decodes a GIF to four bands |
+| palette PNG | *Colour type* indexed | *Channels* / *Bits/channel* of the decoded copy |
+| any image | *Bits/channel* as the file stores it (a 1-bit or 16-bit PNG says so); *Alpha* as libvips reads the bands (a CMYK image's fourth band is no alpha); *Resolution* only when the file sets one, a whole number shown whole (`72 dpi`, not `71.98`) | the 72 dpi libvips reports for a file without one; *Bits per sample*, *Palette* and an animation's *Pages* in Metadata (the rows above say them) |
+| video whose header was not read | the file's name, size and type | empty *Video* / *Audio* sections that could only say *not known* |
+| sound without tags | its length, sample rate, channels, bit depth / rate, encoder | an empty *Tags* section |
+
+The SVG side is `ReadSvgFileInfo` / `DescribeSvgSize` /
+`DescribeSvgViewBox` (`UltraCanvasSvgFileInfo.h`), usable on its own:
+
+```cpp
+#include "UltraCanvasSvgFileInfo.h"
+using namespace UltraCanvas;
+
+SvgFileInfo info = ReadSvgFileInfo("/home/me/card.svg");   // .svgz too
+if (info.valid) {
+    std::string size = DescribeSvgSize(info);       // "120 x 80 mm"
+    std::string box = DescribeSvgViewBox(info);     // "120 x 80"
+    for (const auto& [key, value] : info.metadata) { /* "Creator", "A. Designer" */ }
+}
+```
 
 The panel is an `UltraCanvasGroupBox` in the `Header` frame style, dark
 themed: its caption names what is shown (*Image information*, *Document
-information*, *eBook information* ...) and the **x** at the right end of the
+information*, *Drawing information* for an SVG, *eBook information* ...) and the **x** at the right end of the
 caption closes it. Inside is an `UltraCanvasTextArea` in `MarkdownHybrid`
 mode at 11 px, so each section is a heading over a two-column *Property /
 Value* table. For a GIF the table has a *Palette* row (the size of the
@@ -566,6 +596,23 @@ rate, language) and, for a file with more than one video or sound track or
 with subtitles, a *Tracks* section. For a container the reader does not know
 (WMV, MPEG-TS) the size, frame rate and length come from the playback
 backend's `VideoStreamInfo` once it has opened the file.
+
+A **sound** is read through `ReadAudioFileInfo` (`UltraCanvasAudioFileInfo.h`,
+see `UltraCanvasAudio.md`): its headers and tags once per file, the same on
+every platform. The info bar names who and what, then the sound and its
+length: `song.mp3 · AUDIO · The Artist - Song Title · MP3 192 kb/s 44.1 kHz
+Stereo · 3:45 · 7.5 MB · 2 / 5` (a lossless file gives its bit depth instead
+of a bit rate: `FLAC 24-bit 96 kHz Stereo`). The Details panel (*Audio
+information*) lists the container when it says more than the extension
+(*MPEG-4* for an `.m4a`, *ASF* for a `.wma`), the codec, the exact length,
+sample rate, channels (with the MP3 channel mode: *Joint stereo*), bit depth,
+bit rate (*variable* for a VBR MP3) and encoder, then a *Tags* section only
+when the file has tags: title, artist, album, album artist, track (`3 of
+12`), disc, date, genre, composer and the rest in that order, any other tag
+under its own name, the cover (`JPEG, 600 x 600 px, 45.2 KB`) and the tag
+format (`ID3v2.4 + ID3v1`, `Vorbis comments`, `iTunes` ...). For a format
+the reader does not know, the length comes from the player once it has the
+file.
 
 A picture whose header reads but whose pixels do not decode (a HEIC on a
 build without an HEVC decoder, a truncated file) says so instead of leaving
@@ -610,7 +657,33 @@ viewer->GoTo(3, true);           // animated jump
 viewer->SetSlideshowIntervalSeconds(5.0);
 viewer->SetTransition(MediaTransition::CrossFade);
 viewer->PlaySlideshow();
+
+// Auto-replay: play the whole list, then start it again at the front
+viewer->SetAutoReplay(true);
+viewer->onAutoReplayChanged = [](bool on) { /* keep it in the settings */ };
 ```
+
+### Auto-replay
+
+`SetAutoReplay(true)` (the repeat toggle on the toolbar) plays the whole list
+and starts it again at the front:
+
+| The entry on show… | Auto-replay off (default) | Auto-replay on |
+|---|---|---|
+| a video or sound ends, no slideshow | stays on show | the next entry |
+| a video or sound ends in a slideshow | the next entry; on the last, the slideshow stops | the next entry |
+| the slideshow interval passes | the next entry; on the last, the slideshow stops | the next entry, unless a video or sound is still playing - it moves on when that ends |
+| it is the last entry | - | the first entry is next (a list of one replays its file) |
+
+Images move on only while the slideshow plays, so a list of pictures and
+sounds that should go round unattended wants both the slideshow and
+Auto-replay on. Next / Previous and the arrow keys go round the list either
+way. Without Auto-replay, starting the slideshow (Space, the toggle) on the
+last entry begins it at the first. `onAutoReplayChanged` hears every change, from the toggle or the API -
+UltraViewer keeps the choice in its settings (`playback.autoreplay`).
+`AdvanceAfterEntryFinished(mediaEnded)` is what the players and the
+slideshow timer call when an entry has finished; a host with a player of its
+own can call it too. It returns true when it moved on.
 
 *No media* (on the display and in the info bar) means the viewer was asked
 for nothing. A host that shows its window and then opens a file calls

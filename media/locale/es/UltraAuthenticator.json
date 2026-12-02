@@ -1,7 +1,7 @@
 {
   "@language": "es",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Un código al correo de su UltraAccount (o, con UltraAccount Plus, a su teléfono) o el código de recuperación que se muestra abajo abre la bóveda una vez, para establecer una contraseña nueva. Ninguno abre nada sin el archivo de esta bóveda.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Un código al correo de su UltraAccount o el código de recuperación que se muestra abajo abre la bóveda una vez, para establecer una contraseña nueva. Ninguno abre nada sin el archivo de esta bóveda.",
   "A code went to {0}. It is good for ten minutes.": "Se envió un código a {0}. Es válido durante diez minutos.",
   "A way back in when the master password is forgotten": "Una vía de acceso cuando se olvida la contraseña maestra",
   "Choose a new master password.": "Elija una contraseña maestra nueva.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Introduzca su código de recuperación.",
   "Forgot password": "He olvidado la contraseña",
   "Forgot the master password": "He olvidado la contraseña maestra",
-  "Its two-factor code, if two-factor sign-in is on": "Su código de dos pasos, si el inicio de sesión en dos pasos está activado",
   "Keep the recovery key with my UltraAccount": "Conservar la clave de recuperación en mi UltraAccount",
   "Mail {0}": "Correo {0}",
   "Master password of this vault": "Contraseña maestra de esta bóveda",
   "New master password": "Contraseña maestra nueva",
   "New master password again": "Repetir contraseña maestra nueva",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "No ha iniciado sesión en este equipo: inicie sesión abajo o con la aplicación UltraAccount.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "No ha iniciado sesión en este equipo: inicie sesión con la aplicación UltraAccount y vuelva a abrir esto.",
   "Or the recovery code you wrote down:": "O el código de recuperación que anotó:",
   "Recover": "Recuperar",
   "Recover the vault": "Recuperar la bóveda",
@@ -43,8 +42,6 @@
   "Turn off": "Desactivar",
   "Turn on": "Activar",
   "Type the recovery code you wrote down when you turned recovery on:": "Escriba el código de recuperación que anotó al activar la recuperación:",
-  "UltraAccount email": "Correo de UltraAccount",
-  "UltraAccount password": "Contraseña de UltraAccount",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Su código de recuperación. Anótelo y guárdelo lejos de este equipo: solo se muestra ahora y, junto con el archivo de esta bóveda, abre sus segundos factores.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Su clave de recuperación se conserva en su UltraAccount. Elija adónde va el código:"
 }

@@ -4,7 +4,7 @@
     "Cancel",
     "Close"
   ],
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.",
   "A code went to {0}. It is good for ten minutes.": "A code went to {0}. It is good for ten minutes.",
   "A way back in when the master password is forgotten": "A way back in when the master password is forgotten",
   "Choose a new master password.": "Choose a new master password.",
@@ -14,13 +14,12 @@
   "Enter your recovery code.": "Enter your recovery code.",
   "Forgot password": "Forgot password",
   "Forgot the master password": "Forgot the master password",
-  "Its two-factor code, if two-factor sign-in is on": "Its two-factor code, if two-factor sign-in is on",
   "Keep the recovery key with my UltraAccount": "Keep the recovery key with my UltraAccount",
   "Mail {0}": "Mail {0}",
   "Master password of this vault": "Master password of this vault",
   "New master password": "New master password",
   "New master password again": "New master password again",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Not signed in on this machine: sign in below, or with the UltraAccount app.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Not signed in on this machine: sign in with the UltraAccount app, then open this again.",
   "Or the recovery code you wrote down:": "Or the recovery code you wrote down:",
   "Recover": "Recover",
   "Recover the vault": "Recover the vault",
@@ -46,8 +45,6 @@
   "Turn off": "Turn off",
   "Turn on": "Turn on",
   "Type the recovery code you wrote down when you turned recovery on:": "Type the recovery code you wrote down when you turned recovery on:",
-  "UltraAccount email": "UltraAccount email",
-  "UltraAccount password": "UltraAccount password",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Your recovery key is kept with your UltraAccount. Choose where the code goes:"
 }

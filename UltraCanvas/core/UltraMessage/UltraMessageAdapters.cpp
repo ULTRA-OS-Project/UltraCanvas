@@ -2,6 +2,7 @@
 // The registry of the adapters compiled into this build (§9), and the
 // translation helpers the notification adapters share. Each platform or
 // plugin file contributes a factory; the build defines which exist.
+// Version: 0.4.1 - LINE is a messenger (GuessAppKind); a mirror carries the notification's icon
 // Version: 0.4.0 - the presenters' shared half (content, responses, what is on screen); macos-presenter
 // Version: 0.3.0 - the presenters, and the registry of what they showed
 // Version: 0.2.1 (Phase 2)
@@ -99,7 +100,12 @@ constexpr const char* kMessengerMarks[] = {
     "telegram", "whatsapp", "signal", "discord", "slack", "teams", "messenger", "skype",
     "viber", "threema", "wechat", "matrix", "rocket.chat", "rocketchat", "mattermost",
     "zulip", "pidgin", "hexchat", "konversation", "fractal", "dino", "nheko", "ultrasocial",
+    // LINE: "line" alone is in too many names (online, pipeline), so its
+    // identities - Windows' NAVER.LINEWIN8 package, macOS' jp.naver.line.
+    "linewin", "naver.line",
 };
+// Whole display names of messengers whose name is too short a mark.
+constexpr const char* kMessengerNames[] = {"line"};
 constexpr const char* kMailMarks[] = {
     "thunderbird", "betterbird", "outlook", "windowscommunicationsapps", "evolution", "geary",
     "kmail", "mailspring", "proton", "gmail", "claws", "ultramail", "mail",
@@ -111,6 +117,9 @@ AppKind GuessAppKind(const std::string& appId, const std::string& appName) {
     const std::string haystack = Lowercase(appId) + "\n" + Lowercase(appName);
     for (const char* mark : kMessengerMarks)
         if (haystack.find(mark) != std::string::npos) return AppKind::Messenger;
+    const std::string name = Lowercase(appName);
+    for (const char* whole : kMessengerNames)
+        if (name == whole) return AppKind::Messenger;
     for (const char* mark : kMailMarks)
         if (haystack.find(mark) != std::string::npos) return AppKind::Mail;
     return AppKind::Unknown;
@@ -479,6 +488,9 @@ std::string PublishMirror(IAdapterHost& host, const std::string& adapterName,
         options.conversation = ConversationKey(m);
         JSONValue body = MakeMessagingMessage(m);
         body.Set("mirrorOf", notificationId);
+        // The application's icon, for the feed's row (the notification
+        // itself is superseded by this mirror there).
+        if (!n.icon.empty()) body.Set("icon", n.icon);
         return host.Publish(adapterName, UltraMsgTopics::MessagingMessage, body, options);
     }
     if (StartsWith(n.category, "email")) {
@@ -491,6 +503,7 @@ std::string PublishMirror(IAdapterHost& host, const std::string& adapterName,
         m.externalId = notificationId;
         JSONValue body = MakeMailMessage(m);
         body.Set("mirrorOf", notificationId);
+        if (!n.icon.empty()) body.Set("icon", n.icon);
         return host.Publish(adapterName, UltraMsgTopics::MailMessage, body);
     }
     return "";

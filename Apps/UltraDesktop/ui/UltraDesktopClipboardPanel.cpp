@@ -119,6 +119,10 @@ void UltraDesktopClipboardPanel::Open(int rightX, int topY, Target target) {
     search_->SetFocus(true);
 }
 
+int UltraDesktopClipboardPanel::Width() {
+    return static_cast<int>(kPanelWidth);
+}
+
 void UltraDesktopClipboardPanel::SetScreenArea(int x, int y, int width, int height) {
     areaX_ = x;
     areaY_ = y;

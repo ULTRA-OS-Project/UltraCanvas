@@ -419,6 +419,12 @@ endif()
 # --with-gl), as Android's UltraNet does.
 if(IOS)
     add_compile_definitions(ULTRACANVAS_IOS=1)
+    # Objective-C++ for the simulator check's UI half
+    # (Tests/iOS/UltraCanvasIosUiCheck.mm), which talks to UIKit. Enabled
+    # here, at the top, because a language must be enabled in the highest
+    # directory that compiles it; the core's own (UltraCanvas/CMakeLists.txt)
+    # covers only its own sources.
+    enable_language(OBJCXX)
     # The bundle identifiers' prefix: a device build is signed with a
     # provisioning profile whose app id must match (OS/iOS/README.md,
     # "A device"), so a developer gives their own here.
@@ -1947,16 +1953,24 @@ if(IOS AND ULTRACANVAS_ENABLE_NET AND TARGET uc-net)
     message(STATUS "  [✓] UltraNetIosCheck - the simulator's UltraNet check")
 endif()
 
-# ===== AUDIO, VIDEO AND GL ON iOS: THE SIMULATOR CHECK =====
+# ===== AUDIO, VIDEO, GL AND THE UI ON iOS: THE SIMULATOR CHECK =====
 # An app (Tests/iOS/UltraCanvasIosCheck.cpp) that plays a video through
 # the AVFoundation backend and an MP3 through miniaudio, renders through a GL
-# context when the build has GL (ANGLE), and ends with its verdict: .github/workflows/ios-build.yml launches it on a booted simulator.
+# context when the build has GL (ANGLE), then drives a window of widgets
+# through the backend's touch, trackpad and keyboard entry points and the
+# document picker (Tests/iOS/UltraCanvasIosUiCheck.mm), and ends with its
+# verdict: .github/workflows/ios-build.yml launches it on a booted simulator.
 # An app rather than a program because the audio session it plays through is
 # an app's; it links the core, whose iOS main() runs its
 # ultracanvas_app_main(). The two samples go into its share/media/ under
 # fixed names.
 if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
-    add_executable(UltraCanvasIosCheck MACOSX_BUNDLE Tests/iOS/UltraCanvasIosCheck.cpp)
+    add_executable(UltraCanvasIosCheck MACOSX_BUNDLE
+        Tests/iOS/UltraCanvasIosCheck.cpp
+        Tests/iOS/UltraCanvasIosUiCheck.mm)
+    set_source_files_properties(Tests/iOS/UltraCanvasIosUiCheck.mm PROPERTIES
+        LANGUAGE OBJCXX
+        COMPILE_OPTIONS "-fobjc-arc")
     target_compile_features(UltraCanvasIosCheck PRIVATE cxx_std_20)
     target_include_directories(UltraCanvasIosCheck PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
     target_link_libraries(UltraCanvasIosCheck PRIVATE ${ULTRACANVAS_LIBRARY})
@@ -1980,7 +1994,7 @@ if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
         VERBATIM)
     ultracanvas_ios_privacy_manifest(UltraCanvasIosCheck)
     ultracanvas_ios_app_icon(UltraCanvasIosCheck "${CMAKE_SOURCE_DIR}/media/appicon/Demo.png")
-    message(STATUS "  [✓] UltraCanvasIosCheck - the simulator's audio, video and GL check")
+    message(STATUS "  [✓] UltraCanvasIosCheck - the simulator's audio, video, GL and UI check")
 endif()
 
 # ===== ULTRAWIN MANAGER =====
@@ -3108,6 +3122,22 @@ if (BUILD_TESTS)
     )
     add_test(NAME UltraAuthenticatorStoreTests COMMAND UltraAuthenticatorStoreTests
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+    # The ULTRA OS account's client (Apps/UltraAccount/core): what it believes
+    # of the account's discovery document, a token renewed and the shared
+    # session written back, the recovery keys - against an account answered
+    # from a table. Headless, no network.
+    if(TARGET UltraAccountCore)
+        add_executable(UltraAccountClientTests Tests/UltraAccountClientTests.cpp)
+        target_include_directories(UltraAccountClientTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
+        target_link_libraries(UltraAccountClientTests PRIVATE UltraAccountCore)
+        target_compile_features(UltraAccountClientTests PRIVATE cxx_std_20)
+        set_target_properties(UltraAccountClientTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAccountClientTests COMMAND UltraAccountClientTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
 
     # Password vault core: model, encrypted vault file / export round trips,
     # wrong-password refusal, tamper detection, CSV exchange and the

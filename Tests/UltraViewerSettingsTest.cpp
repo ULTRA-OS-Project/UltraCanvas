@@ -4,8 +4,9 @@
 // was given. The default is the media viewer's own ten minutes, zero ("never")
 // survives a save, and a hand-edited value is brought into the range or, when
 // it is not a number, left at what was there. Works in a temporary folder.
+// Version: 1.1.0 - playback.autoreplay
 // Version: 1.0.0
-// Last Modified: 2026-10-19
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraViewerSettings.h"
@@ -74,6 +75,33 @@ int main() {
     Check(Read(file) == 0, "below zero: never");
     Write(file, "soon");
     Check(Read(file) == UltraViewerSettings::kDefaultForgetPasswordsMinutes, "not a number: the default stays");
+
+
+    // Auto-replay: off unless saved on; a value that is no yes or no leaves it.
+    {
+        UltraViewerSettings fresh;
+        Check(!fresh.autoReplay, "Auto-replay is off by default");
+        fresh.autoReplay = true;
+        Check(fresh.SaveTo(file), "Auto-replay saved");
+        UltraViewerSettings back;
+        back.LoadFrom(file);
+        Check(back.autoReplay, "Auto-replay on comes back on");
+        {
+            std::ofstream f(file, std::ios::binary);
+            f << "playback.autoreplay = OFF\n";
+        }
+        UltraViewerSettings off;
+        off.autoReplay = true;
+        off.LoadFrom(file);
+        Check(!off.autoReplay, "OFF by hand reads as off");
+        {
+            std::ofstream f(file, std::ios::binary);
+            f << "playback.autoreplay = maybe\n";
+        }
+        UltraViewerSettings odd;
+        odd.LoadFrom(file);
+        Check(!odd.autoReplay, "not a yes or no: the default stays");
+    }
 
     std::error_code ec;
     fs::remove_all(dir, ec);

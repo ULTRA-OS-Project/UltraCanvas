@@ -1,7 +1,7 @@
 {
   "@language": "uk",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Код, надісланий на вашу пошту UltraAccount (або, з UltraAccount Plus, на телефон), чи показаний нижче код відновлення одноразово відкриває сховище для встановлення нового пароля. Без файлу цього сховища жоден із них нічого не відкриє.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Код, надісланий на вашу пошту UltraAccount, чи показаний нижче код відновлення одноразово відкриває сховище для встановлення нового пароля. Без файлу цього сховища жоден із них нічого не відкриє.",
   "A code went to {0}. It is good for ten minutes.": "Код надіслано на {0}. Він дійсний десять хвилин.",
   "A way back in when the master password is forgotten": "Спосіб повернути доступ, якщо головний пароль забуто",
   "Choose a new master password.": "Виберіть новий головний пароль.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Введіть ваш код відновлення.",
   "Forgot password": "Забули пароль",
   "Forgot the master password": "Забули головний пароль",
-  "Its two-factor code, if two-factor sign-in is on": "Її код двофакторної автентифікації, якщо двофакторний вхід увімкнено",
   "Keep the recovery key with my UltraAccount": "Зберігати ключ відновлення в моєму UltraAccount",
   "Mail {0}": "Лист на {0}",
   "Master password of this vault": "Головний пароль цього сховища",
   "New master password": "Новий головний пароль",
   "New master password again": "Новий головний пароль ще раз",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "На цьому комп’ютері вхід не виконано: увійдіть нижче або в програмі UltraAccount.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "На цьому комп’ютері вхід не виконано: увійдіть у програмі UltraAccount, потім відкрийте це вікно знову.",
   "Or the recovery code you wrote down:": "Або код відновлення, який ви записали:",
   "Recover": "Відновити",
   "Recover the vault": "Відновити сховище",
@@ -43,8 +42,6 @@
   "Turn off": "Вимкнути",
   "Turn on": "Увімкнути",
   "Type the recovery code you wrote down when you turned recovery on:": "Введіть код відновлення, який ви записали під час ввімкнення відновлення:",
-  "UltraAccount email": "Пошта UltraAccount",
-  "UltraAccount password": "Пароль UltraAccount",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Ваш код відновлення. Запишіть його й зберігайте окремо від цього комп’ютера: його показано лише зараз, і разом із файлом цього сховища він відкриває ваші другі фактори.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Ваш ключ відновлення зберігається у вашому UltraAccount. Виберіть, куди надіслати код:"
 }

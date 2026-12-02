@@ -324,6 +324,19 @@ both should treat `touchPointCount >= 2` as "this is a gesture, not a click".
 `ACTION_CANCEL` (the system taking the gesture over, e.g. a system-gesture
 swipe) ends every finger with `TouchEnd`, so no widget keeps a dangling touch.
 
+### Scrolling with a finger
+
+The primary finger's mouse events are marked `UCEvent::fromTouch`. That lets
+the core (`HandleTouchScroll` in `DispatchEvent`) turn a press that drags more
+than 10 pixels over a scroll view into scrolling: a scrollable container, list
+view, tree view or text area follows the finger, and a quick release flings
+it on. The press it began ends with a release far outside, so the button under
+the finger does not click. A slider along its axis, a scrollbar and the
+drawing and panning canvases keep the drag as their own (`ClaimsTouchDrag`).
+The `MouseUp` sent when a second finger lands carries `touchPointCount`, so a
+pinch that starts mid-scroll ends it without a fling. Desktop mode's touchpad
+is a mouse, not a finger, and never scrolls this way.
+
 ## Text input (soft keyboard and IME)
 
 The framework-wide "text editing started/stopped" signal is the caret:

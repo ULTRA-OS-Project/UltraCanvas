@@ -1,7 +1,7 @@
 {
   "@language": "el",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Ένας κωδικός στο email του UltraAccount σας - ή, με το UltraAccount Plus, στο τηλέφωνό σας - ή ο κωδικός ανάκτησης που εμφανίζεται παρακάτω ανοίγει το θησαυροφυλάκιο μία φορά, για να ορίσετε νέο κωδικό πρόσβασης. Κανένας από τους δύο δεν ανοίγει τίποτα χωρίς αυτό το αρχείο θησαυροφυλακίου.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Ένας κωδικός στο email του UltraAccount σας ή ο κωδικός ανάκτησης που εμφανίζεται παρακάτω ανοίγει το θησαυροφυλάκιο μία φορά, για να ορίσετε νέο κωδικό πρόσβασης. Κανένας από τους δύο δεν ανοίγει τίποτα χωρίς αυτό το αρχείο θησαυροφυλακίου.",
   "A code went to {0}. It is good for ten minutes.": "Ένας κωδικός στάλθηκε στο {0}. Ισχύει για δέκα λεπτά.",
   "A way back in when the master password is forgotten": "Ένας τρόπος επιστροφής όταν ξεχαστεί ο κύριος κωδικός πρόσβασης",
   "Choose a new master password.": "Επιλέξτε νέο κύριο κωδικό πρόσβασης.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Εισαγάγετε τον κωδικό ανάκτησής σας.",
   "Forgot password": "Ξέχασα τον κωδικό πρόσβασης",
   "Forgot the master password": "Ξέχασα τον κύριο κωδικό πρόσβασης",
-  "Its two-factor code, if two-factor sign-in is on": "Ο κωδικός δύο παραγόντων, αν είναι ενεργή η σύνδεση δύο παραγόντων",
   "Keep the recovery key with my UltraAccount": "Να φυλάσσεται το κλειδί ανάκτησης στο UltraAccount μου",
   "Mail {0}": "Αποστολή email στο {0}",
   "Master password of this vault": "Κύριος κωδικός πρόσβασης αυτού του θησαυροφυλακίου",
   "New master password": "Νέος κύριος κωδικός πρόσβασης",
   "New master password again": "Νέος κύριος κωδικός πρόσβασης ξανά",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Δεν έχετε συνδεθεί σε αυτόν τον υπολογιστή: συνδεθείτε παρακάτω ή με την εφαρμογή UltraAccount.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Δεν έχετε συνδεθεί σε αυτόν τον υπολογιστή: συνδεθείτε με την εφαρμογή UltraAccount και, στη συνέχεια, ανοίξτε το ξανά.",
   "Or the recovery code you wrote down:": "Ή ο κωδικός ανάκτησης που σημειώσατε:",
   "Recover": "Ανάκτηση",
   "Recover the vault": "Ανάκτηση του θησαυροφυλακίου",
@@ -43,8 +42,6 @@
   "Turn off": "Απενεργοποίηση",
   "Turn on": "Ενεργοποίηση",
   "Type the recovery code you wrote down when you turned recovery on:": "Πληκτρολογήστε τον κωδικό ανάκτησης που σημειώσατε όταν ενεργοποιήσατε την ανάκτηση:",
-  "UltraAccount email": "Email UltraAccount",
-  "UltraAccount password": "Κωδικός πρόσβασης UltraAccount",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Ο κωδικός ανάκτησής σας. Σημειώστε τον και φυλάξτε τον μακριά από αυτόν τον υπολογιστή: εμφανίζεται μόνο τώρα και, μαζί με αυτό το αρχείο θησαυροφυλακίου, ανοίγει τους δεύτερους παράγοντές σας.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Το κλειδί ανάκτησής σας φυλάσσεται στο UltraAccount σας. Επιλέξτε πού θα σταλεί ο κωδικός:"
 }

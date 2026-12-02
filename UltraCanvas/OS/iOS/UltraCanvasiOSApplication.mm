@@ -1,11 +1,15 @@
 // OS/iOS/UltraCanvasiOSApplication.mm
 // iOS platform implementation for UltraCanvas Framework.
+// Version: 1.7.0 - the text input and text area have an IAccessibleText now: the 1.5.0 stand-ins
+//                  for the keyboard's context are gone, and their caret rect is the caret's own
+// Version: 1.6.0 - a finger's mouse events are marked fromTouch, so its drag over a scroll view scrolls it
+// Version: 1.5.0 - the keyboard's context from a text input or text area too (neither has an IAccessibleText)
 // Version: 1.4.0 - autocorrection: the focused text before the caret as the keyboard's document; field kinds
 // Version: 1.3.0 - an iPad's trackpad or mouse: buttons, hover, scrolling, the pointer's shape
 // Version: 1.2.0 - composition: marked text as TextComposition, the caret rect for the IME
 // Version: 1.1.0 - the software and hardware keyboards, host appearance
 // Version: 1.0.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -21,6 +25,7 @@
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasAccessibility.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasUtilsUtf8.h"
 
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
@@ -236,6 +241,9 @@ namespace UltraCanvas {
         if (type == UCEventType::MouseDown || type == UCEventType::MouseUp ||
             type == UCEventType::MouseMove || type == UCEventType::MouseDoubleClick) {
             event.button = UCMouseButton::Left;
+            // A finger's: its drag over a scroll view scrolls it (the core's
+            // HandleTouchScroll). The pointer's (PushMouseEvent) are a mouse's.
+            event.fromTouch = true;
         }
         PushEvent(event);
     }
@@ -545,41 +553,35 @@ namespace UltraCanvas {
         truncated = false;
         UltraCanvasUIElement* focused = GetFocusedElement();
         if (!focused || focused->IsAccessiblePassword()) return false;
-        IAccessibleText* text = focused->GetAccessibleTextInterface();
-        if (!text) return false;
-        // Code points throughout (IAccessibleText's unit). The caret's
-        // paragraph is the keyboard's context: what came before it, back to
-        // the paragraph's start, is what a correction or a capital looks at.
-        const int caret = text->GetCaretOffset();
-        if (caret <= 0) return true;   // at the start of the text
-        // The paragraph of the character before the caret (the caret's own
-        // offset is clamped to the last character at the end of the text).
-        int start = 0, end = 0;
-        const std::string paragraph =
-                text->GetTextAtOffset(caret - 1, AccessibleTextBoundary::Paragraph, start, end);
-        int before = caret - start;
-        if (before <= 0 || paragraph.empty()) return true;
-        int skip = 0;
-        if (before > maxChars) {
-            skip = before - maxChars;
-            before = maxChars;
-            truncated = true;
+        // The caret's paragraph up to the caret, UTF-8: what a correction or
+        // a capital looks at.
+        std::string before;
+        if (IAccessibleText* text = focused->GetAccessibleTextInterface()) {
+            // Code points throughout (IAccessibleText's unit).
+            const int caret = text->GetCaretOffset();
+            if (caret <= 0) return true;   // at the start of the text
+            // The paragraph of the character before the caret (the caret's
+            // own offset is clamped to the last character at the end of the
+            // text).
+            int start = 0, end = 0;
+            const std::string paragraph =
+                    text->GetTextAtOffset(caret - 1, AccessibleTextBoundary::Paragraph, start, end);
+            if (caret - start <= 0 || paragraph.empty()) return true;
+            before = paragraph.substr(0, utf8_bytes_for_chars(paragraph, caret - start));
+        } else {
+            return false;
         }
-        // UTF-8: step over `skip` code points, take the next `before`.
-        size_t at = 0;
-        auto next = [&](size_t i) {
-            const unsigned char c = static_cast<unsigned char>(paragraph[i]);
-            const size_t n = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 1;
-            return std::min(i + n, paragraph.size());
-        };
-        for (int i = 0; i < skip && at < paragraph.size(); ++i) at = next(at);
-        size_t stop = at;
-        for (int i = 0; i < before && stop < paragraph.size(); ++i) stop = next(stop);
-        out = paragraph.substr(at, stop - at);
         // Right after a line feed the caret starts a new paragraph, whose
         // text so far is nothing.
-        const size_t newline = out.find_last_of('\n');
-        if (newline != std::string::npos) out.erase(0, newline + 1);
+        const size_t newline = before.find_last_of('\n');
+        if (newline != std::string::npos) before.erase(0, newline + 1);
+        // Its last `maxChars` code points.
+        const int count = utf8_length(before);
+        if (count > maxChars) {
+            before.erase(0, utf8_bytes_for_chars(before, count - maxChars));
+            truncated = true;
+        }
+        out = std::move(before);
         return true;
     }
 

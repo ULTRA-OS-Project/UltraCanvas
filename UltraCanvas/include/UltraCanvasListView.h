@@ -1,5 +1,6 @@
 // include/UltraCanvasListView.h
 // Model-View-Delegate ListView widget
+// Version: 1.13.0 - a finger's drag scrolls the rows (CanScrollByTouch / ScrollByTouch)
 // Version: 1.12.0 - a focus ring on the focused row while the list holds the focus;
 //                   SetFocusRingColor, ListViewStyle::focusRingOnSelectionColor
 // Version: 1.11.0 - the theme reaches the delegate (IItemDelegate::ApplyTheme): one set with SetDelegate
@@ -28,7 +29,7 @@
 //                  subclasses, instead of wrapping those callbacks
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth: what fitting a
 //                  column to its title and its rows' text takes
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-02
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"
@@ -349,6 +350,11 @@ namespace UltraCanvas {
         void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override;
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
+        // A finger's drag scrolls the rows (UltraCanvasUIElement); one that
+        // starts on a scrollbar is the bar's.
+        bool CanScrollByTouch(int dx, int dy) const override;
+        bool ScrollByTouch(int dx, int dy) override;
+        bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override;
         void SetBounds(const Rect2Df& bounds) override;
         void SetWindow(UltraCanvasWindowBase* win) override;
         // A view takes the keyboard focus (Tab, a click) by default. A list that

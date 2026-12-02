@@ -1,5 +1,7 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.cpp
 // Complete Windows window implementation with Cairo rendering
+// Version: 1.14.0 - hiding or destroying a window takes down the system's tooltip of its caption
+//                   buttons ("Maximise", "Close"), which Windows otherwise leaves on the screen
 // Version: 1.13.0 - a popup's own window with a parent is owned by it and not topmost: a window put
 //                   over its window covers the menu too
 // Version: 1.12.0 - a press on the frame (title bar, border) or a move / size loop closes the menus and
@@ -50,7 +52,36 @@
 #define MDT_EFFECTIVE_DPI 0
 #endif
 
+#ifndef TTM_POP
+#define TTM_POP (WM_USER + 28)
+#endif
+
 namespace UltraCanvas {
+
+namespace {
+    // The tooltip Windows shows over a window's caption buttons ("Maximise",
+    // "Minimise", "Close") is a tooltips_class32 window the system makes on
+    // the window's thread. Hidden or destroyed while that tooltip is up - a
+    // click on Close that only hides the window (a program that keeps running
+    // in the background), or a window closed while the program goes on - the
+    // window leaves it standing on the screen until the pointer passes over
+    // it. The framework makes no tooltips_class32 of its own (its tooltips
+    // are its own windows), so every visible one on this thread is the
+    // system's, and is taken down.
+    BOOL CALLBACK PopCaptionTooltip(HWND window, LPARAM) {
+        wchar_t className[32] = {};
+        if (IsWindowVisible(window) && GetClassNameW(window, className, 32) > 0 &&
+            lstrcmpiW(className, L"tooltips_class32") == 0) {
+            SendMessageW(window, TTM_POP, 0, 0);
+            ShowWindow(window, SW_HIDE);
+        }
+        return TRUE;
+    }
+
+    void PopCaptionTooltips() {
+        EnumThreadWindows(GetCurrentThreadId(), PopCaptionTooltip, 0);
+    }
+} // namespace
 
 // ===== CONSTRUCTOR =====
     UltraCanvasWindowsWindow::UltraCanvasWindowsWindow()
@@ -208,12 +239,16 @@ namespace UltraCanvas {
             case WindowType::Dialog:
                 style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
                 exStyle |= WS_EX_DLGMODALFRAME;
-                // A fixed frame unless the dialog asks for more: a sizing
-                // border, and the minimize / maximize boxes (a file dialog
-                // is resizable and maximizable; DialogConfig turns them off).
-                if (config_.resizable)   style |= WS_THICKFRAME;
-                if (config_.minimizable) style |= WS_MINIMIZEBOX;
-                if (config_.maximizable) style |= WS_MAXIMIZEBOX;
+                // A fixed frame unless the dialog is resizable: then a
+                // sizing border, and the minimize / maximize boxes it asks
+                // for (the file dialog). A fixed-size dialog never gets them,
+                // whatever its config - a plain WindowConfig has both on by
+                // default, and an about box with a maximize button is wrong.
+                if (config_.resizable) {
+                    style |= WS_THICKFRAME;
+                    if (config_.minimizable) style |= WS_MINIMIZEBOX;
+                    if (config_.maximizable) style |= WS_MAXIMIZEBOX;
+                }
                 break;
             case WindowType::Popup:
                 // A popup's own window: out of the taskbar and Alt+Tab, and
@@ -548,6 +583,7 @@ namespace UltraCanvas {
         if (hwnd) {
             DestroyWindow(hwnd);
             hwnd = nullptr;
+            PopCaptionTooltips();
         }
 
         _created = false;
@@ -800,6 +836,7 @@ namespace UltraCanvas {
     void UltraCanvasWindowsWindow::Hide() {
         if (!_created || !_windowVisible) return;
         ShowWindow(hwnd, SW_HIDE);
+        PopCaptionTooltips();
 
         _windowVisible = false;
         HandleWindowHidden();

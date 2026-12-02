@@ -1,6 +1,7 @@
 // include/UltraCanvasModalDialog.h
 // Cross-platform modal dialog system - Window-based implementation with layout managers
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.16.1 - The file dialog has a minimize button too.
 // Version: 3.16.0 - The file dialog: Home and Computer buttons before Up (ShowDrivesMenu), the home
 //                  folder when nothing is given or remembered, resizable and maximizable.
 // Version: 3.15.0 - The redesigned alert: a round badge tinted in the type colour with a drawn

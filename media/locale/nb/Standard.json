@@ -143,6 +143,7 @@
   "Attributes": "Attributter",
   "Audio": "Lyd",
   "Auto": "Auto",
+  "Auto-replay: play every entry, then start the list again": "Automatisk gjentakelse: spill av alle elementer, og start deretter listen på nytt",
   "Automatic proxy configuration URL": "URL for automatisk proxykonfigurasjon",
   "Available commands": "Tilgjengelige kommandoer",
   "Average": "Gjennomsnitt",

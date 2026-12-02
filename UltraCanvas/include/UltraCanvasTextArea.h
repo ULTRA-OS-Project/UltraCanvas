@@ -1,5 +1,9 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.22.0 - accessibility: role TextArea, named by SetAccessibleName() or the placeholder;
+//                  IAccessibleText gives a screen reader the text, caret, selection, character
+//                  boxes and laid-out lines (none in hex mode), and it hears them change
+// Version: 3.21.0 - a finger's drag scrolls the text (CanScrollByTouch / ScrollByTouch)
 // Version: 3.20.0 - MarkdownHybridStyle::styleCaretLine / markupColor: the caret's line is
 //                 formatted like the rendered lines, its markup dimmed, a table row's
 //                 cells under their columns (StyleMarkdownCaretLine)
@@ -34,7 +38,7 @@
 // Version: 3.9.2 - SetCursorPosition(pos, true) extends the selection from its anchor
 //                 (the flag was ignored); GetCursorPosition() is const
 // Version: 3.9.1 - TextAreaStyle: scrollbarWidth, scrollbarCornerRadius, scrollbarThumbInset
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -542,6 +546,15 @@ namespace UltraCanvas {
         // SetDisplayOnly).
         bool AcceptsFocus() const override { return !displayOnly; }
 
+        // ===== ACCESSIBILITY =====
+        // Multi-line text to a screen reader, named by SetAccessibleName(),
+        // else by its placeholder. The text interface counts characters over
+        // GetText() (lines joined by line feeds); none in hex mode, whose
+        // bytes are not text.
+        AccessibleRole GetAccessibleRole() const override { return AccessibleRole::TextArea; }
+        std::string GetAccessibleName() const override;
+        IAccessibleText* GetAccessibleTextInterface() override;
+
         // An input method's composition is shown in the caret's line,
         // underlined, at the caret (TextComposition events), not in a window
         // of its own. It is not part of GetText(), fires no onTextChanged and
@@ -570,6 +583,12 @@ namespace UltraCanvas {
 
         // Event handling
         virtual bool OnEvent(const UCEvent& event) override;
+        // A finger's drag scrolls the text (UltraCanvasUIElement); one that
+        // starts on a scrollbar's thumb is the thumb's. Not in hex mode,
+        // which scrolls by rows.
+        bool CanScrollByTouch(int dx, int dy) const override;
+        bool ScrollByTouch(int dx, int dy) override;
+        bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override;
         // The theme's roles over the light or dark token colours: the well
         // behind the text, ink, the hover fill for the current line, the
         // accent behind a selection, faint ink for line numbers
@@ -1342,6 +1361,17 @@ namespace UltraCanvas {
         bool isDraggingHorizontalThumb = false;
         bool isDraggingVerticalThumb = false;
         bool isCursorMoved = false;
+        // Accessibility: the text interface, and what assistive technology
+        // last heard. The text is told as it changes (TextChanged); the caret
+        // and the selection when the area is next drawn (AnnounceCaretMoves),
+        // after however many steps moved them.
+        class AccessibleText;
+        std::shared_ptr<AccessibleText> accessibleText;
+        void AnnounceTextChange();
+        void AnnounceCaretMoves();
+        LineColumnIndex announcedCursor = {0, 0};
+        LineColumnIndex announcedSelectionStart = LineColumnIndex::INVALID;
+        LineColumnIndex announcedSelectionEnd = LineColumnIndex::INVALID;
         bool isTextChanged = false;
 
         // Spell checking. spellContextId identifies this element to the shared

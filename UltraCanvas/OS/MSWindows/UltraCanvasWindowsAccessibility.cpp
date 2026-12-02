@@ -12,6 +12,7 @@
 //
 // UIAutomationCore.dll is loaded at run time, so there is no import library
 // to link and nothing changes for a process no client ever asks.
+// Version: 1.2.1 - a text field with its own IAccessibleText is not sent a second TextChanged on ValueChanged
 // Version: 1.2.0 - the roles TableRow, TableCell (data items) and Canvas (a pane)
 // Version: 1.1.0
 // Last Modified: 2026-11-25
@@ -1149,7 +1150,10 @@ void OnAccessibilityEvent(const AccessibilityEvent& event) {
                 VariantInit(&text);
                 SetString(&text, element->IsAccessiblePassword() ? std::string() : element->GetAccessibleValueText());
                 RaiseChanged(element, UIA_ValueValuePropertyId, text);
-                if (role == AccessibleRole::TextField) Raise(element, UIA_Text_TextChangedEventId);
+                // A field with its own text interface announces TextChanged
+                // itself; raising it here as well would have it read twice.
+                if (role == AccessibleRole::TextField && !element->GetAccessibleTextInterface())
+                    Raise(element, UIA_Text_TextChangedEventId);
             }
             break;
         }

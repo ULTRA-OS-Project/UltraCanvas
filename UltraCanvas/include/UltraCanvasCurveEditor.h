@@ -9,11 +9,12 @@
 // The element is framework-wide, not viewer-specific: the media viewer's Curves
 // dialog is one caller, a paint tool or a colour ramp editor is the next.
 //
+// Version: 1.3.0 - a finger's drag on the editor moves its points; it never scrolls the view around it
 // Version: 1.2.0 - CurveEditorStyle::FromTheme, ApplyTheme: the editor follows the theme; a SetStyle by hand stops
 //                  the following
 // Version: 1.1.0 - SetHistograms takes an ImageHistogram (UltraCanvasHistogramModel)
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -139,6 +140,12 @@ public:
 
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
+    // A finger's drag that starts here is this element's own, never a
+    // scroll of the view around it (UltraCanvasUIElement).
+    bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override {
+        (void)pressInWindow; (void)dx; (void)dy;
+        return true;
+    }
     bool AcceptsFocus() const override { return true; }
 
 private:

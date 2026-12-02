@@ -2669,12 +2669,13 @@ jobs:
             MediaViewerWordDocumentTest MouseClickBubblingTest
             PopupOwnWindowTest RichTextEditElementTest SessionLockTest
             TabPillStyleScreenshotTest TagInputGrowTest
+            TextAccessibilityWindowTest
             TextAreaAutoCompleteTest TextAreaDetachedTest
             TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
             TextAreaSyntaxStateTest TextMetricsScreenshotTest
             TimecodeFieldElementTest ToolGroupButtonTest
-            ToolPanelStackElementTest TooltipOwnWindowTest
+            ToolPanelStackElementTest TooltipOwnWindowTest TouchScrollTest
             VideoTimelineElementTest WindowCurrentDesktopTest
             UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
             UltraOfficeToolTableTest UltraOfficePanelsWindowTest

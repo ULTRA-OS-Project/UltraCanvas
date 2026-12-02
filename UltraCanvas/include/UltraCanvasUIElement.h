@@ -5,6 +5,8 @@
 // border *visual* properties, render context, window, tooltip) stay on
 // this class; geometry, box model, identifier, parent link, z-index live
 // on the engine base.
+// Version: 4.10.0 - finger-drag scrolling: CanScrollByTouch / ScrollByTouch for a scroll view,
+//                   ClaimsTouchDrag for an element that uses a finger's drag itself
 // Version: 4.9.0 - GetAccessiblePartsInterface / GetAccessibleTableInterface: what an element draws itself
 // Version: 4.8.0 - WarnIfIdentifierReadsAsText, for the one-string constructors: one string is an
 //                  element's identifier, on every element
@@ -17,7 +19,7 @@
 // Version: 4.3.0 - accessible name/description overrides, toggle state, range value, value text and default action
 // Version: 4.2.0 - ArrangeOwnBox: take a box without laying the children out
 // Version: 4.1.0 - SetBorderRadius: rounded corners without a border
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -648,6 +650,37 @@ namespace UltraCanvas {
         // ===== EVENT HANDLING =====
         virtual bool OnEvent(const UCEvent& event);
         virtual bool OnEventFilter(const UCEvent& event) { (void)event; return false; };
+
+        // ===== FINGER-DRAG SCROLLING =====
+        // A finger that presses and then drags over a scroll view scrolls it,
+        // as on every touch platform. The application recognises the drag
+        // once the finger has moved a few points (UCEvent::fromTouch marks
+        // the mouse events a finger makes), ends the press it began - the
+        // element that took it sees a release far outside, so a button under
+        // the finger does not click - and from then on hands the finger's
+        // movement to the innermost element under it that can still scroll
+        // that way. Let go while moving, and the content runs on and slows
+        // down. A mouse is never taken for a finger.
+        //
+        // A scroll view answers both of these. `dx`, `dy` are the finger's
+        // movement on the screen, in logical pixels: dy < 0 is a finger
+        // moving up, which pulls the content up and shows what is below.
+        // CanScrollByTouch: whether the content can still move that way (a
+        // list at its top cannot follow a finger moving down - an outer one
+        // may). ScrollByTouch: move it, and say whether anything moved.
+        // UltraCanvasContainer answers for its scrollbars.
+        virtual bool CanScrollByTouch(int dx, int dy) const { (void)dx; (void)dy; return false; }
+        virtual bool ScrollByTouch(int dx, int dy) { (void)dx; (void)dy; return false; }
+        // An element that uses a finger's drag itself - a slider's thumb, a
+        // drawing surface, a scrollbar - keeps a drag that started on it at
+        // `pressInWindow` (window coordinates) and set off in the direction
+        // (dx, dy): it is never taken for scrolling. Asked of the element
+        // under the finger and of each one around it, up to the scroll view
+        // (whose own scrollbar is part of it).
+        virtual bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const {
+            (void)pressInWindow; (void)dx; (void)dy;
+            return false;
+        }
 
         void SetEventCallback(std::function<bool(const UCEvent&)> callback);
 

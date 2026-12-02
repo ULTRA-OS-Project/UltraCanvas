@@ -143,6 +143,7 @@
   "Attributes": "Atributs",
   "Audio": "Àudio",
   "Auto": "Automàtic",
+  "Auto-replay: play every entry, then start the list again": "Repetició automàtica: reprodueix totes les entrades i torna a començar la llista",
   "Automatic proxy configuration URL": "URL de configuració automàtica del servidor intermediari",
   "Available commands": "Ordres disponibles",
   "Average": "Mitjana",

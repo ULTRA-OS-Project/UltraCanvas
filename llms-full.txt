@@ -1408,6 +1408,26 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   zoom and pan over a dark lightbox; this is the general one.
   See `Docs/UltraCanvas/UltraCanvasMediaViewerWindow.md`.
 
+- **UltraCanvasAudioFileInfo** (`UltraCanvasAudioFileInfo.h`) — a sound
+  file's facts and tags from its headers, without a decoder: format, codec,
+  length, sample rate, channels, bit depth, bit rate, encoder; title, artist,
+  album, track, genre ... in a fixed order, the cover and the tag format.
+  MP3 (ID3v2 / v1, Xing / VBRI / LAME), ADTS AAC, FLAC, Ogg Vorbis / Opus /
+  FLAC, WAVE / RF64, AIFF, MPEG-4 (iTunes tags), Matroska, ASF / WMA.
+  `ReadAudioFileInfo(path, info)`, `AudioFileInfo::Tag(label)`,
+  `Id3GenreName(n)`. The audio twin of `UltraCanvasVideoFileInfo`; the media
+  viewer's Details panel and info bar use it. See `Docs/UltraCanvas/UltraCanvasAudio.md`.
+
+- **UltraCanvasSvgFileInfo** (`UltraCanvasSvgFileInfo.h`) — what an SVG
+  (or `.svgz`) says about itself, for a details panel: the root's size with
+  its units, the view box, the program that wrote it (Inkscape, Illustrator)
+  and its metadata (`<title>`, `<desc>`, the Dublin Core / Creative Commons
+  RDF in `<metadata>`). `ReadSvgFileInfo(path)`, `ParseSvgFileInfo(xml)`,
+  `DescribeSvgSize`, `DescribeSvgViewBox`. tinyxml2 and miniz, no libvips;
+  built with the MediaViewer widget, whose Details panel uses it instead of
+  the facts of the rasterized copy. See the *Details* part of
+  `Docs/UltraCanvas/UltraCanvasMediaViewer.md`.
+
 - **UltraCanvasScreenAreaPicker** (`UltraCanvasScreenAreaPicker.h`) — an
   area of the screen chosen over a frozen capture: dimmed, a rectangle
   dragged or a window clicked, Enter for the window under the pointer or the
@@ -10643,7 +10663,8 @@ beyond the tooltip.
 | `UltraCanvasRadio` | `RadioButton` | label | toggle state, action *select* |
 | `UltraCanvasSwitch` | `Switch` | label | toggle state, action *toggle* |
 | `UltraCanvasLabel` | `Label` | text | |
-| `UltraCanvasTextInput` | `TextField` | placeholder | value text = content (never in password mode), settable |
+| `UltraCanvasTextInput` | `TextField` | placeholder | the full text interface, its value text the content, settable - neither in password mode |
+| `UltraCanvasTextArea` | `TextArea` | placeholder | the full text interface (none in hex mode); read-only when read-only or display-only |
 | `UltraCanvasDropdown` | `ComboBox` | `SetAccessibleName` | value text = the shown selection |
 | `UltraCanvasSlider` | `Slider` | `SetAccessibleName` | range, settable (no single value in range mode) |
 | `UltraCanvasSpinner` | `SpinButton` | `SetAccessibleName` | range, settable; value text = what it shows |
@@ -10727,10 +10748,23 @@ int under = text->GetOffsetAtPoint(Point2Df(120, 80));
 
 Words, sentences and paragraphs come from the text
 (`UltraCanvasAccessibility::TextUnitAt`); an element can override
-`GetTextAtOffset` for units only its layout knows — the rich text element does
-so for lines. In the rich text element the text is the paragraphs one per line,
+`GetTextAtOffset` for units only its layout knows — the rich text element and
+the text area do so for lines. In the rich text element the text is the paragraphs one per line,
 a table's cells separated by tabs and its rows by line breaks; attributes include
 headings, list items, links, tracked insertions and deletions and comments.
+
+**The text field and the text area.** `UltraCanvasTextInput` keeps byte
+offsets and `UltraCanvasTextArea` a line and a column; their text interfaces
+count characters over `GetText()`, as the platform APIs do. The text area's
+text is its lines joined by line feeds - in Markdown mode the source, with its
+markup - and a line is a line as drawn: a wrapped paragraph is several, each
+with the characters whose caret sits on the same row. Words, sentences and
+paragraphs are looked for in the caret's paragraph alone, not in the whole
+text, so a long document costs a screen reader no more than a short one.
+Before an element is laid out in a window it has no character boxes
+(`GetCharacterBounds` is empty, `GetOffsetAtPoint` is -1) and a text area's
+lines are its paragraphs. Both are plain text: one run of default attributes.
+A text field in password mode has no text interface at all.
 
 ## Events
 
@@ -10743,7 +10777,14 @@ UltraCanvasAccessibility::RemoveListener(id);
 ```
 
 The window announces `FocusChanged` when an element gains the focus; the rich
-text element announces edits, caret moves and selection changes. Every element
+text element, the text field and the text area announce edits, caret moves and
+selection changes. The text field and the text area announce `TextChanged`
+without an offset (the bridges work out what was inserted or deleted), and a
+selection change rather than a caret move when both happen. A text field
+announces as it changes - the text first, then the caret, the order a screen
+reader expects after a keystroke - and nothing in password mode. A text area
+announces its text as it changes and its caret and selection when it is next
+drawn: once a frame, however many steps moved them. Every element
 announces `ElementDestroyed` from its destructor, so a bridge can drop the id
 it gave it. Elements build events only while someone listens
 (`HasListeners()`), so the layer costs nothing otherwise. Listeners are called
@@ -10751,7 +10792,8 @@ on the thread that made the change (the UI thread).
 
 `IAccessibleText::IsReadOnly()` (default false) tells a screen reader not to
 announce the text as editable; the rich text element answers its
-`IsReadOnly()`.
+`IsReadOnly()`, the text field and the text area theirs, or true while
+disabled (and for a display-only text area).
 
 ## Helpers
 
@@ -13328,6 +13370,7 @@ Cross-platform audio **playback** and **recording** for UltraCanvas.
   - [AAC and M4A](#aac-and-m4a)
 - [Public API surface](#public-api-surface)
   - [Resource](#resource)
+  - [File facts and tags — `UltraCanvasAudioFileInfo.h`](#file-facts-and-tags--ultracanvasaudiofileinfoh)
   - [Adding a codec](#adding-a-codec)
   - [Playback (non-visual)](#playback-non-visual)
   - [Recording (non-visual)](#recording-non-visual)
@@ -13437,6 +13480,52 @@ VBR with a Xing header, mono/stereo only. `Tests/AudioCodecTests.cpp`
 `UltraCanvasAudio.h` — `UCAudio` holds decoded PCM + `AudioBufferInfo`. Mirrors
 `UCImage`. Decoders are pluggable (`Plugins/Audio/`); WAV will be the built-in
 default.
+
+### File facts and tags — `UltraCanvasAudioFileInfo.h`
+
+`ReadAudioFileInfo(path, info)` reads a sound file's facts and tags from its
+headers - no decoder, no playback, the same answer on every platform; the
+audio twin of `ReadVideoFileInfo` (`UltraCanvasVideo.md`). It reads MP3
+(ID3v2.2 / 2.3 / 2.4 and ID3v1; the Xing / Info / VBRI header for a VBR
+file's frame count, the LAME tag for the encoder and its delay and padding),
+AAC in ADTS frames, FLAC (STREAMINFO, Vorbis comments, the picture), Ogg
+Vorbis / Opus / FLAC (the length from the last page), WAVE and RF64 (fmt,
+RIFF INFO, an ID3 chunk), AIFF / AIFF-C, MPEG-4 (through `ReadVideoFileInfo`,
+plus the iTunes `ilst` tags and cover), Matroska audio (plus its `Tags`) and
+ASF / WMA (file and stream properties, the content and extended content
+descriptions), and returns `false` for anything else.
+
+`AudioFileInfo` holds the format and codec (`"MPEG-1 Layer III"`, `"FLAC"`,
+`"Opus"`, `"AAC LC"`, `"PCM"`, `"WMA 2"`), length, sample rate, channels,
+the MP3 channel mode, bit depth (lossless and PCM), average bit rate and
+whether it varies, and the encoder; the tags as `(label, value)` pairs in a
+fixed order - Title, Artist, Album, Album artist, Track (`"3 of 12"`), Disc,
+Date, Genre (an ID3 number named: `"(8)"` is `"Jazz"`), Composer ... Comment -
+then any other tag under its own name; the cover's type, size in bytes and,
+where the file states it, its pixel size; and the tag format (`"ID3v2.3 +
+ID3v1"`, `"Vorbis comments"`, `"RIFF INFO"`, `"iTunes"`, `"Matroska"`,
+`"ASF"`). Text in Latin-1 or UTF-16 comes back as UTF-8. Bookkeeping is
+left out: iTunes' `iTunNORM` comments, `dc:`-style format fields, a
+Matroska track's statistics. A fact the file does not state is 0 or empty.
+
+```cpp
+#include "UltraCanvasAudioFileInfo.h"
+#include "UltraCanvasVideoFileInfo.h"   // the formatting helpers
+using namespace UltraCanvas;
+
+AudioFileInfo info;
+if (ReadAudioFileInfo("song.flac", info)) {
+    std::string line = info.Tag("Artist") + " - " + info.Tag("Title") + ", " +
+                       FormatMediaDuration(info.duration) + ", " + info.codec + " " +
+                       FormatSampleRate(info.sampleRate) + " " + DescribeAudioChannels(info.channels);
+    // "The Artist - Song Title, 3:45, FLAC 44.1 kHz Stereo"
+    for (const auto& [label, value] : info.tags) { /* "Album", "An Album" ... */ }
+    bool hasCover = !info.coverArtType.empty();
+    (void)line; (void)hasCover;
+}
+```
+
+`UltraCanvasMediaViewer` uses it for a sound's Details panel and info bar.
 
 ### Adding a codec
 
@@ -33623,9 +33712,10 @@ theme's (`UltraCanvasTheme::Current()` when the dialog is made, or the one
 `ApplyTheme` gives it): the panel, the `ground` band, `line` frames and
 divider, and the fields and buttons in the theme's own styles.
 
-The window can be resized by its frame and maximized from its title bar (it
-has no minimize button: the window it belongs to stays disabled while it is
-open); it never gets smaller than 520 × 380.
+The window can be resized by its frame, and minimized and maximized from its
+title bar (minimized, it is restored from the taskbar or the Dock; the window
+it belongs to stays disabled until it closes); it never gets smaller than
+520 × 380.
 
 ## Opening one
 
@@ -53560,6 +53650,7 @@ caption, with the key where there is one:
 | Browse | `folder-open` | Open a file or folder |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
 | Browse | `slideshow` (toggle) | Slideshow (Space) |
+| Browse | `repeat` (toggle) | Auto-replay: play every entry, then start the list again |
 | Browse | text dropdowns | Slideshow interval (`5 s` …), Slideshow transition (`Cross fade` …) |
 | View | `zoom-out`, `zoom-in`, `zoom-fit` | Zoom out (-), Zoom in (+), Fit to window |
 | View | text dropdown | Zoom level (`Fit`, `25%` … `400%`) |
@@ -53578,6 +53669,8 @@ The three dropdowns stay text because a value picker shows its value; the
 interval and transition ones start on the defaults. The Slideshow toggle
 follows the state however it changed: Space and `PlaySlideshow()` /
 `PauseSlideshow()` press and release it too.
+The repeat toggle follows `SetAutoReplay()` the same way - see
+[Auto-replay](#auto-replay).
 
 Used full-window by the **UltraViewer** app (`Apps/UltraViewer`) and as the
 embedded preview pane of **UltraFiler** (`Apps/UltraFiler`, with
@@ -54072,11 +54165,38 @@ colour space, dpi and loader for an image; title / author for an e-book; page
 count for a PDF; container fields for a `*.ucd`) and, for images, the
 file's own **metadata** read with `PixelFX::Header::ReadMetadata` — one
 section per block (EXIF, IPTC, XMP, Colour / ICC, Other such as PNG text
-chunks), or a line saying the file carries none.
+chunks). A file that carries none gets no Metadata section at all.
+
+The panel lists only what is true of the **file**, not of the copy libvips
+decoded to show it:
+
+| File | What the panel says | What it leaves out |
+|---|---|---|
+| SVG / SVGZ (*Drawing information*) | *Type* vector drawing; *Drawing size* as the root element gives it, units kept (`120 x 80 mm`, `321 x 208 px`; *not set - it scales to fit* when only a view box or a percentage is given); *View box*; *Shown at* (the rendering's pixels); *Created with* (Inkscape, Illustrator ...); a Metadata section from `<title>`, `<desc>` and the RDF in `<metadata>` (creator, licence, keywords ...) when there is any | channels, bits, colour space, alpha, the 72 dpi and the loader - all the rendering's, none the drawing's |
+| GIF | *Colour type* indexed (bits per pixel); *Transparency*: whether a frame marks a colour transparent | *Channels* and *Alpha*: libvips always decodes a GIF to four bands |
+| palette PNG | *Colour type* indexed | *Channels* / *Bits/channel* of the decoded copy |
+| any image | *Bits/channel* as the file stores it (a 1-bit or 16-bit PNG says so); *Alpha* as libvips reads the bands (a CMYK image's fourth band is no alpha); *Resolution* only when the file sets one, a whole number shown whole (`72 dpi`, not `71.98`) | the 72 dpi libvips reports for a file without one; *Bits per sample*, *Palette* and an animation's *Pages* in Metadata (the rows above say them) |
+| video whose header was not read | the file's name, size and type | empty *Video* / *Audio* sections that could only say *not known* |
+| sound without tags | its length, sample rate, channels, bit depth / rate, encoder | an empty *Tags* section |
+
+The SVG side is `ReadSvgFileInfo` / `DescribeSvgSize` /
+`DescribeSvgViewBox` (`UltraCanvasSvgFileInfo.h`), usable on its own:
+
+```cpp
+#include "UltraCanvasSvgFileInfo.h"
+using namespace UltraCanvas;
+
+SvgFileInfo info = ReadSvgFileInfo("/home/me/card.svg");   // .svgz too
+if (info.valid) {
+    std::string size = DescribeSvgSize(info);       // "120 x 80 mm"
+    std::string box = DescribeSvgViewBox(info);     // "120 x 80"
+    for (const auto& [key, value] : info.metadata) { /* "Creator", "A. Designer" */ }
+}
+```
 
 The panel is an `UltraCanvasGroupBox` in the `Header` frame style, dark
 themed: its caption names what is shown (*Image information*, *Document
-information*, *eBook information* ...) and the **x** at the right end of the
+information*, *Drawing information* for an SVG, *eBook information* ...) and the **x** at the right end of the
 caption closes it. Inside is an `UltraCanvasTextArea` in `MarkdownHybrid`
 mode at 11 px, so each section is a heading over a two-column *Property /
 Value* table. For a GIF the table has a *Palette* row (the size of the
@@ -54106,6 +54226,23 @@ rate, language) and, for a file with more than one video or sound track or
 with subtitles, a *Tracks* section. For a container the reader does not know
 (WMV, MPEG-TS) the size, frame rate and length come from the playback
 backend's `VideoStreamInfo` once it has opened the file.
+
+A **sound** is read through `ReadAudioFileInfo` (`UltraCanvasAudioFileInfo.h`,
+see `UltraCanvasAudio.md`): its headers and tags once per file, the same on
+every platform. The info bar names who and what, then the sound and its
+length: `song.mp3 · AUDIO · The Artist - Song Title · MP3 192 kb/s 44.1 kHz
+Stereo · 3:45 · 7.5 MB · 2 / 5` (a lossless file gives its bit depth instead
+of a bit rate: `FLAC 24-bit 96 kHz Stereo`). The Details panel (*Audio
+information*) lists the container when it says more than the extension
+(*MPEG-4* for an `.m4a`, *ASF* for a `.wma`), the codec, the exact length,
+sample rate, channels (with the MP3 channel mode: *Joint stereo*), bit depth,
+bit rate (*variable* for a VBR MP3) and encoder, then a *Tags* section only
+when the file has tags: title, artist, album, album artist, track (`3 of
+12`), disc, date, genre, composer and the rest in that order, any other tag
+under its own name, the cover (`JPEG, 600 x 600 px, 45.2 KB`) and the tag
+format (`ID3v2.4 + ID3v1`, `Vorbis comments`, `iTunes` ...). For a format
+the reader does not know, the length comes from the player once it has the
+file.
 
 A picture whose header reads but whose pixels do not decode (a HEIC on a
 build without an HEVC decoder, a truncated file) says so instead of leaving
@@ -54150,7 +54287,33 @@ viewer->GoTo(3, true);           // animated jump
 viewer->SetSlideshowIntervalSeconds(5.0);
 viewer->SetTransition(MediaTransition::CrossFade);
 viewer->PlaySlideshow();
+
+// Auto-replay: play the whole list, then start it again at the front
+viewer->SetAutoReplay(true);
+viewer->onAutoReplayChanged = [](bool on) { /* keep it in the settings */ };
 ```
+
+### Auto-replay
+
+`SetAutoReplay(true)` (the repeat toggle on the toolbar) plays the whole list
+and starts it again at the front:
+
+| The entry on show… | Auto-replay off (default) | Auto-replay on |
+|---|---|---|
+| a video or sound ends, no slideshow | stays on show | the next entry |
+| a video or sound ends in a slideshow | the next entry; on the last, the slideshow stops | the next entry |
+| the slideshow interval passes | the next entry; on the last, the slideshow stops | the next entry, unless a video or sound is still playing - it moves on when that ends |
+| it is the last entry | - | the first entry is next (a list of one replays its file) |
+
+Images move on only while the slideshow plays, so a list of pictures and
+sounds that should go round unattended wants both the slideshow and
+Auto-replay on. Next / Previous and the arrow keys go round the list either
+way. Without Auto-replay, starting the slideshow (Space, the toggle) on the
+last entry begins it at the first. `onAutoReplayChanged` hears every change, from the toggle or the API -
+UltraViewer keeps the choice in its settings (`playback.autoreplay`).
+`AdvanceAfterEntryFinished(mediaEnded)` is what the players and the
+slideshow timer call when an entry has finished; a host with a player of its
+own can call it too. It returns true when it moved on.
 
 *No media* (on the display and in the info bar) means the viewer was asked
 for nothing. A host that shows its window and then opens a file calls
@@ -54820,6 +54983,7 @@ struct MenuItemData {
     bool visible = true;            // Item is visible
     bool checked = false;           // For checkbox/radio items
     int radioGroup = 0;             // Radio button group ID
+    bool closesMenu = false;        // Checkbox/radio: close the menu once toggled
 
     // Callbacks
     std::function<void()> onClick;          // Action and radio items (and a clickable submenu entry)
@@ -55339,6 +55503,15 @@ contextMenu->AddItem(MenuItemData::Checkbox("Show Grid", true, [](bool checked) 
     std::cerr << "Grid visibility: " << checked << std::endl;
 }));
 
+// A tick leaves the menu open, so several can be set in one visit. When it is
+// the only choice left, closesMenu closes the menu after the toggle, as an
+// Action does.
+MenuItemData snap = MenuItemData::Checkbox("Snap to Grid", false, [](bool checked) {
+    std::cerr << "Snap: " << checked << std::endl;
+});
+snap.closesMenu = true;
+contextMenu->AddItem(snap);
+
 // Show on right-click
 element->SetEventCallback([contextMenu, owner = element.get()](const UCEvent& event) {
     if (event.type == UCEventType::MouseDown && event.button == UCMouseButton::Right) {
@@ -55586,9 +55759,9 @@ FILE: Docs/UltraCanvas/UltraCanvasMessageCenter.md
 # UltraCanvasMessageCenter — The Desktop Message Centre
 
 **Status:** Phase 2 of UltraMessage (first UI consumer of the feed)
-**Version:** 0.2.0 - follows the theme (`MessageCenterStyle::FromTheme`, `ApplyTheme`); its texts through `Tr`
+**Version:** 0.3.0 - the application's icon on each row; the sources tree shows the chosen section only and groups the chats by messenger; `SetKeepRowsDismissedElsewhere`
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-11-14
+**Last Modified:** 2026-12-02
 
 `UltraCanvasMessageCenter` is the desktop message centre as one composite
 element: every chat message, mail and system notification on the UltraMessage
@@ -55624,15 +55797,16 @@ modules › Ultra Message)
 ┌ All | Chats | Mail | System ──── (3) ──────── [Search messages] [Refresh] ┐
 │ [Unread] [telegram] [mail] [org.ultraos.filer]                              │
 ├───────────────┬──────────────────────────────────┬─────────────────────────┤
-│ Sources       │ ● Ada Lovelace            09:12  │ Ada Lovelace            │
-│  All messages │   engine review at 9?            │ Ada Lovelace · telegram │
-│  Chats (2)    │ ● Konrad Zuse             Mon    │   · 09:12 · via Demo    │
-│   Ada (1)     │   Z3 relay order                 │                         │
-│   Engine (1)  │   Downloads               21.09. │ Are we still on for the │
-│  Mail (1)     │   Download finished — archive…   │ engine review at 9?     │
-│   erika@…     │                                  │                         │
-│  System       │                                  │ [Open] [Mark unread]    │
-│   Downloads   │                                  │ [Dismiss]               │
+│ Sources       │ ● [T] Ada Lovelace        09:12  │ Ada Lovelace            │
+│  All messages │       engine review at 9?        │ Ada Lovelace · telegram │
+│  Chats (2)    │ ● [M] Konrad Zuse         Mon    │   · 09:12 · via Demo    │
+│   Telegram (2)│       Z3 relay order             │                         │
+│    Ada (1)    │   [D] Downloads           21.09. │ Are we still on for the │
+│    Engine (1) │       Download finished — arch…  │ engine review at 9?     │
+│  Mail (1)     │                                  │                         │
+│   erika@…     │                                  │ [Open] [Mark unread]    │
+│  System       │                                  │ [Dismiss]               │
+│   Downloads   │                                  │                         │
 └───────────────┴──────────────────────────────────┴─────────────────────────┘
  Connected to /run/user/1000/ultramessage/bus.sock
 ```
@@ -55643,8 +55817,8 @@ modules › Ultra Message)
 | Unread count | `UltraCanvasBadge` | every unread row, whatever the filters |
 | Search | `UltraCanvasTextInput` | matches sender, title, snippet, body and source, case-insensitively |
 | Filters | `UltraCanvasChip` | *Unread*, and one chip per service seen (`telegram`, `mail`, an application id) |
-| Sources | `UltraCanvasTreeView` | *All messages*, then each section with its sources: conversations, mail accounts, applications, with unread counts |
-| Rows | `UltraCanvasListView` | newest first; unread mark (red when urgent), who, what, time — the row delegate paints the two lines |
+| Sources | `UltraCanvasTreeView` | under *All*: *All messages*, then each section with its sources; under *Chats*, *Mail* or *System* only that section. The chats grouped by messenger (*WhatsApp*, *LINE*, *Telegram*), then their conversations; mail accounts; applications - each with its unread count. Rebuilt in place (the scroll position stays), with the list's thin, rounded scrollbar |
+| Rows | `UltraCanvasListView` | newest first; unread mark (red when urgent), the application's icon, who, what, time — the row delegate paints them |
 | Detail | `UltraCanvasLabel` ×3 + `UltraCanvasButton` | title, source · service · time · via, the text; *Open*, *Mark read / unread*, *Dismiss*, and one button per notification action |
 | Status | `UltraCanvasLabel` | the bus it is on, or why it is not |
 
@@ -55655,6 +55829,13 @@ A row is one of:
 | `messaging.message` | the sender (`· group` for a group chat) | the text's first line | the conversation (`<service>:<conversationId>`) |
 | `mail.message` | the sender | the subject | the account |
 | `system.notification` | the application | summary — body | the application |
+
+The icon is `MessageCenterEntry::icon`: the `icon` of the message's body
+(a notification's own, or the one an adapter copied into its mirror) - an
+image file, a `file://` URI or an icon-theme name (`FindDesktopIconFile`).
+Windows' notification listener gives each notification its application's
+logo, the one the Start menu and the taskbar show. A row without one shows
+the application's initial on a disc.
 
 A chat or mail row an adapter *mirrored* from a notification (its body has
 `mirrorOf`) replaces the notification's own row, so a Telegram toast is listed
@@ -55700,14 +55881,15 @@ a demo or a test is `DefaultConnectOptions()` with `busPath` and
 |---|---|
 | `Connect(options)`, `Disconnect()`, `IsConnected()`, `GetEndpoint()` | the bus; `DefaultConnectOptions()` is the starting point |
 | `Refresh()`, `SetHistoryLimit(n)` | re-read the journal (default 500 rows) |
-| `SetSection(s)`, `SetSource(key)`, `SetServiceFilter(service)`, `SetUnreadOnly(b)`, `SetSearchText(t)` | what is shown; the controls call these, a host may too |
+| `SetSection(s)`, `SetSource(key)`, `SetSourceService(service)`, `SetServiceFilter(service)`, `SetUnreadOnly(b)`, `SetSearchText(t)` | what is shown; the controls call these, a host may too (`SetSourceService` is a messenger's node in the tree) |
+| `SetKeepRowsDismissedElsewhere(b)` | on: a row goes only by `Dismiss` (or `RemoveEntry`) here - not with a `system.notification.dismissed` or `feed.dismissed` from elsewhere (a toast closed, cleared from the system's list), nor when `Refresh` no longer finds it. Off by default |
 | `GetUnreadCount()`, `GetVisibleCount()`, `GetEntries()`, `GetSelectedEntry()` | state |
 | `Ingest(message)`, `RemoveEntry(id)`, `Clear()` | rows without a bus (a host feeding its own, tests) |
 | `MarkRead(id, read)`, `Dismiss(id)`, `InvokeAction(id, actionId)`, `Open(id)` | what the buttons do |
 | `onOpen`, `onSelectionChanged`, `onUnreadCountChanged`, `onError` | callbacks |
 | `SetStyle(MessageCenterStyle)` | colours, sizes, and `showSources` / `showDetail` / `showSearch` / `showFilters` for a compact embedding; a style set here stops the element following the theme |
 | `MessageCenterStyle::FromTheme(theme, base)`, `ApplyTheme(theme)` | the theme's roles over a style's sizes and flags (below) |
-| `GetListView()`, `GetSourcesTree()`, `GetSectionControl()`, `GetSearchInput()`, `GetDetailPane()`, `GetStatusLabel()` | the parts, for a host that restyles them |
+| `GetListView()`, `GetSourcesTree()`, `GetSectionControl()`, `GetSearchInput()`, `GetDetailPane()`, `GetStatusLabel()`, `GetDismissButton()` | the parts, for a host that restyles or renames them |
 | `BuildEntry(message, out)`, `SectionForTopic(topic)`, `FormatTime(ms, nowMs)` | the translation, static, for tests |
 
 Under the theme policy the element follows the framework theme
@@ -84165,6 +84347,7 @@ FILE: Docs/UltraCanvas/UltraCanvasTextAreaExamples.md
 - [Links in Markdown mode](#links-in-markdown-mode)
 - [The caret's line in Markdown mode](#the-carets-line-in-markdown-mode)
 - [Math in Markdown mode](#math-in-markdown-mode)
+- [Accessibility](#accessibility)
 - [Notes and Best Practices](#notes-and-best-practices)
 - [Related Components](#related-components)
 - [Platform-Specific Notes](#platform-specific-notes)
@@ -84175,8 +84358,8 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.15.0 - auto-completion  
-**Last Modified:** 2026-10-24  
+**Version:** 3.22.0 - accessibility  
+**Last Modified:** 2026-12-02  
 **Author:** UltraCanvas Framework  
 
 <!-- doc-check: void SendChatText(); void SaveNote(const std::string& text); std::vector<std::pair<size_t, size_t>> FindNoSpellRanges(const std::string& text); bool RangesOverlap(const std::vector<std::pair<size_t, size_t>>& ranges, size_t startByte, size_t byteLength); std::vector<std::string> lines; std::vector<size_t> matchOffsets; std::string term; -->
@@ -85364,6 +85547,30 @@ Word and ODT documents keep their equations this way: the importers turn
 OMML / MathML into `$latex$` runs, the Markdown serializer leaves them
 unescaped, and the document view typesets them.
 
+## Accessibility
+
+To a screen reader a text area is a `TextArea`, named by `SetAccessibleName()`
+or else by its placeholder. `GetAccessibleTextInterface()` hands out its text
+(`GetText()`, the lines joined by line feeds - in Markdown mode the source),
+the caret and the selection, settable, in characters rather than lines and
+columns; each character's box and the character under a point once it is laid
+out; and its lines as drawn, so a wrapped paragraph reads as several lines. It
+is read-only when the area is read-only, display-only or disabled. The area
+announces a change of text as it happens and its caret and selection when it
+is next drawn, once a frame. In hex mode it hands out no text. See
+[UltraCanvasAccessibility](UltraCanvasAccessibility.md).
+
+```cpp
+auto notes = std::make_shared<UltraCanvasTextArea>("notes", 10, 10, 400, 200);
+notes->SetPlaceholder("Notes");            // its name to a screen reader
+notes->SetText("First line\nSecond line");
+if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
+    text->SetCaretOffset(13);              // "Se|cond": line 1, column 2
+    int start = 0, end = 0;
+    std::string line = text->GetTextAtOffset(13, AccessibleTextBoundary::Line, start, end);
+}
+```
+
 ## Notes and Best Practices
 
 1. **Memory Management**: Use smart pointers for component lifecycle management
@@ -85386,6 +85593,7 @@ unescaped, and the document view typesets them.
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.22.0** (2026-12-02): Accessibility - role `TextArea`, named by the placeholder; `GetAccessibleTextInterface()` with the text, caret, selection, character boxes and drawn lines; the events when they change
 - **3.20.0** (2026-11-26): `MarkdownHybridStyle::styleCaretLine` and `markupColor` - the caret's line in Markdown mode is formatted like the rendered lines, its markup dimmed and a table row under its columns; a selection shows in table cells and over rules, pictures and formulas
 - **3.19.0** (2026-11-25): `GetLineSpans()` (protected, virtual) and `TextAreaLineSpan` - a subclass styles ranges of a plain line; `InvalidateLineSpans()`
 - **3.16.0** (2026-10-28): `SetShowHiddenCharacters()` / `GetShowHiddenCharacters()` and `TextAreaStyle::hiddenCharacterColor` - spaces, tabs, no-break and zero-width characters and line ends drawn as marks, with each one's name and code in a tooltip
@@ -85645,8 +85853,8 @@ FILE: Docs/UltraCanvas/UltraCanvasTextInputExamples.md
 
 **UltraCanvasTextInput** is an advanced text input component within the UltraCanvas Framework that provides comprehensive text editing capabilities with validation, formatting, and feedback systems. It supports multiple input types, real-time validation, custom formatting, undo/redo functionality, and extensive customization options. It is a single-line field; for multi-line text use `UltraCanvasTextArea`.
 
-**Version:** 1.4.0  
-**Last Modified:** 2026-10-07  
+**Version:** 1.5.0  
+**Last Modified:** 2026-12-02  
 **Author:** UltraCanvas Framework
 
 ## Key Features
@@ -86433,7 +86641,11 @@ state is reset automatically when the field is switched away from password mode.
 To assistive technology a text input is a text field, and in password mode a
 password field (`IsAccessiblePassword()`, revealed or not): screen readers on
 Windows (UI Automation `IsPassword`) and Linux (AT-SPI password text) then say
-"password" instead of speaking what is typed. See
+"password" instead of speaking what is typed. Outside password mode
+`GetAccessibleTextInterface()` hands a screen reader the text, the caret, the
+selection and each character's box, in characters rather than the field's
+bytes, and the field announces the text, then the caret or the selection, as
+they change; in password mode it hands out nothing. See
 [UltraCanvasAccessibility](UltraCanvasAccessibility.md).
 
 ## Factory Functions
@@ -86644,6 +86856,7 @@ bool AcceptsFocus() const override { return true; }
 
 ## Version History
 
+- **1.5.0** (2026-12-02): `GetAccessibleTextInterface()` - the text, caret, selection and character boxes for a screen reader (none in password mode), and the events when they change
 - **1.4.0** (2026-10-07): `SetFormatter` keeps a placeholder you set and fills an empty one; the rules a type adds are replaced when the type changes; losing the focus validates; one key press is one undo step; float geometry for every factory and the builder; when to use `unformatFunction`
 - **1.3.1** (2026-10-07): Matched the API to the header: constructors, validation and formatter members, callbacks, builder; removed members that do not exist (Multiline type, auto-complete setters, history settings)
 - **1.1.0** (2025-01-06): Enhanced validation, formatting, and multiline support
@@ -92008,9 +92221,23 @@ tree->AddNode("root", TreeNodeData("pinned", "Pinned"));
 tree->AddNode("root", TreeNodeData("computer", "Computer"));
 ```
 
-A section can be taken out of the tree without removing its nodes by clearing
-`node->data.visible` — the UltraFiler's folder tree hides its whole "Pinned"
+A section can be taken out of the tree without removing its nodes with
+`SetNodeVisible` — the UltraFiler's folder tree hides its whole "Pinned"
 section that way while nothing is pinned.
+
+#### `SetNodeVisible`
+```cpp
+void SetNodeVisible(TreeNode* node, bool visible);
+```
+Shows or hides `node` with its subtree (`node->data.visible`) and measures the
+rows again, so the scrollbar and the scroll range follow at once. Prefer it to
+setting `node->data.visible` by hand on a tree already on screen: that changes
+what is drawn but leaves the scrollbar sized for the rows there were before.
+
+```cpp
+if (TreeNode* pinned = tree->FindNode("pinned"))
+    tree->SetNodeVisible(pinned, !pinned->children.empty());
+```
 
 #### `AddNode`
 ```cpp
@@ -97010,6 +97237,18 @@ two fills (the far colour under everything, the near colour up to the curve)
 so there is never a seam against either neighbour whatever the pixel
 rounding.
 
+**Overlapping the group before it.** A bar that wants the curve to begin
+close to a group's last icon gives the separator a negative margin on that
+side (top on a vertical bar, left on a horizontal one), so it reaches over
+the button's inner margin. That strip stays the group's: the group is painted
+first, and the separator paints there only the sliver of the far colour the
+curve cuts off, never the near colour. A hover or pressed highlight on the
+button therefore shows whole, with the wave under it.
+
+```cpp
+wave->SetMargin(-4, 0, 0, 0);   // vertical bar: 4 px over the group above
+```
+
 ## API
 
 | Call | Meaning |
@@ -101306,8 +101545,8 @@ cmake -B build-ios-sim -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=ipho
 |---|---|---|
 | 0 | this document; the `#error` and `FATAL_ERROR` guards | done |
 | 1 | `scripts/ios-bootstrap-sysroot.sh`, triplets and manifest, `scripts/ios-check-sysroot.sh`, `ios-build.yml`; `cmake/UltraCanvasMacOSDeps.cmake` skips iOS | `ios-build.yml` builds both sysroots and the check passes. **Done: green in CI** |
-| 2 | the `__APPLE__` audit of §2 and the CMake branch of §6.2; `OS/iOS/` application, window, main, touch, run loop (§3.2 option A), presentation (§3.3), clipboard (text, PNG), message and input dialogs (`UIAlertController`); the core library for `arm64-ios-simulator` with GL off; DemoApp as an `.app` | `ios-build.yml` builds the core library and DemoApp, and DemoApp is still running 45 s after launch on a simulator (screenshot in the run's artifact). **Done: green in CI**, which also fails a screenshot of one colour. Scrolling under a simulated touch is not tested yet |
-| 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. The safe area is done too (§3.3): the window is the area inside it and above the keyboard, with the status bar and home indicator shown. Autocorrection is written as well: the keyboard's document is the focused widget's text before its caret, and a correction is Backspaces then the new word. None of it has been driven on a simulator |
+| 2 | the `__APPLE__` audit of §2 and the CMake branch of §6.2; `OS/iOS/` application, window, main, touch, run loop (§3.2 option A), presentation (§3.3), clipboard (text, PNG), message and input dialogs (`UIAlertController`); the core library for `arm64-ios-simulator` with GL off; DemoApp as an `.app` | `ios-build.yml` builds the core library and DemoApp, and DemoApp is still running 45 s after launch on a simulator (screenshot in the run's artifact). **Done: green in CI**, which also fails a screenshot of one colour. Scrolling: a trackpad scroll and a finger's drag are checked in phase 3's UI check. A finger's drag scrolls in the core (`HandleTouchScroll`, shared with Android), with a fling on a quick release |
+| 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. The safe area is done too (§3.3): the window is the area inside it and above the keyboard, with the status bar and home indicator shown. Autocorrection is written as well: the keyboard's document is the focused widget's text before its caret, and a correction is Backspaces then the new word. **Checked in the simulator** by `UltraCanvasIosCheck` (`Tests/iOS/UltraCanvasIosUiCheck.mm`), through the entry points UIKit calls: the window is the safe area; a tap clicks a button and focuses a field, which makes the view first responder with the field's traits (secure entry for a password, the email keyboard); `insertText:`, an autocorrection's `replaceRange:withText:`, a composition and `deleteBackward` reach the field, and the keyboard's document is the text before the caret; a trackpad scroll moves a list; the document picker is presented for opening and for saving, and cancelled. UIKit's own gesture and keyboard objects are not driven (that needs an XCUITest), and the window giving way to a docked keyboard is checked only where the simulator shows one. A finger's drag scrolls a scroll view: one finger is still the mouse, its events marked `fromTouch`, and the core turns a press that drags over a scroll view into scrolling. The check drags a list up with `HandleTouch` |
 | 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. **Audio and video written:** miniaudio on Core Audio, the AVFoundation backend, the audio session per stream, the microphone and camera usage strings, and `UltraCanvasIosCheck`, an app the workflow runs in the simulator, which plays a video and an MP3. Nothing records in CI (the simulator has no camera) |
 | 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render. **GL surfaces written** (§5, option 3): ANGLE on Metal from the overlay port, the EGL context manager Android has, the GLES branches of the GL code; `UltraCanvasIosCheck` renders through a GL context in the simulator and reads the pixel back. **iPad pointer and Pencil written:** a trackpad's or mouse's presses are mouse events with their buttons and iPadOS's click count (`UIApplicationSupportsIndirectInputEvents`); hover - a Pencil's too - moves the pointer with nothing pressed; two-finger scrolling and the wheel are wheel notches; the pointer is the I-beam over text and hidden for `NoCursor`. A Pencil's pressure was there already (each touch's force). No CI step can drive a pointer on the simulator. |
 | 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad. **Written:** `ios-build.yml`'s device job builds DemoApp for devices (unsigned) and checks its binary's platform and the manifest; `scripts/ios-sign-app.sh` signs a build with a profile (`OS/iOS/README.md`, "A device"); `PrivacyInfo.xcprivacy` in every app bundle; the bundle identifiers' prefix is `ULTRACANVAS_IOS_BUNDLE_PREFIX`; the home screen icon compiled by `actool` into every app (`scripts/ios-app-icon.sh`); `scripts/ios-package-ipa.sh` packs a signed app. Not yet run on a device |
@@ -118093,9 +118332,8 @@ own; each is stated here so the app is not credited with more than it does.
   its own passphrase) somewhere safe.
 - **Someone with your vault file *and* your mailbox.** With Recovery kept
   with your UltraAccount, the vault file plus a code mailed to the account's
-  address (or texted to its phone) opens the vault. That is the trade
-  Recovery makes; the account tells you by mail and notice every time a
-  recovery key is released, and *Remove* in UltraAccount, or *Turn off*
+  address opens the vault. That is the trade Recovery makes; the account
+  tells you by mail every time a recovery key is released, and *Remove* in UltraAccount, or *Turn off*
   here, withdraws it. The same goes for the vault file plus the paper with
   the recovery code.
 - **A wrong clock.** Time-based codes are computed from the system clock. If
@@ -118112,18 +118350,17 @@ master password is gone. Turning it on asks for the master password, then:
 
 - draws a random **recovery key** in two halves: one is kept in the vault
   file's header, the other leaves the vault;
-- with *Keep the recovery key with my UltraAccount* (the default when
-  UltraAccount is signed in on this machine, or signed in from the dialog),
-  that other half is left with your
+- with *Keep the recovery key with my UltraAccount* (offered when the
+  UltraAccount app is signed in on this machine - signing in is done there,
+  in the browser, not in this dialog), that other half is left with your
   [UltraAccount](../UltraAccount/README.md), which releases it only for a
-  code sent to the account's verified email - or, with UltraAccount Plus, by
-  text message to its verified phone;
+  code sent to the account's verified email;
 - and shows that half once as a **recovery code** - thirteen groups of four
   letters and digits - to write down and keep away from the computer. It
   works without the account and without a network.
 
 On the lock screen, **Forgot password** opens the recovery: choose where the
-code goes (the masked address and number are shown), type the code - or the
+code goes (the masked address is shown), type the code - or the
 recovery code - and a new master password, twice. The vault opens with it.
 
 What holds it together: neither half opens anything alone. The account
@@ -118796,54 +119033,64 @@ needs the account links.
 
 - Version: its own, from the first line of
   [`Docs/UltraAccount/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
-- Service: [`Server/UltraStoreAccount`](../../Server/UltraStoreAccount/README.md),
-  the account service UltraStore already signs in to - one account, one
-  database. `--service URL` uses another (an `http://` address only on
-  `127.0.0.1` / `localhost`, for development); the default is
-  `https://store.ultraos.eu/account`.
+- Service: the UltraStore portal
+  ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md),
+  *One sign-in for every service*), which keeps the accounts and is an
+  OpenID Connect provider. The default is `https://account.ultraos.eu`;
+  `--service URL` names another issuer (an installation that keeps the
+  account under the store's root: the store's root; an `http://` address
+  only on `127.0.0.1` / `localhost`, for development).
 - Files: `session.json` in UltraAccount's data folder
   (`%APPDATA%\UltraAccount\`, `~/Library/Application Support/UltraAccount/`,
   `$XDG_DATA_HOME/UltraAccount/` or `~/.local/share/UltraAccount/`;
-  `UltraCanvasDataFolder.h`), written owner-only: the service, the session
-  token, the account's id and email, this machine's device id.
+  `UltraCanvasDataFolder.h`), written owner-only: the account it came from,
+  the access token and until when it is good, the refresh token, and the
+  account's id, email and name. `session.json.lock` beside it lets one
+  application at a time renew the tokens.
 
-## The window
+## Signing in is the browser's
 
-Before signing in, four small pages:
+The window never asks for the password. **Sign in with the browser** opens
+the account's own sign-in page in the default browser; the person signs in
+there, agrees to what UltraAccount may do - *Keep and remove the recovery keys of your
+applications* among it - and the account sends the browser back to a port
+the application listens on (`http://127.0.0.1:<port>/callback`). The
+application exchanges the code it gets for its tokens: the authorization
+code flow with PKCE (RFC 8252), through `UltraNetOAuth2.h`. While the
+browser is open the window waits, with *Cancel*; the wait ends by itself
+after five minutes.
 
-- **Sign in** - the email and the password; when the account has
-  two-factor sign-in on, a field for the authenticator's code appears.
-- **Create an account** - the email, the password twice (at least 12
-  characters), the country. A six-digit code goes to the address.
-- **Verify your address** - the code; *Send the code again* at most once a
-  minute.
-- **Forgotten password** - a code to the address, then a new password (and
-  the authenticator code when two-factor sign-in is on). Every machine
-  signed in is signed out.
+**Create an account** opens the account's registration page in the browser.
+The address is verified there, by the mailed link; then *Sign in with the
+browser*.
 
-Signed in, the account:
+Signed in, the window shows:
 
-- **The email** and whether it is verified.
-- **The plan** - *free*, or *plus* until a date. *Subscription* takes a
-  licence for **UltraAccount Plus** (the payment service's `ULIC1.…`
-  licence for the subscription app, `UltraAccountPlus`) and activates it; a
-  renewed licence moves the end date.
-- **The phone number** - typed with its country code, confirmed with the
-  account password, verified by a texted six-digit code. A text message
-  costs money to send, so a phone number needs UltraAccount Plus; *Remove
-  number* takes it off again.
+- **The name and the email**, and whether the address is verified.
+- **Open my account in the browser** - the profile page, where the name and
+  the password are changed, the services signed in to are listed and taken
+  back, and the account is closed or deleted.
 - **Recovery keys** - the applications that left a recovery key with the
   account (UltraAuthenticator's, below), with *Remove*: a removed key can no
-  longer be released by a code.
-- **Sign out** - this machine.
+  longer be released by a code. The profile page in the browser lists and
+  removes them too.
+- **Sign out** - this machine: the tokens are given back to the account and
+  the session file is removed.
 
 ## One sign-in for every application
 
 The session is the machine's, not the window's: UltraAuthenticator (and
-next UltraCloud and UltraAI) read `session.json` and use the account
-without asking for the password again. Signing out here signs them out
-too. A session the service no longer knows - 90 days unused, signed out from
-another machine - is dropped the next time it is used.
+next UltraCloud and UltraAI) take it from `session.json` and use the account
+without a sign-in of their own. Signing out here signs them out too.
+
+An access token lasts an hour; the refresh token beside it gets the next
+one, and is good once - the account answers every renewal with a new pair,
+and takes a refresh token offered a second time as stolen and ends the whole
+sign-in. So the applications never renew on their own: they call
+`UltraAccount::CurrentSession()`, which renews under the lock file and
+writes the new pair back. A session the account no longer knows - 90 days
+unused, signed out, the password changed - is removed the next time it is
+used, and the applications say *sign in with the UltraAccount app*.
 
 ## Recovery keys
 
@@ -118853,48 +119100,78 @@ have a "forgot password" link of its own: nobody else holds the key. What
 it can do is split a **recovery key** in two:
 
 1. half of it stays in the application's own file;
-2. half of it is left with the account (`POST /v1/me/recovery-keys`), kept
-   there sealed with the service's escrow key.
+2. half of it is left with the account (`POST <account>/v1/me/recovery-keys`),
+   kept there sealed with the portal's escrow key.
 
-On the day the password is forgotten, the application asks the service to
-send a code to the account's verified email - or, on UltraAccount Plus, by
-text to its verified phone - and the service releases its half for that
-code. Neither half opens anything alone: the service never sees the file,
-and the file never holds the service's half. Every release is told to the
-person by mail and as a notice on the account, is limited to a few codes a
-day, and spends the key: the application turns recovery on again with a new
-one. UltraAuthenticator also shows its half once as a printed **recovery
-code**, which works without the account and without a network.
+On the day the password is forgotten, the application asks the account to
+send a six-digit code to its verified email, and the account releases its
+half for that code. Neither half opens anything alone: the account never
+sees the file, and the file never holds the account's half. Every release
+is told to the person by mail and written to the portal's audit log, a code
+lasts ten minutes and five tries, at most five codes a day go out for an
+account, and a release spends the key: the application turns recovery on
+again with a new one. UltraAuthenticator also shows its half once as a
+printed **recovery code**, which works without the account and without a
+network.
+
+The calls are the portal's (`Server/UltraStorePortal/README.md`, *Recovery
+keys*): `GET` / `POST /v1/me/recovery-keys` and
+`DELETE /v1/me/recovery-keys/<id>` with the access token (scope
+`recovery_keys`); `GET /v1/recovery-keys/<id>`, `POST …/<id>/code` and
+`POST …/<id>/release` for whoever holds the key's id, signed in or not -
+which is the point on the day the password is gone.
 
 ## For an application: `UltraAccountCore`
 
 ```cpp
 #include "UltraAccountClient.h"
 
-UltraAccount::Session session = UltraAccount::Session::Load();
-if (session.SignedIn()) {
-    UltraAccount::Client client(session.url);
-    auto me = client.GetMe(session.token);
-    if (me && me.Value().plan.paid) { /* the paid features */ }
+auto session = UltraAccount::CurrentSession();      // renewed when it has run out
+if (session) {
+    UltraAccount::Client client(session.Value().url);
+    auto keys = client.RecoveryKeys(session.Value().token);
+    if (keys) { /* keys.Value(): what the applications left with the account */ }
+} else if (session.error.code == "signed_out") {
+    // Nobody is signed in on this machine: send the person to the UltraAccount app.
 }
 ```
 
-Every call returns `Result<T>`: the value, or an `Error` whose `code` is the
-service's (`two_factor_required`, `subscription_required`, `bad_code`,
-`code_sent`, `signed_out`, ...) or `network`, and whose `message` is for the
-person. `UltraAccount::Describe(error)` gives one either way. Link
-`UltraAccountCore` (`Apps/UltraAccount/CMakeLists.txt`); it brings the
-framework and UltraNet.
+`CurrentSession` may ask the account (a renewal), so call it off the
+window's thread where the wait would show. Every call returns `Result<T>`:
+the value, or an `Error` whose `code` is the account's (`bad_code`,
+`code_sent`, `no_such_key`, `email_not_verified`, `invalid_token`, ...) or
+the client's - `network`, `parse`, `signed_out`, and for the browser
+sign-in `cancelled`, `timeout` and `denied` - and whose `message` is for the
+person. `UltraAccount::Describe(error)` gives one either way.
+
+An application that signs a person in itself (the UltraAccount app does)
+calls `Client::SignIn` on a worker thread and saves the session it returns.
+The applications share one OpenID Connect client, `ultraaccount`, which the
+portal registers itself (`identity/migrations/0002_recovery_keys.py`).
+
+Link `UltraAccountCore` (`Apps/UltraAccount/CMakeLists.txt`); it brings the
+framework and UltraNet. `Tests/UltraAccountClientTests.cpp` runs the client
+against canned answers, without a network.
+
+## What left with the earlier service
+
+Up to 0.1.1 the application spoke to `Server/UltraStoreAccount`, an account
+service of its own under `https://store.ultraos.eu/account`. That service is
+no longer run and was removed from the repository (2026-12-02) - the portal
+keeps the accounts - and what only it had is not
+in the window any more: the password typed into the application, the
+**phone number** with its texted codes, and the **UltraAccount Plus**
+subscription that paid for them. A recovery key left with the earlier
+service is not in the portal: turn *Recovery* off and on again in
+UltraAuthenticator (the printed recovery code keeps working meanwhile).
 
 ## What comes next
 
-- Cloud storage and the AI services reading the plan (`Me::plan`,
-  `GET /v1/me/subscription`) to decide what a person may use.
-- The payment service telling the account at checkout, so a bought
-  subscription is active without pasting the licence.
-- The service calls off the window's thread, with a progress line.
-- The two-factor setup, the devices and the notices, which UltraStore's
-  account page has, here too.
+- A subscription in the portal, and cloud storage and the AI services
+  reading it to decide what a person may use.
+- A code by text message, once the portal has verified phone numbers.
+- The devices signed in and the notices, which the account page in the
+  browser has, here too.
 
 ==============================================================================
 FILE: Docs/UltraPassword/README.md
@@ -119256,15 +119533,17 @@ count for the desktop and what *Open* does.
 | Part | What it does |
 |---|---|
 | *All / Chats / Mail / System* | the feed's three kinds, or all of them |
-| Sources (left) | each chat, mail account and application, with its unread count |
-| Search, *Unread*, the service chips | narrow the list |
-| The list | newest first; unread ones marked, urgent ones in red |
-| The detail (right) | the whole text; *Open*, *Mark read / unread*, *Dismiss*, and the notification's own buttons |
+| Sources (left) | the chosen section (all three under *All*): the chats under their messenger (WhatsApp, LINE, ...), each mail account and application, with its unread count |
+| Search | narrows the list |
+| The list | newest first, each with its application's icon; unread ones marked, urgent ones in red |
+| The detail (right) | the whole text; *Open*, *Mark read / unread*, *Delete message*, and the notification's own buttons |
 
 Selecting a row marks it read. *Open* (or a double-click) opens a mail in
 UltraMail, a ChatCube chat in ChatCube, and does a notification's first
-action. *Dismiss* removes the row and, for a notification, closes its
-pop-up too.
+action. *Delete message* removes the row and, for a notification, closes
+its pop-up too. Nothing else removes a row while UltraNotifications runs: a
+notification Windows (or the application) takes off the screen or out of
+the notification list stays here until it is deleted.
 
 ## In the background
 
@@ -120066,6 +120345,23 @@ the tools, and the info panel at the bottom.
 
 Maximised windows stop beside the bars instead of covering them.
 
+This is the **Taskbar and right bar** layout, the one UltraDesktop starts
+with. There are two more, with the same buttons in other places:
+
+- **Top strip and dock**: the ULTRA OS settings, the desktops, the tools,
+  the service icons and the clock on a strip along the top; **Applications**,
+  the running applications and your pins on a dock at the foot of the
+  screen, which grows and shrinks with what is running.
+- **One panel with labels**: everything in one panel on the left, with
+  words - each running application as a row with its window's title, and
+  Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their
+  state.
+
+Choose one under **Layout** in the settings (section 5), or right-click the
+wallpaper or a bar and open **Desktop layout**. The rest of this manual
+describes the first layout; in the others the same buttons do the same
+things.
+
 Every button has a tooltip: rest the pointer on it to see what it is, or what
 it is showing.
 
@@ -120327,7 +120623,10 @@ Right-click the **wallpaper** for the desktop's menu:
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
   pictures - follow it.
-- **Taskbar position**: on the left, at the top or at the bottom.
+- **Desktop layout**: **Taskbar and right bar**, **Top strip and dock** or
+  **One panel with labels** (section 3).
+- **Taskbar position**: on the left, at the top or at the bottom (with the
+  taskbar and right bar layout).
 - **Drop files**: where files you drag onto the wallpaper go.
   - **Drop on sticker board** (the default): they join the Sticker board's
     **Unsorted** category, which is added when the board has none, and the
@@ -120374,7 +120673,8 @@ settings**.
 
 | Setting | What it does |
 |---|---|
-| **Taskbar** | **Left**, **Top** or **Bottom** edge. |
+| **Layout** | Three pictures: **Taskbar and right bar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
+| **Taskbar** | **Left**, **Top** or **Bottom** edge. Greyed out in the two layouts without a taskbar. |
 | **Theme** | **Dark** or **Light** bars. |
 | **Dropped files** | **Sticker board (Unsorted)** or **Desktop (as icons)**: where files dragged onto the wallpaper go (section 4.13). |
 | **Wallpaper** | A picture file (**Browse...**). Empty: the framework's landscape picture. |
@@ -120704,6 +121004,11 @@ system.
 └────┴──────────────────────────────────────────────────────────────┴────┘
  taskbar                                                               right bar
 ```
+
+The picture is the **Taskbar and right bar** layout, the default. The
+setting `layout` chooses between it and two others built from the same
+groups (`UltraDesktopWindow::BuildBarsLayout`, `BuildDockLayout`,
+`BuildPanelLayout`); see [The other layouts](#the-other-layouts).
 
 ### Taskbar
 
@@ -121130,6 +121435,31 @@ The toasts are the framework's
 element and host, in windows that stay above everything and never take the
 keyboard focus.
 
+### The other layouts
+
+Chosen in UOS-Settings (*Desktop > Layout*, three pictures) or under
+**Desktop layout** on the wallpaper's and the bars' right-click menus; the
+desktop rebuilds itself in place. The groups, their buttons, menus, badges
+and panels are the ones described above - only where they sit differs.
+
+| `layout` | What is where |
+|---|---|
+| `bars` | The taskbar on its edge and the right bar, as above. |
+| `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
+| `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
+
+In `dock` and `panel` the clock is a box with the time over the date: the
+`digital*` styles as they are, the `analog*` ones as their digital
+counterparts (the face needs the right bar's box). **Taskbar position** and
+`taskbarEdge` apply to `bars` only; the setting is kept for the return.
+`ReserveBarEdges` reserves the strip and the dock's band (top 52, bottom 88),
+or the panel's 264 px on the left, so maximised windows stop short of them,
+and `PlaceNotifications` keeps the toasts clear of the same edges.
+
+The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
+`layout-dock.svg` and `layout-panel.svg`, named by
+the `Layouts` table in `UltraDesktopSettings.cpp`.
+
 ## Command line
 
 ```
@@ -121167,6 +121497,7 @@ earlier versions kept under `~/.config` is moved on the first start):
 ```json
 {
   "taskbarEdge": "left",
+  "layout": "bars",
   "wallpaper": "",
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",

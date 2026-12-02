@@ -1,5 +1,8 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasMessageCenter.cpp
 // See include/Plugins/UltraMessage/UltraCanvasMessageCenter.h.
+// Version: 0.3.0 - the row's application icon; the tree shows the chosen section only and groups
+//                  the chats by messenger; the tree takes the list's scrollbar; rows dismissed
+//                  elsewhere may stay (SetKeepRowsDismissedElsewhere); the tree keeps its place
 // Version: 0.2.0 - FromTheme / ApplyTheme; the texts through Tr
 // Version: 0.1.1 - a NoJournal notice is not a row: the feed lists what the journal holds
 // Version: 0.1.0
@@ -8,6 +11,8 @@
 #include "Plugins/UltraMessage/UltraCanvasMessageCenter.h"
 #include "UltraMessage/UltraMessageUltraCanvas.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasDesktopEntry.h"   // FindDesktopIconFile: an icon-theme name's file
+#include "UltraCanvasImage.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -56,6 +61,43 @@ std::string Str(const UltraCanvas::JSONValue& body, const char* key) {
     return v && v->IsString() ? v->GetString() : std::string();
 }
 
+// A service's name to show when nothing better is known: "telegram" ->
+// "Telegram".
+std::string TitleCase(std::string text) {
+    if (!text.empty()) text[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[0])));
+    return text;
+}
+
+int HexValue(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+// The image file a notification's icon names: a path as it stands, a
+// file:// URI decoded, an icon-theme name looked up ("" when none).
+std::string IconFileFor(const std::string& icon, int size) {
+    if (icon.empty()) return std::string();
+    std::string path = icon;
+    if (path.rfind("file://", 0) == 0) {
+        std::string decoded;
+        for (size_t i = 7; i < path.size(); ++i) {
+            if (path[i] == '%' && i + 2 < path.size() && HexValue(path[i + 1]) >= 0 && HexValue(path[i + 2]) >= 0) {
+                decoded += static_cast<char>(HexValue(path[i + 1]) * 16 + HexValue(path[i + 2]));
+                i += 2;
+            } else {
+                decoded += path[i];
+            }
+        }
+        if (decoded.rfind("localhost/", 0) == 0) decoded = decoded.substr(9);
+        // file:///C:/... names a Windows drive.
+        if (decoded.size() > 3 && decoded[0] == '/' && decoded[2] == ':') decoded = decoded.substr(1);
+        return decoded;
+    }
+    return FindDesktopIconFile(path, size);
+}
+
 // A child that fills its host (the mail view's arrangement).
 void FillWith(const std::shared_ptr<UltraCanvasContainer>& host,
               const std::shared_ptr<UltraCanvasUIElement>& child) {
@@ -94,6 +136,13 @@ public:
     const std::vector<MessageCenterEntry>* entries = nullptr;
     const std::vector<int>* visible = nullptr;
     MessageCenterStyle style;
+    std::map<std::string, std::string> iconFiles;   // MessageCenterEntry::icon -> its file ("" = none)
+
+    const std::string& IconFile(const std::string& icon, int size) {
+        auto known = iconFiles.find(icon);
+        if (known == iconFiles.end()) known = iconFiles.emplace(icon, IconFileFor(icon, size)).first;
+        return known->second;
+    }
 
     const MessageCenterEntry* EntryAt(int row) const {
         if (!entries || !visible || row < 0 || row >= static_cast<int>(visible->size())) return nullptr;
@@ -120,7 +169,37 @@ public:
             }
             return;
         }
-        if (column == 2) {
+        if (column == 1) {
+            if (!entry) return;
+            const double side = std::min(28.0, std::min(w, h) - 8.0);
+            const Rect2Dd box(x + (w - side) / 2.0, y + (h - side) / 2.0, side, side);
+            const std::string& file = IconFile(entry->icon, static_cast<int>(side));
+            std::shared_ptr<UCImage> image = file.empty() ? nullptr : UCImage::Get(file);
+            if (image) {
+                ctx->DrawImage(*image, box, ImageFitMode::Contain);
+                return;
+            }
+            // No icon to show: the application's initial on a soft disc.
+            const std::string& name = !entry->serviceTitle.empty() ? entry->serviceTitle : entry->sourceTitle;
+            ctx->SetFillPaint(style.rowSelected);
+            ctx->FillCircle(Point2Dd(box.x + side / 2.0, box.y + side / 2.0), side / 2.0);
+            std::string initial;
+            if (!name.empty()) {
+                // one UTF-8 character
+                size_t len = 1;
+                const unsigned char lead = static_cast<unsigned char>(name[0]);
+                if (lead >= 0xF0) len = 4; else if (lead >= 0xE0) len = 3; else if (lead >= 0xC0) len = 2;
+                initial = name.substr(0, std::min(len, name.size()));
+                if (len == 1) initial[0] = static_cast<char>(std::toupper(lead));
+            }
+            ctx->SetFontSize(style.fontSize + 2);
+            ctx->SetFontWeight(FontWeight::Bold);
+            ctx->SetTextAlignment(TextAlignment::Center);
+            ctx->SetTextPaint(style.textPrimary);
+            ctx->DrawTextInRect(initial, box);
+            return;
+        }
+        if (column == 3) {
             const std::string text = GetStringValue(model->GetData(ListIndex{row, column}, ListDataRole::DisplayRole));
             ctx->SetFontSize(style.fontSize - 1);
             ctx->SetFontWeight(FontWeight::Normal);
@@ -251,20 +330,34 @@ void UltraCanvasMessageCenter::BuildBody() {
     sources_->SetSelectionMode(TreeSelectionMode::Single);
     sources_->onNodeSelected = [this](TreeNode* node) {
         if (suppressTreeCallback_ || !node) return;
-        const std::string& nodeId = node->data.nodeId;
+        // The tree is rebuilt by what follows: nothing of `node` is used
+        // after this copy.
+        const std::string nodeId = node->data.nodeId;
         if (nodeId == "all") {
             sourceKey_.clear();
+            sourceService_.clear();
             SetSection(MessageCenterSection::All);
         } else if (nodeId.rfind("sec:", 0) == 0) {
             sourceKey_.clear();
+            sourceService_.clear();
             SetSection(static_cast<MessageCenterSection>(std::atoi(nodeId.c_str() + 4)));
+        } else if (nodeId.rfind("svc:", 0) == 0) {
+            const size_t colon = nodeId.find(':', 4);
+            if (colon == std::string::npos) return;
+            const int section = std::atoi(nodeId.substr(4, colon - 4).c_str());
+            section_ = static_cast<MessageCenterSection>(section);
+            if (sections_ && sections_->GetSelectedIndex() != section) sections_->SetSelectedIndex(section);
+            sourceKey_.clear();
+            SetSourceService(nodeId.substr(colon + 1));
         } else if (nodeId.rfind("src:", 0) == 0) {
             const size_t colon = nodeId.find(':', 4);
             if (colon == std::string::npos) return;
             const int section = std::atoi(nodeId.substr(4, colon - 4).c_str());
-            sourceKey_ = nodeId.substr(colon + 1);
             section_ = static_cast<MessageCenterSection>(section);
-            if (sections_) sections_->SetSelectedIndex(section);
+            if (sections_ && sections_->GetSelectedIndex() != section) sections_->SetSelectedIndex(section);
+            sourceService_.clear();
+            sourceKey_ = nodeId.substr(colon + 1);
+            RebuildSources();
             RebuildVisible();
         }
     };
@@ -274,6 +367,7 @@ void UltraCanvasMessageCenter::BuildBody() {
     model_ = std::make_shared<RowModel>();
     model_->SetColumns({
         ListColumnDef("", 18, TextAlignment::Center, "Unread"),
+        ListColumnDef("", 36, TextAlignment::Center, "Application"),
         ListColumnDef("Message", 300, TextAlignment::Left),
         ListColumnDef("Time", 64, TextAlignment::Right),
     });
@@ -389,10 +483,12 @@ void UltraCanvasMessageCenter::ApplyStyle() {
         list_->SetStyle(st);   // stops its own following
         list_->SetBordersColor(theme.roles.lineStrong);
     }
+    // The sources' scrollbar is the list's: thin, with rounded ends.
     if (delegate_) delegate_->style = style_;
     if (sources_) {
         sources_->SetFollowTheme(false);
         sources_->ApplyTheme(theme);   // scrollbar, lines, the +/- boxes
+        if (list_) sources_->SetVerticalScrollbarStyle(list_->GetStyle().scrollbarStyle);
         sources_->SetBackgroundColor(style_.sidebar);
         sources_->SetSelectionColor(style_.rowSelected);
         // the chosen source sits on the soft selection: its text in ink,
@@ -479,7 +575,11 @@ void UltraCanvasMessageCenter::Subscribe() {
     for (const char* topic : {UltraMsgTopics::MessagingMessage, UltraMsgTopics::MailMessage,
                               UltraMsgTopics::SystemNotification})
         subscribe(topic, [this](const UltraMsgMessage& message) { Ingest(message); });
+    // A message dismissed elsewhere - a toast closed, a notification cleared
+    // from the system's list, another client - takes its row along, unless
+    // the rows go only by Dismiss here (SetKeepRowsDismissedElsewhere).
     subscribe(UltraMsgTopics::SystemNotificationDismissed, [this](const UltraMsgMessage& message) {
+        if (keepDismissedElsewhere_) return;
         RemoveEntry(Str(message.body, "notificationId"));
     });
     subscribe(UltraMsgTopics::FeedRead, [this](const UltraMsgMessage& message) {
@@ -492,6 +592,7 @@ void UltraCanvasMessageCenter::Subscribe() {
         NotifyUnread();
     });
     subscribe(UltraMsgTopics::FeedDismissed, [this](const UltraMsgMessage& message) {
+        if (keepDismissedElsewhere_) return;
         RemoveEntry(Str(message.body, "messageId"));
     });
 }
@@ -517,6 +618,10 @@ void UltraCanvasMessageCenter::Refresh() {
         Fail(result, "query");
         return;
     }
+    // Rows kept although the journal no longer lists them (dismissed
+    // elsewhere): they stay until Dismiss here.
+    std::vector<MessageCenterEntry> kept;
+    if (keepDismissedElsewhere_) kept = std::move(entries_);
     entries_.clear();
     std::set<std::string> mirrored;
     std::vector<MessageCenterEntry> built;
@@ -528,6 +633,13 @@ void UltraCanvasMessageCenter::Refresh() {
     }
     for (auto& entry : built)
         if (!mirrored.count(entry.message.envelope.id)) entries_.push_back(std::move(entry));
+    for (auto& entry : kept) {
+        if (FindEntry(entry.message.envelope.id) >= 0 || mirrored.count(entry.message.envelope.id)) continue;
+        bool superseded = false;   // its mirror is a row now
+        for (const auto& existing : entries_)
+            superseded = superseded || existing.mirrorOf == entry.message.envelope.id;
+        if (!superseded) entries_.push_back(std::move(entry));
+    }
     RebuildServiceChips();
     RebuildSources();
     RebuildVisible();
@@ -569,11 +681,16 @@ bool UltraCanvasMessageCenter::BuildEntry(const UltraMsgMessage& message, Messag
     out.urgent = (message.envelope.flags & UltraMsgFlag_Urgent) != 0;
     out.timeMs = message.envelope.timestampMs;
     out.mirrorOf = Str(message.body, "mirrorOf");
+    out.icon = Str(message.body, "icon");
 
     if (out.section == MessageCenterSection::Chats) {
         UltraMessage::MessagingMessage m;
         if (!UltraMessage::ParseMessagingMessage(message.body, m)) return false;
         out.service = m.service.empty() ? "chat" : m.service;
+        // A chat mirrored from a notification carries the messenger's name
+        // as its account ("WhatsApp", "LINE"); a messenger on the bus its
+        // service ("telegram").
+        out.serviceTitle = !out.mirrorOf.empty() && !m.account.empty() ? m.account : TitleCase(out.service);
         out.sourceKey = !message.envelope.conversation.empty() ? message.envelope.conversation
                                                                 : UltraMessage::ConversationKey(m);
         out.sourceTitle = !m.conversationTitle.empty() ? m.conversationTitle
@@ -590,6 +707,7 @@ bool UltraCanvasMessageCenter::BuildEntry(const UltraMsgMessage& message, Messag
         UltraMessage::MailMessage m;
         if (!UltraMessage::ParseMailMessage(message.body, m)) return false;
         out.service = "mail";
+        out.serviceTitle = m.account.empty() ? "Mail" : m.account;
         out.sourceKey = "mail:" + (m.account.empty() ? std::string("account") : m.account);
         out.sourceTitle = m.account.empty() ? "Mail" : m.account;
         out.sender = !m.from.name.empty() ? m.from.name : m.from.address;
@@ -603,6 +721,8 @@ bool UltraCanvasMessageCenter::BuildEntry(const UltraMsgMessage& message, Messag
     out.service = !n.appId.empty() ? Lower(n.appId) : !n.appName.empty() ? Lower(n.appName) : "notification";
     out.sourceKey = "app:" + out.service;
     out.sourceTitle = !n.appName.empty() ? n.appName : !n.appId.empty() ? n.appId : "Notifications";
+    out.serviceTitle = out.sourceTitle;
+    if (out.icon.empty()) out.icon = n.icon;
     out.sender = out.sourceTitle;
     out.title = out.sourceTitle;
     out.snippet = n.summary + (n.body.empty() ? "" : " \xE2\x80\x94 " + FirstLine(n.body));
@@ -718,7 +838,10 @@ void UltraCanvasMessageCenter::NotifyUnread() {
 // ---------------------------------------------------------------------------
 
 void UltraCanvasMessageCenter::SetSection(MessageCenterSection section) {
-    if (section_ != section) sourceKey_.clear();
+    if (section_ != section) {
+        sourceKey_.clear();
+        sourceService_.clear();
+    }
     section_ = section;
     if (sections_ && sections_->GetSelectedIndex() != static_cast<int>(section))
         sections_->SetSelectedIndex(static_cast<int>(section));
@@ -728,6 +851,12 @@ void UltraCanvasMessageCenter::SetSection(MessageCenterSection section) {
 
 void UltraCanvasMessageCenter::SetSource(const std::string& sourceKey) {
     sourceKey_ = sourceKey;
+    RebuildSources();
+    RebuildVisible();
+}
+
+void UltraCanvasMessageCenter::SetSourceService(const std::string& service) {
+    sourceService_ = service;
     RebuildSources();
     RebuildVisible();
 }
@@ -754,6 +883,7 @@ void UltraCanvasMessageCenter::SetSearchText(const std::string& text) {
 bool UltraCanvasMessageCenter::Matches(const MessageCenterEntry& entry) const {
     if (section_ != MessageCenterSection::All && entry.section != section_) return false;
     if (!sourceKey_.empty() && entry.sourceKey != sourceKey_) return false;
+    if (!sourceService_.empty() && entry.service != sourceService_) return false;
     if (!serviceFilter_.empty() && entry.service != serviceFilter_) return false;
     if (unreadOnly_ && !entry.unread) return false;
     if (!searchText_.empty() &&
@@ -778,7 +908,8 @@ void UltraCanvasMessageCenter::RebuildVisible() {
     for (size_t row = 0; row < visible_.size(); ++row) {
         const MessageCenterEntry& entry = entries_[visible_[row]];
         // "•" marks an unread entry; the UI font has no "●".
-        MultiColumnListItem item({entry.unread ? "\xE2\x80\xA2" : "", entry.title, FormatTime(entry.timeMs, now)});
+        MultiColumnListItem item({entry.unread ? "\xE2\x80\xA2" : "", entry.serviceTitle, entry.title,
+                                  FormatTime(entry.timeMs, now)});
         item.tooltip = entry.snippet;
         model_->AddItem(item);
         if (entry.message.envelope.id == selectedId_) selectedRow = static_cast<int>(row);
@@ -794,45 +925,87 @@ void UltraCanvasMessageCenter::RebuildVisible() {
     if (list_) list_->RequestRedraw();
 }
 
+// The tree: "All messages" and the three sections while All is chosen, only
+// the chosen section otherwise. The chats are grouped by messenger
+// (WhatsApp, LINE, Telegram, ...), the mail by account and the notifications
+// by application. Rebuilt in place (BeginRebuild), so the view stays where
+// the user left it while the counts change.
 void UltraCanvasMessageCenter::RebuildSources() {
     if (!sources_) return;
     suppressTreeCallback_ = true;
+    sources_->BeginRebuild();
     sources_->SetRootNode(TreeNodeData("root", "Sources"));
-    TreeNodeData all("all", Tr("All messages"));
-    all.showCheckbox = false;
-    sources_->AddNode("root", all);
+    if (section_ == MessageCenterSection::All) {
+        TreeNodeData all("all", Tr("All messages"));
+        all.showCheckbox = false;
+        sources_->AddNode("root", all);
+    }
 
     struct Source { std::string title; int unread = 0; int total = 0; };
+    struct Service { std::string title; int unread = 0; std::map<std::string, Source> sources; };
     std::map<std::string, Source> perSection[4];
+    std::map<std::string, Service> chatServices;   // the Chats section's messengers
     for (const auto& entry : entries_) {
         Source& s = perSection[static_cast<int>(entry.section)][entry.sourceKey];
         if (s.title.empty()) s.title = entry.sourceTitle;
         s.total += 1;
         s.unread += entry.unread ? 1 : 0;
+        if (entry.section == MessageCenterSection::Chats) {
+            Service& service = chatServices[entry.service];
+            if (service.title.empty()) service.title = entry.serviceTitle.empty() ? entry.service : entry.serviceTitle;
+            service.unread += entry.unread ? 1 : 0;
+            Source& inService = service.sources[entry.sourceKey];
+            if (inService.title.empty()) inService.title = entry.sourceTitle;
+            inService.total += 1;
+            inService.unread += entry.unread ? 1 : 0;
+        }
     }
-    std::string selectedNode = sourceKey_.empty()
-        ? (section_ == MessageCenterSection::All ? "all" : "sec:" + std::to_string(static_cast<int>(section_)))
-        : "src:" + std::to_string(static_cast<int>(section_)) + ":" + sourceKey_;
+    const auto counted = [](const std::string& title, int unread) {
+        return unread > 0 ? title + " (" + std::to_string(unread) + ")" : title;
+    };
+    const auto addSource = [&](const std::string& parent, int section, const std::string& key, const Source& s) {
+        TreeNodeData child("src:" + std::to_string(section) + ":" + key, counted(s.title, s.unread));
+        child.showCheckbox = false;
+        child.tooltip = std::to_string(s.total) + (s.total == 1 ? " message" : " messages");
+        sources_->AddNode(parent, child);
+    };
+    std::string selectedNode;
+    if (!sourceKey_.empty())
+        selectedNode = "src:" + std::to_string(static_cast<int>(section_)) + ":" + sourceKey_;
+    else if (!sourceService_.empty())
+        selectedNode = "svc:" + std::to_string(static_cast<int>(section_)) + ":" + sourceService_;
+    else
+        selectedNode = section_ == MessageCenterSection::All ? "all" : "sec:" + std::to_string(static_cast<int>(section_));
     for (int section = 1; section <= 3; ++section) {
+        if (section_ != MessageCenterSection::All && static_cast<int>(section_) != section) continue;
         const auto& sources = perSection[section];
         int unread = 0;
         for (const auto& [key, s] : sources) unread += s.unread;
-        std::string label = SectionName(section);
-        if (unread > 0) label += " (" + std::to_string(unread) + ")";
-        TreeNodeData node("sec:" + std::to_string(section), label);
+        const std::string sectionId = "sec:" + std::to_string(section);
+        TreeNodeData node(sectionId, counted(SectionName(section), unread));
         node.showCheckbox = false;
         sources_->AddNode("root", node);
-        for (const auto& [key, s] : sources) {
-            std::string text = s.title;
-            if (s.unread > 0) text += " (" + std::to_string(s.unread) + ")";
-            TreeNodeData child("src:" + std::to_string(section) + ":" + key, text);
-            child.showCheckbox = false;
-            child.tooltip = std::to_string(s.total) + (s.total == 1 ? " message" : " messages");
-            sources_->AddNode("sec:" + std::to_string(section), child);
+        if (section == static_cast<int>(MessageCenterSection::Chats)) {
+            // Messenger by name, then its conversations.
+            std::vector<std::pair<std::string, const Service*>> services;
+            for (const auto& [key, service] : chatServices) services.push_back({key, &service});
+            std::stable_sort(services.begin(), services.end(), [](const auto& a, const auto& b) {
+                return Lower(a.second->title) < Lower(b.second->title);
+            });
+            for (const auto& [key, service] : services) {
+                const std::string serviceId = "svc:" + std::to_string(section) + ":" + key;
+                TreeNodeData group(serviceId, counted(service->title, service->unread));
+                group.showCheckbox = false;
+                sources_->AddNode(sectionId, group);
+                for (const auto& [sourceKey, s] : service->sources) addSource(serviceId, section, sourceKey, s);
+            }
+            continue;
         }
+        for (const auto& [key, s] : sources) addSource(sectionId, section, key, s);
     }
     sources_->ExpandAll();
     if (TreeNode* node = sources_->FindNode(selectedNode)) sources_->SelectNode(node);
+    sources_->EndRebuild();
     suppressTreeCallback_ = false;
 }
 
