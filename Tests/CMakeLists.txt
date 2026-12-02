@@ -7924,6 +7924,28 @@ else()
     message(STATUS "  BusyIndicatorRenderTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== WAVE SEPARATOR RENDER TEST =====
+# UltraCanvasWaveSeparator drawn offscreen: its two colours on their sides of
+# the curve, and the strip a negative margin lays over the group before it,
+# which stays as that group painted it (a bar button's hover highlight).
+if(TARGET UltraCanvas)
+    message(STATUS "  Building WaveSeparatorRenderTest...")
+    add_executable(WaveSeparatorRenderTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/WaveSeparatorRenderTest.cpp
+    )
+    target_include_directories(WaveSeparatorRenderTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(WaveSeparatorRenderTest PRIVATE cxx_std_20)
+    target_link_libraries(WaveSeparatorRenderTest PRIVATE UltraCanvas)
+    set_target_properties(WaveSeparatorRenderTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME WaveSeparatorRenderTest COMMAND WaveSeparatorRenderTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: WaveSeparatorRenderTest")
+else()
+    message(STATUS "  WaveSeparatorRenderTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TICKER BOARD RENDER TEST =====
 # UltraCanvasTickerBoard drawn offscreen: MakeTickerQuote's formatting, the
 # DotMatrix grid geometry and hit testing, the Text face's runs and the

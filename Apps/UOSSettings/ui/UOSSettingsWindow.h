@@ -31,6 +31,7 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.17.0 - Desktop > Layout (layoutTiles_, layout_, ShowChosenLayout)
 // Version: 0.16.0 - Language > Formats (formats_, formatsExample_, ShowFormatsExample)
 // Version: 0.15.0 - Language > Translations moved out: the localisation editor is
 //                  UOS-Localisation, started from the Language page
@@ -144,6 +145,10 @@ private:
     std::string version_;
 
     // ----- Desktop -----
+    // The layout tiles (id, button) and the layout they show as chosen.
+    std::vector<std::pair<std::string, std::shared_ptr<UltraCanvas::UltraCanvasButton>>> layoutTiles_;
+    std::string layout_ = "bars";
+    void ShowChosenLayout();
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> edge_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> theme_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> dropFiles_;

@@ -36,6 +36,18 @@ two fills (the far colour under everything, the near colour up to the curve)
 so there is never a seam against either neighbour whatever the pixel
 rounding.
 
+**Overlapping the group before it.** A bar that wants the curve to begin
+close to a group's last icon gives the separator a negative margin on that
+side (top on a vertical bar, left on a horizontal one), so it reaches over
+the button's inner margin. That strip stays the group's: the group is painted
+first, and the separator paints there only the sliver of the far colour the
+curve cuts off, never the near colour. A hover or pressed highlight on the
+button therefore shows whole, with the wave under it.
+
+```cpp
+wave->SetMargin(-4, 0, 0, 0);   // vertical bar: 4 px over the group above
+```
+
 ## API
 
 | Call | Meaning |

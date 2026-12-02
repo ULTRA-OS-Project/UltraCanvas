@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.15.0 - layout: the desktop's arrangement ("bars", "dock" or "panel")
 // Version: 0.14.0 - theme follows the system look (Appearance.conf); lookMigrated:
 //                  the desktop's earlier choice handed to it once
 // Version: 0.13.0 - hiddenInfoItems, InfoItems: each icon of the info bar on or off
@@ -101,7 +102,32 @@ struct InfoItem {
 // InfoItem::label in the person's language, for showing.
 std::string InfoItemLabel(const InfoItem& item);
 
+// One arrangement of the desktop the person can choose
+// (DesktopSettings::layout), with the picture the settings show for it.
+struct DesktopLayoutChoice {
+    const char* id;             // "bars"; the value of DesktopSettings::layout
+    const char* label;          // what the settings and the menus show
+    const char* thumbnail;      // its picture under the resources' media/, for the settings' preview
+};
+// DesktopLayoutChoice::label in the person's language, for showing.
+std::string DesktopLayoutLabel(const DesktopLayoutChoice& choice);
+
 struct DesktopSettings {
+    // How the desktop is arranged:
+    //   "bars"  - the taskbar on an edge (taskbarEdge) and the right bar with
+    //             the clock, the organiser and the info panel (the default);
+    //   "dock"  - a strip along the top (ULTRA OS settings, organiser, info
+    //             panel, clock) and a dock floating at the bottom
+    //             (Applications, running, pinned);
+    //   "panel" - everything in one panel on the left, with words: the
+    //             running applications as rows with their titles, the main
+    //             services with their values.
+    // Chosen in UOS-Settings > Desktop and on the desktop's right-click menu.
+    std::string layout = "bars";
+    static bool IsLayout(const std::string& layout);
+    // The layouts in the order the settings show them.
+    static const std::vector<DesktopLayoutChoice>& Layouts();
+    // Where the taskbar sits in the "bars" layout.
     TaskbarEdge taskbarEdge = TaskbarEdge::Left;
     std::string wallpaper;              // "" = the framework's default picture
     // kRamDiscFromFiler (the default): the button has UltraFiler show its RAM

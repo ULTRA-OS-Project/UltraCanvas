@@ -458,6 +458,29 @@ void TestSettings() {
 
 } // namespace
 
+// The desktop's layout: kept across a save, "bars" when the file has none or
+// names one this version does not know, and each layout with its picture.
+void TestLayout() {
+    std::cout << "\nThe desktop's layout\n";
+    DesktopSettings settings;
+    Check(settings.layout == "bars", "a new settings file has the taskbar and the right bar");
+    settings.layout = "dock";
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()) && loaded.layout == "dock", "the layout is kept across a save");
+    DesktopSettings old;
+    Check(old.FromJson(R"({"taskbarEdge":"top"})") && old.layout == "bars", "a file without a layout has the bars");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"layout":"cube"})") && odd.layout == "bars", "an unknown layout reads as the bars");
+    Check(DesktopSettings::IsLayout("bars") && DesktopSettings::IsLayout("dock") &&
+          DesktopSettings::IsLayout("panel") && !DesktopSettings::IsLayout(""), "the three layouts are known");
+    bool whole = DesktopSettings::Layouts().size() == 3;
+    for (const DesktopLayoutChoice& choice : DesktopSettings::Layouts()) {
+        whole = whole && DesktopSettings::IsLayout(choice.id) && !DesktopLayoutLabel(choice).empty() &&
+                std::string(choice.thumbnail).find("layout-" + std::string(choice.id) + ".svg") != std::string::npos;
+    }
+    Check(whole, "each layout has a name and its own picture");
+}
+
 void TestStartupDefaults() {
     std::cout << "\nWhat starts with the desktop by default\n";
     DesktopSettings fresh;
@@ -552,6 +575,7 @@ int main() {
     TestMacOSFolders();
     TestSettings();
     TestStartupDefaults();
+    TestLayout();
     TestBatteryAndRamDisc();
     std::cout << (g_failures == 0 ? "All passed\n" : std::to_string(g_failures) + " failed\n");
     return g_failures == 0 ? 0 : 1;

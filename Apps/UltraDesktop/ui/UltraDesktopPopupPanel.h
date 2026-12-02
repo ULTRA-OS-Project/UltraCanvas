@@ -6,6 +6,7 @@
 // focus, on Escape, and on request. The clock panel and the volume panel
 // are built on it; the clipboard panel predates it and keeps its own copy
 // of the arrangement, since its keyboard handling is the larger part.
+// Version: 0.2.1 - Width
 // Version: 0.2.0 - SetParentWindow: the desktop window, which places the panel on Wayland
 // Version: 0.1.1 - SetScreenArea: kept on the desktop's own monitor
 // Version: 0.1.0
@@ -35,6 +36,8 @@ public:
     void Open(int rightX, int topY);
     void Close();
     bool IsOpen() const { return open_ && window_; }
+    // The panel's width in logical pixels (to place its top-right corner).
+    int Width() const { return width_; }
     // The monitor the panel stays on, in screen pixels: the desktop's own.
     // Unset, the whole screen.
     void SetScreenArea(int x, int y, int width, int height);

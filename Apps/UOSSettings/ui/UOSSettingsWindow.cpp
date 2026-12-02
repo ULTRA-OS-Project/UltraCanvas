@@ -1,6 +1,7 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.22.0 - Desktop: the desktop's layout, chosen from three pictures
 // Version: 0.21.0 - Language > Formats: numbers, dates and times from the system's regional settings or the
 //                   language (Language.conf's formats=), with an example of each
 // Version: 0.20.0 - Language > Translations is gone: the localisation editor is
@@ -563,6 +564,42 @@ void UOSSettingsWindow::BuildDesktopPage() {
         input->onFocusLost = [this]() { SaveDesktopPage(); };
     };
 
+    // The desktop's layouts, each with its picture; the chosen one stays
+    // pressed. One click chooses and writes.
+    {
+        auto heading = MakeLabel("uos-dt-layout-label", Tr("Layout"));
+        heading->SetFontWeight(FontWeight::Bold);
+        body->AddChild(heading);
+        auto tiles = std::make_shared<UltraCanvasContainer>("uos-dt-layouts");
+        tiles->layout.SetFlexRow().SetFlexGap(12).SetFlexWrap(CSSLayout::FlexWrap::Wrap)
+                     .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+        tiles->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        tiles->SetMargin(0, 0, 6, 0);
+        layoutTiles_.clear();
+        for (const UltraDesktop::DesktopLayoutChoice& choice : UltraDesktop::DesktopSettings::Layouts()) {
+            const std::string id = choice.id;
+            auto tile = std::make_shared<UltraCanvasButton>("uos-dt-layout-" + id, 0, 0, 184, 150,
+                                                            UltraDesktop::DesktopLayoutLabel(choice));
+            tile->SetIcon(GetResourcesDir() + choice.thumbnail);
+            tile->SetIconSize(160, 100);
+            tile->SetIconPosition(ButtonIconPosition::Top);
+            tile->SetIconSpacing(8);
+            tile->SetCanToggled(true);
+            tile->SetTooltip(UltraDesktop::DesktopLayoutLabel(choice));
+            tile->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            // A tile is a radio button: a click on the chosen one keeps it.
+            tile->onToggle = [this, id](bool) {
+                if (refreshing_) return;
+                layout_ = id;
+                ShowChosenLayout();
+                SaveDesktopPage();
+            };
+            layoutTiles_.emplace_back(id, tile);
+            tiles->AddChild(tile);
+        }
+        body->AddChild(tiles);
+    }
+
     edge_ = std::make_shared<UltraCanvasDropdown>("uos-dt-edge", 0, 0, 200, 28);
     edge_->AddItem(Tr("Left"), "left");
     edge_->AddItem(Tr("Top"), "top");
@@ -784,6 +821,17 @@ void UOSSettingsWindow::BuildDesktopPage() {
     pageArea->AddChild(page);
 }
 
+void UOSSettingsWindow::ShowChosenLayout() {
+    const bool was = refreshing_;
+    refreshing_ = true;   // SetPressed must not write the file
+    for (const auto& [id, tile] : layoutTiles_) {
+        if (tile) tile->SetPressed(id == layout_);
+    }
+    refreshing_ = was;
+    // The taskbar has an edge to choose only in the layout with bars.
+    if (edge_) edge_->SetDisabled(layout_ != "bars");
+}
+
 void UOSSettingsWindow::RefreshDesktopPage() {
     UltraDesktop::DesktopSettings settings;
     std::string error;
@@ -791,6 +839,8 @@ void UOSSettingsWindow::RefreshDesktopPage() {
     const bool read = settings.Load(path, &error);
 
     refreshing_ = true;
+    layout_ = settings.layout;
+    ShowChosenLayout();
     if (edge_) {
         edge_->SetSelectedIndex(settings.taskbarEdge == UltraDesktop::TaskbarEdge::Top ? 1
                                 : settings.taskbarEdge == UltraDesktop::TaskbarEdge::Bottom ? 2 : 0,
@@ -841,6 +891,7 @@ void UOSSettingsWindow::SaveDesktopPage() {
     UltraDesktop::DesktopSettings settings;
     std::string error;
     settings.Load(path, &error);
+    if (!layoutTiles_.empty() && UltraDesktop::DesktopSettings::IsLayout(layout_)) settings.layout = layout_;
     if (edge_) {
         const int index = edge_->GetSelectedIndex();
         settings.taskbarEdge = index == 1 ? UltraDesktop::TaskbarEdge::Top
