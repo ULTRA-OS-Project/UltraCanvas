@@ -1,0 +1,12 @@
+Hello {{ user.display_name }},
+
+someone - hopefully you - asked to recover {{ what }}, for a forgotten
+password.
+
+Your code: {{ code }}
+
+It is good for {{ minutes }} minutes. If this was not you, ignore this mail:
+without the code nothing is released, and without the application's own
+file the key opens nothing.
+
+{{ brand|default:"UltraStore" }}

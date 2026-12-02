@@ -8,9 +8,9 @@
 // master password:
 //
 //  - with their UltraAccount (Apps/UltraAccount), as a recovery key the
-//    account service releases only after a code sent to the account's
-//    verified email - or, on UltraAccount Plus, by text message to its
-//    verified phone; and
+//    account releases only after a code sent to its verified email - when
+//    this machine is signed in to the account, which the UltraAccount app
+//    does, in the browser; and
 //  - always, as a recovery code shown once, here, to write down: it works
 //    without the account and without a network.
 //
@@ -19,6 +19,8 @@
 // unlocked it. Turning recovery off removes the slot and, when signed in, the
 // recovery key from the account.
 //
+// Version: 0.2.0 - the account is signed in to with the UltraAccount app
+//                  (the browser), not with a password typed here
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -61,12 +63,6 @@ private:
     std::shared_ptr<UltraCanvasLabel>     stateLabel_;
     std::shared_ptr<UltraCanvasLabel>     accountLabel_;
     std::shared_ptr<UltraCanvasCheckbox>  useAccount_;
-    std::shared_ptr<UltraCanvasTextInput> accountEmail_;
-    std::shared_ptr<UltraCanvasTextInput> accountPassword_;
-    std::shared_ptr<UltraCanvasTextInput> accountTotp_;
-    std::shared_ptr<UltraCanvasLabel>     emailCaption_;
-    std::shared_ptr<UltraCanvasLabel>     passwordCaption_;
-    std::shared_ptr<UltraCanvasLabel>     totpCaption_;
     std::shared_ptr<UltraCanvasTextInput> masterInput_;
     std::shared_ptr<UltraCanvasLabel>     codeCaption_;
     std::shared_ptr<UltraCanvasLabel>     codeLabel_;
@@ -75,7 +71,7 @@ private:
     std::shared_ptr<UltraCanvasButton>    offButton_;
 
     static constexpr long kDialogWidth  = 520;
-    static constexpr long kDialogHeight = 640;
+    static constexpr long kDialogHeight = 540;
 };
 
 } // namespace Authenticator

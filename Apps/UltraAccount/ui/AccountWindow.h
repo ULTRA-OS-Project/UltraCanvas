@@ -4,18 +4,22 @@
 // UltraAuthenticator's recovery from a forgotten master password, and next
 // cloud storage and the paid AI services.
 //
-// Before signing in it is four small pages - sign in, create an account,
-// the code mailed to the address, a forgotten password - and after it the
-// account itself: the email (verified at sign-up), the phone number
-// (verified by a texted code; a paid plan only, because a text costs money
-// to send), the subscription (the plan, until when, a licence to activate),
-// and the recovery keys applications have left with the account, which the
-// person can remove. Signing in here signs in every application on this
-// machine (UltraAccountClient.h, Session).
+// Signing in is the browser's (UltraAccountClient.h): *Sign in with the
+// browser* opens the account's sign-in page, the window waits - with
+// *Cancel* - and shows the account once the person is back. Registering,
+// the password and closing the account are pages of the account itself,
+// which the window opens. Signed in, it shows who is, and the recovery keys
+// applications have left with the account, which the person can remove.
+// Signing in here signs in every application on this machine (Session).
 //
-// The service calls are made on the window's thread: each is one small
-// HTTPS request, and the window shows what it is doing in its status line.
+// The wait for the browser runs on a thread of its own and comes back to
+// the window through PostToUIThread. Every other call is one small HTTPS
+// request made on the window's thread, with the status line saying what it
+// is doing.
 //
+// Version: 0.2.0 - sign-in through the browser; the sign-up, code and
+//                  forgotten-password pages, the phone number and the
+//                  subscription are gone with the earlier account service
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -29,11 +33,12 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasLabel.h"
-#include "UltraCanvasTextInput.h"
 #include "UltraCanvasWindow.h"
 
+#include <atomic>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace UltraAccount {
@@ -41,76 +46,70 @@ namespace UltraAccount {
 class AccountWindow {
 public:
     AccountWindow(UltraCanvas::UltraCanvasApplication& app, std::string serviceUrl);
+    ~AccountWindow();
+    AccountWindow(const AccountWindow&) = delete;
+    AccountWindow& operator=(const AccountWindow&) = delete;
 
     bool Create();
     void Show();
 
 private:
-    enum class Page { SignIn, SignUp, Code, Forgot, Account };
+    enum class Page { SignIn, Waiting, Account };
+
+    // One browser sign-in under way: what its thread and the window share.
+    struct SignInRun {
+        std::atomic<bool> cancelled{false};
+    };
 
     // ----- building -----
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> NewPage(const std::string& id);
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> AddLabel(UltraCanvas::UltraCanvasContainer& page, const std::string& id,
                                                             long x, long& y, long w, long h, const std::string& text,
                                                             float size, bool bold = false, bool muted = false);
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> AddField(UltraCanvas::UltraCanvasContainer& page, const std::string& id,
-                                                                long x, long& y, long w, const std::string& caption,
-                                                                bool password = false, const std::string& placeholder = {});
     std::shared_ptr<UltraCanvas::UltraCanvasButton> AddButton(UltraCanvas::UltraCanvasContainer& page, const std::string& id,
                                                               long x, long y, long w, const std::string& text, bool primary);
     void BuildSignIn();
-    void BuildSignUp();
-    void BuildCode();
-    void BuildForgot();
+    void BuildWaiting();
     void BuildAccount();
 
     // ----- acting -----
     void ShowPage(Page page);
     void SetStatus(const std::string& text, bool isError = false);
-    void SignIn();
-    void SignUp();
-    void VerifyCode();
-    void ResendCode();
-    void SendResetCode();
-    void ResetPassword();
+    void StartSignIn();
+    void CancelSignIn();
+    void FinishSignIn(const std::shared_ptr<SignInRun>& run, const Result<Session>& signedIn);
+    void StopSignInThread();
+    void OpenSignUp();
+    void OpenAccountPage();
     void Refresh();
     void SignOut();
-    void SendPhoneCode();
-    void VerifyPhone();
-    void RemovePhone();
-    void Activate();
     void RemoveRecoveryKey();
-    void Adopt(const Session& session);
-    DeviceInfo ThisDevice() const;
+    void SignedOut(const std::string& why, bool isError);
+    // The session with a token the account takes now; false after showing
+    // why not (and the sign-in page, when the session is over).
+    bool Current();
 
     UltraCanvas::UltraCanvasApplication& app_;
     Client client_;
     Session session_;
-    std::string pendingEmail_;   // the address a sign-up code went to
+
+    std::thread signInThread_;
+    std::shared_ptr<SignInRun> signInRun_;
+    std::string signInUrl_;   // the account's sign-in address of the run under way
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> signInPage_, signUpPage_, codePage_, forgotPage_, accountPage_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> signInPage_, waitingPage_, accountPage_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> status_;
 
     // Sign in
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> signInEmail_, signInPassword_, signInTotp_;
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> signInTotpCaption_;
-    // Sign up
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> signUpEmail_, signUpPassword_, signUpConfirm_, signUpCountry_;
-    // The mailed code
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> codeIntro_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> codeInput_;
-    // Forgotten password
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> forgotEmail_, forgotCode_, forgotPassword_, forgotTotp_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> signInService_;
     // The account
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> accountEmail_, accountPlan_, phoneState_, phoneHint_, recoveryList_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> phoneInput_, phonePassword_, phoneCode_, licenceInput_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> accountName_, accountEmail_, recoveryList_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> recoveryPicker_;
     std::vector<RecoveryKey> recoveryKeys_;
-    Me me_;
 
     static constexpr long kWidth = 560;
-    static constexpr long kHeight = 760;
+    static constexpr long kHeight = 520;
     static constexpr long kMargin = 28;
 };
 

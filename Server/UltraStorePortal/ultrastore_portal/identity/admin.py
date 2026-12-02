@@ -5,7 +5,7 @@ secret is shown once, when it is made."""
 from django.contrib import admin, messages
 
 from ..store.services import audit
-from .models import Client, Consent, Grant, SignIn, SigningKey
+from .models import Client, Consent, Grant, RecoveryKey, SignIn, SigningKey
 
 
 @admin.register(Client)
@@ -74,3 +74,21 @@ class SigningKeyAdmin(ReadOnly):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(RecoveryKey)
+class RecoveryKeyAdmin(ReadOnly):
+    """The recovery keys applications left with accounts: whose, for what,
+    released when. Never the sealed half; an operator can remove one."""
+    list_display = ["user", "app", "label", "created", "released_at", "releases"]
+    search_fields = ["user__email", "app"]
+    exclude = ["sealed"]
+
+    def delete_model(self, request, obj):
+        audit(request.user, "recovery_key.remove", "account", str(obj.user_id), key=obj.key_id, app=obj.app)
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset:
+            audit(request.user, "recovery_key.remove", "account", str(obj.user_id), key=obj.key_id, app=obj.app)
+        super().delete_queryset(request, queryset)
