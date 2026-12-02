@@ -1,5 +1,8 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.h
 // Xara XAR vector graphics format plugin for UltraCanvas
+// Version: 2.7.0 - a text's tab ruler (TAG_TEXT_RULER: XARTabStop), story-level left indent
+//                 and the tabs before each span (XARTextStringNode::tabsBefore) kept, so a
+//                 numbered list sets its number and its text on their tab stops
 // Version: 2.6.0 - Xara Designer's 3D extrude (TAG_EXTRUDE, the rotation records) read and drawn
 //                 as the turned shape; rounded QuickShapes keep their rounded corners
 //                 (XARPolygonNode::GenerateOutline); TAG_ATOMICTAGS honoured - the subtree of
@@ -683,6 +686,14 @@ namespace UltraCanvas {
 
 // ===== TEXT ATTRIBUTES =====
 
+    // One stop of a text ruler (TAG_TEXT_RULER): where the text after a tab
+    // goes. Left starts it on the stop, Right ends it there, Centre centres
+    // it on the stop, Decimal lines its decimal point up with it.
+    struct XARTabStop {
+        enum class Kind : uint8_t { Left = 0, Right = 1, Centre = 2, Decimal = 3 } kind = Kind::Left;
+        int32_t positionMP = 0;          // from the line's start, millipoints
+    };
+
     struct XARTextAttribute {
         int32_t fontRef = -1;
         std::string fontName;
@@ -696,6 +707,12 @@ namespace UltraCanvas {
         float lineSpaceRatio = 1.2f;
         int32_t lineSpaceAbsolute = 0;
         enum class Justification { Left, Centre, Right, Full } justification = Justification::Left;
+        // The paragraph's tab ruler and its left indent (TAG_TEXT_RULER,
+        // TAG_TEXT_LEFT_INDENT as attributes of the story, not of one line):
+        // a numbered list's number sits on a right tab and its text on the
+        // left indent.
+        std::vector<XARTabStop> tabStops;
+        int32_t leftIndentMP = 0;
 
         float GetFontSizeInPixels() const {
             return static_cast<float>(fontSize) * XARConstants::MILLIPOINTS_TO_PIXELS;
@@ -898,6 +915,9 @@ namespace UltraCanvas {
         // absent the renderer falls back to a leading heuristic.
         int32_t yOffsetMP = 0;
         bool hasYOffset = false;
+        // Tabs (TAG_TEXT_TAB) read since the last span; the next span takes
+        // them as its tabsBefore. Only used while the file is read.
+        int pendingTabs = 0;
         XARTextLineNode() { type = XARNodeType::TextLine; }
         void Render(IRenderContext* ctx, float scale = 1.0f) override;
     private:
@@ -923,6 +943,9 @@ namespace UltraCanvas {
         // glyphs arrive this way, and list layout keys off the transition
         // from marker characters to the item's text string.
         bool fromCharRecord = false;
+        // How many tabs (TAG_TEXT_TAB) come before this span in its line:
+        // the span starts at the tab stop they reach (textAttr.tabStops).
+        int tabsBefore = 0;
         XARTextStringNode() { type = XARNodeType::TextString; }
         void Render(IRenderContext* ctx, float scale = 1.0f) override;
     };
@@ -1322,6 +1345,8 @@ namespace UltraCanvas {
         void ParseTextLineRecord(const XARRecord& record);
         void ParseTextStringRecord(const XARRecord& record);
         void ParseTextCharRecord(const XARRecord& record);
+        // The tabs read since the line's last span become this span's tabsBefore.
+        void TakePendingTabs(XARTextStringNode& str);
         void ParseTextKernRecord(const XARRecord& record);
         void ParseTextLineInfoRecord(const XARRecord& record);
         void ParseUserValueRecord(const XARRecord& record);

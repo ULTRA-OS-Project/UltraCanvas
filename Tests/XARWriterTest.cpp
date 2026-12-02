@@ -16,6 +16,8 @@
 // The export is kept on disk (default: xar_writer_roundtrip.xar in the
 // working directory) so it can be inspected with XARProbeTest --render or
 // opened in Xara. Exit code is the number of failed checks.
+// Version: 1.3.0 - a numbered list set on its tab ruler: the number ends on its right tab, the
+//                 text starts on the next stop (records spliced into an exported story)
 // Version: 1.2.0 - turned text round-trips as a complex story (TAG_TEXT_STORY_COMPLEX); a diamond
 //                 fill as Xara's diamond record
 // Last Modified: 2026-12-02
@@ -28,9 +30,13 @@
 #include <cmath>
 #include <functional>
 #include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 using namespace UltraCanvas;
 using namespace UltraCanvas::VectorStorage;
@@ -716,6 +722,141 @@ int main(int argc, char** argv) {
             const Point2Dd along = found->Transform->Transform(Point2Dd(10, 0));
             Check(std::fabs(start.x - 100) < 0.01 && std::fabs(start.y - 200) < 0.01, "the label starts at (100, 200)");
             Check(std::fabs(along.x - 100) < 0.01 && std::fabs(along.y - 190) < 0.01, "the label reads up the page");
+        }
+    }
+
+    // ===== A numbered list on its tab ruler =====
+    // Xara writes a numbered item as "%t%1.%t": a tab, the number and its
+    // full stop as single characters, a tab, then the text, laid out on the
+    // paragraph's ruler (text_test_2.xar: a right tab at 13.379pt, the left
+    // indent at 18.779pt). Without the tabs the text followed the number
+    // with no gap ("1.short"). The writer writes no lists, so the records
+    // are spliced into the story of an exported label.
+    {
+        auto listDoc = std::make_shared<VectorDocument>();
+        listDoc->Size = Size2Dd{400, 300};
+        auto listLayer = listDoc->AddLayer("Artwork");
+        auto label = std::make_shared<VectorText>();
+        label->Position = Point2Dd(50, 100);
+        label->BaseStyle.FontFamily = "Liberation Sans";
+        label->BaseStyle.FontSize = 10.0f;
+        TextSpanData span;
+        span.Text = "x";
+        span.Style = label->BaseStyle;
+        label->Spans.push_back(span);
+        label->Style.Fill = Color(0, 0, 255, 255);
+        listLayer->AddChild(label);
+        const std::string plainPath = outPath + ".listsource.xar";
+        Check(converter.Export(*listDoc, plainPath), "the label for the list exports");
+
+        struct Rec { uint32_t tag; std::vector<uint8_t> data; };
+        std::vector<Rec> recs;
+        std::vector<uint8_t> bytes;
+        {
+            std::ifstream in(plainPath, std::ios::binary);
+            bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        }
+        auto u32 = [&](size_t at) {
+            uint32_t v;
+            std::memcpy(&v, bytes.data() + at, 4);
+            return v;
+        };
+        for (size_t off = 8; off + 8 <= bytes.size();) {
+            const uint32_t tag = u32(off), size = u32(off + 4);
+            if (off + 8 + size > bytes.size()) break;
+            recs.push_back({tag, std::vector<uint8_t>(bytes.begin() + off + 8, bytes.begin() + off + 8 + size)});
+            off += 8 + size;
+        }
+        auto le32 = [](std::vector<uint8_t>& v, int32_t x) {
+            for (int i = 0; i < 4; ++i) v.push_back(static_cast<uint8_t>((static_cast<uint32_t>(x) >> (8 * i)) & 0xFF));
+        };
+        auto utf16 = [](const std::string& t, bool terminate) {
+            std::vector<uint8_t> v;
+            for (char c : t) { v.push_back(static_cast<uint8_t>(c)); v.push_back(0); }
+            if (terminate) { v.push_back(0); v.push_back(0); }
+            return v;
+        };
+        // The line: TAG_TEXT_LINE (2200) with its children, up to its TAG_UP.
+        size_t lineAt = recs.size();
+        for (size_t i = 0; i < recs.size(); ++i) if (recs[i].tag == 2200) { lineAt = i; break; }
+        Check(lineAt + 1 < recs.size() && recs[lineAt + 1].tag == 1, "the exported story has a line with children");
+        if (lineAt + 1 < recs.size()) {
+            size_t end = lineAt + 2;
+            for (int depth = 1; end < recs.size() && depth > 0; ++end) {
+                if (recs[end].tag == 1) ++depth;
+                else if (recs[end].tag == 0) --depth;
+            }
+            std::vector<Rec> list;
+            std::vector<uint8_t> ruler = {2, 0, 1};      // two stops: right at 13.379pt ...
+            le32(ruler, 13379);
+            ruler.push_back(0);                           // ... and left at 18.779pt
+            le32(ruler, 18779);
+            list.push_back({4204, ruler});                // TAG_TEXT_RULER
+            std::vector<uint8_t> indent;
+            le32(indent, 18779);
+            list.push_back({4201, indent});               // TAG_TEXT_LEFT_INDENT (the story's)
+            list.push_back({2200, {}});
+            list.push_back({1, {}});
+            std::vector<uint8_t> numbered = {0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0};
+            const auto format = utf16("%t%1.%t", true);
+            numbered.insert(numbered.end(), format.begin(), format.end());
+            list.push_back({4410, numbered});             // TAG_TEXT_LIST_NUMBERED
+            list.push_back({4200, {}});                   // TAG_TEXT_TAB
+            list.push_back({2202, utf16("1", false)});    // TAG_TEXT_CHAR
+            list.push_back({2202, utf16(".", false)});
+            list.push_back({4200, {}});
+            list.push_back({2201, utf16("short", true)}); // TAG_TEXT_STRING
+            list.push_back({2203, {}});                   // TAG_TEXT_EOL
+            list.push_back({0, {}});
+            recs.erase(recs.begin() + lineAt, recs.begin() + end);
+            recs.insert(recs.begin() + lineAt, list.begin(), list.end());
+        }
+        std::vector<uint8_t> out(bytes.begin(), bytes.begin() + 8);
+        for (const auto& r : recs) {
+            le32(out, static_cast<int32_t>(r.tag));
+            le32(out, static_cast<int32_t>(r.data.size()));
+            out.insert(out.end(), r.data.begin(), r.data.end());
+        }
+        const std::string listPath = outPath + ".list.xar";
+        {
+            std::ofstream o(listPath, std::ios::binary);
+            o.write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()));
+        }
+
+        XARDocument listReader;
+        Check(listReader.LoadFromFile(listPath), "XARDocument loads the numbered list");
+        std::vector<XARNodePtr> strings;
+        Collect(listReader.GetRoot(), XARNodeType::TextString, strings);
+        Check(strings.size() == 3, "the item reads as three spans: \"1\", \".\" and \"short\"");
+        if (strings.size() == 3) {
+            const auto& one = static_cast<const XARTextStringNode&>(*strings[0]);
+            const auto& dot = static_cast<const XARTextStringNode&>(*strings[1]);
+            const auto& text = static_cast<const XARTextStringNode&>(*strings[2]);
+            Check(one.tabsBefore == 1 && dot.tabsBefore == 0 && text.tabsBefore == 1, "a tab comes before the number and before the text");
+            const auto& stops = text.textAttr.tabStops;
+            Check(stops.size() == 2 && stops[0].kind == XARTabStop::Kind::Right && stops[0].positionMP == 13379 &&
+                  stops[1].kind == XARTabStop::Kind::Left && stops[1].positionMP == 18779 && text.textAttr.leftIndentMP == 18779,
+                  "the ruler reads as a right tab at 13379 mp and a left one at 18779 mp, the left indent 18779 mp");
+        }
+        auto back = converter.Import(listPath, VectorConverter::ConversionOptions());
+        std::shared_ptr<VectorText> found;
+        std::function<void(const std::shared_ptr<VectorElement>&)> find = [&](const std::shared_ptr<VectorElement>& e) {
+            if (!e || found) return;
+            if (e->Type == VectorElementType::Text) { found = std::static_pointer_cast<VectorText>(e); return; }
+            if (IsGroupType(e->Type))
+                for (const auto& c : std::static_pointer_cast<VectorGroup>(e)->Children) find(c);
+        };
+        if (back) for (const auto& l : back->Layers) find(l);
+        Check(found && found->Spans.size() == 3, "the list comes back as a text of three spans");
+        if (found && found->Spans.size() == 3) {
+            const auto& sp = found->Spans;
+            // "1." is 8.34pt wide in 10pt Arial, as in Xara's PDF export.
+            Check(sp[0].Position && std::fabs(sp[0].Position->x - (50 + 13.379 - 8.34)) < 0.05,
+                  "the number ends on the right tab (13.379pt in)");
+            Check(!sp[1].Position, "its full stop follows it");
+            Check(sp[2].Position && std::fabs(sp[2].Position->x - (50 + 18.779)) < 0.01 &&
+                  sp[0].Position && std::fabs(sp[2].Position->y - sp[0].Position->y) < 1e-6,
+                  "the text starts on the next stop (18.779pt in), on the number's baseline");
         }
     }
 

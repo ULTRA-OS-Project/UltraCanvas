@@ -575,6 +575,14 @@ How a path's subpaths combine. Xara fills by the even-odd (alternate) rule, so t
 | `EvenOdd` |  |
 | `NonZero` |  |
 
+### struct `XARTabStop`
+
+One stop of a text ruler (TAG_TEXT_RULER): where the text after a tab goes. Left starts it on the stop, Right ends it there, Centre centres it on the stop, Decimal lines its decimal point up with it.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `positionMP` | `int32_t positionMP = 0` | from the line's start, millipoints |
+
 ### struct `XARTextAttribute`
 
 | Field | Declaration | Notes |
@@ -590,6 +598,8 @@ How a path's subpaths combine. Xara fills by the even-odd (alternate) rule, so t
 | `baselineShift` | `int32_t baselineShift = 0` |  |
 | `lineSpaceRatio` | `float lineSpaceRatio = 1.2f` |  |
 | `lineSpaceAbsolute` | `int32_t lineSpaceAbsolute = 0` |  |
+| `tabStops` | `std::vector<XARTabStop> tabStops` | The paragraph's tab ruler and its left indent (TAG_TEXT_RULER, TAG_TEXT_LEFT_INDENT as attributes of the story, not of one line): a numbered list's number sits on a right tab and its text on the left indent. |
+| `leftIndentMP` | `int32_t leftIndentMP = 0` |  |
 
 Methods: `GetFontSizeInPixels`
 

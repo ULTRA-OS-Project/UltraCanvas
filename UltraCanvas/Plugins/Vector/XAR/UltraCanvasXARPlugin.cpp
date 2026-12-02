@@ -1,5 +1,7 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.cpp
 // Xara XAR vector graphics format plugin implementation for UltraCanvas
+// Version: 2.7.0 - a text's tab ruler (TAG_TEXT_RULER), its story-level left indent and the
+//                  tabs before each span (TAG_TEXT_TAB) read, for the converter's list layout
 // Version: 2.6.0 - rounded QuickShapes, Designer's 3D extrude (XARExtrudeNode), absolute
 //                  paths without 4-byte padding, unknown atomic records as Skipped nodes, a
 //                  mould without its stored result drawn from its sources (ResolveMould),
@@ -2184,20 +2186,54 @@ namespace UltraCanvas {
                 // with the ruler/tab model (auto-numbered lists carry them)
                 // which the list layout below already approximates, so those
                 // stay unapplied.
+                // The story-level indent is kept as a text attribute: the
+                // converter starts a numbered list's text there.
                 if (record.data.size() >= 4) {
+                    const uint8_t* d = record.data.data();
+                    size_t off = 0;
+                    const int32_t indent = ReadInt32(d, off);
                     if (auto line = std::dynamic_pointer_cast<XARTextLineNode>(CurrentNode())) {
-                        const uint8_t* d = record.data.data();
-                        size_t off = 0;
-                        line->leftIndentMP = ReadInt32(d, off);
+                        line->leftIndentMP = indent;
+                    } else {
+                        currentContext.text.leftIndentMP = indent;
                     }
                 }
                 break;
+            case XARTag::TAG_TEXT_RULER: {
+                // The paragraph's tab stops: a UINT16 count, then per stop a
+                // kind byte (0 left, 1 right, 2 centre, 3 decimal) and the
+                // INT32 position in millipoints. Bits above the kind are
+                // taken to announce a decimal-point and a fill character
+                // (two bytes each), which are skipped; a record that does not
+                // add up keeps the stops read before it.
+                std::vector<XARTabStop> stops;
+                const uint8_t* d = record.data.data();
+                const size_t n = record.data.size();
+                size_t off = 0;
+                if (n >= 2) {
+                    const uint16_t count = ReadUInt16(d, off);
+                    for (uint16_t i = 0; i < count && off + 1 <= n; ++i) {
+                        const uint8_t kind = d[off++];
+                        off += 2 * (((kind & 0x04) ? 1 : 0) + ((kind & 0x08) ? 1 : 0));
+                        if (off + 4 > n) break;
+                        XARTabStop stop;
+                        stop.kind = static_cast<XARTabStop::Kind>(kind & 0x03);
+                        stop.positionMP = ReadInt32(d, off);
+                        stops.push_back(stop);
+                    }
+                }
+                currentContext.text.tabStops = std::move(stops);
+                break;
+            }
+            case XARTag::TAG_TEXT_TAB:
+                // Not drawn: the span after it records how many tabs came
+                // before it (XARTextStringNode::tabsBefore).
+                if (auto line = std::dynamic_pointer_cast<XARTextLineNode>(CurrentNode())) ++line->pendingTabs;
+                break;
             case XARTag::TAG_TEXT_CARET:
             case XARTag::TAG_TEXT_STRING_POS:
-            case XARTag::TAG_TEXT_TAB:
             case XARTag::TAG_TEXT_FIRST_INDENT:
             case XARTag::TAG_TEXT_RIGHT_INDENT:
-            case XARTag::TAG_TEXT_RULER:
             case XARTag::TAG_TEXT_SPACE_BEFORE:
             case XARTag::TAG_TEXT_SPACE_AFTER:
             case XARTag::TAG_TEXT_SPECIAL_HYPHEN:
@@ -3102,6 +3138,7 @@ namespace UltraCanvas {
             size_t off = 0;
             str->text = ReadUTF16String(d, off, record.data.size());
         }
+        TakePendingTabs(*str);
         AttachNode(str);
     }
 
@@ -3127,7 +3164,15 @@ namespace UltraCanvas {
             str->text.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
             str->text.push_back(static_cast<char>(0x80 | (code & 0x3F)));
         }
+        TakePendingTabs(*str);
         AttachNode(str);
+    }
+
+    void XARDocument::TakePendingTabs(XARTextStringNode& str) {
+        if (auto line = std::dynamic_pointer_cast<XARTextLineNode>(CurrentNode())) {
+            str.tabsBefore = line->pendingTabs;
+            line->pendingTabs = 0;
+        }
     }
 
     void XARDocument::ParseTextKernRecord(const XARRecord& record) {

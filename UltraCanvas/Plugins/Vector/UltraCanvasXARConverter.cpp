@@ -1,5 +1,8 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.cpp
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
+// Version: 2.4.2 - a numbered or bulleted list set on its tab ruler: the number ends on its
+//                 right tab and the item's text starts on the next stop, instead of
+//                 following the number with no gap ("1.short")
 // Version: 2.4.1 - a mould maps its source by the order of its shape's corners, as Xara does
 //                 (VectorMould::ShapeStartingAt), not by which corner lies nearest the
 //                 top-left: a mould on a cube's top drew its dollar sign mirrored
@@ -19,7 +22,7 @@
 // Version: 2.1.0 - the winding rule both ways: read into ShapeFillRule; a non-zero shape
 //                  written by the subpaths that bound its fill (Xara fills even-odd)
 // Version: 2.0.0
-// Last Modified: 2025-01-20
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasXARConverter.h"
@@ -1033,6 +1036,35 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     return poly;
                 }
 
+                // A text's width (pt) without a font engine, from Helvetica's
+                // advances (Arial's are the same): enough to end a list number
+                // on its right tab - "1." in 10pt Arial is 8.34pt, as in Xara's
+                // PDF - and to find the stop after it.
+                static double EstimateTextWidth(const std::string& s, double size, bool bold) {
+                    double em = 0;
+                    for (size_t i = 0; i < s.size(); ++i) {
+                        const unsigned char c = static_cast<unsigned char>(s[i]);
+                        if ((c & 0xC0) == 0x80) continue;          // inside a UTF-8 sequence
+                        double w;
+                        if (c >= '0' && c <= '9') w = 0.556;
+                        else if (c >= 0x80) w = 0.6;                 // a bullet, a dingbat, a letter beyond ASCII
+                        else switch (c) {
+                            case ' ': case '.': case ',': case ':': case ';': case '!': case '/': case 'f': case 't': case 'I': w = 0.278; break;
+                            case 'i': case 'j': case 'l': case '\'': w = 0.222; break;
+                            case '(': case ')': case '-': case 'r': w = 0.333; break;
+                            case 'm': case 'M': w = 0.833; break;
+                            case 'w': case 'C': case 'D': case 'H': case 'N': case 'R': case 'U': w = 0.722; break;
+                            case 'W': w = 0.944; break;
+                            case 'G': case 'O': case 'Q': w = 0.778; break;
+                            case 'F': case 'T': case 'Z': w = 0.611; break;
+                            case 'c': case 'k': case 's': case 'v': case 'x': case 'y': case 'z': w = 0.5; break;
+                            default: w = (c >= 'A' && c <= 'Z') ? 0.667 : 0.556; break;
+                        }
+                        em += w;
+                    }
+                    return em * size * (bold ? 1.05 : 1.0);
+                }
+
                 std::shared_ptr<VectorElement> MakeText(const UltraCanvas::XARTextStoryNode& n) {
                     using UltraCanvas::XARNodeType;
                     auto text = std::make_shared<VectorText>();
@@ -1058,11 +1090,69 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     for (const auto& lc : n.children) {
                         if (!lc || lc->type != XARNodeType::TextLine) continue;
                         const auto& line = static_cast<const UltraCanvas::XARTextLineNode&>(*lc);
-                        bool firstInLine = true;
+                        // The line's spans in order, with the tabs before
+                        // each (an empty span hands its tabs on).
+                        std::vector<std::pair<const UltraCanvas::XARTextStringNode*, int>> strs;
+                        int carriedTabs = 0;
                         for (const auto& sc : line.children) {
                             if (!sc || sc->type != XARNodeType::TextString) continue;
                             const auto& str = static_cast<const UltraCanvas::XARTextStringNode&>(*sc);
+                            carriedTabs += str.tabsBefore;
                             if (str.text.empty()) continue;
+                            strs.emplace_back(&str, carriedTabs);
+                            carriedTabs = 0;
+                        }
+                        // A list item (and the lines its text wraps onto) is
+                        // set on the paragraph's tab ruler: Xara writes the
+                        // number between tabs ("%t%1.%t"), so it ends on a
+                        // right tab and the text starts on the next stop -
+                        // the text glued to its number ("1.short") without
+                        // them. Left-aligned lines only: a centred or
+                        // right-aligned text anchors every positioned span.
+                        std::vector<double> tabX(strs.size(), -1.0);
+                        if (!strs.empty() && (line.isListItem || line.hangingIndent) &&
+                            (strs.front().first->textAttr.justification == UltraCanvas::XARTextAttribute::Justification::Left ||
+                             strs.front().first->textAttr.justification == UltraCanvas::XARTextAttribute::Justification::Full)) {
+                            const auto& attr = strs.front().first->textAttr;
+                            double x = line.isListItem ? 0.0 : Len(attr.leftIndentMP);
+                            if (!line.isListItem) tabX[0] = x;
+                            for (size_t i = 0; i < strs.size(); ++i) {
+                                const auto& str = *strs[i].first;
+                                const double size = std::max(1e-3, Len(str.textAttr.fontSize));
+                                if (strs[i].second > 0) {
+                                    // The text up to the next tab: what a
+                                    // right or centred stop lines up.
+                                    double segment = 0;
+                                    for (size_t j = i; j < strs.size() && (j == i || strs[j].second == 0); ++j)
+                                        segment += EstimateTextWidth(strs[j].first->text, Len(strs[j].first->textAttr.fontSize), strs[j].first->textAttr.bold);
+                                    for (int t = 0; t < strs[i].second; ++t) {
+                                        const UltraCanvas::XARTabStop* stop = nullptr;
+                                        for (const auto& ts : attr.tabStops) {
+                                            if (Len(ts.positionMP) > x + 1e-3) { stop = &ts; break; }
+                                        }
+                                        const bool last = t + 1 == strs[i].second;
+                                        if (!stop) {
+                                            // Past the ruler: the left indent if it
+                                            // is still ahead, else Xara's default
+                                            // stops every half inch.
+                                            const double indent = Len(attr.leftIndentMP);
+                                            x = indent > x + 1e-3 ? indent : (std::floor(x / 36.0) + 1.0) * 36.0;
+                                            continue;
+                                        }
+                                        const double at = Len(stop->positionMP);
+                                        using Kind = UltraCanvas::XARTabStop::Kind;
+                                        if (last && (stop->kind == Kind::Right || stop->kind == Kind::Decimal)) x = std::max(x, at - segment);
+                                        else if (last && stop->kind == Kind::Centre) x = std::max(x, at - segment / 2.0);
+                                        else x = at;
+                                    }
+                                    tabX[i] = x;
+                                }
+                                x += EstimateTextWidth(str.text, size, str.textAttr.bold);
+                            }
+                        }
+                        bool firstInLine = true;
+                        for (size_t si = 0; si < strs.size(); ++si) {
+                            const auto& str = *strs[si].first;
                             if (!firstString) firstString = &str;
                             TextSpanData span;
                             span.Text = str.text;
@@ -1072,11 +1162,11 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                             span.Style.Weight = str.textAttr.bold ? FontWeight::Bold : FontWeight::Normal;
                             span.Style.Slant = str.textAttr.italic ? FontSlant::Italic : FontSlant::Normal;
                             span.Style.Underline = str.textAttr.underline;
-                            if (firstInLine) {
+                            if (firstInLine || tabX[si] >= 0) {
                                 double y;
                                 if (line.hasYOffset) y = origin.y - line.yOffsetMP / 1000.0;
                                 else y = origin.y + lineIndex * span.Style.FontSize * 1.15;
-                                span.Position = Point2Dd(origin.x + Len(line.leftIndentMP), y);
+                                span.Position = Point2Dd(origin.x + Len(line.leftIndentMP) + std::max(0.0, tabX[si]), y);
                                 firstInLine = false;
                             }
                             text->Spans.push_back(span);
