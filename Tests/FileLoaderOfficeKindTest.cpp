@@ -4,7 +4,8 @@
 // when the name says nothing (an OpenDocument mimetype, an Office Open XML
 // main part). And the Open dialog's types for the three kinds
 // (AddOfficeDocumentLoadTypes), where a deck is a presentation, not a
-// document as AddTextDocumentLoadTypes offers it. And the templates of the
+// document as AddTextDocumentLoadTypes offers it, and a deck's own
+// (AddPresentationLoadTypes). And the templates of the
 // three kinds (.ott / .dotx, .ots / .xltx, .otp / .potx): their kind, that
 // they are templates (IsOfficeTemplate, which an office suite opens as a new,
 // untitled document), "Save as template"'s types, and each written by its
@@ -144,6 +145,16 @@ int main() {
     Check(sheets && Holds(sheets, "xlsx") && !Holds(sheets, "docx"), "Spreadsheets holds .xlsx");
     Check(decks && Holds(decks, "pptx") && !Holds(decks, "docx"), "Presentations holds .pptx and .odp");
 
+    std::printf("\n-- the Open dialog's types for a deck --\n");
+    FileDialogOptions deckOpen;
+    UltraCanvasFileLoader::AddPresentationLoadTypes(deckOpen);
+    Check(!deckOpen.filters.empty() && Holds(&deckOpen.filters.front(), "pptx") &&
+          Holds(&deckOpen.filters.front(), "ppt") && Holds(&deckOpen.filters.front(), "odp"),
+          "the first filter holds .pptx, .ppt and .odp");
+    Check(!AnyHolds(deckOpen, "docx") && !AnyHolds(deckOpen, "odt") && !AnyHolds(deckOpen, "xlsx"),
+          "no document or spreadsheet is offered");
+    Check(deckOpen.filters.size() > 1, "each type follows under its name");
+
     std::printf("\n-- the Save dialog's types for a deck --\n");
     FileDialogOptions save;
     save.defaultFileName = "talk.odp";
@@ -270,6 +281,36 @@ int main() {
           "the Open dialog offers the templates");
 
     std::filesystem::remove_all(dir, ec);
+    // The demo's sample deck (media/docs), one deck in the three formats the
+    // Presentations page opens, each read by its own reader: six slides with
+    // their table, chart, picture, speaker notes and transitions.
+    std::printf("\n-- the demo's sample decks --\n");
+    for (const char* name : {"presentation.pptx", "presentation.ppt", "presentation.odp"}) {
+        const std::string path = std::string(OFFICETEST_MEDIA_DOCS_DIR) + "/" + name;
+        PptxPresentation deck;
+        std::string error;
+        const bool loaded = UltraCanvasFileLoader::LoadPresentation(path, deck, error, std::string(), true);
+        Check(loaded, std::string(name) + " loads" + (error.empty() ? "" : ": " + error));
+        if (!loaded) continue;
+        Check(deck.slides.size() == 6, std::string(name) + ": six slides (" + std::to_string(deck.slides.size()) + ")");
+        auto has = [&](PptxShapeKind kind) {
+            for (const PptxSlide& slide : deck.slides)
+                for (const PptxShape& shape : slide.shapes)
+                    if (shape.kind == kind) return true;
+            return false;
+        };
+        // A .ppt keeps a chart as an OLE object, which the reader draws from
+        // the picture the file keeps of it (UltraCanvasPresentationPpt.md).
+        const bool legacy = std::string(name).ends_with(".ppt");
+        Check(has(PptxShapeKind::Table) && has(PptxShapeKind::Picture) && (legacy || has(PptxShapeKind::Chart)),
+              std::string(name) + (legacy ? ": a table and pictures (the chart's among them)"
+                                          : ": a table, a chart and a picture"));
+        Check(!deck.pictures.empty(), std::string(name) + ": the picture's bytes");
+        Check(!deck.slides.empty() && !deck.slides.front().notes.empty(), std::string(name) + ": the first slide's notes");
+        Check(deck.slides.size() > 1 && deck.slides[1].transition.kind != PptxTransitionKind::NoTransition,
+              std::string(name) + ": the second slide's transition");
+    }
+
     std::printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures;
 }

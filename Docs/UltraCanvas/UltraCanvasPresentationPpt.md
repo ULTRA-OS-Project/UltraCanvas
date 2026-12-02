@@ -53,8 +53,8 @@ pictures and notes), `ExtractText` reads its words, and
 `DetectOfficeDocumentKind` calls it a presentation - by its extension, or by
 its content when the name says nothing. The format inventory
 (`GetSupportedFormats`) lists `ppt` with `pps` and `pot` as read, not
-written, so `AddOfficeDocumentLoadTypes` offers it among the presentations
-and `AddPresentationSaveTypes` does not.
+written, so `AddOfficeDocumentLoadTypes` and `AddPresentationLoadTypes` offer
+it among the presentations and `AddPresentationSaveTypes` does not.
 
 The reader itself, for a file or for bytes already in memory:
 

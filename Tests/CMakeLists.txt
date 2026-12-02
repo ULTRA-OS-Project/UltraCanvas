@@ -5733,7 +5733,8 @@ target_include_directories(FileLoaderOfficeKindTest PRIVATE ${ULTRACANVAS_INCLUD
 target_compile_features(FileLoaderOfficeKindTest PRIVATE cxx_std_20)
 target_link_libraries(FileLoaderOfficeKindTest PRIVATE UltraCanvas)
 target_compile_definitions(FileLoaderOfficeKindTest PRIVATE
-    OFFICETEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    OFFICETEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+    OFFICETEST_MEDIA_DOCS_DIR="${ULTRACANVAS_ROOT}/media/docs")
 set_target_properties(FileLoaderOfficeKindTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
