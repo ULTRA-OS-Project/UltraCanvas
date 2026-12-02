@@ -4,6 +4,13 @@
 // with an IAccessibleText offers the Text pattern, whose ranges walk the text
 // by character, format run, word, line, paragraph and document.
 //
+// The parts an element draws itself (IAccessibleParts) - a spreadsheet's rows
+// and cells, a slide editor's slides and shapes - are fragments of their own,
+// after the element's child elements. A grid (IAccessibleTable) offers the
+// Grid and Table patterns and its cells GridItem, TableItem and
+// SelectionItem; the part with the focus is the focused element, so a screen
+// reader follows the active cell.
+//
 // What an element says comes from UltraCanvasAccessibility.h (role, name,
 // IAccessibleText); the tree, ids and geometry from
 // UltraCanvasAccessibilityBridge.h, shared with the AT-SPI bridge. Providers
@@ -12,6 +19,8 @@
 //
 // UIAutomationCore.dll is loaded at run time, so there is no import library
 // to link and nothing changes for a process no client ever asks.
+// Version: 1.3.0 - parts as fragments; the Grid and Table patterns, GridItem and TableItem for cells;
+//                  the focused part has the focus
 // Version: 1.2.1 - a text field with its own IAccessibleText is not sent a second TextChanged on ValueChanged
 // Version: 1.2.0 - the roles TableRow, TableCell (data items) and Canvas (a pane)
 // Version: 1.1.0
@@ -121,6 +130,7 @@ bool LoadUia() {
 
 struct Bridge {
     AB::IdMap ids;
+    AB::PartIdMap partIds;
     int listener = 0;
 };
 
@@ -733,6 +743,185 @@ public:
     }
 };
 
+// The providers below are made for each other: an element's for its parts,
+// a part's for its element.
+IRawElementProviderSimple* ProviderFor(UltraCanvasUIElement* element);
+IRawElementProviderSimple* PartProviderFor(UltraCanvasUIElement* element, const std::vector<int>& path);
+IRawElementProviderFragment* PartFragmentFor(UltraCanvasUIElement* element, const std::vector<int>& path);
+
+// A grid of cells (IAccessibleTable): its size and its cells by row and
+// column. The headers are in each cell's name ("B3 42"), not objects.
+class GridPattern final : public IGridProvider, public ITableProvider {
+public:
+    explicit GridPattern(uint32_t elementId) : id(elementId) {}
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (riid == __uuidof(IUnknown) || riid == __uuidof(IGridProvider)) *out = static_cast<IGridProvider*>(this);
+        else if (riid == __uuidof(ITableProvider)) *out = static_cast<ITableProvider*>(this);
+        if (!*out) return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG left = --refs;
+        if (left == 0) delete this;
+        return left;
+    }
+
+    // IGridProvider
+    HRESULT STDMETHODCALLTYPE get_RowCount(int* out) override {
+        if (!out) return E_POINTER;
+        IAccessibleTable* table = Table();
+        if (!table) return kElementNotAvailable;
+        *out = table->GetRowCount();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_ColumnCount(int* out) override {
+        if (!out) return E_POINTER;
+        IAccessibleTable* table = Table();
+        if (!table) return kElementNotAvailable;
+        *out = table->GetColumnCount();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetItem(int row, int column, IRawElementProviderSimple** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        IAccessibleTable* table = Table();
+        if (!table) return kElementNotAvailable;
+        if (row < 0 || column < 0 || row >= table->GetRowCount() || column >= table->GetColumnCount()) return E_INVALIDARG;
+        *out = PartProviderFor(Lookup(id), {row, column});
+        return S_OK;
+    }
+
+    // ITableProvider
+    HRESULT STDMETHODCALLTYPE GetRowHeaders(SAFEARRAY** out) override {
+        if (!out) return E_POINTER;
+        *out = ProviderArray({});
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetColumnHeaders(SAFEARRAY** out) override {
+        if (!out) return E_POINTER;
+        *out = ProviderArray({});
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_RowOrColumnMajor(RowOrColumnMajor* out) override {
+        if (!out) return E_POINTER;
+        *out = RowOrColumnMajor_RowMajor;
+        return S_OK;
+    }
+
+private:
+    std::atomic<ULONG> refs{1};
+    uint32_t id;
+    IAccessibleTable* Table() const {
+        UltraCanvasUIElement* element = Lookup(id);
+        return element ? element->GetAccessibleTableInterface() : nullptr;
+    }
+};
+
+// A part, found by its id: false when it is gone (its element destroyed, or
+// the element no longer has such a part).
+bool ResolvePart(uint32_t partId, UltraCanvasUIElement*& element, std::vector<int>& path) {
+    return gBridge.partIds.PartOf(partId, element, path) && AB::IsLive(element) &&
+           AB::Part(element, path).role != AccessibleRole::Unknown;
+}
+
+// A cell of a grid: its place, and the grid it is in.
+class GridItemPattern final : public IGridItemProvider, public ITableItemProvider {
+public:
+    explicit GridItemPattern(uint32_t partId) : id(partId) {}
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (riid == __uuidof(IUnknown) || riid == __uuidof(IGridItemProvider)) *out = static_cast<IGridItemProvider*>(this);
+        else if (riid == __uuidof(ITableItemProvider)) *out = static_cast<ITableItemProvider*>(this);
+        if (!*out) return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG left = --refs;
+        if (left == 0) delete this;
+        return left;
+    }
+
+    // IGridItemProvider
+    HRESULT STDMETHODCALLTYPE get_Row(int* out) override { return Place(out, 0); }
+    HRESULT STDMETHODCALLTYPE get_Column(int* out) override { return Place(out, 1); }
+    HRESULT STDMETHODCALLTYPE get_RowSpan(int* out) override { return Span(out); }
+    HRESULT STDMETHODCALLTYPE get_ColumnSpan(int* out) override { return Span(out); }
+    HRESULT STDMETHODCALLTYPE get_ContainingGrid(IRawElementProviderSimple** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        UltraCanvasUIElement* element = nullptr;
+        std::vector<int> path;
+        if (!ResolvePart(id, element, path)) return kElementNotAvailable;
+        *out = ProviderFor(element);
+        return S_OK;
+    }
+
+    // ITableItemProvider
+    HRESULT STDMETHODCALLTYPE GetRowHeaderItems(SAFEARRAY** out) override {
+        if (!out) return E_POINTER;
+        *out = ProviderArray({});
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetColumnHeaderItems(SAFEARRAY** out) override {
+        if (!out) return E_POINTER;
+        *out = ProviderArray({});
+        return S_OK;
+    }
+
+private:
+    std::atomic<ULONG> refs{1};
+    uint32_t id;
+    HRESULT Place(int* out, size_t index) const {
+        if (!out) return E_POINTER;
+        UltraCanvasUIElement* element = nullptr;
+        std::vector<int> path;
+        if (!ResolvePart(id, element, path) || path.size() != 2) return kElementNotAvailable;
+        *out = path[index];
+        return S_OK;
+    }
+    HRESULT Span(int* out) const {
+        if (!out) return E_POINTER;
+        *out = 1;
+        return S_OK;
+    }
+};
+
+// Whether a part (a cell, a row, a list item) is selected. The selection is
+// the user's: a screen reader reads it, it does not change it.
+class PartSelectionItemPattern final : public PatternObject<ISelectionItemProvider> {
+public:
+    explicit PartSelectionItemPattern(uint32_t partId) : PatternObject(partId) {}
+    HRESULT STDMETHODCALLTYPE Select() override { return kInvalidOperation; }
+    HRESULT STDMETHODCALLTYPE AddToSelection() override { return kInvalidOperation; }
+    HRESULT STDMETHODCALLTYPE RemoveFromSelection() override { return kInvalidOperation; }
+    HRESULT STDMETHODCALLTYPE get_IsSelected(BOOL* out) override {
+        if (!out) return E_POINTER;
+        UltraCanvasUIElement* element = nullptr;
+        std::vector<int> path;
+        if (!ResolvePart(id, element, path)) return kElementNotAvailable;
+        *out = AB::Part(element, path).selected ? TRUE : FALSE;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_SelectionContainer(IRawElementProviderSimple** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        UltraCanvasUIElement* element = nullptr;
+        std::vector<int> path;
+        if (!ResolvePart(id, element, path)) return kElementNotAvailable;
+        *out = ProviderFor(element);
+        return S_OK;
+    }
+};
+
 class ElementProvider final : public IRawElementProviderSimple,
                         public IRawElementProviderFragment,
                         public IRawElementProviderFragmentRoot,
@@ -796,6 +985,11 @@ public:
         } else if (pattern == UIA_ValuePatternId &&
                    (role == AccessibleRole::TextField || role == AccessibleRole::ComboBox)) {
             *out = new ValuePattern(id);
+        } else if ((pattern == UIA_GridPatternId || pattern == UIA_TablePatternId) &&
+                   element->GetAccessibleTableInterface()) {
+            GridPattern* grid = new GridPattern(id);
+            if (pattern == UIA_GridPatternId) *out = static_cast<IGridProvider*>(grid);
+            else *out = static_cast<ITableProvider*>(grid);
         }
         return S_OK;
     }
@@ -864,18 +1058,32 @@ public:
                 break;
             case NavigateDirection_FirstChild:
             case NavigateDirection_LastChild: {
+                // The child elements, then the parts the element draws.
                 const auto children = AB::Children(element);
-                if (!children.empty()) target = direction == NavigateDirection_FirstChild ? children.front() : children.back();
+                const int parts = AB::PartCount(element, {});
+                if (direction == NavigateDirection_FirstChild) {
+                    if (!children.empty()) target = children.front();
+                    else if (parts > 0) *out = PartFragmentFor(element, {0});
+                } else {
+                    if (parts > 0) *out = PartFragmentFor(element, {parts - 1});
+                    else if (!children.empty()) target = children.back();
+                }
                 break;
             }
             case NavigateDirection_NextSibling:
             case NavigateDirection_PreviousSibling: {
                 if (window) break;
-                const auto siblings = AB::Children(AB::Parent(element));
+                UltraCanvasUIElement* parent = AB::Parent(element);
+                const auto siblings = AB::Children(parent);
                 const auto it = std::find(siblings.begin(), siblings.end(), element);
                 if (it == siblings.end()) break;
                 if (direction == NavigateDirection_NextSibling && it + 1 != siblings.end()) target = *(it + 1);
                 if (direction == NavigateDirection_PreviousSibling && it != siblings.begin()) target = *(it - 1);
+                // After the last child element come its parent's parts.
+                if (direction == NavigateDirection_NextSibling && it + 1 == siblings.end() &&
+                    AB::PartCount(parent, {}) > 0) {
+                    *out = PartFragmentFor(parent, {0});
+                }
                 break;
             }
             default: break;
@@ -943,7 +1151,12 @@ public:
         UltraCanvasUIElement* element = Lookup(id);
         if (!element) return kElementNotAvailable;
         UltraCanvasUIElement* hit = AB::HitTest(element, static_cast<int>(x), static_cast<int>(y));
-        if (hit && hit != element) *out = FragmentFor(hit);
+        // The deepest object under the point: a part the element there draws.
+        if (hit && hit != element) {
+            const std::vector<int> part =
+                    AB::PartAt(hit, AB::ScreenToWindow(AB::WindowOf(hit), static_cast<int>(x), static_cast<int>(y)));
+            *out = part.empty() ? FragmentFor(hit) : PartFragmentFor(hit, part);
+        }
         return S_OK;
     }
 
@@ -953,7 +1166,16 @@ public:
         UltraCanvasWindowBase* window = AB::AsWindow(Lookup(id));
         if (!window) return kElementNotAvailable;
         UltraCanvasUIElement* focused = window->GetFocusedElement();
-        if (focused && focused != window) *out = FragmentFor(focused);
+        if (!focused || focused == window) return S_OK;
+        // An element whose keys act on one of its parts: that part.
+        if (IAccessibleParts* parts = AB::PartsInterface(focused)) {
+            const std::vector<int> part = parts->GetFocusedPart();
+            if (!part.empty() && AB::Part(focused, part).role != AccessibleRole::Unknown) {
+                *out = PartFragmentFor(focused, part);
+                return S_OK;
+            }
+        }
+        *out = FragmentFor(focused);
         return S_OK;
     }
 
@@ -1069,6 +1291,220 @@ IRawElementProviderSimple* ProviderFor(UltraCanvasUIElement* element) {
     return static_cast<IRawElementProviderSimple*>(new ElementProvider(gBridge.ids.IdOf(element)));
 }
 
+// A part an element draws itself, as a fragment: below its element (after
+// the element's child elements) or below the part it belongs to. It holds
+// only the part's id; a part that is gone answers UIA_E_ELEMENTNOTAVAILABLE.
+class PartProvider final : public IRawElementProviderSimple, public IRawElementProviderFragment {
+public:
+    explicit PartProvider(uint32_t partId) : id(partId) {}
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (riid == __uuidof(IUnknown) || riid == __uuidof(IRawElementProviderSimple)) {
+            *out = static_cast<IRawElementProviderSimple*>(this);
+        } else if (riid == __uuidof(IRawElementProviderFragment)) {
+            *out = static_cast<IRawElementProviderFragment*>(this);
+        }
+        if (!*out) return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG left = --refs;
+        if (left == 0) delete this;
+        return left;
+    }
+
+    // IRawElementProviderSimple
+    HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* out) override {
+        if (!out) return E_POINTER;
+        *out = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID pattern, IUnknown** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        UltraCanvasUIElement* element = nullptr;
+        std::vector<int> path;
+        if (!ResolvePart(id, element, path)) return kElementNotAvailable;
+        const AccessibleRole role = AB::Part(element, path).role;
+        const bool cell = path.size() == 2 && element->GetAccessibleTableInterface();
+        if ((pattern == UIA_GridItemPatternId || pattern == UIA_TableItemPatternId) && cell) {
+            GridItemPattern* item = new GridItemPattern(id);
+            if (pattern == UIA_GridItemPatternId) *out = static_cast<IGridItemProvider*>(item);
+            else *out = static_cast<ITableItemProvider*>(item);
+        } else if (pattern == UIA_SelectionItemPatternId &&
+                   (role == AccessibleRole::TableCell || role == AccessibleRole::TableRow ||
+                    role == AccessibleRole::ListItem)) {
+            *out = new PartSelectionItemPattern(id);
+        }
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID property, VARIANT* out) override {
+        if (!out) return E_POINTER;
+        VariantInit(out);
+        UltraCanvasUIElement* element = nullptr;
+        std::vector<int> path;
+        if (!ResolvePart(id, element, path)) return kElementNotAvailable;
+        const AccessiblePart part = AB::Part(element, path);
+        const bool focusable = part.role == AccessibleRole::TableCell || part.role == AccessibleRole::ListItem;
+        switch (property) {
+            case UIA_ControlTypePropertyId: SetInt(out, ControlType(part.role)); break;
+            case UIA_NamePropertyId: SetString(out, part.name); break;
+            case UIA_FrameworkIdPropertyId: SetString(out, "UltraCanvas"); break;
+            case UIA_ClassNamePropertyId: SetString(out, "UltraCanvasPart"); break;
+            case UIA_IsEnabledPropertyId: SetBool(out, !element->IsDisabled()); break;
+            case UIA_IsKeyboardFocusablePropertyId: SetBool(out, focusable); break;
+            case UIA_HasKeyboardFocusPropertyId: SetBool(out, part.focused && element->IsFocused()); break;
+            case UIA_IsOffscreenPropertyId:
+                SetBool(out, !element->IsVisible() || part.bounds.width <= 0 || part.bounds.height <= 0);
+                break;
+            case UIA_HelpTextPropertyId:
+                if (!part.description.empty()) SetString(out, part.description);
+                break;
+            case UIA_IsControlElementPropertyId:
+            case UIA_IsContentElementPropertyId: SetBool(out, true); break;
+            default: break;
+        }
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(IRawElementProviderSimple** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        return S_OK;
+    }
+
+    // IRawElementProviderFragment
+    HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection direction, IRawElementProviderFragment** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        UltraCanvasUIElement* element = nullptr;
+        std::vector<int> path;
+        if (!ResolvePart(id, element, path)) return kElementNotAvailable;
+        const std::vector<int> parent(path.begin(), path.end() - 1);
+        const int index = path.back();
+        switch (direction) {
+            case NavigateDirection_Parent:
+                *out = parent.empty() ? ElementProvider::FragmentFor(element) : PartFragmentFor(element, parent);
+                break;
+            case NavigateDirection_FirstChild:
+            case NavigateDirection_LastChild: {
+                const int count = AB::PartCount(element, path);
+                if (count <= 0) break;
+                std::vector<int> child = path;
+                child.push_back(direction == NavigateDirection_FirstChild ? 0 : count - 1);
+                *out = PartFragmentFor(element, child);
+                break;
+            }
+            case NavigateDirection_NextSibling: {
+                if (index + 1 >= AB::PartCount(element, parent)) break;
+                std::vector<int> next = parent;
+                next.push_back(index + 1);
+                *out = PartFragmentFor(element, next);
+                break;
+            }
+            case NavigateDirection_PreviousSibling: {
+                if (index > 0) {
+                    std::vector<int> previous = parent;
+                    previous.push_back(index - 1);
+                    *out = PartFragmentFor(element, previous);
+                } else if (parent.empty()) {
+                    // Before the first part: the element's last child element.
+                    const auto children = AB::Children(element);
+                    if (!children.empty()) *out = ElementProvider::FragmentFor(children.back());
+                }
+                break;
+            }
+            default: break;
+        }
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        UltraCanvasUIElement* element = nullptr;
+        std::vector<int> path;
+        if (!ResolvePart(id, element, path)) return kElementNotAvailable;
+        // Three numbers where an element's id has two, so the two never meet.
+        int parts[3] = {kAppendRuntimeId, static_cast<int>(gBridge.ids.IdOf(element)), static_cast<int>(id)};
+        SAFEARRAY* array = SafeArrayCreateVector(VT_I4, 0, 3);
+        if (!array) return E_OUTOFMEMORY;
+        for (LONG i = 0; i < 3; i++) SafeArrayPutElement(array, &i, &parts[i]);
+        *out = array;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect* out) override {
+        if (!out) return E_POINTER;
+        *out = UiaRect{0, 0, 0, 0};
+        UltraCanvasUIElement* element = nullptr;
+        std::vector<int> path;
+        if (!ResolvePart(id, element, path)) return kElementNotAvailable;
+        const AB::ScreenRect r = AB::PartScreenBounds(element, path);
+        *out = UiaRect{double(r.x), double(r.y), double(r.width), double(r.height)};
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        return S_OK;
+    }
+
+    // A part is placed and focused by its element, not by a client.
+    HRESULT STDMETHODCALLTYPE SetFocus() override { return S_OK; }
+
+    HRESULT STDMETHODCALLTYPE get_FragmentRoot(IRawElementProviderFragmentRoot** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        UltraCanvasUIElement* element = nullptr;
+        std::vector<int> path;
+        if (!ResolvePart(id, element, path)) return kElementNotAvailable;
+        UltraCanvasWindowBase* window = AB::WindowOf(element);
+        if (!window) return S_OK;
+        IRawElementProviderFragment* root = ElementProvider::FragmentFor(window);
+        HRESULT hr = root->QueryInterface(__uuidof(IRawElementProviderFragmentRoot), reinterpret_cast<void**>(out));
+        root->Release();
+        return hr;
+    }
+
+private:
+    std::atomic<ULONG> refs{1};
+    uint32_t id;
+
+    static int ControlType(AccessibleRole role) {
+        switch (role) {
+            case AccessibleRole::TableRow:
+            case AccessibleRole::TableCell: return UIA_DataItemControlTypeId;
+            case AccessibleRole::ListItem:  return UIA_ListItemControlTypeId;
+            case AccessibleRole::List:      return UIA_ListControlTypeId;
+            case AccessibleRole::Table:     return UIA_TableControlTypeId;
+            case AccessibleRole::Image:     return UIA_ImageControlTypeId;
+            case AccessibleRole::Label:     return UIA_TextControlTypeId;
+            case AccessibleRole::Group:     return UIA_GroupControlTypeId;
+            case AccessibleRole::Canvas:    return UIA_PaneControlTypeId;
+            case AccessibleRole::Button:    return UIA_ButtonControlTypeId;
+            case AccessibleRole::Link:      return UIA_HyperlinkControlTypeId;
+            case AccessibleRole::MenuItem:  return UIA_MenuItemControlTypeId;
+            default:                        return UIA_CustomControlTypeId;
+        }
+    }
+};
+
+IRawElementProviderSimple* PartProviderFor(UltraCanvasUIElement* element, const std::vector<int>& path) {
+    return static_cast<IRawElementProviderSimple*>(new PartProvider(gBridge.partIds.IdOf(element, path)));
+}
+
+IRawElementProviderFragment* PartFragmentFor(UltraCanvasUIElement* element, const std::vector<int>& path) {
+    return static_cast<IRawElementProviderFragment*>(new PartProvider(gBridge.partIds.IdOf(element, path)));
+}
+
 // ===== EVENTS =====
 
 void Raise(UltraCanvasUIElement* element, EVENTID event) {
@@ -1076,6 +1512,18 @@ void Raise(UltraCanvasUIElement* element, EVENTID event) {
     if (gUia.ClientsAreListening && !gUia.ClientsAreListening()) return;
     IRawElementProviderSimple* provider = ProviderFor(element);
     gUia.RaiseAutomationEvent(provider, event);
+    provider->Release();
+}
+
+// The part of `element` the keys act on now (the active cell): selected,
+// and - while the element has the keyboard focus - the focused element.
+void RaisePartFocus(UltraCanvasUIElement* element, const std::vector<int>& part) {
+    if (!element || part.empty() || !gUia.RaiseAutomationEvent) return;
+    if (gUia.ClientsAreListening && !gUia.ClientsAreListening()) return;
+    if (AB::Part(element, part).role == AccessibleRole::Unknown) return;
+    IRawElementProviderSimple* provider = PartProviderFor(element, part);
+    gUia.RaiseAutomationEvent(provider, UIA_SelectionItem_ElementSelectedEventId);
+    if (element->IsFocused()) gUia.RaiseAutomationEvent(provider, UIA_AutomationFocusChangedEventId);
     provider->Release();
 }
 
@@ -1102,6 +1550,7 @@ void OnAccessibilityEvent(const AccessibilityEvent& event) {
     switch (event.type) {
         case AccessibilityEventType::ElementDestroyed:
             gBridge.ids.Forget(element);
+            gBridge.partIds.Forget(element);
             break;
         case AccessibilityEventType::FocusChanged:
             Raise(element, UIA_AutomationFocusChangedEventId);
@@ -1111,6 +1560,10 @@ void OnAccessibilityEvent(const AccessibilityEvent& event) {
             break;
         case AccessibilityEventType::CaretMoved:
         case AccessibilityEventType::SelectionChanged:
+            if (event.type == AccessibilityEventType::SelectionChanged && !event.part.empty()) {
+                RaisePartFocus(element, event.part);
+                break;
+            }
             // UI Automation reports the caret as a (degenerate) selection.
             Raise(element, UIA_Text_TextSelectionChangedEventId);
             break;
@@ -1183,6 +1636,7 @@ void Shutdown() {
     gBridge.listener = 0;
     if (gUia.DisconnectAllProviders) gUia.DisconnectAllProviders();
     gBridge.ids.Clear();
+    gBridge.partIds.Clear();
 }
 
 } // namespace WindowsAccessibility
