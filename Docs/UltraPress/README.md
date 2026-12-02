@@ -47,10 +47,13 @@ with no folder - a double-click - or with a folder that holds no site, it
 opens the start window (`Apps/UltraPress/ui/UltraPressStart.h`): it says
 why, *Open a site folder…* goes through the folder dialog onto an existing
 site, and a name with *Create it in a folder…* writes the starter site into
-a folder of your choice; the editor opens from there. The sites opened last
-are offered first, as buttons under *Opened last* (the eight newest, the
-whole path as the button's tooltip). The window is the framework's start
-page (`UltraCanvasStartPage`) with UltraPress's words and its one field. On Windows the installer
+a folder of your choice; the editor opens from there. "UltraPress" and the
+reason stand in a column at the left. The sites opened last are offered
+first, as tiles under *Opened last*: the five newest, each with a picture of
+the site (its front page's social card picture, else the first picture on
+the page, else the UltraPress sign), its folder's name under it and the
+whole path as the tooltip. The window is the framework's start page
+(`UltraCanvasStartPage`) with UltraPress's words and its one field. On Windows the installer
 puts *UltraPress* into the Start menu, which starts it this way.
 
 **Publish** writes the static site under `<site>/.ultrapress/publish` and

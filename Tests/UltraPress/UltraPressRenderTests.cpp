@@ -4,6 +4,7 @@
 // accordion opens and closes, a form hands its fields to the callback, the
 // theme's colours reach the palette, and the example site renders with no
 // warning but its missing pictures.
+// Version: 0.5.0 - the start window: the title column, the sites opened last as tiles
 // Version: 0.4.0 - the look setting is system, light or dark
 // Version: 0.3.0 - the start window's page, built without a window
 // Version: 0.2.0
@@ -18,6 +19,7 @@
 #include "UltraPressTheme.h"
 #include "UltraPressWindow.h"
 
+#include "UltraCanvasCard.h"
 #include "UltraCanvasAppSettings.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
@@ -537,7 +539,7 @@ static void TestEditor() {
 }
 
 // The start window's page, without a window: what it says, the sites opened
-// last as buttons, a gone one said and dropped, an existing one handed over,
+// last as tiles, a gone one said and dropped, an existing one handed over,
 // the name field filled from the folder that was given.
 static void TestStartWindow() {
     namespace fs = std::filesystem;
@@ -557,8 +559,10 @@ static void TestStartWindow() {
     start.onSiteGone = [&gone](const std::string& siteDir) { gone.push_back(siteDir); };
     const std::string hint = "No site is open yet. Open a site folder, or create a new site.";
     auto page = start.BuildPage(hint, "", {shopDir, goneDir});
-    Check(page != nullptr && page->Width() == 620 && page->PreferredHeight() > 400 && page->PreferredHeight() < 800,
-          "the page is 620 wide and about a window tall: " + std::to_string(page ? page->PreferredHeight() : 0));
+    Check(page != nullptr && page->Width() == 980 && page->SideWidth() == 260 && page->PreferredHeight() > 300 &&
+              page->PreferredHeight() < 800,
+          "the page is 980 wide, the title in a column at the left, and about a window tall: " +
+              std::to_string(page ? page->PreferredHeight() : 0));
     Check(FindLabel(page, "UltraPress") != nullptr && FindLabel(page, hint) != nullptr &&
               FindLabel(page, "Opened last") != nullptr && FindLabel(page, "A new site") != nullptr &&
               FindLabel(page, "Site name") != nullptr,
@@ -567,15 +571,15 @@ static void TestStartWindow() {
           "and the two buttons");
     Check(start.SiteName() == "My site", "the name field offers \"My site\" with no folder given");
 
-    std::shared_ptr<UltraCanvas::UltraCanvasButton> shopButton, goneButton;
+    std::shared_ptr<UltraCanvas::UltraCanvasCard> shopButton, goneButton;
     Walk(page, [&](const auto& element) {
-        if (auto button = std::dynamic_pointer_cast<UltraCanvas::UltraCanvasButton>(element)) {
-            if (button->GetTooltip() == shopDir) shopButton = button;
-            if (button->GetTooltip() == goneDir) goneButton = button;
+        if (auto card = std::dynamic_pointer_cast<UltraCanvas::UltraCanvasCard>(element)) {
+            if (card->GetTooltip() == shopDir) shopButton = card;
+            if (card->GetTooltip() == goneDir) goneButton = card;
         }
     });
-    Check(shopButton != nullptr && goneButton != nullptr && shopButton->GetText().find("my-shop") == 0,
-          "the sites opened last are buttons, the folder name first, the whole path as tooltip");
+    Check(shopButton != nullptr && goneButton != nullptr && FindLabel(page, "my-shop") != nullptr,
+          "the sites opened last are tiles, the folder name under each, the whole path as tooltip");
     if (shopButton && shopButton->onClick) shopButton->onClick();
     Check(chosen == std::vector<std::string>{shopDir} && gone.empty(), "the one holding a site is handed over");
     if (goneButton && goneButton->onClick) goneButton->onClick();
@@ -586,10 +590,10 @@ static void TestStartWindow() {
     StartWindow refused;
     refused.onSiteChosen = [](const std::string&) { return std::string("written by a newer UltraPress"); };
     auto refusedPage = refused.BuildPage("x", "", {shopDir});
-    std::shared_ptr<UltraCanvas::UltraCanvasButton> again;
+    std::shared_ptr<UltraCanvas::UltraCanvasCard> again;
     Walk(refusedPage, [&](const auto& element) {
-        if (auto button = std::dynamic_pointer_cast<UltraCanvas::UltraCanvasButton>(element)) {
-            if (button->GetTooltip() == shopDir) again = button;
+        if (auto card = std::dynamic_pointer_cast<UltraCanvas::UltraCanvasCard>(element)) {
+            if (card->GetTooltip() == shopDir) again = card;
         }
     });
     if (again && again->onClick) again->onClick();

@@ -12,7 +12,8 @@
 //     new tab starts with it;
 //   - the Start tab: its title in a column at the left of a wide window, the
 //     three new kinds as tiles in one row, and no "+" while Start is alone;
-//     "Show more recent files" shows them all in a scrolled box, and fewer again.
+//     "Show more recent files" shows them all in a scrolled box, and fewer again;
+//     File > Open recent, More recent files... does the same from a document.
 //
 // Opens a window: skips without a display, fails instead when
 // ULTRACANVAS_TEST_DISPLAY_REQUIRED is set (build.yml's framework window
@@ -241,6 +242,17 @@ int main() {
         if (more && more->onClick) more->onClick();
         PumpUntil(app, *window, [] { return false; }, 200);
         Check(countTiles() == 6 && !Find<UltraCanvasContainer>(window.get(), "office-start.recent-scroll"), "back to one row");
+        // File > Open recent, More recent files...: the Start tab with them
+        // all (a document's tab is not opened here: the checks below count
+        // the documents from the first).
+        window->ShowAllRecentFiles();
+        PumpUntil(app, *window, [] { return false; }, 200);
+        auto* strip = Find<UltraCanvasTabbedContainer>(window.get(), "office-tabs");
+        Check(strip && strip->GetActiveTab() == 0 && window->RecentFilesExpanded() && countTiles() == 20,
+              "More recent files... shows the Start tab with all of them");
+        more = Find<UltraCanvasButton>(window.get(), "office-start-recent-more");
+        if (more && more->onClick) more->onClick();
+        PumpUntil(app, *window, [] { return false; }, 200);
         window->Settings().ClearRecentFiles();
         std::error_code ec;
         std::filesystem::remove_all(folder, ec);
