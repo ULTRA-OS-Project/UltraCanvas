@@ -44,7 +44,10 @@ binding, 0.12.0 the first part of its third, the money - the holdback and
 the monthly payouts - and 0.15.0 the rest of it: the self-billed credit
 note with the payout, Skrill paying it, a ban settled on the record, the
 merchant's report, the affiliate's numbers, a risk score, and the native
-store's links; *What comes next* names the rest.
+store's links; 0.16.0 is the account for the desktop - the UltraAccount
+application signs in through the provider, and the recovery keys of the
+applications are kept here (*Recovery keys*); *What comes next* names the
+rest.
 
 ## Decisions
 
@@ -76,6 +79,7 @@ store's links; *What comes next* names the rest.
 | `/orders/<order>/review/`, `.../file/`, `.../file/<track>/`, `.../return/` | on a paid product's order: the review, the bought file or track, a return asked for |
 | `/account/…` | sign up, the mailed confirmation link, sign in, password reset, the profile, closing or deleting the account (`leave/`) and coming back (`reactivate/`). With the account at its own address these are that host's root (`https://account.ultraos.eu/signin/`), and the store's `/account/…` leads there |
 | `/.well-known/openid-configuration`, `/oauth/…` | the OpenID Connect provider, at the account's host (*One sign-in for every service*) |
+| `/v1/me/recovery-keys`, `/v1/recovery-keys/<id>` | the account's own JSON service, at the account's host: the recovery keys the applications leave with an account (*Recovery keys*) |
 | `/sso/callback` | where the account sends a person back to the store, with two hosts |
 | `/promote/…`, `/console/apps/<app id>/promote/`, `/operator/promote/` | advertising: a publisher's campaigns and balance, the *Promote* page of a listing, the operator's prices and stops; `/promote/go/<token>/` a click on an advertisement, `/promote/why/<token>/` who paid for it and why it was shown (*Advertising*) |
 | `/console/…` | the developer console |
@@ -458,7 +462,7 @@ first address alone):
 
 | | |
 |---|---|
-| `GET <issuer>/.well-known/openid-configuration` | what the account can do, and where |
+| `GET <issuer>/.well-known/openid-configuration` | what the account can do, and where. Beside the standard fields, three of ours: `ultraos_signup_page` (where a person registers), `ultraos_account_page` (the profile) and `ultraos_account_api` (`<issuer>/v1`) - what the UltraAccount application opens and asks |
 | `GET <issuer>/oauth/jwks` | the public keys the identity tokens verify with |
 | `GET <issuer>/oauth/authorize?response_type=code&client_id=&redirect_uri=&scope=openid+profile+email&state=&nonce=&code_challenge=&code_challenge_method=S256` | the person is sent here; they sign in if they are not, agree if the service is not one of ours, and come back to `redirect_uri` with `code`, `state` and `iss`. Also read: `prompt` (`none`, `login`, `consent`), `max_age`, `login_hint` |
 | `POST <issuer>/oauth/token` | `grant_type=authorization_code`, `code`, `redirect_uri`, `code_verifier` → `access_token`, `id_token`, `expires_in`, `scope`, and `refresh_token` when `offline_access` was granted; `grant_type=refresh_token` for the next set. A server names itself with its secret (HTTP Basic, or in the form); an application or a page has no secret and proves itself with the code verifier |
@@ -469,7 +473,9 @@ first address alone):
 
 **Scopes and claims.** `openid` (required) gives `sub`; `profile` adds
 `name`; `email` adds `email` and `email_verified`; `offline_access` adds a
-refresh token. The identity token carries them too, with `iss`, `aud`,
+refresh token; `recovery_keys` lets the service keep and remove the
+person's recovery keys (*Recovery keys*; a client must be registered for
+it). The identity token carries them too, with `iss`, `aud`,
 `exp`, `iat`, `auth_time`, `nonce`, `sid` (the sign-in) and `at_hash`, signed
 RS256.
 
@@ -548,6 +554,64 @@ In two-host mode the admin site's own sign-in (`/admin/login/` on the
 store's host) still takes a password directly. Also not built: a second
 factor at the sign-in, passkeys, telling a service's server that a person
 signed out (back-channel logout), a service registering itself.
+
+## Recovery keys
+
+An application whose data only its owner can open - UltraAuthenticator's
+vault is encrypted with a key made from the master password - has no
+"forgot password" of its own. It splits a **recovery key** in two, keeps one
+half in its own file and leaves the other with the person's account. The
+account gives its half back for a six-digit code mailed to the account's
+verified address. Neither half opens anything alone: the portal never sees
+the application's file (`identity/recovery.py`, `api/recovery.py`;
+`Docs/UltraAccount/README.md` for the application's side).
+
+**The desktop's client.** The applications on a person's machine are one
+client, `ultraaccount`, made by the migration that brings the tables
+(`identity/migrations/0002_recovery_keys.py`): public, PKCE, the return
+address `http://127.0.0.1/callback`, the scopes `openid profile email
+offline_access recovery_keys`, and ours (`trusted`) - shown the consent page
+every time all the same, being on the person's machine. The UltraAccount
+application (`Apps/UltraAccount`) signs in with it in the browser and keeps
+the session the other applications use.
+
+**The service**, at the account's host (`<issuer>/v1`; with one host,
+`<root>/v1`). JSON in, JSON out; an error is `{"error",
+"error_description"}`; nothing is cached.
+
+| | |
+|---|---|
+| `GET /v1/me/recovery-keys` | `Authorization: Bearer <access token>` with the scope `recovery_keys` → `{keys: [{id, app, label, created_at, released_at, releases}]}`. 401 `invalid_token`, 403 `insufficient_scope` |
+| `POST /v1/me/recovery-keys` | `{app, label, secret}` - the half as 64 hex digits → 201, the key with its `id` (`e-` and 32 hex digits), which the application keeps. 400 `bad_request`, `bad_secret`; 409 `email_not_verified` (nothing could ever be released), `too_many` (20 for an account); 503 `not_configured` without the escrow key |
+| `DELETE /v1/me/recovery-keys/<id>` | the key is gone; 404 `no_such_key` for another account's as for none |
+| `GET /v1/recovery-keys/<id>` | for whoever holds the id, signed in or not: `{id, app, label, channels: [{channel: "email", to: "da***@example.org"}]}` |
+| `POST /v1/recovery-keys/<id>/code` | `{channel: "email"}` → `{sent_to}`: a six-digit code to the account's address. 429 `code_sent` within a minute of the last, `too_many_codes` after five in a day for the account; 503 `mail_failed` |
+| `POST /v1/recovery-keys/<id>/release` | `{code}` → `{secret}`. 400 `bad_code` - wrong, older than ten minutes, tried five times, or used |
+
+**What holds it.**
+
+- The half is stored sealed: AES-256-GCM under `ULTRASTORE_PORTAL_ESCROW_KEY`,
+  bound to the key's id and the account, so a row copied to another account
+  opens nothing. The escrow key is not in the database; a copy of the
+  database alone releases nothing. Without the setting the service answers
+  503 and keeps nothing. **Keep the escrow key in the backups and never
+  change it**: the halves sealed with it are lost with it.
+- The key's id is 128 random bits and is all a stranger needs to *ask* for
+  a code - which then goes to the owner's mailbox, not to the stranger. The
+  three calls without a token are counted per address (120, 30 and 60 an
+  hour).
+- A code is kept as a salted hash, lasts ten minutes
+  (`RECOVERY_CODE_MINUTES`) and five tries; one a minute and five a day
+  (`RECOVERY_CODES_PER_DAY`) go out for an account, whatever the key.
+- The person is told by mail when a key is added and when one is released,
+  and both are rows in the audit log (`recovery_key.add`, `.release`,
+  `.remove`). A released key stays listed, with when and how often; the
+  application that recovered removes it and leaves a new one.
+- The profile page lists the keys with *Remove*; so does the UltraAccount
+  application. Taking a service's access back does not remove its keys; a
+  closed account's keys are not released, and an erased account's are
+  erased (*Leaving an account*).
+- `oidc cleanup` clears the codes that ran out.
 
 ## Leaving an account
 
@@ -1147,6 +1211,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `OIDC_KEY_FILE`, `OIDC_SUBJECT_SECRET` | the identity tokens' key as a PEM file, and the secret the subjects are derived with; unset, each is made once and kept in the database |
 | `PROMOTE`, `PROMOTE_TOPUPS`, `PROMOTE_CURRENCY` (EUR) | advertising on (`1`); paying into a balance on (`1` - not before tax invoices); the one currency of balances |
 | `OIDC_CODE_TTL` (120), `OIDC_ACCESS_TOKEN_TTL` (3600), `OIDC_ID_TOKEN_TTL` (3600), `OIDC_REFRESH_TOKEN_TTL` (90 days) | how long each lasts, in seconds |
+| `ESCROW_KEY`, `RECOVERY_CODE_MINUTES` (10), `RECOVERY_CODES_PER_DAY` (5) | the key the recovery keys are sealed with: 64 hex digits (`openssl rand -hex 32`), kept out of the database, in every backup, never changed - unset, no recovery key is taken; how long a mailed code lasts, and how many go out for an account in a day (*Recovery keys*) |
 | `SECRET_KEY` | Django's secret; required outside `DEBUG` |
 | `DB` | `mysql://…` (production), `postgresql://…`, `sqlite:///path` |
 | `DATA_DIR` | the folder of *What is where on disk* |
@@ -1176,8 +1241,9 @@ ultrastore_portal/
   urls_account.py  the addresses of the account's own host
   accounts/        the person: email as the sign-in name, the mailed proof; closure.py: closed, deleting, erased
   identity/        signing in for other services: OpenID Connect
-    models.py      Client, SignIn, Consent, Grant, Code, Token, SigningKey
+    models.py      Client, SignIn, Consent, Grant, Code, Token, SigningKey, RecoveryKey, RecoveryCode
     provider.py    what a request may ask, what a code and a token are worth
+    recovery.py    the recovery keys: sealed, listed, a code mailed, released
     keys.py        the RSA keys, the tokens' signatures, the subject secret
     views.py       the endpoints
     hosts.py       two hosts, one service: which addresses exist on which
@@ -1211,7 +1277,8 @@ ultrastore_portal/
     skrill.py      Quick Checkout's form and signature, the refund and recurring API
   web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, forms.py,
                    ui.py (a form's field with Bootstrap's classes)
-  api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising)
+  api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
+                   recovery.py (the account's: the recovery keys)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
@@ -1237,8 +1304,9 @@ In the order the store needs it:
 3. **Buyer accounts** - sign-in from the native store, licences that follow
    a person across machines, devices. An order knows its buyer's account
    since 0.11.0 (*Buying*), and the sign-in is there (*One sign-in for
-   every service*); what is missing is the native store and
-   `UltraAccountCore` using it - sending the access token with the
+   every service*) and used by the UltraAccount application since 0.16.0
+   (`UltraAccountCore`, *Recovery keys*); what is missing is the native
+   store using that session - sending the access token with the
    checkout (an affiliate's link goes with it since 0.15.0) - a page of a
    person's purchases, and the licences hung on the person. Until then a
    purchase made in the app is reached by its order's secret alone.
@@ -1256,7 +1324,9 @@ In the order the store needs it:
    offers of one item and questions and answers on the marketplace.
 7. **The provider, proven**: the OpenID Foundation's conformance suite and
    an outside review before a service that is not ours is registered;
-   back-channel logout; a daily timer for `oidc cleanup`.
+   back-channel logout; a daily timer for `oidc cleanup`. A recovery code
+   by text message, once the account has a verified phone number; a
+   subscription on the account for the paid services.
 7. **Two-factor sign-in** for operators and publishers, and operator
    **roles** (reviewer, support, auditor) - Django's groups and permissions
    are there, the pages check only *staff* today.

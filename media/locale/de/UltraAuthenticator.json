@@ -1,7 +1,7 @@
 {
   "@language": "de",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Ein Code an Ihre UltraAccount-E-Mail-Adresse – oder, mit UltraAccount Plus, an Ihr Telefon – oder der unten angezeigte Wiederherstellungscode öffnet den Tresor einmalig, damit Sie ein neues Passwort festlegen können. Beides öffnet ohne diese Tresordatei nichts.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Ein Code an Ihre UltraAccount-E-Mail-Adresse oder der unten angezeigte Wiederherstellungscode öffnet den Tresor einmalig, damit Sie ein neues Passwort festlegen können. Beides öffnet ohne diese Tresordatei nichts.",
   "A code went to {0}. It is good for ten minutes.": "Ein Code wurde an {0} gesendet. Er ist zehn Minuten gültig.",
   "A way back in when the master password is forgotten": "Ein Weg zurück, wenn das Master-Passwort vergessen wurde",
   "Choose a new master password.": "Wählen Sie ein neues Master-Passwort.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Geben Sie Ihren Wiederherstellungscode ein.",
   "Forgot password": "Passwort vergessen",
   "Forgot the master password": "Master-Passwort vergessen",
-  "Its two-factor code, if two-factor sign-in is on": "Der zugehörige Zwei-Faktor-Code, falls die Zwei-Faktor-Anmeldung aktiviert ist",
   "Keep the recovery key with my UltraAccount": "Wiederherstellungsschlüssel bei meinem UltraAccount aufbewahren",
   "Mail {0}": "E-Mail an {0}",
   "Master password of this vault": "Master-Passwort dieses Tresors",
   "New master password": "Neues Master-Passwort",
   "New master password again": "Neues Master-Passwort wiederholen",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Auf diesem Gerät nicht angemeldet: Melden Sie sich unten oder mit der UltraAccount-App an.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Auf diesem Gerät nicht angemeldet: Melden Sie sich mit der UltraAccount-App an und öffnen Sie dies dann erneut.",
   "Or the recovery code you wrote down:": "Oder der Wiederherstellungscode, den Sie notiert haben:",
   "Recover": "Wiederherstellen",
   "Recover the vault": "Tresor wiederherstellen",
@@ -43,8 +42,6 @@
   "Turn off": "Deaktivieren",
   "Turn on": "Aktivieren",
   "Type the recovery code you wrote down when you turned recovery on:": "Geben Sie den Wiederherstellungscode ein, den Sie beim Aktivieren der Wiederherstellung notiert haben:",
-  "UltraAccount email": "UltraAccount-E-Mail-Adresse",
-  "UltraAccount password": "UltraAccount-Passwort",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Ihr Wiederherstellungscode. Notieren Sie ihn und bewahren Sie ihn getrennt von diesem Computer auf: Er wird nur jetzt angezeigt und öffnet zusammen mit dieser Tresordatei Ihre zweiten Faktoren.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Ihr Wiederherstellungsschlüssel wird bei Ihrem UltraAccount aufbewahrt. Wählen Sie, wohin der Code gesendet wird:"
 }

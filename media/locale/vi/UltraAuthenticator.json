@@ -1,7 +1,7 @@
 {
   "@language": "vi",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Một mã gửi đến email UltraAccount của bạn - hoặc, với UltraAccount Plus, số điện thoại - hoặc mã khôi phục hiển thị bên dưới sẽ mở kho một lần để đặt mật khẩu mới. Cả hai đều không mở được gì nếu thiếu tệp kho này.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Một mã gửi đến email UltraAccount của bạn, hoặc mã khôi phục hiển thị bên dưới, sẽ mở kho một lần để đặt mật khẩu mới. Cả hai đều không mở được gì nếu thiếu tệp kho này.",
   "A code went to {0}. It is good for ten minutes.": "Một mã đã được gửi đến {0}. Mã có hiệu lực trong mười phút.",
   "A way back in when the master password is forgotten": "Một lối quay lại khi quên mật khẩu chính",
   "Choose a new master password.": "Chọn mật khẩu chính mới.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Nhập mã khôi phục của bạn.",
   "Forgot password": "Quên mật khẩu",
   "Forgot the master password": "Quên mật khẩu chính",
-  "Its two-factor code, if two-factor sign-in is on": "Mã xác thực hai yếu tố của nó, nếu đăng nhập hai yếu tố đang bật",
   "Keep the recovery key with my UltraAccount": "Giữ khóa khôi phục cùng UltraAccount của tôi",
   "Mail {0}": "Gửi thư tới {0}",
   "Master password of this vault": "Mật khẩu chính của kho này",
   "New master password": "Mật khẩu chính mới",
   "New master password again": "Nhập lại mật khẩu chính mới",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Chưa đăng nhập trên máy này: hãy đăng nhập bên dưới, hoặc bằng ứng dụng UltraAccount.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Chưa đăng nhập trên máy này: hãy đăng nhập bằng ứng dụng UltraAccount, rồi mở lại mục này.",
   "Or the recovery code you wrote down:": "Hoặc mã khôi phục bạn đã ghi lại:",
   "Recover": "Khôi phục",
   "Recover the vault": "Khôi phục kho",
@@ -43,8 +42,6 @@
   "Turn off": "Tắt",
   "Turn on": "Bật",
   "Type the recovery code you wrote down when you turned recovery on:": "Nhập mã khôi phục bạn đã ghi lại khi bật khôi phục:",
-  "UltraAccount email": "Email UltraAccount",
-  "UltraAccount password": "Mật khẩu UltraAccount",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Mã khôi phục của bạn. Hãy ghi lại và cất xa máy tính này: mã chỉ hiển thị lúc này, và cùng tệp kho này nó mở được các yếu tố thứ hai của bạn.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Khóa khôi phục của bạn được lưu cùng UltraAccount. Chọn nơi gửi mã:"
 }

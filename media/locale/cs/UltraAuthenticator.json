@@ -1,7 +1,7 @@
 {
   "@language": "cs",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Kód zaslaný na e-mail vašeho UltraAccount (s UltraAccount Plus i na telefon) nebo níže zobrazený obnovovací kód jednorázově otevře trezor, abyste mohli nastavit nové heslo. Bez tohoto souboru trezoru nic neotevřou.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Kód zaslaný na e-mail vašeho UltraAccount nebo níže zobrazený obnovovací kód jednorázově otevře trezor, abyste mohli nastavit nové heslo. Bez tohoto souboru trezoru nic neotevřou.",
   "A code went to {0}. It is good for ten minutes.": "Kód byl odeslán na {0}. Platí deset minut.",
   "A way back in when the master password is forgotten": "Cesta zpět, když zapomenete hlavní heslo",
   "Choose a new master password.": "Zvolte nové hlavní heslo.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Zadejte svůj obnovovací kód.",
   "Forgot password": "Zapomenuté heslo",
   "Forgot the master password": "Zapomenuté hlavní heslo",
-  "Its two-factor code, if two-factor sign-in is on": "Jeho kód dvoufázového ověření, je-li dvoufázové přihlášení zapnuto",
   "Keep the recovery key with my UltraAccount": "Uchovat obnovovací klíč v mém UltraAccount",
   "Mail {0}": "Poslat e-mail na {0}",
   "Master password of this vault": "Hlavní heslo tohoto trezoru",
   "New master password": "Nové hlavní heslo",
   "New master password again": "Nové hlavní heslo znovu",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "V tomto počítači nejste přihlášeni: přihlaste se níže nebo v aplikaci UltraAccount.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "V tomto počítači nejste přihlášeni: přihlaste se v aplikaci UltraAccount a poté toto otevřete znovu.",
   "Or the recovery code you wrote down:": "Nebo obnovovací kód, který jste si zapsali:",
   "Recover": "Obnovit",
   "Recover the vault": "Obnovit trezor",
@@ -43,8 +42,6 @@
   "Turn off": "Vypnout",
   "Turn on": "Zapnout",
   "Type the recovery code you wrote down when you turned recovery on:": "Zadejte obnovovací kód, který jste si zapsali při zapnutí obnovení:",
-  "UltraAccount email": "E-mail UltraAccount",
-  "UltraAccount password": "Heslo UltraAccount",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Váš obnovovací kód. Zapište si jej a uložte mimo tento počítač: zobrazuje se pouze nyní a spolu se souborem trezoru otevře vaše druhé faktory.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Váš obnovovací klíč je uchován ve vašem UltraAccount. Zvolte, kam se má kód poslat:"
 }

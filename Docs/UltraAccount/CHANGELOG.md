@@ -1,3 +1,40 @@
+#### 2026-12-02 *0.2.0*
+- **UltraAccount signs in to the UltraStore portal's account.** The
+  application still spoke to the earlier account service
+  (`Server/UltraStoreAccount`, `https://store.ultraos.eu/account/v1/…`),
+  which is no longer run, so *Create an account* answered HTTP 404. The
+  account is the portal's now (`Server/UltraStorePortal`, an OpenID Connect
+  provider); the default address is `https://account.ultraos.eu`.
+  - **Sign in with the browser**: the window opens the account's own sign-in
+    page, the person signs in and agrees there, and the application gets its
+    tokens on a port of this machine (the authorization code flow with PKCE,
+    `UltraNetOAuth2.h`). The password is never typed into the application.
+    *Cancel* ends the wait; so does five minutes.
+  - **Create an account** opens the account's registration page in the
+    browser; **Open my account in the browser** the profile - the name, the
+    password, closing the account.
+  - **The session renews itself**: an access token lasts an hour and the
+    refresh token gets the next one. `UltraAccount::CurrentSession()` does
+    it for every application, one at a time (a lock file beside
+    `session.json`), because the account takes a refresh token once.
+    *Sign out* gives the tokens back to the account.
+  - **Recovery keys** are kept by the portal (`<account>/v1/me/recovery-keys`),
+    released for a code to the account's verified email.
+  - **Gone with the earlier service**: the password pages in the window
+    (sign-up, verification code, forgotten password), the **phone number**
+    and the **UltraAccount Plus** subscription. A session file of 0.1 is not
+    a session any more: sign in again. A recovery key left with the earlier
+    service is not in the portal - turn *Recovery* off and on again in
+    UltraAuthenticator.
+  - `UltraAccountCore` 0.2.0: `Client::Discover`, `SignIn`, `Renewed`,
+    `SignOut`, `GetProfile`, `CurrentSession`; `SignUp`, `VerifySignUp`,
+    the password `SignIn`, `GetMe`, the phone and subscription calls are
+    removed. An address the account names is opened only when it is `https`
+    (or `http` on this machine) and free of characters a shell would read.
+  - `Tests/UltraAccountClientTests.cpp`: the client against canned answers.
+  - The 21 new texts in all 29 languages (machine drafts, reviewed by -);
+    the texts of the removed pages are out of the catalogues.
+
 #### 2026-11-26 *0.1.1*
 - **Every text in 29 languages.** The application had no translation, so
   it showed English whatever the language; its whole catalogue is now

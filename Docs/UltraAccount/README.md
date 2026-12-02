@@ -11,54 +11,64 @@ needs the account links.
 
 - Version: its own, from the first line of
   [`Docs/UltraAccount/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
-- Service: [`Server/UltraStoreAccount`](../../Server/UltraStoreAccount/README.md),
-  the account service UltraStore already signs in to - one account, one
-  database. `--service URL` uses another (an `http://` address only on
-  `127.0.0.1` / `localhost`, for development); the default is
-  `https://store.ultraos.eu/account`.
+- Service: the UltraStore portal
+  ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md),
+  *One sign-in for every service*), which keeps the accounts and is an
+  OpenID Connect provider. The default is `https://account.ultraos.eu`;
+  `--service URL` names another issuer (an installation that keeps the
+  account under the store's root: the store's root; an `http://` address
+  only on `127.0.0.1` / `localhost`, for development).
 - Files: `session.json` in UltraAccount's data folder
   (`%APPDATA%\UltraAccount\`, `~/Library/Application Support/UltraAccount/`,
   `$XDG_DATA_HOME/UltraAccount/` or `~/.local/share/UltraAccount/`;
-  `UltraCanvasDataFolder.h`), written owner-only: the service, the session
-  token, the account's id and email, this machine's device id.
+  `UltraCanvasDataFolder.h`), written owner-only: the account it came from,
+  the access token and until when it is good, the refresh token, and the
+  account's id, email and name. `session.json.lock` beside it lets one
+  application at a time renew the tokens.
 
-## The window
+## Signing in is the browser's
 
-Before signing in, four small pages:
+The window never asks for the password. **Sign in with the browser** opens
+the account's own sign-in page in the default browser; the person signs in
+there, agrees to what UltraAccount may do - *Keep and remove the recovery keys of your
+applications* among it - and the account sends the browser back to a port
+the application listens on (`http://127.0.0.1:<port>/callback`). The
+application exchanges the code it gets for its tokens: the authorization
+code flow with PKCE (RFC 8252), through `UltraNetOAuth2.h`. While the
+browser is open the window waits, with *Cancel*; the wait ends by itself
+after five minutes.
 
-- **Sign in** - the email and the password; when the account has
-  two-factor sign-in on, a field for the authenticator's code appears.
-- **Create an account** - the email, the password twice (at least 12
-  characters), the country. A six-digit code goes to the address.
-- **Verify your address** - the code; *Send the code again* at most once a
-  minute.
-- **Forgotten password** - a code to the address, then a new password (and
-  the authenticator code when two-factor sign-in is on). Every machine
-  signed in is signed out.
+**Create an account** opens the account's registration page in the browser.
+The address is verified there, by the mailed link; then *Sign in with the
+browser*.
 
-Signed in, the account:
+Signed in, the window shows:
 
-- **The email** and whether it is verified.
-- **The plan** - *free*, or *plus* until a date. *Subscription* takes a
-  licence for **UltraAccount Plus** (the payment service's `ULIC1.…`
-  licence for the subscription app, `UltraAccountPlus`) and activates it; a
-  renewed licence moves the end date.
-- **The phone number** - typed with its country code, confirmed with the
-  account password, verified by a texted six-digit code. A text message
-  costs money to send, so a phone number needs UltraAccount Plus; *Remove
-  number* takes it off again.
+- **The name and the email**, and whether the address is verified.
+- **Open my account in the browser** - the profile page, where the name and
+  the password are changed, the services signed in to are listed and taken
+  back, and the account is closed or deleted.
 - **Recovery keys** - the applications that left a recovery key with the
   account (UltraAuthenticator's, below), with *Remove*: a removed key can no
-  longer be released by a code.
-- **Sign out** - this machine.
+  longer be released by a code. The profile page in the browser lists and
+  removes them too.
+- **Sign out** - this machine: the tokens are given back to the account and
+  the session file is removed.
 
 ## One sign-in for every application
 
 The session is the machine's, not the window's: UltraAuthenticator (and
-next UltraCloud and UltraAI) read `session.json` and use the account
-without asking for the password again. Signing out here signs them out
-too. A session the service no longer knows - 90 days unused, signed out from
-another machine - is dropped the next time it is used.
+next UltraCloud and UltraAI) take it from `session.json` and use the account
+without a sign-in of their own. Signing out here signs them out too.
+
+An access token lasts an hour; the refresh token beside it gets the next
+one, and is good once - the account answers every renewal with a new pair,
+and takes a refresh token offered a second time as stolen and ends the whole
+sign-in. So the applications never renew on their own: they call
+`UltraAccount::CurrentSession()`, which renews under the lock file and
+writes the new pair back. A session the account no longer knows - 90 days
+unused, signed out, the password changed - is removed the next time it is
+used, and the applications say *sign in with the UltraAccount app*.
 
 ## Recovery keys
 
@@ -68,45 +78,74 @@ have a "forgot password" link of its own: nobody else holds the key. What
 it can do is split a **recovery key** in two:
 
 1. half of it stays in the application's own file;
-2. half of it is left with the account (`POST /v1/me/recovery-keys`), kept
-   there sealed with the service's escrow key.
+2. half of it is left with the account (`POST <account>/v1/me/recovery-keys`),
+   kept there sealed with the portal's escrow key.
 
-On the day the password is forgotten, the application asks the service to
-send a code to the account's verified email - or, on UltraAccount Plus, by
-text to its verified phone - and the service releases its half for that
-code. Neither half opens anything alone: the service never sees the file,
-and the file never holds the service's half. Every release is told to the
-person by mail and as a notice on the account, is limited to a few codes a
-day, and spends the key: the application turns recovery on again with a new
-one. UltraAuthenticator also shows its half once as a printed **recovery
-code**, which works without the account and without a network.
+On the day the password is forgotten, the application asks the account to
+send a six-digit code to its verified email, and the account releases its
+half for that code. Neither half opens anything alone: the account never
+sees the file, and the file never holds the account's half. Every release
+is told to the person by mail and written to the portal's audit log, a code
+lasts ten minutes and five tries, at most five codes a day go out for an
+account, and a release spends the key: the application turns recovery on
+again with a new one. UltraAuthenticator also shows its half once as a
+printed **recovery code**, which works without the account and without a
+network.
+
+The calls are the portal's (`Server/UltraStorePortal/README.md`, *Recovery
+keys*): `GET` / `POST /v1/me/recovery-keys` and
+`DELETE /v1/me/recovery-keys/<id>` with the access token (scope
+`recovery_keys`); `GET /v1/recovery-keys/<id>`, `POST …/<id>/code` and
+`POST …/<id>/release` for whoever holds the key's id, signed in or not -
+which is the point on the day the password is gone.
 
 ## For an application: `UltraAccountCore`
 
 ```cpp
 #include "UltraAccountClient.h"
 
-UltraAccount::Session session = UltraAccount::Session::Load();
-if (session.SignedIn()) {
-    UltraAccount::Client client(session.url);
-    auto me = client.GetMe(session.token);
-    if (me && me.Value().plan.paid) { /* the paid features */ }
+auto session = UltraAccount::CurrentSession();      // renewed when it has run out
+if (session) {
+    UltraAccount::Client client(session.Value().url);
+    auto keys = client.RecoveryKeys(session.Value().token);
+    if (keys) { /* keys.Value(): what the applications left with the account */ }
+} else if (session.error.code == "signed_out") {
+    // Nobody is signed in on this machine: send the person to the UltraAccount app.
 }
 ```
 
-Every call returns `Result<T>`: the value, or an `Error` whose `code` is the
-service's (`two_factor_required`, `subscription_required`, `bad_code`,
-`code_sent`, `signed_out`, ...) or `network`, and whose `message` is for the
-person. `UltraAccount::Describe(error)` gives one either way. Link
-`UltraAccountCore` (`Apps/UltraAccount/CMakeLists.txt`); it brings the
-framework and UltraNet.
+`CurrentSession` may ask the account (a renewal), so call it off the
+window's thread where the wait would show. Every call returns `Result<T>`:
+the value, or an `Error` whose `code` is the account's (`bad_code`,
+`code_sent`, `no_such_key`, `email_not_verified`, `invalid_token`, ...) or
+the client's - `network`, `parse`, `signed_out`, and for the browser
+sign-in `cancelled`, `timeout` and `denied` - and whose `message` is for the
+person. `UltraAccount::Describe(error)` gives one either way.
+
+An application that signs a person in itself (the UltraAccount app does)
+calls `Client::SignIn` on a worker thread and saves the session it returns.
+The applications share one OpenID Connect client, `ultraaccount`, which the
+portal registers itself (`identity/migrations/0002_recovery_keys.py`).
+
+Link `UltraAccountCore` (`Apps/UltraAccount/CMakeLists.txt`); it brings the
+framework and UltraNet. `Tests/UltraAccountClientTests.cpp` runs the client
+against canned answers, without a network.
+
+## What left with the earlier service
+
+Up to 0.1.1 the application spoke to `Server/UltraStoreAccount`, an account
+service of its own under `https://store.ultraos.eu/account`. That service is
+no longer run - the portal keeps the accounts - and what only it had is not
+in the window any more: the password typed into the application, the
+**phone number** with its texted codes, and the **UltraAccount Plus**
+subscription that paid for them. A recovery key left with the earlier
+service is not in the portal: turn *Recovery* off and on again in
+UltraAuthenticator (the printed recovery code keeps working meanwhile).
 
 ## What comes next
 
-- Cloud storage and the AI services reading the plan (`Me::plan`,
-  `GET /v1/me/subscription`) to decide what a person may use.
-- The payment service telling the account at checkout, so a bought
-  subscription is active without pasting the licence.
-- The service calls off the window's thread, with a progress line.
-- The two-factor setup, the devices and the notices, which UltraStore's
-  account page has, here too.
+- A subscription in the portal, and cloud storage and the AI services
+  reading it to decide what a person may use.
+- A code by text message, once the portal has verified phone numbers.
+- The devices signed in and the notices, which the account page in the
+  browser has, here too.

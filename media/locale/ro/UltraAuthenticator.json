@@ -1,7 +1,7 @@
 {
   "@language": "ro",
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
-  "A code to your UltraAccount email - or, with UltraAccount Plus, your phone - or the recovery code shown below opens the vault once, to set a new password. Neither opens anything without this vault file.": "Un cod trimis pe e-mailul UltraAccount - sau, cu UltraAccount Plus, pe telefon - ori codul de recuperare afișat mai jos deschide seiful o singură dată, pentru a seta o parolă nouă. Niciunul nu deschide nimic fără fișierul acestui seif.",
+  "A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new password. Neither opens anything without this vault file.": "Un cod trimis pe e-mailul UltraAccount sau codul de recuperare afișat mai jos deschide seiful o singură dată, pentru a seta o parolă nouă. Niciunul nu deschide nimic fără fișierul acestui seif.",
   "A code went to {0}. It is good for ten minutes.": "Un cod a fost trimis la {0}. Este valabil zece minute.",
   "A way back in when the master password is forgotten": "O cale de întoarcere când parola principală este uitată",
   "Choose a new master password.": "Alegeți o parolă principală nouă.",
@@ -11,13 +11,12 @@
   "Enter your recovery code.": "Introduceți codul dvs. de recuperare.",
   "Forgot password": "Am uitat parola",
   "Forgot the master password": "Am uitat parola principală",
-  "Its two-factor code, if two-factor sign-in is on": "Codul său în doi pași, dacă autentificarea în doi pași este activată",
   "Keep the recovery key with my UltraAccount": "Păstrează cheia de recuperare în UltraAccount",
   "Mail {0}": "Trimite e-mail la {0}",
   "Master password of this vault": "Parola principală a acestui seif",
   "New master password": "Parolă principală nouă",
   "New master password again": "Parola principală nouă, din nou",
-  "Not signed in on this machine: sign in below, or with the UltraAccount app.": "Nu sunteți conectat pe acest dispozitiv: conectați-vă mai jos sau cu aplicația UltraAccount.",
+  "Not signed in on this machine: sign in with the UltraAccount app, then open this again.": "Nu sunteți conectat pe acest dispozitiv: conectați-vă cu aplicația UltraAccount, apoi deschideți din nou această fereastră.",
   "Or the recovery code you wrote down:": "Sau codul de recuperare pe care l-ați notat:",
   "Recover": "Recuperare",
   "Recover the vault": "Recuperează seiful",
@@ -43,8 +42,6 @@
   "Turn off": "Dezactivare",
   "Turn on": "Activare",
   "Type the recovery code you wrote down when you turned recovery on:": "Tastați codul de recuperare pe care l-ați notat când ați activat recuperarea:",
-  "UltraAccount email": "E-mail UltraAccount",
-  "UltraAccount password": "Parola UltraAccount",
   "Your recovery code. Write it down and keep it away from this computer: it is shown only now, and with this vault file it opens your second factors.": "Codul dvs. de recuperare. Notați-l și păstrați-l departe de acest calculator: este afișat doar acum și, împreună cu fișierul acestui seif, deschide cei de-al doilea factori ai dvs.",
   "Your recovery key is kept with your UltraAccount. Choose where the code goes:": "Cheia dvs. de recuperare este păstrată în UltraAccount. Alegeți unde merge codul:"
 }
