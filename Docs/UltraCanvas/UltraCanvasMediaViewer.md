@@ -547,6 +547,7 @@ decoded to show it:
 | palette PNG | *Colour type* indexed | *Channels* / *Bits/channel* of the decoded copy |
 | any image | *Bits/channel* as the file stores it (a 1-bit or 16-bit PNG says so); *Alpha* as libvips reads the bands (a CMYK image's fourth band is no alpha); *Resolution* only when the file sets one, a whole number shown whole (`72 dpi`, not `71.98`) | the 72 dpi libvips reports for a file without one; *Bits per sample*, *Palette* and an animation's *Pages* in Metadata (the rows above say them) |
 | video whose header was not read | the file's name, size and type | empty *Video* / *Audio* sections that could only say *not known* |
+| sound without tags | its length, sample rate, channels, bit depth / rate, encoder | an empty *Tags* section |
 
 The SVG side is `ReadSvgFileInfo` / `DescribeSvgSize` /
 `DescribeSvgViewBox` (`UltraCanvasSvgFileInfo.h`), usable on its own:
@@ -595,6 +596,23 @@ rate, language) and, for a file with more than one video or sound track or
 with subtitles, a *Tracks* section. For a container the reader does not know
 (WMV, MPEG-TS) the size, frame rate and length come from the playback
 backend's `VideoStreamInfo` once it has opened the file.
+
+A **sound** is read through `ReadAudioFileInfo` (`UltraCanvasAudioFileInfo.h`,
+see `UltraCanvasAudio.md`): its headers and tags once per file, the same on
+every platform. The info bar names who and what, then the sound and its
+length: `song.mp3 · AUDIO · The Artist - Song Title · MP3 192 kb/s 44.1 kHz
+Stereo · 3:45 · 7.5 MB · 2 / 5` (a lossless file gives its bit depth instead
+of a bit rate: `FLAC 24-bit 96 kHz Stereo`). The Details panel (*Audio
+information*) lists the container when it says more than the extension
+(*MPEG-4* for an `.m4a`, *ASF* for a `.wma`), the codec, the exact length,
+sample rate, channels (with the MP3 channel mode: *Joint stereo*), bit depth,
+bit rate (*variable* for a VBR MP3) and encoder, then a *Tags* section only
+when the file has tags: title, artist, album, album artist, track (`3 of
+12`), disc, date, genre, composer and the rest in that order, any other tag
+under its own name, the cover (`JPEG, 600 x 600 px, 45.2 KB`) and the tag
+format (`ID3v2.4 + ID3v1`, `Vorbis comments`, `iTunes` ...). For a format
+the reader does not know, the length comes from the player once it has the
+file.
 
 A picture whose header reads but whose pixels do not decode (a HEIC on a
 build without an HEVC decoder, a truncated file) says so instead of leaving

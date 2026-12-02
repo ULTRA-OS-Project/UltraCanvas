@@ -1,6 +1,9 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.35.0 - audio: ReadAudioFileInfo (ShownAudioInfo) - length, sample rate, channels, bit
+//                   depth, bit rate, encoder and the tags (title, artist, album, track, cover ...) in
+//                   the Details panel; artist, title, codec and length on the info bar
 // Version: 1.34.0 - Details say only what is true of the file: an SVG by its own size, view box and
 //                   markup metadata (UltraCanvasSvgFileInfo); no Metadata section without any; a GIF
 //                   indexed with its transparency; the file's bit depth; a resolution only when set
@@ -4977,6 +4980,30 @@ void UltraCanvasMediaViewer::UpdateZoomBox() {
     box->SetPlaceholderText(text);
 }
 
+const AudioFileInfo& UltraCanvasMediaViewer::ShownAudioInfo(const std::string& path) {
+    // The headers are read once per file; a file rewritten in place (same
+    // path, new size - a tag editor saving) is read again.
+    std::error_code ec;
+    const uintmax_t size = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
+    if (path != audioFileInfoPath || (!ec && size != audioFileInfoSize)) {
+        audioFileInfoPath = path;
+        audioFileInfoSize = ec ? 0 : size;
+        audioFileInfoRead = ReadAudioFileInfo(path, audioFileInfo);
+    }
+    shownAudioInfo = audioFileInfo;
+#ifdef ULTRACANVAS_ENABLE_AUDIO
+    // A format the reader does not know: at least the length the player found.
+    if (shownAudioInfo.duration <= 0 && audioPlayer && audioOpened) {
+        auto* ap = static_cast<UltraCanvasAudioPlayerElement*>(audioPlayer.get());
+        if (auto p = ap->GetPlayer()) {
+            const double d = p->GetDuration();
+            if (d > 0) shownAudioInfo.duration = d;
+        }
+    }
+#endif
+    return shownAudioInfo;
+}
+
 const VideoFileInfo& UltraCanvasMediaViewer::ShownVideoInfo(const std::string& path) {
     // The headers are read once per file; a file rewritten in place (same
     // path, new size) is read again.
@@ -5177,9 +5204,36 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         return;
     }
 
+    if (activeKind == MediaKind::Audio) {
+        // What is playing: who and what (from the tags), the codec, and the
+        // length - "song.mp3 · AUDIO · Artist - Title · MP3 192 kb/s 44.1 kHz
+        // Stereo · 3:45 · 7.5 MB · 2 / 5".
+        const AudioFileInfo& ai = ShownAudioInfo(path);
+        const char* sep = "   \xC2\xB7   ";
+        std::ostringstream os;
+        os << BaseName(path) << sep << "AUDIO";
+        const std::string artist = ai.Tag("Artist"), title = ai.Tag("Title");
+        if (!artist.empty() && !title.empty()) os << sep << artist << " - " << title;
+        else if (!title.empty())               os << sep << title;
+        std::string sound = ai.codec;
+        if (sound == "MPEG-1 Layer III" || sound == "MPEG-2 Layer III" || sound == "MPEG-2.5 Layer III") sound = "MP3";
+        if (ai.bitRate > 0 && ai.bitsPerSample == 0) sound += (sound.empty() ? "" : " ") + FormatBitRate(ai.bitRate);
+        if (ai.bitsPerSample > 0) sound += (sound.empty() ? "" : " ") + std::to_string(ai.bitsPerSample) + "-bit";
+        if (ai.sampleRate > 0) sound += (sound.empty() ? "" : " ") + FormatSampleRate(ai.sampleRate);
+        const std::string channels = DescribeAudioChannels(ai.channels);
+        if (!channels.empty()) sound += (sound.empty() ? "" : " ") + channels;
+        if (!sound.empty()) os << sep << sound;
+        if (ai.duration > 0) os << sep << FormatMediaDuration(ai.duration);
+        std::error_code ec;
+        auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
+        if (!ec) os << sep << HumanSize(sz);
+        os << sep << (currentIndex + 1) << " / " << playlist.size();
+        infoLabel->SetText(os.str());
+        return;
+    }
+
     if (activeKind == MediaKind::Sheet || activeKind == MediaKind::Model ||
-        activeKind == MediaKind::Text || activeKind == MediaKind::Book ||
-        activeKind == MediaKind::Audio) {
+        activeKind == MediaKind::Text || activeKind == MediaKind::Book) {
         std::string kindLabel = activeKind == MediaKind::Audio ? "AUDIO"
                               : activeKind == MediaKind::Model ? "3D MODEL"
                               : activeKind == MediaKind::Book  ? "EBOOK"
@@ -5533,18 +5587,76 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
         return;
     }
 
+    if (activeKind == MediaKind::Audio) {
+        const AudioFileInfo& ai = ShownAudioInfo(path);
+        std::ostringstream aos;
+        aos << "Audio information\n\n";
+        aos << "File: " << BaseName(path) << "\n";
+        aos << "Path: " << path << "\n";
+        std::error_code aec;
+        auto asz = fs::file_size(UltraCanvas::PathFromUtf8(path), aec);
+        if (!aec) aos << "Size: " << HumanSize(asz) << "\n";
+        std::string ext = LowerExt(path);
+        std::transform(ext.begin(), ext.end(), ext.begin(),
+                       [](unsigned char c) { return (char)std::toupper(c); });
+        aos << "Type: Audio (" << ext << ")\n";
+        // The container, when it says more than the extension and the codec
+        // do (MPEG-4 for an .m4a, ASF for a .wma - not "MP3" for an .mp3).
+        auto same = [](std::string a, std::string b) {
+            for (auto& c : a) c = char(std::toupper(static_cast<unsigned char>(c)));
+            for (auto& c : b) c = char(std::toupper(static_cast<unsigned char>(c)));
+            return a == b;
+        };
+        if (!ai.format.empty() && !same(ai.format, ext) && !same(ai.format, ai.codec))
+            aos << "Format: " << ai.format << "\n";
+        if (!ai.codec.empty()) aos << "Codec: " << ai.codec << "\n";
+        if (ai.duration > 0) aos << "Duration: " << FormatMediaDuration(ai.duration, true) << "\n";
+        if (ai.sampleRate > 0) aos << "Sample rate: " << FormatSampleRate(ai.sampleRate) << "\n";
+        if (ai.channels > 0) {
+            aos << "Channels: " << ai.channels;
+            const std::string named = !ai.channelMode.empty() ? ai.channelMode : DescribeAudioChannels(ai.channels);
+            if (!named.empty() && named != std::to_string(ai.channels) + " channels") aos << " (" << named << ")";
+            aos << "\n";
+        }
+        if (ai.bitsPerSample > 0) aos << "Bit depth: " << ai.bitsPerSample << " bits\n";
+        if (ai.bitRate > 0)
+            aos << "Bit rate: " << FormatBitRate(ai.bitRate) << (ai.variableBitRate ? " (variable)" : "") << "\n";
+        if (!ai.encoder.empty()) aos << "Encoder: " << ai.encoder << "\n";
+
+        // The tags, only when the file has some.
+        if (!ai.tags.empty() || !ai.coverArtType.empty()) {
+            aos << "\n## Tags\n";
+            for (const auto& [key, value] : ai.tags) {
+                // Lyrics run to pages: their first line says they are there.
+                if (key == "Lyrics") {
+                    const size_t nl = value.find_first_of("\r\n");
+                    aos << key << ": " << (nl == std::string::npos ? value : value.substr(0, nl) + " ...") << "\n";
+                    continue;
+                }
+                aos << key << ": " << value << "\n";
+            }
+            if (!ai.coverArtType.empty()) {
+                aos << "Cover art: " << ai.coverArtType;
+                if (ai.coverArtWidth > 0 && ai.coverArtHeight > 0)
+                    aos << ", " << ai.coverArtWidth << " x " << ai.coverArtHeight << " px";
+                if (ai.coverArtBytes > 0) aos << ", " << HumanSize(ai.coverArtBytes);
+                aos << "\n";
+            }
+            if (!ai.tagFormat.empty()) aos << "Tag format: " << ai.tagFormat << "\n";
+        }
+        ShowDetailsText(aos.str());
+        return;
+    }
+
     if (activeKind == MediaKind::Sheet || activeKind == MediaKind::Model ||
-        activeKind == MediaKind::Text ||
-        activeKind == MediaKind::Audio || activeKind == MediaKind::Vector) {
-        const char* heading = activeKind == MediaKind::Audio ? "Audio information\n\n"
-                            : activeKind == MediaKind::Vector ? "Drawing information\n\n"
+        activeKind == MediaKind::Text || activeKind == MediaKind::Vector) {
+        const char* heading = activeKind == MediaKind::Vector ? "Drawing information\n\n"
                             : activeKind == MediaKind::Model ? "3D model information\n\n"
                             : activeKind == MediaKind::Text  ? (!webShown ? "Text information\n\n"
                                                                 : IsMailMessageFile(path) ? "Message information\n\n"
                                                                 : "Page information\n\n")
                                                              : "Spreadsheet information\n\n";
-        const char* typeName = activeKind == MediaKind::Audio ? "Audio"
-                             : activeKind == MediaKind::Vector ? "Vector drawing"
+        const char* typeName = activeKind == MediaKind::Vector ? "Vector drawing"
                              : activeKind == MediaKind::Model ? "3D model"
                              : activeKind == MediaKind::Text  ? (!webShown ? "Text"
                                                                : IsMailMessageFile(path) ? "E-mail message"

@@ -12,7 +12,11 @@
 // whether the file marks a colour transparent, not "Channels: 4, Alpha: yes".
 // A file with no embedded metadata gets no Metadata section at all.
 //
+// A sound shows its length, sample rate, channels and bit depth, a Tags
+// section only when it has tags, and the info bar names who and what.
+//
 // Also the parser (UltraCanvasSvgFileInfo) on its own. Headless.
+// Version: 1.1.0 - a sound's facts and tags
 // Version: 1.0.0
 // Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
@@ -22,6 +26,7 @@
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasImage.h"
+#include "UltraCanvasLabel.h"
 #include "UltraCanvasPathUtf8.h"
 
 #include <chrono>
@@ -176,6 +181,21 @@ std::string DetailsOf(UltraCanvasMediaViewer& viewer, const fs::path& file, std:
     return text ? text->GetText() : "";
 }
 
+// A one-second 8 kHz mono WAVE, with a RIFF INFO list when `tagged`.
+std::string TinyWave(bool tagged) {
+    auto le16 = [](uint32_t v) { return std::string{ char(v), char(v >> 8) }; };
+    auto le32 = [](uint32_t v) { return std::string{ char(v), char(v >> 8), char(v >> 16), char(v >> 24) }; };
+    std::string body = "WAVE" + std::string("fmt ") + le32(16) +
+                       le16(1) + le16(1) + le32(8000) + le32(16000) + le16(2) + le16(16);
+    if (tagged) {
+        const std::string list = std::string("INFO") + "INAM" + le32(6) + std::string("Title", 6) +
+                                 "IART" + le32(6) + std::string("Maker", 6);
+        body += "LIST" + le32(uint32_t(list.size())) + list;
+    }
+    body += "data" + le32(16000) + std::string(16000, '\0');
+    return "RIFF" + le32(uint32_t(body.size())) + body;
+}
+
 } // namespace
 
 int main() {
@@ -231,6 +251,27 @@ int main() {
     Check(Has(md, "**Channels**"), "a true-colour PNG has channels");
     Check(!Has(md, "Metadata") && !Has(md, "No embedded metadata"), "no Metadata section");
     Check(!Has(md, "**Resolution**"), "no resolution the file does not set");
+
+    std::cout << "\nA sound\n";
+    WriteBytes(dir / "tagged.wav", TinyWave(true));
+    WriteBytes(dir / "bare.wav", TinyWave(false));
+    md = DetailsOf(*viewer, dir / "tagged.wav", &title);
+    if (title != "Audio information") {
+        std::cout << "  (no audio view in this build: " << title << ")\n";
+    } else {
+        Check(Has(md, "**Duration**") && Has(md, "0:01.000"), "its length");
+        Check(Has(md, "**Sample rate**") && Has(md, "8 kHz"), "its sample rate");
+        Check(Has(md, "**Channels**") && Has(md, "Mono"), "its channels");
+        Check(Has(md, "**Bit depth**") && Has(md, "16 bits"), "its bit depth");
+        Check(Has(md, "Tags") && Has(md, "**Title**") && Has(md, "**Artist**") && Has(md, "Maker"),
+              "a Tags section with title and artist");
+        auto* info = dynamic_cast<UltraCanvasLabel*>(viewer->FindChildById("MV_InfoLabel"));
+        Check(info && Has(info->GetText(), "Maker - Title") && Has(info->GetText(), "0:01"),
+              "the info bar names who and what, and the length");
+        md = DetailsOf(*viewer, dir / "bare.wav");
+        Check(Has(md, "**Sample rate**") && !Has(md, "Tags"), "no tags: no Tags section");
+        viewer->StopPlayback();
+    }
 
     std::error_code ec;
     fs::remove_all(dir, ec);

@@ -20,3 +20,13 @@
     sections.
   - `PixelFX::PXImageFileInfo`: `fileBitsPerSample`, `paletteBitDepth`,
     `resolutionFromFile`; `hasAlpha` from `VImage::has_alpha`.
+- **A sound's facts and tags.** New `UltraCanvasAudioFileInfo.h`:
+  `ReadAudioFileInfo` reads a sound file's format, codec, length, sample
+  rate, channels, bit depth, bit rate and encoder, and its tags (title,
+  artist, album, track, disc, date, genre, composer ... and the cover) from
+  the headers, without a decoder - MP3 (ID3v2.2-2.4, ID3v1, Xing / VBRI /
+  LAME), ADTS AAC, FLAC, Ogg Vorbis / Opus / FLAC, WAVE / RF64, AIFF,
+  MPEG-4 (iTunes tags), Matroska and ASF / WMA. The media viewer's Details
+  panel for a sound shows all of it (a *Tags* section only when there are
+  tags), where it showed only the name, path, size and type; the info bar
+  reads `Artist - Title · MP3 192 kb/s 44.1 kHz Stereo · 3:45`.

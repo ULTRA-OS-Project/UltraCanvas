@@ -1205,6 +1205,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   zoom and pan over a dark lightbox; this is the general one.
   See `Docs/UltraCanvas/UltraCanvasMediaViewerWindow.md`.
 
+- **UltraCanvasAudioFileInfo** (`UltraCanvasAudioFileInfo.h`) — a sound
+  file's facts and tags from its headers, without a decoder: format, codec,
+  length, sample rate, channels, bit depth, bit rate, encoder; title, artist,
+  album, track, genre ... in a fixed order, the cover and the tag format.
+  MP3 (ID3v2 / v1, Xing / VBRI / LAME), ADTS AAC, FLAC, Ogg Vorbis / Opus /
+  FLAC, WAVE / RF64, AIFF, MPEG-4 (iTunes tags), Matroska, ASF / WMA.
+  `ReadAudioFileInfo(path, info)`, `AudioFileInfo::Tag(label)`,
+  `Id3GenreName(n)`. The audio twin of `UltraCanvasVideoFileInfo`; the media
+  viewer's Details panel and info bar use it. See `Docs/UltraCanvas/UltraCanvasAudio.md`.
+
 - **UltraCanvasSvgFileInfo** (`UltraCanvasSvgFileInfo.h`) — what an SVG
   (or `.svgz`) says about itself, for a details panel: the root's size with
   its units, the view box, the program that wrote it (Inkscape, Illustrator)
