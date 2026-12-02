@@ -1237,7 +1237,7 @@ A right-to-left paragraph's indents are the mirror image of a left-to-right
 one's: its left indent (`leftIndentPt`, Word's and Writer's "before text") is
 on the right, its right indent on the left, a first-line indent moves the
 first line in from the right and a hanging first line reaches out to the
-right. In a paragraph with right-to-left letters Left and Right move the
+right. Its tab stops are measured from the column's right edge. In a paragraph with right-to-left letters Left and Right move the
 caret the way the arrow points; Home/End and word steps stay logical. DOCX
 `w:bidi`, ODT `style:writing-mode` and HTML `dir="rtl"` carry the direction.
 
@@ -1469,7 +1469,8 @@ out:
   document built from Markdown looks as before.
 - **Line spacing:** `lineSpacing` (1.5 = one and a half lines).
 - **Tab stops:** `tabStops` (left, centre, right, decimal) measured from the
-  text column's edge, then every `UCRichDocument::defaultTabStopPt` (or
+  text column's edge where the lines start (the right edge in a paragraph
+  whose first letter is right-to-left), then every `UCRichDocument::defaultTabStopPt` (or
   `style.defaultTabStop` when the document states none).
 
 - **List labels:** an ordered item draws `RichDocListLabel()` - its
@@ -1791,6 +1792,11 @@ will be ([text layers](UltraCanvasPaintSurface.md#text-layers)).
 
 Honest limits of this first version — none of them silently misbehave:
 
+- **Tab stops in a paragraph marked right-to-left that starts with a
+  left-to-right letter** are measured from where each line starts, not from
+  the column's right edge: the text layout lays such a line out left to right
+  and sets it against the right edge. A paragraph whose first letter is
+  right-to-left measures them from the right edge.
 - **Screen readers on Windows and macOS are untested.** The UI Automation
   and NSAccessibility bridges compile but have not yet been run against
   Narrator, NVDA, JAWS or VoiceOver; the AT-SPI bridge is tested end to end.

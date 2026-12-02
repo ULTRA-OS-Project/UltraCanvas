@@ -7,6 +7,7 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.25.3 - a right-to-left paragraph's tab stops are measured from the column's right edge
 // Version: 1.25.2 - a right-to-left paragraph's indents are the mirror image: its left indent on the right,
 //                   its right indent on the left, a hanging first line reaching out to the right
 // Version: 1.25.1 - the caret where the layout puts it, to the fraction of a pixel (ITextLayout::GetCursorRect):
@@ -2298,10 +2299,18 @@ void UltraCanvasRichTextEdit::ApplyParagraphGeometry(ITextLayout* layout, const 
     }
     if (text.find('\t') == std::string::npos) return;
 
+    // Tab stops are measured from the column's edge where the lines start:
+    // its left edge, or its right one in a paragraph the text layout sets
+    // right to left (its first letter is right-to-left), whose tabs the
+    // layout measures from its own right edge - a right-to-left paragraph's
+    // tab stops are the mirror image, as its indents are. `edge` is how far
+    // the layout's starting side is in from that column edge.
+    const bool fromRight = UCRichDocumentEditor::FirstStrongDirection(text) > 0;
+    const float edge = fromRight ? std::max(0.0f, ColumnWidth() - originX - std::max(wrapWidth, 0.0f)) : originX;
     std::vector<UCLayoutTabPos> tabs;
     float last = 0.0f;
     for (const RichTabStop& stop : block.tabStops) {
-        const float x = Px(stop.positionPt) - originX;
+        const float x = Px(stop.positionPt) - edge;
         if (x <= 0.0f) continue;
         UCLayoutTabPos tab;
         tab.xPos = static_cast<int>(std::lround(x));
@@ -2318,12 +2327,12 @@ void UltraCanvasRichTextEdit::ApplyParagraphGeometry(ITextLayout* layout, const 
     const float interval = Px((document && document->defaultTabStopPt > 0.0f)
                               ? document->defaultTabStopPt : style.defaultTabStop);
     if (interval > 1.0f) {
-        const float limit = originX + std::max(wrapWidth, 0.0f) + interval;
+        const float limit = edge + std::max(wrapWidth, 0.0f) + interval;
         float x = (std::floor(last / interval) + 1.0f) * interval;
         for (int guard = 0; x < limit && guard < 256; x += interval, ++guard) {
-            if (x - originX <= 0.0f) continue;
+            if (x - edge <= 0.0f) continue;
             UCLayoutTabPos tab;
-            tab.xPos = static_cast<int>(std::lround(x - originX));
+            tab.xPos = static_cast<int>(std::lround(x - edge));
             tabs.push_back(tab);
         }
     }

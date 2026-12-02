@@ -2903,6 +2903,29 @@ int main() {
         TEST("A left-to-right paragraph's left indent stays on the left: "
              + std::to_string(edit->GetCaretRectForTest().x - leftStart.x),
              std::abs(edit->GetCaretRectForTest().x - leftStart.x - 48.0f) < 2.0f);
+        // Its tab stops are measured from the column's right edge, not from
+        // its indent: "shalom<tab>olam" with a stop at 72 pt (96 px) and a
+        // 36 pt indent puts "olam" 96 px in from the right edge.
+        edit->SetMarkdown("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D\t\xD7\xA2\xD7\x95\xD7\x9C\xD7\x9D\n");
+        window->UpdateAndRender();
+        TEST("The paragraph keeps its tab",
+             UCRichDocumentEditor::RunsText(editor.GetBlock(0).runs).find('\t') != std::string::npos);
+        RichParagraphFormat tabbed;
+        tabbed.leftIndentPt = 36.0f;
+        tabbed.tabStops = {RichTabStop{72.0f, RichTabKind::Left}};
+        editor.SetCaret(RichDocPosition(0, 0));
+        edit->SetParagraphFormat(tabbed);
+        window->UpdateAndRender();
+        editor.SetCaret(RichDocPosition(0, 0));
+        window->UpdateAndRender();
+        const float tabbedStart = edit->GetCaretRectForTest().x;
+        editor.SetCaret(RichDocPosition(0, 9));         // after the tab: the start of "olam"
+        window->UpdateAndRender();
+        const float afterTab = edit->GetCaretRectForTest().x;
+        TEST("A right-to-left paragraph's tab stop is measured from the column's right edge: "
+             + std::to_string(flush - afterTab) + " in from it, the paragraph starting "
+             + std::to_string(flush - tabbedStart) + " in",
+             std::abs(flush - tabbedStart - 48.0f) < 2.0f && std::abs(flush - afterTab - 96.0f) < 2.0f);
     }
 
     // ===== ACCESSIBILITY =====
