@@ -1,5 +1,7 @@
 // core/UltraCanvasPptxSlideRender.cpp
 // A PowerPoint slide drawn as a picture - see UltraCanvasPptxSlideRender.h.
+// Version: 1.6.0 - a Windows metafile picture (EMF, WMF: a .ppt's OLE objects, charts among them) drawn
+//                  through the vector readers, as vectors
 // Version: 1.5.0 - PptxSlideDrawOptions::background (false: the shapes alone)
 // Version: 1.4.0 - PptxBulletText
 // Version: 1.3.0 - a picture is decoded once, not on every paint
@@ -15,6 +17,8 @@
 #include "UltraCanvasPptxSlideRender.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasRichDocumentChart.h"
+#include "UltraCanvasVectorPreview.h"                       // a metafile picture read by the vector readers
+#include "DataFormats/UltraCanvasVectorRenderer.h"
 #include "Documents/Word/UltraCanvasWordFormatInternal.h"   // SymbolFontCharToUnicode
 
 #include <algorithm>
@@ -210,15 +214,36 @@ void Arrowhead(IRenderContext* ctx, double fromX, double fromY, double tipX, dou
     ctx->Fill();
 }
 
+// "emf" or "wmf" when the bytes are a Windows metafile, else "": an EMF's
+// header says " EMF" at byte 40; a WMF starts with the placeable header's
+// key or a plain header (type 1 or 2, nine words long).
+std::string MetafileKindOf(const std::vector<uint8_t>& d) {
+    if (d.size() > 44 && d[0] == 1 && d[1] == 0 && d[2] == 0 && d[3] == 0 && d[40] == ' ' && d[41] == 'E' &&
+        d[42] == 'M' && d[43] == 'F')
+        return "emf";
+    if (d.size() > 22 && d[0] == 0xD7 && d[1] == 0xCD && d[2] == 0xC6 && d[3] == 0x9A) return "wmf";
+    if (d.size() > 18 && (d[0] == 1 || d[0] == 2) && d[1] == 0 && d[2] == 9 && d[3] == 0) return "wmf";
+    return "";
+}
+
+// A picture as it is drawn: pixels, or a metafile's drawing (drawn as
+// vectors, so it stays sharp at any size, in a PDF too).
+struct SlidePicture {
+    std::shared_ptr<UCImage> image;
+    std::shared_ptr<VectorStorage::VectorDocument> drawing;
+    explicit operator bool() const { return image || drawing; }
+};
+
 // A picture decoded once and drawn many times: an editor paints its slide on
 // every move of the pointer. Kept by where its bytes are and what they hold
-// (their size and a sample), the most recent few.
-std::shared_ptr<UCImage> DecodedPicture(const std::vector<uint8_t>& bytes) {
+// (their size and a sample), the most recent few. A metafile is read by the
+// vector readers a registered plugin lends core (none: not drawn).
+SlidePicture DecodedPicture(const std::vector<uint8_t>& bytes) {
     struct Entry {
         const uint8_t* data;
         size_t size;
         uint64_t sample;
-        std::shared_ptr<UCImage> image;
+        SlidePicture picture;
     };
     static std::mutex guard;
     static std::vector<Entry> recent;   // most recent last
@@ -236,14 +261,43 @@ std::shared_ptr<UCImage> DecodedPicture(const std::vector<uint8_t>& bytes) {
             Entry hit = recent[i];
             recent.erase(recent.begin() + static_cast<std::ptrdiff_t>(i));
             recent.push_back(hit);
-            return hit.image;
+            return hit.picture;
         }
     }
-    auto image = UCImage::LoadFromMemory(bytes);
-    if (!image) return nullptr;
+    SlidePicture picture;
+    const std::string metafile = MetafileKindOf(bytes);
+    if (metafile.empty()) {
+        picture.image = UCImage::LoadFromMemory(bytes);
+        if (picture.image && picture.image->GetWidth() <= 0) picture.image.reset();
+    } else {
+        picture.drawing = LoadVectorPreviewDocumentFromMemory(metafile, bytes.data(), bytes.size());
+    }
+    if (!picture) return picture;
     if (recent.size() >= kKept) recent.erase(recent.begin());
-    recent.push_back(Entry{bytes.data(), bytes.size(), sample, image});
-    return image;
+    recent.push_back(Entry{bytes.data(), bytes.size(), sample, picture});
+    return picture;
+}
+
+// A metafile's drawing stretched over `area`, as a picture fills its box.
+// False when it measures to nothing.
+bool DrawMetafile(IRenderContext* ctx, const VectorStorage::VectorDocument& drawing, const Rect2Dd& area) {
+    double dw = drawing.Size.width, dh = drawing.Size.height;
+    if (!(dw > 0.0) || !(dh > 0.0)) {
+        const Rect2Dd bounds = drawing.GetBoundingBox();
+        dw = bounds.width;
+        dh = bounds.height;
+    }
+    if (!(dw > 0.0) || !(dh > 0.0) || area.width <= 0.0 || area.height <= 0.0) return false;
+    ctx->PushState();
+    ctx->Translate(area.x, area.y);
+    ctx->Scale(area.width / dw, area.height / dh);
+    VectorRenderer renderer;
+    VectorRenderOptions options;
+    options.ViewportBounds = Rect2Dd(0, 0, dw, dh);
+    renderer.SetOptions(options);
+    renderer.RenderDocument(ctx, drawing);
+    ctx->PopState();
+    return true;
 }
 
 class SlidePainter {
@@ -444,7 +498,7 @@ private:
         const auto bytes = deck_.pictures.find(shape.pictureTarget);
         bool drawn = false;
         if (bytes != deck_.pictures.end() && !bytes->second.empty()) {
-            if (auto image = DecodedPicture(bytes->second)) {
+            if (const SlidePicture picture = DecodedPicture(bytes->second)) {
                 // Cropped: the whole picture laid out so its kept part fills
                 // the box, clipped to the shape's outline.
                 const double keepW = std::max(0.01, 1.0 - shape.cropLeft - shape.cropRight);
@@ -454,9 +508,13 @@ private:
                 ctx_->PushState();
                 Trace(ctx_, outline.kind == RichShape::Kind::Line ? RichShape{} : outline, box);
                 ctx_->ClipPath();
-                ctx_->DrawImage(*image, whole, ImageFitMode::Fill);
+                if (picture.image) {
+                    ctx_->DrawImage(*picture.image, whole, ImageFitMode::Fill);
+                    drawn = true;
+                } else {
+                    drawn = DrawMetafile(ctx_, *picture.drawing, whole);
+                }
                 ctx_->PopState();
-                drawn = true;
             }
         }
         if (!drawn) {

@@ -5732,6 +5732,11 @@ add_executable(FileLoaderOfficeKindTest
 target_include_directories(FileLoaderOfficeKindTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
 target_compile_features(FileLoaderOfficeKindTest PRIVATE cxx_std_20)
 target_link_libraries(FileLoaderOfficeKindTest PRIVATE UltraCanvas)
+# The vector readers draw the sample .ppt's chart, a Windows metafile picture.
+if(TARGET UltraCanvasVectorPlugin)
+    target_link_libraries(FileLoaderOfficeKindTest PRIVATE UltraCanvasVectorPlugin)
+    target_compile_definitions(FileLoaderOfficeKindTest PRIVATE OFFICETEST_HAS_VECTOR_PLUGIN=1)
+endif()
 target_compile_definitions(FileLoaderOfficeKindTest PRIVATE
     OFFICETEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
     OFFICETEST_MEDIA_DOCS_DIR="${ULTRACANVAS_ROOT}/media/docs")

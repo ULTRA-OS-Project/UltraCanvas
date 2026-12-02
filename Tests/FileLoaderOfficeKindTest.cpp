@@ -18,9 +18,14 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasPresentationOdp.h"
 #include "UltraCanvasPresentationPptx.h"
+#include "UltraCanvasPptxSlideRender.h"
 #include "UltraCanvasRichDocument.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasZipPackage.h"
+
+#ifdef OFFICETEST_HAS_VECTOR_PLUGIN
+#include "Vector/UltraCanvasVectorFormatsPlugin.h"
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -83,6 +88,9 @@ bool Contains(const std::string& text, const std::string& part) { return text.fi
 } // namespace
 
 int main() {
+#ifdef OFFICETEST_HAS_VECTOR_PLUGIN
+    RegisterVectorFormatsPlugin();   // the vector readers draw a metafile picture
+#endif
     std::printf("=== FileLoader: office document kinds ===\n");
 
     std::printf("\n-- by extension --\n");
@@ -309,6 +317,67 @@ int main() {
         Check(!deck.slides.empty() && !deck.slides.front().notes.empty(), std::string(name) + ": the first slide's notes");
         Check(deck.slides.size() > 1 && deck.slides[1].transition.kind != PptxTransitionKind::NoTransition,
               std::string(name) + ": the second slide's transition");
+        // The .ppt's chart is a Windows metafile picture (EMF): drawn by the
+        // vector readers, in colour, where its box is.
+        // Slide 6's shapes: in the .ppt LibreOffice wrote them as outlines of
+        // their own (shape type 0xFFF), their vertices its formulas' results.
+        // The oval's are whole: an ellipse of four arcs. (The rounded
+        // rectangle's, the arrow's and the hexagon's formulas lost their
+        // 100000s to 32767 on the way: LibreOffice cannot draw them back
+        // either - the reader leaves an outline that leaves its box, or has no
+        // area, a rectangle.)
+        if (legacy && deck.slides.size() > 5) {
+            const PptxShape* oval = nullptr;
+            for (const PptxShape& shape : deck.slides[5].shapes)
+                if (!shape.paragraphs.empty() && !shape.paragraphs.front().runs.empty() &&
+                    shape.paragraphs.front().runs.front().text == "Oval")
+                    oval = &shape;
+            int curves = 0;
+            bool inside = oval != nullptr;
+            if (oval)
+                for (const RichShape::PathPoint& point : oval->customPath) {
+                    if (point.op == RichShape::PathPoint::Op::Curve) ++curves;
+                    if (point.op != RichShape::PathPoint::Op::Close &&
+                        (point.x < -0.01f || point.x > 1.01f || point.y < -0.01f || point.y > 1.01f))
+                        inside = false;
+                }
+            Check(oval && curves == 4 && inside, "presentation.ppt: slide 6's oval is an ellipse (" +
+                                                     std::to_string(curves) + " arcs in its box)");
+            const auto pixmap = oval ? RenderPptxSlide(deck, 5, 1000) : nullptr;
+            if (pixmap && deck.slideWidth > 0) {
+                const double perEmu = 1000.0 / static_cast<double>(deck.slideWidth);
+                const int x0 = static_cast<int>(oval->x * perEmu), y0 = static_cast<int>(oval->y * perEmu);
+                const int w = static_cast<int>(oval->width * perEmu), h = static_cast<int>(oval->height * perEmu);
+                auto white = [&](int x, int y) { return (pixmap->GetPixel(x, y) & 0xFFFFFF) == 0xFFFFFF; };
+                Check(white(x0 + w / 20, y0 + h / 20) && !white(x0 + w / 2, y0 + h / 4),
+                      "presentation.ppt: slide 6's oval is drawn round (its corner empty, inside it filled)");
+            }
+        }
+#ifdef OFFICETEST_HAS_VECTOR_PLUGIN
+        if (legacy && deck.slides.size() > 3) {
+            const PptxShape* chart = nullptr;
+            for (const PptxShape& shape : deck.slides[3].shapes)
+                if (shape.kind == PptxShapeKind::Picture && shape.pictureTarget.ends_with(".emf")) chart = &shape;
+            Check(chart != nullptr, "presentation.ppt: slide 4's chart is an EMF picture");
+            const int widthPx = 1000;
+            const auto pixmap = chart ? RenderPptxSlide(deck, 3, widthPx) : nullptr;
+            int coloured = 0;
+            if (pixmap && deck.slideWidth > 0) {
+                const double perEmu = static_cast<double>(widthPx) / static_cast<double>(deck.slideWidth);
+                const int x0 = static_cast<int>(chart->x * perEmu), y0 = static_cast<int>(chart->y * perEmu);
+                const int x1 = std::min(pixmap->GetWidth(), static_cast<int>((chart->x + chart->width) * perEmu));
+                const int y1 = std::min(pixmap->GetHeight(), static_cast<int>((chart->y + chart->height) * perEmu));
+                for (int y = std::max(0, y0); y < y1; ++y)
+                    for (int x = std::max(0, x0); x < x1; ++x) {
+                        const uint32_t p = pixmap->GetPixel(x, y);
+                        const int r = (p >> 16) & 0xFF, g = (p >> 8) & 0xFF, b = p & 0xFF;
+                        if (std::max({r, g, b}) - std::min({r, g, b}) > 60) ++coloured;
+                    }
+            }
+            Check(coloured > 500, "presentation.ppt: slide 4's chart picture is drawn (" + std::to_string(coloured) +
+                                      " coloured pixels in its box)");
+        }
+#endif
     }
 
     std::printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);

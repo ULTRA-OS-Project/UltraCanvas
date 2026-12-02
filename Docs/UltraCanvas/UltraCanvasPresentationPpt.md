@@ -88,7 +88,7 @@ ReadPptPresentationFromMemory(bytes, fromMemory, error, true);
 | The edits | The "Current User" stream's offset to the newest `UserEditAtom`, then each older one: their persist directories, newest first, so a deck saved incrementally ("fast save") reads as its last edit. Without a usable Current User stream, the last `UserEditAtom` of the stream. |
 | The document | The slide size (`DocumentAtom`, 576 master units to the inch, kept in EMU), the font collection, the document's text defaults, the picture store (BStore, its pictures embedded or in the "Pictures" stream), the hyperlinks (`ExObjList`), the master, slide and notes lists (`SlideListWithText`) with the outline text PowerPoint keeps there. |
 | Masters | Each main master as a `PptxMaster`: its placeholders (title, body, date, footer, slide number) with their prompt text and look, its background and colour scheme (`deck.themeColors`, the title and body typefaces as `majorFont` / `minorFont`), and its text styles (`TxMasterStyleAtom`: title, body by level, notes, other, and the centred / half / quarter body variants) - what a run that says nothing inherits. A title master is the master's *Title Slide* layout; the other layouts are made from the slide layouts the slides use (`SlideAtom` geom: Title and Content, Title Only, Two Content, Blank ...), each slide on its `layoutIndex`. |
-| Shapes | Place (master units in EMU; a group's members mapped from its coordinate space; a shape turned by 45 to 135 degrees stored with its box turned), rotation and mirroring, the shape type as a DrawingML preset (about 150 of them) or a freeform's outline, fill (solid; a shade as a two- or three-stop gradient), outline (colour, width, dashes, arrowheads), text insets, anchor, wrap and vertical text. |
+| Shapes | Place (master units in EMU; a group's members mapped from its coordinate space; a shape turned by 45 to 135 degrees stored with its box turned), rotation and mirroring, the shape type as a DrawingML preset (about 150 of them) or a freeform's outline (also a shape of type 0xFFF, LibreOffice's for one with no shape type of its own; vertices that are its formulas' results worked out - see below), fill (solid; a shade as a two- or three-stop gradient), outline (colour, width, dashes, arrowheads), text insets, anchor, wrap and vertical text. |
 | Placeholders | `OEPlaceholderAtom` as the model's kinds: title and centred title as `Title`, subtitle as `Subtitle`, body, object and the other content kinds as `Body`; one with no place of its own takes its master's (`placeInherited`). An empty one keeps one empty paragraph in its look, for an editor to type into. Date, footer and slide number are kept on masters, left out on slides, as the other readers do. |
 | Text | `TextCharsAtom` / `TextBytesAtom`, or the outline text an `OutlineTextRefAtom` points at; `StyleTextPropAtom`'s paragraph runs (level, alignment, line and paragraph spacing, margin and indent - else the `TextRulerAtom`'s -, the bullet with its character, typeface, colour and size) and character runs (bold, italic, underline, size, colour - a scheme index resolved through the slide's colour scheme -, typeface, super- and subscript); numbering from PowerPoint 2000's `StyleTextProp9Atom`; hyperlinks (`TextInteractiveInfoAtom` to its `ExHyperlink`: a URL, or `#slideN` for a jump to a slide). |
 | Tables | A group marked as a table (`tableProperties`): its cells on the grid their edges make, with their text, fills, insets and anchors, merged cells from the cells that span the grid, borders from the lines along its edges. A group that cannot be laid on a grid stays its shapes. |
@@ -96,12 +96,28 @@ ReadPptPresentationFromMemory(bytes, fromMemory, error, true);
 | Slides | Notes (the notes page's body text), hidden, the background (the slide's own, else its master's), the scheme's text colour, and the transition (`SSSlideInfoAtom`: fade, push, wipe, split, cover, zoom, anything else as a fade; the speed as its length; the automatic advance). |
 
 What is not read: animations other than the transition, sounds, embedded
-OLE objects and charts (the picture the file keeps of one is drawn),
+OLE objects and charts (the picture the file keeps of one is drawn - often an
+EMF, which needs the vector readers: `RegisterVectorFormatsPlugin()`),
 comments, picture and pattern fills (their colour is kept), shadows and the
 other effects, WordArt, the handout, a master's shapes other than its
 placeholders, and VBA. A password-protected deck (its "PowerPoint Document"
 encrypted with RC4 CryptoAPI) is refused with a reason - save it without the
 password, or as `.pptx`, in PowerPoint or LibreOffice.
+
+## Shapes LibreOffice wrote
+
+LibreOffice writes a shape it read from a `.pptx` (a DrawingML preset with
+no shape type of the binary format) as an outline of its own: shape type
+0xFFF, no geometry space (0 x 0), and vertices that are the results of the
+shape's formulas (`pGuides`), its `arcTo`s as two vertices counted as one
+line. The reader works the formulas out, takes the outline's own extent as
+its space and draws the arcs, so an oval comes back an ellipse. It does not
+come back right when LibreOffice damaged the formulas on the way - it writes
+a constant past 32767 (DrawingML's 100000, a whole) as 32767: a rounded
+rectangle's corners come out too round, and an outline that then leaves its
+box or has no area (a right arrow, a hexagon) is left a rectangle.
+LibreOffice cannot draw these shapes from its own `.ppt` either. Saving the
+deck as `.pptx` or `.odp` keeps them.
 
 ## A damaged file
 

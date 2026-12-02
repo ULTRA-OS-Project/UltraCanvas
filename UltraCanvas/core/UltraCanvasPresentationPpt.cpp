@@ -5,8 +5,10 @@
 // freeforms, shape types) is the .doc reader's, shared through
 // Plugins/Documents/Word/UltraCanvasOfficeArt.h.
 // Specification: [MS-PPT], [MS-ODRAW].
+// Version: 1.1.0 - a shape of its own outline (type 0xFFF, LibreOffice's) drawn from its vertices and
+//                  formulas; a freeform of no stated geometry space no longer refused
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPresentationPpt.h"
@@ -1427,7 +1429,6 @@ private:
     // LibreOffice writes for its own shapes) or lie outside its geometry's
     // space: such an outline is left out, and the shape drawn as its box.
     static std::vector<RichShape::PathPoint> Freeform(const OfficeArt::ShapeProperties& p) {
-        if (p.geoRight <= p.geoLeft || p.geoBottom <= p.geoTop) return {};
         std::vector<RichShape::PathPoint> path = OfficeArt::FreeformPath(p);
         auto inside = [](float v) { return std::isfinite(v) && v >= -1.0f && v <= 2.0f; };
         for (const RichShape::PathPoint& point : path) {
@@ -1505,7 +1506,11 @@ private:
         }
 
         // The outline.
-        if (!p.vertices.empty() && raw.type == 0) {
+        // A freeform (type 0) or a shape of its own outline (0xFFF, as
+        // LibreOffice writes one with no MSOSPT): its vertices, worked out
+        // from its formulas where they refer to them. One they cannot make
+        // (OfficeArt::FreeformPath) is left a rectangle.
+        if (!p.vertices.empty() && (raw.type == 0 || raw.type == OfficeArt::kShapeTypeOwnOutline)) {
             shape.customPath = Freeform(p);
         } else if (const char* preset = OfficeArt::PresetOfShapeType(raw.type)) {
             const std::string name = preset;

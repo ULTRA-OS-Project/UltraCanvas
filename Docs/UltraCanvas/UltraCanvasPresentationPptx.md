@@ -239,7 +239,10 @@ to front, each turned and mirrored as it says:
   gradient fill, outlined solid, dashed or dotted, with arrowheads on a
   line's ends;
 - pictures cropped as the deck crops them, clipped to their outline (a grey
-  box with the description when one cannot be decoded);
+  box with the description when one cannot be decoded); a Windows metafile
+  (EMF, WMF - the picture a `.ppt` keeps of an OLE object or a chart) drawn
+  as vectors by the vector readers, which an application installs with
+  `RegisterVectorFormatsPlugin()` (without them it is the grey box);
 - tables in their cells' fills and borders, merged cells spanning;
 - charts drawn by the chart engine (`DrawRichDocumentChart`), laid out at
   their size on the slide and scaled; a build without the engine draws a box

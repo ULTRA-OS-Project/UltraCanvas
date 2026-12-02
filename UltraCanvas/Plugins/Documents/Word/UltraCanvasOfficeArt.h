@@ -8,6 +8,9 @@
 // shape types (MSOSPT) as DrawingML preset names. Internal to the document
 // readers - not installed, not part of the public API.
 // Specification: [MS-ODRAW] Office Drawing Binary File Format.
+// Version: 1.1.0 - a freeform's vertices may be its formulas' results (pGuides, the adjust values),
+//                  its geometry space unstated (0 x 0: the outline's own extent), and LibreOffice's
+//                  arcs (two vertices in a run of lines); a shape type of 0xFFF is a freeform
 // Version: 1.0.0 - moved here from the .doc reader, for the .ppt reader; more shape types; a
 //                  shape's text insets, wrap, text flow, crop, opacity, name, description and
 //                  table properties
@@ -104,6 +107,14 @@ struct ShapeProperties {
     int lineDashing = 0;                    // 0 solid, 2 dotted, other dashes
     bool arrowStart = false, arrowEnd = false;
     int32_t adjust = -1;                    // adjustValue: a rounded rectangle's corner, of 21600
+    int32_t adjustValues[10] = {};          // adjustValue .. adjust10Value, for the formulas (0 unless stated)
+    // The shape's formulas (pGuides, SG): an operation and three operands,
+    // each a number or, as its flag says, a value referred to.
+    struct Guide {
+        uint16_t flags = 0;                 // the operation (low 13 bits), then which operands refer
+        int16_t operand[3] = {0, 0, 0};
+    };
+    std::vector<Guide> guides;
     int32_t geoLeft = 0, geoTop = 0, geoRight = 21600, geoBottom = 21600;
     std::vector<std::pair<int32_t, int32_t>> vertices;   // a freeform's points (pVertices)
     std::vector<uint16_t> segments;         // and how they join (pSegmentInfo)
@@ -144,7 +155,19 @@ bool ReadPatternBlip(const std::vector<uint8_t>& data, size_t at, size_t end, st
 
 // A freeform's outline: its vertices in its geometry's space (geoLeft ..
 // geoRight) as points 0..1 across and down the box, joined as pSegmentInfo
-// says (or by straight lines).
+// says (or by straight lines). A vertex of 0x80000000 + n is formula n's
+// result (pGuides). A geometry space of nothing (geoRight <= geoLeft, as
+// LibreOffice writes a shape it imported from DrawingML) is the outline's
+// own extent from 0, 0; such an outline that reaches below 0 or has no area
+// is not one: empty. LibreOffice writes a DrawingML arcTo as two vertices
+// (its radii, then its start and swing in degrees) counted as one line of a
+// run: when a path has more vertices than its segments use, the surplus is
+// read as such arcs.
+std::vector<RichShape::PathPoint> FreeformPath(const ShapeProperties& shape);
+
+// Shape type 0xFFF: a shape whose outline is its own (its vertices), as
+// LibreOffice writes one with no MSOSPT of its own.
+constexpr int kShapeTypeOwnOutline = 0x0FFF;
 std::vector<RichShape::PathPoint> FreeformPath(const ShapeProperties& shape);
 
 // An OfficeArtCOLORREF (0x00BBGGRR) as "#RRGGBB". Its flags byte is not

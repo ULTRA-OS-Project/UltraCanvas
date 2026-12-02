@@ -1,5 +1,7 @@
 // Plugins/Documents/Word/UltraCanvasOfficeArt.cpp
 // OfficeArt records shared by the .doc and .ppt readers (UltraCanvasOfficeArt.h).
+// Version: 1.1.0 - a freeform's formulas (pGuides) worked out; an unstated geometry space;
+//                  LibreOffice's arcs
 // Version: 1.0.0 - moved here from the .doc reader, for the .ppt reader
 // Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
@@ -8,6 +10,7 @@
 #include "miniz.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -65,6 +68,20 @@ void ReadVertices(const std::vector<uint8_t>& data, size_t from, size_t to, Shap
     }
 }
 
+// pGuides: an IMsoArray of 8-byte SG entries.
+void ReadGuides(const std::vector<uint8_t>& data, size_t from, size_t to, ShapeProperties& shape) {
+    if (from + 6 > to) return;
+    const size_t count = U16(data, from);
+    if (U16(data, from + 4) != 8) return;
+    for (size_t i = 0; i < count && from + 6 + (i + 1) * 8 <= to; ++i) {
+        const size_t at = from + 6 + i * 8;
+        ShapeProperties::Guide guide;
+        guide.flags = U16(data, at);
+        for (size_t k = 0; k < 3; ++k) guide.operand[k] = static_cast<int16_t>(U16(data, at + 2 + k * 2));
+        shape.guides.push_back(guide);
+    }
+}
+
 void ReadSegments(const std::vector<uint8_t>& data, size_t from, size_t to, ShapeProperties& shape) {
     if (from + 6 > to) return;
     const size_t count = U16(data, from);
@@ -109,6 +126,7 @@ void ReadProperties(const std::vector<uint8_t>& data, size_t from, size_t to, si
             complexAt += size;
             if (id == 0x0145) ReadVertices(data, at, at + size, shape);
             else if (id == 0x0146) ReadSegments(data, at, at + size, shape);
+            else if (id == 0x0156) ReadGuides(data, at, at + size, shape);
             else if (id == 0x0380) shape.name = Utf16String(data, at, at + size);
             else if (id == 0x0381) shape.description = Utf16String(data, at, at + size);
             else if (id == 0x03A0) ReadRowHeights(data, at, at + size, shape);
@@ -133,7 +151,11 @@ void ReadProperties(const std::vector<uint8_t>& data, size_t from, size_t to, si
             case 0x0141: shape.geoTop = static_cast<int32_t>(value); break;
             case 0x0142: shape.geoRight = static_cast<int32_t>(value); break;
             case 0x0143: shape.geoBottom = static_cast<int32_t>(value); break;
-            case 0x0147: shape.adjust = static_cast<int32_t>(value); break;                    // adjustValue
+            case 0x0147: shape.adjust = static_cast<int32_t>(value); shape.adjustValues[0] = shape.adjust; break;
+            case 0x0148: case 0x0149: case 0x014A: case 0x014B: case 0x014C:                    // adjust2Value ..
+            case 0x014D: case 0x014E: case 0x014F: case 0x0150:                                 // adjust10Value
+                shape.adjustValues[id - 0x0147] = static_cast<int32_t>(value);
+                break;
             case 0x0180: shape.fillType = static_cast<int>(value); break;                      // fillType
             case 0x0181: shape.fillColor = value; break;                                        // fillColor
             case 0x0182: shape.fillOpacity = std::clamp(Fixed16(value), 0.0, 1.0); break;       // fillOpacity
@@ -300,53 +322,213 @@ bool ReadPatternBlip(const std::vector<uint8_t>& data, size_t at, size_t end, st
     return true;
 }
 
+namespace {
+
+// The shape's formulas worked out in order ([MS-ODRAW] SG): an operand that
+// refers is an adjust value (0x0147 ..), the geometry's centre or size
+// (0x0140 ..), or an earlier formula (0x0400 + n); angles are degrees in
+// 16.16. A formula that refers past itself reads 0.
+std::vector<double> WorkOutGuides(const ShapeProperties& shape) {
+    std::vector<double> results;
+    results.reserve(shape.guides.size());
+    const double left = shape.geoLeft, top = shape.geoTop;
+    const double width = static_cast<double>(shape.geoRight) - left, height = static_cast<double>(shape.geoBottom) - top;
+    auto operand = [&](const ShapeProperties::Guide& guide, int k) -> double {
+        const int16_t value = guide.operand[k];
+        if (!(guide.flags & (0x2000 << k))) return value;
+        const uint16_t ref = static_cast<uint16_t>(value);
+        if (ref >= 0x0400 && ref < 0x0400 + results.size()) return results[ref - 0x0400];
+        if (ref >= 0x0147 && ref <= 0x0150) return shape.adjustValues[ref - 0x0147];
+        switch (ref) {
+            case 0x0140: return left + width / 2;    // the geometry's centre
+            case 0x0141: return top + height / 2;
+            case 0x0142: return width;               // and its size
+            case 0x0143: return height;
+            default: return 0.0;
+        }
+    };
+    constexpr double kDegree = 65536.0, kRadian = 3.14159265358979323846 / 180.0;
+    for (const ShapeProperties::Guide& guide : shape.guides) {
+        const double a = operand(guide, 0), b = operand(guide, 1), c = operand(guide, 2);
+        double r = 0.0;
+        switch (guide.flags & 0x1FFF) {
+            case 0: r = a + b - c; break;                                             // sum
+            case 1: r = c != 0.0 ? a * b / c : 0.0; break;                           // product
+            case 2: r = (a + b) / 2; break;                                           // mid
+            case 3: r = std::fabs(a); break;                                          // abs
+            case 4: r = std::min(a, b); break;                                        // min
+            case 5: r = std::max(a, b); break;                                        // max
+            case 6: r = a > 0 ? b : c; break;                                         // if
+            case 7: r = std::sqrt(a * a + b * b + c * c); break;                     // mod
+            case 8: r = std::atan2(b, a) / kRadian * kDegree; break;                 // atan2
+            case 9: r = a * std::sin(b / kDegree * kRadian); break;                  // sin
+            case 10: r = a * std::cos(b / kDegree * kRadian); break;                 // cos
+            case 11: r = a * std::cos(std::atan2(c, b)); break;                      // cosatan2
+            case 12: r = a * std::sin(std::atan2(c, b)); break;                      // sinatan2
+            case 13: r = std::sqrt(std::max(0.0, a)); break;                         // sqrt
+            case 14: r = a + b * kDegree - c * kDegree; break;                       // sumangle
+            case 15: r = b != 0.0 ? c * std::sqrt(std::max(0.0, 1.0 - (a / b) * (a / b))) : 0.0; break;   // ellipse
+            case 16: r = a * std::tan(b / kDegree * kRadian); break;                 // tan
+            default: break;
+        }
+        results.push_back(std::isfinite(r) ? r : 0.0);
+    }
+    return results;
+}
+
+} // namespace
+
 std::vector<RichShape::PathPoint> FreeformPath(const ShapeProperties& source) {
     using Op = RichShape::PathPoint::Op;
-    std::vector<RichShape::PathPoint> path;
-    const double spanX = std::max<double>(1.0, static_cast<double>(source.geoRight) - source.geoLeft);
-    const double spanY = std::max<double>(1.0, static_cast<double>(source.geoBottom) - source.geoTop);
-    auto at = [&](size_t i, float& x, float& y) {
-        x = static_cast<float>((source.vertices[i].first - static_cast<double>(source.geoLeft)) / spanX);
-        y = static_cast<float>((source.vertices[i].second - static_cast<double>(source.geoTop)) / spanY);
-    };
-    auto add = [&](Op op, size_t i) {
-        RichShape::PathPoint point;
-        point.op = op;
-        at(i, point.x, point.y);
-        path.push_back(point);
-    };
+    const std::vector<double> guides = WorkOutGuides(source);
     const size_t count = source.vertices.size();
-    if (source.segments.empty()) {
-        for (size_t i = 0; i < count; ++i) add(i == 0 ? Op::Move : Op::Line, i);
-        return path;
-    }
-    size_t v = 0;
-    for (uint16_t segment : source.segments) {
-        const int type = segment >> 13;
-        const size_t n = std::max<size_t>(1, segment & 0x1FFF);
-        if (type == 0) {                                   // lines
-            for (size_t i = 0; i < n && v < count; ++i) add(Op::Line, v++);
-        } else if (type == 1) {                            // curves, three vertices each
-            for (size_t i = 0; i < n && v + 2 < count; ++i) {
-                RichShape::PathPoint point;
-                point.op = Op::Curve;
-                at(v, point.c1x, point.c1y);
-                at(v + 1, point.c2x, point.c2y);
-                at(v + 2, point.x, point.y);
-                path.push_back(point);
-                v += 3;
-            }
-        } else if (type == 2) {                            // move
-            if (v < count) add(Op::Move, v++);
-        } else if (type == 3) {                            // close
-            RichShape::PathPoint point;
-            point.op = Op::Close;
-            path.push_back(point);
-        } else if (type == 4) {                            // end
-            break;
-        } else {                                           // an escape: skips its vertices
-            v += segment & 0xFF;
+    // A vertex's coordinates in the geometry's space: a number, or a formula's result.
+    auto value = [&guides](int32_t v) -> double {
+        const uint32_t u = static_cast<uint32_t>(v);
+        if (u >= 0x80000000u && u < 0x80000000u + guides.size()) return guides[u - 0x80000000u];
+        return v;
+    };
+    struct Point { double x, y; };
+    auto vertex = [&](size_t i) { return Point{value(source.vertices[i].first), value(source.vertices[i].second)}; };
+
+    // The outline in the geometry's space first.
+    struct Step { Op op; Point p, c1, c2; };
+    std::vector<Step> steps;
+    Point current{0, 0}, start{0, 0};
+    auto line = [&](Op op, const Point& p) {
+        steps.push_back({op, p, {}, {}});
+        current = p;
+        if (op == Op::Move) start = p;
+    };
+    // A DrawingML arcTo from the current point: radii, start and swing in degrees.
+    auto arc = [&](const Point& radii, const Point& angles) {
+        const double wR = radii.x, hR = radii.y;
+        constexpr double kRadian = 3.14159265358979323846 / 180.0;
+        // The visual angle as the ellipse's own (DrawingML's convention).
+        auto parametric = [&](double degrees) {
+            const double a = degrees * kRadian;
+            return std::atan2(wR * std::sin(a), hR * std::cos(a));
+        };
+        const double t0 = parametric(angles.x);
+        double sweep = parametric(angles.x + angles.y) - t0;
+        if (angles.y > 0 && sweep <= 0) sweep += 2 * 3.14159265358979323846;
+        if (angles.y < 0 && sweep >= 0) sweep -= 2 * 3.14159265358979323846;
+        if (std::fabs(angles.y) >= 360.0) sweep = angles.y > 0 ? 2 * 3.14159265358979323846 : -2 * 3.14159265358979323846;
+        const Point centre{current.x - wR * std::cos(t0), current.y - hR * std::sin(t0)};
+        const int pieces = std::max(1, static_cast<int>(std::ceil(std::fabs(sweep) / (3.14159265358979323846 / 2) - 1e-9)));
+        const double step = sweep / pieces, k = 4.0 / 3.0 * std::tan(step / 4);
+        double t = t0;
+        for (int i = 0; i < pieces; ++i, t += step) {
+            const double t1 = t + step;
+            const Point p0{centre.x + wR * std::cos(t), centre.y + hR * std::sin(t)};
+            const Point p1{centre.x + wR * std::cos(t1), centre.y + hR * std::sin(t1)};
+            steps.push_back({Op::Curve, p1, {p0.x - k * wR * std::sin(t), p0.y + k * hR * std::cos(t)},
+                             {p1.x + k * wR * std::sin(t1), p1.y - k * hR * std::cos(t1)}});
+            current = p1;
         }
+    };
+
+    if (source.segments.empty()) {
+        for (size_t i = 0; i < count; ++i) line(i == 0 ? Op::Move : Op::Line, vertex(i));
+    } else {
+        // How many vertices the segments use; a surplus is LibreOffice's
+        // arcs, two vertices each, inside the runs of lines.
+        size_t used = 0, lineCommands = 0;
+        for (uint16_t segment : source.segments) {
+            const int type = segment >> 13;
+            const size_t n = std::max<size_t>(1, segment & 0x1FFF);
+            if (type == 0) { used += n; lineCommands += n; }
+            else if (type == 1) used += 3 * n;
+            else if (type == 2) used += 1;
+            else if (type == 4) break;
+            else if (type > 4) used += segment & 0xFF;
+        }
+        size_t arcsLeft = count > used ? std::min(count - used, lineCommands) : 0;
+        auto looksLikeAngles = [&](size_t i) {
+            if (i >= count) return false;
+            const Point p = vertex(i);
+            return std::fabs(p.x) <= 360.0 && std::fabs(p.y) <= 360.0;
+        };
+        size_t v = 0;
+        for (uint16_t segment : source.segments) {
+            const int type = segment >> 13;
+            const size_t n = std::max<size_t>(1, segment & 0x1FFF);
+            if (type == 0) {                                   // lines (or LibreOffice's arcs)
+                for (size_t i = 0; i < n && v < count; ++i, --lineCommands) {
+                    const bool isArc = arcsLeft > 0 && v + 1 < count &&
+                                       (arcsLeft >= lineCommands || looksLikeAngles(v + 1));
+                    if (isArc) {
+                        arc(vertex(v), vertex(v + 1));
+                        v += 2;
+                        --arcsLeft;
+                    } else {
+                        line(Op::Line, vertex(v++));
+                    }
+                }
+            } else if (type == 1) {                            // curves, three vertices each
+                for (size_t i = 0; i < n && v + 2 < count; ++i) {
+                    steps.push_back({Op::Curve, vertex(v + 2), vertex(v), vertex(v + 1)});
+                    current = vertex(v + 2);
+                    v += 3;
+                }
+            } else if (type == 2) {                            // move
+                if (v < count) line(Op::Move, vertex(v++));
+            } else if (type == 3) {                            // close
+                steps.push_back({Op::Close, {}, {}, {}});
+                current = start;
+            } else if (type == 4) {                            // end
+                break;
+            } else {                                           // an escape: skips its vertices
+                v += segment & 0xFF;
+            }
+        }
+    }
+
+    // The geometry's space: as stated, or the outline's own extent.
+    double left = source.geoLeft, top = source.geoTop;
+    double spanX = static_cast<double>(source.geoRight) - left, spanY = static_cast<double>(source.geoBottom) - top;
+    if (spanX <= 0 || spanY <= 0) {
+        double minX = 0, minY = 0, maxX = 0, maxY = 0;
+        bool any = false;
+        auto take = [&](const Point& p) {
+            minX = any ? std::min(minX, p.x) : p.x;
+            minY = any ? std::min(minY, p.y) : p.y;
+            maxX = any ? std::max(maxX, p.x) : p.x;
+            maxY = any ? std::max(maxY, p.y) : p.y;
+            any = true;
+        };
+        for (const Step& s : steps) {
+            if (s.op == Op::Close) continue;
+            take(s.p);
+            if (s.op == Op::Curve) {    // a quarter arc's control points stay within its box
+                take(s.c1);
+                take(s.c2);
+            }
+        }
+        const double slack = 0.01 * std::max(maxX, maxY);
+        if (!any || minX < -slack || minY < -slack || maxX - minX <= slack || maxY - minY <= slack) return {};
+        left = top = 0;
+        spanX = maxX;
+        spanY = maxY;
+    }
+    spanX = std::max(1.0, spanX);
+    spanY = std::max(1.0, spanY);
+
+    std::vector<RichShape::PathPoint> path;
+    for (const Step& s : steps) {
+        RichShape::PathPoint point;
+        point.op = s.op;
+        if (s.op != Op::Close) {
+            point.x = static_cast<float>((s.p.x - left) / spanX);
+            point.y = static_cast<float>((s.p.y - top) / spanY);
+        }
+        if (s.op == Op::Curve) {
+            point.c1x = static_cast<float>((s.c1.x - left) / spanX);
+            point.c1y = static_cast<float>((s.c1.y - top) / spanY);
+            point.c2x = static_cast<float>((s.c2.x - left) / spanX);
+            point.c2y = static_cast<float>((s.c2.y - top) / spanY);
+        }
+        path.push_back(point);
     }
     if (!path.empty() && path.front().op != Op::Move) path.front().op = Op::Move;
     return path;
