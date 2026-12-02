@@ -16,6 +16,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCard.h"
+#include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasLabel.h"
@@ -24,7 +25,9 @@
 #include "UltraCanvasWindow.h"
 
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -72,6 +75,12 @@ private:
     void Vote();
     void Follow();
     void SendComment();
+    void GotPerson(const Result<Person>& me);
+    void SetMail(bool on);              // the team's answers by email too, or in the app alone
+    // An answer that came while the window was not looked at, told on the desktop.
+    void NotifyAnswers(const std::vector<Item>& mine);
+    bool PostDesktopNotification(const Item& item);
+    void PresentItem(int64_t id);
     void AttachFiles();                 // to one's own item, after it was sent
     void Tick();
 
@@ -93,6 +102,13 @@ private:
     int ticks_ = 0;
     UltraCanvas::TimerId timer_ = 0;
     int themeHandler_ = -1;
+    std::map<int64_t, int> told_;       // the unread entries of each of the person's items already told of
+    bool mailWanted_ = true;            // as the service last said
+    bool toldKnown_ = false;            // false until the first list: what was unread at the start is not news
+    uint64_t endpoint_ = 0;             // the UltraMessage bus, connected with the first notification
+    bool busFailed_ = false;
+    std::mutex postedMutex_;
+    std::map<std::string, int64_t> posted_;   // the notifications posted, by message id: the item each is about
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> search_;
@@ -102,6 +118,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> roadmapColumns_[3];
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> kindFilter_, productFilter_, statusFilter_, sortFilter_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> comment_;
+    std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> mail_;
 
     // Last: its destructor waits for the calls still under way, and their
     // answers must find nothing of the window left to touch.

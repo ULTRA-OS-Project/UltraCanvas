@@ -14,6 +14,7 @@
 
 using UltraCanvas::BadgeVariant;
 using UltraCanvas::Tr;
+using UltraCanvas::TrC;
 using UltraCanvas::TrF;
 
 namespace UltraFeedback {
@@ -42,7 +43,7 @@ std::string StatusLabel(const std::string& status) {
     if (status == "in_progress") return Tr("In progress");
     if (status == "shipped") return Tr("Shipped");
     if (status == "declined") return Tr("Rejected");
-    if (status == "duplicate") return Tr("Duplicate");
+    if (status == "duplicate") return TrC("status", "Duplicate");
     if (status == "clarifying") return Tr("Questioned");
     if (status == "forwarded") return Tr("Forwarded to email");
     if (status == "quoted") return Tr("Quoted");

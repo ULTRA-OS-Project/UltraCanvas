@@ -92,6 +92,7 @@ that is *High* or *Urgent*.
   both as unread on the item under *My items*. The text filled in is the
   one in the sender's language; where the reply has none, the English one
   is filled in and the window says so.
+- **Forward by email**: see *Mail* below.
 - **Merge into another**: the items of the same kind whose titles share
   words with this one are offered, or a number is typed. The votes and
   followers move to that item and this one is closed as a duplicate. An
@@ -110,7 +111,8 @@ between English, which every reply has, and the languages the applications
 speak; the line under the text names those written so far, and the page
 lists them on each reply. A sender whose language is `de-AT` gets the `de`
 text, one whose language has no text the English one. The service starts
-with a dozen, in English and German:
+with a dozen, written in English and in the thirty other languages the
+applications are translated into:
 
 | Reply | For | Sets |
 |---|---|---|
@@ -128,8 +130,21 @@ with a dozen, in English and German:
 | Inquiry received | inquiries | Accepted |
 
 A reply the team removed does not come back with the next start of the
-service. *Forwarded to email* is a status and a text: the service sends no
-mail itself, whoever takes the item over writes to the sender.
+service, and a text the team wrote itself is never replaced by a shipped
+one.
+
+### Mail
+
+An answer sent from the window is also mailed to the sender - in the
+language of their item, unless they turned that off in UltraFeedback. A
+note for the team is never mailed.
+
+*Forward by email* on an item mails it, with everything its sender wrote,
+to a colleague outside the feedback team: an address and a line for them.
+The sender's address is the mail's Reply-To, so the colleague's answer goes
+to the sender; the item becomes *Forwarded to email* and a note in its
+thread says where it went. Both need a mail server set up for the service
+(`ULTRAFEEDBACK_SMTP_URL`); without one the window says so.
 
 ### Apps and libraries
 

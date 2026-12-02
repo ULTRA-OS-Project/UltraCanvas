@@ -15,6 +15,7 @@
 #include "ui/FeedbackWindow.h"
 
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasNotificationActivation.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
 
@@ -43,6 +44,7 @@ int main(int argc, char* argv[]) {
             std::cout << "UltraFeedback " ULTRAFEEDBACK_VERSION "\n";
             return 0;
         }
+        if (UltraCanvas::IsNotificationActivationArgument(a)) continue;   // a click on one of its notifications started it
         if (i + 1 >= argc) continue;
         if (a == "--service") service = argv[++i];
         else if (a == "--kind") { preset.kind = argv[++i]; openForm = true; }

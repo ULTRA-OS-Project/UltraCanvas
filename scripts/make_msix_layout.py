@@ -122,6 +122,7 @@ FILE_TYPES = {
 NOTIFICATION_ACTIVATORS = {
     "UltraMail": "org.ultraos.ultramail",
     "UltraToDo": "org.ultraos.ultratodo",
+    "UltraFeedback": "org.ultraos.ultrafeedback",
 }
 # The argument Windows starts the program with for a click; the program sees
 # it (UltraCanvas::IsNotificationActivationArgument) and opens no file for it.

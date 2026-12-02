@@ -5,6 +5,16 @@
 
 #include "FeedbackFiles.h"
 
+#include "DataFormats/UltraCanvasJSON.h"
+#include "UltraCanvasNotificationActivation.h"
+#include "UltraCanvasUtils.h"
+#ifdef ULTRAFEEDBACK_HAVE_ULTRAMESSAGE
+#include "UltraMessage/UltraMessage.h"
+#include "UltraMessage/UltraMessageEndpoint.h"
+#endif
+
+#include <cstdlib>
+
 #include "UltraCanvasDesktopShell.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -17,6 +27,9 @@ using namespace UltraCanvas;
 namespace UltraFeedback {
 
 namespace {
+// The identity the desktop knows this application's notifications by.
+const char* const kAppId = "org.ultraos.ultrafeedback";
+
 constexpr unsigned kTickMs = 5000;        // how often the shared session is looked at again
 constexpr int kTicksPerUnread = 12;       // the unread count follows the service once a minute
 constexpr float kSidebarWidth = 190.0f;
@@ -63,6 +76,9 @@ FeedbackWindow::FeedbackWindow(UltraCanvasApplication& app, std::string serviceU
     : app_(app), client_(std::move(serviceUrl)), async_(app) {}
 
 FeedbackWindow::~FeedbackWindow() {
+#ifdef ULTRAFEEDBACK_HAVE_ULTRAMESSAGE
+    if (endpoint_ != 0) UltraMsg_Disconnect(static_cast<UltraMsgHandle>(endpoint_));
+#endif
     if (timer_) app_.StopTimer(timer_);
     if (themeHandler_ >= 0) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
 }
@@ -112,6 +128,14 @@ bool FeedbackWindow::Create() {
     // Signing in happens in UltraAccount's window: coming back from it, this
     // one reads the session the two share.
     window->onWindowFocus = [this]() { FollowSession(); };
+    // A click on a notification after the broker's host has gone (Windows,
+    // the Action Center) comes here; elsewhere this does nothing.
+    RegisterNotificationActivator(kAppId, [this](const NotificationActivation& click) {
+        const auto fields = DecodeNotificationQuery(click.launch);
+        const auto item = fields.find("item");
+        PresentItem(item == fields.end() ? 0 : std::atoll(item->second.c_str()));
+    });
+
     timer_ = app_.StartTimer(kTickMs, true, [this](TimerId) { Tick(); });
     // The lists and the item are built with the theme's sizes and a few of
     // its colours (a card's title, the team's answers): built again when the
@@ -137,10 +161,7 @@ bool FeedbackWindow::Create() {
                });
     if (SignedIn()) {
         async_.Run([client = client_, token = session_.token]() { return client.Me(token); },
-                   [this](const Result<Person>& me) {
-                       if (me) personName_ = me.Value().name;
-                       UpdateAccount();
-                   });
+                   [this](const Result<Person>& me) { GotPerson(me); });
         RefreshUnread();
     }
     return true;
@@ -201,6 +222,11 @@ std::shared_ptr<UltraCanvasContainer> FeedbackWindow::BuildSidebar() {
     navFollowing_->onClick = [this]() { ShowView(View::Following); };
     for (const auto& nav : {navBoard_, navRoadmap_, navMine_, navFollowing_}) side->AddChild(nav);
     side->AddStretchSpacer(1);
+    mail_ = UltraCanvasCheckbox::CreateCheckbox("fbMail", 0, 0, 0, Ui::kControlHeight, Tr("Email me answers"), true);
+    mail_->SetTooltip(Tr("The team's answers also go to your UltraAccount's email address"));
+    mail_->SetVisible(false);
+    mail_->onStateChanged = [this](CheckedState, CheckedState now) { SetMail(now == CheckedState::Checked); };
+    side->AddChild(mail_);
     side->AddChild(Ui::MakeWrapped("fbSideHint", Tr("Everyone reads the board. Voting, commenting and sending feedback take an UltraAccount."),
                                    Ui::SizeSmall(), LabelVariant::Faint));
     return side;
@@ -225,7 +251,7 @@ std::shared_ptr<UltraCanvasContainer> FeedbackWindow::BuildBoardPane() {
     productFilter_ = MakeFilter("fbProduct");
     statusFilter_ = MakeFilter("fbStatus");
     statusFilter_->AddItem(Tr("Every status"), "");
-    statusFilter_->AddItem(Tr("Open"), "open");
+    statusFilter_->AddItem(TrC("feedback items", "Open"), "open");
     for (const std::string& status : BoardStatuses()) statusFilter_->AddItem(StatusLabel(status), status);
     statusFilter_->SetSelectedIndex(0, false);
     sortFilter_ = MakeFilter("fbSort");
@@ -605,15 +631,15 @@ void FeedbackWindow::FollowSession() {
     if (now.token == session_.token) return;
     session_ = now;
     personName_.clear();
+    mail_->SetVisible(false);
+    told_.clear();
+    toldKnown_ = false;
     unread_ = 0;
     SetNotice("");
     UpdateAccount();
     if (SignedIn()) {
         async_.Run([client = client_, token = session_.token]() { return client.Me(token); },
-                   [this](const Result<Person>& me) {
-                       if (me) personName_ = me.Value().name;
-                       UpdateAccount();
-                   });
+                   [this](const Result<Person>& me) { GotPerson(me); });
         RefreshUnread();
     } else if (view_ == View::Mine || view_ == View::Following) {
         view_ = View::Board;
@@ -633,7 +659,117 @@ void FeedbackWindow::RefreshUnread() {
                    if (!mine) return;
                    unread_ = mine.Value().unread;
                    UpdateNav();
+                   NotifyAnswers(mine.Value().items);
                });
+}
+
+void FeedbackWindow::GotPerson(const Result<Person>& me) {
+    if (me) {
+        personName_ = me.Value().name;
+        mailWanted_ = me.Value().mail;
+        mail_->SetChecked(mailWanted_);
+    }
+    mail_->SetVisible(SignedIn());
+    UpdateAccount();
+}
+
+void FeedbackWindow::SetMail(bool on) {
+    if (!SignedIn() || on == mailWanted_) return;   // set from the service's answer, not by the person
+    mailWanted_ = on;
+    async_.Run([client = client_, token = session_.token, on]() { return client.SetMail(token, on); },
+               [this, on](const Result<Person>& me) {
+                   if (me) {
+                       SetNotice(on ? Tr("The team's answers are also sent to your email address.")
+                                    : Tr("The team's answers are no longer sent by email."));
+                       return;
+                   }
+                   mailWanted_ = !on;
+                   mail_->SetChecked(!on);
+                   SetNotice(me.error.message);
+               });
+}
+
+// ----- an answer, told on the desktop -----
+// What the person's items hold unread is compared with what was told
+// before: more on an item is an answer or a new status since.
+void FeedbackWindow::NotifyAnswers(const std::vector<Item>& mine) {
+    for (const Item& item : mine) {
+        const auto before = told_.find(item.id);
+        const int known = before == told_.end() ? 0 : before->second;
+        if (toldKnown_ && item.unread > known) PostDesktopNotification(item);
+        told_[item.id] = item.unread;
+    }
+    toldKnown_ = true;
+}
+
+bool FeedbackWindow::PostDesktopNotification(const Item& item) {
+#ifdef ULTRAFEEDBACK_HAVE_ULTRAMESSAGE
+    if (busFailed_) return false;
+    if (endpoint_ == 0 || !UltraMsg_IsConnected(static_cast<UltraMsgHandle>(endpoint_))) {
+        endpoint_ = 0;
+        UltraMsgConnectOptions options;
+        options.appId = kAppId;
+        options.displayName = "UltraFeedback";
+        options.deliverOnUIThread = false;   // its one subscription runs on the bus thread
+        UltraMsgResult error;
+        const UltraMsgHandle handle = UltraMsg_Connect(options, &error);
+        if (handle == UltraMsgInvalidHandle) {
+            busFailed_ = true;   // no bus in this session: the count beside "My items" has to do
+            return false;
+        }
+        endpoint_ = static_cast<uint64_t>(handle);
+        UltraMsgSubscribeOptions subscribe;
+        subscribe.onWorkerThread = true;
+        UltraMsg_Subscribe(handle, UltraMsgTopics::SystemNotificationAction,
+                           [this](const UltraMsgMessage& m) {
+                               const JSONValue* id = m.body.Find("notificationId");
+                               if (!id || !id->IsString()) return;
+                               int64_t itemId = 0;
+                               {
+                                   std::lock_guard<std::mutex> lock(postedMutex_);
+                                   const auto it = posted_.find(id->GetString());
+                                   if (it == posted_.end()) return;
+                                   itemId = it->second;
+                               }
+                               app_.PostToUIThread([this, itemId]() { PresentItem(itemId); });
+                           },
+                           subscribe);
+    }
+    UltraMessage::SystemNotification n;
+    n.appId = kAppId;
+    n.appName = "UltraFeedback";
+    n.category = "x-ultraos.feedback";
+    n.summary = Tr("The ULTRA OS team answered your feedback");
+    n.body = TrF("{0} - now \"{1}\"", item.title, StatusLabel(item.status));
+    n.icon = NormalizePath(GetResourcesDir() + "media/appicon/UltraFeedback.png");
+    n.actions = {{"default", Tr("Open")}};
+    n.launch = EncodeNotificationQuery({{"item", std::to_string(item.id)}});
+    JSONValue body = UltraMessage::MakeSystemNotification(n);
+    body.Set("desktopEntry", "UltraFeedback");
+    std::string messageId;
+    const UltraMsgResult r = UltraMsg_Post(static_cast<UltraMsgHandle>(endpoint_), UltraMsgTopics::SystemNotification, body, {}, &messageId);
+    if (!r) {
+        UltraMsg_Disconnect(static_cast<UltraMsgHandle>(endpoint_));
+        endpoint_ = 0;
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(postedMutex_);
+    posted_[messageId] = item.id;
+    return true;
+#else
+    (void)item;
+    return false;
+#endif
+}
+
+void FeedbackWindow::PresentItem(int64_t id) {
+    if (!window_) return;
+    if (window_->IsMinimized()) window_->Restore();
+    window_->RaiseAndFocus();
+    if (id <= 0 || !SignedIn()) return;
+    selected_ = id;
+    ShowView(View::Mine);
+    SelectItem(id);
 }
 
 void FeedbackWindow::Tick() {

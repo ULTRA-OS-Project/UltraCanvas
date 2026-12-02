@@ -13,6 +13,7 @@
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdlib>
 #include <iostream>
@@ -42,6 +43,11 @@ int main(int argc, char* argv[]) {
         else if (a == "--signin-service") signIn = argv[++i];
     }
 
+    // The kinds, statuses and field names this window shares with
+    // UltraFeedback (FeedbackUi.cpp, FeedbackFiles.cpp) are in that
+    // application's catalogue: read as a set of this one's, so they are
+    // translated here too.
+    UltraCanvas::UltraLocalisation::AddSet("UltraFeedback");
     UltraCanvas::UltraCanvasApplication app;
     if (!app.Initialize("UltraFeedbackAdmin")) {
         std::cerr << "Failed to initialize UltraCanvas application\n";

@@ -129,6 +129,7 @@ struct NewItem {
 
 struct Person {
     std::string id, name;
+    bool mail = true;          // whether the team's answers are also mailed to them
 };
 
 // The kinds, in the order the form offers them, and the statuses a kind of
@@ -153,6 +154,8 @@ public:
 
     // ----- signed in -----
     Result<Person> Me(const std::string& token) const;
+    // Whether the team's answers are also sent to the account's email address.
+    Result<Person> SetMail(const std::string& token, bool on) const;
     Result<Item> AddItem(const std::string& token, const NewItem& item) const;
     Result<ItemPage> MyItems(const std::string& token) const;
     Result<ItemPage> Following(const std::string& token) const;
@@ -273,6 +276,10 @@ public:
     // `id` becomes a duplicate of `into`, which takes its votes and
     // followers; the answer is `into`.
     Result<Item> Merge(int64_t id, int64_t into) const;
+    // The item mailed to a colleague who answers its sender by email; it
+    // becomes "forwarded". The error's code is "no_mail" where the service
+    // has no mail server.
+    Result<Item> Forward(int64_t id, const std::string& to, const std::string& note) const;
     // Every product, the internal and the retired ones too.
     Result<std::vector<Product>> Products() const;
     Result<Product> PutProduct(const Product& product) const;

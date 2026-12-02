@@ -303,10 +303,20 @@ Result<Roadmap> Client::GetRoadmap() const {
     });
 }
 
+namespace {
+Person PersonOf(const JSONValue& v) {
+    return Person{v.Get("id").GetString(), v.Get("name").GetString(), v.Get("mail").GetBoolean(true)};
+}
+} // namespace
+
 Result<Person> Client::Me(const std::string& token) const {
-    return Map<Person>(Ask("GET", "/v1/me", token), [](const JSONValue& v) {
-        return Person{v.Get("id").GetString(), v.Get("name").GetString()};
-    });
+    return Map<Person>(Ask("GET", "/v1/me", token), PersonOf);
+}
+
+Result<Person> Client::SetMail(const std::string& token, bool on) const {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("mail", JSONValue(on));
+    return Map<Person>(Ask("PUT", "/v1/me/settings", token, Serialize(body)), PersonOf);
 }
 
 Result<Item> Client::AddItem(const std::string& token, const NewItem& item) const {
@@ -515,6 +525,13 @@ Result<Item> AdminClient::Merge(int64_t id, int64_t into) const {
     JSONValue body = JSONValue::MakeObject();
     body.Set("into", JSONValue(into));
     return Map<Item>(Ask("POST", "/v1/admin/items/" + std::to_string(id) + "/merge", Serialize(body)), ItemOf);
+}
+
+Result<Item> AdminClient::Forward(int64_t id, const std::string& to, const std::string& note) const {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("to", JSONValue(to));
+    body.Set("note", JSONValue(note));
+    return Map<Item>(Ask("POST", "/v1/admin/items/" + std::to_string(id) + "/forward", Serialize(body)), ItemOf);
 }
 
 Result<std::vector<Product>> AdminClient::Products() const {

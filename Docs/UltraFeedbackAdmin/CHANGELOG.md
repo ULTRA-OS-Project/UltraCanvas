@@ -27,9 +27,14 @@
   text become the sender's name, the item's title and what it is about.
 - **Replies per language**: a standard reply keeps its text in several
   languages (*Language* in its dialog; the dozen that come with the service
-  are in English and German). An item shows the language its sender's app
+  are written in all thirty-one the applications speak). An item shows the language its sender's app
   spoke, and picking a reply fills in the text in that language - the
   English one, with a note, where the reply has none.
+- **Mail**: an answer is also mailed to the sender, in their language.
+  *Forward by email* mails an item to a colleague, whose answer goes to the
+  sender, and marks it *Forwarded to email* with a note of where it went.
+- The kinds, statuses and field names shared with UltraFeedback are read
+  from that application's catalogue, so they are translated here too.
 - **Files**: an item lists what the sender attached, with sizes; *Open*
   shows a picture or a text in the window and *Save* keeps a copy.
 - **Merge into another**: the items whose titles resemble this one are

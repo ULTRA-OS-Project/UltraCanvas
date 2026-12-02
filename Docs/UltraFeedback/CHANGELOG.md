@@ -39,5 +39,11 @@
 - **Answers in the sender's language**: the form says which language the
   app speaks, so the team's standard reply arrives in it (English where a
   reply has no such text yet).
-- The service is `Server/UltraFeedback`. Drafts and desktop notifications
-  are not in this release.
+- **Hearing of an answer**: the team's answer is also mailed to the
+  UltraAccount's address, in the item's language (*Email me answers* in the
+  side bar turns it off), and while UltraFeedback runs an answer or a new
+  status is a notification on the desktop that opens the item.
+- **Report a problem** in the menus of ArtCreator, UltraTexter, UltraPaint,
+  UltraOffice and UltraClipboard opens the form with the
+  application and its version filled in.
+- The service is `Server/UltraFeedback`. Drafts are not in this release.

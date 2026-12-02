@@ -383,6 +383,7 @@
   "Remove the selected chart (Delete)": "Remove the selected chart (Delete)",
   "Reopen the files open at the last close": "Reopen the files open at the last close",
   "Report": "Report",
+  "Report a problem": "Report a problem",
   "Reset crop": "Reset crop",
   "Restore": "Restore",
   "Restore documents": "Restore documents",
@@ -483,6 +484,7 @@
   "Transitions": "Transitions",
   "Triangle": "Triangle",
   "Turn the paper on its side": "Turn the paper on its side",
+  "UltraFeedback could not be started.": "UltraFeedback could not be started.",
   "UltraOffice - Settings": "UltraOffice - Settings",
   "UltraOffice ended without closing while {n} document had unsaved changes. A copy of it was kept.": {
     "one": "UltraOffice ended without closing while {n} document had unsaved changes. A copy of it was kept.",

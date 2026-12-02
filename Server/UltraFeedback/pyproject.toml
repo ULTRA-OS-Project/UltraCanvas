@@ -27,7 +27,7 @@ ultrafeedback = "ultrafeedback.__main__:main"
 include = ["ultrafeedback*"]
 
 [tool.setuptools.package-data]
-ultrafeedback = ["products.json"]
+ultrafeedback = ["products.json", "reply_texts.json", "mail_texts.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

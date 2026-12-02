@@ -24,7 +24,7 @@ from ultrafeedback.store import KINDS, STATUSES, seed_products, words_of
 STAFF = {"Authorization": "Bearer staff-token"}
 ANNA = {"Authorization": "Bearer us_anna"}
 BEN = {"Authorization": "Bearer us_ben"}
-TABLES = ["replies", "attachments", "seen", "follows", "votes", "entries", "items", "products", "meta"]
+TABLES = ["people", "replies", "attachments", "seen", "follows", "votes", "entries", "items", "products", "meta"]
 PEOPLE = {"us_anna": Person("u-anna", "Anna", "anna@example.org"), "us_ben": Person("u-ben", "Ben", "ben@example.org")}
 
 
@@ -58,8 +58,10 @@ def database_url(kind: str, tmp_path) -> str:
 def client(request, tmp_path):
     settings = Settings(database=database_url(request.param, tmp_path), staff_token="staff-token", operator_session_secret="shared-secret",
                         attachment_dir=str(tmp_path / "attachments"), max_attachment_mb=1, max_attachments=2, items_per_hour=6)
-    app = create_app(settings, verifier=verifier)
+    sent: list[tuple[str, str, str, str]] = []
+    app = create_app(settings, verifier=verifier, mailer=lambda to, subject, text, reply_to="": sent.append((to, subject, text, reply_to)))
     with TestClient(app) as c:
+        c.sent = sent   # the mails the service sent
         yield c
     app.state.store.close()
 
@@ -414,9 +416,9 @@ def test_replies_in_the_senders_language(client):
     odd = new_item(client, kind="error", title="No language worth the name", language="<b>")
     assert client.get(f"/v1/admin/items/{odd['id']}", headers=STAFF).json()["language"] == ""
 
-    # The seeded replies come in German too.
+    # The seeded replies come in every language the applications speak.
     by_id = {r["id"]: r for r in client.get("/v1/admin/replies", headers=STAFF).json()["replies"]}
-    assert by_id["bug-verified"]["texts"]["de"].startswith("Vielen Dank")
+    assert by_id["bug-verified"]["texts"]["de"].startswith("Vielen Dank") and len(by_id["bug-verified"]["texts"]) == 30
 
     # A save without texts keeps them; one with texts sets them, an empty one dropped.
     kept = client.put("/v1/admin/replies/accepted", json={"title": "Accepted", "body": "Got it, thanks."}, headers=STAFF).json()
@@ -426,3 +428,46 @@ def test_replies_in_the_senders_language(client):
     assert put["texts"] == {"fr": "Bien reçu, merci."}
     bad = client.put("/v1/admin/replies/accepted", json={"title": "Accepted", "body": "x", "texts": {"not a tag": "x"}}, headers=STAFF)
     assert bad.status_code == 400 and bad.json()["error"] == "bad_language"
+
+
+def test_the_answer_is_mailed_to_the_sender(client):
+    item = new_item(client, kind="error", title="Die Liste\nbleibt leer", language="de")
+    assert client.get("/v1/me", headers=ANNA).json()["mail"] is True
+    note = client.post(f"/v1/admin/items/{item['id']}/comments", json={"body": "Looks like the cache.", "internal": True}, headers=STAFF)
+    assert note.status_code == 200 and client.sent == [], "a note for the team is no mail"
+    client.post(f"/v1/admin/items/{item['id']}/comments", json={"body": "Wir sehen es uns an.", "status": "accepted"}, headers=STAFF)
+    (to, subject, text, reply_to), = client.sent
+    assert to == "anna@example.org" and reply_to == ""
+    assert subject == f"[UltraFeedback #{item['id']}] Die Liste bleibt leer", "one line, whatever the title holds"
+    assert text.startswith("Das ULTRA-OS-Team") and "Wir sehen es uns an." in text
+
+    # Turned off by the person: the answer waits in the app alone.
+    assert client.put("/v1/me/settings", json={"mail": False}, headers=ANNA).json()["mail"] is False
+    client.post(f"/v1/admin/items/{item['id']}/comments", json={"body": "Noch etwas."}, headers=STAFF)
+    assert len(client.sent) == 1 and client.get("/v1/me", headers=ANNA).json()["mail"] is False
+    assert client.put("/v1/me/settings", json={"mail": True}).status_code == 401
+
+
+def test_an_item_forwarded_by_email(client):
+    item = new_item(client, kind="inquiry", title="A plug-in for our CAD format", fields={"budget": "5000"})
+    path = f"/v1/admin/items/{item['id']}/forward"
+    assert client.post(path, json={"to": "sales@example.org"}, headers=ANNA).status_code == 401
+    assert client.post(path, json={"to": "not an address"}, headers=STAFF).json()["error"] == "bad_address"
+    done = client.post(path, json={"to": "sales@example.org", "note": "One for you."}, headers=STAFF)
+    assert done.status_code == 200 and done.json()["status"] == "forwarded"
+    (to, subject, text, reply_to), = client.sent
+    assert to == "sales@example.org" and reply_to == "anna@example.org", "the colleague's answer goes to the sender"
+    assert "One for you." in text and "5000" in text and "A plug-in for our CAD format" in subject
+    seen = client.get(f"/v1/items/{item['id']}", headers=ANNA).json()
+    assert [e["kind"] for e in seen["entries"]] == ["status"], "where it went is the team's note, not the sender's"
+    notes = [e for e in client.get(f"/v1/admin/items/{item['id']}", headers=STAFF).json()["entries"] if e["kind"] == "note"]
+    assert "sales@example.org" in notes[0]["body"]
+
+
+def test_no_mail_server_no_mail(tmp_path):
+    app = create_app(Settings(database="sqlite:///" + str(tmp_path / "f.sqlite3"), staff_token="staff-token"), verifier=verifier)
+    with TestClient(app) as c:
+        item = new_item(c)
+        assert c.post(f"/v1/admin/items/{item['id']}/comments", json={"body": "Thanks."}, headers=STAFF).status_code == 200
+        assert c.post(f"/v1/admin/items/{item['id']}/forward", json={"to": "a@example.org"}, headers=STAFF).json()["error"] == "no_mail"
+    app.state.store.close()

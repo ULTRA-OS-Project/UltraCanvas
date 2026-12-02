@@ -29,6 +29,11 @@ class Settings:
     attachment_dir: str = ""
     max_attachment_mb: int = 10
     max_attachments: int = 8
+    # The mail the team's answers go out by, to whoever sent the item, and
+    # an item forwarded to a colleague: smtp://user:password@host:587
+    # (STARTTLS), smtps://...:465, or empty - then no mail is sent.
+    smtp_url: str = ""
+    mail_from: str = "UltraFeedback <noreply@localhost>"
     # What one person may write in an hour.
     items_per_hour: int = 20
     comments_per_hour: int = 60
@@ -47,6 +52,8 @@ class Settings:
         s.attachment_dir = env("ULTRAFEEDBACK_ATTACHMENT_DIR", "")
         s.max_attachment_mb = int(env("ULTRAFEEDBACK_MAX_ATTACHMENT_MB", s.max_attachment_mb))
         s.max_attachments = int(env("ULTRAFEEDBACK_MAX_ATTACHMENTS", s.max_attachments))
+        s.smtp_url = env("ULTRAFEEDBACK_SMTP_URL", "").strip()
+        s.mail_from = env("ULTRAFEEDBACK_MAIL_FROM", s.mail_from)
         s.items_per_hour = int(env("ULTRAFEEDBACK_ITEMS_PER_HOUR", s.items_per_hour))
         s.comments_per_hour = int(env("ULTRAFEEDBACK_COMMENTS_PER_HOUR", s.comments_per_hour))
         return s

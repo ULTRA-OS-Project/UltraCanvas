@@ -81,6 +81,12 @@ target_include_directories(UltraFeedback PRIVATE
     ${ULTRACANVAS_INCLUDE_DIRS}
     ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(UltraFeedback PRIVATE UltraFeedbackCore ${ULTRACANVAS_LIBRARY})
+# The team's answer goes to the desktop as a notification on the UltraMessage
+# bus; without the module the count beside "My items" tells of it alone.
+if(TARGET UltraMessage)
+    target_link_libraries(UltraFeedback PRIVATE UltraMessage)
+    target_compile_definitions(UltraFeedback PRIVATE ULTRAFEEDBACK_HAVE_ULTRAMESSAGE=1)
+endif()
 if(TARGET fmt::fmt)
     target_link_libraries(UltraFeedback PRIVATE fmt::fmt)
 endif()

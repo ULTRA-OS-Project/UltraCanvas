@@ -71,42 +71,41 @@ def _json(text: str | None, default: Any) -> Any:
 # The team changes, adds and removes them in UltraFeedback Admin.
 SEED_REPLIES: tuple[dict, ...] = (
     {"id": "accepted", "title": "Accepted", "status": "accepted", "kinds": [],
-     "body": "Thanks for your feedback entry. We have accepted it and will look into it.",
-     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Wir haben sie angenommen und sehen sie uns an."}},
+     "body": "Thanks for your feedback entry. We have accepted it and will look into it."},
     {"id": "bug-verified", "title": "Bug verified", "status": "confirmed", "kinds": ["error"],
-     "body": "Thanks for your feedback entry. We could reproduce the problem and will inform you when the bug is fixed.",
-     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Wir konnten den Fehler nachvollziehen und informieren Sie, sobald er behoben ist."}},
+     "body": "Thanks for your feedback entry. We could reproduce the problem and will inform you when the bug is fixed."},
     {"id": "feature-considered", "title": "Feature will be considered", "status": "under_review", "kinds": ["feature"],
-     "body": "Thanks for your feedback entry. We will consider your feature request to be implemented in the near future.",
-     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Wir werden Ihren Funktionswunsch für eine der nächsten Versionen berücksichtigen."}},
+     "body": "Thanks for your feedback entry. We will consider your feature request to be implemented in the near future."},
     {"id": "proposal-considered", "title": "Proposal will be considered", "status": "under_review", "kinds": ["proposal"],
-     "body": "Thanks for your proposal. We will consider it when we plan the next apps and services, and tell you what we decide.",
-     "texts": {"de": "Vielen Dank für Ihren Vorschlag. Wir berücksichtigen ihn bei der Planung der nächsten Apps und Dienste und teilen Ihnen mit, wie wir entscheiden."}},
+     "body": "Thanks for your proposal. We will consider it when we plan the next apps and services, and tell you what we decide."},
     {"id": "question", "title": "Question to the sender", "status": "clarifying", "kinds": [],
-     "body": "Thanks for your feedback entry. To go on with it we need a little more from you: ",
-     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Um weiterzukommen, brauchen wir noch etwas von Ihnen: "}},
+     "body": "Thanks for your feedback entry. To go on with it we need a little more from you: "},
     {"id": "forwarded", "title": "Forwarded to email", "status": "forwarded", "kinds": [],
-     "body": "Thanks for your feedback entry. We have forwarded it to the colleagues in charge, who will answer you by email.",
-     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Wir haben sie an die zuständigen Kolleginnen und Kollegen weitergeleitet, die Ihnen per E-Mail antworten."}},
+     "body": "Thanks for your feedback entry. We have forwarded it to the colleagues in charge, who will answer you by email."},
     {"id": "rejected", "title": "Rejected", "status": "declined", "kinds": [],
-     "body": "Thanks for your feedback entry. We have looked at it and decided not to follow it up. ",
-     "texts": {"de": "Vielen Dank für Ihre Rückmeldung. Wir haben sie geprüft und uns entschieden, sie nicht weiterzuverfolgen. "}},
+     "body": "Thanks for your feedback entry. We have looked at it and decided not to follow it up. "},
     {"id": "planned", "title": "Planned", "status": "planned", "kinds": ["error", "feature", "proposal"],
-     "body": "Good news: this is now planned. We will inform you when work on it starts.",
-     "texts": {"de": "Gute Nachricht: Das ist jetzt eingeplant. Wir informieren Sie, sobald die Arbeit daran beginnt."}},
+     "body": "Good news: this is now planned. We will inform you when work on it starts."},
     {"id": "in-progress", "title": "Work has started", "status": "in_progress", "kinds": ["error", "feature", "proposal"],
-     "body": "We have started working on this. We will inform you when it is released.",
-     "texts": {"de": "Wir haben mit der Arbeit daran begonnen. Wir informieren Sie, sobald es veröffentlicht ist."}},
+     "body": "We have started working on this. We will inform you when it is released."},
     {"id": "bug-fixed", "title": "Bug fixed", "status": "shipped", "kinds": ["error"],
-     "body": "The bug you reported is fixed in the latest release. Thanks for your help - tell us if it still happens.",
-     "texts": {"de": "Der von Ihnen gemeldete Fehler ist in der neuesten Version behoben. Danke für Ihre Hilfe - sagen Sie uns, falls er weiterhin auftritt."}},
+     "body": "The bug you reported is fixed in the latest release. Thanks for your help - tell us if it still happens."},
     {"id": "feature-shipped", "title": "Feature released", "status": "shipped", "kinds": ["feature", "proposal"],
-     "body": "What you asked for is in the latest release. Thanks for the suggestion - tell us how it works for you.",
-     "texts": {"de": "Was Sie sich gewünscht haben, ist in der neuesten Version enthalten. Danke für die Anregung - sagen Sie uns, wie es für Sie funktioniert."}},
+     "body": "What you asked for is in the latest release. Thanks for the suggestion - tell us how it works for you."},
     {"id": "inquiry-received", "title": "Inquiry received", "status": "accepted", "kinds": ["inquiry"],
-     "body": "Thanks for your inquiry. We are looking at the task and will come back to you with an offer.",
-     "texts": {"de": "Vielen Dank für Ihre Anfrage. Wir sehen uns die Aufgabe an und melden uns mit einem Angebot bei Ihnen."}},
+     "body": "Thanks for your inquiry. We are looking at the task and will come back to you with an offer."},
 )
+
+
+# Raised when reply_texts.json gains a language: a database made before gets the new texts.
+REPLY_TEXTS_VERSION = "2"
+
+
+def texts_of(reply_id: str) -> dict[str, str]:
+    """A seeded reply in the other languages (reply_texts.json, beside this
+    file): the languages the applications are translated into."""
+    data = json.loads(resources.files(__package__).joinpath("reply_texts.json").read_text(encoding="utf-8"))
+    return dict(data.get(reply_id, {}))
 
 
 def seed_products() -> list[dict]:
@@ -163,6 +162,9 @@ class FeedbackStore:
             f"""CREATE TABLE IF NOT EXISTS replies (
                 id {db.text_key} PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT '',
                 kinds TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, texts TEXT)""",
+            # Where the team's answer is mailed to, and whether the person wants that.
+            f"""CREATE TABLE IF NOT EXISTS people (
+                id {db.text_key} PRIMARY KEY, email TEXT NOT NULL, mail INTEGER NOT NULL DEFAULT 1)""",
         ])
         # Columns a database made by an earlier version does not have yet.
         if "language" not in db.columns("items"):
@@ -202,16 +204,34 @@ class FeedbackStore:
             for position, r in enumerate(SEED_REPLIES):
                 if not self.reply(r["id"]):
                     self.put_reply(r["id"], title=r["title"], body=r["body"], status=r["status"], kinds=list(r["kinds"]), position=position * 10,
-                                   texts=dict(r.get("texts", {})))
+                                   texts=texts_of(r["id"]))
             self.set_meta("replies_seeded", "1")
         # The translations that came later: given to a seeded reply that has none and still reads as it was seeded.
-        if not self.meta("reply_texts_seeded"):
+        # A language the team wrote itself is never touched.
+        if self.meta("reply_texts_seeded") != REPLY_TEXTS_VERSION:
             for r in SEED_REPLIES:
                 have = self.reply(r["id"])
-                if have and not have["texts"] and have["body"] == r["body"] and r.get("texts"):
-                    self.put_reply(r["id"], title=have["title"], body=have["body"], status=have["status"], kinds=have["kinds"],
-                                   texts=dict(r["texts"]))
-            self.set_meta("reply_texts_seeded", "1")
+                if not have or have["body"] != r["body"]:
+                    continue
+                texts = {**texts_of(r["id"]), **have["texts"]}
+                if texts != have["texts"]:
+                    self.put_reply(r["id"], title=have["title"], body=have["body"], status=have["status"], kinds=have["kinds"], texts=texts)
+            self.set_meta("reply_texts_seeded", REPLY_TEXTS_VERSION)
+
+    # ----- the people: an address for the team's answers -----
+    def remember_person(self, person_id: str, email: str) -> None:
+        have = self._db.fetchone("SELECT email FROM people WHERE id = ?", (person_id,))
+        if not have:
+            self._db.execute("INSERT INTO people (id, email, mail) VALUES (?, ?, 1)", (person_id, email))
+        elif have["email"] != email:
+            self._db.execute("UPDATE people SET email = ? WHERE id = ?", (email, person_id))
+
+    def person(self, person_id: str) -> dict:
+        row = self._db.fetchone("SELECT * FROM people WHERE id = ?", (person_id,))
+        return {"email": row["email"], "mail": bool(row["mail"])} if row else {"email": "", "mail": True}
+
+    def set_mail(self, person_id: str, on: bool) -> None:
+        self._db.execute("UPDATE people SET mail = ? WHERE id = ?", (int(on), person_id))
 
     # ----- the standard replies -----
     @staticmethod

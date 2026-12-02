@@ -20,6 +20,8 @@
 #include "UltraCanvasCommandConfigWidget.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasDebug.h"
+#include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -414,6 +416,11 @@ void ArtCreatorWindow::RegisterCommands() {
     action("view.customise", Tr("View"), Tr("Customise Menus and Toolbars..."), "settings.svg", "", [this]() { OpenCustomise(); });
 
     // ----- Help -----
+    // UltraFeedback's form, with this application and its version filled in.
+    action("help.report-problem", Tr("Help"), Tr("Report a problem"), "", "", [this]() {
+        if (!UltraCanvasDesktopShell::LaunchProgram("UltraFeedback", {"--kind", "error", "--product", "app.artcreator", "--app-version", ARTCREATOR_VERSION}))
+            UltraCanvasDialogManager::ShowError(Tr("UltraFeedback could not be started."), Tr("Report a problem"), nullptr, window.get());
+    });
     action("help.about", Tr("Help"), Tr("About ArtCreator"), "about.svg", "", [this]() { CmdAbout(); });
 
     // ----- Tools: one of them is the active tool -----
@@ -483,7 +490,7 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
                        Item("view.icon-size"), Sep(),
                        Item("heading.look"), Item("view.look-desktop"), Item("view.look-light"), Item("view.look-dark"), Sep(),
                        Item("view.toolbars"), Item("view.customise") }),
-        Submenu("Help", { Item("help.about") }),
+        Submenu("Help", { Item("help.report-problem"), Sep(), Item("help.about") }),
     };
     return set;
 }

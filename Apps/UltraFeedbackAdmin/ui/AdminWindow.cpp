@@ -217,7 +217,7 @@ std::shared_ptr<UltraCanvasContainer> AdminWindow::BuildSidebar() {
     side->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     side->layoutItem.SetFlexShrink(0);
     const std::pair<View, std::string> entries[kViews] = {
-        {View::Inbox, Tr("Inbox")},       {View::Open, Tr("Open")},           {View::Mine, Tr("Assigned to me")},
+        {View::Inbox, Tr("Inbox")},       {View::Open, TrC("feedback items", "Open")},           {View::Mine, Tr("Assigned to me")},
         {View::Inquiries, Tr("Inquiries")}, {View::All, Tr("Everything")},    {View::Dashboard, Tr("Numbers")},
         {View::Replies, Tr("Standard replies")}, {View::Products, Tr("Apps and libraries")}};
     for (int i = 0; i < kViews; ++i) {
@@ -251,7 +251,7 @@ std::shared_ptr<UltraCanvasContainer> AdminWindow::BuildItemsPane() {
     productFilter_ = MakeFilter("faProduct");
     statusFilter_ = MakeFilter("faStatus");
     statusFilter_->AddItem(Tr("Every status"), "");
-    statusFilter_->AddItem(Tr("Open"), "open");
+    statusFilter_->AddItem(TrC("feedback items", "Open"), "open");
     for (const std::string& status : AllStatuses()) statusFilter_->AddItem(StatusLabel(status), status);
     statusFilter_->SetSelectedIndex(0, false);
     sortFilter_ = MakeFilter("faSort");
@@ -662,6 +662,10 @@ void AdminWindow::ShowDetail(const Item& item) {
             merge->onClick = [this]() { OpenMerge(); };
             acts->AddChild(merge);
         }
+        auto forward = Ui::MakePill("fadForward", Tr("Forward by email"), 140);
+        forward->SetTooltip(Tr("Mail this item to a colleague, who answers its sender by email"));
+        forward->onClick = [this]() { OpenForward(); };
+        acts->AddChild(forward);
         acts->AddStretchSpacer(1);
         auto save = Ui::MakePill("fadSave", Tr("Save"), 100, ButtonVariant::Primary);
         save->onClick = [this]() { SaveTriage(); };
@@ -1054,6 +1058,16 @@ void AdminWindow::OpenReply(const StandardReply& reply, bool isNew) {
     AdminDialogs::EditReply(window_.get(), Service(), reply, isNew, taken, [this]() {
         if (view_ == View::Replies) Reload();
         else LoadReplies();
+    });
+}
+
+void AdminWindow::OpenForward() {
+    if (detail_.id == 0) return;
+    AdminDialogs::Forward(window_.get(), Service(), detail_, [this](const Item& item) {
+        SetNotice(TrF("Item {0} was forwarded by email.", item.id));
+        Reload();
+        SelectItem(item.id);
+        RefreshInboxCount();
     });
 }
 

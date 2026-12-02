@@ -79,6 +79,7 @@ private:
     void SaveTriage();
     void SendAnswer();
     void OpenMerge();
+    void OpenForward();
     void OpenProduct(const Product& product, bool isNew);
     void OpenReply(const StandardReply& reply, bool isNew);
     void LoadReplies();

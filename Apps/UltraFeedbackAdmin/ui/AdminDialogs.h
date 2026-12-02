@@ -39,6 +39,12 @@ void SignIn(UltraCanvas::UltraCanvasWindowBase* parent, const AdminSettings& set
 void Merge(UltraCanvas::UltraCanvasWindowBase* parent, Async& async, const AdminClient& service, const Item& duplicate,
            const std::vector<Product>& products, std::function<void(const Item&)> onMerged);
 
+// The item mailed to a colleague outside the feedback team, who answers its
+// sender by email: an address and a line for them. `onForwarded` gets the
+// item as it is after - forwarded.
+void Forward(UltraCanvas::UltraCanvasWindowBase* parent, const AdminClient& service, const Item& item,
+             std::function<void(const Item&)> onForwarded);
+
 // An app or a library of the form's list, changed or new.
 void EditProduct(UltraCanvas::UltraCanvasWindowBase* parent, const AdminClient& service, const Product& product, bool isNew,
                  std::function<void(const Product&)> onSaved);

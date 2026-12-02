@@ -315,6 +315,64 @@ void Merge(UltraCanvasWindowBase* parent, Async& async, const AdminClient& servi
 // ===========================================================================
 // An app or a library
 // ===========================================================================
+void Forward(UltraCanvasWindowBase* parent, const AdminClient& service, const Item& item, std::function<void(const Item&)> onForwarded) {
+    auto dialog = MakeDialog(Tr("Forward by email"), 580, 400);
+    auto* dlg = dialog.get();
+    dialog->AddChild(Ui::MakeWrapped("fwIntro",
+                                     TrF("\"{0}\" is mailed to a colleague with everything its sender wrote. Their answer to that mail goes "
+                                         "to the sender, and the item is closed as forwarded.", item.title),
+                                     Ui::SizeBody(), LabelVariant::Muted));
+    auto grid = CreateFormGrid("fwGrid");
+    auto to = MakeInput("fwTo");
+    to->SetPlaceholder(Tr("name@example.org"));
+    AddFormRow(grid, "fwToRow", Tr("To"), to);
+    auto note = std::make_shared<UltraCanvasTextArea>("fwNote", 0, 0, 0, 110);
+    note->SetWordWrap(true);
+    note->SetShowLineNumbers(false);
+    note->SetHighlightSyntax(false);
+    note->SetPlaceholder(Tr("A line for the colleague - the sender does not read it"));
+    AddFormRow(grid, "fwNoteRow", Tr("Note"), note);
+    dialog->AddChild(grid);
+
+    auto error = MakeError("fwError");
+    dialog->AddChild(error);
+    auto spacer = CreateContainer("fwSpace", 0, 0, 0, 0);
+    spacer->layoutItem.SetFlexGrow(1);
+    dialog->AddChild(spacer);
+    auto buttons = Ui::MakeRow("fwButtons", Ui::kControlHeight + 4);
+    buttons->AddStretchSpacer(1);
+    auto cancel = Ui::MakePill("fwCancel", Tr("Cancel"), 90);
+    cancel->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
+    buttons->AddChild(cancel);
+    auto go = Ui::MakePill("fwGo", TrC("mail", "Forward"), 110, ButtonVariant::Primary);
+    buttons->AddChild(go);
+    dialog->AddChild(buttons);
+
+    auto forwarded = std::make_shared<Item>();
+    go->onClick = [dlg, service, id = item.id, forwarded, toIn = to.get(), noteIn = note.get(), errorOut = error.get()]() {
+        const std::string address = Trimmed(toIn->GetText());
+        if (address.find('@') == std::string::npos) {
+            errorOut->SetText(Tr("Give the email address of the colleague."));
+            return;
+        }
+        const auto answer = service.Forward(id, address, Trimmed(noteIn->GetText()));
+        if (!answer) {
+            errorOut->SetText(answer.error.code == "no_mail" ? Tr("This feedback service has no mail server set up, so nothing can be forwarded.")
+                                                             : answer.error.message);
+            return;
+        }
+        *forwarded = answer.Value();
+        dlg->CloseDialog(DialogResult::OK);
+    };
+    UltraCanvasDialogManager::ShowDialog(
+        dialog,
+        [forwarded, onForwarded](DialogResult answer) {
+            if (answer == DialogResult::OK && onForwarded) onForwarded(*forwarded);
+        },
+        parent);
+    dlg->SetFocusedElement(to.get());
+}
+
 void EditProduct(UltraCanvasWindowBase* parent, const AdminClient& service, const Product& product, bool isNew,
                  std::function<void(const Product&)> onSaved) {
     auto dialog = MakeDialog(isNew ? Tr("Add an app or a library") : TrF("Change {0}", product.name), 600, 560);

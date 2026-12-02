@@ -75,7 +75,7 @@ a file; on the board others see that there is one, not what is in it.
 ## The language of an answer
 
 The form tells the service which language the app speaks. The team's
-standard replies are kept in several languages, and the one in the sender's
+standard replies are kept in every language the applications speak, and the one in the sender's
 language is what the team sends - English where a reply has no such text.
 
 ## Opened from another application
@@ -88,8 +88,23 @@ opens the form with the kind, the product and the version filled in:
 `--kind` is `error`, `feature`, `proposal` or `inquiry`; `--product` is an
 id from the list (`app.<name>`, `lib.<name>`) or `other`.
 
+*Report a problem* in the menus of ArtCreator, UltraTexter, UltraPaint,
+UltraOffice and UltraClipboard does exactly that, with the
+application and its version filled in.
+
+## Hearing of an answer
+
+- **In the app**: the count beside *My items*, and the badge on each item.
+- **On the desktop**: while UltraFeedback runs, an answer or a new status on
+  one of the person's items is a notification; a click on it opens the
+  item. It needs the UltraMessage bus of the desktop.
+- **By email**: the team's answer is also mailed to the UltraAccount's
+  address, in the language the item was sent in. *Email me answers* in the
+  side bar turns that off and on; a service without a mail server sends
+  none.
+
 ## Not in this version
 
-Drafts kept while offline, desktop notifications for an answer, and the "Report a problem"
-entries in the other applications' menus. The team's side is
+Drafts kept while offline, and a notification while UltraFeedback is not
+running (the email covers that). The team's side is
 [UltraFeedback Admin](../UltraFeedbackAdmin/README.md).

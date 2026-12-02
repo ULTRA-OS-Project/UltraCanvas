@@ -9,7 +9,8 @@ Anyone (the public board is read without signing in):
   GET  /v1/roadmap                      the public items planned, in progress and shipped -> {planned, in_progress, shipped}
   GET  /healthz
 A signed-in person (Authorization: Bearer <UltraAccount session token>, checked with the account service):
-  GET  /v1/me                           {id, name}
+  GET  /v1/me                           {id, name, mail}: mail - whether the team's answers are mailed too
+  PUT  /v1/me/settings                  {mail}
   POST /v1/items                        {kind, product, product_other?, component?, title, body, fields?, private?, language?} -> the item
   GET  /v1/me/items                     their own items, the private ones too, each with `unread`; GET /v1/me/following the ones they follow
   GET  /v1/items/{id}                   as above, and their own private ones, with the private fields and `voted`, `following`
@@ -24,6 +25,9 @@ The team (Authorization: Bearer <staff token or operator session>; an auditor re
   GET  /v1/admin/items/{id}             with the team's notes, the priority, the assignee, the author's account id
   PUT  /v1/admin/items/{id}             {status?, priority?, assignee?, release_target?, kind?, product?, product_other?, component?, private?, title?}
   POST /v1/admin/items/{id}/comments    {body, internal?}: an answer the person reads, or a note for the team
+                                        (an answer is also mailed to the sender, in their language)
+  POST /v1/admin/items/{id}/forward     {to, note?}: the item mailed to a colleague, who answers the sender by
+                                        email (Reply-To); it becomes "forwarded"
   POST /v1/admin/items/{id}/merge       {into}: a duplicate - its votes and followers go to the other item
   GET  /v1/admin/products               every product, the internal and the retired ones too
   PUT  /v1/admin/products/{id}          {name, kind, description?, icon?, internal?, retired?, components?, assignee?}
@@ -38,12 +42,13 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import mimetypes
 import re
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -53,6 +58,7 @@ from ultrastore_db.operator_session import verify as verify_session
 from . import __version__
 from .account import AccountError, CachedVerifier, Person, Verifier, account_service_verifier
 from .config import Settings
+from .mail import Mailer, answer_mail, forward_mail, mailer_from_settings
 from .store import (CLOSED_STATUSES, KINDS, MAX_FIELD_CHARS, MAX_FIELDS, OTHER_PRODUCT, PRIORITIES, PRODUCT_KINDS, ROADMAP_STATUSES, STATUSES,
                     FeedbackStore, iso_before)
 
@@ -94,6 +100,18 @@ class StaffCommentBody(BaseModel):
     status: str | None = Field(default=None, max_length=16)
 
 
+class MySettings(BaseModel):
+    mail: bool            # whether the team's answers are also mailed
+
+
+class ForwardBody(BaseModel):
+    to: str = Field(min_length=3, max_length=254)
+    note: str = Field(default="", max_length=4000)
+
+
+EMAIL = re.compile(r"^[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+$")
+
+
 class ReplyBody(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     body: str = Field(min_length=1, max_length=20000)
@@ -131,8 +149,10 @@ class ProductBody(BaseModel):
     assignee: str = Field(default="", max_length=120)
 
 
-def create_app(settings: Settings | None = None, verifier: Verifier | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, verifier: Verifier | None = None, mailer: Mailer | None = None) -> FastAPI:
     settings = settings or Settings.from_environment()
+    send_mail = mailer or mailer_from_settings(settings.smtp_url, settings.mail_from)
+    known_mail: dict[str, str] = {}   # the addresses already written down, so a request does not write again
     store = FeedbackStore(settings.database)
     verify_person = verifier or CachedVerifier(account_service_verifier(settings.account_url), settings.account_cache_seconds)
     attachment_dir = Path(settings.attachment_dir) if settings.attachment_dir else None
@@ -158,9 +178,23 @@ def create_app(settings: Settings | None = None, verifier: Verifier | None = Non
         if not token:
             raise error(401, "sign_in_required", "Sign in with your UltraAccount to do this")
         try:
-            return await run_in_threadpool(verify_person, token)
+            who = await run_in_threadpool(verify_person, token)
         except AccountError as e:
             raise error(e.status, e.code, e.description) from e
+        # Their address, for the team's answers: kept as the account service last said it.
+        if known_mail.get(who.id) != who.email:
+            store.remember_person(who.id, who.email)
+            if len(known_mail) > 10000:
+                known_mail.clear()
+            known_mail[who.id] = who.email
+        return who
+
+    def mail_quietly(to: str, subject: str, text: str, reply_to: str = "") -> None:
+        """After the answer: a mail server that is down fails no request."""
+        try:
+            send_mail(to, subject, text, reply_to)   # type: ignore[misc]
+        except Exception:   # noqa: BLE001 - whatever the mail server says
+            logging.getLogger("ultrafeedback.mail").warning("a mail could not be sent")
 
     async def reader(authorization: str | None) -> Person | None:
         """The person when a token came with the request, nobody without
@@ -290,7 +324,13 @@ def create_app(settings: Settings | None = None, verifier: Verifier | None = Non
     @app.get("/v1/me")
     async def me(authorization: str | None = Header(default=None)) -> dict[str, Any]:
         who = await person(authorization)
-        return {"id": who.id, "name": who.name}
+        return {"id": who.id, "name": who.name, "mail": store.person(who.id)["mail"]}
+
+    @app.put("/v1/me/settings")
+    async def my_settings(body: MySettings, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        who = await person(authorization)
+        store.set_mail(who.id, body.mail)
+        return {"id": who.id, "name": who.name, "mail": body.mail}
 
     @app.post("/v1/items")
     async def add_item(body: ItemBody, authorization: str | None = Header(default=None)) -> dict[str, Any]:
@@ -493,7 +533,8 @@ def create_app(settings: Settings | None = None, verifier: Verifier | None = Non
         return with_thread(item_or_404(item_id, as_staff=True), as_staff=True)
 
     @app.post("/v1/admin/items/{item_id}/comments")
-    async def admin_comment(item_id: int, body: StaffCommentBody, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    async def admin_comment(item_id: int, body: StaffCommentBody, tasks: BackgroundTasks,
+                            authorization: str | None = Header(default=None)) -> dict[str, Any]:
         who = staff(authorization, writing=True)
         found = item_or_404(item_id, as_staff=True)
         if body.status is not None and body.status not in STATUSES[found["kind"]]:
@@ -502,7 +543,35 @@ def create_app(settings: Settings | None = None, verifier: Verifier | None = Non
                                 staff=True, body=body.body.strip())
         if body.status is not None and body.status != found["status"]:
             set_status(item_id, who, body.status)
+        # The answer by mail too, in the sender's language - unless they turned that off.
+        if send_mail and not body.internal:
+            author = store.person(found["author_id"])
+            if author["email"] and author["mail"]:
+                subject, text = answer_mail(found, body.body, found.get("language") or "en")
+                tasks.add_task(mail_quietly, author["email"], subject, text)
         return entry
+
+    @app.post("/v1/admin/items/{item_id}/forward")
+    async def admin_forward(item_id: int, body: ForwardBody, tasks: BackgroundTasks,
+                            authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        """The item mailed to a colleague who answers its sender by email;
+        it becomes "forwarded", with a note of where it went."""
+        who = staff(authorization, writing=True)
+        found = item_or_404(item_id, as_staff=True)
+        to = body.to.strip()
+        if not EMAIL.match(to):
+            raise error(400, "bad_address", "That is not an email address")
+        if not send_mail:
+            raise error(503, "no_mail", "This service sends no mail: ULTRAFEEDBACK_SMTP_URL is not set")
+        product = (store.product(found["product"]) or {}).get("name", "") or found["product_other"]
+        sender = store.person(found["author_id"])["email"]   # "" until the sender's app has next asked the service anything
+        subject, text = forward_mail(found, body.note, who["name"], product, bool(sender))
+        tasks.add_task(mail_quietly, to, subject, text, sender)
+        store.add_entry(item_id, kind="note", author_id="staff:" + who["id"], author_name=who["name"], staff=True,
+                        body=f"Forwarded by email to {to}." + (" " + body.note.strip() if body.note.strip() else ""))
+        if found["status"] != "forwarded":
+            set_status(item_id, who, "forwarded")
+        return item_or_404(item_id, as_staff=True)
 
     # ----- the standard replies -----
     @app.get("/v1/admin/replies")

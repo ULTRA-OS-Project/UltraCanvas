@@ -37,7 +37,9 @@ works too; SQLite for tests and development only) through
   /v1/admin/items/{id}/comments` takes a `status` so the answer and the
   status are one call. A reply's `body` is its English text and `texts` the
   same in other languages, by language tag (`{"de": "Vielen Dank ..."}`;
-  the dozen come in English and German). An item keeps the `language` its
+  the dozen come in every language the applications are translated into,
+  from `reply_texts.json`; a database made earlier gets the ones it lacks,
+  and a text the team wrote is left alone). An item keeps the `language` its
   sender's app spoke (`POST /v1/items` takes it; only the team reads it),
   and the team's app sends the text in that language;
 - each item's **thread**: the comments, the team's answers, the team's
@@ -49,6 +51,15 @@ works too; SQLite for tests and development only) through
 - the **attachments**: a screenshot, a log. Their names are part of the
   report; their bytes are read by the author and the team only, and are
   always handed over as a download.
+
+- the **people** who wrote something: their account id, the email address
+  the account service names for them, and whether they want the team's
+  answers mailed. With a mail server set up, an answer of the team (never
+  an internal note) is mailed to the item's sender in the item's language
+  (`mail_texts.json`), unless they turned that off (`PUT /v1/me/settings`);
+  and `POST /v1/admin/items/{id}/forward` mails an item to a colleague with
+  the sender as Reply-To and marks it `forwarded`. The address is never
+  part of an answer the service gives.
 
 What it never holds: a password or a session. A person signs in once, with
 their **UltraAccount**; the app sends that session's token, and the service
@@ -88,6 +99,7 @@ ULTRAFEEDBACK_STAFF_TOKEN=... .venv/bin/ultrafeedback
 | `ULTRAFEEDBACK_OPERATOR_SESSION_SECRET` | the secret the operator sessions are signed with; empty: only the staff token |
 | `ULTRAFEEDBACK_ATTACHMENT_DIR` | where attachments are kept; empty: none are taken |
 | `ULTRAFEEDBACK_MAX_ATTACHMENT_MB`, `ULTRAFEEDBACK_MAX_ATTACHMENTS` | 10 MB each, 8 an item |
+| `ULTRAFEEDBACK_SMTP_URL`, `ULTRAFEEDBACK_MAIL_FROM` | the mail server (`smtp://user:password@host:587`, `smtps://...:465`) and the sender's line; no URL: no mail is sent |
 | `ULTRAFEEDBACK_ITEMS_PER_HOUR`, `ULTRAFEEDBACK_COMMENTS_PER_HOUR` | what one person may write: 20, 60 |
 
 `deploy/` has the systemd unit, the environment file and the nginx location
