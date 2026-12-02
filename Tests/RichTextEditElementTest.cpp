@@ -2946,13 +2946,13 @@ int main() {
             window->UpdateAndRender();
             return edit->GetCaretRectForTest().x;
         };
-        const float near = cdAt(72.0f), far = cdAt(108.0f);
+        const float closeStop = cdAt(72.0f), farStop = cdAt(108.0f);
         editor.SetCaret(RichDocPosition(0, 0));
         window->UpdateAndRender();
         const float abStart = edit->GetCaretRectForTest().x;
         TEST("A paragraph marked right-to-left measures a Latin line's tabs from the right: \"cd\" "
-             + std::to_string(near - far) + " further left for a stop 36 pt further on, \"ab\" right of it",
-             std::abs(near - far - 48.0f) < 2.0f && abStart > near);
+             + std::to_string(closeStop - farStop) + " further left for a stop 36 pt further on, \"ab\" right of it",
+             std::abs(closeStop - farStop - 48.0f) < 2.0f && abStart > closeStop);
     }
 
     // ===== ACCESSIBILITY =====
