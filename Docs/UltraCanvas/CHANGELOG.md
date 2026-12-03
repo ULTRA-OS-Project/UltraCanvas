@@ -1,3 +1,61 @@
+#### 2026-12-03 *0.9.642*
+- **A screen reader moves from cell to cell.** The spreadsheet's rows and
+  cells and the slide editor's slides and shapes (`IAccessibleParts`) were
+  described, but no bridge published them, so a screen reader heard only
+  the grid's value text. Every bridge now makes each part an object of its
+  own, after the element's child elements, with its role, name,
+  description, box and selected and focused states, and the part with the
+  focus is followed as the active cell moves.
+  - Linux (AT-SPI): parts are objects with `Accessible` and `Component`; a
+    grid answers `Table` and its cells `TableCell`; the focused part is the
+    grid's active descendant, so Orca reads each new active cell.
+  - Windows (UI Automation): parts are fragments; a grid offers the Grid and
+    Table patterns and its cells GridItem, TableItem and SelectionItem;
+    hit-testing and the focused element reach the part, and the focus
+    follows the active cell.
+  - macOS (NSAccessibility): parts are accessibility elements; a grid
+    answers its rows, its counts, its selected cells and the cell at a row
+    and column; the focus follows the active cell.
+  - The shared bridge layer names parts (`PartIdMap`) and finds them
+    (`Part`, `PartCount`, `PartAt`, `PartScreenBounds`).
+  - A spreadsheet rules out a row far from the view before measuring it,
+    so finding the cell under a point on a long sheet scrolled far down no
+    longer walks every row in between (23 s to 0.02 s on 60,000 rows of
+    their own height).
+  - `AtspiBridgeTest` walks a spreadsheet as Orca does - the Table
+    interface, the rows and cells, the cell under a point - and hears the
+    new active cell: 53/53 against a real AT-SPI registry. The Windows and
+    macOS bridges are compile-checked, not run against a screen reader.
+- **A Markdown text area reads as it is shown, and misspelled words are
+  marked.** A screen reader got a Markdown text area's source, markup and
+  all. Once drawn, the area's `IAccessibleText` reads each line as rendered:
+  no markup, a list item with its bullet or number, a table row's cells
+  between tabs, a picture's alt text, a rule or a table's separator row as an
+  empty line. The caret, the selection, character boxes and hit-testing map
+  back to the source (a point on a table cell is that cell's text), and
+  headings and list items are text attributes (`headingLevel`, `listItem`).
+  - A word the text area's spell checker flagged is a `misspelled` run:
+    AT-SPI's `invalid:spelling` and UI Automation's spelling-error
+    annotation, as before for other elements, and now on macOS too - the
+    bridge's attributed string marks it, so VoiceOver says it is misspelled.
+  - A text area tells a change of text when it is next drawn, before the
+    caret or selection change, once a frame (it was told at once): a
+    Markdown area's text is then read from layouts built for that frame.
+  - `TextAccessibilityWindowTest` covers the Markdown text, its mapping and
+    attributes, and the misspelled runs (that part skips itself without a
+    spell service and an English dictionary).
+- **The wiki's element reference is regenerated on main.** Its pages
+  (`Docs/Wiki/Elements/`, `Groups/`, the element and callback indexes, the
+  sidebar and the counts on Home) are read from the headers by
+  `scripts/generate_wiki.py`, but only a pull request whose author reran the
+  script updated them: 56 had fallen behind, and five elements had no page.
+  `llms-regenerate.yml` now also runs the wiki generator, on a change to
+  `Docs/` or to a header under `UltraCanvas/include`, `Plugins`, `dialogs` or
+  `SmartHome`, and commits the pages with `llms.txt`. Its first run, on this
+  change, brings them up to date. A branch need not carry them;
+  `check_pr_overlap.py` reports a conflict in a generated page as generated,
+  not as a real one.
+
 #### 2026-12-03 *0.9.641*
 - **CI: "Build result" no longer turns red for a Build run a newer one
   replaced.** On 2026-12-02 pull request #1453 opened with two labels: three
