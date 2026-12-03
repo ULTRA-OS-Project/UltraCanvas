@@ -107468,17 +107468,34 @@ model's vision projector (`--mmproj`); one named `mmproj*.gguf` is that
 without saying so. A file's `name` is a plain file name: an install refuses
 one with a separator in it, whatever catalogue it came from.
 
-The built-in catalogue (2026-10-21): Qwen3 4B, 1.7B and 8B for chat,
-Gemma 3 4B with vision, Qwen3 Embedding 0.6B and Nomic Embed Text v1.5 for
-embeddings. Its file names and sizes were checked against the Hugging Face
-repositories on that date; the hashes are still read from the tree API at
+The built-in catalogue (2026-12-02): Qwen3 4B, 1.7B and 8B for chat,
+Gemma 3 4B with vision, Gemma 4 E2B, E4B and 12B for translation, Qwen3
+Embedding 0.6B and Nomic Embed Text v1.5 for embeddings. The file names and
+sizes of the 2026-10-21 entries were checked against the Hugging Face
+repositories on that date; their hashes are still read from the tree API at
 install time.
+
+The Gemma 4 entries (Apache-2.0, `ggml-org/gemma-4-*-it-GGUF`, Q4_0) carry
+their SHA-256, taken from the downloaded files on 2026-12-02. They start
+with `--reasoning off`: Gemma 4 otherwise writes out its thinking before
+every answer, which for a translation costs several times the answer's
+length. Measured with llama.cpp b11669 on 4 CPU threads (no GPU), context
+8192, translating one sentence:
+
+| Model | File | Peak memory | Reading | Writing |
+|---|---|---|---|---|
+| Gemma 4 E2B | 2.8 GB | 4.4 GB | 90 tokens/s | 20 tokens/s |
+| Gemma 4 E4B | 4.6 GB | 7.6 GB | 45 tokens/s | 11 tokens/s |
+| Gemma 4 12B | 7.2 GB | 13.6 GB | 13 tokens/s | 5 tokens/s |
+
+They are offered in the `translation` topic after its default; the default
+has not changed.
 
 ---
 
 ## Catalogue sources
 
-The curated catalogue is nine models. Everything else comes from where
+The curated catalogue is twelve models. Everything else comes from where
 LocalAI gets it: a **gallery index** downloaded from an address, and the
 files themselves from Hugging Face. `LocalRuntimeSettings::catalogueSources`
 lists the indexes; a new installation has one, LocalAI's own
@@ -107528,7 +107545,7 @@ rt.SetSettings(settings);                      // persisted; Refresh downloads i
   the model's own folder; the SHA-256 it gives is verified as any other;
   and the engine arguments of a third party's `catalogue.json` are cut down
   to `--ctx-size`, `--pooling`, `--embeddings`, `--jinja`, `--parallel`,
-  `--batch-size`, `--ubatch-size` and `--reasoning-format` - an engine also
+  `--batch-size`, `--ubatch-size`, `--reasoning-format` and `--reasoning` - an engine also
   takes arguments that name files to read and write.
 - **Its models are never picked on their own.** `Recommend()`, the topics
   and `NewModels()` look at the curated catalogue; a source's model is
