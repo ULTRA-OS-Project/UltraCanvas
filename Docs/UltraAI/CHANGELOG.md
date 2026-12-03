@@ -1,3 +1,11 @@
+#### 2026-12-02 *0.1.34*
+- **Gemma 4 for local translation.** The built-in catalogue (and the model
+  server's seed) offers Gemma 4 E2B, E4B and 12B (Apache-2.0, Q4_0) in the
+  *Translation* topic, after its default. They run on the llama.cpp build
+  already shipped and start with their thinking step off, so a translation
+  comes at once; their hashes are pinned.
+- A third party's catalogue may set `--reasoning on|off|auto` for a model.
+
 #### 2026-12-01 *0.1.33*
 - The model download bar on the Local models page is the desktop's accent colour, not a fixed blue.
 

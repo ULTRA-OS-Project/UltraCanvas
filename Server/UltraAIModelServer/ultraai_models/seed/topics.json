@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "published": "2026-11-06",
+  "published": "2026-12-02",
   "topics": [
     {
       "id": "chat",
@@ -21,7 +21,7 @@
       "name": "Translation",
       "description": "Translating text between languages.",
       "capability": "textllm",
-      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-1.7b-q8"}]
+      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "gemma-4-e4b-it-q4"}, {"id": "gemma-4-12b-it-q4"}, {"id": "gemma-4-e2b-it-q4"}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-1.7b-q8"}]
     },
     {
       "id": "summary",
