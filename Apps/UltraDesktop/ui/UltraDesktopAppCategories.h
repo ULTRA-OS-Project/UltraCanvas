@@ -14,7 +14,7 @@
 // under "Windows Tools" -> System). What matches nothing goes to Tools.
 //
 // No UI in here: the window (UltraDesktopAppStarter) asks GroupApplications
-// for the groups and draws them as tiles or as a tree and a list.
+// for the groups and draws each as a card of tiles.
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once

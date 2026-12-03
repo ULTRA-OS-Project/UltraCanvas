@@ -697,16 +697,8 @@ void UOSSettingsWindow::BuildDesktopPage() {
     };
     addRow("uos-dt-toolapps-row", Tr("Tool applications"), toolApps_);
 
-    // The Apps window: its view, when a category is split into its
-    // sub-categories, and how many applications Recent shows.
-    appsView_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appsview", 0, 0, 200, 28);
-    appsView_->AddItem(Tr("Tiles"), "tiles");
-    appsView_->AddItem(Tr("Categories and a list"), "tree");
-    appsView_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-appsview-row", Tr("Apps window"), appsView_);
-
+    // The Apps window: when a category is split into its sub-categories,
+    // and how many applications Recent shows.
     appsSplit_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appssplit", 0, 0, 200, 28);
     for (int above : kAppsSplitChoices) {
         appsSplit_->AddItem(above == 0 ? Tr("Never") : TrF("Above {0} applications", std::to_string(above)),
@@ -888,7 +880,6 @@ void UOSSettingsWindow::RefreshDesktopPage() {
     if (filer_) filer_->SetText(settings.filerProgram);
     if (desktops_) desktops_->SetSelectedIndex(std::clamp(settings.virtualDesktops, 1, 9) - 1, false);
     if (toolApps_) toolApps_->SetSelectedIndex(settings.toolAppsOnTaskbar ? 1 : 0, false);
-    if (appsView_) appsView_->SetSelectedIndex(settings.appsView == "tree" ? 1 : 0, false);
     if (appsSplit_) appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
     if (recentShown_) recentShown_->SetSelectedIndex(NearestChoice(kRecentShownChoices, settings.recentAppsShown), false);
     if (boardDisplay_) {
@@ -954,7 +945,6 @@ void UOSSettingsWindow::SaveDesktopPage() {
     if (filer_ && !filer_->GetText().empty()) settings.filerProgram = filer_->GetText();
     if (desktops_) settings.virtualDesktops = std::clamp(desktops_->GetSelectedIndex() + 1, 1, 9);
     if (toolApps_) settings.toolAppsOnTaskbar = toolApps_->GetSelectedIndex() == 1;
-    if (appsView_) settings.appsView = appsView_->GetSelectedIndex() == 1 ? "tree" : "tiles";
     if (appsSplit_) settings.appsSplitAbove = ChoiceAt(kAppsSplitChoices, appsSplit_->GetSelectedIndex(), 8);
     if (recentShown_) settings.recentAppsShown = ChoiceAt(kRecentShownChoices, recentShown_->GetSelectedIndex(), 8);
     if (boardDisplay_) {

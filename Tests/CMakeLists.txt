@@ -1333,8 +1333,9 @@ endif()
 # ===== ULTRADESKTOP APPS WINDOW TEST =====
 # The Apps window keeps the user's place when its page is built again - on
 # every keystroke in the filter box, every new list of applications, every
-# application moved: the category chosen, the categories opened and the place
-# scrolled to, in the tree view and in the tiles. Opens a real window, so it
+# application moved: the place scrolled to in the cards - and that it shows a
+# card per category, opens centred and clear of the screen's edges, as high
+# as its cards need. Opens a real window, so it
 # runs under Xvfb and skips itself without a display (CI's virtual-display
 # step sets ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where a skip fails instead).
 if(TARGET UltraCanvas)
