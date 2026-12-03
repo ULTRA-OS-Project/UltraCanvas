@@ -119294,18 +119294,30 @@ needs the account links.
 ## Signing in is the browser's
 
 The window never asks for the password. **Sign in with the browser** opens
-the account's own sign-in page in the default browser; the person signs in
-there, agrees to what UltraAccount may do - *Keep and remove the recovery keys of your
-applications* among it - and the account sends the browser back to a port
-the application listens on (`http://127.0.0.1:<port>/callback`). The
-application exchanges the code it gets for its tokens: the authorization
-code flow with PKCE (RFC 8252), through `UltraNetOAuth2.h`. While the
-browser is open the window waits, with *Cancel*; the wait ends by itself
-after five minutes.
+the account in the default browser. Where one or more accounts are signed
+in there, the account asks which - *Choose an account*: go on as one of
+them, use another, or create one; with nobody signed in it is the sign-in
+page. The person then agrees to what UltraAccount may do - *Keep and
+remove the recovery keys of your applications* among it - and the account
+sends the browser back to a port the application listens on
+(`http://127.0.0.1:<port>/callback`). The application exchanges the code it
+gets for its tokens: the authorization code flow with PKCE (RFC 8252),
+through `UltraNetOAuth2.h`. While the browser is open the window waits,
+with *Cancel*; the wait ends by itself after ten minutes.
 
-**Create an account** opens the account's registration page in the browser.
-The address is verified there, by the mailed link; then *Sign in with the
-browser*.
+**Create an account** is the same round trip, started at the account's
+sign-up page: register there, open the mailed link **in the same browser**
+to confirm the address, allow UltraAccount - and the window shows the new
+account, signed in. It works whoever is signed in in the browser already:
+the new account is added beside theirs. The window waits half an hour for
+this (ten minutes for a sign-in).
+
+The browser cannot always come back by itself - the mail was read on a
+phone, the mail program opened another browser, the link was opened after
+the half hour. The address is confirmed all the same, the page it is
+opened on says so and names the step that is left, and the window says it
+too, while it waits and after the wait ended: *Created the account, but
+this window did not go on? Choose Sign in with the browser.*
 
 Signed in, the window shows:
 
@@ -119388,7 +119400,10 @@ sign-in `cancelled`, `timeout` and `denied` - and whose `message` is for the
 person. `UltraAccount::Describe(error)` gives one either way.
 
 An application that signs a person in itself (the UltraAccount app does)
-calls `Client::SignIn` on a worker thread and saves the session it returns.
+calls `Client::SignIn` on a worker thread and saves the session it returns;
+`SignInStart::ChooseAccount` (the default, `prompt=select_account`) or
+`SignInStart::CreateAccount` (`prompt=create`) says which page of the
+account the browser opens on.
 The applications share one OpenID Connect client, `ultraaccount`, which the
 portal registers itself (`identity/migrations/0002_recovery_keys.py`).
 
@@ -120529,17 +120544,6 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/text-lines-keep-their-spacing.md
-==============================================================================
-
-- **Typing into a text no longer pushes its lines apart.** A line in a larger
-  font, or in two fonts (a bold stencil word beside a monospaced one), sat
-  lower in the text editor than in the drawing, and clicking in the text could
-  move the lines further apart. Each line in the editor now has the height
-  that keeps its baseline one line spacing below the line above, as in the
-  drawing.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -122257,25 +122261,6 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/apps-window-category-cards.md
-==============================================================================
-
-- **The Apps window shows a card per category.** Each category - Recent,
-  Office, Internet and the rest - is a card of its own: a coloured bar at its
-  left edge, the category's name over the number of applications in it, and
-  the applications to the right as tiles, each icon on a plate with the name
-  under it. A category that is split shows each sub-category's heading over
-  its own tiles inside the card. Dragging a tile onto another category's card
-  moves the application there, as dropping it on a heading did.
-- **The window fits what it shows.** It opens centred on the screen, wide
-  enough for eight tiles beside a category's name and as high as its cards
-  need, and keeps at least one taskbar's thickness clear on every side of
-  the screen; past that the cards scroll.
-- **The tree-and-list view is gone**, and with it the two view icons at the
-  window's top left and the *Apps window* choice in UOS-Settings. `appsView`
-  in `desktop.json` is no longer read or written.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
