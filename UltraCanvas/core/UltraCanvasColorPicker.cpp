@@ -1114,12 +1114,8 @@ namespace UltraCanvas {
                                    currentSwatchRect.width, currentSwatchRect.height));
         ctx->SetStrokeWidth(1.0);
 
-        // Transparent tile: a checkerboard crossed by a red diagonal.
+        // Transparent tile: a plain checkerboard.
         DrawCheckerboard(ctx, transparentRect, std::max(2.0f, transparentRect.width / 3.0f));
-        ctx->SetStrokePaint(Color(220, 40, 40, 255));
-        ctx->SetStrokeWidth(1.5);
-        ctx->DrawLine(Point2Dd(transparentRect.x + transparentRect.width, transparentRect.y),
-                      Point2Dd(transparentRect.x, transparentRect.y + transparentRect.height));
         ctx->SetStrokePaint(style.borderColor);
         ctx->SetStrokeWidth(1.0);
         ctx->DrawRectangle(Rect2Dd(transparentRect.x, transparentRect.y,

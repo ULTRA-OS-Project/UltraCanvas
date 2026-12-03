@@ -89,7 +89,7 @@ natively with the framework's `IRenderContext` primitives.
 - ✅ **Preview swatches** — foreground (current) vs. background (previous) colour,
   with a swap symbol tucked into the corner between the two swatches. Click the
   background swatch to revert.
-- ✅ **Transparent tile** — a small checkerboard tile with a red diagonal in the
+- ✅ **Transparent tile** — a small checkerboard tile in the
   free bottom-left corner between the two swatches. A left (Select) click makes
   the foreground transparent, a right (Adjust) click the background; only the
   alpha goes to 0, so the colour comes back when the alpha is raised again.
