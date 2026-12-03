@@ -1580,9 +1580,9 @@ namespace UltraCanvas {
                     bg.a = 0;
                     SetBackgroundColor(bg, true);
                 } else {
-                    Color fg = GetColor();
-                    fg.a = 0;
-                    SetColor(fg, true);
+                    // Alpha alone: a round trip through SetColor would
+                    // re-derive hue/saturation/value from RGB and drift.
+                    SetAlpha(0, true);
                 }
                 return true;
             }
