@@ -3,7 +3,7 @@
 {% block content %}
 <div class="narrow">
   <h1>Sign out of your account?</h1>
-  <p class="text-secondary">{% if client %}{{ client.name }} asks to sign you out.{% endif %} You are signed in as {{ user.email }}. Signing out here signs you out of the services that follow this sign-in.</p>
+  <p class="text-secondary">{% if client %}{{ client.name }} asks to sign you out.{% endif %} You are signed in as {{ user.email }}. Signing out here signs you out of the services that follow this sign-in{% if others %}, and signs out the other {{ others|pluralize:"account,accounts" }} signed in on this browser{% endif %}.</p>
   <form method="post" action="{% url 'oidc:logout_confirm' %}" class="mt-4">
     {% csrf_token %}<input type="hidden" name="request" value="{{ key }}">
     <button class="btn btn-primary btn-lg">Sign out</button>

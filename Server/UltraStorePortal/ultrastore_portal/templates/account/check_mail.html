@@ -4,6 +4,8 @@
 <div class="narrow">
   <h1>Check your mail</h1>
   <p>We sent a link to <b>{{ email }}</b>. Follow it to confirm the address; it is good for two days.</p>
+  {% if onward %}<p>Open the link <b>in this browser</b>: it takes you on{% if service %} to {{ service.name }}{% else %} to where you were signing in{% endif %}.</p>{% endif %}
   <p class="text-secondary">Nothing arrived? Look in the spam folder, or <a href="{% url 'account:resend' %}">send it again</a>.</p>
+  {% if go_on_url %}<p class="text-secondary">Opened the link somewhere else - another browser, your phone? <a href="{{ go_on_url }}">Sign in here to go on</a>.</p>{% endif %}
 </div>
 {% endblock %}

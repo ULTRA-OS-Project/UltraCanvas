@@ -45,7 +45,7 @@ from . import hosts, keys
 from .models import Client, Code, Consent, Grant, SignIn, Token, digest, new_secret
 
 PKCE_VALUE = re.compile(r"[A-Za-z0-9._~-]{43,128}")   # used with fullmatch: no trailing newline slips through
-PROMPTS = {"none", "login", "consent", "select_account"}
+PROMPTS = {"none", "login", "consent", "select_account", "create"}
 
 
 class Refused(Exception):
@@ -127,7 +127,7 @@ def read_request(params) -> AuthRequest:
         raise request.fail("invalid_request", "The nonce is at most 255 characters.")
     request.prompt = set(params.get("prompt", "").split())
     if request.prompt - PROMPTS or ("none" in request.prompt and len(request.prompt) > 1):
-        raise request.fail("invalid_request", "prompt is none, or any of login, consent, select_account.")
+        raise request.fail("invalid_request", "prompt is none, or any of login, consent, select_account, create.")
     if params.get("max_age", "") != "":
         try:
             request.max_age = int(params["max_age"])

@@ -341,7 +341,7 @@ Result<Service> Client::Discover() const {
 }
 
 Result<Session> Client::SignIn(const std::function<void(const std::string& url)>& openUrl, const std::function<bool()>& isCancelled,
-                               int timeoutMs) const {
+                               SignInStart start, int timeoutMs) const {
     using R = Result<Session>;
     const Result<Service> service = Discover();
     if (!service) return R::Fail(service.error);
@@ -358,6 +358,11 @@ Result<Session> Client::SignIn(const std::function<void(const std::string& url)>
     // Port 0: whatever port is free. The account takes any port of this
     // machine for a client registered with http://127.0.0.1/callback.
     config.redirectUri = "http://127.0.0.1:0/callback";
+    // Which page of the account the browser opens on: its chooser, or its
+    // sign-up page. The request is the same otherwise, and so is its end.
+    const bool create = start == SignInStart::CreateAccount;
+    config.extraAuthParams["prompt"] = create ? "create" : "select_account";
+    if (timeoutMs <= 0) timeoutMs = create ? kCreateAccountTimeoutMs : kSignInTimeoutMs;
     UltraNetOAuth2Token token;
     const UltraNetResult flow = UltraNet_OAuth2AuthorizeInteractive(config, openUrl, token, timeoutMs, isCancelled);
     if (!flow) {

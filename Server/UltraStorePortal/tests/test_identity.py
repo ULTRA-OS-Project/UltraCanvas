@@ -729,12 +729,18 @@ class TwoHostsCase(TestCase):
         self.assertEqual(self.account.post("/signout/")["Location"], "/signin/")
         self.assertFalse(self.store.get("/").wsgi_request.user.is_authenticated)
 
-    def test_someone_else_signing_in_at_the_account_ends_the_first_ones_sign_in(self):
+    def test_someone_else_signing_in_at_the_account_is_an_account_more(self):
+        """Since 0.17.0 (tests/test_chooser.py): the first one's sign-in
+        does not end, it waits beside the new one - and both end with
+        *Sign out*, so nobody is left signed in behind somebody's back."""
         User.objects.create_user("eve@example.org", PASSWORD, name="Eve", email_verified=True)
         self.sign_in_from_the_store()
         self.account.post("/signin/?reauth=1", {"username": "eve@example.org", "password": PASSWORD})
         self.assertEqual(self.account.get("/").wsgi_request.user.email, "eve@example.org")
-        self.assertFalse(self.store.get("/").wsgi_request.user.is_authenticated)   # not left signed in as the first
+        self.assertEqual(self.store.get("/").wsgi_request.user, self.user)   # the store follows the sign-in it was given
+        self.assertEqual(self.account.post("/signout/")["Location"], "/signin/")
+        self.assertEqual(SignIn.objects.filter(ended__isnull=True).count(), 0)
+        self.assertFalse(self.store.get("/").wsgi_request.user.is_authenticated)
 
     def test_an_old_sign_in_is_no_loop(self):
         """The account's session can outlive two weeks; the store's sign-in
