@@ -1,10 +1,21 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.cpp
 // Xara XAR vector graphics format plugin implementation for UltraCanvas
+// Version: 2.7.0 - a text's tab ruler (TAG_TEXT_RULER), its story-level left indent and the
+//                  tabs before each span (TAG_TEXT_TAB) read; a list line drawn on its tab
+//                  stops (XARLayoutTabbedLine, shared with the converter) instead of the fixed
+//                  0.375 em / 1.5 em indents, which stay for a list line without tabs; ordinary
+//                  text with tabs set on its tab stops too
+// Version: 2.6.0 - rounded QuickShapes, Designer's 3D extrude (XARExtrudeNode), absolute
+//                  paths without 4-byte padding, unknown atomic records as Skipped nodes, a
+//                  mould without its stored result drawn from its sources (ResolveMould),
+//                  Xara's default arrowheads drawn (DrawXaraArrowheads), a complex text
+//                  story's matrix read first (it has no position before it), diamond fills
+//                  drawn with square contours (DiamondPixmap), not as radial ones
 // Version: 2.3.1 - the element draws at its own origin: it placed the page by its
 //                  position in the parent a second time, so a drawing anywhere but
 //                  the parent's top-left corner sat that far down and right, cut off
 // Version: 2.3.0
-// Last Modified: 2026-10-27
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasXARPlugin.h"
@@ -16,7 +27,10 @@
 #include <algorithm>
 #include <iostream>
 #include <zlib.h>
+#include <map>
+#include <string>
 #include "UltraCanvasPathUtf8.h"
+#include "DataFormats/UltraCanvasVectorStorage.h"   // VectorMould: the mould warp
 
 namespace UltraCanvas {
 
@@ -119,6 +133,40 @@ namespace UltraCanvas {
         return stops;
     }
 
+    // A diamond fill's picture (VectorStorage::DiamondGradientPixels) as a
+    // pixmap, kept per ramp: a drawing repaints its fills every frame.
+    static std::shared_ptr<UCPixmap> DiamondPixmap(const std::vector<GradientStop>& stops) {
+        constexpr int kSize = 256;
+        // The ramp's bytes as the key: each stop's position and colour.
+        std::string key;
+        for (const auto& st : stops) {
+            char bytes[sizeof(double)];
+            std::memcpy(bytes, &st.position, sizeof(double));
+            key.append(bytes, sizeof(double));
+            key += static_cast<char>(st.color.r);
+            key += static_cast<char>(st.color.g);
+            key += static_cast<char>(st.color.b);
+            key += static_cast<char>(st.color.a);
+        }
+        static std::map<std::string, std::shared_ptr<UCPixmap>> cache;
+        auto it = cache.find(key);
+        if (it != cache.end()) return it->second;
+        const std::vector<uint8_t> rgba = VectorStorage::DiamondGradientPixels(stops, kSize);
+        auto pm = std::make_shared<UCPixmap>();
+        if (!pm->Init(kSize, kSize)) return nullptr;
+        for (int y = 0; y < kSize; ++y)
+            for (int x = 0; x < kSize; ++x) {
+                const uint8_t* p = &rgba[(static_cast<size_t>(y) * kSize + x) * 4];
+                const uint32_t a = p[3];
+                const uint32_t r = p[0] * a / 255, g = p[1] * a / 255, b = p[2] * a / 255;   // premultiplied
+                pm->SetPixel(x, y, (a << 24) | (r << 16) | (g << 8) | b);
+            }
+        pm->MarkDirty();
+        if (cache.size() > 32) cache.clear();
+        cache[key] = pm;
+        return pm;
+    }
+
 // ===== XAR NODE BOUNDS =====
 
     Rect2Dd XARNode::CalculateBounds() const {
@@ -208,13 +256,26 @@ namespace UltraCanvas {
                 break;
             }
             case XARFillType::Diamond: {
-                // Render as radial best-effort
-                Point2Dd c = MillipointsToPixels(f.startPoint, scale);
-                Point2Dd ed = MillipointsToPixels(f.endPoint, scale);
-                float r = std::sqrt((ed.x - c.x) * (ed.x - c.x) + (ed.y - c.y) * (ed.y - c.y));
+                // Contours that are parallelograms like the fill's own
+                // (centre +- axis 1 +- axis 2): the vector model's diamond
+                // picture on that parallelogram, its edge colour carried on
+                // outward, as Xara draws it.
+                const Point2Dd c = MillipointsToPixels(f.startPoint, scale);
+                const Point2Dd e1 = MillipointsToPixels(f.endPoint, scale);
+                const Point2Dd e2 = MillipointsToPixels(f.endPoint2, scale);
+                const Point2Dd a(e1.x - c.x, e1.y - c.y), b(e2.x - c.x, e2.y - c.y);
+                const Point2Dd tl(c.x - a.x - b.x, c.y - a.y - b.y);
+                const Point2Dd tr(c.x + a.x - b.x, c.y + a.y - b.y);
+                const Point2Dd bl(c.x - a.x + b.x, c.y - a.y + b.y);
                 auto stops = BuildGradientStops(f);
-                auto pat = ctx->CreateRadialGradientPattern(c.x, c.y, 0, c.x, c.y, r, stops);
-                if (pat) ctx->SetFillPaint(pat); else ctx->SetFillPaint(f.startColor);
+                std::shared_ptr<IPaintPattern> pat;
+                if (std::fabs(a.x * b.y - a.y * b.x) > 1e-9) {
+                    if (auto pm = DiamondPixmap(stops)) {
+                        pat = ctx->CreatePixmapPattern(*pm, Rect2Dd(0, 0, 1, 1), PatternExtend::Pad);
+                        if (pat) pat->SetMatrix(tr.x - tl.x, tr.y - tl.y, bl.x - tl.x, bl.y - tl.y, tl.x, tl.y);
+                    }
+                }
+                if (pat) ctx->SetFillPaint(pat); else ctx->SetFillPaint(f.endColor);
                 break;
             }
             case XARFillType::ThreeColour:
@@ -283,6 +344,92 @@ namespace UltraCanvas {
             UCDashPattern pat(l.dashPattern, 0.0);
             ctx->SetLineDash(pat);
         }
+    }
+
+// ===== ARROWHEADS =====
+
+    // Xara's default arrowheads (TAG_ARROWHEAD at the path's start,
+    // TAG_ARROWTAIL at its end: -2 straight .. -9 hollow diamond), drawn in
+    // the line's colour from the vector model's own stock shapes
+    // (VectorStorage::ArrowheadOutline), the ones the converter's model
+    // draws: size s is s / 3 of the shape Xara defines for a 36000 mp line,
+    // scaled by the line width. A reference to a TAG_DEFINEARROW (positive)
+    // draws the straight arrow, as the converter reads it.
+    static VectorStorage::ArrowheadKind XaraArrowKind(int32_t ref) {
+        using K = VectorStorage::ArrowheadKind;
+        switch (ref) {
+            case -2: return K::StraightArrow;
+            case -3: return K::AngledArrow;
+            case -4: return K::RoundedArrow;
+            case -5: return K::Spot;
+            case -6: return K::SolidDiamond;
+            case -7: return K::Feather;
+            case -8: return K::Feather2;
+            case -9: return K::HollowDiamond;
+            case -1: case 0: return K::NoArrowhead;
+            default: return ref > 0 ? K::StraightArrow : K::NoArrowhead;
+        }
+    }
+
+    static void DrawXaraArrowheads(IRenderContext* ctx, const std::vector<XARPathCommand>& commands,
+                                   const XARLineAttribute& l, float scale) {
+        const VectorStorage::ArrowheadKind startKind = XaraArrowKind(l.startArrowRef);
+        const VectorStorage::ArrowheadKind endKind = XaraArrowKind(l.endArrowRef);
+        if (startKind == VectorStorage::ArrowheadKind::NoArrowhead &&
+            endKind == VectorStorage::ArrowheadKind::NoArrowhead) return;
+        // The path in pixels, for its end points and directions.
+        VectorStorage::PathData pd;
+        for (const auto& cmd : commands) {
+            VectorStorage::PathCommand pc;
+            switch (cmd.verb) {
+                case XARPathVerb::MoveTo: pc.Type = VectorStorage::PathCommandType::MoveTo; break;
+                case XARPathVerb::LineTo: pc.Type = VectorStorage::PathCommandType::LineTo; break;
+                case XARPathVerb::BezierTo: pc.Type = VectorStorage::PathCommandType::CurveTo; break;
+                case XARPathVerb::ClosePath: pc.Type = VectorStorage::PathCommandType::ClosePath; break;
+            }
+            if (cmd.verb != XARPathVerb::ClosePath)
+                for (const auto& p : cmd.points) {
+                    const Point2Dd px = MillipointsToPixels(p, scale);
+                    pc.Parameters.push_back(static_cast<float>(px.x));
+                    pc.Parameters.push_back(static_cast<float>(px.y));
+                }
+            pd.commands.push_back(std::move(pc));
+        }
+        Point2Dd start, startDir, end, endDir;
+        if (!VectorStorage::PathEndpoints(pd, start, startDir, end, endDir)) return;
+        // A line of width 0 is Xara's hairline, which the converter reads as 0.25 pt.
+        const int32_t widthMp = l.width > 0 ? l.width : 250;
+        const float width = static_cast<float>(widthMp) * XARConstants::MILLIPOINTS_TO_PIXELS * scale;
+        Color c = l.color;
+        if (l.lineTransparency > 0) c.a = static_cast<uint8_t>(c.a * (255 - l.lineTransparency) / 255);
+        ctx->SetFillPaint(c);
+        ctx->SetFillRule(FillRule::NonZero);   // the hollow diamond's hole is wound the other way
+        auto draw = [&](VectorStorage::ArrowheadKind kind, float sizeScale, const Point2Dd& tip, const Point2Dd& dir) {
+            if (kind == VectorStorage::ArrowheadKind::NoArrowhead) return;
+            VectorStorage::ArrowheadData arrow;
+            arrow.Kind = kind;
+            arrow.Scale = sizeScale / 3.0f;   // the model's Scale 1 is Xara's size 3
+            bool stroked = false;
+            const VectorStorage::PathData outline = VectorStorage::ArrowheadOutline(arrow, tip, dir, width, stroked);
+            if (outline.commands.empty()) return;
+            ctx->ClearPath();
+            for (const auto& oc : outline.commands) {
+                const auto& q = oc.Parameters;
+                switch (oc.Type) {
+                    case VectorStorage::PathCommandType::MoveTo: if (q.size() >= 2) ctx->MoveTo(q[0], q[1]); break;
+                    case VectorStorage::PathCommandType::LineTo: if (q.size() >= 2) ctx->LineTo(q[0], q[1]); break;
+                    case VectorStorage::PathCommandType::CurveTo:
+                        if (q.size() >= 6) ctx->BezierCurveTo(q[0], q[1], q[2], q[3], q[4], q[5]);
+                        break;
+                    case VectorStorage::PathCommandType::ClosePath: ctx->ClosePath(); break;
+                    default: break;
+                }
+            }
+            ctx->FillPathPreserve();
+            ctx->ClearPath();
+        };
+        draw(startKind, l.startArrowWidthScale, start, startDir);
+        draw(endKind, l.endArrowWidthScale, end, endDir);
     }
 
 // ===== PATH NODE =====
@@ -481,6 +628,7 @@ namespace UltraCanvas {
             ctx->StrokePathPreserve();
         }
         ctx->ClearPath();
+        if (isStroked && hasLine) DrawXaraArrowheads(ctx, commands, line, scale);
         ctx->PopState();
         XARNode::Render(ctx, scale);
     }
@@ -624,16 +772,76 @@ namespace UltraCanvas {
         return pts;
     }
 
+    bool XARPolygonNode::HasRoundedCorners() const {
+        return isRounded && !isCircular && curvature > 0.0f;
+    }
+
+    std::vector<XARPathCommand> XARPolygonNode::GenerateOutline() const {
+        std::vector<XARPathCommand> out;
+        const int n = isCircular ? 64 : std::clamp(numSides, 3, 512);
+        const double step = 2.0 * M_PI / n;
+        const double phase = isCircular ? 0.0 : (M_PI / n);
+        // Unit-circle space (see GeneratePolygonPoints) to millipoints.
+        auto place = [&](double ux, double uy) {
+            const double x = centre.x + majorAxis.x * ux + minorAxis.x * uy;
+            const double y = centre.y + majorAxis.y * ux + minorAxis.y * uy;
+            return Point2Di(static_cast<int32_t>(std::lround(transform.a * x + transform.c * y + transform.e)),
+                            static_cast<int32_t>(std::lround(transform.b * x + transform.d * y + transform.f)));
+        };
+        auto command = [&out](XARPathVerb verb, std::initializer_list<Point2Di> pts) {
+            XARPathCommand c(verb);
+            c.points.assign(pts.begin(), pts.end());
+            out.push_back(std::move(c));
+        };
+        std::vector<Point2Dd> unit(static_cast<size_t>(n));
+        for (int i = 0; i < n; ++i) {
+            const double phi = phase + i * step;
+            unit[static_cast<size_t>(i)] = Point2Dd(std::cos(phi), std::sin(phi));
+        }
+        if (!HasRoundedCorners()) {
+            command(XARPathVerb::MoveTo, {place(unit[0].x, unit[0].y)});
+            for (int i = 1; i < n; ++i) command(XARPathVerb::LineTo, {place(unit[i].x, unit[i].y)});
+            command(XARPathVerb::ClosePath, {});
+            return out;
+        }
+        // The cut along each edge, on the unit circle: `curvature`, at most
+        // half the edge (2 sin(pi/n)) so neighbouring corners meet at most.
+        const double cut = std::min(static_cast<double>(curvature), std::sin(M_PI / n));
+        constexpr double kHandle = 0.552;
+        auto along = [](const Point2Dd& from, const Point2Dd& to, double distance) {
+            const double dx = to.x - from.x, dy = to.y - from.y;
+            const double len = std::hypot(dx, dy);
+            if (len <= 0.0) return from;
+            return Point2Dd(from.x + dx * distance / len, from.y + dy * distance / len);
+        };
+        auto lerp = [](const Point2Dd& a, const Point2Dd& b, double t) {
+            return Point2Dd(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+        };
+        // Corner i runs from a (on the edge from the previous vertex) to b
+        // (on the edge to the next one).
+        auto cornerIn = [&](int i) { return along(unit[i], unit[(i + n - 1) % n], cut); };
+        auto cornerOut = [&](int i) { return along(unit[i], unit[(i + 1) % n], cut); };
+        const Point2Dd start = cornerOut(0);
+        command(XARPathVerb::MoveTo, {place(start.x, start.y)});
+        for (int k = 1; k <= n; ++k) {
+            const int i = k % n;
+            const Point2Dd a = cornerIn(i), b = cornerOut(i), v = unit[i];
+            command(XARPathVerb::LineTo, {place(a.x, a.y)});
+            const Point2Dd h1 = lerp(a, v, kHandle), h2 = lerp(b, v, kHandle);
+            command(XARPathVerb::BezierTo, {place(h1.x, h1.y), place(h2.x, h2.y), place(b.x, b.y)});
+        }
+        command(XARPathVerb::ClosePath, {});
+        return out;
+    }
+
     void XARPolygonNode::Render(IRenderContext* ctx, float scale) {
         ctx->PushState();
         ApplyWindingRuleToContext(ctx, windingRule);
-        // GeneratePolygonPoints already applies the node transform.
-        auto pts = GeneratePolygonPoints(scale);
-        if (!pts.empty()) {
-            ctx->ClearPath();
-            ctx->MoveTo(pts[0].x, pts[0].y);
-            for (size_t i = 1; i < pts.size(); ++i) ctx->LineTo(pts[i].x, pts[i].y);
-            ctx->ClosePath();
+        // The outline is in millipoints through the node transform already.
+        XARPathNode outline;
+        outline.commands = GenerateOutline();
+        if (outline.commands.size() > 1) {
+            outline.EmitPath(ctx, scale);
             float fillAlpha = 1.0f;
             if (hasTransparency && transparency.type != XARTransparencyType::NoTrans) {
                 fillAlpha = 1.0f - static_cast<float>(transparency.startTransparency) / 255.0f;
@@ -643,11 +851,8 @@ namespace UltraCanvas {
                              fill.type == XARFillType::ContoneBitmap)) {
                 // QuickShapes take bitmap fills too (Designer Pro's image
                 // placeholder is one); share the path node's painter.
-                auto emit = [&pts](IRenderContext* c) {
-                    c->ClearPath();
-                    c->MoveTo(pts[0].x, pts[0].y);
-                    for (size_t i = 1; i < pts.size(); ++i) c->LineTo(pts[i].x, pts[i].y);
-                    c->ClosePath();
+                auto emit = [&outline, scale](IRenderContext* c) {
+                    outline.EmitPath(c, scale);
                 };
                 if (PaintBitmapFillClipped(ctx, fill, scale, fillAlpha, emit)) {
                     wantFill = false;
@@ -660,6 +865,360 @@ namespace UltraCanvas {
         }
         ctx->PopState();
         XARNode::Render(ctx, scale);
+    }
+
+// ===== 3D EXTRUDE =====
+
+    namespace {
+        // Every point of the drawable geometry under `node`, in millipoints
+        // through each path's own transform, curves sampled - the bounds the
+        // extrude turns about are those of the shape, not of its handles.
+        void CollectOutlinePoints(const XARNode& node, std::vector<Point2Dd>& out) {
+            const std::vector<XARPathCommand>* commands = nullptr;
+            std::vector<XARPathCommand> generated;
+            const XARMatrix* own = nullptr;
+            if (node.type == XARNodeType::Path) {
+                const auto& path = static_cast<const XARPathNode&>(node);
+                commands = &path.commands;
+                if (path.hasTransform) own = &path.transform;
+            } else if (node.type == XARNodeType::Polygon) {
+                generated = static_cast<const XARPolygonNode&>(node).GenerateOutline();
+                commands = &generated;
+            }
+            if (commands) {
+                auto map = [own](const Point2Di& p) {
+                    if (!own) return Point2Dd(p.x, p.y);
+                    return Point2Dd(own->a * p.x + own->c * p.y + own->e,
+                                    own->b * p.x + own->d * p.y + own->f);
+                };
+                Point2Dd current(0, 0);
+                for (const auto& cmd : *commands) {
+                    if (cmd.verb == XARPathVerb::BezierTo && cmd.points.size() >= 3) {
+                        const Point2Dd p1 = map(cmd.points[0]), p2 = map(cmd.points[1]), p3 = map(cmd.points[2]);
+                        for (int i = 1; i <= 8; ++i) {
+                            const double t = i / 8.0, u = 1.0 - t;
+                            out.emplace_back(u * u * u * current.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+                                             u * u * u * current.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y);
+                        }
+                        current = p3;
+                    } else if (!cmd.points.empty()) {
+                        current = map(cmd.points[0]);
+                        out.push_back(current);
+                    }
+                }
+            }
+            for (const auto& child : node.children)
+                if (child) CollectOutlinePoints(*child, out);
+        }
+
+        void ShadeColour(Color& c, float shade) {
+            c.r = static_cast<uint8_t>(std::lround(c.r * shade));
+            c.g = static_cast<uint8_t>(std::lround(c.g * shade));
+            c.b = static_cast<uint8_t>(std::lround(c.b * shade));
+        }
+
+        void ShadeSubtree(XARNode& node, float shade) {
+            ShadeColour(node.fill.startColor, shade);
+            ShadeColour(node.fill.endColor, shade);
+            ShadeColour(node.fill.thirdColor, shade);
+            ShadeColour(node.fill.fourthColor, shade);
+            for (auto& stop : node.fill.stops) ShadeColour(stop.color, shade);
+            ShadeColour(node.line.color, shade);
+            for (auto& child : node.children)
+                if (child) ShadeSubtree(*child, shade);
+        }
+    }   // namespace
+
+// ===== MOULD =====
+
+    namespace {
+        // A mould read the vector model's way: Y down (millipoints with Y
+        // negated), its shape starting at the corner the source's top-left
+        // goes to, so that
+        // VectorMould::Warp - the converter's and the vector renderer's
+        // mould - does the bending.
+        // A source the warp cannot bend - a text story - drawn unbent
+        // through the straight map nearest the mould (VectorMould::AffineAt),
+        // as the vector renderer draws text and pictures in a mould.
+        class XARMovedNode : public XARNode {
+        public:
+            XARNodePtr inner;
+            // x' = a x + c y + e, y' = b x + d y + f in millipoints, Y up.
+            double a = 1, b = 0, c = 0, d = 1, e = 0, f = 0;
+            XARMovedNode() { type = XARNodeType::Group; }
+            void Render(IRenderContext* ctx, float scale = 1.0f) override {
+                if (!inner) return;
+                const double k = XARConstants::MILLIPOINTS_TO_PIXELS * scale;
+                ctx->PushState();
+                ctx->Transform(static_cast<float>(a), static_cast<float>(b), static_cast<float>(c), static_cast<float>(d),
+                               static_cast<float>(e * k), static_cast<float>(f * k));
+                inner->Render(ctx, scale);
+                ctx->PopState();
+            }
+        };
+
+        struct MouldWarp {
+            VectorStorage::VectorMould mould;
+            double maxSegment = 1000.0;   // millipoints: curves and lines cut into pieces this long
+
+            Point2Di Map(const Point2Dd& p) const {
+                const Point2Dd w = mould.Warp(Point2Dd(p.x, -p.y));
+                return Point2Di(static_cast<int>(std::lround(w.x)), static_cast<int>(std::lround(-w.y)));
+            }
+            int Pieces(double length) const {
+                return std::min(512, std::max(1, static_cast<int>(std::ceil(length / maxSegment))));
+            }
+
+            // The path flattened and bent: MoveTo / LineTo / ClosePath alone.
+            std::vector<XARPathCommand> Commands(const std::vector<XARPathCommand>& in, const XARMatrix* own) const {
+                auto at = [own](const Point2Di& p) {
+                    if (!own) return Point2Dd(p.x, p.y);
+                    return Point2Dd(own->a * p.x + own->c * p.y + own->e, own->b * p.x + own->d * p.y + own->f);
+                };
+                std::vector<XARPathCommand> out;
+                auto lineTo = [&out, this](const Point2Dd& p) {
+                    XARPathCommand c(XARPathVerb::LineTo);
+                    c.points.push_back(Map(p));
+                    out.push_back(std::move(c));
+                };
+                auto segment = [&](const Point2Dd& from, const Point2Dd& to) {
+                    const int n = Pieces(std::hypot(to.x - from.x, to.y - from.y));
+                    for (int k = 1; k <= n; ++k) {
+                        const double t = static_cast<double>(k) / n;
+                        lineTo(Point2Dd(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t));
+                    }
+                };
+                Point2Dd current(0, 0), start(0, 0);
+                for (const auto& cmd : in) {
+                    switch (cmd.verb) {
+                        case XARPathVerb::MoveTo:
+                            if (cmd.points.empty()) break;
+                            current = start = at(cmd.points[0]);
+                            {
+                                XARPathCommand c(XARPathVerb::MoveTo);
+                                c.points.push_back(Map(current));
+                                out.push_back(std::move(c));
+                            }
+                            break;
+                        case XARPathVerb::LineTo:
+                            if (cmd.points.empty()) break;
+                            {
+                                const Point2Dd p = at(cmd.points[0]);
+                                segment(current, p);
+                                current = p;
+                            }
+                            break;
+                        case XARPathVerb::BezierTo: {
+                            if (cmd.points.size() < 3) break;
+                            const Point2Dd p1 = at(cmd.points[0]), p2 = at(cmd.points[1]), p3 = at(cmd.points[2]);
+                            const double hull = std::hypot(p1.x - current.x, p1.y - current.y) +
+                                                std::hypot(p2.x - p1.x, p2.y - p1.y) + std::hypot(p3.x - p2.x, p3.y - p2.y);
+                            const int n = std::max(4, Pieces(hull));
+                            for (int k = 1; k <= n; ++k) {
+                                const double t = static_cast<double>(k) / n, u = 1.0 - t;
+                                lineTo(Point2Dd(u * u * u * current.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+                                                u * u * u * current.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y));
+                            }
+                            current = p3;
+                            break;
+                        }
+                        case XARPathVerb::ClosePath:
+                            segment(current, start);
+                            out.emplace_back(XARPathVerb::ClosePath);
+                            current = start;
+                            break;
+                    }
+                }
+                return out;
+            }
+
+            // A gradient's or a transparency's points move with the shape
+            // (a flat one has none that matter).
+            template <typename Attr>
+            void MovePoints(Attr& a, const XARMatrix* own) const {
+                for (Point2Di* p : {&a.startPoint, &a.endPoint, &a.endPoint2}) {
+                    Point2Dd q(p->x, p->y);
+                    if (own) q = Point2Dd(own->a * p->x + own->c * p->y + own->e, own->b * p->x + own->d * p->y + own->f);
+                    *p = Map(q);
+                }
+            }
+
+            // A warped copy of a source: a path or a QuickShape as a path, a
+            // group with its members warped; null for anything else.
+            XARNodePtr Copy(const XARNode& src) const {
+                if (src.type == XARNodeType::Path || src.type == XARNodeType::Polygon) {
+                    auto out = std::make_shared<XARPathNode>();
+                    static_cast<XARNode&>(*out) = src;
+                    out->type = XARNodeType::Path;
+                    out->children.clear();
+                    out->boundsCached = false;
+                    const XARMatrix* own = nullptr;
+                    if (src.type == XARNodeType::Path) {
+                        const auto& path = static_cast<const XARPathNode&>(src);
+                        out->isFilled = path.isFilled;
+                        out->isStroked = path.isStroked;
+                        if (path.hasTransform) own = &path.transform;
+                        out->commands = Commands(path.commands, own);
+                    } else {
+                        // The outline is through the shape's transform already.
+                        out->commands = Commands(static_cast<const XARPolygonNode&>(src).GenerateOutline(), nullptr);
+                    }
+                    if (out->hasFill && out->fill.type != XARFillType::Flat && out->fill.type != XARFillType::NoneFill)
+                        MovePoints(out->fill, own);
+                    if (out->hasTransparency && out->transparency.type != XARTransparencyType::NoTrans &&
+                        out->transparency.type != XARTransparencyType::Flat)
+                        MovePoints(out->transparency, own);
+                    return out->commands.size() > 1 ? out : nullptr;
+                }
+                if (src.type == XARNodeType::Group) {
+                    auto out = std::make_shared<XARGroupNode>();
+                    for (const auto& child : src.children)
+                        if (child)
+                            if (auto c = Copy(*child)) out->AddChild(c);
+                    return out->children.empty() ? nullptr : out;
+                }
+                return nullptr;
+            }
+
+            // A text story: drawn unbent through the mould's nearest straight
+            // map, its start (its position through its transform) where the
+            // mould takes it.
+            XARNodePtr Move(const XARNodePtr& src) const {
+                if (!src || src->type != XARNodeType::TextStory) return nullptr;
+                const auto& story = static_cast<const XARTextStoryNode&>(*src);
+                Point2Dd anchor(story.position.x, story.position.y);
+                if (story.hasTransform) {
+                    const XARMatrix& m = story.transform;
+                    anchor = Point2Dd(m.a * anchor.x + m.c * anchor.y + m.e, m.b * anchor.x + m.d * anchor.y + m.f);
+                }
+                // The model's map (Y down) turned into the document's Y up.
+                const VectorStorage::Matrix3x3 m = mould.AffineAt(Point2Dd(anchor.x, -anchor.y));
+                auto out = std::make_shared<XARMovedNode>();
+                out->inner = src;
+                out->a = m.m[0][0];  out->c = -m.m[0][1];  out->e = m.m[0][2];
+                out->b = -m.m[1][0]; out->d = m.m[1][1];   out->f = -m.m[1][2];
+                return out;
+            }
+        };
+    }   // namespace
+
+    void XARDocument::ResolveMould(XARMouldNode& node) {
+        node.warped.clear();
+        const XARMouldPathNode* shape = nullptr;
+        const XARMouldGroupNode* sources = nullptr;
+        for (const auto& c : node.children) {
+            if (!c) continue;
+            if (c->type == XARNodeType::MouldPath) shape = static_cast<const XARMouldPathNode*>(c.get());
+            else if (c->type == XARNodeType::MouldGroup) sources = static_cast<const XARMouldGroupNode*>(c.get());
+            else return;   // Xara stored the moulded result: that is drawn
+        }
+        if (!shape || !sources) return;
+
+        MouldWarp warp;
+        warp.mould.Kind = node.isPerspective ? VectorStorage::MouldKind::Perspective : VectorStorage::MouldKind::Envelope;
+        VectorStorage::PathData pd;
+        for (const auto& cmd : shape->commands) {
+            VectorStorage::PathCommand pc;
+            auto add = [&pc](const Point2Di& p) {
+                pc.Parameters.push_back(static_cast<float>(p.x));
+                pc.Parameters.push_back(static_cast<float>(-p.y));
+            };
+            switch (cmd.verb) {
+                case XARPathVerb::MoveTo: pc.Type = VectorStorage::PathCommandType::MoveTo; break;
+                case XARPathVerb::LineTo: pc.Type = VectorStorage::PathCommandType::LineTo; break;
+                case XARPathVerb::BezierTo: pc.Type = VectorStorage::PathCommandType::CurveTo; break;
+                case XARPathVerb::ClosePath: pc.Type = VectorStorage::PathCommandType::ClosePath; break;
+            }
+            if (cmd.verb != XARPathVerb::ClosePath)
+                for (const auto& p : cmd.points) add(p);
+            pd.commands.push_back(std::move(pc));
+        }
+        // Xara's corners start at the source's bottom-left; the model's at its
+        // top-left, the next corner round.
+        warp.mould.Shape = VectorStorage::VectorMould::ShapeStartingAt(pd, 1);
+        Point2Dd corners[4];
+        if (!warp.mould.ShapeCorners(corners)) return;
+
+        // The sources' rectangle: TAG_MOULD_BOUNDS, or else their outline's box.
+        double loX, loY, hiX, hiY;
+        if (sources->hasBounds) {
+            loX = sources->boundsLo.x; loY = sources->boundsLo.y;
+            hiX = sources->boundsHi.x; hiY = sources->boundsHi.y;
+        } else {
+            std::vector<Point2Dd> pts;
+            for (const auto& c : sources->children)
+                if (c) CollectOutlinePoints(*c, pts);
+            if (pts.empty()) return;
+            loX = hiX = pts[0].x; loY = hiY = pts[0].y;
+            for (const auto& p : pts) {
+                loX = std::min(loX, p.x); hiX = std::max(hiX, p.x);
+                loY = std::min(loY, p.y); hiY = std::max(hiY, p.y);
+            }
+        }
+        if (!(hiX > loX && hiY > loY)) return;
+        warp.mould.SourceBounds = Rect2Dd(loX, -hiY, hiX - loX, hiY - loY);
+        warp.maxSegment = std::max(50.0, std::min(hiX - loX, hiY - loY) / 40.0);
+
+        for (const auto& c : sources->children) {
+            if (!c) continue;
+            if (auto w = warp.Copy(*c)) node.warped.push_back(w);
+            else if (auto m = warp.Move(c)) node.warped.push_back(m);
+        }
+    }
+
+    void XARDocument::ResolveExtrude(XARExtrudeNode& node) {
+        if (node.resolved) return;
+        std::vector<Point2Dd> pts;
+        for (const auto& child : node.children)
+            if (child) CollectOutlinePoints(*child, pts);
+        if (pts.empty()) return;
+        double minX = pts[0].x, maxX = pts[0].x, minY = pts[0].y, maxY = pts[0].y;
+        for (const auto& p : pts) {
+            minX = std::min(minX, p.x); maxX = std::max(maxX, p.x);
+            minY = std::min(minY, p.y); maxY = std::max(maxY, p.y);
+        }
+        const double cx = (minX + maxX) / 2.0, cy = (minY + maxY) / 2.0;
+
+        // R = Rx * Ry * Rz (Y up, angles in degrees); only its top-left 2x2
+        // reaches the page under an orthographic view, and R[2][2] - the Z
+        // of the turned face normal - is how squarely the face meets the eye.
+        const double ax = node.rotateX * M_PI / 180.0;
+        const double ay = node.rotateY * M_PI / 180.0;
+        const double az = node.rotateZ * M_PI / 180.0;
+        const double sxr = std::sin(ax), cxr = std::cos(ax);
+        const double syr = std::sin(ay), cyr = std::cos(ay);
+        const double szr = std::sin(az), czr = std::cos(az);
+        // Ry * Rz
+        const double m00 = cyr * czr, m01 = -cyr * szr;
+        const double m10 = szr, m11 = czr;
+        const double m20 = -syr * czr, m21 = syr * szr;
+        // Rx * (Ry * Rz), rows 0 and 1
+        const double r00 = m00, r01 = m01;
+        const double r10 = cxr * m10 - sxr * m20, r11 = cxr * m11 - sxr * m21;
+        const double normalZ = cxr * cyr;
+
+        // Turn about the source's centre, then move it by the spread margin
+        // (the source is in spread coordinates), then the record's matrix.
+        const double margin = node.spreadMargin;
+        const XARMatrix q(r00, r10, r01, r11,
+                          cx + margin - (r00 * cx + r01 * cy),
+                          cy + margin - (r10 * cx + r11 * cy));
+        const XARMatrix& m = node.transform;
+        node.projection = XARMatrix(m.a * q.a + m.c * q.b, m.b * q.a + m.d * q.b,
+                                    m.a * q.c + m.c * q.d, m.b * q.c + m.d * q.d,
+                                    m.a * q.e + m.c * q.f + m.e, m.b * q.e + m.d * q.f + m.f);
+        node.shade = static_cast<float>(std::clamp(std::fabs(normalZ), 0.0, 1.0));
+        for (auto& child : node.children)
+            if (child) ShadeSubtree(*child, node.shade);
+        node.resolved = true;
+    }
+
+    void XARExtrudeNode::Render(IRenderContext* ctx, float scale) {
+        if (!resolved) { XARNode::Render(ctx, scale); return; }
+        ctx->PushState();
+        projection.ApplyToContext(ctx);
+        XARNode::Render(ctx, scale);
+        ctx->PopState();
     }
 
 // ===== GROUP =====
@@ -745,12 +1304,13 @@ namespace UltraCanvas {
         // our measurement so the anchor is exact even where fonts differ.
         float fontEm = textAttr.GetFontSizeInPixels() * scale;
         if (fontEm <= 0.01f) fontEm = 12.0f * scale;
-        // List geometry, calibrated against a Designer Pro X19 PDF export:
-        // marker glyphs from 0.375 em, the item text (and every wrapped
-        // continuation line) from 1.5 em.
-        const double markerIndent = isListItem ? 0.375 * fontEm : 0.0;
-        const double hangIndent = 1.5 * fontEm;
         const bool inList = isListItem || hangingIndent;
+        // Text after a tab (TAG_TEXT_TAB) starts on the paragraph's next tab
+        // stop. Xara's line width counts the tab gaps, so such a line is
+        // neither spread nor scaled to it.
+        bool hasTabs = false;
+        for (const auto& c : children)
+            if (c->type == XARNodeType::TextString && static_cast<const XARTextStringNode&>(*c).tabsBefore > 0) hasTabs = true;
 
         double total = 0;
         std::vector<double> widths;
@@ -780,7 +1340,7 @@ namespace UltraCanvas {
         // line of a paragraph) across the line's word gaps. The line that
         // ends its paragraph stays at natural width, as Xara leaves it.
         if (textAttr.justification == XARTextAttribute::Justification::Full &&
-            lineWidthMP > 0 && !inList && !endsParagraph &&
+            lineWidthMP > 0 && !inList && !hasTabs && !endsParagraph &&
             RenderJustified(ctx, scale, anchorWidth)) {
             ctx->PopState();
             return;
@@ -792,46 +1352,69 @@ namespace UltraCanvas {
         // line width is authoritative: scale the measured widths so their
         // sum lands every span boundary where Xara put it. List lines skip
         // this — their indents make the measured and stored widths disagree
-        // by design.
+        // by design — and so do lines with tabs.
         double measuredSum = 0;
         for (double w : widths) measuredSum += w;
         double kernSum = total - measuredSum;
-        if (lineWidthMP > 0 && measuredSum > 0.001 && !inList) {
+        if (lineWidthMP > 0 && measuredSum > 0.001 && !inList && !hasTabs) {
             double factor = (anchorWidth - kernSum) / measuredSum;
             if (factor > 0.01 && factor < 100.0) {
                 for (double& w : widths) w *= factor;
             }
         }
 
-        double x = hangingIndent ? hangIndent : markerIndent;
-        switch (textAttr.justification) {
-            case XARTextAttribute::Justification::Centre: x = -anchorWidth / 2.0; break;
-            case XARTextAttribute::Justification::Right:  x = -anchorWidth; break;
-            default:
-                // The line's own left indent shifts a left-anchored line;
-                // centre/right lines anchor on the story origin regardless.
-                x += leftIndentMP * XARConstants::MILLIPOINTS_TO_PIXELS * scale;
-                break;
+        double x = 0;
+        const double lineIndent = leftIndentMP * XARConstants::MILLIPOINTS_TO_PIXELS * scale;
+        // A left-aligned list line or line with tabs: every span where the
+        // layout the converter shares puts it (on the tab stops, or a list's
+        // fixed indents when the line has no tabs). The spans' strings carry
+        // the paragraph's ruler; the line's own attributes may predate it.
+        std::vector<double> starts;
+        const bool leftAligned = textAttr.justification == XARTextAttribute::Justification::Left ||
+                                 textAttr.justification == XARTextAttribute::Justification::Full;
+        if ((inList || hasTabs) && leftAligned) {
+            std::vector<XARLineSpan> spans;
+            const XARTextAttribute* attr = nullptr;
+            size_t wj = 0;
+            for (const auto& c : children) {
+                if (c->type == XARNodeType::TextString) {
+                    const auto& s = static_cast<const XARTextStringNode&>(*c);
+                    if (!attr) attr = &s.textAttr;
+                    spans.push_back({s.tabsBefore, widths[wj++], s.fromCharRecord, false});
+                } else if (c->type == XARNodeType::TextKern) {
+                    const auto& k = static_cast<const XARTextKernNode&>(*c);
+                    spans.push_back({0, k.kernMP * XARConstants::MILLIPOINTS_TO_PIXELS * scale, false, true});
+                }
+            }
+            XARTextAttribute lineAttr = attr ? *attr : textAttr;
+            if (lineAttr.fontSize <= 0) lineAttr.fontSize = textAttr.fontSize > 0 ? textAttr.fontSize : 12000;
+            const XARLineRole role = isListItem ? XARLineRole::ListItem
+                                   : hangingIndent ? XARLineRole::ListContinuation : XARLineRole::Plain;
+            starts = XARLayoutTabbedLine(spans, role, lineAttr, XARConstants::MILLIPOINTS_TO_PIXELS * scale);
+        } else {
+            switch (textAttr.justification) {
+                case XARTextAttribute::Justification::Centre: x = -anchorWidth / 2.0; break;
+                case XARTextAttribute::Justification::Right:  x = -anchorWidth; break;
+                default:
+                    // The line's own left indent shifts a left-anchored line;
+                    // centre/right lines anchor on the story origin regardless.
+                    x += lineIndent;
+                    break;
+            }
         }
 
-        size_t wi = 0;
-        bool listTextStarted = false;
+        size_t wi = 0, si = 0;
         for (const auto& c : children) {
             if (c->type == XARNodeType::TextString) {
-                auto s = std::static_pointer_cast<XARTextStringNode>(c);
-                // Marker-to-text transition of a list item: the item text
-                // starts at the hanging indent, or at least half an em past
-                // wherever the marker glyphs ended.
-                if (isListItem && !s->fromCharRecord && !listTextStarted) {
-                    listTextStarted = true;
-                    x = std::max(x + 0.5 * fontEm, hangIndent);
-                }
+                if (si < starts.size()) x = lineIndent + starts[si];
+                ++si;
                 ctx->PushState();
                 ctx->Translate(x, 0);
                 c->Render(ctx, scale);
                 ctx->PopState();
                 x += widths[wi++];
             } else if (c->type == XARNodeType::TextKern) {
+                ++si;
                 auto k = std::static_pointer_cast<XARTextKernNode>(c);
                 x += k->kernMP * XARConstants::MILLIPOINTS_TO_PIXELS * scale;
             } else {
@@ -839,6 +1422,52 @@ namespace UltraCanvas {
             }
         }
         ctx->PopState();
+    }
+
+    std::vector<double> XARLayoutTabbedLine(const std::vector<XARLineSpan>& spans, XARLineRole role,
+                                            const XARTextAttribute& attr, double mpToUnits) {
+        const bool isListItem = role == XARLineRole::ListItem;
+        std::vector<double> starts(spans.size(), 0.0);
+        const double em = (attr.fontSize > 0 ? attr.fontSize : 12000) * mpToUnits;
+        const double leftIndent = attr.leftIndentMP * mpToUnits;
+        bool tabbed = false;
+        for (const auto& s : spans) tabbed = tabbed || s.tabsBefore > 0;
+
+        double x = 0;
+        if (role == XARLineRole::ListContinuation) x = leftIndent > 0 ? leftIndent : 1.5 * em;
+        else if (isListItem && !tabbed) x = 0.375 * em;
+        bool textStarted = false;
+        for (size_t i = 0; i < spans.size(); ++i) {
+            const XARLineSpan& s = spans[i];
+            if (tabbed && s.tabsBefore > 0) {
+                // The text up to the next tab: what a right or centred stop lines up.
+                double segment = 0;
+                for (size_t j = i; j < spans.size() && (j == i || spans[j].tabsBefore == 0); ++j) segment += spans[j].width;
+                for (int t = 0; t < s.tabsBefore; ++t) {
+                    const XARTabStop* stop = nullptr;
+                    for (const auto& ts : attr.tabStops) {
+                        if (ts.positionMP * mpToUnits > x + 1e-3 * em) { stop = &ts; break; }
+                    }
+                    if (!stop) {
+                        const double halfInch = 36000.0 * mpToUnits;
+                        x = leftIndent > x + 1e-3 * em ? leftIndent : (std::floor(x / halfInch + 1e-9) + 1.0) * halfInch;
+                        continue;
+                    }
+                    const double at = stop->positionMP * mpToUnits;
+                    const bool last = t + 1 == s.tabsBefore;
+                    if (last && (stop->kind == XARTabStop::Kind::Right || stop->kind == XARTabStop::Kind::Decimal)) x = std::max(x, at - segment);
+                    else if (last && stop->kind == XARTabStop::Kind::Centre) x = std::max(x, at - segment / 2.0);
+                    else x = at;
+                }
+            } else if (!tabbed && isListItem && !s.fromCharRecord && !s.kern && !textStarted) {
+                // A list item without tabs: its text after its marker glyphs.
+                x = std::max(x + 0.5 * em, 1.5 * em);
+            }
+            if (!s.fromCharRecord && !s.kern) textStarted = true;
+            starts[i] = x;
+            x += s.width;
+        }
+        return starts;
     }
 
     // Word-spread layout for fully-justified lines. Returns false when the
@@ -1089,10 +1718,13 @@ namespace UltraCanvas {
     void XARBlendNode::Render(IRenderContext* ctx, float scale) {
         for (const auto& c : children) if (c && c->type != XARNodeType::Blender) c->Render(ctx, scale);
     }
-    // A mould's visible children are the moulded results Xara stored.
+    // A mould's visible children are the moulded results Xara stored, or,
+    // when it stored none, its sources warped into the shape.
     void XARMouldNode::Render(IRenderContext* ctx, float scale) {
         for (const auto& c : children)
             if (c && c->type != XARNodeType::MouldPath && c->type != XARNodeType::MouldGroup) c->Render(ctx, scale);
+        for (const auto& c : warped)
+            if (c) c->Render(ctx, scale);
     }
 
 // ===== XAR DOCUMENT =====
@@ -1315,6 +1947,12 @@ namespace UltraCanvas {
                 lastNode.reset();
                 break;
             case XARTag::TAG_UP:
+                // A 3D extrude is placed once its whole source is read.
+                if (auto extrude = std::dynamic_pointer_cast<XARExtrudeNode>(CurrentNode()))
+                    ResolveExtrude(*extrude);
+                // So is a mould without its moulded result.
+                if (auto mould = std::dynamic_pointer_cast<XARMouldNode>(CurrentNode()))
+                    ResolveMould(*mould);
                 if (!contextStack.empty()) {
                     currentContext = contextStack.top();
                     contextStack.pop();
@@ -1325,7 +1963,12 @@ namespace UltraCanvas {
 
             // File framework
             case XARTag::TAG_FILEHEADER: ParseFileHeaderRecord(record); break;
-            case XARTag::TAG_ATOMICTAGS:
+            case XARTag::TAG_ATOMICTAGS: {
+                const uint8_t* d = record.data.data();
+                size_t off = 0;
+                while (off + 4 <= record.data.size()) atomicTags.push_back(ReadUInt32(d, off));
+                break;
+            }
             case XARTag::TAG_ESSENTIALTAGS:
             case XARTag::TAG_TAGDESCRIPTION:
                 // Tag management metadata; safe to skip
@@ -1495,8 +2138,8 @@ namespace UltraCanvas {
             case XARTag::TAG_DIAMONDFILL: ParseDiamondFillRecord(record); break;
             case XARTag::TAG_THREECOLFILL: ParseThreeFourColFillRecord(record, false); break;
             case XARTag::TAG_FOURCOLFILL: ParseThreeFourColFillRecord(record, true); break;
-            case XARTag::TAG_SQUAREFILLMULTISTAGE:
-                ParseRadialFillRecord(record, XARFillType::EllipticalGradient, true, true); break;
+            case XARTag::TAG_SQUAREFILLMULTISTAGE:   // the diamond fill with stops
+                ParseRadialFillRecord(record, XARFillType::Diamond, true, true); break;
 
             // Fill repeat
             case XARTag::TAG_FILL_REPEATING:
@@ -1616,20 +2259,54 @@ namespace UltraCanvas {
                 // with the ruler/tab model (auto-numbered lists carry them)
                 // which the list layout below already approximates, so those
                 // stay unapplied.
+                // The story-level indent is kept as a text attribute: the
+                // converter starts a numbered list's text there.
                 if (record.data.size() >= 4) {
+                    const uint8_t* d = record.data.data();
+                    size_t off = 0;
+                    const int32_t indent = ReadInt32(d, off);
                     if (auto line = std::dynamic_pointer_cast<XARTextLineNode>(CurrentNode())) {
-                        const uint8_t* d = record.data.data();
-                        size_t off = 0;
-                        line->leftIndentMP = ReadInt32(d, off);
+                        line->leftIndentMP = indent;
+                    } else {
+                        currentContext.text.leftIndentMP = indent;
                     }
                 }
                 break;
+            case XARTag::TAG_TEXT_RULER: {
+                // The paragraph's tab stops: a UINT16 count, then per stop a
+                // kind byte (0 left, 1 right, 2 centre, 3 decimal) and the
+                // INT32 position in millipoints. Bits above the kind are
+                // taken to announce a decimal-point and a fill character
+                // (two bytes each), which are skipped; a record that does not
+                // add up keeps the stops read before it.
+                std::vector<XARTabStop> stops;
+                const uint8_t* d = record.data.data();
+                const size_t n = record.data.size();
+                size_t off = 0;
+                if (n >= 2) {
+                    const uint16_t count = ReadUInt16(d, off);
+                    for (uint16_t i = 0; i < count && off + 1 <= n; ++i) {
+                        const uint8_t kind = d[off++];
+                        off += 2 * (((kind & 0x04) ? 1 : 0) + ((kind & 0x08) ? 1 : 0));
+                        if (off + 4 > n) break;
+                        XARTabStop stop;
+                        stop.kind = static_cast<XARTabStop::Kind>(kind & 0x03);
+                        stop.positionMP = ReadInt32(d, off);
+                        stops.push_back(stop);
+                    }
+                }
+                currentContext.text.tabStops = std::move(stops);
+                break;
+            }
+            case XARTag::TAG_TEXT_TAB:
+                // Not drawn: the span after it records how many tabs came
+                // before it (XARTextStringNode::tabsBefore).
+                if (auto line = std::dynamic_pointer_cast<XARTextLineNode>(CurrentNode())) ++line->pendingTabs;
+                break;
             case XARTag::TAG_TEXT_CARET:
             case XARTag::TAG_TEXT_STRING_POS:
-            case XARTag::TAG_TEXT_TAB:
             case XARTag::TAG_TEXT_FIRST_INDENT:
             case XARTag::TAG_TEXT_RIGHT_INDENT:
-            case XARTag::TAG_TEXT_RULER:
             case XARTag::TAG_TEXT_SPACE_BEFORE:
             case XARTag::TAG_TEXT_SPACE_AFTER:
             case XARTag::TAG_TEXT_SPECIAL_HYPHEN:
@@ -1791,11 +2468,64 @@ namespace UltraCanvas {
             case XARTag::TAG_STROKEAIRBRUSH:
                 break;
 
+            // Xara Designer's 3D extrude (see XARExtrudeNode).
+            case XARTag::TAG_EXTRUDE: {
+                auto ex = std::make_shared<XARExtrudeNode>();
+                ApplyCurrentAttributesTo(ex);
+                if (record.data.size() >= 24) {
+                    size_t off = 0;
+                    ex->transform = ReadMatrix(record.data.data(), off);
+                }
+                ex->spreadMargin = spreadMarginMP;
+                AttachNode(ex);
+                break;
+            }
+            case XARTag::TAG_EXTRUDE_SOURCE: {
+                auto g = std::make_shared<XARGroupNode>();
+                AttachNode(g);
+                break;
+            }
+            case XARTag::TAG_EXTRUDE_FLAGS:
+            case XARTag::TAG_EXTRUDE_ROTATE_X:
+            case XARTag::TAG_EXTRUDE_ROTATE_Y:
+            case XARTag::TAG_EXTRUDE_ROTATE_Z:
+            case XARTag::TAG_EXTRUDE_DEPTH: {
+                auto ex = std::dynamic_pointer_cast<XARExtrudeNode>(CurrentNode());
+                if (!ex || record.data.size() < 4) {
+                    diagnostics.unhandledTags[static_cast<uint32_t>(record.tag)]++;
+                    break;
+                }
+                size_t off = 0;
+                const int32_t v = ReadInt32(record.data.data(), off);
+                if (record.tag == XARTag::TAG_EXTRUDE_ROTATE_X) ex->rotateX = v;
+                else if (record.tag == XARTag::TAG_EXTRUDE_ROTATE_Y) ex->rotateY = v;
+                else if (record.tag == XARTag::TAG_EXTRUDE_ROTATE_Z) ex->rotateZ = v;
+                else if (record.tag == XARTag::TAG_EXTRUDE_DEPTH) ex->depth = v;
+                break;
+            }
+
             default:
                 // Unknown / not yet implemented; consumed safely but counted,
                 // so a file that leans on a record type this parser skips can
                 // be triaged (see GetDiagnostics / Tests/XARProbeTest.cpp).
                 diagnostics.unhandledTags[static_cast<uint32_t>(record.tag)]++;
+                // Its children, if it has any, are not the previous object's:
+                // the next TAG_DOWN used to descend into whatever was drawn
+                // before it (Designer's 3D extrude put its shape inside the
+                // mould ahead of it). An atomic record - one the file lists
+                // in TAG_ATOMICTAGS - owns its children, which mean nothing
+                // drawn on their own, so they go under a node no renderer
+                // draws; they are still read, because definitions among
+                // them (a paragraph style's font and colours) are referred
+                // to from outside. Any other unknown record leaves its
+                // children in the scope it is in, as the specification says.
+                if (std::find(atomicTags.begin(), atomicTags.end(),
+                              static_cast<uint32_t>(record.tag)) != atomicTags.end()) {
+                    AttachNode(std::make_shared<XARMarkerNode>(XARNodeType::Skipped));
+                    diagnostics.atomicRecordsHidden++;
+                } else {
+                    lastNode.reset();
+                }
                 break;
         }
 
@@ -1845,6 +2575,7 @@ namespace UltraCanvas {
         spreadHeightMP = ReadInt32(d, off);
         int32_t margin = ReadInt32(d, off);
         int32_t bleed = ReadInt32(d, off);
+        spreadMarginMP = margin;
         uint8_t flags = ReadByte(d, off);
         haveSpreadInfo = true;
         if (auto sp = std::dynamic_pointer_cast<XARSpreadNode>(CurrentNode())) {
@@ -1972,14 +2703,22 @@ namespace UltraCanvas {
                 }
             }
         } else {
-            // Absolute format: numCoords:UINT32, verbs[numCoords] (4-byte aligned), coords[numCoords]
+            // Absolute format: numCoords:UINT32, verbs[numCoords], coords[numCoords].
+            // Xara writes the coordinates straight after the verbs; this
+            // parser used to skip to a 4-byte boundary first, and so read a
+            // perspective mould's 5-verb outline 3 bytes off (garbage
+            // corners, the moulded stripes of a MAGIX Designer 16 file
+            // drawn flat or not at all). The framework's own writer padded
+            // the same way until 2026-12, so a record whose size says it
+            // was padded is still read with the padding.
             if (off + 4 > total) return;
             int32_t numCoords = ReadInt32(d, off);
             if (numCoords <= 0 || off + static_cast<size_t>(numCoords) > total) return;
             std::vector<uint8_t> verbs(numCoords);
             for (int32_t i = 0; i < numCoords; ++i) verbs[i] = ReadByte(d, off);
-            // Align to 4-byte boundary
-            while ((off % 4) != 0 && off < total) ++off;
+            const size_t coordBytes = static_cast<size_t>(numCoords) * 8;
+            const size_t padded = (off + 3) & ~static_cast<size_t>(3);
+            if (off + coordBytes != total && padded + coordBytes == total) off = padded;
             // Read coords
             std::vector<Point2Di> coords(numCoords);
             for (int32_t i = 0; i < numCoords; ++i) {
@@ -2428,15 +3167,23 @@ namespace UltraCanvas {
         storyLineOffsetMP = 0;
         auto story = std::make_shared<XARTextStoryNode>();
         ApplyCurrentAttributesTo(story);
-        // Text stories have variable layouts; try to read a position/matrix prefix
-        if (record.data.size() >= 8) {
-            const uint8_t* d = record.data.data();
-            size_t off = 0;
+        // A simple story starts with its position; a complex one (turned,
+        // scaled or skewed) starts with its matrix instead, whose e,f carry
+        // the position. Either is followed by Xara's 4-byte autokern flag.
+        const XARTag tag = record.tag;
+        const bool complex = tag == XARTag::TAG_TEXT_STORY_COMPLEX ||
+                             tag == XARTag::TAG_TEXT_STORY_COMPLEX_START_LEFT ||
+                             tag == XARTag::TAG_TEXT_STORY_COMPLEX_START_RIGHT ||
+                             tag == XARTag::TAG_TEXT_STORY_COMPLEX_END_LEFT ||
+                             tag == XARTag::TAG_TEXT_STORY_COMPLEX_END_RIGHT;
+        const uint8_t* d = record.data.data();
+        size_t off = 0;
+        if (complex && record.data.size() >= 24) {
+            story->position = Point2Di(0, 0);
+            story->transform = ReadMatrix(d, off);
+            story->hasTransform = true;
+        } else if (record.data.size() >= 8) {
             story->position = ReadCoord(d, off);
-            if (record.data.size() >= 8 + 24) {
-                story->transform = ReadMatrix(d, off);
-                story->hasTransform = true;
-            }
         }
         AttachNode(story);
     }
@@ -2464,6 +3211,7 @@ namespace UltraCanvas {
             size_t off = 0;
             str->text = ReadUTF16String(d, off, record.data.size());
         }
+        TakePendingTabs(*str);
         AttachNode(str);
     }
 
@@ -2489,7 +3237,15 @@ namespace UltraCanvas {
             str->text.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
             str->text.push_back(static_cast<char>(0x80 | (code & 0x3F)));
         }
+        TakePendingTabs(*str);
         AttachNode(str);
+    }
+
+    void XARDocument::TakePendingTabs(XARTextStringNode& str) {
+        if (auto line = std::dynamic_pointer_cast<XARTextLineNode>(CurrentNode())) {
+            str.tabsBefore = line->pendingTabs;
+            line->pendingTabs = 0;
+        }
     }
 
     void XARDocument::ParseTextKernRecord(const XARRecord& record) {
@@ -2878,17 +3634,9 @@ namespace UltraCanvas {
     }
 
     void XARDocument::ParseDiamondFillRecord(const XARRecord& record) {
-        const uint8_t* d = record.data.data();
-        size_t off = 0;
-        size_t total = record.data.size();
-        BeginFillRecord(currentContext.fill, XARFillType::Diamond);
-        if (off + 24 > total) return;
-        currentContext.fill.startPoint = ReadCoord(d, off);
-        currentContext.fill.endPoint = ReadCoord(d, off);
-        currentContext.fill.endPoint2 = ReadCoord(d, off);
-        if (off + 4 <= total) currentContext.fill.startColor = ResolveColorRef(ReadInt32(d, off));
-        if (off + 4 <= total) currentContext.fill.endColor = ResolveColorRef(ReadInt32(d, off));
-        currentContext.hasFill = true;
+        // Laid out as an elliptical fill: centre, the two axes' ends, the
+        // colours, the profile.
+        ParseRadialFillRecord(record, XARFillType::Diamond, true, false);
     }
 
     void XARDocument::ParseThreeFourColFillRecord(const XARRecord& record, bool four) {

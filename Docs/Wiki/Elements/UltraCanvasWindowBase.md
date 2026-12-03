@@ -160,6 +160,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `OpenPopup` | `void OpenPopup(const Point2Di& pos, UltraCanvasUIElement& element, const PopupElementSettings& settings)` | Overlay elements |
 | `ClosePopup` | `bool ClosePopup(UltraCanvasUIElement& element, ClosePopupReason reason=ClosePopupReason::Manual)` |  |
 | `CloseAllPopups` | `void CloseAllPopups()` |  |
+| `HandlePopupEscapeKey` | `bool HandlePopupEscapeKey(const UCEvent& event)` | The Escape key for the popups; UltraCanvasApplication hands it every key of this window before any element sees it. A press closes the topmost popup, if that one closes on Escape (PopupElementSettings::closeByEscapeKey): one popup per press, so an open submenu goes and its menu stays. Its release closes nothing - not … |
 | `ClosePopupsOnFramePress` | `void ClosePopupsOnFramePress()` | The pointer was pressed on the window's frame - its title bar or a border, which the system keeps for itself - to move or size the window: a click outside every popup, so the popups that close on one (a menu, a dropdown's list) close now, before the window moves away from under them. For the platform layer, which … |
 | `UnInstallWindowEventFilter` | `void UnInstallWindowEventFilter(const std::string& uniqueFilterId)` |  |
 | `DoResize` | `void DoResize()` |  |

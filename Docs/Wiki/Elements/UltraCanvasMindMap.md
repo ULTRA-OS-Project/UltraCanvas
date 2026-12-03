@@ -18,6 +18,7 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasMindMapProposal](../../UltraCanvas/UltraCanvasMindMapProposal.md)
 - [CircleDiagramInfographicVariants](../../UltraCanvas/CircleDiagramInfographicVariants.md)
 - [UltraCanvasFishboneDiagram](../../UltraCanvas/UltraCanvasFishboneDiagram.md)
+- [UltraCanvasRadialClusterMapProposal](../../UltraCanvas/UltraCanvasRadialClusterMapProposal.md)
 - [UltraCanvasFishboneDiagramProposal](../../UltraCanvas/UltraCanvasFishboneDiagramProposal.md)
 
 ## Creating it
@@ -220,6 +221,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Elbow` | Orthogonal, sharp corners |
 | `RoundedElbow` | Orthogonal with rounded corners |
 | `TaperedBranch` | Organic branch, thick at the parent and thin at the child |
+| `Ring` | A thin circle around each balloon topic through its |
 
 ### enum `MindMapConnectorColorMode`
 
@@ -290,6 +292,8 @@ How a topic's ordinal is displayed (C8).
 | `showChildCountWhenCollapsed` | `bool showChildCountWhenCollapsed = true` |  |
 | `numbering` | `MindMapNumbering numbering = MindMapNumbering::Off` | Numbering |
 | `depthLightenStep` | `double depthLightenStep = 0.0` | Per-depth lightening of the branch hue (image 9's cluster look). 0 disables; 0.15 lightens each level by 15% towards white. |
+| `sizeByDepth` | `std::vector<double> sizeByDepth` | Node diameters by depth: entry d is the smallest width and height of a topic at depth d (deeper topics take the last entry); a circle's label wraps inside 0.8 of it (but never narrower than its longest word, so a word does not break) and a longer label grows the circle. Empty = off. Per-topic style overrides win. |
+| `connectorWidthByDepth` | `std::vector<double> connectorWidthByDepth` | Connector widths by the parent's depth: entry d is the width from depth d to d + 1 (thick trunks, thin twigs). A tapered branch runs from entry d to entry d + 1. Empty = connectorWidth (and the taper widths). |
 | `showShadows` | `bool showShadows = false` |  |
 | `shadowColor` | `Color shadowColor = Color(0, 0, 0, 45)` |  |
 | `shadowOffsetX` | `double shadowOffsetX = 2.0` |  |

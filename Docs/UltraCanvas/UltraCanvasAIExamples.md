@@ -62,6 +62,10 @@ render of such a file needs checking:
   (`mandalorian-star-wars.ai`) wide. `VectorRenderer` never draws a stroke
   thinner than `VectorRenderOptions::MinStrokePixels` (one device pixel by
   default), so they stay visible zoomed out, but they are meant to be thin.
+  A drawing of strokes alone like these keeps such hairlines solid; in
+  artwork with fills a stroke that thin is drawn with the ink of its own width
+  (`VectorRenderOptions::MinStrokeOpacity`), so a 0.25 pt frame round an icon
+  stays as light as it was drawn.
 - **Telling the two kinds apart:** a file whose page draws nothing has a page
   content stream of a few dozen bytes and a `/PieceInfo` → `/Illustrator` →
   `/Private` → `/AIPrivateData1…n` chain; `AIConverter::Import` returning a

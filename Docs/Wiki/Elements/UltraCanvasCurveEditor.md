@@ -94,6 +94,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` | A finger's drag that starts here is this element's own, never a scroll of the view around it (UltraCanvasUIElement). |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 
 ## Option types in this header

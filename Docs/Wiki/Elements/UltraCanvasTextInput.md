@@ -105,6 +105,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsAccessiblePassword` | `bool IsAccessiblePassword() const override` |  |
 | `GetAccessibleName` | `std::string GetAccessibleName() const override` | Named by SetAccessibleName(), else its placeholder; its value is the text - never in password mode. |
 | `GetAccessibleValueText` | `std::string GetAccessibleValueText() const override` |  |
+| `GetAccessibleTextInterface` | `IAccessibleText* GetAccessibleTextInterface() override` | The text, caret, selection and character boxes, in characters; null in password mode, whose text is not to be read out. |
 | `GetInputType` | `TextInputType GetInputType() const` |  |
 | `IsReadOnly` | `bool IsReadOnly() const` |  |
 | `GetMaxLength` | `int GetMaxLength() const` |  |

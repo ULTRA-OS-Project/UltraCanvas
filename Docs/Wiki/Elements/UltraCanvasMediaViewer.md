@@ -49,6 +49,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | Callback | Signature | When it fires |
 |---|---|---|
 | `onCurrentFileChanged` | `std::function<void(const std::string& path)> onCurrentFileChanged` | The file on show changed: the path now shown, the one being loaded (see OpenFileWhenShown), or "" when nothing is. For a window title. |
+| `onAutoReplayChanged` | `std::function<void(bool on)> onAutoReplayChanged` | The toggle was flipped (by the user or SetAutoReplay) - for a host that keeps the choice in its settings. |
 | `onTransparentBackgroundChanged` | `std::function<void(TransparentImageBackground, const Color&)> onTransparentBackgroundChanged` | Fired whenever the backdrop changes through the strip, so a host can remember the choice (the UltraFiler saves it to its settings). |
 | `SetSettingsAction()` | `void SetSettingsAction(std::function<void()> action, const std::string& tooltip = "Settings")` | A gear at the right end of the info bar, beside Details, that runs `action` - the host's settings (UltraViewer's: how long before the passwords are forgotten). Hidden while no action is set; an empty one hides it again. |
 
@@ -67,6 +68,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ShowOpenDialog` | `void ShowOpenDialog()` | Native open dialog (multi-select) through UltraCanvasFileLoader. Picking a single file browses its folder (OpenFile); picking several sets them as the playlist (SetFiles). |
 | `SetFilesWhenShown` | `void SetFilesWhenShown(const std::vector<std::string>& files, size_t startIndex = 0)` |  |
 | `SetSlideshowIntervalSeconds` | `void SetSlideshowIntervalSeconds(double sec)` |  |
+| `SetAutoReplay` | `void SetAutoReplay(bool on)` | Play the whole list and start it again at the front (the repeat toggle on the toolbar). On: a video or a sound that ends moves on to the next entry by itself - slideshow or not - and the entry after the last is the first, so the list plays round for as long as it is left (a list of one replays that file). The … |
 | `SetPresentationOutline` | `void SetPresentationOutline(bool outline)` | A deck (.pptx, .odp ...) is shown as its slides, drawn as pages in the document view - zoom, the thumbnail strip, the page keys, search - its speaker notes on the info bar. With the outline chosen it is shown as the outline of its slides in the text view instead (the O key toggles). Builds without the PDF view always … |
 | `SetTransition` | `void SetTransition(MediaTransition t)` |  |
 | `SetVideoPreviewMode` | `void SetVideoPreviewMode(VideoPreviewMode mode)` | Selects what happens when a video file is shown (see VideoPreviewMode). Changing the mode also applies it to a currently shown video: Autoplay resumes playback with sound, PreviewClip restarts the muted clip and Still pauses. |
@@ -98,6 +100,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetCurrentPath` | `std::string GetCurrentPath() const` |  |
 | `IsSlideshowPlaying` | `bool IsSlideshowPlaying() const` |  |
 | `GetSlideshowIntervalSeconds` | `double GetSlideshowIntervalSeconds() const` |  |
+| `GetAutoReplay` | `bool GetAutoReplay() const` |  |
 | `GetPresentationOutline` | `bool GetPresentationOutline() const` |  |
 | `IsPresenting` | `bool IsPresenting() const` |  |
 | `GetTransition` | `MediaTransition GetTransition() const` |  |
@@ -147,7 +150,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GoTo` | `void GoTo(size_t index, bool animated)` |  |
 | `PlaySlideshow` | `void PlaySlideshow()` |  |
 | `PauseSlideshow` | `void PauseSlideshow()` |  |
-| `ToggleSlideshow` | `void ToggleSlideshow()` |  |
+| `ToggleSlideshow` | `void ToggleSlideshow()` | Space and the toolbar toggle. Without Auto-replay, starting the slideshow on the last entry begins it at the first. |
+| `AdvanceAfterEntryFinished` | `bool AdvanceAfterEntryFinished(bool mediaEnded)` | What the viewer does when the entry on show has finished - a clip or a sound ended (`mediaEnded`), or the slideshow interval passed (false). Returns true when it moved to another entry (or replayed the only one). Called by the players and the slideshow timer; public so a host with a player of its own, and a test, can … |
 | `StartPresenting` | `bool StartPresenting(bool fromCurrentSlide = false)` | The slide show: the deck's slides one at a time, the whole screen, no bars (F5 from the first slide, Shift+F5 from the one shown). The arrows, Space, Page Up / Down, Home and End move through the slides; Escape (or StopPresenting) ends it and restores the window. False when the shown file is no deck shown as its … |
 | `StopPresenting` | `void StopPresenting()` |  |
 | `StopPlayback` | `void StopPlayback()` | Stop any running video / audio playback (and a pending PreviewClip timer). For hosts that hide or detach the viewer: without this the sound would keep playing while nothing is visible. |

@@ -1,5 +1,19 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.cpp
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
+// Version: 2.4.2 - a numbered or bulleted list set on its tab ruler: the number ends on its
+//                 right tab and the item's text starts on the next stop, instead of
+//                 following the number with no gap ("1.short"), by the layout the XAR
+//                 plugin's renderer uses (XARLayoutTabbedLine); ordinary text with tabs set on
+//                 its tab stops too
+// Version: 2.4.1 - a mould maps its source by the order of its shape's corners, as Xara does
+//                 (VectorMould::ShapeStartingAt), not by which corner lies nearest the
+//                 top-left: a mould on a cube's top drew its dollar sign mirrored
+//                 Turned text reads as a text with its Transform and is written as a
+//                 complex story (TAG_TEXT_STORY_COMPLEX) with its matrix. Diamond fills read
+//                 and written as such (MakeDiamondFill); a non-repeating bitmap fill drawn once
+// Version: 2.4.0 - rounded QuickShapes read as rounded (XARPolygonNode::GenerateOutline), not
+//                 as their sharp polygon; Xara Designer's 3D extrude read as its shape turned
+//                 and shaded (a group whose Transform is the turn), not the flat source
 // Version: 2.3.0 - fractal fills (TAG_FRACTALFILL) and fractal, noise and bitmap transparencies both ways:
 //                 fractal clouds (VectorFractal) and Picture transparencies
 // Version: 2.2.0 - pictures and bitmap fills written (TAG_DEFINEBITMAP_JPEG / _PNG, TAG_NODE_BITMAP,
@@ -10,7 +24,7 @@
 // Version: 2.1.0 - the winding rule both ways: read into ShapeFillRule; a non-zero shape
 //                  written by the subpaths that bound its fill (Xara fills even-odd)
 // Version: 2.0.0
-// Last Modified: 2025-01-20
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasXARConverter.h"
@@ -297,6 +311,10 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                 constexpr uint32_t DefineBitmapPng = 68;
                 constexpr uint32_t BitmapFill = 157;
                 constexpr uint32_t FractalFill = 159;
+                constexpr uint32_t FillRepeating = 163;
+                constexpr uint32_t FillNonRepeating = 164;
+                constexpr uint32_t DiamondFill = 200;
+                constexpr uint32_t DiamondFillMultistage = 4088;   // TAG_SQUAREFILLMULTISTAGE
                 constexpr uint32_t BitmapTransparentFill = 171;
                 constexpr uint32_t FractalTransparentFill = 172;
                 constexpr uint32_t NodeBitmap = 198;
@@ -329,6 +347,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                 constexpr uint32_t RectangleSimpleRounded = 1104;
                 constexpr uint32_t FontDefTrueType = 2000;
                 constexpr uint32_t TextStorySimple = 2100;
+                constexpr uint32_t TextStoryComplex = 2101;
                 constexpr uint32_t TextLine = 2200;
                 constexpr uint32_t TextString = 2201;
                 constexpr uint32_t TextEOL = 2203;
@@ -402,72 +421,6 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
             // The record's FIXED16 scale is Xara's arrow size (default 3);
             // the model's Scale 1 is that default.
             constexpr float kXaraDefaultArrowSize = 3.0f;
-
-            // A mould shape's four sides (each a LineTo or CurveTo, the last
-            // possibly a ClosePath back to the start) and their start
-            // corners. False unless the path is exactly four-sided.
-            bool MouldSidesOf(const PathData& shape, std::vector<PathCommand>& sides, Point2Dd corners[4]) {
-                sides.clear();
-                Point2Dd cur(0, 0), start(0, 0);
-                std::vector<Point2Dd> starts;
-                for (const auto& c : shape.commands) {
-                    const auto& p = c.Parameters;
-                    switch (c.Type) {
-                        case PathCommandType::MoveTo:
-                            if (p.size() >= 2 && sides.empty()) cur = start = Point2Dd(p[0], p[1]);
-                            break;
-                        case PathCommandType::LineTo:
-                            if (p.size() >= 2 && sides.size() < 4) { starts.push_back(cur); sides.push_back(c); cur = Point2Dd(p[0], p[1]); }
-                            break;
-                        case PathCommandType::CurveTo:
-                            if (p.size() >= 6 && sides.size() < 4) { starts.push_back(cur); sides.push_back(c); cur = Point2Dd(p[4], p[5]); }
-                            break;
-                        case PathCommandType::ClosePath:
-                            if (sides.size() == 3) {
-                                PathCommand l; l.Type = PathCommandType::LineTo;
-                                l.Parameters = {static_cast<float>(start.x), static_cast<float>(start.y)};
-                                starts.push_back(cur); sides.push_back(l); cur = start;
-                            }
-                            break;
-                        default: break;
-                    }
-                }
-                if (sides.size() != 4) return false;
-                for (int i = 0; i < 4; ++i) corners[i] = starts[i];
-                return true;
-            }
-            // The shape rebuilt to start at side `first` (0..3), closed.
-            PathData MouldShapeFrom(const std::vector<PathCommand>& sides, const Point2Dd corners[4], int first) {
-                PathData out;
-                PathCommand m; m.Type = PathCommandType::MoveTo;
-                m.Parameters = {static_cast<float>(corners[first].x), static_cast<float>(corners[first].y)};
-                out.commands.push_back(m);
-                for (int i = 0; i < 4; ++i) out.commands.push_back(sides[(first + i) % 4]);
-                PathCommand z; z.Type = PathCommandType::ClosePath;
-                out.commands.push_back(z);
-                out.Closed = true;
-                return out;
-            }
-            // The model's order starts at the top-left corner (Y down);
-            // Xara's stock mould paths start at the bottom-left corner
-            // (Kernel/moldenv.cpp, MakeValidFrom: corner 0 is nearest
-            // the bounds' lo, its bottom-left, corner 1 the top-left) and
-            // run the same way round, so the two differ by one side.
-            PathData MouldShapeStartingNearest(const PathData& shape, bool topLeft) {
-                std::vector<PathCommand> sides;
-                Point2Dd corners[4];
-                if (!MouldSidesOf(shape, sides, corners)) return shape;
-                double minX = 1e300, minY = 1e300, maxY = -1e300;
-                for (int i = 0; i < 4; ++i) { minX = std::min(minX, corners[i].x); minY = std::min(minY, corners[i].y); maxY = std::max(maxY, corners[i].y); }
-                const Point2Dd target(minX, topLeft ? minY : maxY);
-                int best = 0;
-                double bestD = 1e300;
-                for (int i = 0; i < 4; ++i) {
-                    const double d = std::hypot(corners[i].x - target.x, corners[i].y - target.y);
-                    if (d < bestD) { bestD = d; best = i; }
-                }
-                return MouldShapeFrom(sides, corners, best);
-            }
 
             // The user values this converter writes on objects: what it baked
             // into shapes, so the reader can rebuild the stroke.
@@ -686,6 +639,8 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                         case XARNodeType::Contour: made = MakeContoured(static_cast<const UltraCanvas::XARContourNode&>(*n)); break;
                         case XARNodeType::Blend: made = MakeBlend(static_cast<const UltraCanvas::XARBlendNode&>(*n)); break;
                         case XARNodeType::Mould: made = MakeMould(static_cast<const UltraCanvas::XARMouldNode&>(*n)); break;
+                        case XARNodeType::Extrude: made = MakeExtrude(static_cast<const UltraCanvas::XARExtrudeNode&>(*n)); break;
+                        case XARNodeType::Skipped:   // an unknown atomic record's subtree
                         case XARNodeType::ClipViewMarker:
                         case XARNodeType::ContourSteps:
                         case XARNodeType::Blender:
@@ -890,7 +845,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                         if (!ch) continue;
                         if (ch->type == UltraCanvas::XARNodeType::MouldPath) {
                             if (auto p = MakePath(static_cast<const UltraCanvas::XARPathNode&>(*ch))) {
-                                mould->Shape = MouldShapeStartingNearest(p->Path, true);
+                                mould->Shape = VectorMould::ShapeStartingAt(p->Path, 1);   // Xara starts at the source's bottom-left
                                 haveShape = true;
                             }
                         } else if (ch->type == UltraCanvas::XARNodeType::MouldGroup) {
@@ -913,6 +868,30 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     }
                     if (m.hasTransparency) ApplyTransparency(m.transparency, mould->Style);
                     return mould;
+                }
+
+                // Designer's 3D extrude: the plugin has turned it into a 2D
+                // affine map (orthographic view) and lit the source's colours,
+                // so the source becomes a group carrying the map. The map is
+                // millipoints Y-up; the group's Transform works in points
+                // Y-down, so it is conjugated by Pt's flip. The extrusion's
+                // side walls are not drawn (see XARExtrudeNode).
+                std::shared_ptr<VectorElement> MakeExtrude(const UltraCanvas::XARExtrudeNode& x) {
+                    auto g = std::make_shared<VectorGroup>();
+                    for (const auto& c : x.children) Translate(c, *g);
+                    if (g->Children.empty()) return nullptr;
+                    if (!x.resolved) {
+                        Skip("3D extrude (drawn flat)");
+                        return g;
+                    }
+                    const UltraCanvas::XARMatrix& m = x.projection;
+                    Matrix3x3 t = Matrix3x3::Identity();
+                    t.m[0][0] = m.a;  t.m[0][1] = -m.c; t.m[0][2] = m.c * pageH + m.e / 1000.0;
+                    t.m[1][0] = -m.b; t.m[1][1] = m.d;  t.m[1][2] = pageH * (1.0 - m.d) - m.f / 1000.0;
+                    g->Transform = t;
+                    if (x.depth > 0) Skip("3D extrude depth (the face is drawn, not the sides)");
+                    if (x.hasTransparency) ApplyTransparency(x.transparency, g->Style);
+                    return g;
                 }
 
                 std::shared_ptr<VectorElement> MakeBevelled(const UltraCanvas::XARBevelNode& b) {
@@ -1039,15 +1018,53 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                 }
 
                 std::shared_ptr<VectorElement> MakePolygon(const UltraCanvas::XARPolygonNode& n) {
+                    if (n.HasRoundedCorners()) {
+                        // Rounded corners: the outline the plugin builds
+                        // (millipoints through the node transform, Y up).
+                        UltraCanvas::XARPathNode outline;
+                        outline.commands = n.GenerateOutline();
+                        auto path = MakePath(outline);
+                        if (!path) return nullptr;
+                        ApplyAttributes(n, path->Style, true, true);
+                        return path;
+                    }
                     // GeneratePolygonPoints applies the node transform and gives
                     // Y-up points; flip against the page.
                     auto pts = n.GeneratePolygonPoints(1.0f);
                     if (pts.size() < 3) return nullptr;
                     auto poly = std::make_shared<VectorPolygon>();
                     for (const auto& p : pts) poly->Points.emplace_back(p.x, pageH - p.y);
-                    if (n.isRounded && n.curvature != 0.0f) Skip("rounded quick shape corners");
                     ApplyAttributes(n, poly->Style, true, true);
                     return poly;
+                }
+
+                // A text's width (pt) without a font engine, from Helvetica's
+                // advances (Arial's are the same): enough to end a list number
+                // on its right tab - "1." in 10pt Arial is 8.34pt, as in Xara's
+                // PDF - and to find the stop after it.
+                static double EstimateTextWidth(const std::string& s, double size, bool bold) {
+                    double em = 0;
+                    for (size_t i = 0; i < s.size(); ++i) {
+                        const unsigned char c = static_cast<unsigned char>(s[i]);
+                        if ((c & 0xC0) == 0x80) continue;          // inside a UTF-8 sequence
+                        double w;
+                        if (c >= '0' && c <= '9') w = 0.556;
+                        else if (c >= 0x80) w = 0.6;                 // a bullet, a dingbat, a letter beyond ASCII
+                        else switch (c) {
+                            case ' ': case '.': case ',': case ':': case ';': case '!': case '/': case 'f': case 't': case 'I': w = 0.278; break;
+                            case 'i': case 'j': case 'l': case '\'': w = 0.222; break;
+                            case '(': case ')': case '-': case 'r': w = 0.333; break;
+                            case 'm': case 'M': w = 0.833; break;
+                            case 'w': case 'C': case 'D': case 'H': case 'N': case 'R': case 'U': w = 0.722; break;
+                            case 'W': w = 0.944; break;
+                            case 'G': case 'O': case 'Q': w = 0.778; break;
+                            case 'F': case 'T': case 'Z': w = 0.611; break;
+                            case 'c': case 'k': case 's': case 'v': case 'x': case 'y': case 'z': w = 0.5; break;
+                            default: w = (c >= 'A' && c <= 'Z') ? 0.667 : 0.556; break;
+                        }
+                        em += w;
+                    }
+                    return em * size * (bold ? 1.05 : 1.0);
                 }
 
                 std::shared_ptr<VectorElement> MakeText(const UltraCanvas::XARTextStoryNode& n) {
@@ -1055,9 +1072,19 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     auto text = std::make_shared<VectorText>();
                     Point2Dd origin = Pt(n.position);
                     if (n.hasTransform) {
-                        const Point2Dd t = Through(n.transform, n.position.x, n.position.y);
-                        origin = PtD(t.x, t.y);
-                        if (std::fabs(n.transform.b) > 1e-9 || std::fabs(n.transform.c) > 1e-9) Skip("rotated text (set upright)");
+                        const UltraCanvas::XARMatrix& m = n.transform;
+                        const Point2Dd t = Through(m, n.position.x, n.position.y);
+                        if (std::fabs(m.b) > 1e-9 || std::fabs(m.c) > 1e-9 ||
+                            std::fabs(m.a - 1) > 1e-9 || std::fabs(m.d - 1) > 1e-9) {
+                            // Turned, scaled or skewed: laid out from (0, 0) in
+                            // the story's own frame (pt, Y down), which the
+                            // matrix - flipped into the page's Y-down space -
+                            // carries onto the page.
+                            text->Transform = Matrix3x3::FromValues(m.a, -m.c, -m.b, m.d, t.x / 1000.0, pageH - t.y / 1000.0);
+                            origin = Point2Dd(0, 0);
+                        } else {
+                            origin = PtD(t.x, t.y);
+                        }
                     }
                     text->Position = origin;
                     const UltraCanvas::XARTextStringNode* firstString = nullptr;
@@ -1065,11 +1092,53 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     for (const auto& lc : n.children) {
                         if (!lc || lc->type != XARNodeType::TextLine) continue;
                         const auto& line = static_cast<const UltraCanvas::XARTextLineNode&>(*lc);
-                        bool firstInLine = true;
+                        // The line's spans in order, with the tabs before
+                        // each (an empty span hands its tabs on).
+                        std::vector<std::pair<const UltraCanvas::XARTextStringNode*, int>> strs;
+                        int carriedTabs = 0;
                         for (const auto& sc : line.children) {
                             if (!sc || sc->type != XARNodeType::TextString) continue;
                             const auto& str = static_cast<const UltraCanvas::XARTextStringNode&>(*sc);
+                            carriedTabs += str.tabsBefore;
                             if (str.text.empty()) continue;
+                            strs.emplace_back(&str, carriedTabs);
+                            carriedTabs = 0;
+                        }
+                        // A list item (and the lines its text wraps onto),
+                        // and any line with tabs, is laid out as the XAR
+                        // plugin's renderer lays it out (XARLayoutTabbedLine):
+                        // on the paragraph's tab ruler - Xara writes a
+                        // number between tabs ("%t%1.%t"), so it ends on a
+                        // right tab and the text starts on the next stop;
+                        // without the tabs the text was glued to its number
+                        // ("1.short") and tabbed columns ran together. The
+                        // widths are estimated here; a span the layout moves
+                        // the caret for starts a positioned chunk, the rest
+                        // follow by their real width. Left-aligned lines
+                        // only: a centred or right-aligned text anchors every
+                        // positioned span.
+                        std::vector<double> tabX(strs.size(), -1.0);
+                        bool hasTabs = false;
+                        for (const auto& st : strs) hasTabs = hasTabs || st.second > 0;
+                        if (!strs.empty() && (line.isListItem || line.hangingIndent || hasTabs) &&
+                            (strs.front().first->textAttr.justification == UltraCanvas::XARTextAttribute::Justification::Left ||
+                             strs.front().first->textAttr.justification == UltraCanvas::XARTextAttribute::Justification::Full)) {
+                            std::vector<UltraCanvas::XARLineSpan> spans;
+                            for (const auto& [str, tabs] : strs)
+                                spans.push_back({tabs, EstimateTextWidth(str->text, Len(str->textAttr.fontSize), str->textAttr.bold),
+                                                 str->fromCharRecord, false});
+                            using UltraCanvas::XARLineRole;
+                            const XARLineRole role = line.isListItem ? XARLineRole::ListItem
+                                                   : line.hangingIndent ? XARLineRole::ListContinuation : XARLineRole::Plain;
+                            const std::vector<double> starts =
+                                    UltraCanvas::XARLayoutTabbedLine(spans, role, strs.front().first->textAttr, 1.0 / 1000.0);
+                            for (size_t i = 0; i < strs.size(); ++i) {
+                                if (i == 0 || std::fabs(starts[i] - (starts[i - 1] + spans[i - 1].width)) > 1e-6) tabX[i] = starts[i];
+                            }
+                        }
+                        bool firstInLine = true;
+                        for (size_t si = 0; si < strs.size(); ++si) {
+                            const auto& str = *strs[si].first;
                             if (!firstString) firstString = &str;
                             TextSpanData span;
                             span.Text = str.text;
@@ -1079,11 +1148,11 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                             span.Style.Weight = str.textAttr.bold ? FontWeight::Bold : FontWeight::Normal;
                             span.Style.Slant = str.textAttr.italic ? FontSlant::Italic : FontSlant::Normal;
                             span.Style.Underline = str.textAttr.underline;
-                            if (firstInLine) {
+                            if (firstInLine || tabX[si] >= 0) {
                                 double y;
-                                if (line.hasYOffset) y = pageH - (n.position.y + line.yOffsetMP) / 1000.0;
+                                if (line.hasYOffset) y = origin.y - line.yOffsetMP / 1000.0;
                                 else y = origin.y + lineIndex * span.Style.FontSize * 1.15;
-                                span.Position = Point2Dd(origin.x + Len(line.leftIndentMP), y);
+                                span.Position = Point2Dd(origin.x + Len(line.leftIndentMP) + std::max(0.0, tabX[si]), y);
                                 firstInLine = false;
                             }
                             text->Spans.push_back(span);
@@ -1224,7 +1293,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                         case XARFillType::ContoneBitmap: {
                             // The picture on the fill's parallelogram (start:
                             // bottom-left, end: bottom-right, end2: top-left),
-                            // repeated as Xara tiles it.
+                            // repeated when the fill repeats (TAG_FILL_REPEATING).
                             std::vector<uint8_t> png;
                             const Point2Dd bl = Pt(f.startPoint), br = Pt(f.endPoint), tl = Pt(f.endPoint2);
                             const Point2Dd tr(tl.x + (br.x - bl.x), tl.y + (br.y - bl.y));
@@ -1234,8 +1303,12 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                                     if (auto image = UCImage::LoadFromMemory(png)) { pw = image->GetWidth(); ph = image->GetHeight(); }
                                 }
                                 if (pw > 0 && ph > 0) {
-                                    return MakeBitmapFill("data:image/png;base64," + Base64Encode(png, false), "image/png",
-                                                          pw, ph, tl, tr, bl);
+                                    // Not repeating: drawn once, nothing
+                                    // beyond it.
+                                    PatternData p = MakeBitmapFill("data:image/png;base64," + Base64Encode(png, false), "image/png",
+                                                                   pw, ph, tl, tr, bl);
+                                    if (f.repeat == UltraCanvas::XARFillRepeat::NonRepeating) p.Extend = PatternExtend::NoExtend;
+                                    return p;
                                 }
                             }
                             Skip("bitmap fill whose bitmap does not decode (read as flat grey)");
@@ -1255,8 +1328,16 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                             fp.EndColour = f.endColor;
                             return MakeFractalFill(fp, tl, tr, bl);
                         }
+                        case XARFillType::Diamond: {
+                            // Contours like the fill's parallelogram, the end
+                            // colour beyond it - or the parallelogram tiled
+                            // when the fill repeats.
+                            PatternData p = MakeDiamondFill(StopsFrom(f), Pt(f.startPoint), Pt(f.endPoint), Pt(f.endPoint2));
+                            if (f.repeat != UltraCanvas::XARFillRepeat::NonRepeating) p.Extend = PatternExtend::Repeat;
+                            return p;
+                        }
                         default:
-                            Skip("fractal / noise / diamond / multi-colour fill (read as its first colour)");
+                            Skip("three- / four-colour fill (read as its first colour)");
                             return f.startColor;
                     }
                 }
@@ -2070,7 +2151,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     Down();
                     {
                         XarBody pb;
-                        EncodePath(NormalizePath(MouldShapeStartingNearest(m.Shape, false)), ctm, pb);
+                        EncodePath(NormalizePath(VectorMould::ShapeStartingAt(m.Shape, 3)), ctm, pb);   // from the bottom-left, Xara's way
                         Rec(XarOut::MouldPath, pb);
                     }
                     {
@@ -2455,8 +2536,11 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
 
                 // ===== PATHS =====
 
-                // A path record's body: UINT32 count, the verbs (4-byte
-                // aligned), the coordinates.
+                // A path record's body: UINT32 count, the verbs, the
+                // coordinates straight after them - Xara's layout. (Until
+                // 2026-12 the verbs were padded to 4 bytes, which Xara reads
+                // as the first coordinate; the plugin's reader still accepts
+                // a padded record by its size.)
                 void EncodePath(const std::vector<XarPathSeg>& segs, const Matrix3x3& ctm, XarBody& b) const {
                     std::vector<uint8_t> verbs;
                     std::vector<Point2Dd> coords;
@@ -2482,7 +2566,6 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     }
                     b.U32(static_cast<uint32_t>(verbs.size()));
                     for (uint8_t v : verbs) b.U8(v);
-                    while (b.bytes.size() % 4 != 0) b.U8(0);
                     for (const auto& c : coords) Coord(b, c);
                 }
 
@@ -2561,6 +2644,9 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                             Rec(XarOut::FlatFill, b);
                         } else if (const GradientData* g = std::get_if<GradientData>(&fill)) {
                             EmitGradientFill(*g, ctm, attrBounds);
+                        } else if (const PatternData* pat = std::get_if<PatternData>(&fill);
+                                   pat && pat->Diamond && EmitDiamondFill(*pat, ctm)) {
+                            // TAG_DIAMONDFILL written
                         } else if (const PatternData* pat = std::get_if<PatternData>(&fill);
                                    pat && pat->Fractal && EmitFractalFill(*pat, ctm)) {
                             // TAG_FRACTALFILL written
@@ -2696,6 +2782,28 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     return true;
                 }
 
+                // TAG_DIAMONDFILL (TAG_SQUAREFILLMULTISTAGE with more than
+                // two stops): the centre and the middles of two sides of the
+                // picture's parallelogram, the stops, a neutral profile; and
+                // whether it repeats.
+                bool EmitDiamondFill(const PatternData& p, const Matrix3x3& ctm) {
+                    Point2Dd tl, tr, bl;
+                    if (!p.Diamond || p.Diamond->empty() || !PatternTileCorners(p, attrBounds, tl, tr, bl)) return false;
+                    const Point2Dd a((tr.x - tl.x) / 2, (tr.y - tl.y) / 2), b((bl.x - tl.x) / 2, (bl.y - tl.y) / 2);
+                    const Point2Dd c(tl.x + a.x + b.x, tl.y + a.y + b.y);
+                    const bool multi = p.Diamond->size() > 2;
+                    XarBody body;
+                    Coord(body, ctm.Transform(c));
+                    Coord(body, ctm.Transform(Point2Dd(c.x + a.x, c.y + a.y)));
+                    Coord(body, ctm.Transform(Point2Dd(c.x + b.x, c.y + b.y)));
+                    EmitStops(body, *p.Diamond, multi);
+                    body.F64(0.0);   // profile bias
+                    body.F64(0.0);   // profile gain
+                    Rec(multi ? XarOut::DiamondFillMultistage : XarOut::DiamondFill, body);
+                    Rec(p.Extend == PatternExtend::Repeat ? XarOut::FillRepeating : XarOut::FillNonRepeating);
+                    return true;
+                }
+
                 // TAG_BITMAPFILL: the picture's tile as Xara's three points
                 // (bottom-left, bottom-right, top-left) and the bitmap.
                 bool EmitBitmapFill(const PatternData& p, const Matrix3x3& ctm) {
@@ -2712,6 +2820,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     b.F64(0.0);   // profile bias
                     b.F64(0.0);   // profile gain
                     Rec(XarOut::BitmapFill, b);
+                    Rec(p.Extend == PatternExtend::Repeat ? XarOut::FillRepeating : XarOut::FillNonRepeating);
                     return true;
                 }
 
@@ -2789,15 +2898,25 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
 
                 void EmitText(const VectorText& text, const VectorStyle& style,
                               const Matrix3x3& ctm) {
-                    if (!AxisAligned(ctm)) {
-                        warn("XAR export: rotated/skewed text is exported without its "
-                             "rotation (story matrices are not written yet)");
-                    }
-
                     XarBody sb;
-                    Coord(sb, ctm.Transform(text.Position));
-                    sb.U32(0);
-                    Rec(XarOut::TextStorySimple, sb);
+                    if (AxisAligned(ctm)) {
+                        Coord(sb, ctm.Transform(text.Position));
+                        sb.U32(0);
+                        Rec(XarOut::TextStorySimple, sb);
+                    } else {
+                        // Turned or skewed: a complex story, whose matrix (a-d
+                        // as FIXED16, e,f the story's start in millipoints)
+                        // takes the place of the simple story's position. The
+                        // linear part flips between Y down and Xara's Y up.
+                        auto fixed16 = [](double v) { return static_cast<int32_t>(std::lround(v * 65536.0)); };
+                        sb.I32(fixed16(ctm.m[0][0]));
+                        sb.I32(fixed16(-ctm.m[1][0]));
+                        sb.I32(fixed16(-ctm.m[0][1]));
+                        sb.I32(fixed16(ctm.m[1][1]));
+                        Coord(sb, ctm.Transform(text.Position));
+                        sb.U32(0);
+                        Rec(XarOut::TextStoryComplex, sb);
+                    }
                     Down();
 
                     switch (text.BaseStyle.Anchor) {

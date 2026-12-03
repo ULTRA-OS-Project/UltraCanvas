@@ -8,18 +8,18 @@
 
 ## What it is for
 
-A titled frame
+A titled frame - also a tool panel's header: a "…" for the topic's dialog, a count or context chip, the header as a focus stop and a drag handle ([doc](../../UltraCanvas/UltraCanvasGroupBoxExamples.md))
 
 ## Guides and examples
 
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasGroupBoxExamples](../../UltraCanvas/UltraCanvasGroupBoxExamples.md)
+- [UltraCanvasToolPanelStack](../../UltraCanvas/UltraCanvasToolPanelStack.md)
 - [UltraCanvasAccessibility](../../UltraCanvas/UltraCanvasAccessibility.md)
 - [UltraCanvasCard](../../UltraCanvas/UltraCanvasCard.md)
 - [UltraCanvasCheckbox](../../UltraCanvas/UltraCanvasCheckbox.md)
 - [UltraCanvasCollapsiblePanel](../../UltraCanvas/UltraCanvasCollapsiblePanel.md)
-- [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
 
 ## Creating it
 
@@ -50,6 +50,11 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onCheckedChanged` | `std::function<void(bool)> onCheckedChanged` | arg: new checked state |
 | `onCollapsedChanged` | `std::function<void(bool)> onCollapsedChanged` | arg: new collapsed state |
 | `onCloseClicked` | `std::function<void()> onCloseClicked` | the close button was clicked |
+| `onMoreClicked` | `std::function<void()> onMoreClicked` | the "…" button was clicked |
+| `onHeaderContextMenu` | `std::function<void(const Point2Di& windowPos)> onHeaderContextMenu` | A right-click on the title bar, or Shift+F10 / Menu on a focused header: where a menu goes, in window coordinates. |
+| `onHeaderDragStarted` | `std::function<void(const Point2Di& windowPos)> onHeaderDragStarted` | _Header drag started_ |
+| `onHeaderDragMoved` | `std::function<void(const Point2Di& windowPos)> onHeaderDragMoved` | _Header drag moved_ |
+| `onHeaderDragEnded` | `std::function<void(const Point2Di& windowPos, bool cancelled)> onHeaderDragEnded` | _Header drag ended_ |
 
 **Inherited callbacks:**
 
@@ -83,6 +88,11 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetHelpText` | `void SetHelpText(const std::string& text)` | Sets the help text and shows the info icon (pass an empty string to hide). |
 | `SetCloseButton` | `void SetCloseButton(bool show)` | An optional "x" at the right end of the title bar, for a box that is a panel the user dismisses (the media viewer's Details panel). A click runs onCloseClicked; the box does not hide itself - the host decides what closing means. |
 | `SetCloseButtonTooltip` | `void SetCloseButtonTooltip(const std::string& text)` | The close button's tooltip; empty (the default) is "Close" in the user's language. |
+| `SetMoreButton` | `void SetMoreButton(bool show)` | An optional "…" at the right of the title bar (left of the close button): the dialog that holds every setting of the box's topic - a tool panel's "Paragraph" opening the Paragraph dialog. A click runs onMoreClicked. |
+| `SetMoreButtonTooltip` | `void SetMoreButtonTooltip(const std::string& text)` | Its tooltip - the dialog's name; empty (the default) is "Options". |
+| `SetHeaderChip` | `void SetHeaderChip(const std::string& text)` | A small rounded label at the right of the title: a count ("8") or why the box is shown ("in a table"). Empty (the default) shows none. Its colours are chipBackgroundColor / chipTextColor. |
+| `SetHeaderFocusable` | `void SetHeaderFocusable(bool focusable)` | The box takes the keyboard focus for its title bar: Tab reaches it before its contents (a click does not take it, so the document keeps its caret). Enter or Space folds a collapsible box; Shift+F10 or the Menu key runs onHeaderContextMenu below the title bar. A focus ring is drawn around the title bar while it has the … |
+| `SetHeaderDraggable` | `void SetHeaderDraggable(bool draggable)` | A press on the title bar (not on its buttons) that moves a few pixels before its release is a drag: onHeaderDragStarted, then onHeaderDragMoved for every move and onHeaderDragEnded at the release, the pointer in window coordinates. A press released where it began still folds the box, on the release. The box does not … |
 | `SetCollapsible` | `void SetCollapsible(bool collapsible)` | A collapsible group box draws a disclosure arrow before its caption; clicking the caption collapses the box down to just its title bar. |
 | `SetCollapsed` | `void SetCollapsed(bool collapsed)` |  |
 
@@ -104,14 +114,24 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetInfoIconSide` | `GroupBoxIndicatorSide GetInfoIconSide() const` |  |
 | `GetHelpText` | `const std::string& GetHelpText() const` |  |
 | `HasCloseButton` | `bool HasCloseButton() const` |  |
+| `HasMoreButton` | `bool HasMoreButton() const` |  |
+| `GetHeaderChip` | `const std::string& GetHeaderChip() const` |  |
+| `IsHeaderFocusable` | `bool IsHeaderFocusable() const` |  |
+| `IsHeaderDraggable` | `bool IsHeaderDraggable() const` |  |
+| `IsHeaderDragging` | `bool IsHeaderDragging() const` |  |
+| `CancelHeaderDrag` | `void CancelHeaderDrag()` | Ends a drag under way without a drop: onHeaderDragEnded(.., true). |
 | `IsCollapsible` | `bool IsCollapsible() const` |  |
 | `IsCollapsed` | `bool IsCollapsed() const` |  |
+| `GetAccessibleActionName` | `std::string GetAccessibleActionName() const override` | A collapsible box opens or closes ("Open" / "Close"). |
+| `GetTitleBarRect` | `Rect2Df GetTitleBarRect() const` | The title bar, in the box's own coordinates. |
 
 ## Other methods
 
 | Member | Signature | Notes |
 |---|---|---|
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
+| `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
+| `DoAccessibleAction` | `bool DoAccessibleAction() override` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
 
@@ -170,6 +190,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `closeIconColor` | `Color closeIconColor = Color(120, 130, 150, 255)` |  |
 | `closeIconHoverColor` | `Color closeIconHoverColor = Color(40, 40, 40, 255)` |  |
 | `closeHoverBackgroundColor` | `Color closeHoverBackgroundColor = Color(0, 0, 0, 28)` |  |
+| `chipBackgroundColor` | `Color chipBackgroundColor = Color(228, 230, 235, 255)` |  |
+| `chipTextColor` | `Color chipTextColor = Color(90, 95, 105, 255)` |  |
+| `chipFontSize` | `float chipFontSize = 10.0f` |  |
+| `focusRingColor` | `Color focusRingColor = Color(0, 120, 215, 255)` |  |
 | `contentPadding` | `float contentPadding = 8.0f` | padding inside the frame, around the children |
 | `disabledTitleColor` | `Color disabledTitleColor = Color(150, 150, 150, 255)` | Disabled (unchecked, checkable) caption tint. |
 
@@ -186,10 +210,14 @@ Resolved layout of the caption row, computed against a render context.
 | `hasActivator` | `bool hasActivator = false` |  |
 | `hasInfo` | `bool hasInfo = false` |  |
 | `hasClose` | `bool hasClose = false` |  |
+| `hasMore` | `bool hasMore = false` |  |
+| `hasChip` | `bool hasChip = false` |  |
 | `arrowRect` | `Rect2Df arrowRect` | disclosure arrow (collapsible) |
 | `activatorRect` | `Rect2Df activatorRect` | checkbox / switch |
 | `infoRect` | `Rect2Df infoRect` | info icon |
 | `closeRect` | `Rect2Df closeRect` | close button (rightmost) |
+| `moreRect` | `Rect2Df moreRect` | "…" button, left of the close button |
+| `chipRect` | `Rect2Df chipRect` | header chip, right of the caption |
 | `textPos` | `Point2Df textPos` | caption text top-left |
 | `textSize` | `Size2Di textSize` |  |
 | `borderGaps` | `std::vector<std::pair<float, float>> borderGaps` | Top-border gap intervals (Framed style) covering on-border items. |

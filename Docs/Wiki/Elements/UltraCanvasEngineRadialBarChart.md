@@ -15,6 +15,7 @@ Any of the charts above **on the chart engine** — themes, measured layout, sol
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasEngineCharts](../../UltraCanvas/UltraCanvasEngineCharts.md)
+- [UltraCanvasSpiralChartProposal](../../UltraCanvas/UltraCanvasSpiralChartProposal.md)
 
 ## Creating it
 

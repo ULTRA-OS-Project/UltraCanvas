@@ -17,14 +17,25 @@
 // render context into <outdir>/<stem>.png (longest side capped at 1600 px),
 // so the renderer's output can be compared against reference screenshots.
 // Available when the build has cairo (XARPROBE_HAVE_CAIRO).
-// Version: 1.1.0
-// Last Modified: 2026-08-26
+//
+// With the Vector plugin in the build (XARPROBE_HAVE_VECTOR) --render also
+// writes <outdir>/<stem>-model.png: the file read by the XAR converter into a
+// VectorDocument and drawn by the vector renderer - the path the Filer's
+// preview pane, the media viewer and ArtCreator take. The two pictures differ
+// wherever the converter approximates (it reports what in "converter:" lines).
+// Version: 1.3.0 - probes text_test_2.xar with the other samples
+// Version: 1.2.0 - --render also draws the converted VectorDocument (<stem>-model.png)
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/XAR/UltraCanvasXARPlugin.h"
 
 #ifdef XARPROBE_HAVE_CAIRO
 #include <cairo.h>
+#endif
+#ifdef XARPROBE_HAVE_VECTOR
+#include "../UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.h"
+#include "DataFormats/UltraCanvasVectorRenderer.h"
 #endif
 
 #include <algorithm>
@@ -53,6 +64,7 @@ const char* NodeTypeName(XARNodeType t) {
         case XARNodeType::TextStory:      return "TextStory";
         case XARNodeType::TextLine:       return "TextLine";
         case XARNodeType::TextString:     return "TextString";
+        case XARNodeType::TextKern:       return "TextKern";
         case XARNodeType::Bitmap:         return "Bitmap";
         case XARNodeType::ContonedBitmap: return "ContonedBitmap";
         case XARNodeType::Blend:          return "Blend";
@@ -65,6 +77,14 @@ const char* NodeTypeName(XARNodeType t) {
         case XARNodeType::LiveEffect:     return "LiveEffect";
         case XARNodeType::Brush:          return "Brush";
         case XARNodeType::Unknown:        return "Unknown";
+        case XARNodeType::ClipViewMarker: return "ClipViewMarker";
+        case XARNodeType::ContourSteps:   return "ContourSteps";
+        case XARNodeType::Blender:        return "Blender";
+        case XARNodeType::MouldPath:      return "MouldPath";
+        case XARNodeType::MouldGroup:     return "MouldGroup";
+        case XARNodeType::BevelInk:       return "BevelInk";
+        case XARNodeType::Extrude:        return "Extrude";
+        case XARNodeType::Skipped:        return "Skipped";
     }
     return "?";
 }
@@ -155,6 +175,53 @@ bool RenderToPng(XARDocument& doc, const std::string& srcPath, const std::string
 #endif
 }
 
+// The XAR converter's VectorDocument, drawn by the vector renderer into
+// outDir/<stem>-model.png at the same size RenderToPng uses for page 1.
+bool RenderModelToPng(const std::string& srcPath, const std::string& outDir) {
+#if !defined(XARPROBE_HAVE_CAIRO) || !defined(XARPROBE_HAVE_VECTOR)
+    (void)srcPath; (void)outDir;
+    return false;
+#else
+    using namespace UltraCanvas::VectorConverter;
+    XARConverter converter;
+    std::vector<std::string> notes;
+    ConversionOptions options;
+    options.WarningCallback = [&notes](const std::string& w) { notes.push_back(w); };
+    auto document = converter.Import(srcPath, options);
+    for (const auto& n : notes) std::printf("  converter: %s\n", n.c_str());
+    if (!document) {
+        std::printf("  render (model): the converter read nothing\n");
+        return false;
+    }
+    const double w = document->Size.width, h = document->Size.height;
+    if (w <= 0 || h <= 0) return false;
+    const double cap = 1600.0;
+    const double s = std::min(1.0, cap / std::max(w, h));
+    const int pw = std::max(1, static_cast<int>(w * s + 0.5));
+    const int ph = std::max(1, static_cast<int>(h * s + 0.5));
+    auto ctx = CreateRenderContext(Size2Di(pw, ph), nullptr);
+    if (!ctx) return false;
+    ctx->SetFillPaint(Color(255, 255, 255, 255));
+    ctx->FillRectangle(Rect2Di(0, 0, pw, ph));
+    ctx->PushState();
+    ctx->Scale(static_cast<float>(s), static_cast<float>(s));
+    VectorRenderer renderer;
+    renderer.RenderDocument(ctx.get(), *document);
+    ctx->PopState();
+    cairo_t* cr = static_cast<cairo_t*>(ctx->GetNativeContext());
+    if (!cr) return false;
+    cairo_surface_t* surface = cairo_get_target(cr);
+    cairo_surface_flush(surface);
+    const std::string outPath = outDir + "/" + FileStem(srcPath) + "-model.png";
+    if (cairo_surface_write_to_png(surface, outPath.c_str()) != CAIRO_STATUS_SUCCESS) {
+        std::printf("  render (model): failed to write %s\n", outPath.c_str());
+        return false;
+    }
+    std::printf("  render (model): %s (%dx%d)\n", outPath.c_str(), pw, ph);
+    return true;
+#endif
+}
+
 bool ProbeFile(const std::string& path, const std::string& renderDir) {
     std::printf("== %s ==\n", path.c_str());
 
@@ -197,12 +264,18 @@ bool ProbeFile(const std::string& path, const std::string& renderDir) {
         std::printf("  unhandled record tags: none\n");
     }
 
+    if (diag.atomicRecordsHidden > 0) {
+        std::printf("  unknown atomic records (read, not drawn): %zu\n",
+                    diag.atomicRecordsHidden);
+    }
+
     for (const auto& w : diag.warnings) {
         std::printf("  warning: %s\n", w.c_str());
     }
 
     if (!renderDir.empty()) {
         RenderToPng(doc, path, renderDir);
+        RenderModelToPng(path, renderDir);
     }
 
     std::printf("\n");
@@ -231,6 +304,7 @@ int main(int argc, char** argv) {
         files.push_back(std::string(XAR_SAMPLES_DIR) + "/Midget.xar");
         files.push_back(std::string(XAR_SAMPLES_DIR) + "/Apple5.xar");
         files.push_back(std::string(XAR_SAMPLES_DIR) + "/Backside.xar");
+        files.push_back(std::string(XAR_SAMPLES_DIR) + "/text_test_2.xar");
 #else
         std::printf("usage: XARProbeTest file.xar [file.xar ...]\n");
         return 2;

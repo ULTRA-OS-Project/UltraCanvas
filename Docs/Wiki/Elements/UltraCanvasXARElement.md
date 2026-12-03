@@ -349,6 +349,13 @@ Everything that configures the element: appearance, behaviour and content.
 | `TAG_TEXT_STRING_POS = 4139` |  |
 | `TAG_SPREAD_FLASHPROPS2 = 4140` |  |
 | `TAG_TEXT_LINESPACE_LEADING = 4141` |  |
+| `TAG_EXTRUDE_FLAGS = 4142` | The 3D extrude (seen in MAGIX Photo & Graphic Designer 16 files): not in the published specification. Read off a Designer file against Xara's own PDF export of it, which clips each extruded object's bitmap with the turned outline - see XARExtrudeNode. TAG_EXTRUDE is the object (a MATRIX), the rotations are attributes … |
+| `TAG_EXTRUDE_ROTATE_X = 4143` |  |
+| `TAG_EXTRUDE_ROTATE_Y = 4144` |  |
+| `TAG_EXTRUDE_ROTATE_Z = 4145` |  |
+| `TAG_EXTRUDE_SOURCE = 4148` |  |
+| `TAG_EXTRUDE = 4301` |  |
+| `TAG_EXTRUDE_DEPTH = 4302` |  |
 | `TAG_TEXT_TAB = 4200` | New text records |
 | `TAG_TEXT_LIST_BULLET = 4404` | List records written by modern Xara (observed in Designer Pro X19 output; not in the public spec). 4404 opens a bulleted item (body: two INT32s + the UTF-16 bullet character), 4410 a numbered item (body ends with the UTF-16 format string, e.g. "%t%1.%t"), and 4405 separates the marker fields inside the line. |
 | `TAG_TEXT_LIST_SEPARATOR = 4405` |  |
@@ -530,6 +537,12 @@ Transparency composition modes (spec p.99-101). `NoMix` instead of `None` to avo
 | `profileBias` | `double profileBias = 0.0` | Fill profile, Xara's scale: 0 is the neutral linear ramp, the usable range is (-1, 1). Records that carry no profile keep these defaults, so they must be the neutral value, not the midpoint of some other scale. |
 | `profileGain` | `double profileGain = 0.0` |  |
 | `repeat` | `XARFillRepeat repeat = XARFillRepeat::NonRepeating` |  |
+| `fractalSeed` | `int32_t fractalSeed = 0` | Fractal / noise transparency: as XARFillAttribute's |
+| `graininess` | `float graininess = 1.0f` |  |
+| `gravity` | `float gravity = 0.0f` |  |
+| `squash` | `float squash = 0.0f` |  |
+| `resolution` | `uint32_t resolution = 96` |  |
+| `tileable` | `bool tileable = true` |  |
 
 ### struct `XARLineAttribute`
 
@@ -562,6 +575,14 @@ How a path's subpaths combine. Xara fills by the even-odd (alternate) rule, so t
 | `EvenOdd` |  |
 | `NonZero` |  |
 
+### struct `XARTabStop`
+
+One stop of a text ruler (TAG_TEXT_RULER): where the text after a tab goes. Left starts it on the stop, Right ends it there, Centre centres it on the stop, Decimal lines its decimal point up with it.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `positionMP` | `int32_t positionMP = 0` | from the line's start, millipoints |
+
 ### struct `XARTextAttribute`
 
 | Field | Declaration | Notes |
@@ -577,8 +598,31 @@ How a path's subpaths combine. Xara fills by the even-odd (alternate) rule, so t
 | `baselineShift` | `int32_t baselineShift = 0` |  |
 | `lineSpaceRatio` | `float lineSpaceRatio = 1.2f` |  |
 | `lineSpaceAbsolute` | `int32_t lineSpaceAbsolute = 0` |  |
+| `tabStops` | `std::vector<XARTabStop> tabStops` | The paragraph's tab ruler and its left indent (TAG_TEXT_RULER, TAG_TEXT_LEFT_INDENT as attributes of the story, not of one line): a numbered list's number sits on a right tab and its text on the left indent. |
+| `leftIndentMP` | `int32_t leftIndentMP = 0` |  |
 
 Methods: `GetFontSizeInPixels`
+
+### struct `XARLineSpan`
+
+One span of a line, for XARLayoutTabbedLine: the tabs before it, its width (in the caller's units), whether it is a marker character (TAG_TEXT_CHAR) or a kern (an advance only).
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `tabsBefore` | `int tabsBefore = 0` |  |
+| `width` | `double width = 0` |  |
+| `fromCharRecord` | `bool fromCharRecord = false` |  |
+| `kern` | `bool kern = false` |  |
+
+### enum `XARLineRole`
+
+What a line is to XARLayoutTabbedLine: ordinary text, a list item (its marker and its text), or a line a list item's text wraps onto.
+
+| Value | Meaning |
+|---|---|
+| `Plain` |  |
+| `ListItem` |  |
+| `ListContinuation` |  |
 
 ### struct `XARRenderingContext`
 
@@ -638,6 +682,8 @@ Methods: `GetFontSizeInPixels`
 | `MouldPath` | TAG_MOULD_PATH: the mould's shape |
 | `MouldGroup` | TAG_MOULD_GROUP: the unmoulded sources (invisible) |
 | `BevelInk` | TAG_BEVELINK: the node Xara regenerates the bevel into |
+| `Extrude` | TAG_EXTRUDE: a shape turned in 3D (XARExtrudeNode) |
+| `Skipped` | an unknown atomic record: its subtree, read, never drawn |
 
 ### struct `XARBitmapDefinition`
 
