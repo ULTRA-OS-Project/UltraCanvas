@@ -41,7 +41,7 @@ namespace {
 // The window as it opens: wide enough for eight tiles beside a category's
 // name, and - until the applications are there - this high. FitWindow gives
 // it the height its cards need.
-constexpr int kWindowWidth = 1060;
+constexpr int kWindowWidth = 1140;
 constexpr int kWindowHeight = 640;
 constexpr int kMinWindowHeight = 320;
 constexpr float kPagePadding = 10;
@@ -56,9 +56,11 @@ constexpr float kBarWidth = 4;
 constexpr float kTitleWidth = 180;     // the column the name and the count stand in
 constexpr float kColumnGap = 14;       // bar - name - tiles
 constexpr float kSubHeadingHeight = 20;
+constexpr float kSectionGap = 12;      // between two sub-categories on a line
+constexpr float kSectionMinWidth = 140; // room for a sub-category's heading over one tile
 // A tile: the icon on its plate, two lines of the name under it.
-constexpr float kTileWidth = 96;
-constexpr float kTileHeight = 100;
+constexpr float kTileWidth = 104;
+constexpr float kTileHeight = 110;
 constexpr float kPlate = 56;
 constexpr float kPlateRadius = 12;
 constexpr float kPlateTop = 4;
@@ -420,23 +422,48 @@ float UltraDesktopAppStarter::BuildTiles(const std::vector<AppGroup>& groups) {
         titles->AddChild(count);
         card->AddChild(titles);
 
-        // Its applications: a grid of tiles, or one under each sub-category's
-        // heading where the category is split.
+        // Its applications: a grid of tiles - or, where the category is
+        // split, one grid under each sub-category's heading, the
+        // sub-categories side by side for as long as a line holds them, so
+        // three of one application each take one line and not three.
         auto tiles = CreateContainer("appsSections:" + group.key, 0, 0, 0, 0);
-        tiles->layout.SetFlexColumn().SetFlexGap(kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch)
-                     .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
+        tiles->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap, kSectionGap)
+                     .SetFlexAlignItems(CSSLayout::AlignItems::Start)
+                     .SetFlexAlignContent(CSSLayout::AlignContent::Center);
         tiles->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-        float tilesHeight = 0;
+        // The lines the sub-categories fall into, as the layout will break
+        // them: `lineUsed` of `lineRoom` taken, the line `lineHeight` high.
+        const float lineRoom = static_cast<float>(perLine) * (kTileWidth + kGap) - kGap;
+        float tilesHeight = 0, lineUsed = 0, lineHeight = 0;
         for (size_t s = 0; s < group.sections.size(); ++s) {
             const AppSection& section = group.sections[s];
-            if (s > 0) tilesHeight += kGap;
-            if (!section.title.empty()) {
+            const int across = std::min(perLine, static_cast<int>(section.apps.size()));
+            const int lines = (static_cast<int>(section.apps.size()) + perLine - 1) / perLine;
+            float sectionWidth = static_cast<float>(across) * (kTileWidth + kGap) - kGap;
+            float sectionHeight = static_cast<float>(lines) * (kTileHeight + kGap) - kGap;
+            const bool titled = !section.title.empty();
+            if (titled) {
+                sectionWidth = std::min(lineRoom, std::max(sectionWidth, kSectionMinWidth));
+                sectionHeight += kSubHeadingHeight;
+            }
+            if (lineUsed > 0 && lineUsed + kSectionGap + sectionWidth > lineRoom) {
+                tilesHeight += lineHeight + kGap;
+                lineUsed = 0;
+                lineHeight = 0;
+            }
+            lineUsed += (lineUsed > 0 ? kSectionGap : 0) + sectionWidth;
+            lineHeight = std::max(lineHeight, sectionHeight);
+
+            auto part = CreateContainer("appsSection:" + group.key + ":" + std::to_string(s), 0, 0, 0, 0);
+            part->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+            part->size.width = CSSLayout::Dimension::Px(sectionWidth);
+            part->layoutItem.SetFlexShrink(0.0f);
+            if (titled) {
                 auto sub = MakeHeading("appsSub:" + group.key + ":" + std::to_string(s),
                                        AppSubcategoryDisplayName(section.title), 12, roles.inkMuted);
                 sub->size.height = CSSLayout::Dimension::Px(kSubHeadingHeight);
                 sub->SetMargin(0, 0, 0, 8);
-                tiles->AddChild(sub);
-                tilesHeight += kSubHeadingHeight + kGap;
+                part->AddChild(sub);
             }
             auto grid = CreateContainer("appsGrid:" + group.key + ":" + std::to_string(s), 0, 0, 0, 0);
             grid->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap)
@@ -475,12 +502,13 @@ float UltraDesktopAppStarter::BuildTiles(const std::vector<AppGroup>& groups) {
                 style.pressedTextColor = roles.ink;
                 style.borderWidth = 0;
                 style.cornerRadius = kPlateRadius;
-                style.fontSize = 12;
+                style.fontSize = 11;
                 style.fontWeight = FontWeight::Bold;
                 // From the plate's foot to the name.
                 style.iconSpacing = static_cast<int>((kPlate - kTileIcon) / 2 + 4);
-                // The whole name, on as many lines as the tile holds.
-                style.wrap = TextWrap::WrapWord;
+                // The whole name, on the two lines the tile holds - a long
+                // word (UltraNotifications) broken rather than cut short.
+                style.wrap = TextWrap::WrapWordChar;
                 button->SetStyle(style);
                 button->SetGrowToFitText(false);
                 // The icon in the middle of the plate.
@@ -503,10 +531,10 @@ float UltraDesktopAppStarter::BuildTiles(const std::vector<AppGroup>& groups) {
                 tileApps_.push_back({button.get(), index});
                 grid->AddChild(tile);
             }
-            tiles->AddChild(grid);
-            const int lines = (static_cast<int>(section.apps.size()) + perLine - 1) / perLine;
-            tilesHeight += static_cast<float>(lines) * kTileHeight + static_cast<float>(std::max(0, lines - 1)) * kGap;
+            part->AddChild(grid);
+            tiles->AddChild(part);
         }
+        tilesHeight += lineHeight;
         card->AddChild(tiles);
         scroll->AddChild(card);
         if (cardsHeight > 0) cardsHeight += kCardGap;
