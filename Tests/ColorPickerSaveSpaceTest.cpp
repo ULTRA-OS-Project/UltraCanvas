@@ -1,13 +1,13 @@
 // Tests/ColorPickerSaveSpaceTest.cpp
-// SetSaveSpace on the colour circle (Ring) design: the swatches move to the
-// top-left corner beside the circle, the circle moves down just enough to
-// keep a margin from them, and the hex field (with the HSV/HSL/RGB dropdown
-// in Dropdown mode) takes one row under the circle.
+// SetSaveSpace on the colour circle (Ring) design: the swatches stay under
+// the circle but rise into its free bottom-left corner, a margin clear of the
+// ring, and the hex field (with the HSV/HSL/RGB dropdown in Dropdown mode)
+// takes one row under them.
 //
 // Checks: the flag changes the preferred height of a Ring picker and of no
-// other design; the swatches really are at
-// the top (the transparent tile is found there); and, read back from the
-// rendered window, no ring pixel comes within the margin of the swatches.
+// other design; the swatches really sit in the circle's bottom-left corner
+// (the transparent tile is found there); and, read back from the rendered
+// window, no ring pixel comes within the margin of the swatches.
 //
 // It doubles as a screenshot fixture: with ULTRACANVAS_SCREENSHOT_DIR set it
 // writes color-picker-save-space.ppm (tab bar and dropdown pickers side by
@@ -169,12 +169,15 @@ int main() {
                   << path << std::endl;
     }
 
-    // ----- The swatches are at the top: the transparent tile is found in
-    // the picker's top-left corner -----
-    const float topBand = 80.0f;
+    // ----- Find the swatches: the transparent tile (bottom-left of the
+    // swatch square) is where a left click makes the foreground transparent.
+    // Scanned bottom-up over the left edge, so the alpha bar's left end (which
+    // also gives alpha 0) is skipped by the colour check below it. -----
+    const float pad = 10.0f, margin = 6.0f;
+    const float wheelBottom = pad + (PickerW - 2.0f * pad);       // the circle takes the inner width
     float tileX = -1.0f, tileY = -1.0f;
-    for (float y = 2.0f; y < topBand && tileX < 0.0f; y += 2.0f) {
-        for (float x = 2.0f; x < 40.0f; x += 2.0f) {
+    for (float y = pad; y < ringTabsSaved && tileX < 0.0f; y += 2.0f) {
+        for (float x = 2.0f; x < 30.0f; x += 2.0f) {
             tabs->SetColor(Fg, false);
             tabs->SetBackgroundColor(Bg, false);
             const Color held = tabs->GetForegroundColor();
@@ -187,36 +190,41 @@ int main() {
             }
         }
     }
-    TEST("the swatches sit in the top-left corner (the transparent tile is found there)",
-         tileX >= 0.0f);
     tabs->SetColor(Fg, false);
     for (int frame = 0; frame < 2; ++frame) DisplayTest::Frame(window, {tabs, drop});
 
-    // ----- No ring pixel within the margin of the swatch cluster. The
-    // cluster: from the picker's padding to the eyedropper's right edge, the
-    // swatch square's height (1.45 swatches of 36 px, eyedropper 22 px). -----
-    const float pad = 10.0f, margin = 6.0f;
+    // The cluster: the swatch square (1.45 swatches of 36 px) with the
+    // eyedropper (22 px) 6 px right of it; the tile ends at its bottom.
+    const float tileSide = 36.0f * 0.38f;
     const float clusterW = 36.0f * 1.45f + 6.0f + 22.0f, clusterH = 36.0f * 1.45f;
-    // Only the margin band around the cluster: the swatches and the
-    // eyedropper's bulb are saturated colours themselves.
-    const int cx0 = static_cast<int>(LeftX + pad), cy0 = static_cast<int>(PickerY + pad);
-    const int cx1 = static_cast<int>(LeftX + pad + clusterW), cy1 = static_cast<int>(PickerY + pad + clusterH);
+    const float clusterBottom = tileY + tileSide;
+    const float clusterTop = clusterBottom - clusterH;
+    std::cerr << "   swatch cluster " << clusterTop << ".." << clusterBottom
+              << ", circle bottom " << wheelBottom << std::endl;
+    TEST("the swatches are found under the circle's centre, at the left",
+         tileX >= 0.0f && clusterTop > pad + (PickerW - 2.0f * pad) * 0.5f);
+    TEST("the swatches rise into the circle's bottom-left corner",
+         tileX >= 0.0f && clusterTop < wheelBottom);
+
+    // No ring pixel within the margin of the cluster: only the band around
+    // it (the swatches and the eyedropper's bulb are saturated themselves).
+    const int cx0 = static_cast<int>(LeftX + pad), cx1 = static_cast<int>(LeftX + pad + clusterW);
+    const int cy0 = static_cast<int>(PickerY + clusterTop), cy1 = static_cast<int>(PickerY + clusterBottom);
     int intrusions = 0;
-    for (int y = cy0; y < cy1 + static_cast<int>(margin) - 1; ++y) {
+    for (int y = cy0 - static_cast<int>(margin) + 1; y < cy1; ++y) {
         for (int x = cx0; x < cx1 + static_cast<int>(margin) - 1; ++x) {
-            if (x < cx1 + 1 && y < cy1 + 1) continue;   // the cluster itself (and its edge)
+            if (x < cx1 + 1 && y > cy0 - 1) continue;   // the cluster itself (and its edge)
             Color px;
             if (window->GetPixelColor(x, y, px) && IsRingPixel(px)) ++intrusions;
         }
     }
-    TEST("the ring keeps a margin from the swatches", intrusions == 0);
-    int ringPixelsBelow = 0;
-    for (int x = static_cast<int>(LeftX + pad); x < static_cast<int>(LeftX + PickerW / 2); ++x) {
+    TEST("the ring keeps a margin from the swatches", tileX >= 0.0f && intrusions == 0);
+    int ringPixelsAbove = 0;
+    for (int x = cx0; x < cx1; ++x) {
         Color px;
-        if (window->GetPixelColor(x, static_cast<int>(PickerY + pad + clusterH + 60), px) && IsRingPixel(px))
-            ++ringPixelsBelow;
+        if (window->GetPixelColor(x, cy0 - 40, px) && IsRingPixel(px)) ++ringPixelsAbove;
     }
-    TEST("the ring is drawn beside the swatches (left half, below them)", ringPixelsBelow > 0);
+    TEST("the ring is drawn just above the swatches", ringPixelsAbove > 0);
 
     std::cerr << "========================================" << std::endl;
     std::cerr << "Tests: " << testCount << ", failed: " << failCount << std::endl;

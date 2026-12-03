@@ -579,7 +579,10 @@ namespace UltraCanvas {
                     }
                     drop = SaveSpaceDrop(wheelSize, innerW);
                 }
-                wheelRect = Rect2Df(x0 + (innerW - wheelSize) * 0.5f, pad + drop, wheelSize, wheelSize);
+                // Save-space: the circle stays at the top; the swatches rise
+                // into its free bottom-left corner, `drop` below its bottom.
+                saveSpaceSwatchDrop = drop;
+                wheelRect = Rect2Df(x0 + (innerW - wheelSize) * 0.5f, pad, wheelSize, wheelSize);
                 wheelCenter = Point2Df(wheelRect.x + wheelSize * 0.5f, wheelRect.y + wheelSize * 0.5f);
                 ringOuter = wheelSize * 0.5f;
                 ringInner = std::max(10.0f, ringOuter - Scaled(style.ringThickness));
@@ -647,11 +650,16 @@ namespace UltraCanvas {
         }
 
         // --- Preview row: swatches on the left, mode + hex on the right ---
-        // Save-space: the swatches go to the top-left corner beside the
-        // circle, the hex field (and mode dropdown) take one row here.
+        // Save-space: the swatches stay under the circle but rise into its
+        // free bottom-left corner, a row gap clear of the ring; the hex field
+        // (and mode dropdown) take one row under them.
         const bool spaceSaving = SaveSpaceActive();
-        const float swatchTop = spaceSaving ? pad : cursorY;
         const float swatch = SwatchSide();
+        const float clusterH = SwatchClusterSize().height;
+        const float swatchTop = spaceSaving
+            ? wheelRect.y + wheelRect.height + saveSpaceSwatchDrop - clusterH
+            : cursorY;
+        if (spaceSaving) cursorY = swatchTop + clusterH + pad;
         currentSwatchRect  = Rect2Df(x0, swatchTop, swatch, swatch);
         // The background swatch is offset by the same amount across and down,
         // so the pair - with the swap arrow and the transparent tile in its two
