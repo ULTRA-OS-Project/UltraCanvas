@@ -1,3 +1,157 @@
+#### 2026-12-03 *0.9.643*
+- **Six spreadsheet tests link again.** `SpreadsheetColumnSizingTest`,
+  `SpreadsheetRangeSortTest`, `SpreadsheetAutoFillTest`,
+  `SpreadsheetSheetNameTest`, `SpreadsheetValidationTest` and
+  `SpreadsheetMoveReferencesTest` compiled `UltraCanvasSpreadsheetSheet.cpp`
+  on its own. That file now calls the chart and formula code, so all six
+  failed to link. They link the `UltraCanvas` library instead.
+- **SVG export: a fill drawn once stays drawn once; Xara numbered lists and
+  tabbed text keep their tab stops.**
+  - The SVG writer wrote every pattern as a repeating `<pattern>`, so a
+    diamond fill or a picture fill Xara draws only once tiled across the
+    shape in an exported SVG. A pattern whose `PatternData::Extend` is
+    `NoExtend` or `Pad` is now written as one tile that covers the whole
+    element it paints, with the picture where its tile lies; a padded diamond
+    sits on a rectangle of its outer colour, so the colour carries on past
+    the parallelogram. A browser draws both as the framework does.
+  - A Xara numbered list in the Filer's preview pane read "1.short" where
+    Xara and the XAR plugin's own viewer have "1. short". Xara writes the
+    number between two tabs and lays them out on the paragraph's tab ruler,
+    which the reader skipped. It now reads the ruler (`TAG_TEXT_RULER`, as
+    `XARTabStop`s), the story's left indent and the tabs before each span,
+    and the converter ends the number on its right tab and starts the text on
+    the next stop, as in Xara's PDF export.
+  - The XAR plugin's own viewer lays its lists out the same way: both it and
+    the converter call `XARLayoutTabbedLine`, so they put a list's numbers and
+    its text in the same places, within a pixel of each other and of Xara's
+    PDF. The viewer measures its widths with the font, and the converter
+    estimates them. Before, the viewer used fixed indents - the number from
+    0.375 em, the text from 1.5 em - which stay only for a list line without
+    tabs. A line an item's text wraps onto starts on the paragraph's left
+    indent.
+  - Ordinary Xara text with tabs is set on its tab stops too, in both
+    renderers: a line "Name, tab, Value, tab, 42" ran together as
+    "NameValue42". A right or centred stop lines the text after it up with
+    the stop. Past the last stop a tab goes to the left indent, if that is
+    still ahead, and otherwise to the next half inch.
+  - `media/vector/XAR/text_test_2.xar`, a Designer Pro X19 page of text with
+    a numbered list and a diamond-filled ball, is a new sample. The XAR demo
+    page shows it as a fourth tile, `XARProbeTest` probes it, and
+    `XARFidelityTest` checks its six list items against the positions in
+    Xara's PDF and its diamond fill.
+- **Thin lines round artwork no longer draw as heavy black frames.** The
+  vector renderer draws no stroke thinner than one device pixel
+  (`VectorRenderOptions::MinStrokePixels`), and drew such a stroke solid: the
+  0.25 pt frames round the icons of a Xara Christmas sheet, seen at 58 %, came
+  out as black pixel lines where Xara and Acrobat show a faint grey.
+  - In artwork with fills, a stroke thinner than the minimum is still drawn
+    one pixel wide, but with the ink of its own width - a 0.15 px line at
+    15 % - and never fainter than `VectorRenderOptions::MinStrokeOpacity`
+    (0.3 by default; 1 draws it solid as before).
+  - Line art - a drawing in which nine in ten of the drawn elements only
+    stroke, such as a DXF plan or an Illustrator cutting outline - keeps its
+    hairlines solid, as does a stroke of width 0 and an element drawn without
+    a document. The DXF and AI samples draw exactly as before.
+  - Midget.xar's windscreen outlines and signature now come out as light as in
+    the XAR plugin's own renderer, which draws exact widths.
+- **Xara drawings: arrowheads at Xara's size, moulds mapped by corner order,
+  turned text in place.** A 3D Filer sketch drew its arrowheads three times
+  too big, and its turned axis labels upright in the page's bottom-left
+  corner. A cube logo drew its "$" and "€" mirrored, its stripes turned a
+  quarter and its "IOI OII" upright across two faces, and showed no preview
+  at all in the Filer's details pane on `main`.
+  - Xara's stock arrowheads were drawn three times their size. Measured
+    against Xara's PDF export, a straight arrow at Xara's default size 3 is
+    3.5 line widths long and 3 across; the model's `ArrowheadData::Scale` 1
+    is that size, and every size grows with the line width
+    (`XaraStockArrowhead`).
+  - The plugin's own renderer (`UltraCanvasXARElement`) now draws arrowheads
+    (`TAG_ARROWHEAD` for the start, `TAG_ARROWTAIL` for the end) with the
+    model's geometry, `ArrowheadOutline`. It drew none before.
+  - A mould maps by the order of its path's corners, not by where they lie:
+    the first corner takes the source's bottom-left, the second its top-left.
+    The importer and the plugin matched corners by position, which mirrored or
+    turned whatever the mould held. `VectorMould::ShapeStartingAt` rebuilds a
+    four-sided shape from a given corner; the XAR writer stores the shape in Xara's order.
+  - In the vector renderer, a moulded shape's gradient, pattern or bitmap
+    fill is not bent: as Xara does, its handles (a picture's bottom-left,
+    bottom-right and top-left corners, a gradient's start, end and a point
+    square to them) go where the mould takes them, and the fill follows them
+    straight. The cube's smiley bitmap was drawn twice.
+  - Text and pictures inside a mould are drawn through the straight map
+    nearest the mould, `VectorMould::AffineAt` (new): their start where the
+    mould takes it, slanted and scaled as the mould slants its source as a
+    whole. The cube's "IOI OII" lies on its left face as in Xara; the model
+    only moved it there upright, and the plugin left it out.
+  - Turned, scaled or skewed text stories (`TAG_TEXT_STORY_COMPLEX` and its
+    start / end variants) start with the story's matrix, not a position. The
+    reader took the first eight bytes as a position, so such text lost its
+    turn and landed near the page's corner, and Midget.xar's tax disc came out
+    blank. The model reads the matrix as the text's `Transform`. The XAR
+    writer writes turned text as a complex story; it wrote it upright before.
+  - The cube logo's missing preview was the mould-path misreading fixed in the
+    previous entry: the three-bytes-off outline stretched the drawing's bounds
+    to about 69 by 50 metres, and the preview shrank it to nothing.
+- **Xara drawings: diamond fills and non-repeating bitmap fills.** A green
+  ball with a diamond fill vanished from the Filer's preview pane, and a
+  shopping-bag sheet's gear, a bitmap fill in a perspective mould, sat too
+  high with a tooth cut off.
+  - Diamond fills (`TAG_DIAMONDFILL`, and `TAG_SQUAREFILLMULTISTAGE` with
+    stops) were read as their first colour, white on a white page. They now
+    read as `VectorStorage::MakeDiamondFill`: the colour runs from the centre
+    to the edge of the fill's parallelogram, every contour a smaller
+    parallelogram like it, and the end colour carries on beyond - measured
+    against Xara's PDF export. The model keeps the picture with its stops
+    (`PatternData::Diamond`), and the XAR writer writes Xara's diamond record.
+  - The XAR plugin's own renderer drew a diamond fill as a radial one; it
+    draws the same diamond now. `TAG_SQUAREFILLMULTISTAGE` was read as an
+    elliptical fill.
+  - `PatternData::Extend` (new) says what lies beyond a pattern's tile:
+    `Repeat` (the default), `Pad` (the edge carried on outward, for the
+    diamond) or `NoExtend` (the tile once). A Xara bitmap fill marked
+    `TAG_FILL_NONREPEATING` is drawn once: the gear's picture repeated into
+    the shape where the mould stretched it, and a "Zarch" picture on the
+    Backside sample showed a sliver of its next copy along two edges. The XAR
+    writer writes the repeat record with every bitmap and diamond fill.
+  - The shopping-bag sheet showed no preview on `main` for the same reason as
+    the cube logo before it: the mould outline misread three bytes off made
+    the drawing about 53 by 56 metres.
+- **Xara drawings: rounded QuickShapes, the 3D extrude and perspective
+  moulds now draw as Xara draws them.** A MAGIX Photo & Graphic Designer 16
+  icon sheet in the Filer's preview pane had square buttons, its cube's camera
+  and chat icons flat and out of place, and its stripes unwarped.
+  - Rounded QuickShapes (`TAG_REGULAR_SHAPE` with the primary-curvature flag)
+    keep their rounded corners in both the plugin's renderer and the
+    converter's model (`XARPolygonNode::GenerateOutline`). Xara cuts each
+    corner at `curvature` times the centre-to-corner distance and pulls the
+    handles 0.552 of the way back to the corner, measured against Xara's PDF
+    export of the file.
+  - Designer's 3D extrude, which the specification does not have
+    (`TAG_EXTRUDE` 4301 with its matrix, X / Y / Z turns 4143 - 4145 in whole
+    degrees, the source under 4148), draws as its shape turned and seen
+    straight on, lit from the viewer (`XARExtrudeNode`). The green camera
+    comes out at Xara's own colour. The extrusion's side walls are not drawn.
+  - Absolute path records (`TAG_PATH`, `TAG_MOULD_PATH`, ...) were read with
+    the verbs padded to 4 bytes, which Xara never writes, so a perspective
+    mould's five-corner outline was read three bytes off. The XAR writer
+    padded the same way, so Xara would have misread such records in files
+    saved from the framework. Both are fixed; a record whose size says it was
+    padded is still read with the padding.
+  - Unknown records no longer hand their children to the object before them.
+    An unknown record the file lists in `TAG_ATOMICTAGS` keeps its subtree
+    under a `Skipped` node that is read (its font and colour definitions
+    still register) but not drawn. Any other unknown record leaves its
+    children where they are.
+  - `XARProbeTest --render` also writes `<stem>-model.png`: the converter's
+    `VectorDocument` drawn by the vector renderer. That is what the Filer's
+    preview pane shows.
+  - The plugin's own renderer (`UltraCanvasXARElement`) draws a mould the file
+    stored without its moulded result - Designer 16 stores only the sources -
+    by warping the sources into the shape (`XARDocument::ResolveMould`,
+    `XARMouldNode::warped`) through the vector model's mould,
+    `VectorMould::Warp`. The cube's orange stripes lie on its top in both
+    renderers, within one grey level of each other.
+
 #### 2026-12-03 *0.9.642*
 - **A screen reader moves from cell to cell.** The spreadsheet's rows and
   cells and the slide editor's slides and shapes (`IAccessibleParts`) were
