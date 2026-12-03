@@ -1,3 +1,7 @@
+#### 2026-12-03 *1.95*
+- **Help > Report a problem** opens UltraFeedback's error report with
+  UltraTexter and its version filled in.
+
 #### 2026-11-26 *1.94*
 - **Markdown: a selection over several lines shows on the rendered lines too**
   (table cells, rules, pictures, formulas), not only on the line being edited;

@@ -1,3 +1,7 @@
+#### 2026-12-03 *0.1.17*
+- **Report a problem** in the *More* menu opens UltraFeedback's error report
+  with UltraClipboard and its version filled in.
+
 #### 2026-12-01 *0.1.16*
 - **Sharp thumbnails of wide images.** A thumbnail was fitted into 96 px by
   its longer side, so a 740 × 99 screenshot was kept 13 px tall and blown up

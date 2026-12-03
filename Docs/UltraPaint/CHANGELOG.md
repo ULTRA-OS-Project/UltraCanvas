@@ -1,3 +1,7 @@
+#### 2026-12-03 *0.2.44*
+- **Help > Report a problem** opens UltraFeedback's error report with UltraPaint
+  and its version filled in.
+
 #### 2026-12-01 *0.2.43*
 - The active tool's wash is the desktop's accent colour, not a fixed blue.
 
