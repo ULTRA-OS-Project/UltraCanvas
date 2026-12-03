@@ -102,8 +102,12 @@ if [ -n "$APP" ]; then
     # its program's: the package's file name, its default identity, and (below)
     # its name in the Store and the Start menu.
     case "$APP" in
-        Texter) PACKAGE_NAME="UltraTexter" ;;
-        *)      PACKAGE_NAME="$APP" ;;
+        Texter)
+          PACKAGE_NAME="UltraTexter"
+          ;;
+        *)
+          PACKAGE_NAME="$APP"
+          ;;
     esac
 fi
 if [ -n "${MSIX_VERSION:-}" ]; then
@@ -140,7 +144,7 @@ if [ "$MODE" = store ]; then
         fi
     done
 fi
-IDENTITY_NAME="${MSIX_IDENTITY_NAME:-ULTRAOSDevelopment.$PACKAGE_NAME}"
+IDENTITY_NAME="${MSIX_IDENTITY_NAME:-ULTRAOSDevelopment}.$PACKAGE_NAME"
 PUBLISHER="${MSIX_PUBLISHER:-$DEFAULT_PUBLISHER}"
 PUBLISHER_DISPLAY_NAME="${MSIX_PUBLISHER_DISPLAY_NAME:-ULTRA OS Development GmbH}"
 

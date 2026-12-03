@@ -1,4 +1,5 @@
 // Apps/UltraAccount/ui/AccountWindow.cpp
+// Version: 0.3.0 - the two ways a browser sign-in starts (AccountWindow.h)
 // Version: 0.2.0 - sign-in through the browser (AccountWindow.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -115,7 +116,9 @@ void AccountWindow::BuildSignIn() {
     AddButton(page, "signin-go", kMargin, y, 240, Tr("Sign in with the browser"), true)->onClick = [this]() { StartSignIn(); };
     y += 56;
     AddLabel(page, "signin-new", kMargin, y, w, 20, Tr("No account yet?"), 13.0f, true);
-    AddButton(page, "signin-create", kMargin, y, 240, Tr("Create an account"), false)->onClick = [this]() { OpenSignUp(); };
+    AddButton(page, "signin-create", kMargin, y, 240, Tr("Create an account"), false)->onClick = [this]() {
+        StartSignIn(SignInStart::CreateAccount);
+    };
     y += 56;
     signInService_ = AddLabel(page, "signin-service", kMargin, y, w, 20, TrF("Account: {0}", client_.Url()), 12.0f, false, true);
 }
@@ -126,15 +129,17 @@ void AccountWindow::BuildWaiting() {
     const long w = kWidth - 2 * kMargin;
     long y = kMargin;
     AddLabel(page, "waiting-title", kMargin, y, w, 30, Tr("Continue in your browser"), 19.0f, true);
-    AddLabel(page, "waiting-intro", kMargin, y, w, 72,
-             Tr("The account's sign-in page is open in your browser. Sign in there and allow UltraAccount; this window goes on by "
-                "itself once you have."),
-             12.0f, false, true);
+    // The text is the run's (StartSignIn): signing in, or a new account.
+    waitingIntro_ = AddLabel(page, "waiting-intro", kMargin, y, w, 96, "", 12.0f, false, true);
     y += 6;
     AddButton(page, "waiting-again", kMargin, y, 240, Tr("Open the page again"), false)->onClick = [this]() {
         if (!signInUrl_.empty()) OpenURL(signInUrl_);
     };
     AddButton(page, "waiting-cancel", kMargin + 252, y, 120, Tr("Cancel"), false)->onClick = [this]() { CancelSignIn(); };
+    y += 48;
+    // Only while an account is being created: what to do when the browser
+    // does not come back by itself.
+    waitingHint_ = AddLabel(page, "waiting-hint", kMargin, y, w, 72, "", 12.0f, false, true);
 }
 
 void AccountWindow::BuildAccount() {
@@ -182,16 +187,27 @@ void AccountWindow::StopSignInThread() {
     signInRun_.reset();
 }
 
-void AccountWindow::StartSignIn() {
+std::string AccountWindow::CreatedHint() {
+    return Tr("Created the account, but this window did not go on? Choose Sign in with the browser.");
+}
+
+void AccountWindow::StartSignIn(SignInStart start) {
     StopSignInThread();   // one that was called off a moment ago: it has ended, or does now
     auto run = std::make_shared<SignInRun>();
     signInRun_ = run;
+    signInStart_ = start;
     signInUrl_.clear();
+    waitingHint_->SetText(start == SignInStart::CreateAccount ? CreatedHint() : std::string());
+    waitingIntro_->SetText(start == SignInStart::CreateAccount
+        ? Tr("The account's sign-up page is open in your browser. Create the account there, confirm your address with the link in the "
+             "mail - opened in the same browser - and allow UltraAccount; this window goes on by itself once you have.")
+        : Tr("The account's sign-in page is open in your browser. Sign in there and allow UltraAccount; this window goes on by "
+             "itself once you have."));
     SetStatus(Tr("Waiting for the sign-in in your browser…"));
     ShowPage(Page::Waiting);
     // The thread has its own copy of the client and reaches the window only
     // through the application's queue, which the window outlives.
-    signInThread_ = std::thread([this, run, client = client_]() {
+    signInThread_ = std::thread([this, run, start, client = client_]() {
         const auto open = [this, run](const std::string& url) {
             app_.PostToUIThread([this, run, url]() {
                 if (run != signInRun_) return;
@@ -199,7 +215,7 @@ void AccountWindow::StartSignIn() {
                 OpenURL(url);
             });
         };
-        const Result<Session> signedIn = client.SignIn(open, [run]() { return run->cancelled.load(); });
+        const Result<Session> signedIn = client.SignIn(open, [run]() { return run->cancelled.load(); }, start);
         app_.PostToUIThread([this, run, signedIn]() { FinishSignIn(run, signedIn); });
     });
 }
@@ -217,7 +233,12 @@ void AccountWindow::FinishSignIn(const std::shared_ptr<SignInRun>& run, const Re
     if (!signedIn) {
         ShowPage(Page::SignIn);
         const bool calledOff = signedIn.error.code == "cancelled";
-        SetStatus(calledOff ? std::string() : Describe(signedIn.error), !calledOff);
+        const bool waitOver = calledOff || signedIn.error.code == "timeout";
+        // The account may exist all the same - registered, the address
+        // confirmed where the browser could not come back here: the way in
+        // is the other button.
+        if (waitOver && signInStart_ == SignInStart::CreateAccount) SetStatus(CreatedHint());
+        else SetStatus(calledOff ? std::string() : Describe(signedIn.error), !calledOff);
         return;
     }
     session_ = signedIn.Value();
@@ -225,21 +246,6 @@ void AccountWindow::FinishSignIn(const std::shared_ptr<SignInRun>& run, const Re
     Refresh();
     if (!kept) SetStatus(Tr("Signed in, but the session could not be kept on this machine"), true);
     if (window_) window_->Show();   // back to the front, from the browser
-}
-
-void AccountWindow::OpenSignUp() {
-    SetStatus(Tr("Asking the account…"));
-    const Result<Service> service = client_.Discover();
-    if (!service) {
-        SetStatus(Describe(service.error), true);
-        return;
-    }
-    if (service.Value().signupPage.empty()) {
-        SetStatus(Tr("This account service names no page to register on"), true);
-        return;
-    }
-    OpenURL(service.Value().signupPage);
-    SetStatus(Tr("Register in your browser and confirm your address from the mail; then sign in here."));
 }
 
 void AccountWindow::OpenAccountPage() {

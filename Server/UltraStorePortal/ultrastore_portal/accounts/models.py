@@ -104,8 +104,22 @@ class User(AbstractBaseUser, PermissionsMixin):
     def get_short_name(self) -> str:
         return self.display_name
 
-    def verification_token(self) -> str:
-        return signing.dumps({"u": self.pk, "e": self.email}, salt=VERIFY_SALT)
+    def verification_token(self, via: str = "") -> str:
+        """The mailed proof of the address. `via` names the service whose
+        sign-in request sent the person to register (its client id), so
+        that the link can say where to go back to when the browser it is
+        opened in cannot go there by itself."""
+        data = {"u": self.pk, "e": self.email}
+        if via:
+            data["c"] = via
+        return signing.dumps(data, salt=VERIFY_SALT)
+
+    @staticmethod
+    def verification_via(token: str) -> str:
+        try:
+            return str(signing.loads(token, salt=VERIFY_SALT, max_age=VERIFY_MAX_AGE).get("c") or "")
+        except (signing.BadSignature, AttributeError):
+            return ""
 
     @classmethod
     def from_verification_token(cls, token: str) -> "User | None":

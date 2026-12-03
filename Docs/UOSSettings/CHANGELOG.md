@@ -1,3 +1,8 @@
+#### 2026-12-03 *0.33.0*
+- **Desktop: the *Apps window* choice is gone.** UltraDesktop's Apps window
+  has one view now - a card per category - so there is nothing to choose
+  between; *Sub-categories* and *Recent* stay.
+
 #### 2026-12-02 *0.32.0*
 - **Desktop > Traffic icons.** Whether the desktop's download and upload
   icons turn blue and orange while data moves (the default) or get the yellow

@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.18.0 - appsView neither written nor read
 // Version: 0.16.0 - trafficMinutes
 // Version: 0.15.0 - layout, Layouts
 // Version: 0.14.0 - toolAppsOnTaskbar, IsToolApplication
@@ -186,7 +187,6 @@ std::string DesktopSettings::ToJson() const {
     for (const std::string& program : startWithDesktop) startup.Append(JSONValue(program));
     root.Set("startWithDesktop", std::move(startup));
     root.Set("startupDefaults", startupDefaults);
-    root.Set("appsView", appsView);
     root.Set("appsSplitAbove", appsSplitAbove);
     root.Set("recentAppsShown", recentAppsShown);
     JSONValue recent = JSONValue::MakeArray();
@@ -303,8 +303,6 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
             if (!key.empty()) loaded.SetPinned(key, true);
         }
     }
-    const std::string view = root.Get("appsView").GetString(loaded.appsView);
-    if (view == "tiles" || view == "tree") loaded.appsView = view;
     const int split = static_cast<int>(root.Get("appsSplitAbove").GetInteger(loaded.appsSplitAbove));
     loaded.appsSplitAbove = split <= 0 ? 0 : std::clamp(split, 2, 50);
     const int shown = static_cast<int>(root.Get("recentAppsShown").GetInteger(loaded.recentAppsShown));

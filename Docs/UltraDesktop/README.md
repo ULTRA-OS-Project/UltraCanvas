@@ -391,21 +391,26 @@ UOS-Settings is followed within a second.
     `Utilities` themselves).
     Windows' own folders (Windows Tools, Accessories, System Tools) are not:
     their applications are in System.
-  - **Moving an application.** Drag a tile onto another category's heading
-    or tiles, or a row of the list onto a category in the tree; or choose
-    *Move to* on its right-click menu. It stays there (`appMoves` in the
+  - **Moving an application.** Drag a tile onto another category's card, or
+    choose *Move to* on its right-click menu. It stays there (`appMoves` in the
     desktop's settings); *Back to …* - or dragging it back - returns it to
     the category its own name gives it.
   - **Sub-categories.** A category with more than eight applications (UOS-
     Settings > Desktop > *Sub-categories*) is split into its kinds - Web
     browsers, Email, Painting, Photos, Text editors; for Games 3D, Retro,
     Board games, Adventure, Strategy and Simulation - with *Other* last.
-  - **Two views**, switched by the two icons at the window's top left and
-    remembered: *Tiles*, each category a heading over a grid of tiles as on
-    Windows' Start, the name under the icon on as many lines as it needs
-    (four, then "…"; the tooltip has the whole name); and *Categories and a
-    list*, the categories as a tree, their sub-categories under them, beside
-    a list of the chosen one's applications.
+  - **A card per category.** Each category is a card: a coloured bar at its
+    left edge (teal for Recent, Office, Graphics and CAD, red for Internet,
+    Video and Audio, amber for Games, Tools, System and the folders), the
+    category's name over the number of applications in it, and its
+    applications to the right as tiles - the icon on a plate, the name under
+    it on two lines (then "…"; the tooltip has the whole name). A split
+    category shows each sub-category's heading over its own tiles, inside
+    the card.
+  - **Sized to its content.** The window opens centred on the screen and as
+    high as its cards need, staying at least one taskbar's thickness away
+    from every edge of the screen; with more applications than that holds,
+    the cards scroll.
   - **Opens at once.** The window opens first and says it is loading; the
     applications come after it, read on a thread of their own. The desktop
     reads them once ahead of time, five seconds after it starts, so the

@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.18.0 - appsView is gone: the Apps window has one view
 // Version: 0.17.0 - trafficIconColors
 // Version: 0.16.0 - trafficMinutes: the span of the traffic panel's graph
 // Version: 0.15.0 - layout: the desktop's arrangement ("bars", "dock" or "panel")
@@ -208,13 +209,13 @@ struct DesktopSettings {
     static constexpr int kStartupDefaults = 2;   // 1: UltraNotifications, 2: UltraSnip
     int startupDefaults = kStartupDefaults;
 
-    // The Apps window. Its view ("tiles", a grid per category as on Windows'
-    // Start, or "tree", the categories beside a list of their applications);
-    // how many applications a category may hold before it is split into its
-    // sub-categories (0: never, else 2..50); how many of the recently
-    // started ones Recent shows (1..24); and the history itself: the
-    // started applications' PinKeys, the latest first, at most kRecentAppsKept.
-    std::string appsView = "tiles";
+    // The Apps window: how many applications a category may hold before it
+    // is split into its sub-categories (0: never, else 2..50); how many of
+    // the recently started ones Recent shows (1..24); and the history
+    // itself: the started applications' PinKeys, the latest first, at most
+    // kRecentAppsKept. (A file from before 0.18.0 also carries "appsView",
+    // the window's view; the window has one view now and the key is not
+    // read.)
     int appsSplitAbove = 8;
     int recentAppsShown = 8;
     std::vector<std::string> recentApps;

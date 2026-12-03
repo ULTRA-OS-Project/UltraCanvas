@@ -17,6 +17,15 @@ from any origin. What a person's browser opens (authorize, logout) uses the
 account's session, and whatever changes something there - the consent, the
 sign-out - is a form of the account's own, with its CSRF token.
 
+Which account. A browser may be signed in to several (sessions.py). A
+request that says prompt=select_account - or any request, once more than
+one account is signed in here - goes by the chooser first (web/account.py,
+`choose`): go on as one of them, add another, or create one. prompt=create
+(OpenID Connect's *Initiating User Registration*) starts at the sign-up page
+instead, and the person comes back here once the new address is confirmed.
+
+Version: 0.5.0 - the account chooser (prompt=select_account, several
+                 accounts), prompt=create
 Version: 0.4.0
 """
 
@@ -44,9 +53,11 @@ from .models import SCOPES, Client, Consent, is_loopback
 PENDING = "oidc_pending"
 FAILURES, FAILURE_WINDOW = 30, 300
 JUST_SIGNED_IN = 30
-# The note on a request that the password was asked for again, and how long
-# the way back from the sign-in page is good.
+# The note on a request that the account asked the person something on its
+# behalf - the password again, which account, a new account - and how long
+# the way back from that page is good.
 DEMAND, DEMAND_SALT, DEMAND_AGE = "login_asked", "ultrastore-portal.oidc.login-asked", 3600
+PROMPT_VALUES = ["none", "login", "consent", "select_account", "create"]
 
 
 class Redirect(HttpResponseRedirect):
@@ -145,6 +156,7 @@ def discovery(request):
         "request_parameter_supported": False,
         "request_uri_parameter_supported": False,
         "authorization_response_iss_parameter_supported": True,
+        "prompt_values_supported": PROMPT_VALUES,
         # Not OpenID Connect's: where an application that has no pages of
         # its own sends a person - to register, and to their account - and
         # where the account's own JSON service is (api/recovery.py).
@@ -168,16 +180,22 @@ def jwks(request):
 
 # -- a service asks to sign a person in ----------------------------------------
 
+def _onward(params: dict, note: bool = True) -> str:
+    """The way back to this request from a page of the account's. With a
+    note the account signed - when it sent the person away - the request
+    goes on only for what the person did after that: without it, opening
+    the way back by hand would pass for having signed in, or having chosen."""
+    params = {key: value for key, value in params.items() if key != DEMAND}
+    if note:
+        params[DEMAND] = signing.dumps(time.time(), salt=DEMAND_SALT)
+    return reverse("oidc:authorize") + "?" + urlencode(params)
+
+
 def _sign_in_first(request, params: dict, auth_request: provider.AuthRequest, again: bool, asked: bool) -> HttpResponse:
     """To the sign-in page, and from there back to this request. When the
-    password is asked for again (prompt=login), the way back carries a note
-    the account signed - when it asked - and the request goes on only for a
-    sign-in that is newer than the note. Without it, opening the way back
-    by hand would pass for having signed in."""
-    params = {key: value for key, value in params.items() if key != DEMAND}
-    if asked:
-        params[DEMAND] = signing.dumps(time.time(), salt=DEMAND_SALT)
-    query = {"next": reverse("oidc:authorize") + "?" + urlencode(params)}
+    password is asked for again (prompt=login), the way back carries the
+    note, and the request goes on only for a sign-in that is newer."""
+    query = {"next": _onward(params, note=asked)}
     if again:
         query["reauth"] = "1"
     if auth_request.login_hint:
@@ -185,14 +203,30 @@ def _sign_in_first(request, params: dict, auth_request: provider.AuthRequest, ag
     return HttpResponseRedirect(reverse("account:signin") + "?" + urlencode(query))
 
 
-def _signed_in_since_asked(request, params: dict) -> bool:
-    """Whether the person gave the password after the account asked for it
-    on this request's behalf."""
+def _choose_first(params: dict) -> HttpResponse:
+    """To the chooser: which of the accounts signed in here, another one,
+    or a new one."""
+    return HttpResponseRedirect(reverse("account:choose") + "?" + urlencode({"next": _onward(params)}))
+
+
+def _sign_up_first(params: dict) -> HttpResponse:
+    return HttpResponseRedirect(reverse("account:signup") + "?" + urlencode({"next": _onward(params)}))
+
+
+def _answered_since_asked(request, params: dict, password: bool) -> bool:
+    """Whether the person answered after the account asked on this
+    request's behalf: gave the password (also as a new account's first
+    sign-in), or - where the password is not what was asked for - picked
+    an account on the chooser."""
     try:
         asked = signing.loads(params.get(DEMAND, ""), salt=DEMAND_SALT, max_age=DEMAND_AGE)
     except signing.BadSignature:
         return False
-    return isinstance(asked, (int, float)) and request.session.get(sessions.AUTH_TIME, 0) > asked
+    if not isinstance(asked, (int, float)):
+        return False
+    if request.session.get(sessions.AUTH_TIME, 0) > asked:
+        return True
+    return not password and request.session.get(sessions.CHOSEN, 0) > asked
 
 
 def _grant(request, auth_request: provider.AuthRequest) -> HttpResponse:
@@ -228,11 +262,25 @@ def authorize(request):
         # never end. The token's auth_time says when it was, either way.
         _, auth_time = sessions.current(request)
         stale = (timezone.now() - auth_time).total_seconds() > max(auth_request.max_age, JUST_SIGNED_IN)
-    asked = bool(prompt & {"login", "select_account"})
-    if not signed_in or stale or (asked and not _signed_in_since_asked(request, params)):
-        if "none" in prompt:
+    if "none" in prompt:
+        if not signed_in or stale:
             return _back(auth_request.redirect_uri, error="login_required", state=auth_request.state)
-        return _sign_in_first(request, params, auth_request, again=signed_in, asked=asked)
+    else:
+        # Which account, and whether the password is wanted again. More
+        # than one account signed in here is a question in itself; a service
+        # asks it with prompt=select_account, and for a new account with
+        # prompt=create.
+        listed = sessions.accounts(request)
+        choice = bool(prompt & {"select_account", "create"}) or len(listed) > 1
+        password = "login" in prompt
+        if "create" in prompt and not _answered_since_asked(request, params, password=False):
+            return _sign_up_first(params)
+        if not signed_in and listed:
+            return _choose_first(params)   # the others are still signed in here
+        if not signed_in or stale or (password and not _answered_since_asked(request, params, password=True)):
+            return _sign_in_first(request, params, auth_request, again=signed_in, asked=password or choice)
+        if choice and not _answered_since_asked(request, params, password=False):
+            return _choose_first(params)
 
     # Who is asked: everyone a service that is not ours has not asked
     # before - and always, ours or not, when the answer goes to a port on
@@ -251,7 +299,8 @@ def authorize(request):
             request.session[PENDING] = pending
             return render(request, "identity/consent.html", {
                 "client": client, "key": key, "scopes": [(scope, SCOPES[scope]) for scope in auth_request.scope if scope != "openid"],
-                "host": urlsplit(auth_request.redirect_uri).hostname})
+                "host": urlsplit(auth_request.redirect_uri).hostname,
+                "choose_url": reverse("account:choose") + "?" + urlencode({"next": _onward(params)})})
     return _grant(request, auth_request)
 
 
@@ -387,14 +436,17 @@ def logout(request):
     elif params.get("state"):
         target = _with_query(target, state=params["state"])
 
+    sid = (claims or {}).get("sid") or ""
+    if sid and sessions.drop(request, sid):
+        return _signed_out(request, target)   # one of the accounts waiting beside the one this browser acts as
     if not request.user.is_authenticated:
         return _signed_out(request, target)
-    if claims is not None and claims.get("sid") and claims["sid"] == request.session.get(sessions.SID):
+    if sid and sid == request.session.get(sessions.SID):
         end_session(request)
         return _signed_out(request, target)
     key = secrets.token_urlsafe(16)
     request.session["oidc_logout"] = {key: target}
-    return render(request, "identity/logout.html", {"key": key, "client": client})
+    return render(request, "identity/logout.html", {"key": key, "client": client, "others": len(sessions.others(request))})
 
 
 @hosts.issuer_only

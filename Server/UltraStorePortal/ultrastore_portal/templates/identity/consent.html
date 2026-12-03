@@ -3,7 +3,7 @@
 {% block content %}
 <div class="narrow">
   <h1>Sign in to {{ client.name }}?</h1>
-  <p class="text-secondary"><b>{{ client.name }}</b> ({{ host }}) asks to sign you in with your account, {{ user.email }}.</p>
+  <p class="text-secondary"><b>{{ client.name }}</b> ({{ host }}) asks to sign you in with your account, <b>{{ user.email }}</b>. <a href="{{ choose_url }}">Use another account</a></p>
   {% if scopes %}
   <p class="mb-1">It will be told:</p>
   <ul>{% for scope, label in scopes %}<li>{{ label }}</li>{% endfor %}</ul>

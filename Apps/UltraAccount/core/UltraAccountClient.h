@@ -25,6 +25,9 @@
 // UltraNet, HTTPS, redirects to https:// only. (The browser sign-in itself
 // listens on a real port and exchanges its code through UltraNet.)
 //
+// Version: 0.3.0 - the browser sign-in says how it starts (SignInStart): the
+//                  account's chooser - one of the accounts signed in in the
+//                  browser, another, or a new one - or its sign-up page.
 // Version: 0.2.0 - the UltraStore portal's account: sign-in through the
 //                  browser (OpenID Connect), a session with a refresh token,
 //                  the recovery keys at <account>/v1. The earlier service's
@@ -164,6 +167,23 @@ struct Session {
     static void Clear(const std::string& path = Path());
 };
 
+// How a browser sign-in starts at the account. Either way it ends the same:
+// the person allows the application, and the application is signed in to the
+// account they went on with.
+enum class SignInStart {
+    // The account asks which account: one of those signed in in the browser,
+    // another one, or a new one (OpenID Connect's prompt=select_account).
+    // With nobody signed in there it is the sign-in page.
+    ChooseAccount,
+    // The account's sign-up page (prompt=create). The person registers,
+    // confirms the address from the mail in the same browser, and comes back
+    // signed in to the new account - which takes a mail, so the wait is long.
+    CreateAccount,
+};
+// How long a browser sign-in waits for the person, by how it starts.
+inline constexpr int kSignInTimeoutMs = 10 * 60 * 1000;
+inline constexpr int kCreateAccountTimeoutMs = 30 * 60 * 1000;
+
 // ----- the client -----
 class Client {
 public:
@@ -181,9 +201,11 @@ public:
     // caller opens it in the browser), waits for the person to come back,
     // exchanges the code and asks who signed in. `isCancelled` is asked a
     // few times a second and ends the wait as "cancelled". The session is
-    // returned, not saved.
+    // returned, not saved. `timeoutMs` 0: as long as `start` usually takes
+    // (kSignInTimeoutMs, kCreateAccountTimeoutMs).
     Result<Session> SignIn(const std::function<void(const std::string& url)>& openUrl,
-                           const std::function<bool()>& isCancelled = {}, int timeoutMs = 300000) const;
+                           const std::function<bool()>& isCancelled = {}, SignInStart start = SignInStart::ChooseAccount,
+                           int timeoutMs = 0) const;
     // The session with an access token that is good for the next minute at
     // least: as it is, or with the next tokens for its refresh token (which
     // that spends - save what comes back, or use CurrentSession, which

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Your address is confirmed - {{ brand }}{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Your email address is confirmed</h1>
+  {% if sign_in_first %}
+  <p>The account <b>{{ email }}</b> is ready.</p>
+  {% else %}
+  <p>The account is ready, and you are signed in to it in this browser as <b>{{ user.email }}</b>.</p>
+  {% endif %}
+  <div class="alert alert-warning" role="alert">
+    <b>One step is left, in {{ service.name }}.</b> You created this account from {{ service.name }}, and this browser could not take you back there by itself{% if late %}: the link was opened more than half an hour after you registered, and {{ service.name }} is no longer waiting{% else %}: the link was opened in another browser than the one you registered in{% endif %}. Go back to {{ service.name }} and sign in there{% if service.client_id == "ultraaccount" %} - <b>Sign in with the browser</b>{% endif %}.
+  </div>
+  <p class="small text-secondary mb-0"><a href="{% url 'account:profile' %}">Your account</a></p>
+</div>
+{% endblock %}
