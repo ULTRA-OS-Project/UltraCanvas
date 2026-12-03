@@ -442,7 +442,6 @@ void TestSettings() {
     Check(settings.recentApps.size() == DesktopSettings::kRecentAppsKept, "at most kRecentAppsKept kept");
     settings.appMoves["/usr/bin/firefox"] = "games";
     settings.appMoves["C:\\x.lnk"] = "folder:MAGIX";
-    settings.appsView = "tree";
     settings.appsSplitAbove = 12;
     settings.recentAppsShown = 6;
 
@@ -450,13 +449,13 @@ void TestSettings() {
     Check(loaded.FromJson(settings.ToJson()), "the settings read back");
     Check(loaded.recentApps == settings.recentApps, "the history survives a save");
     Check(loaded.appMoves == settings.appMoves, "the applications moved to another category survive a save");
-    Check(loaded.appsView == "tree" && loaded.appsSplitAbove == 12 && loaded.recentAppsShown == 6,
-          "the view, the threshold and Recent's count survive a save");
+    Check(loaded.appsSplitAbove == 12 && loaded.recentAppsShown == 6,
+          "the threshold and Recent's count survive a save");
 
     DesktopSettings odd;
     Check(odd.FromJson(R"({"appsView":"cards","appsSplitAbove":1,"recentAppsShown":99})"), "odd values read");
-    Check(odd.appsView == "tiles" && odd.appsSplitAbove == 2 && odd.recentAppsShown == 24,
-          "an unknown view is tiles; the numbers are kept in range");
+    Check(odd.appsSplitAbove == 2 && odd.recentAppsShown == 24,
+          "a view from an older file is ignored; the numbers are kept in range");
 }
 
 } // namespace

@@ -1,28 +1,28 @@
 // Tests/UltraDesktopAppStarterTest.cpp
-// UltraDesktop's Apps window keeps the user's place when its page is built
-// again - which it is on every keystroke in the filter box, on every new
-// list of applications, and after every application moved to another
-// category.
+// UltraDesktop's Apps window: a card per category, a window that fits them,
+// and the user's place kept when the page is built again - which it is on
+// every keystroke in the filter box, on every new list of applications, and
+// after every application moved to another category.
 //
-// The window used to make a fresh tree element and a fresh scrolling area
-// each time, so the category the user had chosen, the categories they had
-// opened and the place they had scrolled to went with the elements that were
-// thrown away. Nothing could catch that: the window read the machine's own
-// .desktop files and opened a window of its own, with no way in for a
-// fixture. Hooks::applications is that way in - a list handed to the window,
-// with nothing read from disk - and UltraDesktopAppStarter::Window() lets a
-// test look the page's elements up by their identifiers.
+// The window used to make a fresh scrolling area each time, so the place the
+// user had scrolled to went with the elements that were thrown away. Nothing
+// could catch that: the window read the machine's own .desktop files and
+// opened a window of its own, with no way in for a fixture.
+// Hooks::applications is that way in - a list handed to the window, with
+// nothing read from disk - and UltraDesktopAppStarter::Window() lets a test
+// look the page's elements up by their identifiers.
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where a
 // skip would pass for a run.
+// Version: 2.0.0 - the cards, the fitted and centred window; the tree view is gone
 // Version: 1.0.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-03
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasContainer.h"
-#include "UltraCanvasTreeView.h"
+#include "UltraCanvasLabel.h"
 #include "UltraCanvasWindow.h"
 #include "UltraDesktopAppStarter.h"
 #include "DisplayRequired.h"
@@ -70,12 +70,11 @@ UCDesktopEntry Entry(const std::string& name, std::vector<std::string> categorie
     return entry;
 }
 
-// Enough applications, over enough categories and sub-categories, that both
-// views are taller than the window: with every category open the tree has
-// rows below its foot, and the tiles scroll. Two applications per
-// sub-category, and splitAbove = 2 below, so every category really splits
-// into the sections that make those rows.
-AppList Applications() {
+// `each` applications of every kind, over enough categories and
+// sub-categories that with many of them the cards are taller than any
+// screen and scroll. splitAbove = 2 below, so with more than two in a
+// category it really splits into the sections.
+AppList Applications(int each) {
     auto apps = std::make_shared<std::vector<UCDesktopEntry>>();
     const std::vector<std::pair<std::string, std::vector<std::string>>> kinds = {
         {"Net",    {"Network", "WebBrowser"}},
@@ -98,47 +97,28 @@ AppList Applications() {
         {"Zip",    {"Utility", "Archiving"}},
     };
     for (const auto& kind : kinds) {
-        for (int i = 1; i <= 2; ++i) {
+        for (int i = 1; i <= each; ++i) {
             apps->push_back(Entry(kind.first + " " + std::to_string(i), kind.second));
         }
     }
     return apps;
 }
 
-UltraDesktopAppStarter::Hooks HooksFor(const std::string& view) {
-    UltraDesktopAppStarter::Hooks hooks;
-    hooks.view = view;
-    hooks.keyOf = [](const UCDesktopEntry& entry) { return entry.program; };
-    hooks.splitAbove = 2;   // every category splits into its sub-categories
-    hooks.applications = []() { return Applications(); };
-    return hooks;
-}
+constexpr int kMany = 30;        // of each kind: far more than a screen holds
+constexpr int kScreenMargin = 40;
 
-UltraCanvasTreeView* TreeOf(UltraDesktopAppStarter& starter) {
-    if (!starter.Window()) return nullptr;
-    return dynamic_cast<UltraCanvasTreeView*>(starter.Window()->FindChildById("appsTree"));
+UltraDesktopAppStarter::Hooks HooksFor(int each, size_t splitAbove) {
+    UltraDesktopAppStarter::Hooks hooks;
+    hooks.keyOf = [](const UCDesktopEntry& entry) { return entry.program; };
+    hooks.splitAbove = splitAbove;
+    hooks.screenMargin = kScreenMargin;
+    hooks.applications = [each]() { return Applications(each); };
+    return hooks;
 }
 
 UltraCanvasContainer* TilesOf(UltraDesktopAppStarter& starter) {
     if (!starter.Window()) return nullptr;
     return dynamic_cast<UltraCanvasContainer*>(starter.Window()->FindChildById("appsTiles"));
-}
-
-std::string SelectedRow(UltraCanvasTreeView* tree) {
-    TreeNode* node = tree ? tree->GetFirstSelectedNode() : nullptr;
-    return node ? node->data.nodeId : "";
-}
-
-// Where a row sits on screen: the topmost element-local y it covers, or -1
-// when it is nowhere on screen. Scanned, because the scroll position is not
-// a whole number of rows.
-int ScreenYOf(UltraCanvasTreeView* tree, const std::string& nodeId) {
-    const Rect2Di content = tree->GetLocalContentRect();
-    for (int y = content.y; y < content.Bottom(); ++y) {
-        TreeNode* node = tree->GetNodeAtY(y);
-        if (node && node->data.nodeId == nodeId) return y;
-    }
-    return -1;
 }
 
 void Frames(const std::shared_ptr<UltraCanvasWindow>& window, int count = 3) {
@@ -157,82 +137,97 @@ int main() {
     UltraCanvasApplication app;
     if (!app.Initialize("UltraDesktopAppStarterTest")) SKIP_ALL("application would not initialise");
 
-    // ----- the tree view -----
+    // ----- a few applications: the cards, and a window that fits them -----
     {
-        UltraDesktopAppStarter starter(HooksFor("tree"));
+        UltraDesktopAppStarter starter(HooksFor(1, 0));   // never split
         starter.Open();
         if (!starter.Window()) SKIP_ALL("window could not be created");
-        starter.ShowApps(Applications());
-        Frames(starter.Window());
+        const auto& window = starter.Window();
+        int openedWidth = 0, openedHeight = 0;
+        window->GetWindowSize(openedWidth, openedHeight);
+        starter.ShowApps(Applications(1));
+        Frames(window);
 
-        UltraCanvasTreeView* tree = TreeOf(starter);
-        TEST("the Apps window shows a category tree", tree != nullptr);
-        if (!tree) return failCount == 0 ? 0 : 1;
+        TEST("the Apps window has no category tree", window->FindChildById("appsTree") == nullptr);
+        TEST("nor a list beside one", window->FindChildById("appsList") == nullptr);
+        TEST("nor a switch between views", window->FindChildById("appsView") == nullptr);
 
-        TEST("a category is chosen to begin with", !SelectedRow(tree).empty());
+        UltraCanvasContainer* tiles = TilesOf(starter);
+        TEST("it shows the cards", tiles != nullptr);
+        if (!tiles) return failCount == 0 ? 0 : 1;
+        TEST("one card for each category", tiles->GetChildren().size() >= 6);
 
-        // What the user does: open the categories, pick one, scroll down.
-        // Through ExpandNode, as a click on the expander does, so the window
-        // hears about it - ExpandAll would open the rows behind its back.
-        const auto rows = tree->GetRootNode() ? tree->GetRootNode()->children.size() : 0u;
-        TEST("every category has a row", rows >= 6);
-        for (auto& row : tree->GetRootNode()->children) {
-            if (row->HasChildren()) tree->ExpandNode(row.get());
+        auto* card = dynamic_cast<UltraCanvasContainer*>(window->FindChildById("appsCard:office"));
+        auto* title = dynamic_cast<UltraCanvasLabel*>(window->FindChildById("appsTitle:office"));
+        auto* count = dynamic_cast<UltraCanvasLabel*>(window->FindChildById("appsCount:office"));
+        TEST("Office has a card", card != nullptr);
+        TEST("with its name on it", title && title->GetText() == "Office");
+        TEST("and how many applications it holds", count && count->GetText() == "3 apps");
+        TEST("a bar at its left edge", window->FindChildById("appsBar:office") != nullptr);
+        if (card && title) {
+            const Rect2Df cardBox = card->GetBoundsInWindow();
+            const Rect2Df titleBox = title->GetBoundsInWindow();
+            auto* first = window->FindChildById("appsGrid:office:0");
+            TEST("the tiles stand to the right of the name",
+                 first && first->GetBoundsInWindow().x >= titleBox.x + titleBox.width);
+            TEST("inside the card", first && first->GetBoundsInWindow().y >= cardBox.y &&
+                 first->GetBoundsInWindow().y + first->GetBoundsInWindow().height <= cardBox.y + cardBox.height + 1);
         }
-        // A row in the middle is the one to watch, and the view is scrolled
-        // to the very last row - the last section of the last category, not
-        // just its heading, or the tree would move by less than a row.
-        TreeNode* middle = tree->GetRootNode()->children[rows / 2].get();
-        const std::string chosen = middle->data.nodeId;
-        tree->SelectNode(middle);
-        TreeNode* last = tree->GetRootNode()->children[rows - 1].get();
-        if (!last->children.empty()) last = last->children.back().get();
-        tree->ScrollTo(last);
-        Frames(starter.Window());
-        const int whereBefore = ScreenYOf(tree, chosen);
-        const bool openBefore = middle->IsExpanded();
-        TEST("the view is scrolled away from the first row",
-             ScreenYOf(tree, tree->GetRootNode()->children[0]->data.nodeId) < 0);
-        TEST("and the category being watched is on screen", whereBefore >= 0);
 
-        // A new list of applications: the page is built again.
-        starter.ShowApps(Applications());
-        Frames(starter.Window());
-
-        UltraCanvasTreeView* after = TreeOf(starter);
-        TEST("the tree itself is kept, not made again", after == tree);
-        TEST("the category the user chose is still chosen", SelectedRow(after) == chosen);
-        TreeNode* chosenNow = after->FindNode(chosen);
-        TEST("the category they opened is still open",
-             !openBefore || (chosenNow && chosenNow->IsExpanded()));
-        TEST("and the view is where they left it, to the pixel",
-             ScreenYOf(after, chosen) == whereBefore);
+        // The window: as high as the cards need, so nothing scrolls, centred,
+        // and clear of the screen's edges.
+        int width = 0, height = 0;
+        window->GetWindowSize(width, height);
+        int sx = 0, sy = 0, sw = 0, sh = 0;
+        window->GetScreenBounds(sx, sy, sw, sh);
+        TEST("the window took the height its cards need", height != openedHeight || width != openedWidth);
+        tiles->ScrollToVertical(200);
+        Frames(window);
+        // On a screen too low for them the window stops at the margin and
+        // the cards scroll, which the next block is about.
+        if (height < sh - 2 * kScreenMargin) {
+            TEST("so that every card fits and nothing scrolls", tiles->GetVerticalScrollPosition() == 0);
+        }
+        TEST("a margin is left to the screen's sides", width <= sw - 2 * kScreenMargin);
+        TEST("and to its top and bottom", height <= sh - 2 * kScreenMargin);
     }
 
-    // ----- the tiles -----
+    // ----- many applications: the window stops at the margin and scrolls -----
     {
-        UltraDesktopAppStarter starter(HooksFor("tiles"));
+        UltraDesktopAppStarter starter(HooksFor(kMany, 2));   // every category splits
         starter.Open();
         if (!starter.Window()) SKIP_ALL("window could not be created");
-        starter.ShowApps(Applications());
+        starter.ShowApps(Applications(kMany));
         Frames(starter.Window());
 
         UltraCanvasContainer* tiles = TilesOf(starter);
-        TEST("the Apps window shows the tiles", tiles != nullptr);
+        TEST("the Apps window shows the cards", tiles != nullptr);
         if (!tiles) return failCount == 0 ? 0 : 1;
+        TEST("a split category has its sub-categories' headings in the card",
+             starter.Window()->FindChildById("appsSub:office:0") != nullptr);
+
+        int width = 0, height = 0;
+        starter.Window()->GetWindowSize(width, height);
+        int sx = 0, sy = 0, sw = 0, sh = 0;
+        starter.Window()->GetScreenBounds(sx, sy, sw, sh);
+        TEST("the window is no higher than the screen less its margins", height <= sh - 2 * kScreenMargin);
 
         tiles->ScrollToVertical(200);
         Frames(starter.Window());
         const int wasAt = tiles->GetVerticalScrollPosition();
-        TEST("the tiles scroll", wasAt > 0);
+        TEST("the cards scroll", wasAt > 0);
 
-        starter.ShowApps(Applications());
+        starter.ShowApps(Applications(kMany));
         Frames(starter.Window());
 
         UltraCanvasContainer* tilesAfter = TilesOf(starter);
         TEST("the scrolling area is kept, not made again", tilesAfter == tiles);
-        TEST("and the tiles are still where the user scrolled to",
+        TEST("and the cards are still where the user scrolled to",
              tilesAfter && tilesAfter->GetVerticalScrollPosition() == wasAt);
+        int widthAfter = 0, heightAfter = 0;
+        starter.Window()->GetWindowSize(widthAfter, heightAfter);
+        TEST("the window is sized once, not again with every list",
+             widthAfter == width && heightAfter == height);
     }
 
     std::cerr << std::endl << (testCount - failCount) << "/" << testCount << " passed" << std::endl;

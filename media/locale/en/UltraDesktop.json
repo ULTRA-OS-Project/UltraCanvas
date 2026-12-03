@@ -73,6 +73,10 @@
   "\"{0}\" was not deleted: {1}": "\"{0}\" was not deleted: {1}",
   "\"{0}\" was not renamed: {1}": "\"{0}\" was not renamed: {1}",
   "+ Add category": "+ Add category",
+  "1 app": {
+    "one": "1 app",
+    "other": "{n} apps"
+  },
   "15 min": "15 min",
   "2 hours": "2 hours",
   "30 min": "30 min",
@@ -426,7 +430,6 @@
   "Thumbnail and text": "Thumbnail and text",
   "Thumbnail and text in a row": "Thumbnail and text in a row",
   "Thursday": "Thursday",
-  "Tiles, or the categories as a tree beside a list": "Tiles, or the categories as a tree beside a list",
   "Tool applications on the taskbar too": "Tool applications on the taskbar too",
   "Top strip and dock": "Top strip and dock",
   "Traffic": "Traffic",
