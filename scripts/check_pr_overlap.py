@@ -19,10 +19,10 @@ nothing in the working tree is touched). It reports
     the other author, or reshape the change: keep edits additive, put a
     change's own text in a file of its own (the changelog.d pattern), and do
     not reformat lines other branches are editing.
-  * generated - a generated file (llms.txt, llms-full.txt) that conflicts.
-    Not a real conflict, and never resolved by hand: those two are written on
-    main after the merge (llms-regenerate.yml), so a branch carrying them
-    drops them.
+  * generated - a generated file (llms.txt, llms-full.txt, a page of the
+    wiki's element reference) that conflicts. Not a real conflict, and never
+    resolved by hand: they are written on main after the merge
+    (llms-regenerate.yml), so a branch carrying them drops them.
   * rebuilt - an English locale catalogue (media/locale/en/*.json, not the
     hand-curated base/ sets) that conflicts. Not a real conflict either:
     whichever branch merges second merges the base and runs
@@ -58,9 +58,17 @@ import subprocess
 import sys
 
 # Whole files written by a generator: a conflict in one is never resolved by
-# hand. llms.txt / llms-full.txt are written on main after the merge
-# (llms-regenerate.yml), so a branch that still carries them drops them.
+# hand. llms.txt / llms-full.txt and the wiki's element reference
+# (scripts/generate_wiki.py: Elements/, Groups/, the two indexes and the
+# sidebar - not the hand-written guide pages) are written on main after the
+# merge (llms-regenerate.yml), so a branch that still carries them drops them.
 GENERATED = {"llms.txt", "llms-full.txt"}
+GENERATED_WIKI = re.compile(
+    r"^Docs/Wiki/(?:(?:Elements|Groups)/[^/]+\.md|Element-Index\.md|Callback-Index\.md|_Sidebar\.md)$")
+
+
+def is_generated(path):
+    return path in GENERATED or bool(GENERATED_WIKI.match(path))
 # Written by scripts/extract_ui_strings.py from the Tr() sites: a conflict in
 # one is resolved by merging and running it (it rebuilds a conflicted
 # catalogue from both sides). The base sets under base/ are curated by hand.
@@ -228,8 +236,8 @@ def main():
         # direct comparison of the fallback also sees what the other branch
         # conflicts with main over; that is its problem, not this branch's.
         conflicted = [f for f in conflicted if f in shared]
-        real = [f for f in conflicted if f not in GENERATED and not REBUILT.match(f)]
-        regen = [f for f in conflicted if f in GENERATED]
+        real = [f for f in conflicted if not is_generated(f) and not REBUILT.match(f)]
+        regen = [f for f in conflicted if is_generated(f)]
         rebuilt = [f for f in conflicted if REBUILT.match(f)]
 
         collisions = []

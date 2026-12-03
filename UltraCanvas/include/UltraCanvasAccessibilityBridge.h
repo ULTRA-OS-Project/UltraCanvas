@@ -2,8 +2,10 @@
 // What the platform accessibility bridges (AT-SPI on Linux, UI Automation on
 // Windows) share: the element tree as a screen reader walks it, stable ids for
 // its nodes, screen geometry, and the difference between two versions of a
-// text. Applications do not use this header; elements describe themselves
-// through UltraCanvasAccessibility.h.
+// text, and the parts an element draws itself as objects of their own.
+// Applications do not use this header; elements describe themselves through
+// UltraCanvasAccessibility.h.
+// Version: 1.2.0 - parts (IAccessibleParts) as objects: PartIdMap, Part, PartCount, PartAt, PartScreenBounds
 // Version: 1.1.0
 // Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
@@ -12,6 +14,7 @@
 #include "UltraCanvasAccessibility.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -87,6 +90,49 @@ public:
 private:
     std::unordered_map<UltraCanvasUIElement*, uint32_t> ids;
     std::unordered_map<uint32_t, UltraCanvasUIElement*> elements;
+    uint32_t next = 1;
+};
+
+// ===== PARTS =====
+// The parts an element draws itself (IAccessibleParts) - a spreadsheet's rows
+// and cells, a slide editor's slides and shapes - which a bridge publishes as
+// objects of their own, children of the element after its child elements.
+// A part is named by its element and its path ({2} the third part, {2, 5} the
+// sixth part of that). A grid's (IAccessibleTable) parts are its rows and a
+// row's parts its cells, so cell (row, column) is the part {row, column}.
+
+// The element's parts interface, or null.
+IAccessibleParts* PartsInterface(UltraCanvasUIElement* element);
+
+// How many parts `parent` holds ({}: the element's own); 0 without parts.
+int PartCount(UltraCanvasUIElement* element, const std::vector<int>& parent);
+
+// The part at `path`; role Unknown when there is none ({} is no part).
+AccessiblePart Part(UltraCanvasUIElement* element, const std::vector<int>& path);
+
+// The parts of `parent` under a point in window coordinates: the path of the
+// deepest one, or `parent` itself when none of its parts is under the point.
+std::vector<int> PartAt(UltraCanvasUIElement* element, const Point2Df& windowPoint,
+                        const std::vector<int>& parent = {});
+
+// A part's rectangle on the screen (empty when it is not shown).
+ScreenRect PartScreenBounds(UltraCanvasUIElement* element, const std::vector<int>& path);
+
+// Small integer ids for parts, as IdMap's for elements: stable while the
+// element lives, never reused. An id names a place ({row, column}), not what
+// is there, so it holds while cells change.
+class PartIdMap {
+public:
+    uint32_t IdOf(UltraCanvasUIElement* element, const std::vector<int>& path);
+    // The part with this id; false when it is unknown or its element is gone
+    // (Forget). Whether the element still has such a part is Part()'s answer.
+    bool PartOf(uint32_t id, UltraCanvasUIElement*& element, std::vector<int>& path) const;
+    void Forget(UltraCanvasUIElement* element);
+    void Clear();
+
+private:
+    std::map<std::pair<UltraCanvasUIElement*, std::vector<int>>, uint32_t> ids;
+    std::unordered_map<uint32_t, std::pair<UltraCanvasUIElement*, std::vector<int>>> parts;
     uint32_t next = 1;
 };
 

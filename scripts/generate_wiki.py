@@ -23,6 +23,10 @@ fall behind the headers:
   the constructors, the `Create*` factories and the option structs and enums
   declared in the element's header are read from the header itself.
 
+On main, .github/workflows/llms-regenerate.yml runs this after every header
+or docs change lands and commits the result with llms.txt, so a branch need
+not carry the generated pages.
+
 Usage:
     python3 scripts/generate_wiki.py           # (re)write the reference
     python3 scripts/generate_wiki.py --check   # exit 1 when it is stale

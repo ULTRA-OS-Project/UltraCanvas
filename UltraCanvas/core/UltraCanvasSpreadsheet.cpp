@@ -1,5 +1,6 @@
 // core/UltraCanvasSpreadsheet.cpp
 // Main spreadsheet UI component implementation
+// Version: 1.15.1 - a screen reader asking a long sheet's far rows for their boxes no longer walks every row
 // Version: 1.15.0 - the stock selection blue drawn as the theme's accent
 // Version: 1.14.0 - pivot tables: their cells read-only (typing, pasting, cutting, a double-click drills
 //                   in or opens the field list), refreshed when their source changes, before drawing
@@ -18,7 +19,7 @@
 // Version: 1.4.0 - every line of text (cells, headers, formula bar, tabs) is centred
 //                 on its capitals rather than its line box
 // Version: 1.3.0
-// Last Modified: 2026-10-24
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include <stdexcept>
@@ -3335,7 +3336,7 @@ public:
         const CellRange selection = grid.GetSelection();
         part.selected = row >= selection.start.row && row <= selection.end.row &&
                         column >= selection.start.col && column <= selection.end.col;
-        part.bounds = ToWindow(grid.GetCellBounds(row, column), row, column);
+        if (InView(row, column)) part.bounds = ToWindow(grid.GetCellBounds(row, column), row, column);
         return part;
     }
 
@@ -3374,9 +3375,11 @@ public:
         part.name = std::to_string(row + 1);   // as its header says it
         const CellRange selection = grid.GetSelection();
         part.selected = row >= selection.start.row && row <= selection.end.row;
-        const Rect2Di first = grid.GetCellBounds(row, 0);
-        const int right = grid.gridBounds_.x + grid.gridBounds_.width;
-        part.bounds = ToWindow(Rect2Di(first.x, first.y, std::max(0, right - first.x), first.height), row, 0);
+        if (InView(row, grid.GetActiveSheet()->GetScrollColumn())) {
+            const Rect2Di first = grid.GetCellBounds(row, 0);
+            const int right = grid.gridBounds_.x + grid.gridBounds_.width;
+            part.bounds = ToWindow(Rect2Di(first.x, first.y, std::max(0, right - first.x), first.height), row, 0);
+        }
         return part;
     }
 
@@ -3416,6 +3419,28 @@ private:
         const int lastCol = std::max({used.end.col, active.col, std::min(selection.end.col, active.col + 1000)});
         return CellRange(0, 0, std::clamp(lastRow, 0, SpreadsheetLimits::MaxRows - 1),
                          std::clamp(lastCol, 0, SpreadsheetLimits::MaxColumns - 1));
+    }
+
+    // Whether a cell can be in view: at or past the scroll position, and less
+    // than the grid's size past it. Measuring a cell's box walks the rows and
+    // columns from the scroll position to it, so a cell far down a long sheet
+    // is ruled out here after a view's worth of rows - a screen reader that
+    // looks for the cell under a point asks every row for its box.
+    bool InView(int row, int column) const {
+        const SpreadsheetSheet* sheet = grid.GetActiveSheet();
+        if (!sheet || row < sheet->GetScrollRow() || column < sheet->GetScrollColumn()) return false;
+        const Rect2Di& view = grid.gridBounds_;
+        int y = 0;
+        for (int r = sheet->GetScrollRow(); r < row; ++r) {
+            if (!sheet->IsRowHidden(r)) y += sheet->GetRowHeight(r);
+            if (y >= view.height) return false;
+        }
+        int x = 0;
+        for (int c = sheet->GetScrollColumn(); c < column; ++c) {
+            if (!sheet->IsColumnHidden(c)) x += sheet->GetColumnWidth(c);
+            if (x >= view.width) return false;
+        }
+        return true;
     }
 
     // A cell's box in window coordinates; empty when it is scrolled out of view.

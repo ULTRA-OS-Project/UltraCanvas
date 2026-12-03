@@ -53,6 +53,14 @@ before adding cross-module code.
   `python3 scripts/generate_llms_txt.py` locally is fine (it also rewrites
   the README mirrors, which ARE committed); leave the two files out of the
   commit (`git checkout origin/main -- llms.txt llms-full.txt`).
+- `Docs/Wiki/` — the wiki. The guide pages are written by hand; the element
+  reference (`Elements/`, `Groups/`, `Element-Index.md`, `Callback-Index.md`,
+  `_Sidebar.md` and the counts on `Home.md`) is generated from the headers and
+  the element catalogue by `scripts/generate_wiki.py`. **Written on `main`**:
+  the same job as `llms.txt` regenerates it after a header or docs change
+  lands, so a branch that changes a public header need not rerun it, and one
+  that does may leave the pages out (`check_pr_overlap.py` reports a conflict
+  in them as generated). `--check` says whether it is current.
 - Every document the demo app opens (the `Docs/....md` paths in
   `Apps/DemoApp/*.cpp`) starts with a generated `## Contents` inventory
   linking each `##` / `###` section. After adding, renaming or removing a
