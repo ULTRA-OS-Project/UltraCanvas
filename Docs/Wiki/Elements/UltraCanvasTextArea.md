@@ -130,7 +130,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
-| `GetAccessibleRole` | `AccessibleRole GetAccessibleRole() const override` | Multi-line text to a screen reader, named by SetAccessibleName(), else by its placeholder. The text interface counts characters over GetText() (lines joined by line feeds); none in hex mode, whose bytes are not text. |
+| `GetAccessibleRole` | `AccessibleRole GetAccessibleRole() const override` | Multi-line text to a screen reader, named by SetAccessibleName(), else by its placeholder. The text interface counts characters over GetText() (lines joined by line feeds) - in Markdown mode, once in a window, over the text as rendered; none in hex mode, whose bytes are not text. |
 | `GetAccessibleName` | `std::string GetAccessibleName() const override` |  |
 | `GetAccessibleTextInterface` | `IAccessibleText* GetAccessibleTextInterface() override` |  |
 | `GetCompositionText` | `const std::string& GetCompositionText() const` | The text being composed ("" when nothing is). |

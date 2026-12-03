@@ -10473,6 +10473,10 @@ render of such a file needs checking:
   (`mandalorian-star-wars.ai`) wide. `VectorRenderer` never draws a stroke
   thinner than `VectorRenderOptions::MinStrokePixels` (one device pixel by
   default), so they stay visible zoomed out, but they are meant to be thin.
+  A drawing of strokes alone like these keeps such hairlines solid; in
+  artwork with fills a stroke that thin is drawn with the ink of its own width
+  (`VectorRenderOptions::MinStrokeOpacity`), so a 0.25 pt frame round an icon
+  stays as light as it was drawn.
 - **Telling the two kinds apart:** a file whose page draws nothing has a page
   content stream of a few dozen bytes and a `/PieceInfo` → `/Illustrator` →
   `/Private` → `/AIPrivateData1…n` chain; `AIConverter::Import` returning a
@@ -10724,12 +10728,31 @@ if (IAccessibleParts* parts = element->GetAccessiblePartsInterface()) {
 
 An `AccessibilityEvent` about a part carries its path in `part`.
 
-**Not yet on the platforms.** The bridges map the roles `TableRow`,
-`TableCell` and `Canvas`, and an element's own name, value text and events
-reach the screen reader as before - the grid's active cell is its value text.
-They do not yet publish the parts as objects of their own (AT-SPI's `Table`
-and child objects, UI Automation's Grid pattern and fragments, AppKit's rows
-and cells), so a screen reader cannot yet walk from cell to cell by itself.
+**On the platforms.** Every bridge publishes the parts as objects of their
+own, children of the element after its child elements, each with its role,
+name, description, box, and selected and focused states:
+
+- **AT-SPI** - a part is an object of its own (`Accessible`, `Component`); a
+  grid answers `Table` (cells by row and column, the headers as row and
+  column descriptions, the selected block) and its cells `TableCell` (their
+  place, their table). The element manages its descendants: the part with the
+  focus is its active descendant (`ActiveDescendantChanged`, the part
+  `StateChanged:focused`), so Orca follows the active cell.
+- **UI Automation** - a part is a fragment; a grid offers the Grid and Table
+  patterns, its cells GridItem, TableItem and SelectionItem. Hit-testing and
+  `GetFocus` reach the part, and a grid that gets the keyboard focus hands it
+  to its active cell; the active cell's move raises ElementSelected and,
+  while the grid has the keyboard focus, a focus change.
+- **NSAccessibility** - a part is an accessibility element of its own (rows
+  and cells of a table, a slide editor's slides and shapes); a grid answers
+  its rows (all, visible, selected), row and column counts, selected cells
+  and the cell at a row and column, a row its index and a cell its row and
+  column. Hit-testing and the focused element reach the part, and a grid
+  that gets the keyboard focus hands it to its active cell; the active
+  cell's move posts a selected-cells change and, while the grid has the
+  keyboard focus, a focus change, so VoiceOver reads the new cell.
+
+A cell's headers are in its name ("B3 42"), not header objects.
 
 ## Text
 
@@ -10756,15 +10779,30 @@ headings, list items, links, tracked insertions and deletions and comments.
 **The text field and the text area.** `UltraCanvasTextInput` keeps byte
 offsets and `UltraCanvasTextArea` a line and a column; their text interfaces
 count characters over `GetText()`, as the platform APIs do. The text area's
-text is its lines joined by line feeds - in Markdown mode the source, with its
-markup - and a line is a line as drawn: a wrapped paragraph is several, each
-with the characters whose caret sits on the same row. Words, sentences and
-paragraphs are looked for in the caret's paragraph alone, not in the whole
-text, so a long document costs a screen reader no more than a short one.
-Before an element is laid out in a window it has no character boxes
-(`GetCharacterBounds` is empty, `GetOffsetAtPoint` is -1) and a text area's
-lines are its paragraphs. Both are plain text: one run of default attributes.
-A text field in password mode has no text interface at all.
+text is its lines joined by line feeds, and a line is a line as drawn: a
+wrapped paragraph is several, each with the characters whose caret sits on the
+same row. Words, sentences and paragraphs are looked for in the caret's
+paragraph alone, not in the whole text, so a long document costs a screen
+reader no more than a short one. Before an element is laid out in a window it
+has no character boxes (`GetCharacterBounds` is empty, `GetOffsetAtPoint` is
+-1) and a text area's lines are its paragraphs. A text field in password mode
+has no text interface at all.
+
+A text area in Markdown mode reads as it is shown once it has been drawn: the
+markup gone, a list item with its bullet or number, a table row's cells
+between tabs, a picture's alt text, a rule or a table's separator row an empty
+line. The caret, the selection, character boxes and hit-testing are mapped
+back to the source, so `SetCaretOffset` on a word puts the caret in that word
+in the source and a point on a table cell is that cell's text. The line the
+caret is on reads the same, although it shows its source while it is edited.
+Until it is first drawn the area reads its source. A heading is a run with
+`headingLevel`, a list item one with `listItem`.
+
+The text field is one run of default attributes. In the text area a word its
+spell checker flagged (`SetSpellCheckEnabled`) is a run with `misspelled`,
+and the stretches between such words are runs of their own: AT-SPI reports
+`invalid:spelling`, UI Automation a spelling-error annotation, and VoiceOver
+says the word is misspelled.
 
 ## Events
 
@@ -10783,8 +10821,9 @@ without an offset (the bridges work out what was inserted or deleted), and a
 selection change rather than a caret move when both happen. A text field
 announces as it changes - the text first, then the caret, the order a screen
 reader expects after a keystroke - and nothing in password mode. A text area
-announces its text as it changes and its caret and selection when it is next
-drawn: once a frame, however many steps moved them. Every element
+announces its text, its caret and its selection when it is next drawn, in
+that order: once a frame, however many edits and steps there were, and with
+the text a Markdown area reads already laid out for that frame. Every element
 announces `ElementDestroyed` from its destructor, so a bridge can drop the id
 it gave it. Elements build events only while someone listens
 (`HasListeners()`), so the layer costs nothing otherwise. Listeners are called
@@ -10888,9 +10927,12 @@ when VoiceOver first asks a window for its children.
 **Testing.** `Tests/AtspiBridgeTest` runs a libatspi client - the library Orca
 uses - against a test application on a private accessibility bus: the tree,
 names, roles, states, text, words, sentences, attributes, extents, hit
-testing, moving the caret, the insert/delete events of typing, and the common
+testing, moving the caret, the insert/delete events of typing, the common
 widgets - pressing a button, ticking a checkbox, reading and setting a
-slider, reading a text field. It is built when the `atspi-2` development
+slider, reading a text field - and a spreadsheet walked as Orca walks a
+table: its `Table` interface, its rows and cells as objects, `TableCell`, the
+cell under a point, and the new active cell as the grid's focused active
+descendant. It is built when the `atspi-2` development
 package is installed and skips itself without a display or at-spi2-core.
 `Tests/WidgetAccessibilityTest` checks every widget's answers headless. The
 UI Automation and NSAccessibility bridges have no automated test yet: they
@@ -84423,7 +84465,7 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.22.0 - accessibility  
+**Version:** 3.23.0 - a Markdown area reads as shown; misspelled words  
 **Last Modified:** 2026-12-02  
 **Author:** UltraCanvas Framework  
 
@@ -85616,14 +85658,30 @@ unescaped, and the document view typesets them.
 
 To a screen reader a text area is a `TextArea`, named by `SetAccessibleName()`
 or else by its placeholder. `GetAccessibleTextInterface()` hands out its text
-(`GetText()`, the lines joined by line feeds - in Markdown mode the source),
-the caret and the selection, settable, in characters rather than lines and
-columns; each character's box and the character under a point once it is laid
-out; and its lines as drawn, so a wrapped paragraph reads as several lines. It
-is read-only when the area is read-only, display-only or disabled. The area
-announces a change of text as it happens and its caret and selection when it
-is next drawn, once a frame. In hex mode it hands out no text. See
+(`GetText()`, the lines joined by line feeds), the caret and the selection,
+settable, in characters rather than lines and columns; each character's box
+and the character under a point once it is laid out; and its lines as drawn,
+so a wrapped paragraph reads as several lines. It is read-only when the area
+is read-only, display-only or disabled. The area announces a change of text,
+then of its caret or selection, when it is next drawn, once a frame. In hex
+mode it hands out no text. See
 [UltraCanvasAccessibility](UltraCanvasAccessibility.md).
+
+In Markdown mode, once drawn, the text reads as it is shown: no markup, a list
+item's bullet or number, a table row's cells between tabs, a picture's alt
+text. Offsets, boxes and hit-testing map back to the source, and a heading or a
+list item is a text attribute (`headingLevel`, `listItem`). With spell checking
+on, a word the checker flagged is a `misspelled` run, which a screen reader
+reads out as misspelled.
+
+```cpp
+auto doc = std::make_shared<UltraCanvasTextArea>("doc", 10, 220, 400, 200);
+doc->SetEditingMode(TextAreaEditingMode::MarkdownHybrid);
+doc->SetSpellCheckEnabled(true);
+doc->SetText("# Plan\n- **ship** it");
+// Once drawn, the text reads "Plan\n• ship it"; GetAttributesAt(0, ...) has
+// headingLevel 1 for "Plan\n", and a flagged word is a misspelled run.
+```
 
 ```cpp
 auto notes = std::make_shared<UltraCanvasTextArea>("notes", 10, 10, 400, 200);
@@ -85658,6 +85716,7 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.23.0** (2026-12-02): Accessibility in Markdown mode - the text as shown, mapped back to the source; headings and list items as attributes; words the spell checker flagged as `misspelled` runs; the text change told at the end of the frame
 - **3.22.0** (2026-12-02): Accessibility - role `TextArea`, named by the placeholder; `GetAccessibleTextInterface()` with the text, caret, selection, character boxes and drawn lines; the events when they change
 - **3.20.0** (2026-11-26): `MarkdownHybridStyle::styleCaretLine` and `markupColor` - the caret's line in Markdown mode is formatted like the rendered lines, its markup dimmed and a table row under its columns; a selection shows in table cells and over rules, pictures and formulas
 - **3.19.0** (2026-11-25): `GetLineSpans()` (protected, virtual) and `TextAreaLineSpan` - a subclass styles ranges of a plain line; `InvalidateLineSpans()`
@@ -94652,7 +94711,7 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 | Format | Class | Read | Write | Fidelity notes |
 |---|---|---|---|---|
 | SVG | `SVGConverter` | ✓ | ✓ | Lossless both ways — the storage model is SVG-shaped. Gradients keep all stops, `gradientTransform` and `spreadMethod`, transforms stay attributes, `fill-rule` is kept per shape (see *Fill rule* below), text keeps spans. Reading also takes `<clipPath>` / `clip-path` (as `VectorClipPath` definitions) and `<image>`s that are themselves SVG (`data:image/svg+xml`), which become editable groups rather than pixels. `<pattern>` fills are read (tile, `patternUnits`, `viewBox`, `patternTransform`, content, the `href` chain) and written, so a bitmap fill - `<pattern><image/></pattern>` - goes both ways; see *Bitmap fills* below. |
-| XAR | `XARConverter` | ✓ (XAR plugin) | ✓ | Spec-correct record grammar; native shape records when axis-aligned, paths otherwise; linear / radial / conical gradients with every stop (multistage records), flat and gradient transparency with Xara's mixes, line transparency, shadows (`TAG_SHADOWCONTROLLER`), feathers (`TAG_FEATHER`), dash patterns, text stories; clip views, contours, blends, moulds and bevels as Xara's own controller records (`TAG_CLIPVIEWCONTROLLER`, `TAG_CONTOURCONTROLLER`, `TAG_BLEND` with its blenders, `TAG_MOULD_ENVELOPE` / `_PERSPECTIVE` with the shape and sources, `TAG_BEVEL`) read back as the model's containers and effects; Xara's stock arrowheads as `TAG_ARROWHEAD` (start) / `TAG_ARROWTAIL` (end) line attributes with their reference and FIXED16 size, as Xara writes them, every other arrowhead, width profiles and brushes baked into plain shapes under a group carrying a `TAG_USERVALUE` marker (`UltraCanvas.LineGallery`) the reader rebuilds the stroke from. Reading is the XAR plugin's `XARDocument` (compressed files too) translated into the model — with `ULTRACANVAS_PLUGIN_XAR` off the converter only writes and `CanImport()` is false. Pictures go both ways as `TAG_DEFINEBITMAP_JPEG` / `_PNG` with `TAG_NODE_BITMAP` (a turned or skewed one keeps its turn as the image's `Transform`; a contone one is tinted), and bitmap and contone fills as `TAG_BITMAPFILL` - bitmap fills in the model, on the fill's parallelogram. Xara stores a PNG's transparency where PNG keeps opacity; the reader turns it round and the writer stores it Xara's way. Fractal and noise fills read as their first colour. Live effects, Xara brushes and pages are read as their contents or dropped, and reported; `TAG_DEFINEARROW` is a tag Xara never writes, and a reference to one reads as the straight arrow. |
+| XAR | `XARConverter` | ✓ (XAR plugin) | ✓ | Spec-correct record grammar; native shape records when axis-aligned, paths otherwise; linear / radial / conical gradients with every stop (multistage records), flat and gradient transparency with Xara's mixes, line transparency, shadows (`TAG_SHADOWCONTROLLER`), feathers (`TAG_FEATHER`), dash patterns, text stories (a turned, scaled or skewed one as `TAG_TEXT_STORY_COMPLEX`, its matrix first with the story's start in e,f, read back as the text's `Transform`); clip views, contours, blends, moulds and bevels as Xara's own controller records (`TAG_CLIPVIEWCONTROLLER`, `TAG_CONTOURCONTROLLER`, `TAG_BLEND` with its blenders, `TAG_MOULD_ENVELOPE` / `_PERSPECTIVE` with the shape and sources, `TAG_BEVEL`) read back as the model's containers and effects; Xara's stock arrowheads as `TAG_ARROWHEAD` (start) / `TAG_ARROWTAIL` (end) line attributes with their reference and FIXED16 size, as Xara writes them, every other arrowhead, width profiles and brushes baked into plain shapes under a group carrying a `TAG_USERVALUE` marker (`UltraCanvas.LineGallery`) the reader rebuilds the stroke from. Reading is the XAR plugin's `XARDocument` (compressed files too) translated into the model — with `ULTRACANVAS_PLUGIN_XAR` off the converter only writes and `CanImport()` is false. Pictures go both ways as `TAG_DEFINEBITMAP_JPEG` / `_PNG` with `TAG_NODE_BITMAP` (a turned or skewed one keeps its turn as the image's `Transform`; a contone one is tinted), and bitmap and contone fills as `TAG_BITMAPFILL` - bitmap fills in the model, on the fill's parallelogram. Xara stores a PNG's transparency where PNG keeps opacity; the reader turns it round and the writer stores it Xara's way. Diamond fills read as diamond fills (`MakeDiamondFill`); three- and four-colour fills read as their first colour. Live effects, Xara brushes and pages are read as their contents or dropped, and reported; `TAG_DEFINEARROW` is a tag Xara never writes, and a reference to one reads as the straight arrow. |
 | EPS | `EPSConverter` | – | ✓ | PostScript program restricted to operators the EPS plugin's interpreter knows. Opacity flattens toward white; gradients blend end stops. Reading via the EPS plugin. |
 | CDR | `CDRConverter` | ✓ (CDR plugin) | ✓ | Writing: version-7 RIFF targeting libcdr's parser layouts (no public spec exists). Solid fills, outline state, fill opacity; text/bitmaps skipped. Reading: the CDR plugin's libcdr parse, turned into SVG by librevenge's generator and read by `SVGConverter`, first page only. libcdr is the patched copy in `third_party/libcdr` (see its README): it keeps bitmap transparency masks (drop shadows, cut-out overlays) and draws PowerClip contents clipped to their frames — both lost by upstream libcdr 0.1.7 and by LibreOffice. With only a system libcdr available the plugin links that instead; the converter then restores the masks itself from the file's raw bitmap records, and PowerClip contents stay missing. Built on Linux, macOS and Windows (MSYS2 CLANG64/CLANGARM64: librevenge, lcms2, ICU and Boost from MSYS2 packages). Without `ULTRACANVAS_PLUGIN_CDR`, or when librevenge is missing, `CanImport()` is false. |
 | PDF | `PDFVectorConverter` | ✓ ‡ | ✓ | Hand-assembled PDF 1.4: base-14 fonts, ExtGState opacity, dashes, verified xref. Reading (‡ only with MuPDF, `ULTRACANVAS_PDF_MUPDF`) goes through the PDF plugin: `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`) runs the first page through a MuPDF device that builds the document - the page format (crop box, `/Rotate`, `/UserUnit`) as `Size` and `ViewBox`, paths with fill and stroke merged, text as lines of positioned words (outlines when a font has no character codes), JPEG/PNG streams embedded unchanged and every other picture as PNG, clip paths and clipping text, transparency groups, tiling patterns repeated over their area; shadings as pictures, soft masks reported and dropped. Opened for editing only: `pdf` is the provider's `ImportExtensions`, not a previewed or graphics-registry format, so viewers keep their own PDF view. |
@@ -94687,6 +94746,8 @@ rect->Style.Fill = MakeBitmapFill(source, "image/png", 64, 64,
 
 **Fractal clouds and picture transparency.** `DataFormats/UltraCanvasVectorFractal.h` makes Xara-style fractal clouds: `FractalCloudValues(params, size)` is a tileable plasma (diamond-square on a wrapped grid, a fixed xorshift generator, so a seed always gives the same cloud) shaped by `FractalParameters` - `Seed`, `Graininess` (Xara's 0..10), `Gravity`, `Squash`, `Resolution`, `StartColour` / `EndColour`. A cloud is kept as a bitmap fill with its parameters beside it (`PatternData::Fractal`): `MakeFractalFill(params, topLeft, topRight, bottomLeft)` makes one and `RemakeFractalFill` makes it again from new parameters on the same tile, so every reader of bitmap fills shows it and XAR writes the parameters (`TAG_FRACTALFILL`). `TransparencyShape::Picture` with `TransparencyData::Picture` (a bitmap fill pattern) takes the picture's brightness as the level, black the first stop's and white the last's; `MakeFractalTransparency` builds one from a cloud. XAR reads and writes both (`TAG_FRACTALTRANSPARENTFILL`, `TAG_BITMAPTRANSPARENTFILL`; noise as a grainy cloud). The cloud is the same kind as Xara's, not the same pixels.
 
+**Diamond fills and how a pattern extends.** `MakeDiamondFill(stops, centre, end1, end2)` (`DataFormats/UltraCanvasVectorStorage.h`) is Xara's diamond fill: the colour runs from the first stop at `centre` to the last on the edge of the parallelogram whose sides' middles are `end1` and `end2`, every contour a smaller parallelogram like it (the value is the larger of the two axis distances, measured against Xara's PDF export) - kept as a 512-pixel picture of the parallelogram (`DiamondGradientPixels`; `GradientColourAt` samples the stops) with the stops beside it (`PatternData::Diamond`), so XAR writes `TAG_DIAMONDFILL` / `TAG_SQUAREFILLMULTISTAGE`. `PatternData::Extend` says what lies beyond the tile: `Repeat` (the default) tiles it, `Pad` carries each edge pixel on outward (a diamond's outer colour), `NoExtend` draws the tile once and nothing beyond (a Xara bitmap fill marked `TAG_FILL_NONREPEATING`); the renderer honours it, and the XAR writer writes the repeat record. SVG's `<pattern>` always repeats, so the SVG writer writes a pattern drawn once as one tile as large as the element it paints (its bounding box, widened by the stroke, in the pattern's own space), the picture placed in it where its tile lies and nothing around it - a padded diamond on a rectangle of its outer colour. A pattern in `objectBoundingBox` units, or one written outside an element, still repeats.
+
 <!-- doc-check: VectorRect& rect; -->
 ```cpp
 using namespace UltraCanvas::VectorStorage;
@@ -94711,9 +94772,9 @@ rect.Style.Transparency = MakeFractalTransparency(cloud, 0.0f, 0.8f, Point2Dd(0,
 
 **CAD layers.** `VectorLayer` carries the layer-table properties of DXF/DWG drawings besides `Name`/`Visible`/`Locked`: `Frozen`, `Plottable`, `DefaultColor`, `DefaultStrokeWidth` (points), `LineTypeName` and `DefaultDashArray`. Entities keep their resolved ByLayer style, so these only feed writers with a layer table (the DXF writer emits colour, lineweight, linetype, frozen/locked/plot flags and marks hidden layers *off*).
 
-**Effects, transparency and the line gallery** (phase 4 of [ArtCreatorVectorCanvasProposal](../Research/ArtCreatorVectorCanvasProposal.md)). `VectorElement::Effects` holds an optional `ShadowEffect` (`Kind` wall / floor / glow, `Offset`, `Blur` — the penumbra width, `Colour`, `Darkness`, and `FloorSquash` / `FloorShear` for floor shadows) and an optional `FeatherEffect` (`Radius`); they are per object, cloned with it, never inherited. `VectorStyle::Transparency` is an optional `TransparencyData`: a `Shape` (flat, linear, radial, conical), a flat `Level` or `Stops` of `{Position, Level}` along `Start`..`End` in the element's own space (Xara's convention: level 0 is opaque, 1 clear), and a `Mix` (`Mix`, `StainedGlass`, `Bleach`, `Contrast`, `Saturation`, `Darken`, `Lighten`, `Brightness`, `Luminosity`, `Hue`) that the renderer paints as the matching blend mode; `LevelAt(t)` interpolates. It sits beside the flat `Opacity`, which stays the plain normal-mix alpha every other format uses. `StrokeData` carries the line gallery: `StartArrow` / `EndArrow` (`ArrowheadData`: `Kind` triangle, open arrow, circle, square, diamond, bar - the tip on the line's end, `Scale` 1 = four line widths long - and Xara's eight stock arrowheads, straight, angled, rounded, spot, solid diamond, feather, feather 2, hollow diamond, with Xara's own geometry and placement, where `Scale` 1 is Xara's default size 3; `IsXaraArrowhead`), a `WidthProfile` of `WidthSample{T, Factor}` (two or more turn the stroke into a filled band; `WidthAt(t)`), and an optional `BrushData` (`Stamp` group drawn every `Spacing` stamp-widths, scaled to `Width * Scale`, rotated to the tangent). The geometry they draw is public — `BuildOutlinePath` (any shape's outline as path data), `FlattenPathData`, `PathEndpoints`, `ArrowheadOutline`, `VariableWidthOutline`, `BrushStampPlacements` (where a brush stamps along a flattened subpath, as matrices from the stamp's space) — so the renderer and the XAR and SVG writers produce the same shapes.
+**Effects, transparency and the line gallery** (phase 4 of [ArtCreatorVectorCanvasProposal](../Research/ArtCreatorVectorCanvasProposal.md)). `VectorElement::Effects` holds an optional `ShadowEffect` (`Kind` wall / floor / glow, `Offset`, `Blur` — the penumbra width, `Colour`, `Darkness`, and `FloorSquash` / `FloorShear` for floor shadows) and an optional `FeatherEffect` (`Radius`); they are per object, cloned with it, never inherited. `VectorStyle::Transparency` is an optional `TransparencyData`: a `Shape` (flat, linear, radial, conical), a flat `Level` or `Stops` of `{Position, Level}` along `Start`..`End` in the element's own space (Xara's convention: level 0 is opaque, 1 clear), and a `Mix` (`Mix`, `StainedGlass`, `Bleach`, `Contrast`, `Saturation`, `Darken`, `Lighten`, `Brightness`, `Luminosity`, `Hue`) that the renderer paints as the matching blend mode; `LevelAt(t)` interpolates. It sits beside the flat `Opacity`, which stays the plain normal-mix alpha every other format uses. `StrokeData` carries the line gallery: `StartArrow` / `EndArrow` (`ArrowheadData`: `Kind` triangle, open arrow, circle, square, diamond, bar - the tip on the line's end, `Scale` 1 = four line widths long - and Xara's eight stock arrowheads, straight, angled, rounded, spot, solid diamond, feather, feather 2, hollow diamond, with Xara's own geometry and placement, where `Scale` 1 is Xara's default size 3 - a straight arrow 3.5 line widths long and 3 across, as Xara's PDF export draws it - and each size scales with the line width; `IsXaraArrowhead`), a `WidthProfile` of `WidthSample{T, Factor}` (two or more turn the stroke into a filled band; `WidthAt(t)`), and an optional `BrushData` (`Stamp` group drawn every `Spacing` stamp-widths, scaled to `Width * Scale`, rotated to the tangent). The geometry they draw is public — `BuildOutlinePath` (any shape's outline as path data), `FlattenPathData`, `PathEndpoints`, `ArrowheadOutline`, `VariableWidthOutline`, `BrushStampPlacements` (where a brush stamps along a flattened subpath, as matrices from the stamp's space) — so the renderer and the XAR and SVG writers produce the same shapes.
 
-**Depth: containers, contour, bevel, booleans** (phase 5 of the proposal, first slice). Three group kinds (`IsGroupType`): `VectorClipView` (its first `Keyholes` children are the clip shapes, not drawn; the rest draw clipped to their union), `VectorBlend` (`Steps` intermediate shapes between each pair of children, outlines resampled to a common count and start-matched, colours run as `ColourBlendKind` fade / rainbow / alt rainbow / constant, strokes and opacity interpolated; `OneToOne`, `Antialiased`, `Tangential` and Xara's bias / gain profiles kept for the round trip) and `VectorMould` (`Kind` `Envelope` or `Perspective`; the children warped from `SourceBounds` — their joint bounds when empty — into `Shape`, a closed four-sided path starting at the source's top-left corner and running along its top, right, bottom and left edges: four cubics for an envelope, a Coons patch, four lines for a perspective, a projective map; `Warp`, `ShapeCorners`, `IdentityShape`; text and images move to their moulded anchor). Two more effects on `VectorElement::Effects`: `ContourEffect` (`Steps` rings between the outline and a copy `Width` units out — or in, when negative — each filled with the colour between the object's fill and `Colour`; outward rings draw behind the object, inward ones over it) and `BevelEffect` (`Kind`: Xara's fifteen profiles, `Indent`, `LightAngle` and `Tilt` in degrees, `Contrast`, `Outer`). The geometry under them is `DataFormats/UltraCanvasVectorGeometry.h`: `PolygonBoolean` / `PathBoolean` (union, subtract, intersect, exclude, each input with its own fill rule; a planar-map clipper that splits every edge at every crossing, classifies each piece by the winding numbers on its two sides and links the separating pieces into consistently wound rings), `SlicePath`, `OffsetPolygons` / `OffsetPath` (round, mitre or bevel joins through the same clipper), `FlattenToPolygons`, `PolygonsToPath`, `PolygonSetArea`, `WindingNumber`, `PolygonSetContains`. The editing layer's `CombineShapes` is Xara's Combine Shapes over it.
+**Depth: containers, contour, bevel, booleans** (phase 5 of the proposal, first slice). Three group kinds (`IsGroupType`): `VectorClipView` (its first `Keyholes` children are the clip shapes, not drawn; the rest draw clipped to their union), `VectorBlend` (`Steps` intermediate shapes between each pair of children, outlines resampled to a common count and start-matched, colours run as `ColourBlendKind` fade / rainbow / alt rainbow / constant, strokes and opacity interpolated; `OneToOne`, `Antialiased`, `Tangential` and Xara's bias / gain profiles kept for the round trip) and `VectorMould` (`Kind` `Envelope` or `Perspective`; the children warped from `SourceBounds` — their joint bounds when empty — into `Shape`, a closed four-sided path starting at the source's top-left corner and running along its top, right, bottom and left edges: four cubics for an envelope, a Coons patch, four lines for a perspective, a projective map; `Warp`, `ShapeCorners`, `IdentityShape`, `ShapeStartingAt` - a four-sided shape rebuilt to start at another of its corners, `AffineAt` - the straight map nearest the mould, placed on an anchor; text and images are not bent but drawn through `AffineAt` of their bottom-left corner, so they lie slanted on a cube's face where the mould puts them, and a gradient, pattern or bitmap fill is not bent: as Xara does, its handles - a picture's bottom-left, bottom-right and top-left corners, a gradient's start, end and a point square to them - go where the mould takes them and the fill follows them straight). Two more effects on `VectorElement::Effects`: `ContourEffect` (`Steps` rings between the outline and a copy `Width` units out — or in, when negative — each filled with the colour between the object's fill and `Colour`; outward rings draw behind the object, inward ones over it) and `BevelEffect` (`Kind`: Xara's fifteen profiles, `Indent`, `LightAngle` and `Tilt` in degrees, `Contrast`, `Outer`). The geometry under them is `DataFormats/UltraCanvasVectorGeometry.h`: `PolygonBoolean` / `PathBoolean` (union, subtract, intersect, exclude, each input with its own fill rule; a planar-map clipper that splits every edge at every crossing, classifies each piece by the winding numbers on its two sides and links the separating pieces into consistently wound rings), `SlicePath`, `OffsetPolygons` / `OffsetPath` (round, mitre or bevel joins through the same clipper), `FlattenToPolygons`, `PolygonsToPath`, `PolygonSetArea`, `WindingNumber`, `PolygonSetContains`. The editing layer's `CombineShapes` is Xara's Combine Shapes over it.
 
 **Rendering effects.** `VectorRenderer` draws an element with effects through groups: the shadow and the feather need a raster of the element's silhouette, which it draws black into an offscreen context at the current device scale, blurs (three box passes approximating a gaussian whose penumbra spans about 3.3 σ), and caches per object (`EffectCacheSize()`, `ClearCaches()`; an entry is replaced when the geometry, blur or zoom changes and the cache empties itself past 256 entries). The shadow is the raster painted as a colour mask at its offset (squashed and sheared from the bottom edge for floor shadows, unshifted for glows); the feather masks the element's own group with it; a transparency ramp masks the group with an alpha gradient and paints it with the mix's operator. Arrowheads, width bands and brush stamps are drawn from the outline after the fill. Contour rings come from the offsetter and are cached with the geometry, width and step count; the bevel's highlight and shadow masks come from a distance transform of the silhouette shaped by the profile and lit from the effect's angle and tilt, cached like the effect rasters (`EffectCacheSize()` counts all three caches).
 
@@ -99424,7 +99485,7 @@ FILE: Docs/UltraCanvas/UltraCanvasXARExamples.md
 
 The `UltraCanvasXARElement` is a UI element that loads and renders **Xara vector graphics** (`.xar`, `.web`, `.wix`) inside an UltraCanvas window. It is part of the `UltraCanvasXARPlugin`, which parses the binary Xara record stream (per the Xara Format Specification, Appendix A) into an in-memory tree of `XARNode` objects — spreads, layers, groups, paths, regular shapes (rectangles, ellipses, polygons), text stories, bitmaps and effect nodes — and then plays that tree back through the standard `IRenderContext`. Coordinates are stored internally in millipoints (1/72000 inch) and converted to pixels at render time.
 
-XAR support is **implemented**: the document structure and every core renderable node (paths, rectangles, ellipses, polygons, groups, layers, text stories, bitmaps) parse and render, along with flat / gradient / bitmap / contone fills, soft shadows, line attributes, transparency and the attribute stack. The one documented gap is at the top end of the format — the higher-level effect nodes `XARBlendNode`, `XARMouldNode`, `XARBevelNode`, `XARContourNode`, `XARFeatherNode` and `XARLiveEffectNode` are parsed into the tree but have limited or no visual rendering, so a file that leans on them draws its geometry without the effect rather than failing to open. The element exposes a multi-page API (`GetPageCount` / `GetCurrentPage` / `SetCurrentPage` / `onPageChanged` — one page per spread) and viewport handling with a uniform `scale` plus an aspect-ratio flag; there is **no `CDRFitMode`-style fit-mode enum**. The demo's XAR page (`DemoApp/UltraCanvasXARExamples.cpp`) shows all three shipped samples from `media/vector/XAR/` (`Midget.xar`, `Apple5.xar`, `Backside.xar`) with a fullscreen viewer, page navigation and zoom.
+XAR support is **implemented**: the document structure and every core renderable node (paths, rectangles, ellipses, polygons, groups, layers, text stories, bitmaps) parse and render, along with flat / gradient / bitmap / contone fills, soft shadows, line attributes, transparency and the attribute stack. The one documented gap is at the top end of the format — the higher-level effect nodes `XARBlendNode`, `XARMouldNode`, `XARBevelNode`, `XARContourNode`, `XARFeatherNode` and `XARLiveEffectNode` are parsed into the tree but have limited or no visual rendering, so a file that leans on them draws its geometry without the effect rather than failing to open. The element exposes a multi-page API (`GetPageCount` / `GetCurrentPage` / `SetCurrentPage` / `onPageChanged` — one page per spread) and viewport handling with a uniform `scale` plus an aspect-ratio flag; there is **no `CDRFitMode`-style fit-mode enum**. The demo's XAR page (`DemoApp/UltraCanvasXARExamples.cpp`) shows all four shipped samples from `media/vector/XAR/` (`Midget.xar`, `Apple5.xar`, `Backside.xar`, and `text_test_2.xar` - a Designer Pro X19 text page with a numbered list on its tab ruler and a diamond-filled ball) with a fullscreen viewer, page navigation and zoom.
 
 **Version:** 1.0.0  
 **Header:** `Plugins/Vector/XAR/UltraCanvasXARPlugin.h`  
@@ -99545,7 +99606,10 @@ enum class XARNodeType {
     Text, TextStory, TextLine, TextString,
     Bitmap, ContonedBitmap,
     Blend, Mould, Bevel, Contour, Shadow,
-    ClipView, Feather, LiveEffect, Brush, Unknown
+    ClipView, Feather, LiveEffect, Brush, Unknown,
+    ClipViewMarker, ContourSteps, Blender, MouldPath, MouldGroup, BevelInk,
+    Extrude,   // TAG_EXTRUDE: a shape turned in 3D (see "3D extrude" below)
+    Skipped    // an unknown atomic record: its subtree, read, never drawn
 };
 ```
 
@@ -99626,12 +99690,57 @@ not):
 - `warnings` — structural parse problems (bad signature, truncated record,
   failed decompression). These are parser defects or corrupt files.
 - `recordCount` — how much of the file was walked before parsing stopped.
+- `atomicRecordsHidden` — unknown records the file itself lists as atomic
+  (`TAG_ATOMICTAGS`), see *Unknown records* below.
 
 `Tests/XARProbeTest` (built with `-DBUILD_TESTS=ON` whenever the XAR plugin
 target exists) runs this triage from the command line: it prints the node
 tree by type, the unhandled tags and the warnings for the repo's `media/vector/XAR/`
 samples or for any `.xar` files passed as arguments — the first thing to run
-on a file that renders wrong.
+on a file that renders wrong. With `--render <dir>` it writes two pictures per
+file: `<stem>.png`, the plugin's own renderer (what `UltraCanvasXARElement`
+draws), and `<stem>-model.png`, the file read by the Vector plugin's
+`XARConverter` into a `VectorDocument` and drawn by the vector renderer — what
+the Filer's preview pane, the media viewer and ArtCreator show — with the
+converter's "approximated or dropped" report printed beside it. The two differ
+where one of them approximates.
+
+#### Unknown records
+
+Newer Xara writers add records the published specification does not have. The
+file says which of them are *atomic* - their children are part of the record
+and mean nothing drawn on their own - in `TAG_ATOMICTAGS`. An unknown atomic
+record becomes an `XARNodeType::Skipped` node: its subtree is still read,
+because definitions inside it are referred to from outside (a paragraph style
+carries the font and colour definitions its text uses), but neither renderer
+draws it. The children of any other unknown record stay in the scope the
+record is in. Before 2026-12 both kinds handed their children to whatever
+object came before them, so a MAGIX Designer 3D extrude drew its shape inside
+the mould ahead of it.
+
+#### 3D extrude
+
+MAGIX Photo & Graphic Designer 16 writes its 3D extrude as records the
+specification does not have; they were read off a Designer file against
+Xara's own PDF export of it, which clips each extruded object's bitmap with
+the turned outline - the reference geometry:
+
+| Tag | Body | Meaning |
+|---|---|---|
+| `TAG_EXTRUDE = 4301` | MATRIX | the object; scales and places the turned shape |
+| `TAG_EXTRUDE_ROTATE_X / _Y / _Z = 4143 / 4144 / 4145` | INT32 | the turn, whole degrees |
+| `TAG_EXTRUDE_DEPTH = 4302` | INT32 | the extrusion's depth (kept, not drawn) |
+| `TAG_EXTRUDE_SOURCE = 4148` | none | holds the flat shape that is turned |
+
+The shape is turned about its own centre - Z, then Y, then X - and seen
+straight on, so the turn is a 2D affine map (`XARExtrudeNode::projection`).
+The source sits in spread coordinates, so the matrix places its centre plus
+the spread margin (`TAG_SPREADINFORMATION`). The face is lit from the viewer:
+its colours are scaled by how squarely it faces the eye, which reproduced
+Xara's colour exactly (a green turned 34 and 43 degrees came out at 0.606 of
+itself in both). The side walls are not drawn; in the files seen they are a
+hair's breadth, and Xara's lighting of them is not known. The records
+4303 - 4315 in the same scope (lighting, by their values) stay unhandled.
 
 `Tests/XARFidelityTest` covers the other half of "parses fine, looks wrong":
 it checks that the samples' colours, winding rules and text kerns resolve to
@@ -99670,8 +99779,8 @@ first INT32 is the kern, in millipoints, and it is horizontal; applying the
 second as a Y offset puts a visible step in the middle of a line of text.
 
 Known renderer gaps (parse succeeds, display is approximate): conical
-gradients fall back to a linear ramp and diamond fills to a radial one (cairo
-has neither primitive), fractal /
+gradients fall back to a linear ramp (cairo
+has no such primitive), fractal /
 noise fills fall back to simplified paints, transparency tiling modes are
 treated as flat, brush strokes render as plain lines, and some text layout remains
 approximate (explicit tab stops and ruler indents are not applied; lines,
@@ -99683,8 +99792,51 @@ bitmap's luminance between the fill's two colours and keeps that alpha).
 Soft shadows (`TAG_SHADOWCONTROLLER`) render as flat silhouettes of the
 shadowed objects — glows as a symmetric halo, wall/floor shadows offset —
 with the penumbra approximated by widened fainter strokes instead of a true
-blur. Regular shapes render as plain polygons/ellipses — stellation and
-rounded corners are ignored.
+blur. Regular shapes (QuickShapes) render as polygons and ellipses with
+their rounded corners (`XARPolygonNode::GenerateOutline`: Xara cuts each
+corner at `curvature` times the centre-to-corner distance and pulls the
+curve's handles 0.552 of the way back to the corner); stellation is ignored.
+A mould draws its moulded result when the file stores one. When it does not
+(Designer 16 stores only the sources), the plugin's renderer warps the sources
+into the shape when the mould's scope closes (`XARDocument::ResolveMould`,
+the copies in `XARMouldNode::warped`), through the vector model's own mould
+(`VectorMould::Warp`) - so the plugin and the converter's model bend a mould
+the same way. Xara maps by the order of the mould path's corners, not by where
+they lie: the path's first corner takes the source's bottom-left, the second
+its top-left, the third its top-right (`VectorMould::ShapeStartingAt(shape, 1)`
+gives the model's order, which starts at the top-left). Paths and QuickShapes
+are flattened and bent, a gradient's and a bitmap fill's points move with
+them; a text story is not bent but drawn through the straight map nearest
+the mould (`VectorMould::AffineAt`), its start where the mould takes it - so
+text on a cube's face slants with the face; bitmaps and effect nodes among the sources are not drawn by
+the plugin.
+
+Arrowheads (`TAG_ARROWHEAD` for the line's start, `TAG_ARROWTAIL` for its end:
+Xara's stock reference, -2 straight to -9 hollow diamond, and the FIXED16 size,
+3 by default) are drawn by the plugin after the stroke, with the vector
+model's geometry (`VectorStorage::ArrowheadOutline`), so both renderers agree:
+at size 3 a straight arrow is 3.5 line widths long and 3 across, and the head
+grows with the size and with the line width.
+
+A text story turned, scaled or skewed in Xara is a complex story
+(`TAG_TEXT_STORY_COMPLEX` and its four start / end variants): the record
+starts with the story's matrix (a-d as FIXED16, e,f in millipoints - the
+story's start) where a simple story has its position, then Xara's 4-byte
+autokern flag. The reader took the first eight bytes as a position until
+2026-12, so turned labels lost their turn and landed near the page's corner.
+A diamond fill (`TAG_DIAMONDFILL`, and `TAG_SQUAREFILLMULTISTAGE` with
+its stops) draws as Xara draws it: every contour a parallelogram like the
+fill's own (centre plus and minus each axis), the end colour beyond it - the
+vector model's diamond picture (`VectorStorage::DiamondGradientPixels`) laid
+on that parallelogram with its edge carried outward. It was drawn as a radial
+fill, and the multistage record was read as an elliptical one.
+
+Absolute path
+records (`TAG_PATH`, `TAG_MOULD_PATH`, ...) carry their coordinates straight
+after the verbs; this reader padded to 4 bytes first until 2026-12, and so
+read a perspective mould's five-verb outline three bytes off. The framework's
+own writer padded the same way; a record whose size says it was padded is
+still read with the padding.
 
 ### XARNode
 
