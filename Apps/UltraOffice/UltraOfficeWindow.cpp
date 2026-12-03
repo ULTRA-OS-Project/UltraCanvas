@@ -34,6 +34,7 @@
 #include "UltraOfficeToolbar.h"
 
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
@@ -44,6 +45,10 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+
+#ifndef ULTRAOFFICE_VERSION
+#error "ULTRAOFFICE_VERSION is set by Apps/UltraOffice/CMakeLists.txt from Docs/UltraOffice/CHANGELOG.md"
+#endif
 
 namespace UltraOffice {
 
@@ -759,6 +764,12 @@ void UltraOfficeWindow::ShowFileMenu(UltraCanvasUIElement* anchor) {
         MenuItemData::Radio(Tr("OpenDocument (.odt, .ods, .odp)"), 1, format == SaveFormat::OpenDocument,
                             [this]() { SetSaveFormat(SaveFormat::OpenDocument); })}));
     menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Settings..."), "Ctrl+,", [this]() { ShowSettings(); }));
+    // UltraFeedback's form, with this application and its version filled in.
+    menu_->AddItem(MenuItemData::Action(Tr("Report a problem"), [this]() {
+        if (!UltraCanvasDesktopShell::LaunchProgram("UltraFeedback", {"--kind", "error", "--product", "app.ultraoffice", "--app-version",
+                                                                      ULTRAOFFICE_VERSION}))
+            UltraCanvasDialogManager::ShowError(Tr("UltraFeedback could not be started."), Tr("Report a problem"), nullptr, this);
+    }));
     menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Quit"), "Ctrl+Q", [this]() { Close(); }));
 
     PopupElementSettings popup;

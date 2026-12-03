@@ -90,6 +90,7 @@
 #include "UltraPaintWindow.h"
 
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasClipboard.h"
 #ifdef ULTRAPAINT_HAVE_CLIPBOARD_HISTORY
 #include "UltraCanvasClipboardHistory.h"
@@ -647,6 +648,13 @@ void UltraPaintWindow::BuildMenuBar() {
                      MenuIconPath("selection-outline.svg")),
         })
         .AddSubmenu(Tr("Help"), {
+            // UltraFeedback's form, with this application and its version filled in.
+            M::Action(Tr("Report a problem"), [this]() {
+                if (!UltraCanvasDesktopShell::LaunchProgram("UltraFeedback", {"--kind", "error", "--product", "app.ultrapaint", "--app-version", ULTRAPAINT_VERSION}))
+                    UltraCanvasDialogManager::ShowError(Tr("UltraFeedback could not be started."), Tr("Report a problem"), nullptr,
+                                                        window.get());
+            }),
+            M::Separator(),
             M::Action(Tr("About UltraPaint"), MenuIconPath("about.svg"), [this]() { CmdAbout(); }),
         })
         .Build();

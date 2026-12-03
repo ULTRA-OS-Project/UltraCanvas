@@ -43,6 +43,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasSpacer.h"
 #include "CSSLayout/CSSLayout.h"
 #include "UltraCanvasTextEditor.h"
@@ -818,6 +819,12 @@ namespace {
                             auto path = NormalizePath(GetResourcesDir() + "Docs/Texter/CHANGELOG.md");
 #endif
                             OpenDocumentFromPath(path);
+                        }),
+                        // UltraFeedback's form, with this application and its version filled in.
+                        MenuItemData::Action(Tr("Report a problem"), [this]() {
+                            if (!UltraCanvasDesktopShell::LaunchProgram("UltraFeedback", {"--kind", "error", "--product", "app.texter", "--app-version", ULTRATEXTER_VERSION}))
+                                UltraCanvasDialogManager::ShowError(Tr("UltraFeedback could not be started."), Tr("Report a problem"),
+                                                                    nullptr, this);
                         }),
                         MenuItemData::Action(Tr("Feedback"), [this]() {
                             OpenURL("https://ultraos.eu/feedback?app=texter&purpose=bugreport");

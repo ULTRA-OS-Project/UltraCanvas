@@ -1,0 +1,162 @@
+# UltraFeedback Admin
+
+## Overview
+
+UltraFeedback Admin is the team's side of
+[UltraFeedback](../UltraFeedback/README.md): what people sent is looked at,
+assigned, answered, merged and moved through its statuses here. It ships as
+`Apps/UltraFeedbackAdmin`, a window built from UltraCanvas elements, on
+`UltraFeedbackCore` (`AdminClient`, `AdminSettings` in
+`Apps/UltraFeedback/core/FeedbackClient.h`). It is an internal tool: the
+feedback form does not offer it.
+
+- Version: its own, from the first line of
+  [`Docs/UltraFeedbackAdmin/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
+- Service: [`Server/UltraFeedback`](../../Server/UltraFeedback/README.md),
+  its `/v1/admin` calls. `--service URL` or `ULTRAFEEDBACK_ADMIN_URL` names
+  another; the default is `https://store.ultraos.eu/feedback`.
+- Files: `settings.json` in the application's data folder
+  (`UltraFeedbackAdmin` under the platform's application data root), written
+  for the user alone: the two service addresses, the session and the email
+  last signed in with.
+
+## Signing in
+
+With an **operator account** - the one UltraStore Operator signs in with,
+kept by the marketplace service (`Server/UltraStoreMarket`,
+`--signin-service URL` or `ULTRAFEEDBACK_ADMIN_SIGNIN_URL`; the default is
+`https://store.ultraos.eu/market`). An account with two-factor sign-in is
+asked for its code. The feedback service accepts the session when it shares
+the operator-session secret with the marketplace service
+(`ULTRAFEEDBACK_OPERATOR_SESSION_SECRET`).
+
+The account's role decides what the window allows:
+
+| Role | May |
+|---|---|
+| admin, support, reviewer | read everything, change an item, answer, write notes, merge, edit the product list |
+| auditor | read everything; the controls are shown and switched off |
+
+Instead of an account, the service's **staff token**
+(`ULTRAFEEDBACK_STAFF_TOKEN`) signs in as "The ULTRA OS team" with the admin
+role - for the first set-up, or where no marketplace service runs.
+`ULTRAFEEDBACK_ADMIN_TOKEN` hands either in from the environment.
+
+A session lasts the hours the marketplace service gives it; when it is over
+the window says so and asks for the sign-in again.
+
+## The window
+
+The side bar:
+
+- **Inbox** - items with the status *New*, the oldest first, with their
+  count beside the entry (refreshed once a minute). Saving a status takes an
+  item out of it and opens the next.
+- **Open** - everything not shipped, delivered, declined or merged, the
+  latest activity first.
+- **Assigned to me** - the open items whose assignee is the signed-in name.
+- **Inquiries** - the open programming inquiries, the oldest first.
+- **Everything** - filters for kind, app or library, status and order; the
+  search at the top lands here and covers the private items too.
+- **Numbers** - open items, open and assigned to nobody, what came in the
+  last seven days and the total; open items by kind, everything by status,
+  the apps and libraries with the most open items.
+- **Apps and libraries** - the list the form's *About* picker offers.
+
+A card shows the item's status at its top right - or its priority, when
+that is *High* or *Urgent*.
+
+### An item
+
+- **Triage**: status (the statuses of the item's kind), priority, assignee
+  (*Take it* puts the signed-in name in), the release it is meant for (the
+  public roadmap shows it), kind, what it is about - every app and library,
+  the internal tools too - the part, and *Private*. *Save* sends what
+  changed. A kind that changes starts again at *New*; an inquiry is always
+  private.
+- **The form as it was filled in**, the answers the board never shows
+  (system, output, contact, budget) included, and under the title the
+  language the sender's app spoke (*Writes in Deutsch*).
+- **Files**: what the sender attached, each with its size. *Open* shows a
+  picture or a text in the window - nothing of a file is run - and *Save*
+  keeps a copy.
+- **Conversation**: every change of status with who made it, the sender's
+  and the team's messages, and the team's notes, framed more heavily.
+  *Send* posts an answer; with *A note for the team* ticked it is read by
+  the team alone.
+- **Standard replies**: the list above the answer box offers the ready-made
+  texts for the item's kind. Picking one fills the answer in and selects,
+  in the list beside it, the status that goes with it (*Bug verified* sets
+  *Verified*); the text and the status can both be changed before *Send*,
+  which posts the answer and sets the status in one step. The sender finds
+  both as unread on the item under *My items*. The text filled in is the
+  one in the sender's language; where the reply has none, the English one
+  is filled in and the window says so.
+- **Forward by email**: see *Mail* below.
+- **Merge into another**: the items of the same kind whose titles share
+  words with this one are offered, or a number is typed. The votes and
+  followers move to that item and this one is closed as a duplicate. An
+  inquiry is not merged, nor a private item into a public one.
+
+### Standard replies
+
+The page lists every standard reply with the kinds it is offered for and
+the status it sets. A reply has a name the team picks it by, the kinds it
+is for (none ticked: every kind), the status it sets (or none), and the
+text. In the text `{name}` becomes the sender's name, `{title}` the item's
+title and `{product}` what it is about.
+
+A reply's text is kept **per language**: *Language* in its dialog switches
+between English, which every reply has, and the languages the applications
+speak; the line under the text names those written so far, and the page
+lists them on each reply. A sender whose language is `de-AT` gets the `de`
+text, one whose language has no text the English one. The service starts
+with a dozen, written in English and in the thirty other languages the
+applications are translated into:
+
+| Reply | For | Sets |
+|---|---|---|
+| Accepted | every kind | Accepted |
+| Bug verified | error reports | Verified |
+| Feature will be considered | feature wishes | Under review |
+| Proposal will be considered | proposals | Under review |
+| Question to the sender | every kind | Questioned |
+| Forwarded to email | every kind | Forwarded to email |
+| Rejected | every kind | Rejected |
+| Planned | reports, wishes, proposals | Planned |
+| Work has started | reports, wishes, proposals | In progress |
+| Bug fixed | error reports | Shipped |
+| Feature released | wishes, proposals | Shipped |
+| Inquiry received | inquiries | Accepted |
+
+A reply the team removed does not come back with the next start of the
+service, and a text the team wrote itself is never replaced by a shipped
+one.
+
+### Mail
+
+An answer sent from the window is also mailed to the sender - in the
+language of their item, unless they turned that off in UltraFeedback. A
+note for the team is never mailed.
+
+*Forward by email* on an item mails it, with everything its sender wrote,
+to a colleague outside the feedback team: an address and a line for them.
+The sender's address is the mail's Reply-To, so the colleague's answer goes
+to the sender; the item becomes *Forwarded to email* and a note in its
+thread says where it went. Both need a mail server set up for the service
+(`ULTRAFEEDBACK_SMTP_URL`); without one the window says so.
+
+### Apps and libraries
+
+Each entry has a kind (app, or framework and library), a short name (its id
+is `app.<name>` or `lib.<name>` and does not change), the name people know
+it by, a description the form shows beside it, the parts a report can name,
+a maintainer, and two marks: *internal tool* (not offered in the form) and
+*retired* (kept for its old items, not offered for new ones). An app added
+here appears in UltraFeedback's form at its next start, without a new build.
+
+## Not in this version
+
+The quote and the stages of an inquiry
+beyond its status, new-item notifications on the desktop, saved filters,
+and a link from an item to a GitHub issue.

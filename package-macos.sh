@@ -1794,6 +1794,16 @@ package_if_built "UltraAccount" build_app_bundle \
     "public.app-category.utilities" \
     ""
 
+# Package UltraFeedback: error reports, feature wishes, proposals and
+# programming inquiries, with the public board
+package_if_built "UltraFeedback" build_app_bundle \
+    "UltraFeedback" \
+    "UltraFeedback" \
+    "com.cloverleaf.UltraFeedback" \
+    "media/appicon/UltraFeedback.png" \
+    "public.app-category.utilities" \
+    ""
+
 # Package UltraSnip, the screenshot and screen-recording tool (libVideoFX and
 # FFmpeg go to the shared Frameworks/ with the rest)
 package_if_built "UltraSnip" build_app_bundle \

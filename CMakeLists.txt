@@ -1165,6 +1165,24 @@ if(BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraAccount)
 endif()
 
+# ===== ULTRAFEEDBACK =====
+# Error reports, feature wishes, proposals for apps and services and
+# programming inquiries, with the public board. A person signs in with their
+# UltraAccount, so it comes after it; the service is Server/UltraFeedback.
+option(BUILD_ULTRAFEEDBACK "Build the UltraFeedback application" ON)
+if(BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraFeedback)
+endif()
+
+# ===== ULTRAFEEDBACK ADMIN =====
+# The team's side of UltraFeedback: the inbox, an item's triage and its
+# conversation, duplicates merged, the numbers, the list of apps and
+# libraries. On UltraFeedback's core, so it is built where that is.
+option(BUILD_ULTRAFEEDBACKADMIN "Build the UltraFeedback Admin application" ON)
+if(BUILD_ULTRAFEEDBACKADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraFeedbackAdmin)
+endif()
+
 # ===== ULTRAAUTHENTICATOR =====
 # TOTP/HOTP authenticator. The core (OTP engine, otpauth:// parser, encrypted
 # vault, account layer) needs only UltraCrypt and builds headless; the GUI is

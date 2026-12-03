@@ -5802,6 +5802,11 @@ if(BUILD_ULTRAOFFICE AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
     message(STATUS "  Building UltraOfficeTemplateWindowTest...")
     file(GLOB _ultraOfficeSources CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/Apps/UltraOffice/*.cpp)
     list(FILTER _ultraOfficeSources EXCLUDE REGEX "/main\\.cpp$")
+    # The window names its version when it starts UltraFeedback ("Report a
+    # problem"); the application's own target defines it, these tests build
+    # the same sources themselves.
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/Apps/UltraOffice/UltraOfficeWindow.cpp PROPERTIES
+        COMPILE_DEFINITIONS "ULTRAOFFICE_VERSION=\"${ULTRAOFFICE_VERSION}\"")
     add_executable(UltraOfficeTemplateWindowTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraOfficeTemplateWindowTest.cpp
         ${_ultraOfficeSources}

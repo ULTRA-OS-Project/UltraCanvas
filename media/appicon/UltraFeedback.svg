@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="256" height="256" viewBox="0 0 256 256">
+  <title>UltraFeedback</title>
+  <desc>A speech bubble with an upvote arrow: what the people using ULTRA OS tell the project.</desc>
+  <rect x="16" y="16" width="224" height="224" rx="48" ry="48" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+  <path d="M 72 60 H 184 C 197 60 208 71 208 84 V 148 C 208 161 197 172 184 172 H 132 L 92 208 V 172 H 72 C 59 172 48 161 48 148 V 84 C 48 71 59 60 72 60 Z" fill="#ff7ffe" stroke="#000000" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M 128 82 L 162 120 H 142 V 150 H 114 V 120 H 94 Z" fill="#ffffff" stroke="#000000" stroke-width="8" stroke-linejoin="round"/>
+</svg>

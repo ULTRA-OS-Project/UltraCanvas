@@ -1,0 +1,110 @@
+# UltraFeedback
+
+## Overview
+
+UltraFeedback is where a person tells the ULTRA OS project something: an
+error they hit, a feature they wish for, an app or service they propose, or
+a programming task they want to ask about. It ships as `Apps/UltraFeedback`,
+a window built from UltraCanvas elements, and as `UltraFeedbackCore`, the
+client of the feedback service.
+
+- Version: its own, from the first line of
+  [`Docs/UltraFeedback/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
+- Service: [`Server/UltraFeedback`](../../Server/UltraFeedback/README.md).
+  `--service URL` (or the environment variable `ULTRAFEEDBACK_SERVICE`)
+  uses another; the default is `https://store.ultraos.eu/feedback`.
+- Account: the board and the roadmap are read without signing in. Sending,
+  voting, following and commenting take an
+  [UltraAccount](../UltraAccount/README.md): the window reads the session
+  UltraAccount keeps for the machine, and "Sign in" at the top right opens
+  the UltraAccount app, where a person signs in or creates the account. The
+  window follows - no password is typed here.
+
+## What can be sent
+
+| Kind | Asked for besides title and description | Seen by |
+|---|---|---|
+| Error report | steps, what was expected, what happened, how often, app version, system, output | everyone, unless marked private |
+| Feature wish | how important it is; for the framework and the libraries the API it concerns | everyone |
+| App or service proposal | who it is for, what exists today, what it would do | everyone |
+| Programming inquiry | what the task is, time frame, budget, how to be reached | the sender and the team only |
+
+Every item names what it is about, picked from one list:
+
+- **Apps** - every application the project ships (internal tools are not
+  listed);
+- **Framework and libraries** - UltraCanvas itself (with a second picker
+  for the part: layout, text, menus and dialogs, ...) and each library:
+  FileLoader, UltraAI, UltraNet, UltraCrypt and the others;
+- **Other** - with a field for what it is.
+
+The list is `Server/UltraFeedback/ultrafeedback/products.json`: the service
+serves it, the app has it compiled in for the first start and keeps the
+service's latest copy in its data folder, so a new app appears in the picker
+without a new build.
+
+While the title is typed, the form looks for items already on the board that
+say the same and offers them to vote for instead.
+
+Fields that describe the sender's machine or how to reach them (system,
+output, contact, budget) are never shown on the board, whatever the item's
+visibility.
+
+## The window
+
+- **Board** - every public item, filtered by kind, by app or library and by
+  status, sorted by votes, by date or by activity, and searched from the
+  field at the top. Selecting one opens it beside the list: its status, the
+  fields, the conversation with the team, and Vote / Follow.
+- **Roadmap** - what is planned, in progress and shipped, in three columns.
+- **My items** - what the person sent, private items included, with a badge
+  on each the team has answered since it was last opened. The count beside
+  the entry in the side bar is the number with something unread.
+- **Following** - the items of others the person follows.
+- **New feedback** - the form.
+
+## Files
+
+*Attach files* under the form adds a screenshot, a log or a file that shows
+the problem - up to eight, each at most 10 MB; they are sent with the item.
+One's own item shows its files with their sizes: *Open* shows a picture or
+a text in the window, *Save* keeps a copy, and *Attach files* adds more
+later, when the team asks for a log. Only the sender and the team can open
+a file; on the board others see that there is one, not what is in it.
+
+## The language of an answer
+
+The form tells the service which language the app speaks. The team's
+standard replies are kept in every language the applications speak, and the one in the sender's
+language is what the team sends - English where a reply has no such text.
+
+## Opened from another application
+
+```
+UltraFeedback --kind error --product app.ultratexter --app-version 1.4.2
+```
+
+opens the form with the kind, the product and the version filled in:
+`--kind` is `error`, `feature`, `proposal` or `inquiry`; `--product` is an
+id from the list (`app.<name>`, `lib.<name>`) or `other`.
+
+*Report a problem* in the menus of ArtCreator, UltraTexter, UltraPaint,
+UltraOffice and UltraClipboard does exactly that, with the
+application and its version filled in.
+
+## Hearing of an answer
+
+- **In the app**: the count beside *My items*, and the badge on each item.
+- **On the desktop**: while UltraFeedback runs, an answer or a new status on
+  one of the person's items is a notification; a click on it opens the
+  item. It needs the UltraMessage bus of the desktop.
+- **By email**: the team's answer is also mailed to the UltraAccount's
+  address, in the language the item was sent in. *Email me answers* in the
+  side bar turns that off and on; a service without a mail server sends
+  none.
+
+## Not in this version
+
+Drafts kept while offline, and a notification while UltraFeedback is not
+running (the email covers that). The team's side is
+[UltraFeedback Admin](../UltraFeedbackAdmin/README.md).
