@@ -3656,9 +3656,9 @@ int main() {
         auto secondLine = [&](const std::string& firstWords) {
             auto words = std::make_shared<UCRichDocument>();
             RichDocBlock first, second;
-            RichTextRun small;
-            small.text = firstWords;
-            first.runs = {small};
+            RichTextRun firstLine;
+            firstLine.text = firstWords;
+            first.runs = {firstLine};
             RichTextRun bigger;
             bigger.text = "are connected";
             bigger.fontSizePt = 30.0f;
