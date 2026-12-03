@@ -10,6 +10,9 @@
 // background (right/Adjust mouse) colour — the button used on the icon selects
 // the target swatch, which live-previews the pixel under the pointer as the
 // mouse moves.
+// Version: 1.13.0 - a transparent tile in the free bottom-left corner of the swatch
+//                  pair: left/Select click makes the foreground transparent,
+//                  right/Adjust click the background (alpha 0, colour kept)
 // Version: 1.12.0 - HueLightnessSliders: a third, transparency bar under the colour and
 //                  intensity bars while the alpha channel is shown (SetShowAlpha)
 // Version: 1.11.0 - ColorPickerStyle::FromTheme, ApplyTheme: the picker follows the theme; a SetStyle by hand
@@ -594,6 +597,9 @@ namespace UltraCanvas {
         Rect2Df currentSwatchRect;
         Rect2Df previousSwatchRect;
         Rect2Df swapArrowRect;
+        // Transparent tile, bottom-left between the foreground and background
+        // swatches: a click sets that swatch's alpha to 0.
+        Rect2Df transparentRect;
         Rect2Df screenPickRect;     // eyedropper (screen colour picker) button
         Rect2Df modeButtonRect;     // dropdown selector (Dropdown mode only)
         Rect2Df hexLabelRect;

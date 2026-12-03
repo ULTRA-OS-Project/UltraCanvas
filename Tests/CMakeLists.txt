@@ -1730,6 +1730,28 @@ else()
     message(STATUS "  ColorPickerDragTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== COLOUR PICKER TRANSPARENT TILE TEST =====
+# The tile in the bottom-left corner between the swatches: left click makes
+# the foreground transparent, right click the background (alpha 0, colour
+# kept). Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ColorPickerTransparentTileTest...")
+    add_executable(ColorPickerTransparentTileTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ColorPickerTransparentTileTest.cpp
+    )
+    target_include_directories(ColorPickerTransparentTileTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ColorPickerTransparentTileTest PRIVATE cxx_std_20)
+    target_link_libraries(ColorPickerTransparentTileTest PRIVATE UltraCanvas)
+    set_target_properties(ColorPickerTransparentTileTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ColorPickerTransparentTileTest COMMAND ColorPickerTransparentTileTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ColorPickerTransparentTileTest")
+else()
+    message(STATUS "  ColorPickerTransparentTileTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== PROFILE PICTURE TEST =====
 # The profile picture without a display: initials and their colour, the
 # frame's square, CropProfilePicture as JPEG and PNG, the cropper's drag,

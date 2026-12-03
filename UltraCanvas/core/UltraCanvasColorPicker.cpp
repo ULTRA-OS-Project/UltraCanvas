@@ -603,6 +603,13 @@ namespace UltraCanvas {
         swapArrowRect = Rect2Df(x0 + swatch + Scaled(3.0f), cursorY,
                                 swatch * 0.5f, swatch * 0.42f);
 
+        // Transparent tile in the free bottom-left corner (below the
+        // foreground swatch, left of the background swatch), bottom-aligned
+        // with the background swatch.
+        const float transSize = swatch * 0.38f;
+        transparentRect = Rect2Df(x0, cursorY + swatch * 1.45f - transSize,
+                                  transSize, transSize);
+
         // Eyedropper (screen colour picker) sits just right of the background
         // swatch, bottom-aligned with it.
         const float iconSize = Scaled(20.0f);
@@ -1106,6 +1113,17 @@ namespace UltraCanvas {
         ctx->DrawRectangle(Rect2Dd(currentSwatchRect.x, currentSwatchRect.y,
                                    currentSwatchRect.width, currentSwatchRect.height));
         ctx->SetStrokeWidth(1.0);
+
+        // Transparent tile: a checkerboard crossed by a red diagonal.
+        DrawCheckerboard(ctx, transparentRect, std::max(2.0f, transparentRect.width / 3.0f));
+        ctx->SetStrokePaint(Color(220, 40, 40, 255));
+        ctx->SetStrokeWidth(1.5);
+        ctx->DrawLine(Point2Dd(transparentRect.x + transparentRect.width, transparentRect.y),
+                      Point2Dd(transparentRect.x, transparentRect.y + transparentRect.height));
+        ctx->SetStrokePaint(style.borderColor);
+        ctx->SetStrokeWidth(1.0);
+        ctx->DrawRectangle(Rect2Dd(transparentRect.x, transparentRect.y,
+                                   transparentRect.width, transparentRect.height));
         if (!showBackground) return;
 
         // Swap symbol: bent double-headed arrow in the corner between the two
@@ -1553,6 +1571,21 @@ namespace UltraCanvas {
                 Changed(false);
                 return true;
             }
+            if (transparentRect.Contains(p)) {
+                // Left/Select: foreground transparent; right/Adjust: background.
+                // The colour is kept, only its alpha goes to 0, so raising the
+                // alpha again brings the colour back.
+                if (adjust) {
+                    Color bg = previousColor;
+                    bg.a = 0;
+                    SetBackgroundColor(bg, true);
+                } else {
+                    Color fg = GetColor();
+                    fg.a = 0;
+                    SetColor(fg, true);
+                }
+                return true;
+            }
             if (currentSwatchRect.Contains(p)) {
                 return true; // current swatch is informational
             }
@@ -1719,6 +1752,13 @@ namespace UltraCanvas {
                     break;
                 }
             }
+        }
+
+        // Transparent tile.
+        if (text.empty() && showColorWheel && over(transparentRect)) {
+            text = showBackground
+                   ? Tr("Transparent: click for the foreground, right-click for the background")
+                   : Tr("Transparent");
         }
 
         // Hex label.

@@ -66,6 +66,8 @@
   "Close it and delete the folder from elsewhere.": "Feche-o e exclua a pasta a partir de outro local.",
   "Close the program that holds it, then try again. Administrator rights do not help: a file a running program has loaded cannot be deleted by anyone.": "Feche o programa em questão e tente novamente. Permissões de administrador não ajudam: ninguém consegue excluir um arquivo que um programa em execução tenha carregado.",
   "Colour picker design": "Aparência do seletor de cores",
+  "Transparent": "Transparente",
+  "Transparent: click for the foreground, right-click for the background": "Transparente: clique para o primeiro plano, clique com o botão direito para o fundo",
   "Compress": "Compactar",
   "Connected": "Conectado",
   "Copy files": "Copiar arquivos",
