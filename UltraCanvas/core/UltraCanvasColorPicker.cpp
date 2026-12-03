@@ -596,16 +596,29 @@ namespace UltraCanvas {
         // --- Preview row: swatches on the left, mode + hex on the right ---
         const float swatch = std::min(Scaled(style.swatchSize), previewRowH);
         currentSwatchRect  = Rect2Df(x0, cursorY, swatch, swatch);
-        previousSwatchRect = Rect2Df(x0 + swatch * 0.55f, cursorY + swatch * 0.45f, swatch, swatch);
+        // The background swatch is offset by the same amount across and down,
+        // so the pair - with the swap arrow and the transparent tile in its two
+        // free corners - forms a square (pairSpan x pairSpan).
+        const float pairOffset = swatch * 0.45f;
+        const float pairSpan = swatch + pairOffset;
+        previousSwatchRect = Rect2Df(x0 + pairOffset, cursorY + pairOffset, swatch, swatch);
 
         // Swap symbol tucked into the free top-right corner of the swatch pair
         // (right of the foreground swatch, above the background swatch).
-        swapArrowRect = Rect2Df(x0 + swatch + Scaled(3.0f), cursorY,
-                                swatch * 0.5f, swatch * 0.42f);
+        swapArrowRect = Rect2Df(x0 + swatch + Scaled(2.0f), cursorY,
+                                pairOffset - Scaled(2.0f), pairOffset * 0.93f);
+
+        // Transparent tile in the free bottom-left corner (below the
+        // foreground swatch, left of the background swatch), bottom-aligned
+        // with the background swatch.
+        const float transSize = swatch * 0.38f;
+        transparentRect = Rect2Df(x0, cursorY + pairSpan - transSize,
+                                  transSize, transSize);
 
         // Eyedropper (screen colour picker) sits just right of the background
-        // swatch, bottom-aligned with it.
-        const float iconSize = Scaled(20.0f);
+        // swatch, bottom-aligned with it, as tall as the text fields (the hex
+        // field, the channel values).
+        const float iconSize = rh;
         screenPickRect = Rect2Df(previousSwatchRect.x + previousSwatchRect.width + Scaled(6.0f),
                                  previousSwatchRect.y + previousSwatchRect.height - iconSize,
                                  iconSize, iconSize);
@@ -1106,6 +1119,13 @@ namespace UltraCanvas {
         ctx->DrawRectangle(Rect2Dd(currentSwatchRect.x, currentSwatchRect.y,
                                    currentSwatchRect.width, currentSwatchRect.height));
         ctx->SetStrokeWidth(1.0);
+
+        // Transparent tile: a plain checkerboard.
+        DrawCheckerboard(ctx, transparentRect, std::max(2.0f, transparentRect.width / 3.0f));
+        ctx->SetStrokePaint(style.borderColor);
+        ctx->SetStrokeWidth(1.0);
+        ctx->DrawRectangle(Rect2Dd(transparentRect.x, transparentRect.y,
+                                   transparentRect.width, transparentRect.height));
         if (!showBackground) return;
 
         // Swap symbol: bent double-headed arrow in the corner between the two
@@ -1553,6 +1573,21 @@ namespace UltraCanvas {
                 Changed(false);
                 return true;
             }
+            if (transparentRect.Contains(p)) {
+                // Left/Select: foreground transparent; right/Adjust: background.
+                // The colour is kept, only its alpha goes to 0, so raising the
+                // alpha again brings the colour back.
+                if (adjust) {
+                    Color bg = previousColor;
+                    bg.a = 0;
+                    SetBackgroundColor(bg, true);
+                } else {
+                    // Alpha alone: a round trip through SetColor would
+                    // re-derive hue/saturation/value from RGB and drift.
+                    SetAlpha(0, true);
+                }
+                return true;
+            }
             if (currentSwatchRect.Contains(p)) {
                 return true; // current swatch is informational
             }
@@ -1719,6 +1754,13 @@ namespace UltraCanvas {
                     break;
                 }
             }
+        }
+
+        // Transparent tile.
+        if (text.empty() && showColorWheel && over(transparentRect)) {
+            text = showBackground
+                   ? Tr("Transparent: click for the foreground, right-click for the background")
+                   : Tr("Transparent");
         }
 
         // Hex label.
