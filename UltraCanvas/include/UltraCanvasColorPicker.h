@@ -10,10 +10,10 @@
 // background (right/Adjust mouse) colour — the button used on the icon selects
 // the target swatch, which live-previews the pixel under the pointer as the
 // mouse moves.
-// Version: 1.14.0 - SetSaveSpace: on the colour circle (Ring) design the swatches stay
-//                  under the circle but rise into its free bottom-left corner,
-//                  a margin clear of the ring, and the hex field (with the
-//                  HSV/HSL/RGB dropdown) gets one row under them
+// Version: 1.14.0 - SetSaveSpace: on the colour circle (Ring) design the swatch / hex
+//                  block under the circle rises into the circle's free bottom
+//                  corners, a margin clear of the ring; the hex field takes the
+//                  block's bottom line (the HSV/HSL/RGB dropdown above it)
 // Version: 1.13.0 - a transparent tile in the free bottom-left corner of the swatch
 //                  pair: left/Select click makes the foreground transparent,
 //                  right/Adjust click the background (alpha 0, colour kept);
@@ -399,12 +399,12 @@ namespace UltraCanvas {
         void SetShowBackgroundColor(bool show);
         bool GetShowBackgroundColor() const { return showBackground; }
 
-        // Save-space layout, colour circle (Ring) design only: the swatches
-        // and the eyedropper stay under the circle at the left but rise into
-        // its free bottom-left corner, as far as keeps a margin from the
-        // ring, and the hex field - with the HSV/HSL/RGB dropdown in Dropdown
-        // mode - takes one row under them instead of beside them. The other
-        // designs ignore it. Off by default.
+        // Save-space layout, colour circle (Ring) design only: the block
+        // under the circle - the swatches and eyedropper at the left, the hex
+        // field (bottom line) and in Dropdown mode the HSV/HSL/RGB dropdown
+        // (above it) at the right - rises into the circle's free bottom
+        // corners as far as keeps the ring a row gap clear of each part. The
+        // other designs ignore it. Off by default.
         void SetSaveSpace(bool on);
         bool GetSaveSpace() const { return saveSpace; }
 
@@ -513,7 +513,7 @@ namespace UltraCanvas {
         bool showAlpha = true;
         bool showBackground = true;
         bool saveSpace = false;
-        // Save-space layout: how far below the circle the swatch cluster ends.
+        // Save-space layout: how far below the circle the swatch / hex block ends.
         float saveSpaceSwatchDrop = 0.0f;
         bool showValueSpinners = false;
         bool slidersCollapsible = false;
@@ -654,13 +654,10 @@ namespace UltraCanvas {
         bool SaveSpaceActive() const;
         // Side of one preview swatch.
         float SwatchSide() const;
-        // Width and height of the swatch cluster: the swatch square with the
-        // eyedropper beside it.
-        Size2Df SwatchClusterSize() const;
         // Save-space: how far below the circle (wheelSize across, centred in
-        // innerW) the swatch cluster in its bottom-left corner has to end for
-        // the ring to keep a margin from it (the same, mirrored, as how far a
-        // cluster in the top-left corner would push the circle down).
+        // innerW) the swatch / hex block ends once each of its boxes has
+        // risen into the circle's bottom corners as far as keeps the ring a
+        // row gap clear.
         float SaveSpaceDrop(float wheelSize, float innerW) const;
 
         // ----- Rendering helpers -----

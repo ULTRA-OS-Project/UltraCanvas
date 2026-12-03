@@ -446,11 +446,13 @@ namespace UltraCanvas {
         const int nRows = 3 + (showAlpha ? 1 : 0);
         const float rowsH = SlidersVisible() ? nRows * (rh + gap) : 0.0f;
         const float headerH = slidersCollapsible ? (rh + gap) : 0.0f;
-        // Swatches / hex block; save-space moves the swatches beside the
-        // circle and leaves the hex field one row.
-        const float previewRowH = SaveSpaceActive() ? rh : 2.0f * rh + gap;
+        // Swatches / hex block. Save-space raises that block into the
+        // circle's bottom corners: HeightForWidth counts it with the circle
+        // (SaveSpaceDrop), so it is not part of the controls.
+        const float previewRowH = 2.0f * rh + gap;
+        const float previewH = SaveSpaceActive() ? 0.0f : previewRowH + gap;
         const float tabsH = TabsVisible() ? (tabH + gap) : 0.0f;
-        return previewRowH + gap + tabsH + headerH + rowsH;
+        return previewH + tabsH + headerH + rowsH;
     }
 
     bool UltraCanvasColorPicker::SaveSpaceActive() const {
@@ -463,26 +465,39 @@ namespace UltraCanvas {
         return std::min(Scaled(style.swatchSize), 2.0f * rh + gap);
     }
 
-    Size2Df UltraCanvasColorPicker::SwatchClusterSize() const {
-        // The swatch square is 1.45 swatches each way (RecalculateLayout);
-        // the eyedropper, a text-field row tall, stands 6 px right of it.
-        const float pairSpan = SwatchSide() * 1.45f;
-        const float rh = Scaled(style.rowHeight);
-        return Size2Df(pairSpan + Scaled(6.0f) + rh, std::max(pairSpan, rh));
-    }
-
     float UltraCanvasColorPicker::SaveSpaceDrop(float wheelSize, float innerW) const {
-        // The circle is centred across innerW and, undropped, its top is at
-        // the cluster's top. The ring's outside must stay a row gap clear of
-        // the cluster's rectangle: find the lowest point of that rectangle's
-        // reach toward the centre and put the centre far enough below it.
-        const Size2Df cluster = SwatchClusterSize();
+        // The block under the circle, laid out as RecalculateLayout does it
+        // and bottom-aligned: the swatch square at the left with the
+        // eyedropper bottom-aligned beside it; at the right the hex field on
+        // the bottom line and, in Dropdown mode, the HSV/HSL/RGB dropdown on
+        // the line above. Each box rises into the circle's free bottom
+        // corners until the ring is a row gap away from it; the box that
+        // gets there first decides how far below the circle the block ends.
+        const float rh = Scaled(style.rowHeight);
+        const float gap = Scaled(style.rowGap);
+        const float pairSpan = SwatchSide() * 1.45f;
+        const float hexFieldW = std::min(Scaled(120.0f), innerW * 0.45f);
+        struct Box { float left, right, top; };   // top: its height above the block's bottom
+        std::vector<Box> boxes;
+        boxes.push_back({0.0f, pairSpan, pairSpan});
+        boxes.push_back({pairSpan + Scaled(6.0f), pairSpan + Scaled(6.0f) + rh, rh});
+        boxes.push_back({innerW - hexFieldW - Scaled(40.0f), innerW, rh});   // label + field
+        if (modeSelector == ColorPickerModeSelector::Dropdown)
+            boxes.push_back({innerW - Scaled(64.0f), innerW, 2.0f * rh + gap});
+
         const float R = wheelSize * 0.5f;
-        const float need = R + Scaled(style.rowGap);
-        const float dx = std::max(0.0f, innerW * 0.5f - cluster.width);
-        if (dx >= need) return 0.0f;
-        const float centreY = cluster.height + std::sqrt(need * need - dx * dx);
-        return std::max(0.0f, std::ceil(centreY - R));
+        const float centreX = innerW * 0.5f;
+        const float need = R + gap;
+        float drop = 0.0f;
+        for (const Box& b : boxes) {
+            const float dx = (centreX < b.left) ? b.left - centreX
+                           : (centreX > b.right) ? centreX - b.right : 0.0f;
+            if (dx >= need) continue;
+            // The box's top must be at least this far below the centre.
+            const float below = std::sqrt(need * need - dx * dx);
+            drop = std::max(drop, below + b.top - R);
+        }
+        return std::ceil(drop);
     }
 
     float UltraCanvasColorPicker::SquareSVSide(float roomW, float roomH) const {
@@ -579,8 +594,9 @@ namespace UltraCanvas {
                     }
                     drop = SaveSpaceDrop(wheelSize, innerW);
                 }
-                // Save-space: the circle stays at the top; the swatches rise
-                // into its free bottom-left corner, `drop` below its bottom.
+                // Save-space: the circle stays at the top; the swatch / hex
+                // block rises into its free bottom corners and ends `drop`
+                // below its bottom.
                 saveSpaceSwatchDrop = drop;
                 wheelRect = Rect2Df(x0 + (innerW - wheelSize) * 0.5f, pad, wheelSize, wheelSize);
                 wheelCenter = Point2Df(wheelRect.x + wheelSize * 0.5f, wheelRect.y + wheelSize * 0.5f);
@@ -650,16 +666,14 @@ namespace UltraCanvas {
         }
 
         // --- Preview row: swatches on the left, mode + hex on the right ---
-        // Save-space: the swatches stay under the circle but rise into its
-        // free bottom-left corner, a row gap clear of the ring; the hex field
-        // (and mode dropdown) take one row under them.
+        // Save-space: the same block, bottom-aligned and raised into the
+        // circle's free bottom corners until the ring is a row gap from its
+        // nearest box (SaveSpaceDrop). The hex field then takes the block's
+        // bottom line in either mode, with the dropdown above it.
         const bool spaceSaving = SaveSpaceActive();
         const float swatch = SwatchSide();
-        const float clusterH = SwatchClusterSize().height;
-        const float swatchTop = spaceSaving
-            ? wheelRect.y + wheelRect.height + saveSpaceSwatchDrop - clusterH
-            : cursorY;
-        if (spaceSaving) cursorY = swatchTop + clusterH + pad;
+        const float blockBottom = wheelRect.y + wheelRect.height + saveSpaceSwatchDrop;
+        const float swatchTop = spaceSaving ? blockBottom - swatch * 1.45f : cursorY;
         currentSwatchRect  = Rect2Df(x0, swatchTop, swatch, swatch);
         // The background swatch is offset by the same amount across and down,
         // so the pair - with the swap arrow and the transparent tile in its two
@@ -690,16 +704,10 @@ namespace UltraCanvas {
 
         const float hexFieldW = std::min(Scaled(120.0f), innerW * 0.45f);
         if (spaceSaving) {
-            // One row under the circle: [Hex label][field] and, in Dropdown
-            // mode, the HSV/HSL/RGB dropdown at its right.
-            if (modeSelector == ColorPickerModeSelector::Dropdown) {
-                const float modeW = Scaled(64.0f);
-                modeButtonRect = Rect2Df(rightEdge - modeW, cursorY, modeW, rh);
-                hexFieldRect = Rect2Df(modeButtonRect.x - gap - hexFieldW, cursorY, hexFieldW, rh);
-            } else {
-                modeButtonRect = Rect2Df();
-                hexFieldRect = Rect2Df(rightEdge - hexFieldW, cursorY, hexFieldW, rh);
-            }
+            hexFieldRect = Rect2Df(rightEdge - hexFieldW, blockBottom - rh, hexFieldW, rh);
+            modeButtonRect = (modeSelector == ColorPickerModeSelector::Dropdown)
+                ? Rect2Df(rightEdge - Scaled(64.0f), hexFieldRect.y - gap - rh, Scaled(64.0f), rh)
+                : Rect2Df();
         } else if (modeSelector == ColorPickerModeSelector::Dropdown) {
             const float modeW = Scaled(64.0f);
             modeButtonRect = Rect2Df(rightEdge - modeW, cursorY, modeW, rh);
@@ -712,7 +720,7 @@ namespace UltraCanvas {
         hexLabelRect = Rect2Df(hexFieldRect.x - Scaled(40.0f), hexFieldRect.y,
                                Scaled(34.0f), rh);
 
-        cursorY += (spaceSaving ? rh : previewRowH) + gap;
+        cursorY = spaceSaving ? blockBottom + gap : cursorY + previewRowH + gap;
 
         // --- Disclosure header: the colour definitions (the tabs and the
         //     channel sliders) open and close under it ---

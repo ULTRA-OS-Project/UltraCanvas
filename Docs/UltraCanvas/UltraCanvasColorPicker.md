@@ -377,18 +377,16 @@ Color HSLToRGB(float h, float s, float l, uint8_t a = 255);
 
 ## Save-space layout (colour circle)
 
-`SetSaveSpace(true)` rearranges the colour circle (`ColorPickerWheelStyle::Ring`)
-design: the swatches and the eyedropper stay under the circle at the left but
-rise into its free bottom-left corner, as far as keeps the ring a row gap
-(6 px) clear of them, and the hex field - with the HSV/HSL/RGB dropdown at its
-right in Dropdown mode - takes one row under them instead of beside them. The
-other designs ignore the flag.
+`SetSaveSpace(true)` tightens the colour circle (`ColorPickerWheelStyle::Ring`)
+design. The block under the circle - the swatches and the eyedropper at the
+left; at the right the hex field on the block's bottom line and, in Dropdown
+mode, the HSV/HSL/RGB dropdown above it - rises into the circle's free bottom
+corners until the ring is a row gap (6 px) from the nearest part of it. With
+the tab bar the hex field shares the swatches' lower row instead of their
+upper one. The other designs ignore the flag.
 
-Whether it saves height depends on the size: the circle has to clear the
-whole swatch cluster, and at the default sizes (a 290 px wide picker, 36 px
-swatches) the cluster can rise only into the last few pixels of the circle's
-corner, so it ends about 48 px below the circle while the hex row gives back
-28 px - the picker comes out about 20 px taller.
+At the default sizes (a 290 px wide picker, 36 px swatches) it saves 24 px
+with the tab bar (494 -> 470) and 19 px in Dropdown mode (464 -> 445).
 
 ```cpp
 auto picker = CreateColorPicker("fill", Color(32, 128, 192, 255), 0, 0, 290, 480);
