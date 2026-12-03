@@ -988,7 +988,11 @@ def render_group(reg: Registry, g: Group) -> str:
             if c in seen:
                 continue
             seen.add(c)
-            lines.append(f"| `{c}` | {doc_cell(re.sub(r'\(\[doc\]\([^)]*\)\)', '', need), 200, header_text=False)} | {md_escape(hdr)} |")
+            # Outside the f-string: Python before 3.12 (the ubuntu-22.04
+            # runner of llms-regenerate.yml has 3.10) refuses a backslash
+            # in an f-string's expression.
+            used_for = doc_cell(re.sub(r'\(\[doc\]\([^)]*\)\)', '', need), 200, header_text=False)
+            lines.append(f"| `{c}` | {used_for} | {md_escape(hdr)} |")
         lines.append("")
     lines += ["---", "", "[Home](../Home.md) · [All elements](../Element-Index.md) · [Callback index](../Callback-Index.md)", ""]
     return "\n".join(lines)
