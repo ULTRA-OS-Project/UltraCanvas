@@ -2660,7 +2660,7 @@ jobs:
             CaretStackingTest ClipboardIncrTest ClipboardTargetsTest
             ColorPaletteManagerTest ColorPickerAutoHeightTest
             ColorPickerDesignSelectorTest ColorPickerDragTest
-            ColorPickerTransparentTileTest
+            ColorPickerSaveSpaceTest ColorPickerTransparentTileTest
             ColorPickerModelDropdownTest DialogCloseAllTest DialogEscapeTest
             DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest

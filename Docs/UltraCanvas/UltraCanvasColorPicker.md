@@ -13,6 +13,7 @@
   - [Light and dark styles](#light-and-dark-styles)
   - [Compact (sliders-only) variant](#compact-sliders-only-variant)
 - [Colour Space Helpers](#colour-space-helpers)
+- [Save-space layout (colour circle)](#save-space-layout-colour-circle)
 - [Foreground-only picker](#foreground-only-picker)
 - [Previewing a colour from elsewhere](#previewing-a-colour-from-elsewhere)
 - [Interaction Summary](#interaction-summary)
@@ -212,6 +213,8 @@ namespace UltraCanvas {
         // false: foreground only - one swatch, no swap arrow, the right
         // button edits the same colour (a palette entry's editor)
         void SetShowBackgroundColor(bool show);
+        // Ring design: swatches beside the circle, hex row under it
+        void SetSaveSpace(bool on);
 
         // Foreground = current swatch, Background = previous swatch.
         Color GetForegroundColor() const;
@@ -370,6 +373,26 @@ void  RGBToHSV(const Color& c, float& h, float& s, float& v);
 void  RGBToHSL(const Color& c, float& h, float& s, float& l);
 Color HSLToRGB(float h, float s, float l, uint8_t a = 255);
 // HSV -> RGB is provided by the existing global Color HSV(h, s, v, a) helper.
+```
+
+## Save-space layout (colour circle)
+
+`SetSaveSpace(true)` rearranges the colour circle (`ColorPickerWheelStyle::Ring`)
+design: the swatches and the eyedropper move to the top-left corner beside
+the circle, the circle moves down just far enough for its ring to keep a row
+gap (6 px) from them, and the hex field - with the HSV/HSL/RGB dropdown at its
+right in Dropdown mode - takes one row under the circle instead of the swatch
+row. The other designs ignore the flag.
+
+Whether it saves height depends on the size: the circle has to clear the
+whole swatch cluster, and at the default sizes (a 290 px wide picker, 36 px
+swatches) it drops about 48 px while the hex row gives back 28 px.
+
+```cpp
+auto picker = CreateColorPicker("fill", Color(32, 128, 192, 255), 0, 0, 290, 480);
+picker->SetWheelStyle(ColorPickerWheelStyle::Ring);
+picker->SetSaveSpace(true);
+picker->SetAutoHeight(true);   // the height follows the new arrangement
 ```
 
 ## Foreground-only picker

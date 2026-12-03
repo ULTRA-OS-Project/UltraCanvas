@@ -10,6 +10,10 @@
 // background (right/Adjust mouse) colour — the button used on the icon selects
 // the target swatch, which live-previews the pixel under the pointer as the
 // mouse moves.
+// Version: 1.14.0 - SetSaveSpace: on the colour circle (Ring) design the swatches move
+//                  to the top-left corner beside the circle, the circle moves
+//                  down just enough to keep a margin from them, and the hex
+//                  field (with the HSV/HSL/RGB dropdown) gets one row under it
 // Version: 1.13.0 - a transparent tile in the free bottom-left corner of the swatch
 //                  pair: left/Select click makes the foreground transparent,
 //                  right/Adjust click the background (alpha 0, colour kept);
@@ -395,6 +399,15 @@ namespace UltraCanvas {
         void SetShowBackgroundColor(bool show);
         bool GetShowBackgroundColor() const { return showBackground; }
 
+        // Save-space layout, colour circle (Ring) design only: the swatches
+        // and the eyedropper sit in the top-left corner beside the circle,
+        // the circle moves down just enough to keep a margin from them, and
+        // the hex field - with the HSV/HSL/RGB dropdown in Dropdown mode -
+        // takes one row under the circle instead of the swatch row. The
+        // other designs ignore it. Off by default.
+        void SetSaveSpace(bool on);
+        bool GetSaveSpace() const { return saveSpace; }
+
         // A colour the pointer is over somewhere else - a palette swatch under
         // the picker - floods the picker's surface, as hovering its own
         // foreground or background swatch does, until ClearSurfacePreview.
@@ -499,6 +512,7 @@ namespace UltraCanvas {
         bool showColorWheel = true;
         bool showAlpha = true;
         bool showBackground = true;
+        bool saveSpace = false;
         bool showValueSpinners = false;
         bool slidersCollapsible = false;
         bool slidersExpanded = true;
@@ -634,6 +648,17 @@ namespace UltraCanvas {
         float ControlsHeight() const;
         // Side of a Square / PixelExact SV area in the room given (whole pixels).
         float SquareSVSide(float roomW, float roomH) const;
+        // SetSaveSpace in effect: the flag, the wheel shown, the Ring design.
+        bool SaveSpaceActive() const;
+        // Side of one preview swatch.
+        float SwatchSide() const;
+        // Width and height of the swatch cluster: the swatch square with the
+        // eyedropper beside it.
+        Size2Df SwatchClusterSize() const;
+        // Save-space: how far the circle (wheelSize across, centred in
+        // innerW) moves down so its ring keeps a margin from the swatch
+        // cluster in the top-left corner.
+        float SaveSpaceDrop(float wheelSize, float innerW) const;
 
         // ----- Rendering helpers -----
         void RenderHueRing(IRenderContext* ctx);
