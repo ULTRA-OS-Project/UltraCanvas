@@ -47,7 +47,10 @@ note with the payout, Skrill paying it, a ban settled on the record, the
 merchant's report, the affiliate's numbers, a risk score, and the native
 store's links; 0.16.0 is the account for the desktop - the UltraAccount
 application signs in through the provider, and the recovery keys of the
-applications are kept here (*Recovery keys*); *What comes next* names the
+applications are kept here (*Recovery keys*); 0.17.0 lets a browser be
+signed in to several accounts, with a chooser between them, and lets an
+application send a person to register and get them back signed in (*One
+sign-in for every service*, *Which account*); *What comes next* names the
 rest.
 
 ## Decisions
@@ -78,7 +81,7 @@ rest.
 | `/market/`, `/trade/`, `/video/`, `/music/`, `/books/` | the shops beside the app store (*The shops*): each one's home; `.../browse/` and `.../g/<genre>/` browse it with its filters (`?q=`, `genre=`, `price_min=`, `price_max=`, `rating=`, `kind=`, `sort=`; the marketplace also `delivery=free`, `condition=`); `.../p/<id>/` a product's page (`.../sample/` its sample, `.../play/`, `.../play/<track>/` the file or a track for a free product or its buyer); `.../s/<publisher id>/` the seller, supplier, channel, artist or publisher in that shop |
 | `/basket/` | the basket; `add/`, `line/<n>/` change it; `checkout/` the address and the mail, then one payment for every seller; `done/<checkout>/?secret=` the orders after it |
 | `/orders/<order>/review/`, `.../file/`, `.../file/<track>/`, `.../return/` | on a paid product's order: the review, the bought file or track, a return asked for |
-| `/account/…` | sign up, the mailed confirmation link, sign in, password reset, the profile, closing or deleting the account (`leave/`) and coming back (`reactivate/`). With the account at its own address these are that host's root (`https://account.ultraos.eu/signin/`), and the store's `/account/…` leads there |
+| `/account/…` | sign up, the mailed confirmation link, sign in, password reset, the profile, closing or deleting the account (`leave/`) and coming back (`reactivate/`), and `choose/`, the accounts signed in on this browser - go on as one, add another, create one. With the account at its own address these are that host's root (`https://account.ultraos.eu/signin/`), and the store's `/account/…` leads there |
 | `/.well-known/openid-configuration`, `/oauth/…` | the OpenID Connect provider, at the account's host (*One sign-in for every service*) |
 | `/v1/me/recovery-keys`, `/v1/recovery-keys/<id>` | the account's own JSON service, at the account's host: the recovery keys the applications leave with an account (*Recovery keys*) |
 | `/sso/callback` | where the account sends a person back to the store, with two hosts |
@@ -465,12 +468,59 @@ first address alone):
 |---|---|
 | `GET <issuer>/.well-known/openid-configuration` | what the account can do, and where. Beside the standard fields, three of ours: `ultraos_signup_page` (where a person registers), `ultraos_account_page` (the profile) and `ultraos_account_api` (`<issuer>/v1`) - what the UltraAccount application opens and asks |
 | `GET <issuer>/oauth/jwks` | the public keys the identity tokens verify with |
-| `GET <issuer>/oauth/authorize?response_type=code&client_id=&redirect_uri=&scope=openid+profile+email&state=&nonce=&code_challenge=&code_challenge_method=S256` | the person is sent here; they sign in if they are not, agree if the service is not one of ours, and come back to `redirect_uri` with `code`, `state` and `iss`. Also read: `prompt` (`none`, `login`, `consent`), `max_age`, `login_hint` |
+| `GET <issuer>/oauth/authorize?response_type=code&client_id=&redirect_uri=&scope=openid+profile+email&state=&nonce=&code_challenge=&code_challenge_method=S256` | the person is sent here; they sign in if they are not, agree if the service is not one of ours, and come back to `redirect_uri` with `code`, `state` and `iss`. Also read: `prompt` (`none`, `login`, `consent`, `select_account`, `create` - *Which account*), `max_age`, `login_hint` |
 | `POST <issuer>/oauth/token` | `grant_type=authorization_code`, `code`, `redirect_uri`, `code_verifier` → `access_token`, `id_token`, `expires_in`, `scope`, and `refresh_token` when `offline_access` was granted; `grant_type=refresh_token` for the next set. A server names itself with its secret (HTTP Basic, or in the form); an application or a page has no secret and proves itself with the code verifier |
 | `GET <issuer>/oauth/userinfo` | the person, for `Authorization: Bearer <access token>` |
 | `POST <issuer>/oauth/introspect` | `token=` → `{active, sub, scope, client_id, exp, …}`: for a service that is handed other services' tokens - the chat's relay asked by the chat's application - and is registered as one |
 | `POST <issuer>/oauth/revoke` | a token given back |
 | `GET <issuer>/oauth/logout?id_token_hint=&post_logout_redirect_uri=&state=` | the service signs the person out at the account. With the identity token of that sign-in it happens at once; without it the person is asked first |
+
+**Which account.** A browser can be signed in to several accounts at once,
+as with the large mail services (`identity/sessions.py`). Signing in as
+someone else where a person is signed in **adds an account**: the first
+one's sign-in does not end, it waits beside the new one, and the browser
+acts as the one that signed in last. `/account/choose/` is the chooser:
+
+| | |
+|---|---|
+| an account signed in here | go on as it - no password, because it gave its own in this browser and that sign-in has not ended |
+| *Use another account* | the sign-in page; the account is added |
+| *Create an account* | the sign-up page; the new account is added once its address is confirmed |
+| *Sign out of all accounts* | every sign-in of this browser ends, and the services that followed them |
+
+A service's request goes by the chooser when it says so
+(`prompt=select_account`), and without being asked once **more than one
+account is signed in** - a request that names none cannot know which is
+meant. `prompt=none` shows no page and takes the account the browser acts
+as. With nobody signed in the chooser is the sign-in page, whose *Create an
+account* takes the request along. The consent page names the account and
+has *Use another account*.
+
+`prompt=create` (OpenID Connect's *Initiating User Registration*) starts at
+the sign-up page instead: the person registers, **opens the mailed link in
+the same browser**, and is back at the service's request signed in to the
+new account - beside whoever was signed in before. This is how the
+UltraAccount application's *Create an account* ends with the application
+signed in. `prompt_values_supported` in the discovery document lists all
+five.
+
+What keeps it honest:
+
+- The way back from the chooser, the sign-in page and the sign-up page
+  carries a note the account signed when it sent the person there, and the
+  request goes on only for what they did **after** it - gave a password,
+  confirmed a new address, or picked an account. Opening the way back by
+  hand leads to the same page again.
+- An account waiting beside another is good only while its sign-in record
+  is: a new password, a closed account, a service's sign-out end it, and it
+  is gone from the chooser. At most five accounts a browser; a sixth signs
+  out the one waiting longest.
+- Switching starts the browser's session afresh, so a consent page left
+  open under one account cannot be answered as another.
+- Where a person goes on after any of these pages is a path of the
+  account's own host and nothing else.
+- With two hosts the store keeps the sign-in it was given: its *Sign out*
+  ends that account's sign-in, the account's *Sign out* ends them all.
 
 **Scopes and claims.** `openid` (required) gives `sub`; `profile` adds
 `name`; `email` adds `email` and `email_verified`; `offline_access` adds a
@@ -533,9 +583,11 @@ row in the audit log.
   what each was told - ours that hold a refresh token included - and takes
   the access back.
 - The mailed confirmation link proves the address once and signs in only
-  then, and never replaces whoever is signed in.
-- Signing out at the account signs the store out; the store's *Sign out*
-  signs both out.
+  then, and never replaces whoever is signed in - except in the browser
+  the account was just made in (its session says so, and only the sign-up
+  form writes that), where the new account is added beside them.
+- Signing out at the account signs every account of the browser out, and
+  the store with them; the store's *Sign out* ends the sign-in it followed.
 
 **The keys.** The identity tokens are signed with an RSA key of 2048 bits:
 a PEM file (`ULTRASTORE_PORTAL_OIDC_KEY_FILE`), or one made on first use and
@@ -1248,7 +1300,7 @@ ultrastore_portal/
     keys.py        the RSA keys, the tokens' signatures, the subject secret
     views.py       the endpoints
     hosts.py       two hosts, one service: which addresses exist on which
-    sessions.py    a sign-in as a record; the store's session ends with it
+    sessions.py    a sign-in as a record; the store's session ends with it; several accounts on one browser
     sso.py         the store signing in through the account
     management/commands/oidc.py   clients, keys, cleanup
   affiliates/      UltraAffiliates: models.py (AffiliateProfile, Boost, Click, OrderVisit, Binding, Attribution,

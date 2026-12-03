@@ -4,6 +4,7 @@
 <div class="narrow">
   <h1>Check your mail</h1>
   <p>We sent a link to <b>{{ email }}</b>. Follow it to confirm the address; it is good for two days.</p>
+  {% if onward %}<p>Open the link <b>in this browser</b>: it takes you on to where you were signing in.</p>{% endif %}
   <p class="text-secondary">Nothing arrived? Look in the spam folder, or <a href="{% url 'account:resend' %}">send it again</a>.</p>
 </div>
 {% endblock %}

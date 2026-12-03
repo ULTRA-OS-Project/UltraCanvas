@@ -5,10 +5,12 @@
 // cloud storage and the paid AI services.
 //
 // Signing in is the browser's (UltraAccountClient.h): *Sign in with the
-// browser* opens the account's sign-in page, the window waits - with
-// *Cancel* - and shows the account once the person is back. Registering,
-// the password and closing the account are pages of the account itself,
-// which the window opens. Signed in, it shows who is, and the recovery keys
+// browser* opens the account's chooser - one of the accounts signed in in
+// the browser, another one, or a new one - and *Create an account* its
+// sign-up page; either way the window waits - with *Cancel* - and shows the
+// account the person went on with once they are back. The password and
+// closing the account are pages of the account itself, which the window
+// opens. Signed in, it shows who is, and the recovery keys
 // applications have left with the account, which the person can remove.
 // Signing in here signs in every application on this machine (Session).
 //
@@ -17,6 +19,9 @@
 // request made on the window's thread, with the status line saying what it
 // is doing.
 //
+// Version: 0.3.0 - *Create an account* is a browser sign-in that starts at
+//                  the account's sign-up page and ends signed in here;
+//                  signing in goes by the account's chooser
 // Version: 0.2.0 - sign-in through the browser; the sign-up, code and
 //                  forgotten-password pages, the phone number and the
 //                  subscription are gone with the earlier account service
@@ -75,11 +80,10 @@ private:
     // ----- acting -----
     void ShowPage(Page page);
     void SetStatus(const std::string& text, bool isError = false);
-    void StartSignIn();
+    void StartSignIn(SignInStart start = SignInStart::ChooseAccount);
     void CancelSignIn();
     void FinishSignIn(const std::shared_ptr<SignInRun>& run, const Result<Session>& signedIn);
     void StopSignInThread();
-    void OpenSignUp();
     void OpenAccountPage();
     void Refresh();
     void SignOut();
@@ -102,7 +106,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> status_;
 
     // Sign in
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> signInService_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> signInService_, waitingIntro_;
     // The account
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> accountName_, accountEmail_, recoveryList_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> recoveryPicker_;

@@ -1,3 +1,23 @@
+#### 2026-12-03 *0.2.1*
+- **Create an account works when the browser is signed in already, and
+  ends signed in here.** The button opened the account's sign-up page and
+  nothing more: with an account signed in in the browser that page led to
+  the store's console, and the window never heard of it. It is a browser
+  sign-in now, started at the sign-up page (`prompt=create`): register,
+  open the mailed link in the same browser, allow UltraAccount, and the
+  window shows the new account. The window waits half an hour for it.
+- **Sign in with the browser asks which account** (`prompt=select_account`):
+  the account's *Choose an account* page lists the accounts signed in in
+  the browser, with *Use another account* and *Create an account*; with
+  nobody signed in there it is the sign-in page as before. The sign-in
+  wait is ten minutes, where it was five.
+- `UltraAccountCore` 0.3.0: `Client::SignIn` takes a `SignInStart`
+  (`ChooseAccount`, `CreateAccount`) before the timeout.
+- Needs the UltraStore portal 0.17.0 (`Docs/UltraStore/CHANGELOG.md`); an
+  older portal answers the sign-in with `invalid_request`.
+- One new text in all 29 languages (machine drafts, reviewed by -); three
+  texts of the old *Create an account* are out of the catalogues.
+
 #### 2026-12-02 *0.2.0*
 - **UltraAccount signs in to the UltraStore portal's account.** The
   application still spoke to the earlier account service

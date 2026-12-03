@@ -29,18 +29,25 @@ needs the account links.
 ## Signing in is the browser's
 
 The window never asks for the password. **Sign in with the browser** opens
-the account's own sign-in page in the default browser; the person signs in
-there, agrees to what UltraAccount may do - *Keep and remove the recovery keys of your
-applications* among it - and the account sends the browser back to a port
-the application listens on (`http://127.0.0.1:<port>/callback`). The
-application exchanges the code it gets for its tokens: the authorization
-code flow with PKCE (RFC 8252), through `UltraNetOAuth2.h`. While the
-browser is open the window waits, with *Cancel*; the wait ends by itself
-after five minutes.
+the account in the default browser. Where one or more accounts are signed
+in there, the account asks which - *Choose an account*: go on as one of
+them, use another, or create one; with nobody signed in it is the sign-in
+page. The person then agrees to what UltraAccount may do - *Keep and
+remove the recovery keys of your applications* among it - and the account
+sends the browser back to a port the application listens on
+(`http://127.0.0.1:<port>/callback`). The application exchanges the code it
+gets for its tokens: the authorization code flow with PKCE (RFC 8252),
+through `UltraNetOAuth2.h`. While the browser is open the window waits,
+with *Cancel*; the wait ends by itself after ten minutes.
 
-**Create an account** opens the account's registration page in the browser.
-The address is verified there, by the mailed link; then *Sign in with the
-browser*.
+**Create an account** is the same round trip, started at the account's
+sign-up page: register there, open the mailed link **in the same browser**
+to confirm the address, allow UltraAccount - and the window shows the new
+account, signed in. It works whoever is signed in in the browser already:
+the new account is added beside theirs. The window waits half an hour for
+this (ten minutes for a sign-in); a link opened later, or in another
+browser, still confirms the address, and *Sign in with the browser* does
+the rest.
 
 Signed in, the window shows:
 
@@ -123,7 +130,10 @@ sign-in `cancelled`, `timeout` and `denied` - and whose `message` is for the
 person. `UltraAccount::Describe(error)` gives one either way.
 
 An application that signs a person in itself (the UltraAccount app does)
-calls `Client::SignIn` on a worker thread and saves the session it returns.
+calls `Client::SignIn` on a worker thread and saves the session it returns;
+`SignInStart::ChooseAccount` (the default, `prompt=select_account`) or
+`SignInStart::CreateAccount` (`prompt=create`) says which page of the
+account the browser opens on.
 The applications share one OpenID Connect client, `ultraaccount`, which the
 portal registers itself (`identity/migrations/0002_recovery_keys.py`).
 

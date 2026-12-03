@@ -66,6 +66,7 @@ account_patterns = ([
     path("verify/<str:token>/", account_page(account.verify), name="verify"),
     path("resend/", account_page(account.resend), name="resend"),
     path("signin/", account_page(account.SignIn.as_view(), on_store=sso.start), name="signin"),
+    path("choose/", account_page(account.choose), name="choose"),
     path("signout/", account_page(account.SignOut.as_view(), on_store=sso.signout), name="signout"),
     path("password/reset/", account_page(account.PasswordReset.as_view()), name="password_reset"),
     path("password/reset/sent/", account_page(account.auth_views.PasswordResetDoneView.as_view(template_name="account/reset_sent.html")), name="password_reset_done"),
