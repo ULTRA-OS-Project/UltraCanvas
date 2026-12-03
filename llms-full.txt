@@ -119854,13 +119854,6 @@ encryption does not protect against that; leaving such programs' copies out,
 or pausing the recording, does.
 
 ==============================================================================
-FILE: Docs/UltraClipboard/changelog.d/report-a-problem.md
-==============================================================================
-
-- **Report a problem** in the *More* menu opens UltraFeedback's error report
-  with UltraClipboard and its version filled in.
-
-==============================================================================
 FILE: Docs/UltraNotifications/README.md
 ==============================================================================
 
@@ -120361,20 +120354,6 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
-
-==============================================================================
-FILE: Docs/UltraPaint/changelog.d/report-a-problem.md
-==============================================================================
-
-- **Help > Report a problem** opens UltraFeedback's error report with UltraPaint
-  and its version filled in.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/report-a-problem.md
-==============================================================================
-
-- **Help > Report a problem** opens UltraFeedback's error report with ArtCreator
-  and its version filled in.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
