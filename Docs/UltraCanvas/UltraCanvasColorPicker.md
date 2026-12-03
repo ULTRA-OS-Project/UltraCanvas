@@ -385,8 +385,8 @@ corners until the ring is a row gap (6 px) from the nearest part of it. With
 the tab bar the hex field shares the swatches' lower row instead of their
 upper one. The other designs ignore the flag.
 
-At the default sizes (a 290 px wide picker, 36 px swatches) it saves 24 px
-with the tab bar (494 -> 470) and 19 px in Dropdown mode (464 -> 445).
+At the default sizes (a 290 px wide picker, 36 px swatches) it saves 30 px
+with the tab bar (494 -> 464) and 25 px in Dropdown mode (464 -> 439).
 
 ```cpp
 auto picker = CreateColorPicker("fill", Color(32, 128, 192, 255), 0, 0, 290, 480);

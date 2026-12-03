@@ -553,7 +553,11 @@ namespace UltraCanvas {
             const int nRows = 3 + (showAlpha ? 1 : 0);
             controlsH += nRows * (Scaled(style.rowHeight) + gap);
         }
-        return pad + wheelAreaH + gap + controlsH + pad;
+        // Save-space: the gap between the swatch / hex block and the controls
+        // is the controls' own leading gap (RecalculateLayout), so no second
+        // one below the circle - it would end up as extra margin at the bottom.
+        const float wheelGap = SaveSpaceActive() ? 0.0f : gap;
+        return pad + wheelAreaH + wheelGap + controlsH + pad;
     }
 
     void UltraCanvasColorPicker::RecalculateLayout() {
@@ -581,7 +585,8 @@ namespace UltraCanvas {
         // --- Optional colour wheel occupies the space above the controls ---
         float cursorY = pad;
         if (showColorWheel) {
-            float wheelAreaH = H - pad - bottomH - gap - pad;
+            // (Save-space: no gap below the circle - see HeightForWidth.)
+            float wheelAreaH = H - pad - bottomH - (SaveSpaceActive() ? 0.0f : gap) - pad;
             if (wheelStyle == ColorPickerWheelStyle::Ring) {
                 float wheelSize = std::min(innerW, std::max(60.0f, wheelAreaH));
                 float drop = 0.0f;
