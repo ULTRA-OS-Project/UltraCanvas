@@ -1753,6 +1753,28 @@ else()
     message(STATUS "  ColorPickerTransparentTileTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== COLOUR PICKER SAVE-SPACE TEST =====
+# SetSaveSpace on the Ring design: swatches beside the circle, the circle
+# clear of them, the hex row under it. Opens a window, so it skips itself
+# without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ColorPickerSaveSpaceTest...")
+    add_executable(ColorPickerSaveSpaceTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ColorPickerSaveSpaceTest.cpp
+    )
+    target_include_directories(ColorPickerSaveSpaceTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ColorPickerSaveSpaceTest PRIVATE cxx_std_20)
+    target_link_libraries(ColorPickerSaveSpaceTest PRIVATE UltraCanvas)
+    set_target_properties(ColorPickerSaveSpaceTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ColorPickerSaveSpaceTest COMMAND ColorPickerSaveSpaceTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ColorPickerSaveSpaceTest")
+else()
+    message(STATUS "  ColorPickerSaveSpaceTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== PROFILE PICTURE TEST =====
 # The profile picture without a display: initials and their colour, the
 # frame's square, CropProfilePicture as JPEG and PNG, the cropper's drag,
