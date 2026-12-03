@@ -1353,7 +1353,10 @@ For assistants:
    for"*). Say which rows built and which were left out, and treat
    "Build result" (the commit status `build-result.yml` keeps) as the
    verdict of the Build run - it is green only when that run succeeded with
-   jobs. (#1243 changed Windows and macOS file naming without the label: its
+   jobs. Before re-running a cancelled Build run, look for a newer run of the
+   same commit still going (`actions/workflows/build.yml/runs?head_sha=`,
+   and the pull request's checks): a re-run joins the branch's concurrency
+   group and cancels it. (#1243 changed Windows and macOS file naming without the label: its
    Windows ARM and macOS Intel rows read green after three seconds and were
    first built on `main`.)
 
