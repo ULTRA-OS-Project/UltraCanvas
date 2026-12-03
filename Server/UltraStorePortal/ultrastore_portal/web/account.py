@@ -4,6 +4,10 @@ With two hosts (identity/hosts.py) these pages are the account's own, at
 its address; what they link to and send people on to in the store is named
 by its whole address then.
 
+Version: 0.11.0 - a sign-up a service's request started says so in the mailed
+                  link: opened where the browser cannot go back by itself
+                  (another browser, half an hour later), it says where to
+                  sign in instead of leaving the person in the store
 Version: 0.10.0 - several accounts signed in on one browser: signing in
                   as someone else adds an account, `choose` picks the one to go
                   on with; signing up while signed in, and with a way back
@@ -22,7 +26,8 @@ Version: 0.1.0
 from __future__ import annotations
 
 from django.contrib import messages
-from urllib.parse import urlencode
+import time
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from django.contrib.auth import get_user_model, views as auth_views
 from django.contrib.auth.decorators import login_required
@@ -46,9 +51,12 @@ from .utils import too_many
 
 User = get_user_model()
 BACKEND = "django.contrib.auth.backends.ModelBackend"
-# The account this browser's session just made, and where the person was
-# going: {"user", "next"}. The mailed link, opened here, goes on from it.
-SIGNED_UP = "signed_up"
+# The account this browser's session just made, where the person was going
+# and when: {"user", "next", "at"}. The mailed link, opened here, goes on
+# from it - for as long as an application waits for its person to register
+# (UltraAccountClient.h, kCreateAccountTimeoutMs); later, nobody is listening
+# where the way back ends.
+SIGNED_UP, ONWARD_SECONDS = "signed_up", 30 * 60
 
 
 def _safe(request, target: str) -> str:
@@ -70,9 +78,19 @@ def _with_next(url: str, target: str, **more) -> str:
     return url + ("?" + urlencode(query) if query else "")
 
 
-def send_verification(user) -> None:
-    link = hosts.account_url("verify", user.verification_token())
-    send_mail(f"{hosts.brand()}: confirm your email address", render_to_string("mail/verify_email.txt", {"user": user, "link": link, "brand": hosts.brand()}), None, [user.email])
+def _service_of(target: str):
+    """The service whose sign-in request `target` is - the way back of a
+    sign-up that request started - or None."""
+    parts = urlsplit(target or "")
+    if parts.path != reverse("oidc:authorize"):
+        return None
+    return Client.objects.filter(client_id=parse_qs(parts.query).get("client_id", [""])[0], active=True).first()
+
+
+def send_verification(user, service=None) -> None:
+    link = hosts.account_url("verify", user.verification_token(via=service.client_id if service else ""))
+    send_mail(f"{hosts.brand()}: confirm your email address",
+              render_to_string("mail/verify_email.txt", {"user": user, "link": link, "brand": hosts.brand(), "service": service}), None, [user.email])
 
 
 def send_existing_account(user) -> None:
@@ -102,15 +120,19 @@ def signup(request):
                 from ..affiliates import services as affiliates
                 from .affiliates import last_click
                 affiliates.signed_up(user, last_click(request))
-                send_verification(user)
+                send_verification(user, _service_of(target))
                 # Only for an account this very request made: the password
                 # typed here is its own.
-                request.session[SIGNED_UP] = {"user": user.pk, "next": target}
+                request.session[SIGNED_UP] = {"user": user.pk, "next": target, "at": time.time()}
             elif existing.email_verified:
                 send_existing_account(existing)
             else:
                 send_verification(existing)
-            return render(request, "account/check_mail.html", {"email": email, "onward": bool(target)})
+            return render(request, "account/check_mail.html", {
+                "email": email, "onward": bool(target), "service": _service_of(target),
+                # Confirmed somewhere else - another browser, a phone: the
+                # way on from this page is the password, here.
+                "go_on_url": _with_next(reverse("account:signin"), target, reauth="1", login_hint=email) if target else ""})
     signed_in = request.user.is_authenticated
     lead = "One account for every ULTRA OS shop and service." if hosts.split() else "One account for the developer console. Publishing an app starts here."
     if signed_in:
@@ -132,7 +154,14 @@ def verify(request, token: str):
     made in a moment ago (its session says so, and only the sign-up form,
     which is the account's own, writes that). There the new account is
     added beside whoever is signed in, and the person goes on to where the
-    sign-up was sent from - an application's sign-in request, usually."""
+    sign-up was sent from - an application's sign-in request, usually.
+
+    Where the browser cannot go on by itself - the link was opened in
+    another browser than the one that registered, or after the application
+    stopped waiting - a sign-up that a service's request started ends on a
+    page that says so and names the service to sign in at (the link carries
+    its name), instead of in the store's console, where the person would
+    be signed in and the application would know nothing of it."""
     user = User.from_verification_token(token)
     if user is None or not user.is_active:
         return render(request, "account/verify_failed.html", status=400)
@@ -142,14 +171,23 @@ def verify(request, token: str):
         user.save(update_fields=["email_verified"])
     made = request.session.get(SIGNED_UP) or {}
     here = made.get("user") == user.pk
-    onward = _safe(request, str(made.get("next") or "")) if here else ""
+    waited = here and time.time() - float(made.get("at") or 0) < ONWARD_SECONDS
+    onward = _safe(request, str(made.get("next") or "")) if waited else ""
+    service = Client.objects.filter(client_id=User.verification_via(token), active=True).first() if User.verification_via(token) else None
     if first and (here or not request.user.is_authenticated):
         sessions.sign_in(request, user, backend=BACKEND)
         request.session.pop(SIGNED_UP, None)
+        if not onward and service is not None:
+            return render(request, "account/confirmed.html", {"service": service, "late": here})
         messages.success(request, "Your email address is confirmed.")
         return redirect(onward or hosts.store_url("console:home"))
     if request.user.is_authenticated and request.user.pk == user.pk:
         return redirect(onward or hosts.store_url("console:home"))
+    if first and service is not None:
+        # Confirmed, and nobody was signed in by it (someone else is signed
+        # in here): the account signs in at the service that sent its owner
+        # to register.
+        return render(request, "account/confirmed.html", {"service": service, "late": False, "sign_in_first": True, "email": user.email})
     messages.success(request, "Your email address is confirmed. Sign in to go on." if first else "This address is already confirmed. Sign in to go on.")
     return redirect("account:signin")
 
@@ -160,7 +198,10 @@ def resend(request):
         if not too_many(request, "resend", 5, 3600):
             user = User.objects.filter(email=form.cleaned_data["email"], email_verified=False, is_active=True).first()
             if user:
-                send_verification(user)
+                # Asked for again in the browser that registered: the new
+                # link names the same service the first one did.
+                made = request.session.get(SIGNED_UP) or {}
+                send_verification(user, _service_of(str(made.get("next") or "")) if made.get("user") == user.pk else None)
         return render(request, "account/check_mail.html", {"email": form.cleaned_data["email"]})
     return render(request, "form_page.html", {"form": form, "title": "Send the confirmation link again", "submit": "Send the link"})
 

@@ -6,6 +6,7 @@
   "Choose a recovery key first": "اختر مفتاح استرداد أولًا",
   "Continue in your browser": "تابِع في متصفحك",
   "Create an account": "إنشاء حساب",
+  "Created the account, but this window did not go on? Choose Sign in with the browser.": "أنشأت الحساب لكن هذه النافذة لم تتابع؟ اختر «تسجيل الدخول عبر المتصفح».",
   "No account service is set": "لم يتم تعيين خدمة حساب",
   "No account yet?": "ليس لديك حساب بعد؟",
   "No application has left a recovery key with this account.": "لم يترك أي تطبيق مفتاح استرداد في هذا الحساب.",

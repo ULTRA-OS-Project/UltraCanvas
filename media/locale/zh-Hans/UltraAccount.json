@@ -6,6 +6,7 @@
   "Choose a recovery key first": "请先选择恢复密钥",
   "Continue in your browser": "请在浏览器中继续",
   "Create an account": "创建账户",
+  "Created the account, but this window did not go on? Choose Sign in with the browser.": "已创建账户，但此窗口没有继续？请选择“通过浏览器登录”。",
   "No account service is set": "未设置账户服务",
   "No account yet?": "还没有账户？",
   "No application has left a recovery key with this account.": "没有应用在此账户中保存恢复密钥。",

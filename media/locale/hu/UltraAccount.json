@@ -6,6 +6,7 @@
   "Choose a recovery key first": "Előbb válasszon helyreállítási kulcsot",
   "Continue in your browser": "Folytassa a böngészőjében",
   "Create an account": "Fiók létrehozása",
+  "Created the account, but this window did not go on? Choose Sign in with the browser.": "Létrehozta a fiókot, de ez az ablak nem lépett tovább? Válassza a Bejelentkezés a böngészővel gombot.",
   "No account service is set": "Nincs fiókszolgáltatás beállítva",
   "No account yet?": "Még nincs fiókja?",
   "No application has left a recovery key with this account.": "Egyetlen alkalmazás sem hagyott helyreállítási kulcsot ennél a fióknál.",

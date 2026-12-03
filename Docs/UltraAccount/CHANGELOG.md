@@ -6,6 +6,10 @@
   sign-in now, started at the sign-up page (`prompt=create`): register,
   open the mailed link in the same browser, allow UltraAccount, and the
   window shows the new account. The window waits half an hour for it.
+  Where the browser cannot come back by itself - the link opened in
+  another browser or on a phone, or after the half hour - the page the
+  link opens says that one step is left in UltraAccount, and the window
+  says which, while it waits and afterwards: *Sign in with the browser*.
 - **Sign in with the browser asks which account** (`prompt=select_account`):
   the account's *Choose an account* page lists the accounts signed in in
   the browser, with *Use another account* and *Create an account*; with
@@ -15,7 +19,7 @@
   (`ChooseAccount`, `CreateAccount`) before the timeout.
 - Needs the UltraStore portal 0.17.0 (`Docs/UltraStore/CHANGELOG.md`); an
   older portal answers the sign-in with `invalid_request`.
-- One new text in all 29 languages (machine drafts, reviewed by -); three
+- Two new texts in all 29 languages (machine drafts, reviewed by -); three
   texts of the old *Create an account* are out of the catalogues.
 
 #### 2026-12-02 *0.2.0*

@@ -136,6 +136,10 @@ void AccountWindow::BuildWaiting() {
         if (!signInUrl_.empty()) OpenURL(signInUrl_);
     };
     AddButton(page, "waiting-cancel", kMargin + 252, y, 120, Tr("Cancel"), false)->onClick = [this]() { CancelSignIn(); };
+    y += 48;
+    // Only while an account is being created: what to do when the browser
+    // does not come back by itself.
+    waitingHint_ = AddLabel(page, "waiting-hint", kMargin, y, w, 72, "", 12.0f, false, true);
 }
 
 void AccountWindow::BuildAccount() {
@@ -183,11 +187,17 @@ void AccountWindow::StopSignInThread() {
     signInRun_.reset();
 }
 
+std::string AccountWindow::CreatedHint() {
+    return Tr("Created the account, but this window did not go on? Choose Sign in with the browser.");
+}
+
 void AccountWindow::StartSignIn(SignInStart start) {
     StopSignInThread();   // one that was called off a moment ago: it has ended, or does now
     auto run = std::make_shared<SignInRun>();
     signInRun_ = run;
+    signInStart_ = start;
     signInUrl_.clear();
+    waitingHint_->SetText(start == SignInStart::CreateAccount ? CreatedHint() : std::string());
     waitingIntro_->SetText(start == SignInStart::CreateAccount
         ? Tr("The account's sign-up page is open in your browser. Create the account there, confirm your address with the link in the "
              "mail - opened in the same browser - and allow UltraAccount; this window goes on by itself once you have.")
@@ -223,7 +233,12 @@ void AccountWindow::FinishSignIn(const std::shared_ptr<SignInRun>& run, const Re
     if (!signedIn) {
         ShowPage(Page::SignIn);
         const bool calledOff = signedIn.error.code == "cancelled";
-        SetStatus(calledOff ? std::string() : Describe(signedIn.error), !calledOff);
+        const bool waitOver = calledOff || signedIn.error.code == "timeout";
+        // The account may exist all the same - registered, the address
+        // confirmed where the browser could not come back here: the way in
+        // is the other button.
+        if (waitOver && signInStart_ == SignInStart::CreateAccount) SetStatus(CreatedHint());
+        else SetStatus(calledOff ? std::string() : Describe(signedIn.error), !calledOff);
         return;
     }
     session_ = signedIn.Value();

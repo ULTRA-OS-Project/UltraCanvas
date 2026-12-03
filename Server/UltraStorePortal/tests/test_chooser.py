@@ -235,6 +235,62 @@ class ChooserCase(TestCase):
         self.client.post("/account/signup/?next=/account/", {"name": "X", "email": "eve@example.org", "password": PASSWORD, "password_again": PASSWORD})
         self.assertNotEqual((self.client.session.get("signed_up") or {}).get("user"), self.eve.pk)
 
+    def register_from_the_application(self, browser=None):
+        """*Create an account* in the application, the form filled in; the
+        way back and the mailed link."""
+        browser = browser or self.client
+        asked = browser.get("/oauth/authorize", self.request(prompt="create"))
+        sent = browser.post(asked["Location"], {"name": "Noa", "email": "noa@example.org", "password": PASSWORD, "password_again": PASSWORD})
+        link = [line for line in mail.outbox[-1].body.splitlines() if "/account/verify/" in line][0].replace(STORE, "")
+        return self.next_of(asked), link, sent
+
+    def test_the_link_opened_in_another_browser_says_where_to_sign_in(self):
+        way_back, link, sent = self.register_from_the_application()
+        self.assertContains(sent, "it takes you on to UltraAccount")
+        self.assertIn("Open it in the browser you registered in: it takes you on to UltraAccount.", mail.outbox[-1].body)
+        # Another browser (the mail program's, a phone): signed in there, and told
+        # what is left to do - not left in the store's console with the application none the wiser.
+        other = Browser()
+        page = other.get(link)
+        self.assertContains(page, "One step is left, in UltraAccount.")
+        self.assertContains(page, "opened in another browser")
+        self.assertContains(page, "Sign in with the browser")
+        self.assertEqual(other.get("/account/").wsgi_request.user.email, "noa@example.org")
+        # The browser that registered goes on from its *Check your mail* page, with the password.
+        go_on = sent.context["go_on_url"]
+        self.assertIn("login_hint=noa%40example.org", go_on)
+        back = self.client.post(go_on, {"username": "noa@example.org", "password": PASSWORD})
+        self.assertEqual(back["Location"], way_back)
+        self.assertEqual(self.email_for(self.allow(self.client.get(way_back))), "noa@example.org")
+
+    def test_the_link_opened_after_the_application_stopped_waiting(self):
+        way_back, link, _ = self.register_from_the_application()
+        session = self.client.session
+        session["signed_up"] = {**session["signed_up"], "at": session["signed_up"]["at"] - 31 * 60}
+        session.save()
+        page = self.client.get(link)   # no way back to a port nobody listens on any more
+        self.assertContains(page, "One step is left, in UltraAccount.")
+        self.assertContains(page, "no longer waiting")
+        self.assertEqual(self.who().email, "noa@example.org")
+
+    def test_the_link_opened_where_someone_else_is_signed_in(self):
+        _, link, _ = self.register_from_the_application()
+        other = Browser()
+        other.post("/account/signin/", {"username": "eve@example.org", "password": PASSWORD})
+        page = other.get(link)
+        self.assertContains(page, "The account <b>noa@example.org</b> is ready.")
+        self.assertContains(page, "Go back to UltraAccount and sign in there")
+        self.assertEqual(other.get("/account/").wsgi_request.user, self.eve)   # nobody is switched
+        # Opened once more, anywhere: the link is no second password and says nothing new.
+        self.assertEqual(Browser().get(link)["Location"], "/account/signin/")
+
+    def test_a_link_sent_again_names_the_same_application(self):
+        self.register_from_the_application()
+        self.client.post("/account/resend/", {"email": "noa@example.org"})
+        again = [line for line in mail.outbox[-1].body.splitlines() if "/account/verify/" in line][0].replace(STORE, "")
+        self.assertContains(Browser().get(again), "One step is left, in UltraAccount.")
+        self.assertIn("it takes you on to UltraAccount", mail.outbox[-1].body)
+
     def test_registering_or_signing_in_from_the_sign_up_page(self):
         asked = self.client.get("/oauth/authorize", self.request(prompt="create"))
         page = self.client.get(asked["Location"])
@@ -312,6 +368,25 @@ class ChooserTwoHostsCase(TestCase):
         self.account.post("/signout/")
         self.assertEqual(SignIn.objects.filter(ended__isnull=True).count(), 0)
         self.assertFalse(self.store.get("/").wsgi_request.user.is_authenticated)
+
+    def test_an_application_registers_someone_nobody_knows_yet(self):
+        """Nobody is signed in anywhere: *Create an account* in the
+        application, the form, the mailed link in the same browser - and
+        the browser is back at the application's request, not in the store."""
+        params = {"response_type": "code", "client_id": "ultraaccount", "redirect_uri": APP_CALLBACK, "scope": "openid profile email offline_access",
+                  "state": "st-1", "code_challenge": challenge(), "code_challenge_method": "S256", "prompt": "create"}
+        asked = self.account.get("/oauth/authorize", params)
+        self.assertTrue(asked["Location"].startswith("/signup/?next="))
+        sent = self.account.post(asked["Location"], {"name": "Noa", "email": "noa@example.org", "password": PASSWORD, "password_again": PASSWORD})
+        self.assertContains(sent, "in this browser")
+        link = [line for line in mail.outbox[-1].body.splitlines() if "/verify/" in line][0]
+        self.assertTrue(link.startswith(ACCOUNT + "/verify/"))
+        confirmed = self.account.get(link.replace(ACCOUNT, ""))
+        self.assertTrue(confirmed["Location"].startswith("/oauth/authorize?"), confirmed["Location"])
+        consent = self.account.get(confirmed["Location"])
+        self.assertContains(consent, "noa@example.org")
+        allowed = self.account.post("/oauth/authorize/decide", {"request": consent.context["key"], "decision": "allow"})
+        self.assertTrue(allowed["Location"].startswith(APP_CALLBACK + "?code="))
 
     def test_signing_out_in_the_store_ends_the_sign_in_it_followed(self):
         self.account.post("/signin/", {"username": "dana@example.org", "password": PASSWORD})

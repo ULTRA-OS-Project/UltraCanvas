@@ -45,9 +45,14 @@ sign-up page: register there, open the mailed link **in the same browser**
 to confirm the address, allow UltraAccount - and the window shows the new
 account, signed in. It works whoever is signed in in the browser already:
 the new account is added beside theirs. The window waits half an hour for
-this (ten minutes for a sign-in); a link opened later, or in another
-browser, still confirms the address, and *Sign in with the browser* does
-the rest.
+this (ten minutes for a sign-in).
+
+The browser cannot always come back by itself - the mail was read on a
+phone, the mail program opened another browser, the link was opened after
+the half hour. The address is confirmed all the same, the page it is
+opened on says so and names the step that is left, and the window says it
+too, while it waits and after the wait ended: *Created the account, but
+this window did not go on? Choose Sign in with the browser.*
 
 Signed in, the window shows:
 

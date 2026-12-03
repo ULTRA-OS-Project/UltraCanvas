@@ -21,7 +21,10 @@
 //
 // Version: 0.3.0 - *Create an account* is a browser sign-in that starts at
 //                  the account's sign-up page and ends signed in here;
-//                  signing in goes by the account's chooser
+//                  signing in goes by the account's chooser. Where the
+//                  browser could not come back by itself (the mailed link
+//                  opened in another browser, or too late), the window says
+//                  to sign in with the browser
 // Version: 0.2.0 - sign-in through the browser; the sign-up, code and
 //                  forgotten-password pages, the phone number and the
 //                  subscription are gone with the earlier account service
@@ -81,6 +84,7 @@ private:
     void ShowPage(Page page);
     void SetStatus(const std::string& text, bool isError = false);
     void StartSignIn(SignInStart start = SignInStart::ChooseAccount);
+    static std::string CreatedHint();
     void CancelSignIn();
     void FinishSignIn(const std::shared_ptr<SignInRun>& run, const Result<Session>& signedIn);
     void StopSignInThread();
@@ -100,13 +104,14 @@ private:
     std::thread signInThread_;
     std::shared_ptr<SignInRun> signInRun_;
     std::string signInUrl_;   // the account's sign-in address of the run under way
+    SignInStart signInStart_ = SignInStart::ChooseAccount;   // how that run started
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> signInPage_, waitingPage_, accountPage_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> status_;
 
     // Sign in
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> signInService_, waitingIntro_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> signInService_, waitingIntro_, waitingHint_;
     // The account
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> accountName_, accountEmail_, recoveryList_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> recoveryPicker_;

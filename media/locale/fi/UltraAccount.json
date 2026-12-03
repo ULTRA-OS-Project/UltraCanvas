@@ -6,6 +6,7 @@
   "Choose a recovery key first": "Valitse ensin palautusavain",
   "Continue in your browser": "Jatka selaimessa",
   "Create an account": "Luo tili",
+  "Created the account, but this window did not go on? Choose Sign in with the browser.": "Loitko tilin, mutta tämä ikkuna ei jatkanut? Valitse Kirjaudu selaimella.",
   "No account service is set": "Tilipalvelua ei ole asetettu",
   "No account yet?": "Ei vielä tiliä?",
   "No application has left a recovery key with this account.": "Mikään sovellus ei ole jättänyt palautusavainta tälle tilille.",

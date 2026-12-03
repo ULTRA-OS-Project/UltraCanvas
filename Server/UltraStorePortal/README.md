@@ -504,6 +504,17 @@ UltraAccount application's *Create an account* ends with the application
 signed in. `prompt_values_supported` in the discovery document lists all
 five.
 
+The browser cannot always go back by itself: the mail is read on a phone,
+the mail program opens another browser, or the link is opened after the
+application stopped waiting (half an hour; the way back from the sign-up
+is good that long). So the mailed link carries the name of the service the
+sign-up was started from, the mail says to open it in the browser that
+registered, and where it is opened elsewhere the address is confirmed and
+the page says what is left: **go back to the service and sign in there** -
+never the store's console with the application none the wiser. The *Check
+your mail* page of the browser that registered has *Sign in here to go on*
+for the same case.
+
 What keeps it honest:
 
 - The way back from the chooser, the sign-in page and the sign-up page

@@ -6,6 +6,7 @@
   "Choose a recovery key first": "เลือกคีย์กู้คืนก่อน",
   "Continue in your browser": "ดำเนินการต่อในเบราว์เซอร์ของคุณ",
   "Create an account": "สร้างบัญชี",
+  "Created the account, but this window did not go on? Choose Sign in with the browser.": "สร้างบัญชีแล้ว แต่หน้าต่างนี้ไม่ดำเนินการต่อใช่ไหม เลือก “ลงชื่อเข้าใช้ด้วยเบราว์เซอร์”",
   "No account service is set": "ยังไม่ได้ตั้งค่าบริการบัญชี",
   "No account yet?": "ยังไม่มีบัญชีใช่ไหม",
   "No application has left a recovery key with this account.": "ไม่มีแอปใดฝากคีย์กู้คืนไว้กับบัญชีนี้",

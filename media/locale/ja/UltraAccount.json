@@ -6,6 +6,7 @@
   "Choose a recovery key first": "先に復元キーを選んでください",
   "Continue in your browser": "ブラウザーで続行してください",
   "Create an account": "アカウントを作成",
+  "Created the account, but this window did not go on? Choose Sign in with the browser.": "アカウントを作成したのにこのウィンドウが先へ進まない場合は、「ブラウザーでサインイン」を選んでください。",
   "No account service is set": "アカウントサービスが設定されていません",
   "No account yet?": "アカウントをお持ちでないですか?",
   "No application has left a recovery key with this account.": "このアカウントに復元キーを預けているアプリケーションはありません。",
