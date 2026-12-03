@@ -23227,6 +23227,7 @@ FILE: Docs/UltraCanvas/UltraCanvasColorPicker.md
   - [Light and dark styles](#light-and-dark-styles)
   - [Compact (sliders-only) variant](#compact-sliders-only-variant)
 - [Colour Space Helpers](#colour-space-helpers)
+- [Save-space layout (colour circle)](#save-space-layout-colour-circle)
 - [Foreground-only picker](#foreground-only-picker)
 - [Previewing a colour from elsewhere](#previewing-a-colour-from-elsewhere)
 - [Interaction Summary](#interaction-summary)
@@ -23426,6 +23427,8 @@ namespace UltraCanvas {
         // false: foreground only - one swatch, no swap arrow, the right
         // button edits the same colour (a palette entry's editor)
         void SetShowBackgroundColor(bool show);
+        // Ring design: swatches in the circle's corner, hex row under them
+        void SetSaveSpace(bool on);
 
         // Foreground = current swatch, Background = previous swatch.
         Color GetForegroundColor() const;
@@ -23584,6 +23587,26 @@ void  RGBToHSV(const Color& c, float& h, float& s, float& v);
 void  RGBToHSL(const Color& c, float& h, float& s, float& l);
 Color HSLToRGB(float h, float s, float l, uint8_t a = 255);
 // HSV -> RGB is provided by the existing global Color HSV(h, s, v, a) helper.
+```
+
+## Save-space layout (colour circle)
+
+`SetSaveSpace(true)` tightens the colour circle (`ColorPickerWheelStyle::Ring`)
+design. The block under the circle - the swatches and the eyedropper at the
+left; at the right the hex field on the block's bottom line and, in Dropdown
+mode, the HSV/HSL/RGB dropdown above it - rises into the circle's free bottom
+corners until the ring is a row gap (6 px) from the nearest part of it. With
+the tab bar the hex field shares the swatches' lower row instead of their
+upper one. The other designs ignore the flag.
+
+At the default sizes (a 290 px wide picker, 36 px swatches) it saves 30 px
+with the tab bar (494 -> 464) and 25 px in Dropdown mode (464 -> 439).
+
+```cpp
+auto picker = CreateColorPicker("fill", Color(32, 128, 192, 255), 0, 0, 290, 480);
+picker->SetWheelStyle(ColorPickerWheelStyle::Ring);
+picker->SetSaveSpace(true);
+picker->SetAutoHeight(true);   // the height follows the new arrangement
 ```
 
 ## Foreground-only picker
