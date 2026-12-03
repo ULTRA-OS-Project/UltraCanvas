@@ -7,6 +7,8 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.26.1 - a space hidden at a line's end is out of the line's set height: a line of "exactly" or
+//                   "at least" no longer grows by it, nor jumps as the caret comes to its end or leaves it
 // Version: 1.26.0 - a paragraph marked right-to-left is laid out right to left whatever its first letter (its
 //                   base direction): its mixed text ordered so, its tab stops from the right, Left and Right
 //                   off its ends
@@ -76,7 +78,7 @@
 // Version: 1.3.0 - the font report and its notice: the fonts the document needs that the
 //                  computer lacks, each a link to its download page
 // Version: 1.2.1 - list bullets "•" "◦" "▪" are drawn as shapes
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-03
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichTextEdit.h"
@@ -2372,6 +2374,9 @@ void UltraCanvasRichTextEdit::ApplyRunAttributes(ITextLayout* layout, const Rich
         }
     }
 
+    // Spaces hidden at the ends of lines (below): kept out of the lines'
+    // heights once every run has its attributes.
+    std::vector<std::pair<int, int>> hiddenSpaces;
     int position = 0;
     for (size_t runIndex = 0; runIndex < runs.size(); ++runIndex) {
         const RichTextRun& run = runs[runIndex];
@@ -2680,6 +2685,7 @@ void UltraCanvasRichTextEdit::ApplyRunAttributes(ITextLayout* layout, const Rich
                 auto hidden = TextAttributeFactory::CreateShape(0.0, 0.0, 0.0);
                 hidden->SetRange(from, end);
                 layout->InsertAttribute(std::move(hidden));
+                hiddenSpaces.emplace_back(from, end);
             }
         }
 
@@ -2819,6 +2825,20 @@ void UltraCanvasRichTextEdit::ApplyRunAttributes(ITextLayout* layout, const Rich
         auto fg = TextAttributeFactory::CreateForeground(style.quoteTextColor);
         fg->SetRange(0, position);
         layout->InsertAttribute(std::move(fg));
+    }
+
+    // A hidden space is a box of no height, which a line of a set height
+    // (a paragraph's or a cell's "exactly" or "at least") would pad to the
+    // whole height round the baseline - making its line taller, and taller
+    // or not as the caret leaves its end or comes to it. Out of the line's
+    // height, it takes no room up or down - unless it is all the line holds.
+    const std::string& laidText = layout->GetText();
+    for (const auto& [from, end] : hiddenSpaces) {
+        if (from <= 0 || from > static_cast<int>(laidText.size()) || laidText[static_cast<size_t>(from - 1)] == '\n') continue;
+        if (auto none = TextAttributeFactory::CreateAbsoluteLineHeight(0.0)) {
+            none->SetRange(from, end);
+            layout->InsertAttribute(std::move(none));
+        }
     }
 }
 

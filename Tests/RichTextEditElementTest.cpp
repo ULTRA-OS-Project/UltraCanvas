@@ -3641,6 +3641,43 @@ int main() {
              + " px for " + std::to_string(outdent), fills(outdented) && std::abs((inHeader.x - outdented.x) - outdent) <= 1.5f);
     }
 
+    // ===== A LINE OF A SET HEIGHT ENDING IN A SPACE =====
+    // The spaces a line ends with are hidden (a box of no size) while the
+    // caret is not beside them; a line of exactly 40 px stretched that box to
+    // its whole height round the baseline and stood taller than 40 px - and
+    // taller or not as the caret left its end or came to it (ArtCreator's
+    // text lines moved apart when the text was clicked).
+    std::cerr << "\n--- A line of a set height ending in a space ---" << std::endl;
+    {
+        auto lines = std::make_shared<UltraCanvasRichTextEdit>("SetHeightLines", 0, 0, 600, 300);
+        window->AddChild(lines);
+        // Where the second line's caret stands, the caret away from the
+        // first line's end.
+        auto secondLine = [&](const std::string& firstWords) {
+            auto words = std::make_shared<UCRichDocument>();
+            RichDocBlock first, second;
+            RichTextRun firstLine;
+            firstLine.text = firstWords;
+            first.runs = {firstLine};
+            RichTextRun bigger;
+            bigger.text = "are connected";
+            bigger.fontSizePt = 30.0f;
+            second.runs = {bigger};
+            first.lineHeightPt = second.lineHeightPt = 30.0f;      // exactly 40 px
+            words->blocks = {first, second};
+            lines->SetDocument(words);
+            lines->GetEditor().SetCaret(RichDocPosition(1, 0));
+            window->UpdateAndRender();
+            window->UpdateAndRender();
+            return lines->GetCaretRectForTest().y;
+        };
+        const float plain = secondLine("All things");
+        const float spaced = secondLine("All things ");
+        TEST("A line of exactly 40 px ending in a space is 40 px, as without it: the line below "
+             + std::to_string(spaced - plain) + " px lower", std::abs(spaced - plain) < 0.5f);
+        window->RemoveChild(lines);
+    }
+
     std::cerr << "\n========================================" << std::endl;
     std::cerr << "   " << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
     std::cerr << "========================================" << std::endl;
