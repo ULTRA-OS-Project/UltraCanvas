@@ -12,7 +12,9 @@
 // mouse moves.
 // Version: 1.13.0 - a transparent tile in the free bottom-left corner of the swatch
 //                  pair: left/Select click makes the foreground transparent,
-//                  right/Adjust click the background (alpha 0, colour kept)
+//                  right/Adjust click the background (alpha 0, colour kept);
+//                  the swatch pair with its two corners forms a square; the
+//                  eyedropper button is as tall as the text fields
 // Version: 1.12.0 - HueLightnessSliders: a third, transparency bar under the colour and
 //                  intensity bars while the alpha channel is shown (SetShowAlpha)
 // Version: 1.11.0 - ColorPickerStyle::FromTheme, ApplyTheme: the picker follows the theme; a SetStyle by hand

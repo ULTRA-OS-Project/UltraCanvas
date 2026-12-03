@@ -596,23 +596,29 @@ namespace UltraCanvas {
         // --- Preview row: swatches on the left, mode + hex on the right ---
         const float swatch = std::min(Scaled(style.swatchSize), previewRowH);
         currentSwatchRect  = Rect2Df(x0, cursorY, swatch, swatch);
-        previousSwatchRect = Rect2Df(x0 + swatch * 0.55f, cursorY + swatch * 0.45f, swatch, swatch);
+        // The background swatch is offset by the same amount across and down,
+        // so the pair - with the swap arrow and the transparent tile in its two
+        // free corners - forms a square (pairSpan x pairSpan).
+        const float pairOffset = swatch * 0.45f;
+        const float pairSpan = swatch + pairOffset;
+        previousSwatchRect = Rect2Df(x0 + pairOffset, cursorY + pairOffset, swatch, swatch);
 
         // Swap symbol tucked into the free top-right corner of the swatch pair
         // (right of the foreground swatch, above the background swatch).
-        swapArrowRect = Rect2Df(x0 + swatch + Scaled(3.0f), cursorY,
-                                swatch * 0.5f, swatch * 0.42f);
+        swapArrowRect = Rect2Df(x0 + swatch + Scaled(2.0f), cursorY,
+                                pairOffset - Scaled(2.0f), pairOffset * 0.93f);
 
         // Transparent tile in the free bottom-left corner (below the
         // foreground swatch, left of the background swatch), bottom-aligned
         // with the background swatch.
         const float transSize = swatch * 0.38f;
-        transparentRect = Rect2Df(x0, cursorY + swatch * 1.45f - transSize,
+        transparentRect = Rect2Df(x0, cursorY + pairSpan - transSize,
                                   transSize, transSize);
 
         // Eyedropper (screen colour picker) sits just right of the background
-        // swatch, bottom-aligned with it.
-        const float iconSize = Scaled(20.0f);
+        // swatch, bottom-aligned with it, as tall as the text fields (the hex
+        // field, the channel values).
+        const float iconSize = rh;
         screenPickRect = Rect2Df(previousSwatchRect.x + previousSwatchRect.width + Scaled(6.0f),
                                  previousSwatchRect.y + previousSwatchRect.height - iconSize,
                                  iconSize, iconSize);
