@@ -221,3 +221,9 @@ jobs:
       - name: Cache keys against the prune's rules (check_cache_keys.py)
         if: *ran
         run: python3 scripts/check_cache_keys.py --strict
+
+      # A menu icon path to no file draws nothing, silently: every icon a
+      # MenuIconPath / addAction names is a file of media/icons/menu/.
+      - name: Menu icons exist (check_menu_icons.py)
+        if: *ran
+        run: python3 scripts/check_menu_icons.py

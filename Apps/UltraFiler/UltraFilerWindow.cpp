@@ -65,6 +65,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.56.3 - the Extras entries this window adds carry menu icons (MenuIconPath,
+//                  media/icons/menu/), as the filer's own entries above them do
 // Version: 1.56.2 - a folder pinned to the tree carries the icon and name of its own row: a drive,
 //                  a cloud folder, a RAM disc or Home no longer shows as a plain folder under
 //                  Pinned, and Home / File System keep those names there
@@ -514,6 +516,13 @@ namespace {
 
     std::string IconPath(const std::string& fileName) {
         return NormalizePath(GetResourcesDir() + "media/icons/" + fileName);
+    }
+
+    // The icon of a menu entry: the framework's line icons (media/icons/menu/),
+    // the set the filer's own context menu draws, so the Extras entries the
+    // window adds look like the ones the filer puts above them.
+    std::string MenuIconPath(const std::string& fileName) {
+        return NormalizePath(GetResourcesDir() + "media/icons/menu/" + fileName);
     }
 
     std::string PlaceholderId(const std::string& folderPath) {
@@ -2601,9 +2610,11 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
         if (e.isDirectory && folderIcons.HasIcon(e.path)) anyCustomIcon = true;
 
     MenuItemData setIcon = MenuItemData::Action(Tr("Set folder icon"),
+            MenuIconPath("folder-icon-set.svg"),
             [this]() { SetFolderIconForTargets(); });
     setIcon.enabled = allFolders;
     MenuItemData removeIcon = MenuItemData::Action(Tr("Remove folder icon"),
+            MenuIconPath("folder-icon-remove.svg"),
             [this]() { RemoveFolderIconForTargets(); });
     removeIcon.enabled = anyCustomIcon;
 
@@ -2613,6 +2624,7 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
     const std::string findRoot =
             (filer && VisibleFiler() == filer.get()) ? filer->GetPath() : std::string();
     MenuItemData findText = MenuItemData::Action(Tr("Find text…"),
+            MenuIconPath("find-text.svg"),
             [this]() { OpenFindTextDialog(); });
     findText.enabled = !findRoot.empty() && !IsRemoteFilerPath(findRoot);
 
@@ -2620,28 +2632,33 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
     // nothing is selected.
     const bool canExport = !ExportTargetFolder().empty();
     MenuItemData exportContent = MenuItemData::Action(Tr("Folder content"),
+            MenuIconPath("list.svg"),
             [this]() { ExportFolder(FolderExportKind::Content); });
     exportContent.enabled = canExport;
     MenuItemData exportTree = MenuItemData::Action(Tr("Folder tree content"),
+            MenuIconPath("folder-tree.svg"),
             [this]() { ExportFolder(FolderExportKind::Tree); });
     exportTree.enabled = canExport;
     MenuItemData exportCsv = MenuItemData::Action(Tr("Folder tree as CSV"),
+            MenuIconPath("csv.svg"),
             [this]() { ExportFolder(FolderExportKind::Csv); });
     exportCsv.enabled = canExport;
 
     return {
             findText,
-            MenuItemData::Submenu(Tr("Export"), {exportContent, exportTree, exportCsv}),
-            MenuItemData::Action(Tr("Open prompt"), [this]() { OpenSystemPrompt(); }),
+            MenuItemData::Submenu(Tr("Export"), MenuIconPath("export.svg"),
+                                  {exportContent, exportTree, exportCsv}),
+            MenuItemData::Action(Tr("Open prompt"), MenuIconPath("prompt.svg"), [this]() { OpenSystemPrompt(); }),
             // Built on open, so a folder that appeared since (a first crash
             // dump) lights up without a restart.
-            MenuItemData::Submenu(Tr("Open location"), BuildOpenLocationItems()),
+            MenuItemData::Submenu(Tr("Open location"), MenuIconPath("open-location.svg"),
+                                  BuildOpenLocationItems()),
             MenuItemData::Separator(),
             setIcon,
             removeIcon,
             MenuItemData::Separator(),
-            MenuItemData::Submenu(Tr("Pin"), {pinTree, pinFavorites}),
-            MenuItemData::Submenu(Tr("Unpin"), {unpinTree, unpinFavorites}),
+            MenuItemData::Submenu(Tr("Pin"), MenuIconPath("pin.svg"), {pinTree, pinFavorites}),
+            MenuItemData::Submenu(Tr("Unpin"), MenuIconPath("unpin.svg"), {unpinTree, unpinFavorites}),
     };
 }
 
