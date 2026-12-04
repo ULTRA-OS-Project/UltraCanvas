@@ -1,5 +1,9 @@
 // include/UltraCanvasListView.h
 // Model-View-Delegate ListView widget
+// Version: 1.14.0 - a multi-selection from the keyboard: Shift with the arrow, Page, Home and
+//                   End keys extends the range, Ctrl+A (Cmd+A) selects every row; a second
+//                   Shift+click moves the range's end, its start stays;
+//                   GetVerticalScrollOffset / SetVerticalScrollOffset
 // Version: 1.13.0 - a finger's drag scrolls the rows (CanScrollByTouch / ScrollByTouch)
 // Version: 1.12.0 - a focus ring on the focused row while the list holds the focus;
 //                   SetFocusRingColor, ListViewStyle::focusRingOnSelectionColor
@@ -316,6 +320,13 @@ namespace UltraCanvas {
         void EnsureColumnVisible(int column);
         int  GetHorizontalScrollOffset() const { return scrollOffsetX; }
 
+        // Where the rows are scrolled to, in pixels from the top of the first
+        // row, and the same set from code (clamped to what there is to
+        // scroll). For a host that changes rows above the ones on screen and
+        // wants the reader to keep looking at the same rows.
+        int  GetVerticalScrollOffset() const { return scrollOffsetY; }
+        void SetVerticalScrollOffset(int offset);
+
         // === Hit testing ===
         // Column under an element-local x coordinate (-1 if outside the rows
         // viewport). columnStartX receives the column's element-local left edge.
@@ -550,6 +561,12 @@ namespace UltraCanvas {
         bool HandleKeyDown(const UCEvent& event);
 
         // Keyboard navigation
+        // Select the focused row after a navigation key: alone, or - with
+        // Shift held on a multi-selection - as the end of the range that
+        // starts at the selection's anchor.
+        void SelectFocusedRow();
+        bool extendWithKeys = false;   // Shift is held on the key being handled
+
         void NavigateUp();
         void NavigateDown();
         void NavigatePageUp();

@@ -3,6 +3,7 @@
 // the main window, and wires the start page, the account bar, the mail view
 // (inbox table + message details) and the account-setup wizard together.
 // Texter-style app-composition class.
+// Version: 0.15.0 - RunMessagesAction and the Handle...Messages of a selection of several
 // Version: 0.14.0 - ApplyLook and the theme change handler: every open window follows a
 //                  change of the desktop's look
 // Version: 0.13.0 - the stored mail is encrypted at rest with the storage key in the
@@ -436,6 +437,22 @@ private:
     // Message-list menu actions.
     void HandleMoveMessage(const MessageEnvelope& env, const std::string& folder);
     void HandleNotJunk(const MessageEnvelope& env);
+    // The same for several messages selected in the list (all of one account
+    // and folder): one connection does them in turn, and the list is
+    // refreshed once. `each` is the server step for one message; the first
+    // that fails ends the run and is reported under `actionName`.
+    void RunMessagesAction(const std::vector<MessageEnvelope>& mail,
+                           std::function<SyncOutcome(SyncEngine&, const MessageEnvelope&,
+                                                     const std::string& serverUrl,
+                                                     const UltraNetMailOptions&)> each,
+                           const std::string& actionName);
+    // Deleting several asks first when there is no trash to take them (or
+    // they are in it already): they are then gone for good.
+    void HandleDeleteMessages(const std::vector<MessageEnvelope>& mail);
+    void HandleJunkMessages(const std::vector<MessageEnvelope>& mail);
+    void HandleNotJunkMessages(const std::vector<MessageEnvelope>& mail);
+    void HandleMoveMessages(const std::vector<MessageEnvelope>& mail, const std::string& folder);
+    void HandleMarkMessages(const std::vector<MessageEnvelope>& mail, bool read);
     void HandleSetNeedsAnswer(const MessageEnvelope& env, bool needsAnswer);
     // Leave the mailing list a message came from, the way its List-Unsubscribe
     // header asks (one-click POST, web page or a message to send); the body is

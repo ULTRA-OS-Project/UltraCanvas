@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailMessagePreview.cpp
+// Version: 0.28.1 - FormatShortDate in local time (it was UTC)
 // Version: 0.28.0 - the scan's reasons of a message that warns are written again in the
 //                   reader's language when it is shown (SecurityFor); a web link of a message the warning strip warns of asks before it
 //                   opens: "Do you really want to open the link?", why it is
@@ -351,11 +352,13 @@ std::string JoinAddresses(const std::vector<std::string>& v) {
 std::string FormatShortDate(int64_t epoch) {
     if (epoch <= 0) return "";
     std::time_t t = static_cast<std::time_t>(epoch);
+    // In the reader's own time: a message sent at 23:30 yesterday evening
+    // was not sent "today" because it is already tomorrow in Greenwich.
     std::tm tm{};
 #if defined(_WIN32)
-    gmtime_s(&tm, &t);
+    localtime_s(&tm, &t);
 #else
-    gmtime_r(&t, &tm);
+    localtime_r(&t, &tm);
 #endif
     char buf[32];
     std::strftime(buf, sizeof buf, "%b %d, %Y %H:%M", &tm);

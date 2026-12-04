@@ -287,6 +287,15 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    void UltraCanvasListView::SetVerticalScrollOffset(int offset) {
+        if (offset == scrollOffsetY) return;
+        // The scroll range as the rows are now, not as the last paint left it.
+        UpdateScrollbar();
+        scrollOffsetY = offset;
+        ClampScrollOffset();
+        RequestRedraw();
+    }
+
     void UltraCanvasListView::EnsureRowVisible(int row) {
         if (!model || row < 0 || row >= model->GetRowCount()) return;
 
@@ -1191,7 +1200,10 @@ namespace UltraCanvas {
         if (selection) {
             auto* multiSel = dynamic_cast<UltraCanvasMultiSelection*>(selection.get());
             if (event.shift && multiSel) {
-                int anchor = selection->GetCurrentRow();
+                // From the range's start, which a Shift+click before this
+                // one left where it was.
+                int anchor = multiSel->GetAnchorRow();
+                if (anchor < 0) anchor = selection->GetCurrentRow();
                 if (anchor >= 0) {
                     selection->SelectRange(anchor, row);
                 } else {
@@ -1377,6 +1389,21 @@ namespace UltraCanvas {
         }
         if (model->GetRowCount() == 0) return false;
 
+        // A multi-selection from the keyboard: Ctrl+A (Cmd+A) takes every
+        // row, and Shift with a navigation key extends the range from the
+        // selection's anchor instead of moving a single selection.
+        auto* multi = dynamic_cast<UltraCanvasMultiSelection*>(selection.get());
+        if (multi && (event.ctrl || event.meta) && !event.alt && event.virtualKey == UCKeys::A) {
+            selection->SelectRange(0, model->GetRowCount() - 1);
+            RequestRedraw();
+            return true;
+        }
+        struct ExtendScope {
+            bool& flag;
+            ExtendScope(bool& f, bool on) : flag(f) { flag = on; }
+            ~ExtendScope() { flag = false; }
+        } extending(extendWithKeys, multi && event.shift);
+
         switch (event.virtualKey) {
             case UCKeys::Up:       NavigateUp(); return true;
             case UCKeys::Down:     NavigateDown(); return true;
@@ -1400,6 +1427,17 @@ namespace UltraCanvas {
 
     // ===== KEYBOARD NAVIGATION =====
 
+    void UltraCanvasListView::SelectFocusedRow() {
+        if (!selection) return;
+        if (extendWithKeys) {
+            if (auto* multi = dynamic_cast<UltraCanvasMultiSelection*>(selection.get())) {
+                const int anchor = multi->GetAnchorRow();
+                if (anchor >= 0) { selection->SelectRange(anchor, focusedRow); return; }
+            }
+        }
+        selection->Select(focusedRow);
+    }
+
     void UltraCanvasListView::NavigateUp() {
         if (!model) return;
         if (focusedRow <= 0) {
@@ -1407,7 +1445,7 @@ namespace UltraCanvas {
         } else {
             focusedRow--;
         }
-        if (selection) selection->Select(focusedRow);
+        SelectFocusedRow();
         EnsureRowVisible(focusedRow);
         RequestRedraw();
     }
@@ -1428,7 +1466,7 @@ namespace UltraCanvas {
         } else {
             focusedRow++;
         }
-        if (selection) selection->Select(focusedRow);
+        SelectFocusedRow();
         EnsureRowVisible(focusedRow);
         RequestRedraw();
     }
@@ -1442,7 +1480,7 @@ namespace UltraCanvas {
         int targetRow = ClampRowIndexAtContentY(RowTopOffset(cur) - viewport.height);
         focusedRow = std::min(targetRow, cur - 1);
         if (focusedRow < 0) focusedRow = 0;
-        if (selection) selection->Select(focusedRow);
+        SelectFocusedRow();
         EnsureRowVisible(focusedRow);
         RequestRedraw();
     }
@@ -1455,7 +1493,7 @@ namespace UltraCanvas {
         int targetRow = ClampRowIndexAtContentY(RowTopOffset(cur) + viewport.height);
         focusedRow = std::max(targetRow, cur + 1);
         if (focusedRow > lastRow) focusedRow = lastRow;
-        if (selection) selection->Select(focusedRow);
+        SelectFocusedRow();
         EnsureRowVisible(focusedRow);
         RequestRedraw();
     }
@@ -1463,7 +1501,7 @@ namespace UltraCanvas {
     void UltraCanvasListView::NavigateHome() {
         if (!model || model->GetRowCount() == 0) return;
         focusedRow = 0;
-        if (selection) selection->Select(focusedRow);
+        SelectFocusedRow();
         EnsureRowVisible(focusedRow);
         RequestRedraw();
     }
@@ -1471,7 +1509,7 @@ namespace UltraCanvas {
     void UltraCanvasListView::NavigateEnd() {
         if (!model || model->GetRowCount() == 0) return;
         focusedRow = model->GetRowCount() - 1;
-        if (selection) selection->Select(focusedRow);
+        SelectFocusedRow();
         EnsureRowVisible(focusedRow);
         RequestRedraw();
     }
