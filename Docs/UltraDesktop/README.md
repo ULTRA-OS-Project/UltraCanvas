@@ -200,7 +200,10 @@ the right-hand monitor the primary.
 - **Info panel**, anchored to the bottom: Email, Notifications, Upload, Download,
   Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone,
   Loudspeaker, Battery and Task Manager, then the tray icons. Each can be
-  switched off: *Hide this icon* on the info panel's right-click menu, or
+  switched off: the icon's right-click menu is titled with its name (*USB*,
+  *Wi-Fi*, *Loudspeaker*) and has an on/off switch in that title - green on,
+  red off; the menu stays open after a switch, so the icon can be switched
+  back on at once - or
   UOS-Settings > Desktop > Info bar, which *Info bar icons...* on the same
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a

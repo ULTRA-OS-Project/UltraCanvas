@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.20.1 - InfoItemTitle
 // Version: 0.20.0 - widgets.stocksSource and stocksKeyStamp; the Finnhub key in a vault
 // Version: 0.19.0 - widgets (the weather on the bars, the widget board)
 // Version: 0.18.0 - appsView neither written nor read
@@ -510,6 +511,26 @@ std::string InfoItemLabel(const InfoItem& item) {
     if (id == "tasks") return Tr("Task Manager");
     if (id == "tray") return Tr("Other programs' tray icons");
     return item.label;
+}
+
+std::string InfoItemTitle(const std::string& id) {
+    if (id == "mail") return Tr("Email");
+    if (id == "notifications") return Tr("Notifications");
+    if (id == "upload") return Tr("Upload");
+    if (id == "download") return Tr("Download");
+    if (id == "lan") return Tr("Internet / LAN");
+    if (id == "vpn") return Tr("VPN");
+    if (id == "bluetooth") return Tr("Bluetooth");
+    if (id == "wifi") return Tr("Wi-Fi");
+    if (id == "usb") return Tr("USB");
+    if (id == "keyboard") return Tr("Keyboard");
+    if (id == "webcam") return Tr("Webcam");
+    if (id == "mic") return Tr("Microphone");
+    if (id == "speaker") return Tr("Loudspeaker");
+    if (id == "battery") return Tr("Battery");
+    if (id == "tasks") return Tr("Task Manager");
+    if (id == "tray") return Tr("Other programs' tray icons");
+    return std::string();
 }
 
 bool DesktopSettings::StartsWithDesktop(const std::string& program) const {

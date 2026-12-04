@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.20.1 - InfoItemTitle: an info-bar icon's short name, the title of its menu
 // Version: 0.20.0 - widgets: stocksSource, stocksKeyStamp, the Finnhub key in a
 //                  device-key vault (LoadStocksKey / SaveStocksKey), kWidgetRefreshChoices
 // Version: 0.19.0 - widgets: the weather on the bars and the widget board
@@ -161,6 +162,10 @@ struct InfoItem {
 };
 // InfoItem::label in the person's language, for showing.
 std::string InfoItemLabel(const InfoItem& item);
+// The icon's short name in the person's language - "USB", "Wi-Fi",
+// "Loudspeaker" - the title of its right-click menu; empty for an id that
+// names no InfoItem.
+std::string InfoItemTitle(const std::string& id);
 
 // One arrangement of the desktop the person can choose
 // (DesktopSettings::layout), with the picture the settings show for it.

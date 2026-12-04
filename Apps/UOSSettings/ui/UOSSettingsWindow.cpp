@@ -1,6 +1,7 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.24.1 - Desktop > Info bar: the note names the switch in an icon's menu, not "Hide this icon"
 // Version: 0.24.0 - Desktop > Widgets: the weather's place, units and refresh, the stocks source and the Finnhub key
 // Version: 0.23.0 - Desktop: the span of the traffic panel's graph
 // Version: 0.22.0 - Desktop: the desktop's layout, chosen from three pictures
@@ -464,10 +465,10 @@ void UOSSettingsWindow::BuildInfoBarPage() {
     spacer->size.height = CSSLayout::Dimension::Px(24);
     page->AddChild(spacer);
     page->AddChild(MakeNotes("uos-ib-note", {
-            Tr("The same is on the desktop: a right click on an icon of the info bar "
-               "offers \"Hide this icon\" and \"Info bar icons...\", which opens this "
-               "page. The battery's right-click menu also switches its percentage "
-               "badge (Desktop > Battery)."),
+            Tr("The same is on the desktop: the right-click menu of an icon of the info "
+               "bar has the icon's name at its top, with a switch that hides or shows the "
+               "icon, and \"Info bar icons...\", which opens this page. The battery's "
+               "right-click menu also switches its percentage badge (Desktop > Battery)."),
             Tr("A hidden icon's service keeps running: a hidden battery still warns "
                "when it runs low, and a hidden mail icon still lets UltraMail fetch "
                "mail.")}));

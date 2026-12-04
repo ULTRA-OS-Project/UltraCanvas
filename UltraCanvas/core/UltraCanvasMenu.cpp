@@ -1,5 +1,6 @@
 // UltraCanvasMenu.cpp
 // Interactive menu component with styling options and submenu support
+// Version: 1.21.0 - a HeaderSwitch header: its switch drawn and measured, a click or Enter flips it, the menu stays open
 // Version: 1.20.0 - a Checkbox or Radio entry with closesMenu closes the menu after its toggle
 // Version: 1.19.0 - a menu opened at a point that fits the window moves up to fit it whole, rather
 //                  than taking a scrollbar when it fits neither below nor above the point
@@ -848,6 +849,9 @@ namespace UltraCanvas {
         measured.icon = !item.iconPath.empty() || item.iconImage != nullptr;
         measured.submenu = item.HasSubmenu();
         measured.check = item.type == MenuItemType::Checkbox || item.type == MenuItemType::Radio;
+        measured.headerSwitch = item.HasSwitch();
+        measured.switchOnText = item.switchOnText;
+        measured.switchOffText = item.switchOffText;
         measured.vertical = orientation == MenuOrientation::Vertical;
         measured.iconSize = style.iconSize;
         measured.iconSpacing = style.iconSpacing;
@@ -914,6 +918,11 @@ namespace UltraCanvas {
             // Checkbox/radio space
             if (item.type == MenuItemType::Checkbox || item.type == MenuItemType::Radio) {
                 width += style.iconSize + style.iconSpacing;
+            }
+
+            // A header's switch, apart from the title
+            if (item.HasSwitch()) {
+                width += style.shortcutSpacing + SwitchTrackSize(item, ctx).width;
             }
         }
 
@@ -1010,6 +1019,75 @@ namespace UltraCanvas {
         key.font = headerFont;
         if (ITextLayout* layout = CacheFor(index).label.Get(ctx, key))
             ctx->DrawTextLayout(*layout, Point2Di(textX, textY));
+
+        if (item.HasSwitch()) RenderHeaderSwitch(index, item, bounds, ctx);
+    }
+
+    // The font of the text inside a header's switch: a size below the menu's, bold.
+    static FontStyle SwitchFont(const FontStyle& menuFont) {
+        FontStyle font = menuFont;
+        font.fontSize = std::max(7.0f, static_cast<float>(menuFont.fontSize) * 0.78f);
+        font.fontWeight = FontWeight::Bold;
+        return font;
+    }
+
+    Size2Di UltraCanvasMenu::SwitchTrackSize(const MenuItemData &item, IRenderContext *ctx) const {
+        // A pill as tall as a checkbox and a bit, wide enough for the thumb
+        // and the longer of the two texts beside it.
+        const int height = std::max(14, style.iconSize + 4);
+        const int thumb = height - 4;
+        int textWidth = 0;
+        const FontStyle font = SwitchFont(item.font.value_or(style.font));
+        for (const std::string* text : {&item.switchOnText, &item.switchOffText}) {
+            if (text->empty()) continue;
+            int w = static_cast<int>(text->size() * font.fontSize * 0.6);
+            if (ctx) {
+                ctx->PushState();
+                ctx->SetFontStyle(font);
+                w = ctx->GetTextLineWidth(*text);
+                ctx->PopState();
+            }
+            textWidth = std::max(textWidth, w);
+        }
+        const int width = textWidth > 0 ? thumb + textWidth + 14 : thumb * 2 + 4;
+        return Size2Di(std::max(width, height * 2), height);
+    }
+
+    void UltraCanvasMenu::RenderHeaderSwitch(int index, const MenuItemData &item, const Rect2Di &bounds,
+                                             IRenderContext *ctx) {
+        const Size2Di size = SwitchTrackSize(item, ctx);
+        const double x = bounds.x + bounds.width - style.paddingRight - size.width;
+        const double y = bounds.y + (bounds.height - size.height) / 2.0;
+        const Rect2Dd track(x, y, size.width, size.height);
+        const bool on = item.checked;
+        const double radius = size.height / 2.0;
+        // Pointed at, or reached with the keyboard: a ring just outside the track.
+        if (index == activeIndex) {
+            const Color ring(style.textColor.r, style.textColor.g, style.textColor.b, 110);
+            ctx->DrawFilledRectangle(Rect2Dd(x - 3.0, y - 3.0, size.width + 6.0, size.height + 6.0),
+                                     Colors::Transparent, 1.5f, ring, static_cast<float>(radius + 3.0));
+        }
+        ctx->DrawFilledRectangle(track, on ? style.switchOnColor : style.switchOffColor,
+                                 0.0f, Colors::Transparent, static_cast<float>(radius));
+        // The thumb at the end the state names: right when on, left when off.
+        const double thumbRadius = radius - 2.0;
+        const double thumbX = on ? x + size.width - radius : x + radius;
+        ctx->DrawFilledCircle(Point2Dd(thumbX, y + radius), static_cast<float>(thumbRadius),
+                              style.switchThumbColor, Colors::Transparent, 0.0f);
+        // The state's text in the rest of the track.
+        const std::string& text = on ? item.switchOnText : item.switchOffText;
+        if (text.empty()) return;
+        const FontStyle font = SwitchFont(item.font.value_or(style.font));
+        ctx->PushState();
+        ctx->SetFontStyle(font);
+        const int textWidth = ctx->GetTextLineWidth(text);
+        const double room = size.width - 2.0 * radius;           // the track less the thumb's end
+        const double freeX = on ? x + 2.0 : x + 2.0 * radius - 2.0;
+        const double textX = freeX + std::max(0.0, (room - textWidth) / 2.0);
+        const int textY = ctx->TextTopCentredOnCaps(track, font);
+        ctx->SetTextPaint(style.switchTextColor);
+        ctx->DrawText(text, Point2Dd(textX, textY));
+        ctx->PopState();
     }
 
     void UltraCanvasMenu::RenderCheckbox(const MenuItemData &item, const Point2Di &position, IRenderContext *ctx) {
@@ -1351,7 +1429,7 @@ namespace UltraCanvas {
         } while (activeIndex >= 0 &&
                  (!items[activeIndex].visible ||
                   items[activeIndex].type == MenuItemType::Separator ||
-                  items[activeIndex].type == MenuItemType::Header ||
+                  (items[activeIndex].type == MenuItemType::Header && !items[activeIndex].HasSwitch()) ||
                   !items[activeIndex].enabled));
     }
 
@@ -1363,7 +1441,7 @@ namespace UltraCanvas {
         } while (activeIndex < static_cast<int>(items.size()) &&
                  (!items[activeIndex].visible ||
                   items[activeIndex].type == MenuItemType::Separator ||
-                  items[activeIndex].type == MenuItemType::Header ||
+                  (items[activeIndex].type == MenuItemType::Header && !items[activeIndex].HasSwitch()) ||
                   !items[activeIndex].enabled));
     }
 
@@ -1458,6 +1536,19 @@ namespace UltraCanvas {
                     item.onClick();
                 }
                 PostMenuClick(this, item);
+                break;
+            }
+
+            case MenuItemType::Header: {
+                // A header's switch flips; the menu stays open, so the new
+                // state shows and can be set back.
+                if (!item.HasSwitch()) break;
+                item.checked = !item.checked;
+                const bool on = item.checked;
+                auto toggle = item.onToggle;   // a copy: the callback may rebuild the items
+                PostMenuClick(this, item);
+                RequestRedraw();
+                toggle(on);
                 break;
             }
 
