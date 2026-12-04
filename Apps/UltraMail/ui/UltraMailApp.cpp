@@ -3499,7 +3499,7 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
             vaultLockReported_ = true;
             AlertWarning(parent, Tr("New mail is not being fetched yet."),
                          Tr("Your mail account passwords are locked. Enter your "
-                         "master password — sending a message or adding an "
+                         "Primary Password — sending a message or adding an "
                          "account will ask for it — and syncing resumes."));
         }
         return;

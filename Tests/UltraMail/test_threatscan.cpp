@@ -1273,6 +1273,8 @@ TEST(asking_for_a_recovery_phrase_is_a_scam) {
         "phrase to reactivate it."));
     REQUIRE(r.Has("crypto-wallet-secret"));
     REQUIRE(r.level == ThreatLevel::Scam);
+    // The reason names the secret in the reader's words, not the letter's ("12-word").
+    REQUIRE(r.Summary().find("recovery phrase") != std::string::npos);
     // Telling the reader never to share it is the opposite.
     REQUIRE(!ScanMessage(Letter("help@wallet.example", "Tip",
         "Keep your seed phrase offline. Never enter your seed phrase on a website."))

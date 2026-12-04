@@ -1,4 +1,7 @@
 // Apps/UltraMail/engine/UltraMailThreatScan.cpp
+// Version: 0.13.1 - nothing English is put into a translated reason: the script of a
+//                   look-alike name ("Cyrillic"), a wallet's secret ("recovery phrase") and
+//                   what joins two sentences or adds a bracket all go through Tr
 // Version: 0.13.0 - the reasons in the reader's language (Tr / TrF, lists joined through
 //                   Tr); LinkHost; PlainLinkSpans (the links of a line of plain text, to draw them)
 // Version: 0.12.1 - SenderLists: a no-reply address with a code per message
@@ -87,6 +90,37 @@ std::string JoinList(const std::vector<std::string>& parts) {
         out += parts[i];
     }
     return out;
+}
+
+// Two parts of a reason put together in the reader's language, which may
+// close a sentence with another mark than ". " or bracket with other signs.
+std::string ThenSentence(const std::string& statement, const std::string& sentence) {
+    return TrF("{0}. {1}", statement, sentence);          // "... by a bank" + "Banks do not ..."
+}
+std::string Bracketed(const std::string& text, const std::string& aside) {
+    return TrF("{0} ({1})", text, aside);
+}
+std::string QuotedAside(const std::string& text, const std::string& quoted) {
+    return TrF("{0} (\"{1}\")", text, quoted);
+}
+
+// The script of look-alike letters, as BrandImitatedByDomain names it, in the
+// reader's language.
+std::string ScriptName(const std::string& script) {
+    if (script == "Cyrillic")   return TrC("script", "Cyrillic");
+    if (script == "Greek")      return TrC("script", "Greek");
+    if (script == "accented")   return TrC("script", "accented");
+    if (script == "IPA")        return TrC("script", "IPA");
+    if (script == "full-width") return TrC("script", "full-width");
+    return script;
+}
+
+// What a wallet-secret phrase found in a letter ("12-word", "mnemonic",
+// "private keys") is, in the reader's language.
+std::string WalletSecretName(const std::string& phrase) {
+    if (phrase.find("key") != std::string::npos)  return Tr("private key");
+    if (phrase.find("seed") != std::string::npos) return Tr("seed phrase");
+    return Tr("recovery phrase");
 }
 
 // Score thresholds. A rule's weight is its confidence, not its drama: only the
@@ -684,9 +718,12 @@ std::string DescribeLookalike(const DomainLookalike& l) {
             return TrF("imitates {0}: \"{1}\" is {0}'s name misspelt", name, l.worn);
         case LookalikeKind::OwnDomain:
             return TrF("puts {0}'s own domain ({1}) in front of an unrelated one", name, l.worn);
-        case LookalikeKind::Homograph:
+        case LookalikeKind::Homograph: {
+            std::vector<std::string> scripts;
+            for (const std::string& script : l.scripts) scripts.push_back(ScriptName(script));
             return TrF("reads \"{0}\" - {1}'s name written with {2} letters that look like Latin ones",
-                       l.unicode, name, l.letters);
+                       l.unicode, name, scripts.empty() ? l.letters : JoinList(scripts));
+        }
         default:
             return TrF("wears {0}'s name (\"{1}\") padded with other words", name, l.worn);
     }
@@ -1869,11 +1906,11 @@ ThreatReport ScanMessage(const ScanInput& input) {
                 if (deceased) extras.push_back(TrF("a dead relative, an estate or money nobody claimed (\"{0}\")", *deceased));
                 if (fee)      extras.push_back(TrF("taxes or fees to be paid first (\"{0}\")", *fee));
                 if (setting)  extras.push_back("\"" + *setting + "\"");
-                const std::string why =
+                const std::string why = TrF("{0} {1}",
                     TrF("The message promises a large sum of money (\"{0}\") and mentions {1}.", sum,
-                        JoinList(extras)) + " " +
+                        JoinList(extras)),
                     Tr("That is the pattern of an advance-fee (\"Nigeria connection\") scam: "
-                       "the money never exists, the fees you pay are the theft.");
+                       "the money never exists, the fees you pay are the theft."));
                 // Money plus one ingredient is worth a second look; money plus
                 // two (an estate *and* a fee, say) is the scam itself.
                 Add(report, parts >= 2 ? 50 : 25, "advance-fee-fraud", why);
@@ -1919,10 +1956,10 @@ ThreatReport ScanMessage(const ScanInput& input) {
                               "not sent by a bank", *offer)
                         : TrF("The message offers a loan, credit or funding (\"{0}\") and names {1}, "
                               "but it was not sent by a bank", *offer, JoinList(extras));
-                if (!from.empty()) why += freeSender ? " - " + from : " (" + from + ")";
-                why += ". " + Tr("Banks do not offer loans to strangers by email; the \"lender\" asks "
+                if (!from.empty()) why = freeSender ? TrF("{0} - {1}", why, from) : Bracketed(why, from);
+                why = ThenSentence(why, Tr("Banks do not offer loans to strangers by email; the \"lender\" asks "
                                  "for a processing fee, an insurance or a transfer charge first, and "
-                                 "the loan never comes.");
+                                 "the loan never comes."));
                 Add(report, weight, "loan-offer-fraud", why);
             }
         }
@@ -1963,8 +2000,8 @@ ThreatReport ScanMessage(const ScanInput& input) {
                         ? TrF("The message sells {0} for {1}, when a genuine one costs {2} dollars or "
                               "euros at the very least", brand->name, price, floor)
                         : TrF("The message sells {0} and calls it \"{1}\"", brand->name, *replica);
-                why += ". " + Tr("Luxury watches and bags sold at such prices are counterfeit, or "
-                                 "never arrive: the shop keeps the payment and the card details.");
+                why = ThenSentence(why, Tr("Luxury watches and bags sold at such prices are counterfeit, or "
+                                 "never arrive: the shop keeps the payment and the card details."));
                 Add(report, weight, "counterfeit-goods", why);
             }
         }
@@ -2010,9 +2047,9 @@ ThreatReport ScanMessage(const ScanInput& input) {
             if (fakeReply)
                 why += TrF(", and calls itself a reply (\"{0}\") to a message that was never sent",
                            Trim(input.subject));
-            why += ". " + Tr("Unsolicited SEO offers are sent to every address on a list; the "
+            why = ThenSentence(why, Tr("Unsolicited SEO offers are sent to every address on a list; the "
                              "\"audit\" or \"report\" is the sales pitch, and an answer only "
-                             "confirms the address for more.");
+                             "confirms the address for more."));
             Add(report, weight, "seo-solicitation", why);
         }
     }
@@ -2075,8 +2112,8 @@ ThreatReport ScanMessage(const ScanInput& input) {
             if (word.back() == '*') word.pop_back();
             why += TrF("; it is about a bill (\"{0}\")", word);
         }
-        why += ". " + Tr("A \"Re:\" or \"Fw:\" from a stranger is a common trick to look like an "
-                         "ongoing conversation. If you know the sender, add them to your contacts.");
+        why = ThenSentence(why, Tr("A \"Re:\" or \"Fw:\" from a stranger is a common trick to look like an "
+                         "ongoing conversation. If you know the sender, add them to your contacts."));
         Add(report, weight, "unsolicited-reply", why);
     }
 
@@ -2364,18 +2401,18 @@ ThreatReport ScanMessage(const ScanInput& input) {
             std::vector<std::string> parts;
             for (std::size_t k = 0; k < kinds.size(); ++k)
                 if (!found[k].empty())
-                    parts.push_back(RomanceSignName(kinds[k].what) + " (\"" + found[k] + "\")");
+                    parts.push_back(QuotedAside(RomanceSignName(kinds[k].what), found[k]));
             std::string why = TrF("The message reads like a romance scam: {0}", JoinList(parts));
             if (!photos.empty()) {
-                std::string named = photos.front().empty() ? std::string()
-                                                           : " (\"" + photos.front() + "\")";
-                why += TrN(", with a photo attached", ", with {n} photos attached",
-                                        static_cast<long long>(photos.size())) + named;
+                const std::string attached =
+                    TrN(", with a photo attached", ", with {n} photos attached",
+                        static_cast<long long>(photos.size()));
+                why += photos.front().empty() ? attached : QuotedAside(attached, photos.front());
             }
             if (freeMailbox) why += TrF(", sent from a free mailbox ({0})", senderDomain);
-            why += ". " + Tr("Romance scammers write to strangers with a made-up profile and "
+            why = ThenSentence(why, Tr("Romance scammers write to strangers with a made-up profile and "
                              "someone else's photos, and once they are trusted they ask for money "
-                             "- a ticket, a visa, the rent, a laptop, crypto.");
+                             "- a ticket, a visa, the rent, a laptop, crypto."));
             Add(report, signs >= 5 ? 50 : signs == 4 ? 35 : 22, "romance-scam", why);
         }
     }
@@ -2395,7 +2432,7 @@ ThreatReport ScanMessage(const ScanInput& input) {
             Add(report, 50, "crypto-wallet-secret",
                 TrF("The message asks for a crypto wallet's {0}. No genuine wallet, exchange or "
                     "help desk ever asks for it: whoever has it owns the wallet and everything in "
-                    "it.", secret));
+                    "it.", WalletSecretName(secret)));
         }
         if (!verifiedBrand) {
             const std::string address =
