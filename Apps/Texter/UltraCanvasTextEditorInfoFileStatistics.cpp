@@ -1,11 +1,12 @@
 // Apps/Texter/UltraCanvasTextEditorInfoFileStatistics.cpp
 // File statistics dialog for the text editor.
+// Version: 1.4.0 - more files than fit scroll: the rows sit in a scrolling body under a fixed header
 // Version: 1.3.2 - Android (MobilePC) builds: no statx there, the creation time is "Not available"
 // Version: 1.3.2 - the status and the totals go through Tr / TrN
 // Version: 1.3.1 - a column is as wide as its translated header; the cells fill their columns
 // Version: 1.3.0 - the dialog's texts go through Tr / TrF / TrN
 // Version: 1.2.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 // V1.2.0: Migrated from the removed legacy layout-manager API (CreateVBoxLayout /
 //   CreateGridLayout / GridRowColumnDefinition) to the CSS layout API — the dialog
@@ -258,11 +259,19 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     const int gridWidth   = colMarker + colName + colSize + colCharset +
                             colWords + colChars + colModified + colStatus;
 
-    const int dialogWidth = gridWidth + dialogPadding * 2;
-
-    // Clamp dialog height to a reasonable max (window is non-scrollable for now).
+    // At most this many rows show; more scroll in the table's body, whose
+    // vertical scrollbar takes a track's width out of it - the dialog is that
+    // much wider, so the columns keep their widths.
     const int maxVisibleRows = 16;
     const int visibleRows = std::min(std::max(rowCount, 1), maxVisibleRows);
+    const bool bodyScrolls = rowCount > maxVisibleRows;
+    ContainerStyle bodyStyle = ContainerStyle::FromTheme();   // the theme's scrollbars
+    bodyStyle.autoShowScrollbars = true;
+    bodyStyle.autoShowHorizontalScrollbar = false;
+    const int scrollbarWidth = bodyScrolls ? bodyStyle.scrollbarStyle.trackSize : 0;
+    const int tableWidth = gridWidth + scrollbarWidth;
+
+    const int dialogWidth = tableWidth + dialogPadding * 2;
     const int gridHeight = headerHeight + 2 + visibleRows * (rowHeight + 1);
 
     int dialogHeight = dialogPadding * 2
@@ -288,7 +297,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     // ===== TITLE =====
     std::string titleText = TrN("File Statistics  —  {n} file open", "File Statistics  —  {n} files open", rowCount);
     auto titleLabel = std::make_shared<UltraCanvasLabel>(
-            "StatsTitle", 0, 0, gridWidth, titleHeight);
+            "StatsTitle", 0, 0, tableWidth, titleHeight);
     titleLabel->SetText(titleText);
     titleLabel->SetFontSize(15);
     titleLabel->SetFontWeight(FontWeight::Bold);
@@ -298,10 +307,24 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     titleLabel->size.height = CSSLayout::Dimension::Px(titleHeight);
 
     // ===== TABLE =====
+    // A bordered column: the header grid, then the rows' grid, which scrolls.
+    // The 1 px gaps let the table's colour through as grid lines.
+    auto tableBox = std::make_shared<UltraCanvasContainer>(
+            "StatsTable", 0, 0, tableWidth, gridHeight);
+    tableBox->SetBackgroundColor(Color(220, 220, 224));
+    tableBox->SetBorders(1, Color(180, 180, 188));
+    tableBox->layout.SetFlexColumn().SetFlexGap(1)
+                    .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+
+    auto headerGrid = std::make_shared<UltraCanvasContainer>(
+            "StatsHeaderGrid", 0, 0, tableWidth, headerHeight);
+    headerGrid->SetBackgroundColor(Color(220, 220, 224));
+
     auto gridContainer = std::make_shared<UltraCanvasContainer>(
-            "StatsGridContainer", 0, 0, gridWidth, gridHeight);
+            "StatsGridContainer", 0, 0, tableWidth, gridHeight - headerHeight - 3);
+    // Opaque: a scroll repaints only this container.
     gridContainer->SetBackgroundColor(Color(220, 220, 224));
-    gridContainer->SetBorders(1, Color(180, 180, 188));
+    gridContainer->SetContainerStyle(bodyStyle);
 
     using CSSLayout::GridTrackSize;
     using CSSLayout::GridTrackSizeKind;
@@ -318,9 +341,21 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
             {GridTrackSizeKind::Fixed, Dimension::Px(colModified)},
             {GridTrackSizeKind::Fixed, Dimension::Px(colStatus)},
     };
-    // Row 0 = header; rows 1..N = one per document.
+    // The header has a column over the body's scrollbar, so its columns stand
+    // over the body's (one pixel less: that column brings a gap of its own).
+    std::vector<GridTrackSize> headerCols = cols;
+    if (scrollbarWidth > 0) {
+        headerCols.push_back({GridTrackSizeKind::Fixed, Dimension::Px(scrollbarWidth - 1)});
+    }
+    headerGrid->layout.SetGrid()
+                      .SetGridColumns(headerCols)
+                      .SetGridRows({{GridTrackSizeKind::Fixed, Dimension::Px(headerHeight)}})
+                      .SetGridGap(1)
+                      .SetGridJustifyItems(CSSLayout::JustifyItems::Stretch)
+                      .SetGridAlignItems(CSSLayout::AlignItems::Stretch);
+
+    // Body rows 1..N, one per document (row 1 is the grid's first row).
     std::vector<GridTrackSize> rows;
-    rows.push_back({GridTrackSizeKind::Fixed, Dimension::Px(headerHeight)});
     for (int r = 1; r < gridRowCount; ++r) {
         rows.push_back({GridTrackSizeKind::Fixed, Dimension::Px(rowHeight)});
     }
@@ -346,7 +381,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
         // As wide as its column (the grid stretches it): the 80 px it is
         // made with would otherwise cut a longer header in a wider column.
         label->size.width = Dimension::Auto();
-        gridContainer->AddChild(label);
+        headerGrid->AddChild(label);
         label->layoutItem.SetGridRowColSimplified(0, col);
         label->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     };
@@ -359,6 +394,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     addHeaderCell(5, Tr("Chars"),    TextAlignment::Right);
     addHeaderCell(6, Tr("Modified"), TextAlignment::Center);
     addHeaderCell(7, Tr("Status"),   TextAlignment::Center);
+    if (scrollbarWidth > 0) addHeaderCell(8, "", TextAlignment::Center);
 
     // ----- Data rows -----
     if (rowCount == 0) {
@@ -370,12 +406,13 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
         empty->SetBackgroundColor(Colors::White);
         empty->SetAlignment(TextAlignment::Center, VerticalAlignment::Middle);
         gridContainer->AddChild(empty);
-        empty->layoutItem.SetGridRowColSimplified(1, 0, 1, 8);  // span all 8 columns
+        empty->layoutItem.SetGridRowColSimplified(0, 0, 1, 8);  // span all 8 columns
         empty->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     } else {
         for (int i = 0; i < rowCount; i++) {
             const FileStatRow &s = stats[i];
-            const int rowIdx = i + 1;
+            const int rowIdx = i + 1;      // the cells' ids count from 1
+            const int gridRow = i;         // the body grid's rows from 0
             const bool altRow = (i % 2 == 1);
 
             Color rowBgColor = s.isActive
@@ -398,7 +435,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
                 if (!tooltip.empty()) label->SetTooltip(tooltip);
                 label->size.width = Dimension::Auto();   // fills its column, as the header does
                 gridContainer->AddChild(label);
-                label->layoutItem.SetGridRowColSimplified(rowIdx, col);
+                label->layoutItem.SetGridRowColSimplified(gridRow, col);
                 label->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
             };
 
@@ -429,9 +466,16 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
         }
     }
 
-    fileStatsDialog->AddChild(gridContainer);
-    gridContainer->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    gridContainer->size.height = CSSLayout::Dimension::Px(gridHeight);
+    tableBox->AddChild(headerGrid);
+    headerGrid->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    headerGrid->size.height = CSSLayout::Dimension::Px(headerHeight);
+    tableBox->AddChild(gridContainer);
+    gridContainer->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch)
+                             .SetFlexGrow(1);
+
+    fileStatsDialog->AddChild(tableBox);
+    tableBox->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    tableBox->size.height = CSSLayout::Dimension::Px(gridHeight);
 
     // ===== SUMMARY FOOTER =====
     std::ostringstream summary;
@@ -441,7 +485,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
             << "   •   " << TrN("{n} character", "{n} characters", static_cast<long long>(totalChars));
 
     auto summaryLabel = std::make_shared<UltraCanvasLabel>(
-            "StatsSummary", 0, 0, gridWidth, summaryHeight);
+            "StatsSummary", 0, 0, tableWidth, summaryHeight);
     summaryLabel->SetText(summary.str());
     summaryLabel->SetFontSize(11);
     summaryLabel->SetFontWeight(FontWeight::Bold);
