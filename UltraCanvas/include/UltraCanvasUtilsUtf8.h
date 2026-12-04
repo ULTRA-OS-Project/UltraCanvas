@@ -1,8 +1,10 @@
 // include/UltraCanvasUtilsUtf8.h
 // UTF-8 string utilities: codepoint indexing, byte-offset character
 // boundaries, search, split and repair.
-// Version: 1.2.0
+// Version: 1.3.0
 // Last Modified: 2026-10-01
+// V1.3.0: utf8_lower - a string lower-cased as the case-insensitive searches
+//         compare it, for a caller that searches the same text many times
 // V1.2.0: utf8_find_all / utf8_replace_all - every match in one linear
 //   pass, for search highlighting, match counting and Replace All on large
 //   documents.
@@ -146,6 +148,12 @@ namespace UltraCanvas {
     // guaranteed to be UTF-8, and one stray byte is enough to make the whole
     // string unrenderable. Valid input is returned unchanged.
     std::string utf8_make_valid(const std::string& s);
+
+    // `s` lower-cased, every script (Ü -> ü, Д -> д): the form the
+    // case-insensitive searches below compare in. They lower-case the whole
+    // haystack on every call; a caller that searches one long text many
+    // times lower-cases it once with this and searches it case-sensitively.
+    std::string utf8_lower(const std::string& s);
 
     // Forward find. Returns codepoint position, or -1 if not found.
     // Case-insensitive mode uses g_utf8_strdown (preserves codepoint count).

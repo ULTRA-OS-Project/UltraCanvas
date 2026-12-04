@@ -47,6 +47,15 @@ namespace UltraCanvas {
         return result;
     }
 
+    std::string utf8_lower(const std::string& s) {
+        if (s.empty()) return s;
+        gchar* lower = g_utf8_strdown(s.c_str(), static_cast<gssize>(s.size()));
+        if (!lower) return s;
+        std::string result(lower);
+        g_free(lower);
+        return result;
+    }
+
     // Forward find. Returns codepoint position, or -1 if not found.
     // Case-insensitive mode uses g_utf8_strdown (preserves codepoint count).
     int utf8_find(const std::string& haystack, const std::string& needle,

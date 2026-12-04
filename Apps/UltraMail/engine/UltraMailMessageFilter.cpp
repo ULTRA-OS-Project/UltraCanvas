@@ -1,4 +1,5 @@
 // Apps/UltraMail/engine/UltraMailMessageFilter.cpp
+// Version: 0.3.1 - Describe in the interface language (Tr / TrF)
 // Version: 0.3.0 - CriteriaMatch
 // Version: 0.2.0 - NewToday
 // Version: 0.1.1 - Payments also takes banks and crypto exchanges
@@ -6,6 +7,8 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMailMessageFilter.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cctype>
 
@@ -125,17 +128,18 @@ bool FilterMatches(const MessageFilter& filter, const MessageEnvelope& message,
 }
 
 std::string Describe(const MessageFilter& filter) {
+    using UltraCanvas::Tr;
     switch (filter.kind) {
-        case MessageFilterKind::All:         return "All";
-        case MessageFilterKind::SameSender:  return "From " + filter.sender;
-        case MessageFilterKind::Unread:      return "Unread";
-        case MessageFilterKind::NeedsAnswer: return "Needs an answer";
-        case MessageFilterKind::Spam:        return "Spam";
-        case MessageFilterKind::SocialMedia: return "Social media";
-        case MessageFilterKind::Payments:    return "Payments & invoices";
-        case MessageFilterKind::NewToday:    return "New today";
+        case MessageFilterKind::All:         return Tr("All");
+        case MessageFilterKind::SameSender:  return UltraCanvas::TrF("From {0}", filter.sender);
+        case MessageFilterKind::Unread:      return Tr("Unread");
+        case MessageFilterKind::NeedsAnswer: return Tr("Needs an answer");
+        case MessageFilterKind::Spam:        return Tr("Spam");
+        case MessageFilterKind::SocialMedia: return Tr("Social media");
+        case MessageFilterKind::Payments:    return Tr("Payments & invoices");
+        case MessageFilterKind::NewToday:    return Tr("New today");
     }
-    return "All";
+    return Tr("All");
 }
 
 namespace {

@@ -1,4 +1,7 @@
 // Apps/UltraMail/ui/UltraMailMailView.cpp
+// Version: 0.25.0 - the search field also finds a word in the text of the downloaded
+//                   messages (IndexBodyText, read off the UI thread); the Date column in
+//                   local time (it was UTC); the texts that bypassed Tr go through it
 // Version: 0.24.0 - several messages selected at once and acted on together (the row
 //                   menu, the Delete key); "Delete" in the row menu; the filter panel
 //                   beside the search field (an address, the subject, a span of days);
@@ -56,6 +59,7 @@
 #include "UltraMailMailView.h"
 #include "UltraMailStorage.h"
 #include "UltraMailHeaderText.h"
+#include "UltraMailBodyText.h"
 
 #include "UltraMailTheme.h"
 #include "UltraMailSenderBrands.h"
@@ -115,18 +119,22 @@ const char* kAccountNodePrefix  = "acct::";
 const char* kTreeRootId         = "mailboxesRoot";
 
 // The list's date column, the way mail clients shorten it: the time for
-// today, "Sep 09" for this year, "Jan 14, 2025" for anything older.
+// today, "Sep 09" for this year, "Jan 14, 2025" for anything older. In local
+// time, as "today" is everywhere else (LocalStore::StartOfToday, the account
+// bar's New today): in UTC a message from late last evening showed a time of
+// day as if it were today's, east of Greenwich, and today's early mail a
+// date, west of it.
 std::string FormatListDate(int64_t epoch) {
     if (epoch <= 0) return "";
     std::time_t t = static_cast<std::time_t>(epoch);
     std::time_t now = std::time(nullptr);
     std::tm tm{}, tmNow{};
 #if defined(_WIN32)
-    gmtime_s(&tm, &t);
-    gmtime_s(&tmNow, &now);
+    localtime_s(&tm, &t);
+    localtime_s(&tmNow, &now);
 #else
-    gmtime_r(&t, &tm);
-    gmtime_r(&now, &tmNow);
+    localtime_r(&t, &tm);
+    localtime_r(&now, &tmNow);
 #endif
     char buf[32];
     if (tm.tm_year == tmNow.tm_year && tm.tm_yday == tmNow.tm_yday)
@@ -481,8 +489,8 @@ void MailView::BuildListBox() {
         // from, before a word of it is read. Titled with a bullet rather than a
         // word so the 26px column keeps its header readable.
         ListColumnDef("\xE2\x97\x8F", kBadgeWidth, TextAlignment::Center,
-                      "Sender: green = contact, blue = business contact, black = new, "
-                      "dark blue = advertisement, orange = spam, red = likely scam"),
+                      Tr("Sender: green = contact, blue = business contact, black = new, "
+                         "dark blue = advertisement, orange = spam, red = likely scam")),
         ListColumnDef(Tr("Subject"), kSubjectMin, TextAlignment::Left),
         ListColumnDef(Tr("Date"),    kDateWidth,  TextAlignment::Left),
     });
@@ -580,13 +588,26 @@ void MailView::BuildListBox() {
                   .SetFlexGap(Theme::kInnerGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     search_ = CreateTextInput("messageSearch", 0, 0, 0, Theme::kControlHeight);
-    search_->SetPlaceholder(Tr("Search sender or subject"));
+    search_->SetPlaceholder(Tr("Search sender, subject or text"));
     search_->SetShowClearButton(true);
     Theme::StyleInput(search_);
     search_->SetText(searchText_);   // a rebuilt pane keeps the search
     search_->onTextChanged = [this](const std::string& text) {
         if (text == searchText_) return;
         searchText_ = text;
+        // Its words, as typed and lower-cased (for the messages' text).
+        searchWords_.clear();
+        std::size_t pos = 0;
+        while (pos < text.size()) {
+            while (pos < text.size() && text[pos] == ' ') ++pos;
+            std::size_t end = text.find(' ', pos);
+            if (end == std::string::npos) end = text.size();
+            if (end > pos) {
+                const std::string word = text.substr(pos, end - pos);
+                searchWords_.emplace_back(word, utf8_lower(word));
+            }
+            pos = end;
+        }
         FullRebuild(/*markTopRead=*/false);
     };
     // The search field and, at its right, the funnel that opens the filter
@@ -786,7 +807,8 @@ std::shared_ptr<UltraCanvasContainer> MailView::BuildBackBar() {
     auto bar = CreateContainer("mailBackBar", 0, 0, 0, static_cast<int>(Theme::kControlHeight));
     bar->layout.SetFlexRow()
               .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    auto back = CreateButton("mailBack", 0, 0, 150, Theme::kControlHeight, "\xE2\x86\x90 Back to list");
+    auto back = CreateButton("mailBack", 0, 0, 150, Theme::kControlHeight,
+                             "\xE2\x86\x90 " + Tr("Back to list"));
     Theme::FitToLabel(back, 150);
     Theme::StyleSecondary(back);
     back->onClick = [this]() { ShowListInPlace(); };
@@ -918,16 +940,16 @@ std::vector<MenuItemData> MailView::ShowEmailsItems(const std::string& senderAdd
         show.push_back(MenuItemData::Radio(label, /*group=*/1, active,
             [this, f]() { SetFilter(f); }));
     };
-    option("All messages", {});
+    option(Tr("All messages"), {});
     if (!senderAddr.empty())
-        option("Same sender (" + senderAddr + ")", {MessageFilterKind::SameSender, senderAddr});
+        option(TrF("Same sender ({0})", senderAddr), {MessageFilterKind::SameSender, senderAddr});
     else if (filter_.kind == MessageFilterKind::SameSender)
-        option("Same sender (" + filter_.sender + ")", filter_);
-    option("Unread", {MessageFilterKind::Unread, ""});
-    option("Needs an answer", {MessageFilterKind::NeedsAnswer, ""});
-    option("Spam", {MessageFilterKind::Spam, ""});
-    option("Social media", {MessageFilterKind::SocialMedia, ""});
-    option("Payments & invoices", {MessageFilterKind::Payments, ""});
+        option(TrF("Same sender ({0})", filter_.sender), filter_);
+    option(Tr("Unread"), {MessageFilterKind::Unread, ""});
+    option(Tr("Needs an answer"), {MessageFilterKind::NeedsAnswer, ""});
+    option(Tr("Spam"), {MessageFilterKind::Spam, ""});
+    option(Tr("Social media"), {MessageFilterKind::SocialMedia, ""});
+    option(Tr("Payments & invoices"), {MessageFilterKind::Payments, ""});
     return show;
 }
 
@@ -982,7 +1004,7 @@ void MailView::ShowRowMenu(int row, const UCEvent& event) {
         }));
     }
     rowMenu_->AddItem(MenuItemData::Action(
-        waiting ? "Doesn't need an answer" : "Needs an answer", [this, m, waiting]() {
+        waiting ? Tr("Doesn't need an answer") : Tr("Needs an answer"), [this, m, waiting]() {
             if (onSetNeedsAnswer) onSetNeedsAnswer(m, !waiting);
         }));
     rowMenu_->AddItem(MenuItemData::Separator());
@@ -1268,13 +1290,13 @@ std::vector<MenuItemData> MailView::SenderListItems(const MessageEnvelope& m) {
     if (blockedBy == address) {
         items.push_back(MenuItemData::Action(Tr("Unblock this sender"), change(address, true, false)));
     } else if (!blockedBy.empty()) {
-        items.push_back(MenuItemData::Action("Unblock everything from " + blockedBy.substr(1),
+        items.push_back(MenuItemData::Action(TrF("Unblock everything from {0}", blockedBy.substr(1)),
                                              change(blockedBy, true, false)));
     } else {
         items.push_back(MenuItemData::Action(Tr("Block this sender"), change(address, true, true)));
         const std::string domain = RegistrableDomain(DomainOfAddress(address));
         if (!domain.empty() && !IsPersonalMailboxDomain(domain))
-            items.push_back(MenuItemData::Action("Block everything from " + domain,
+            items.push_back(MenuItemData::Action(TrF("Block everything from {0}", domain),
                                                  change("@" + domain, true, true)));
     }
     return items;
@@ -1466,7 +1488,7 @@ void MailView::RebuildFolderTree() {
         // its node under the account and use it as the base parent below. It is
         // created even if the folder list has no INBOX row yet.
         const std::string inboxNode = kFolderNodePrefix + accId + "::INBOX";
-        TreeNodeData inboxData(inboxNode, "Inbox");
+        TreeNodeData inboxData(inboxNode, Tr("Inbox"));
         folderTree_->AddNode(accNode, inboxData);
         folderNodeId_[inboxNode] = {accId, "INBOX"};
 
@@ -1716,7 +1738,7 @@ void MailView::BuildMessageRow(const MessageEnvelope& m, const std::set<int64_t>
     std::string sender  = SingleLine(DisplayHeader(
         m.fromName.empty() ? m.fromAddr : m.fromName));
     std::string subject = m.subject.empty()
-        ? std::string("(no subject)") : SingleLine(DisplayHeader(m.subject));
+        ? Tr("(no subject)") : SingleLine(DisplayHeader(m.subject));
 
     // State glyphs in front of the sender: ● unread, ↩ waiting for a reply.
     std::string state = std::string(isUnread ? "\xE2\x97\x8F " : "")
@@ -1941,15 +1963,19 @@ void MailView::UpdateListTitle() {
     if (!searchText_.empty()) title += " \xC2\xB7 \xE2\x80\x9C" + searchText_ + "\xE2\x80\x9D";
     if (criteria_.Active()) title += " \xC2\xB7 " + Tr("filtered");
     if (!messages_.empty()) {
-        title += " — " + std::to_string(messages_.size()) + " message"
-               + (messages_.size() == 1 ? "" : "s");
-        if (shownUnread_ > 0) title += ", " + std::to_string(shownUnread_) + " unread";
+        title += " \xE2\x80\x94 " + TrN("{n} message", "{n} messages",
+                                         static_cast<long long>(messages_.size()));
+        if (shownUnread_ > 0) title += ", " + TrN("{n} unread", "{n} unread", shownUnread_);
         // Several selected: how many the menu and the Delete key will take.
         if (const std::size_t selected = SelectedRows().size(); selected > 1)
             title += " \xC2\xB7 " + TrN("{n} selected", "{n} selected", static_cast<long long>(selected));
     }
     else if (filter_.Active() || !searchText_.empty() || criteria_.Active())
-        title += " \xE2\x80\x94 no messages";
+        title += " \xE2\x80\x94 " + Tr("no messages");
+    // The messages' own text is still being read for the search: more may
+    // be found yet.
+    if (!searchText_.empty() && bodyTextReading_)
+        title += " \xC2\xB7 " + Tr("searching the message text\xE2\x80\xA6");
     listBox_->SetTitle(title);
 }
 
@@ -1990,21 +2016,83 @@ void MailView::ApplyFilter(std::vector<MessageEnvelope>& messages,
     messages = std::move(kept);
 }
 
+void MailView::IndexBodyText(const std::vector<MessageEnvelope>& folderMail) {
+    // Only for a search, and only what is on this computer: nothing is
+    // downloaded for it.
+    if (searchText_.empty() || mailDir_.empty()) return;
+    if (bodyTextAccount_ != curAccount_ || bodyTextFolder_ != curFolder_) {
+        // Another folder: the text kept is the last one's.
+        bodyText_.clear();
+        bodyTextAsked_.clear();
+        bodyTextAccount_ = curAccount_;
+        bodyTextFolder_  = curFolder_;
+        bodyTextReading_ = false;
+        ++bodyTextToken_;   // a reader still at work reports to nobody
+    }
+    if (bodyTextReading_) return;   // what arrived meanwhile is read after it
+    std::vector<MessageEnvelope> todo;
+    for (const auto& m : folderMail)
+        if (bodyTextAsked_.insert(m.uid).second) todo.push_back(m);
+    if (todo.empty()) return;
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) { for (const auto& m : todo) bodyTextAsked_.erase(m.uid); return; }
+
+    bodyTextReading_ = true;
+    const uint64_t token = ++bodyTextToken_;
+    // Read, decoded and lower-cased off the UI thread - a large folder is
+    // thousands of files - and handed over in batches, so the first matches
+    // show while the rest is still being read.
+    std::thread([this, app, todo = std::move(todo), token, dir = mailDir_]() {
+        using Batch = std::vector<std::pair<int64_t, std::string>>;
+        auto batch   = std::make_shared<Batch>();
+        auto missing = std::make_shared<std::vector<int64_t>>();
+        auto deliver = [this, app, token](std::shared_ptr<Batch> read,
+                                          std::shared_ptr<std::vector<int64_t>> absent, bool last) {
+            app->PostToUIThread([this, token, read, absent, last]() {
+                if (token != bodyTextToken_) return;   // another folder since
+                for (auto& [uid, text] : *read) bodyText_[uid] = std::move(text);
+                if (last) {
+                    bodyTextReading_ = false;
+                    // Not downloaded yet: asked for again at the next search.
+                    for (int64_t uid : *absent) bodyTextAsked_.erase(uid);
+                }
+                if (searchText_.empty()) return;
+                // More of the folder can be searched: the list again, where
+                // it is. Nothing new and nothing left to read: only the
+                // title, which said the search was still going.
+                if (!read->empty()) FullRebuild(/*markTopRead=*/false, /*keepView=*/true);
+                else if (last) UpdateListTitle();
+            });
+        };
+        for (const auto& m : todo) {
+            std::string raw;
+            if (!ReadBodyFile(CachedBodyPath(dir, m.accountId, m.folder, m.uid), raw) || raw.empty()) {
+                missing->push_back(m.uid);
+                continue;
+            }
+            batch->emplace_back(m.uid, utf8_lower(SearchableText(raw)));
+            if (batch->size() >= 250) {
+                deliver(batch, nullptr, /*last=*/false);
+                batch = std::make_shared<Batch>();
+            }
+        }
+        deliver(batch, missing, /*last=*/true);
+    }).detach();
+}
+
 bool MailView::SearchMatches(const MessageEnvelope& m) const {
     // Decoded like the row shows them, so what can be read can be found.
     const std::string name = DisplayHeader(m.fromName);
     const std::string subject = DisplayHeader(m.subject);
-    std::size_t pos = 0;
-    while (pos < searchText_.size()) {
-        while (pos < searchText_.size() && searchText_[pos] == ' ') ++pos;
-        std::size_t end = searchText_.find(' ', pos);
-        if (end == std::string::npos) end = searchText_.size();
-        const std::string word = searchText_.substr(pos, end - pos);
-        pos = end;
-        if (word.empty()) continue;
+    // What the message itself says, when it has been read (IndexBodyText):
+    // lower-cased already, as the words' second form is.
+    const std::string* body = nullptr;
+    if (const auto it = bodyText_.find(m.uid); it != bodyText_.end()) body = &it->second;
+    for (const auto& [word, lowered] : searchWords_) {
         // Unicode-aware, case-insensitive (Ü finds ü).
         if (utf8_find(name, word, 0, false) < 0 && utf8_find(m.fromAddr, word, 0, false) < 0 &&
-            utf8_find(subject, word, 0, false) < 0)
+            utf8_find(subject, word, 0, false) < 0 &&
+            !(body && body->find(lowered) != std::string::npos))
             return false;
     }
     return true;
@@ -2076,6 +2164,7 @@ void MailView::FullRebuild(bool markTopRead, bool keepView) {
     std::set<int64_t> waitingUids;
     for (const auto& w : waiting) if (w.folder == curFolder_) waitingUids.insert(w.uid);
     step.emplace("Filter and sort " + std::to_string(messages_.size()) + " message(s)", 0);
+    IndexBodyText(messages_);
     ApplyFilter(messages_, waitingUids);
     SortMessages(messages_, sort_, SortText());
 
@@ -2188,6 +2277,7 @@ void MailView::DiffListFromStore(bool /*markTopRead*/) {
     std::set<int64_t> waitingUids;
     for (const auto& w : waiting) if (w.folder == curFolder_) waitingUids.insert(w.uid);
     step.emplace("Filter and sort " + std::to_string(fresh.size()) + " message(s)", 0);
+    IndexBodyText(fresh);
     ApplyFilter(fresh, waitingUids);
     SortMessages(fresh, sort_, SortText());
     step.emplace("Reconcile the rows", 0);

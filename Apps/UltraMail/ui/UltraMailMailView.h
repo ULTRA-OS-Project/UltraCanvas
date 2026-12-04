@@ -4,6 +4,7 @@
 // mailboxes beneath) and, on the right, the content area — either the message
 // list beside the message preview (reading pane on) or the list alone with the
 // clicked message opening in its place (reading pane off). Driven by LocalStore.
+// Version: 0.21.0 - the search field also looks in the text of the downloaded messages
 // Version: 0.20.0 - several messages selected at once (Ctrl / Shift with a click or the
 //                  arrow keys, Ctrl+A): SelectedMessages, DeleteSelected (the Delete
 //                  key, "Delete" in the row menu) and the ...Many callbacks; the
@@ -64,6 +65,8 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -491,6 +494,20 @@ private:
     // in the sender's name or address or in the subject (case-insensitive).
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> search_;
     std::string                  searchText_;
+    // Its words: as typed, and lower-cased for the messages' text.
+    std::vector<std::pair<std::string, std::string>> searchWords_;
+    // What the downloaded messages of one folder say (UltraMailBodyText.h),
+    // lower-cased, by UID: the search field looks there too. Read off the UI
+    // thread the first time a search is typed in the folder and kept until a
+    // search in another folder; in memory only, never written anywhere.
+    // `folderMail` is the folder's mail before any filter.
+    void IndexBodyText(const std::vector<MessageEnvelope>& folderMail);
+    std::unordered_map<int64_t, std::string> bodyText_;
+    std::unordered_set<int64_t>  bodyTextAsked_;     // read, or being read
+    std::string                  bodyTextAccount_;
+    std::string                  bodyTextFolder_;
+    bool                         bodyTextReading_ = false;
+    uint64_t                     bodyTextToken_ = 0;
     bool SearchMatches(const MessageEnvelope& m) const;
     // What the filter needs to know about a message beyond its envelope.
     MessageFacts FactsFor(const MessageEnvelope& m, const std::set<int64_t>& waitingUids,

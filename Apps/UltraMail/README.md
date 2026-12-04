@@ -344,12 +344,27 @@ panel under it: *Sender or recipient address* (every word must occur in the
 sender's name or address or in a recipient's address - `anna`,
 `@example.com`), *Subject contains*, and a *From date* and a *To date* (both
 days included, either may be left open). The conditions apply together, and
-together with the search field (text in the sender or subject) and the
-*Show emails ▸* kind; **Clear** takes them all off. They stay when the
+together with the search field and the *Show emails ▸* kind; **Clear** takes them all off. They stay when the
 folder or account changes, as the search does; the funnel stays lit and the
 list's title says "filtered" for as long as one is set, also with the panel
 closed (`MessageCriteria` / `CriteriaMatch` in `UltraMailMessageFilter.h`,
 `MailView::SetCriteria`).
+
+**The search field** above the list keeps the messages in which every word
+typed occurs - in the sender's name or address, the subject, or the text of
+the message itself (an HTML body as the words on the page, and the names of
+its attachments), whatever the case or accents' case. The text is read from
+the messages already downloaded to this computer; nothing is fetched for a
+search, so a message whose body has not been downloaded yet is found by its
+sender and subject only. The first search in a folder reads its bodies off
+the UI thread (`MailView::IndexBodyText`, `SearchableText` in
+`UltraMailBodyText.h`): matches by sender and subject show at once, the
+others as the text arrives, and the title says "searching the message text…"
+until it is all read. The text is kept in memory for that folder only and is
+never written anywhere - the stored bodies stay sealed. An encrypted message
+(S/MIME, OpenPGP) has no readable text to search.
+
+The list's dates and the reading pane's are in the computer's local time.
 
 **Attachments:** a message's MIME parts are decoded by `MimeCodec` (over
 `UltraNet_MimeParse`); the attachment strip under the message body shows one

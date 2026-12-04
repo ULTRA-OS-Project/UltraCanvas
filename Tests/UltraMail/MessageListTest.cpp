@@ -17,8 +17,12 @@
 // The filter panel beside the search field narrows the list by an address,
 // the subject and a span of days, together.
 //
+// The search field finds a word in the text of the downloaded messages, read
+// off the UI thread, as well as in the sender and the subject.
+//
 // Builds the mail view on an in-memory store in a real window, so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
+// Version: 1.1.0 - the search field looks in the messages' text
 // Version: 1.0.0
 // Last Modified: 2026-12-04
 // Author: UltraCanvas Framework / ULTRA OS
@@ -28,11 +32,18 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasListView.h"
+#include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasTextInput.h"
 #include "UltraCanvasWindow.h"
 #include "UltraMailMailView.h"
+#include "UltraMailStorage.h"
+#include "UltraMailSyncEngine.h"   // CachedBodyPath
 #include "../DisplayRequired.h"
 
+#include <chrono>
 #include <cstdlib>
+#include <filesystem>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -93,6 +104,13 @@ UCEvent Key(UCKeys key, bool shift = false, bool ctrl = false) {
     return event;
 }
 
+// The UI thread's posted tasks without the native wait of RunOnce(): the
+// messages' text is read on a worker and handed over through them.
+class TestApplication : public UltraCanvasApplication {
+public:
+    using UltraCanvasApplicationBase::ProcessPostedTasks;
+};
+
 std::vector<int64_t> Uids(const std::vector<MessageEnvelope>& mail) {
     std::vector<int64_t> uids;
     for (const auto& m : mail) uids.push_back(m.uid);
@@ -108,7 +126,7 @@ int main() {
 
     if (!std::getenv("DISPLAY")) SKIP_ALL("no DISPLAY");
 
-    UltraCanvasApplication app;
+    TestApplication app;
     if (!app.Initialize("MessageListTest")) SKIP_ALL("application would not initialise");
 
     LocalStore store;
@@ -307,6 +325,59 @@ int main() {
     TEST("the conditions stay across a refresh of the folder", view.ShownMessages().size() == 5);
     view.SetCriteria({});
     TEST("no condition: everything again", view.ShownMessages().size() == 81);
+
+    // ----- the search field and the messages' text -----
+    namespace fs = std::filesystem;
+    const fs::path mailDir = fs::temp_directory_path() / "ultramail-message-list-test";
+    std::error_code ec;
+    fs::remove_all(mailDir, ec);
+    auto writeBody = [&](int64_t uid, const std::string& contentType, const std::string& body) {
+        const std::string path = CachedBodyPath(PathToUtf8(mailDir), "erika", "INBOX", uid);
+        fs::create_directories(PathFromUtf8(path).parent_path(), ec);
+        return WriteBodyFile(path, "From: sender@example.com\r\nSubject: Message\r\nContent-Type: " +
+                                   contentType + "; charset=utf-8\r\n\r\n" + body + "\r\n");
+    };
+    const bool written =
+        writeBody(40, "text/plain", "The harbour festival starts on Friday.") &&
+        writeBody(41, "text/html", "<html><body><p>Meet at the <b>HARBOUR</b> caf\xC3\xA9</p></body></html>") &&
+        writeBody(42, "text/plain", "Nothing of interest here.");
+    TEST("three message bodies are on disk", written);
+    view.SetMailDir(PathToUtf8(mailDir));
+    auto* search = dynamic_cast<UltraCanvasTextInput*>(root->FindChildById("messageSearch"));
+    TEST("the list has its search field", search != nullptr);
+    if (search && written) {
+        auto type = [&](const std::string& text) {
+            search->SetText(text);
+            if (search->onTextChanged) search->onTextChanged(text);   // as typing reports it
+        };
+        // The bodies are read on a worker: the matches arrive in a moment.
+        auto pumpUntil = [&](const std::function<bool()>& done) {
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+            while (std::chrono::steady_clock::now() < deadline) {
+                app.ProcessPostedTasks();
+                window->UpdateAndRender();
+                if (done()) return true;
+            }
+            return false;
+        };
+        type("harbour");
+        TEST("a word only in the messages' text is found once they are read",
+             pumpUntil([&]() { return view.ShownMessages().size() == 2; }) &&
+             Uids(view.ShownMessages()) == (std::vector<int64_t>{41, 40}));
+        TEST("the title stops saying the text is being searched",
+             pumpUntil([&]() { return box->GetTitle().find("searching") == std::string::npos; }));
+        type("CAF\xC3\x89 harbour");   // upper case, an accent, two words
+        TEST("every word, in any case, in an HTML body without its markup",
+             pumpUntil([&]() { return Uids(view.ShownMessages()) == std::vector<int64_t>{41}; }));
+        type("harbour 40");             // one word in the text, one in the subject
+        TEST("a word in the text and a word in the subject together",
+             pumpUntil([&]() { return Uids(view.ShownMessages()) == std::vector<int64_t>{40}; }));
+        type("body");                   // only in the HTML's tag names
+        TEST("the markup itself is not searched", view.ShownMessages().empty());
+        type("");
+        TEST("an empty search: everything again", view.ShownMessages().size() == 81);
+    }
+    fs::remove_all(mailDir, ec);
 
     window->Close();
     std::cerr << "----------------------------------------" << std::endl;
