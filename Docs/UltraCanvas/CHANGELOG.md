@@ -1,3 +1,22 @@
+#### 2026-12-04 *0.9.646*
+- **`UltraCanvasListView`: a multi-selection from the keyboard, and the scroll
+  position from code.** With a `UltraCanvasMultiSelection`, Shift with Up,
+  Down, Page Up, Page Down, Home or End now extends the selected range from
+  its anchor, and Ctrl+A (Cmd+A) selects every row; before, the keyboard could
+  only move a single selection, so several rows could be chosen with the
+  mouse alone. A second Shift+click moves the end of the range and leaves its
+  start where it was (`UltraCanvasMultiSelection::GetAnchorRow`) - it used to
+  start the new range at the previous Shift+click's target.
+  `GetVerticalScrollOffset` / `SetVerticalScrollOffset` read and set where the
+  rows are scrolled to, for a host that changes rows above the ones in view
+  and puts the same rows back under the reader's eyes (UltraMail's message
+  list on every mail check). Doc: `UltraCanvasListViewExamples.md`.
+- **`utf8_lower` (`UltraCanvasUtilsUtf8.h`).** A string lower-cased in every
+  script, in the form the case-insensitive `utf8_find` / `utf8_find_all`
+  compare in. Those lower-case the whole haystack on each call; a caller that
+  searches one long text many times (UltraMail's search over the text of a
+  folder's messages) lower-cases it once and searches it case-sensitively.
+
 #### 2026-12-03 *0.9.645*
 - **UltraCanvasRichTextEdit: a line of a set height no longer grows by the
   spaces it ends with.** Spaces at the end of a line are hidden as a box of no
