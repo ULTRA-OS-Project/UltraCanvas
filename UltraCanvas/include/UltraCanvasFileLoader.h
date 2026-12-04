@@ -4,6 +4,7 @@
 // UltraCanvasNativeDialogs. NotifyRecentFile is implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.23.0 - RepairVideoFile, CanRepairVideoFile: a damaged MP4 / MOV written again so it plays
 // Version: 1.22.0 - AddPresentationLoadTypes: the Open dialog's types for a deck (what LoadPresentation reads)
 // Version: 1.21.0 - LoadPresentation: a deck of any kind read into the deck model - .pptx and kin,
 //                  .odp and kin, and PowerPoint 97-2003 .ppt / .pps / .pot (UltraCanvasPresentationPpt.h);
@@ -284,6 +285,33 @@ namespace UltraCanvas {
         // writes, a camera recording's too, which need not be one a file can
         // be converted to.)
         static void AddVideoSaveTypes(FileDialogOptions& opts);
+
+        // ----- a damaged video repaired -----
+        // A copy of `sourcePath` written to `targetPath` that plays where the
+        // original does not, in the same type. Two repairs, the first that
+        // applies: a movie header (an MP4's moov) that is in the file but out
+        // of reach behind a box of the wrong size is reached by correcting
+        // that size (RepairVideoFileStructure - plain file I/O, any build);
+        // otherwise, where the file still has its movie header, every packet
+        // that can be read is copied into a new file and the index written
+        // afresh, by the rewrapper the type's video registration carries
+        // (MediaCodecRegistration::rewrapVideo - VideoFX's, on FFmpeg; it
+        // keeps what arrived of a file cut short). Neither decodes or encodes
+        // a frame. A file with no movie header at all cannot be repaired
+        // either way: `outError` then says why (DescribeVideoFileDamage).
+        //
+        // Slow for a large file: call it off the UI thread. `progress` (0..1)
+        // is called on the calling thread and returning false stops it
+        // (`outError` "Stopped"). Written beside `targetPath` and moved there
+        // when complete, so a failed repair leaves no half a file. The target
+        // must not be the source.
+        static bool RepairVideoFile(const std::string& sourcePath, const std::string& targetPath,
+                                    std::string& outError,
+                                    const std::function<bool(double fraction)>& progress = nullptr);
+        // Whether RepairVideoFile has anything to work from for this file:
+        // its movie header is out of reach, or it is there and this build
+        // registers a rewrapper for the type. Reads the file's headers.
+        static bool CanRepairVideoFile(const std::string& path);
 
         // Opens the native file dialog and parses the chosen word-processing
         // document into a UCRichDocument (see Plugins/Documents/Word). Formats:

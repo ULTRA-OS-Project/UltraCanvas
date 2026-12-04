@@ -19,11 +19,18 @@
 // that in every build; where VideoFX is built (VideoFXUltraCanvasFormats),
 // its converter turns a clip it generates into each type it writes.
 //
+// A damaged video is repaired with FileLoader's RepairVideoFile: a movie
+// header out of reach by correcting one box size (every build), one that is
+// there by the type's rewrapper (MediaCodecRegistration::rewrapVideo - the
+// test's own, and VideoFX's where it is built, on a clip cut short); a file
+// with no movie header is refused with the reason.
+//
 // Runs headless: the surface loads and saves without a window. The save
 // settings go to a scratch settings folder, never the real one.
+// Version: 1.2.0 - a damaged video repaired (RepairVideoFile, CanRepairVideoFile)
 // Version: 1.1.0 - a video saved in another type (ConvertVideoFile)
 // Version: 1.0.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaViewer.h"
@@ -32,6 +39,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasAudio.h"
 #include "UltraCanvasMediaCodecRegistry.h"
+#include "UltraCanvasVideoFileInfo.h"
 
 #ifdef MEDIAVIEWER_SAVE_TEST_WITH_VIDEOFX
 #include "VideoFXUltraCanvasFormats.h"
@@ -147,6 +155,21 @@ std::vector<std::string> Leftovers(const fs::path& dir, const std::vector<std::s
         if (!kept) out.push_back(name);
     }
     return out;
+}
+
+// Big-endian box bytes for a hand-made MP4.
+std::string BoxBytes(const std::string& type, const std::string& body, uint32_t declared = 0) {
+    const uint32_t size = declared ? declared : uint32_t(8 + body.size());
+    std::string b;
+    for (int shift : { 24, 16, 8, 0 }) b += char((size >> shift) & 0xFF);
+    return b + type + body;
+}
+std::string FtypBytes() { return BoxBytes("ftyp", std::string("isom") + std::string("\0\0\x02\0", 4) + "isommp41"); }
+std::string MoovBytes() {
+    std::string mvhd(100, '\0');
+    mvhd[15] = char(0xE8); mvhd[14] = char(0x03);   // timescale 1000
+    mvhd[19] = char(0xA0); mvhd[18] = char(0x0F);   // duration 4000
+    return BoxBytes("moov", BoxBytes("mvhd", mvhd));
 }
 
 FileSaveImageSize Size(int w, int h, bool keep = true) {
@@ -478,6 +501,114 @@ int main() {
                                                                [](double) { return false; }) &&
                       error == "Stopped" && !fs::exists(stopped),
                       "A VideoFX conversion stopped: not saved, no file (" + error + ")");
+            }
+        }
+#endif
+    }
+
+    // ----- A damaged video repaired -----
+    {
+        std::cout << "\nA damaged video repaired\n";
+        const fs::path dir = scratch / "repair";
+        fs::create_directories(dir);
+        const std::string media(4000, '\x22');
+        std::string error;
+
+        // The index written, out of reach behind an mdat sized 0: one size
+        // corrected, in any build.
+        const fs::path unreachable = dir / "unreachable.mp4";
+        WriteAll(unreachable, FtypBytes() + BoxBytes("mdat", media, 0) + MoovBytes());
+        // BoxBytes with 0 writes the body's size: set the mdat's to 0 by hand.
+        {
+            std::string bytes = ReadAll(unreachable);
+            const size_t mdatAt = FtypBytes().size();
+            for (int i = 0; i < 4; ++i) bytes[mdatAt + size_t(i)] = '\0';
+            WriteAll(unreachable, bytes);
+        }
+        const std::string original = ReadAll(unreachable);
+        VideoFileInfo before;
+        Check(ReadVideoFileInfo(PathToUtf8(unreachable), before) &&
+              before.damage == VideoFileDamage::MovieHeaderUnreachable,
+              "A movie header out of reach is found and named");
+        Check(UltraCanvasFileLoader::CanRepairVideoFile(PathToUtf8(unreachable)), "... and can be repaired");
+        const fs::path repaired = dir / "unreachable (repaired).mp4";
+        std::vector<double> steps;
+        Check(UltraCanvasFileLoader::RepairVideoFile(PathToUtf8(unreachable), PathToUtf8(repaired), error,
+                                                     [&steps](double f) { steps.push_back(f); return true; }),
+              "Repaired by correcting the box size: " + error);
+        VideoFileInfo after;
+        Check(ReadVideoFileInfo(PathToUtf8(repaired), after) && after.damage == VideoFileDamage::Intact &&
+              after.hasMovieHeader,
+              "... the copy's movie header is reached");
+        Check(ReadAll(unreachable) == original, "... the original is untouched");
+        Check(!steps.empty() && steps.back() == 1.0, "... and its progress reaches the end");
+        Check(Leftovers(dir, { "unreachable.mp4", "unreachable (repaired).mp4" }).empty(), "... nothing else left");
+        Check(!UltraCanvasFileLoader::RepairVideoFile(PathToUtf8(unreachable), PathToUtf8(unreachable), error) &&
+              !error.empty() && ReadAll(unreachable) == original,
+              "Repaired onto itself: refused, the original kept (" + error + ")");
+
+        // No index at all: nothing repairs it, and it says why.
+        const fs::path noIndex = dir / "no-index.mp4";
+        WriteAll(noIndex, FtypBytes() + BoxBytes("mdat", media, uint32_t(8 + media.size() * 5)));
+        Check(!UltraCanvasFileLoader::CanRepairVideoFile(PathToUtf8(noIndex)), "A file cut short before its index: no repair");
+        Check(!UltraCanvasFileLoader::RepairVideoFile(PathToUtf8(noIndex), PathToUtf8(dir / "x.mp4"), error) &&
+              error.find("download") != std::string::npos && !fs::exists(dir / "x.mp4"),
+              "... RepairVideoFile says why, and writes nothing");
+
+        // The index there, the data cut short: the type's rewrapper.
+        const fs::path cut = dir / "cut.ucvrep";
+        WriteAll(cut, FtypBytes() + MoovBytes() + BoxBytes("mdat", media, uint32_t(8 + media.size() * 5)));
+        Check(!UltraCanvasFileLoader::CanRepairVideoFile(PathToUtf8(cut)), "Cut short after its index, no rewrapper: no repair");
+        MediaCodecRegistration rewrapper;
+        rewrapper.extension = "ucvrep";
+        rewrapper.description = "Test repair type";
+        rewrapper.kind = MediaCodecKind::Video;
+        rewrapper.provider = "MediaViewerSaveTest";
+        std::string rewrappedTo;
+        rewrapper.rewrapVideo = [&rewrappedTo](const std::string& source, const std::string& target,
+                                               const MediaProgressFn& progress, std::string&) {
+            rewrappedTo = target;
+            WriteAll(PathFromUtf8(target), "rewrapped:" + ReadAll(PathFromUtf8(source)).substr(0, 4));
+            if (progress) progress(1.0);
+            return true;
+        };
+        RegisterMediaCodec(rewrapper);
+        Check(!CanEncodeMediaExtension(MediaCodecKind::Video, "ucvrep"), "A rewrapper does not make a type written");
+        Check(UltraCanvasFileLoader::CanRepairVideoFile(PathToUtf8(cut)), "... with one: it can be repaired");
+        const fs::path cutRepaired = dir / "cut (repaired).ucvrep";
+        Check(UltraCanvasFileLoader::RepairVideoFile(PathToUtf8(cut), PathToUtf8(cutRepaired), error) &&
+              ReadAll(cutRepaired).rfind("rewrapped:", 0) == 0,
+              "Repaired by the rewrapper: " + error);
+        Check(!rewrappedTo.empty() && PathFromUtf8(rewrappedTo) != cutRepaired, "... written beside the target first");
+        UnregisterMediaCodec(MediaCodecKind::Video, "ucvrep");
+
+#ifdef MEDIAVIEWER_SAVE_TEST_WITH_VIDEOFX
+        // VideoFX's rewrapper on a real clip cut short: what arrived plays.
+        if (VideoFX::VideoFX_IsAvailable()) {
+            VideoFX::VideoFX_RegisterWithFileLoader();
+            const fs::path whole = dir / "whole.mp4";
+            const bool generated = VideoFX::VideoFX_GenerateTestClip(PathToUtf8(whole), 2.0, 160, 96, 10.0, true) ==
+                                   VideoFX::VideoFXResult::Ok;
+            Check(generated, "a two-second clip to cut short");
+            if (generated) {
+                const fs::path stopped = dir / "stopped download.mp4";
+                std::string bytes = ReadAll(whole);
+                WriteAll(stopped, bytes.substr(0, bytes.size() * 6 / 10));
+                VideoFileInfo damaged;
+                Check(ReadVideoFileInfo(PathToUtf8(stopped), damaged) && damaged.damage == VideoFileDamage::CutShort &&
+                      damaged.hasMovieHeader,
+                      "The clip cut short is CutShort, its movie header there");
+                Check(UltraCanvasFileLoader::CanRepairVideoFile(PathToUtf8(stopped)), "... and VideoFX can repair it");
+                const fs::path fixed = dir / "stopped download (repaired).mp4";
+                Check(UltraCanvasFileLoader::RepairVideoFile(PathToUtf8(stopped), PathToUtf8(fixed), error),
+                      "Repaired by VideoFX: " + error);
+                VideoFX::VideoFXMediaInfo info;
+                Check(VideoFX::VideoFX_Probe(PathToUtf8(fixed), info) == VideoFX::VideoFXResult::Ok &&
+                      info.HasVideo() && info.duration > 0.3 && info.duration < 1.95,
+                      "... a film of what arrived (" + std::to_string(info.duration) + " s)");
+                VideoFileInfo now;
+                Check(ReadVideoFileInfo(PathToUtf8(fixed), now) && now.damage == VideoFileDamage::Intact,
+                      "... and no longer damaged");
             }
         }
 #endif

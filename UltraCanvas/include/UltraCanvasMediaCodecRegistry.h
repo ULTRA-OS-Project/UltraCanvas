@@ -26,6 +26,8 @@
 // type with it - the core links no video encoder of its own, so a module that
 // has one (VideoFX, on FFmpeg) registers it at start-up.
 //
+// Version: 0.3.0 - rewrapVideo: a video's packets copied into a new file of its type, the
+//                  index written afresh (UltraCanvasFileLoader::RepairVideoFile)
 // Version: 0.2.0 - convertVideo: a video type written from another file
 //                  (UltraCanvasFileLoader::ConvertVideoFile)
 // Version: 0.1.0
@@ -108,6 +110,15 @@ struct MediaCodecRegistration {
     // Save as offers exactly the types that carry one (AddVideoSaveTypes).
     // Registering one makes the entry canEncode.
     MediaVideoConvertFn convertVideo;
+
+    // Set on a video registration to rewrap a file of this type: every
+    // packet it can still read copied into a new file of the same type -
+    // nothing decoded, nothing encoded - and the index written afresh. What
+    // rescues a file whose container is damaged but whose packets are
+    // readable: one cut short after its movie header, a broken sample table.
+    // UltraCanvasFileLoader::RepairVideoFile calls it. It does not make the
+    // entry canEncode.
+    MediaVideoConvertFn rewrapVideo;
 
     // Set when this extension is shared with another kind of file. An entry
     // carrying a probe is deliberately left out of the extension-keyed format

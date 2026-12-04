@@ -87,6 +87,9 @@ VideoFXResult VideoFX_TrimLossless(const std::string&, const std::string&, doubl
                                    const VideoFXProgressCallback&) {
     return Unavailable();
 }
+VideoFXResult VideoFX_Rewrap(const std::string&, const std::string&, const VideoFXProgressCallback&, int*) {
+    return Unavailable();
+}
 VideoFXResult VideoFX_CreateSlideshow(const std::vector<std::string>&, const std::string&,
                                       const VideoFXSlideshowOptions&, const VideoFXExportSettings&,
                                       const VideoFXProgressCallback&) {

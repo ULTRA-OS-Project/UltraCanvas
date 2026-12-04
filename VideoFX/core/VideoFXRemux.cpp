@@ -1,9 +1,11 @@
 // VideoFX/core/VideoFXRemux.cpp
 // VideoFX_TrimLossless: cut by copying packets (no decode, no re-encode).
 // The cut starts at the video keyframe at or before `start`; the other
-// streams are aligned to it.
+// streams are aligned to it. VideoFX_Rewrap: the whole file copied so, read
+// tolerantly, to repair a damaged container.
+// Version: 0.2.0 - VideoFX_Rewrap (the Remuxer's repair mode)
 // Version: 0.1.0
-// Last Modified: 2026-09-29
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "VideoFXBackend.h"
@@ -27,6 +29,12 @@ public:
     ~Remuxer() { Close(); }
     VideoFXResult Run(const std::string& inputPath, const std::string& outputPath, double start, double end,
                       const VideoFXProgressCallback& progress);
+
+    // Repair mode (VideoFX_Rewrap): corrupt packets dropped, timestamps
+    // generated, a packet the muxer refuses for its timestamp skipped rather
+    // than ending the copy, an MP4's index put at the front.
+    bool repair = false;
+    int dropped = 0;
 
 private:
     void Close() {
@@ -52,6 +60,7 @@ VideoFXResult Remuxer::Run(const std::string& inputPath, const std::string& outp
     FormatInputPtr in;
     VideoFXResult r = OpenInput(inputPath, in);
     if (r != VideoFXResult::Ok) return r;
+    if (repair) in->flags |= AVFMT_FLAG_GENPTS | AVFMT_FLAG_DISCARD_CORRUPT;
     const double duration = in->duration != AV_NOPTS_VALUE ? in->duration / static_cast<double>(AV_TIME_BASE) : 0.0;
     if (duration > 0.0 && start >= duration) return Fail(VideoFXResult::InvalidArgument, "Trim start lies after the end");
     if (end <= 0.0 || (duration > 0.0 && end > duration)) end = duration;
@@ -87,7 +96,12 @@ VideoFXResult Remuxer::Run(const std::string& inputPath, const std::string& outp
         if (err < 0) return Fail(VideoFXResult::WriteError, "Cannot create " + outputPath, err);
         ioOpened = true;
     }
-    err = avformat_write_header(oc, nullptr);
+    AVDictionary* muxOptions = nullptr;
+    const std::string muxer = oc->oformat->name ? oc->oformat->name : "";
+    if (repair && (muxer == "mp4" || muxer == "mov" || muxer == "ipod"))
+        av_dict_set(&muxOptions, "movflags", "+faststart", 0);
+    err = avformat_write_header(oc, &muxOptions);
+    av_dict_free(&muxOptions);
     if (err < 0) return Fail(VideoFXResult::WriteError, "Cannot write the file header", err);
 
     const int64_t origin = in->start_time != AV_NOPTS_VALUE ? in->start_time : 0;
@@ -116,7 +130,8 @@ VideoFXResult Remuxer::Run(const std::string& inputPath, const std::string& outp
             shift = t;
         }
         if (t < shift) { av_packet_unref(pkt.get()); continue; }
-        if (end > 0.0 && t >= static_cast<int64_t>(end * AV_TIME_BASE)) {
+        // A repair copies to the last packet, past the stated duration too.
+        if (!repair && end > 0.0 && t >= static_cast<int64_t>(end * AV_TIME_BASE)) {
             past[si] = true;
             av_packet_unref(pkt.get());
             bool all = true;
@@ -133,13 +148,18 @@ VideoFXResult Remuxer::Run(const std::string& inputPath, const std::string& outp
         pkt->stream_index = ost->index;
         pkt->pos = -1;
         err = av_interleaved_write_frame(oc, pkt.get());
+        if (err == AVERROR(EINVAL) && repair) {
+            ++dropped;   // a timestamp that runs backwards: left out, the rest is copied
+            av_packet_unref(pkt.get());
+            continue;
+        }
         if (err < 0) return Fail(VideoFXResult::WriteError, "Cannot write " + outputPath, err);
 
         if (progress && end > 0.0) {
             const double span = end - shift / static_cast<double>(AV_TIME_BASE);
             const double done = (t - shift) / static_cast<double>(AV_TIME_BASE);
             if (span > 0.0 && !progress(std::clamp(done / span, 0.0, 0.999)))
-                return Fail(VideoFXResult::Cancelled, "Cut cancelled");
+                return Fail(VideoFXResult::Cancelled, repair ? "Repair cancelled" : "Cut cancelled");
         }
     }
     if (shift == AV_NOPTS_VALUE) return Fail(VideoFXResult::DecodeError, "Nothing to copy in the requested range");
@@ -156,6 +176,26 @@ VideoFXResult Remuxer::Run(const std::string& inputPath, const std::string& outp
 }
 
 } // namespace
+
+VideoFXResult VideoFX_Rewrap(const std::string& inputPath, const std::string& outputPath,
+                             const VideoFXProgressCallback& progress, int* droppedPackets) {
+    EnsureBackendInitialised();
+    ClearError();
+    if (droppedPackets) *droppedPackets = 0;
+    VideoFXResult r;
+    {
+        Remuxer remuxer;
+        remuxer.repair = true;
+        r = remuxer.Run(inputPath, outputPath, 0.0, 0.0, progress);
+        if (droppedPackets) *droppedPackets = remuxer.dropped;
+    }
+    if (r != VideoFXResult::Ok && r != VideoFXResult::InvalidArgument && r != VideoFXResult::FileNotFound &&
+        r != VideoFXResult::OpenFailed) {
+        std::error_code ec;
+        std::filesystem::remove(UltraCanvas::PathFromUtf8(outputPath), ec);
+    }
+    return r;
+}
 
 VideoFXResult VideoFX_TrimLossless(const std::string& inputPath, const std::string& outputPath,
                                    double start, double end, const VideoFXProgressCallback& progress) {
