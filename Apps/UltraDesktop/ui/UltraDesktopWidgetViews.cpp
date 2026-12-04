@@ -1,0 +1,182 @@
+// Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
+// The weather's shared pieces. See the header.
+// Version: 0.1.0
+// Author: UltraCanvas Framework / ULTRA OS
+
+#include "UltraDesktopWidgetViews.h"
+#include "UltraDesktopPanelTheme.h"
+
+#include "UltraCanvasConfig.h"   // GetResourcesDir
+#include "UltraCanvasContainer.h"
+#include "UltraCanvasImageElement.h"
+#include "UltraCanvasLabel.h"
+#include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"
+#include "UltraCanvasUtils.h"    // NormalizePath
+#include "UltraLocalisation/UltraLocalisation.h"
+
+#include <cmath>
+#include <cstdlib>
+
+using namespace UltraCanvas;
+
+namespace UltraDesktop {
+
+namespace {
+
+// 0 = Sunday for a Gregorian date (Sakamoto's method); -1 for a date that is not one.
+int WeekdayOf(const std::string& isoDate) {
+    if (isoDate.size() < 10 || isoDate[4] != '-' || isoDate[7] != '-') return -1;
+    int y = std::atoi(isoDate.substr(0, 4).c_str());
+    const int m = std::atoi(isoDate.substr(5, 2).c_str());
+    const int d = std::atoi(isoDate.substr(8, 2).c_str());
+    if (y < 1 || m < 1 || m > 12 || d < 1 || d > 31) return -1;
+    static const int kOffsets[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+    if (m < 3) y -= 1;
+    return (y + y / 4 - y / 100 + y / 400 + kOffsets[m - 1] + d) % 7;
+}
+
+std::string ShortDayName(int weekday) {
+    switch (weekday) {
+        case 0: return TrC("weekday", "Su");
+        case 1: return TrC("weekday", "Mo");
+        case 2: return TrC("weekday", "Tu");
+        case 3: return TrC("weekday", "We");
+        case 4: return TrC("weekday", "Th");
+        case 5: return TrC("weekday", "Fr");
+        default: return TrC("weekday", "Sa");
+    }
+}
+
+std::shared_ptr<UltraCanvasLabel> TextLabel(const std::string& id, const std::string& text, float width,
+                                            float height, float size, const Color& color) {
+    auto label = CreateLabel(id, 0, 0, width, height, text);
+    label->SetFontSize(size);
+    label->SetTextColor(color);
+    label->SetPadding(0);
+    label->layoutItem.SetFlexShrink(0.0f);
+    return label;
+}
+
+std::shared_ptr<UltraCanvasImageElement> Picture(const std::string& id, const std::string& path, float size) {
+    auto picture = CreateImageElement(id, size, size);
+    picture->SetElementSize(Size2Df(size, size));
+    picture->SetFitMode(ImageFitMode::Contain);
+    picture->LoadFromFile(path);
+    picture->layoutItem.SetFlexShrink(0.0f);
+    return picture;
+}
+
+} // namespace
+
+std::string WeatherIconPath(int code, bool day) {
+    return NormalizePath(GetResourcesDir() + "media/icons/weather/" + WeatherIconName(code, day) + ".svg");
+}
+
+std::string ForecastDayName(const std::string& isoDate, const std::string& today) {
+    if (!today.empty() && isoDate == today) return Tr("Today");
+    const int weekday = WeekdayOf(isoDate);
+    const int todayWeekday = WeekdayOf(today);
+    if (todayWeekday >= 0 && weekday == (todayWeekday + 1) % 7) return Tr("Tomorrow");
+    return weekday >= 0 ? ShortDayName(weekday) : isoDate;
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildWeatherNow(const std::string& id, const WeatherReport& report,
+                                                      float width, float pictureSize) {
+    const PanelPalette& colors = PanelColors();
+    auto row = CreateContainer(id, 0, 0, 0, 0);
+    row->layout.SetFlexRow().SetFlexGap(12).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    row->layoutItem.SetFlexShrink(0.0f);
+    row->AddChild(Picture(id + ".picture", WeatherIconPath(report.code, report.day), pictureSize));
+
+    const float textWidth = std::max(60.0f, width - pictureSize - 12);
+    auto texts = CreateContainer(id + ".texts", 0, 0, 0, 0);
+    texts->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    texts->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
+    auto temperature = TextLabel(id + ".temperature", FormatTemperature(report.temperature), textWidth, 34, 24.0f,
+                                 colors.text);
+    temperature->SetFontWeight(FontWeight::Bold);
+    texts->AddChild(temperature);
+    texts->AddChild(TextLabel(id + ".words", WeatherWords(report.code), textWidth, 18, 11.0f, colors.text));
+    std::string details = TrF("Feels like {0}", FormatTemperature(report.feelsLike));
+    details += " \xC2\xB7 " + TrF("Wind {0} {1}", static_cast<long>(std::lround(report.wind)), report.windUnit);
+    if (report.humidity >= 0) {
+        details += " \xC2\xB7 " + TrF("Humidity {0}", UltraLocalisation::FormatPercent(report.humidity / 100.0, 0));
+    }
+    auto detail = TextLabel(id + ".details", details, textWidth, 30, 8.5f, colors.muted);
+    detail->SetWrap(TextWrap::WrapWord);
+    texts->AddChild(detail);
+    row->AddChild(texts);
+    return row;
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildWeatherDays(const std::string& id, const WeatherReport& report,
+                                                       float width, size_t maxDays) {
+    const PanelPalette& colors = PanelColors();
+    auto list = CreateContainer(id, 0, 0, 0, 0);
+    list->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    list->layoutItem.SetFlexShrink(0.0f);
+    const std::string today = report.days.empty() ? std::string() : report.days.front().date;
+    const float rangeWidth = 74;
+    const float rainWidth = 46;
+    const float nameWidth = std::max(40.0f, width - 26 - rangeWidth - rainWidth - 3 * 8 - 16);
+    for (size_t i = 0; i < report.days.size() && i < maxDays; ++i) {
+        const WeatherDay& day = report.days[i];
+        const std::string rowId = id + ".day" + std::to_string(i);
+        auto row = CreateContainer(rowId, 0, 0, 0, 30);
+        row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(30));
+        row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexShrink(0.0f);
+        row->SetBackgroundColor(i == 0 ? colors.rowHighlighted : colors.row);
+        row->SetBorders(0, Colors::Transparent, 6);
+        row->SetPadding(2, 8);
+        auto name = TextLabel(rowId + ".name", ForecastDayName(day.date, today), nameWidth, 20, 10.0f, colors.text);
+        name->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
+        name->SetTooltip(WeatherWords(day.code));
+        row->AddChild(name);
+        auto picture = Picture(rowId + ".picture", WeatherIconPath(day.code, true), 22);
+        picture->SetTooltip(WeatherWords(day.code));
+        row->AddChild(picture);
+        auto rain = TextLabel(rowId + ".rain",
+                              day.precipitationChance > 0
+                                      ? UltraLocalisation::FormatPercent(day.precipitationChance / 100.0, 0)
+                                      : std::string(),
+                              rainWidth, 20, 8.5f, colors.link);
+        rain->SetAlignment(TextAlignment::Right);
+        rain->SetTooltip(Tr("Chance of rain or snow"));
+        row->AddChild(rain);
+        auto range = TextLabel(rowId + ".range", FormatTemperature(day.high) + " / " + FormatTemperature(day.low),
+                               rangeWidth, 20, 10.0f, colors.text);
+        range->SetAlignment(TextAlignment::Right);
+        row->AddChild(range);
+        list->AddChild(row);
+    }
+    return list;
+}
+
+void StyleWidgetInput(UltraCanvasTextInput& input) {
+    const PanelPalette& colors = PanelColors();
+    TextInputStyle style = input.GetStyle();
+    style.backgroundColor = colors.inset;
+    style.borderColor = colors.edge;
+    style.focusBorderColor = UltraCanvasTheme::Current().roles.accent;
+    style.textColor = colors.text;
+    style.placeholderColor = colors.muted;
+    style.caretColor = colors.text;
+    style.borderRadius = 6;
+    style.paddingLeft = 8;
+    input.SetStyle(style);
+}
+
+std::string FormatPrice(double value) {
+    return UltraLocalisation::FormatNumber(value, std::fabs(value) >= 1000 ? 0 : 2);
+}
+
+std::string FormatPriceChange(double change, double percent) {
+    const std::string sign = change > 0 ? "+" : "";
+    const std::string percentSign = percent > 0 ? "+" : "";
+    return sign + UltraLocalisation::FormatNumber(change, 2) + " (" + percentSign +
+           UltraLocalisation::FormatPercent(percent / 100.0, 2) + ")";
+}
+
+} // namespace UltraDesktop

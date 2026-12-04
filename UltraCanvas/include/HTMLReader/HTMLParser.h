@@ -3,6 +3,7 @@
 // Handles real-world eBook markup: unclosed <p>/<li>, void elements,
 // self-closing XHTML syntax, comments, CDATA, doctype, entities, and
 // raw-text elements (<style>, <script>). Framework-independent.
+// Version: 1.4.0 - ParseOptions::cdataAsText: CDATA sections kept as text (feeds, XML)
 // Version: 1.3.0 - kMaxTreeDepth: elements nest at most 128 deep
 // Version: 1.2.0 - foreign content: inside <svg> and <math>, tag and attribute
 //                  names take the case their vocabulary defines (linearGradient,
@@ -32,6 +33,12 @@ struct ParseOptions {
     // between block elements and the builder collapses inline whitespace
     // anyway ( <pre> content is always preserved regardless of this flag).
     bool keepWhitespaceNodes = false;
+    // Keep a <![CDATA[ ... ]]> section as the text of the element it stands
+    // in, its characters as written (no entities decoded, no tags). Off by
+    // default: in HTML content a browser takes a CDATA section for a comment
+    // and shows nothing of it. On for XML that wraps text in CDATA - an RSS
+    // or Atom feed's titles and descriptions.
+    bool cdataAsText = false;
 };
 
 class Parser {

@@ -1,0 +1,499 @@
+// Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
+// The widget board. See the header.
+// Version: 0.1.0
+// Author: UltraCanvas Framework / ULTRA OS
+
+#include "UltraDesktopWidgetBoard.h"
+#include "UltraDesktopClockPanel.h"   // TodayInWords
+#include "UltraDesktopPanelTheme.h"
+#include "UltraDesktopSettings.h"
+#include "UltraDesktopWidgetHub.h"
+#include "UltraDesktopWidgetViews.h"
+
+#include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasCard.h"
+#include "UltraCanvasLabel.h"
+#include "UltraCanvasMenu.h"
+#include "UltraCanvasTextInput.h"
+#include "UltraCanvasUtils.h"   // OpenURL
+#include "UltraCanvasWindow.h"
+#include "UltraLocalisation/UltraLocalisation.h"
+
+#include <sstream>
+
+using namespace UltraCanvas;
+
+namespace UltraDesktop {
+
+namespace {
+
+constexpr float kCardWidth = 340;
+constexpr float kCardInner = kCardWidth - 24;   // CardStyle::padding on both sides
+constexpr float kBarHeight = 52;
+constexpr size_t kHeadlines = 8;
+
+// The board's ground: a shade off the panels' own, so the cards stand out.
+Color BoardGround() { return PanelColors().light ? Color(226, 228, 234) : Color(14, 14, 16); }
+
+std::string KindTitle(const std::string& kind) {
+    if (kind == "weather") return Tr("Weather");
+    if (kind == "news") return Tr("News");
+    if (kind == "stocks") return Tr("Share prices");
+    return Tr("Clock");
+}
+
+std::shared_ptr<UltraCanvasLabel> Line(const std::string& id, const std::string& text, float width, float height,
+                                       float size, const Color& color) {
+    auto label = CreateLabel(id, 0, 0, width, height, text);
+    label->SetFontSize(size);
+    label->SetTextColor(color);
+    label->SetPadding(0);
+    label->layoutItem.SetFlexShrink(0.0f);
+    return label;
+}
+
+std::shared_ptr<UltraCanvasLabel> Note(const std::string& id, const std::string& text, bool error = false) {
+    auto label = Line(id, text, kCardInner, 34, 9.5f, error ? PanelColors().error : PanelColors().muted);
+    label->SetWrap(TextWrap::WrapWord);
+    return label;
+}
+
+std::shared_ptr<UltraCanvasContainer> Row(const std::string& id, float height) {
+    auto row = CreateContainer(id, 0, 0, 0, height);
+    row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
+    row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    row->layoutItem.SetFlexShrink(0.0f);
+    return row;
+}
+
+// The colour of a change: green up, red down, the muted text unchanged.
+Color ChangeColor(double change) {
+    const bool light = PanelColors().light;
+    if (change > 0) return light ? Color(20, 128, 60) : Color(110, 220, 140);
+    if (change < 0) return PanelColors().error;
+    return PanelColors().muted;
+}
+
+} // namespace
+
+UltraDesktopWidgetBoard::UltraDesktopWidgetBoard(const std::string& identifier, DesktopSettings& settings,
+                                                 UltraDesktopWidgetHub& hub, WidgetBoardHooks hooks)
+    : UltraCanvasContainer(identifier, 0, 0, 0, 0), settings_(settings), hub_(hub), hooks_(std::move(hooks)) {
+    layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    BuildBar();
+    cards_ = CreateScrollableContainer(identifier + ".Cards", 0, 0, 0, 0, true, false);
+    cards_->layout.SetFlexRow()
+            .SetFlexWrap(CSSLayout::FlexWrap::Wrap)
+            .SetFlexGap(16)
+            .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    cards_->SetPadding(16);
+    cards_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    AddChild(cards_);
+    StyleBoard();
+    listener_ = hub_.AddListener([this]() { Sync(); });
+    Sync();
+}
+
+UltraDesktopWidgetBoard::~UltraDesktopWidgetBoard() {
+    if (listener_) hub_.RemoveListener(listener_);
+}
+
+void UltraDesktopWidgetBoard::Later(std::function<void()> task) {
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(task));
+}
+
+void UltraDesktopWidgetBoard::BuildBar() {
+    const std::string id = GetIdentifier();
+    bar_ = CreateContainer(id + ".Bar", 0, 0, 0, kBarHeight);
+    bar_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kBarHeight));
+    bar_->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    bar_->SetPadding(8, 16);
+    bar_->layoutItem.SetFlexShrink(0.0f);
+
+    title_ = CreateLabel(id + ".Title", 0, 0, 200, 28, Tr("Widgets"));
+    title_->SetFontSize(15.0f);
+    title_->SetFontWeight(FontWeight::Bold);
+    title_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
+    bar_->AddChild(title_);
+
+    addButton_ = CreateButton(id + ".Add", 0, 0, 120, 30, Tr("Add widget"));
+    addButton_->SetTooltip(Tr("Put a weather, news, share price or clock card on the board"));
+    addButton_->layoutItem.SetFlexShrink(0.0f);
+    addButton_->onClick = [this]() { Later([this]() { ShowAddMenu(); }); };
+    bar_->AddChild(addButton_);
+
+    auto refresh = CreateButton(id + ".Refresh", 0, 0, 90, 30, Tr("Refresh"));
+    refresh->SetTooltip(Tr("Read the weather, the news and the prices again now"));
+    refresh->layoutItem.SetFlexShrink(0.0f);
+    refresh->onClick = [this]() { Later([this]() { hub_.RefreshAll(); }); };
+    bar_->AddChild(refresh);
+
+    auto close = CreateButton(id + ".Close", 0, 0, 80, 30, Tr("Close"));
+    close->SetTooltip(Tr("Hide the widget board (the widgets button shows it again)"));
+    close->layoutItem.SetFlexShrink(0.0f);
+    close->onClick = [this]() {
+        Later([this]() {
+            if (hooks_.close) hooks_.close();
+        });
+    };
+    bar_->AddChild(close);
+    AddChild(bar_);
+}
+
+void UltraDesktopWidgetBoard::StyleBoard() {
+    const PanelPalette& colors = PanelColors();
+    light_ = colors.light;
+    SetBackgroundColor(BoardGround());
+    bar_->SetBackgroundColor(colors.panel);
+    title_->SetTextColor(colors.text);
+    cards_->SetBackgroundColor(BoardGround());
+}
+
+void UltraDesktopWidgetBoard::ShowAddMenu() {
+    auto* window = GetWindow();
+    if (!window || !addButton_) return;
+    menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.AddMenu", 0, 0, 220, 0);
+    menu_->SetMenuType(MenuType::PopupMenu);
+    menu_->AddItem(MenuItemData::Header(Tr("Add widget")));
+    for (const char* kind : {"weather", "news", "stocks", "clock"}) {
+        const std::string k = kind;
+        menu_->AddItem(MenuItemData::Action(KindTitle(k), [this, k]() { Later([this, k]() { AddWidget(k); }); }));
+    }
+    const Rect2Df at = addButton_->GetBoundsInWindow();
+    PopupElementSettings popup;
+    menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
+}
+
+void UltraDesktopWidgetBoard::AddWidget(const std::string& kind) {
+    DesktopWidget& widget = settings_.widgets.AddWidget(kind);
+    if (kind == "news") widget.feed = "https://feeds.bbci.co.uk/news/world/rss.xml";
+    if (kind == "stocks") widget.symbols = {"AAPL", "MSFT"};
+    const std::string id = widget.id;
+    if (hooks_.save) hooks_.save();
+    Sync();
+    // A new news or share card opens on its address or symbols.
+    if (kind == "news" || kind == "stocks") ToggleEdit(id);
+    hub_.Tick();
+}
+
+void UltraDesktopWidgetBoard::RemoveWidget(const std::string& id) {
+    settings_.widgets.RemoveWidget(id);
+    if (hooks_.save) hooks_.save();
+    Sync();
+}
+
+void UltraDesktopWidgetBoard::Sync() {
+    if (light_ != PanelColors().light) {
+        // A theme change: the cards are made again in the new colours.
+        StyleBoard();
+        cards_->ClearChildren();
+        views_.clear();
+    }
+    // The cards in the settings' order: kept where they exist, made where
+    // they do not, and the ones removed dropped.
+    std::map<std::string, CardView> kept;
+    cards_->ClearChildren();
+    for (const DesktopWidget& widget : settings_.widgets.board) {
+        auto found = views_.find(widget.id);
+        CardView view = found != views_.end() && found->second.kind == widget.kind ? found->second : MakeCard(widget);
+        FillCard(widget, view, false);
+        cards_->AddChild(view.card);
+        kept[widget.id] = std::move(view);
+    }
+    views_ = std::move(kept);
+    if (views_.empty()) {
+        if (!empty_) {
+            empty_ = Line(GetIdentifier() + ".Empty", Tr("The board is empty. Add widget puts a card on it."), 420,
+                          40, 11.0f, PanelColors().muted);
+        }
+        empty_->SetTextColor(PanelColors().muted);
+        cards_->AddChild(empty_);
+    }
+    cards_->InvalidateLayout();
+    InvalidateLayout();
+    RequestRedraw();
+}
+
+UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const DesktopWidget& widget) {
+    const PanelPalette& colors = PanelColors();
+    const std::string id = GetIdentifier() + "." + widget.id;
+    CardView view;
+    view.kind = widget.kind;
+    view.card = CreateCard(id, KindTitle(widget.kind));
+    view.card->SetElementSize(CSSLayout::Dimension::Px(kCardWidth), CSSLayout::Dimension::Auto());
+    view.card->layoutItem.SetFlexShrink(0.0f);
+    CardStyle style = view.card->GetStyle();
+    style.backgroundColor = colors.panel;
+    style.hoverBackgroundColor = colors.panel;
+    style.selectedBackgroundColor = colors.panel;
+    style.borderColor = colors.edge;
+    style.titleColor = colors.text;
+    style.subtitleColor = colors.muted;
+    style.iconSize = 24;
+    view.card->SetStyle(style);
+
+    view.data = CreateContainer(id + ".Data", 0, 0, 0, 0);
+    view.data->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    view.data->layoutItem.SetFlexShrink(0.0f);
+    view.card->AddContent(view.data);
+
+    const std::string widgetId = widget.id;
+    if (widget.kind == "news" || widget.kind == "stocks") {
+        // The address or the symbols, changed in place.
+        view.edit = Row(id + ".Edit", 32);
+        view.input = CreateTextInput(id + ".Input", 0, 0, 200, 28);
+        StyleWidgetInput(*view.input);
+        view.input->SetPlaceholder(widget.kind == "news" ? Tr("The feed's address (RSS or Atom)")
+                                                         : Tr("Symbols, such as AAPL, SAP.DE, ^GSPC"));
+        view.input->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
+        view.input->onEnterPressed = [this, widgetId](const std::string&) {
+            Later([this, widgetId]() { ApplyEdit(widgetId); });
+            return true;
+        };
+        view.edit->AddChild(view.input);
+        auto apply = CreateButton(id + ".Apply", 0, 0, 70, 28, Tr("Apply"));
+        apply->layoutItem.SetFlexShrink(0.0f);
+        apply->onClick = [this, widgetId]() { Later([this, widgetId]() { ApplyEdit(widgetId); }); };
+        view.edit->AddChild(apply);
+        view.edit->SetVisible(false);
+        view.card->AddContent(view.edit);
+        view.card->AddActionButton(id + ".Change", widget.kind == "news" ? Tr("Feed") : Tr("Symbols"),
+                                   [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
+    }
+    if (widget.kind == "weather") {
+        view.card->AddActionButton(id + ".Place", Tr("Place"), [this]() {
+            Later([this]() {
+                if (hooks_.choosePlace) hooks_.choosePlace();
+            });
+        });
+    }
+    view.card->AddActionButton(id + ".Remove", Tr("Remove"),
+                               [this, widgetId]() { Later([this, widgetId]() { RemoveWidget(widgetId); }); });
+    return view;
+}
+
+void UltraDesktopWidgetBoard::ToggleEdit(const std::string& id) {
+    auto found = views_.find(id);
+    const DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (found == views_.end() || !widget || !found->second.edit) return;
+    CardView& view = found->second;
+    const bool show = !view.edit->IsVisible();
+    if (show && view.input) {
+        std::string text;
+        if (widget->kind == "news") text = widget->feed;
+        else {
+            for (const std::string& symbol : widget->symbols) text += (text.empty() ? "" : ", ") + symbol;
+        }
+        view.input->SetText(text);
+    }
+    view.edit->SetVisible(show);
+    if (show && view.input) view.input->SetFocus(true);
+    cards_->InvalidateLayout();
+    RequestRedraw();
+}
+
+void UltraDesktopWidgetBoard::ApplyEdit(const std::string& id) {
+    auto found = views_.find(id);
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (found == views_.end() || !widget || !found->second.input) return;
+    const std::string text = found->second.input->GetText();
+    if (widget->kind == "news") {
+        std::string address = text;
+        address.erase(0, address.find_first_not_of(" \t"));
+        address.erase(address.find_last_not_of(" \t") + 1);
+        if (address.empty()) return;
+        if (address.find("://") == std::string::npos) address = "https://" + address;
+        widget->feed = address;
+    } else {
+        widget->symbols = ParseStockSymbols(text);
+    }
+    found->second.edit->SetVisible(false);
+    found->second.signature.clear();
+    if (hooks_.save) hooks_.save();
+    Sync();
+    hub_.Tick();
+}
+
+void UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& view, bool force) {
+    // What the card would show, in a line: refilled only when it changed,
+    // so a card the person is reading or clicking is not rebuilt under them.
+    std::ostringstream signature;
+    signature << widget.kind << '|' << PanelColors().light << '|';
+    if (widget.kind == "weather") {
+        const WeatherReport* report = hub_.Weather();
+        signature << settings_.widgets.placeName << '|' << settings_.widgets.units << '|' << (report != nullptr);
+        if (report) signature << report->ok << report->time << report->temperature << report->error;
+    } else if (widget.kind == "news") {
+        const NewsFeed* feed = hub_.News(widget.feed);
+        signature << widget.feed << '|' << (feed != nullptr);
+        if (feed) {
+            signature << feed->ok << feed->error << feed->title;
+            for (const NewsItem& item : feed->items) signature << item.link << item.title;
+        }
+    } else if (widget.kind == "stocks") {
+        for (const std::string& symbol : widget.symbols) {
+            const StockQuote* quote = hub_.Quote(symbol);
+            signature << symbol << ':' << (quote != nullptr);
+            if (quote) signature << quote->ok << quote->price << quote->change << quote->error;
+            signature << ';';
+        }
+    } else {
+        signature << TodayInWords();   // the clock's date line
+    }
+    if (!force && signature.str() == view.signature) return;
+    view.signature = signature.str();
+    view.data->ClearChildren();
+    if (widget.kind == "weather") FillWeather(view);
+    else if (widget.kind == "news") FillNews(widget, view);
+    else if (widget.kind == "stocks") FillStocks(widget, view);
+    else FillClock(view);
+    view.card->InvalidateLayout();
+}
+
+void UltraDesktopWidgetBoard::FillWeather(CardView& view) {
+    const std::string id = view.data->GetIdentifier();
+    const WidgetSettings& widgets = settings_.widgets;
+    view.card->SetSubtitle(widgets.HasPlace() ? widgets.placeName : std::string());
+    if (!widgets.HasPlace()) {
+        view.data->AddChild(Note(id + ".NoPlace", Tr("No place chosen yet: Place chooses one.")));
+        return;
+    }
+    const WeatherReport* report = hub_.Weather();
+    if (!WidgetNetworkAvailable()) {
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support")));
+    } else if (!report) {
+        view.data->AddChild(Note(id + ".Loading", Tr("Reading the weather...")));
+    } else if (!report->ok) {
+        view.data->AddChild(Note(id + ".Error", TrF("The weather could not be read: {0}", report->error), true));
+    } else {
+        view.data->AddChild(BuildWeatherNow(id + ".Now", *report, kCardInner, 64));
+        view.data->AddChild(BuildWeatherDays(id + ".Days", *report, kCardInner, 5));
+    }
+}
+
+void UltraDesktopWidgetBoard::FillNews(const DesktopWidget& widget, CardView& view) {
+    const PanelPalette& colors = PanelColors();
+    const std::string id = view.data->GetIdentifier();
+    const NewsFeed* feed = hub_.News(widget.feed);
+    view.card->SetSubtitle(widget.feed);
+    if (widget.feed.empty()) {
+        view.data->AddChild(Note(id + ".NoFeed", Tr("No feed chosen yet: Feed sets its address.")));
+        return;
+    }
+    if (!WidgetNetworkAvailable()) {
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support")));
+        return;
+    }
+    if (!feed) {
+        view.data->AddChild(Note(id + ".Loading", Tr("Reading the headlines...")));
+        return;
+    }
+    if (!feed->ok) {
+        view.data->AddChild(Note(id + ".Error", TrF("The feed could not be read: {0}", feed->error), true));
+        return;
+    }
+    if (!feed->title.empty()) view.card->SetTitle(feed->title);
+    if (feed->items.empty()) {
+        view.data->AddChild(Note(id + ".None", Tr("The feed has no headlines.")));
+        return;
+    }
+    // A headline is a button: a click opens the article in the browser.
+    for (size_t i = 0; i < feed->items.size() && i < kHeadlines; ++i) {
+        const NewsItem& item = feed->items[i];
+        auto headline = CreateButton(id + ".Item" + std::to_string(i), 0, 0, kCardInner, 40, item.title);
+        ButtonStyle style = headline->GetStyle();
+        style.normalColor = colors.panel;
+        style.hoverColor = colors.raisedHover;
+        style.pressedColor = colors.raised;
+        style.normalTextColor = colors.link;
+        style.hoverTextColor = colors.linkHover;
+        style.pressedTextColor = colors.linkHover;
+        style.borderWidth = 0;
+        style.cornerRadius = 4;
+        style.fontSize = 10.5f;
+        style.textAlign = TextAlignment::Left;
+        style.wrap = TextWrap::WrapWord;
+        headline->SetStyle(style);
+        headline->SetGrowToFitText(false);
+        headline->layoutItem.SetFlexShrink(0.0f);
+        std::string tip = item.summary;
+        if (!item.published.empty()) tip += (tip.empty() ? "" : "\n") + item.published;
+        headline->SetTooltip(tip.empty() ? item.link : tip);
+        const std::string link = item.link;
+        headline->onClick = [link]() {
+            if (!link.empty()) OpenURL(link);
+        };
+        headline->SetDisabled(link.empty());
+        view.data->AddChild(headline);
+    }
+}
+
+void UltraDesktopWidgetBoard::FillStocks(const DesktopWidget& widget, CardView& view) {
+    const PanelPalette& colors = PanelColors();
+    const std::string id = view.data->GetIdentifier();
+    view.card->SetSubtitle(Tr("The day's change against the last close"));
+    if (widget.symbols.empty()) {
+        view.data->AddChild(Note(id + ".NoSymbols", Tr("No shares chosen yet: Symbols sets them.")));
+        return;
+    }
+    if (!WidgetNetworkAvailable()) {
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support")));
+        return;
+    }
+    int index = 0;
+    for (const std::string& symbol : widget.symbols) {
+        const std::string rowId = id + ".Row" + std::to_string(index++);
+        const StockQuote* quote = hub_.Quote(symbol);
+        auto row = Row(rowId, 36);
+        row->SetBackgroundColor(colors.row);
+        row->SetBorders(0, Colors::Transparent, 6);
+        row->SetPadding(2, 8);
+        auto names = CreateContainer(rowId + ".Names", 0, 0, 0, 0);
+        names->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        names->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        auto name = Line(rowId + ".Symbol", symbol, 140, 16, 10.0f, colors.text);
+        name->SetFontWeight(FontWeight::Bold);
+        names->AddChild(name);
+        std::string detail;
+        if (!quote) detail = Tr("Reading...");
+        else if (!quote->ok) detail = quote->error;
+        else detail = quote->name;
+        auto company = Line(rowId + ".Name", detail, 140, 14, 8.0f, quote && !quote->ok ? colors.error : colors.muted);
+        names->AddChild(company);
+        row->AddChild(names);
+        if (quote && quote->ok) {
+            auto price = Line(rowId + ".Price", FormatPrice(quote->price) + " " + quote->currency, 96, 18, 10.0f,
+                              colors.text);
+            price->SetAlignment(TextAlignment::Right);
+            row->AddChild(price);
+            auto change = Line(rowId + ".Change", FormatPriceChange(quote->change, quote->changePercent), 110, 18,
+                               9.0f, ChangeColor(quote->change));
+            change->SetAlignment(TextAlignment::Right);
+            row->AddChild(change);
+        }
+        row->SetTooltip(quote && quote->ok ? quote->name + " (" + symbol + ")" : symbol);
+        view.data->AddChild(row);
+    }
+    view.data->AddChild(Line(id + ".Source", Tr("Prices from Yahoo Finance, delayed"), kCardInner, 16, 8.0f,
+                             colors.muted));
+}
+
+void UltraDesktopWidgetBoard::FillClock(CardView& view) {
+    const PanelPalette& colors = PanelColors();
+    const std::string id = view.data->GetIdentifier();
+    view.card->SetSubtitle(TodayInWords());
+    auto face = CreateGaugeDiagramElement(id + ".Face", 0, 0, kCardInner, 200);
+    face->SetMode(GaugeMode::AnalogClock);
+    face->SetBackgroundColor(colors.panel);
+    face->SetTextColor(colors.text);
+    face->SetClockHandColor(colors.text);
+    face->SetClockTickColor(colors.muted);
+    face->SetShowLabels(true);
+    face->SetElementSize(Size2Df(kCardInner, 200));
+    face->layoutItem.SetFlexShrink(0.0f);
+    view.data->AddChild(face);
+}
+
+} // namespace UltraDesktop

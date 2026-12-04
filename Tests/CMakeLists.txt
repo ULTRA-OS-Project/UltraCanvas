@@ -1330,6 +1330,33 @@ else()
     message(STATUS "  UltraDesktopAppCategoriesTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== ULTRADESKTOP WIDGET FEEDS TEST =====
+# What the desktop's widgets read, with no network: Open-Meteo's forecast and
+# place search, RSS 2.0 / RSS 1.0 / Atom feeds through the HTMLReader parser,
+# Yahoo Finance's chart answer and the symbols a person types; the request
+# addresses in a comma-decimal locale; the widget settings across a save.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraDesktopWidgetFeedsTest...")
+    add_executable(UltraDesktopWidgetFeedsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopWidgetFeedsTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+    )
+    target_include_directories(UltraDesktopWidgetFeedsTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopWidgetFeedsTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopWidgetFeedsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopWidgetFeedsTest COMMAND UltraDesktopWidgetFeedsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopWidgetFeedsTest")
+else()
+    message(STATUS "  UltraDesktopWidgetFeedsTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== ULTRADESKTOP APPS WINDOW TEST =====
 # The Apps window keeps the user's place when its page is built again - on
 # every keystroke in the filter box, every new list of applications, every

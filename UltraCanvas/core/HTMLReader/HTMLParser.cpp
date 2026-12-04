@@ -1,5 +1,7 @@
 // core/HTMLReader/HTMLParser.cpp
 // Tolerant HTML/XHTML parser implementation.
+// Version: 1.6.0 - ParseOptions::cdataAsText: a CDATA section is the text of its element
+//                  (a news feed's <title><![CDATA[...]]>), not dropped
 // Version: 1.5.1 - the SVG / MathML name tables are built once, thread-safely:
 //                  parsing on several threads at once crashed in the hash table
 // Version: 1.5.0 - elements nest at most kMaxTreeDepth deep; deeper ones are leaves
@@ -311,6 +313,24 @@ void Parser::ParseNodes(Node* /*parent*/, std::vector<Node*>& openStack) {
             char next = Peek();
             if (next == '!') {
                 flushText();
+                if (opts.cdataAsText && Match("<![CDATA[")) {
+                    // The section's characters as they are: no entities, no
+                    // tags, no whitespace folding - the text of the element
+                    // it stands in.
+                    pos += 9;
+                    const size_t start = pos;
+                    while (!AtEnd() && !Match("]]>")) ++pos;
+                    std::string data = input.substr(start, pos - start);
+                    if (Match("]]>")) pos += 3;
+                    if (!data.empty()) {
+                        auto textNode = std::make_shared<Node>();
+                        textNode->type = NodeType::Text;
+                        textNode->text = std::move(data);
+                        textNode->parent = openStack.back();
+                        openStack.back()->children.push_back(textNode);
+                    }
+                    continue;
+                }
                 ParseComment();      // comment / doctype / CDATA
                 continue;
             }
@@ -348,8 +368,8 @@ void Parser::ParseComment() {
         while (!AtEnd() && !Match("]]>")) ++pos;
         std::string data = input.substr(start, pos - start);
         if (Match("]]>")) pos += 3;
-        // CDATA becomes literal text of the current element — rare in books;
-        // dropped here because openStack isn't available. Recorded as error.
+        // Dropped, as a browser drops it in HTML content (a bogus comment);
+        // ParseOptions::cdataAsText keeps it as text instead. Recorded as an error.
         if (!IsWhitespaceOnly(data)) {
             Error("CDATA section ignored");
         }
