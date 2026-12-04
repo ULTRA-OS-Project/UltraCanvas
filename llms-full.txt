@@ -51164,6 +51164,19 @@ remembers the row and reveals it once the view has its size, so a list filled
 and selected while its window is still being built opens with that row in view.
 
 ```cpp
+int  GetVerticalScrollOffset() const;
+void SetVerticalScrollOffset(int offset);
+```
+
+The pixels the rows are scrolled by, from the top of the first row, and the
+same set from code (clamped to what there is to scroll). For a host that
+changes rows above the ones on screen and wants the reader to go on looking
+at the same rows: an inserted or removed row leaves the offset alone, so the
+rows below it slide under the view - read which row is at the top before the
+change, and put that row back there after it. UltraMail's message list does
+this on every mail check.
+
+```cpp
 void ScrollToColumn(int column);
 void EnsureColumnVisible(int column);
 int  GetHorizontalScrollOffset() const;
@@ -51431,10 +51444,23 @@ public:
 };
 
 class UltraCanvasSingleSelection : public IListSelection { /* ... */ };
-class UltraCanvasMultiSelection  : public IListSelection { /* ... */ };
+class UltraCanvasMultiSelection  : public IListSelection {
+public:
+    int GetAnchorRow() const;   // where a Shift range starts; -1: none
+    /* ... */
+};
 ```
 
 If `SetSelection()` is never called, the view installs a single-selection by default.
+
+With a `UltraCanvasMultiSelection` the view takes several rows from the mouse
+and from the keyboard: Ctrl+click adds a row or takes it out, Shift+click
+selects from the anchor - the last row clicked on its own - to the row
+clicked, and a second Shift+click moves that end while the anchor stays.
+Shift with Up, Down, Page Up, Page Down, Home or End extends the range the
+same way, and Ctrl+A (Cmd+A) selects every row. A navigation key without
+Shift goes back to one row. `onSelectionChanged` reports the rows each time;
+`GetAnchorRow` is the row the next range starts from.
 
 The selection follows the items, not the row numbers: when the model inserts
 or removes rows (`InsertItem`, `RemoveItem`), the view moves the selection,
@@ -124491,6 +124517,66 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
+
+==============================================================================
+FILE: Docs/UltraMail/changelog.d/body-search-local-dates.md
+==============================================================================
+
+- **The search field finds words in the text of the messages.** It looked in
+  the sender and the subject only. Now every word typed may also occur in the
+  message itself - the body as it reads (an HTML body without its markup) and
+  the names of the attachments - for the messages already downloaded to this
+  computer; nothing is fetched for a search. The first search in a folder
+  reads its bodies in the background: matches by sender and subject show at
+  once, the rest as the text arrives, and the list's title says "searching
+  the message text…" until it is done. The text is held in memory for that
+  folder only and never written to disk. Needs `utf8_lower` of the framework
+  change `utf8-lower`.
+- **The dates in the message list and the reading pane are in local time.**
+  They were formatted in UTC while "today" was counted from local midnight,
+  so a message from late last evening could show a bare time of day as if it
+  were today's (east of Greenwich), today's early mail a date (west of it),
+  and every time was off by the zone's offset.
+- **The message list's remaining English-only texts are translatable.** The
+  *Show emails* choices, "Needs an answer" / "Doesn't need an answer", "Block
+  / Unblock everything from …", "Back to list", "(no subject)", the badge
+  column's tooltip, the folder tree's "Inbox" and the list title's "N
+  messages, N unread" and filter name went straight to the screen; they go
+  through `Tr` / `TrF` / `TrN` now.
+
+==============================================================================
+FILE: Docs/UltraMail/changelog.d/message-list-selection-filter.md
+==============================================================================
+
+- **The message list no longer jumps back to the selected message.** Every
+  mail check updates the rows in place, and each time it scrolled the list
+  until the selected message was in view again - so reading further down the
+  list than the message last clicked was interrupted every few minutes. The
+  list now stays where it was scrolled to: the rows in view stay in view,
+  whatever arrived or was deleted above them (mail streaming in during a sync
+  included). At the top it stays at the top, where new mail shows.
+- **Several messages can be selected and acted on together.** Ctrl+click adds
+  a message to the selection or takes it out, Shift+click and Shift with the
+  arrow keys select a range, Ctrl+A selects everything; the list's title says
+  how many are selected. Selecting several opens none of them and marks none
+  read. The right-click menu on a selection marks them read or unread, marks
+  them as spam (or not spam), moves them to a folder or deletes them - over
+  one connection, with one refresh of the list at the end.
+- **Delete in the message list's menu, and the Delete key.** The row menu has
+  a *Delete* entry, and the Delete key deletes what is selected in the list,
+  one message or many: to the Trash folder where the account has one. Without
+  a trash (or inside it), deleting several at once asks first, because they
+  are then gone for good. A message deleted, moved or marked as spam from the
+  list or the reading pane hands the selection to the message after it, so
+  the Delete key works its way down the list; before, the pane was left
+  empty and nothing was selected.
+- **A filter panel beside the search field.** The funnel button opens a panel
+  with a sender or recipient address, a subject and a span of days (from a
+  date, to a date, both included; either may be left open). The conditions
+  apply together and on top of the search field and the *Show emails* kind,
+  *Clear* takes them off, and the funnel stays lit - and the title says
+  "filtered" - for as long as one narrows the list. Needs the list view of
+  the framework change `listview-multi-selection-keys`.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md
