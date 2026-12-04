@@ -1,18 +1,23 @@
-name: HTML fuzz
+name: Fuzz
 
-# Fuzzes the HTMLReader's parser and CSS (Tests/Fuzz) with libFuzzer under
-# AddressSanitizer and UndefinedBehaviorSanitizer, for a few minutes per
-# target, whenever the reader or its fuzz targets change - and longer once a
-# week. Everything UltraMail and the eBook viewer render goes through this
-# code, and none of what they render is trusted. A crash uploads the input
-# that caused it as an artifact; reproduce with
+# Fuzzes the readers of other people's files (Tests/Fuzz) with libFuzzer
+# under AddressSanitizer and UndefinedBehaviorSanitizer, for a few minutes
+# per target, whenever a reader or its fuzz target changes - and longer once
+# a week:
+#   - the HTMLReader's parser and CSS: everything UltraMail and the eBook
+#     viewer render goes through this code;
+#   - the Vector plug-in's Adobe Illustrator, DXF and DWG readers: a drawing
+#     somebody sent.
+# None of what they read is trusted. A crash uploads the input that caused it
+# as an artifact; reproduce with
 #   build-fuzz/bin/HTMLParserFuzzer <crash-file>
 # See Tests/Fuzz/README.md.
 #
-# The standalone Tests/Fuzz project needs no dependency but clang, so this
-# job does not build the rest of the framework. The builder-and-layout smoke
-# run (HTMLBuilderFuzzSmoke) needs the full library and runs in build.yml's
-# ctest instead.
+# The standalone Tests/Fuzz project needs no dependency but clang for the
+# HTML targets, and cairo and zlib for the drawing readers, so this job does
+# not build the rest of the framework. The smoke runs that need the full
+# library (HTMLBuilderFuzzSmoke, PptReaderFuzzSmoke, CdrReaderFuzzSmoke) run
+# in build.yml's ctest instead.
 
 # Trigger policy matches build.yml / source-checks.yml: `pull_request` covers
 # feature branches, so listing them under `push` too would run this twice
@@ -26,6 +31,22 @@ on:
       - 'UltraCanvas/core/UltraCanvasTextUtils.cpp'
       - 'Tests/Fuzz/**'
       - 'Tests/HTMLReaderCoreSources.cmake'
+      # The drawing readers and what they are compiled with
+      # (VECTOR_READER_FUZZ_SOURCES in Tests/Fuzz/CMakeLists.txt).
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasAI*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasDXF*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasDWG*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasMetafileConverters.h'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasPDFVectorConverter.cpp'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasVectorConverter.h'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasVectorFillRule.*'
+      - 'UltraCanvas/core/DataFormats/UltraCanvasVectorStorage.cpp'
+      - 'UltraCanvas/include/DataFormats/UltraCanvasVectorStorage.h'
+      - 'UltraCanvas/core/DataFormats/UltraCanvasCADPalette.cpp'
+      - 'UltraCanvas/core/UltraCanvasClipboardDib.cpp'
+      - 'media/vector/AI/mandalorian-star-wars.ai'    # seeds beside the corpus
+      - 'media/vector/DWG/Audi-Q5-DWGFree.com_.dwg'
       - '.github/workflows/html-fuzz.yml'
   pull_request:
     # `branches` filters the BASE branch -- the branch the pull request
@@ -55,25 +76,43 @@ jobs:
           - target: CSS
             corpus: css
             max_len: 16384
+          # `sample`: a drawing under media/vector that is a seed too, and
+          # too large to keep a second copy of in the corpus.
+          - target: AiReader
+            corpus: ai
+            max_len: 131072
+            sample: media/vector/AI/mandalorian-star-wars.ai
+          - target: DxfReader
+            corpus: dxf
+            max_len: 65536
+          - target: DwgReader
+            corpus: dwg
+            max_len: 262144
+            sample: media/vector/DWG/Audi-Q5-DWGFree.com_.dwg
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install clang and its libFuzzer runtime
+      # cairo and zlib are what the drawing readers' sources link; the HTML
+      # targets need the compiler alone.
+      - name: Install clang, its libFuzzer runtime, cairo and zlib
         run: |
           scripts/ci-apt.sh update
-          scripts/ci-apt.sh install clang libclang-rt-dev ninja-build
+          scripts/ci-apt.sh install clang libclang-rt-dev ninja-build \
+            pkg-config libcairo2-dev zlib1g-dev
 
-      - name: Build the fuzz targets
+      - name: Build the fuzz target
         run: |
           cmake -S Tests/Fuzz -B build-fuzz -G Ninja \
             -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DULTRACANVAS_BUILD_FUZZERS=ON
-          cmake --build build-fuzz
+          cmake --build build-fuzz \
+            --target ${{ matrix.target }}Fuzzer ${{ matrix.target }}FuzzSmoke
 
       - name: Smoke run (the ctest one)
         run: |
-          build-fuzz/bin/${{ matrix.target }}FuzzSmoke -runs=3000 \
-            -dict=Tests/Fuzz/${{ matrix.corpus }}.dict Tests/Fuzz/corpus/${{ matrix.corpus }}
+          build-fuzz/bin/${{ matrix.target }}FuzzSmoke -runs=3000 -max_len=${{ matrix.max_len }} \
+            -dict=Tests/Fuzz/${{ matrix.corpus }}.dict Tests/Fuzz/corpus/${{ matrix.corpus }} \
+            ${{ matrix.sample }}
 
       - name: Fuzz
         run: |
@@ -81,6 +120,7 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ]; then SECONDS_TO_RUN=2400; fi
           mkdir -p work artifacts
           cp Tests/Fuzz/corpus/${{ matrix.corpus }}/* work/
+          if [ -n "${{ matrix.sample }}" ]; then cp "${{ matrix.sample }}" work/; fi
           build-fuzz/bin/${{ matrix.target }}Fuzzer work \
             -dict=Tests/Fuzz/${{ matrix.corpus }}.dict \
             -max_len=${{ matrix.max_len }} -timeout=10 -rss_limit_mb=2048 \

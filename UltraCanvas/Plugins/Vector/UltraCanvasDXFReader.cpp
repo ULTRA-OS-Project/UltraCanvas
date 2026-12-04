@@ -28,9 +28,12 @@
 // are off or frozen, invisible entities and paper-space entities (when the
 // model space has content) are not imported; unsupported entity types are
 // counted and reported, never dropped silently.
+// Version: 1.2.1 - a damaged file's numbers: a spline whose degree its control points
+//                  cannot carry read past them, and an arc between far-apart angles
+//                  took a step per turn (or never ended)
 // Version: 1.2.0 - a hatch is filled even-odd (odd parity), as CAD programs fill it
 // Version: 1.1.0
-// Last Modified: 2026-09-08
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCADConverters.h"
@@ -339,6 +342,27 @@ private:
         double penScale = 1.0;
     };
 
+    // What block references have made the drawing so far: one for each
+    // expansion and one for each record read out of a block definition. A
+    // block is written once and drawn wherever it is inserted, so a small
+    // file can ask for more than any memory holds - ten inserts of a block
+    // of ten inserts of a block of ten, sixteen deep, or a 64 x 64 array of
+    // such - and the depth limit alone does not stop that. Past the budget
+    // the rest of the references draw nothing and the import says so. The
+    // budget is some 170 times what media/vector/DWG's building plan needs.
+    static constexpr size_t kMaxExpandedRecords = 2000000;
+    size_t expandedRecords = 0;
+
+    // True while block references may still draw; counts `records` more.
+    bool SpendExpansion(size_t records) {
+        if (expandedRecords >= kMaxExpandedRecords) {
+            ++skipped["INSERT(drawing too large)"];
+            return false;
+        }
+        expandedRecords += records;
+        return true;
+    }
+
     void Warn(const std::string& msg) { if (!quiet) warn(msg); }
 
     // Document coordinates: shift to the extents origin, flip Y, scale.
@@ -423,7 +447,9 @@ private:
             } else if (var == "$INSUNITS") {
                 double code = 0;
                 grab(70, code);
-                sourceUnit = UnitFromInsunits(static_cast<int>(code));
+                // A unit code is a small whole number; anything else (9e71
+                // cannot even be converted) is no unit.
+                sourceUnit = UnitFromInsunits(code >= 0 && code <= 1000 ? static_cast<int>(code) : 0);
             }
         }
         if (hasExtents && (extMaxX <= extMinX || extMaxY <= extMinY)) {
@@ -797,9 +823,39 @@ private:
                      static_cast<float>(p2.x), static_cast<float>(p2.y));
     }
 
+    // `to` moved by whole turns until it lies past `from` - counter-clockwise
+    // (above it) or clockwise (below it): where an arc that starts at `from`
+    // ends. Computed, not counted: `while (to <= from) to += 2 * kPi` took a
+    // step for every turn between the two, 160 million of them for a start
+    // angle of 1e9 radians, and never ended at 1e300, where adding a turn
+    // changes nothing. An angle that is not a number is left alone; AppendArc
+    // draws no such arc.
+    static void TurnPast(double from, double& to, bool ccw) {
+        if (!std::isfinite(from) || !std::isfinite(to)) return;
+        const double turn = 2 * kPi;
+        if (ccw) {
+            if (to > from) return;
+            to += turn * (std::floor((from - to) / turn) + 1.0);
+            if (!(to > from)) to = from + turn;
+        } else {
+            if (to < from) return;
+            to -= turn * (std::floor((to - from) / turn) + 1.0);
+            if (!(to < from)) to = from - turn;
+        }
+    }
+
     // Append an arc (already in document coordinates) running t1 -> t2.
     void AppendArc(VectorPath& path, const Point2Dd& c, const Point2Dd& u,
                    const Point2Dd& v, double t1, double t2, bool moveFirst) {
+        // A file's angles: not a number, or so far apart that the arc would
+        // be cut into a span for every quarter turn between them. Past the
+        // first turn an arc only retraces itself, so the whole turns beyond
+        // it are dropped; where it ends stays.
+        if (!std::isfinite(t1) || !std::isfinite(t2) || !std::isfinite(t2 - t1)) return;
+        if (std::fabs(t2 - t1) > 2 * kPi) {
+            const double sweep = 2 * kPi + std::fmod(std::fabs(t2 - t1), 2 * kPi);
+            t2 = t1 + std::copysign(sweep, t2 - t1);
+        }
         auto start = Point2Dd(c.x + u.x * std::cos(t1) + v.x * std::sin(t1),
                               c.y + u.y * std::cos(t1) + v.y * std::sin(t1));
         if (moveFirst) {
@@ -840,6 +896,9 @@ private:
         else           { while (a2 < a1) a2 += 2 * kPi; }
         AppendArc(path, c, Point2Dd(r, 0), Point2Dd(0, r), a1, a2, false);
     }
+
+    // AutoCAD's splines stop at degree 11.
+    static constexpr int kMaxSplineDegree = 64;
 
     // de Boor evaluation for a clamped B-spline (any degree).
     static Point2Dd DeBoor(int degree, const std::vector<double>& knots,
@@ -909,8 +968,13 @@ private:
             Warn("DXF import: general NURBS splines are sampled "
                  "(only piecewise-bezier knot vectors convert exactly)");
         }
-        if (degree < 1 || knots.size() < ctrl.size() + degree + 1) {
-            // Malformed: fall back to the control polygon.
+        if (degree < 1 || degree > kMaxSplineDegree ||
+            ctrl.size() < static_cast<size_t>(degree) + 1 ||
+            knots.size() < ctrl.size() + degree + 1) {
+            // Malformed - a degree the control points cannot carry (de Boor
+            // reads degree + 1 of them for a span), a degree no program
+            // writes (each sample costs its square), or too few knots for
+            // them: fall back to the control polygon.
             if (moveFirst) {
                 path.MoveTo(static_cast<float>(ctrl[0].x),
                             static_cast<float>(ctrl[0].y));
@@ -943,6 +1007,7 @@ private:
         size_t i = start;
         while (i < end) {
             if (tags[i].code != 0) { ++i; continue; }
+            if (ctx.depth > 0 && !SpendExpansion(1)) return;
             std::string type = tags[i].value;
             size_t recEnd = i + 1;
             while (recEnd < end && tags[recEnd].code != 0) ++recEnd;
@@ -1088,7 +1153,7 @@ private:
         double r = S(F(e, 40));
         double a1 = F(e, 50) * kPi / 180.0;
         double a2 = F(e, 51) * kPi / 180.0;
-        while (a2 <= a1) a2 += 2 * kPi;   // DXF arcs run CCW from 50 to 51
+        TurnPast(a1, a2, true);   // DXF arcs run CCW from 50 to 51
         auto path = std::make_shared<VectorPath>();
         // Y-flip mirrors the sweep: use V = (0,-r) so angles keep meaning.
         AppendArc(*path, c, Point2Dd(r, 0), Point2Dd(0, -r), a1, a2, true);
@@ -1105,7 +1170,7 @@ private:
         double ratio = F(e, 40, 1.0);
         double t1 = F(e, 41, 0.0);
         double t2 = F(e, 42, 2 * kPi);
-        while (t2 <= t1) t2 += 2 * kPi;
+        TurnPast(t1, t2, true);
         // The minor axis is ratio * perp(major); the Y-flip mirrors it so
         // the parameter range keeps its meaning in document space.
         Point2Dd v(u.y * ratio, -u.x * ratio);
@@ -1473,8 +1538,7 @@ private:
                     if (const Tag* t = next(51)) a2 = t->D();
                     if (const Tag* t = next(73)) ccw = t->I();
                     double t1 = a1 * kPi / 180.0, t2 = a2 * kPi / 180.0;
-                    if (ccw) { while (t2 <= t1) t2 += 2 * kPi; }
-                    else     { while (t2 >= t1) t2 -= 2 * kPi; }
+                    TurnPast(t1, t2, ccw != 0);
                     AppendArc(*path, P(cx, cy), Point2Dd(r, 0), Point2Dd(0, -r),
                               t1, t2, !started);
                     started = true;
@@ -1490,8 +1554,7 @@ private:
                     if (const Tag* t = next(50)) a1 = t->D() * kPi / 180.0;
                     if (const Tag* t = next(51)) a2 = t->D() * kPi / 180.0;
                     if (const Tag* t = next(73)) ccw = t->I();
-                    if (ccw) { while (a2 <= a1) a2 += 2 * kPi; }
-                    else     { while (a2 >= a1) a2 -= 2 * kPi; }
+                    TurnPast(a1, a2, ccw != 0);
                     Point2Dd u(S(mx), -S(my));
                     Point2Dd v(u.y * ratio, -u.x * ratio);
                     AppendArc(*path, P(cx, cy), u, v, a1, a2, !started);
@@ -1652,6 +1715,7 @@ private:
     // (block -> world, DXF Y-up) into a group added for entity `e`.
     void ExpandBlock(const std::vector<Tag>& e, Ctx& ctx, const std::string& name,
                      const BlockDef& def, const Affine& T, const Color& byBlock) {
+        if (!SpendExpansion(1)) return;
         Affine pm = PageMap();
         Affine G = pm * T * pm.Inverse();
         auto group = std::make_shared<VectorGroup>();
@@ -1693,7 +1757,7 @@ private:
         double rot = F(e, 50) * kPi / 180.0;
         int cols = std::max(1, FI(e, 70, 1)), rows = std::max(1, FI(e, 71, 1));
         double cs = F(e, 44), rs = F(e, 45);
-        if (cols * rows > 4096) { cols = rows = 1; }
+        if (static_cast<long long>(cols) * rows > 4096) { cols = rows = 1; }
         Affine ocs = OcsProjection(F(e, 210, 0), F(e, 220, 0), F(e, 230, 1));
         Affine rotate = Affine::Rotate(rot);
         for (int r = 0; r < rows; ++r) {
@@ -1712,7 +1776,13 @@ private:
         if (!name || name->empty()) { ++skipped["DIMENSION(no block)"]; return; }
         auto it = blocks.find(*name);
         if (it == blocks.end()) { ++skipped["DIMENSION(missing block)"]; return; }
-        if (ctx.depth > 16) return;
+        // A dimension inside the block it draws through, like an INSERT of
+        // its own block, would expand without end.
+        if (ctx.depth > 16 ||
+            std::find(ctx.blockStack.begin(), ctx.blockStack.end(), *name) != ctx.blockStack.end()) {
+            ++skipped["DIMENSION(recursive)"];
+            return;
+        }
         std::string layerName;
         const LayerDef& layer = LayerOf(e, ctx, layerName);
         Color color = EntityColor(e, layer, ctx);
