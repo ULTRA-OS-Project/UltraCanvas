@@ -1,7 +1,8 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 cryptography>=42
-# opentelemetry-api 1.46 made get_logger's version and provider keyword-only;
-# FastAPI 0.165 still passes them by position, so every request answers 500.
-# Lift this once a FastAPI release calls it by keyword.
+# FastAPI's telemetry (0.165) calls opentelemetry._logs.get_logger with the
+# arguments opentelemetry-api 1.46.0 no longer takes: every request answers
+# 500 (TypeError in fastapi/telemetry/_asgi.py). Lift this once a FastAPI
+# release follows the new signature.
 opentelemetry-api<1.46
