@@ -1433,12 +1433,21 @@ bool ReadVideoFileInfo(const std::string& utf8Path, VideoFileInfo& out) {
 
 namespace {
 
-// "91.3 MB", "512 KB", "800 bytes" - for a damage report. Always dot-decimal.
+// "91.3 MB", "512.0 KB", "800 B" - for a damage report, in the units a file
+// manager shows a file's size in (1 KB = 1024 bytes, one decimal), so the
+// numbers match the Size beside them. Always dot-decimal.
 std::string DescribeByteCount(uint64_t bytes) {
-    if (bytes >= 1000ull * 1000 * 1000) return FormatClassic(double(bytes) / 1e9, 2) + " GB";
-    if (bytes >= 1000ull * 1000) return FormatClassic(double(bytes) / 1e6, 1) + " MB";
-    if (bytes >= 1000ull) return FormatClassic(double(bytes) / 1e3, 1) + " KB";
-    return std::to_string(bytes) + " bytes";
+    static const char* const units[] = {"B", "KB", "MB", "GB", "TB"};
+    double v = double(bytes);
+    int u = 0;
+    while (v >= 1024.0 && u < 4) { v /= 1024.0; ++u; }
+    if (u == 0) return std::to_string(bytes) + " B";
+    std::ostringstream os;
+    os.imbue(std::locale::classic());
+    os.setf(std::ios::fixed);
+    os.precision(1);
+    os << v << " " << units[u];
+    return os.str();
 }
 
 // Where the walk stopped at bytes that are no box, if it did.
