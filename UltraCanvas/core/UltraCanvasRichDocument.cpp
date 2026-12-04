@@ -2,6 +2,7 @@
 // UCRichDocument serializers: Markdown (editable round-trip), HTML
 // (read-only rich view), plain text — plus media helpers shared by the
 // ODT/DOCX readers and writers.
+// Version: 1.13.0 - ToHTML writes a notBold run (a regular word in a heading) as font-weight:normal
 // Version: 1.12.1 - ToHTML writes a heading's text without a <b> of its own: <hN> is bold already
 // Version: 1.12.0 - ToHTML writes a paragraph's, heading's and list item's line spacing as CSS
 //                  line-height: a set height in pt, a multiple of the font's line as a plain number
@@ -2169,6 +2170,8 @@ std::string RunsToHtml(const std::vector<RichTextRun>& runs,
         // "24,500000pt" on a comma-decimal one, which no CSS reader takes.
         if (run.fontSizePt > 0) style += "font-size:" + FormatFloatClassic(run.fontSizePt) + "pt;";
         if (run.letterSpacingPt) style += "letter-spacing:" + FormatFloatClassic(*run.letterSpacingPt) + "pt;";
+        // A regular word in a heading, which is bold of its own.
+        if (run.notBold && !run.bold) style += "font-weight:normal;";
         if (!style.empty()) body = "<span style=\"" + style + "\">" + body + "</span>";
         if (!run.linkTarget.empty()) {
             body = "<a href=\"" + EscapeHtml(run.linkTarget) + "\">" + body + "</a>";

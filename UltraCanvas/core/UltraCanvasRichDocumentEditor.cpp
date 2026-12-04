@@ -7,6 +7,7 @@
 // paragraph). That byte belongs to the run it precedes, so a run's byte span
 // is [start, start + (lineBreakBefore ? 1 : 0) + text.size()).
 //
+// Version: 1.9.0 - RichCharFormatDelta::setNotBold; bold on, or clearing the formatting, clears notBold
 // Version: 1.8.0 - GetEffectiveParagraphFormat, GetListMarker / SetListMarker / EndList, GetCellShading / SetCellShading;
 //                  SplitTableCell fills every slot it frees (cells after the span no longer slide into them)
 // Version: 1.7.0 - heading sections: HeadingSectionEnd, SiblingHeading, MoveHeadingSection (up / down),
@@ -110,7 +111,11 @@ void StripObjectIdentity(RichTextRun& run) {
 // ===== RichCharFormatDelta =====
 
 void RichCharFormatDelta::ApplyTo(RichTextRun& run) const {
-    if (setBold)          run.bold = bold;
+    if (setBold) {
+        run.bold = bold;
+        if (bold) run.notBold = false;   // made bold: no longer a regular word
+    }
+    if (setNotBold)       run.notBold = notBold;
     if (setItalic)        run.italic = italic;
     if (setUnderline)     run.underline = underline;
     if (setStrikethrough) run.strikethrough = strikethrough;
@@ -1124,6 +1129,7 @@ namespace {
 RichCharFormatDelta DeltaFromRun(const RichTextRun& run) {
     RichCharFormatDelta delta;
     delta.setBold = true;          delta.bold = run.bold;
+    delta.setNotBold = true;       delta.notBold = run.notBold;
     delta.setItalic = true;        delta.italic = run.italic;
     delta.setUnderline = true;     delta.underline = run.underline;
     delta.setStrikethrough = true; delta.strikethrough = run.strikethrough;
@@ -1964,7 +1970,7 @@ void UCRichDocumentEditor::SetLink(const std::string& target) {
 
 void UCRichDocumentEditor::ClearFormatting() {
     RichCharFormatDelta delta;
-    delta.setBold = delta.setItalic = delta.setUnderline = true;
+    delta.setBold = delta.setNotBold = delta.setItalic = delta.setUnderline = true;
     delta.setStrikethrough = delta.setCode = true;
     delta.setSubscript = delta.setSuperscript = true;
     delta.setFontFamily = delta.setFontSize = delta.setColor = delta.setHighlight = true;

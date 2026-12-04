@@ -7,6 +7,7 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.27.0 - a notBold run (a regular word in a heading) is drawn regular
 // Version: 1.26.1 - a space hidden at a line's end is out of the line's set height: a line of "exactly" or
 //                   "at least" no longer grows by it, nor jumps as the caret comes to its end or leaves it
 // Version: 1.26.0 - a paragraph marked right-to-left is laid out right to left whatever its first letter (its
@@ -2751,6 +2752,8 @@ void UltraCanvasRichTextEdit::ApplyRunAttributes(ITextLayout* layout, const Rich
         }
 
         if (run.bold)          add(TextAttributeFactory::CreateFontWeight(FontWeight::Bold));
+        // A regular word in a heading, which is set bold as a whole.
+        else if (run.notBold)  add(TextAttributeFactory::CreateFontWeight(FontWeight::Normal));
         if (run.italic)        add(TextAttributeFactory::CreateFontStyle(FontSlant::Italic));
         if (run.underline)     add(TextAttributeFactory::CreateUnderline(UCUnderlineType::UnderlineSingle));
         if (run.strikethrough) add(TextAttributeFactory::CreateStrikethrough(true));

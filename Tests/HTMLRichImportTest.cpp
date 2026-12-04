@@ -7,6 +7,7 @@
 //
 // Builds without the UI stack (the parser, the style resolver, the model and
 // the editing core are all UI-free), so it needs no display.
+// Version: 1.7.0 - TestHeadingRegularWord: a font-weight:normal word in a heading stays regular
 // Version: 1.6.0 - TestFontSizeQuarterPoints: 9 px is 6.75 pt, not 7, and is written back as it came
 // Version: 1.5.0 - TestHeadingNotBoldTwice: a heading goes out without a <b> of its own
 // Version: 1.4.0 - TestLineHeight: a paragraph's CSS line-height is read and written back
@@ -641,6 +642,50 @@ static void TestFontSizeQuarterPoints() {
     CHECK_EQ(back.ToHTML(), html);
 }
 
+// A word in a heading set font-weight:normal stays regular: read as
+// notBold (the heading's bold would take a plain run over), written back as
+// font-weight:normal, and made bold again by the editor's bold.
+static void TestHeadingRegularWord() {
+    std::cout << "\n--- a regular word in a heading ---\n";
+    UCRichDocument doc = ImportHTMLToRichDocument(
+        "<h2>Title <span style=\"font-weight:normal\">subtitle</span></h2>"
+        "<h3 style=\"font-weight:normal\">quiet</h3>"
+        "<p>plain <span style=\"font-weight:normal\">normal</span></p>");
+    CHECK_EQ(doc.blocks.size(), size_t(3));
+    if (doc.blocks.size() != 3) return;
+    auto find = [](const RichDocBlock& block, const std::string& text) -> const RichTextRun* {
+        for (const auto& run : block.runs) if (run.text == text) return &run;
+        return nullptr;
+    };
+    const RichTextRun* title = find(doc.blocks[0], "Title ");
+    const RichTextRun* subtitle = find(doc.blocks[0], "subtitle");
+    CHECK(title && title->bold && !title->notBold);
+    CHECK(subtitle && !subtitle->bold && subtitle->notBold);
+    const RichTextRun* quiet = find(doc.blocks[1], "quiet");
+    CHECK(quiet && !quiet->bold && quiet->notBold);
+    // A paragraph is regular already: nothing to say there.
+    for (const auto& run : doc.blocks[2].runs) CHECK(!run.notBold);
+
+    const std::string html = doc.ToHTML();
+    CHECK(Contains(html, "<h2>Title <span style=\"font-weight:normal;\">subtitle</span></h2>"));
+    CHECK(Contains(html, "<h3><span style=\"font-weight:normal;\">quiet</span></h3>"));
+    CHECK(Contains(html, "<p>plain normal</p>"));
+    CHECK_EQ(ImportHTMLToRichDocument(html).ToHTML(), html);
+
+    // Bold on makes it bold again; clearing the formatting, the heading's own.
+    RichCharFormatDelta bold;
+    bold.setBold = true;
+    bold.bold = true;
+    RichTextRun made = *subtitle;
+    bold.ApplyTo(made);
+    CHECK(made.bold && !made.notBold);
+    RichTextRun cleared = *subtitle;
+    RichCharFormatDelta none;
+    none.setBold = none.setNotBold = true;
+    none.ApplyTo(cleared);
+    CHECK(!cleared.bold && !cleared.notBold);
+}
+
 // A heading is bold already: its text goes out without a <b> of its own,
 // round trip after round trip, while a bold word in a paragraph keeps one.
 static void TestHeadingNotBoldTwice() {
@@ -747,6 +792,7 @@ int main() {
     TestLineHeight();
     TestHeadingNotBoldTwice();
     TestFontSizeQuarterPoints();
+    TestHeadingRegularWord();
 
     if (failures == 0) {
         std::cout << "ALL TESTS PASSED (" << checks << " checks)\n";

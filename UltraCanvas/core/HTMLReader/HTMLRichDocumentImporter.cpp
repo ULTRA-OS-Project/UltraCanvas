@@ -1,5 +1,6 @@
 // core/HTMLReader/HTMLRichDocumentImporter.cpp
 // HTML → UCRichDocument. See the header for what is mapped and what is not.
+// Version: 1.6.0 - a word of a heading that is not bold (font-weight:normal) is notBold
 // Version: 1.5.1 - a run's font size to the hundredth of a point, not the half: 9 px stays 6.75 pt
 // Version: 1.5.0 - line-height: a paragraph's set height (a length or percentage) or multiple of its
 //                  font's line (a plain number, as one of CSS's normal 1.2-size line)
@@ -560,7 +561,12 @@ private:
             run.lineBreakBefore = true;
             pendingBreaks_ = 0;
         }
-        if (InHeading()) run.fontSizePt = 0.0f;   // a heading has the view's heading size
+        if (InHeading()) {
+            run.fontSizePt = 0.0f;   // a heading has the view's heading size
+            // <hN> is bold: a word in it that is not (font-weight:normal)
+            // says so, or the heading's bold would take it over.
+            if (!run.bold && !run.text.empty() && !run.IsInlineImage()) run.notBold = true;
+        }
         runs.push_back(std::move(run));
         lineHasContent_ = true;
     }
