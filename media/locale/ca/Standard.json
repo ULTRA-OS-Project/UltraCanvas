@@ -1643,5 +1643,13 @@
     "other": "S'han omès {n} elements."
   },
   "This message has no further text.": "Aquest missatge no té més text.",
-  "{0} cannot be opened from here.": "{0} no es pot obrir des d'aquí."
+  "{0} cannot be opened from here.": "{0} no es pot obrir des d'aquí.",
+  "{n} message": {
+    "one": "{n} missatge",
+    "other": "{n} missatges"
+  },
+  "{n} unread": {
+    "one": "{n} sense llegir",
+    "other": "{n} sense llegir"
+  }
 }

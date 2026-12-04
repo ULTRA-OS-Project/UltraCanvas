@@ -1643,5 +1643,13 @@
     "other": "{n} éléments ont été ignorés."
   },
   "This message has no further text.": "Ce message n'a pas d'autre texte.",
-  "{0} cannot be opened from here.": "{0} ne peut pas être ouvert d'ici."
+  "{0} cannot be opened from here.": "{0} ne peut pas être ouvert d'ici.",
+  "{n} message": {
+    "one": "{n} message",
+    "other": "{n} messages"
+  },
+  "{n} unread": {
+    "one": "{n} non lu",
+    "other": "{n} non lus"
+  }
 }

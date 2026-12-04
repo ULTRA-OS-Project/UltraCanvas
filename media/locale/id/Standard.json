@@ -1603,5 +1603,11 @@
     "other": "{n} item dilewati."
   },
   "This message has no further text.": "Pesan ini tidak memiliki teks lain.",
-  "{0} cannot be opened from here.": "{0} tidak dapat dibuka dari sini."
+  "{0} cannot be opened from here.": "{0} tidak dapat dibuka dari sini.",
+  "{n} message": {
+    "other": "{n} pesan"
+  },
+  "{n} unread": {
+    "other": "{n} belum dibaca"
+  }
 }

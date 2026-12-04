@@ -1643,5 +1643,13 @@
     "other": "{n} öğe atlandı."
   },
   "This message has no further text.": "Bu iletide başka metin yok.",
-  "{0} cannot be opened from here.": "{0} buradan açılamıyor."
+  "{0} cannot be opened from here.": "{0} buradan açılamıyor.",
+  "{n} message": {
+    "one": "{n} ileti",
+    "other": "{n} ileti"
+  },
+  "{n} unread": {
+    "one": "{n} okunmamış",
+    "other": "{n} okunmamış"
+  }
 }

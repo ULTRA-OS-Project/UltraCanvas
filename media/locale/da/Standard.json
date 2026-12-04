@@ -1643,5 +1643,13 @@
     "other": "{n} elementer blev sprunget over."
   },
   "This message has no further text.": "Denne besked har ikke yderligere tekst.",
-  "{0} cannot be opened from here.": "{0} kan ikke åbnes herfra."
+  "{0} cannot be opened from here.": "{0} kan ikke åbnes herfra.",
+  "{n} message": {
+    "one": "{n} besked",
+    "other": "{n} beskeder"
+  },
+  "{n} unread": {
+    "one": "{n} ulæst",
+    "other": "{n} ulæste"
+  }
 }

@@ -1631,6 +1631,10 @@
     "one": "{n} line",
     "other": "{n} lines"
   },
+  "{n} message": {
+    "one": "{n} message",
+    "other": "{n} messages"
+  },
   "{n} minute": {
     "one": "{n} minute",
     "other": "{n} minutes"
@@ -1638,6 +1642,10 @@
   "{n} second": {
     "one": "{n} second",
     "other": "{n} seconds"
+  },
+  "{n} unread": {
+    "one": "{n} unread",
+    "other": "{n} unread"
   },
   "{n} was skipped.": {
     "one": "{n} was skipped.",

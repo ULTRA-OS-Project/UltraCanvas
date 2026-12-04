@@ -1603,5 +1603,11 @@
     "other": "{n} 個の項目をスキップしました。"
   },
   "This message has no further text.": "このメッセージにはこれ以上のテキストはありません。",
-  "{0} cannot be opened from here.": "{0} はここから開けません。"
+  "{0} cannot be opened from here.": "{0} はここから開けません。",
+  "{n} message": {
+    "other": "{n} 件のメッセージ"
+  },
+  "{n} unread": {
+    "other": "未読 {n} 件"
+  }
 }

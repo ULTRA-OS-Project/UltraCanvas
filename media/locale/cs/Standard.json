@@ -1683,5 +1683,15 @@
     "other": "{n} položek bylo přeskočeno."
   },
   "This message has no further text.": "Tato zpráva nemá žádný další text.",
-  "{0} cannot be opened from here.": "{0} odsud nelze otevřít."
+  "{0} cannot be opened from here.": "{0} odsud nelze otevřít.",
+  "{n} message": {
+    "one": "{n} zpráva",
+    "few": "{n} zprávy",
+    "other": "{n} zpráv"
+  },
+  "{n} unread": {
+    "one": "{n} nepřečtená",
+    "few": "{n} nepřečtené",
+    "other": "{n} nepřečtených"
+  }
 }

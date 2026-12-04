@@ -1643,5 +1643,13 @@
     "other": "{n} आइटम छोड़े गए।"
   },
   "This message has no further text.": "इस संदेश में और कोई पाठ नहीं है।",
-  "{0} cannot be opened from here.": "{0} को यहाँ से नहीं खोला जा सकता।"
+  "{0} cannot be opened from here.": "{0} को यहाँ से नहीं खोला जा सकता।",
+  "{n} message": {
+    "one": "{n} संदेश",
+    "other": "{n} संदेश"
+  },
+  "{n} unread": {
+    "one": "{n} अपठित",
+    "other": "{n} अपठित"
+  }
 }

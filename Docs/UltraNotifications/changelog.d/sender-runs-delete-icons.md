@@ -16,11 +16,21 @@
 - **Open opens the application.** For a notification that offers nothing
   itself - every one read from Windows - *Open* brings its application to
   the front, or starts it; before, it did nothing.
-- **The unread count as it is** - 347, not *99+* - and as big as the
-  section tabs' text.
+- **Message counts in the tabs.** *All*, *Chats*, *Mail* and *System* each
+  show how many messages they hold, as a small chip after the name, in place
+  of the separate *99+* badge.
 - **Icons** on *Open*, *Mark read / unread*, *Delete* and *Refresh*, and in
   the right-click menu, which now also offers *Open* and *Mark read /
   unread*.
 - **"Delete" in the user's language.** The button read "Delete message" in
   English on Windows even with the rest of the window in German; it now
   takes its word from the framework's shared translations.
+- **A calmer, macOS-like window.** *Open*, *Mark read* and *Delete* are icon
+  buttons of one size beside the message's heading, each naming itself in its
+  tooltip. A status bar along the bottom counts the messages and the unread
+  ones and shows the connection as a green or red dot; *Quit* sits at its
+  right end.
+- **The time is no longer cut off** behind the scroll bar, and the
+  horizontal scroll bar under the list is gone. The scroll bars are slim and
+  fade out at rest.
+- **A magnifier in the search field.**

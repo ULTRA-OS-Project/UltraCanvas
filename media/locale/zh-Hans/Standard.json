@@ -1603,5 +1603,11 @@
     "other": "已跳过 {n} 个项目。"
   },
   "This message has no further text.": "此消息没有更多文本。",
-  "{0} cannot be opened from here.": "无法从此处打开 {0}。"
+  "{0} cannot be opened from here.": "无法从此处打开 {0}。",
+  "{n} message": {
+    "other": "{n} 条消息"
+  },
+  "{n} unread": {
+    "other": "{n} 条未读"
+  }
 }

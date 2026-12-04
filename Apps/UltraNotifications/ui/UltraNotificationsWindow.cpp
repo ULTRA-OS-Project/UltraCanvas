@@ -75,17 +75,15 @@ bool UltraNotificationsWindow::Create() {
     window->AddChild(center_);
 
     // Quit, while closing only hides the window (SetKeepRunning).
-    footer_ = std::make_shared<UltraCanvasContainer>("notifications.footer");
-    footer_->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    footer_->layoutItem.SetFlexShrink(0.0f);
-    footer_->SetPadding(6, 12, 6, 12);
-    footer_->AddStretchSpacer(1.0f);
-    quit_ = CreateButton("notifications.quit", 0, 0, 90, 28, Tr("Quit"));
+    // In the centre's own footer, after the bus: one bar, not two.
+    quit_ = CreateButton("notifications.quit", 0, 0, 72, 22, Tr("Quit"));
+    quit_->SetThemeVariant(ButtonVariant::Ghost);
     quit_->SetTooltip(Tr("Stop UltraNotifications running in the background (Ctrl+Q)"));
     quit_->onClick = [this]() { Quit(); };
-    footer_->AddChild(quit_);
-    footer_->SetVisible(keepRunning_);
-    window->AddChild(footer_);
+    quit_->layoutItem.SetFlexShrink(0.0f).SetFlexGrow(0.0f);
+    quit_->SetMargin(0, 0, 0, 8);
+    quit_->SetVisible(keepRunning_);
+    if (auto footer = center_->GetFooter()) footer->AddChild(quit_);
     ApplyLook();
     themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
 
@@ -129,7 +127,7 @@ void UltraNotificationsWindow::Present() {
 
 void UltraNotificationsWindow::SetKeepRunning(bool keep) {
     keepRunning_ = keep;
-    if (footer_) footer_->SetVisible(keep);
+    if (quit_) quit_->SetVisible(keep);
 }
 
 void UltraNotificationsWindow::Open(const MessageCenterEntry& entry) {
@@ -183,10 +181,6 @@ void UltraNotificationsWindow::ApplyLook() {
     const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
     const ThemeRoles& r = theme.roles;
     if (window_) window_->SetBackgroundColor(r.ground);
-    if (footer_) {
-        footer_->SetBackgroundColor(r.ground);
-        footer_->SetBorderTop(1, r.line);
-    }
     if (center_) {
         MessageCenterStyle style = center_->GetStyle();
         style.background = r.panel;

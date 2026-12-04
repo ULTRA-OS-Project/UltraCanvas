@@ -1603,5 +1603,11 @@
     "other": "Đã bỏ qua {n} mục."
   },
   "This message has no further text.": "Tin nhắn này không có thêm nội dung.",
-  "{0} cannot be opened from here.": "Không thể mở {0} từ đây."
+  "{0} cannot be opened from here.": "Không thể mở {0} từ đây.",
+  "{n} message": {
+    "other": "{n} tin nhắn"
+  },
+  "{n} unread": {
+    "other": "{n} chưa đọc"
+  }
 }

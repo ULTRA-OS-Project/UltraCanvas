@@ -1643,5 +1643,13 @@
     "other": "{n} elem kihagyva."
   },
   "This message has no further text.": "Ennek az üzenetnek nincs további szövege.",
-  "{0} cannot be opened from here.": "{0} innen nem nyitható meg."
+  "{0} cannot be opened from here.": "{0} innen nem nyitható meg.",
+  "{n} message": {
+    "one": "{n} üzenet",
+    "other": "{n} üzenet"
+  },
+  "{n} unread": {
+    "one": "{n} olvasatlan",
+    "other": "{n} olvasatlan"
+  }
 }

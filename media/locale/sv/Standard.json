@@ -1643,5 +1643,13 @@
     "other": "{n} objekt hoppades över."
   },
   "This message has no further text.": "Det här meddelandet har ingen mer text.",
-  "{0} cannot be opened from here.": "{0} kan inte öppnas härifrån."
+  "{0} cannot be opened from here.": "{0} kan inte öppnas härifrån.",
+  "{n} message": {
+    "one": "{n} meddelande",
+    "other": "{n} meddelanden"
+  },
+  "{n} unread": {
+    "one": "{n} oläst",
+    "other": "{n} olästa"
+  }
 }

@@ -1643,5 +1643,13 @@
     "other": "{n} Elemente wurden übersprungen."
   },
   "This message has no further text.": "Diese Nachricht hat keinen weiteren Text.",
-  "{0} cannot be opened from here.": "{0} kann von hier aus nicht geöffnet werden."
+  "{0} cannot be opened from here.": "{0} kann von hier aus nicht geöffnet werden.",
+  "{n} message": {
+    "one": "{n} Nachricht",
+    "other": "{n} Nachrichten"
+  },
+  "{n} unread": {
+    "one": "{n} ungelesen",
+    "other": "{n} ungelesen"
+  }
 }

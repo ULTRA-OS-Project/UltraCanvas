@@ -210,6 +210,22 @@ void SetShowPlaceholderAlways(bool show);
 bool IsShowPlaceholderAlways() const;
 ```
 
+An icon inside the field before the text - a search field's magnifier -
+drawn in the placeholder's colour (faded when the field is disabled); the
+text, the caret and the selection start after it:
+
+```cpp
+// The icon's file and its side in pixels; "" removes it
+void SetLeadingIcon(const std::string& iconPath, int size = 14);
+const std::string& GetLeadingIcon() const;
+```
+
+```cpp
+auto search = CreateTextInput("search", 0, 0, 220, 28);
+search->SetPlaceholder("Search messages");
+search->SetLeadingIcon(GetResourcesDir() + "media/icons/menu/search.svg", 14);
+```
+
 ### Text Properties
 
 ```cpp

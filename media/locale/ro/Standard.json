@@ -1683,5 +1683,15 @@
     "other": "{n} de elemente au fost omise."
   },
   "This message has no further text.": "Acest mesaj nu are alt text.",
-  "{0} cannot be opened from here.": "{0} nu poate fi deschis de aici."
+  "{0} cannot be opened from here.": "{0} nu poate fi deschis de aici.",
+  "{n} message": {
+    "one": "{n} mesaj",
+    "few": "{n} mesaje",
+    "other": "{n} de mesaje"
+  },
+  "{n} unread": {
+    "one": "{n} necitit",
+    "few": "{n} necitite",
+    "other": "{n} necitite"
+  }
 }

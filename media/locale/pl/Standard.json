@@ -1683,5 +1683,15 @@
     "many": "Pominięto {n} elementów."
   },
   "This message has no further text.": "Ta wiadomość nie zawiera dalszego tekstu.",
-  "{0} cannot be opened from here.": "Nie można stąd otworzyć: {0}."
+  "{0} cannot be opened from here.": "Nie można stąd otworzyć: {0}.",
+  "{n} message": {
+    "one": "{n} wiadomość",
+    "few": "{n} wiadomości",
+    "many": "{n} wiadomości"
+  },
+  "{n} unread": {
+    "one": "{n} nieprzeczytana",
+    "few": "{n} nieprzeczytane",
+    "many": "{n} nieprzeczytanych"
+  }
 }

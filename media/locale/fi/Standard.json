@@ -1643,5 +1643,13 @@
     "other": "{n} kohdetta ohitettiin."
   },
   "This message has no further text.": "Tässä viestissä ei ole muuta tekstiä.",
-  "{0} cannot be opened from here.": "Kohdetta {0} ei voi avata täältä."
+  "{0} cannot be opened from here.": "Kohdetta {0} ei voi avata täältä.",
+  "{n} message": {
+    "one": "{n} viesti",
+    "other": "{n} viestiä"
+  },
+  "{n} unread": {
+    "one": "{n} lukematon",
+    "other": "{n} lukematonta"
+  }
 }

@@ -1723,5 +1723,17 @@
     "other": "{n} פריטים דולגו."
   },
   "This message has no further text.": "אין בהודעה זו טקסט נוסף.",
-  "{0} cannot be opened from here.": "לא ניתן לפתוח את {0} מכאן."
+  "{0} cannot be opened from here.": "לא ניתן לפתוח את {0} מכאן.",
+  "{n} message": {
+    "one": "הודעה {n}",
+    "two": "{n} הודעות",
+    "many": "{n} הודעות",
+    "other": "{n} הודעות"
+  },
+  "{n} unread": {
+    "one": "{n} לא נקראה",
+    "two": "{n} לא נקראו",
+    "many": "{n} לא נקראו",
+    "other": "{n} לא נקראו"
+  }
 }

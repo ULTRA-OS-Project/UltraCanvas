@@ -243,6 +243,9 @@ public:
     std::shared_ptr<UltraCanvasTextInput>        GetSearchInput() const { return search_; }
     std::shared_ptr<UltraCanvasContainer>        GetDetailPane() const { return detail_; }
     std::shared_ptr<UltraCanvasLabel>            GetStatusLabel() const { return status_; }
+    // The footer row (counts, then the bus): a host adds its own quiet
+    // controls at its end, as UltraNotifications its Quit.
+    std::shared_ptr<UltraCanvasContainer>        GetFooter() const { return footer_; }
     // The detail pane's Dismiss: a host may name it after what it does there.
     std::shared_ptr<UltraCanvasButton>           GetDismissButton() const { return dismissButton_; }
 
@@ -286,6 +289,13 @@ private:
     static std::string IconFile(MessageCenterIcon icon);
     static void SetButtonIcon(const std::shared_ptr<UltraCanvasButton>& button, const std::string& icon);
     std::string DismissText() const;
+    std::shared_ptr<UltraCanvasButton> MakeIconButton(const std::string& id, MessageCenterIcon icon,
+                                                      const std::string& name);
+    void BuildFooter();
+    void UpdateCount();
+    void UpdateSectionCounts();
+    void SetConnectionState(bool connected, const std::string& text, const std::string& details);
+    void ClearNote();
 
     MessageCenterStyle style_;
     UltraMsgHandle endpoint_ = UltraMsgInvalidHandle;
@@ -310,7 +320,6 @@ private:
     // parts
     std::shared_ptr<UltraCanvasContainer> header_;
     std::shared_ptr<UltraCanvasSegmentedControl> sections_;
-    std::shared_ptr<UltraCanvasBadge> unreadBadge_;
     std::shared_ptr<UltraCanvasTextInput> search_;
     std::shared_ptr<UltraCanvasButton> refreshButton_;
     std::shared_ptr<UltraCanvasContainer> filters_;
@@ -333,7 +342,13 @@ private:
     std::shared_ptr<UltraCanvasButton> readButton_;
     std::shared_ptr<UltraCanvasButton> dismissButton_;
     std::vector<std::shared_ptr<UltraCanvasButton>> actionButtons_;
-    std::shared_ptr<UltraCanvasLabel> status_;
+    std::shared_ptr<UltraCanvasLabel> status_;          // the bus in one word (details in its tooltip)
+    std::shared_ptr<UltraCanvasContainer> footer_;
+    std::shared_ptr<UltraCanvasLabel> countLabel_;      // "6 messages · 4 unread", or a passing note
+    std::shared_ptr<UltraCanvasContainer> connectionDot_;
+    std::shared_ptr<UltraCanvasContainer> detailHead_;  // the heading and the icon buttons
+    bool connected_ = false;
+    bool noteShown_ = false;
     std::shared_ptr<UltraCanvasMenu> rowMenu_;
 };
 

@@ -1643,5 +1643,13 @@
     "other": "{n} items zijn overgeslagen."
   },
   "This message has no further text.": "Dit bericht bevat geen verdere tekst.",
-  "{0} cannot be opened from here.": "{0} kan hier niet worden geopend."
+  "{0} cannot be opened from here.": "{0} kan hier niet worden geopend.",
+  "{n} message": {
+    "one": "{n} bericht",
+    "other": "{n} berichten"
+  },
+  "{n} unread": {
+    "one": "{n} ongelezen",
+    "other": "{n} ongelezen"
+  }
 }
