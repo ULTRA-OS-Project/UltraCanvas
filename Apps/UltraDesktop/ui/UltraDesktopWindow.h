@@ -33,6 +33,8 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.11.0 - the widgets: the weather beside the clock (BuildWeatherItem), the weather
+//                  panel, the widget board (ToggleWidgetBoard), widgetHub_ feeding all three
 // Version: 0.10.1 - OpenTrafficPanel, traffic_: the download and upload icons open the traffic panel
 // Version: 0.10.0 - the layouts: BuildBarsLayout / BuildDockLayout / BuildPanelLayout from shared group builders, PlaceDock, OpenBeside
 // Version: 0.9.1 - OpenToDo, SetToolAppsOnTaskbar, OnDesktopButton
@@ -122,6 +124,10 @@ class UltraDesktopCategoryBoard;
 class UltraDesktopTasksWindow;
 class UltraDesktopPopupPanel;
 class UltraDesktopWindowPreviews;
+class UltraDesktopWeatherPanel;
+class UltraDesktopWidgetBoard;
+class UltraDesktopWidgetHub;
+struct WeatherPlace;
 struct BarPalette;
 
 class UltraDesktopWindow {
@@ -195,6 +201,12 @@ public:
     // The clock's panel (a click on the clock) and the loudspeaker's (a
     // click on the speaker icon).
     void OpenClockPanel();
+    // The weather panel beside the bar's weather item (or, from the board,
+    // beside the clock).
+    void OpenWeatherPanel();
+    // The widget board: a page of weather, news, share-price and clock cards
+    // over the work area, in a window of its own as the Sticker board is.
+    void ToggleWidgetBoard(bool visible);
     void OpenVolumePanel();
     // The info panel's radios: Wi-Fi and Bluetooth, operated from a panel
     // (UltraCanvasWireless).
@@ -325,6 +337,17 @@ private:
     // The clock's right-click menu: its display types.
     void ShowClockMenu(int windowX, int windowY);
     void UpdateClock();
+    // The weather beside the clock: its picture over the temperature on the
+    // right bar, side by side on the strip and in the panel's head.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWeatherItem(bool flat);
+    void UpdateWeatherItem();
+    void ShowWeatherMenu(int windowX, int windowY);
+    void SetWeatherPlace(const WeatherPlace& place);
+    void SetWeatherUnits(const std::string& units);
+    void SetWeatherOnBar(bool shown);
+    void ShowWidgetBoard();
+    void PlaceWidgetBoard();
+    void SetWidgetsButtonPressed(bool pressed);
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWorkArea();
     // The installed applications, read once and again every five minutes:
     // the pins, the running apps' entries and the clipboard panel's targets.
@@ -525,6 +548,18 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> clockDate_;
     std::string clockStamp_;
     std::shared_ptr<UltraDesktopClockPanel> clockPanel_;
+    // The widgets: one hub of data for the bar's weather, the weather panel
+    // and the board.
+    std::unique_ptr<UltraDesktopWidgetHub> widgetHub_;
+    int widgetListener_ = 0;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> weatherItem_;
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement> weatherIcon_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> weatherTemperature_;
+    std::string weatherStamp_;   // what the item shows, to change it only when it changes
+    std::shared_ptr<UltraDesktopWeatherPanel> weatherPanel_;
+    std::shared_ptr<UltraDesktopWidgetBoard> widgetBoard_;
+    std::shared_ptr<UltraCanvas::UltraCanvasWindow> widgetWindow_;
+    UltraCanvas::Rect2Di widgetRect_;   // where PlaceWidgetBoard last put it
     std::shared_ptr<UltraDesktopVolumePanel> volumePanel_;
     // The download and upload icons' panel, and the rates it graphs: a
     // sample per device poll, for as long as its longest span.

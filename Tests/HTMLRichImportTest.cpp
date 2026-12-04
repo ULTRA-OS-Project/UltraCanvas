@@ -7,6 +7,7 @@
 //
 // Builds without the UI stack (the parser, the style resolver, the model and
 // the editing core are all UI-free), so it needs no display.
+// Version: 1.4.0 - TestLineHeight: a paragraph's CSS line-height is read and written back
 // Version: 1.3.1 - a right-to-left paragraph's left margin is its right indent (its indents are mirrored)
 // Version: 1.3.0 - ToHTML writes a run's font size dot-decimal under a
 //                  comma-decimal locale
@@ -20,6 +21,7 @@
 
 #include <algorithm>
 #include <clocale>
+#include <cmath>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -613,6 +615,64 @@ static void TestFontFamilyLists() {
     CHECK(firstName && firstName->fontFamily == "NoSuchFont");
 }
 
+// line-height on a paragraph, a heading and a list item: read as the
+// paragraph's line spacing and written back by ToHTML, so a text edited
+// as a rich document (UltraPress's text blocks) keeps its page's spacing.
+static void TestLineHeight() {
+    std::cout << "\n--- line-height ---\n";
+    UCRichDocument doc = ImportHTMLToRichDocument(
+        "<p style=\"line-height:2\">double</p>"
+        "<p style=\"line-height:1.5\">one and a half</p>"
+        "<p style=\"line-height:28px\">set</p>"
+        "<p style=\"font-size:20px;line-height:150%\">percent</p>"
+        "<p style=\"line-height:normal\">normal</p>"
+        "<p>none</p>"
+        "<h2 style=\"line-height:1.2\">heading</h2>"
+        "<ul><li style=\"line-height:2.4\">item</li></ul>"
+        "<div style=\"line-height:2\"><p>inherited</p></div>");
+    CHECK_EQ(doc.blocks.size(), size_t(9));
+    if (doc.blocks.size() != 9) return;
+    auto about = [](float a, float b) { return std::abs(a - b) < 0.005f; };
+    // A plain number: a multiple of the font size, the same multiple of
+    // CSS's normal 1.2-size line.
+    CHECK(about(doc.blocks[0].lineSpacing, 2.0f / 1.2f) && doc.blocks[0].lineHeightPt == 0.0f);
+    CHECK(about(doc.blocks[1].lineSpacing, 1.25f));
+    // A length or percentage: a set height, exactly.
+    CHECK(about(doc.blocks[2].lineHeightPt, 21.0f) && doc.blocks[2].lineSpacing == 0.0f && !doc.blocks[2].lineHeightAtLeast);
+    CHECK(about(doc.blocks[3].lineHeightPt, 22.5f));                 // 150% of 20 px = 30 px
+    // normal, or none: the font's own line.
+    for (size_t i : {size_t(4), size_t(5)}) CHECK(doc.blocks[i].lineSpacing == 0.0f && doc.blocks[i].lineHeightPt == 0.0f);
+    CHECK(doc.blocks[6].type == RichBlockType::Heading && about(doc.blocks[6].lineSpacing, 1.0f));
+    CHECK(doc.blocks[7].type == RichBlockType::ListItem && about(doc.blocks[7].lineSpacing, 2.0f));
+    CHECK(about(doc.blocks[8].lineSpacing, 2.0f / 1.2f));            // inherited from the div
+
+    // Written back as the page had it, and read back the same.
+    const std::string html = doc.ToHTML();
+    CHECK(Contains(html, "<p style=\"line-height:2;\">double</p>"));
+    CHECK(Contains(html, "<p style=\"line-height:1.5;\">one and a half</p>"));
+    CHECK(Contains(html, "<p style=\"line-height:21pt;\">set</p>"));
+    CHECK(Contains(html, "<p>normal</p>") && Contains(html, "<p>none</p>"));
+    CHECK(Contains(html, "<h2 style=\"line-height:1.2;\">"));
+    CHECK(Contains(html, "<li style=\"line-height:2.4;\">item"));
+    UCRichDocument back = ImportHTMLToRichDocument(html);
+    CHECK_EQ(back.blocks.size(), doc.blocks.size());
+    for (size_t i = 0; i < std::min(back.blocks.size(), doc.blocks.size()); ++i) {
+        CHECK(about(back.blocks[i].lineSpacing, doc.blocks[i].lineSpacing));
+        CHECK(about(back.blocks[i].lineHeightPt, doc.blocks[i].lineHeightPt));
+    }
+
+    // Word's line spacing (a multiple of the font's line) goes out as the
+    // CSS that sets it so: 1.15 lines are 1.38 font sizes.
+    UCRichDocument word;
+    RichDocBlock spaced;
+    RichTextRun words;
+    words.text = "Word";
+    spaced.runs = {words};
+    spaced.lineSpacing = 1.15f;
+    word.blocks = {spaced};
+    CHECK(Contains(word.ToHTML(), "line-height:1.38;"));
+}
+
 int main() {
     TestParagraphsAndRuns();
     TestLineBreaksAndDivs();
@@ -630,6 +690,7 @@ int main() {
     TestPreNewlines();
     TestFontSizeIgnoresLocale();
     TestFontFamilyLists();
+    TestLineHeight();
 
     if (failures == 0) {
         std::cout << "ALL TESTS PASSED (" << checks << " checks)\n";

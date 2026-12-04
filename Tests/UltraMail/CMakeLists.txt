@@ -14,6 +14,7 @@ set(ULTRAMAIL_TEST_SOURCES
     test_recipientcomplete.cpp
     test_inlineimages.cpp
     test_messagefilter.cpp
+    test_bodytext.cpp
     test_messagesort.cpp
     test_foldernames.cpp
     test_syncengine.cpp
@@ -126,6 +127,29 @@ if(ULTRACANVAS_LIBRARY)
         target_link_libraries(UltraMailFolderTreeTest PRIVATE fmt::fmt)
     endif()
     add_test(NAME UltraMailFolderTree COMMAND UltraMailFolderTreeTest)
+endif()
+
+# The message list: a refresh leaves it scrolled where it was, several
+# messages are selected and deleted together (the Delete key), and the filter
+# panel narrows it. The mail view on an in-memory store in a real window, so
+# it runs under Xvfb and skips itself without a DISPLAY.
+if(ULTRACANVAS_LIBRARY)
+    add_executable(UltraMailMessageListTest
+        MessageListTest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../Apps/UltraMail/ui/UltraMailMailView.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../Apps/UltraMail/ui/UltraMailMessagePreview.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../Apps/UltraMail/ui/UltraMailSenderBadge.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../Apps/UltraMail/ui/UltraMailAttachmentStrip.cpp
+    )
+    target_compile_features(UltraMailMessageListTest PRIVATE cxx_std_20)
+    target_include_directories(UltraMailMessageListTest PRIVATE
+                               ${ULTRACANVAS_INCLUDE_DIRS}
+                               ${CMAKE_CURRENT_SOURCE_DIR}/../../Apps/UltraMail/ui)
+    target_link_libraries(UltraMailMessageListTest PRIVATE UltraMailEngine ${ULTRACANVAS_LIBRARY})
+    if(TARGET fmt::fmt)
+        target_link_libraries(UltraMailMessageListTest PRIVATE fmt::fmt)
+    endif()
+    add_test(NAME UltraMailMessageList COMMAND UltraMailMessageListTest)
 endif()
 
 # The message pane's body reaches the pane's bottom: an attachment strip with

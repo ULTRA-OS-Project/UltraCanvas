@@ -8,6 +8,7 @@
 // Nothing here paints anything. These are values handed to catalogue elements
 // through their own SetStyle / SetTextColor / SetBorders APIs, per the
 // framework rule that applications never hand-roll a widget.
+// Version: 0.10.0 - ToolButtonOn and RestyleButton: a tool button switched on (the filter funnel)
 // Version: 0.9.1 - MakeDialogHeader: the explaining text starts at the top of its box; centred, a
 //                  text wrapped taller than its box spilled up over the bold title
 // Version: 0.9.0 - the look follows a change of the theme while UltraMail is open: Role (a
@@ -360,6 +361,18 @@ inline void StyleButton(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& b
     });
 }
 
+// A styled button moved to another of those looks - a tool button switched
+// on or off: only the colours change, now and with the look; its icon,
+// padding and size stay as they were set.
+inline void RestyleButton(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& b,
+                          UltraCanvas::ButtonStyle (*look)()) {
+    Follow(b, "style", [look](UltraCanvas::UltraCanvasButton& x) {
+        UltraCanvas::ButtonStyle s = x.GetStyle();
+        TakeButtonColors(s, look());
+        x.SetStyle(s);
+    });
+}
+
 inline void StylePrimary(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& b) {
     StyleButton(b, &PrimaryButton);
 }
@@ -388,6 +401,18 @@ inline UltraCanvas::ButtonStyle ToolButton() {
     s.borderColor      = UltraCanvas::Colors::Transparent;
     s.cornerRadius     = kControlRadius;
     s.fontSize         = SizeBody();
+    return s;
+}
+
+// A tool button that is switched on (the list's filter funnel while a
+// condition narrows the list): the accent's tint and ink, so it reads as
+// lit without a frame.
+inline UltraCanvas::ButtonStyle ToolButtonOn() {
+    UltraCanvas::ButtonStyle s = ToolButton();
+    s.normalColor     = AccentSoft();
+    s.hoverColor      = AccentSoft();
+    s.normalTextColor = Accent();
+    s.hoverTextColor  = Accent();
     return s;
 }
 

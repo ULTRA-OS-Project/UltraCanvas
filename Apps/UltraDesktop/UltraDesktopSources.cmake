@@ -8,6 +8,7 @@
 # Defines ULTRADESKTOP_UI_DIR and ULTRADESKTOP_UI_SOURCES (absolute paths).
 # A new source goes here, not into either CMakeLists.txt.
 #
+# Version: 0.2.0 - the widgets: the weather panel, the widget board and their data
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
@@ -28,6 +29,11 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopDesktopIcons.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopTasksWindow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopVolumePanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopWeatherPanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetBoard.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetFeeds.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetHub.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetViews.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopTrafficPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWifiPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWindow.cpp

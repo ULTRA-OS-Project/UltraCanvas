@@ -64,6 +64,39 @@ icon* for the icon under the pointer.
 `UOS-Settings --page <page>` opens the window on a page - `desktop/info-bar`
 here - and a running UOS-Settings shows the page when it is started so.
 
+### Desktop > Widgets
+
+The desktop's weather and widget board (`widgets` in `desktop.json`):
+
+- **Show the weather beside the clock** (`weatherOnBar`).
+- **Place**: the place the weather is for. Type a town into **Find a
+  place**, **Search** (or Enter) asks Open-Meteo's geocoding - in the
+  language UOS-Settings shows - and **Matches** offers what it found;
+  choosing one writes it at once (`placeName`, `latitude`, `longitude`). The
+  search runs on a thread of its own, so a slow network never freezes the
+  window.
+- **Units**: Celsius and km/h, or Fahrenheit and mph (`units`).
+- **Read again**: every 10, 15 or 30 minutes, every hour, or every 2 or 4
+  hours - how often the weather, the news and the share prices are fetched
+  (`refreshMinutes`).
+- **Share prices > Source**: **Yahoo Finance** (no key; an address Yahoo
+  does not document, so it may change or turn requests away) or
+  **Finnhub** (a documented API, free for US shares with a key from
+  finnhub.io) - `stocksSource`. With a key stored, each source stands in
+  when the other fails.
+- **Finnhub key**: pasted into a password field and stored with **Save
+  key** (or Enter), removed with **Remove**. The key goes into an encrypted
+  vault (UltraVault's `DeviceKeyVault`, `Widgets/` beside `desktop.json`),
+  never into the settings file; the field is emptied once it is stored and
+  the page only says whether a key is there. Storing or removing it raises
+  `stocksKeyStamp` in `desktop.json`, which tells the running desktop to
+  read the vault again.
+
+The desktop takes every change over within a second. It opens this page
+from *Widget settings...* on the weather's right-click menu and under the
+widget board's *Add widget*. The cards themselves - the feeds, the symbols -
+are chosen on the board.
+
 ### Language
 
 The language every application shows its menus, buttons and messages in:
@@ -226,5 +259,6 @@ app.UltraMail.folder=/home/me/Mail attachments
 |---|---|
 | `main.cpp` | Starts the application and the window |
 | `ui/UOSSettingsWindow.*` | The window: page tree, the Desktop page, the Last used folder and Trusted certificates tables |
+| `../UltraDesktop/ui/UltraDesktopSettings.cpp`, `UltraDesktopWidgetFeeds.cpp` | Compiled in from UltraDesktop: the desktop's settings file and the Finnhub key's vault, and the place search (through UltraNet where the build has it) |
 | `UOS-Settings.desktop` | The freedesktop entry |
 | `media/appicon/UOS-Settings.{svg,png}` | The application icon |

@@ -1,6 +1,7 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.24.0 - Desktop > Widgets: the weather's place, units and refresh, the stocks source and the Finnhub key
 // Version: 0.23.0 - Desktop: the span of the traffic panel's graph
 // Version: 0.22.0 - Desktop: the desktop's layout, chosen from three pictures
 // Version: 0.21.0 - Language > Formats: numbers, dates and times from the system's regional settings or the
@@ -47,6 +48,7 @@
 #include "UltraCanvasCheckbox.h"
 #include "UltraDesktopSettings.h"   // Apps/UltraDesktop: the desktop's settings file
 #include "UltraDesktopTraffic.h"    // the spans of the traffic panel's graph
+#include "UltraDesktopWidgetFeeds.h"   // the place search, WeatherPlace
 
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
@@ -141,6 +143,7 @@ namespace {
 
     constexpr const char* kPageDesktop        = "desktop";
     constexpr const char* kPageInfoBar        = "desktop/info-bar";
+    constexpr const char* kPageWidgets        = "desktop/widgets";
     constexpr const char* kSectionFileDialogs = "file-dialogs";
     constexpr const char* kPageLastFolder     = "file-dialogs/last-folder";
     constexpr const char* kSectionAppearance  = "appearance";
@@ -359,6 +362,7 @@ bool UOSSettingsWindow::Create() {
 
     AddTreeNode("settings", kPageDesktop, Tr("Desktop"));
     AddTreeNode(kPageDesktop, kPageInfoBar, Tr("Info bar"));
+    AddTreeNode(kPageDesktop, kPageWidgets, Tr("Widgets"));
     AddTreeNode("settings", kPageLanguage, Tr("Language"));
     AddTreeNode("settings", kSectionFileDialogs, Tr("File dialogs"));
     AddTreeNode(kSectionFileDialogs, kPageLastFolder, Tr("Last used folder"));
@@ -374,6 +378,7 @@ bool UOSSettingsWindow::Create() {
 
     BuildDesktopPage();
     BuildInfoBarPage();
+    BuildWidgetsPage();
     BuildLastFolderPage();
     BuildLanguagePage();
     BuildLookPage();
@@ -388,6 +393,7 @@ bool UOSSettingsWindow::Create() {
         if (pageId == kPageLastFolder) RefreshLastFolderPage();
         if (pageId == kPageDesktop) RefreshDesktopPage();
         if (pageId == kPageInfoBar) RefreshInfoBarPage();
+        if (pageId == kPageWidgets) RefreshWidgetsPage();
         if (pageId == kPageCertificates) RefreshCertificatesPage();
         if (pageId == kPageLook) RefreshLookPage();
         if (pageId == kPageEmoji) RefreshEmojiPage();
@@ -498,6 +504,335 @@ void UOSSettingsWindow::SaveInfoBarPage() {
         return;
     }
     if (infoBarStatus_) infoBarStatus_->SetText(TrF("Saved to {0}", path));
+}
+
+// ===== DESKTOP > WIDGETS =====
+
+void UOSSettingsWindow::BuildWidgetsPage() {
+    auto page = std::make_shared<UltraCanvasContainer>("uos-page-widgets");
+    page->layout.SetFlexColumn().SetFlexGap(0)
+                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
+    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
+                    .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    {
+        ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
+        cs.autoShowScrollbars = true;
+        cs.autoShowHorizontalScrollbar = false;
+        page->SetContainerStyle(cs);
+    }
+
+    auto title = MakeLabel("uos-wg-title", Tr("Widgets"), TitleFontSize());
+    title->SetFontWeight(FontWeight::Bold);
+    page->AddChild(title);
+    auto caption = MakeText("uos-wg-caption",
+            Tr("The weather beside the desktop's clock and the widget board: where the weather is "
+               "for, how often the widgets read their sources, and where share prices come from. "
+               "The desktop takes a change over within a second."));
+    caption->SetMargin(6, 0, 0, 0);
+    page->AddChild(caption);
+
+    auto body = std::make_shared<UltraCanvasContainer>("uos-wg-body");
+    body->layout.SetFlexColumn().SetFlexGap(8)
+                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    body->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    body->SetMargin(14, 0, 0, 0);
+
+    // caption | field [| extra], the captions in one column (FitCaptionColumn).
+    std::vector<std::shared_ptr<UltraCanvasLabel>> captions;
+    auto addRow = [&](const std::string& id, const std::string& captionText,
+                      const std::shared_ptr<UltraCanvasUIElement>& field,
+                      const std::shared_ptr<UltraCanvasUIElement>& extra = nullptr,
+                      const std::shared_ptr<UltraCanvasUIElement>& extra2 = nullptr) {
+        auto row = std::make_shared<UltraCanvasContainer>(id);
+        row->layout.SetFlexRow().SetFlexGap(8)
+                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->size.height = CSSLayout::Dimension::Px(30);
+        auto label = MakeLabel(id + "-label", captionText);
+        captions.push_back(label);
+        row->AddChild(label);
+        field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        field->size.width = CSSLayout::Dimension::Px(0);
+        row->AddChild(field);
+        for (const auto& more : {extra, extra2}) {
+            if (!more) continue;
+            more->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            row->AddChild(more);
+        }
+        body->AddChild(row);
+    };
+    auto heading = [&](const std::string& id, const std::string& text) {
+        auto label = MakeLabel(id, text);
+        label->SetFontWeight(FontWeight::Bold);
+        label->SetMargin(8, 0, 0, 0);
+        body->AddChild(label);
+    };
+
+    // ----- The weather -----
+    heading("uos-wg-weather-heading", Tr("Weather"));
+    weatherOnBar_ = std::make_shared<UltraCanvasCheckbox>("uos-wg-onbar", 0, 0, 520, 26,
+                                                          Tr("Show the weather beside the clock"));
+    weatherOnBar_->layoutItem.SetFlexShrink(0);
+    weatherOnBar_->onStateChanged = [this](CheckedState, CheckedState) {
+        if (!refreshing_) SaveWidgetsPage();
+    };
+    body->AddChild(weatherOnBar_);
+
+    widgetPlace_ = MakeLabel("uos-wg-place", "");
+    addRow("uos-wg-place-row", Tr("Place"), widgetPlace_);
+
+    placeSearch_ = std::make_shared<UltraCanvasTextInput>("uos-wg-search", 0, 0, 260, 28);
+    placeSearch_->SetPlaceholder(Tr("A town or city, e.g. Berlin"));
+    placeSearch_->onEnterPressed = [this](const std::string&) {
+        SearchWidgetPlace();
+        return true;
+    };
+    placeSearchButton_ = std::make_shared<UltraCanvasButton>("uos-wg-search-button", 0, 0, 90, 28, Tr("Search"));
+    placeSearchButton_->SetFontSize(TextFontSize());
+    placeSearchButton_->SetOnClick([this]() { SearchWidgetPlace(); });
+    addRow("uos-wg-search-row", Tr("Find a place"), placeSearch_, placeSearchButton_);
+
+    placeMatches_ = std::make_shared<UltraCanvasDropdown>("uos-wg-matches", 0, 0, 260, 28);
+    placeMatches_->SetPlaceholderText(Tr("Search first, then choose the place here"));
+    placeMatches_->SetDisabled(true);
+    placeMatches_->onSelectionChanged = [this](int index, const DropdownItem&) {
+        if (!refreshing_) ChooseWidgetPlace(index);
+    };
+    addRow("uos-wg-matches-row", Tr("Matches"), placeMatches_);
+
+    weatherUnits_ = std::make_shared<UltraCanvasDropdown>("uos-wg-units", 0, 0, 220, 28);
+    weatherUnits_->AddItem(Tr("Celsius, km/h"), "metric");
+    weatherUnits_->AddItem(Tr("Fahrenheit, mph"), "imperial");
+    weatherUnits_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveWidgetsPage();
+    };
+    addRow("uos-wg-units-row", Tr("Units"), weatherUnits_);
+
+    widgetRefresh_ = std::make_shared<UltraCanvasDropdown>("uos-wg-refresh", 0, 0, 220, 28);
+    for (int minutes : UltraDesktop::kWidgetRefreshChoices) {
+        widgetRefresh_->AddItem(minutes < 60 ? TrF("Every {0} minutes", static_cast<long>(minutes))
+                                : minutes == 60 ? Tr("Every hour")
+                                                : TrF("Every {0} hours", static_cast<long>(minutes / 60)),
+                                std::to_string(minutes));
+    }
+    widgetRefresh_->SetTooltip(Tr("How often the weather, the news and the share prices are read again"));
+    widgetRefresh_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveWidgetsPage();
+    };
+    addRow("uos-wg-refresh-row", Tr("Read again"), widgetRefresh_);
+
+    // ----- Share prices -----
+    heading("uos-wg-stocks-heading", Tr("Share prices"));
+    stocksSource_ = std::make_shared<UltraCanvasDropdown>("uos-wg-source", 0, 0, 260, 28);
+    stocksSource_->AddItem(Tr("Yahoo Finance (no key needed)"), "yahoo");
+    stocksSource_->AddItem(Tr("Finnhub (free key)"), "finnhub");
+    stocksSource_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveWidgetsPage();
+    };
+    addRow("uos-wg-source-row", Tr("Source"), stocksSource_);
+
+    stocksKey_ = CreatePasswordInput("uos-wg-key", 0, 0, 220, 28);
+    stocksKey_->SetPlaceholder(Tr("Paste the Finnhub key here"));
+    stocksKey_->onEnterPressed = [this](const std::string& text) {
+        if (!text.empty()) StoreStocksKey(text);
+        return true;
+    };
+    stocksKeySave_ = std::make_shared<UltraCanvasButton>("uos-wg-key-save", 0, 0, 90, 28, Tr("Save key"));
+    stocksKeySave_->SetFontSize(TextFontSize());
+    stocksKeySave_->SetOnClick([this]() {
+        if (stocksKey_ && !stocksKey_->GetText().empty()) StoreStocksKey(stocksKey_->GetText());
+    });
+    stocksKeyRemove_ = std::make_shared<UltraCanvasButton>("uos-wg-key-remove", 0, 0, 90, 28, Tr("Remove"));
+    stocksKeyRemove_->SetFontSize(TextFontSize());
+    stocksKeyRemove_->SetOnClick([this]() { StoreStocksKey(""); });
+    addRow("uos-wg-key-row", Tr("Finnhub key"), stocksKey_, stocksKeySave_, stocksKeyRemove_);
+
+    stocksKeyState_ = MakeLabel("uos-wg-key-state", "", TextFontSize(), MutedTextColor());
+    addRow("uos-wg-key-state-row", "", stocksKeyState_);
+
+    FitCaptionColumn(captions);
+    page->AddChild(body);
+
+    widgetsStatus_ = MakeLabel("uos-wg-status", "", TextFontSize(), MutedTextColor());
+    widgetsStatus_->SetMargin(10, 0, 0, 0);
+    page->AddChild(widgetsStatus_);
+
+    auto spacer = std::make_shared<UltraCanvasContainer>("uos-wg-spacer");
+    spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(0);   // a gap above the notes when the page scrolls
+    spacer->size.height = CSSLayout::Dimension::Px(24);
+    page->AddChild(spacer);
+    page->AddChild(MakeNotes("uos-wg-note", {
+            Tr("The weather comes from Open-Meteo (open-meteo.com), which needs no account or key."),
+            Tr("Yahoo Finance's prices come through an address Yahoo does not document, so it may "
+               "change or turn requests away. Finnhub's quote API is documented and free for US "
+               "shares with a key from finnhub.io (sign up, then copy the API key). With a key "
+               "stored, each source stands in when the other fails."),
+            Tr("The key is kept encrypted in a vault beside the desktop's settings, never in the "
+               "settings file, and it is sent only to Finnhub."),
+            Tr("The cards on the board - the news feeds and the share symbols - are chosen on the "
+               "board itself: Add widget, and Edit on each card.")}));
+
+    pages[kPageWidgets] = page;
+    pageArea->AddChild(page);
+}
+
+void UOSSettingsWindow::RefreshWidgetsPage() {
+    UltraDesktop::DesktopSettings settings;
+    std::string error;
+    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+    const bool read = settings.Load(path, &error);
+    const UltraDesktop::WidgetSettings& w = settings.widgets;
+    refreshing_ = true;
+    if (weatherOnBar_) weatherOnBar_->SetChecked(w.weatherOnBar);
+    if (widgetPlace_) widgetPlace_->SetText(w.HasPlace() ? w.placeName : Tr("None chosen yet: find one below"));
+    if (weatherUnits_) weatherUnits_->SetSelectedIndex(w.units == "imperial" ? 1 : 0, false);
+    if (widgetRefresh_) widgetRefresh_->SetSelectedIndex(NearestChoice(UltraDesktop::kWidgetRefreshChoices,
+                                                                       w.refreshMinutes), false);
+    if (stocksSource_) stocksSource_->SetSelectedIndex(w.stocksSource == "finnhub" ? 1 : 0, false);
+    refreshing_ = false;
+    if (widgetsStatus_) {
+        widgetsStatus_->SetText(read ? TrF("Settings file: {0}", path)
+                                     : TrF("The settings file could not be read: {0}", error));
+    }
+    // Whether a key is stored: the vault is slow to open, so not here.
+    if (stocksKeyState_) stocksKeyState_->SetText(Tr("Looking for a stored key..."));
+    struct KeyState {
+        bool ok = false;
+        bool stored = false;
+        std::string error;
+    };
+    widgetWork_.Run<KeyState>([]() {
+        KeyState state;
+        std::string key;
+        state.ok = UltraDesktop::LoadStocksKey(key, &state.error);
+        state.stored = !key.empty();
+        return state;
+    }, [this](KeyState state) {
+        if (!stocksKeyState_) return;
+        stocksKeyState_->SetText(!state.ok    ? state.error
+                                 : state.stored ? Tr("A key is stored.")
+                                                : Tr("No key stored: share prices come from Yahoo Finance alone."));
+        if (stocksKeyRemove_) stocksKeyRemove_->SetDisabled(!state.ok || !state.stored);
+    });
+}
+
+void UOSSettingsWindow::SaveWidgetsPage() {
+    if (refreshing_) return;
+    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+    if (path.empty()) return;
+    // Read, change, write: the board's cards are the desktop's.
+    UltraDesktop::DesktopSettings settings;
+    std::string error;
+    settings.Load(path, &error);
+    UltraDesktop::WidgetSettings& w = settings.widgets;
+    if (weatherOnBar_) w.weatherOnBar = weatherOnBar_->IsChecked();
+    if (weatherUnits_) w.units = weatherUnits_->GetSelectedIndex() == 1 ? "imperial" : "metric";
+    if (widgetRefresh_) {
+        w.refreshMinutes = ChoiceAt(UltraDesktop::kWidgetRefreshChoices, widgetRefresh_->GetSelectedIndex(), 30);
+    }
+    if (stocksSource_) w.stocksSource = stocksSource_->GetSelectedIndex() == 1 ? "finnhub" : "yahoo";
+    if (!settings.Save(path, &error)) {
+        if (widgetsStatus_) widgetsStatus_->SetText(TrF("Not saved: {0}", error));
+        return;
+    }
+    if (widgetsStatus_) widgetsStatus_->SetText(TrF("Saved to {0}", path));
+}
+
+void UOSSettingsWindow::SearchWidgetPlace() {
+    if (!placeSearch_ || !placeMatches_) return;
+    const std::string name = placeSearch_->GetText();
+    if (name.find_first_not_of(" \t") == std::string::npos) return;
+    placeSearchButton_->SetDisabled(true);
+    placeMatches_->SetDisabled(true);
+    placeMatches_->ClearItems();
+    placesFound_.clear();
+    placeMatches_->SetPlaceholderText(Tr("Searching..."));
+    struct Found {
+        std::vector<UltraDesktop::WeatherPlace> places;
+        std::string error;
+    };
+    const std::string language = UltraLocalisation::CurrentLanguage();
+    widgetWork_.Run<Found>([name, language]() {
+        Found found;
+        found.places = UltraDesktop::SearchWeatherPlaces(name, language, &found.error);
+        return found;
+    }, [this, name](Found found) {
+        if (placeSearchButton_) placeSearchButton_->SetDisabled(false);
+        if (!placeMatches_) return;
+        placesFound_ = std::move(found.places);
+        if (!found.error.empty()) {
+            placeMatches_->SetPlaceholderText(TrF("The search failed: {0}", found.error));
+            return;
+        }
+        if (placesFound_.empty()) {
+            placeMatches_->SetPlaceholderText(TrF("Nothing is called \"{0}\"", name));
+            return;
+        }
+        refreshing_ = true;
+        for (const UltraDesktop::WeatherPlace& place : placesFound_) {
+            placeMatches_->AddItem(UltraDesktop::DescribePlace(place));
+        }
+        placeMatches_->SetSelectedIndex(-1, false);
+        refreshing_ = false;
+        placeMatches_->SetPlaceholderText(TrF("{0} found: choose one", static_cast<long>(placesFound_.size())));
+        placeMatches_->SetDisabled(false);
+    });
+}
+
+void UOSSettingsWindow::ChooseWidgetPlace(int index) {
+    if (index < 0 || static_cast<size_t>(index) >= placesFound_.size()) return;
+    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+    if (path.empty()) return;
+    const UltraDesktop::WeatherPlace& place = placesFound_[static_cast<size_t>(index)];
+    UltraDesktop::DesktopSettings settings;
+    std::string error;
+    settings.Load(path, &error);
+    settings.widgets.placeName = UltraDesktop::DescribePlace(place);
+    settings.widgets.latitude = place.latitude;
+    settings.widgets.longitude = place.longitude;
+    if (!settings.Save(path, &error)) {
+        if (widgetsStatus_) widgetsStatus_->SetText(TrF("Not saved: {0}", error));
+        return;
+    }
+    if (widgetPlace_) widgetPlace_->SetText(settings.widgets.placeName);
+    if (widgetsStatus_) widgetsStatus_->SetText(TrF("Saved to {0}", path));
+}
+
+void UOSSettingsWindow::StoreStocksKey(const std::string& key) {
+    if (stocksKeySave_) stocksKeySave_->SetDisabled(true);
+    if (stocksKeyRemove_) stocksKeyRemove_->SetDisabled(true);
+    if (stocksKeyState_) stocksKeyState_->SetText(key.empty() ? Tr("Removing the key...") : Tr("Saving the key..."));
+    struct Stored {
+        bool ok = false;
+        std::string error;
+    };
+    widgetWork_.Run<Stored>([key]() {
+        Stored stored;
+        stored.ok = UltraDesktop::SaveStocksKey(key, &stored.error);
+        return stored;
+    }, [this, removed = key.empty()](Stored stored) {
+        if (stocksKeySave_) stocksKeySave_->SetDisabled(false);
+        if (!stored.ok) {
+            if (stocksKeyState_) stocksKeyState_->SetText(TrF("The key was not saved: {0}", stored.error));
+            if (stocksKeyRemove_) stocksKeyRemove_->SetDisabled(false);
+            return;
+        }
+        if (stocksKey_) stocksKey_->SetText("");   // typed once, never shown again
+        if (stocksKeyState_) {
+            stocksKeyState_->SetText(removed ? Tr("No key stored: share prices come from Yahoo Finance alone.")
+                                             : Tr("A key is stored."));
+        }
+        if (stocksKeyRemove_) stocksKeyRemove_->SetDisabled(removed);
+        // The running desktop reads the key again when the stamp moves.
+        const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+        if (path.empty()) return;
+        UltraDesktop::DesktopSettings settings;
+        std::string error;
+        settings.Load(path, &error);
+        ++settings.widgets.stocksKeyStamp;
+        if (!settings.Save(path, &error) && widgetsStatus_) widgetsStatus_->SetText(TrF("Not saved: {0}", error));
+    });
 }
 
 // ===== DESKTOP =====

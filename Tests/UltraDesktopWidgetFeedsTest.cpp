@@ -1,0 +1,312 @@
+// Tests/UltraDesktopWidgetFeedsTest.cpp
+// What UltraDesktop's widgets read from their services, with no network:
+// Open-Meteo's forecast and place search answers, an RSS 2.0, an RSS 1.0 and
+// an Atom feed (CDATA, entities, HTML in a description, RSS's <link> that the
+// HTML parser takes for an empty element), Yahoo Finance's chart answer
+// (the day's change against the close before the last), the symbols a person
+// types, the request addresses (dot-decimal coordinates in any locale), the
+// weather codes' pictures, and the widget settings across a save.
+// Version: 1.0.0
+// Last Modified: 2026-12-04
+// Author: UltraCanvas Framework
+
+#include "UltraDesktopSettings.h"
+#include "UltraDesktopWidgetFeeds.h"
+
+#include <clocale>
+#include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <string>
+
+using namespace UltraDesktop;
+
+namespace {
+
+int g_failures = 0;
+
+void Check(bool condition, const std::string& what) {
+    std::cout << (condition ? "  [ OK ] " : "  [FAIL] ") << what << "\n";
+    if (!condition) ++g_failures;
+}
+
+bool Near(double a, double b) { return std::fabs(a - b) < 1e-6; }
+
+void TestWeather() {
+    std::cout << "Weather\n";
+    const std::string answer = R"({"latitude":52.52,"longitude":13.419998,"timezone":"Europe/Berlin",
+        "current_units":{"time":"iso8601","temperature_2m":"°C","wind_speed_10m":"km/h"},
+        "current":{"time":"2026-12-04T14:00","interval":900,"temperature_2m":3.4,"apparent_temperature":-0.6,
+                   "relative_humidity_2m":81,"weather_code":3,"wind_speed_10m":12.3,"is_day":1},
+        "daily":{"time":["2026-12-04","2026-12-05","2026-12-06"],"weather_code":[3,61,null],
+                 "temperature_2m_max":[4.1,6.0,null],"temperature_2m_min":[-1.2,2.5,null],
+                 "precipitation_probability_max":[10,80,null]}})";
+    const WeatherReport report = ParseWeatherReport(answer);
+    Check(report.ok, "the forecast is read");
+    Check(Near(report.temperature, 3.4) && Near(report.feelsLike, -0.6), "the temperature and the felt one");
+    Check(report.humidity == 81 && report.code == 3 && report.day, "humidity, code and daylight");
+    Check(report.temperatureUnit == "\xC2\xB0" "C" && report.windUnit == "km/h", "the units");
+    Check(report.days.size() == 2, "a day with no figures is left out");
+    Check(report.days.size() == 2 && report.days[1].code == 61 && report.days[1].precipitationChance == 80 &&
+                  Near(report.days[1].high, 6.0) && Near(report.days[1].low, 2.5),
+          "the second day");
+
+    const WeatherReport refused = ParseWeatherReport(R"({"error":true,"reason":"Latitude must be in range"})");
+    Check(!refused.ok && refused.error == "Latitude must be in range", "the service's refusal is the error");
+    Check(!ParseWeatherReport("not json").ok, "an answer that is not JSON fails");
+
+    const std::string places = R"({"results":[
+        {"id":2950159,"name":"Berlin","latitude":52.52437,"longitude":13.41053,"country_code":"DE",
+         "admin1":"Land Berlin","country":"Germany"},
+        {"id":1,"name":"Berlin","latitude":44.4686,"longitude":-71.1851,"admin1":"New Hampshire",
+         "country":"United States"},
+        {"id":2,"name":"Nowhere"}]})";
+    const std::vector<WeatherPlace> found = ParseWeatherPlaces(places);
+    Check(found.size() == 2, "places without coordinates are left out");
+    Check(!found.empty() && DescribePlace(found[0]) == "Berlin, Land Berlin, Germany", "a place described");
+    Check(ParseWeatherPlaces(R"({"generationtime_ms":0.5})").empty(), "no results: no places");
+    WeatherPlace city{"Singapore", "Singapore", "Singapore", 1.29, 103.85};
+    Check(DescribePlace(city) == "Singapore", "a city state is named once");
+
+    Check(WeatherIconName(0, true) == "clear-day" && WeatherIconName(0, false) == "clear-night",
+          "clear by day and by night");
+    Check(WeatherIconName(95, true) == "thunderstorm" && WeatherIconName(73, true) == "snow" &&
+                  WeatherIconName(81, true) == "rain" && WeatherIconName(48, true) == "fog",
+          "storm, snow, showers and fog");
+    Check(WeatherIconName(12345, true) == "unknown", "an unknown code");
+    Check(FormatTemperature(3.4) == "3\xC2\xB0" && FormatTemperature(-0.4) == "0\xC2\xB0" &&
+                  FormatTemperature(-2.6) == "-3\xC2\xB0",
+          "temperatures rounded, never -0");
+}
+
+void TestAddresses() {
+    std::cout << "Request addresses\n";
+    // A comma-decimal locale must not turn 52.52 into 52,52 in the query.
+    std::setlocale(LC_ALL, "de_DE.UTF-8");
+    const std::string forecast = WeatherForecastUrl(52.52, 13.405, "imperial");
+    std::setlocale(LC_ALL, "C");
+    Check(forecast.find("latitude=52.52&longitude=13.405&") != std::string::npos, "dot-decimal coordinates: " + forecast.substr(0, 80));
+    Check(forecast.find("temperature_unit=fahrenheit") != std::string::npos, "imperial asks for Fahrenheit");
+    Check(WeatherForecastUrl(1, 2, "metric").find("fahrenheit") == std::string::npos, "metric does not");
+    const std::string search = WeatherSearchUrl(" São Paulo ", "pt");
+    Check(search.find("name=S%C3%A3o%20Paulo&") != std::string::npos, "the name percent-encoded, trimmed");
+    Check(StockChartUrl("^GSPC").find("/chart/%5EGSPC?") != std::string::npos, "an index symbol encoded");
+}
+
+void TestNews() {
+    std::cout << "News feeds\n";
+    const std::string rss = R"(<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>World &amp; Europe</title>
+    <link>https://news.example.org/world</link>
+    <item>
+      <title><![CDATA[Storm <b>reaches</b> the coast]]></title>
+      <link>https://news.example.org/world/1</link>
+      <description>&lt;p&gt;Wind &amp;amp; rain &lt;b&gt;all day&lt;/b&gt;.&lt;/p&gt;</description>
+      <pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Second &#8211; story</title>
+      <guid isPermaLink="true">https://news.example.org/world/2</guid>
+      <dc:date>2026-12-04T08:00:00Z</dc:date>
+    </item>
+  </channel>
+</rss>)";
+    const NewsFeed feed = ParseNewsFeed(rss);
+    Check(feed.ok, "RSS 2.0 is read");
+    Check(feed.title == "World & Europe", "the channel's title, its entity decoded: " + feed.title);
+    Check(feed.link == "https://news.example.org/world", "the channel's site: " + feed.link);
+    Check(feed.items.size() == 2, "two items");
+    if (feed.items.size() == 2) {
+        Check(feed.items[0].title == "Storm reaches the coast", "a CDATA title as text: " + feed.items[0].title);
+        Check(feed.items[0].link == "https://news.example.org/world/1", "RSS's <link> text: " + feed.items[0].link);
+        Check(feed.items[0].summary == "Wind & rain all day.", "the description's HTML as text: " + feed.items[0].summary);
+        Check(feed.items[0].published == "Fri, 04 Dec 2026 09:00:00 GMT", "pubDate");
+        Check(feed.items[1].title == "Second \xE2\x80\x93 story", "a numeric entity: " + feed.items[1].title);
+        Check(feed.items[1].link == "https://news.example.org/world/2", "a permalink guid: " + feed.items[1].link);
+        Check(feed.items[1].published == "2026-12-04T08:00:00Z", "dc:date");
+    }
+    Check(ParseNewsFeed(rss, 1).items.size() == 1, "at most maxItems");
+
+    const std::string atom = R"(<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title type="text">Example Tech</title>
+  <link href="https://tech.example.org/feed.atom" rel="self"/>
+  <link href="https://tech.example.org/"/>
+  <entry>
+    <title>Kernel 9.1 released</title>
+    <link rel="alternate" type="text/html" href="https://tech.example.org/kernel-9-1"/>
+    <summary type="html">&lt;p&gt;What is new&lt;/p&gt;</summary>
+    <updated>2026-12-03T12:00:00Z</updated>
+  </entry>
+</feed>)";
+    const NewsFeed atomFeed = ParseNewsFeed(atom);
+    Check(atomFeed.ok && atomFeed.title == "Example Tech", "Atom is read: " + atomFeed.title);
+    Check(atomFeed.link == "https://tech.example.org/", "the feed's alternate link, not self: " + atomFeed.link);
+    Check(atomFeed.items.size() == 1 && atomFeed.items[0].link == "https://tech.example.org/kernel-9-1" &&
+                  atomFeed.items[0].summary == "What is new" && atomFeed.items[0].published == "2026-12-03T12:00:00Z",
+          "an Atom entry");
+
+    const std::string rdf = R"(<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/">
+  <channel rdf:about="https://old.example.org/"><title>Old style</title><link>https://old.example.org/</link></channel>
+  <item rdf:about="https://old.example.org/a"><title>An item</title><link>https://old.example.org/a</link></item>
+</rdf:RDF>)";
+    const NewsFeed rdfFeed = ParseNewsFeed(rdf);
+    Check(rdfFeed.ok && rdfFeed.title == "Old style" && rdfFeed.items.size() == 1 &&
+                  rdfFeed.items[0].link == "https://old.example.org/a",
+          "RSS 1.0 is read");
+
+    Check(!ParseNewsFeed("<html><body><p>Just a page</p></body></html>").ok, "a web page is not a feed");
+}
+
+void TestStocks() {
+    std::cout << "Share prices\n";
+    const std::string chart = R"({"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL",
+        "regularMarketPrice":190.0,"chartPreviousClose":180.0,"longName":"Apple Inc.","shortName":"Apple"},
+        "timestamp":[1,2,3,4],"indicators":{"quote":[{"close":[181.0,null,188.0,190.0]}]}}],"error":null}})";
+    const StockQuote quote = ParseStockChart(chart, "AAPL");
+    Check(quote.ok && quote.name == "Apple Inc." && quote.currency == "USD", "the quote is read");
+    Check(quote.closes.size() == 3, "a day without a close is left out");
+    Check(Near(quote.price, 190.0) && Near(quote.previousClose, 188.0), "the previous close is the one before the last");
+    Check(Near(quote.change, 2.0) && Near(quote.changePercent, 2.0 / 188.0 * 100.0), "the day's change");
+
+    const StockQuote missing = ParseStockChart(
+            R"({"chart":{"result":null,"error":{"code":"Not Found","description":"No data found, symbol may be delisted"}}})",
+            "NOPE");
+    Check(!missing.ok && missing.error == "No data found, symbol may be delisted" && missing.symbol == "NOPE",
+          "an unknown symbol says why");
+
+    const std::vector<std::string> symbols = ParseStockSymbols(" aapl, MSFT ;sap.de  aapl,,^gspc");
+    Check(symbols == std::vector<std::string>({"AAPL", "MSFT", "SAP.DE", "^GSPC"}), "symbols: upper case, once each");
+    Check(ParseStockSymbols("a b c d", 2).size() == 2, "at most max symbols");
+
+    // Finnhub: the documented quote API, with a key.
+    const StockQuote finnhub = ParseFinnhubQuote(
+            R"({"c":191.5,"d":1.5,"dp":0.789,"h":192,"l":189,"o":190,"pc":190,"t":1764835200})", "AAPL");
+    Check(finnhub.ok && finnhub.source == "finnhub" && finnhub.name == "AAPL", "Finnhub's quote is read");
+    Check(Near(finnhub.price, 191.5) && Near(finnhub.previousClose, 190.0) && Near(finnhub.change, 1.5) &&
+                  Near(finnhub.changePercent, 1.5 / 190.0 * 100.0),
+          "Finnhub's price and change");
+    Check(!ParseFinnhubQuote(R"({"c":0,"d":null,"dp":null,"h":0,"l":0,"o":0,"pc":0,"t":0})", "NOPE").ok,
+          "Finnhub's zeros: no price");
+    const StockQuote refused = ParseFinnhubQuote(R"({"error":"Invalid API key."})", "AAPL");
+    Check(!refused.ok && refused.error == "Invalid API key.", "Finnhub's refusal is the error");
+    Check(quote.source == "yahoo", "Yahoo's quote says so");
+    Check(FinnhubQuoteUrl("SAP.DE") == "https://finnhub.io/api/v1/quote?symbol=SAP.DE", "Finnhub's address");
+    Check(FinnhubQuoteUrl("AAPL").find("token") == std::string::npos, "the key is not in the address");
+
+    // Which source is asked, in which order.
+    StockSourceOptions options;
+    Check(StockSourceOrder(options) == std::vector<std::string>({"yahoo"}), "no key: Yahoo alone");
+    options.preferred = "finnhub";
+    Check(StockSourceOrder(options) == std::vector<std::string>({"yahoo"}), "Finnhub chosen without a key: Yahoo");
+    options.finnhubKey = "k";
+    Check(StockSourceOrder(options) == std::vector<std::string>({"finnhub", "yahoo"}), "Finnhub first, Yahoo after");
+    options.preferred = "yahoo";
+    Check(StockSourceOrder(options) == std::vector<std::string>({"yahoo", "finnhub"}), "Yahoo first, Finnhub after");
+}
+
+void TestSettings() {
+    std::cout << "Widget settings\n";
+    DesktopSettings fresh;
+    Check(!fresh.widgets.HasPlace() && fresh.widgets.weatherOnBar, "no place at first, the weather on the bar");
+    Check(fresh.widgets.board.size() == 4, "a first board of four cards");
+
+    DesktopSettings settings;
+    settings.widgets.placeName = "Berlin, Land Berlin, Germany";
+    settings.widgets.latitude = 52.52437;
+    settings.widgets.longitude = 13.41053;
+    settings.widgets.units = "imperial";
+    settings.widgets.refreshMinutes = 45;
+    settings.widgets.boardVisible = true;
+    settings.widgets.weatherOnBar = false;
+    settings.widgets.stocksSource = "finnhub";
+    settings.widgets.stocksKeyStamp = 3;
+    settings.widgets.board.clear();
+    settings.widgets.AddWidget("news").feed = "https://feeds.example.org/rss";
+    settings.widgets.AddWidget("stocks").symbols = {"AAPL", "SAP.DE"};
+    settings.widgets.AddWidget("weather");
+    const std::string removed = settings.widgets.AddWidget("clock").id;
+    settings.widgets.RemoveWidget(removed);
+
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()), "the settings read back");
+    const WidgetSettings& w = loaded.widgets;
+    Check(w.placeName == "Berlin, Land Berlin, Germany" && Near(w.latitude, 52.52437) && Near(w.longitude, 13.41053),
+          "the place");
+    Check(w.units == "imperial" && w.refreshMinutes == 45 && w.boardVisible && !w.weatherOnBar, "units, refresh, flags");
+    Check(w.stocksSource == "finnhub" && w.stocksKeyStamp == 3, "the stocks source and the key's stamp");
+    Check(loaded.ToJson().find("finnhubKey") == std::string::npos, "no key in the file");
+    Check(w.board.size() == 3 && w.board[0].kind == "news" && w.board[0].feed == "https://feeds.example.org/rss" &&
+                  w.board[1].symbols == std::vector<std::string>({"AAPL", "SAP.DE"}) && w.board[2].kind == "weather",
+          "the cards, in order");
+    Check(w.board.size() == 3 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id, "the ids differ");
+
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"widgets":{"units":"kelvin","refreshMinutes":1,"latitude":123,"placeName":"X",
+                           "board":[{"kind":"horoscope"},{"kind":"clock","id":"c1"}]}})"),
+          "odd widget settings read");
+    Check(odd.widgets.units == "metric" && odd.widgets.refreshMinutes == 10, "unknown units and a too short refresh");
+    DesktopSettings oddSource;
+    Check(oddSource.FromJson(R"({"widgets":{"stocksSource":"bloomberg"}})") &&
+                  oddSource.widgets.stocksSource == "yahoo",
+          "an unknown stocks source: Yahoo");
+    Check(!odd.widgets.HasPlace(), "a latitude out of range drops the place");
+    Check(odd.widgets.board.size() == 1 && odd.widgets.board[0].id == "c1", "an unknown kind is left out");
+    DesktopSettings emptied;
+    Check(emptied.FromJson(R"({"widgets":{"board":[]}})") && emptied.widgets.board.empty(), "an empty board stays empty");
+}
+
+// The Finnhub key in its vault, in a settings folder of the test's own.
+void TestStocksKey() {
+    std::cout << "The stocks key\n";
+    namespace fs = std::filesystem;
+    const fs::path folder = fs::temp_directory_path() / ("ud-widgets-key-" + std::to_string(std::rand()));
+    fs::create_directories(folder);
+    // The settings root on every platform (UltraCanvasSettingsFolderRoot):
+    // %APPDATA% on Windows, $HOME/Library/... on macOS, $XDG_CONFIG_HOME elsewhere.
+#ifdef _WIN32
+    _wputenv_s(L"APPDATA", folder.c_str());
+#else
+    setenv("XDG_CONFIG_HOME", folder.c_str(), 1);
+    setenv("HOME", folder.c_str(), 1);
+#endif
+    std::string key = "unchanged";
+    Check(LoadStocksKey(key) && key.empty(), "no vault yet: no key, and no error");
+    std::string error;
+    if (!SaveStocksKey("fh-secret-123", &error)) {
+        // A build whose UltraCrypt has no libsodium has no vault at all.
+        std::cout << "  [skip] no vault in this build: " << error << "\n";
+        fs::remove_all(folder);
+        return;
+    }
+    Check(LoadStocksKey(key) && key == "fh-secret-123", "the key read back");
+    bool plain = false;
+    for (const auto& entry : fs::recursive_directory_iterator(folder)) {
+        if (!entry.is_regular_file()) continue;
+        std::ifstream in(entry.path(), std::ios::binary);
+        const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (bytes.find("fh-secret-123") != std::string::npos) plain = true;
+    }
+    Check(!plain, "the key is nowhere in plain text");
+    Check(SaveStocksKey("") && LoadStocksKey(key) && key.empty(), "the key removed");
+    fs::remove_all(folder);
+}
+
+} // namespace
+
+int main() {
+    TestWeather();
+    TestAddresses();
+    TestNews();
+    TestStocks();
+    TestSettings();
+    TestStocksKey();
+    std::cout << (g_failures == 0 ? "All widget feed tests passed\n" : "Widget feed tests FAILED\n");
+    return g_failures == 0 ? 0 : 1;
+}

@@ -76,6 +76,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetColumnsResizable` | `void SetColumnsResizable(bool resizable)` | Interactive column resizing by dragging the header column borders (on by default; needs the header shown and &gt;= 2 columns). |
 | `SetShowItemTooltips` | `void SetShowItemTooltips(bool enable)` | Hover tooltips. On by default: resting the pointer on a row shows the cell's ToolTipRole text (per-cell, falling back to the row tooltip), and resting it on a column header shows that column's ListColumnDef::tooltip. `tooltipProvider` overrides both. |
 | `SetFocusedRow` | `void SetFocusedRow(int row)` | Puts the keyboard's row - and the selection - on `row` and scrolls it into view, as the arrow keys do; Return then activates it. |
+| `SetVerticalScrollOffset` | `void SetVerticalScrollOffset(int offset)` |  |
 | `SetBounds` | `void SetBounds(const Rect2Df& bounds) override` |  |
 | `SetWindow` | `void SetWindow(UltraCanvasWindowBase* win) override` |  |
 | `SetAcceptsFocus` | `void SetAcceptsFocus(bool accept)` |  |
@@ -102,6 +103,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetColumnsResizable` | `bool GetColumnsResizable() const` |  |
 | `GetShowItemTooltips` | `bool GetShowItemTooltips() const` |  |
 | `GetHorizontalScrollOffset` | `int GetHorizontalScrollOffset() const` |  |
+| `GetVerticalScrollOffset` | `int GetVerticalScrollOffset() const` | Where the rows are scrolled to, in pixels from the top of the first row, and the same set from code (clamped to what there is to scroll). For a host that changes rows above the ones on screen and wants the reader to keep looking at the same rows. |
 | `GetColumnAt` | `int GetColumnAt(int x, int* columnStartX = nullptr) const` | Column under an element-local x coordinate (-1 if outside the rows viewport). columnStartX receives the column's element-local left edge. |
 | `GetCellRect` | `Rect2Di GetCellRect(int row, int column) const` | Where a cell is, element-local, as it is drawn now (scrolled): its column's left edge and width, its row's top and height. An owner lays an editor over it (GetPositionInWindow for the window's coordinates). Empty for a row or column that does not exist; a row scrolled out of view lies outside the viewport. |
 | `GetHeaderColumnAt` | `int GetHeaderColumnAt(int x, int y, int* columnStartX = nullptr) const` | Header column under an element-local point (-1 when the header is hidden or the point is outside it). columnStartX receives the column's element-local left edge. |

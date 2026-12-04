@@ -2561,7 +2561,7 @@ jobs:
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
           ctest --output-on-failure --no-tests=error --timeout 600
-          -R "^(UltraMailAccountBar|UltraMailFolderTree|UltraMailMessagePreview|UltraMailFormatBar)$"
+          -R "^(UltraMailAccountBar|UltraMailFolderTree|UltraMailMessageList|UltraMailMessagePreview|UltraMailFormatBar)$"
 
       # UltraDesktop's Apps window: the category chosen, the categories
       # opened and the place scrolled to survive the page being built again,

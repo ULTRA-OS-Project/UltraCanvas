@@ -1,3 +1,9 @@
+#### 2026-12-04 *0.1.4*
+- **The weather on the bar and the widget board**, from UltraDesktop: the
+  weather beside the clock with its seven-day panel, and a board of weather,
+  news, stock and clock cards. MobilePC now links UltraNet for them when the
+  build has it.
+
 #### 2026-12-01 *0.1.3*
 - **Each application the emulator test starts has to show it did its job.**
   UltraPaint opens a JPEG, UltraFiler a folder and ArtCreator an SVG, all

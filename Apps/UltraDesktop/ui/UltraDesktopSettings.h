@@ -5,6 +5,9 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.20.0 - widgets: stocksSource, stocksKeyStamp, the Finnhub key in a
+//                  device-key vault (LoadStocksKey / SaveStocksKey), kWidgetRefreshChoices
+// Version: 0.19.0 - widgets: the weather on the bars and the widget board
 // Version: 0.18.0 - appsView is gone: the Apps window has one view
 // Version: 0.17.0 - trafficIconColors
 // Version: 0.16.0 - trafficMinutes: the span of the traffic panel's graph
@@ -58,6 +61,60 @@ struct Sticker {
     float height = 160;
     std::string color = "#FFF59D";   // the note's paper, as CSS hex
 };
+
+// One card on the widget board. `kind` is "weather", "news", "stocks" or
+// "clock"; a news card reads `feed`, a stocks card shows `symbols`.
+struct DesktopWidget {
+    std::string id;                    // stable across sessions; the card's element id derives from it
+    std::string kind;
+    std::string feed;                  // news: the RSS or Atom address
+    std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"
+};
+
+// The widgets: the weather beside the clock on the bars, and the widget
+// board - a page of cards over the work area, shown and hidden like the
+// Sticker board. The place is the weather's for both; with no place chosen
+// (placeName empty) the bar's item asks for one.
+struct WidgetSettings {
+    bool weatherOnBar = true;
+    std::string placeName;             // "Berlin, Land Berlin, Germany"; "" = none chosen
+    double latitude = 0;
+    double longitude = 0;
+    std::string units = "metric";      // "metric" (°C, km/h) | "imperial" (°F, mph)
+    int refreshMinutes = 30;           // 10..240: how often the weather, news and prices are read
+    bool boardVisible = false;
+    // Where share prices come from: "yahoo" (Yahoo Finance's chart API, no
+    // key - unofficial, so it may change or refuse) or "finnhub" (Finnhub's
+    // documented quote API, with a free key). Each is tried after the other
+    // fails, Finnhub only when a key is stored.
+    std::string stocksSource = "yahoo";
+    // Raised whenever the key is stored or removed: the key itself is in a
+    // vault (SaveStocksKey), not in this file, so this is how a running
+    // desktop learns to read it again.
+    int stocksKeyStamp = 0;
+    std::vector<DesktopWidget> board = DefaultBoard();
+
+    static bool IsWidgetKind(const std::string& kind);
+    static bool IsStocksSource(const std::string& source);
+    static std::vector<DesktopWidget> DefaultBoard();
+    bool HasPlace() const { return !placeName.empty(); }
+    DesktopWidget* FindWidget(const std::string& id);
+    // Adds a card of `kind` at the end with a new id, and returns it.
+    DesktopWidget& AddWidget(const std::string& kind);
+    void RemoveWidget(const std::string& id);
+};
+
+// How often the widgets may read their sources again, in minutes: the
+// choices UOS-Settings offers (the file takes any value from 10 to 240).
+inline constexpr int kWidgetRefreshChoices[] = {10, 15, 30, 60, 120, 240};
+
+// The Finnhub key for the stocks widget, kept encrypted in a device-key
+// vault (UltraVault::DeviceKeyVault) in "Widgets" beside the settings file,
+// never in the file itself. Both are slow (the vault derives its key with
+// Argon2id): call them off the UI thread. LoadStocksKey answers true with an
+// empty key when none is stored; SaveStocksKey with "" removes it.
+bool LoadStocksKey(std::string& key, std::string* error = nullptr);
+bool SaveStocksKey(const std::string& key, std::string* error = nullptr);
 
 // The Sticker board: files and notes sorted into categories on a Kanban
 // board over the wallpaper. The board itself is kept as the Kanban
@@ -192,6 +249,8 @@ struct DesktopSettings {
     bool stickerboardVisible = false;
     std::vector<Sticker> stickers;
     CategoryBoardSettings categoryBoard;
+    // The weather on the bars and the widget board.
+    WidgetSettings widgets;
     // The applications pinned to the taskbar, after the RAM disc and the
     // file manager, in the order they were pinned: each the key
     // UltraDesktopWindow::PinKey gives its desktop entry (the program's

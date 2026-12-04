@@ -1,5 +1,7 @@
 // core/HTMLReader/HTMLRichDocumentImporter.cpp
 // HTML → UCRichDocument. See the header for what is mapped and what is not.
+// Version: 1.5.0 - line-height: a paragraph's set height (a length or percentage) or multiple of its
+//                  font's line (a plain number, as one of CSS's normal 1.2-size line)
 // Version: 1.4.1 - a right-to-left paragraph's left margin is its right indent (its indents are mirrored)
 // Version: 1.4.0 - with HTMLRichImportOptions::fontInstalled, a run's font is the first
 //                  installed entry of its font-family list, as the reading pane draws it
@@ -9,7 +11,7 @@
 //                  drops the one right after the start tag)
 // Version: 1.1.0 - dir="rtl" paragraphs; preAsCodeBlock; skipWordListLabels
 // Version: 1.0.1 - a cell border is the widest of its four sides
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLRichDocumentImporter.h"
@@ -33,6 +35,10 @@ using HTML::Node;
 
 // CSS pixels to the points the model keeps lengths in.
 constexpr float kPxToPt = 0.75f;
+// CSS's "normal" line, in font sizes: what a paragraph's line spacing (a
+// multiple of its font's own line, as Word and ODF count it) is a multiple
+// of, where CSS's unitless line-height multiplies the font size itself.
+constexpr float kCssNormalLine = 1.2f;
 // An indent beyond this is a layout trick (a centred column built from a
 // margin), not an indent the text should keep.
 constexpr float kMaxIndentPx = 160.0f;
@@ -384,6 +390,9 @@ private:
         int quoteLevel = 0;
         float indentPx = 0.0f;
         std::string background;
+        // line-height: a multiple of the font's line, or a set height.
+        float lineSpacing = 0.0f;
+        float lineHeightPt = 0.0f;
     };
 
     struct ListState {
@@ -431,6 +440,22 @@ private:
             && doc_.blocks[static_cast<size_t>(openBlock_)].type == RichBlockType::Heading;
     }
 
+    // The line-height a paragraph's style gives it (inherited, as CSS has
+    // it). A length or percentage is a set height (CSS computes it to one,
+    // which the paragraph's words inherit): exactly that. A plain number is
+    // a multiple of the font size: the same multiple of CSS's normal line.
+    // "normal", or none: the font's own line.
+    static void LineHeightOf(const HTML::ComputedStyle& style, Proto& proto) {
+        proto.lineSpacing = 0.0f;
+        proto.lineHeightPt = 0.0f;
+        if (!style.lineHeightSet) return;
+        if (style.lineHeightPx) {
+            if (*style.lineHeightPx > 0.0f) proto.lineHeightPt = std::round(*style.lineHeightPx * kPxToPt * 100.0f) / 100.0f;
+        } else if (style.lineHeight > 0.0f) {
+            proto.lineSpacing = std::round(style.lineHeight / kCssNormalLine * 1000.0f) / 1000.0f;
+        }
+    }
+
     void PushBlock(RichDocBlock block) {
         if (doc_.blocks.size() > firstBlock_) {
             doc_.blocks.back().spaceAfterPt = gapPx_ * kPxToPt;
@@ -461,6 +486,8 @@ private:
             (proto_.rightToLeft ? block.rightIndentPt : block.leftIndentPt) = indentPt;
         }
         block.align = proto_.align;
+        block.lineSpacing = proto_.lineSpacing;
+        block.lineHeightPt = proto_.lineHeightPt;
         block.rightToLeft = proto_.rightToLeft;
         block.quoteLevel = proto_.quoteLevel;
         block.paragraphBackground = proto_.background;
@@ -710,6 +737,7 @@ private:
             proto_.headingLevel = node.tag[1] - '0';
         }
         proto_.align = AlignOf(style.textAlign);
+        LineHeightOf(style, proto_);
         proto_.rightToLeft = RightToLeft(node);
         proto_.quoteLevel = inner.quoteLevel;
         proto_.indentPx = inner.indentPx;
@@ -858,6 +886,7 @@ private:
         }
         list.first = false;
         proto_.align = AlignOf(style.textAlign);
+        LineHeightOf(style, proto_);
         proto_.rightToLeft = RightToLeft(node);
         proto_.quoteLevel = context.quoteLevel;
 
