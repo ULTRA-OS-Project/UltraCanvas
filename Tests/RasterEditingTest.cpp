@@ -6,6 +6,8 @@
 // keying (Colour to Alpha), text layers (UltraCanvasRasterText.h), the paint
 // surface's view through a resize, and the PNG and .ucraster round trips (the
 // last three only with libvips).
+// Version: 1.10.0 - TestTextLineEndingInSpace: a line of a set spacing that ends in a space is drawn
+//                   as without it, and the editor with the caret at its end draws the layer's pixels
 // Version: 1.9.0 - TestFontListFollowsTheFonts: the text bar's Font list takes a font that
 //                  arrives while it exists
 // Version: 1.8.0 - TestRunLetterSpacing: a word's own letter spacing is drawn on it alone,
@@ -19,7 +21,7 @@
 //                  text until their pixels change, and survive a project
 // Version: 1.2.0 - TestLinesCurvesArrows: polylines in one pass, curves, arrows
 // Version: 1.1.0 - TestListeners: several observers of one document
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterLayer.h"
@@ -1190,6 +1192,67 @@ static void TestTextLetterSpacing() {
 // A word's own letter spacing (RichTextRun::letterSpacingPt, what the text
 // bar gives the selected words): drawn on that word only, kept by *.ucd
 // (the layer's words are ODT there), and the bar's conversions both ways.
+// A line ending in a space, at the Text tool's line spacing (each line a set
+// height). The space is hidden while the caret is not beside it - the layer
+// is drawn so - and a line of a set height once padded that hidden space to
+// its whole height: the layer's next line stood 11 px lower than the editor
+// showed it while the caret was at the line's end, so the text jumped when
+// an edit was finished.
+static void TestTextLineEndingInSpace() {
+    auto content = [](const std::string& firstLine) {
+        auto doc = std::make_shared<UCRichDocument>();
+        RichDocBlock first, second;
+        RichTextRun one;
+        one.text = firstLine;
+        first.runs = { one };
+        RichTextRun two;
+        two.text = "second line";
+        second.runs = { two };
+        doc->blocks = { first, second };
+        RasterTextContent c;
+        c.fontFamily = "Sans";
+        c.fontSizePx = 32.0f;
+        c.width = 300;
+        c.x = 0;
+        c.y = 0;
+        SetTextLineSpacing(*doc, c.fontSizePx, 120.0f);
+        c.document = doc;
+        return c;
+    };
+    std::string err;
+    const RasterTextContent spacedText = content("Hello there ");
+    auto plain = RenderTextLayer(content("Hello there"), 300, 200, err);
+    auto spaced = RenderTextLayer(spacedText, 300, 200, err);
+    CHECK(plain && spaced);
+    if (!plain || !spaced) return;
+    // The space draws nothing and takes no room: the same pixels, the same box.
+    CHECK(SamePixels(*plain, *spaced));
+    CHECK(std::abs(plain->text->height - spaced->text->height) < 0.01);
+
+    // The editor with the caret at the first line's end (beside the space,
+    // which it then shows) draws exactly the layer's pixels.
+    const int h = static_cast<int>(std::ceil(spaced->text->height));
+    auto editor = std::make_shared<UltraCanvasRichTextEdit>("probe", 0, 0, 300, static_cast<float>(h));
+    PrepareTextLayerEditor(*editor, *spaced->text, 1.0);
+    editor->SetDocument(std::make_shared<UCRichDocument>(*spacedText.document));
+    editor->GetEditor().SetCaret(RichDocPosition(0, static_cast<int>(std::string("Hello there ").size())));
+    UCPixmap pixmap;
+    CHECK(pixmap.Init(300, h));
+    auto ctx = CreateRenderContext(Size2Di(300, h), nullptr);
+    ctx->Clear(Colors::Transparent);
+    editor->Render(ctx.get(), Rect2Df(0, 0, 300, static_cast<float>(h)));
+    ctx->FlushToSurface(pixmap.GetSurface(), Point2Dd(0, 0));
+    pixmap.MarkDirty();
+    pixmap.Flush();
+    const uint32_t* px = pixmap.GetPixelData();
+    int differing = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < 300; ++x)
+            if (static_cast<int>(px[static_cast<size_t>(y) * pixmap.GetRawWidth() + x] >> 24) != spaced->GetPixel(x, y).a) ++differing;
+    CHECK(differing == 0);
+    CHECK(std::abs(editor->GetContentHeight() - spaced->text->height) < 0.01);
+}
+
 static void TestRunLetterSpacing() {
     std::string err;
     RasterTextContent spacedWord = MakeTextContent();
@@ -1593,6 +1656,7 @@ int main() {
     TestLayeredUCD();
     TestTextLetterSpacing();
     TestRunLetterSpacing();
+    TestTextLineEndingInSpace();
     TestFontListFollowsTheFonts();
     TestProtectedUCD();
 #ifdef HAS_LIBVIPS
