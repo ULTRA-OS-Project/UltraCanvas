@@ -10,6 +10,7 @@
 # (MobilePCHostedApps.cpp); Texter's window manager is in TexterWindowManager.h
 # for that.
 #
+# Version: 0.3.2 - UltraNet for the desktop's widgets (ULTRADESKTOP_HAVE_NET)
 # Version: 0.3.1 - UltraDesktop's sources from its own list (UltraDesktopSources.cmake)
 # Version: 0.3.0 - the Vector plug-in: ArtCreator opens and saves drawings
 # Version: 0.2.0 - UltraFiler
@@ -62,6 +63,12 @@ if(TARGET UltraClipboardHistory)
 endif()
 if(TARGET fmt::fmt)
     target_link_libraries(MobilePC PRIVATE fmt::fmt)
+endif()
+# The widgets fetch the weather, news and share prices through UltraNet,
+# where the build has it (not WebAssembly, nor iOS without its net feature).
+if(TARGET UltraNet)
+    target_link_libraries(MobilePC PRIVATE UltraNet)
+    target_compile_definitions(MobilePC PRIVATE ULTRADESKTOP_HAVE_NET=1)
 endif()
 target_compile_features(MobilePC PRIVATE cxx_std_20)
 

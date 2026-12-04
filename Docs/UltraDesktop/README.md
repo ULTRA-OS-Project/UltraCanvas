@@ -143,13 +143,24 @@ the right-hand monitor the primary.
   bar: the time large as an analog face and in figures (the gauge's digital
   clock), today in words, and the month on the calendar view with today
   marked.
+- **Weather**, under the clock: the picture for the weather now
+  (`media/icons/weather/*.svg`, from the WMO code Open-Meteo answers) over
+  the temperature; the tooltip names the place and the weather. A click
+  opens the weather panel (`UltraDesktopWeatherPanel`): the place with
+  **Change** (Open-Meteo's geocoding, in the desktop's language), the reading
+  now, seven days, °C / °F, **On the bar** and **Widget board**; a right
+  click offers the units, the panel, the board and hiding it. In the dock
+  layout it sits before the clock on the top strip, in the panel layout
+  before the clock in the panel's head. `widgets.weatherOnBar` in the
+  settings, *Weather beside the clock* on the wallpaper's menu.
 - **Desktop organiser**: the virtual desktops as numbered toggles — the
   settings' count, or more where the window manager has more (read at
   start-up and followed when it changes); choosing a count in the settings
   asks the window manager for that many, and a button past the manager's
   count asks for it when clicked. Desktop 1 is the wallpaper's: a click on
   it while on it minimises its windows. Then the tool group: the
-  *Sticker board* (the pinboard) and the *notes* toggles, the *clipboard*,
+  *Sticker board* (the pinboard), the *widget board* (four tiles) and the
+  *notes* toggles, the *clipboard*,
   *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)).
   The windows of UltraClipboard, UltraSnip and UltraToDo stay off the
   taskbar's running applications, since their buttons are here, unless
@@ -434,6 +445,21 @@ UOS-Settings is followed within a second.
   desktops - are the *Desktop* page of UOS-Settings. They live in the
   desktop's settings file; the desktop checks it once a second and rebuilds
   the bars in place when UOS-Settings changed one of them.
+- **Widget board** (the four-tile button, or *Widget board* on the
+  wallpaper's menu): `UltraDesktopWidgetBoard` in a borderless window of its
+  own over the work area, like the Sticker board - cards for the weather, a
+  news feed (RSS or Atom; the headlines open in the browser), stocks (price
+  and the day's change from Yahoo Finance's chart API, delayed) and a clock.
+  **Add widget**, **Refresh** and **Close** in its bar; **Edit** and
+  **Remove** on each card. All cards share one cache (`UltraDesktopWidgetHub`)
+  that the desktop's timer refreshes every `refreshMinutes` on worker
+  threads, so the board, the weather panel and the bar item never fetch the
+  same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
+  Finance's chart API (no key, undocumented, so it may change or refuse) or
+  Finnhub's quote API (documented, with a free key kept in a vault), each
+  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); the card's
+  foot names the source. *Widget settings...* under **Add widget** opens
+  UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
   categories on a Kanban board that fills the whole space between the bars.
   It shows only when the pinboard button is clicked, and then just below the
@@ -577,6 +603,12 @@ earlier versions kept under `~/.config` is moved on the first start):
   "categoryBoard": { "visible": false, "design": "stickynotes", "display": "thumbnail", "hoverPreview": "medium",
                      "x": 320, "y": 60, "width": 780, "height": 460,
                      "board": { "type": "kanban-board", "version": 1, "columns": [ … ], "cards": [ … ] } },
+  "widgets": { "weatherOnBar": true, "placeName": "Berlin, Germany", "latitude": 52.52, "longitude": 13.41,
+               "units": "metric", "refreshMinutes": 30, "boardVisible": false,
+               "stocksSource": "yahoo", "stocksKeyStamp": 0,
+               "board": [ { "id": "w1", "kind": "clock" }, { "id": "w2", "kind": "weather" },
+                          { "id": "w3", "kind": "news", "feed": "https://feeds.bbci.co.uk/news/world/rss.xml" },
+                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -608,6 +640,21 @@ itself is Appearance.conf's, and `lookMigrated` says the desktop's earlier
 choice was handed to it; `clockStyle` one of
 `analog-date` (the default), `analog`, `digital-date`, `digital` and
 `digital-seconds`.
+`widgets` is the weather and the widget board: the place (its name as the
+search gave it and its coordinates; none until one is chosen), `units`
+`metric` or `imperial`, how often each reading is fetched again
+(`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
+whether the board was open; `board` lists its cards in order, each `kind`
+one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
+Yahoo Finance writes them) and `clock`. Without `board` the board starts
+with a clock, the weather, the BBC's world news and five stocks.
+`stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
+is asked from first, the other standing in when it fails - Finnhub only with
+a key. The key is not in this file: it is kept in an encrypted
+`UltraVault::DeviceKeyVault` in `Widgets/` beside it (`LoadStocksKey`,
+`SaveStocksKey`), and `stocksKeyStamp` is raised each time UOS-Settings
+stores or removes it, so the running desktop reads it again. UOS-Settings'
+*Desktop > Widgets* page writes these and the place, units and refresh.
 `startWithDesktop` names the programs started with the desktop - `ChatCube`
 and `UltraMail` are the ones it offers; empty (the default), none.
 

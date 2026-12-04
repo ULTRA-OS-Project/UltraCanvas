@@ -3,6 +3,8 @@
 # the system rather than to one application (first page: where the file
 # dialogs of all applications open).
 #
+# Version: 0.2.0 - the desktop's widget feeds (Desktop > Widgets searches for a place),
+#                  UltraNet for them (ULTRADESKTOP_HAVE_NET)
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
@@ -19,6 +21,7 @@ add_executable(UOSSettings
     main.cpp
     ui/UOSSettingsWindow.cpp
     ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopSettings.cpp
+    ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopWidgetFeeds.cpp
 )
 # One copy per user (UltraCanvasSingleInstance.h).
 ultracanvas_single_instance(UOSSettings)
@@ -36,6 +39,12 @@ target_include_directories(UOSSettings PRIVATE
 target_link_libraries(UOSSettings PRIVATE ${ULTRACANVAS_LIBRARY})
 if(TARGET fmt::fmt)
     target_link_libraries(UOSSettings PRIVATE fmt::fmt)
+endif()
+# Desktop > Widgets finds the weather's place by name through UltraNet,
+# where the build has it, as the desktop's own weather panel does.
+if(TARGET UltraNet)
+    target_link_libraries(UOSSettings PRIVATE UltraNet)
+    target_compile_definitions(UOSSettings PRIVATE ULTRADESKTOP_HAVE_NET=1)
 endif()
 target_compile_features(UOSSettings PRIVATE cxx_std_20)
 

@@ -10,6 +10,11 @@
 //       disc, the file manager, the number of virtual desktops. Written to
 //       UltraDesktop's own settings file, which the running desktop watches
 //       and follows within a second.
+//   Desktop > Widgets
+//       The desktop's weather and widget board: the weather beside the clock,
+//       its place (found by name through Open-Meteo), °C or °F, how often the
+//       widgets read their sources, and where share prices come from - Yahoo
+//       Finance (no key) or Finnhub, whose key is kept in an encrypted vault.
 //   File dialogs > Last used folder
 //       One folder for every application (Global) or one per application
 //       (Individual); under Individual a table lists the applications, each
@@ -31,6 +36,8 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.19.0 - Desktop > Widgets (BuildWidgetsPage): the weather's place, units and
+//                  refresh, the stocks source and the Finnhub key
 // Version: 0.18.0 - Desktop > Traffic graph (traffic_)
 // Version: 0.17.0 - Desktop > Layout (layoutTiles_, layout_, ShowChosenLayout)
 // Version: 0.16.0 - Language > Formats (formats_, formatsExample_, ShowFormatsExample)
@@ -58,6 +65,8 @@
 
 #include "UltraCanvasSettingsPageKit.h"   // the window, the tree of pages, the page look
 #include "UltraCanvasWindow.h"   // UltraCanvasWindow is a per-platform typedef
+#include "UltraDesktopPanelWork.h"     // Apps/UltraDesktop: the place search and the key, off the UI thread
+#include "UltraDesktopWidgetFeeds.h"   // Apps/UltraDesktop: WeatherPlace
 
 #include <functional>
 #include <map>
@@ -110,6 +119,15 @@ private:
     void BuildInfoBarPage();
     void RefreshInfoBarPage();
     void SaveInfoBarPage();
+    // Desktop > Widgets: the desktop's weather and widget board, written to
+    // its settings file; the Finnhub key to the widgets' vault
+    // (UltraDesktop::SaveStocksKey), on a worker thread.
+    void BuildWidgetsPage();
+    void RefreshWidgetsPage();
+    void SaveWidgetsPage();
+    void SearchWidgetPlace();
+    void ChooseWidgetPlace(int index);
+    void StoreStocksKey(const std::string& key);
     // On Windows, what the sign-in starts: the Windows desktop (the way
     // back: a desktop the sign-in started closes), UltraDesktop beside
     // Explorer (switched over and started now), or UltraDesktop instead of
@@ -173,6 +191,22 @@ private:
     // Desktop > Info bar: one per DesktopSettings::InfoItems(), by its id.
     std::vector<std::pair<std::string, std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>>> infoItems_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> infoBarStatus_;
+    // Desktop > Widgets.
+    std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> weatherOnBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> widgetPlace_;            // the place chosen
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> placeSearch_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> placeSearchButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> placeMatches_;        // what the search found
+    std::vector<UltraDesktop::WeatherPlace> placesFound_;                  // placeMatches_' rows
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> weatherUnits_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> widgetRefresh_;       // kWidgetRefreshChoices
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> stocksSource_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> stocksKey_;          // typed, never read back
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> stocksKeySave_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> stocksKeyRemove_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> stocksKeyState_;         // whether a key is stored
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> widgetsStatus_;
+    UltraDesktop::UltraDesktopPanelWork widgetWork_;
 
     // ----- Last used folder -----
     // One table row per application. Rows are made once and then updated in
