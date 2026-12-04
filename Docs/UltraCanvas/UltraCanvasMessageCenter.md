@@ -1,9 +1,9 @@
 # UltraCanvasMessageCenter — The Desktop Message Centre
 
 **Status:** Phase 2 of UltraMessage (first UI consumer of the feed)
-**Version:** 0.3.0 - the application's icon on each row; the sources tree shows the chosen section only and groups the chats by messenger; `SetKeepRowsDismissedElsewhere`
+**Version:** 0.4.0 - a run of one sender's messages under one name; Delete and a right-click menu (*Delete all from …*); the list keeps its place when rows change; the application's icon found from its id
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-12-02
+**Last Modified:** 2026-12-04
 
 `UltraCanvasMessageCenter` is the desktop message centre as one composite
 element: every chat message, mail and system notification on the UltraMessage
@@ -60,7 +60,7 @@ modules › Ultra Message)
 | Search | `UltraCanvasTextInput` | matches sender, title, snippet, body and source, case-insensitively |
 | Filters | `UltraCanvasChip` | *Unread*, and one chip per service seen (`telegram`, `mail`, an application id) |
 | Sources | `UltraCanvasTreeView` | under *All*: *All messages*, then each section with its sources; under *Chats*, *Mail* or *System* only that section. The chats grouped by messenger (*WhatsApp*, *LINE*, *Telegram*), then their conversations; mail accounts; applications - each with its unread count. Rebuilt in place (the scroll position stays), with the list's thin, rounded scrollbar |
-| Rows | `UltraCanvasListView` | newest first; unread mark (red when urgent), the application's icon, who, what, time — the row delegate paints them |
+| Rows | `UltraCanvasListView` | newest first; unread mark (red when urgent), the application's icon, who, what, time — the row delegate paints them. Delete removes the selected row; a right-click offers *Dismiss* and *Dismiss all from …* |
 | Detail | `UltraCanvasLabel` ×3 + `UltraCanvasButton` | title, source · service · time · via, the text; *Open*, *Mark read / unread*, *Dismiss*, and one button per notification action |
 | Status | `UltraCanvasLabel` | the bus it is on, or why it is not |
 
@@ -76,8 +76,28 @@ The icon is `MessageCenterEntry::icon`: the `icon` of the message's body
 (a notification's own, or the one an adapter copied into its mirror) - an
 image file, a `file://` URI or an icon-theme name (`FindDesktopIconFile`).
 Windows' notification listener gives each notification its application's
-logo, the one the Start menu and the taskbar show. A row without one shows
-the application's initial on a disc.
+logo, the one the Start menu and the taskbar show. A message without one
+that names its application (`MessageCenterEntry::appId`: a notification's
+`appId`, or the one an adapter copied into its mirror) shows that
+application's icon, found by `UltraCanvasDesktopShell::FindApplicationIcon`
+(on Windows by its AppUserModelID, as the Start menu does; elsewhere its
+desktop entry's). Only a row with neither shows the application's initial on
+a disc.
+
+Messages that follow one another from the same sender - the same section,
+conversation (or mail account, or application) and sender - stand under one
+name: the first, newest row of the run is drawn in full, each row under it
+(`IsContinuationRow`) short, with its text only, until another sender's row
+comes. A notification that repeats ("You may have new messages" from one
+messenger) is one heading with its lines under it.
+
+The list keeps its place when its rows are rebuilt - a row read, one more
+arriving, one dismissed - so a click on an unread row far down does not scroll
+it back to the top. Delete dismisses the selected row and selects the one that
+takes its place. The right-click menu on a row offers *Dismiss* (Del) and
+*Dismiss all from <sender> (<n>)* (`DismissFromSameSender`); with
+`SetKeepRowsDismissedElsewhere`, where a row goes only when the user deletes
+it, they read *Delete* and *Delete all from …*.
 
 A chat or mail row an adapter *mirrored* from a notification (its body has
 `mirrorOf`) replaces the notification's own row, so a Telegram toast is listed
@@ -128,6 +148,8 @@ a demo or a test is `DefaultConnectOptions()` with `busPath` and
 | `GetUnreadCount()`, `GetVisibleCount()`, `GetEntries()`, `GetSelectedEntry()` | state |
 | `Ingest(message)`, `RemoveEntry(id)`, `Clear()` | rows without a bus (a host feeding its own, tests) |
 | `MarkRead(id, read)`, `Dismiss(id)`, `InvokeAction(id, actionId)`, `Open(id)` | what the buttons do |
+| `DismissFromSameSender(id)` | every row from the sender of `id` at once (the right-click menu's second entry) |
+| `IsContinuationRow(row)` | whether the shown row continues the run of the row above it (same sender), and is drawn short |
 | `onOpen`, `onSelectionChanged`, `onUnreadCountChanged`, `onError` | callbacks |
 | `SetStyle(MessageCenterStyle)` | colours, sizes, and `showSources` / `showDetail` / `showSearch` / `showFilters` for a compact embedding; a style set here stops the element following the theme |
 | `MessageCenterStyle::FromTheme(theme, base)`, `ApplyTheme(theme)` | the theme's roles over a style's sizes and flags (below) |

@@ -6,7 +6,7 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
-// Version: 1.15.0 - KillProcess by process id
+// Version: 1.15.0 - KillProcess by process id; FindApplicationIcon
 // Version: 1.14.0 - GetPointerPosition
 // Version: 1.13.0 - CanCaptureScreen; macOS takes its screen capture from
 //                  OS/MacOS/UltraCanvasMacOSScreenCapture.mm (ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE)
@@ -31,6 +31,7 @@
 #include "UltraCanvasDesktopShellBackend.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
+#include "UltraCanvasDesktopEntry.h"   // FindDesktopIconFile
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasHardwareInfo.h"
 #include "UltraCanvasHostedApps.h"
@@ -298,6 +299,15 @@ bool UltraCanvasDesktopShell::KillWindowProcess(uint64_t id, std::string* error)
     if (error) *error = reason;
     return false;
 }
+std::string UltraCanvasDesktopShell::FindApplicationIcon(const std::string& appId, int size) {
+    if (appId.empty()) return std::string();
+#ifdef _WIN32
+    std::string file = DesktopShellBackend::AppUserModelIdIconFile(appId, size);
+    if (!file.empty()) return file;
+#endif
+    return FindDesktopIconFile(appId, size);
+}
+
 bool UltraCanvasDesktopShell::KillProcess(int processId, std::string* error) {
     std::string reason;
     if (DesktopShellBackend::KillProcess(processId, reason)) return true;

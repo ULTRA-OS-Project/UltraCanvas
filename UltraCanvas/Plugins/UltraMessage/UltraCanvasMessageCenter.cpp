@@ -1,5 +1,9 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasMessageCenter.cpp
 // See include/Plugins/UltraMessage/UltraCanvasMessageCenter.h.
+// Version: 0.4.0 - a run of messages from one sender: the first row with the icon and the
+//                  name, the rest their text only; the list keeps its scroll place when the
+//                  rows are rebuilt; Delete and the right-click menu (Delete, Delete all from
+//                  this sender); the application's icon by its id when the message names none
 // Version: 0.3.0 - the row's application icon; the tree shows the chosen section only and groups
 //                  the chats by messenger; the tree takes the list's scrollbar; rows dismissed
 //                  elsewhere may stay (SetKeepRowsDismissedElsewhere); the tree keeps its place
@@ -12,6 +16,7 @@
 #include "UltraMessage/UltraMessageUltraCanvas.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasDesktopEntry.h"   // FindDesktopIconFile: an icon-theme name's file
+#include "UltraCanvasDesktopShell.h"   // FindApplicationIcon: the icon of a notification's application
 #include "UltraCanvasImage.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -135,12 +140,31 @@ class UltraCanvasMessageCenter::RowDelegate : public IItemDelegate {
 public:
     const std::vector<MessageCenterEntry>* entries = nullptr;
     const std::vector<int>* visible = nullptr;
+    const std::vector<char>* continuation = nullptr;
     MessageCenterStyle style;
+
+    // A row that continues the sender of the row above: its text only.
+    bool Continues(int row) const {
+        return continuation && row >= 0 && row < static_cast<int>(continuation->size()) && (*continuation)[row];
+    }
+    int ShortRowHeight() const {
+        return std::max(24, static_cast<int>(style.fontSize) + 14);
+    }
     std::map<std::string, std::string> iconFiles;   // MessageCenterEntry::icon -> its file ("" = none)
+    std::map<std::string, std::string> appIcons;    // MessageCenterEntry::appId -> its file ("" = none)
 
     const std::string& IconFile(const std::string& icon, int size) {
         auto known = iconFiles.find(icon);
         if (known == iconFiles.end()) known = iconFiles.emplace(icon, IconFileFor(icon, size)).first;
+        return known->second;
+    }
+    // The application's own icon, when the message names none that can be
+    // read: a notification recorded before it carried one, or by a listener
+    // that found none (Telegram Desktop gives Windows no logo).
+    const std::string& AppIconFile(const std::string& appId, int size) {
+        auto known = appIcons.find(appId);
+        if (known == appIcons.end())
+            known = appIcons.emplace(appId, UltraCanvasDesktopShell::FindApplicationIcon(appId, std::max(size, 32))).first;
         return known->second;
     }
 
@@ -170,11 +194,15 @@ public:
             return;
         }
         if (column == 1) {
-            if (!entry) return;
+            if (!entry || Continues(row)) return;   // the icon stands once, above the run
             const double side = std::min(28.0, std::min(w, h) - 8.0);
             const Rect2Dd box(x + (w - side) / 2.0, y + (h - side) / 2.0, side, side);
             const std::string& file = IconFile(entry->icon, static_cast<int>(side));
             std::shared_ptr<UCImage> image = file.empty() ? nullptr : UCImage::Get(file);
+            if (!image && !entry->appId.empty()) {
+                const std::string& appFile = AppIconFile(entry->appId, static_cast<int>(side));
+                if (!appFile.empty()) image = UCImage::Get(appFile);
+            }
             if (image) {
                 ctx->DrawImage(*image, box, ImageFitMode::Contain);
                 return;
@@ -210,6 +238,16 @@ public:
         }
         if (!entry) return;
         const double pad = 6;
+        if (Continues(row)) {
+            // The sender is named on the row above: the message alone.
+            ctx->SetTextAlignment(TextAlignment::Left);
+            ctx->SetFontSize(style.fontSize);
+            ctx->SetFontWeight(entry->unread ? FontWeight::Bold : FontWeight::Normal);
+            ctx->SetTextPaint(entry->unread ? style.textPrimary : style.textSecondary);
+            ctx->DrawTextInRect(entry->snippet.empty() ? entry->title : entry->snippet,
+                                Rect2Dd(x + pad, y, w - pad * 2, h));
+            return;
+        }
         const double half = h / 2.0;
         ctx->SetTextAlignment(TextAlignment::Left);
         ctx->SetFontSize(style.fontSize + 1);
@@ -222,7 +260,9 @@ public:
         ctx->DrawTextInRect(entry->snippet, Rect2Dd(x + pad, y + half - 2, w - pad * 2, half));
     }
 
-    int GetRowHeight(const IListModel*, int) const override { return style.rowHeight; }
+    int GetRowHeight(const IListModel*, int row) const override {
+        return Continues(row) ? ShortRowHeight() : style.rowHeight;
+    }
 };
 
 // ---------------------------------------------------------------------------
@@ -377,6 +417,7 @@ void UltraCanvasMessageCenter::BuildBody() {
     delegate_ = std::make_shared<RowDelegate>();
     delegate_->entries = &entries_;
     delegate_->visible = &visible_;
+    delegate_->continuation = &continuation_;
     list_->SetDelegate(delegate_);
     list_->onSelectionChanged = [this](const std::vector<int>& rows) {
         if (!rows.empty()) SelectVisibleRow(rows.front());
@@ -384,6 +425,14 @@ void UltraCanvasMessageCenter::BuildBody() {
     list_->onItemClicked = [this](int row) { SelectVisibleRow(row); };
     list_->onItemDoubleClicked = [this](int) { if (!selectedId_.empty()) Open(selectedId_); };
     list_->onItemActivated = [this](int) { if (!selectedId_.empty()) Open(selectedId_); };
+    // Delete removes the selected row, as in a mail list.
+    list_->onKeyDown = [this](const UCEvent& event) {
+        if (event.type != UCEventType::KeyDown || event.virtualKey != UCKeys::Delete) return false;
+        if (selectedId_.empty()) return false;
+        DismissEntries({selectedId_});
+        return true;
+    };
+    list_->onContextMenu = [this](int row, const UCEvent& event) { ShowRowMenu(row, event); };
     FillWith(listPane_, list_);
 
     BuildDetail();
@@ -682,11 +731,15 @@ bool UltraCanvasMessageCenter::BuildEntry(const UltraMsgMessage& message, Messag
     out.timeMs = message.envelope.timestampMs;
     out.mirrorOf = Str(message.body, "mirrorOf");
     out.icon = Str(message.body, "icon");
+    out.appId = Str(message.body, "appId");
 
     if (out.section == MessageCenterSection::Chats) {
         UltraMessage::MessagingMessage m;
         if (!UltraMessage::ParseMessagingMessage(message.body, m)) return false;
         out.service = m.service.empty() ? "chat" : m.service;
+        // A mirror from before it carried its application: the service is
+        // that application's id, lower-cased.
+        if (out.appId.empty()) out.appId = out.service;
         // A chat mirrored from a notification carries the messenger's name
         // as its account ("WhatsApp", "LINE"); a messenger on the bus its
         // service ("telegram").
@@ -723,6 +776,7 @@ bool UltraCanvasMessageCenter::BuildEntry(const UltraMsgMessage& message, Messag
     out.sourceTitle = !n.appName.empty() ? n.appName : !n.appId.empty() ? n.appId : "Notifications";
     out.serviceTitle = out.sourceTitle;
     if (out.icon.empty()) out.icon = n.icon;
+    if (out.appId.empty()) out.appId = !n.appId.empty() ? n.appId : n.appName;
     out.sender = out.sourceTitle;
     out.title = out.sourceTitle;
     out.snippet = n.summary + (n.body.empty() ? "" : " \xE2\x80\x94 " + FirstLine(n.body));
@@ -901,9 +955,17 @@ void UltraCanvasMessageCenter::RebuildVisible() {
     std::stable_sort(visible_.begin(), visible_.end(), [this](int a, int b) {
         return entries_[a].timeMs > entries_[b].timeMs;
     });
+    continuation_.assign(visible_.size(), 0);
+    for (size_t row = 1; row < visible_.size(); ++row)
+        continuation_[row] = SameSender(entries_[visible_[row - 1]], entries_[visible_[row]]) ? 1 : 0;
     if (!model_) return;
     const int64_t now = NowMs();
-    model_->Clear();
+    // The rows are replaced in one go, and the list stays where it was: a
+    // click on an unread row (marked read, so rebuilt) used to empty the
+    // list for a moment, which scrolled it back to the top.
+    const int scrolled = list_ ? list_->GetVerticalScrollOffset() : 0;
+    std::vector<MultiColumnListItem> items;
+    items.reserve(visible_.size());
     int selectedRow = -1;
     for (size_t row = 0; row < visible_.size(); ++row) {
         const MessageCenterEntry& entry = entries_[visible_[row]];
@@ -911,13 +973,15 @@ void UltraCanvasMessageCenter::RebuildVisible() {
         MultiColumnListItem item({entry.unread ? "\xE2\x80\xA2" : "", entry.serviceTitle, entry.title,
                                   FormatTime(entry.timeMs, now)});
         item.tooltip = entry.snippet;
-        model_->AddItem(item);
+        items.push_back(std::move(item));
         if (entry.message.envelope.id == selectedId_) selectedRow = static_cast<int>(row);
     }
+    model_->SetItems(std::move(items));
     if (list_ && list_->GetSelection()) {
         list_->GetSelection()->Clear();
         if (selectedRow >= 0) list_->GetSelection()->Select(selectedRow);
     }
+    if (list_) list_->SetVerticalScrollOffset(scrolled);
     if (selectedRow < 0 && !selectedId_.empty()) {
         // Filtered out: keep the detail pane on it, but nothing is highlighted.
     }
@@ -1130,24 +1194,99 @@ void UltraCanvasMessageCenter::MarkRead(const std::string& messageId, bool read)
 }
 
 void UltraCanvasMessageCenter::Dismiss(const std::string& messageId) {
+    DismissEntries({messageId});
+}
+
+bool UltraCanvasMessageCenter::SameSender(const MessageCenterEntry& a, const MessageCenterEntry& b) {
+    return a.section == b.section && a.sourceKey == b.sourceKey && a.sender == b.sender;
+}
+
+bool UltraCanvasMessageCenter::IsContinuationRow(int row) const {
+    return row >= 0 && row < static_cast<int>(continuation_.size()) && continuation_[row] != 0;
+}
+
+void UltraCanvasMessageCenter::DismissFromSameSender(const std::string& messageId) {
     const int index = FindEntry(messageId);
     if (index < 0) return;
-    const MessageCenterEntry entry = entries_[index];
+    const MessageCenterEntry from = entries_[index];
+    std::vector<std::string> ids;
+    for (const auto& entry : entries_)
+        if (SameSender(entry, from)) ids.push_back(entry.message.envelope.id);
+    DismissEntries(ids);
+}
+
+void UltraCanvasMessageCenter::DismissEntries(const std::vector<std::string>& messageIds) {
+    std::set<std::string> going;
+    for (const std::string& id : messageIds)
+        if (FindEntry(id) >= 0) going.insert(id);
+    if (going.empty()) return;
+    // The row that takes the selected one's place - the next one down that
+    // stays, else the one above - is selected afterwards.
+    std::string next;
+    if (going.count(selectedId_)) {
+        int at = -1;
+        for (size_t row = 0; row < visible_.size(); ++row)
+            if (entries_[visible_[row]].message.envelope.id == selectedId_) at = static_cast<int>(row);
+        for (int row = at + 1; at >= 0 && row < static_cast<int>(visible_.size()) && next.empty(); ++row)
+            if (!going.count(entries_[visible_[row]].message.envelope.id)) next = entries_[visible_[row]].message.envelope.id;
+        for (int row = at - 1; at >= 0 && row >= 0 && next.empty(); --row)
+            if (!going.count(entries_[visible_[row]].message.envelope.id)) next = entries_[visible_[row]].message.envelope.id;
+    }
     if (IsConnected()) {
-        UltraMsgResult result = UltraMsg_Dismiss(endpoint_, {messageId});
+        const std::vector<std::string> ids(going.begin(), going.end());
+        UltraMsgResult result = UltraMsg_Dismiss(endpoint_, ids);
         if (!result) Fail(result, "dismiss");
-        PostFeedState(UltraMsgTopics::FeedDismissed, entry);
-        const std::string notificationId = !entry.mirrorOf.empty() ? entry.mirrorOf
-                                           : entry.section == MessageCenterSection::System ? messageId
-                                                                                            : std::string();
-        if (!notificationId.empty()) {
-            JSONValue body = JSONValue::MakeObject();
-            body.Set("notificationId", notificationId);
-            body.Set("reason", "dismissed");
-            UltraMsg_Post(endpoint_, UltraMsgTopics::SystemNotificationDismissed, body);
+        for (const std::string& messageId : ids) {
+            const MessageCenterEntry& entry = entries_[FindEntry(messageId)];
+            PostFeedState(UltraMsgTopics::FeedDismissed, entry);
+            const std::string notificationId = !entry.mirrorOf.empty() ? entry.mirrorOf
+                                               : entry.section == MessageCenterSection::System ? messageId
+                                                                                                : std::string();
+            if (!notificationId.empty()) {
+                JSONValue body = JSONValue::MakeObject();
+                body.Set("notificationId", notificationId);
+                body.Set("reason", "dismissed");
+                UltraMsg_Post(endpoint_, UltraMsgTopics::SystemNotificationDismissed, body);
+            }
         }
     }
-    RemoveEntry(messageId);
+    entries_.erase(std::remove_if(entries_.begin(), entries_.end(),
+                                  [&going](const MessageCenterEntry& entry) {
+                                      return going.count(entry.message.envelope.id) > 0;
+                                  }),
+                   entries_.end());
+    if (going.count(selectedId_)) {
+        selectedId_ = next;
+        if (onSelectionChanged) onSelectionChanged(GetSelectedEntry());
+    }
+    RebuildServiceChips();
+    RebuildSources();
+    RebuildVisible();
+    NotifyUnread();
+}
+
+void UltraCanvasMessageCenter::ShowRowMenu(int row, const UCEvent& event) {
+    if (row < 0 || row >= static_cast<int>(visible_.size())) return;
+    UltraCanvasWindowBase* window = GetWindow();
+    if (!window) return;
+    const MessageCenterEntry& entry = entries_[visible_[row]];
+    const std::string id = entry.message.envelope.id;
+    int fromSender = 0;
+    for (const auto& other : entries_) fromSender += SameSender(other, entry) ? 1 : 0;
+    // Named as the host names the detail pane's button: rows that stay until
+    // they go here are deleted, the others dismissed.
+    const bool deletes = keepDismissedElsewhere_;
+    rowMenu_ = std::make_shared<UltraCanvasMenu>(GetIdentifier() + ".rowMenu", 0, 0, 260, 0);
+    rowMenu_->SetMenuType(MenuType::PopupMenu);
+    rowMenu_->AddItem(MenuItemData::ActionWithShortcut(deletes ? Tr("Delete") : Tr("Dismiss"), "Del",
+                                                       [this, id]() { DismissEntries({id}); }));
+    const std::string who = entry.sender.empty() ? entry.sourceTitle : entry.sender;
+    MenuItemData all = MenuItemData::Action(
+        deletes ? TrF("Delete all from {0} ({1})", who, fromSender) : TrF("Dismiss all from {0} ({1})", who, fromSender),
+        [this, id]() { DismissFromSameSender(id); });
+    rowMenu_->AddItem(all);
+    PopupElementSettings settings;
+    rowMenu_->OpenMenu(event.pointerWindow, *window, settings);
 }
 
 void UltraCanvasMessageCenter::InvokeAction(const std::string& messageId, const std::string& actionId) {

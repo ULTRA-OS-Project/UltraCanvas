@@ -28,6 +28,12 @@
 // UltraMsg_ProcessPending itself. Journal calls are short blocking round trips
 // to the local broker.
 //
+// Version: 0.4.0 - a message following one from the same sender is a short row of its text
+//                  only (IsContinuationRow); the list keeps its place when rows are rebuilt (a
+//                  click on an unread row no longer scrolls it to the top); Delete removes the
+//                  selected row, and a right-click offers it and DismissFromSameSender;
+//                  MessageCenterEntry::appId - its application's icon when the message names
+//                  none (UltraCanvasDesktopShell::FindApplicationIcon)
 // Version: 0.3.0 - the application's icon in front of each row (MessageCenterEntry::icon, else its
 //                  initial); the sources tree shows only the chosen section, and groups the
 //                  chats under their messenger (WhatsApp, LINE, ...); the tree's scrollbar is the
@@ -36,7 +42,7 @@
 //                  dark one under a dark desktop); a SetStyle by hand stops the following. Its own
 //                  texts (the sections, Search messages, Unread, Refresh, the detail pane's) through Tr
 // Version: 0.1.0
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -50,6 +56,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasBadge.h"
+#include "UltraCanvasMenu.h"
 #include "UltraMessage/UltraMessage.h"
 #include "UltraMessage/UltraMessageEndpoint.h"
 
@@ -112,6 +119,8 @@ struct MessageCenterEntry {
     std::vector<UltraMessage::NotificationAction> actions;   // system notifications only
     std::string mirrorOf;       // a chat / mail row mirrored from a notification: its id
     std::string icon;           // the application's icon: a file path, file:// URI or icon-theme name; "" = none
+    std::string appId;          // the application it came from (Windows: its AppUserModelID); its
+                                // icon is looked up by it when `icon` names none that can be read
 };
 
 class UltraCanvasMessageCenter : public UltraCanvasContainer {
@@ -177,6 +186,14 @@ public:
 
     void MarkRead(const std::string& messageId, bool read);
     void Dismiss(const std::string& messageId);
+    // Every row from the sender of `messageId` - the same conversation (or
+    // mail account, or application) and the same sender - dismissed at once.
+    // What the list's right-click offers beside Dismiss.
+    void DismissFromSameSender(const std::string& messageId);
+    // Whether the shown row `row` continues the one above it: the same
+    // sender in the same conversation. It is drawn short, its text only -
+    // the sender's name and the icon stand once, above the run.
+    bool IsContinuationRow(int row) const;
     void InvokeAction(const std::string& messageId, const std::string& actionId);
     // What "Open" and a double-click do: onOpen when set, else the first
     // action of a notification.
@@ -242,6 +259,11 @@ private:
     void NotifyUnread();
 
     void PostFeedState(const char* topic, const MessageCenterEntry& entry);
+    // Dismisses these rows with one rebuild; the row that takes the first
+    // one's place is selected, so Delete can go on down the list.
+    void DismissEntries(const std::vector<std::string>& messageIds);
+    void ShowRowMenu(int row, const UCEvent& event);
+    static bool SameSender(const MessageCenterEntry& a, const MessageCenterEntry& b);
 
     MessageCenterStyle style_;
     UltraMsgHandle endpoint_ = UltraMsgInvalidHandle;
@@ -251,6 +273,7 @@ private:
 
     std::vector<MessageCenterEntry> entries_;
     std::vector<int> visible_;              // indexes into entries_, newest first
+    std::vector<char> continuation_;        // per shown row: continues the row above (SameSender)
     MessageCenterSection section_ = MessageCenterSection::All;
     std::string sourceKey_;
     std::string sourceService_;
@@ -289,6 +312,7 @@ private:
     std::shared_ptr<UltraCanvasButton> dismissButton_;
     std::vector<std::shared_ptr<UltraCanvasButton>> actionButtons_;
     std::shared_ptr<UltraCanvasLabel> status_;
+    std::shared_ptr<UltraCanvasMenu> rowMenu_;
 };
 
 inline std::shared_ptr<UltraCanvasMessageCenter> CreateMessageCenter(
