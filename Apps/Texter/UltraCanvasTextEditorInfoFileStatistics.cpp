@@ -1,6 +1,6 @@
 // Apps/Texter/UltraCanvasTextEditorInfoFileStatistics.cpp
 // File statistics dialog for the text editor.
-// Version: 1.4.0 - the created and modified times in the person's date and time formats;
+// Version: 1.4.0 - sizes, counts, and the created and modified times, in the person's formats;
 //                  the status column fits "Saved" / "Unsaved" in the person's language;
 //                  as many rows as fit the monitor (at most 16); more files than fit scroll: the rows sit in a scrolling body under a fixed header
 // Version: 1.3.2 - Android (MobilePC) builds: no statx there, the creation time is "Not available"
@@ -22,7 +22,6 @@
 #include <filesystem>
 #include <chrono>
 #include <ctime>
-#include <iomanip>
 #include <sstream>
 #include <algorithm>
 #include "UltraCanvasTextEditor.h"
@@ -34,28 +33,6 @@
 #endif
 
 namespace UltraCanvas {
-// Helper: format file size into human-readable string
-std::string UltraCanvasTextEditor::FormatFileSize(uintmax_t bytes) {
-    if (bytes == 0) return "0 B";
-
-    const char *units[] = {"B", "KB", "MB", "GB", "TB"};
-    int unitIndex = 0;
-    double size = static_cast<double>(bytes);
-
-    while (size >= 1024.0 && unitIndex < 4) {
-        size /= 1024.0;
-        unitIndex++;
-    }
-
-    std::ostringstream oss;
-    if (unitIndex == 0) {
-        oss << bytes << " B";
-    } else {
-        oss << std::fixed << std::setprecision(1) << size << " " << units[unitIndex];
-    }
-    return oss.str();
-}
-
 // Helper: a file time as a date and time in the person's formats
 // (UltraLocalisation: the regional settings, or the interface language's),
 // with seconds - "04.12.2026 07:39:40", "12/4/2026 7:39:40 AM".
@@ -69,6 +46,15 @@ static std::string FormatFileTime(const std::filesystem::file_time_type &ftime) 
             ftime - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now()
     );
     return FormatLocalDateTime(std::chrono::system_clock::to_time_t(sctp));
+}
+
+// Helper: TrN's text with its count grouped as the person's formats group
+// ("53.521 Wörter"): TrN writes the bare digits.
+static std::string GroupedCount(std::string text, long long count) {
+    const std::string digits = std::to_string(count);
+    const size_t at = text.find(digits);
+    if (at != std::string::npos) text.replace(at, digits.size(), UltraLocalisation::FormatInteger(count));
+    return text;
 }
 
 // Helper: count UTF-8 characters and whitespace-delimited words in text.
@@ -181,7 +167,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
             uintmax_t fileSize = std::filesystem::file_size(UltraCanvas::PathFromUtf8(doc->filePath), ec);
             if (!ec) {
                 row.sizeBytes = fileSize;
-                row.sizeStr = FormatFileSize(fileSize);
+                row.sizeStr = UltraLocalisation::FormatFileSize(fileSize);
                 totalBytes += fileSize;
             }
 
@@ -240,25 +226,31 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     // Column widths: marker, name, size, charset, words, chars, modified, status
     const int colMarker   = 26;
     const int colName     = fitHeader(240, Tr("File Name"));
-    const int colSize     = fitHeader(90, Tr("Size"));
-    const int colCharset  = fitHeader(70, Tr("Charset"));
-    const int colWords    = fitHeader(65, Tr("Words"));
-    const int colChars    = fitHeader(70, Tr("Chars"));
-    // The modified column also fits its dates, whose length the person's
-    // formats decide (a 12-hour clock adds " AM"); the cells' font is a
-    // label's at 11 pt, with 6 px padding on each side.
-    int modifiedWidth = fitHeader(150, Tr("Modified"));
-    if (IRenderContext* rc = GetRenderContext()) {
-        FontStyle cellFont = headerFont;
-        cellFont.fontWeight = FontWeight::Normal;
+    // The size, count and date columns also fit their values, whose length
+    // the person's formats decide ("1.600.023", a 12-hour clock's " AM");
+    // the cells' font is a label's at 11 pt, with 6 px padding on each side.
+    FontStyle cellFont = headerFont;
+    cellFont.fontWeight = FontWeight::Normal;
+    auto fitCells = [this, &cellFont, &stats](int width, auto textOf) {
+        IRenderContext* rc = GetRenderContext();
+        if (!rc) return width;
         rc->PushState();
         rc->SetFontStyle(cellFont);
-        for (const FileStatRow& s : stats) {
-            modifiedWidth = std::max(modifiedWidth, rc->GetTextLineWidth(s.modifiedStr) + 2 * 6 + 2);
+        for (const FileStatRow& row : stats) {
+            width = std::max(width, rc->GetTextLineWidth(textOf(row)) + 2 * 6 + 2);
         }
         rc->PopState();
-    }
-    const int colModified = modifiedWidth;
+        return width;
+    };
+    const int colSize     = fitCells(fitHeader(90, Tr("Size")),
+                                     [](const FileStatRow& r) { return r.sizeStr; });
+    const int colCharset  = fitHeader(70, Tr("Charset"));
+    const int colWords    = fitCells(fitHeader(65, Tr("Words")), [](const FileStatRow& r) {
+                                return UltraLocalisation::FormatInteger(r.wordCount); });
+    const int colChars    = fitCells(fitHeader(70, Tr("Chars")), [](const FileStatRow& r) {
+                                return UltraLocalisation::FormatInteger(r.charCount); });
+    const int colModified = fitCells(fitHeader(150, Tr("Modified")),
+                                     [](const FileStatRow& r) { return r.modifiedStr; });
     // The status column also fits its values, which are bold too and can be
     // longer than the header (German "Nicht gespeichert"); a cell has 6 px
     // padding on each side, less than a header's 8, so this errs wide.
@@ -473,10 +465,10 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
                     Color(30, 30, 30), s.isActive, nameTooltip);
 
             addCell(2, s.sizeStr,                  TextAlignment::Right,  Color(30, 30, 30), false,
-                    s.sizeBytes > 0 ? TrF("{0} bytes", s.sizeBytes) : std::string());
+                    s.sizeBytes > 0 ? TrF("{0} bytes", UltraLocalisation::FormatInteger(static_cast<long long>(s.sizeBytes))) : std::string());
             addCell(3, s.charset,                  TextAlignment::Center);
-            addCell(4, std::to_string(s.wordCount), TextAlignment::Right);
-            addCell(5, std::to_string(s.charCount), TextAlignment::Right);
+            addCell(4, UltraLocalisation::FormatInteger(s.wordCount), TextAlignment::Right);
+            addCell(5, UltraLocalisation::FormatInteger(s.charCount), TextAlignment::Right);
             addCell(6, s.modifiedStr,              TextAlignment::Center);
 
             Color statusColor = s.isModified ? Color(200, 120, 0) : Color(40, 130, 60);
@@ -498,9 +490,9 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     // ===== SUMMARY FOOTER =====
     std::ostringstream summary;
     summary << TrF("Total: {0}", TrN("{n} file", "{n} files", rowCount))
-            << "   •   " << FormatFileSize(totalBytes)
-            << "   •   " << TrN("{n} word", "{n} words", static_cast<long long>(totalWords))
-            << "   •   " << TrN("{n} character", "{n} characters", static_cast<long long>(totalChars));
+            << "   •   " << UltraLocalisation::FormatFileSize(totalBytes)
+            << "   •   " << GroupedCount(TrN("{n} word", "{n} words", totalWords), totalWords)
+            << "   •   " << GroupedCount(TrN("{n} character", "{n} characters", totalChars), totalChars);
 
     auto summaryLabel = std::make_shared<UltraCanvasLabel>(
             "StatsSummary", 0, 0, tableWidth, summaryHeight);
