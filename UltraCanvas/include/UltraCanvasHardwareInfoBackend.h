@@ -3,8 +3,9 @@
 // Applications include UltraCanvasHardwareInfo.h instead; this header exists so
 // OS/<Platform>/UltraCanvas*HardwareInfo.cpp and the shared core agree on one
 // set of entry points.
+// Version: 0.2.0 - ReadCPUTimes: the counters CPUInfo::utilizationPercent is worked out from
 // Version: 0.1.0
-// Last Modified: 2026-08-29
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFOBACKEND_H
@@ -93,6 +94,12 @@ void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::str
 // Must not add or remove devices - a caller holding indices into the vectors
 // keeps them across a refresh.
 void RefreshSensors(HardwareSnapshot& snapshot);
+
+// The processors' running time counters, summed over every core: `busy` the
+// time spent running anything, `total` that and the idle time, in whatever
+// unit the platform counts in (only their differences are used). False where
+// the platform has none.
+bool ReadCPUTimes(uint64_t& busy, uint64_t& total);
 
 } // namespace HardwareInfoBackend
 } // namespace UltraCanvas

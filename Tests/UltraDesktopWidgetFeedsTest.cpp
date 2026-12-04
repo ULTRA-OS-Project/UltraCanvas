@@ -5,12 +5,17 @@
 // HTML parser takes for an empty element), Yahoo Finance's chart answer
 // (the day's change against the close before the last), the symbols a person
 // types, the request addresses (dot-decimal coordinates in any locale), the
-// weather codes' pictures, and the widget settings across a save.
+// weather codes' pictures, and the widget settings across a save; Open-Meteo's
+// air quality answer (both indexes, the pollutants, UV and pollen, a place
+// with no pollen forecast) and the bands they fall in; the system monitor's
+// readings from this machine.
+// Version: 1.1.0 - air quality, the system monitor
 // Version: 1.0.0
 // Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopSettings.h"
+#include "UltraDesktopSystemReading.h"
 #include "UltraDesktopWidgetFeeds.h"
 
 #include <clocale>
@@ -94,6 +99,97 @@ void TestAddresses() {
     const std::string search = WeatherSearchUrl(" São Paulo ", "pt");
     Check(search.find("name=S%C3%A3o%20Paulo&") != std::string::npos, "the name percent-encoded, trimmed");
     Check(StockChartUrl("^GSPC").find("/chart/%5EGSPC?") != std::string::npos, "an index symbol encoded");
+}
+
+void TestAirQuality() {
+    std::cout << "Air quality\n";
+    std::setlocale(LC_ALL, "de_DE.UTF-8");
+    const std::string url = AirQualityUrl(52.52, 13.405);
+    std::setlocale(LC_ALL, "C");
+    Check(url.rfind("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=52.52&longitude=13.405&", 0) == 0,
+          "the address, dot-decimal: " + url.substr(0, 90));
+    Check(url.find("european_aqi") != std::string::npos && url.find("us_aqi") != std::string::npos &&
+                  url.find("birch_pollen") != std::string::npos && url.find("uv_index") != std::string::npos,
+          "asks for both indexes, UV and pollen");
+
+    const std::string berlin = R"({"latitude":52.5,"longitude":13.4,"current_units":{"pm2_5":"μg/m³"},
+        "current":{"time":"2026-12-04T17:00","interval":3600,"european_aqi":34.4,"us_aqi":52,"pm2_5":11.3,
+        "pm10":17.8,"ozone":41.0,"nitrogen_dioxide":22.6,"uv_index":0.35,"alder_pollen":12.0,
+        "birch_pollen":0.0,"grass_pollen":3.1,"mugwort_pollen":0.0,"olive_pollen":0.0,"ragweed_pollen":0.0}})";
+    const AirQualityReport report = ParseAirQuality(berlin);
+    Check(report.ok && report.time == "2026-12-04T17:00", "a reading read");
+    Check(report.europeanAqi == 34 && report.usAqi == 52, "both indexes, rounded");
+    Check(Near(report.pm25, 11.3) && Near(report.pm10, 17.8) && Near(report.ozone, 41.0) &&
+                  Near(report.nitrogenDioxide, 22.6) && Near(report.uvIndex, 0.35),
+          "the pollutants and the UV index");
+    Check(report.pollen.size() == 6 && report.pollen[0].kind == "alder" && Near(report.pollen[0].grains, 12.0),
+          "every pollen kind given, in order");
+
+    // Outside Europe the pollen figures are null, and so may an index be.
+    const AirQualityReport tokyo = ParseAirQuality(R"({"current":{"time":"2026-12-05T01:00","european_aqi":null,
+        "us_aqi":61,"pm2_5":18.0,"pm10":null,"ozone":30,"nitrogen_dioxide":12,"uv_index":null,
+        "alder_pollen":null,"birch_pollen":null,"grass_pollen":null,"mugwort_pollen":null,"olive_pollen":null,
+        "ragweed_pollen":null}})");
+    Check(tokyo.ok && tokyo.europeanAqi == -1 && tokyo.usAqi == 61 && tokyo.pm10 < 0 && tokyo.uvIndex < 0,
+          "a missing index or figure is -1");
+    Check(tokyo.pollen.empty(), "no pollen kinds where none is forecast");
+
+    Check(!ParseAirQuality(R"({"error":true,"reason":"Latitude must be in range of -90 to 90"})").ok,
+          "a refusal is an error");
+    Check(ParseAirQuality(R"({"error":true,"reason":"Latitude must be in range"})").error ==
+                  "Latitude must be in range",
+          "with the service's reason");
+    Check(!ParseAirQuality(R"({"current":{"time":"x"}})").ok, "a reading with no figures is an error");
+    Check(!ParseAirQuality("<html>").ok, "not JSON is an error");
+
+    Check(AirQualityScale("imperial") == "us" && AirQualityScale("metric") == "european",
+          "the US index with imperial units, the European one otherwise");
+    Check(AirQualityBand("european", 0) == 0 && AirQualityBand("european", 20) == 0 &&
+                  AirQualityBand("european", 21) == 1 && AirQualityBand("european", 100) == 4 &&
+                  AirQualityBand("european", 101) == 5,
+          "European bands: 20 / 40 / 60 / 80 / 100");
+    Check(AirQualityBand("us", 50) == 0 && AirQualityBand("us", 51) == 1 && AirQualityBand("us", 151) == 3 &&
+                  AirQualityBand("us", 301) == 5,
+          "US bands: 50 / 100 / 150 / 200 / 300");
+    Check(AirQualityBand("us", -1) == -1, "no index, no band");
+    Check(UvBand(0.35) == 0 && UvBand(3) == 1 && UvBand(7.9) == 2 && UvBand(10) == 3 && UvBand(11) == 4 &&
+                  UvBand(-1) == -1,
+          "UV bands: 3 / 6 / 8 / 11");
+    Check(PollenBand("birch", 0.4) == 0 && PollenBand("birch", 12) == 1 && PollenBand("birch", 60) == 2 &&
+                  PollenBand("birch", 150) == 3,
+          "tree pollen: 30 / 100");
+    Check(PollenBand("grass", 12) == 2 && PollenBand("grass", 50) == 3, "grass pollen counts high sooner");
+    Check(!AirQualityWords("european", 1).empty() && !UvWords(4).empty() && PollenName("birch") == "Birch",
+          "every band has words");
+}
+
+void TestSystemReading() {
+    std::cout << "System monitor\n";
+    SystemReading none;
+    Check(!MemoryPercent(none) && !DiskUsedPercent(none), "no shares without totals");
+    SystemReading half;
+    half.memoryTotal = 8000;
+    half.memoryUsed = 2000;
+    half.diskTotal = 1000;
+    half.diskFree = 250;
+    Check(Near(*MemoryPercent(half), 25.0) && Near(*DiskUsedPercent(half), 75.0), "the shares in use");
+
+    SystemSampler sampler;
+    const SystemReading first = sampler.Read();
+#if defined(__linux__) && !defined(__ANDROID__)
+    Check(first.ok && first.memoryTotal > 0 && first.memoryUsed > 0 && first.memoryUsed <= first.memoryTotal,
+          "this machine's memory is read");
+    Check(first.diskTotal > 0 && first.diskFree <= first.diskTotal, "and the home folder's disk");
+    Check(!first.cpuPercent, "the first reading has no processor figure");
+    // Some work between two readings, so the counters move.
+    volatile double sink = 0;
+    for (int i = 0; i < 20000000; ++i) sink = sink + std::sqrt(static_cast<double>(i));
+    const SystemReading second = sampler.Read();
+    Check(second.cpuPercent.has_value() && *second.cpuPercent >= 0 && *second.cpuPercent <= 100,
+          "the second one has: " + (second.cpuPercent ? std::to_string(*second.cpuPercent) : std::string("none")));
+#else
+    (void)first;
+#endif
 }
 
 void TestNews() {
@@ -231,6 +327,8 @@ void TestSettings() {
     settings.widgets.AddWidget("news").feed = "https://feeds.example.org/rss";
     settings.widgets.AddWidget("stocks").symbols = {"AAPL", "SAP.DE"};
     settings.widgets.AddWidget("weather");
+    settings.widgets.AddWidget("air");
+    settings.widgets.AddWidget("system");
     const std::string removed = settings.widgets.AddWidget("clock").id;
     settings.widgets.RemoveWidget(removed);
 
@@ -242,10 +340,13 @@ void TestSettings() {
     Check(w.units == "imperial" && w.refreshMinutes == 45 && w.boardVisible && !w.weatherOnBar, "units, refresh, flags");
     Check(w.stocksSource == "finnhub" && w.stocksKeyStamp == 3, "the stocks source and the key's stamp");
     Check(loaded.ToJson().find("finnhubKey") == std::string::npos, "no key in the file");
-    Check(w.board.size() == 3 && w.board[0].kind == "news" && w.board[0].feed == "https://feeds.example.org/rss" &&
-                  w.board[1].symbols == std::vector<std::string>({"AAPL", "SAP.DE"}) && w.board[2].kind == "weather",
-          "the cards, in order");
-    Check(w.board.size() == 3 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id, "the ids differ");
+    Check(w.board.size() == 5 && w.board[0].kind == "news" && w.board[0].feed == "https://feeds.example.org/rss" &&
+                  w.board[1].symbols == std::vector<std::string>({"AAPL", "SAP.DE"}) && w.board[2].kind == "weather" &&
+                  w.board[3].kind == "air" && w.board[4].kind == "system",
+          "the cards, in order, air quality and the system monitor among them");
+    Check(w.board.size() == 5 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id &&
+                  w.board[3].id != w.board[4].id,
+          "the ids differ");
 
     DesktopSettings odd;
     Check(odd.FromJson(R"({"widgets":{"units":"kelvin","refreshMinutes":1,"latitude":123,"placeName":"X",
@@ -305,6 +406,8 @@ int main() {
     TestAddresses();
     TestNews();
     TestStocks();
+    TestAirQuality();
+    TestSystemReading();
     TestSettings();
     TestStocksKey();
     std::cout << (g_failures == 0 ? "All widget feed tests passed\n" : "Widget feed tests FAILED\n");

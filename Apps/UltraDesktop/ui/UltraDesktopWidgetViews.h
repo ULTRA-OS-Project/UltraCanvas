@@ -3,13 +3,18 @@
 // show, built from the framework's elements in the panels' colours
 // (UltraDesktopPanelTheme): the reading now - the picture, the temperature
 // large, the words and the details - and the days ahead, a row each. Also
-// where the weather pictures are and what a day of the forecast is called.
+// where the weather pictures are and what a day of the forecast is called,
+// and the system monitor's graph of the processor's load.
+// Version: 0.2.0 - UsageGraph: a load of 0..100 over the last readings
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "UltraDesktopWidgetFeeds.h"
 
+#include "UltraCanvasUIElement.h"
+
+#include <deque>
 #include <memory>
 #include <string>
 
@@ -35,6 +40,23 @@ std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWeatherNow(const std::st
 std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWeatherDays(const std::string& id,
                                                                     const WeatherReport& report, float width,
                                                                     size_t maxDays = 7);
+
+// A load of 0..100 over the last readings, oldest first, as a line with the
+// area under it tinted, on the panels' inset ground with quarter lines. The
+// newest reading is at the right edge; the readings fill from there, so a
+// graph that has just started is short on the left, not stretched.
+class UsageGraph : public UltraCanvas::UltraCanvasUIElement {
+public:
+    UsageGraph(const std::string& id, float width, float height, size_t capacity);
+    void Show(const std::deque<double>& values);
+    void SetLineColor(const UltraCanvas::Color& color);
+    void Render(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Df& dirtyRect) override;
+
+private:
+    std::deque<double> values_;
+    size_t capacity_;
+    UltraCanvas::Color line_;
+};
 
 // A text field in the panels' colours: inset, the edge, the accent when focused.
 void StyleWidgetInput(UltraCanvas::UltraCanvasTextInput& input);

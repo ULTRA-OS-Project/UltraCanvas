@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.21.0 - two more widget kinds: "system" (the system monitor) and "air" (air quality)
 // Version: 0.20.1 - InfoItemTitle
 // Version: 0.20.0 - widgets.stocksSource and stocksKeyStamp; the Finnhub key in a vault
 // Version: 0.19.0 - widgets (the weather on the bars, the widget board)
@@ -623,7 +624,8 @@ std::string DesktopSettings::NewStickerId() const {
 // ===== THE WIDGETS =====
 
 bool WidgetSettings::IsWidgetKind(const std::string& kind) {
-    return kind == "weather" || kind == "news" || kind == "stocks" || kind == "clock";
+    return kind == "weather" || kind == "news" || kind == "stocks" || kind == "clock" || kind == "system" ||
+           kind == "air";
 }
 
 bool WidgetSettings::IsStocksSource(const std::string& source) {

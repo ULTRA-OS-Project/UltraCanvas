@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.3.0 - air quality from Open-Meteo's air quality API
 // Version: 0.2.0 - Finnhub beside Yahoo, each the other's fallback; FetchBody takes headers
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -280,6 +281,149 @@ std::string FormatTemperature(double value) {
 
 // ===== NEWS =====
 
+// ===== AIR QUALITY =====
+
+namespace {
+const char* const kPollenKinds[] = {"alder", "birch", "grass", "mugwort", "olive", "ragweed"};
+}
+
+std::string AirQualityUrl(double latitude, double longitude) {
+    std::string url = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" +
+                      FormatFixedClassic(latitude, 4) + "&longitude=" + FormatFixedClassic(longitude, 4) +
+                      "&current=european_aqi,us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,uv_index";
+    for (const char* kind : kPollenKinds) url += std::string(",") + kind + "_pollen";
+    return url + "&timezone=auto";
+}
+
+AirQualityReport ParseAirQuality(const std::string& json) {
+    AirQualityReport report;
+    JSONParseResult parsed;
+    const JSONValue root = JSON::Parse(json, &parsed);
+    if (!parsed.success || !root.IsObject()) {
+        report.error = Tr("The air quality service's answer could not be read");
+        return report;
+    }
+    if (root.Get("error").GetBoolean(false)) {
+        report.error = root.Get("reason").GetString(Tr("The air quality service refused the request"));
+        return report;
+    }
+    const JSONValue& current = root.Get("current");
+    if (!current.IsObject()) {
+        report.error = Tr("The air quality service sent no reading");
+        return report;
+    }
+    auto number = [&current](const char* name) {
+        const JSONValue& v = current.Get(name);
+        return v.IsNumber() ? std::max(0.0, v.GetNumber()) : -1.0;
+    };
+    report.time = current.Get("time").GetString();
+    const double european = number("european_aqi");
+    const double us = number("us_aqi");
+    report.europeanAqi = european < 0 ? -1 : static_cast<int>(std::lround(european));
+    report.usAqi = us < 0 ? -1 : static_cast<int>(std::lround(us));
+    report.pm25 = number("pm2_5");
+    report.pm10 = number("pm10");
+    report.ozone = number("ozone");
+    report.nitrogenDioxide = number("nitrogen_dioxide");
+    report.uvIndex = number("uv_index");
+    for (const char* kind : kPollenKinds) {
+        const double grains = number((std::string(kind) + "_pollen").c_str());
+        if (grains >= 0) report.pollen.push_back({kind, grains});
+    }
+    if (report.europeanAqi < 0 && report.usAqi < 0 && report.pm25 < 0 && report.pm10 < 0) {
+        report.error = Tr("The air quality service has no figures for this place");
+        return report;
+    }
+    report.ok = true;
+    return report;
+}
+
+std::string AirQualityScale(const std::string& units) { return units == "imperial" ? "us" : "european"; }
+
+int AirQualityBand(const std::string& scale, int index) {
+    if (index < 0) return -1;
+    static const int european[] = {20, 40, 60, 80, 100};
+    static const int us[] = {50, 100, 150, 200, 300};
+    const int* limits = scale == "us" ? us : european;
+    for (int band = 0; band < 5; ++band) {
+        if (index <= limits[band]) return band;
+    }
+    return 5;
+}
+
+std::string AirQualityWords(const std::string& scale, int band) {
+    if (scale == "us") {
+        switch (band) {
+            case 0: return Tr("Good");
+            case 1: return TrC("air quality", "Moderate");
+            case 2: return Tr("Unhealthy for sensitive groups");
+            case 3: return Tr("Unhealthy");
+            case 4: return Tr("Very unhealthy");
+            case 5: return Tr("Hazardous");
+            default: return std::string();
+        }
+    }
+    switch (band) {
+        case 0: return Tr("Good");
+        case 1: return TrC("air quality", "Fair");
+        case 2: return TrC("air quality", "Moderate");
+        case 3: return TrC("air quality", "Poor");
+        case 4: return TrC("air quality", "Very poor");
+        case 5: return TrC("air quality", "Extremely poor");
+        default: return std::string();
+    }
+}
+
+int UvBand(double index) {
+    if (index < 0) return -1;
+    if (index < 3) return 0;
+    if (index < 6) return 1;
+    if (index < 8) return 2;
+    if (index < 11) return 3;
+    return 4;
+}
+
+std::string UvWords(int band) {
+    switch (band) {
+        case 0: return TrC("UV index", "Low");
+        case 1: return TrC("UV index", "Moderate");
+        case 2: return TrC("UV index", "High");
+        case 3: return TrC("UV index", "Very high");
+        case 4: return TrC("UV index", "Extreme");
+        default: return std::string();
+    }
+}
+
+int PollenBand(const std::string& kind, double grains) {
+    if (grains < 1) return 0;
+    const bool tree = kind == "alder" || kind == "birch" || kind == "olive";
+    const double moderate = tree ? 30 : 10;
+    const double high = tree ? 100 : 50;
+    if (grains < moderate) return 1;
+    if (grains < high) return 2;
+    return 3;
+}
+
+std::string PollenWords(int band) {
+    switch (band) {
+        case 0: return TrC("pollen", "None");
+        case 1: return TrC("pollen", "Low");
+        case 2: return TrC("pollen", "Moderate");
+        case 3: return TrC("pollen", "High");
+        default: return std::string();
+    }
+}
+
+std::string PollenName(const std::string& kind) {
+    if (kind == "alder") return Tr("Alder");
+    if (kind == "birch") return Tr("Birch");
+    if (kind == "grass") return Tr("Grass");
+    if (kind == "mugwort") return Tr("Mugwort");
+    if (kind == "olive") return Tr("Olive");
+    if (kind == "ragweed") return Tr("Ragweed");
+    return kind;
+}
+
 NewsFeed ParseNewsFeed(const std::string& xml, size_t maxItems) {
     NewsFeed feed;
     HTML::Parser parser;
@@ -532,6 +676,17 @@ NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems) {
         return feed;
     }
     return ParseNewsFeed(body, maxItems);
+}
+
+AirQualityReport FetchAirQuality(double latitude, double longitude) {
+    std::string error;
+    const std::string body = FetchBody(AirQualityUrl(latitude, longitude), error);
+    if (!error.empty()) {
+        AirQualityReport report;
+        report.error = error;
+        return report;
+    }
+    return ParseAirQuality(body);
 }
 
 namespace {

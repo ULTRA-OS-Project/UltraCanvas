@@ -2,6 +2,7 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.10.4 - the widget board's system monitor shows the network's rates (WidgetBoardHooks::traffic)
 // Version: 0.10.3 - an info-bar icon's menu is titled with its name ("USB", "Wi-Fi") and has a switch
 //                  in the title that hides or shows the icon, the menu staying open; "Hide this icon" is gone
 // Version: 0.10.2 - the widgets' settings from UOS-Settings (Desktop > Widgets) taken over
@@ -1665,6 +1666,7 @@ void UltraDesktopWindow::ShowWidgetBoard() {
         hooks.close = [this]() { ToggleWidgetBoard(false); };
         hooks.choosePlace = [this]() { OpenWeatherPanel(); };
         hooks.openSettings = [this]() { OpenSystemSettings(kWidgetSettingsPage); };
+        hooks.traffic = [this]() { return traffic_.Latest(); };
         widgetBoard_ = std::make_shared<UltraDesktopWidgetBoard>("WidgetBoard", settings_, *widgetHub_, std::move(hooks));
         widgetWindow_->AddChild(widgetBoard_);
         auto fit = [board = widgetBoard_.get(), win = widgetWindow_.get()](int w, int h) {

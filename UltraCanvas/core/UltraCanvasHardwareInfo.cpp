@@ -3,8 +3,10 @@
 // snapshot caching, identifier masking, the display report and its text/JSON
 // renderings. Every value shown here is read by a platform backend under
 // OS/<Platform>/ - this file never touches the machine directly.
+// Version: 0.2.0 - CPU utilisation between a snapshot's readings (CPUUtilization, ReadCPUTimes);
+//                  the report's Utilisation row
 // Version: 0.1.0
-// Last Modified: 2026-08-29
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -325,8 +327,17 @@ HardwareSnapshot UltraCanvasHardwareInfo::Capture(HardwareQuery what, bool force
 
     if (HasQuery(what, HardwareQuery::System))
         HardwareInfoBackend::QuerySystem(snapshot.system, snapshot.warnings);
-    if (HasQuery(what, HardwareQuery::CPU))
+    if (HasQuery(what, HardwareQuery::CPU)) {
         HardwareInfoBackend::QueryCPU(snapshot.cpu, sensors, snapshot.warnings);
+        // The counters the next RefreshSensors works the utilisation out from.
+        if (sensors) {
+            uint64_t busy = 0, total = 0;
+            if (HardwareInfoBackend::ReadCPUTimes(busy, total)) {
+                snapshot.cpu.cpuBusyTime = busy;
+                snapshot.cpu.cpuTotalTime = total;
+            }
+        }
+    }
     if (HasQuery(what, HardwareQuery::Memory))
         HardwareInfoBackend::QueryMemory(snapshot.memory, snapshot.warnings);
     if (HasQuery(what, HardwareQuery::GPU))
@@ -366,7 +377,25 @@ void UltraCanvasHardwareInfo::RefreshSensors(HardwareSnapshot& snapshot) {
         if (!g_options.includeSensors) return;
     }
     HardwareInfoBackend::RefreshSensors(snapshot);
+    if (snapshot.Has(HardwareQuery::CPU)) {
+        uint64_t busy = 0, total = 0;
+        if (HardwareInfoBackend::ReadCPUTimes(busy, total)) {
+            const std::optional<double> share =
+                    CPUUtilization(snapshot.cpu.cpuBusyTime, snapshot.cpu.cpuTotalTime, busy, total);
+            if (share) snapshot.cpu.utilizationPercent = share;
+            snapshot.cpu.cpuBusyTime = busy;
+            snapshot.cpu.cpuTotalTime = total;
+        }
+    }
     snapshot.capturedAtUnixSeconds = NowUnixSeconds();
+}
+
+std::optional<double> UltraCanvasHardwareInfo::CPUUtilization(uint64_t previousBusy, uint64_t previousTotal,
+                                                              uint64_t busy, uint64_t total) {
+    if (previousTotal == 0 || total <= previousTotal || busy < previousBusy) return std::nullopt;
+    const double share = 100.0 * static_cast<double>(busy - previousBusy) /
+                         static_cast<double>(total - previousTotal);
+    return std::clamp(share, 0.0, 100.0);
 }
 
 // ===== SINGLE-CATEGORY CONVENIENCE =====
@@ -640,6 +669,8 @@ HardwarePropertyGroup BuildCPUGroup(const CPUInfo& cpu) {
         AddRow(group, "Temperature", UltraCanvasHardwareInfo::FormatTemperature(*cpu.temperatureC));
     if (cpu.loadPercent)
         AddRow(group, "Load", FormatDouble(*cpu.loadPercent, 1) + " %");
+    if (cpu.utilizationPercent)
+        AddRow(group, "Utilisation", FormatDouble(*cpu.utilizationPercent, 1) + " %");
 
     if (!cpu.coreGroups.empty()) {
         auto cores = MakeGroup("cpu.cores", "Core groups", HardwareCategory::CPU);
@@ -1082,6 +1113,7 @@ std::string UltraCanvasHardwareInfo::ToJSON(const HardwareSnapshot& snapshot) {
         value.Set("currentClockMHz", cpu.currentClockMHz);
         SetOptionalNumber(value, "temperatureC", cpu.temperatureC);
         SetOptionalNumber(value, "loadPercent", cpu.loadPercent);
+        SetOptionalNumber(value, "utilizationPercent", cpu.utilizationPercent);
         JSONValue caches = JSONValue::MakeArray();
         for (const auto& cache : cpu.caches) caches.Append(CacheToJSON(cache));
         value.Set("caches", std::move(caches));
@@ -1390,6 +1422,11 @@ void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::str
 }
 
 void RefreshSensors(HardwareSnapshot& snapshot) { (void)snapshot; }
+
+bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
+    busy = total = 0;
+    return false;
+}
 
 } // namespace HardwareInfoBackend
 #endif // !ULTRACANVAS_HARDWAREINFO_NATIVE
