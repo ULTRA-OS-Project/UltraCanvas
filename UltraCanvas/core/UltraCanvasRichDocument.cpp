@@ -2,6 +2,7 @@
 // UCRichDocument serializers: Markdown (editable round-trip), HTML
 // (read-only rich view), plain text — plus media helpers shared by the
 // ODT/DOCX readers and writers.
+// Version: 1.12.1 - ToHTML writes a heading's text without a <b> of its own: <hN> is bold already
 // Version: 1.12.0 - ToHTML writes a paragraph's, heading's and list item's line spacing as CSS
 //                  line-height: a set height in pt, a multiple of the font's line as a plain number
 // Version: 1.11.0 - ParagraphStyleOf
@@ -2280,7 +2281,12 @@ std::string UCRichDocument::ToHTML(const RichDocumentHTMLOptions& options) const
                     css += LineHeightCss(block);
                     if (!css.empty()) html << " style=\"" << EscapeHtml(css) << "\"";
                 }
-                html << ">" << runsHtml(block.runs) << "</h" << level << ">\n";
+                // A heading is bold already: its runs' bold (a heading style's,
+                // or the one HTML import reads from <hN> itself) would
+                // otherwise come out as <hN><b>Title</b></hN>.
+                std::vector<RichTextRun> runs = block.runs;
+                for (RichTextRun& run : runs) run.bold = false;
+                html << ">" << runsHtml(runs) << "</h" << level << ">\n";
                 break;
             }
             case RichBlockType::ListItem: {

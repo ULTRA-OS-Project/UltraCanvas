@@ -7,6 +7,7 @@
 //
 // Builds without the UI stack (the parser, the style resolver, the model and
 // the editing core are all UI-free), so it needs no display.
+// Version: 1.5.0 - TestHeadingNotBoldTwice: a heading goes out without a <b> of its own
 // Version: 1.4.0 - TestLineHeight: a paragraph's CSS line-height is read and written back
 // Version: 1.3.1 - a right-to-left paragraph's left margin is its right indent (its indents are mirrored)
 // Version: 1.3.0 - ToHTML writes a run's font size dot-decimal under a
@@ -615,6 +616,34 @@ static void TestFontFamilyLists() {
     CHECK(firstName && firstName->fontFamily == "NoSuchFont");
 }
 
+// A heading is bold already: its text goes out without a <b> of its own,
+// round trip after round trip, while a bold word in a paragraph keeps one.
+static void TestHeadingNotBoldTwice() {
+    std::cout << "\n--- heading not bold twice ---\n";
+    UCRichDocument doc = ImportHTMLToRichDocument("<h2>Title <i>here</i></h2><p>a <b>bold</b> word</p>");
+    CHECK_EQ(doc.blocks.size(), size_t(2));
+    if (doc.blocks.size() != 2) return;
+    CHECK(doc.blocks[0].type == RichBlockType::Heading);
+    std::string html = doc.ToHTML();
+    CHECK(Contains(html, "<h2>Title <i>here</i></h2>"));
+    CHECK(!Contains(html, "<h2><b>"));
+    CHECK(Contains(html, "<b>bold</b>"));
+    // Written and read again, it is the same.
+    const std::string again = ImportHTMLToRichDocument(html).ToHTML();
+    CHECK_EQ(again, html);
+    // A heading style's bold (a document made in the editor) too.
+    UCRichDocument made;
+    RichDocBlock heading;
+    heading.type = RichBlockType::Heading;
+    heading.headingLevel = 1;
+    RichTextRun text;
+    text.text = "Made";
+    text.bold = true;
+    heading.runs = {text};
+    made.blocks = {heading};
+    CHECK(Contains(made.ToHTML(), "<h1>Made</h1>"));
+}
+
 // line-height on a paragraph, a heading and a list item: read as the
 // paragraph's line spacing and written back by ToHTML, so a text edited
 // as a rich document (UltraPress's text blocks) keeps its page's spacing.
@@ -691,6 +720,7 @@ int main() {
     TestFontSizeIgnoresLocale();
     TestFontFamilyLists();
     TestLineHeight();
+    TestHeadingNotBoldTwice();
 
     if (failures == 0) {
         std::cout << "ALL TESTS PASSED (" << checks << " checks)\n";
