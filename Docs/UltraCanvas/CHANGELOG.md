@@ -1,3 +1,44 @@
+#### 2026-12-04 *0.9.649*
+- **The filer's Extras submenu carries icons.** Share, Attributes, Copy path
+  and Access in `UltraCanvasFilerWidget`'s context menu now have line icons
+  (new `share.svg`, `attributes.svg`, `copy-path.svg`, `access.svg` in
+  `media/icons/menu/`, beside eleven more for the host's tail of the
+  submenu), so the submenu lines up like every other entry of the menu.
+- **`scripts/check_menu_icons.py`**, run by the source checks: every icon a
+  `MenuIconPath("…")` call or the filer menu's `addAction(Tr("…"), "….svg")`
+  names is a file of `media/icons/menu/` - a path to no file draws nothing,
+  silently. Its tests (`scripts/tests/test_check_menu_icons.py`) also hold
+  that each Extras entry is built with an icon.
+- **CI: the ChatCube relay answered every request with a 500, failing
+  `DirectProviderTests` on Linux.** opentelemetry-api 1.46.0 (2026-12-04)
+  changed `opentelemetry._logs.get_logger`, and FastAPI 0.165's built-in
+  telemetry still calls it the old way, so a fresh install of the relay's
+  unpinned requirements raised a `TypeError` in `fastapi/telemetry/_asgi.py`
+  on every request, `/healthz` included. The relay's `requirements.txt` and
+  `pyproject.toml` hold `opentelemetry-api<1.46` until a FastAPI release
+  follows the new signature.
+
+#### 2026-12-04 *0.9.648*
+- **HTML line spacing reaches rich documents and comes back out.** The HTML
+  importer (`ImportHTMLToRichDocument`) reads `line-height` on paragraphs,
+  headings and list items. A length or percentage becomes a set line height;
+  a plain number becomes a line spacing, counted as a multiple of CSS's normal
+  line of 1.2 font sizes. `UCRichDocument::ToHTML` writes both back, so
+  `line-height:2` stays `2`. A Word document's line spacing now goes out as the
+  CSS that sets it (1.15 lines as `line-height:1.38`).
+
+#### 2026-12-04 *0.9.647*
+- **`HTML::Parser` can keep CDATA sections as text.** `ParseOptions::cdataAsText`
+  (off by default, so HTML parses as before) turns `<![CDATA[ ... ]]>` into a
+  text node holding the section's contents verbatim instead of dropping it,
+  as an XML-flavoured document such as an RSS or Atom feed needs - its titles
+  and descriptions are often wrapped in CDATA. UltraDesktop's news widget
+  reads feeds with it.
+- The head of `HTMLParser.h` now says what happens to a CDATA section: its
+  text is dropped, as a browser does in HTML, unless `cdataAsText` is set. It
+  used to list CDATA among what the parser "handles", which read as if the
+  text were kept.
+
 #### 2026-12-04 *0.9.646*
 - **`UltraCanvasListView`: a multi-selection from the keyboard, and the scroll
   position from code.** With a `UltraCanvasMultiSelection`, Shift with Up,

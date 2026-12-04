@@ -2,6 +2,8 @@
 // UCRichDocument serializers: Markdown (editable round-trip), HTML
 // (read-only rich view), plain text — plus media helpers shared by the
 // ODT/DOCX readers and writers.
+// Version: 1.12.0 - ToHTML writes a paragraph's, heading's and list item's line spacing as CSS
+//                  line-height: a set height in pt, a multiple of the font's line as a plain number
 // Version: 1.11.0 - ParagraphStyleOf
 // Version: 1.10.0 - ApplyPreset: connectors (bent, curved), double and notched arrows, stars of 6 to 32 points,
 //                   hepta-, deca- and dodecagons, snipped and rounded rectangles, callouts, more flowchart shapes
@@ -22,7 +24,7 @@
 //                  (ImportHTMLToRichDocument); its own tokenizer, entity table
 //                  and CSS reader are gone
 // Version: 1.2.0
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichDocument.h"
@@ -2206,6 +2208,19 @@ const char* AlignCss(RichTextAlign align) {
     }
 }
 
+// A paragraph's line spacing as CSS line-height (with its ';'), or nothing.
+// A set height ("exactly", or "at least", which CSS has no word for) in
+// points; a multiple of the font's own line as a plain number, a multiple
+// of the font size - the same multiple of CSS's normal line (1.2 sizes), as
+// the HTML importer reads it back.
+std::string LineHeightCss(const RichDocBlock& block) {
+    if (block.lineHeightPt > 0.0f)
+        return "line-height:" + FormatFloatClassic(std::round(block.lineHeightPt * 100.0) / 100.0) + "pt;";
+    if (block.lineSpacing > 0.0f)
+        return "line-height:" + FormatFloatClassic(std::round(block.lineSpacing * 1.2 * 1000.0) / 1000.0) + ";";
+    return std::string();
+}
+
 } // namespace
 
 std::string UCRichDocument::ToHTML(const RichDocumentHTMLOptions& options) const {
@@ -2259,7 +2274,12 @@ std::string UCRichDocument::ToHTML(const RichDocumentHTMLOptions& options) const
                     const std::string id = options.headingId(level, ConcatenateRunText(block.runs));
                     if (!id.empty()) html << " id=\"" << EscapeHtml(id) << "\"";
                 }
-                if (const char* alignCss = AlignCss(block.align)) html << " style=\"text-align:" << alignCss << "\"";
+                {
+                    std::string css;
+                    if (const char* alignCss = AlignCss(block.align)) css += std::string("text-align:") + alignCss + ";";
+                    css += LineHeightCss(block);
+                    if (!css.empty()) html << " style=\"" << EscapeHtml(css) << "\"";
+                }
                 html << ">" << runsHtml(block.runs) << "</h" << level << ">\n";
                 break;
             }
@@ -2300,10 +2320,12 @@ std::string UCRichDocument::ToHTML(const RichDocumentHTMLOptions& options) const
                 }
                 // <li value> carries a number the item holds itself, which
                 // also keeps a list running on after an interruption.
-                if (block.orderedList && block.listStartNumber > 0) {
-                    html << "<li value=\"" << block.listStartNumber << "\">";
-                } else {
-                    html << "<li>";
+                {
+                    const std::string css = LineHeightCss(block);
+                    html << "<li";
+                    if (block.orderedList && block.listStartNumber > 0) html << " value=\"" << block.listStartNumber << "\"";
+                    if (!css.empty()) html << " style=\"" << EscapeHtml(css) << "\"";
+                    html << ">";
                 }
                 if (block.checkbox) {
                     html << (block.checked ? "<input type=\"checkbox\" disabled checked> "
@@ -2372,6 +2394,7 @@ std::string UCRichDocument::ToHTML(const RichDocumentHTMLOptions& options) const
             default: {
                 std::string css;
                 if (const char* alignCss = AlignCss(block.align)) css += std::string("text-align:") + alignCss + ";";
+                css += LineHeightCss(block);
                 if (block.HasParagraphFrame()) {
                     // Same declarations as a cell frame.
                     RichTableCell frame;

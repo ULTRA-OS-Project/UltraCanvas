@@ -1,3 +1,15 @@
+#### 2026-12-04 *0.34.0*
+- **Desktop > Widgets**: a page for UltraDesktop's weather and widget board.
+  Show the weather beside the clock or not; find the weather's place by name
+  (Open-Meteo, in the window's language) and choose it from the matches;
+  Celsius or Fahrenheit; how often the widgets read their sources (every 10
+  minutes to every 4 hours); and where share prices come from - Yahoo
+  Finance with no key, or Finnhub with a free key. The key is typed into a
+  password field and kept encrypted in a vault beside the desktop's settings,
+  never in the settings file; the page only says whether one is stored. The
+  desktop takes every change over within a second and opens the page from
+  *Widget settings...* on the weather's menu and the widget board.
+
 #### 2026-12-03 *0.33.0*
 - **Desktop: the *Apps window* choice is gone.** UltraDesktop's Apps window
   has one view now - a card per category - so there is nothing to choose
