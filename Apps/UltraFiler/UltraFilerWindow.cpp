@@ -65,6 +65,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.56.5 - the toolbar's New menu carries the filer's New > icons (NewFolderIconPath,
+//                  NewDocumentIconPath)
 // Version: 1.56.4 - the folder tree's context menu and the Add drive menu carry icons
 //                  (MenuIconPath): the file display's copy / delete / paste / pin / refresh
 //                  pictures, and new ones for the drives - server, cloud, RAM, eject
@@ -3220,13 +3222,15 @@ void UltraFilerWindow::ShowNewEntryMenu() {
     // Mirror of the filer context menu's "New >" submenu: the folder first,
     // set apart from the document kinds.
     newEntryMenu->AddItem(MenuItemData::ActionWithShortcut(
-            Tr("Folder"), "Ctrl+F", [this]() { CreateNewFolderCommand(); }));
+            Tr("Folder"), "Ctrl+F", UltraCanvasFilerWidget::NewFolderIconPath(),
+            [this]() { CreateNewFolderCommand(); }));
     if (filer) {
         newEntryMenu->AddItem(MenuItemData::Separator());
         for (const FilerNewDocumentType& t : filer->GetNewDocumentTypes()) {
             FilerNewDocumentType copy = t;
             newEntryMenu->AddItem(MenuItemData::Action(
-                    t.label, [this, copy]() { CreateNewDocumentCommand(copy); }));
+                    t.label, UltraCanvasFilerWidget::NewDocumentIconPath(t),
+                    [this, copy]() { CreateNewDocumentCommand(copy); }));
         }
     }
     newEntryMenu->OpenMenuAnchored(newButton->GetBoundsInWindow(), *window,
