@@ -1,5 +1,6 @@
 // core/HTMLReader/HTMLRichDocumentImporter.cpp
 // HTML → UCRichDocument. See the header for what is mapped and what is not.
+// Version: 1.5.1 - a run's font size to the hundredth of a point, not the half: 9 px stays 6.75 pt
 // Version: 1.5.0 - line-height: a paragraph's set height (a length or percentage) or multiple of its
 //                  font's line (a plain number, as one of CSS's normal 1.2-size line)
 // Version: 1.4.1 - a right-to-left paragraph's left margin is its right indent (its indents are mirrored)
@@ -606,7 +607,10 @@ private:
             if (!family.empty() && !style.monospace) run.fontFamily = family;
             if (!run.subscript && !run.superscript
                 && std::fabs(style.fontSizePx - opts_.baseFontSizePx) > 0.5f) {
-                run.fontSizePt = std::round(style.fontSizePx * kPxToPt * 2.0f) / 2.0f;
+                // To the hundredth of a point, as letter-spacing: a half point
+                // turned 9 px (6.75 pt) into 7 pt, which ToHTML wrote back
+                // as 9.33 px.
+                run.fontSizePt = std::round(style.fontSizePx * kPxToPt * 100.0f) / 100.0f;
             }
             // letter-spacing (normal is 0): to the hundredth of a point.
             if (std::fabs(style.letterSpacingPx) > 0.005f)

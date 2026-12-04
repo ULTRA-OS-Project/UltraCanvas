@@ -7,6 +7,7 @@
 //
 // Builds without the UI stack (the parser, the style resolver, the model and
 // the editing core are all UI-free), so it needs no display.
+// Version: 1.6.0 - TestFontSizeQuarterPoints: 9 px is 6.75 pt, not 7, and is written back as it came
 // Version: 1.5.0 - TestHeadingNotBoldTwice: a heading goes out without a <b> of its own
 // Version: 1.4.0 - TestLineHeight: a paragraph's CSS line-height is read and written back
 // Version: 1.3.1 - a right-to-left paragraph's left margin is its right indent (its indents are mirrored)
@@ -616,6 +617,30 @@ static void TestFontFamilyLists() {
     CHECK(firstName && firstName->fontFamily == "NoSuchFont");
 }
 
+// A pixel size is three quarters of a point: 9 px stays 6.75 pt (a half
+// point made it 7 pt, written back as 9.33 px), round trip after round trip.
+static void TestFontSizeQuarterPoints() {
+    std::cout << "\n--- font size in quarter points ---\n";
+    UCRichDocument doc = ImportHTMLToRichDocument(
+        "<p><span style=\"font-size:9px\">nine</span> <span style=\"font-size:13px\">thirteen</span> "
+        "<span style=\"font-size:10pt\">ten</span></p>");
+    CHECK_EQ(doc.blocks.size(), size_t(1));
+    if (doc.blocks.empty()) return;
+    auto size = [&](const UCRichDocument& d, const std::string& text) {
+        for (const auto& run : d.blocks.at(0).runs) if (run.text == text) return run.fontSizePt;
+        return -1.0f;
+    };
+    CHECK_EQ(size(doc, "nine"), 6.75f);
+    CHECK_EQ(size(doc, "thirteen"), 9.75f);
+    CHECK_EQ(size(doc, "ten"), 10.0f);
+    const std::string html = doc.ToHTML();
+    CHECK(Contains(html, "font-size:6.75pt;"));
+    UCRichDocument back = ImportHTMLToRichDocument(html);
+    CHECK_EQ(size(back, "nine"), 6.75f);
+    CHECK_EQ(size(back, "thirteen"), 9.75f);
+    CHECK_EQ(back.ToHTML(), html);
+}
+
 // A heading is bold already: its text goes out without a <b> of its own,
 // round trip after round trip, while a bold word in a paragraph keeps one.
 static void TestHeadingNotBoldTwice() {
@@ -721,6 +746,7 @@ int main() {
     TestFontFamilyLists();
     TestLineHeight();
     TestHeadingNotBoldTwice();
+    TestFontSizeQuarterPoints();
 
     if (failures == 0) {
         std::cout << "ALL TESTS PASSED (" << checks << " checks)\n";
