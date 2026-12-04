@@ -125388,15 +125388,6 @@ everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
 
 ==============================================================================
-FILE: Docs/UltraPress/changelog.d/text-keeps-line-height.md
-==============================================================================
-
-- **Editing a text block keeps its line spacing.** A paragraph's CSS
-  `line-height` was lost when its text block was edited: the editor showed it
-  single-spaced, and *Done* saved the paragraph without it. The editor now
-  shows the spacing the page has and saves it back.
-
-==============================================================================
 FILE: Docs/Legal/Privacy/README.md
 ==============================================================================
 
