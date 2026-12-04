@@ -1168,7 +1168,8 @@ endif()
 # ===== ULTRAFEEDBACK =====
 # Error reports, feature wishes, proposals for apps and services and
 # programming inquiries, with the public board. A person signs in with their
-# UltraAccount, so it comes after it; the service is Server/UltraFeedback.
+# UltraAccount, so it comes after it; the service is the UltraStore portal's
+# (Server/UltraStorePortal, under /feedback/).
 option(BUILD_ULTRAFEEDBACK "Build the UltraFeedback application" ON)
 if(BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraFeedback)

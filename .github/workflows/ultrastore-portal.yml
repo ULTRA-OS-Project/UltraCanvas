@@ -1,4 +1,5 @@
-# The UltraStore portal (Server/UltraStorePortal): its tests on every change
+# The UltraStore portal (Server/UltraStorePortal, the feedback board in it):
+# its tests on every change
 # to it, on SQLite (tests and development), on MySQL (production) and on
 # PostgreSQL, the latter two as service containers; and a check that the
 # models and the committed migrations agree.

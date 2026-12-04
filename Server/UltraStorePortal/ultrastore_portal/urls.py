@@ -2,6 +2,7 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.7.0 - the feedback board's JSON service: feedback/
 Version: 0.6.0 - the account's JSON service: v1/me/recovery-keys, v1/recovery-keys/<id>;
                  account/recovery-keys/<id>/remove/
 Version: 0.5.0 - advertising: promote/, console apps/<id>/promote/,
@@ -19,6 +20,7 @@ from django.views.static import serve
 
 from .api import affiliates as referrals
 from .api import billing as buying
+from .api import feedback
 from .api import promote as ads
 from .api import recovery as recovery_keys
 from .api import views as api
@@ -224,6 +226,40 @@ api_patterns = ([
     path("promote/skrill/status", ads.skrill_status, name="promote_skrill_status"),
 ], "api")
 
+# The feedback board (api/feedback.py), under <root>/feedback/ - where the
+# UltraFeedback applications look for it. Its addresses end without a slash,
+# as the rest of the JSON service's do.
+feedback_patterns = ([
+    path("healthz", feedback.route(GET=feedback.healthz), name="healthz"),
+    path("v1/products", feedback.route(GET=feedback.products), name="products"),
+    path("v1/kinds", feedback.route(GET=feedback.kinds), name="kinds"),
+    path("v1/roadmap", feedback.route(GET=feedback.roadmap), name="roadmap"),
+    path("v1/items", feedback.route(GET=feedback.list_items, POST=feedback.add_item), name="items"),
+    path("v1/items/similar", feedback.route(GET=feedback.similar), name="similar"),
+    path("v1/items/<int:item_id>", feedback.route(GET=feedback.get_item), name="item"),
+    path("v1/items/<int:item_id>/comments", feedback.route(POST=feedback.add_comment), name="comments"),
+    path("v1/items/<int:item_id>/vote", feedback.route(PUT=feedback.vote_on, DELETE=feedback.vote_off), name="vote"),
+    path("v1/items/<int:item_id>/follow", feedback.route(PUT=feedback.follow_on, DELETE=feedback.follow_off), name="follow"),
+    path("v1/items/<int:item_id>/seen", feedback.route(POST=feedback.seen), name="seen"),
+    path("v1/items/<int:item_id>/attachments", feedback.route(POST=feedback.add_attachment), name="attachments"),
+    path("v1/items/<int:item_id>/attachments/<int:attachment_id>", feedback.route(GET=feedback.get_attachment), name="attachment"),
+    path("v1/me", feedback.route(GET=feedback.me), name="me"),
+    path("v1/me/settings", feedback.route(PUT=feedback.my_settings), name="my_settings"),
+    path("v1/me/items", feedback.route(GET=feedback.my_items), name="my_items"),
+    path("v1/me/following", feedback.route(GET=feedback.my_following), name="my_following"),
+    path("v1/admin/me", feedback.route(GET=feedback.admin_me), name="admin_me"),
+    path("v1/admin/items", feedback.route(GET=feedback.admin_items), name="admin_items"),
+    path("v1/admin/items/<int:item_id>", feedback.route(GET=feedback.admin_item, PUT=feedback.admin_update), name="admin_item"),
+    path("v1/admin/items/<int:item_id>/comments", feedback.route(POST=feedback.admin_comment), name="admin_comments"),
+    path("v1/admin/items/<int:item_id>/forward", feedback.route(POST=feedback.admin_forward), name="admin_forward"),
+    path("v1/admin/items/<int:item_id>/merge", feedback.route(POST=feedback.admin_merge), name="admin_merge"),
+    path("v1/admin/replies", feedback.route(GET=feedback.admin_replies), name="admin_replies"),
+    path("v1/admin/replies/<str:reply_id>", feedback.route(PUT=feedback.admin_put_reply, DELETE=feedback.admin_delete_reply), name="admin_reply"),
+    path("v1/admin/products", feedback.route(GET=feedback.admin_products), name="admin_products"),
+    path("v1/admin/products/<str:product_id>", feedback.route(PUT=feedback.admin_put_product), name="admin_product"),
+    path("v1/admin/stats", feedback.route(GET=feedback.admin_stats), name="admin_stats"),
+], "feedback")
+
 # Advertising (UltraAds): a publisher's campaigns and balance, and what
 # everyone reaches from an advertisement. The addresses say "promote", not
 # "ads": content blockers refuse the latter by pattern, and a publisher who
@@ -284,6 +320,7 @@ urlpatterns = [
     path("operator/", include(operator_patterns)),
     path("v1/", include(account_api_patterns)),
     path("v1/", include(api_patterns)),
+    path("feedback/", include(feedback_patterns)),
     path("healthz", api.healthz, name="healthz"),
     path("admin/", admin.site.urls),
 ]

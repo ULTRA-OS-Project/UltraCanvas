@@ -29,7 +29,12 @@ project that is, in one place, what a store like Google Play is in two:
   whose own card then appears marked *Sponsored* in the store's search, its
   lists and beside similar apps; paid per click from a prepaid balance,
   chosen from what is on the page and never from who is looking
-  (*Advertising*). Off until it is switched on.
+  (*Advertising*). Off until it is switched on;
+- the **feedback board** (UltraFeedback) - error reports, feature wishes,
+  proposals and programming inquiries about every ULTRA OS app and
+  library, the public board with its votes, and the team's side of it, as
+  the JSON service the UltraFeedback applications speak, under
+  `/feedback/` (*Feedback*).
 
 It is built to replace the store's small services (`Server/UltraStoreMarket`,
 `UltraStorePay`, and `UltraStoreAccount`, which it has replaced: that one
@@ -50,8 +55,8 @@ application signs in through the provider, and the recovery keys of the
 applications are kept here (*Recovery keys*); 0.17.0 lets a browser be
 signed in to several accounts, with a chooser between them, and lets an
 application send a person to register and get them back signed in (*One
-sign-in for every service*, *Which account*); *What comes next* names the
-rest.
+sign-in for every service*, *Which account*); 0.18.0 is the feedback
+board (*Feedback*); *What comes next* names the rest.
 
 ## Decisions
 
@@ -90,6 +95,7 @@ rest.
 | `/operator/…` | the operator's pages (staff only) |
 | `/admin/` | Django's admin site: every record as it is (staff only) |
 | `/v1/…` | the JSON service (below) |
+| `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
 | `/v1/packages/<sha256>.<format>` | the packages of published releases, served by nginx |
 | `/v1/restricted/<sha256>.<format>?md5=&expires=` | a paid app's package, served by nginx to a signed link only |
 | `/media/…`, `/static/…` | pictures and the stylesheet, served by nginx |
@@ -1213,6 +1219,92 @@ and cannot be opened; an order refunded later is not taken out of a report;
 the page a browser is on is not kept from showing the same advertisement
 often (only a client that sends `seen` is).
 
+## Feedback
+
+**UltraFeedback** - what the people using ULTRA OS tell the project: the
+**error reports**, the **feature wishes**, the **proposals** for more apps
+and services, and the **inquiries about programming work**, about any
+ULTRA OS app, the framework or one of its libraries. The
+[UltraFeedback](../../Docs/UltraFeedback/README.md) app is its window for a
+person, [UltraFeedback Admin](../../Docs/UltraFeedbackAdmin/README.md) the
+team's; both speak to the JSON service under **`<root>/feedback/`**
+(`api/feedback.py`, which lists every call; `feedback/` holds the records
+and the rules). It keeps:
+
+- the **products** an item can be about: every app, the framework and each
+  library, from `ultrastore_portal/feedback/products.json` (the app is built
+  with the same file as its offline copy). A product the list gains is
+  added with the next `migrate` - so with the next start - and one the team
+  changed is left as it is. An internal tool - the demo, the test
+  harnesses, the staff consoles - is flagged and offered to nobody outside
+  the team; the form's last choice is always *Other*, with a name typed in;
+- the **items**, each of a kind with its own statuses:
+
+  | kind | statuses | on the board |
+  |---|---|---|
+  | `error` | new, accepted, clarifying, confirmed, planned, in_progress, shipped, declined, forwarded, duplicate | yes, unless written as private |
+  | `feature` | new, accepted, clarifying, under_review, planned, in_progress, shipped, declined, forwarded, duplicate | yes |
+  | `proposal` | the same | yes |
+  | `inquiry` | new, clarifying, quoted, accepted, in_work, delivered, declined, forwarded | never: between the person and the team |
+
+  What a person reads for them: `accepted` is *Accepted*, `clarifying`
+  *Questioned* (the team asked the sender something), `confirmed`
+  *Verified*, `declined` *Rejected*, `forwarded` *Forwarded to email* (the
+  conversation goes on by email with whoever is in charge);
+- the **standard replies**: a text the team sends with one click and the
+  status the item takes with it ("Thanks for your feedback entry. We could
+  reproduce the problem and will inform you when the bug is fixed." →
+  `confirmed`). A dozen come with the portal, in every language the
+  applications are translated into (`reply_texts.json`); the team changes,
+  adds and removes them (`/v1/admin/replies`), and `POST
+  /v1/admin/items/{id}/comments` takes a `status` so the answer and the
+  status are one call. A reply's `body` is its English text and `texts` the
+  same in other languages, by language tag. An item keeps the `language`
+  its sender's app spoke (only the team reads it), and the team's app sends
+  the text in that language;
+- each item's **thread**: the comments, the team's answers, the team's
+  internal notes (read by the team alone) and every change of status as an
+  entry of its own;
+- the **votes** (one a person), who **follows** what, and up to which entry
+  each person has **read** an item, which is what the app's unread badges
+  count;
+- the **attachments**: a screenshot, a log. Their names are part of the
+  report; their bytes are files under `DATA_DIR/feedback/`, read by the
+  author and the team only, and always handed over as a download.
+
+**Who is asking:**
+
+| | |
+|---|---|
+| anyone | reads the products, the public board, an item with its thread, the roadmap. **No sign-in.** |
+| a signed-in person | `Authorization: Bearer <access token>` of the account's sign-in (*One sign-in for every service* - the UltraAccount application's session): writes items and comments, votes, follows, reads their own private items and attachments |
+| the team | `Authorization: Bearer <staff token>` (`FEEDBACK_STAFF_TOKEN`, the bootstrap admin), or an operator's session from the marketplace service's sign-in, verified with the secret the two share (`FEEDBACK_OPERATOR_SESSION_SECRET`, the same value as `ULTRASTORE_MARKET_OPERATOR_SESSION_SECRET`): `admin`, `support` and `reviewer` write, `auditor` reads. With neither set, nobody is the team |
+
+A person is the portal's own account: the token is looked up where it was
+issued, an item names its author's account, and what others read beside a
+person's words is the name they gave the account - never the email address
+or a part of it (an account without a name is *User* and four characters).
+Some fields of a form are private whatever the item is: `system` (what the
+machine reported about itself), `output` (a log), `contact` and `budget`.
+The author and the team read them; the board does not.
+
+**Mail** goes out by the portal's own (`SMTP_URL`, `MAIL_FROM`): an answer
+of the team (never an internal note) is mailed to the item's sender, at the
+account's address as it is then, in the item's language (`mail_texts.json`),
+unless they turned that off (`PUT /v1/me/settings`); and `POST
+/v1/admin/items/{id}/forward` mails an item to a colleague with the sender
+as Reply-To and marks it `forwarded`. Where the portal has no mail server -
+a developer's machine, which prints its mail - the board sends and prints
+nothing, and a forward answers 503 `no_mail` rather than mark an item as
+sent on.
+
+**An erased account** (*Leaving an account*) leaves what it wrote on the
+board, as *Former user*; a `contact` field it filled in is removed, and so
+is its choice about mail.
+
+The admin site lists the items read-only and edits the products and the
+standard replies.
+
 ## What is where on disk
 
 Under `ULTRASTORE_PORTAL_DATA_DIR` (`./var` on a developer's machine):
@@ -1223,6 +1315,7 @@ Under `ULTRASTORE_PORTAL_DATA_DIR` (`./var` on a developer's machine):
 | `packages/<sha256>.<format>` | every uploaded package; **never served** |
 | `public/v1/` | the publish folder: `catalog.json`, `catalog.json.sig`, `packages/` (hard links into the package store), `restricted/` (a paid app's packages without a trial - served to a signed link only) |
 | `static/` | `collectstatic`'s output |
+| `feedback/<2 hex>/<sha256>` | the attachments of feedback items; **never served** - the portal hands one to its sender and the team |
 
 ## Running
 
@@ -1294,6 +1387,8 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `STORE_FEE_PERCENT` (15) | the store's fee: the percentage of what a buyer pays that the store keeps, from 0 to under 100 with at most two decimals; the rest is the publisher's share. Written on each payment, so a change applies to later sales |
 | `RESTRICTED_SECRET`, `RESTRICTED_TTL` (600) | a buyer's download link: nginx's secret and its seconds |
 | `STORE_DOWNLOAD_PATH` | a path under the root where the UltraStore app is downloaded |
+| `FEEDBACK_STAFF_TOKEN`, `FEEDBACK_OPERATOR_SESSION_SECRET` | the feedback team: the bootstrap token, and the secret the marketplace service signs its operators' sessions with (*Feedback*); with neither, nobody is the team |
+| `FEEDBACK_MAX_ATTACHMENT_MB` (10), `FEEDBACK_MAX_ATTACHMENTS` (8), `FEEDBACK_ITEMS_PER_HOUR` (20), `FEEDBACK_COMMENTS_PER_HOUR` (60) | the largest attachment and how many an item carries; what one person may write in an hour |
 | `ALLOWED_HOSTS`, `LOG_LEVEL`, `DEBUG` | |
 
 ## The code
@@ -1339,10 +1434,13 @@ ultrastore_portal/
     payouts.py     what a publisher is owed, the payouts, marking one paid
     licence.py     the ULIC1 token
     skrill.py      Quick Checkout's form and signature, the refund and recurring API
+  feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
+                   services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
+                   operator_session.py (the marketplace service's operator sessions), products.json, reply_texts.json, mail_texts.json
   web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, forms.py,
                    ui.py (a form's field with Bootstrap's classes)
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
-                   recovery.py (the account's: the recovery keys)
+                   recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
@@ -1393,7 +1491,9 @@ In the order the store needs it:
    subscription on the account for the paid services.
 7. **Two-factor sign-in** for operators and publishers, and operator
    **roles** (reviewer, support, auditor) - Django's groups and permissions
-   are there, the pages check only *staff* today.
+   are there, the pages check only *staff* today. With them the feedback
+   team signs in at the portal: UltraFeedback Admin still takes its
+   operators' sessions from the marketplace service (*Feedback*).
 8. **More people per publisher** - the membership table has the roles
    (Owner, Developer, and advertising's Marketing, Billing, Analyst, which
    the pages hold to), the console has no page to invite anyone.

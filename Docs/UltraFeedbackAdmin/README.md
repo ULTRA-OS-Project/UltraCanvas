@@ -12,8 +12,9 @@ feedback form does not offer it.
 
 - Version: its own, from the first line of
   [`Docs/UltraFeedbackAdmin/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
-- Service: [`Server/UltraFeedback`](../../Server/UltraFeedback/README.md),
-  its `/v1/admin` calls. `--service URL` or `ULTRAFEEDBACK_ADMIN_URL` names
+- Service: the UltraStore portal
+  ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md),
+  *Feedback*), the `/v1/admin` calls under its `/feedback/`. `--service URL` or `ULTRAFEEDBACK_ADMIN_URL` names
   another; the default is `https://store.ultraos.eu/feedback`.
 - Files: `settings.json` in the application's data folder
   (`UltraFeedbackAdmin` under the platform's application data root), written
@@ -28,7 +29,7 @@ kept by the marketplace service (`Server/UltraStoreMarket`,
 `https://store.ultraos.eu/market`). An account with two-factor sign-in is
 asked for its code. The feedback service accepts the session when it shares
 the operator-session secret with the marketplace service
-(`ULTRAFEEDBACK_OPERATOR_SESSION_SECRET`).
+(`ULTRASTORE_PORTAL_FEEDBACK_OPERATOR_SESSION_SECRET`).
 
 The account's role decides what the window allows:
 
@@ -38,7 +39,7 @@ The account's role decides what the window allows:
 | auditor | read everything; the controls are shown and switched off |
 
 Instead of an account, the service's **staff token**
-(`ULTRAFEEDBACK_STAFF_TOKEN`) signs in as "The ULTRA OS team" with the admin
+(`ULTRASTORE_PORTAL_FEEDBACK_STAFF_TOKEN`) signs in as "The ULTRA OS team" with the admin
 role - for the first set-up, or where no marketplace service runs.
 `ULTRAFEEDBACK_ADMIN_TOKEN` hands either in from the environment.
 
@@ -143,8 +144,8 @@ note for the team is never mailed.
 to a colleague outside the feedback team: an address and a line for them.
 The sender's address is the mail's Reply-To, so the colleague's answer goes
 to the sender; the item becomes *Forwarded to email* and a note in its
-thread says where it went. Both need a mail server set up for the service
-(`ULTRAFEEDBACK_SMTP_URL`); without one the window says so.
+thread says where it went. Both need a mail server set up for the portal
+(`ULTRASTORE_PORTAL_SMTP_URL`); without one the window says so.
 
 ### Apps and libraries
 

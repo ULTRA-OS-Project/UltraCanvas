@@ -10,7 +10,9 @@ client of the feedback service.
 
 - Version: its own, from the first line of
   [`Docs/UltraFeedback/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
-- Service: [`Server/UltraFeedback`](../../Server/UltraFeedback/README.md).
+- Service: the UltraStore portal
+  ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md),
+  *Feedback*), which answers it under `/feedback/` of the store's address.
   `--service URL` (or the environment variable `ULTRAFEEDBACK_SERVICE`)
   uses another; the default is `https://store.ultraos.eu/feedback`.
 - Account: the board and the roadmap are read without signing in. Sending,
@@ -38,7 +40,7 @@ Every item names what it is about, picked from one list:
   FileLoader, UltraAI, UltraNet, UltraCrypt and the others;
 - **Other** - with a field for what it is.
 
-The list is `Server/UltraFeedback/ultrafeedback/products.json`: the service
+The list is `Server/UltraStorePortal/ultrastore_portal/feedback/products.json`: the service
 serves it, the app has it compiled in for the first start and keeps the
 service's latest copy in its data folder, so a new app appears in the picker
 without a new build.

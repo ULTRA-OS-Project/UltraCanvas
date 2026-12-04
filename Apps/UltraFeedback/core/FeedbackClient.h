@@ -1,8 +1,9 @@
 // Apps/UltraFeedback/core/FeedbackClient.h
 // The client side of UltraFeedback - what the people using ULTRA OS tell the
 // project: error reports, feature wishes, proposals for more apps and
-// services, inquiries about programming work. The service is
-// Server/UltraFeedback (its README); this is what the UltraFeedback app and
+// services, inquiries about programming work. The service is part of the
+// UltraStore portal (Server/UltraStorePortal, its README's "Feedback", under
+// <store root>/feedback/); this is what the UltraFeedback app and
 // UltraFeedback Admin both speak to it with.
 //
 // The public board is read by anyone: every call that only reads takes a
@@ -133,7 +134,7 @@ struct Person {
 };
 
 // The kinds, in the order the form offers them, and the statuses a kind of
-// item goes through. The service's own lists (store.py); the texts a person
+// item goes through. The service's own lists (feedback/constants.py); the texts a person
 // reads for them are the window's.
 const std::vector<std::string>& Kinds();
 const std::vector<std::string>& BoardStatuses();
@@ -312,8 +313,8 @@ struct AdminSettings {
 };
 
 // ----- the product list a form starts with -----
-// The list this build was made with (Server/UltraFeedback/ultrafeedback/
-// products.json, without the internal tools): what the form offers before
+// The list this build was made with (the portal's feedback/products.json,
+// without the internal tools): what the form offers before
 // the service has answered, and when it cannot be reached.
 std::vector<Product> BuiltInProducts();
 // The list the service last sent, kept in the application's data folder;
