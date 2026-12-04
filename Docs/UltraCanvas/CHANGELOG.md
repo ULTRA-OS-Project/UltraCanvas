@@ -1,3 +1,23 @@
+#### 2026-12-04 *0.9.649*
+- **The filer's Extras submenu carries icons.** Share, Attributes, Copy path
+  and Access in `UltraCanvasFilerWidget`'s context menu now have line icons
+  (new `share.svg`, `attributes.svg`, `copy-path.svg`, `access.svg` in
+  `media/icons/menu/`, beside eleven more for the host's tail of the
+  submenu), so the submenu lines up like every other entry of the menu.
+- **`scripts/check_menu_icons.py`**, run by the source checks: every icon a
+  `MenuIconPath("…")` call or the filer menu's `addAction(Tr("…"), "….svg")`
+  names is a file of `media/icons/menu/` - a path to no file draws nothing,
+  silently. Its tests (`scripts/tests/test_check_menu_icons.py`) also hold
+  that each Extras entry is built with an icon.
+- **CI: the ChatCube relay answered every request with a 500, failing
+  `DirectProviderTests` on Linux.** opentelemetry-api 1.46.0 (2026-12-04)
+  changed `opentelemetry._logs.get_logger`, and FastAPI 0.165's built-in
+  telemetry still calls it the old way, so a fresh install of the relay's
+  unpinned requirements raised a `TypeError` in `fastapi/telemetry/_asgi.py`
+  on every request, `/healthz` included. The relay's `requirements.txt` and
+  `pyproject.toml` hold `opentelemetry-api<1.46` until a FastAPI release
+  follows the new signature.
+
 #### 2026-12-04 *0.9.648*
 - **HTML line spacing reaches rich documents and comes back out.** The HTML
   importer (`ImportHTMLToRichDocument`) reads `line-height` on paragraphs,
