@@ -111,6 +111,11 @@ concurrency:
 
 jobs:
   status:
+    # Not for build.yml's scheduled Intel cache warm-up: it builds one row of
+    # main's head, and as that commit's newest Build run it would set the
+    # commit's "Build result" from that row alone - green over a push build
+    # that failed. The push's run speaks for the commit.
+    if: github.event.workflow_run.event != 'schedule'
     runs-on: ubuntu-22.04   # the pool the build legs use (see build.yml)
     timeout-minutes: 5      # seconds of API calls; a hung call must not hold the run's next event
     steps:
@@ -141,7 +146,8 @@ jobs:
              status: (if $action == "completed" then "completed" else "queued" end),
              conclusion: (if $action == "completed" then $conclusion else null end)}')
 
-          # The newest Build run of this commit: the highest run id - runs
+          # The newest Build run of this commit, leaving out the scheduled
+          # Intel cache warm-ups (see the job's `if`): the highest run id - runs
           # started in the same second are listed in no useful order - among
           # the runs not cancelled, so a run its successor cancelled never
           # stands in for it; among all of them when every one was cancelled.
@@ -151,7 +157,7 @@ jobs:
             newest_id=$(gh api \
               "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?head_sha=$SHA&per_page=100" \
               --jq '.workflow_runs' | jq -r --argjson own "$event_run" '
-                ([ .[] | select(.id != $own.id) ]
+                ([ .[] | select(.id != $own.id and .event != "schedule") ]
                  + [ first(.[] | select(.id == $own.id and .run_attempt > $own.run_attempt))
                      // $own ]) as $all
                 | ([ $all[] | select(.status != "completed" or .conclusion != "cancelled") ]
