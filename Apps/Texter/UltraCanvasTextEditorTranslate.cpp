@@ -93,7 +93,7 @@ void UltraCanvasTextEditor::TranslateSelection(const std::string& text, const st
             translating = false;
             if (UltraAI::UltraAILocalModelDialog::NeedsInstall(resp.error)) {
                 if (statusLabel) statusLabel->SetText(Tr("Translation needs a model on this computer."));
-                UltraAI::UltraAILocalModelDialog::Show(GetWindow(), "Translation", "textllm", "",
+                UltraAI::UltraAILocalModelDialog::Show(GetWindow(), Tr("Translation"), "textllm", "",
                     [this, text, language](const std::string&) { TranslateSelection(text, language); });
                 return;
             }

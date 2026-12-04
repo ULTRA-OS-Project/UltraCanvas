@@ -669,8 +669,6 @@ namespace UltraCanvas {
         void HandleFileDrop(const UCEvent& event);
         void RenderDropOverlay(IRenderContext* ctx);
 
-        static std::string FormatFileSize(uintmax_t bytes);
-
     public:
         static std::string version;
 
