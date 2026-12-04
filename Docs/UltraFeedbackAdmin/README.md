@@ -51,6 +51,14 @@ A session lasts the hours the portal gives it (twelve), and ends before
 that when the password changes or the account stops being an operator's;
 when it is over the window says so and asks for the sign-in again.
 
+**Sign out** (the account's button in the bar) ends the session at the
+portal too (`POST /v1/operators/signout`), so the token is good on no
+machine afterwards - not only forgotten here. The window is signed out at
+once whatever the portal answers; when the portal cannot be reached it
+says that the session lasts there until its hours are over. A window
+signed in with the staff token has no session to end: the token is
+forgotten on this machine and stays good for the service.
+
 ## The window
 
 The side bar:

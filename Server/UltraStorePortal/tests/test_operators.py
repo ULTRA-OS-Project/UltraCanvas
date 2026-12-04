@@ -103,6 +103,52 @@ class OperatorsCase(TestCase):
         self.assertTrue(self.client.login(email="dana@example.org", password=PASSWORD))
         self.assertEqual(self.client.get("/operator/").status_code, 403)
 
+    def controls(self, page: str) -> list[str]:
+        """What a page lets its reader change: the forms it posts, less the
+        sign-out every page carries."""
+        text = self.client.get(page).content.decode()
+        return [form for form in re.findall(r'<form method="post".*?</form>', text, re.S) if "/signout/" not in form]
+
+    def test_a_page_shows_the_controls_of_the_role_and_no_other(self):
+        services.apply_for_publisher(self.dana, Publisher(slug="acme", name="Acme", support_email="dana@example.org"))
+        pages = {  # the page, and who finds something to change there
+            "/operator/": {"alex", "rita"},                     # publish the catalog
+            "/operator/publishers/acme/": {"alex", "rita"},     # the decision
+            "/operator/payouts/": {"alex"},                     # make the payouts
+            "/operator/tax/": {"alex"},                         # enter a rate
+            "/operator/promote/": {"alex"},                     # advertising: the settings
+        }
+        for name in ("alex", "rita", "sam", "ada"):
+            self.assertTrue(self.client.login(email=name + "@example.org", password=PASSWORD))
+            for page, changing in pages.items():
+                answer = self.client.get(page)
+                self.assertEqual(answer.status_code, 200, (name, page))
+                self.assertEqual(bool(self.controls(page)), name in changing, (name, page))
+                if page != "/operator/promote/":
+                    # Where the form went, the page says why; where it stayed, it does not.
+                    self.assertEqual(b"data-read-only" in answer.content, name not in changing, (name, page))
+        # A reader of the advertising settings sees the values, and cannot type in them.
+        self.assertTrue(self.client.login(email="ada@example.org", password=PASSWORD))
+        text = self.client.get("/operator/promote/").content.decode()
+        fields = re.findall(r'<input form="setting-[^>]*>', text)
+        self.assertTrue(fields and all(" disabled" in field for field in fields), fields[:1])
+        self.assertContains(self.client.get("/operator/"), "Operator, auditor")
+        self.assertTrue(self.client.login(email="alex@example.org", password=PASSWORD))
+        text = self.client.get("/operator/promote/").content.decode()
+        self.assertFalse(any(" disabled" in field for field in re.findall(r'<input form="setting-[^>]*>', text)))
+
+    def test_the_apps_page_parts_the_pick_from_the_suspension(self):
+        from ultrastore_portal.store.models import App
+
+        publisher = services.apply_for_publisher(self.dana, Publisher(slug="acme", name="Acme", support_email="dana@example.org"))
+        App.objects.create(publisher=publisher, app_id="org.acme.notes", name="Notes")
+        seen = {}
+        for name in ("alex", "rita", "sam", "ada"):
+            self.assertTrue(self.client.login(email=name + "@example.org", password=PASSWORD))
+            forms = self.controls("/operator/apps/")
+            seen[name] = (any("/feature/" in form for form in forms), any("/suspend/" in form for form in forms))
+        self.assertEqual(seen, {"alex": (True, True), "rita": (True, False), "sam": (False, True), "ada": (False, False)})
+
     # -- the team's applications -------------------------------------------
     def test_an_application_signs_an_operator_in(self):
         self.refused(self.signin("rita@example.org", "not the password"), 401, "bad_credentials")

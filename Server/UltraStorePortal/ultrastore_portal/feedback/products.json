@@ -380,15 +380,6 @@
    "components": []
   },
   {
-   "id": "app.ultrastoreoperator",
-   "name": "UltraStore Operations",
-   "kind": "app",
-   "description": "App store operator",
-   "icon": "",
-   "internal": true,
-   "components": []
-  },
-  {
    "id": "app.ultraaiserveradmin",
    "name": "UltraAI ServerAdmin",
    "kind": "app",

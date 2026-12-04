@@ -42,8 +42,9 @@ project that is, in one place, what a store like Google Play is in two:
 It has replaced the store's small services - `Server/UltraStoreAccount`
 (removed from the repository 2026-12-02), `Server/UltraStoreMarket` and
 `Server/UltraStorePay` (removed 2026-12-04 with the database layer they
-shared, `Server/UltraStoreDb`) - and is to replace the two desktop tools
-that were built on them (`ultrastoreadmin`, `ultrastoreop`). 0.1.0 was the essential path - register
+shared, `Server/UltraStoreDb`) - and the desktop tools' side of them: the
+operator's `ultrastoreop` is removed, and `ultrastoreadmin` keeps what a
+store of one's own needs. 0.1.0 was the essential path - register
 a publisher, publish an app, show and serve the catalog; 0.2.0 sells; 0.4.0
 is the account for every service; 0.5.0 is advertising's first phase and
 0.6.0 the first half of its second; 0.7.0 splits a sale between the store
@@ -1333,10 +1334,18 @@ operator with none named is an admin, which every operator was before):
 
 Money - refunds, the tax rates, the payouts - and the two programmes (the
 affiliates' admission and sanctions, advertising's prices and stops) are
-an admin's alone. A page that changes something names what it takes
-(`@operator_required(to="review.decide")`, `web/utils.py`); a role without
-it is sent back to the page with a line saying so, and nothing is written.
-Who is an operator, and in which role, is set in the admin site
+an admin's alone. A page shows an operator the controls of their role and
+no other: a form the role may not send is not drawn, and where a whole
+card would be left empty - the decision on a release, the refund of an
+order - a line says that the role reads this and does not change it; the
+sidebar names the role. The templates ask `may` for that
+(`{% if may.review_decide %}`, the permission's name with an underscore
+for the dot; `web/context.py`). The page is not the guard: a view that
+changes something names what it takes
+(`@operator_required(to="review.decide")`, `web/utils.py`), and a request
+sent by a role without it - from a page left open while the role was
+changed, or by hand - is sent back with a line saying so, and nothing is
+written. Who is an operator, and in which role, is set in the admin site
 (`/admin/`, the account's page, *Permissions*), which is a superuser's.
 
 **Two-factor sign-in.** Any account can have a second factor, and an
@@ -1364,7 +1373,7 @@ has one:
 | | |
 |---|---|
 | `POST /v1/operators/signin` | `{email, password, totp?, recovery_code?}` → `{token, hours, operator}`. 401 `bad_credentials` (also an address that is not confirmed or an account that is closed); 403 `forbidden` for an account that is not an operator's; 401 `two_factor_required` when the code is missing or wrong; 429 `too_many` after ten tries in a quarter of an hour |
-| `POST /v1/operators/signout` | `Authorization: Bearer <token>` → `{signed_out}` |
+| `POST /v1/operators/signout` | `Authorization: Bearer <token>` → `{signed_out}`: the session is over on every machine; `false` for a token that is no session or one already over. UltraFeedback Admin's *Sign out* calls it |
 | `GET /v1/operators/me` | `Authorization: Bearer <token>` → `{id, email, name, role, permissions, two_factor}` |
 
 The token is 32 random bytes, kept as its hash, and names the account and
@@ -1568,9 +1577,7 @@ In the order the store needs it:
 8. **The operator's staff, what is left** (*The operator's staff*): a rule
    that an operator must have a second factor before the operator's pages
    open; a page for an admin to make operators and set roles without the
-   admin site; the pages hiding what a role may not do instead of refusing
-   it; UltraFeedback Admin ending its session at the portal when it signs
-   out; `ultrastoreop` moved to the portal or retired.
+   admin site; a page for an operator to see and end their own sessions.
 9. **More people per publisher** - the membership table has the roles
    (Owner, Developer, and advertising's Marketing, Billing, Analyst, which
    the pages hold to), the console has no page to invite anyone.

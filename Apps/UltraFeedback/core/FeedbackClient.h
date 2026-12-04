@@ -264,6 +264,13 @@ public:
     // "two_factor_required".
     static Result<StaffSession> SignIn(const std::string& signInUrl, const std::string& email, const std::string& password,
                                        const std::string& code = {}, const HttpCall& call = UltraAccount::UltraNetCall());
+    // The end of that session at the portal (POST /v1/operators/signout,
+    // the session as the bearer): the token is good on no machine
+    // afterwards. The value says whether a session ended - false for a
+    // token that is none (the service's static staff token) or one already
+    // over.
+    static Result<bool> SignOut(const std::string& signInUrl, const std::string& token,
+                                const HttpCall& call = UltraAccount::UltraNetCall());
 
     Result<Staff> Me() const;
     Result<ItemPage> Items(const AdminListing& listing) const;

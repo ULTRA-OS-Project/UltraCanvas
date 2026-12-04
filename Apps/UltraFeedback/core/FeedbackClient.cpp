@@ -467,6 +467,26 @@ Result<StaffSession> AdminClient::SignIn(const std::string& signInUrl, const std
     return R::Succeed(session);
 }
 
+Result<bool> AdminClient::SignOut(const std::string& signInUrl, const std::string& token, const HttpCall& call) {
+    using R = Result<bool>;
+    if (token.empty() || TrimSlash(signInUrl).empty()) return R::Succeed(false);
+    const HttpReply reply = call({"POST", TrimSlash(signInUrl) + "/v1/operators/signout", "Bearer " + token, "{}", {}});
+    if (!reply.error.empty() && reply.status == 0)
+        return R::Fail(Error{"network", Tr("The sign-in service could not be reached"), 0});
+    const std::optional<JSONValue> v = ParseObject(reply.body);
+    if (reply.status < 200 || reply.status >= 300) {
+        Error error{"error", {}, reply.status};
+        if (v) {
+            const std::string name = v->Get("error").GetString();
+            if (!name.empty()) error.code = name;
+            error.message = v->Get("error_description").GetString();
+        }
+        if (error.message.empty()) error.message = Tr("The sign-out was refused");
+        return R::Fail(error);
+    }
+    return R::Succeed(v && v->Get("signed_out").GetBoolean(false));
+}
+
 Result<Staff> AdminClient::Me() const {
     return Map<Staff>(Ask("GET", "/v1/admin/me"), [](const JSONValue& v) {
         return Staff{v.Get("id").GetString(), v.Get("name").GetString(), v.Get("role").GetString()};

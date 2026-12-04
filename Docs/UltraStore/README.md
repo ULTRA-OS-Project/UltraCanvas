@@ -218,9 +218,9 @@ not the browser's return.
 > portal sells with the same protocol and the same licence
 > (`Server/UltraStorePortal`, its README's *Buying*), so what the store's
 > client does here is unchanged; what is gone with the service is
-> `GET /v1/sales`, which the admin backend's `sale sync` read - the portal
-> keeps its own sales. The service's code is in the history before that
-> date.
+> `GET /v1/sales` and the admin backend's `sale sync` that read it - the
+> portal keeps its own sales. The service's code is in the history before
+> that date.
 
 **The payment service** (the portal; until 2026-12-04 `Server/UltraStorePay`)
 holds the merchant credentials - never the store binary, never the
@@ -338,13 +338,10 @@ an app without one puts its package under `restricted/` (`package add
 --access`); a restricted package with a trial would make *Try* fail with
 "buy it first".
 
-On the admin's side, `sale sync` pulls the paid orders from the service
-(`GET /v1/sales?since=`, the `payment.token` setting or
-`ULTRASTORE_PAY_ADMIN_TOKEN` as the bearer token) and records each once in
-the ledger with the partners' credits - a subscription's renewal as a sale
-of its own, under the service's `reference` (`<order>/<payment>`); the
-sequence it reached is kept in `payment.sales_seq`, so a repeat records
-nothing twice.
+The admin backend no longer pulls the sales (`sale sync`, removed
+2026-12-04 with the payment service it read): the portal keeps the sales,
+the refunds and the payouts. A sale made elsewhere is still recorded by
+hand (`sale add`), with the partners' credits.
 
 ### Translations
 
@@ -837,8 +834,9 @@ review, the store's web pages, buying and the catalog as a JSON service. It
 replaces the services the two sections below describe - the marketplace,
 account and payment services, all three removed from the repository (the
 account service 2026-12-02, the other two with their shared database layer
-`Server/UltraStoreDb` 2026-12-04) - and is to replace the tools on them,
-`ultrastoreadmin` and `ultrastoreop`; it changes three of their decisions: there is **one
+`Server/UltraStoreDb` 2026-12-04) - and the tools that spoke to them: the
+operator's `ultrastoreop` and the admin backend's `market` and `sale sync`
+commands went with them (2026-12-04). It changes three of their decisions: there is **one
 store and one catalog**, with no private or per-merchant catalog and no
 merchant key (a publisher is an account, the operator's key signs); **every
 URL of the store sits under the one root**; and nothing of the earlier
@@ -854,106 +852,29 @@ licence that section describes (its 0.2.0), on MySQL. Until the portal has
 taken over buyer accounts, the sections below remain the record of how
 those were designed.
 
-## The operator tier (later)
+## The operator tier
 
-Everything above is one publisher running one store: the admin backend
-generates and signs the catalog, and `admin.sqlite` is the whole truth. A
-**marketplace** - other publishers (merchants) opening shops in UltraStore,
-the ULTRA OS Project running it as the operator - needs records that belong
-to no merchant: who the merchants are and where they stand with the terms,
-what they submitted and what the review found, what users and merchants
-report, the notices sent and the audit of every operator action. None of
-that can live in a merchant's `admin.sqlite`, and the operator's own copy of
-it would be one more merchant store. The design for that tier is drawn in
-[`design/README.md`](design/README.md) (the `Super*` pages); this section
-settles where its data lives, so the pages are not drawn against nothing.
+A **marketplace** - other publishers opening shops in UltraStore, the ULTRA
+OS Project running it as the operator - needs records that belong to no
+publisher: who the publishers are and where they stand with the terms, what
+they submitted and what the review found, what users report, and the audit
+of every operator action. Those are the UltraStore portal's
+(`Server/UltraStorePortal`, its README): the publishers and their
+applications, the review of a release, the reports, the suspensions, the
+publish of the one signed catalog and the audit log are its operator pages
+(`/operator/`), and the operators are portal accounts with a role - `admin`,
+`reviewer`, `support`, `auditor` - and a second factor (its README, *The
+operator's staff*). A page shows an operator the controls of their role and
+no other.
 
-> **2026-12-04: the marketplace service this section describes,
-> `Server/UltraStoreMarket`, is removed from the repository**, with the
-> database layer it shared with the payment service (`Server/UltraStoreDb`).
-> The operator's records and pages are the UltraStore portal's
-> (`Server/UltraStorePortal`: the review, the reports, the suspensions, the
-> publish, the audit log), and so are the operators: an operator is a
-> portal account with a role - `admin`, `reviewer`, `support`, `auditor` -
-> and a second factor, and the team's applications sign in there (its
-> README, *The operator's staff*). What follows is the record of what was
-> decided and built on that service, and of what `ultrastoreop`
-> (`Apps/UltraStoreOperator`) and the admin backend's `market` commands
-> still expect of it; both have nothing to speak to. The service's code is
-> in the history before that date.
-
-| Question | Decision |
-|---|---|
-| Where do the operator's records live? | **In a marketplace service, `Server/UltraStoreMarket`, beside the payment service** (built 2026-11-11, its own README): one HTTPS service the operator runs, its own database on **MySQL in production, SQLite for tests and development only** (decided 2026-11-11; the payment service shares the database layer, `Server/UltraStoreDb`, which hides the engine). It holds the merchants, the submissions, the reports, the notices and the audit log, and nothing a merchant's `admin.sqlite` already holds. The operator's window (the `Super*` pages) is a client of this service, as the merchant's window is a client of `UltraStoreAdminCore`: the window and a command line never disagree. |
-| Who generates and signs the catalog? | **The operator, from the approved submissions.** The public catalog stays one signed `catalog.json` with the store's `trusted_keys`, generated by the service's publish from what the review released, signed with the operator's key (*Keys*). A merchant's `UltraStoreAdmin` keeps `admin.sqlite` as its working copy and its own `publish` for a private or test catalog, and gains `submit`: it sends a release - the component object `PutComponent` reads back, the packages into the operator's package store under their hash, the media - signed with the merchant's key, so the submission proves who sent it. The merchant's key is the one *Keys* already describes; it signs submissions now, not the public catalog. |
-| Where do a merchant's packages go? | **Into the operator's package store, with the submission** (built 2026-11-20). The submission names each package by its hash, size, format and access; when the service keeps a package store (`ULTRASTORE_MARKET_PACKAGE_DIR`) the `packages` check waits until the merchant has sent the bytes - `POST /v1/submissions/{id}/packages/{sha256}`, the request signed over them like every other, the service hashing them before it keeps them under `<sha256>.<format>` - and a release is refused while one is missing. `market submit` uploads them from the admin backend's own package store right after the submission (`market upload` again); the review's *Download build* fetches one; the publish lays the uploaded packages out beside the catalog (`packages/`, or `restricted/` for a paid app's without a trial) and the catalog names them under `ULTRASTORE_MARKET_CATALOG_URL`, so a merchant needs no public server of its own. A package the merchant did not upload keeps the URL it named - the service without a package store behaves as before. The same bytes submitted again need no second upload. |
-| What do the automatic checks do? | **The service checks what it can at once, the pipeline the rest once the packages are in** (built 2026-11-20, `checks.py` in the marketplace service). At once: the signature over the component, the merchant's standing, the packages named by hash and size. After the last upload (in the background; `POST /v1/submissions/{id}/checks` runs it again on the operator's word): **scans** - every archive walked without unpacking for a path that escapes the install folder, a link that points outside, an unpacked size out of proportion to the download, an installer inside, and each file handed to a virus scanner when `ULTRASTORE_MARKET_SCAN_COMMAND` names one (clamscan's convention), the archive scan alone otherwise, said so; **entry** - the file the store launches is in the archive, the one the package names or one found by the admin backend's own rules; **smoke** - the build started by a sandbox runner the operator provides (`ULTRASTORE_MARKET_SMOKE_COMMAND`), *not run* without one, since the service never runs a merchant's binary itself; **listing** - what the store's page needs (a name, a summary in English or the source language, categories, an icon, a price and currency when not free, an age rating the store knows, URLs that are http(s), the packages' access against a trial). Each check keeps its findings, which the review shows under it. A failed scan or entry makes the submission `failed_checks`, which cannot be released; the listing's failures and the smoke run are the reviewer's to weigh. |
-| What is a submission? | **A row the review works on**: the signed component object as sent, the package hashes, the automatic checks' results (signature, SHA-256, the scans, the entry found, the smoke run, the listing's pictures and texts, the merchant's standing), the reviewer's checklist, the decision with its message, and the catalog sequence that released it. A resubmission is a new row that names the one it answers, so the review picks up where it left off. Nothing is edited in place: a decision is appended. |
-| Where do reports come from, and who sees the reporter? | **Three doors into one table**: the store's app page (`POST /v1/reports`, the licence or the install id as the reporter when there is one, else anonymous), the merchant backend (a merchant reporting another's app or a problem with their own), and the operator entering one from mail. A report names its target (an app, a release, a merchant), its kind, the text and attachments, and gets a state, an assignee and the operator's findings. **The reporter is visible to the operator only**: the merchant sees the report, never who filed it, and the reporter learns the outcome in one line. |
-| How do notices reach a merchant, and how is a warning counted? | **Written once, delivered twice**: a notice (announcement, reminder, information request, warning, suspension) is a row with its recipients; it goes out by mail, and the merchant backend fetches it (`GET /v1/notices` with the merchant's key) and shows it as a banner until acknowledged. A warning is a notice that names a clause and counts as a strike; strikes expire and add up to a suspension by the **enforcement policy**, which is a settings record of the service (expiry, strikes before a suspension, its length, the answer deadlines, the clauses that suspend at once), not a constant. A suspension is a state on the merchant or the app with its scope, clause, start, end and the row that lifted it; the publish reads it and leaves the listing out. |
-| What is the audit log? | **Append-only, hash-chained, never edited**: every operator action - verify, release, request changes, reject, warn, suspend, reinstate, withdraw, dismiss, resolve, a policy or terms change - is one row with the actor, the target, the clause, what was before and after, the row it acted on, and the hash of the row before it, so a gap or an edit shows. The dashboard's *Operator actions* and a merchant's *History* are views of it. |
-| Which terms did a merchant accept? | **A versions table and an acceptances table.** A terms version has its text, what changed, and the date it comes into force; an acceptance names the merchant, the version, the person who accepted and when. A merchant not on the version in force by its date is paused by the publish, the way a suspension is, until an acceptance arrives. The merchant backend's *Terms* page reads both through the service. |
-| Does the store binary change? | **Little.** It reads the same signed catalog; it gains the report form on the app page and, with an account, the reporter's identity; a withdrawn or suspended app is simply absent from the next catalog, and an installed copy keeps updating or not as the catalog says (`visibility: hidden` already covers "served for updates only"). |
-| How does a merchant join? | **It applies from its admin backend, and the operator decides** (decided 2026-11-19). `ultrastoreadmin market apply`, or the window's *Marketplace* page, sends the shop's name, how to reach it, an email for the operator, the website and a line about the publisher, with the public half of the key that will sign its submissions - the application signed by that key, so the key is proven, not typed in by the operator. The applicant keeps the application's id and secret in its settings and asks what became of it (`market application`); the operator sees the queue on *Merchants* (`ultrastoreop merchant applications`) and approves - the merchant registered with that key and profile, under an id the operator gives or one made - or rejects with a reason the applicant reads. Approved, the admin backend sets `market.merchant_id` itself. The merchant then edits its own profile (`PUT /v1/merchants/me`: name, contact, website, description - the catalog's publisher page comes from the website) and rotates its key signed with the old one (`market profile --rotate-key`); the operator's register and set stay for the hand-made cases. A key is the merchant's identity: a second machine is a second key, not a staff account. |
-| Who sits at the operator's window? | **Operator accounts with roles, kept by the marketplace service** (decided 2026-11-19). An account is an email, a password (scrypt, as the account service keeps a person's) and a role: `admin` (everything, the accounts included), `reviewer` (the review and the publish), `support` (the reports, the notices, acting for a user), `auditor` (reads everything, changes nothing). `POST /v1/operators/signin` answers a signed session (`ultrastore_db.operator_session`: `op1.<payload>.<hmac>`, the operator's id, name and role, an end after the service's hours) that the window keeps as its token; the account service verifies the same session with the secret the two share (`ULTRASTORE_MARKET_OPERATOR_SESSION_SECRET` = `ULTRASTORE_ACCOUNT_OPERATOR_SESSION_SECRET`), so one sign-in reaches both with the same name and role and the *Users* page needs no token of its own. Every operator call names the permission it needs and the service refuses the rest (403 `forbidden`, naming the role); the audit log names the person. The static operator token of each service stays the **bootstrap admin**: it makes the first admin account, then goes into a drawer. An admin changes another's role and disables an account (not their own); anyone changes their own name and password. An operator's **two-factor sign-in** (2026-11-20): an authenticator app set up from the *Operators* page or `ultrastoreop twofactor setup`, turned on with its first code, eight recovery codes shown once; the sign-in then wants the six digits or a recovery code (401 `two_factor_required`). A **forgotten password** (`password forgot`, *Forgot the password* on Settings) mails a code the marketplace service sends (`ULTRASTORE_MARKET_SMTP_URL`); the reset takes it with the second factor. An admin clears another's second factor after the identity was checked another way (`operator reset-2fa`, *Reset 2FA*), never their own. Not built: staff accounts per merchant. |
-| How do the ULTRA OS Project's own apps reach the store? | **Through the marketplace, like every merchant's** (decided 2026-11-18). The project is a merchant (`ultra-os-project`, the publisher id its components already carry), registered by the operator with the public half of its admin backend's key (or applied for like any other merchant, *How does a merchant join?*); its `UltraStoreAdmin` keeps the apps and submits each release (`market submit`); the review releases it and `POST /v1/publish` writes it into the one public catalog. So the public catalog has **one writer**, the marketplace's publish, and two publishes never overwrite each other at one address. The merchant backend's `publish` and `upload` stay for a private or test catalog only. The packages come from `scripts/package-store-app.sh` (*Packaging an application for the store*). |
-
-What follows from the last decision, for the handover from today's public
-catalog (signed by the admin backend with `Apps/UltraStore/keys/publish.pub`)
-to the marketplace's:
-
-- **The operator's key must be trusted before its first catalog.** Its
-  public half (`ultrastoreop key`, `GET /v1/publish/key`) is committed as
-  `Apps/UltraStore/keys/market.pub`, so every store built afterwards trusts
-  it. A store already installed trusts only the compiled-in keys and what an
-  accepted catalog announced, so the last catalog signed with
-  `publish.pub` must list the operator's key in `trusted_keys` (*Keys*). The
-  admin backend lists only its own active keys there today: announcing a
-  public key it holds no seed for is still to be built. Until then the
-  marketplace does not publish to the public address.
-- **The sequence goes on from the public catalog's.** A store refuses a
-  catalog below the sequence it accepted, and the marketplace counts from
-  its own last publish: the first release is given a sequence above the
-  public catalog's (`ultrastoreop review release <submission> --sequence <n>`).
-- **The project's codes leave the public catalog.** The marketplace's
-  catalog carries no `codes` (they are a merchant's own store's); the
-  project's partners keep their links only through a store of its own.
-
-What the operator never holds: a merchant's sales ledger and partners (those
-stay in the merchant's `admin.sqlite`, fed by the payment service as today),
-a merchant's signing seed, and the payment credentials (the payment service's).
-What the operator holds and the merchant can always read back through the
-service: their own submissions with every decision, every notice sent to
-them, every report about them with the reporter removed, and their standing.
-
-**Built so far** (`Server/UltraStoreMarket`, removed 2026-12-04): the service with
-all of the above - the merchants registered by the operator with their
-keys and signing every request (`Authorization: Merchant <id>:<timestamp>:
-<signature>`), the submissions with the checks the service can make at
-once (the signature, the standing, the packages' hashes) and the review
-pipeline's (the scans, the entry, the smoke run, the listing, with their
-findings; *What do the automatic checks do?*) and the
-decisions appended, the three doors for reports with the reporter kept
-from the merchant and an outcome line for the reporter, the notices and
-the strikes, the enforcement policy as a settings record, the suspensions
-by hand and by the policy, the terms versions and acceptances with the
-*paused* standing, and the hash-chained audit log with its verification;
-`GET /v1/released` is what the catalog is generated from. The merchant
-backend's side (its README, *The command line*): `market submit`, the
-notices banner, the terms accepted from the *Marketplace* page, the
-standing and the reports. The store's door for reports: the app page's *Report a problem* (the
-kind, the text; the licence as the reporter when the app was bought here)
-when the catalog names the service (`market_url`), the outcome line on
-the page once the operator answers, `ultrastore report` and `reports`
-from the command line. The publish: `POST /v1/publish` generates and
-signs the catalog from the released submissions (the service's README,
-*The publish*). The operator's window and command line
-(`Apps/UltraStoreOperator`, [its README](../UltraStoreOperator/README.md)):
-the `Super*` pages on the service - the merchants and their files, the
-review with its decisions and the publish, the reports with the reporter
-the operator alone sees, the notices, the terms and the policy, the audit
-log verified. Still to come: the packages uploaded with a submission, the
-review pipeline behind the checks marked *not run*.
+Removed on 2026-12-04, with nothing in use: the marketplace service this
+section used to describe (`Server/UltraStoreMarket`, with the database
+layer `Server/UltraStoreDb`), the operator's window and command line built
+on it (`Apps/UltraStoreOperator`, `ultrastoreop`) and the admin backend's
+side of it (`ultrastoreadmin market ...`, the window's *Marketplace* page
+and the notices banner). The design's `Super*` pages
+([`design/README.md`](design/README.md)) remain as drawings; the code is in
+the history before that date.
 
 ## The account tier
 
@@ -970,10 +891,10 @@ this section settles where it lives, and what of it is built.
 > there ([`Docs/UltraAccount/README.md`](../UltraAccount/README.md)). What
 > follows is the record of what was decided and built on that service, and
 > of what the native store's *Sign in* (`Apps/UltraStore/core/Account.*`)
-> and the operator's *Users* page still expect of it; both have nothing to
-> speak to until they are moved to the portal's sign-in (the portal's
-> README, *What comes next*, 3). The service's code is in the history
-> before that date.
+> still expects of it; it has nothing to speak to until it is moved to the
+> portal's sign-in (the portal's README, *What comes next*, 3). The
+> operator's *Users* page went with `Apps/UltraStoreOperator` (2026-12-04).
+> The service's code is in the history before that date.
 
 | Question | Decision |
 |---|---|
@@ -999,10 +920,7 @@ verified; `POST /v1/maintenance` for the daily timer. The store's side
 (`Apps/UltraStore/core/Account.h`): the session file, the client, the
 licences kept in step both ways (`SyncLicencesWithAccount`); the window's
 *Sign in* pill, the sign-in page with its steps and the account page with
-its rail (`ui/StoreAccountPage.cpp`); `ultrastore account`. The operator's
-side (`Apps/UltraStoreOperator`, [its README](../UltraStoreOperator/README.md)):
-the *Users* page after the design's `SuperUsers` on the account service
-with its own token, and `ultrastoreop users`. The admin backend's publish
+its rail (`ui/StoreAccountPage.cpp`); `ultrastore account`. The admin backend's publish
 writes `account_url` from the setting `account.url`. What comes next: the
 payment service told the account at checkout (an order on the account
 without the store attaching the licence), passkeys, the avatar, the
@@ -1067,9 +985,11 @@ ultrastoreadmin package add org.ultraos.runtime <fw> dist-store/org.ultraos.runt
 ultrastoreadmin release add org.ultraos.ultramail <version> --depends org.ultraos.runtime@<fw>
 ultrastoreadmin package add org.ultraos.ultramail <version> dist-store/org.ultraos.ultramail-<version>-linux-x86_64.tar.xz \
     --os linux --arch x86_64 --entry UltraMail/UltraMail --variant glibc-<x.y>
-ultrastoreadmin market submit org.ultraos.runtime
-ultrastoreadmin market submit org.ultraos.ultramail
 ```
+
+The packages reach the store through the portal: the publisher uploads them
+with the release on the portal's pages, and the operator's review releases
+them (the portal's README, *From an account to the store*).
 
 On macOS, `./package-macos.sh --store-app UltraMail` cuts the bundle out of
 the signed suite with a `Contents/Frameworks/` of its own (the rewrite
@@ -1109,8 +1029,8 @@ UltraMail on it (`UltraCanvas-runtime-store-<os>-<arch>`).
    report, the licence, the receipt, the signed URLs for `restricted/`, the
    sales for the admin backend; the store's *Buy* through it, the licence
    in the registry and on the details page, the restricted package through
-   the signed URL, `ultrastore buy` and `licences`; the admin's `sale
-   sync`; the catalog naming the service (`payment_url`, `licence_key`).
+   the signed URL, `ultrastore buy` and `licences`; the catalog naming the
+   service (`payment_url`, `licence_key`).
    After the purchase: the update period in the licence and held to by the
    store (*Buy update*), the licence file for the app (`FindLicenceFile`,
    `ReadLicenceFile`, `ultrastore licence`), the open order resumed at
@@ -1119,26 +1039,19 @@ UltraMail on it (`UltraCanvas-runtime-store-<os>-<arch>`).
    refunds through Skrill's API and chargebacks, both taking the licence
    back; `ultrastore licences --sync`, `unsubscribe`. Next: a run against
    the Skrill sandbox once the credentials are in the environment; the
-   window's side of a subscription; the reversals in the admin's ledger.
-8. **The operator tier** (*The operator tier*): the marketplace service
-   `Server/UltraStoreMarket` (removed 2026-12-04 - the portal's operator
-   pages replace it) with merchants, submissions, reports,
-   notices, terms, the enforcement policy, the suspensions and the audit
-   log, on MySQL through the shared database layer `Server/UltraStoreDb`
-   (built; *Built so far* in that section); the merchant backend's
-   `submit` and its notices banner; the report form on the store's app
-   page; the catalog published from the released submissions; the
-   operator's window and command line (`Apps/UltraStoreOperator`). Next:
-   the packages uploaded with a submission into the operator's package
-   store; the review pipeline behind the checks marked *not run*.
-   Decided 2026-11-18: the ULTRA OS Project's own apps go through the
-   marketplace too (*The operator tier*), packaged by
+   window's side of a subscription. The admin's `sale sync` went with the
+   payment service (2026-12-04): the portal keeps the sales.
+8. **The operator tier** (*The operator tier*): first built as a
+   marketplace service with a window and a command line for the operator
+   and `market` commands in the admin backend (2026-11-11 to 2026-11-20:
+   merchants and their applications, submissions with the package store and
+   the review pipeline, reports, notices, terms, operator accounts with
+   roles and a second factor, the audit log). All of it was removed on
+   2026-12-04, unused: the portal's operator pages and its operators' staff
+   do this now. What stays from it: the report form on the store's app
+   page, and the ULTRA OS Project's own apps packaged by
    `scripts/package-store-app.sh` (*Packaging an application for the
-   store*). Next for that: the handover of the public catalog - the
-   operator's key announced by a last catalog signed with `publish.pub`,
-   which the admin backend cannot do yet. The store starts an app on its
-   runtime layer after 0.1.21 (*Packaging an application for the store*),
-   so an app's package can leave the runtime out.
+   store*), started on their runtime layer by the store after 0.1.21.
 
 9. **The account tier** (*The account tier*): the account service
    (`Server/UltraStoreAccount`, removed 2026-12-02 - the portal keeps the
@@ -1147,36 +1060,6 @@ UltraMail on it (`UltraCanvas-runtime-store-<os>-<arch>`).
    attached with their seats, the notices, the archive and the deletion,
    the operator's users API with its audit log; the store's *Sign in* and
    account page with the licences kept in step both ways, `ultrastore
-   account`; the operator's *Users* page and `ultrastoreop users`; the
-   catalog's `account_url`. Next: the payment service told the account at
+   account`; the catalog's `account_url`. Next: the payment service told the account at
    checkout, passkeys, the avatar, the merchant's message relayed to a
    buyer through the marketplace service.
-10. **Merchant self-service** (*The operator tier*, *How does a merchant
-    join?*): the application for a shop from the admin backend, the
-    operator's approval or rejection, the merchant's own profile and key
-    rotation, the publisher's page in the catalog from the website;
-    `market apply | application | profile`, `ultrastoreop merchant
-    applications | approve | reject`, the admin's *Marketplace* page with
-    its three states and the operator's *Applications* section.
-11. **Operator accounts with roles** (*The operator tier*, *Who sits at
-    the operator's window?*): the marketplace service's operators and
-    sign-in, the signed session both services verify, a permission on
-    every operator call, the audit log naming the person; the operator's
-    sign-in on *Settings*, the role in the sidebar, the *Operators* page,
-    `ultrastoreop signin | whoami | operator | signout`; the design's
-    `SuperOperators`.
-12. **The package store, and the operators' second factor** (*The operator
-    tier*, *Where do a merchant's packages go?*, 2026-11-20): a package
-    uploaded with the submission, the release gated on it, the review's
-    *Download build*, the publish laying the packages out beside the
-    catalog; an operator's two-factor sign-in (an authenticator app, the
-    recovery codes) and the password reset by mail, `ultrastoreop
-    twofactor | password`, an admin's *Reset 2FA*.
-13. **The review pipeline** (*The operator tier*, *What do the automatic
-    checks do?*, 2026-11-20): the scans, the entry, the smoke run and the
-    listing on the packages in the store, their findings kept with the
-    submission and shown under each check in the operator's review, the
-    pipeline run again on the operator's word; `ultrastoreop review
-    checks`. Next: the merchant's media and the web store's pages through
-    the marketplace path, which today publishes the catalog and the
-    packages alone (the system map of 2026-11-20).

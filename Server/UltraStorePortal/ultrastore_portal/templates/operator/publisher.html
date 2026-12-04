@@ -17,7 +17,7 @@
 </div></div>
 <div class="card form-wide"><div class="card-body">
   <h2>Decision</h2>
-  <form method="post">
+  {% if may.review_decide %}<form method="post">
     {% csrf_token %}
     <div class="mb-3"><label class="form-label" for="message">Message to the publisher</label><textarea class="form-control" id="message" name="message" rows="4"></textarea>
       <div class="form-text">Mailed to the publisher. Needed to reject or suspend.</div></div>
@@ -27,7 +27,7 @@
       {% if publisher.state == "approved" %}<button class="btn btn-soft-danger" name="action" value="suspend">Suspend</button>{% endif %}
       {% if publisher.state == "suspended" %}<button class="btn btn-primary" name="action" value="reinstate">Reinstate</button>{% endif %}
     </div>
-  </form>
+  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
 <div class="card"><div class="card-body">
   <h2>Apps</h2>

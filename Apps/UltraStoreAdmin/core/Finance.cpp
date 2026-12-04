@@ -1,10 +1,9 @@
 // Apps/UltraStoreAdmin/core/Finance.cpp
+// Version: 0.3.0 - SyncReversals removed with the payment service it read (2026-12-04)
 // Version: 0.2.0 - a period as a date range, the weeks, DaysAgoIso
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Finance.h"
-
-#include "DataFormats/UltraCanvasJSON.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -30,11 +29,6 @@ int64_t CentsOrZero(const std::string& decimal) {
 // own DecimalFromCents is for amounts, which are never negative.
 std::string FormatCents(int64_t cents) {
     return cents < 0 ? "-" + DecimalFromCents(-cents) : DecimalFromCents(cents);
-}
-
-std::string TrimSlash(std::string s) {
-    while (!s.empty() && s.back() == '/') s.pop_back();
-    return s;
 }
 
 // cents * part / whole, half up, never above cents.
@@ -162,47 +156,6 @@ Result<ReversalRecord> RecordReversal(AdminDatabase& db, const std::string& kind
         }
     }
     return db.AddReversal(v);
-}
-
-Result<SyncReport> SyncReversals(AdminDatabase& db, const std::string& paymentUrl, const std::string& token, const SalesFetcher& fetch) {
-    using R = Result<SyncReport>;
-    if (paymentUrl.empty()) return R::Failure(ErrorCode::InvalidArgument, "No payment service URL (the setting payment.url)");
-    if (token.empty()) return R::Failure(ErrorCode::InvalidArgument, "No admin token for the payment service (the setting payment.token)");
-    SyncReport report;
-    uint64_t since = std::strtoull(db.Setting("payment.reversals_seq", "0").c_str(), nullptr, 10);   // locale-ok: digits only
-    report.sequence = since;
-    for (int page = 0; page < 1000; ++page) {
-        const auto body = fetch(TrimSlash(paymentUrl) + "/v1/reversals?since=" + std::to_string(since), token);
-        if (!body) return R::Failure(body.error.code, body.error.message, body.error.detail);
-        UltraCanvas::JSONParseResult parse;
-        const UltraCanvas::JSONValue v = UltraCanvas::JSON::Parse(body.Value(), &parse);
-        if (!parse.success || !v.IsObject()) return R::Failure(ErrorCode::ParseError, "The payment service's reversals are not JSON", parse.errorMessage);
-        const UltraCanvas::JSONValue& items = v.Get("reversals");
-        if (items.GetSize() == 0) break;
-        for (size_t i = 0; i < items.GetSize(); ++i) {
-            const UltraCanvas::JSONValue& r = items.At(i);
-            const uint64_t seq = static_cast<uint64_t>(std::max<int64_t>(0, r.Get("seq").GetInteger(0)));
-            // The reversal's own reference; an older service names the order and the sequence.
-            std::string reference = r.Get("reference").GetString();
-            if (reference.empty()) reference = r.Get("order_id").GetString() + "/rev" + std::to_string(seq);
-            if (db.HasReversalReference(reference)) { ++report.skipped; }
-            else {
-                std::string kind = r.Get("kind").GetString();
-                if (kind != "chargeback") kind = "refund";
-                const auto recorded = RecordReversal(db, kind, r.Get("reverses").GetString(), r.Get("app").GetString(), r.Get("amount").GetString(),
-                                                     r.Get("currency").GetString(), r.Get("at").GetString(), reference, r.Get("revoked").GetBoolean(false));
-                if (!recorded) return R::Failure(recorded.error.code, "A reversal could not be recorded: " + recorded.error.message, recorded.error.detail);
-                ++report.recorded;
-            }
-            if (seq > report.sequence) report.sequence = seq;
-        }
-        const uint64_t next = static_cast<uint64_t>(std::max<int64_t>(0, v.Get("next").GetInteger(0)));
-        if (next <= since) break;
-        since = next;
-        if (const auto kept = db.SetSetting("payment.reversals_seq", std::to_string(since)); !kept) return R::Failure(kept.error.code, kept.error.message, kept.error.detail);
-    }
-    if (report.sequence > 0) db.SetSetting("payment.reversals_seq", std::to_string(report.sequence));
-    return R::Succeed(report);
 }
 
 Result<PayoutRecord> RecordPayout(AdminDatabase& db, const std::string& affiliate, const std::string& amount, const std::string& currency,
