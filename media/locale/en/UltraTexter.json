@@ -330,9 +330,9 @@
     "one": "{n} file has unsaved changes. Save it before closing?",
     "other": "{n} files have unsaved changes. Save them before closing?"
   },
-  "{n} found": {
-    "one": "{n} found",
-    "other": "{n} found"
+  "{n} match": {
+    "one": "{n} match",
+    "other": "{n} matches"
   },
   "{n} word": {
     "one": "{n} word",

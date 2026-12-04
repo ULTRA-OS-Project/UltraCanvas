@@ -1,6 +1,7 @@
 // Apps/Texter/UltraCanvasTextEditorInfoFileStatistics.cpp
 // File statistics dialog for the text editor.
-// Version: 1.4.0 - the status column fits "Saved" / "Unsaved" in the person's language;
+// Version: 1.4.0 - the created and modified times in the person's date and time formats;
+//                  the status column fits "Saved" / "Unsaved" in the person's language;
 //                  as many rows as fit the monitor (at most 16); more files than fit scroll: the rows sit in a scrolling body under a fixed header
 // Version: 1.3.2 - Android (MobilePC) builds: no statx there, the creation time is "Not available"
 // Version: 1.3.2 - the status and the totals go through Tr / TrN
@@ -55,17 +56,19 @@ std::string UltraCanvasTextEditor::FormatFileSize(uintmax_t bytes) {
     return oss.str();
 }
 
-// Helper: format time_point to readable string
+// Helper: a file time as a date and time in the person's formats
+// (UltraLocalisation: the regional settings, or the interface language's),
+// with seconds - "04.12.2026 07:39:40", "12/4/2026 7:39:40 AM".
+static std::string FormatLocalDateTime(std::time_t when) {
+    return UltraLocalisation::FormatDateTime(when, UltraLocalisation::DateStyle::Short,
+                                             UltraLocalisation::TimeStyle::Medium);
+}
+
 static std::string FormatFileTime(const std::filesystem::file_time_type &ftime) {
     auto sctp = std::chrono::time_point_cast<std::chrono::system_clock::duration>(
             ftime - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now()
     );
-    std::time_t tt = std::chrono::system_clock::to_time_t(sctp);
-    std::tm *tm = std::localtime(&tt);
-
-    std::ostringstream oss;
-    oss << std::put_time(tm, "%Y-%m-%d  %H:%M:%S");
-    return oss.str();
+    return FormatLocalDateTime(std::chrono::system_clock::to_time_t(sctp));
 }
 
 // Helper: count UTF-8 characters and whitespace-delimited words in text.
@@ -105,38 +108,24 @@ static std::string GetFileCreatedTimeString(const std::string &filePath) {
     struct statx stx;
     if (statx(AT_FDCWD, filePath.c_str(), 0, STATX_BTIME, &stx) == 0 &&
         (stx.stx_mask & STATX_BTIME)) {
-        std::time_t btime = stx.stx_btime.tv_sec;
-        std::tm *tm = std::localtime(&btime);
-        std::ostringstream oss;
-        oss << std::put_time(tm, "%Y-%m-%d  %H:%M:%S");
-        return oss.str();
+        return FormatLocalDateTime(static_cast<std::time_t>(stx.stx_btime.tv_sec));
     }
     return Tr("Not available");
 #elif defined(_WIN32)
     WIN32_FILE_ATTRIBUTE_DATA fad;
-    std::wstring wpath(filePath.begin(), filePath.end());
-    if (GetFileAttributesExW(wpath.c_str(), GetFileExInfoStandard, &fad)) {
-        FILETIME ft = fad.ftCreationTime;
-        SYSTEMTIME st;
-        FileTimeToSystemTime(&ft, &st);
-        std::ostringstream oss;
-        oss << st.wYear << "-"
-            << std::setw(2) << std::setfill('0') << st.wMonth << "-"
-            << std::setw(2) << std::setfill('0') << st.wDay << "  "
-            << std::setw(2) << std::setfill('0') << st.wHour << ":"
-            << std::setw(2) << std::setfill('0') << st.wMinute << ":"
-            << std::setw(2) << std::setfill('0') << st.wSecond;
-        return oss.str();
+    if (GetFileAttributesExW(PathFromUtf8(filePath).c_str(), GetFileExInfoStandard, &fad)) {
+        // 100 ns ticks since 1601-01-01 (UTC) to seconds since 1970.
+        ULARGE_INTEGER ticks;
+        ticks.LowPart = fad.ftCreationTime.dwLowDateTime;
+        ticks.HighPart = fad.ftCreationTime.dwHighDateTime;
+        const unsigned long long sinceEpoch = ticks.QuadPart - 116444736000000000ULL;
+        return FormatLocalDateTime(static_cast<std::time_t>(sinceEpoch / 10000000ULL));
     }
     return Tr("Not available");
 #elif defined(__APPLE__)
     struct stat st;
     if (stat(filePath.c_str(), &st) == 0) {
-        std::time_t btime = st.st_birthtime;
-        std::tm* tm = std::localtime(&btime);
-        std::ostringstream oss;
-        oss << std::put_time(tm, "%Y-%m-%d  %H:%M:%S");
-        return oss.str();
+        return FormatLocalDateTime(st.st_birthtime);
     }
     return Tr("Not available");
 #else
@@ -255,7 +244,21 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     const int colCharset  = fitHeader(70, Tr("Charset"));
     const int colWords    = fitHeader(65, Tr("Words"));
     const int colChars    = fitHeader(70, Tr("Chars"));
-    const int colModified = fitHeader(150, Tr("Modified"));
+    // The modified column also fits its dates, whose length the person's
+    // formats decide (a 12-hour clock adds " AM"); the cells' font is a
+    // label's at 11 pt, with 6 px padding on each side.
+    int modifiedWidth = fitHeader(150, Tr("Modified"));
+    if (IRenderContext* rc = GetRenderContext()) {
+        FontStyle cellFont = headerFont;
+        cellFont.fontWeight = FontWeight::Normal;
+        rc->PushState();
+        rc->SetFontStyle(cellFont);
+        for (const FileStatRow& s : stats) {
+            modifiedWidth = std::max(modifiedWidth, rc->GetTextLineWidth(s.modifiedStr) + 2 * 6 + 2);
+        }
+        rc->PopState();
+    }
+    const int colModified = modifiedWidth;
     // The status column also fits its values, which are bold too and can be
     // longer than the header (German "Nicht gespeichert"); a cell has 6 px
     // padding on each side, less than a header's 8, so this errs wide.
