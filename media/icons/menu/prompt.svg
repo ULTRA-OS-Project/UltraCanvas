@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <!-- A terminal: a black screen with a white prompt. Two tones, so the
-       menu keeps its colours instead of painting it in the text colour. -->
+  <!-- A terminal: a black screen with a prompt in terminal green. In colour,
+       so the menu keeps it as drawn instead of painting it in the text
+       colour - the same black screen on a light and on a dark menu. -->
   <rect x="2" y="3.5" width="20" height="17" rx="2.5" fill="#111111" stroke="#555555" stroke-width="1"/>
-  <path d="M6.5 9l3 3-3 3" stroke="#ffffff" stroke-width="2"/>
-  <path d="M12 15h5" stroke="#ffffff" stroke-width="2"/>
+  <path d="M6.5 9l3 3-3 3" stroke="#33ff33" stroke-width="2"/>
+  <path d="M12 15h5" stroke="#33ff33" stroke-width="2"/>
 </svg>
