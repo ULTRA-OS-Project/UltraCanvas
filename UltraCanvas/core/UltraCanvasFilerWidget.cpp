@@ -51,6 +51,8 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.64.2 - the Extras submenu's entries carry icons (share, attributes, copy-path,
+//                   access of media/icons/menu/), like every other entry of the menu
 // Version: 1.64.1 - sizes and dates as the person's formats write them (UltraLocalisation::FormatFileSize,
 //                   FormatDateTime): "1,5 MB", "28.11.2026 14:05"
 // Version: 1.64.0 - a vector document's thumbnail is the preview it carries (Xara, CorelDRAW, ...)
@@ -17593,22 +17595,23 @@ namespace UltraCanvas {
         }, "Ctrl+P");
         menu.AddItem(MenuItemData::Separator());
 
-        // Extras >
+        // Extras > - its entries carry icons too (MenuIconPath), as does the
+        // host's tail, so the submenu lines up like the menu it opens from.
         {
             std::vector<MenuItemData> extraItems;
-            MenuItemData share = MenuItemData::Action(Tr("Share"), [this]() {
+            MenuItemData share = MenuItemData::Action(Tr("Share"), MenuIconPath("share.svg"), [this]() {
                 if (onShare) onShare(SelectionOrAll());
             });
             share.enabled = static_cast<bool>(onShare);
             extraItems.push_back(share);
 
-            MenuItemData attrs = MenuItemData::Action(Tr("Attributes"), [this]() {
+            MenuItemData attrs = MenuItemData::Action(Tr("Attributes"), MenuIconPath("attributes.svg"), [this]() {
                 if (onAttributes) onAttributes(SelectionOrAll());
             });
             attrs.enabled = static_cast<bool>(onAttributes);
             extraItems.push_back(attrs);
 
-            extraItems.push_back(MenuItemData::Action(Tr("Copy path"), [this]() {
+            extraItems.push_back(MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"), [this]() {
                 std::string text;
                 std::vector<FilerEntry> sel = GetSelectedEntries();
                 if (sel.empty()) text = currentPath;
@@ -17619,7 +17622,7 @@ namespace UltraCanvas {
                 SetClipboardText(text);
             }));
 
-            MenuItemData access = MenuItemData::Action(Tr("Access"), [this]() {
+            MenuItemData access = MenuItemData::Action(Tr("Access"), MenuIconPath("access.svg"), [this]() {
                 if (onAccess) onAccess(SelectionOrAll());
             });
             access.enabled = static_cast<bool>(onAccess);
