@@ -259,13 +259,16 @@ class OperatorsCase(TestCase):
         self.assertContains(self.client.get("/account/signin/code/"), "The password of rita@example.org was right")
         self.assertContains(self.client.post("/account/signin/code/", {"code": "000000"}), "not the code your app shows")
         self.assertEqual(self.client.get("/operator/").status_code, 302)
-        answer = self.client.post("/account/signin/code/", {"code": code_of(self.rita)})
+        code = code_of(self.rita)
+        answer = self.client.post("/account/signin/code/", {"code": code})
         self.assertRedirects(answer, "/operator/", fetch_redirect_response=False)
         self.assertEqual(self.client.get("/operator/").status_code, 200)
-        # The same code a second time is nobody's: a code is taken once.
+        # The same code a second time is nobody's: a code is taken once. (The
+        # very code, not what the app shows by now - that is the next
+        # half-minute's once the clock has moved on, and good.)
         self.client.logout()
         self.browser("rita@example.org")
-        self.assertContains(self.client.post("/account/signin/code/", {"code": code_of(self.rita)}), "not the code your app shows")
+        self.assertContains(self.client.post("/account/signin/code/", {"code": code}), "not the code your app shows")
         # A recovery code signs in, once - spaces and capitals as a person types them.
         typed = codes[0][:4].upper() + " " + codes[0][4:]
         self.assertEqual(self.client.post("/account/signin/code/", {"code": typed}).status_code, 302)
@@ -285,9 +288,10 @@ class OperatorsCase(TestCase):
         self.refused(self.signin("sam@example.org"), 401, "two_factor_required")
         self.refused(self.signin("sam@example.org", totp="000000"), 401, "two_factor_required")
         self.refused(self.signin("sam@example.org", "not the password", totp=code_of(self.sam)), 401, "bad_credentials")
-        answer = self.signin("sam@example.org", totp=code_of(self.sam))
+        code = code_of(self.sam)
+        answer = self.signin("sam@example.org", totp=code)
         self.assertEqual((answer.status_code, answer.json()["operator"]["two_factor"]), (200, True))
-        self.refused(self.signin("sam@example.org", totp=code_of(self.sam)), 401, "two_factor_required")   # taken once
+        self.refused(self.signin("sam@example.org", totp=code), 401, "two_factor_required")   # taken once: the very code again
         self.assertEqual(self.signin("sam@example.org", recovery_code=codes[1]).status_code, 200)
         self.refused(self.signin("sam@example.org", recovery_code=codes[1]), 401, "two_factor_required")
         self.assertEqual(len(TwoFactor.objects.get(user=self.sam).recovery), 7)
