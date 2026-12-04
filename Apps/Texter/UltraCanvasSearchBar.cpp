@@ -470,7 +470,7 @@ namespace UltraCanvas {
             countLabel->SetText(std::to_string(currentIndex) + " / " + std::to_string(totalMatches));
             countLabel->SetTextColor(Color(60, 150, 60, 255));
         } else {
-            countLabel->SetText(std::to_string(totalMatches) + " found");
+            countLabel->SetText(TrN("{n} found", "{n} found", totalMatches));
             countLabel->SetTextColor(Color(60, 150, 60, 255));
         }
     }

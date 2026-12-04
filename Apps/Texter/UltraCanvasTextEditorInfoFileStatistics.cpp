@@ -1,6 +1,7 @@
 // Apps/Texter/UltraCanvasTextEditorInfoFileStatistics.cpp
 // File statistics dialog for the text editor.
-// Version: 1.4.0 - more files than fit scroll: the rows sit in a scrolling body under a fixed header
+// Version: 1.4.0 - the status column fits "Saved" / "Unsaved" in the person's language;
+//                  as many rows as fit the monitor (at most 16); more files than fit scroll: the rows sit in a scrolling body under a fixed header
 // Version: 1.3.2 - Android (MobilePC) builds: no statx there, the creation time is "Not available"
 // Version: 1.3.2 - the status and the totals go through Tr / TrN
 // Version: 1.3.1 - a column is as wide as its translated header; the cells fill their columns
@@ -172,7 +173,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
 
     for (const auto &doc : documents) {
         FileStatRow row;
-        row.fileName = doc->fileName.empty() ? "(Untitled)" : doc->fileName;
+        row.fileName = doc->fileName.empty() ? Tr("(Untitled)") : doc->fileName;
         row.filePath = doc->filePath;
         row.isActive = (doc.get() == activeDoc);
         row.isModified = doc->isModified;
@@ -181,7 +182,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
         row.sizeStr = "—";
         row.createdStr = "—";
         row.modifiedStr = "—";
-        row.location = "(not saved)";
+        row.location = Tr("(not saved)");
 
         if (!doc->filePath.empty() && std::filesystem::exists(UltraCanvas::PathFromUtf8(doc->filePath))) {
             std::filesystem::path p(UltraCanvas::PathFromUtf8(doc->filePath));
@@ -255,14 +256,32 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     const int colWords    = fitHeader(65, Tr("Words"));
     const int colChars    = fitHeader(70, Tr("Chars"));
     const int colModified = fitHeader(150, Tr("Modified"));
-    const int colStatus   = fitHeader(90, Tr("Status"));
+    // The status column also fits its values, which are bold too and can be
+    // longer than the header (German "Nicht gespeichert"); a cell has 6 px
+    // padding on each side, less than a header's 8, so this errs wide.
+    const int colStatus   = fitHeader(fitHeader(fitHeader(90, Tr("Status")), Tr("Saved")), Tr("Unsaved"));
     const int gridWidth   = colMarker + colName + colSize + colCharset +
                             colWords + colChars + colModified + colStatus;
 
     // At most this many rows show; more scroll in the table's body, whose
     // vertical scrollbar takes a track's width out of it - the dialog is that
-    // much wider, so the columns keep their widths.
-    const int maxVisibleRows = 16;
+    // much wider, so the columns keep their widths. 16 rows, or fewer where the
+    // dialog would be taller than 85% of the monitor (the cap the framework's
+    // own dialogs use), but never fewer than 3.
+    const int fixedHeight = dialogPadding * 2
+                            + titleHeight + spacing
+                            + headerHeight + 2 + spacing
+                            + summaryHeight + spacing
+                            + buttonHeight + spacing;
+    int maxVisibleRows = 16;
+    if (UltraCanvasWindowBase* win = GetWindow()) {
+        int screenX = 0, screenY = 0, screenW = 0, screenH = 0;
+        win->GetScreenBounds(screenX, screenY, screenW, screenH);
+        if (screenH > 0) {
+            const int fitRows = (static_cast<int>(screenH * 0.85f) - fixedHeight) / (rowHeight + 1);
+            maxVisibleRows = std::clamp(fitRows, 3, maxVisibleRows);
+        }
+    }
     const int visibleRows = std::min(std::max(rowCount, 1), maxVisibleRows);
     const bool bodyScrolls = rowCount > maxVisibleRows;
     ContainerStyle bodyStyle = ContainerStyle::FromTheme();   // the theme's scrollbars
@@ -274,11 +293,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     const int dialogWidth = tableWidth + dialogPadding * 2;
     const int gridHeight = headerHeight + 2 + visibleRows * (rowHeight + 1);
 
-    int dialogHeight = dialogPadding * 2
-                       + titleHeight + spacing
-                       + gridHeight + spacing
-                       + summaryHeight + spacing
-                       + buttonHeight + spacing;
+    const int dialogHeight = fixedHeight - (headerHeight + 2) + gridHeight;
 
     // ===== BUILD DIALOG =====
     DialogConfig dlgConfig;
@@ -444,11 +459,11 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
 
             std::string nameTooltip;
             if (s.filePath.empty()) {
-                nameTooltip = "(not saved)";
+                nameTooltip = Tr("(not saved)");
             } else {
                 nameTooltip = s.filePath;
                 if (!s.createdStr.empty() && s.createdStr != "—") {
-                    nameTooltip += "\nCreated: " + s.createdStr;
+                    nameTooltip += "\n" + TrF("Created: {0}", s.createdStr);
                 }
             }
             addCell(1, s.fileName, TextAlignment::Left,
@@ -497,7 +512,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
 
     // ===== OK BUTTON =====
     auto okButton = std::make_shared<UltraCanvasButton>("StatsOK", 0, 0, 80, buttonHeight);
-    okButton->SetText("OK");
+    okButton->SetText(Tr("OK"));
     okButton->onClick = [this]() {
         fileStatsDialog->CloseDialog(DialogResult::OK);
     };

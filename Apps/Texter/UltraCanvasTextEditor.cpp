@@ -544,7 +544,7 @@ namespace {
                 .SetType(MenuType::Menubar)
 
                         // ===== FILE MENU =====
-                .AddSubmenu("File", {
+                .AddSubmenu(Tr("File"), {
                         MenuItemData::ActionWithShortcut(Tr("New"), "Ctrl+N", NormalizePath(GetResourcesDir() + "media/icons/texter/add-document.svg"), [this]() {
                             OnFileNew();
                         }),
@@ -557,7 +557,7 @@ namespace {
                                 if (config.documentTemplates.empty()) {
                                     MenuItemData emptyItem;
                                     emptyItem.type = MenuItemType::Action;
-                                    emptyItem.label = "(No templates configured)";
+                                    emptyItem.label = Tr("(No templates configured)");
                                     emptyItem.enabled = false;
                                     items.push_back(emptyItem);
                                 } else {
@@ -599,7 +599,7 @@ namespace {
                                 if (folders.empty()) {
                                     MenuItemData emptyItem;
                                     emptyItem.type = MenuItemType::Action;
-                                    emptyItem.label = "(No recent folders)";
+                                    emptyItem.label = Tr("(No recent folders)");
                                     emptyItem.enabled = false;
                                     items.push_back(emptyItem);
                                 } else {
@@ -646,7 +646,7 @@ namespace {
                                 if (recentFiles.empty()) {
                                     MenuItemData emptyItem;
                                     emptyItem.type = MenuItemType::Action;
-                                    emptyItem.label = "(No recent files)";
+                                    emptyItem.label = Tr("(No recent files)");
                                     emptyItem.enabled = false;
                                     recentItems.push_back(emptyItem);
                                 } else {
@@ -714,7 +714,7 @@ namespace {
                 })
 
                         // ===== EDIT MENU =====
-                .AddSubmenu("Edit", {
+                .AddSubmenu(Tr("Edit"), {
                         // "↶ Undo"
                         MenuItemData::ActionWithShortcut(Tr("Undo"), "Ctrl+Z", NormalizePath(GetResourcesDir() + "media/icons/texter/undo.svg"), [this]() {
                             OnEditUndo();
@@ -760,7 +760,7 @@ namespace {
                 })
 
                         // ===== VIEW MENU =====
-                .AddSubmenu("View", {
+                .AddSubmenu(Tr("View"), {
                         MenuItemData::ActionWithShortcut(Tr("Increase Font Size"), "Ctrl++", NormalizePath(GetResourcesDir() + "media/icons/texter/zoom-in.svg"), [this]() {
                             OnViewIncreaseFontSize();
                         }),
@@ -807,7 +807,7 @@ namespace {
                 })
 
                         // ===== INFO MENU =====
-                .AddSubmenu("Info", {
+                .AddSubmenu(Tr("Info"), {
                         MenuItemData::Action(Tr("File Statistics"), [this]() {
                          OnInfoFileStatistics();
                         }),
@@ -890,7 +890,7 @@ namespace {
                 { "paste",   Tr("Paste (Ctrl+V)")              },
                 { "undo",    Tr("Undo (Ctrl+Z)")               },
                 { "redo",    Tr("Redo (Ctrl+Y)")               },
-                { "search",  "Find... (Ctrl+F)"            },
+                { "search",  Tr("Find... (Ctrl+F)")           },
                 { "replace", Tr("Replace... (Ctrl+H)")         },
                 { "zoom-in", Tr("Increase Font Size (Ctrl++)") },
                 { "zoom-out",Tr("Decrease Font Size (Ctrl+-)") },
@@ -1152,7 +1152,7 @@ namespace {
 
             // 1. Tab title — disabled display item, font reduced by 20% (9.6pt vs default 12pt)
             std::string title = (tabIndex >= 0 && tabIndex < static_cast<int>(documents.size()))
-                                ? documents[tabIndex]->fileName : "Tab";
+                                ? documents[tabIndex]->fileName : Tr("Tab");
             FontStyle titleFont;
             titleFont.fontSize = 9.0f;                        // ← 20% smaller than default 12pt
             auto titleItem = MenuItemData::Action(title, titleFont, []() {});
@@ -1665,7 +1665,7 @@ namespace {
         // Create new document tab
         auto doc = std::make_shared<DocumentTab>();
         doc->documentId = nextDocumentId++;
-        doc->fileName = fileName.empty() ? GenerateUniqueDocumentName("Untitled") : fileName;
+        doc->fileName = fileName.empty() ? GenerateUniqueDocumentName(Tr("Untitled")) : fileName;
         doc->filePath = "";
         doc->language = config.defaultLanguage;
         doc->isModified = false;
@@ -1842,7 +1842,7 @@ namespace {
     }
 
     int UltraCanvasTextEditor::CreateDocumentFromTemplate(const DocumentTemplate& tpl) {
-        std::string base = "Untitled";
+        std::string base = Tr("Untitled");
         if (!tpl.extension.empty()) {
             base += "." + tpl.extension;
         }
@@ -2238,11 +2238,11 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         auto& doc = documents[index];
         std::string tooltipText;
         if (doc->isModified) {
-            tooltipText = "<span weight=\"900\">Unsaved</span>";  // ● red
+            tooltipText = "<span weight=\"900\">" + Tr("Unsaved") + "</span>";  // ● red
         } else if (doc->isNewFile) {
-            tooltipText = "<span weight=\"900\">Never saved</span>";   // ● orange (colour is visual only — text says it)
+            tooltipText = "<span weight=\"900\">" + Tr("Never saved") + "</span>";   // ● orange (colour is visual only — text says it)
         } else if (doc->isSaved) {
-            tooltipText = "<span>Saved</span>";            // ● green
+            tooltipText = "<span>" + Tr("Saved") + "</span>";            // ● green
         }
         if (!doc->filePath.empty()) {
             std::string srcPath;
@@ -2337,9 +2337,9 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         // time (ULTRACANVAS_PLUGIN_PDF). Without it this build cannot show a
         // PDF, so say so instead of failing to link.
         UltraCanvasDialogManager::ShowMessage(
-                "This build of Texter has no PDF support (MuPDF was not found "
-                "when it was built), so " + PathToUtf8(PathFromUtf8(filePath).filename()) +
-                " cannot be opened.",
+                TrF("This build of Texter has no PDF support (MuPDF was not found "
+                    "when it was built), so {0} cannot be opened.",
+                    PathToUtf8(PathFromUtf8(filePath).filename())),
                 Tr("Open PDF"), DialogType::Warning, DialogButtons::OK, nullptr);
         (void)doc;
         return false;
@@ -3201,7 +3201,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                 // displayName may be a stale "RecoveredN" itself, and
                 // RecoverBackupIntoDocument re-derives the real name from the
                 // recovered content below.
-                std::string name = GenerateUniqueDocumentName("Recovered");
+                std::string name = GenerateUniqueDocumentName(Tr("Recovered"));
                 docIndex = CreateNewDocument(name);
                 RecoverBackupIntoDocument(docIndex, sd.backupPath,
                                           content,
@@ -3320,7 +3320,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             std::filesystem::path p(UltraCanvas::PathFromUtf8(originalPath));
             displayName = PathToUtf8(p.filename());
         } else {
-            displayName = GenerateUniqueDocumentName("Recovered");
+            displayName = GenerateUniqueDocumentName(Tr("Recovered"));
         }
 
         int docIndex = CreateNewDocument(displayName);
@@ -3382,11 +3382,11 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         switch (command) {
             case FormatCommand::Bold:
                 if (rich) rich->ToggleBold();
-                else InsertMarkdownSnippet("**", "**", "bold text");
+                else InsertMarkdownSnippet("**", "**", Tr("bold text"));
                 break;
             case FormatCommand::Italic:
                 if (rich) rich->ToggleItalic();
-                else InsertMarkdownSnippet("*", "*", "emphasized text");
+                else InsertMarkdownSnippet("*", "*", Tr("emphasized text"));
                 break;
             case FormatCommand::Superscript:
                 if (rich) rich->ToggleSuperscript();
@@ -3398,15 +3398,15 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                 break;
             case FormatCommand::BulletList:
                 if (rich) rich->ToggleBulletList();
-                else InsertMarkdownLinePrefix("- ", "list item");
+                else InsertMarkdownLinePrefix("- ", Tr("list item"));
                 break;
             case FormatCommand::NumberedList:
                 if (rich) rich->ToggleNumberedList();
-                else InsertMarkdownLinePrefix("1. ", "list item");
+                else InsertMarkdownLinePrefix("1. ", Tr("list item"));
                 break;
             case FormatCommand::Checklist:
                 if (rich) rich->ToggleCheckList();
-                else InsertMarkdownLinePrefix("- [ ] ", "list item");
+                else InsertMarkdownLinePrefix("- [ ] ", Tr("list item"));
                 break;
             case FormatCommand::Quote:
                 if (rich) rich->ToggleBlockQuote();
@@ -3424,7 +3424,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                 else {
                     InsertMarkdownSnippet(
                         "| ", " | Column 2 |\n|----------|----------|\n|          |          |",
-                        "Column 1");
+                        Tr("Column 1"));
                 }
                 break;
             case FormatCommand::Link:
@@ -3449,7 +3449,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                     opts.parentWindow = GetWindow();
                     // Every picture type this build reads (FileLoader's
                     // list), and SVG, which the image reader draws too
-                    UltraCanvasFileLoader::AddLoadTypes(opts, "Images", {MediaFormatCategory::Bitmap});
+                    UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Images"), {MediaFormatCategory::Bitmap});
                     if (!opts.filters.empty()) opts.filters.back().extensions.push_back("svg");
                     opts.AddFilter(Tr("All Files"), "*");
                     UltraCanvasFileLoader::OpenFileDialog(
@@ -3482,7 +3482,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                     rich->SetHeadingLevel(
                         rich->GetCurrentHeadingLevel() == level ? 0 : level);
                 } else {
-                    InsertMarkdownLinePrefix(std::string(level, '#') + " ", "Heading");
+                    InsertMarkdownLinePrefix(std::string(level, '#') + " ", Tr("Heading"));
                 }
                 break;
             }
@@ -3809,11 +3809,26 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         CreateNewDocument();
     }
 
+    // The configured filters' names are English - "Word Processing" is
+    // compared below - and a dialog shows them in the person's language.
+    static std::string TranslatedFilterName(const std::string& name) {
+        if (name == "All Files") return Tr("All Files");
+        if (name == "Text Files") return Tr("Text Files");
+        if (name == "Source Code") return Tr("Source Code");
+        if (name == "Web Files") return Tr("Web Files");
+        if (name == "Data / Config") return Tr("Data / Config");
+        if (name == "Vector Graphics (Text)") return Tr("Vector Graphics (Text)");
+        if (name == "PDF Documents") return Tr("PDF Documents");
+        if (name == "Script Files") return Tr("Script Files");
+        return name;
+    }
+
     std::vector<FileFilter> UltraCanvasTextEditor::DialogFileFilters(bool forSave) const {
         std::vector<FileFilter> out;
         for (const FileFilter& filter : config.fileFilters) {
             if (filter.description != "Word Processing") {
                 out.push_back(filter);
+                out.back().description = TranslatedFilterName(filter.description);
                 continue;
             }
             FileDialogOptions types;
@@ -3930,9 +3945,11 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             if (stem.empty()) {
                 // doc->fileName is still "UntitledN" when the user hasn't
                 // typed anything worth suggesting; strip the number so we
-                // don't end up with "Untitled3.cpp".
-                if (doc->fileName.rfind("Untitled", 0) == 0) {
-                    stem = "untitled";
+                // don't end up with "Untitled3.cpp". The name is in the
+                // person's language; English keeps its lower-case stem.
+                const std::string untitled = Tr("Untitled");
+                if (doc->fileName.rfind(untitled, 0) == 0) {
+                    stem = untitled == "Untitled" ? std::string("untitled") : untitled;
                 } else {
                     stem = doc->fileName;
                 }
@@ -3982,7 +3999,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                 Tr("Export as PDF"), nullptr, GetWindow());
             return;
         }
-        std::string stem = doc->fileName.empty() ? std::string("Untitled") : doc->fileName;
+        std::string stem = doc->fileName.empty() ? Tr("Untitled") : doc->fileName;
         const size_t dot = stem.find_last_of('.');
         if (dot != std::string::npos && dot > 0) stem = stem.substr(0, dot);
 
@@ -4010,7 +4027,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         auto doc = GetActiveDocument();
         if (!doc) return;
 
-        std::string docName = doc->fileName.empty() ? "Untitled" : doc->fileName;
+        std::string docName = doc->fileName.empty() ? Tr("Untitled") : doc->fileName;
         // A word-processing tab prints as what it looks like: its pages as a
         // PDF, fonts, pictures, tables, headers and page numbers included.
         // (Its text area is detached and empty, which is why reading that
@@ -4569,7 +4586,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
 
         // OK button
         auto okButton = std::make_shared<UltraCanvasButton>("AboutOK",  80, 28);
-        okButton->SetText("OK");
+        okButton->SetText(Tr("OK"));
         okButton->onClick = [this]() {
             aboutDialog->CloseDialog(DialogResult::OK);
         };
@@ -4595,11 +4612,10 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             // byte offset inside a block, so that is what gets reported.
             const RichDocPosition caret = doc->richEdit->GetEditor().GetCaret();
             std::stringstream richStatus;
-            richStatus << "Block: " << (caret.blockIndex + 1)
-                       << " of " << doc->richEdit->GetEditor().GetBlockCount()
-                       << ", Offset: " << caret.byteOffset;
+            richStatus << TrF("Block: {0} of {1}, Offset: {2}", caret.blockIndex + 1,
+                              doc->richEdit->GetEditor().GetBlockCount(), caret.byteOffset);
             if (doc->isModified) {
-                richStatus << " | Modified";
+                richStatus << " | " << Tr("Modified");
             }
             statusLabel->SetText(richStatus.str());
             return;
@@ -4617,21 +4633,22 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
 
         if (doc->textArea->IsHexMode()) {
             int byteOffset = doc->textArea->GetHexCursorByteOffset();
-            status << "Offset: 0x" << std::hex << std::uppercase << std::setfill('0')
-                   << std::setw(8) << byteOffset << std::dec
-                   << " (" << byteOffset << ")"
-                   << " | Size: " << doc->textArea->GetRawBytes().size() << " bytes"
+            std::ostringstream hexOffset;
+            hexOffset << std::hex << std::uppercase << std::setfill('0') << std::setw(8) << byteOffset;
+            status << TrF("Offset: 0x{0} ({1})", hexOffset.str(), byteOffset)
+                   << " | " << TrN("Size: {n} byte", "Size: {n} bytes",
+                                   static_cast<long long>(doc->textArea->GetRawBytes().size()))
                    << " | HEX";
         } else {
             // Get cursor position
             int line = doc->textArea->GetCurrentLine();
             int col = doc->textArea->GetCurrentColumn();
-            status << "Line: " << (line + 1) << ", Col: " << (col + 1);
+            status << TrF("Line: {0}, Col: {1}", line + 1, col + 1);
         }
 
         // Add modified indicator
         if (doc->isModified) {
-            status << " | Modified";
+            status << " | " << Tr("Modified");
         }
 
         statusLabel->SetText(status.str());
@@ -5355,8 +5372,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             }
         }
         const std::string reason = lastSaveError.empty() ? Tr("The file could not be written.") : lastSaveError;
-        const std::string message = "\"" + failedPath + "\" could not be saved.\n\n" + reason +
-                                    "\n\nChoose another name or folder to save it.";
+        const std::string message = TrF("\"{0}\" could not be saved.\n\n{1}\n\nChoose another name or folder to save it.",
+                                        failedPath, reason);
 
         UltraCanvasDialogManager::ShowMessage(
                 message,
@@ -6435,7 +6452,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         if (recentFiles.empty()) {
             MenuItemData emptyItem;
             emptyItem.type = MenuItemType::Action;
-            emptyItem.label = "(No recent files)";
+            emptyItem.label = Tr("(No recent files)");
             emptyItem.enabled = false;
             recentFilesPopupMenu->AddItem(emptyItem);
         } else {

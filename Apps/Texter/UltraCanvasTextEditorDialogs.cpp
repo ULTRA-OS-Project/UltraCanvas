@@ -203,7 +203,7 @@ namespace UltraCanvas {
             statusLabel->SetTextColor(Color(80, 80, 80));   // Normal gray
         } else {
             // Matches exist but no current match selected
-            std::string status = std::to_string(totalMatches) + " found";
+            std::string status = TrN("{n} found", "{n} found", totalMatches);
             statusLabel->SetText(status);
             statusLabel->SetTextColor(Color(80, 80, 80));
         }
@@ -618,7 +618,7 @@ namespace UltraCanvas {
             statusLabel->SetText(status);
             statusLabel->SetTextColor(Color(80, 80, 80));
         } else {
-            std::string status = std::to_string(totalMatches) + " found";
+            std::string status = TrN("{n} found", "{n} found", totalMatches);
             statusLabel->SetText(status);
             statusLabel->SetTextColor(Color(80, 80, 80));
         }
