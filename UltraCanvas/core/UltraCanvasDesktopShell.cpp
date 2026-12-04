@@ -6,6 +6,7 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.15.0 - KillProcess by process id
 // Version: 1.14.0 - GetPointerPosition
 // Version: 1.13.0 - CanCaptureScreen; macOS takes its screen capture from
 //                  OS/MacOS/UltraCanvasMacOSScreenCapture.mm (ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE)
@@ -294,6 +295,12 @@ bool UltraCanvasDesktopShell::KillWindowProcess(uint64_t id, std::string* error)
     std::string reason;
     if (!found) reason = "The window is already gone.";
     else if (DesktopShellBackend::KillProcess(processId, reason)) return true;
+    if (error) *error = reason;
+    return false;
+}
+bool UltraCanvasDesktopShell::KillProcess(int processId, std::string* error) {
+    std::string reason;
+    if (DesktopShellBackend::KillProcess(processId, reason)) return true;
     if (error) *error = reason;
     return false;
 }

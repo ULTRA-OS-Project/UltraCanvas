@@ -66,6 +66,7 @@ panel never disagree about an interface.
 | `MoveWindow(id, x, y)` | Its top-left corner there, its size kept (X11: `_NET_MOVERESIZE_WINDOW` through the manager; Windows: `SetWindowPos`, the restored place of a minimized window, a maximized one left alone). |
 | `BringWindowOnScreen(id)` | A window whose title bar is on no screen - so it cannot be taken and moved back - is centred on the screen it is mostly over, else the primary one; a window on a screen is left where it is. |
 | `KillWindowProcess(id, &error)` | End the window's program at once, as a task manager's "End task" - unsaved work is lost (Linux: `SIGTERM`, then `SIGKILL` after two seconds; Windows: `TerminateProcess`). Refused for a window that names no process, the desktop's own process, and a program of another user or run as administrator, with the reason. |
+| `KillProcess(processId, &error)` | The same for a program known by its process id instead of a window - one running in the background with no window open. Refused for this process itself; macOS ends no programs from here yet. |
 
 ### Virtual desktops
 

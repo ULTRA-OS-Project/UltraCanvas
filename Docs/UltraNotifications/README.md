@@ -48,7 +48,12 @@ UltraDesktop starts it so when *Start with the desktop* names it - the
 settings button's right-click menu, or UOS-Settings > Desktop - which it
 does by default. One copy runs
 per user (UltraCanvasSingleInstance): a second start brings the running one
-forward, and a second background start changes nothing.
+forward, and a second background start changes nothing - unless the second
+start is a newer build. Then it takes over: the older copy quits and the new
+one runs, so an update is in use as soon as it is started, without first
+quitting the old copy that the desktop started at sign-in. A copy from
+before 0.2 cannot be asked to quit and is ended instead (as its *Quit*
+would, nothing is lost: the messages are in the UltraMessage journal).
 
 ## The bell on the desktop
 

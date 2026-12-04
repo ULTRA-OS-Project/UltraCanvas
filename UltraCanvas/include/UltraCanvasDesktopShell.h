@@ -45,6 +45,8 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.18.0 - KillProcess: end a program by its process id (a newer copy of an
+//                  application ending an older one, UltraCanvasSingleInstance)
 // Version: 1.17.0 - GetPointerPosition: where the mouse pointer is on the screen
 // Version: 1.16.0 - CanCaptureScreen; macOS captures the screen (ScreenCaptureKit, the main
 //                   display, in its pixels with 0,0 at its top-left corner)
@@ -302,6 +304,11 @@ namespace UltraCanvas {
         // administrator, a window that names no process, the desktop
         // itself).
         static bool KillWindowProcess(uint64_t id, std::string* error = nullptr);
+        // The same for a program known by its process id rather than by a
+        // window - one with no window open, as a copy running in the
+        // background. False with the reason; refused for this process
+        // itself, and where the platform ends no programs (macOS, for now).
+        static bool KillProcess(int processId, std::string* error = nullptr);
 
         // ===== VIRTUAL DESKTOPS =====
         static int  GetVirtualDesktopCount();

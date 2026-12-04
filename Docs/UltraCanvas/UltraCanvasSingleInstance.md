@@ -92,7 +92,46 @@ being built when `Listen` is called.
 |---|---|
 | `First` | This process holds the lock: carry on. Also the answer when the lock cannot be taken for any other reason (an unwritable folder, a platform without locks) — better two copies than none. |
 | `HandedOff` | Another copy runs and took the request: quit. |
+| `First` after a take-over | With `TakeOverOlderCopies`: the running copy was an older build and gave way (or was ended); `TookOver()` is true. |
 | `AlreadyRunning` | Another copy held the lock for the whole fifteen seconds without answering (busy, or a build without UltraMessage): say so with `RunAlreadyRunningAlert`, then quit. |
+
+## A newer build takes over
+
+An application that runs for a long time in the background - started with the
+desktop, closed only to the tray, as UltraNotifications - would otherwise keep
+the old build running after an update: starting the new one brought the old
+window forward, and the update showed only after the old copy was quit by
+hand. Such an application opts in before `Claim()`:
+
+```cpp
+int TakeOverMain(const std::string& version) {
+    UltraCanvasSingleInstance instance("org.ultraos.ultranotifications", "UltraNotifications");
+    instance.TakeOverOlderCopies(version, true);   // the application's own version, from its changelog
+    const auto start = instance.Claim();
+    if (start == UltraCanvasSingleInstance::Start::HandedOff) return 0;   // the same or a newer copy runs
+    // First: nothing ran, or an older copy gave way (instance.TookOver())
+    return 0;
+}
+```
+
+The start first asks the running copy on `<appId>.yield`, with its version.
+A copy that also opted in compares (`CompareVersions`): when the start is
+newer it answers *yes*, refuses any further `show` request, and quits on its
+UI thread - `UltraCanvasApplicationBase::RequestExit()`, or what
+`SetOnYield` gave. The start then waits for the lock, as for a copy still
+ending, and runs. A running copy of the same or a newer version answers *no*
+and is brought forward as before.
+
+A copy built before there was a take-over has no `<appId>.yield`
+subscription, and the bus says so (`NotHandled`). With
+`endCopiesThatCannotYield` the start ends it
+(`UltraCanvasDesktopShell::KillProcess`, Linux and Windows) - it is the
+endpoint on the bus longest, and is ended only when it still cannot be asked
+on the next try, so a copy that has only just joined is never taken for one.
+When another copy did answer, the one that cannot is a start still waiting
+and nothing is ended. Without the flag, or where the copy cannot be ended,
+such a copy is brought forward as before. Ending loses whatever the copy has
+not saved, so the flag is for an application that holds nothing of its own.
 
 ## API
 
@@ -105,6 +144,10 @@ being built when `Listen` is called.
 | `ListenOpen(openPaths)` | For an application that opens files: a later start's files arrive in `openPaths(const std::vector<std::string>&)` — absolute, UTF-8 — and the application opens them the way it opens a file while running (a new window, a tab, an import), then raises what shows them. A later start without files gets `BringToFront()`. |
 | `MakeOpenRequest(paths)` | The `Claim()` request carrying this start's files, `{"paths": [...]}`. Each path is made absolute against this process's working folder — the running copy was started somewhere else — and an argument containing `://` (a URL) passes through unchanged. |
 | `RequestPaths(request)` | The paths of such a request, for an application that uses `Listen` with a handler of its own. |
+| `TakeOverOlderCopies(version, endCopiesThatCannotYield = false)` | Before `Claim()`: this build is `version`, and a running copy of an older one gives way to it (see *A newer build takes over*). Also makes this copy give way to a newer start once it listens. |
+| `SetOnYield(onYield)` | What this copy does on its UI thread when a newer start takes over; by default `RequestExit()`. It must end the process: the newer start waits fifteen seconds for the lock. |
+| `TookOver()` | True when `Claim()` answered `First` because an older copy gave way or was ended. |
+| `CompareVersions(a, b)` | Negative when `a` is older than `b`, 0 when the same, positive when newer - part by part as numbers (`"0.1.10"` after `"0.1.9"`; a missing part is 0, letters after a part's digits are ignored). |
 | `Close()` | Stops listening. The lock stays until the object goes, so no second copy slips in while this one shuts down. |
 | `BringToFront()` | Restores and raises the first window that is not a dialog, or the open dialog, which keeps what is typed in it. A window on another virtual desktop (workspace) is brought to the one in view, where the start that asked for it was made - with its window, when a dialog is what comes forward (`UltraCanvasWindowBase::MoveToCurrentDesktop`, which `RaiseAndFocus` calls; X11 - elsewhere the system decides whether the window comes over or the desktop changes). |
 | `RunAlreadyRunningAlert(app, displayName)` | *"<displayName> is already running."*, then runs the event loop until it is dismissed. Returns `EXIT_SUCCESS`. When this process's `Claim()` answered `AlreadyRunning`, the alert also says why the running copy's window did not come by itself: the bus's own reason when the bus could not be joined ("It could not be asked to come forward: ..." - a bus folder that is not this user's alone, a path too long for a socket), or "It did not answer when asked to come forward." when the copy is on the bus and silent. All of it in the application's language (`Tr`, the standard set): `Claim()` loads the language before it asks the bus, since the bus words its reason when it refuses. |
@@ -125,7 +168,9 @@ UltraMail (lock in its data folder: one copy per mailbox), UltraClipboard
 (hands over the search and the entry to edit), DeviceExplorer, UOS-Settings,
 UltraNetMonitor, UltraPassword, UltraAuthenticator, UltraCleaner,
 EmailCleaner, UltraClaude, the UltraAI dashboard, UltraSocial, UltraFIBU and
-UltraWin Manager raise their window. The document applications - Texter,
+UltraWin Manager raise their window. UltraNotifications, started with the
+desktop and kept in the background, also lets a newer build take over
+(`TakeOverOlderCopies`). The document applications - Texter,
 UltraFiler, UltraViewer, UltraPaint, ArtCreator, UltraVideo and AnchorPoint -
 use `ListenOpen`: a file opened from the file manager while one of them runs
 opens in the running copy. Command-line tools (`ultramsg`, `anchorpoint-cli`,
