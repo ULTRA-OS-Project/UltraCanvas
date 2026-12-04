@@ -4553,9 +4553,28 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         descLabel->SetTextColor(Color(60, 60, 60));
         descLabel->SetAlignment(TextAlignment::Left);
         descLabel->SetWrap(TextWrap::WrapWord);
-        descLabel->SetMargin(0, 20, 8, 20);
-        aboutDialog->AddChild(descLabel);
-        descLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        descLabel->SetMargin(0, 20, 0, 20);
+        // As tall as its text at the dialog's width, in a box that takes the
+        // dialog's spare height and scrolls (vertically) what does not fit:
+        // a translation runs longer than the English ("Automatisches
+        // Speichern und Wiederherstellung nach Absturz" wraps), and a fixed
+        // height cut off the list's end.
+        descLabel->size.height = CSSLayout::Dimension::Auto();
+        auto descBox = std::make_shared<UltraCanvasContainer>("AboutDescBox", 0, 0, 350, 120);
+        {
+            ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
+            cs.autoShowScrollbars = true;
+            cs.autoShowHorizontalScrollbar = false;
+            descBox->SetContainerStyle(cs);
+        }
+        descBox->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        descBox->AddChild(descLabel);
+        descLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch).SetFlexShrink(0);
+        aboutDialog->AddChild(descBox);
+        descBox->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch)
+                           .SetFlexGrow(1).SetFlexShrink(1);
+        descBox->size.height = CSSLayout::Dimension::Px(60);   // basis; it grows
+        descBox->SetMargin(0, 0, 8, 0);
 
         aboutDialog->AddSpacer(10);
 
@@ -4580,9 +4599,6 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         urlLabel->SetMargin(0, 0, 10, 20);
         aboutDialog->AddChild(urlLabel);
         urlLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch).SetAlignSelf(CSSLayout::AlignSelf::Center);
-
-        // Push OK button to the bottom
-        aboutDialog->AddStretchSpacer(1);
 
         // OK button
         auto okButton = std::make_shared<UltraCanvasButton>("AboutOK",  80, 28);
