@@ -44092,6 +44092,18 @@ second newline is a blank line. It never fails; `Errors()` lists what it had to
 repair. The result is an `HTML::Document` whose `root` is always an `<html>`
 with a body, even for a fragment, so `Body()` is always there.
 
+A CDATA section is dropped, as a browser drops it in HTML content. XML that
+wraps its text in CDATA - an RSS or Atom feed's titles and descriptions - is
+read with `ParseOptions::cdataAsText`, which keeps each section as the text
+of its element, its characters as written:
+
+```cpp
+HTML::ParseOptions options;
+options.cdataAsText = true;
+HTML::Document feed = HTML::Parser().Parse("<item><title><![CDATA[A & B]]></title></item>", options);
+// feed.root->FindFirst("title")->TextContent() == "A & B"
+```
+
 ```cpp
 HTML::Parser parser;
 HTML::Document doc = parser.Parse(html);
@@ -120929,8 +120941,8 @@ groups:
    set a folder), **UltraFiler**, and the programs you pin yourself (section
    4.1).
 
-**The right bar** has the clock at the top, then the virtual desktops and
-the tools, and the info panel at the bottom.
+**The right bar** has the clock at the top with the weather under it, then
+the virtual desktops and the tools, and the info panel at the bottom.
 
 Maximised windows stop beside the bars instead of covering them.
 
@@ -121244,6 +121256,8 @@ Right-click the **wallpaper** for the desktop's menu:
 - **Arrange icons** (with **Drop on desktop**) puts the icons back on the
   grid, in name order.
 - **Notes on the wallpaper** shows or hides the notes.
+- **Widget board** shows or hides the widget board, and **Weather beside the
+  clock** the weather on the bar (section 4.14).
 - **Display settings...** opens the system's own display settings - the
   resolution, how the monitors are arranged, which one is the main one.
   On Linux it is your desktop's display tool (GNOME's or Plasma's settings,
@@ -121255,6 +121269,60 @@ Right-click the **taskbar or the right bar** where a button has no menu of
 its own - between the buttons, on the Applications button, a virtual
 desktop or a service icon - to move the taskbar to another edge or change
 the theme. The ⚙ button's menu has **Taskbar position** and **Theme** too.
+
+### 4.14 The weather and the widget board
+
+**The weather on the bar.** Next to the clock - under it on the right bar,
+before it on the top strip and in the panel - a small picture and the
+temperature show the weather where you are. Rest the pointer on it for the
+place and the words ("Berlin: Overcast"). Click it for the **weather panel**:
+
+- the place, and **Change** to choose another: type a town's name, press
+  **Enter** or **Search**, then click the right match in the list;
+- the weather now - the picture, the temperature large, what it is like, and
+  how it feels, the wind and the humidity;
+- the next seven days, each with its picture, the chance of rain or snow and
+  the day's high and low;
+- **°C / °F** to switch the units, **On the bar** to show or hide the item
+  next to the clock, and **Widget board** to open the board.
+
+Right-click the item for the same choices. To bring the item back once it is
+hidden, right-click the wallpaper and tick **Weather beside the clock**, or
+open the weather card's place on the widget board. Until you choose a place,
+the item shows a question mark and the panel asks you to choose one.
+
+The weather comes from [Open-Meteo](https://open-meteo.com), which needs no
+account or key. It is fetched every 30 minutes; when the network is down, the
+last reading stays and the desktop tries again two minutes later.
+
+**The widget board** is a page of cards over the wallpaper. Open it with the
+widgets button (four tiles) in the desktop organiser, beside the Sticker
+board's pinboard, or with **Widget board** in the wallpaper's menu; the same
+button, **Close** or Escape close it. The cards:
+
+- **Weather** - the place's weather now and the week ahead, as on the panel.
+  **Place** chooses another.
+- **News** - the latest headlines of a news feed, the BBC's world news at
+  first. Click a headline to read the article in your browser. **Edit**, then
+  paste the address of any RSS or Atom feed and **Apply**.
+- **Stocks** - each share or index with its price and the day's change, green
+  when it rose and red when it fell. **Edit** takes the symbols as Yahoo
+  Finance writes them, separated by commas or spaces: `AAPL, SAP.DE, ^GSPC`.
+  Prices are delayed. They come from Yahoo Finance, which needs no key but
+  does not promise its service to other programs: it may stop answering. For
+  a source that does, get a free key at [finnhub.io](https://finnhub.io),
+  paste it on the **Widgets** page of the settings and choose **Finnhub**
+  (it covers US shares; Yahoo still stands in for the others). The card's
+  foot says which source its prices came from.
+- **Clock** - an analog clock with today's date written out.
+
+**Add widget** adds a card of any kind, **Remove** on a card takes it away,
+**Refresh** fetches everything again at once. **Add widget ▸ Widget
+settings...** (also on the weather's right-click menu) opens the **Widgets**
+page of the settings: the place, the units, how often everything is read
+again, and where share prices come from. You can have several news or
+stocks cards, each with its own feed or symbols. The board and its cards are
+kept, and if the board was open when you signed out it opens again.
 
 ## 5. Settings
 
@@ -121537,7 +121605,8 @@ anywhere.
 
 | What | Linux | Windows |
 |---|---|---|
-| Settings, notes, Sticker board | `~/.config/ultraos/desktop.json` | `%APPDATA%\ultraos\desktop.json` |
+| Settings, notes, Sticker board, widgets | `~/.config/ultraos/desktop.json` | `%APPDATA%\ultraos\desktop.json` |
+| The Finnhub key (encrypted) | `~/.config/ultraos/Widgets/` | `%APPDATA%\ultraos\Widgets\` |
 | Clipboard history (encrypted) | `~/.local/share/ultraos/clipboard/` | `%LOCALAPPDATA%\ultraos\clipboard\` |
 | Screenshots | `~/Pictures/Screenshots/` | `Pictures\Screenshots\` in your user folder |
 | The guard's log | — | `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log` |
@@ -121695,13 +121764,24 @@ the right-hand monitor the primary.
   bar: the time large as an analog face and in figures (the gauge's digital
   clock), today in words, and the month on the calendar view with today
   marked.
+- **Weather**, under the clock: the picture for the weather now
+  (`media/icons/weather/*.svg`, from the WMO code Open-Meteo answers) over
+  the temperature; the tooltip names the place and the weather. A click
+  opens the weather panel (`UltraDesktopWeatherPanel`): the place with
+  **Change** (Open-Meteo's geocoding, in the desktop's language), the reading
+  now, seven days, °C / °F, **On the bar** and **Widget board**; a right
+  click offers the units, the panel, the board and hiding it. In the dock
+  layout it sits before the clock on the top strip, in the panel layout
+  before the clock in the panel's head. `widgets.weatherOnBar` in the
+  settings, *Weather beside the clock* on the wallpaper's menu.
 - **Desktop organiser**: the virtual desktops as numbered toggles — the
   settings' count, or more where the window manager has more (read at
   start-up and followed when it changes); choosing a count in the settings
   asks the window manager for that many, and a button past the manager's
   count asks for it when clicked. Desktop 1 is the wallpaper's: a click on
   it while on it minimises its windows. Then the tool group: the
-  *Sticker board* (the pinboard) and the *notes* toggles, the *clipboard*,
+  *Sticker board* (the pinboard), the *widget board* (four tiles) and the
+  *notes* toggles, the *clipboard*,
   *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)).
   The windows of UltraClipboard, UltraSnip and UltraToDo stay off the
   taskbar's running applications, since their buttons are here, unless
@@ -121986,6 +122066,21 @@ UOS-Settings is followed within a second.
   desktops - are the *Desktop* page of UOS-Settings. They live in the
   desktop's settings file; the desktop checks it once a second and rebuilds
   the bars in place when UOS-Settings changed one of them.
+- **Widget board** (the four-tile button, or *Widget board* on the
+  wallpaper's menu): `UltraDesktopWidgetBoard` in a borderless window of its
+  own over the work area, like the Sticker board - cards for the weather, a
+  news feed (RSS or Atom; the headlines open in the browser), stocks (price
+  and the day's change from Yahoo Finance's chart API, delayed) and a clock.
+  **Add widget**, **Refresh** and **Close** in its bar; **Edit** and
+  **Remove** on each card. All cards share one cache (`UltraDesktopWidgetHub`)
+  that the desktop's timer refreshes every `refreshMinutes` on worker
+  threads, so the board, the weather panel and the bar item never fetch the
+  same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
+  Finance's chart API (no key, undocumented, so it may change or refuse) or
+  Finnhub's quote API (documented, with a free key kept in a vault), each
+  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); the card's
+  foot names the source. *Widget settings...* under **Add widget** opens
+  UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
   categories on a Kanban board that fills the whole space between the bars.
   It shows only when the pinboard button is clicked, and then just below the
@@ -122129,6 +122224,12 @@ earlier versions kept under `~/.config` is moved on the first start):
   "categoryBoard": { "visible": false, "design": "stickynotes", "display": "thumbnail", "hoverPreview": "medium",
                      "x": 320, "y": 60, "width": 780, "height": 460,
                      "board": { "type": "kanban-board", "version": 1, "columns": [ … ], "cards": [ … ] } },
+  "widgets": { "weatherOnBar": true, "placeName": "Berlin, Germany", "latitude": 52.52, "longitude": 13.41,
+               "units": "metric", "refreshMinutes": 30, "boardVisible": false,
+               "stocksSource": "yahoo", "stocksKeyStamp": 0,
+               "board": [ { "id": "w1", "kind": "clock" }, { "id": "w2", "kind": "weather" },
+                          { "id": "w3", "kind": "news", "feed": "https://feeds.bbci.co.uk/news/world/rss.xml" },
+                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -122160,6 +122261,21 @@ itself is Appearance.conf's, and `lookMigrated` says the desktop's earlier
 choice was handed to it; `clockStyle` one of
 `analog-date` (the default), `analog`, `digital-date`, `digital` and
 `digital-seconds`.
+`widgets` is the weather and the widget board: the place (its name as the
+search gave it and its coordinates; none until one is chosen), `units`
+`metric` or `imperial`, how often each reading is fetched again
+(`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
+whether the board was open; `board` lists its cards in order, each `kind`
+one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
+Yahoo Finance writes them) and `clock`. Without `board` the board starts
+with a clock, the weather, the BBC's world news and five stocks.
+`stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
+is asked from first, the other standing in when it fails - Finnhub only with
+a key. The key is not in this file: it is kept in an encrypted
+`UltraVault::DeviceKeyVault` in `Widgets/` beside it (`LoadStocksKey`,
+`SaveStocksKey`), and `stocksKeyStamp` is raised each time UOS-Settings
+stores or removes it, so the running desktop reads it again. UOS-Settings'
+*Desktop > Widgets* page writes these and the place, units and refresh.
 `startWithDesktop` names the programs started with the desktop - `ChatCube`
 and `UltraMail` are the ones it offers; empty (the default), none.
 
@@ -122310,6 +122426,62 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/compact-desktop-numbers.md
+==============================================================================
+
+- **The virtual desktops' numbers take less room.** On the right bar and the
+  top strip each number is now 26 px along the bar instead of 40, in smaller
+  figures, so the tools and the applications have more space; across the bar
+  they are as wide as before, so they are as easy to hit. The panel layout's
+  row of numbers is unchanged.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/weather-and-widget-board.md
+==============================================================================
+
+- **The weather beside the clock.** A small weather picture and the
+  temperature now sit on the bar next to the clock (under it on the right
+  bar, before it on the top strip and in the panel). A click opens the
+  weather panel: the place, the reading now - picture, temperature, words,
+  feels like, wind and humidity - and the next seven days, each with its
+  picture, the chance of rain and the high and low. **Change** searches for
+  a place by name (in the desktop's language) and offers the matches to
+  choose from; °C / °F and **On the bar** are switched on the panel.
+  Right-click the bar item for the same choices. The data comes from
+  Open-Meteo, which needs no key; it is fetched every 30 minutes on a
+  worker thread, and a failed fetch keeps the last good reading and tries
+  again two minutes later.
+- **A widget board.** A new button in the desktop organiser (beside the
+  Sticker board's) - also *Widget board* in the desktop's menu - opens a
+  board of cards over the work area:
+  - **Weather** for the chosen place, as on the panel;
+  - **News** - the headlines of any RSS or Atom feed (BBC World by default),
+    each opening its article in the browser;
+  - **Stocks** - the price and the day's change of each symbol (AAPL, MSFT,
+    NVDA, SAP.DE and the S&P 500 by default), green or red, from Yahoo
+    Finance, delayed;
+  - **Clock** - an analog face with today written out.
+  **Add widget** adds a card, each card's **Edit** changes its feed or its
+  symbols, **Remove** takes it away, **Refresh** fetches everything again.
+  The board, its cards, the place, the units and whether the weather shows
+  on the bar are kept under `widgets` in `desktop.json`.
+- Every reading is shown in the desktop language's number format, and every
+  text the widgets show is translatable (`media/locale/en/UltraDesktop.json`).
+- **Share prices from a second source.** Yahoo Finance's chart API is not an
+  official one and may change or refuse requests, so a free Finnhub key can
+  be added (UOS-Settings: *Desktop > Widgets*): prices are then asked from
+  the chosen source first and from the other when it fails, and the stocks
+  card says which source they came from. The key is kept encrypted in a
+  vault in `Widgets/` beside `desktop.json`, never in the file; it is sent
+  to Finnhub in a header, never in the address. `stocksSource` and
+  `stocksKeyStamp` are new in the `widgets` settings.
+- **The widgets' settings in UOS-Settings**: the place, the units, how often
+  they are read and the stocks source are on the new *Desktop > Widgets*
+  page, and the running desktop takes a change over within a second.
+  *Widget settings...* on the weather's right-click menu and under the
+  board's *Add widget* opens it.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
@@ -124517,66 +124689,6 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/body-search-local-dates.md
-==============================================================================
-
-- **The search field finds words in the text of the messages.** It looked in
-  the sender and the subject only. Now every word typed may also occur in the
-  message itself - the body as it reads (an HTML body without its markup) and
-  the names of the attachments - for the messages already downloaded to this
-  computer; nothing is fetched for a search. The first search in a folder
-  reads its bodies in the background: matches by sender and subject show at
-  once, the rest as the text arrives, and the list's title says "searching
-  the message text…" until it is done. The text is held in memory for that
-  folder only and never written to disk. Needs `utf8_lower` of the framework
-  change `utf8-lower`.
-- **The dates in the message list and the reading pane are in local time.**
-  They were formatted in UTC while "today" was counted from local midnight,
-  so a message from late last evening could show a bare time of day as if it
-  were today's (east of Greenwich), today's early mail a date (west of it),
-  and every time was off by the zone's offset.
-- **The message list's remaining English-only texts are translatable.** The
-  *Show emails* choices, "Needs an answer" / "Doesn't need an answer", "Block
-  / Unblock everything from …", "Back to list", "(no subject)", the badge
-  column's tooltip, the folder tree's "Inbox" and the list title's "N
-  messages, N unread" and filter name went straight to the screen; they go
-  through `Tr` / `TrF` / `TrN` now.
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/message-list-selection-filter.md
-==============================================================================
-
-- **The message list no longer jumps back to the selected message.** Every
-  mail check updates the rows in place, and each time it scrolled the list
-  until the selected message was in view again - so reading further down the
-  list than the message last clicked was interrupted every few minutes. The
-  list now stays where it was scrolled to: the rows in view stay in view,
-  whatever arrived or was deleted above them (mail streaming in during a sync
-  included). At the top it stays at the top, where new mail shows.
-- **Several messages can be selected and acted on together.** Ctrl+click adds
-  a message to the selection or takes it out, Shift+click and Shift with the
-  arrow keys select a range, Ctrl+A selects everything; the list's title says
-  how many are selected. Selecting several opens none of them and marks none
-  read. The right-click menu on a selection marks them read or unread, marks
-  them as spam (or not spam), moves them to a folder or deletes them - over
-  one connection, with one refresh of the list at the end.
-- **Delete in the message list's menu, and the Delete key.** The row menu has
-  a *Delete* entry, and the Delete key deletes what is selected in the list,
-  one message or many: to the Trash folder where the account has one. Without
-  a trash (or inside it), deleting several at once asks first, because they
-  are then gone for good. A message deleted, moved or marked as spam from the
-  list or the reading pane hands the selection to the message after it, so
-  the Delete key works its way down the list; before, the pane was left
-  empty and nothing was selected.
-- **A filter panel beside the search field.** The funnel button opens a panel
-  with a sender or recipient address, a subject and a span of days (from a
-  date, to a date, both included; either may be left open). The conditions
-  apply together and on top of the search field and the *Show emails* kind,
-  *Clear* takes them off, and the funnel stays lit - and the title says
-  "filtered" - for as long as one narrows the list. Needs the list view of
-  the framework change `listview-multi-selection-keys`.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md
