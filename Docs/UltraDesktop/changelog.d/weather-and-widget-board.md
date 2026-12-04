@@ -26,3 +26,16 @@
   on the bar are kept under `widgets` in `desktop.json`.
 - Every reading is shown in the desktop language's number format, and every
   text the widgets show is translatable (`media/locale/en/UltraDesktop.json`).
+- **Share prices from a second source.** Yahoo Finance's chart API is not an
+  official one and may change or refuse requests, so a free Finnhub key can
+  be added (UOS-Settings: *Desktop > Widgets*): prices are then asked from
+  the chosen source first and from the other when it fails, and the stocks
+  card says which source they came from. The key is kept encrypted in a
+  vault in `Widgets/` beside `desktop.json`, never in the file; it is sent
+  to Finnhub in a header, never in the address. `stocksSource` and
+  `stocksKeyStamp` are new in the `widgets` settings.
+- **The widgets' settings in UOS-Settings**: the place, the units, how often
+  they are read and the stocks source are on the new *Desktop > Widgets*
+  page, and the running desktop takes a change over within a second.
+  *Widget settings...* on the weather's right-click menu and under the
+  board's *Add widget* opens it.

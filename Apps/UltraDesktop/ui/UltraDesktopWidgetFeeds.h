@@ -10,11 +10,17 @@
 // - news: any RSS 2.0 or Atom feed, read through the HTMLReader module's
 //   tolerant parser (CDATA, entities, the HTML inside a description);
 // - share prices: Yahoo Finance's chart API - the last price, the day's
-//   change against the previous close and a month of daily closes.
+//   change against the previous close and a month of daily closes. It is
+//   not an official API: Yahoo may change it or refuse a request, so a
+//   person can add a free key for Finnhub's documented quote API
+//   (finnhub.io), and each source is tried after the other fails
+//   (FetchStockQuote with StockSourceOptions).
 //
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.2.0 - share prices from Finnhub too (FinnhubQuoteUrl, ParseFinnhubQuote,
+//                  StockSourceOptions), each source the other's fallback; StockQuote::source
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -116,13 +122,27 @@ struct StockQuote {
     double previousClose = 0;  // the last close before today's
     double change = 0;         // price - previousClose
     double changePercent = 0;  // change / previousClose * 100
-    std::vector<double> closes;   // the daily closes, oldest first
+    std::vector<double> closes;   // the daily closes, oldest first (Yahoo only)
+    std::string source;        // where the price came from: "yahoo" | "finnhub"
+};
+
+// Which source to ask first, and the Finnhub key ("" : Finnhub is not asked).
+struct StockSourceOptions {
+    std::string preferred = "yahoo";   // "yahoo" | "finnhub"
+    std::string finnhubKey;
 };
 
 // The chart for `symbol`: a month of daily closes.
 std::string StockChartUrl(const std::string& symbol);
 // Reads Yahoo Finance's chart answer.
 StockQuote ParseStockChart(const std::string& json, const std::string& symbol);
+// Finnhub's quote for `symbol`; the key goes in a header, not the address.
+std::string FinnhubQuoteUrl(const std::string& symbol);
+// Reads Finnhub's quote answer ({"c": price, "pc": previous close, ...}).
+StockQuote ParseFinnhubQuote(const std::string& json, const std::string& symbol);
+// The sources FetchStockQuote asks, in order: the preferred one, then the
+// other - Finnhub only with a key.
+std::vector<std::string> StockSourceOrder(const StockSourceOptions& options);
 // "aapl, MSFT ,sap.de" -> {"AAPL", "MSFT", "SAP.DE"}; at most `max`, once each.
 std::vector<std::string> ParseStockSymbols(const std::string& text, size_t max = 12);
 
@@ -136,6 +156,8 @@ WeatherReport FetchWeather(double latitude, double longitude, const std::string&
 std::vector<WeatherPlace> SearchWeatherPlaces(const std::string& name, const std::string& language,
                                               std::string* error = nullptr);
 NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems = 20);
-StockQuote FetchStockQuote(const std::string& symbol);
+// Asks the sources in StockSourceOrder until one answers; when none does,
+// the first one's error (with the second's when there was one).
+StockQuote FetchStockQuote(const std::string& symbol, const StockSourceOptions& options = {});
 
 } // namespace UltraDesktop

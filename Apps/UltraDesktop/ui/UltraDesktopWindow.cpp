@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.10.2 - the widgets' settings from UOS-Settings (Desktop > Widgets) taken over
+//                  live; "Widget settings..." on the weather's menu and the board's
 // Version: 0.10.1 - the virtual desktops' numbers shorter along the bar (40 x 26, smaller figures), leaving room for the tools
 // Version: 0.10.0 - the widgets: the weather beside the clock and its panel, the widget
 //                  board over the work area (the organiser's widgets button), widgetHub_
@@ -256,6 +258,7 @@ uint64_t NativeHandleId(Handle handle) {
 
 // UOS-Settings' page with a switch for each icon of the info panel.
 constexpr const char* kInfoBarSettingsPage = "desktop/info-bar";
+constexpr const char* kWidgetSettingsPage = "desktop/widgets";
 
 // Below this, and not charging, the battery is red.
 constexpr int kBatteryLowPercent = 25;
@@ -1552,6 +1555,8 @@ void UltraDesktopWindow::ShowWeatherMenu(int windowX, int windowY) {
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Weather beside the clock"), settings_.widgets.weatherOnBar,
                                                [this](bool on) { SetWeatherOnBar(on); }));
+    popupMenu_->AddItem(MenuItemData::Action(Tr("Widget settings..."),
+                                             [this]() { OpenSystemSettings(kWidgetSettingsPage); }));
     PopupElementSettings settings;
     popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
 }
@@ -1657,6 +1662,7 @@ void UltraDesktopWindow::ShowWidgetBoard() {
         hooks.save = [this]() { SaveSettings(); };
         hooks.close = [this]() { ToggleWidgetBoard(false); };
         hooks.choosePlace = [this]() { OpenWeatherPanel(); };
+        hooks.openSettings = [this]() { OpenSystemSettings(kWidgetSettingsPage); };
         widgetBoard_ = std::make_shared<UltraDesktopWidgetBoard>("WidgetBoard", settings_, *widgetHub_, std::move(hooks));
         widgetWindow_->AddChild(widgetBoard_);
         auto fit = [board = widgetBoard_.get(), win = widgetWindow_.get()](int w, int h) {
@@ -3131,7 +3137,33 @@ void UltraDesktopWindow::CheckSettingsFile() {
         settings_.categoryBoard.hoverPreview = written.categoryBoard.hoverPreview;
         if (categoryBoard_) categoryBoard_->ApplyDisplaySettings(settings_.categoryBoard);
     }
-    const bool changed = written.taskbarEdge != settings_.taskbarEdge ||
+    // The widgets' settings UOS-Settings edits (Desktop > Widgets): the place,
+    // the units, how often, the stocks source and key. The board's cards and
+    // whether it is open are this process's.
+    {
+        WidgetSettings& mine = settings_.widgets;
+        const WidgetSettings& theirs = written.widgets;
+        if (mine.placeName != theirs.placeName || mine.latitude != theirs.latitude ||
+            mine.longitude != theirs.longitude || mine.units != theirs.units ||
+            mine.refreshMinutes != theirs.refreshMinutes || mine.stocksSource != theirs.stocksSource ||
+            mine.stocksKeyStamp != theirs.stocksKeyStamp) {
+            mine.placeName = theirs.placeName;
+            mine.latitude = theirs.latitude;
+            mine.longitude = theirs.longitude;
+            mine.units = theirs.units;
+            mine.refreshMinutes = theirs.refreshMinutes;
+            mine.stocksSource = theirs.stocksSource;
+            mine.stocksKeyStamp = theirs.stocksKeyStamp;
+            UpdateWeatherItem();
+            if (widgetBoard_) widgetBoard_->Sync();
+            if (widgetHub_) widgetHub_->Tick();
+        }
+    }
+    // The weather on the bar: the bars again, with or without it (below).
+    const bool weatherOnBarChanged = written.widgets.weatherOnBar != settings_.widgets.weatherOnBar;
+    settings_.widgets.weatherOnBar = written.widgets.weatherOnBar;
+    const bool changed = weatherOnBarChanged ||
+                         written.taskbarEdge != settings_.taskbarEdge ||
                          written.layout != settings_.layout ||
                          written.wallpaper != settings_.wallpaper ||
                          written.ramDiscPath != settings_.ramDiscPath ||

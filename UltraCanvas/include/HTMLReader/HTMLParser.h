@@ -1,8 +1,11 @@
 // include/HTMLReader/HTMLParser.h
 // Tolerant HTML/XHTML parser producing an HTML::Document.
 // Handles real-world eBook markup: unclosed <p>/<li>, void elements,
-// self-closing XHTML syntax, comments, CDATA, doctype, entities, and
-// raw-text elements (<style>, <script>). Framework-independent.
+// self-closing XHTML syntax, comments, CDATA sections, doctype, entities,
+// and raw-text elements (<style>, <script>). A CDATA section is read past
+// and its text dropped, as a browser does in HTML; it is kept as text only
+// with ParseOptions::cdataAsText. Framework-independent.
+// Version: 1.4.1 - the head says CDATA's text is dropped unless cdataAsText
 // Version: 1.4.0 - ParseOptions::cdataAsText: CDATA sections kept as text (feeds, XML)
 // Version: 1.3.0 - kMaxTreeDepth: elements nest at most 128 deep
 // Version: 1.2.0 - foreign content: inside <svg> and <math>, tag and attribute

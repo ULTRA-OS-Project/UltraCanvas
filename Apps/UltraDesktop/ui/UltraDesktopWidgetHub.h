@@ -9,6 +9,8 @@
 // its own (UltraDesktopPanelWork), and tells the listeners on the UI thread
 // when an answer has come in. A failed fetch is tried again after two
 // minutes. Nothing here draws.
+// Version: 0.2.0 - share prices from the settings' source, the Finnhub key read
+//                  from its vault on a worker thread; read again when either changes
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -19,6 +21,7 @@
 #include <chrono>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 
 namespace UltraDesktop {
@@ -56,8 +59,12 @@ private:
         Data data;
         bool have = false;          // an answer came, ok or not
         bool inFlight = false;
+        int generation = 0;         // quotes: the source and key it was asked with
         std::chrono::steady_clock::time_point fetched{};   // when the answer came
     };
+    // The Finnhub key, read from its vault on a worker thread - slow, so once
+    // per stocksKeyStamp, shared by the quotes' threads.
+    struct StocksKey;
 
     bool Due(bool have, bool ok, bool inFlight, std::chrono::steady_clock::time_point fetched) const;
     std::string WeatherKey() const;
@@ -71,6 +78,11 @@ private:
     std::map<int, std::function<void()>> listeners_;
     int nextListener_ = 1;
     bool forceAll_ = false;
+    std::shared_ptr<StocksKey> stocksKey_;
+    // Raised when the stocks source or the key changes: every quote is read again.
+    int quoteGeneration_ = 0;
+    std::string quoteSource_;
+    int quoteKeyStamp_ = 0;
     std::chrono::steady_clock::time_point nextCheck_{};
 };
 

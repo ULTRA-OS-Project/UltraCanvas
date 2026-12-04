@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.2.0 - the stocks source and the Finnhub key
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -8,6 +9,8 @@
 
 #include "UltraCanvasTextUtils.h"   // FormatFixedClassic
 
+#include <climits>
+#include <mutex>
 #include <set>
 #include <vector>
 
@@ -21,7 +24,30 @@ constexpr auto kRetryAfter = std::chrono::minutes(2);
 constexpr auto kCheckEvery = std::chrono::seconds(1);
 } // namespace
 
-UltraDesktopWidgetHub::UltraDesktopWidgetHub(const DesktopSettings& settings) : settings_(settings) {}
+struct UltraDesktopWidgetHub::StocksKey {
+    std::mutex mutex;
+    int stamp = INT_MIN;   // none read yet
+    std::string key;
+
+    // On a worker thread: the key as of `wanted`, read from the vault the
+    // first time it is asked for.
+    std::string Get(int wanted) {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (stamp != wanted) {
+            std::string read;
+            if (!LoadStocksKey(read)) read.clear();   // no vault: Yahoo alone
+            key = std::move(read);
+            stamp = wanted;
+        }
+        return key;
+    }
+};
+
+UltraDesktopWidgetHub::UltraDesktopWidgetHub(const DesktopSettings& settings)
+    : settings_(settings), stocksKey_(std::make_shared<StocksKey>()) {
+    quoteSource_ = settings.widgets.stocksSource;
+    quoteKeyStamp_ = settings.widgets.stocksKeyStamp;
+}
 
 int UltraDesktopWidgetHub::AddListener(std::function<void()> changed) {
     const int id = nextListener_++;
@@ -112,13 +138,31 @@ void UltraDesktopWidgetHub::Tick() {
             Notify();
         });
     }
+    // Another source or key (UOS-Settings): every price is asked for again.
+    if (w.stocksSource != quoteSource_ || w.stocksKeyStamp != quoteKeyStamp_) {
+        quoteSource_ = w.stocksSource;
+        quoteKeyStamp_ = w.stocksKeyStamp;
+        ++quoteGeneration_;
+    }
     for (const std::string& symbol : symbols) {
         Slot<StockQuote>& slot = quotes_[symbol];
-        if (!Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) continue;
+        const bool stale = slot.have && slot.generation != quoteGeneration_;
+        if (!stale && !Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) continue;
+        if (slot.inFlight) continue;
         slot.inFlight = true;
-        work_.Run<StockQuote>([symbol]() { return FetchStockQuote(symbol); }, [this, symbol](StockQuote quote) {
+        const std::string source = quoteSource_;
+        const int stamp = quoteKeyStamp_;
+        const int generation = quoteGeneration_;
+        std::shared_ptr<StocksKey> keys = stocksKey_;
+        work_.Run<StockQuote>([symbol, source, stamp, keys]() {
+            StockSourceOptions options;
+            options.preferred = source;
+            options.finnhubKey = keys->Get(stamp);
+            return FetchStockQuote(symbol, options);
+        }, [this, symbol, generation](StockQuote quote) {
             Slot<StockQuote>& done = quotes_[symbol];
             done.inFlight = false;
+            done.generation = generation;
             if (quote.ok || !done.data.ok) done.data = std::move(quote);
             else done.data.error = quote.error;
             done.have = true;

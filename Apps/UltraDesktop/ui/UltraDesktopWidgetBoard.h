@@ -13,6 +13,7 @@
 // symbols - and every card can be removed. What the cards show comes from
 // the desktop's UltraDesktopWidgetHub; what is on the board is kept in the
 // settings (WidgetSettings::board).
+// Version: 0.1.1 - WidgetBoardHooks::openSettings (Add widget > Widget settings)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -42,6 +43,7 @@ struct WidgetBoardHooks {
     std::function<void()> save;           // the settings changed: write them
     std::function<void()> close;          // the board's close button
     std::function<void()> choosePlace;    // the weather card's Place button
+    std::function<void()> openSettings;   // UOS-Settings' Desktop > Widgets page
 };
 
 class UltraDesktopWidgetBoard : public UltraCanvas::UltraCanvasContainer {

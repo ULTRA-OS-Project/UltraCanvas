@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.2.0 - Finnhub beside Yahoo, each the other's fallback; FetchBody takes headers
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -19,6 +20,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <utility>
 
 using namespace UltraCanvas;
 
@@ -374,7 +376,52 @@ StockQuote ParseStockChart(const std::string& json, const std::string& symbol) {
         quote.changePercent = quote.change / quote.previousClose * 100.0;
     }
     quote.ok = true;
+    quote.source = "yahoo";
     return quote;
+}
+
+std::string FinnhubQuoteUrl(const std::string& symbol) {
+    return "https://finnhub.io/api/v1/quote?symbol=" + EncodeQueryValue(symbol);
+}
+
+StockQuote ParseFinnhubQuote(const std::string& json, const std::string& symbol) {
+    StockQuote quote;
+    quote.symbol = symbol;
+    quote.name = symbol;   // the quote carries no name
+    JSONParseResult parsed;
+    const JSONValue root = JSON::Parse(json, &parsed);
+    if (!parsed.success || !root.IsObject()) {
+        quote.error = Tr("The price service's answer could not be read");
+        return quote;
+    }
+    const std::string why = root.Get("error").GetString();
+    if (!why.empty()) {
+        quote.error = why;
+        return quote;
+    }
+    quote.price = root.Get("c").GetNumber(0);
+    quote.previousClose = root.Get("pc").GetNumber(0);
+    // An unknown symbol - or one the free plan does not cover - is all zeros.
+    if (quote.price <= 0) {
+        quote.error = Tr("No price for this symbol");
+        return quote;
+    }
+    if (quote.previousClose > 0) {
+        quote.change = quote.price - quote.previousClose;
+        quote.changePercent = quote.change / quote.previousClose * 100.0;
+    }
+    quote.ok = true;
+    quote.source = "finnhub";
+    return quote;
+}
+
+std::vector<std::string> StockSourceOrder(const StockSourceOptions& options) {
+    std::vector<std::string> order;
+    const bool finnhub = !options.finnhubKey.empty();
+    if (options.preferred == "finnhub" && finnhub) order.push_back("finnhub");
+    order.push_back("yahoo");
+    if (options.preferred != "finnhub" && finnhub) order.push_back("finnhub");
+    return order;
 }
 
 std::vector<std::string> ParseStockSymbols(const std::string& text, size_t max) {
@@ -400,7 +447,9 @@ std::vector<std::string> ParseStockSymbols(const std::string& text, size_t max) 
 namespace {
 
 // The body of a GET, or "" with `error` set.
-std::string FetchBody(const std::string& url, std::string& error) {
+using Headers = std::vector<std::pair<std::string, std::string>>;
+
+std::string FetchBody(const std::string& url, std::string& error, const Headers& headers = {}) {
 #ifdef ULTRADESKTOP_HAVE_NET
     if (!UltraNet_IsInitialized()) UltraNet_Initialize();
     UltraNetHttpRequest request;
@@ -412,6 +461,7 @@ std::string FetchBody(const std::string& url, std::string& error) {
     // Yahoo answers a request with no browser-like agent with 429.
     request.headers.Set("User-Agent", "Mozilla/5.0 (compatible; UltraDesktop widgets)");
     request.headers.Set("Accept", "application/json, application/rss+xml, application/atom+xml, text/xml, */*");
+    for (const auto& [name, value] : headers) request.headers.Set(name, value);
     UltraNetResponse response;
     const UltraNetResult result = UltraNet_HttpRequest(request, response);
     if (!response.IsComplete()) {
@@ -422,6 +472,14 @@ std::string FetchBody(const std::string& url, std::string& error) {
         error = result.message.empty() ? Tr("No answer from the server") : result.message;
         return {};
     }
+    if (response.statusCode == 401 || response.statusCode == 403) {
+        error = TrF("The server refused the request ({0}): check the key", response.statusCode);
+        return {};
+    }
+    if (response.statusCode == 429) {
+        error = Tr("The server asks to wait: too many requests");
+        return {};
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
         error = TrF("The server answered {0}", response.statusCode);
         return {};
@@ -429,6 +487,7 @@ std::string FetchBody(const std::string& url, std::string& error) {
     return response.GetBodyAsString();
 #else
     (void)url;
+    (void)headers;
     error = Tr("This build has no network support");
     return {};
 #endif
@@ -475,16 +534,44 @@ NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems) {
     return ParseNewsFeed(body, maxItems);
 }
 
-StockQuote FetchStockQuote(const std::string& symbol) {
+namespace {
+
+StockQuote FetchStockQuoteFrom(const std::string& source, const std::string& symbol,
+                               const StockSourceOptions& options) {
     std::string error;
-    const std::string body = FetchBody(StockChartUrl(symbol), error);
+    const bool finnhub = source == "finnhub";
+    const std::string body = finnhub ? FetchBody(FinnhubQuoteUrl(symbol), error,
+                                                 {{"X-Finnhub-Token", options.finnhubKey}})
+                                     : FetchBody(StockChartUrl(symbol), error);
     if (!error.empty()) {
         StockQuote quote;
         quote.symbol = symbol;
         quote.error = error;
         return quote;
     }
-    return ParseStockChart(body, symbol);
+    return finnhub ? ParseFinnhubQuote(body, symbol) : ParseStockChart(body, symbol);
+}
+
+std::string SourceName(const std::string& source) {
+    return source == "finnhub" ? std::string("Finnhub") : std::string("Yahoo Finance");
+}
+
+} // namespace
+
+StockQuote FetchStockQuote(const std::string& symbol, const StockSourceOptions& options) {
+    const std::vector<std::string> order = StockSourceOrder(options);
+    StockQuote first;
+    for (size_t i = 0; i < order.size(); ++i) {
+        StockQuote quote = FetchStockQuoteFrom(order[i], symbol, options);
+        if (quote.ok) return quote;
+        if (i == 0) {
+            first = std::move(quote);
+            if (order.size() > 1) first.error = SourceName(order[0]) + ": " + first.error;
+        } else {
+            first.error += "; " + SourceName(order[i]) + ": " + quote.error;
+        }
+    }
+    return first;
 }
 
 } // namespace UltraDesktop

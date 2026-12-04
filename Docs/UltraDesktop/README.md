@@ -454,8 +454,12 @@ UOS-Settings is followed within a second.
   **Remove** on each card. All cards share one cache (`UltraDesktopWidgetHub`)
   that the desktop's timer refreshes every `refreshMinutes` on worker
   threads, so the board, the weather panel and the bar item never fetch the
-  same thing twice. Open-Meteo needs no key; Yahoo's endpoint is unofficial
-  and may change.
+  same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
+  Finance's chart API (no key, undocumented, so it may change or refuse) or
+  Finnhub's quote API (documented, with a free key kept in a vault), each
+  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); the card's
+  foot names the source. *Widget settings...* under **Add widget** opens
+  UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
   categories on a Kanban board that fills the whole space between the bars.
   It shows only when the pinboard button is clicked, and then just below the
@@ -601,6 +605,7 @@ earlier versions kept under `~/.config` is moved on the first start):
                      "board": { "type": "kanban-board", "version": 1, "columns": [ … ], "cards": [ … ] } },
   "widgets": { "weatherOnBar": true, "placeName": "Berlin, Germany", "latitude": 52.52, "longitude": 13.41,
                "units": "metric", "refreshMinutes": 30, "boardVisible": false,
+               "stocksSource": "yahoo", "stocksKeyStamp": 0,
                "board": [ { "id": "w1", "kind": "clock" }, { "id": "w2", "kind": "weather" },
                           { "id": "w3", "kind": "news", "feed": "https://feeds.bbci.co.uk/news/world/rss.xml" },
                           { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] } ] },
@@ -643,6 +648,13 @@ whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them) and `clock`. Without `board` the board starts
 with a clock, the weather, the BBC's world news and five stocks.
+`stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
+is asked from first, the other standing in when it fails - Finnhub only with
+a key. The key is not in this file: it is kept in an encrypted
+`UltraVault::DeviceKeyVault` in `Widgets/` beside it (`LoadStocksKey`,
+`SaveStocksKey`), and `stocksKeyStamp` is raised each time UOS-Settings
+stores or removes it, so the running desktop reads it again. UOS-Settings'
+*Desktop > Widgets* page writes these and the place, units and refresh.
 `startWithDesktop` names the programs started with the desktop - `ChatCube`
 and `UltraMail` are the ones it offers; empty (the default), none.
 

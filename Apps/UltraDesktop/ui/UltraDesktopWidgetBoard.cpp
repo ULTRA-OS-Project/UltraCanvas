@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.1.1 - the stocks card names the source its prices came from (Yahoo Finance, Finnhub)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -160,6 +161,10 @@ void UltraDesktopWidgetBoard::ShowAddMenu() {
     for (const char* kind : {"weather", "news", "stocks", "clock"}) {
         const std::string k = kind;
         menu_->AddItem(MenuItemData::Action(KindTitle(k), [this, k]() { Later([this, k]() { AddWidget(k); }); }));
+    }
+    if (hooks_.openSettings) {
+        menu_->AddItem(MenuItemData::Separator());
+        menu_->AddItem(MenuItemData::Action(Tr("Widget settings..."), [this]() { hooks_.openSettings(); }));
     }
     const Rect2Df at = addButton_->GetBoundsInWindow();
     PopupElementSettings popup;
@@ -335,8 +340,8 @@ void UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     } else if (widget.kind == "stocks") {
         for (const std::string& symbol : widget.symbols) {
             const StockQuote* quote = hub_.Quote(symbol);
-            signature << symbol << ':' << (quote != nullptr);
-            if (quote) signature << quote->ok << quote->price << quote->change << quote->error;
+            signature << settings_.widgets.stocksSource << symbol << ':' << (quote != nullptr);
+            if (quote) signature << quote->ok << quote->price << quote->change << quote->error << quote->source;
             signature << ';';
         }
     } else {
@@ -443,9 +448,12 @@ void UltraDesktopWidgetBoard::FillStocks(const DesktopWidget& widget, CardView& 
         return;
     }
     int index = 0;
+    bool fromYahoo = false;
+    bool fromFinnhub = false;
     for (const std::string& symbol : widget.symbols) {
         const std::string rowId = id + ".Row" + std::to_string(index++);
         const StockQuote* quote = hub_.Quote(symbol);
+        if (quote && quote->ok) (quote->source == "finnhub" ? fromFinnhub : fromYahoo) = true;
         auto row = Row(rowId, 36);
         row->SetBackgroundColor(colors.row);
         row->SetBorders(0, Colors::Transparent, 6);
@@ -464,8 +472,8 @@ void UltraDesktopWidgetBoard::FillStocks(const DesktopWidget& widget, CardView& 
         names->AddChild(company);
         row->AddChild(names);
         if (quote && quote->ok) {
-            auto price = Line(rowId + ".Price", FormatPrice(quote->price) + " " + quote->currency, 96, 18, 10.0f,
-                              colors.text);
+            const std::string currency = quote->currency.empty() ? std::string() : " " + quote->currency;
+            auto price = Line(rowId + ".Price", FormatPrice(quote->price) + currency, 96, 18, 10.0f, colors.text);
             price->SetAlignment(TextAlignment::Right);
             row->AddChild(price);
             auto change = Line(rowId + ".Change", FormatPriceChange(quote->change, quote->changePercent), 110, 18,
@@ -476,8 +484,14 @@ void UltraDesktopWidgetBoard::FillStocks(const DesktopWidget& widget, CardView& 
         row->SetTooltip(quote && quote->ok ? quote->name + " (" + symbol + ")" : symbol);
         view.data->AddChild(row);
     }
-    view.data->AddChild(Line(id + ".Source", Tr("Prices from Yahoo Finance, delayed"), kCardInner, 16, 8.0f,
-                             colors.muted));
+    // Where the prices shown came from; the settings' source before any came.
+    if (!fromYahoo && !fromFinnhub) (settings_.widgets.stocksSource == "finnhub" ? fromFinnhub : fromYahoo) = true;
+    const std::string source = fromYahoo && fromFinnhub ? Tr("Prices from Yahoo Finance and Finnhub, delayed")
+                               : fromFinnhub           ? Tr("Prices from Finnhub, delayed")
+                                                       : Tr("Prices from Yahoo Finance, delayed");
+    auto credit = Line(id + ".Source", source, kCardInner, 16, 8.0f, colors.muted);
+    credit->SetTooltip(Tr("The source is chosen in UOS-Settings: Desktop > Widgets"));
+    view.data->AddChild(credit);
 }
 
 void UltraDesktopWidgetBoard::FillClock(CardView& view) {

@@ -455,11 +455,19 @@ button, **Close** or Escape close it. The cards:
 - **Stocks** - each share or index with its price and the day's change, green
   when it rose and red when it fell. **Edit** takes the symbols as Yahoo
   Finance writes them, separated by commas or spaces: `AAPL, SAP.DE, ^GSPC`.
-  Prices are delayed.
+  Prices are delayed. They come from Yahoo Finance, which needs no key but
+  does not promise its service to other programs: it may stop answering. For
+  a source that does, get a free key at [finnhub.io](https://finnhub.io),
+  paste it on the **Widgets** page of the settings and choose **Finnhub**
+  (it covers US shares; Yahoo still stands in for the others). The card's
+  foot says which source its prices came from.
 - **Clock** - an analog clock with today's date written out.
 
 **Add widget** adds a card of any kind, **Remove** on a card takes it away,
-**Refresh** fetches everything again at once. You can have several news or
+**Refresh** fetches everything again at once. **Add widget ▸ Widget
+settings...** (also on the weather's right-click menu) opens the **Widgets**
+page of the settings: the place, the units, how often everything is read
+again, and where share prices come from. You can have several news or
 stocks cards, each with its own feed or symbols. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
@@ -745,6 +753,7 @@ anywhere.
 | What | Linux | Windows |
 |---|---|---|
 | Settings, notes, Sticker board, widgets | `~/.config/ultraos/desktop.json` | `%APPDATA%\ultraos\desktop.json` |
+| The Finnhub key (encrypted) | `~/.config/ultraos/Widgets/` | `%APPDATA%\ultraos\Widgets\` |
 | Clipboard history (encrypted) | `~/.local/share/ultraos/clipboard/` | `%LOCALAPPDATA%\ultraos\clipboard\` |
 | Screenshots | `~/Pictures/Screenshots/` | `Pictures\Screenshots\` in your user folder |
 | The guard's log | — | `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log` |

@@ -15,7 +15,11 @@
 
 #include <clocale>
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <string>
 
 using namespace UltraDesktop;
@@ -180,6 +184,31 @@ void TestStocks() {
     const std::vector<std::string> symbols = ParseStockSymbols(" aapl, MSFT ;sap.de  aapl,,^gspc");
     Check(symbols == std::vector<std::string>({"AAPL", "MSFT", "SAP.DE", "^GSPC"}), "symbols: upper case, once each");
     Check(ParseStockSymbols("a b c d", 2).size() == 2, "at most max symbols");
+
+    // Finnhub: the documented quote API, with a key.
+    const StockQuote finnhub = ParseFinnhubQuote(
+            R"({"c":191.5,"d":1.5,"dp":0.789,"h":192,"l":189,"o":190,"pc":190,"t":1764835200})", "AAPL");
+    Check(finnhub.ok && finnhub.source == "finnhub" && finnhub.name == "AAPL", "Finnhub's quote is read");
+    Check(Near(finnhub.price, 191.5) && Near(finnhub.previousClose, 190.0) && Near(finnhub.change, 1.5) &&
+                  Near(finnhub.changePercent, 1.5 / 190.0 * 100.0),
+          "Finnhub's price and change");
+    Check(!ParseFinnhubQuote(R"({"c":0,"d":null,"dp":null,"h":0,"l":0,"o":0,"pc":0,"t":0})", "NOPE").ok,
+          "Finnhub's zeros: no price");
+    const StockQuote refused = ParseFinnhubQuote(R"({"error":"Invalid API key."})", "AAPL");
+    Check(!refused.ok && refused.error == "Invalid API key.", "Finnhub's refusal is the error");
+    Check(quote.source == "yahoo", "Yahoo's quote says so");
+    Check(FinnhubQuoteUrl("SAP.DE") == "https://finnhub.io/api/v1/quote?symbol=SAP.DE", "Finnhub's address");
+    Check(FinnhubQuoteUrl("AAPL").find("token") == std::string::npos, "the key is not in the address");
+
+    // Which source is asked, in which order.
+    StockSourceOptions options;
+    Check(StockSourceOrder(options) == std::vector<std::string>({"yahoo"}), "no key: Yahoo alone");
+    options.preferred = "finnhub";
+    Check(StockSourceOrder(options) == std::vector<std::string>({"yahoo"}), "Finnhub chosen without a key: Yahoo");
+    options.finnhubKey = "k";
+    Check(StockSourceOrder(options) == std::vector<std::string>({"finnhub", "yahoo"}), "Finnhub first, Yahoo after");
+    options.preferred = "yahoo";
+    Check(StockSourceOrder(options) == std::vector<std::string>({"yahoo", "finnhub"}), "Yahoo first, Finnhub after");
 }
 
 void TestSettings() {
@@ -196,6 +225,8 @@ void TestSettings() {
     settings.widgets.refreshMinutes = 45;
     settings.widgets.boardVisible = true;
     settings.widgets.weatherOnBar = false;
+    settings.widgets.stocksSource = "finnhub";
+    settings.widgets.stocksKeyStamp = 3;
     settings.widgets.board.clear();
     settings.widgets.AddWidget("news").feed = "https://feeds.example.org/rss";
     settings.widgets.AddWidget("stocks").symbols = {"AAPL", "SAP.DE"};
@@ -209,6 +240,8 @@ void TestSettings() {
     Check(w.placeName == "Berlin, Land Berlin, Germany" && Near(w.latitude, 52.52437) && Near(w.longitude, 13.41053),
           "the place");
     Check(w.units == "imperial" && w.refreshMinutes == 45 && w.boardVisible && !w.weatherOnBar, "units, refresh, flags");
+    Check(w.stocksSource == "finnhub" && w.stocksKeyStamp == 3, "the stocks source and the key's stamp");
+    Check(loaded.ToJson().find("finnhubKey") == std::string::npos, "no key in the file");
     Check(w.board.size() == 3 && w.board[0].kind == "news" && w.board[0].feed == "https://feeds.example.org/rss" &&
                   w.board[1].symbols == std::vector<std::string>({"AAPL", "SAP.DE"}) && w.board[2].kind == "weather",
           "the cards, in order");
@@ -219,10 +252,50 @@ void TestSettings() {
                            "board":[{"kind":"horoscope"},{"kind":"clock","id":"c1"}]}})"),
           "odd widget settings read");
     Check(odd.widgets.units == "metric" && odd.widgets.refreshMinutes == 10, "unknown units and a too short refresh");
+    DesktopSettings oddSource;
+    Check(oddSource.FromJson(R"({"widgets":{"stocksSource":"bloomberg"}})") &&
+                  oddSource.widgets.stocksSource == "yahoo",
+          "an unknown stocks source: Yahoo");
     Check(!odd.widgets.HasPlace(), "a latitude out of range drops the place");
     Check(odd.widgets.board.size() == 1 && odd.widgets.board[0].id == "c1", "an unknown kind is left out");
     DesktopSettings emptied;
     Check(emptied.FromJson(R"({"widgets":{"board":[]}})") && emptied.widgets.board.empty(), "an empty board stays empty");
+}
+
+// The Finnhub key in its vault, in a settings folder of the test's own.
+void TestStocksKey() {
+    std::cout << "The stocks key\n";
+    namespace fs = std::filesystem;
+    const fs::path folder = fs::temp_directory_path() / ("ud-widgets-key-" + std::to_string(std::rand()));
+    fs::create_directories(folder);
+    // The settings root on every platform (UltraCanvasSettingsFolderRoot):
+    // %APPDATA% on Windows, $HOME/Library/... on macOS, $XDG_CONFIG_HOME elsewhere.
+#ifdef _WIN32
+    _wputenv_s(L"APPDATA", folder.c_str());
+#else
+    setenv("XDG_CONFIG_HOME", folder.c_str(), 1);
+    setenv("HOME", folder.c_str(), 1);
+#endif
+    std::string key = "unchanged";
+    Check(LoadStocksKey(key) && key.empty(), "no vault yet: no key, and no error");
+    std::string error;
+    if (!SaveStocksKey("fh-secret-123", &error)) {
+        // A build whose UltraCrypt has no libsodium has no vault at all.
+        std::cout << "  [skip] no vault in this build: " << error << "\n";
+        fs::remove_all(folder);
+        return;
+    }
+    Check(LoadStocksKey(key) && key == "fh-secret-123", "the key read back");
+    bool plain = false;
+    for (const auto& entry : fs::recursive_directory_iterator(folder)) {
+        if (!entry.is_regular_file()) continue;
+        std::ifstream in(entry.path(), std::ios::binary);
+        const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (bytes.find("fh-secret-123") != std::string::npos) plain = true;
+    }
+    Check(!plain, "the key is nowhere in plain text");
+    Check(SaveStocksKey("") && LoadStocksKey(key) && key.empty(), "the key removed");
+    fs::remove_all(folder);
 }
 
 } // namespace
@@ -233,6 +306,7 @@ int main() {
     TestNews();
     TestStocks();
     TestSettings();
+    TestStocksKey();
     std::cout << (g_failures == 0 ? "All widget feed tests passed\n" : "Widget feed tests FAILED\n");
     return g_failures == 0 ? 0 : 1;
 }
