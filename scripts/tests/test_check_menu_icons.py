@@ -63,23 +63,37 @@ class RealTree(unittest.TestCase):
             text = (self.ROOT / rel).read_text(encoding="utf-8")
             self.assertEqual(check.missing_icons(text, existing), [], rel)
 
+    def assert_entries_carry_icons(self, rel, labels):
+        # Every entry built with one of these labels carries an icon: each
+        # MenuItemData::Action / Submenu(Tr("<label>") is followed by
+        # MenuIconPath - all of them, so a second menu with the same label
+        # (the tree's Pin beside Extras' Pin) is held too.
+        text = (self.ROOT / rel).read_text(encoding="utf-8")
+        for label in labels:
+            built = re.findall(r'MenuItemData::(?:Action|Submenu)\(\s*Tr\("'
+                               + re.escape(label) + r'"\)\s*,\s*(\S+)', text)
+            self.assertTrue(built, f"{rel}: no menu entry \"{label}\"")
+            for arg in built:
+                self.assertTrue(arg.startswith('MenuIconPath("'),
+                                f"{rel}: menu entry \"{label}\" has no icon")
+
     def test_ultrafiler_extras_entries_carry_icons(self):
-        # Each Extras entry - the filer's own and the ones UltraFiler adds -
-        # is built with an icon: its label is followed by MenuIconPath.
-        sources = {
-            "UltraCanvas/core/UltraCanvasFilerWidget.cpp":
-                ["Share", "Attributes", "Copy path", "Access"],
-            "Apps/UltraFiler/UltraFilerWindow.cpp":
-                ["Find text…", "Export", "Folder content", "Folder tree content",
-                 "Folder tree as CSV", "Open prompt", "Open location",
-                 "Set folder icon", "Remove folder icon", "Pin", "Unpin"],
-        }
-        for rel, labels in sources.items():
-            text = (self.ROOT / rel).read_text(encoding="utf-8")
-            for label in labels:
-                pattern = (r'MenuItemData::(?:Action|Submenu)\(\s*Tr\("'
-                           + re.escape(label) + r'"\)\s*,\s*MenuIconPath\("[^"]+"\)')
-                self.assertRegex(text, pattern, f"{rel}: Extras entry \"{label}\" has no icon")
+        # Each Extras entry - the filer's own and the ones UltraFiler adds.
+        self.assert_entries_carry_icons("UltraCanvas/core/UltraCanvasFilerWidget.cpp",
+                                        ["Share", "Attributes", "Copy path", "Access"])
+        self.assert_entries_carry_icons("Apps/UltraFiler/UltraFilerWindow.cpp",
+                                        ["Find text…", "Export", "Folder content",
+                                         "Folder tree content", "Folder tree as CSV",
+                                         "Open prompt", "Open location", "Set folder icon",
+                                         "Remove folder icon", "Pin", "Unpin"])
+
+    def test_ultrafiler_tree_and_add_drive_entries_carry_icons(self):
+        # The folder tree's context menu and the Add drive menu.
+        self.assert_entries_carry_icons("Apps/UltraFiler/UltraFilerWindow.cpp",
+                                        ["Copy", "Delete", "Paste", "Pin", "Unpin", "Refresh",
+                                         "Configure drive", "Refresh drives", "Eject RAM disc",
+                                         "FTP / SFTP server...", "Cloud storage...",
+                                         "RAM disc...", "Connection log..."])
 
 
 if __name__ == "__main__":
