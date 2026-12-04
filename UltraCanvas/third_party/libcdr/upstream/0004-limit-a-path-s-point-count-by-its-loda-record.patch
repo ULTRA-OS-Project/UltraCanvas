@@ -1,0 +1,141 @@
+From 5d103f00a1de2dd4a1f1b21cd036df49b6598d90 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 09:30:51 +0000
+Subject: [PATCH 4/4] limit a path's point count by its loda record
+
+readLineAndCurve, readPath, readBitmap and readPolygonCoords clamp the
+point count they read to what is left of the stream. From X6 on a loda
+chunk is a 16-byte reference into a stream shared by all objects, so in
+a damaged file one path can take everything up to the end of that
+stream as its points, and so can every record after it: a 98 KB file
+with two bytes changed produced dozens of paths of about 75000 points
+each and took a minute and a half to parse, nearly all of it spent
+writing those paths out.
+
+readLoda knows where its record ends, so it now remembers that while
+the arguments are read, and the point counts are clamped to it. Readers
+called from elsewhere (the WLD path) keep the stream as their limit.
+Intact files parse to the same output.
+---
+ src/lib/CDRParser.cpp | 42 ++++++++++++++++++++++++++++++++++--------
+ src/lib/CDRParser.h   |  2 ++
+ 2 files changed, 36 insertions(+), 8 deletions(-)
+
+diff --git a/src/lib/CDRParser.cpp b/src/lib/CDRParser.cpp
+index 02bf01c..522ae2c 100644
+--- a/src/lib/CDRParser.cpp
++++ b/src/lib/CDRParser.cpp
+@@ -236,7 +236,7 @@ void normalizeAngle(double &angle)
+ 
+ libcdr::CDRParser::CDRParser(const std::vector<std::unique_ptr<librevenge::RVNGInputStream>> &externalStreams, libcdr::CDRCollector *collector)
+   : CommonParser(collector), m_externalStreams(externalStreams),
+-    m_fonts(), m_fillStyles(), m_lineStyles(), m_arrows(), m_version(0), m_waldoOutlId(0), m_waldoFillId(0) {}
++    m_fonts(), m_fillStyles(), m_lineStyles(), m_arrows(), m_version(0), m_waldoOutlId(0), m_waldoFillId(0), m_recordEnd(-1) {}
+ 
+ libcdr::CDRParser::~CDRParser()
+ {
+@@ -1039,6 +1039,20 @@ void libcdr::CDRParser::readDisp(librevenge::RVNGInputStream *input, unsigned le
+ #endif
+ }
+ 
++// The bytes a point list can occupy: what is left of the loda record being
++// read, where there is one, rather than what is left of the stream.
++unsigned long libcdr::CDRParser::_remainingInRecord(librevenge::RVNGInputStream *input) const
++{
++  const unsigned long inStream = getRemainingLength(input);
++  if (m_recordEnd < 0)
++    return inStream;
++  const long position = input->tell();
++  if (position >= m_recordEnd)
++    return 0;
++  const unsigned long inRecord = static_cast<unsigned long>(m_recordEnd - position);
++  return inRecord < inStream ? inRecord : inStream;
++}
++
+ void libcdr::CDRParser::readLineAndCurve(librevenge::RVNGInputStream *input)
+ {
+   CDR_DEBUG_MSG(("CDRParser::readLineAndCurve\n"));
+@@ -1046,8 +1060,8 @@ void libcdr::CDRParser::readLineAndCurve(librevenge::RVNGInputStream *input)
+   unsigned long pointNum = readU16(input);
+   const unsigned short pointSize = 2 * (m_precision == PRECISION_16BIT ? 2 : 4) + 1;
+   input->seek(2, librevenge::RVNG_SEEK_CUR);
+-  if (pointNum > getRemainingLength(input) / pointSize)
+-    pointNum = getRemainingLength(input) / pointSize;
++  if (pointNum > _remainingInRecord(input) / pointSize)
++    pointNum = _remainingInRecord(input) / pointSize;
+   std::vector<std::pair<double, double> > points;
+   std::vector<unsigned char> pointTypes;
+   points.reserve(pointNum);
+@@ -1071,7 +1085,7 @@ void libcdr::CDRParser::readPath(librevenge::RVNGInputStream *input)
+   input->seek(4, librevenge::RVNG_SEEK_CUR);
+   unsigned long pointNum = readU16(input)+readU16(input);
+   const unsigned short pointSize = 2 * (m_precision == PRECISION_16BIT ? 2 : 4) + 1;
+-  const unsigned long maxLength = getRemainingLength(input);
++  const unsigned long maxLength = _remainingInRecord(input);
+   if (maxLength < 16)
+     pointNum = 0;
+   else if (pointNum > (maxLength - 16) / pointSize)
+@@ -1177,8 +1191,8 @@ void libcdr::CDRParser::readBitmap(librevenge::RVNGInputStream *input)
+     unsigned long pointNum = readU16(input);
+     input->seek(2, librevenge::RVNG_SEEK_CUR);
+     const unsigned short pointSize = 2 * (m_precision == PRECISION_16BIT ? 2 : 4) + 1;
+-    if (pointNum > getRemainingLength(input) / pointSize)
+-      pointNum = getRemainingLength(input) / pointSize;
++    if (pointNum > _remainingInRecord(input) / pointSize)
++      pointNum = _remainingInRecord(input) / pointSize;
+     std::vector<std::pair<double, double> > points;
+     std::vector<unsigned char> pointTypes;
+     points.reserve(pointNum);
+@@ -1743,6 +1757,18 @@ void libcdr::CDRParser::readLoda(librevenge::RVNGInputStream *input, unsigned le
+     return;
+   if ((length > maxLength) || (long(maxLength - length) < startPosition))
+     length = unsigned(maxLength - static_cast<unsigned long>(startPosition)); // sanitize length
++  struct RecordEnd
++  {
++    long &m_end;
++    RecordEnd(long &end, long value) : m_end(end)
++    {
++      m_end = value;
++    }
++    ~RecordEnd()
++    {
++      m_end = -1;
++    }
++  } recordEnd(m_recordEnd, startPosition + long(length));
+   unsigned chunkLength = readUnsigned(input);
+   unsigned numOfArgs = readUnsigned(input);
+   unsigned startOfArgs = readUnsigned(input);
+@@ -1883,8 +1909,8 @@ void libcdr::CDRParser::readPolygonCoords(librevenge::RVNGInputStream *input)
+ 
+   unsigned long pointNum = readU16(input);
+   const unsigned short pointSize = 2 * (m_precision == PRECISION_16BIT ? 2 : 4) + 1;
+-  if (pointNum > getRemainingLength(input) / pointSize)
+-    pointNum = getRemainingLength(input) / pointSize;
++  if (pointNum > _remainingInRecord(input) / pointSize)
++    pointNum = _remainingInRecord(input) / pointSize;
+   input->seek(2, librevenge::RVNG_SEEK_CUR);
+   std::vector<std::pair<double, double> > points;
+   std::vector<unsigned char> pointTypes;
+diff --git a/src/lib/CDRParser.h b/src/lib/CDRParser.h
+index b14f100..b237bc1 100644
+--- a/src/lib/CDRParser.h
++++ b/src/lib/CDRParser.h
+@@ -96,6 +96,7 @@ private:
+   void _readX6StyleString(librevenge::RVNGInputStream *input, unsigned long length, CDRStyle &style);
+   void _skipX3Optional(librevenge::RVNGInputStream *input);
+   void _resolveColorPalette(CDRColor &color);
++  unsigned long _remainingInRecord(librevenge::RVNGInputStream *input) const;
+ 
+   const std::vector<std::unique_ptr<librevenge::RVNGInputStream>> &m_externalStreams;
+ 
+@@ -107,6 +108,7 @@ private:
+   unsigned m_version;
+   unsigned m_waldoOutlId;
+   unsigned m_waldoFillId;
++  long m_recordEnd; // end of the loda record being read, -1 outside one
+ 
+ };
+ 
+-- 
+2.43.0
+

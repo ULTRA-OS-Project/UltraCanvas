@@ -236,7 +236,7 @@ void normalizeAngle(double &angle)
 
 libcdr::CDRParser::CDRParser(const std::vector<std::unique_ptr<librevenge::RVNGInputStream>> &externalStreams, libcdr::CDRCollector *collector)
   : CommonParser(collector), m_externalStreams(externalStreams),
-    m_fonts(), m_fillStyles(), m_lineStyles(), m_arrows(), m_version(0), m_waldoOutlId(0), m_waldoFillId(0) {}
+    m_fonts(), m_fillStyles(), m_lineStyles(), m_arrows(), m_version(0), m_waldoOutlId(0), m_waldoFillId(0), m_recordEnd(-1) {}
 
 libcdr::CDRParser::~CDRParser()
 {
@@ -1039,6 +1039,25 @@ void libcdr::CDRParser::readDisp(librevenge::RVNGInputStream *input, unsigned le
 #endif
 }
 
+// UltraCanvas: the bytes a point list may occupy. libcdr limited a point
+// count by what was left of the whole stream. In an X6 or later file an
+// object record is a 16-byte reference into a shared stream that holds every
+// object's data, so a damaged count made one path swallow the rest of that
+// stream - tens of thousands of points - and dozens of records did the same:
+// a 90 KB file took a minute and a half to open. A record's points lie
+// inside the record, so that is the limit.
+unsigned long libcdr::CDRParser::_remainingInRecord(librevenge::RVNGInputStream *input) const
+{
+  const unsigned long inStream = getRemainingLength(input);
+  if (m_recordEnd < 0)
+    return inStream;
+  const long position = input->tell();
+  if (position >= m_recordEnd)
+    return 0;
+  const unsigned long inRecord = static_cast<unsigned long>(m_recordEnd - position);
+  return inRecord < inStream ? inRecord : inStream;
+}
+
 void libcdr::CDRParser::readLineAndCurve(librevenge::RVNGInputStream *input)
 {
   CDR_DEBUG_MSG(("CDRParser::readLineAndCurve\n"));
@@ -1046,8 +1065,8 @@ void libcdr::CDRParser::readLineAndCurve(librevenge::RVNGInputStream *input)
   unsigned long pointNum = readU16(input);
   const unsigned short pointSize = 2 * (m_precision == PRECISION_16BIT ? 2 : 4) + 1;
   input->seek(2, librevenge::RVNG_SEEK_CUR);
-  if (pointNum > getRemainingLength(input) / pointSize)
-    pointNum = getRemainingLength(input) / pointSize;
+  if (pointNum > _remainingInRecord(input) / pointSize) // UltraCanvas: was getRemainingLength
+    pointNum = _remainingInRecord(input) / pointSize;
   std::vector<std::pair<double, double> > points;
   std::vector<unsigned char> pointTypes;
   points.reserve(pointNum);
@@ -1071,7 +1090,7 @@ void libcdr::CDRParser::readPath(librevenge::RVNGInputStream *input)
   input->seek(4, librevenge::RVNG_SEEK_CUR);
   unsigned long pointNum = readU16(input)+readU16(input);
   const unsigned short pointSize = 2 * (m_precision == PRECISION_16BIT ? 2 : 4) + 1;
-  const unsigned long maxLength = getRemainingLength(input);
+  const unsigned long maxLength = _remainingInRecord(input); // UltraCanvas: was getRemainingLength
   if (maxLength < 16)
     pointNum = 0;
   else if (pointNum > (maxLength - 16) / pointSize)
@@ -1177,8 +1196,8 @@ void libcdr::CDRParser::readBitmap(librevenge::RVNGInputStream *input)
     unsigned long pointNum = readU16(input);
     input->seek(2, librevenge::RVNG_SEEK_CUR);
     const unsigned short pointSize = 2 * (m_precision == PRECISION_16BIT ? 2 : 4) + 1;
-    if (pointNum > getRemainingLength(input) / pointSize)
-      pointNum = getRemainingLength(input) / pointSize;
+    if (pointNum > _remainingInRecord(input) / pointSize) // UltraCanvas: was getRemainingLength
+      pointNum = _remainingInRecord(input) / pointSize;
     std::vector<std::pair<double, double> > points;
     std::vector<unsigned char> pointTypes;
     points.reserve(pointNum);
@@ -1743,6 +1762,20 @@ void libcdr::CDRParser::readLoda(librevenge::RVNGInputStream *input, unsigned le
     return;
   if ((length > maxLength) || (long(maxLength - length) < startPosition))
     length = unsigned(maxLength - static_cast<unsigned long>(startPosition)); // sanitize length
+  // UltraCanvas: remember where this record ends for _remainingInRecord, and
+  // forget it again however the function is left.
+  struct RecordEnd
+  {
+    long &m_end;
+    RecordEnd(long &end, long value) : m_end(end)
+    {
+      m_end = value;
+    }
+    ~RecordEnd()
+    {
+      m_end = -1;
+    }
+  } recordEnd(m_recordEnd, startPosition + long(length));
   unsigned chunkLength = readUnsigned(input);
   unsigned numOfArgs = readUnsigned(input);
   unsigned startOfArgs = readUnsigned(input);
@@ -1884,8 +1917,8 @@ void libcdr::CDRParser::readPolygonCoords(librevenge::RVNGInputStream *input)
 
   unsigned long pointNum = readU16(input);
   const unsigned short pointSize = 2 * (m_precision == PRECISION_16BIT ? 2 : 4) + 1;
-  if (pointNum > getRemainingLength(input) / pointSize)
-    pointNum = getRemainingLength(input) / pointSize;
+  if (pointNum > _remainingInRecord(input) / pointSize) // UltraCanvas: was getRemainingLength
+    pointNum = _remainingInRecord(input) / pointSize;
   input->seek(2, librevenge::RVNG_SEEK_CUR);
   std::vector<std::pair<double, double> > points;
   std::vector<unsigned char> pointTypes;

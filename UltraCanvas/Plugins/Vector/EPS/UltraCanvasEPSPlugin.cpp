@@ -15,8 +15,11 @@
 // diagnostics: eofill/eoclip paint with the nonzero rule, embedded Type 1
 // fonts (eexec) are skipped in favour of the mapped system font, and
 // save/restore only restore graphics state, not VM.
+// Version: 1.0.1 - `exit` outside a loop and `stop` outside `stopped` end the program,
+//          not the application; `copy` checks its operands' types; an arc's sweep is
+//          computed, not counted; the execution budget is 10 million operators
 // Version: 1.0.0
-// Last Modified: 2026-08-26
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEPSPlugin.h"
@@ -240,6 +243,14 @@ namespace {   // ===== INTERPRETER (internal) =====
                 }
             } catch (const PSError& err) {
                 diagnostics.Warn(std::string("stopped: ") + err.what());
+            } catch (const ExitLoop&) {
+                // `exit` with no loop around it, `stop` with no `stopped`:
+                // both end the program, as they do in PostScript. Neither
+                // was caught here, so a file of four bytes - "exit" after
+                // the header - ended the application instead.
+                diagnostics.Warn("stopped: invalidexit (exit outside a loop)");
+            } catch (const StopSignal&) {
+                diagnostics.Warn("stopped: stop outside a stopped context");
             }
         }
 
@@ -256,7 +267,11 @@ namespace {   // ===== INTERPRETER (internal) =====
         size_t gsDepthInCtx = 0;
         size_t execDepth = 0;
         size_t opBudgetUsed = 0;
-        static constexpr size_t kOpBudget = 40'000'000;
+        // What one program may execute before its output is cut short with
+        // a warning. Ten million operators is a second or so; at the forty
+        // million this was, a file of 1.5 KB that does nothing but loop held
+        // the interpreter for nine seconds - once to load, once to draw.
+        static constexpr size_t kOpBudget = 10'000'000;
         static constexpr size_t kMaxExecDepth = 400;
         unsigned randState = 0x2545F491;
 
@@ -834,7 +849,12 @@ namespace {   // ===== INTERPRETER (internal) =====
         void UserArc(double cx, double cy, double r, double a1, double a2, bool ccw) {
             const double kMaxSeg = M_PI / 2.0;
             double sweep = ccw ? a2 - a1 : a1 - a2;
-            while (sweep < 0) sweep += 2 * M_PI;
+            // Computed, not counted: `while (sweep < 0) sweep += 2 pi` took as
+            // many steps as the program's angle was large, and a sweep of
+            // 1e30 the other way became that many segments.
+            if (!std::isfinite(sweep)) return;
+            sweep = std::fmod(sweep, 2 * M_PI);
+            if (sweep < 0) sweep += 2 * M_PI;
             if (sweep == 0 && std::fabs(a2 - a1) > 1e-12) sweep = 2 * M_PI;
             int nseg = std::max(1, static_cast<int>(std::ceil(sweep / kMaxSeg)));
             double step = sweep / nseg * (ccw ? 1.0 : -1.0);
@@ -1168,8 +1188,16 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
                 for (int k = 0; k < n; ++k) i.Push(i.opStack[base + k]);
             } else {
                 // composite copy: obj1 obj2 copy — copy obj1's contents into obj2
+                // Both must be the same kind of thing: `1 dict (text) copy`
+                // took a dictionary's contents from a string, which has none.
                 PSObject src0 = i.Pop();
-                if (o.type == PSType::Array || o.type == PSType::Proc) *o.arr = *src0.arr;
+                const bool arrays = (o.type == PSType::Array || o.type == PSType::Proc) &&
+                                    (src0.type == PSType::Array || src0.type == PSType::Proc);
+                if (!arrays && (o.type != src0.type ||
+                                (o.type != PSType::Dict && o.type != PSType::String))) {
+                    throw PSError("typecheck: copy");
+                }
+                if (arrays) *o.arr = *src0.arr;
                 else if (o.type == PSType::Dict) *o.dict = *src0.dict;
                 else if (o.type == PSType::String) *o.str = *src0.str;
                 i.Push(o);

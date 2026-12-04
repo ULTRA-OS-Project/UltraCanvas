@@ -6,18 +6,21 @@ name: Fuzz
 # a week:
 #   - the HTMLReader's parser and CSS: everything UltraMail and the eBook
 #     viewer render goes through this code;
-#   - the Vector plug-in's Adobe Illustrator, DXF and DWG readers: a drawing
-#     somebody sent.
+#   - the Vector plug-in's Adobe Illustrator, DXF, DWG, EMF and WMF readers:
+#     a drawing somebody sent;
+#   - the QOI image decoder and the zip package reader every packaged
+#     document (.odg, .docx, .xlsx, .epub) is opened with.
 # None of what they read is trusted. A crash uploads the input that caused it
 # as an artifact; reproduce with
 #   build-fuzz/bin/HTMLParserFuzzer <crash-file>
 # See Tests/Fuzz/README.md.
 #
 # The standalone Tests/Fuzz project needs no dependency but clang for the
-# HTML targets, and cairo and zlib for the drawing readers, so this job does
-# not build the rest of the framework. The smoke runs that need the full
-# library (HTMLBuilderFuzzSmoke, PptReaderFuzzSmoke, CdrReaderFuzzSmoke) run
-# in build.yml's ctest instead.
+# HTML, QOI and zip targets, and cairo and zlib for the drawing readers, so
+# this job does not build the rest of the framework. The smoke runs that need
+# the full library (HTMLBuilderFuzzSmoke, PptReaderFuzzSmoke, and the
+# CorelDRAW, OpenDocument Drawing, Xara, EPS and icon readers') run in
+# build.yml's ctest instead.
 
 # Trigger policy matches build.yml / source-checks.yml: `pull_request` covers
 # feature branches, so listing them under `push` too would run this twice
@@ -36,6 +39,8 @@ on:
       - 'UltraCanvas/Plugins/Vector/UltraCanvasAI*'
       - 'UltraCanvas/Plugins/Vector/UltraCanvasDXF*'
       - 'UltraCanvas/Plugins/Vector/UltraCanvasDWG*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasEMF*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasWMF*'
       - 'UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h'
       - 'UltraCanvas/Plugins/Vector/UltraCanvasMetafileConverters.h'
       - 'UltraCanvas/Plugins/Vector/UltraCanvasPDFVectorConverter.cpp'
@@ -45,6 +50,11 @@ on:
       - 'UltraCanvas/include/DataFormats/UltraCanvasVectorStorage.h'
       - 'UltraCanvas/core/DataFormats/UltraCanvasCADPalette.cpp'
       - 'UltraCanvas/core/UltraCanvasClipboardDib.cpp'
+      # The QOI decoder and the zip package reader.
+      - 'UltraCanvas/libspecific/Cairo/qoi.*'
+      - 'UltraCanvas/core/UltraCanvasZipPackage.cpp'
+      - 'UltraCanvas/include/UltraCanvasZipPackage.h'
+      - 'UltraCanvas/third_party/miniz/**'
       - 'media/vector/AI/mandalorian-star-wars.ai'    # seeds beside the corpus
       - 'media/vector/DWG/Audi-Q5-DWGFree.com_.dwg'
       - '.github/workflows/html-fuzz.yml'
@@ -89,11 +99,23 @@ jobs:
             corpus: dwg
             max_len: 262144
             sample: media/vector/DWG/Audi-Q5-DWGFree.com_.dwg
+          - target: EmfReader
+            corpus: emf
+            max_len: 65536
+          - target: WmfReader
+            corpus: wmf
+            max_len: 65536
+          - target: QoiImage
+            corpus: qoi
+            max_len: 16384
+          - target: ZipPackage
+            corpus: zip
+            max_len: 16384
     steps:
       - uses: actions/checkout@v5
 
-      # cairo and zlib are what the drawing readers' sources link; the HTML
-      # targets need the compiler alone.
+      # cairo and zlib are what the drawing readers' sources link; the HTML,
+      # QOI and zip targets need the compiler alone.
       - name: Install clang, its libFuzzer runtime, cairo and zlib
         run: |
           scripts/ci-apt.sh update
@@ -103,7 +125,7 @@ jobs:
       - name: Build the fuzz target
         run: |
           cmake -S Tests/Fuzz -B build-fuzz -G Ninja \
-            -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DULTRACANVAS_BUILD_FUZZERS=ON
           cmake --build build-fuzz \
             --target ${{ matrix.target }}Fuzzer ${{ matrix.target }}FuzzSmoke

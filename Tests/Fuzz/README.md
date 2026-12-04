@@ -15,7 +15,18 @@ sanitizer reports and memory blow-ups.
 | `AiReaderFuzz.cpp` | a .ai, PDF-based or legacy (anything else is read as the art language alone) | the Adobe Illustrator reader (`UltraCanvasAIReader.cpp`): the PDF container's object references and stream filters (hex, ASCII85, inflate), the header comments, the art language's operand stack, paths, colours, groups and layers | `AiReaderFuzzer` | `AiReaderFuzzSmoke` |
 | `DxfReaderFuzz.cpp` | a .dxf | the DXF reader (`UltraCanvasDXFReader.cpp`): tags, the LAYER / LTYPE / STYLE tables, block definitions and their INSERTs, arcs, bulges, splines, hatch boundaries, polyface meshes, text and MTEXT codes | `DxfReaderFuzzer` | `DxfReaderFuzzSmoke` |
 | `DwgReaderFuzz.cpp` | a .dwg | the native DWG decoder (`UltraCanvasDWGDecoder.cpp`): section locators, the R2004+ page map and LZ77 pages, the R2007 Reed-Solomon pages, the object map, classes, bit-coded objects - then the DXF reader on the drawing it wrote | `DwgReaderFuzzer` | `DwgReaderFuzzSmoke` |
-| `CdrReaderFuzz.cpp` | a .cdr or .cmx | the CorelDRAW reader: the patched libcdr in `third_party/libcdr` and the CDR plug-in's painter recording its pages (`UltraCanvasCDRPlugin::ParseCDRMemory`) | - (needs libcdr and the plug-in) | `CdrReaderFuzzSmoke` |
+| `EmfReaderFuzz.cpp` | an .emf | the Enhanced Metafile reader (`UltraCanvasEMFReader.cpp`): record lengths, point and polygon counts, the object table, text records, and the EMF+ records inside comments (`UltraCanvasEMFPlus.cpp`) | `EmfReaderFuzzer` | `EmfReaderFuzzSmoke` |
+| `WmfReaderFuzz.cpp` | a .wmf, placeable or not | the Windows Metafile reader (`UltraCanvasWMFReader.cpp`): 16-bit records, polygon counts, object slots, text, an embedded EMF | `WmfReaderFuzzer` | `WmfReaderFuzzSmoke` |
+| `QoiImageFuzz.cpp` | a .qoi | the QOI decoder (`libspecific/Cairo/qoi.cpp`), as the file has it and as RGBA | `QoiImageFuzzer` | `QoiImageFuzzSmoke` |
+| `ZipPackageFuzz.cpp` | a zip package | `UCZipPackageReader` over the bundled miniz - what every .odg, .docx, .xlsx, .pptx and .epub is opened with: the central directory, then every entry listed and read | `ZipPackageFuzzer` | `ZipPackageFuzzSmoke` |
+| `CdrReaderFuzz.cpp` | a .cdr or .cmx | the CorelDRAW reader: the patched libcdr in `third_party/libcdr` and the CDR plug-in's painter recording its pages (`UltraCanvasCDRPlugin::ParseCDRMemory`) | `CdrReaderFuzzer` (main build) | `CdrReaderFuzzSmoke` |
+| `OdgReaderFuzz.cpp` | an .odg / .otg package or a flat .fodg | the OpenDocument Drawing reader (`UltraCanvasODGReader.cpp`): styles and their inheritance, enhanced-geometry paths and equations, transforms, gradients, embedded pictures | `OdgReaderFuzzer` (main build) | `OdgReaderFuzzSmoke` |
+| `XarReaderFuzz.cpp` | a .xar | the Xara reader (the XAR plug-in's `XARDocument`, through `XARConverter`): tagged records, zlib-compressed sections, paths, colours and bitmaps by reference | `XarReaderFuzzer` (main build) | `XarReaderFuzzSmoke` |
+| `EpsReaderFuzz.cpp` | an .eps | the EPS plug-in's PostScript interpreter (`EPSDocument`): loaded, then rendered to a small page | `EpsReaderFuzzer` (main build) | `EpsReaderFuzzSmoke` |
+| `IconReaderFuzz.cpp` | an .ico or .icns | `DecodeIconFileBytes` (`UltraCanvasIconResource.cpp`): the icon directory, BMP and PNG frames, .icns chunks and their packed pictures | `IconReaderFuzzer` (main build) | `IconReaderFuzzSmoke` |
+
+"(main build)": the reader lives in a plug-in or in the core library, so the
+target has no build of its own. See *The targets of the main build* below.
 
 `corpus/html` and `corpus/css` are the seeds, and `html.dict` / `css.dict` are
 libFuzzer dictionaries (tags, attributes, entities, properties, values).
@@ -36,15 +47,27 @@ it can write the format:
 | `corpus/dxf` | `written.dxf`, a drawing from the DXF writer (hatches with spline edges, a dashed line, text); `blocks.dxf`, the drawing `DWGReaderTest` builds its block checks on |
 | `corpus/dwg` | `r2000.dwg`, a copy of `Tests/DataFormats/cad-test-document.r2000.dwg` |
 | `corpus/cdr` | `written.cdr`, a version 7 drawing from the CDR writer |
+| `corpus/emf`, `corpus/wmf`, `corpus/xar` | `written.*`, the same small drawing from each format's writer |
+| `corpus/odg` | `written.odg`, that drawing as a package; `flat.fodg`, a flat-XML drawing written by hand: inherited styles, a gradient, a path, a transformed polygon, a custom shape with equations, an inline picture |
+| `corpus/eps` | `written.eps` from the EPS writer; `program.eps`, a page that uses the language: procedures, `for`, `ifelse`, dictionaries, arrays, an inline image, text |
+| `corpus/icon` | `three-sizes.ico` (a 32-bit, a 4-bit and a PNG frame); `packed-and-png.icns` (a packed 16-pixel picture with its mask, and a PNG) |
+| `corpus/qoi` | `small.qoi`, a copy of `media/images/test_small.qoi` |
+| `corpus/zip` | `package.zip`: a stored entry, a directory, a deflated entry |
 
 `corpus/dxf/damaged-numbers.dxf` and `corpus/ai/long-object-number.ai` hold
-what the first runs found (below), written out by hand.
+what the first runs found (below), written out by hand. The other seeds
+named for a fault - `points-past-record.emf`, `huge-entry.zip`,
+`exit-outside-loop.eps`, `shared-stream-points.cdr` and the like - are the
+inputs the fuzzers found it with.
 
 A real Illustrator file and a real drawing run as seeds too, from where they
 already are: `media/vector/AI/mandalorian-star-wars.ai` and
 `media/vector/DWG/Audi-Q5-DWGFree.com_.dwg` (R2013: compressed pages, which
-the R2000 fixture has none of). `ai.dict`, `dxf.dict`, `dwg.dict` and
-`cdr.dict` hold the formats' keywords, markers and edge counts.
+the R2000 fixture has none of). So do `media/vector/CDR/dubai-atlantis.cdr`
+(a zip of streams, as CorelDRAW X4 and later write), `ODG/gradients.odg`,
+`XAR/Apple5.xar`, the two under `EPS` and `media/images/dice.ico`. Each
+target has a dictionary of its format's keywords, markers and edge counts
+(`ai.dict` ... `zip.dict`).
 
 ## The smoke runs (every build)
 
@@ -63,15 +86,17 @@ build/bin/CSSFuzzSmoke -save_last=last.css -runs=100000 Tests/Fuzz/corpus/css   
 
 ## Real fuzzing (clang)
 
-The parser and CSS targets need nothing but the HTMLReader sources, and the
-Illustrator, DXF and DWG targets nothing but their readers, a handful of
-files of the plug-in and the core, cairo and zlib
+The parser and CSS targets need nothing but the HTMLReader sources; the QOI
+and zip targets nothing but the decoder and the bundled miniz; and the
+Illustrator, DXF, DWG, EMF and WMF targets nothing but their readers, a
+handful of files of the plug-in and the core, cairo and zlib
 (`VECTOR_READER_FUZZ_SOURCES` in `CMakeLists.txt`; without cairo and zlib
-they are left out). So `Tests/Fuzz` is also a project of its own:
+they are left out). So `Tests/Fuzz` is also a project of its own (clang for
+C as well as C++: miniz is C, and instrumented like the rest):
 
 ```sh
 # Ubuntu: apt install clang libclang-rt-dev   (drawing readers: libcairo2-dev zlib1g-dev)
-cmake -S Tests/Fuzz -B build-fuzz -G Ninja -DCMAKE_CXX_COMPILER=clang++ \
+cmake -S Tests/Fuzz -B build-fuzz -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
       -DCMAKE_BUILD_TYPE=RelWithDebInfo -DULTRACANVAS_BUILD_FUZZERS=ON
 cmake --build build-fuzz
 mkdir -p work && cp Tests/Fuzz/corpus/html/* work/
@@ -89,6 +114,28 @@ The libFuzzer binaries are built with AddressSanitizer and
 UndefinedBehaviorSanitizer. `.github/workflows/html-fuzz.yml` runs each
 target for four minutes whenever its reader changes, and for forty on
 Sundays, and uploads any crashing input as an artifact.
+
+### The targets of the main build
+
+CorelDRAW, OpenDocument Drawing, Xara, EPS and the icons are read by plug-ins
+and the core library, which the standalone project does not build. Their
+libFuzzer binaries come from the main build with
+`-DULTRACANVAS_BUILD_FUZZERS=ON`, linked against the project's own libraries
+- so they see what the build was compiled with. For coverage and the
+sanitizers, give the whole build the flags:
+
+```sh
+SAN="-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=undefined"
+cmake -S . -B build-san -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+      -DBUILD_TESTS=ON -DULTRACANVAS_BUILD_FUZZERS=ON -DCMAKE_C_FLAGS="$SAN" -DCMAKE_CXX_FLAGS="$SAN"
+cmake --build build-san --target XarReaderFuzzer
+mkdir -p work-xar && cp Tests/Fuzz/corpus/xar/* media/vector/XAR/Apple5.xar work-xar/
+build-san/bin/XarReaderFuzzer work-xar -dict=Tests/Fuzz/xar.dict -max_len=131072 -max_total_time=600
+```
+
+That is the whole library under the sanitizers, and a long build. No workflow
+runs these five yet: CI has their smoke runs, which are neither guided by
+coverage nor built with a sanitizer.
 
 ## When a crash turns up
 
@@ -130,10 +177,41 @@ The drawing readers' first runs, a few minutes each:
   owned handles up to their caps, in every damaged object. `BitReader::Fits`
   checks a count against what is left of the object.
 
-Still open - **CorelDRAW: a damaged file can take minutes.**
-`media/vector/CDR/dubai-atlantis.cdr` with the byte at offset 5705 changed
-from 0xD7 to 0x57 and the one at 70052 from 0x6E to 0x66 takes libcdr a
-minute and a half: dozens of paths of some 75,000 points each, where the
-file's own have eight to sixteen. Nothing is read out of bounds; the time goes into
-writing those paths out as property lists. Until libcdr bounds a path's
-points by its record, `CdrReaderFuzzSmoke` mutates the small RIFF seed only.
+- **CorelDRAW: a damaged file took a minute and a half.** In a file from X6
+  on, an object's record is a reference into one stream shared by all
+  objects, and libcdr limited a path's point count by what was left of that
+  stream: `dubai-atlantis.cdr` with two bytes changed gave dozens of paths of
+  some 75,000 points each. The vendored libcdr now limits a path's points to
+  its record (patch 4 in `third_party/libcdr/README.md`);
+  `corpus/cdr/shared-stream-points.cdr` is that file and parses in 0.05 s.
+
+The second round - EMF, WMF, OpenDocument Drawing, Xara, EPS, icons, QOI and
+zip packages - found something in every one within two minutes:
+
+- **EMF and WMF: fields and points were read wherever a record said they
+  were**, past the record and past the end of the file (a heap overflow,
+  found in the first second of each). Both readers now read a field only
+  inside the record it belongs to, and a point count is no more than the
+  record holds. EMF also subtracted the header's frame edges as `int`s.
+- **QOI: fourteen bytes could ask for 1.6 GB.** The decoder allocates and
+  fills what the header's width and height say, up to 400 million pixels,
+  whatever the file holds. `qoi_decode` now refuses an image with more
+  pixels than its data could encode (62 a byte).
+- **Zip: an entry's size was believed.** miniz allocates the uncompressed
+  size the directory names before inflating a byte. `ReadEntry` refuses an
+  entry that claims more than deflate could make of its compressed bytes, or
+  more compressed bytes than the archive has.
+- **EPS: `exit` outside a loop ended the application**, and so did `stop`
+  outside `stopped` (an uncaught exception). `copy` between a dictionary and
+  a string dereferenced nothing. An arc between far-apart angles was the DXF
+  hang over again. And the interpreter's budget of forty million operators
+  was nine seconds for a 1.5 KB file; it is ten million.
+- **ODG: an ellipse section with an end angle of -1e300** was the same hang
+  (`SweepDegrees`); a modifier reference of `$1e308` was converted to an
+  index (undefined).
+- **Icons: an .icns element of noise was decoded as a Targa picture** of
+  whatever size its first bytes spelled. The element went to the image
+  pipeline to be recognised, and the loaders of last resort recognise
+  anything. Only a PNG or a JPEG 2000 is passed on now.
+- **Xara: coordinate differences overflowed `int`.** Coordinates are kept
+  within 2^30 millipoints (378 m) as they are read.

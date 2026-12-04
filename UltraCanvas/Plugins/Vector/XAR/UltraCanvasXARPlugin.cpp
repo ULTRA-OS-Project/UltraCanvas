@@ -1,5 +1,7 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.cpp
 // Xara XAR vector graphics format plugin implementation for UltraCanvas
+// Version: 2.7.1 - coordinates are kept within 2^30 millipoints (WithinCoordRange), so
+//          their differences fit an int
 // Version: 2.7.0 - a text's tab ruler (TAG_TEXT_RULER), its story-level left indent and the
 //                  tabs before each span (TAG_TEXT_TAB) read; a list line drawn on its tab
 //                  stops (XARLayoutTabbedLine, shared with the converter) instead of the fixed
@@ -15,7 +17,7 @@
 //                  position in the parent a second time, so a drawing anywhere but
 //                  the parent's top-left corner sat that far down and right, cut off
 // Version: 2.3.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasXARPlugin.h"
@@ -4075,10 +4077,19 @@ namespace UltraCanvas {
         return out;
     }
 
+    // A coordinate is millipoints, and a drawing's are small: 2^30 of them
+    // is 378 metres. Kept inside that, the difference of any two fits an
+    // int - which is what every size and offset here is computed as, and
+    // what overflowed on a damaged file's coordinates.
+    static int32_t WithinCoordRange(int32_t v) {
+        constexpr int32_t kLimit = (1 << 30) - 1;
+        return std::clamp(v, -kLimit, kLimit);
+    }
+
     Point2Di XARDocument::ReadCoord(const uint8_t* d, size_t& o) {
         int32_t x = ReadInt32(d, o);
         int32_t y = ReadInt32(d, o);
-        return Point2Di(x, y);
+        return Point2Di(WithinCoordRange(x), WithinCoordRange(y));
     }
 
     XARMatrix XARDocument::ReadMatrix(const uint8_t* d, size_t& o) {
@@ -4116,8 +4127,14 @@ namespace UltraCanvas {
                       | (uint32_t(b[5]) << 8)  | uint32_t(b[7]);
         int32_t vx = static_cast<int32_t>(xRaw);
         int32_t vy = static_cast<int32_t>(yRaw);
-        Point2Di abs = firstCoord ? Point2Di(vx, vy)
-                                  : Point2Di(last.x - vx, last.y - vy);
+        // The difference is taken unsigned, where it wraps: the two numbers
+        // are whatever a file holds, and as ints their difference overflowed
+        // on a damaged one.
+        auto back = [](int32_t from, int32_t by) {
+            return static_cast<int32_t>(static_cast<uint32_t>(from) - static_cast<uint32_t>(by));
+        };
+        Point2Di abs = firstCoord ? Point2Di(WithinCoordRange(vx), WithinCoordRange(vy))
+                                  : Point2Di(WithinCoordRange(back(last.x, vx)), WithinCoordRange(back(last.y, vy)));
         last = abs;
         return abs;
     }

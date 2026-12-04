@@ -28,6 +28,8 @@
 // are off or frozen, invisible entities and paper-space entities (when the
 // model space has content) are not imported; unsupported entity types are
 // counted and reported, never dropped silently.
+// Version: 1.2.2 - a whole number too long for an int is read as the largest one
+//          (ParseInt / ParseLong) where atoi left the result undefined
 // Version: 1.2.1 - a damaged file's numbers: a spline whose degree its control points
 //                  cannot carry read past them, and an arc between far-apart angles
 //                  took a step per turn (or never ended)
@@ -45,6 +47,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <limits>
 #include <map>
 #include <set>
 #include <sstream>
@@ -60,6 +63,21 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 
+// A whole number as a file has it. atoi and atol leave the result undefined
+// when the digits do not fit - which a damaged or hostile file decides -
+// where strtol is defined to stop at the largest value; the rest is the same
+// (leading blanks, a sign, digits up to the first other character, 0 for no
+// number at all).
+long ParseLong(const std::string& text) {
+    return std::strtol(text.c_str(), nullptr, 10);
+}
+
+int ParseInt(const std::string& text) {
+    return static_cast<int>(std::clamp<long>(ParseLong(text),
+                                             std::numeric_limits<int>::min(),
+                                             std::numeric_limits<int>::max()));
+}
+
 struct Tag {
     int code;
     std::string value;
@@ -74,7 +92,7 @@ struct Tag {
         TryParseFloat(value, number);
         return number;
     }
-    int I() const { return std::atoi(value.c_str()); }   // locale-ok: atoi has no decimal point
+    int I() const { return ParseInt(value); }
 };
 
 struct LayerDef {
@@ -478,26 +496,26 @@ private:
                 if (!name) continue;
                 LayerDef def;
                 if (const std::string* c = field(62)) {
-                    int aci = std::atoi(c->c_str());
+                    int aci = ParseInt(*c);
                     def.visible = aci >= 0;   // negative = layer off
                     def.color = AciPaletteColor(std::abs(aci));
                 }
                 if (const std::string* tc = field(420)) {
-                    long rgb = std::atol(tc->c_str());
+                    long rgb = ParseLong(*tc);
                     def.color = Color((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF,
                                       rgb & 0xFF, 255);
                 }
                 if (const std::string* fl = field(70)) {
-                    int flags = std::atoi(fl->c_str());
+                    int flags = ParseInt(*fl);
                     if (flags & 1) { def.frozen = true; def.visible = false; }
                     if (flags & 4) def.locked = true;
                 }
                 if (const std::string* lt = field(6)) def.linetype = *lt;
                 if (const std::string* lw = field(370)) {
-                    def.lineweight = std::atoi(lw->c_str());
+                    def.lineweight = ParseInt(*lw);
                 }
                 if (const std::string* pl = field(290)) {
-                    def.plottable = std::atoi(pl->c_str()) != 0;
+                    def.plottable = ParseInt(*pl) != 0;
                 }
                 if (!tables.layers.count(*name)) tables.layerOrder.push_back(*name);
                 tables.layers[*name] = def;
@@ -744,7 +762,7 @@ private:
     Color EntityColor(const std::vector<Tag>& e, const LayerDef& layer, const Ctx& ctx) {
         for (const Tag& t : e) {
             if (t.code == 420) {
-                long rgb = std::atol(t.value.c_str());
+                long rgb = ParseLong(t.value);
                 return Color((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, 255);
             }
         }

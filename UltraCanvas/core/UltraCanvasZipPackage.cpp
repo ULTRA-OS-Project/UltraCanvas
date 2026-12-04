@@ -6,9 +6,10 @@
 // flag — the ODF package readers in LibreOffice/OpenOffice reject archives
 // whose "mimetype" entry uses a data descriptor (general-purpose bit 3).
 // Both ends open their file through OpenFileUtf8, never miniz's own fopen.
+// Version: 1.3.1 - ReadEntry refuses an entry whose sizes the archive cannot hold
 // Version: 1.3.0 - UCZipInflateRaw
 // Version: 1.2.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasZipPackage.h"
@@ -115,6 +116,24 @@ bool UCZipPackageReader::ReadEntry(const std::string& entryName, std::vector<uin
     int index = mz_zip_reader_locate_file(&impl_->zip, entryName.c_str(), nullptr, 0);
     if (index < 0) {
         lastError_ = "Entry not found in ZIP package: " + entryName;
+        return false;
+    }
+    // An entry's size is what the directory says, and miniz allocates that
+    // before it has inflated a byte: a package of a few hundred bytes could
+    // name an entry of four gigabytes and have a document reader ask for
+    // them. Deflate cannot make more than 1032 bytes out of one, so an entry
+    // that claims more than its compressed bytes could hold is not read -
+    // and its compressed bytes are part of the archive, so there are no
+    // more of them than the archive is long.
+    mz_zip_archive_file_stat stat;
+    if (!mz_zip_reader_file_stat(&impl_->zip, static_cast<mz_uint>(index), &stat)) {
+        lastError_ = "Failed to read ZIP entry header: " + entryName;
+        return false;
+    }
+    const mz_uint64 kMaxDeflateRatio = 1032;
+    if (stat.m_comp_size > impl_->zip.m_archive_size ||
+        stat.m_uncomp_size / kMaxDeflateRatio > stat.m_comp_size) {
+        lastError_ = "ZIP entry claims more data than it can hold (corrupt archive?): " + entryName;
         return false;
     }
     size_t size = 0;
