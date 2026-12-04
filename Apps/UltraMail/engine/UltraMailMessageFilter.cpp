@@ -1,4 +1,5 @@
 // Apps/UltraMail/engine/UltraMailMessageFilter.cpp
+// Version: 0.3.0 - CriteriaMatch
 // Version: 0.2.0 - NewToday
 // Version: 0.1.1 - Payments also takes banks and crypto exchanges
 // Version: 0.1.0
@@ -135,6 +136,44 @@ std::string Describe(const MessageFilter& filter) {
         case MessageFilterKind::NewToday:    return "New today";
     }
     return "All";
+}
+
+namespace {
+
+// The words of `text` (split at spaces), each of which a field must hold.
+template <typename Held>
+bool EveryWord(const std::string& text, const Held& held) {
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+        while (pos < text.size() && text[pos] == ' ') ++pos;
+        std::size_t end = text.find(' ', pos);
+        if (end == std::string::npos) end = text.size();
+        if (end > pos && !held(text.substr(pos, end - pos))) return false;
+        pos = end;
+    }
+    return true;
+}
+
+} // namespace
+
+bool CriteriaMatch(const MessageCriteria& criteria, const MessageEnvelope& message,
+                   const std::string& shownSender, const std::string& shownSubject,
+                   const TextContains& contains) {
+    if (criteria.dateFrom > 0 && message.date < criteria.dateFrom) return false;
+    if (criteria.dateUntil > 0 && message.date >= criteria.dateUntil) return false;
+    const auto has = [&](const std::string& text, const std::string& word) {
+        return contains ? contains(text, word)
+                        : Lower(text).find(Lower(word)) != std::string::npos;
+    };
+    if (!EveryWord(criteria.address, [&](const std::string& word) {
+            if (has(message.fromAddr, word) || has(shownSender, word)) return true;
+            for (const std::string& to : message.to)
+                if (has(to, word)) return true;
+            return false;
+        }))
+        return false;
+    return EveryWord(criteria.subject,
+                     [&](const std::string& word) { return has(shownSubject, word); });
 }
 
 } // namespace UltraMail

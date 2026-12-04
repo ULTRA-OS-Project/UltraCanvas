@@ -1,0 +1,315 @@
+// Tests/UltraMail/MessageListTest.cpp
+// The message list of the mail view.
+//
+// A refresh leaves it where the reader scrolled it. A mail check rebuilds the
+// rows in place, and used to bring the selected message back into view each
+// time - so reading further down the list than the message last clicked was
+// interrupted every few minutes. The rows in view stay in view, whatever
+// arrives or goes above them; at the top the list stays at the top, where new
+// mail shows.
+//
+// Several messages are selected at once (Ctrl / Shift with a click or the
+// arrow keys, Ctrl+A) and acted on together: the Delete key and the row
+// menu's Delete hand all of them to onDeleteMany, one message to onDelete.
+// Selecting several opens none of them and marks none read. A message taken
+// out from here hands the selection to the one after it.
+//
+// The filter panel beside the search field narrows the list by an address,
+// the subject and a span of days, together.
+//
+// Builds the mail view on an in-memory store in a real window, so it runs
+// under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
+// Version: 1.0.0
+// Last Modified: 2026-12-04
+// Author: UltraCanvas Framework / ULTRA OS
+
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasContainer.h"
+#include "UltraCanvasGroupBox.h"
+#include "UltraCanvasListView.h"
+#include "UltraCanvasWindow.h"
+#include "UltraMailMailView.h"
+#include "../DisplayRequired.h"
+
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace UltraCanvas;
+using namespace UltraMail;
+
+static int testCount = 0;
+static int failCount = 0;
+
+#define TEST(name, condition)                                                 \
+    do {                                                                      \
+        bool passed = (condition);                                            \
+        std::cerr << (passed ? "PASS" : "FAIL") << ": " << name << std::endl; \
+        if (!passed) failCount++;                                             \
+        testCount++;                                                          \
+    } while (0)
+
+// Without a display there is nothing to test, so the suite skips - unless
+// ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, which CI's virtual-display step sets.
+#define SKIP_ALL(reason)                                                      \
+    do {                                                                      \
+        if (UltraCanvas::DisplayTest::DisplayRequired()) {                    \
+            std::cerr << "FAIL: a display was required, and " << reason       \
+                      << std::endl;                                           \
+            return 1;                                                         \
+        }                                                                     \
+        std::cerr << "SKIP: whole suite (" << reason << ")" << std::endl;     \
+        return 0;                                                             \
+    } while (0)
+
+namespace {
+
+constexpr int64_t kFirstDate = 1'700'000'000;   // uid 1; each uid a minute later
+
+MessageEnvelope Mail(int64_t uid, bool read = true) {
+    MessageEnvelope m;
+    m.accountId = "erika";
+    m.folder = "INBOX";
+    m.uid = uid;
+    m.subject = "Message " + std::to_string(uid);
+    m.fromName = "Sender " + std::to_string(uid % 4);
+    m.fromAddr = "sender" + std::to_string(uid % 4) + "@example.com";
+    m.to = {"erika@example.com"};
+    m.date = kFirstDate + uid * 60;
+    m.flags = read ? Flag_Seen : Flag_None;
+    return m;
+}
+
+UCEvent Key(UCKeys key, bool shift = false, bool ctrl = false) {
+    UCEvent event;
+    event.type = UCEventType::KeyDown;
+    event.virtualKey = key;
+    event.shift = shift;
+    event.ctrl = ctrl;
+    return event;
+}
+
+std::vector<int64_t> Uids(const std::vector<MessageEnvelope>& mail) {
+    std::vector<int64_t> uids;
+    for (const auto& m : mail) uids.push_back(m.uid);
+    return uids;
+}
+
+} // namespace
+
+int main() {
+    std::cerr << "========================================" << std::endl;
+    std::cerr << "   UltraMail Message List Suite"         << std::endl;
+    std::cerr << "========================================" << std::endl;
+
+    if (!std::getenv("DISPLAY")) SKIP_ALL("no DISPLAY");
+
+    UltraCanvasApplication app;
+    if (!app.Initialize("MessageListTest")) SKIP_ALL("application would not initialise");
+
+    LocalStore store;
+    if (!store.Open("message-list-test", ":memory:").success) {
+        std::cerr << "FAIL: the store would not open" << std::endl;
+        return 1;
+    }
+    std::vector<Account> accounts(1);
+    accounts[0].accountId = "erika";
+    accounts[0].email = "erika@example.com";
+    accounts[0].shortName = "erika";
+    store.UpsertAccount(accounts[0]);
+    UltraMail::Folder inbox;
+    inbox.accountId = "erika";
+    inbox.name = "INBOX";
+    inbox.role = FolderRole::Inbox;
+    inbox.delimiter = "/";
+    store.UpsertFolder(inbox);
+    // Newest first: uid 80 is row 0. Every fifth message is unread.
+    for (int64_t uid = 1; uid <= 80; ++uid) store.UpsertMessage(Mail(uid, uid % 5 != 0));
+
+    WindowConfig cfg;
+    cfg.title = "MessageListTest";
+    cfg.width = 1100;
+    cfg.height = 600;
+    auto window = CreateWindow(cfg);
+    if (!window) SKIP_ALL("window could not be created");
+    window->Show();
+
+    auto page = CreateContainer("page", 0, 0, 1100, 600);
+    page->layout.SetFlexColumn();
+    window->AddChild(page);
+
+    MailView view;
+    view.SetStore(&store);
+    auto root = view.Build();
+    page->AddChild(root);
+    root->layoutItem.SetFlexGrow(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    view.SetAccounts(accounts);
+
+    std::vector<int64_t> deletedOne, markedRead;
+    std::vector<std::vector<int64_t>> deletedMany;
+    view.onDelete = [&](const MessageEnvelope& m) { deletedOne.push_back(m.uid); };
+    view.onDeleteMany = [&](const std::vector<MessageEnvelope>& mail) {
+        deletedMany.push_back(Uids(mail));
+    };
+    view.onMarkRead = [&](const MessageEnvelope& m) { markedRead.push_back(m.uid); };
+
+    view.ShowAccount("erika");
+    auto frames = [&]() {
+        for (int frame = 0; frame < 3; ++frame) {
+            page->RequestRedraw();
+            window->UpdateAndRender();
+        }
+    };
+    frames();
+
+    auto* list = dynamic_cast<UltraCanvasListView*>(root->FindChildById("messageList"));
+    auto* box  = dynamic_cast<UltraCanvasGroupBox*>(root->FindChildById("listBox"));
+    TEST("the mail view has its message list", list != nullptr && box != nullptr);
+    if (!list || !box) return 1;
+    IListSelection* selection = list->GetSelection();
+    TEST("the list takes several rows at once",
+         dynamic_cast<UltraCanvasMultiSelection*>(selection) != nullptr);
+    TEST("all 80 messages are listed, newest first",
+         view.ShownMessages().size() == 80 && view.ShownMessages().front().uid == 80);
+    const int rowHeight = list->GetScrollMetrics().rowHeight;
+    TEST("the rows have one height", rowHeight > 0);
+    TEST("the list is taller than its view", list->GetScrollMetrics().maxScroll > 40 * rowHeight);
+    if (!selection || rowHeight <= 0) return 1;
+
+    // ----- a refresh leaves the list where it was scrolled to -----
+    selection->Select(2);   // a click on the third row: uid 78 is being read
+    frames();
+    TEST("a click selects one message", Uids(view.SelectedMessages()) == std::vector<int64_t>{78});
+    const int scrolledTo = 40 * rowHeight + 7;
+    list->SetVerticalScrollOffset(scrolledTo);
+    frames();
+    TEST("the list scrolls from code", list->GetVerticalScrollOffset() == scrolledTo);
+    const int64_t topUid = view.ShownMessages()[40].uid;
+
+    view.Reload();          // a mail check that changed nothing
+    frames();
+    TEST("a refresh does not bring the selected message back into view",
+         list->GetVerticalScrollOffset() == scrolledTo);
+
+    for (int64_t uid = 81; uid <= 83; ++uid) store.UpsertMessage(Mail(uid, /*read=*/false));
+    view.Reload();          // three new messages, above everything
+    frames();
+    TEST("new mail above keeps the same rows in view",
+         list->GetVerticalScrollOffset() == scrolledTo + 3 * rowHeight &&
+         view.ShownMessages()[static_cast<std::size_t>(list->GetVerticalScrollOffset() / rowHeight)].uid == topUid);
+    TEST("the message being read stays selected at its new row",
+         Uids(view.SelectedMessages()) == std::vector<int64_t>{78} && selection->IsSelected(5));
+
+    store.UpsertMessage(Mail(84, /*read=*/false));
+    view.AppendMessages("erika", {Mail(84, /*read=*/false)});   // streamed in by a sync
+    frames();
+    TEST("mail streaming in keeps the same rows in view",
+         list->GetVerticalScrollOffset() == scrolledTo + 4 * rowHeight);
+
+    store.RemoveMessage("erika", "INBOX", 83);   // deleted from another device
+    view.Reload();
+    frames();
+    TEST("a message gone above keeps the same rows in view",
+         list->GetVerticalScrollOffset() == scrolledTo + 3 * rowHeight &&
+         view.ShownMessages()[static_cast<std::size_t>(list->GetVerticalScrollOffset() / rowHeight)].uid == topUid);
+
+    list->SetVerticalScrollOffset(0);
+    store.UpsertMessage(Mail(85, /*read=*/false));
+    view.Reload();
+    frames();
+    TEST("at the top the list stays at the top, where new mail shows",
+         list->GetVerticalScrollOffset() == 0 && view.ShownMessages().front().uid == 85);
+    TEST("a refresh in the background marks nothing read", markedRead.empty());
+
+    // ----- several messages selected -----
+    // Rows now: 85, 84, 82, 81, 80, 79, 78 ...
+    markedRead.clear();
+    selection->Select(1);                        // uid 84 (unread): a click reads it
+    frames();
+    TEST("a click on an unread message reads it", markedRead == std::vector<int64_t>{84});
+    selection->Select(2, /*addToSelection=*/true);   // Ctrl+click: uid 82, unread
+    selection->Select(3, /*addToSelection=*/true);   // uid 81, unread
+    frames();
+    TEST("Ctrl+click adds rows to the selection",
+         Uids(view.SelectedMessages()) == (std::vector<int64_t>{84, 82, 81}));
+    TEST("selecting several reads none of them", markedRead == std::vector<int64_t>{84});
+    TEST("the title says how many are selected",
+         box->GetTitle().find("3 selected") != std::string::npos);
+
+    list->OnEvent(Key(UCKeys::Delete));
+    TEST("the Delete key hands every selected message over together",
+         deletedMany.size() == 1 && deletedMany[0] == (std::vector<int64_t>{84, 82, 81}) &&
+         deletedOne.empty());
+    // The server took them: the store no longer has them, and the list is
+    // refreshed (as the app does after the action).
+    for (int64_t uid : {84, 82, 81}) store.RemoveMessage("erika", "INBOX", uid);
+    view.Reload();
+    frames();
+    TEST("the deleted messages left the list", view.ShownMessages().size() == 81);
+    TEST("the message after the one being read is selected in its place",
+         Uids(view.SelectedMessages()) == std::vector<int64_t>{80});
+
+    list->OnEvent(Key(UCKeys::Delete));
+    TEST("the Delete key hands one selected message over alone",
+         deletedOne == std::vector<int64_t>{80} && deletedMany.size() == 1);
+    view.DeleteSelected();
+    TEST("DeleteSelected does the same", deletedOne == (std::vector<int64_t>{80, 80}));
+
+    // The keyboard: Shift with the arrow keys takes a range, Ctrl+A all.
+    selection->Select(1);                        // uid 80
+    list->OnEvent(Key(UCKeys::Down, /*shift=*/true));
+    list->OnEvent(Key(UCKeys::Down, /*shift=*/true));
+    TEST("Shift+Down extends the selection",
+         Uids(view.SelectedMessages()) == (std::vector<int64_t>{80, 79, 78}));
+    list->OnEvent(Key(UCKeys::Up, /*shift=*/true));
+    TEST("Shift+Up takes the range back",
+         Uids(view.SelectedMessages()) == (std::vector<int64_t>{80, 79}));
+    list->OnEvent(Key(UCKeys::A, /*shift=*/false, /*ctrl=*/true));
+    TEST("Ctrl+A selects every message", view.SelectedMessages().size() == 81);
+    list->OnEvent(Key(UCKeys::Down));
+    TEST("an arrow key alone goes back to one message", view.SelectedMessages().size() == 1);
+
+    // ----- the filter panel -----
+    auto* funnel = dynamic_cast<UltraCanvasButton*>(root->FindChildById("messageFilterButton"));
+    auto* panel  = root->FindChildById("messageFilterPanel");
+    TEST("the list has its filter button and panel", funnel != nullptr && panel != nullptr);
+    if (funnel && panel) {
+        TEST("the panel is closed until asked for", !panel->IsVisible());
+        if (funnel->onClick) funnel->onClick();
+        TEST("the filter button opens the panel", panel->IsVisible());
+        if (funnel->onClick) funnel->onClick();
+        TEST("and closes it again", !panel->IsVisible());
+    }
+    MessageCriteria criteria;
+    criteria.address = "SENDER1@example";
+    view.SetCriteria(criteria);
+    bool allSender1 = !view.ShownMessages().empty();
+    for (const auto& m : view.ShownMessages()) allSender1 = allSender1 && m.fromAddr == "sender1@example.com";
+    TEST("an address narrows the list to its mail", allSender1 && view.ShownMessages().size() == 21);
+    TEST("the title says the list is filtered",
+         box->GetTitle().find("filtered") != std::string::npos);
+    criteria.subject = "message 7";
+    view.SetCriteria(criteria);
+    // Sender 1 is every uid of the form 4k+1; of those, "7" occurs in 17, 37, 57, 73, 77.
+    TEST("the subject narrows it further, every word of it",
+         Uids(view.ShownMessages()) == (std::vector<int64_t>{77, 73, 57, 37, 17}));
+    criteria = MessageCriteria{};
+    criteria.dateFrom  = kFirstDate + 70 * 60;   // from uid 70 ...
+    criteria.dateUntil = kFirstDate + 75 * 60;   // ... to before uid 75
+    view.SetCriteria(criteria);
+    TEST("a span of days takes its first and leaves out its end",
+         Uids(view.ShownMessages()) == (std::vector<int64_t>{74, 73, 72, 71, 70}));
+    view.ShowFolder("erika", "INBOX");
+    TEST("the conditions stay across a refresh of the folder", view.ShownMessages().size() == 5);
+    view.SetCriteria({});
+    TEST("no condition: everything again", view.ShownMessages().size() == 81);
+
+    window->Close();
+    std::cerr << "----------------------------------------" << std::endl;
+    std::cerr << (testCount - failCount) << " of " << testCount << " passed" << std::endl;
+    return failCount == 0 ? 0 : 1;
+}

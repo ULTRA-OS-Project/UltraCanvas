@@ -1,5 +1,6 @@
 // Tests/UltraMail/test_messagefilter.cpp
 // "Show emails ▸" filters of the message list.
+// Version: 0.3.0 - the filter panel's conditions (MessageCriteria)
 // Version: 0.2.0 - the account bar's first counter: New today
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -117,4 +118,74 @@ TEST(filter_by_the_account_bar_counters) {
     REQUIRE_EQ(Describe(today), std::string("New today"));
     REQUIRE((today == MessageFilter{MessageFilterKind::NewToday, ""}));
     REQUIRE(!(today == unread));
+}
+
+TEST(criteria_none_set_keeps_everything) {
+    MessageCriteria none;
+    REQUIRE(!none.Active());
+    REQUIRE_EQ(none.Count(), 0);
+    REQUIRE(CriteriaMatch(none, Mail("a@x.example", "hi"), "Anna", "hi"));
+}
+
+TEST(criteria_address_matches_sender_name_and_recipients) {
+    MessageEnvelope m = Mail("anna@x.example", "Lunch");
+    m.to = {"bob@y.example", "Carol <carol@z.example>"};
+    MessageCriteria c;
+    c.address = "ANNA";
+    REQUIRE(c.Active());
+    REQUIRE(CriteriaMatch(c, m, "Anna Meier", "Lunch"));          // case-insensitive
+    c.address = "meier";
+    REQUIRE(CriteriaMatch(c, m, "Anna Meier", "Lunch"));          // the sender's name
+    c.address = "@z.example";
+    REQUIRE(CriteriaMatch(c, m, "Anna Meier", "Lunch"));          // a recipient
+    c.address = "anna carol";
+    REQUIRE(CriteriaMatch(c, m, "Anna Meier", "Lunch"));          // every word, anywhere
+    c.address = "anna dave";
+    REQUIRE(!CriteriaMatch(c, m, "Anna Meier", "Lunch"));
+    c.address = "lunch";
+    REQUIRE(!CriteriaMatch(c, m, "Anna Meier", "Lunch"));         // not the subject
+}
+
+TEST(criteria_subject_takes_the_shown_subject) {
+    const MessageEnvelope m = Mail("a@x.example", "=?utf-8?q?raw?=");
+    MessageCriteria c;
+    c.subject = "invoice march";
+    REQUIRE(CriteriaMatch(c, m, "A", "Your March invoice"));
+    REQUIRE(!CriteriaMatch(c, m, "A", "Your April invoice"));
+    // The caller's comparison is used when given.
+    int asked = 0;
+    REQUIRE(CriteriaMatch(c, m, "A", "x", [&](const std::string&, const std::string&) {
+        ++asked;
+        return true;
+    }));
+    REQUIRE_EQ(asked, 2);
+}
+
+TEST(criteria_dates_are_from_inclusive_until_exclusive) {
+    MessageEnvelope m = Mail("a@x.example", "hi");
+    MessageCriteria c;
+    c.dateFrom = 1000;
+    c.dateUntil = 2000;
+    REQUIRE_EQ(c.Count(), 1);
+    m.date = 999;  REQUIRE(!CriteriaMatch(c, m, "", "hi"));
+    m.date = 1000; REQUIRE(CriteriaMatch(c, m, "", "hi"));
+    m.date = 1999; REQUIRE(CriteriaMatch(c, m, "", "hi"));
+    m.date = 2000; REQUIRE(!CriteriaMatch(c, m, "", "hi"));
+    c.dateFrom = 0;                                   // open at the start
+    m.date = 5;    REQUIRE(CriteriaMatch(c, m, "", "hi"));
+    c.dateUntil = 0; c.dateFrom = 1500;               // open at the end
+    m.date = 99999; REQUIRE(CriteriaMatch(c, m, "", "hi"));
+}
+
+TEST(criteria_conditions_combine) {
+    MessageEnvelope m = Mail("billing@shop.example", "Invoice 42");
+    m.date = 1500;
+    MessageCriteria c;
+    c.address = "shop";
+    c.subject = "invoice";
+    c.dateFrom = 1000;
+    REQUIRE_EQ(c.Count(), 3);
+    REQUIRE(CriteriaMatch(c, m, "Shop", "Invoice 42"));
+    c.dateFrom = 1600;
+    REQUIRE(!CriteriaMatch(c, m, "Shop", "Invoice 42"));
 }

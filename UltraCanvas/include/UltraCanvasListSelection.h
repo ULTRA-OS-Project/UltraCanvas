@@ -1,6 +1,7 @@
 // include/UltraCanvasListSelection.h
 // Selection models for ListView: single and multi-selection
 // Version: 1.0.0 - the history starts here; earlier changes are in the framework changelog
+// Version: 1.1.0 - UltraCanvasMultiSelection::GetAnchorRow: where a Shift range starts
 // Last Modified: 2026-10-04 - ShiftRows: the selection follows rows inserted or
 //                             removed above it
 #pragma once
@@ -77,6 +78,12 @@ namespace UltraCanvas {
         int GetCurrentRow() const override;
         bool HasSelection() const override;
         void ShiftRows(int row, int count) override;
+
+        // The row a range starts from: the last one selected on its own (a
+        // click, a Ctrl+click), which a Shift+click or Shift+arrow extends
+        // from - and keeps, so a second Shift+click moves the range's other
+        // end rather than starting from the first one's target. -1: none.
+        int GetAnchorRow() const { return anchorRow; }
 
     private:
         std::set<int> selectedRows;

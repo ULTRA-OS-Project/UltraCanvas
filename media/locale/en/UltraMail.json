@@ -13,6 +13,7 @@
     "Attach file",
     "Bcc",
     "Cancel",
+    "Clear",
     "Close",
     "Code",
     "Connected",
@@ -208,12 +209,17 @@
   "counterfeit goods": "counterfeit goods",
   "cryptocurrency scam": "cryptocurrency scam",
   "Cryptocurrency scams ask for a wallet's recovery phrase, demand payment to a wallet address (blackmail, fake invoices) or promise profits on an \"investment platform\" that shows made-up gains and keeps what is paid in.": "Cryptocurrency scams ask for a wallet's recovery phrase, demand payment to a wallet address (blackmail, fake invoices) or promise profits on an \"investment platform\" that shows made-up gains and keeps what is paid in.",
+  "Del": "Del",
   "Delete account": "Delete account",
   "Delete address": "Delete address",
   "Delete folder…": "Delete folder…",
   "Delete group": "Delete group",
   "Delete message": "Delete message",
   "Delete the folder \"{0}\" and all the mail in it from the server?": "Delete the folder \"{0}\" and all the mail in it from the server?",
+  "Delete {n} message for good?": {
+    "one": "Delete {n} message for good?",
+    "other": "Delete {n} messages for good?"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.",
   "Display success in status bar": "Display success in status bar",
   "Do not answer or ask for the \"report\": the same offer goes to every address on a list, and an answer only confirms yours for more. \"Mark as spam\" moves the message to the junk folder.": "Do not answer or ask for the \"report\": the same offer goes to every address on a list, and an answer only confirms yours for more. \"Mark as spam\" moves the message to the junk folder.",
@@ -253,12 +259,19 @@
   "Failed attempts": "Failed attempts",
   "Fake designer goods - a Rolex for $250, \"replica\" bags": "Fake designer goods - a Rolex for $250, \"replica\" bags",
   "Filter by name, address, phone or organization": "Filter by name, address, phone or organization",
+  "Filter the list": "Filter the list",
+  "Filter the list ({n} condition set)": {
+    "one": "Filter the list ({n} condition set)",
+    "other": "Filter the list ({n} conditions set)"
+  },
+  "filtered": "filtered",
   "Fixed width:": "Fixed width:",
   "Font of the selected text": "Font of the selected text",
   "For the time chosen here, a mail check that fails in the background says so on the status line and in the connection indicator only, not in an alert. When the time is up, UltraMail checks those accounts again and reports what still fails.": "For the time chosen here, a mail check that fails in the background says so on the status line and in the connection indicator only, not in an alert. When the time is up, UltraMail checks those accounts again and reports what still fails.",
   "Formatted, as the sender designed it (HTML)": "Formatted, as the sender designed it (HTML)",
   "fraud": "fraud",
   "Fraudsters start with \"Re:\", \"Fw:\" or \"WG:\" so that a first message looks like part of a conversation you already had - an invoice passed on by a colleague, an answer to your enquiry. A genuine reply comes from someone you wrote to, and UltraMail keeps everyone you write to in your address book.": "Fraudsters start with \"Re:\", \"Fw:\" or \"WG:\" so that a first message looks like part of a conversation you already had - an invoice passed on by a colleague, an answer to your enquiry. A genuine reply comes from someone you wrote to, and UltraMail keeps everyone you write to in your address book.",
+  "From date": "From date",
   "From the next start on UltraMail asks for this one.": "From the next start on UltraMail asks for this one.",
   "guilt or pressure to answer": "guilt or pressure to answer",
   "Handling": "Handling",
@@ -424,6 +437,7 @@
   "Send this message as plain text? Its formatting, links and pictures are removed.": "Send this message as plain text? Its formatting, links and pictures are removed.",
   "Sender domain: {0}": "Sender domain: {0}",
   "Sender icons": "Sender icons",
+  "Sender or recipient address": "Sender or recipient address",
   "Sending…": "Sending…",
   "sends the browser on to {0}": "sends the browser on to {0}",
   "SEO offers from strangers - \"an issue on your website\"": "SEO offers from strangers - \"an issue on your website\"",
@@ -477,8 +491,10 @@
   "Spam, as the mail server marked it": "Spam, as the mail server marked it",
   "Spam/scam warnings": "Spam/scam warnings",
   "Stop trusting this sender": "Stop trusting this sender",
+  "Subject contains": "Subject contains",
   "Suspicious because of:": "Suspicious because of:",
   "Suspicious link": "Suspicious link",
+  "Take every condition off": "Take every condition off",
   "Take the filter away and show every message of the folder": "Take the filter away and show every message of the folder",
   "talk of love or attraction": "talk of love or attraction",
   "taxes or fees to be paid first (\"{0}\")": "taxes or fees to be paid first (\"{0}\")",
@@ -617,6 +633,7 @@
   "This message was queued through the persistent outbox.": "This message was queued through the persistent outbox.",
   "This message's body has not been downloaded yet.": "This message's body has not been downloaded yet.",
   "This only hides the strip above the message. The message is still checked, and its badge beside the sender still turns red or orange - to stop looking for a kind altogether, use Warnings > Spam/scam warnings.": "This only hides the strip above the message. The message is still checked, and its badge beside the sender still turns red or orange - to stop looking for a kind altogether, use Warnings > Spam/scam warnings.",
+  "To date": "To date",
   "Translate UltraMail...": "Translate UltraMail...",
   "Treeview": "Treeview",
   "Treeview content:": "Treeview content:",
@@ -630,6 +647,7 @@
   "UltraMail asks for the new one from the next start on.": "UltraMail asks for the new one from the next start on.",
   "UltraMail cannot sign in to {0} yet.": "UltraMail cannot sign in to {0} yet.",
   "UltraMail could not find a mailbox marked as Junk on this account, so the message was not moved.": "UltraMail could not find a mailbox marked as Junk on this account, so the message was not moved.",
+  "UltraMail could not find a mailbox marked as Junk on this account, so the messages were not moved.": "UltraMail could not find a mailbox marked as Junk on this account, so the messages were not moved.",
   "UltraMail could not open its mailbox database, so it cannot start.": "UltraMail could not open its mailbox database, so it cannot start.",
   "UltraMail could not read or write {0}. Check that the folder exists and is writable.": "UltraMail could not read or write {0}. Check that the folder exists and is writable.",
   "UltraMail could not write {0}. Nothing was changed: the password that opened the vault still does.": "UltraMail could not write {0}. Nothing was changed: the password that opened the vault still does.",
@@ -697,6 +715,14 @@
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "one": "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.",
     "other": "{n} messages are waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here."
+  },
+  "{n} message selected": {
+    "one": "{n} message selected",
+    "other": "{n} messages selected"
+  },
+  "{n} selected": {
+    "one": "{n} selected",
+    "other": "{n} selected"
   },
   "{n} transfer is still running — quit anyway?": {
     "one": "{n} transfer is still running — quit anyway?",

@@ -318,6 +318,39 @@ click anywhere else on the account's card shows all of its mail again. The card 
 filter chosen from the message list's *Show emails ▸* menu, and goes when a
 folder switch clears the filter (`MailView::onFilterChanged`).
 
+**The message list.** One click selects a message and shows it. Ctrl+click
+adds a message to the selection or takes it out, Shift+click and Shift with
+the arrow keys select a range, Ctrl+A everything; the list's title says how
+many are selected. Several selected messages are not opened and not marked
+read - they are a set to act on: the right-click menu on one of them marks
+them read or unread, marks them as spam, moves them to a folder or deletes
+them together, and the **Delete** key deletes what is selected (one message
+or many) - to the Trash folder where the account has one; without a trash,
+several at once ask first. One connection does the whole selection and the
+list is refreshed once (`MailView::onDeleteMany` / `onJunkMany` /
+`onMoveManyTo` / `onMarkMany`, `UltraMailApp::RunMessagesAction`). A message
+deleted, moved or marked as spam from here hands the selection - and, with
+the reading pane on, the pane - to the message after it, so Delete works its
+way down the list; one that disappears on the server only empties the pane.
+
+A mail check updates the rows in place and leaves the list scrolled where it
+is: the rows in view stay in view whatever arrived or went above them
+(`MailView::CaptureListView` / `RestoreListScroll`), and the selected message
+is not brought back into view. At the top the list stays at the top, where
+new mail shows.
+
+**The filter panel.** The funnel at the right of the search field opens a
+panel under it: *Sender or recipient address* (every word must occur in the
+sender's name or address or in a recipient's address - `anna`,
+`@example.com`), *Subject contains*, and a *From date* and a *To date* (both
+days included, either may be left open). The conditions apply together, and
+together with the search field (text in the sender or subject) and the
+*Show emails ▸* kind; **Clear** takes them all off. They stay when the
+folder or account changes, as the search does; the funnel stays lit and the
+list's title says "filtered" for as long as one is set, also with the panel
+closed (`MessageCriteria` / `CriteriaMatch` in `UltraMailMessageFilter.h`,
+`MailView::SetCriteria`).
+
 **Attachments:** a message's MIME parts are decoded by `MimeCodec` (over
 `UltraNet_MimeParse`); the attachment strip under the message body shows one
 chip per part: the paperclip, the file name and its size. A click on a chip

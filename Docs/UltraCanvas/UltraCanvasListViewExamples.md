@@ -331,6 +331,19 @@ remembers the row and reveals it once the view has its size, so a list filled
 and selected while its window is still being built opens with that row in view.
 
 ```cpp
+int  GetVerticalScrollOffset() const;
+void SetVerticalScrollOffset(int offset);
+```
+
+The pixels the rows are scrolled by, from the top of the first row, and the
+same set from code (clamped to what there is to scroll). For a host that
+changes rows above the ones on screen and wants the reader to go on looking
+at the same rows: an inserted or removed row leaves the offset alone, so the
+rows below it slide under the view - read which row is at the top before the
+change, and put that row back there after it. UltraMail's message list does
+this on every mail check.
+
+```cpp
 void ScrollToColumn(int column);
 void EnsureColumnVisible(int column);
 int  GetHorizontalScrollOffset() const;
@@ -598,10 +611,23 @@ public:
 };
 
 class UltraCanvasSingleSelection : public IListSelection { /* ... */ };
-class UltraCanvasMultiSelection  : public IListSelection { /* ... */ };
+class UltraCanvasMultiSelection  : public IListSelection {
+public:
+    int GetAnchorRow() const;   // where a Shift range starts; -1: none
+    /* ... */
+};
 ```
 
 If `SetSelection()` is never called, the view installs a single-selection by default.
+
+With a `UltraCanvasMultiSelection` the view takes several rows from the mouse
+and from the keyboard: Ctrl+click adds a row or takes it out, Shift+click
+selects from the anchor - the last row clicked on its own - to the row
+clicked, and a second Shift+click moves that end while the anchor stays.
+Shift with Up, Down, Page Up, Page Down, Home or End extends the range the
+same way, and Ctrl+A (Cmd+A) selects every row. A navigation key without
+Shift goes back to one row. `onSelectionChanged` reports the rows each time;
+`GetAnchorRow` is the row the next range starts from.
 
 The selection follows the items, not the row numbers: when the model inserts
 or removes rows (`InsertItem`, `RemoveItem`), the view moves the selection,

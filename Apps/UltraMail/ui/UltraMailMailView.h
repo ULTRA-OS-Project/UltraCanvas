@@ -4,6 +4,11 @@
 // mailboxes beneath) and, on the right, the content area — either the message
 // list beside the message preview (reading pane on) or the list alone with the
 // clicked message opening in its place (reading pane off). Driven by LocalStore.
+// Version: 0.20.0 - several messages selected at once (Ctrl / Shift with a click or the
+//                  arrow keys, Ctrl+A): SelectedMessages, DeleteSelected (the Delete
+//                  key, "Delete" in the row menu) and the ...Many callbacks; the
+//                  filter panel beside the search field (SetCriteria); a refresh
+//                  of the list leaves it scrolled where the reader put it
 // Version: 0.19.0 - ShowInbox (an account's inbox under a filter: the account bar's
 //                  counters) and onFilterChanged
 // Version: 0.18.0 - SetAttachmentsRight (Settings > Reading > Attachments)
@@ -44,6 +49,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasDatePicker.h"
 
 #include "UltraMailMessagePreview.h"
 #include "UltraMailSenderBadge.h"
@@ -205,6 +211,21 @@ public:
     // by a switch of folder or account. The account bar shows it.
     std::function<void(const std::string& accountId, const MessageFilter&)> onFilterChanged;
 
+    // The filter panel's conditions (the funnel beside the search field): an
+    // address, the subject, a span of days - all of those set, together with
+    // the "Show emails" kind and the search field. Unlike the kind they stay
+    // when the folder or the account changes, as the search does, and the
+    // funnel shows that they are on.
+    void SetCriteria(MessageCriteria criteria);
+    const MessageCriteria& Criteria() const { return criteria_; }
+
+    // The messages selected in the list, in list order: one after a click,
+    // several after Ctrl / Shift with a click or the arrow keys, or Ctrl+A.
+    std::vector<MessageEnvelope> SelectedMessages() const;
+    // Delete what is selected - the Delete key in the list and "Delete" in
+    // the row menu: onDelete for one message, onDeleteMany for several.
+    void DeleteSelected();
+
     // The folder currently shown (for Reload, which fetches it too).
     const std::string& CurrentFolder() const { return curFolder_; }
     // The messages the list shows, in list order (after the filter).
@@ -235,6 +256,14 @@ public:
     std::function<void(const MessageEnvelope&)> onNotJunk;
     std::function<void(const MessageEnvelope&)> onUnsubscribe;
     std::function<void(const MessageEnvelope&, const std::string& folder)> onMoveTo;
+    // The same for several selected messages at once (the row menu with more
+    // than one row selected, the Delete key): all of one account and folder.
+    // One message always goes to the single-message callbacks above.
+    std::function<void(const std::vector<MessageEnvelope>&)> onDeleteMany;
+    std::function<void(const std::vector<MessageEnvelope>&)> onJunkMany;
+    std::function<void(const std::vector<MessageEnvelope>&)> onNotJunkMany;
+    std::function<void(const std::vector<MessageEnvelope>&, bool read)> onMarkMany;
+    std::function<void(const std::vector<MessageEnvelope>&, const std::string& folder)> onMoveManyTo;
     // The message list's right-click menu offers "Add to contacts" for a
     // sender not in the address book and "Edit contact" for one that is.
     // "Add to contact group ▸": file the sender (added to the address book
@@ -306,7 +335,10 @@ private:
     // Refreshing the folder already on screen reconciles the rows in place
     // (DiffListFromStore); a folder/account switch or an empty list rebuilds.
     void RebuildList(bool markTopRead = false);
-    void FullRebuild(bool markTopRead);
+    // `keepView`: a refresh nobody asked for (the fallback of the in-place
+    // update) - the list stays scrolled where it is and is not brought back
+    // to the selected row.
+    void FullRebuild(bool markTopRead, bool keepView = false);
     // Reconcile the visible rows to the store's current state (post-sync) without
     // a clear+rebuild: insert new messages, remove deleted ones, update changed
     // read state — keeping selection and scroll. Falls back to FullRebuild on a
@@ -375,6 +407,41 @@ private:
     // The row's right-click menu; kept alive while it is open.
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> rowMenu_;
     void ShowRowMenu(int row, const UltraCanvas::UCEvent& event);
+    // Its entries when several rows are selected and one of them was clicked:
+    // what can be done to all of them at once.
+    void AddSelectionMenuItems(const std::vector<MessageEnvelope>& mail);
+    // "Move to folder ▸" for `mail` (all of one account and folder).
+    std::vector<UltraCanvas::MenuItemData> MoveToItems(const std::vector<MessageEnvelope>& mail);
+    // The rows selected, ascending.
+    std::vector<int> SelectedRows() const;
+    // An action from this view takes `mail` out of the list (delete, spam,
+    // move): when the message being read goes with it, the next one is shown
+    // instead of an empty pane (leavingUids_).
+    void NoteLeaving(const std::vector<MessageEnvelope>& mail);
+    void RaiseDelete(const std::vector<MessageEnvelope>& mail);
+    void RaiseJunk(const std::vector<MessageEnvelope>& mail, bool junk);
+    void RaiseMove(const std::vector<MessageEnvelope>& mail, const std::string& folder);
+    std::set<int64_t> leavingUids_;
+
+    // What a refresh of the list keeps: where it is scrolled to (the rows at
+    // the top of the view, by UID - rows may arrive or go above them), which
+    // messages are selected, and the ones after the message being read, the
+    // first of which is shown when that one was deleted or moved.
+    struct ListViewState {
+        bool                 scrolled = false;   // false: at the top, and stays there
+        std::vector<int64_t> topUids;            // from the first row in view on
+        int                  within = 0;         // how far that row is scrolled past
+        std::set<int64_t>    selectedUids;
+        std::vector<int64_t> afterShown;
+    };
+    ListViewState CaptureListView() const;
+    void RestoreListScroll(const ListViewState& state);
+    // The row of the first of `uids` still in the list; -1 when none is.
+    int FirstRowOf(const std::vector<int64_t>& uids) const;
+    // The message being read left the list. Taken out from here
+    // (leavingUids_): the one after it is selected and, in the reading pane,
+    // shown. Gone from the server: the pane is emptied.
+    void ShownMessageGone(const ListViewState& state);
     // "Show emails ▸" entries; `senderAddr` adds "Same sender".
     std::vector<UltraCanvas::MenuItemData> ShowEmailsItems(const std::string& senderAddr);
     // The sender and the address book: Add to contact group ▸, and Add to
@@ -394,6 +461,23 @@ private:
     // list rather than one per row.
     std::map<int64_t, MessageSecurity> security_;
     MessageFilter                filter_;
+    MessageCriteria              criteria_;
+    // The funnel beside the search field and the panel it opens, under the
+    // field: an address, the subject, the first and the last day.
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>     filterButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer>  filterPanel_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput>  filterAddress_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput>  filterSubject_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDatePicker> filterFrom_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDatePicker> filterTo_;
+    bool                         filterPanelOpen_ = false;
+    // True while SetCriteria writes the conditions into the panel's fields:
+    // each field reports its change, and reading the panel back between two
+    // of them would mix the new conditions with the old.
+    bool                         fillingFilterPanel_ = false;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildFilterPanel();
+    void CriteriaFromPanel();        // the fields changed: narrow the list
+    void ShowFilterState();          // the funnel lit, the panel shown or hidden
     MessageFilter                reportedFilter_;   // the last onFilterChanged gave,
     std::string                  reportedAccount_;  // and for which account
     void ReportFilter();
