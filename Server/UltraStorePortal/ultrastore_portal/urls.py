@@ -2,6 +2,8 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.8.0 - the team's applications sign in: v1/operators/; the second factor: account signin/code/,
+                 two-factor/; admin/login/ is the account's sign-in
 Version: 0.7.0 - the feedback board's JSON service: feedback/
 Version: 0.6.0 - the account's JSON service: v1/me/recovery-keys, v1/recovery-keys/<id>;
                  account/recovery-keys/<id>/remove/
@@ -15,12 +17,15 @@ Version: 0.1.0
 
 from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path, re_path, register_converter
+from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import redirect
+from django.urls import include, path, re_path, register_converter, reverse
 from django.views.static import serve
 
 from .api import affiliates as referrals
 from .api import billing as buying
-from .api import feedback
+from .api import feedback, operators
 from .api import promote as ads
 from .api import recovery as recovery_keys
 from .api import views as api
@@ -68,7 +73,9 @@ account_patterns = ([
     path("verify/<str:token>/", account_page(account.verify), name="verify"),
     path("resend/", account_page(account.resend), name="resend"),
     path("signin/", account_page(account.SignIn.as_view(), on_store=sso.start), name="signin"),
+    path("signin/code/", account_page(account.signin_code), name="signin_code"),
     path("choose/", account_page(account.choose), name="choose"),
+    path("two-factor/", account_page(account.two_factor_page), name="two_factor"),
     path("signout/", account_page(account.SignOut.as_view(), on_store=sso.signout), name="signout"),
     path("password/reset/", account_page(account.PasswordReset.as_view()), name="password_reset"),
     path("password/reset/sent/", account_page(account.auth_views.PasswordResetDoneView.as_view(template_name="account/reset_sent.html")), name="password_reset_done"),
@@ -302,6 +309,22 @@ affiliate_patterns = ([
     re_path(r"^join/(?P<handle>[^/]+)/qr\.(?P<kind>svg|png)$", affiliates.join_qr, name="join_qr"),
 ], "affiliate")
 
+# The team's applications signing an operator in (api/operators.py).
+operators_patterns = ([
+    path("signin", operators.route(POST=operators.signin), name="signin"),
+    path("signout", operators.route(POST=operators.signout), name="signout"),
+    path("me", operators.route(GET=operators.me), name="me"),
+], "operators")
+
+
+def admin_signin(request):
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.GET.get("next") or reverse("admin:index"))
+    if not request.user.is_staff:
+        raise PermissionDenied   # signed in, and not an operator: signing in again changes nothing
+    return redirect("admin:index")
+
+
 urlpatterns = [
     # Before the links themselves: "qr.svg" has the shape of an app's id.
     re_path(r"^r/(?P<handle>[^/]+)/qr\.(?P<kind>svg|png)$", affiliates.link_qr, name="affiliate_link_qr"),
@@ -320,8 +343,12 @@ urlpatterns = [
     path("operator/", include(operator_patterns)),
     path("v1/", include(account_api_patterns)),
     path("v1/", include(api_patterns)),
+    path("v1/operators/", include(operators_patterns)),
     path("feedback/", include(feedback_patterns)),
     path("healthz", api.healthz, name="healthz"),
+    # The admin site has no sign-in of its own: the account's, with its
+    # second factor and its record of the sign-in.
+    path("admin/login/", admin_signin),
     path("admin/", admin.site.urls),
 ]
 

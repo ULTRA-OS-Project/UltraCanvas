@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Two-factor sign-in - {{ brand }}{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Two-factor sign-in</h1>
+  <p class="text-secondary">Signed in as {{ user.email }}. With it on, signing in takes the password and a code from an authenticator app on your phone - UltraAuthenticator or any other.</p>
+  {% if codes %}
+  <div class="alert alert-success" role="alert">
+    <p class="mb-2"><b>Two-factor sign-in is on.</b> These are your recovery codes. Each signs you in once when the phone is not at hand. They are shown now and never again: write them down or print them.</p>
+    <pre class="mb-0 fs-5">
+{% for one in codes %}{{ one }}
+{% endfor %}</pre>
+  </div>
+  <a class="btn btn-primary" href="{% url 'account:profile' %}">I have kept them</a>
+  {% elif on %}
+  <div class="alert alert-success" role="alert">On since {{ since|date:"j F Y" }}. {{ left }} recovery code{{ left|pluralize }} left.</div>
+  <form method="post" class="mt-4">
+    {% csrf_token %}{% include "_form.html" with form=password %}
+    <button class="btn btn-outline-primary" name="action" value="codes">New recovery codes</button>
+    <button class="btn btn-outline-danger ms-2" name="action" value="disable" onclick="return confirm('Turn two-factor sign-in off?')">Turn it off</button>
+    <a class="btn btn-outline-secondary ms-2" href="{% url 'account:profile' %}">Back to the account</a>
+  </form>
+  <p class="text-secondary small mt-3">New recovery codes make the old ones worthless. For another phone, turn it off and set it up again.</p>
+  {% elif waiting %}
+  <ol class="mt-4">
+    <li class="mb-3">In the authenticator app, add an account and scan this picture - or type the secret in:
+      <div class="my-2">{{ picture|safe }}</div>
+      <code class="fs-5">{{ secret }}</code>
+      <div class="small mt-1"><a href="{{ otpauth_url }}">Open it in an app on this machine</a></div>
+    </li>
+    <li>Type the six digits the app shows now:
+      <form method="post" class="mt-2">
+        {% csrf_token %}{% include "_form.html" with form=code %}
+        <button class="btn btn-primary" name="action" value="enable">Turn it on</button>
+        <a class="btn btn-outline-secondary ms-2" href="{% url 'account:profile' %}">Not now</a>
+      </form>
+    </li>
+  </ol>
+  {% else %}
+  <div class="alert alert-secondary" role="alert">Off. The password alone signs this account in.</div>
+  <form method="post" class="mt-4">
+    {% csrf_token %}{% include "_form.html" with form=password %}
+    <button class="btn btn-primary" name="action" value="setup">Set it up</button>
+    <a class="btn btn-outline-secondary ms-2" href="{% url 'account:profile' %}">Back to the account</a>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

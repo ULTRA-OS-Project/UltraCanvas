@@ -1,6 +1,8 @@
 # Apps/UltraStoreOperator/CMakeLists.txt
 # UltraStoreOperator - the operator's window and command line on the
-# marketplace service (Server/UltraStoreMarket): the merchants, the review
+# marketplace service (the earlier Server/UltraStoreMarket, removed
+# 2026-12-04: the UltraStore portal's operator pages replace both, and this
+# program has no service to speak to): the merchants, the review
 # and the publish, the reports, the notices, the terms and the policy, the
 # audit log (Docs/UltraStoreOperator/README.md).
 #

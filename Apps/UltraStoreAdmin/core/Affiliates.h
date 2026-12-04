@@ -47,8 +47,9 @@ Result<SaleRecord> RecordSale(AdminDatabase& db, const std::string& code, const 
                               const std::string& amount, const std::string& currency, const std::string& at = {},
                               const std::string& reference = {});
 
-// The sales the payment service reports (Server/UltraStorePay,
-// GET /v1/sales?since=), into the ledger with their credits, each once: the
+// The sales the payment service reports (GET /v1/sales?since= of the
+// earlier Server/UltraStorePay, removed 2026-12-04; the UltraStore portal
+// keeps its own sales and affiliates), into the ledger with their credits, each once: the
 // sequence reached is kept in the setting payment.sales_seq, and a sale
 // whose order is already in the ledger is skipped. The fetch is a function
 // (the URL with the bearer token -> the body), UltraNet by default.

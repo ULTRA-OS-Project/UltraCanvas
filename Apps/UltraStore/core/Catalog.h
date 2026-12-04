@@ -241,13 +241,16 @@ struct Catalog {
     // compiled-in key (Docs/UltraStore/README.md, *Keys*).
     std::vector<std::string> trustedKeys;
     std::vector<PromoCode> codes;       // the discount and affiliate codes in force
-    // The payment service (Server/UltraStorePay) the store buys through,
+    // The payment service the store buys through - the UltraStore portal
+    // (Server/UltraStorePortal, *Buying*), which speaks the protocol of the
+    // earlier Server/UltraStorePay, removed 2026-12-04 -
     // and the hex Ed25519 key its licences are signed with; both empty when
     // the store has none, and Buy goes to the publisher's page then.
     std::string paymentUrl;
     std::string licenceKey;
-    // The marketplace service (Server/UltraStoreMarket) the store's app page
-    // reports a problem to; empty when the publisher runs no operator tier.
+    // The service the store's app page reports a problem to - the UltraStore
+    // portal (POST /v1/reports), as the earlier Server/UltraStoreMarket,
+    // removed 2026-12-04, took them; empty when there is none.
     std::string marketUrl;
     // The account service (the earlier Server/UltraStoreAccount, removed
     // from the repository 2026-12) the store signs in to;

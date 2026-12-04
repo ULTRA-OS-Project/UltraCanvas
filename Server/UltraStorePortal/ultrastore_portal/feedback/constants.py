@@ -35,8 +35,6 @@ OTHER_PRODUCT = "other"
 PRIVATE_FIELDS = frozenset({"system", "output", "contact", "budget"})
 MAX_FIELDS = 24
 MAX_FIELD_CHARS = 20000
-# An operator's roles (operator_session.py): these write, an auditor reads.
-WRITING_ROLES = ("admin", "support", "reviewer")
 TEAM_NAME = "The ULTRA OS team"
 
 # The standard replies the service starts with: a text the team sends with

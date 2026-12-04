@@ -1,9 +1,19 @@
 # UltraStoreOperator
 
+> **2026-12-04: the marketplace service this program is a client of,
+> `Server/UltraStoreMarket`, is removed from the repository.** The
+> operator's work is done on the UltraStore portal's operator pages
+> ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md):
+> the review, the reports, the suspensions, the publish, the audit log),
+> and the operators are portal accounts with a role and a second factor
+> (its README, *The operator's staff*). `ultrastoreop` has no service to
+> speak to; this page is the record of what it does against one. The
+> service's code is in the history before that date.
+
 The operator's side of the UltraStore marketplace: the program the ULTRA
 OS Project runs as the operator of a store in which other publishers
 (merchants) open shops. It is a client of the marketplace service
-([`Server/UltraStoreMarket`](../../Server/UltraStoreMarket/README.md)):
+(`Server/UltraStoreMarket`):
 the merchants and where they stand with the terms, the review of what they
 submit and the publish that releases it into the one signed catalog, the
 reports from users and merchants, the notices and the strikes, the terms
@@ -152,7 +162,7 @@ run the client against a fake service that answers from a map: the bearer
 header on every request, the bodies as the service's models read them, the
 records parsed from its answers, the publish report, the settings file and
 its permissions, the age of a timestamp. The service's own tests
-(`Server/UltraStoreMarket/tests`) cover the other side of every call.
+(`Server/UltraStoreMarket/tests`, removed with the service 2026-12-04) covered the other side of every call.
 
 ## Milestones
 

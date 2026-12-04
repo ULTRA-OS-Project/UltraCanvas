@@ -9,6 +9,15 @@ store's own verifier before anything is called published. One program,
 `ultrastoreadmin`: the window when started plainly, the commands when given
 one.
 
+> **2026-12-04: the two services this program speaks to are removed from
+> the repository** - the payment service (`Server/UltraStorePay`: `sale
+> sync`) and the marketplace service (`Server/UltraStoreMarket`: `market
+> apply`, `submit`, the notices). The UltraStore portal
+> ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md))
+> sells and keeps its own sales, and a publisher works in its developer
+> console. Those commands have no service to speak to; what this page says
+> of them is the record of what they do against one.
+
 This page is the design and the record of the decisions behind it. The
 store itself is [`Docs/UltraStore/README.md`](../UltraStore/README.md).
 
@@ -196,7 +205,7 @@ bearer token for `sale sync`, or `ULTRASTORE_PAY_ADMIN_TOKEN`), and
 *Affiliates and codes* page has *Sync sales*.
 
 **The marketplace** (`Market.h`; the marketplace service, `Server/UltraStoreMarket`,
-its README) is named by `market.url` (the service's base) and
+removed 2026-12-04) is named by `market.url` (the service's base) and
 `market.merchant_id` (the id the operator registered this backend under,
 with the public half of its key); `market.key` names the key that signs,
 the first active one when empty. A backend without a merchant id applies

@@ -1,6 +1,8 @@
 // Apps/UltraStoreAdmin/core/Market.h
-// The merchant backend's side of the marketplace service
-// (Server/UltraStoreMarket; the store's README, *The operator tier*): a
+// The merchant backend's side of the marketplace service (the earlier
+// Server/UltraStoreMarket, removed 2026-12-04 - a publisher now works in
+// the UltraStore portal's console; the store's README, *The operator
+// tier*): a
 // submission sent signed with this backend's key, the notices the operator
 // sent and their acknowledgement, the terms and their acceptance, the
 // merchant's standing and the reports about them.

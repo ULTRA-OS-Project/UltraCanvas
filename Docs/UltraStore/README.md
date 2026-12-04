@@ -25,7 +25,7 @@ The brief's open questions, answered on 2026-10-24:
 | Translations | Creators supply at least one language; the admin backend translates with the server's local UltraAI into every official language and marks what it translated (`source_language`, `machine_translated`); ULTRA OS apps' own localisation folders get the same. |
 | Signing key | Generated and kept **in the admin backend's database**, the seed sealed with a passphrase (Argon2id, XChaCha20-Poly1305); the public key reaches the store through the repository and the signed catalog: see *Keys*. |
 | UltraInstaller | **Created** (0.2.0): `Downloader`, `SqliteRegistry`, `ArchiveInstaller`, `StoreEngine` behind the seam `PackageInstaller.h` fixed in 0.1.0; see *UltraInstaller* below. |
-| The services' databases | **A database server in production, SQLite for tests and development only** (decided 2026-11-10, the engine 2026-11-11). The marketplace service runs on **MySQL**; the payment service on MySQL or PostgreSQL, the operator's choice - both go through one database layer (`Server/UltraStoreDb`, `ultrastore-db`) that hides the engine, and the tests of both run on all three. SQLite is what the tests and a developer's machine use, and never a production store. The files on a user's or a merchant's own machine (`registry.sqlite`, `admin.sqlite`) are UltraDatabase files, not servers, and stay as they are. |
+| The services' databases | **A database server in production, SQLite for tests and development only** (decided 2026-11-10, the engine 2026-11-11). The marketplace service runs on **MySQL**; the payment service on MySQL or PostgreSQL, the operator's choice - both went through one database layer (`Server/UltraStoreDb`, `ultrastore-db`) that hid the engine, and the tests of both ran on all three (the two services and the layer were removed 2026-12-04; the portal that replaced them is a Django project on MySQL, PostgreSQL or SQLite - *The portal*). SQLite is what the tests and a developer's machine use, and never a production store. The files on a user's or a merchant's own machine (`registry.sqlite`, `admin.sqlite`) are UltraDatabase files, not servers, and stay as they are. |
 | UltraNet download features | Already there: UltraNet 0.3.0 added Range resume, pause / resume, HTTPS-only redirects, an idle (stall) timeout instead of the whole-transfer one, and headers before the body. The store's download manager uses them and adds nothing of its own. |
 
 What the brief listed as the first catalog's apps, the final name, the
@@ -213,9 +213,18 @@ the local methods Quick Checkout offers), the store never sees a card
 number, and Skrill's server-to-server status report is what is trusted,
 not the browser's return.
 
-**The payment service** (`Server/UltraStorePay`, its own README) holds the
-merchant credentials - never the store binary, never the catalog - and
-does the purchase:
+> **2026-12-04: the payment service this section was built on,
+> `Server/UltraStorePay`, is removed from the repository.** The UltraStore
+> portal sells with the same protocol and the same licence
+> (`Server/UltraStorePortal`, its README's *Buying*), so what the store's
+> client does here is unchanged; what is gone with the service is
+> `GET /v1/sales`, which the admin backend's `sale sync` read - the portal
+> keeps its own sales. The service's code is in the history before that
+> date.
+
+**The payment service** (the portal; until 2026-12-04 `Server/UltraStorePay`)
+holds the merchant credentials - never the store binary, never the
+catalog - and does the purchase:
 
 | Step | Who | What |
 |---|---|---|
@@ -824,10 +833,12 @@ UltraStore portal** (`Server/UltraStorePortal`,
 [its README](../../Server/UltraStorePortal/README.md); started 2026-11-20):
 a Django project under the one root `https://store.ultraos.eu` with the
 developer console (register a publisher, publish an app), the operator's
-review, the store's web pages, buying and the catalog as a JSON service. It is to
-replace the services and tools the two sections below describe - the
-marketplace, account and payment services, `ultrastoreadmin` and
-`ultrastoreop` - and it changes three of their decisions: there is **one
+review, the store's web pages, buying and the catalog as a JSON service. It
+replaces the services the two sections below describe - the marketplace,
+account and payment services, all three removed from the repository (the
+account service 2026-12-02, the other two with their shared database layer
+`Server/UltraStoreDb` 2026-12-04) - and is to replace the tools on them,
+`ultrastoreadmin` and `ultrastoreop`; it changes three of their decisions: there is **one
 store and one catalog**, with no private or per-merchant catalog and no
 merchant key (a publisher is an account, the operator's key signs); **every
 URL of the store sits under the one root**; and nothing of the earlier
@@ -856,6 +867,20 @@ that can live in a merchant's `admin.sqlite`, and the operator's own copy of
 it would be one more merchant store. The design for that tier is drawn in
 [`design/README.md`](design/README.md) (the `Super*` pages); this section
 settles where its data lives, so the pages are not drawn against nothing.
+
+> **2026-12-04: the marketplace service this section describes,
+> `Server/UltraStoreMarket`, is removed from the repository**, with the
+> database layer it shared with the payment service (`Server/UltraStoreDb`).
+> The operator's records and pages are the UltraStore portal's
+> (`Server/UltraStorePortal`: the review, the reports, the suspensions, the
+> publish, the audit log), and so are the operators: an operator is a
+> portal account with a role - `admin`, `reviewer`, `support`, `auditor` -
+> and a second factor, and the team's applications sign in there (its
+> README, *The operator's staff*). What follows is the record of what was
+> decided and built on that service, and of what `ultrastoreop`
+> (`Apps/UltraStoreOperator`) and the admin backend's `market` commands
+> still expect of it; both have nothing to speak to. The service's code is
+> in the history before that date.
 
 | Question | Decision |
 |---|---|
@@ -901,7 +926,7 @@ What the operator holds and the merchant can always read back through the
 service: their own submissions with every decision, every notice sent to
 them, every report about them with the reporter removed, and their standing.
 
-**Built so far** (`Server/UltraStoreMarket`, its README): the service with
+**Built so far** (`Server/UltraStoreMarket`, removed 2026-12-04): the service with
 all of the above - the merchants registered by the operator with their
 keys and signing every request (`Authorization: Merchant <id>:<timestamp>:
 <signature>`), the submissions with the checks the service can make at
@@ -1079,7 +1104,8 @@ UltraMail on it (`UltraCanvas-runtime-store-<os>-<arch>`).
    the admin backend with the sales ledger and the report. Built; superseded
    as the design by UltraAffiliates (the note at the head of that section).
 7. **Payment** (*Payment*): Paysafe with Skrill Quick Checkout. The
-   payment service (`Server/UltraStorePay`): the checkout, the status
+   payment service (`Server/UltraStorePay`, removed 2026-12-04 - the
+   portal sells now): the checkout, the status
    report, the licence, the receipt, the signed URLs for `restricted/`, the
    sales for the admin backend; the store's *Buy* through it, the licence
    in the registry and on the details page, the restricted package through
@@ -1095,7 +1121,8 @@ UltraMail on it (`UltraCanvas-runtime-store-<os>-<arch>`).
    the Skrill sandbox once the credentials are in the environment; the
    window's side of a subscription; the reversals in the admin's ledger.
 8. **The operator tier** (*The operator tier*): the marketplace service
-   `Server/UltraStoreMarket` with merchants, submissions, reports,
+   `Server/UltraStoreMarket` (removed 2026-12-04 - the portal's operator
+   pages replace it) with merchants, submissions, reports,
    notices, terms, the enforcement policy, the suspensions and the audit
    log, on MySQL through the shared database layer `Server/UltraStoreDb`
    (built; *Built so far* in that section); the merchant backend's

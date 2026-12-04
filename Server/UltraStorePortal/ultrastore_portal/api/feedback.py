@@ -22,7 +22,8 @@ A signed-in person (Authorization: Bearer <access token of the account's sign-in
   POST /v1/items/{id}/seen              the item read: its unread count is nought again
   POST /v1/items/{id}/attachments?name= the file's bytes as the body (their own item only) -> the attachment
   GET  /v1/items/{id}/attachments/{aid} the bytes (the author and the team only: a screenshot shows a person's screen)
-The team (Authorization: Bearer <staff token or operator session>; an auditor reads, the other roles write):
+The team (Authorization: Bearer <an operator's session from POST <root>/v1/operators/signin, api/operators.py, or the staff token>;
+          an auditor reads, the other roles write):
   GET  /v1/admin/me
   GET  /v1/admin/items[?kind=&product=&status=&assignee=&q=&sort=&offset=&limit=]   every item, private ones included
   GET  /v1/admin/items/{id}             with the team's notes, the priority, the assignee, the author's account id
@@ -40,6 +41,7 @@ The team (Authorization: Bearer <staff token or operator session>; an auditor re
 Errors are {"error", "error_description"} with a 4xx status, as everywhere
 in the portal's JSON service.
 
+Version: 0.2.0 - the team signs in at the portal: an operator's session is the portal's own (accounts/operators.py)
 Version: 0.1.0
 """
 
@@ -58,9 +60,10 @@ from django.http import FileResponse, HttpResponse, JsonResponse
 from django.http.response import HttpResponseBase
 from django.views.decorators.csrf import csrf_exempt
 
-from ..feedback import mail, operator_session, services
+from ..accounts import operators
+from ..feedback import mail, services
 from ..feedback.constants import (CLOSED_STATUSES, KINDS, MAX_FIELD_CHARS, MAX_FIELDS, OTHER_PRODUCT, PRIORITIES, PRODUCT_KINDS, ROADMAP_STATUSES,
-                                  STATUSES, TEAM_NAME, WRITING_ROLES)
+                                  STATUSES, TEAM_NAME)
 from ..feedback.models import Attachment, Entry, Item
 from ..identity import provider
 
@@ -136,23 +139,24 @@ def reader(request):
 
 
 def team(request) -> dict | None:
-    """Who of the team a token is, or None: the staff token (the bootstrap
-    admin), or an operator's session from the marketplace service's
-    sign-in, verified with the secret the two share."""
+    """Who of the team a token is, or None: an operator signed in at the
+    portal (accounts/operators.py; the role is the account's, read now), or
+    the staff token, which is an admin with no person behind it."""
     token = bearer(request)
     if settings.FEEDBACK_STAFF_TOKEN and token and hmac.compare_digest(token.encode(), settings.FEEDBACK_STAFF_TOKEN.encode()):
         return {"id": "", "name": TEAM_NAME, "role": "admin"}
-    session = operator_session.verify(settings.FEEDBACK_OPERATOR_SESSION_SECRET, token)
-    if not session:
+    operator = operators.operator_of(token)
+    if operator is None:
         return None
-    return {"id": str(session.get("id", ""))[:120], "name": (str(session.get("name", "")) or TEAM_NAME)[:120], "role": session["role"]}
+    # The name is read by whoever the answer goes to: never the address.
+    return {"id": str(operator.pk), "name": operator.name or TEAM_NAME, "role": operator.role}
 
 
 def staff(request, *, writing: bool = False) -> dict:
     who = team(request)
     if who is None:
         raise Refused(401, "unauthorized", "The staff token is missing or wrong, or the session is over: sign in again")
-    if writing and who["role"] not in WRITING_ROLES:
+    if writing and not operators.allowed(who["role"], "feedback.answer"):
         raise Refused(403, "forbidden", f"The role {who['role']} reads the feedback and changes nothing")
     return who
 

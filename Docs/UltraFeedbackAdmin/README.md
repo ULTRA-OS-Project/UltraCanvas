@@ -23,15 +23,19 @@ feedback form does not offer it.
 
 ## Signing in
 
-With an **operator account** - the one UltraStore Operator signs in with,
-kept by the marketplace service (`Server/UltraStoreMarket`,
-`--signin-service URL` or `ULTRAFEEDBACK_ADMIN_SIGNIN_URL`; the default is
-`https://store.ultraos.eu/market`). An account with two-factor sign-in is
-asked for its code. The feedback service accepts the session when it shares
-the operator-session secret with the marketplace service
-(`ULTRASTORE_PORTAL_FEEDBACK_OPERATOR_SESSION_SECRET`).
+With an **operator's account at the UltraStore portal** - the account a
+person signs in with everywhere, made an operator there with a role (the
+portal's README, *The operator's staff*). The window sends the email and the
+password to the portal (`POST /v1/operators/signin`; `--signin-service URL`
+or `ULTRAFEEDBACK_ADMIN_SIGNIN_URL` names the portal's root, the default is
+`https://store.ultraos.eu`) and keeps the session it answers. An account
+with two-factor sign-in is asked for its code - the six digits of the
+authenticator app, or a recovery code; the second factor is set up on the
+account's own page in a browser. An account that is not an operator's is
+refused.
 
-The account's role decides what the window allows:
+The account's role decides what the window allows, and the service reads
+it from the account at every call, so a changed role counts at once:
 
 | Role | May |
 |---|---|
@@ -39,12 +43,13 @@ The account's role decides what the window allows:
 | auditor | read everything; the controls are shown and switched off |
 
 Instead of an account, the service's **staff token**
-(`ULTRASTORE_PORTAL_FEEDBACK_STAFF_TOKEN`) signs in as "The ULTRA OS team" with the admin
-role - for the first set-up, or where no marketplace service runs.
-`ULTRAFEEDBACK_ADMIN_TOKEN` hands either in from the environment.
+(`ULTRASTORE_PORTAL_FEEDBACK_STAFF_TOKEN`, when the portal has one set)
+signs in as "The ULTRA OS team" with the admin role - for a script, not for
+a person. `ULTRAFEEDBACK_ADMIN_TOKEN` hands either in from the environment.
 
-A session lasts the hours the marketplace service gives it; when it is over
-the window says so and asks for the sign-in again.
+A session lasts the hours the portal gives it (twelve), and ends before
+that when the password changes or the account stops being an operator's;
+when it is over the window says so and asks for the sign-in again.
 
 ## The window
 

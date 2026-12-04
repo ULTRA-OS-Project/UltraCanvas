@@ -1,5 +1,7 @@
 // Apps/UltraStoreOperator/core/Operator.h
-// The operator's side of the marketplace service (Server/UltraStoreMarket;
+// The operator's side of the marketplace service (the earlier
+// Server/UltraStoreMarket, removed 2026-12-04 - the UltraStore portal's
+// operator pages replace it, and this client has no service to speak to;
 // the store's README, *The operator tier*): the merchants and their
 // standing, the review of the submissions and the publish that releases
 // them, the reports with their reporter, the notices and the strikes, the

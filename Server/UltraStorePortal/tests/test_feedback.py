@@ -21,7 +21,6 @@ from ultrastore_portal.accounts import closure
 from ultrastore_portal.feedback import services
 from ultrastore_portal.feedback.constants import KINDS, STATUSES, seed_products
 from ultrastore_portal.feedback.models import Item, Preference
-from ultrastore_portal.feedback.operator_session import issue, verify
 from ultrastore_portal.identity import provider
 from ultrastore_portal.identity.models import Client, Grant
 
@@ -35,7 +34,7 @@ class FeedbackCase(TestCase):
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
         override = override_settings(FEEDBACK_DIR=self.folder / "feedback", FEEDBACK_STAFF_TOKEN="staff-token",
-                                     FEEDBACK_OPERATOR_SESSION_SECRET="shared-secret", FEEDBACK_MAX_ATTACHMENT_MB=1, FEEDBACK_MAX_ATTACHMENTS=2,
+                                     FEEDBACK_MAX_ATTACHMENT_MB=1, FEEDBACK_MAX_ATTACHMENTS=2,
                                      FEEDBACK_ITEMS_PER_HOUR=6)
         override.enable()
         self.addCleanup(override.disable)
@@ -49,6 +48,12 @@ class FeedbackCase(TestCase):
         grant = Grant.objects.create(user=user, client=Client.objects.get(client_id="ultraaccount"), scope="openid profile email",
                                      auth_time=timezone.now())
         return {"Authorization": "Bearer " + provider.issue_tokens(grant)["access_token"]}
+
+    def operator(self, user, password: str) -> dict:
+        """The header of UltraFeedback Admin after this operator signed in at the portal."""
+        answer = self.client.post("/v1/operators/signin", json.dumps({"email": user.email, "password": password}), content_type="application/json")
+        self.assertEqual(answer.status_code, 200, answer.content)
+        return {"Authorization": "Bearer " + answer.json()["token"]}
 
     def get(self, path: str, who: dict = NOBODY, **query):
         return self.client.get("/feedback" + path, query, headers=who)
@@ -308,22 +313,27 @@ class FeedbackCase(TestCase):
         self.assertEqual(self.put(path, {"product": "app.demoapp"}, STAFF).json()["product"], "app.demoapp", "the team files against an internal tool")
         self.assertEqual(self.put(path, {"product": "other"}, STAFF).status_code, 400)
         self.assertEqual(self.put(path, {"product": "other", "product_other": "The website"}, STAFF).json()["product_other"], "The website")
-        # The roles: an auditor reads, a support operator writes, a stranger's session is nothing.
-        auditor = {"Authorization": "Bearer " + issue("shared-secret", operator_id="op-1", name="Ada", role="auditor")}
-        support = {"Authorization": "Bearer " + issue("shared-secret", operator_id="op-2", name="Sam", role="support")}
-        forged = {"Authorization": "Bearer " + issue("another-secret", operator_id="op-3", name="Eve", role="admin")}
-        over = {"Authorization": "Bearer " + issue("shared-secret", operator_id="op-2", name="Sam", role="support", hours=-1)}
-        self.assertEqual(self.get("/v1/admin/me", auditor).json(), {"id": "op-1", "name": "Ada", "role": "auditor"})
+        # The roles: an auditor reads, a support operator writes; the sign-in is the portal's.
+        ada = User.objects.create_user("ada@example.org", "a password of ada's", name="Ada", email_verified=True, is_staff=True, operator_role="auditor")
+        sam = User.objects.create_user("sam@example.org", "a password of sam's", name="Sam", email_verified=True, is_staff=True, operator_role="support")
+        auditor, support = self.operator(ada, "a password of ada's"), self.operator(sam, "a password of sam's")
+        self.assertEqual(self.get("/v1/admin/me", auditor).json(), {"id": str(ada.pk), "name": "Ada", "role": "auditor"})
         self.assertEqual(self.get(path, auditor).status_code, 200)
         self.assertEqual(self.put(path, {"priority": "low"}, auditor).status_code, 403)
         self.assertEqual(self.post(f"{path}/comments", {"body": "Hello"}, auditor).status_code, 403)
         self.assertEqual(self.post(f"{path}/comments", {"body": "Hello"}, support).json()["author_name"], "Sam")
-        self.assertEqual(self.get(path, forged).status_code, 401)
-        self.assertEqual(self.get(path, over).status_code, 401)
+        self.assertEqual(self.get(path, {"Authorization": "Bearer made-up"}).status_code, 401)
         self.assertEqual(self.get("/v1/admin/items", self.anna).status_code, 401, "a person's session is not the team's")
-        self.assertIsNone(verify("", issue("", operator_id="op-4", name="Nobody", role="admin")), "no secret, no session")
-        with override_settings(FEEDBACK_STAFF_TOKEN="", FEEDBACK_OPERATOR_SESSION_SECRET=""):
-            self.assertEqual(self.get("/v1/admin/me", {"Authorization": "Bearer "}).status_code, 401, "nothing set: nobody is the team")
+        # An operator without a name answers as the team, never as an address; one who is no operator any more is nobody.
+        sam.name = ""
+        sam.save(update_fields=["name"])
+        self.assertEqual(self.get("/v1/admin/me", support).json()["name"], "The ULTRA OS team")
+        User.objects.filter(pk=sam.pk).update(is_staff=False)
+        self.assertEqual(self.get(path, support).status_code, 401)
+        self.assertEqual(self.client.post("/v1/operators/signout", headers=auditor).json(), {"signed_out": True})
+        self.assertEqual(self.get(path, auditor).status_code, 401)
+        with override_settings(FEEDBACK_STAFF_TOKEN=""):
+            self.assertEqual(self.get("/v1/admin/me", {"Authorization": "Bearer "}).status_code, 401, "no token set: only an operator is the team")
             self.assertEqual(self.get("/v1/admin/me", STAFF).status_code, 401)
         stats = self.get("/v1/admin/stats", STAFF).json()
         self.assertEqual((stats["items"], stats["by_kind"], stats["open"], stats["open_by_kind"], stats["new_week"]), (1, {"error": 1}, 1, {"error": 1}, 1))

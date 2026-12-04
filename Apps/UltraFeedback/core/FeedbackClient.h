@@ -256,10 +256,12 @@ public:
 
     const std::string& Url() const { return url_; }
 
-    // The sign-in of an operator account, at the service that keeps them
-    // (Server/UltraStoreMarket): `code` is the authenticator's six digits or
-    // a recovery code when the account has a second factor - without one the
-    // error's code is "two_factor_required".
+    // The sign-in of an operator's account at the UltraStore portal, which
+    // keeps the accounts (`signInUrl` is the portal's root; POST
+    // /v1/operators/signin, Server/UltraStorePortal, api/operators.py):
+    // `code` is the authenticator's six digits or a recovery code when the
+    // account has a second factor - without one the error's code is
+    // "two_factor_required".
     static Result<StaffSession> SignIn(const std::string& signInUrl, const std::string& email, const std::string& password,
                                        const std::string& code = {}, const HttpCall& call = UltraAccount::UltraNetCall());
 
@@ -300,7 +302,7 @@ private:
 // for the team).
 struct AdminSettings {
     std::string url = kDefaultServiceUrl;                              // the feedback service
-    std::string signInUrl = "https://store.ultraos.eu/market";         // where the operator accounts sign in
+    std::string signInUrl = "https://store.ultraos.eu";                // the portal's root: where an operator's account signs in
     std::string token;                                                 // an operator's session, or the service's static staff token
     std::string email;                                                 // the account last signed in with, to fill the form
     bool Complete() const { return !url.empty() && !token.empty(); }

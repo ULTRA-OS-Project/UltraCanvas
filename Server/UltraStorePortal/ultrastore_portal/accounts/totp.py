@@ -1,11 +1,11 @@
-"""One-time codes shared by the UltraStore services: the time-based second
-factor (TOTP, RFC 6238: SHA-1, 30 s, six digits, one step of drift either
-way - what UltraAuthenticator and every other authenticator app speaks),
-the recovery codes (eight characters, kept hashed, each good once), and a
-six-digit code sent by mail, kept salted and hashed for a few minutes. The
-account service keeps a person's with these; the marketplace service keeps
-an operator's.
+"""One-time codes: the time-based second factor (TOTP, RFC 6238: SHA-1,
+30 s, six digits, one step of drift either way - what UltraAuthenticator
+and every other authenticator app speaks) and the recovery codes (eight
+characters, kept hashed, each good once). What an account does with them is
+two_factor.py.
 
+Version: 0.2.0 - matching_step: which time step a code is of, so that a code
+                 is taken once; the mailed code went (the portal mails links)
 Version: 0.1.0
 """
 
@@ -22,20 +22,12 @@ from urllib.parse import quote
 RECOVERY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
 
-def new_code() -> str:
-    return f"{secrets.randbelow(1_000_000):06d}"
-
-
-def hash_code(code: str, salt: str) -> str:
-    return hashlib.sha256((salt + ":" + code).encode()).hexdigest()
-
-
 def new_totp_secret() -> str:
     """A base32 secret of 20 bytes, as the authenticator apps take it."""
     return base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
 
 
-def otpauth_url(secret: str, account: str, issuer: str = "UltraStore") -> str:
+def otpauth_url(secret: str, account: str, issuer: str = "UltraAccount") -> str:
     return f"otpauth://totp/{quote(issuer)}:{quote(account)}?secret={secret}&issuer={quote(issuer)}&algorithm=SHA1&digits=6&period=30"
 
 
@@ -48,10 +40,19 @@ def totp_code(secret: str, at: float | None = None, step: int = 30) -> str:
     return f"{value:06d}"
 
 
-def verify_totp(secret: str, code: str, at: float | None = None, drift: int = 1) -> bool:
+def matching_step(secret: str, code: str, at: float | None = None, drift: int = 1, step: int = 30) -> int | None:
+    """The time step `code` is the code of - now, or one step either way -
+    or None when it is none of them."""
     now = at if at is not None else time.time()
     code = code.strip().replace(" ", "")
-    return any(hmac.compare_digest(totp_code(secret, now + d * 30), code) for d in range(-drift, drift + 1))
+    for d in range(-drift, drift + 1):
+        if hmac.compare_digest(totp_code(secret, now + d * step, step), code):
+            return int(now // step) + d
+    return None
+
+
+def verify_totp(secret: str, code: str, at: float | None = None, drift: int = 1) -> bool:
+    return matching_step(secret, code, at, drift) is not None
 
 
 def new_recovery_codes(count: int = 8) -> list[str]:

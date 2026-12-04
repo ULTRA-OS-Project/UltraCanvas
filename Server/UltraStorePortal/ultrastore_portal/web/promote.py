@@ -476,7 +476,7 @@ def _decimal(text: str) -> Decimal | None:
     return value if value.is_finite() else None
 
 
-@operator_required
+@operator_required(to="programmes.manage")
 def operator_home(request):
     if request.method == "POST":
         try:

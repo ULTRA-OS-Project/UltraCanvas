@@ -570,16 +570,19 @@ the commands when given one.
   make and a recruit share one level down, discount codes, QR codes and
   links, the sales ledger and the report. Design:
   `Docs/UltraStoreAdmin/README.md`.
-- The payment service (`Server/UltraStorePay`): Skrill Quick Checkout, the
-  status report verified, the licence and the receipt, the signed download
-  URLs, the sales for the ledger.
+- The payment service it reported sales from (`Server/UltraStorePay`) was
+  removed 2026-12-04: the UltraStore portal (`Server/UltraStorePortal`)
+  sells - Skrill Quick Checkout, the status report verified, the licence
+  and the receipt, the signed download URLs - and keeps its own sales.
 
 ### UltraStoreOperator
 
 **Purpose:** the operator's side of the UltraStore marketplace, the
 program the ULTRA OS Project runs to operate a store in which other
 publishers open shops: a client of the marketplace service
-(`Server/UltraStoreMarket`). One program, `ultrastoreop`: the window when
+(`Server/UltraStoreMarket`, removed 2026-12-04 - the operator's work is
+done on the UltraStore portal's operator pages, and this program has no
+service to speak to). One program, `ultrastoreop`: the window when
 started plainly, the commands when given one.
 
 **Capabilities (0.1.0):**

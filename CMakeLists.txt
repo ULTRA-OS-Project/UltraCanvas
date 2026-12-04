@@ -1246,8 +1246,9 @@ if(BUILD_ULTRASTOREADMIN AND TARGET UltraStoreCore)
 endif()
 
 # ===== ULTRASTOREOPERATOR =====
-# The operator's window and command line on the marketplace service
-# (Server/UltraStoreMarket): the merchants, the review and the publish, the
+# The operator's window and command line on the marketplace service (the
+# earlier Server/UltraStoreMarket, removed 2026-12-04; the UltraStore
+# portal's operator pages replace both): the merchants, the review and the publish, the
 # reports, the notices, the terms, the audit log
 # (Docs/UltraStoreOperator/README.md). On the admin backend's core (the
 # shared HTTP call), so it is built where the admin backend is.

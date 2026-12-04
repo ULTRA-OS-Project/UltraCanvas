@@ -16,6 +16,7 @@
   </form>
   <div class="mt-4 d-grid gap-1 small">
     <div><a href="{% url 'account:password_change' %}">Change the password</a></div>
+    <div><a href="{% url 'account:two_factor' %}">Two-factor sign-in</a>: {% if two_factor %}on{% else %}off{% endif %}</div>
     <div><a href="{{ console_url }}">Developer console</a></div>
     {% if user.state != "deleting" %}<div><a href="{% url 'account:leave' %}">Close or delete the account</a></div>{% endif %}
   </div>
