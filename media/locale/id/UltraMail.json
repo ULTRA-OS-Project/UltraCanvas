@@ -5,6 +5,7 @@
   "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.": "\"{0}\" tidak dapat ditulis ke cache lampiran di {1}. Periksa bahwa folder ada dan dapat ditulis.",
   "\"{0}\" is still being downloaded from {1}.": "\"{0}\" masih diunduh dari {1}.",
   "\"{0}\" is still being uploaded to {1}.": "\"{0}\" masih diunggah ke {1}.",
+  "(no subject)": "(tanpa subjek)",
   "(unnamed)": "(tanpa nama)",
   "... and {n} more.": {
     "other": "... dan {n} lainnya."
@@ -72,8 +73,10 @@
   "Attachments": "Lampiran",
   "Auto - 10 px wider than the longest folder or account name": "Otomatis - 10 px lebih lebar dari nama folder atau akun terpanjang",
   "Auto fits the folder list to the account and folder names it shows, and fits it again as folders arrive. Dragging the divider still resizes the list for the moment.": "Otomatis menyesuaikan daftar folder dengan nama akun dan folder yang ditampilkan, dan menyesuaikannya lagi saat folder tiba. Menyeret pembagi tetap mengubah ukuran daftar untuk sementara.",
+  "Back to list": "Kembali ke daftar",
   "Beside the list, in the preview pane": "Di samping daftar, di panel pratinjau",
   "Beside the list, the list stays in view while you read, and the arrow keys move from message to message.": "Di samping daftar, daftar tetap terlihat saat Anda membaca, dan tombol panah berpindah dari pesan ke pesan.",
+  "Block everything from {0}": "Blokir semua dari {0}",
   "Block this sender": "Blokir pengirim ini",
   "Button domain: {0}": "Domain tombol: {0}",
   "Caution: this message is about cryptocurrency": "Hati-hati: pesan ini tentang kripto",
@@ -99,12 +102,16 @@
   "counterfeit goods": "barang palsu",
   "cryptocurrency scam": "penipuan kripto",
   "Cryptocurrency scams ask for a wallet's recovery phrase, demand payment to a wallet address (blackmail, fake invoices) or promise profits on an \"investment platform\" that shows made-up gains and keeps what is paid in.": "Penipuan kripto meminta frasa pemulihan dompet, menuntut pembayaran ke alamat dompet (pemerasan, faktur palsu), atau menjanjikan keuntungan di \"platform investasi\" yang menampilkan keuntungan rekaan dan menyimpan uang yang disetor.",
+  "Del": "Del",
   "Delete account": "Hapus akun",
   "Delete address": "Hapus alamat",
   "Delete folder…": "Hapus folder…",
   "Delete group": "Hapus grup",
   "Delete message": "Hapus pesan",
   "Delete the folder \"{0}\" and all the mail in it from the server?": "Hapus folder \"{0}\" beserta semua email di dalamnya dari server?",
+  "Delete {n} message for good?": {
+    "other": "Hapus {n} pesan secara permanen?"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Tampilan - apakah alamat tautan ditampilkan di bilah status atau sebagai tooltip, apakah email baru menampilkan notifikasi di layar, dan apakah pohon folder mencantumkan akun saat ini atau semuanya.",
   "Display success in status bar": "Tampilkan keberhasilan di bilah status",
   "Do not answer or ask for the \"report\": the same offer goes to every address on a list, and an answer only confirms yours for more. \"Mark as spam\" moves the message to the junk folder.": "Jangan menjawab atau meminta \"laporan\": penawaran yang sama dikirim ke setiap alamat di daftar, dan jawaban hanya mengonfirmasi alamat Anda untuk lebih banyak lagi. \"Tandai sebagai spam\" memindahkan pesan ke folder sampah.",
@@ -114,6 +121,7 @@
   "Do not pay, open attachments or follow links in it until you have checked with the sender at an address or phone number you already know. A forwarded invoice or a \"reply\" from a stranger is how fake bills and changed bank details arrive. If you do know the sender, add them to your contacts.": "Jangan membayar, membuka lampiran, atau mengikuti tautan di dalamnya sebelum Anda memeriksa dengan pengirim di alamat atau nomor telepon yang sudah Anda ketahui. Faktur yang diteruskan atau \"balasan\" dari orang asing adalah cara tagihan palsu dan rekening bank yang diubah datang. Jika Anda memang mengenal pengirimnya, tambahkan ke kontak Anda.",
   "Do not send money, gift cards or crypto to someone you only know from email or the internet, and do not sign up or give card details on a site they send you to.": "Jangan mengirim uang, kartu hadiah, atau kripto kepada orang yang hanya Anda kenal lewat email atau internet, dan jangan mendaftar atau memberikan data kartu di situs yang mereka kirimkan.",
   "Do not sign in, pay or reply through the links in this message unless you are sure who sent it.": "Jangan masuk, membayar, atau membalas lewat tautan di pesan ini kecuali Anda yakin siapa pengirimnya.",
+  "Doesn't need an answer": "Tidak perlu dijawab",
   "Download new mail for this account now": "Unduh email baru untuk akun ini sekarang",
   "Download the icons of known senders": "Unduh ikon pengirim yang dikenal",
   "E-mail messages (.eml, .emlx, Outlook .msg)": "Pesan email (.eml, .emlx, Outlook .msg)",
@@ -142,12 +150,18 @@
   "Failed attempts": "Percobaan gagal",
   "Fake designer goods - a Rolex for $250, \"replica\" bags": "Barang desainer palsu - Rolex seharga $250, tas \"replika\"",
   "Filter by name, address, phone or organization": "Filter berdasarkan nama, alamat, telepon, atau organisasi",
+  "Filter the list": "Filter daftar",
+  "Filter the list ({n} condition set)": {
+    "other": "Filter daftar ({n} syarat ditetapkan)"
+  },
+  "filtered": "difilter",
   "Fixed width:": "Lebar tetap:",
   "Font of the selected text": "Font teks yang dipilih",
   "For the time chosen here, a mail check that fails in the background says so on the status line and in the connection indicator only, not in an alert. When the time is up, UltraMail checks those accounts again and reports what still fails.": "Selama waktu yang dipilih di sini, pemeriksaan email yang gagal di latar belakang hanya dinyatakan di baris status dan indikator koneksi, bukan di peringatan. Saat waktunya habis, UltraMail memeriksa akun itu lagi dan melaporkan yang masih gagal.",
   "Formatted, as the sender designed it (HTML)": "Berformat, seperti yang dirancang pengirim (HTML)",
   "fraud": "penipuan",
   "Fraudsters start with \"Re:\", \"Fw:\" or \"WG:\" so that a first message looks like part of a conversation you already had - an invoice passed on by a colleague, an answer to your enquiry. A genuine reply comes from someone you wrote to, and UltraMail keeps everyone you write to in your address book.": "Penipu memulai dengan \"Re:\", \"Fw:\", atau \"WG:\" agar pesan pertama tampak sebagai bagian dari percakapan yang sudah Anda lakukan - faktur yang diteruskan rekan, jawaban atas pertanyaan Anda. Balasan asli datang dari orang yang pernah Anda tulisi, dan UltraMail menyimpan semua orang yang Anda tulisi di buku alamat Anda.",
+  "From date": "Dari tanggal",
   "From the next start on UltraMail asks for this one.": "Mulai dari peluncuran berikutnya UltraMail memintanya.",
   "Handling": "Penanganan",
   "Handling - whether a message that has been sent is reported in a popup window or in the status bar.": "Penanganan - apakah pesan yang telah terkirim dilaporkan di jendela popup atau di bilah status.",
@@ -211,9 +225,11 @@
   "Move to folder": "Pindahkan ke folder",
   "Move to group": "Pindahkan ke grup",
   "Name of the new group:": "Nama grup baru:",
+  "Needs an answer": "Perlu dijawab",
   "Never load them by themselves - ask each time": "Jangan pernah memuatnya dengan sendirinya - tanya setiap kali",
   "New mail": "Surat baru",
   "New mail is not being fetched yet.": "Email baru belum diambil.",
+  "New today": "Baru hari ini",
   "no address": "tanpa alamat",
   "No certificate": "Tanpa sertifikat",
   "No code was entered.": "Tidak ada kode yang dimasukkan.",
@@ -221,6 +237,7 @@
   "No incoming mail server is known for this account.": "Server email masuk untuk akun ini tidak diketahui.",
   "No mail plug-in is loaded.": "Tidak ada plug-in email yang dimuat.",
   "No mail settings are published for {0}. Enter the servers from your provider's help page; the sign-in is checked and the account added once they are saved.": "Tidak ada pengaturan email yang dipublikasikan untuk {0}. Masukkan server dari halaman bantuan penyedia Anda; proses masuk diperiksa dan akun ditambahkan setelah disimpan.",
+  "no messages": "tidak ada pesan",
   "No outgoing (SMTP) server is known for {0}. Enter it in Account Settings and choose Retry.": "Server keluar (SMTP) untuk {0} tidak diketahui. Masukkan di Pengaturan Akun dan pilih Coba lagi.",
   "No password or sign-in is stored for this account in the credential vault.": "Tidak ada kata sandi atau info masuk yang tersimpan untuk akun ini di brankas kredensial.",
   "No password or sign-in is stored for this account in the credential vault. Add the account again; the existing entry is updated.": "Tidak ada kata sandi atau info masuk yang tersimpan untuk akun ini di brankas kredensial. Tambahkan akun lagi; entri yang ada diperbarui.",
@@ -251,6 +268,7 @@
   "Outgoing: through the JMAP server (no SMTP server needed)": "Keluar: lewat server JMAP (tidak perlu server SMTP)",
   "Parts of this message do not add up": "Bagian pesan ini tidak cocok satu sama lain",
   "Password of the file": "Kata sandi file",
+  "Payments & invoices": "Pembayaran & faktur",
   "phishing": "phishing",
   "Phishing - links or a sender that pretend to be someone else": "Phishing - tautan atau pengirim yang berpura-pura menjadi orang lain",
   "Phishing emails are emails that try to get your credentials to hack your accounts on other websites.": "Email phishing adalah email yang mencoba mendapatkan kredensial Anda untuk meretas akun Anda di situs web lain.",
@@ -280,15 +298,20 @@
   "Right-click the sender to unblock them. \"Mark as spam\" moves the message to the junk folder.": "Klik kanan pengirim untuk membuka blokirnya. \"Tandai sebagai spam\" memindahkan pesan ke folder sampah.",
   "romance scam": "penipuan asmara",
   "Romance scams are love letters from strangers - a made-up profile, someone else's photos, \"destiny\" - written to win your trust and then your money: for a ticket, a visa, the rent, a hospital bill, a laptop for the webcam, or an \"investment\" in crypto. A reverse image search of the photo often finds it under another name.": "Penipuan asmara adalah surat cinta dari orang asing - profil rekaan, foto orang lain, \"takdir\" - ditulis untuk memenangkan kepercayaan lalu uang Anda: untuk tiket, visa, sewa, tagihan rumah sakit, laptop untuk webcam, atau \"investasi\" kripto. Pencarian gambar terbalik pada foto sering menemukannya dengan nama lain.",
+  "Same sender ({0})": "Pengirim yang sama ({0})",
   "Save anyway": "Tetap simpan",
   "Save As…": "Simpan sebagai…",
   "Save attachment as…": "Simpan lampiran sebagai…",
+  "Search sender, subject or text": "Cari pengirim, subjek, atau teks",
+  "searching the message text…": "mencari di teks pesan…",
   "Select a message": "Pilih pesan",
   "Select a message to read it here": "Pilih pesan untuk membacanya di sini",
   "Send the message now": "Kirim pesan sekarang",
   "Send this message as plain text? Its formatting, links and pictures are removed.": "Kirim pesan ini sebagai teks biasa? Format, tautan, dan gambarnya dihapus.",
   "Sender domain: {0}": "Domain pengirim: {0}",
   "Sender icons": "Ikon pengirim",
+  "Sender or recipient address": "Alamat pengirim atau penerima",
+  "Sender: green = contact, blue = business contact, black = new, dark blue = advertisement, orange = spam, red = likely scam": "Pengirim: hijau = kontak, biru = kontak bisnis, hitam = baru, biru tua = iklan, oranye = spam, merah = kemungkinan penipuan",
   "Sending…": "Mengirim…",
   "SEO offers from strangers - \"an issue on your website\"": "Penawaran SEO dari orang asing - \"masalah di situs web Anda\"",
   "Server settings": "Pengaturan server",
@@ -335,11 +358,14 @@
   "Signing in to {0} for {1} could not be started.": "Masuk ke {0} untuk {1} tidak dapat dimulai.",
   "Signing in to {0} for {1} did not succeed, so its mail cannot be fetched.": "Masuk ke {0} untuk {1} tidak berhasil, jadi emailnya tidak dapat diambil.",
   "Size of the selected text, in points": "Ukuran teks yang dipilih, dalam poin",
+  "Social media": "Media sosial",
   "Source: {0}": "Sumber: {0}",
   "spam": "spam",
   "Spam, as the mail server marked it": "Spam, seperti yang ditandai server email",
   "Spam/scam warnings": "Peringatan spam/penipuan",
   "Stop trusting this sender": "Berhenti memercayai pengirim ini",
+  "Subject contains": "Subjek berisi",
+  "Take every condition off": "Hapus semua syarat",
   "Take the filter away and show every message of the folder": "Lepas filter dan tampilkan setiap pesan di folder",
   "The account could not be removed.": "Akun tidak dapat dihapus.",
   "The account could not be saved.": "Akun tidak dapat disimpan.",
@@ -437,6 +463,7 @@
   "This message was queued through the persistent outbox.": "Pesan ini diantrekan lewat kotak keluar persisten.",
   "This message's body has not been downloaded yet.": "Isi pesan ini belum diunduh.",
   "This only hides the strip above the message. The message is still checked, and its badge beside the sender still turns red or orange - to stop looking for a kind altogether, use Warnings > Spam/scam warnings.": "Ini hanya menyembunyikan strip di atas pesan. Pesan tetap diperiksa, dan lencananya di samping pengirim tetap menjadi merah atau oranye - untuk berhenti mencari suatu jenis sama sekali, gunakan Peringatan > Peringatan spam/penipuan.",
+  "To date": "Sampai tanggal",
   "Translate UltraMail...": "Terjemahkan UltraMail...",
   "Treeview": "Tampilan pohon",
   "Treeview content:": "Isi tampilan pohon:",
@@ -450,6 +477,7 @@
   "UltraMail asks for the new one from the next start on.": "UltraMail meminta yang baru mulai peluncuran berikutnya.",
   "UltraMail cannot sign in to {0} yet.": "UltraMail belum dapat masuk ke {0}.",
   "UltraMail could not find a mailbox marked as Junk on this account, so the message was not moved.": "UltraMail tidak menemukan kotak surat bertanda Sampah di akun ini, jadi pesan tidak dipindahkan.",
+  "UltraMail could not find a mailbox marked as Junk on this account, so the messages were not moved.": "UltraMail tidak menemukan kotak surat bertanda Sampah di akun ini, jadi pesan-pesan tidak dipindahkan.",
   "UltraMail could not open its mailbox database, so it cannot start.": "UltraMail tidak dapat membuka database kotak suratnya, jadi tidak dapat dimulai.",
   "UltraMail could not read or write {0}. Check that the folder exists and is writable.": "UltraMail tidak dapat membaca atau menulis {0}. Periksa bahwa folder ada dan dapat ditulis.",
   "UltraMail could not write {0}. Nothing was changed: the password that opened the vault still does.": "UltraMail tidak dapat menulis {0}. Tidak ada yang diubah: kata sandi yang membuka brankas masih berlaku.",
@@ -462,6 +490,7 @@
   "UltraMail will ask the sender's server to remove you from the list (no browser needed).": "UltraMail akan meminta server pengirim menghapus Anda dari daftar (tanpa browser).",
   "UltraMail will start without asking. The vault is then opened with a key kept beside it, so anyone using this computer account can read your mail and your mail passwords. Enter the Primary Password to remove it.": "UltraMail akan dimulai tanpa bertanya. Brankas lalu dibuka dengan kunci yang disimpan di sampingnya, sehingga siapa pun yang memakai akun komputer ini dapat membaca email dan kata sandi email Anda. Masukkan Kata Sandi Utama untuk menghapusnya.",
   "UltraMail's vault could not be written.": "Brankas UltraMail tidak dapat ditulis.",
+  "Unblock everything from {0}": "Buka blokir semua dari {0}",
   "Unblock this sender": "Buka blokir pengirim ini",
   "Unlock your mail": "Buka kunci email Anda",
   "Unsubscribe from mail sent by {0}?": "Berhenti berlangganan email dari {0}?",
@@ -508,11 +537,23 @@
   "{n} download is still running — quit anyway?": {
     "other": "{n} unduhan masih berjalan — tetap keluar?"
   },
+  "{n} message": {
+    "other": "{n} pesan"
+  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "other": "{n} pesan menunggu dikirim. UltraMail mencoba lagi sendiri - lebih cepat bila koneksi kembali. Pesan yang terus ditolak server dapat dikoreksi (Edit) atau dihapus di sini."
   },
+  "{n} message selected": {
+    "other": "{n} pesan dipilih"
+  },
+  "{n} selected": {
+    "other": "{n} dipilih"
+  },
   "{n} transfer is still running — quit anyway?": {
     "other": "{n} transfer masih berjalan — tetap keluar?"
+  },
+  "{n} unread": {
+    "other": "{n} belum dibaca"
   },
   "{n} upload is still running — quit anyway?": {
     "other": "{n} unggahan masih berjalan — tetap keluar?"

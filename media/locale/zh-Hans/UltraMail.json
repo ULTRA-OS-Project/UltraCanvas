@@ -5,6 +5,7 @@
   "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.": "无法将“{0}”写入 {1} 中的附件缓存。请检查该文件夹是否存在且可写。",
   "\"{0}\" is still being downloaded from {1}.": "“{0}”仍在从 {1} 下载。",
   "\"{0}\" is still being uploaded to {1}.": "“{0}”仍在上传到 {1}。",
+  "(no subject)": "（无主题）",
   "(unnamed)": "（未命名）",
   "... and {n} more.": {
     "other": "... 还有 {n} 个。"
@@ -72,8 +73,10 @@
   "Attachments": "附件",
   "Auto - 10 px wider than the longest folder or account name": "自动：比最长的文件夹或账户名称宽 10 px",
   "Auto fits the folder list to the account and folder names it shows, and fits it again as folders arrive. Dragging the divider still resizes the list for the moment.": "“自动”会让文件夹列表适应其中显示的账户和文件夹名称，并在文件夹出现时再次调整。拖动分隔条仍可暂时调整列表大小。",
+  "Back to list": "返回列表",
   "Beside the list, in the preview pane": "在列表旁，位于预览窗格中",
   "Beside the list, the list stays in view while you read, and the arrow keys move from message to message.": "在列表旁，阅读时列表保持可见，并可用方向键在邮件之间切换。",
+  "Block everything from {0}": "屏蔽来自 {0} 的所有邮件",
   "Block this sender": "屏蔽此发件人",
   "Button domain: {0}": "按钮域名：{0}",
   "Caution: this message is about cryptocurrency": "注意：此邮件与加密货币有关",
@@ -99,12 +102,16 @@
   "counterfeit goods": "假冒商品",
   "cryptocurrency scam": "加密货币骗局",
   "Cryptocurrency scams ask for a wallet's recovery phrase, demand payment to a wallet address (blackmail, fake invoices) or promise profits on an \"investment platform\" that shows made-up gains and keeps what is paid in.": "加密货币骗局会索要钱包的恢复短语，要求向某个钱包地址付款（勒索、虚假发票），或承诺在显示虚构收益并吞没所付款项的“投资平台”上获利。",
+  "Del": "Del",
   "Delete account": "删除账户",
   "Delete address": "删除地址",
   "Delete folder…": "删除文件夹…",
   "Delete group": "删除分组",
   "Delete message": "删除邮件",
   "Delete the folder \"{0}\" and all the mail in it from the server?": "要从服务器删除文件夹“{0}”及其中的所有邮件吗？",
+  "Delete {n} message for good?": {
+    "other": "永久删除 {n} 封邮件？"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "显示：链接地址显示在状态栏还是作为工具提示，新邮件是否在屏幕上显示通知，以及文件夹树列出当前账户还是所有账户。",
   "Display success in status bar": "在状态栏显示成功信息",
   "Do not answer or ask for the \"report\": the same offer goes to every address on a list, and an answer only confirms yours for more. \"Mark as spam\" moves the message to the junk folder.": "请勿回复或索取“报告”：同样的邀请会发给名单上的每个地址，而任何回复只会让对方确认您的地址有效，从而收到更多垃圾邮件。“标为垃圾邮件”会将邮件移到垃圾邮件文件夹。",
@@ -114,6 +121,7 @@
   "Do not pay, open attachments or follow links in it until you have checked with the sender at an address or phone number you already know. A forwarded invoice or a \"reply\" from a stranger is how fake bills and changed bank details arrive. If you do know the sender, add them to your contacts.": "在通过您已知的地址或电话号码向发件人确认之前，请勿付款、打开附件或点击其中的链接。转发的发票或陌生人的“回复”正是虚假账单和变更银行信息的来源。如果您确实认识发件人，请将其添加到联系人。",
   "Do not send money, gift cards or crypto to someone you only know from email or the internet, and do not sign up or give card details on a site they send you to.": "请勿向仅通过电子邮件或互联网认识的人发送钱款、礼品卡或加密货币，也不要在其引导您前往的网站上注册或提供银行卡信息。",
   "Do not sign in, pay or reply through the links in this message unless you are sure who sent it.": "除非确定发件人是谁，否则请勿通过此邮件中的链接登录、付款或回复。",
+  "Doesn't need an answer": "无需回复",
   "Download new mail for this account now": "立即下载此账户的新邮件",
   "Download the icons of known senders": "下载已知发件人的图标",
   "E-mail messages (.eml, .emlx, Outlook .msg)": "电子邮件 (.eml, .emlx, Outlook .msg)",
@@ -142,12 +150,18 @@
   "Failed attempts": "失败的尝试",
   "Fake designer goods - a Rolex for $250, \"replica\" bags": "假冒名牌商品：250 美元的劳力士、“仿品”手袋",
   "Filter by name, address, phone or organization": "按名称、地址、电话或组织筛选",
+  "Filter the list": "筛选列表",
+  "Filter the list ({n} condition set)": {
+    "other": "筛选列表（已设置 {n} 个条件）"
+  },
+  "filtered": "已筛选",
   "Fixed width:": "固定宽度：",
   "Font of the selected text": "所选文本的字体",
   "For the time chosen here, a mail check that fails in the background says so on the status line and in the connection indicator only, not in an alert. When the time is up, UltraMail checks those accounts again and reports what still fails.": "在此处选定的时间内，后台邮件检查失败只会在状态行和连接指示器中提示，不会弹出警报。时间到后，UltraMail 会再次检查这些账户，并报告仍然失败的情况。",
   "Formatted, as the sender designed it (HTML)": "带格式，按发件人的设计显示 (HTML)",
   "fraud": "欺诈",
   "Fraudsters start with \"Re:\", \"Fw:\" or \"WG:\" so that a first message looks like part of a conversation you already had - an invoice passed on by a colleague, an answer to your enquiry. A genuine reply comes from someone you wrote to, and UltraMail keeps everyone you write to in your address book.": "诈骗者以“Re:”、“Fw:”或“WG:”开头，让首封邮件看起来像是您已有对话的一部分，例如同事转来的发票或对您咨询的答复。真正的回复来自您写过信的人，而 UltraMail 会将您写过信的所有人保存在通讯录中。",
+  "From date": "起始日期",
   "From the next start on UltraMail asks for this one.": "下次启动起，UltraMail 将要求输入此项。",
   "Handling": "处理",
   "Handling - whether a message that has been sent is reported in a popup window or in the status bar.": "处理：已发送的邮件是在弹出窗口中还是在状态栏中报告。",
@@ -211,9 +225,11 @@
   "Move to folder": "移动到文件夹",
   "Move to group": "移动到分组",
   "Name of the new group:": "新分组的名称：",
+  "Needs an answer": "需要回复",
   "Never load them by themselves - ask each time": "绝不自动加载：每次都询问",
   "New mail": "新邮件",
   "New mail is not being fetched yet.": "尚未获取新邮件。",
+  "New today": "今日新邮件",
   "no address": "无地址",
   "No certificate": "无证书",
   "No code was entered.": "未输入验证码。",
@@ -221,6 +237,7 @@
   "No incoming mail server is known for this account.": "此账户没有已知的接收邮件服务器。",
   "No mail plug-in is loaded.": "未加载邮件插件。",
   "No mail settings are published for {0}. Enter the servers from your provider's help page; the sign-in is checked and the account added once they are saved.": "{0} 未发布邮件设置。请从提供商的帮助页面输入服务器；保存后将检查登录并添加账户。",
+  "no messages": "没有邮件",
   "No outgoing (SMTP) server is known for {0}. Enter it in Account Settings and choose Retry.": "{0} 没有已知的外发 (SMTP) 服务器。请在“账户设置”中输入，然后选择“重试”。",
   "No password or sign-in is stored for this account in the credential vault.": "凭据保险库中没有保存此账户的密码或登录信息。",
   "No password or sign-in is stored for this account in the credential vault. Add the account again; the existing entry is updated.": "凭据保险库中没有保存此账户的密码或登录信息。请再次添加账户；现有条目将被更新。",
@@ -251,6 +268,7 @@
   "Outgoing: through the JMAP server (no SMTP server needed)": "发送：通过 JMAP 服务器（无需 SMTP 服务器）",
   "Parts of this message do not add up": "此邮件的部分内容不一致",
   "Password of the file": "文件的密码",
+  "Payments & invoices": "付款与发票",
   "phishing": "网络钓鱼",
   "Phishing - links or a sender that pretend to be someone else": "网络钓鱼：假冒他人的链接或发件人",
   "Phishing emails are emails that try to get your credentials to hack your accounts on other websites.": "网络钓鱼邮件是试图获取您的凭据以入侵您在其他网站上账户的邮件。",
@@ -280,15 +298,20 @@
   "Right-click the sender to unblock them. \"Mark as spam\" moves the message to the junk folder.": "右键点击发件人可取消屏蔽。“标为垃圾邮件”会将邮件移到垃圾邮件文件夹。",
   "romance scam": "情感骗局",
   "Romance scams are love letters from strangers - a made-up profile, someone else's photos, \"destiny\" - written to win your trust and then your money: for a ticket, a visa, the rent, a hospital bill, a laptop for the webcam, or an \"investment\" in crypto. A reverse image search of the photo often finds it under another name.": "情感骗局是陌生人发来的情书：虚构的个人资料、他人的照片、“命中注定”，目的是先赢得您的信任再骗取钱财：用于机票、签证、房租、医药费、为视频通话买笔记本电脑，或加密货币“投资”。对照片进行反向图片搜索，往往能发现它以其他名字出现。",
+  "Same sender ({0})": "同一发件人（{0}）",
   "Save anyway": "仍然保存",
   "Save As…": "另存为…",
   "Save attachment as…": "附件另存为…",
+  "Search sender, subject or text": "搜索发件人、主题或正文",
+  "searching the message text…": "正在搜索邮件正文…",
   "Select a message": "选择一封邮件",
   "Select a message to read it here": "选择一封邮件即可在此阅读",
   "Send the message now": "立即发送邮件",
   "Send this message as plain text? Its formatting, links and pictures are removed.": "要以纯文本发送此邮件吗？其格式、链接和图片将被移除。",
   "Sender domain: {0}": "发件人域名：{0}",
   "Sender icons": "发件人图标",
+  "Sender or recipient address": "发件人或收件人地址",
+  "Sender: green = contact, blue = business contact, black = new, dark blue = advertisement, orange = spam, red = likely scam": "发件人：绿色 = 联系人，蓝色 = 商务联系人，黑色 = 新发件人，深蓝色 = 广告，橙色 = 垃圾邮件，红色 = 疑似诈骗",
   "Sending…": "正在发送…",
   "SEO offers from strangers - \"an issue on your website\"": "陌生人发来的 SEO 推广：“您的网站有问题”",
   "Server settings": "服务器设置",
@@ -335,11 +358,14 @@
   "Signing in to {0} for {1} could not be started.": "无法启动为 {1} 登录 {0}。",
   "Signing in to {0} for {1} did not succeed, so its mail cannot be fetched.": "为 {1} 登录 {0} 未成功，因此无法获取其邮件。",
   "Size of the selected text, in points": "所选文本的大小，以磅为单位",
+  "Social media": "社交媒体",
   "Source: {0}": "来源：{0}",
   "spam": "垃圾邮件",
   "Spam, as the mail server marked it": "邮件服务器标记为垃圾邮件",
   "Spam/scam warnings": "垃圾邮件/诈骗警告",
   "Stop trusting this sender": "不再信任此发件人",
+  "Subject contains": "主题包含",
+  "Take every condition off": "清除所有条件",
   "Take the filter away and show every message of the folder": "取消筛选并显示文件夹中的所有邮件",
   "The account could not be removed.": "无法移除该账户。",
   "The account could not be saved.": "无法保存该账户。",
@@ -437,6 +463,7 @@
   "This message was queued through the persistent outbox.": "此邮件已通过持久发件箱排队。",
   "This message's body has not been downloaded yet.": "此邮件的正文尚未下载。",
   "This only hides the strip above the message. The message is still checked, and its badge beside the sender still turns red or orange - to stop looking for a kind altogether, use Warnings > Spam/scam warnings.": "这只会隐藏邮件上方的提示条。邮件仍会被检查，发件人旁的徽章仍会变红或变橙；若要彻底停止检查某一类型，请使用“警告 > 垃圾邮件/诈骗警告”。",
+  "To date": "结束日期",
   "Translate UltraMail...": "翻译 UltraMail...",
   "Treeview": "树状视图",
   "Treeview content:": "树状视图内容：",
@@ -450,6 +477,7 @@
   "UltraMail asks for the new one from the next start on.": "UltraMail 将从下次启动起要求输入新密码。",
   "UltraMail cannot sign in to {0} yet.": "UltraMail 尚无法登录 {0}。",
   "UltraMail could not find a mailbox marked as Junk on this account, so the message was not moved.": "UltraMail 在此账户上找不到标记为垃圾邮件的邮箱，因此未移动该邮件。",
+  "UltraMail could not find a mailbox marked as Junk on this account, so the messages were not moved.": "UltraMail 在此账户上找不到标记为垃圾邮件的邮箱，因此未移动这些邮件。",
   "UltraMail could not open its mailbox database, so it cannot start.": "UltraMail 无法打开其邮箱数据库，因此无法启动。",
   "UltraMail could not read or write {0}. Check that the folder exists and is writable.": "UltraMail 无法读取或写入 {0}。请检查该文件夹是否存在且可写。",
   "UltraMail could not write {0}. Nothing was changed: the password that opened the vault still does.": "UltraMail 无法写入 {0}。未更改任何内容：之前打开保险库的密码仍然有效。",
@@ -462,6 +490,7 @@
   "UltraMail will ask the sender's server to remove you from the list (no browser needed).": "UltraMail 将请求发件人的服务器将您从列表中移除（无需浏览器）。",
   "UltraMail will start without asking. The vault is then opened with a key kept beside it, so anyone using this computer account can read your mail and your mail passwords. Enter the Primary Password to remove it.": "UltraMail 启动时不会要求输入。保险库将使用其旁边保存的密钥打开，因此使用此计算机账户的任何人都能读取您的邮件和邮件密码。输入主密码即可将其移除。",
   "UltraMail's vault could not be written.": "无法写入 UltraMail 的保险库。",
+  "Unblock everything from {0}": "取消屏蔽来自 {0} 的所有邮件",
   "Unblock this sender": "取消屏蔽此发件人",
   "Unlock your mail": "解锁您的邮件",
   "Unsubscribe from mail sent by {0}?": "要退订 {0} 发送的邮件吗？",
@@ -508,11 +537,23 @@
   "{n} download is still running — quit anyway?": {
     "other": "{n} 个下载仍在进行：仍要退出吗？"
   },
+  "{n} message": {
+    "other": "{n} 封邮件"
+  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "other": "有 {n} 封邮件等待发送。UltraMail 会自动重试，连接恢复后会更快。服务器一再拒绝的邮件可在此更正（编辑）或删除。"
   },
+  "{n} message selected": {
+    "other": "已选择 {n} 封邮件"
+  },
+  "{n} selected": {
+    "other": "已选择 {n} 项"
+  },
   "{n} transfer is still running — quit anyway?": {
     "other": "{n} 个传输仍在进行：仍要退出吗？"
+  },
+  "{n} unread": {
+    "other": "{n} 封未读"
   },
   "{n} upload is still running — quit anyway?": {
     "other": "{n} 个上传仍在进行：仍要退出吗？"

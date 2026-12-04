@@ -5,6 +5,7 @@
   "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.": "「{0}」を {1} の添付ファイルキャッシュに書き込めませんでした。フォルダーが存在し、書き込み可能か確認してください。",
   "\"{0}\" is still being downloaded from {1}.": "「{0}」は{1}からまだダウンロード中です。",
   "\"{0}\" is still being uploaded to {1}.": "「{0}」は{1}へまだアップロード中です。",
+  "(no subject)": "(件名なし)",
   "(unnamed)": "(名前なし)",
   "... and {n} more.": {
     "other": "... ほか {n} 件。"
@@ -72,8 +73,10 @@
   "Attachments": "添付ファイル",
   "Auto - 10 px wider than the longest folder or account name": "自動 - 最も長いフォルダー名またはアカウント名より 10 px 広く",
   "Auto fits the folder list to the account and folder names it shows, and fits it again as folders arrive. Dragging the divider still resizes the list for the moment.": "「自動」では、フォルダー一覧の幅が、表示されるアカウント名とフォルダー名に合わせて、フォルダーが届くたびに調整されます。区切り線をドラッグすると、一時的に一覧のサイズを変更できます。",
+  "Back to list": "一覧に戻る",
   "Beside the list, in the preview pane": "一覧の横、プレビューペインに",
   "Beside the list, the list stays in view while you read, and the arrow keys move from message to message.": "一覧の横に表示するため、読んでいる間も一覧が見えたままで、矢印キーでメッセージ間を移動できます。",
+  "Block everything from {0}": "{0} からのすべてをブロック",
   "Block this sender": "この送信者をブロック",
   "Button domain: {0}": "ボタンのドメイン: {0}",
   "Caution: this message is about cryptocurrency": "注意: このメッセージは暗号資産に関するものです",
@@ -99,12 +102,16 @@
   "counterfeit goods": "偽ブランド品",
   "cryptocurrency scam": "暗号資産詐欺",
   "Cryptocurrency scams ask for a wallet's recovery phrase, demand payment to a wallet address (blackmail, fake invoices) or promise profits on an \"investment platform\" that shows made-up gains and keeps what is paid in.": "暗号資産詐欺は、ウォレットのリカバリーフレーズを尋ねたり、ウォレットアドレスへの支払い(恐喝、偽の請求書)を要求したり、架空の利益を表示して払い込まれた金を持ち逃げする「投資プラットフォーム」での利益を約束したりします。",
+  "Del": "Del",
   "Delete account": "アカウントを削除",
   "Delete address": "アドレスを削除",
   "Delete folder…": "フォルダーを削除…",
   "Delete group": "グループを削除",
   "Delete message": "メッセージを削除",
   "Delete the folder \"{0}\" and all the mail in it from the server?": "フォルダー「{0}」とその中のすべてのメールをサーバーから削除しますか?",
+  "Delete {n} message for good?": {
+    "other": "{n} 件のメッセージを完全に削除しますか?"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "表示 - リンクのアドレスをステータスバーに出すかツールチップで出すか、新着メールを画面で通知するか、フォルダーツリーに現在のアカウントのみ表示するかすべて表示するか。",
   "Display success in status bar": "成功をステータスバーに表示",
   "Do not answer or ask for the \"report\": the same offer goes to every address on a list, and an answer only confirms yours for more. \"Mark as spam\" moves the message to the junk folder.": "「報告」に返信したり依頼したりしないでください。同じ誘いがリスト内のすべてのアドレスに送られ、返信すると、あなたのアドレスが有効だと知らせるだけになります。「迷惑メールにする」で、メッセージを迷惑メールフォルダーに移動します。",
@@ -114,6 +121,7 @@
   "Do not pay, open attachments or follow links in it until you have checked with the sender at an address or phone number you already know. A forwarded invoice or a \"reply\" from a stranger is how fake bills and changed bank details arrive. If you do know the sender, add them to your contacts.": "すでに知っているアドレスや電話番号で送信者に確認するまで、支払い、添付ファイルを開く、リンクをたどるといったことはしないでください。転送された請求書や見知らぬ人からの「返信」は、偽の請求書や銀行口座変更の手口です。送信者を知っている場合は、連絡先に追加してください。",
   "Do not send money, gift cards or crypto to someone you only know from email or the internet, and do not sign up or give card details on a site they send you to.": "メールやインターネットだけで知り合った相手に、お金、ギフトカード、暗号資産を送らないでください。相手に誘導されたサイトで登録したり、カード情報を入力したりしないでください。",
   "Do not sign in, pay or reply through the links in this message unless you are sure who sent it.": "送信者が誰か確実に分かるまで、このメッセージのリンクからサインイン、支払い、返信をしないでください。",
+  "Doesn't need an answer": "返信は不要",
   "Download new mail for this account now": "このアカウントの新着メールを今すぐダウンロード",
   "Download the icons of known senders": "既知の送信者のアイコンをダウンロード",
   "E-mail messages (.eml, .emlx, Outlook .msg)": "メールメッセージ(.eml、.emlx、Outlook の .msg)",
@@ -142,12 +150,18 @@
   "Failed attempts": "失敗した試行",
   "Fake designer goods - a Rolex for $250, \"replica\" bags": "偽ブランド品 - 250 ドルのロレックス、「レプリカ」のバッグ",
   "Filter by name, address, phone or organization": "名前、アドレス、電話番号、組織で絞り込み",
+  "Filter the list": "一覧を絞り込む",
+  "Filter the list ({n} condition set)": {
+    "other": "一覧を絞り込む({n} 件の条件を設定中)"
+  },
+  "filtered": "絞り込み中",
   "Fixed width:": "固定幅:",
   "Font of the selected text": "選択したテキストのフォント",
   "For the time chosen here, a mail check that fails in the background says so on the status line and in the connection indicator only, not in an alert. When the time is up, UltraMail checks those accounts again and reports what still fails.": "ここで選んだ時間は、バックグラウンドのメール確認が失敗しても、アラートではなくステータス行と接続インジケーターにだけ表示されます。時間が経過すると、UltraMail はそれらのアカウントをもう一度確認し、まだ失敗しているものを報告します。",
   "Formatted, as the sender designed it (HTML)": "送信者がデザインしたとおりの書式付き(HTML)",
   "fraud": "詐欺",
   "Fraudsters start with \"Re:\", \"Fw:\" or \"WG:\" so that a first message looks like part of a conversation you already had - an invoice passed on by a colleague, an answer to your enquiry. A genuine reply comes from someone you wrote to, and UltraMail keeps everyone you write to in your address book.": "詐欺師は、「Re:」「Fw:」「WG:」から始めて、最初のメッセージを、すでにやり取りした会話の一部(同僚から回ってきた請求書、問い合わせへの返答など)のように見せかけます。本物の返信は、あなたが書いた相手から届きます。UltraMail は、あなたが書いた相手全員をアドレス帳に保存します。",
+  "From date": "開始日",
   "From the next start on UltraMail asks for this one.": "次回の起動から、UltraMail はこのパスワードを求めます。",
   "Handling": "処理",
   "Handling - whether a message that has been sent is reported in a popup window or in the status bar.": "処理 - 送信済みのメッセージをポップアップウィンドウで知らせるか、ステータスバーで知らせるか。",
@@ -211,9 +225,11 @@
   "Move to folder": "フォルダーに移動",
   "Move to group": "グループに移動",
   "Name of the new group:": "新しいグループの名前:",
+  "Needs an answer": "返信が必要",
   "Never load them by themselves - ask each time": "自動では読み込まず、毎回確認する",
   "New mail": "新着メール",
   "New mail is not being fetched yet.": "新着メールはまだ取得されていません。",
+  "New today": "今日の新着",
   "no address": "アドレスなし",
   "No certificate": "証明書なし",
   "No code was entered.": "コードが入力されていません。",
@@ -221,6 +237,7 @@
   "No incoming mail server is known for this account.": "このアカウントの受信メールサーバーが不明です。",
   "No mail plug-in is loaded.": "メールプラグインが読み込まれていません。",
   "No mail settings are published for {0}. Enter the servers from your provider's help page; the sign-in is checked and the account added once they are saved.": "{0} のメール設定は公開されていません。プロバイダーのヘルプページにあるサーバーを入力してください。保存すると、サインインが確認されてアカウントが追加されます。",
+  "no messages": "メッセージなし",
   "No outgoing (SMTP) server is known for {0}. Enter it in Account Settings and choose Retry.": "{0} の送信(SMTP)サーバーが不明です。アカウント設定で入力して「再試行」を選んでください。",
   "No password or sign-in is stored for this account in the credential vault.": "このアカウントのパスワードまたはサインインが資格情報ボールトに保存されていません。",
   "No password or sign-in is stored for this account in the credential vault. Add the account again; the existing entry is updated.": "このアカウントのパスワードまたはサインインが資格情報ボールトに保存されていません。もう一度アカウントを追加してください。既存のエントリが更新されます。",
@@ -251,6 +268,7 @@
   "Outgoing: through the JMAP server (no SMTP server needed)": "送信: JMAP サーバー経由(SMTP サーバーは不要)",
   "Parts of this message do not add up": "このメッセージの一部が辻褄が合いません",
   "Password of the file": "ファイルのパスワード",
+  "Payments & invoices": "支払いと請求書",
   "phishing": "フィッシング",
   "Phishing - links or a sender that pretend to be someone else": "フィッシング - 別の誰かを装うリンクや送信者",
   "Phishing emails are emails that try to get your credentials to hack your accounts on other websites.": "フィッシングメールは、他のウェブサイトのアカウントに不正アクセスするため、認証情報を盗み取ろうとするメールです。",
@@ -280,15 +298,20 @@
   "Right-click the sender to unblock them. \"Mark as spam\" moves the message to the junk folder.": "送信者を右クリックするとブロックを解除できます。「迷惑メールにする」で、メッセージを迷惑メールフォルダーに移動します。",
   "romance scam": "ロマンス詐欺",
   "Romance scams are love letters from strangers - a made-up profile, someone else's photos, \"destiny\" - written to win your trust and then your money: for a ticket, a visa, the rent, a hospital bill, a laptop for the webcam, or an \"investment\" in crypto. A reverse image search of the photo often finds it under another name.": "ロマンス詐欺は、見知らぬ人からのラブレターです。作り上げたプロフィール、他人の写真、「運命」などで信頼を得て、お金をだまし取ります。航空券、ビザ、家賃、入院費、ウェブカメラ用のノートパソコン、暗号資産の「投資」などが理由にされます。写真を逆画像検索すると、別の名前で見つかることがよくあります。",
+  "Same sender ({0})": "同じ送信者({0})",
   "Save anyway": "それでも保存",
   "Save As…": "名前を付けて保存…",
   "Save attachment as…": "添付ファイルを名前を付けて保存…",
+  "Search sender, subject or text": "送信者、件名、本文を検索",
+  "searching the message text…": "メッセージ本文を検索中…",
   "Select a message": "メッセージを選択",
   "Select a message to read it here": "メッセージを選択するとここに表示されます",
   "Send the message now": "メッセージを今すぐ送信",
   "Send this message as plain text? Its formatting, links and pictures are removed.": "このメッセージをプレーンテキストで送信しますか?書式、リンク、画像は削除されます。",
   "Sender domain: {0}": "送信者のドメイン: {0}",
   "Sender icons": "送信者アイコン",
+  "Sender or recipient address": "送信者または宛先のアドレス",
+  "Sender: green = contact, blue = business contact, black = new, dark blue = advertisement, orange = spam, red = likely scam": "送信者: 緑 = 連絡先、青 = 仕事の連絡先、黒 = 新規、紺 = 広告、オレンジ = 迷惑メール、赤 = 詐欺の疑い",
   "Sending…": "送信中…",
   "SEO offers from strangers - \"an issue on your website\"": "見知らぬ人からの SEO の売り込み - 「あなたのウェブサイトに問題があります」",
   "Server settings": "サーバー設定",
@@ -335,11 +358,14 @@
   "Signing in to {0} for {1} could not be started.": "{1} 用に {0} へのサインインを開始できませんでした。",
   "Signing in to {0} for {1} did not succeed, so its mail cannot be fetched.": "{1} 用の {0} へのサインインに失敗したため、メールを取得できません。",
   "Size of the selected text, in points": "選択したテキストのサイズ(ポイント)",
+  "Social media": "ソーシャルメディア",
   "Source: {0}": "ソース: {0}",
   "spam": "迷惑メール",
   "Spam, as the mail server marked it": "メールサーバーによって迷惑メールと判定されたもの",
   "Spam/scam warnings": "迷惑メール/詐欺の警告",
   "Stop trusting this sender": "この送信者を信頼しない",
+  "Subject contains": "件名に含む",
+  "Take every condition off": "すべての条件を解除",
   "Take the filter away and show every message of the folder": "フィルターを解除して、フォルダーのすべてのメッセージを表示",
   "The account could not be removed.": "アカウントを削除できませんでした。",
   "The account could not be saved.": "アカウントを保存できませんでした。",
@@ -437,6 +463,7 @@
   "This message was queued through the persistent outbox.": "このメッセージは永続送信トレイ経由でキューに入れられました。",
   "This message's body has not been downloaded yet.": "このメッセージの本文はまだダウンロードされていません。",
   "This only hides the strip above the message. The message is still checked, and its badge beside the sender still turns red or orange - to stop looking for a kind altogether, use Warnings > Spam/scam warnings.": "これはメッセージ上部の帯を隠すだけです。メッセージは引き続き検査され、送信者の横のバッジも赤またはオレンジのままです。ある種類の検査をやめるには、「警告 > 迷惑メール/詐欺の警告」を使ってください。",
+  "To date": "終了日",
   "Translate UltraMail...": "UltraMail を翻訳...",
   "Treeview": "ツリー表示",
   "Treeview content:": "ツリー表示の内容:",
@@ -450,6 +477,7 @@
   "UltraMail asks for the new one from the next start on.": "次回の起動から、UltraMail は新しいものを求めます。",
   "UltraMail cannot sign in to {0} yet.": "UltraMail はまだ {0} にサインインできません。",
   "UltraMail could not find a mailbox marked as Junk on this account, so the message was not moved.": "UltraMail はこのアカウントで迷惑メールとしてマークされたメールボックスを見つけられなかったため、メッセージを移動しませんでした。",
+  "UltraMail could not find a mailbox marked as Junk on this account, so the messages were not moved.": "UltraMail はこのアカウントで迷惑メールとしてマークされたメールボックスを見つけられなかったため、メッセージを移動しませんでした。",
   "UltraMail could not open its mailbox database, so it cannot start.": "UltraMail はメールボックスのデータベースを開けなかったため、起動できません。",
   "UltraMail could not read or write {0}. Check that the folder exists and is writable.": "UltraMail は {0} を読み取りまたは書き込みできませんでした。フォルダーが存在し、書き込み可能か確認してください。",
   "UltraMail could not write {0}. Nothing was changed: the password that opened the vault still does.": "UltraMail は {0} に書き込めませんでした。何も変更されていません。ボールトを開いたパスワードは引き続き使えます。",
@@ -462,6 +490,7 @@
   "UltraMail will ask the sender's server to remove you from the list (no browser needed).": "UltraMail が送信者のサーバーに、リストからの削除を依頼します(ブラウザーは不要です)。",
   "UltraMail will start without asking. The vault is then opened with a key kept beside it, so anyone using this computer account can read your mail and your mail passwords. Enter the Primary Password to remove it.": "UltraMail はパスワードを求めずに起動します。ボールトは隣に保管されたキーで開かれるため、このコンピューターのアカウントを使う人は誰でも、メールとメールのパスワードを読めます。削除するには、プライマリパスワードを入力してください。",
   "UltraMail's vault could not be written.": "UltraMail のボールトに書き込めませんでした。",
+  "Unblock everything from {0}": "{0} からのすべてのブロックを解除",
   "Unblock this sender": "この送信者のブロックを解除",
   "Unlock your mail": "メールのロックを解除",
   "Unsubscribe from mail sent by {0}?": "{0} からのメールの配信を停止しますか?",
@@ -508,11 +537,23 @@
   "{n} download is still running — quit anyway?": {
     "other": "ダウンロード {n} 件がまだ実行中です。それでも終了しますか？"
   },
+  "{n} message": {
+    "other": "{n} 件のメッセージ"
+  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "other": "{n} 件のメッセージが送信待ちです。UltraMail は自動的に再試行し、接続が戻ればすぐに送信します。サーバーが拒否し続けるメッセージは、ここで修正(編集)または削除できます。"
   },
+  "{n} message selected": {
+    "other": "{n} 件のメッセージを選択中"
+  },
+  "{n} selected": {
+    "other": "{n} 件を選択中"
+  },
   "{n} transfer is still running — quit anyway?": {
     "other": "転送 {n} 件がまだ実行中です。それでも終了しますか？"
+  },
+  "{n} unread": {
+    "other": "未読 {n} 件"
   },
   "{n} upload is still running — quit anyway?": {
     "other": "アップロード {n} 件がまだ実行中です。それでも終了しますか？"

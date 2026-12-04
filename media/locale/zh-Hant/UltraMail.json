@@ -5,6 +5,7 @@
   "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.": "無法將「{0}」寫入 {1} 中的附件快取。請檢查資料夾是否存在且可寫入。",
   "\"{0}\" is still being downloaded from {1}.": "「{0}」仍在從 {1} 下載。",
   "\"{0}\" is still being uploaded to {1}.": "「{0}」仍在上傳到 {1}。",
+  "(no subject)": "（無主旨）",
   "(unnamed)": "（未命名）",
   "... and {n} more.": {
     "other": "... 還有 {n} 個。"
@@ -72,8 +73,10 @@
   "Attachments": "附件",
   "Auto - 10 px wider than the longest folder or account name": "自動 - 比最長的資料夾或帳號名稱寬 10 px",
   "Auto fits the folder list to the account and folder names it shows, and fits it again as folders arrive. Dragging the divider still resizes the list for the moment.": "「自動」會依所顯示的帳號與資料夾名稱調整資料夾清單寬度，並在資料夾載入時再次調整。拖曳分隔線仍可暫時調整清單大小。",
+  "Back to list": "返回清單",
   "Beside the list, in the preview pane": "在清單旁的預覽窗格",
   "Beside the list, the list stays in view while you read, and the arrow keys move from message to message.": "在清單旁，閱讀時清單仍可見，方向鍵可在郵件間移動。",
+  "Block everything from {0}": "封鎖來自 {0} 的所有郵件",
   "Block this sender": "封鎖此寄件者",
   "Button domain: {0}": "按鈕網域：{0}",
   "Caution: this message is about cryptocurrency": "注意：此郵件與加密貨幣有關",
@@ -99,12 +102,16 @@
   "counterfeit goods": "仿冒商品",
   "cryptocurrency scam": "加密貨幣詐騙",
   "Cryptocurrency scams ask for a wallet's recovery phrase, demand payment to a wallet address (blackmail, fake invoices) or promise profits on an \"investment platform\" that shows made-up gains and keeps what is paid in.": "加密貨幣詐騙會索取錢包的復原詞、要求付款到錢包地址（勒索、假發票），或承諾在「投資平台」上獲利，該平台顯示捏造的收益並吞掉所付款項。",
+  "Del": "Del",
   "Delete account": "刪除帳號",
   "Delete address": "刪除地址",
   "Delete folder…": "刪除資料夾…",
   "Delete group": "刪除群組",
   "Delete message": "刪除郵件",
   "Delete the folder \"{0}\" and all the mail in it from the server?": "要從伺服器刪除資料夾「{0}」及其中所有郵件嗎？",
+  "Delete {n} message for good?": {
+    "other": "永久刪除 {n} 封郵件？"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "顯示 - 連結地址顯示在狀態列還是以工具提示顯示、新郵件是否在螢幕上顯示通知，以及資料夾樹狀結構列出目前帳號或所有帳號。",
   "Display success in status bar": "在狀態列顯示成功訊息",
   "Do not answer or ask for the \"report\": the same offer goes to every address on a list, and an answer only confirms yours for more. \"Mark as spam\" moves the message to the junk folder.": "請勿回覆或要求「回報」：同一份邀約會寄給清單上的每個地址，回覆只會讓對方確認您的地址有效而寄來更多。「標示為垃圾郵件」會將郵件移到垃圾郵件資料夾。",
@@ -114,6 +121,7 @@
   "Do not pay, open attachments or follow links in it until you have checked with the sender at an address or phone number you already know. A forwarded invoice or a \"reply\" from a stranger is how fake bills and changed bank details arrive. If you do know the sender, add them to your contacts.": "在您以已知的地址或電話向寄件者確認之前，請勿付款、開啟附件或點選其中的連結。轉寄的發票或陌生人的「回覆」，正是假帳單與變更銀行資料的來源。若您確實認識寄件者，請將其加入聯絡人。",
   "Do not send money, gift cards or crypto to someone you only know from email or the internet, and do not sign up or give card details on a site they send you to.": "請勿將金錢、禮物卡或加密貨幣交給僅透過電子郵件或網路認識的人，也不要在其導向的網站上註冊或提供信用卡資料。",
   "Do not sign in, pay or reply through the links in this message unless you are sure who sent it.": "除非您確定寄件者是誰，否則請勿透過此郵件中的連結登入、付款或回覆。",
+  "Doesn't need an answer": "不需要回覆",
   "Download new mail for this account now": "立即下載此帳號的新郵件",
   "Download the icons of known senders": "下載已知寄件者的圖示",
   "E-mail messages (.eml, .emlx, Outlook .msg)": "電子郵件 (.eml、.emlx、Outlook .msg)",
@@ -142,12 +150,18 @@
   "Failed attempts": "失敗的嘗試",
   "Fake designer goods - a Rolex for $250, \"replica\" bags": "假冒名牌 - 250 美元的 Rolex、「仿品」包",
   "Filter by name, address, phone or organization": "依名稱、地址、電話或組織篩選",
+  "Filter the list": "篩選清單",
+  "Filter the list ({n} condition set)": {
+    "other": "篩選清單（已設定 {n} 個條件）"
+  },
+  "filtered": "已篩選",
   "Fixed width:": "固定寬度：",
   "Font of the selected text": "所選文字的字型",
   "For the time chosen here, a mail check that fails in the background says so on the status line and in the connection indicator only, not in an alert. When the time is up, UltraMail checks those accounts again and reports what still fails.": "在此選擇的時間內，背景中失敗的郵件檢查只會顯示在狀態列與連線指示器，不會跳出警示。時間到後，UltraMail 會再次檢查這些帳號並回報仍然失敗的項目。",
   "Formatted, as the sender designed it (HTML)": "格式化，依寄件者設計的樣式 (HTML)",
   "fraud": "詐騙",
   "Fraudsters start with \"Re:\", \"Fw:\" or \"WG:\" so that a first message looks like part of a conversation you already had - an invoice passed on by a colleague, an answer to your enquiry. A genuine reply comes from someone you wrote to, and UltraMail keeps everyone you write to in your address book.": "詐騙者會以「Re:」、「Fw:」或「WG:」開頭，讓第一封郵件看起來像是您已有往來的一部分 - 同事轉寄的發票、對您詢問的回覆。真正的回覆來自您寫過信的人，而 UltraMail 會將您寫過信的所有人保留在通訊錄中。",
+  "From date": "開始日期",
   "From the next start on UltraMail asks for this one.": "下次啟動起，UltraMail 會要求輸入此密碼。",
   "Handling": "處理",
   "Handling - whether a message that has been sent is reported in a popup window or in the status bar.": "處理 - 已寄出的郵件是在彈出視窗還是狀態列中回報。",
@@ -211,9 +225,11 @@
   "Move to folder": "移至資料夾",
   "Move to group": "移至群組",
   "Name of the new group:": "新群組的名稱：",
+  "Needs an answer": "需要回覆",
   "Never load them by themselves - ask each time": "絕不自動載入 - 每次詢問",
   "New mail": "新郵件",
   "New mail is not being fetched yet.": "尚未擷取新郵件。",
+  "New today": "今日新郵件",
   "no address": "無地址",
   "No certificate": "沒有憑證",
   "No code was entered.": "未輸入代碼。",
@@ -221,6 +237,7 @@
   "No incoming mail server is known for this account.": "此帳號不知道任何收信伺服器。",
   "No mail plug-in is loaded.": "未載入郵件外掛程式。",
   "No mail settings are published for {0}. Enter the servers from your provider's help page; the sign-in is checked and the account added once they are saved.": "{0} 沒有公開的郵件設定。請輸入服務提供者說明頁面上的伺服器；儲存後會檢查登入並新增帳號。",
+  "no messages": "沒有郵件",
   "No outgoing (SMTP) server is known for {0}. Enter it in Account Settings and choose Retry.": "{0} 不知道任何寄送 (SMTP) 伺服器。請在「帳號設定」中輸入並選擇「重試」。",
   "No password or sign-in is stored for this account in the credential vault.": "認證保管庫中沒有此帳號的密碼或登入資訊。",
   "No password or sign-in is stored for this account in the credential vault. Add the account again; the existing entry is updated.": "認證保管庫中沒有此帳號的密碼或登入資訊。請再次新增帳號；現有項目會被更新。",
@@ -251,6 +268,7 @@
   "Outgoing: through the JMAP server (no SMTP server needed)": "寄送：透過 JMAP 伺服器（不需要 SMTP 伺服器）",
   "Parts of this message do not add up": "此郵件的部分內容前後矛盾",
   "Password of the file": "檔案密碼",
+  "Payments & invoices": "付款與發票",
   "phishing": "網路釣魚",
   "Phishing - links or a sender that pretend to be someone else": "網路釣魚 - 假冒他人的連結或寄件者",
   "Phishing emails are emails that try to get your credentials to hack your accounts on other websites.": "網路釣魚郵件是試圖取得您的認證資料，進而入侵您在其他網站上的帳號的電子郵件。",
@@ -280,15 +298,20 @@
   "Right-click the sender to unblock them. \"Mark as spam\" moves the message to the junk folder.": "在寄件者上按右鍵即可解除封鎖。「標示為垃圾郵件」會將郵件移到垃圾郵件資料夾。",
   "romance scam": "愛情詐騙",
   "Romance scams are love letters from strangers - a made-up profile, someone else's photos, \"destiny\" - written to win your trust and then your money: for a ticket, a visa, the rent, a hospital bill, a laptop for the webcam, or an \"investment\" in crypto. A reverse image search of the photo often finds it under another name.": "愛情詐騙是陌生人寄來的情書 - 捏造的個人資料、他人的照片、「命中註定」- 目的是先贏得您的信任，再騙取金錢：用於機票、簽證、房租、醫藥費、為視訊鏡頭買的筆電，或加密貨幣「投資」。以圖搜圖常能發現該照片以另一個名字出現。",
+  "Same sender ({0})": "相同寄件者（{0}）",
   "Save anyway": "仍要儲存",
   "Save As…": "另存新檔…",
   "Save attachment as…": "將附件另存為…",
+  "Search sender, subject or text": "搜尋寄件者、主旨或內文",
+  "searching the message text…": "正在搜尋郵件內文…",
   "Select a message": "請選擇郵件",
   "Select a message to read it here": "選擇郵件以在此閱讀",
   "Send the message now": "立即寄出郵件",
   "Send this message as plain text? Its formatting, links and pictures are removed.": "要以純文字寄出此郵件嗎？其格式、連結與圖片都會被移除。",
   "Sender domain: {0}": "寄件者網域：{0}",
   "Sender icons": "寄件者圖示",
+  "Sender or recipient address": "寄件者或收件者地址",
+  "Sender: green = contact, blue = business contact, black = new, dark blue = advertisement, orange = spam, red = likely scam": "寄件者：綠色 = 聯絡人，藍色 = 商務聯絡人，黑色 = 新寄件者，深藍色 = 廣告，橘色 = 垃圾郵件，紅色 = 疑似詐騙",
   "Sending…": "傳送中…",
   "SEO offers from strangers - \"an issue on your website\"": "陌生人的 SEO 推銷 -「您的網站有問題」",
   "Server settings": "伺服器設定",
@@ -335,11 +358,14 @@
   "Signing in to {0} for {1} could not be started.": "無法開始為 {1} 登入 {0}。",
   "Signing in to {0} for {1} did not succeed, so its mail cannot be fetched.": "為 {1} 登入 {0} 未成功，因此無法擷取其郵件。",
   "Size of the selected text, in points": "所選文字的大小（點）",
+  "Social media": "社群媒體",
   "Source: {0}": "來源：{0}",
   "spam": "垃圾郵件",
   "Spam, as the mail server marked it": "郵件伺服器標示的垃圾郵件",
   "Spam/scam warnings": "垃圾郵件／詐騙警告",
   "Stop trusting this sender": "不再信任此寄件者",
+  "Subject contains": "主旨包含",
+  "Take every condition off": "清除所有條件",
   "Take the filter away and show every message of the folder": "移除篩選，顯示資料夾的所有郵件",
   "The account could not be removed.": "無法移除帳號。",
   "The account could not be saved.": "無法儲存帳號。",
@@ -437,6 +463,7 @@
   "This message was queued through the persistent outbox.": "此郵件已透過持久性寄件匣排入佇列。",
   "This message's body has not been downloaded yet.": "此郵件的內文尚未下載。",
   "This only hides the strip above the message. The message is still checked, and its badge beside the sender still turns red or orange - to stop looking for a kind altogether, use Warnings > Spam/scam warnings.": "這只會隱藏郵件上方的橫條。郵件仍會被檢查，寄件者旁的徽章仍會變紅或橘 - 若要完全停止檢查某一類型，請使用「警告 > 垃圾郵件／詐騙警告」。",
+  "To date": "結束日期",
   "Translate UltraMail...": "翻譯 UltraMail...",
   "Treeview": "樹狀檢視",
   "Treeview content:": "樹狀檢視內容：",
@@ -450,6 +477,7 @@
   "UltraMail asks for the new one from the next start on.": "UltraMail 會從下次啟動起要求輸入新密碼。",
   "UltraMail cannot sign in to {0} yet.": "UltraMail 尚無法登入 {0}。",
   "UltraMail could not find a mailbox marked as Junk on this account, so the message was not moved.": "UltraMail 在此帳號找不到標示為垃圾郵件的信箱，因此未移動郵件。",
+  "UltraMail could not find a mailbox marked as Junk on this account, so the messages were not moved.": "UltraMail 在此帳號找不到標示為垃圾郵件的信箱，因此未移動這些郵件。",
   "UltraMail could not open its mailbox database, so it cannot start.": "UltraMail 無法開啟其信箱資料庫，因此無法啟動。",
   "UltraMail could not read or write {0}. Check that the folder exists and is writable.": "UltraMail 無法讀取或寫入 {0}。請檢查資料夾是否存在且可寫入。",
   "UltraMail could not write {0}. Nothing was changed: the password that opened the vault still does.": "UltraMail 無法寫入 {0}。未變更任何內容：開啟保管庫的密碼仍然有效。",
@@ -462,6 +490,7 @@
   "UltraMail will ask the sender's server to remove you from the list (no browser needed).": "UltraMail 會要求寄件者的伺服器將您從清單中移除（不需瀏覽器）。",
   "UltraMail will start without asking. The vault is then opened with a key kept beside it, so anyone using this computer account can read your mail and your mail passwords. Enter the Primary Password to remove it.": "UltraMail 將不再詢問而直接啟動。保管庫會以存放在旁邊的金鑰開啟，因此任何使用此電腦帳戶的人都能讀取您的郵件與郵件密碼。輸入主要密碼即可移除。",
   "UltraMail's vault could not be written.": "無法寫入 UltraMail 的保管庫。",
+  "Unblock everything from {0}": "解除封鎖來自 {0} 的所有郵件",
   "Unblock this sender": "解除封鎖此寄件者",
   "Unlock your mail": "解鎖您的郵件",
   "Unsubscribe from mail sent by {0}?": "要取消訂閱 {0} 寄來的郵件嗎？",
@@ -508,11 +537,23 @@
   "{n} download is still running — quit anyway?": {
     "other": "{n} 個下載仍在進行 - 仍要結束嗎？"
   },
+  "{n} message": {
+    "other": "{n} 封郵件"
+  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "other": "有 {n} 封郵件等待寄出。UltraMail 會自動重試 - 連線恢復時更快。伺服器持續拒絕的郵件可在此更正（編輯）或刪除。"
   },
+  "{n} message selected": {
+    "other": "已選取 {n} 封郵件"
+  },
+  "{n} selected": {
+    "other": "已選取 {n} 項"
+  },
   "{n} transfer is still running — quit anyway?": {
     "other": "{n} 個傳輸仍在進行 - 仍要結束嗎？"
+  },
+  "{n} unread": {
+    "other": "{n} 封未讀"
   },
   "{n} upload is still running — quit anyway?": {
     "other": "{n} 個上傳仍在進行 - 仍要結束嗎？"

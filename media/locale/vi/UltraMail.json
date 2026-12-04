@@ -5,6 +5,7 @@
   "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.": "Không thể ghi \"{0}\" vào bộ nhớ đệm tệp đính kèm trong {1}. Hãy kiểm tra thư mục tồn tại và ghi được.",
   "\"{0}\" is still being downloaded from {1}.": "\"{0}\" vẫn đang được tải xuống từ {1}.",
   "\"{0}\" is still being uploaded to {1}.": "\"{0}\" vẫn đang được tải lên {1}.",
+  "(no subject)": "(không có chủ đề)",
   "(unnamed)": "(không tên)",
   "... and {n} more.": {
     "other": "... và {n} mục khác."
@@ -72,8 +73,10 @@
   "Attachments": "Tệp đính kèm",
   "Auto - 10 px wider than the longest folder or account name": "Tự động - rộng hơn 10 px so với tên thư mục hoặc tài khoản dài nhất",
   "Auto fits the folder list to the account and folder names it shows, and fits it again as folders arrive. Dragging the divider still resizes the list for the moment.": "Tự động điều chỉnh danh sách thư mục theo tên tài khoản và thư mục nó hiển thị, và điều chỉnh lại khi có thêm thư mục. Kéo thanh chia vẫn đổi cỡ danh sách tạm thời.",
+  "Back to list": "Quay lại danh sách",
   "Beside the list, in the preview pane": "Bên cạnh danh sách, trong ngăn xem trước",
   "Beside the list, the list stays in view while you read, and the arrow keys move from message to message.": "Bên cạnh danh sách, danh sách vẫn hiện khi bạn đọc, và phím mũi tên chuyển từ thư này sang thư khác.",
+  "Block everything from {0}": "Chặn mọi thứ từ {0}",
   "Block this sender": "Chặn người gửi này",
   "Button domain: {0}": "Miền của nút: {0}",
   "Caution: this message is about cryptocurrency": "Thận trọng: thư này nói về tiền mã hóa",
@@ -99,12 +102,16 @@
   "counterfeit goods": "hàng giả",
   "cryptocurrency scam": "lừa đảo tiền mã hóa",
   "Cryptocurrency scams ask for a wallet's recovery phrase, demand payment to a wallet address (blackmail, fake invoices) or promise profits on an \"investment platform\" that shows made-up gains and keeps what is paid in.": "Lừa đảo tiền mã hóa hỏi cụm từ khôi phục của ví, đòi thanh toán vào địa chỉ ví (tống tiền, hóa đơn giả) hoặc hứa lợi nhuận trên một \"nền tảng đầu tư\" hiển thị khoản lãi bịa ra và giữ tiền bạn nộp.",
+  "Del": "Del",
   "Delete account": "Xóa tài khoản",
   "Delete address": "Xóa địa chỉ",
   "Delete folder…": "Xóa thư mục…",
   "Delete group": "Xóa nhóm",
   "Delete message": "Xóa thư",
   "Delete the folder \"{0}\" and all the mail in it from the server?": "Xóa thư mục \"{0}\" và mọi thư trong đó khỏi máy chủ?",
+  "Delete {n} message for good?": {
+    "other": "Xóa vĩnh viễn {n} thư?"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Hiển thị - địa chỉ của liên kết hiện ở thanh trạng thái hay dạng chú giải, thư mới có hiện thông báo trên màn hình không, và cây thư mục liệt kê tài khoản hiện tại hay tất cả.",
   "Display success in status bar": "Hiện thông báo thành công trên thanh trạng thái",
   "Do not answer or ask for the \"report\": the same offer goes to every address on a list, and an answer only confirms yours for more. \"Mark as spam\" moves the message to the junk folder.": "Đừng trả lời hay yêu cầu \"báo cáo\": cùng một lời đề nghị được gửi đến mọi địa chỉ trong danh sách, và câu trả lời chỉ xác nhận địa chỉ của bạn để nhận thêm. \"Đánh dấu là spam\" chuyển thư vào thư mục rác.",
@@ -114,6 +121,7 @@
   "Do not pay, open attachments or follow links in it until you have checked with the sender at an address or phone number you already know. A forwarded invoice or a \"reply\" from a stranger is how fake bills and changed bank details arrive. If you do know the sender, add them to your contacts.": "Đừng thanh toán, mở tệp đính kèm hay nhấp liên kết trong thư cho đến khi bạn xác nhận với người gửi qua địa chỉ hoặc số điện thoại bạn đã biết. Hóa đơn được chuyển tiếp hoặc một \"thư trả lời\" từ người lạ là cách hóa đơn giả và thông tin ngân hàng bị đổi đến với bạn. Nếu bạn biết người gửi, hãy thêm họ vào danh bạ.",
   "Do not send money, gift cards or crypto to someone you only know from email or the internet, and do not sign up or give card details on a site they send you to.": "Đừng gửi tiền, thẻ quà tặng hay tiền mã hóa cho người bạn chỉ biết qua email hoặc Internet, và đừng đăng ký hay đưa thông tin thẻ trên trang họ gửi.",
   "Do not sign in, pay or reply through the links in this message unless you are sure who sent it.": "Đừng đăng nhập, thanh toán hay trả lời qua các liên kết trong thư này trừ khi bạn chắc chắn ai là người gửi.",
+  "Doesn't need an answer": "Không cần trả lời",
   "Download new mail for this account now": "Tải thư mới của tài khoản này ngay",
   "Download the icons of known senders": "Tải biểu tượng của người gửi đã biết",
   "E-mail messages (.eml, .emlx, Outlook .msg)": "Thư email (.eml, .emlx, Outlook .msg)",
@@ -142,12 +150,18 @@
   "Failed attempts": "Lần thử thất bại",
   "Fake designer goods - a Rolex for $250, \"replica\" bags": "Hàng hiệu giả - Rolex giá 250 USD, túi \"replica\"",
   "Filter by name, address, phone or organization": "Lọc theo tên, địa chỉ, điện thoại hoặc tổ chức",
+  "Filter the list": "Lọc danh sách",
+  "Filter the list ({n} condition set)": {
+    "other": "Lọc danh sách (đã đặt {n} điều kiện)"
+  },
+  "filtered": "đã lọc",
   "Fixed width:": "Độ rộng cố định:",
   "Font of the selected text": "Phông của văn bản được chọn",
   "For the time chosen here, a mail check that fails in the background says so on the status line and in the connection indicator only, not in an alert. When the time is up, UltraMail checks those accounts again and reports what still fails.": "Trong khoảng thời gian chọn ở đây, lượt kiểm tra thư nền thất bại chỉ báo trên dòng trạng thái và chỉ báo kết nối, không qua cảnh báo. Hết thời gian, UltraMail kiểm tra lại các tài khoản đó và báo những gì vẫn lỗi.",
   "Formatted, as the sender designed it (HTML)": "Có định dạng, như người gửi thiết kế (HTML)",
   "fraud": "lừa đảo",
   "Fraudsters start with \"Re:\", \"Fw:\" or \"WG:\" so that a first message looks like part of a conversation you already had - an invoice passed on by a colleague, an answer to your enquiry. A genuine reply comes from someone you wrote to, and UltraMail keeps everyone you write to in your address book.": "Kẻ lừa đảo bắt đầu bằng \"Re:\", \"Fw:\" hoặc \"WG:\" để thư đầu tiên trông như một phần của cuộc trò chuyện bạn đã có - hóa đơn đồng nghiệp chuyển tiếp, câu trả lời cho yêu cầu của bạn. Thư trả lời thật đến từ người bạn đã viết thư, và UltraMail giữ mọi người bạn viết thư trong sổ địa chỉ.",
+  "From date": "Từ ngày",
   "From the next start on UltraMail asks for this one.": "Từ lần khởi động sau, UltraMail sẽ hỏi mật khẩu này.",
   "Handling": "Xử lý",
   "Handling - whether a message that has been sent is reported in a popup window or in the status bar.": "Xử lý - thư đã gửi được báo trong cửa sổ bật lên hay trên thanh trạng thái.",
@@ -211,9 +225,11 @@
   "Move to folder": "Chuyển đến thư mục",
   "Move to group": "Chuyển đến nhóm",
   "Name of the new group:": "Tên nhóm mới:",
+  "Needs an answer": "Cần trả lời",
   "Never load them by themselves - ask each time": "Không bao giờ tự tải - hỏi mỗi lần",
   "New mail": "Thư mới",
   "New mail is not being fetched yet.": "Chưa lấy thư mới.",
+  "New today": "Mới hôm nay",
   "no address": "không có địa chỉ",
   "No certificate": "Không có chứng chỉ",
   "No code was entered.": "Chưa nhập mã.",
@@ -221,6 +237,7 @@
   "No incoming mail server is known for this account.": "Không biết máy chủ thư đến của tài khoản này.",
   "No mail plug-in is loaded.": "Chưa nạp plug-in thư nào.",
   "No mail settings are published for {0}. Enter the servers from your provider's help page; the sign-in is checked and the account added once they are saved.": "Không có cài đặt thư nào được công bố cho {0}. Hãy nhập máy chủ từ trang trợ giúp của nhà cung cấp; đăng nhập được kiểm tra và tài khoản được thêm sau khi lưu.",
+  "no messages": "không có thư",
   "No outgoing (SMTP) server is known for {0}. Enter it in Account Settings and choose Retry.": "Không biết máy chủ gửi thư (SMTP) của {0}. Hãy nhập trong Cài đặt tài khoản và chọn Thử lại.",
   "No password or sign-in is stored for this account in the credential vault.": "Không có mật khẩu hay thông tin đăng nhập nào của tài khoản này được lưu trong kho thông tin xác thực.",
   "No password or sign-in is stored for this account in the credential vault. Add the account again; the existing entry is updated.": "Không có mật khẩu hay thông tin đăng nhập nào của tài khoản này được lưu trong kho thông tin xác thực. Hãy thêm lại tài khoản; mục hiện có sẽ được cập nhật.",
@@ -251,6 +268,7 @@
   "Outgoing: through the JMAP server (no SMTP server needed)": "Gửi thư: qua máy chủ JMAP (không cần máy chủ SMTP)",
   "Parts of this message do not add up": "Các phần của thư này không khớp nhau",
   "Password of the file": "Mật khẩu của tệp",
+  "Payments & invoices": "Thanh toán & hóa đơn",
   "phishing": "lừa đảo giả mạo",
   "Phishing - links or a sender that pretend to be someone else": "Lừa đảo giả mạo - liên kết hoặc người gửi giả làm người khác",
   "Phishing emails are emails that try to get your credentials to hack your accounts on other websites.": "Email lừa đảo giả mạo là email cố lấy thông tin xác thực của bạn để xâm nhập tài khoản của bạn trên các trang web khác.",
@@ -280,15 +298,20 @@
   "Right-click the sender to unblock them. \"Mark as spam\" moves the message to the junk folder.": "Nhấp chuột phải vào người gửi để bỏ chặn. \"Đánh dấu là spam\" chuyển thư vào thư mục rác.",
   "romance scam": "lừa đảo tình cảm",
   "Romance scams are love letters from strangers - a made-up profile, someone else's photos, \"destiny\" - written to win your trust and then your money: for a ticket, a visa, the rent, a hospital bill, a laptop for the webcam, or an \"investment\" in crypto. A reverse image search of the photo often finds it under another name.": "Lừa đảo tình cảm là những lá thư tình từ người lạ - hồ sơ bịa, ảnh của người khác, \"định mệnh\" - viết để chiếm lòng tin rồi chiếm tiền của bạn: vì vé máy bay, thị thực, tiền thuê nhà, viện phí, laptop cho webcam, hay một \"khoản đầu tư\" tiền mã hóa. Tìm kiếm ngược ảnh thường thấy nó dưới tên khác.",
+  "Same sender ({0})": "Cùng người gửi ({0})",
   "Save anyway": "Vẫn lưu",
   "Save As…": "Lưu thành…",
   "Save attachment as…": "Lưu tệp đính kèm thành…",
+  "Search sender, subject or text": "Tìm người gửi, chủ đề hoặc nội dung",
+  "searching the message text…": "đang tìm trong nội dung thư…",
   "Select a message": "Chọn một thư",
   "Select a message to read it here": "Chọn một thư để đọc tại đây",
   "Send the message now": "Gửi thư ngay",
   "Send this message as plain text? Its formatting, links and pictures are removed.": "Gửi thư này dưới dạng văn bản thuần? Định dạng, liên kết và ảnh của nó sẽ bị gỡ.",
   "Sender domain: {0}": "Miền người gửi: {0}",
   "Sender icons": "Biểu tượng người gửi",
+  "Sender or recipient address": "Địa chỉ người gửi hoặc người nhận",
+  "Sender: green = contact, blue = business contact, black = new, dark blue = advertisement, orange = spam, red = likely scam": "Người gửi: xanh lá = liên hệ, xanh dương = liên hệ công việc, đen = mới, xanh đậm = quảng cáo, cam = thư rác, đỏ = có thể là lừa đảo",
   "Sending…": "Đang gửi…",
   "SEO offers from strangers - \"an issue on your website\"": "Chào mời SEO từ người lạ - \"một vấn đề trên trang web của bạn\"",
   "Server settings": "Cài đặt máy chủ",
@@ -335,11 +358,14 @@
   "Signing in to {0} for {1} could not be started.": "Không thể bắt đầu đăng nhập {0} cho {1}.",
   "Signing in to {0} for {1} did not succeed, so its mail cannot be fetched.": "Đăng nhập {0} cho {1} không thành công, nên không thể lấy thư của nó.",
   "Size of the selected text, in points": "Cỡ của văn bản được chọn, tính bằng point",
+  "Social media": "Mạng xã hội",
   "Source: {0}": "Nguồn: {0}",
   "spam": "spam",
   "Spam, as the mail server marked it": "Spam, do máy chủ thư đánh dấu",
   "Spam/scam warnings": "Cảnh báo spam/lừa đảo",
   "Stop trusting this sender": "Ngừng tin cậy người gửi này",
+  "Subject contains": "Chủ đề chứa",
+  "Take every condition off": "Bỏ mọi điều kiện",
   "Take the filter away and show every message of the folder": "Bỏ bộ lọc và hiện mọi thư của thư mục",
   "The account could not be removed.": "Không thể gỡ tài khoản.",
   "The account could not be saved.": "Không thể lưu tài khoản.",
@@ -437,6 +463,7 @@
   "This message was queued through the persistent outbox.": "Thư này được xếp hàng qua hộp thư đi bền vững.",
   "This message's body has not been downloaded yet.": "Nội dung thư này chưa được tải xuống.",
   "This only hides the strip above the message. The message is still checked, and its badge beside the sender still turns red or orange - to stop looking for a kind altogether, use Warnings > Spam/scam warnings.": "Việc này chỉ ẩn dải phía trên thư. Thư vẫn được kiểm tra, và huy hiệu cạnh người gửi vẫn chuyển đỏ hoặc cam - để ngừng tìm hẳn một loại, hãy dùng Cảnh báo > Cảnh báo spam/lừa đảo.",
+  "To date": "Đến ngày",
   "Translate UltraMail...": "Dịch UltraMail...",
   "Treeview": "Dạng cây",
   "Treeview content:": "Nội dung dạng cây:",
@@ -450,6 +477,7 @@
   "UltraMail asks for the new one from the next start on.": "UltraMail sẽ hỏi mật khẩu mới từ lần khởi động sau.",
   "UltraMail cannot sign in to {0} yet.": "UltraMail chưa thể đăng nhập {0}.",
   "UltraMail could not find a mailbox marked as Junk on this account, so the message was not moved.": "UltraMail không tìm thấy hộp thư nào được đánh dấu là Thư rác trong tài khoản này, nên thư chưa được di chuyển.",
+  "UltraMail could not find a mailbox marked as Junk on this account, so the messages were not moved.": "UltraMail không tìm thấy hộp thư nào được đánh dấu là Thư rác trong tài khoản này, nên các thư chưa được di chuyển.",
   "UltraMail could not open its mailbox database, so it cannot start.": "UltraMail không mở được cơ sở dữ liệu hộp thư của nó, nên không thể khởi động.",
   "UltraMail could not read or write {0}. Check that the folder exists and is writable.": "UltraMail không thể đọc hoặc ghi {0}. Hãy kiểm tra thư mục tồn tại và ghi được.",
   "UltraMail could not write {0}. Nothing was changed: the password that opened the vault still does.": "UltraMail không thể ghi {0}. Chưa thay đổi gì: mật khẩu đã mở kho vẫn mở được.",
@@ -462,6 +490,7 @@
   "UltraMail will ask the sender's server to remove you from the list (no browser needed).": "UltraMail sẽ yêu cầu máy chủ của người gửi gỡ bạn khỏi danh sách (không cần trình duyệt).",
   "UltraMail will start without asking. The vault is then opened with a key kept beside it, so anyone using this computer account can read your mail and your mail passwords. Enter the Primary Password to remove it.": "UltraMail sẽ khởi động mà không hỏi. Khi đó kho được mở bằng khóa lưu cạnh nó, nên bất kỳ ai dùng tài khoản máy tính này đều đọc được thư và mật khẩu thư của bạn. Nhập mật khẩu chính để gỡ nó.",
   "UltraMail's vault could not be written.": "Không thể ghi kho của UltraMail.",
+  "Unblock everything from {0}": "Bỏ chặn mọi thứ từ {0}",
   "Unblock this sender": "Bỏ chặn người gửi này",
   "Unlock your mail": "Mở khóa thư của bạn",
   "Unsubscribe from mail sent by {0}?": "Hủy đăng ký thư do {0} gửi?",
@@ -508,11 +537,23 @@
   "{n} download is still running — quit anyway?": {
     "other": "{n} lượt tải xuống vẫn đang chạy — vẫn thoát?"
   },
+  "{n} message": {
+    "other": "{n} thư"
+  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "other": "{n} thư đang chờ gửi. UltraMail tự thử lại - sớm hơn khi có lại kết nối. Thư mà máy chủ liên tục từ chối có thể sửa (Sửa) hoặc xóa ở đây."
   },
+  "{n} message selected": {
+    "other": "Đã chọn {n} thư"
+  },
+  "{n} selected": {
+    "other": "Đã chọn {n}"
+  },
   "{n} transfer is still running — quit anyway?": {
     "other": "{n} lượt truyền vẫn đang chạy — vẫn thoát?"
+  },
+  "{n} unread": {
+    "other": "{n} chưa đọc"
   },
   "{n} upload is still running — quit anyway?": {
     "other": "{n} lượt tải lên vẫn đang chạy — vẫn thoát?"

@@ -5,6 +5,7 @@
   "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.": "เขียน “{0}” ลงแคชไฟล์แนบใน {1} ไม่ได้ โปรดตรวจสอบว่ามีโฟลเดอร์นั้นและเขียนได้",
   "\"{0}\" is still being downloaded from {1}.": "\"{0}\" ยังคงดาวน์โหลดจาก {1} อยู่",
   "\"{0}\" is still being uploaded to {1}.": "\"{0}\" ยังคงอัปโหลดไปยัง {1} อยู่",
+  "(no subject)": "(ไม่มีหัวเรื่อง)",
   "(unnamed)": "(ไม่มีชื่อ)",
   "... and {n} more.": {
     "other": "... และอีก {n} รายการ"
@@ -72,8 +73,10 @@
   "Attachments": "ไฟล์แนบ",
   "Auto - 10 px wider than the longest folder or account name": "อัตโนมัติ - กว้างกว่าชื่อโฟลเดอร์หรือบัญชีที่ยาวที่สุด 10 px",
   "Auto fits the folder list to the account and folder names it shows, and fits it again as folders arrive. Dragging the divider still resizes the list for the moment.": "“อัตโนมัติ” ปรับรายการโฟลเดอร์ให้พอดีกับชื่อบัญชีและโฟลเดอร์ที่แสดง และปรับอีกครั้งเมื่อมีโฟลเดอร์เพิ่ม การลากตัวแบ่งยังปรับขนาดรายการได้ชั่วคราว",
+  "Back to list": "กลับไปที่รายการ",
   "Beside the list, in the preview pane": "ข้างรายการ ในบานหน้าต่างตัวอย่าง",
   "Beside the list, the list stays in view while you read, and the arrow keys move from message to message.": "ข้างรายการ รายการจะอยู่ในมุมมองขณะที่คุณอ่าน และปุ่มลูกศรเลื่อนจากข้อความหนึ่งไปอีกข้อความ",
+  "Block everything from {0}": "บล็อกทุกอย่างจาก {0}",
   "Block this sender": "บล็อกผู้ส่งนี้",
   "Button domain: {0}": "โดเมนของปุ่ม: {0}",
   "Caution: this message is about cryptocurrency": "ข้อควรระวัง: ข้อความนี้เกี่ยวกับสกุลเงินดิจิทัล",
@@ -99,12 +102,16 @@
   "counterfeit goods": "สินค้าปลอม",
   "cryptocurrency scam": "การหลอกลวงเกี่ยวกับสกุลเงินดิจิทัล",
   "Cryptocurrency scams ask for a wallet's recovery phrase, demand payment to a wallet address (blackmail, fake invoices) or promise profits on an \"investment platform\" that shows made-up gains and keeps what is paid in.": "การหลอกลวงเกี่ยวกับสกุลเงินดิจิทัลจะขอวลีกู้คืนของกระเป๋าเงิน เรียกให้โอนเงินเข้าที่อยู่กระเป๋าเงิน (แบล็กเมล์ ใบแจ้งหนี้ปลอม) หรือสัญญาว่าจะได้กำไรบน “แพลตฟอร์มลงทุน” ที่แสดงกำไรที่แต่งขึ้นและเก็บเงินที่โอนเข้าไป",
+  "Del": "Del",
   "Delete account": "ลบบัญชี",
   "Delete address": "ลบที่อยู่",
   "Delete folder…": "ลบโฟลเดอร์…",
   "Delete group": "ลบกลุ่ม",
   "Delete message": "ลบข้อความ",
   "Delete the folder \"{0}\" and all the mail in it from the server?": "ลบโฟลเดอร์ “{0}” และจดหมายทั้งหมดในโฟลเดอร์ออกจากเซิร์ฟเวอร์หรือไม่",
+  "Delete {n} message for good?": {
+    "other": "ลบ {n} ข้อความอย่างถาวรหรือไม่"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "การแสดงผล - แสดงที่อยู่ของลิงก์ในแถบสถานะหรือเป็นคำแนะนำเครื่องมือ แสดงการแจ้งเตือนบนหน้าจอเมื่อมีเมลใหม่หรือไม่ และแผนผังโฟลเดอร์แสดงบัญชีปัจจุบันหรือทุกบัญชี",
   "Display success in status bar": "แสดงความสำเร็จในแถบสถานะ",
   "Do not answer or ask for the \"report\": the same offer goes to every address on a list, and an answer only confirms yours for more. \"Mark as spam\" moves the message to the junk folder.": "อย่าตอบหรือขอ “รายงาน” ข้อเสนอเดียวกันถูกส่งไปทุกที่อยู่ในรายชื่อ และการตอบเพียงยืนยันว่าที่อยู่ของคุณใช้ได้ เพื่อให้ได้รับอีกมากขึ้น “ทำเครื่องหมายเป็นสแปม” จะย้ายข้อความไปที่โฟลเดอร์จดหมายขยะ",
@@ -114,6 +121,7 @@
   "Do not pay, open attachments or follow links in it until you have checked with the sender at an address or phone number you already know. A forwarded invoice or a \"reply\" from a stranger is how fake bills and changed bank details arrive. If you do know the sender, add them to your contacts.": "อย่าชำระเงิน เปิดไฟล์แนบ หรือกดลิงก์ในจดหมายนี้ จนกว่าจะตรวจสอบกับผู้ส่งผ่านที่อยู่หรือหมายเลขโทรศัพท์ที่คุณทราบอยู่แล้ว ใบแจ้งหนี้ที่ส่งต่อหรือ “การตอบกลับ” จากคนแปลกหน้าคือช่องทางที่บิลปลอมและบัญชีธนาคารที่เปลี่ยนแปลงเข้ามา หากคุณรู้จักผู้ส่ง ให้เพิ่มเขาในรายชื่อผู้ติดต่อ",
   "Do not send money, gift cards or crypto to someone you only know from email or the internet, and do not sign up or give card details on a site they send you to.": "อย่าส่งเงิน บัตรของขวัญ หรือคริปโตให้คนที่คุณรู้จักจากอีเมลหรืออินเทอร์เน็ตเท่านั้น และอย่าสมัครหรือให้รายละเอียดบัตรบนเว็บไซต์ที่เขาส่งให้",
   "Do not sign in, pay or reply through the links in this message unless you are sure who sent it.": "อย่าลงชื่อเข้าใช้ ชำระเงิน หรือตอบผ่านลิงก์ในข้อความนี้ เว้นแต่คุณแน่ใจว่าใครเป็นผู้ส่ง",
+  "Doesn't need an answer": "ไม่ต้องตอบ",
   "Download new mail for this account now": "ดาวน์โหลดเมลใหม่ของบัญชีนี้ตอนนี้",
   "Download the icons of known senders": "ดาวน์โหลดไอคอนของผู้ส่งที่รู้จัก",
   "E-mail messages (.eml, .emlx, Outlook .msg)": "ข้อความอีเมล (.eml, .emlx, Outlook .msg)",
@@ -142,12 +150,18 @@
   "Failed attempts": "ความพยายามที่ล้มเหลว",
   "Fake designer goods - a Rolex for $250, \"replica\" bags": "สินค้าแบรนด์เนมปลอม - Rolex ราคา $250 กระเป๋า “เรพลิกา”",
   "Filter by name, address, phone or organization": "กรองตามชื่อ ที่อยู่ โทรศัพท์ หรือองค์กร",
+  "Filter the list": "กรองรายการ",
+  "Filter the list ({n} condition set)": {
+    "other": "กรองรายการ (ตั้งไว้ {n} เงื่อนไข)"
+  },
+  "filtered": "กรองแล้ว",
   "Fixed width:": "ความกว้างคงที่:",
   "Font of the selected text": "แบบอักษรของข้อความที่เลือก",
   "For the time chosen here, a mail check that fails in the background says so on the status line and in the connection indicator only, not in an alert. When the time is up, UltraMail checks those accounts again and reports what still fails.": "ตลอดเวลาที่เลือกไว้ที่นี่ การตรวจเมลเบื้องหลังที่ล้มเหลวจะแจ้งเฉพาะที่บรรทัดสถานะและตัวบ่งชี้การเชื่อมต่อ ไม่ใช้การแจ้งเตือนแบบป๊อปอัป เมื่อหมดเวลา UltraMail จะตรวจบัญชีเหล่านั้นอีกครั้งและรายงานสิ่งที่ยังล้มเหลว",
   "Formatted, as the sender designed it (HTML)": "จัดรูปแบบตามที่ผู้ส่งออกแบบ (HTML)",
   "fraud": "การฉ้อโกง",
   "Fraudsters start with \"Re:\", \"Fw:\" or \"WG:\" so that a first message looks like part of a conversation you already had - an invoice passed on by a colleague, an answer to your enquiry. A genuine reply comes from someone you wrote to, and UltraMail keeps everyone you write to in your address book.": "นักต้มตุ๋นเริ่มด้วย “Re:” “Fw:” หรือ “WG:” เพื่อให้ข้อความแรกดูเหมือนส่วนหนึ่งของการสนทนาที่คุณเคยมี เช่น ใบแจ้งหนี้ที่เพื่อนร่วมงานส่งต่อ หรือคำตอบต่อคำถามของคุณ การตอบกลับที่แท้จริงมาจากคนที่คุณเคยเขียนถึง และ UltraMail เก็บทุกคนที่คุณเขียนถึงไว้ในสมุดที่อยู่ของคุณ",
+  "From date": "ตั้งแต่วันที่",
   "From the next start on UltraMail asks for this one.": "ตั้งแต่เริ่มทำงานครั้งถัดไป UltraMail จะขอรหัสผ่านนี้",
   "Handling": "การจัดการ",
   "Handling - whether a message that has been sent is reported in a popup window or in the status bar.": "การจัดการ - แจ้งว่าส่งข้อความแล้วในหน้าต่างป๊อปอัปหรือในแถบสถานะ",
@@ -211,9 +225,11 @@
   "Move to folder": "ย้ายไปที่โฟลเดอร์",
   "Move to group": "ย้ายไปที่กลุ่ม",
   "Name of the new group:": "ชื่อของกลุ่มใหม่:",
+  "Needs an answer": "ต้องตอบ",
   "Never load them by themselves - ask each time": "ไม่โหลดเอง - ถามทุกครั้ง",
   "New mail": "เมลใหม่",
   "New mail is not being fetched yet.": "ยังไม่ได้ดึงเมลใหม่",
+  "New today": "ใหม่วันนี้",
   "no address": "ไม่มีที่อยู่",
   "No certificate": "ไม่มีใบรับรอง",
   "No code was entered.": "ไม่ได้ป้อนรหัส",
@@ -221,6 +237,7 @@
   "No incoming mail server is known for this account.": "ไม่ทราบเซิร์ฟเวอร์ขาเข้าของบัญชีนี้",
   "No mail plug-in is loaded.": "ไม่ได้โหลดปลั๊กอินเมลใด",
   "No mail settings are published for {0}. Enter the servers from your provider's help page; the sign-in is checked and the account added once they are saved.": "ไม่มีการเผยแพร่การตั้งค่าเมลสำหรับ {0} โปรดป้อนเซิร์ฟเวอร์จากหน้าช่วยเหลือของผู้ให้บริการ ระบบจะตรวจสอบการลงชื่อเข้าใช้และเพิ่มบัญชีเมื่อบันทึก",
+  "no messages": "ไม่มีข้อความ",
   "No outgoing (SMTP) server is known for {0}. Enter it in Account Settings and choose Retry.": "ไม่ทราบเซิร์ฟเวอร์ขาออก (SMTP) ของ {0} โปรดป้อนในการตั้งค่าบัญชีแล้วเลือกลองใหม่",
   "No password or sign-in is stored for this account in the credential vault.": "ไม่มีรหัสผ่านหรือการลงชื่อเข้าใช้ของบัญชีนี้เก็บไว้ในที่เก็บข้อมูลรับรอง",
   "No password or sign-in is stored for this account in the credential vault. Add the account again; the existing entry is updated.": "ไม่มีรหัสผ่านหรือการลงชื่อเข้าใช้ของบัญชีนี้เก็บไว้ในที่เก็บข้อมูลรับรอง โปรดเพิ่มบัญชีอีกครั้ง รายการที่มีอยู่จะถูกอัปเดต",
@@ -251,6 +268,7 @@
   "Outgoing: through the JMAP server (no SMTP server needed)": "ขาออก: ผ่านเซิร์ฟเวอร์ JMAP (ไม่ต้องใช้เซิร์ฟเวอร์ SMTP)",
   "Parts of this message do not add up": "ส่วนต่างๆ ของข้อความนี้ไม่สอดคล้องกัน",
   "Password of the file": "รหัสผ่านของไฟล์",
+  "Payments & invoices": "การชำระเงินและใบแจ้งหนี้",
   "phishing": "ฟิชชิง",
   "Phishing - links or a sender that pretend to be someone else": "ฟิชชิง - ลิงก์หรือผู้ส่งที่แกล้งเป็นคนอื่น",
   "Phishing emails are emails that try to get your credentials to hack your accounts on other websites.": "อีเมลฟิชชิงคืออีเมลที่พยายามเอาข้อมูลรับรองของคุณเพื่อเจาะบัญชีของคุณบนเว็บไซต์อื่น",
@@ -280,15 +298,20 @@
   "Right-click the sender to unblock them. \"Mark as spam\" moves the message to the junk folder.": "คลิกขวาที่ผู้ส่งเพื่อเลิกบล็อก “ทำเครื่องหมายเป็นสแปม” จะย้ายข้อความไปที่โฟลเดอร์จดหมายขยะ",
   "romance scam": "การหลอกลวงด้านความรัก",
   "Romance scams are love letters from strangers - a made-up profile, someone else's photos, \"destiny\" - written to win your trust and then your money: for a ticket, a visa, the rent, a hospital bill, a laptop for the webcam, or an \"investment\" in crypto. A reverse image search of the photo often finds it under another name.": "การหลอกลวงด้านความรักคือจดหมายรักจากคนแปลกหน้า โดยใช้โปรไฟล์ที่แต่งขึ้น รูปของคนอื่น และ “พรหมลิขิต” เขียนเพื่อให้คุณไว้ใจแล้วเอาเงิน เช่น ค่าตั๋ว วีซ่า ค่าเช่า ค่ารักษาพยาบาล แล็ปท็อปสำหรับเว็บแคม หรือ “การลงทุน” ในคริปโต การค้นหารูปภาพย้อนกลับมักพบรูปนั้นภายใต้ชื่ออื่น",
+  "Same sender ({0})": "ผู้ส่งเดียวกัน ({0})",
   "Save anyway": "บันทึกต่อไป",
   "Save As…": "บันทึกเป็น…",
   "Save attachment as…": "บันทึกไฟล์แนบเป็น…",
+  "Search sender, subject or text": "ค้นหาผู้ส่ง หัวเรื่อง หรือเนื้อความ",
+  "searching the message text…": "กำลังค้นหาในเนื้อความ…",
   "Select a message": "เลือกข้อความ",
   "Select a message to read it here": "เลือกข้อความเพื่ออ่านที่นี่",
   "Send the message now": "ส่งข้อความตอนนี้",
   "Send this message as plain text? Its formatting, links and pictures are removed.": "ส่งข้อความนี้เป็นข้อความธรรมดาหรือไม่ การจัดรูปแบบ ลิงก์ และรูปภาพจะถูกลบออก",
   "Sender domain: {0}": "โดเมนของผู้ส่ง: {0}",
   "Sender icons": "ไอคอนผู้ส่ง",
+  "Sender or recipient address": "ที่อยู่ของผู้ส่งหรือผู้รับ",
+  "Sender: green = contact, blue = business contact, black = new, dark blue = advertisement, orange = spam, red = likely scam": "ผู้ส่ง: เขียว = ผู้ติดต่อ, น้ำเงิน = ผู้ติดต่อทางธุรกิจ, ดำ = ใหม่, น้ำเงินเข้ม = โฆษณา, ส้ม = สแปม, แดง = น่าจะเป็นการหลอกลวง",
   "Sending…": "กำลังส่ง…",
   "SEO offers from strangers - \"an issue on your website\"": "ข้อเสนอ SEO จากคนแปลกหน้า - “ปัญหาบนเว็บไซต์ของคุณ”",
   "Server settings": "การตั้งค่าเซิร์ฟเวอร์",
@@ -335,11 +358,14 @@
   "Signing in to {0} for {1} could not be started.": "เริ่มการลงชื่อเข้าใช้ {0} สำหรับ {1} ไม่ได้",
   "Signing in to {0} for {1} did not succeed, so its mail cannot be fetched.": "การลงชื่อเข้าใช้ {0} สำหรับ {1} ไม่สำเร็จ จึงดึงเมลของบัญชีไม่ได้",
   "Size of the selected text, in points": "ขนาดของข้อความที่เลือก เป็นพอยต์",
+  "Social media": "โซเชียลมีเดีย",
   "Source: {0}": "ซอร์ส: {0}",
   "spam": "สแปม",
   "Spam, as the mail server marked it": "สแปม ตามที่เซิร์ฟเวอร์เมลทำเครื่องหมาย",
   "Spam/scam warnings": "คำเตือนสแปม/การหลอกลวง",
   "Stop trusting this sender": "เลิกเชื่อถือผู้ส่งนี้",
+  "Subject contains": "หัวเรื่องมีคำว่า",
+  "Take every condition off": "เอาเงื่อนไขทั้งหมดออก",
   "Take the filter away and show every message of the folder": "เอาตัวกรองออกและแสดงทุกข้อความของโฟลเดอร์",
   "The account could not be removed.": "ลบบัญชีไม่ได้",
   "The account could not be saved.": "บันทึกบัญชีไม่ได้",
@@ -437,6 +463,7 @@
   "This message was queued through the persistent outbox.": "ข้อความนี้ถูกจัดเข้าคิวผ่านกล่องจดหมายออกแบบถาวร",
   "This message's body has not been downloaded yet.": "ยังไม่ได้ดาวน์โหลดเนื้อหาของข้อความนี้",
   "This only hides the strip above the message. The message is still checked, and its badge beside the sender still turns red or orange - to stop looking for a kind altogether, use Warnings > Spam/scam warnings.": "การตั้งค่านี้ซ่อนเพียงแถบเหนือข้อความ ข้อความยังถูกตรวจ และป้ายข้างผู้ส่งยังเปลี่ยนเป็นสีแดงหรือสีส้ม หากต้องการเลิกตรวจชนิดหนึ่งทั้งหมด ให้ใช้ คำเตือน > คำเตือนสแปม/การหลอกลวง",
+  "To date": "ถึงวันที่",
   "Translate UltraMail...": "แปล UltraMail...",
   "Treeview": "แผนผังต้นไม้",
   "Treeview content:": "เนื้อหาแผนผังต้นไม้:",
@@ -450,6 +477,7 @@
   "UltraMail asks for the new one from the next start on.": "UltraMail จะขอรหัสผ่านใหม่ตั้งแต่เริ่มทำงานครั้งถัดไป",
   "UltraMail cannot sign in to {0} yet.": "UltraMail ยังลงชื่อเข้าใช้ {0} ไม่ได้",
   "UltraMail could not find a mailbox marked as Junk on this account, so the message was not moved.": "UltraMail ไม่พบกล่องจดหมายที่ทำเครื่องหมายเป็นขยะในบัญชีนี้ จึงไม่ได้ย้ายข้อความ",
+  "UltraMail could not find a mailbox marked as Junk on this account, so the messages were not moved.": "UltraMail ไม่พบกล่องจดหมายที่ทำเครื่องหมายเป็นขยะในบัญชีนี้ จึงไม่ได้ย้ายข้อความเหล่านั้น",
   "UltraMail could not open its mailbox database, so it cannot start.": "UltraMail เปิดฐานข้อมูลกล่องจดหมายไม่ได้ จึงเริ่มทำงานไม่ได้",
   "UltraMail could not read or write {0}. Check that the folder exists and is writable.": "UltraMail อ่านหรือเขียน {0} ไม่ได้ โปรดตรวจสอบว่ามีโฟลเดอร์นั้นและเขียนได้",
   "UltraMail could not write {0}. Nothing was changed: the password that opened the vault still does.": "UltraMail เขียน {0} ไม่ได้ ไม่มีอะไรเปลี่ยน รหัสผ่านที่เปิดห้องนิรภัยยังใช้ได้",
@@ -462,6 +490,7 @@
   "UltraMail will ask the sender's server to remove you from the list (no browser needed).": "UltraMail จะขอให้เซิร์ฟเวอร์ของผู้ส่งลบคุณออกจากรายชื่อ (ไม่ต้องใช้เบราว์เซอร์)",
   "UltraMail will start without asking. The vault is then opened with a key kept beside it, so anyone using this computer account can read your mail and your mail passwords. Enter the Primary Password to remove it.": "UltraMail จะเริ่มทำงานโดยไม่ถาม ห้องนิรภัยจะเปิดด้วยคีย์ที่เก็บไว้ข้างๆ ผู้ใช้บัญชีคอมพิวเตอร์เครื่องนี้ทุกคนจึงอ่านเมลและรหัสผ่านอีเมลของคุณได้ ป้อนรหัสผ่านหลักเพื่อเอาออก",
   "UltraMail's vault could not be written.": "เขียนห้องนิรภัยของ UltraMail ไม่ได้",
+  "Unblock everything from {0}": "เลิกบล็อกทุกอย่างจาก {0}",
   "Unblock this sender": "เลิกบล็อกผู้ส่งนี้",
   "Unlock your mail": "ปลดล็อกอีเมลของคุณ",
   "Unsubscribe from mail sent by {0}?": "ยกเลิกการสมัครรับเมลที่ส่งโดย {0} หรือไม่",
@@ -508,11 +537,23 @@
   "{n} download is still running — quit anyway?": {
     "other": "ดาวน์โหลด {n} รายการยังทำงานอยู่ — ออกอยู่ดีหรือไม่"
   },
+  "{n} message": {
+    "other": "{n} ข้อความ"
+  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "other": "มี {n} ข้อความรอส่ง UltraMail จะลองใหม่เอง เร็วขึ้นเมื่อการเชื่อมต่อกลับมา ข้อความที่เซิร์ฟเวอร์ปฏิเสธซ้ำสามารถแก้ไข (แก้ไข) หรือลบได้ที่นี่"
   },
+  "{n} message selected": {
+    "other": "เลือกอยู่ {n} ข้อความ"
+  },
+  "{n} selected": {
+    "other": "เลือกอยู่ {n}"
+  },
   "{n} transfer is still running — quit anyway?": {
     "other": "การถ่ายโอน {n} รายการยังทำงานอยู่ — ออกอยู่ดีหรือไม่"
+  },
+  "{n} unread": {
+    "other": "ยังไม่อ่าน {n}"
   },
   "{n} upload is still running — quit anyway?": {
     "other": "อัปโหลด {n} รายการยังทำงานอยู่ — ออกอยู่ดีหรือไม่"
