@@ -1681,5 +1681,7 @@
     "one": "Pominięto {n} element.",
     "few": "Pominięto {n} elementy.",
     "many": "Pominięto {n} elementów."
-  }
+  },
+  "This message has no further text.": "Ta wiadomość nie zawiera dalszego tekstu.",
+  "{0} cannot be opened from here.": "Nie można stąd otworzyć: {0}."
 }

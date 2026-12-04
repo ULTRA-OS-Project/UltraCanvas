@@ -1641,5 +1641,7 @@
   "{n} was skipped.": {
     "one": "{n} objekt hoppades över.",
     "other": "{n} objekt hoppades över."
-  }
+  },
+  "This message has no further text.": "Det här meddelandet har ingen mer text.",
+  "{0} cannot be opened from here.": "{0} kan inte öppnas härifrån."
 }

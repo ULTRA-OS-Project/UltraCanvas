@@ -1601,5 +1601,7 @@
   },
   "{n} was skipped.": {
     "other": "已略過 {n} 個項目。"
-  }
+  },
+  "This message has no further text.": "此訊息沒有更多文字。",
+  "{0} cannot be opened from here.": "無法從此處開啟 {0}。"
 }

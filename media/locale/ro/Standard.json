@@ -1681,5 +1681,7 @@
     "one": "{n} element a fost omis.",
     "few": "{n} elemente au fost omise.",
     "other": "{n} de elemente au fost omise."
-  }
+  },
+  "This message has no further text.": "Acest mesaj nu are alt text.",
+  "{0} cannot be opened from here.": "{0} nu poate fi deschis de aici."
 }

@@ -1601,5 +1601,7 @@
   },
   "{n} was skipped.": {
     "other": "ข้าม {n} รายการ"
-  }
+  },
+  "This message has no further text.": "ข้อความนี้ไม่มีข้อความเพิ่มเติม",
+  "{0} cannot be opened from here.": "ไม่สามารถเปิด {0} จากที่นี่ได้"
 }

@@ -1,5 +1,7 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasMessageCenter.cpp
 // See include/Plugins/UltraMessage/UltraCanvasMessageCenter.h.
+// Version: 0.4.1 - the detail as a mail; Open without an action brings the application in front;
+//                  the real unread count; icons on the buttons and the row menu
 // Version: 0.4.0 - a run of messages from one sender: the first row with the icon and the
 //                  name, the rest their text only; the list keeps its scroll place when the
 //                  rows are rebuilt; Delete and the right-click menu (Delete, Delete all from
@@ -239,10 +241,11 @@ public:
         if (!entry) return;
         const double pad = 6;
         if (Continues(row)) {
-            // The sender is named on the row above: the message alone.
+            // The sender is named on the row above: the message alone, as
+            // the second line of that row reads.
             ctx->SetTextAlignment(TextAlignment::Left);
             ctx->SetFontSize(style.fontSize);
-            ctx->SetFontWeight(entry->unread ? FontWeight::Bold : FontWeight::Normal);
+            ctx->SetFontWeight(FontWeight::Normal);
             ctx->SetTextPaint(entry->unread ? style.textPrimary : style.textSecondary);
             ctx->DrawTextInRect(entry->snippet.empty() ? entry->title : entry->snippet,
                                 Rect2Dd(x + pad, y, w - pad * 2, h));
@@ -326,6 +329,7 @@ void UltraCanvasMessageCenter::BuildHeader() {
     header_->AddChild(Spacer(id + ".gap3", 6));
     refreshButton_ = CreateButton(id + ".refresh", 0, 0, 84, static_cast<float>(style_.controlHeight), Tr("Refresh"));
     refreshButton_->onClick = [this]() { Refresh(); };
+    SetButtonIcon(refreshButton_, IconFile(MessageCenterIcon::Refresh));
     FixedInRow(refreshButton_);
     header_->AddChild(refreshButton_);
 
@@ -446,29 +450,41 @@ void UltraCanvasMessageCenter::BuildDetail() {
     const std::string id = GetIdentifier();
     detail_ = CreateContainer(id + ".detail", 0, 0, 0, 0);
     detail_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    detail_->SetPadding(8, 10);
+    detail_->SetPadding(12, 14);
 
-    detailTitle_ = CreateLabel(id + ".detail.title", 0, 0, 0, 26);
+    // Read as a mail is: the heading, wrapped whole; who, where and when;
+    // then the text on a white page of its own.
+    detailTitle_ = CreateLabel(id + ".detail.title", "");
     detailTitle_->SetFontSize(style_.titleFontSize);
     detailTitle_->SetFontWeight(FontWeight::Bold);
     detailTitle_->SetWrap(TextWrap::WrapWord);
+    detailTitle_->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
     detail_->AddChild(detailTitle_);
     detailTitle_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
-    detailMeta_ = CreateLabel(id + ".detail.meta", 0, 0, 0, 20);
+    detailMeta_ = CreateLabel(id + ".detail.meta", "");
     detailMeta_->SetFontSize(style_.fontSize - 1);
+    detailMeta_->SetWrap(TextWrap::WrapWord);
+    detailMeta_->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
+    detailMeta_->SetMargin(4, 0, 10, 0);
     detail_->AddChild(detailMeta_);
     detailMeta_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
-    detailBody_ = CreateLabel(id + ".detail.body", 0, 0, 0, 0);
-    detailBody_->SetFontSize(style_.fontSize);
-    detailBody_->SetWrap(TextWrap::WrapWord);
+    // Display only: selectable and scrolled with the wheel, no caret, and the
+    // list keeps the arrow keys.
+    detailBody_ = std::make_shared<UltraCanvasTextArea>(id + ".detail.body", 0, 0, 0, 0);
+    detailBody_->SetDisplayOnly(true);
+    detailBody_->SetWordWrap(true);
+    detailBody_->SetHighlightCurrentLine(false);
+    detailBody_->SetShowLineNumbers(false);
+    detailBody_->SetPlaceholder(Tr("This message has no further text."));
     detail_->AddChild(detailBody_);
-    detailBody_->layoutItem.SetFlexGrow(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    detailBody_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     detailButtons_ = CreateContainer(id + ".detail.buttons", 0, 0, 0, 0);
     detailButtons_->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap)
-                          .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+                          .SetFlexAlignItems(CSSLayout::AlignItems::Center).SetFlexGap(6);
+    detailButtons_->SetMargin(10, 0, 0, 0);
     const float bh = static_cast<float>(style_.controlHeight);
     openButton_ = CreateButton(id + ".open", 0, 0, 80, bh, Tr("Open"));
     openButton_->onClick = [this]() { if (!selectedId_.empty()) Open(selectedId_); };
@@ -477,15 +493,49 @@ void UltraCanvasMessageCenter::BuildDetail() {
         const MessageCenterEntry* entry = GetSelectedEntry();
         if (entry) MarkRead(entry->message.envelope.id, entry->unread);
     };
-    dismissButton_ = CreateButton(id + ".dismiss", 0, 0, 80, bh, Tr("Dismiss"));
+    dismissButton_ = CreateButton(id + ".dismiss", 0, 0, 80, bh, DismissText());
     dismissButton_->onClick = [this]() { if (!selectedId_.empty()) Dismiss(selectedId_); };
+    SetButtonIcon(openButton_, IconFile(MessageCenterIcon::Open));
+    SetButtonIcon(readButton_, IconFile(MessageCenterIcon::MarkUnread));
+    SetButtonIcon(dismissButton_, IconFile(MessageCenterIcon::Delete));
     for (auto& button : {openButton_, readButton_, dismissButton_}) {
         FixedInRow(button);
         detailButtons_->AddChild(button);
-        detailButtons_->AddChild(Spacer(button->GetIdentifier() + ".gap", 6));
     }
     detail_->AddChild(detailButtons_);
     detailButtons_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+}
+
+std::string UltraCanvasMessageCenter::IconFile(MessageCenterIcon icon) {
+    const char* file = "";
+    switch (icon) {
+        case MessageCenterIcon::Open:       file = "menu/open-with.svg"; break;
+        case MessageCenterIcon::MarkRead:   file = "ultramail/check.svg"; break;
+        case MessageCenterIcon::MarkUnread: file = "ultramail/envelope.svg"; break;
+        case MessageCenterIcon::Delete:     file = "ultramail/trash.svg"; break;
+        case MessageCenterIcon::DeleteAll:  file = "menu/delete-permanently.svg"; break;
+        case MessageCenterIcon::Refresh:    file = "menu/refresh.svg"; break;
+    }
+    return NormalizePath(GetResourcesDir() + "media/icons/" + file);
+}
+
+// A line icon in the button's text colour, before its text.
+void UltraCanvasMessageCenter::SetButtonIcon(const std::shared_ptr<UltraCanvasButton>& button, const std::string& icon) {
+    if (!button) return;
+    button->SetIcon(icon);
+    button->SetIconPosition(ButtonIconPosition::Left);
+    button->SetIconSize(14, 14);
+    button->SetIconSpacing(6);
+    button->SetUseIconAsMask(true);
+}
+
+std::string UltraCanvasMessageCenter::DismissText() const {
+    return keepDismissedElsewhere_ ? Tr("Delete") : Tr("Dismiss");
+}
+
+void UltraCanvasMessageCenter::SetKeepRowsDismissedElsewhere(bool keep) {
+    keepDismissedElsewhere_ = keep;
+    if (dismissButton_) dismissButton_->SetText(DismissText());
 }
 
 void UltraCanvasMessageCenter::SetStyle(const MessageCenterStyle& style) {
@@ -547,11 +597,43 @@ void UltraCanvasMessageCenter::ApplyStyle() {
         sources_->SetTextColor(style_.textPrimary);
         sources_->SetFontSize(style_.fontSize);
     }
-    for (const auto& label : {detailTitle_, detailMeta_, detailBody_, status_})
+    for (const auto& label : {detailTitle_, detailMeta_, status_})
         if (label) label->SetFollowTheme(false);
     if (detailTitle_) { detailTitle_->SetFontSize(style_.titleFontSize); detailTitle_->SetTextColor(style_.textPrimary); }
     if (detailMeta_)  { detailMeta_->SetFontSize(style_.fontSize - 1); detailMeta_->SetTextColor(style_.textSecondary); }
-    if (detailBody_)  { detailBody_->SetFontSize(style_.fontSize); detailBody_->SetTextColor(style_.textPrimary); }
+    if (detailBody_) {
+        // The text on a page of its own, as a mail is read: the list's
+        // surface, its border, room around the lines.
+        detailBody_->SetFollowTheme(false);
+        detailBody_->ApplyTheme(theme);   // selection, scrollbar
+        TextAreaStyle st = detailBody_->GetStyle();
+        st.backgroundColor = style_.background;
+        st.borderColor = theme.roles.lineStrong;
+        st.fontColor = style_.textPrimary;
+        st.textPadding = 12.0f;
+        st.fontStyle.fontSize = style_.fontSize + 1;
+        st.lineHeight = 1.35f;
+        st.showLineNumbers = false;
+        st.placeholderColor = style_.textSecondary;
+        if (list_) {
+            const ScrollbarStyle& bar = list_->GetStyle().scrollbarStyle;
+            st.scrollbarWidth = static_cast<int>(bar.trackSize);
+            st.scrollbarCornerRadius = bar.trackSize / 2.0f;
+        }
+        detailBody_->SetStyle(st);
+        detailBody_->SetBackgroundColor(style_.background);
+        detailBody_->SetBorders(1.0f, theme.roles.lineStrong, 6.0f);
+    }
+    if (unreadBadge_ && sections_) {
+        // The count as written, as big as the sections' text beside it.
+        BadgeStyle badge = BadgeStyle::FromTheme(theme, unreadBadge_->GetStyle());
+        badge.fontSize = sections_->GetStyle().fontSize;
+        badge.height = std::max(18.0f, badge.fontSize + 10.0f);
+        badge.minWidth = badge.height;
+        badge.paddingH = 9.0f;
+        unreadBadge_->SetStyle(badge);
+        unreadBadge_->SetMaxCount(99999);
+    }
     if (status_)      { status_->SetFontSize(style_.fontSize - 1); status_->SetTextColor(style_.textSecondary); }
     if (sourcesPane_) sourcesPane_->SetVisible(style_.showSources);
     if (detailPane_)  detailPane_->SetVisible(style_.showDetail);
@@ -753,6 +835,8 @@ bool UltraCanvasMessageCenter::BuildEntry(const UltraMsgMessage& message, Messag
         if (m.isGroup && !m.conversationTitle.empty() && out.sender != m.conversationTitle)
             out.title += " \xC2\xB7 " + m.conversationTitle;
         out.snippet = FirstLine(m.text);
+        out.heading = out.sender.empty() ? out.sourceTitle : out.sender;
+        if (!out.sourceTitle.empty() && out.sourceTitle != out.heading) out.heading += " \xE2\x80\x94 " + out.sourceTitle;
         out.body = m.text;
         return true;
     }
@@ -766,6 +850,7 @@ bool UltraCanvasMessageCenter::BuildEntry(const UltraMsgMessage& message, Messag
         out.sender = !m.from.name.empty() ? m.from.name : m.from.address;
         out.title = out.sender.empty() ? out.sourceTitle : out.sender;
         out.snippet = m.subject.empty() ? "(no subject)" : m.subject;
+        out.heading = out.snippet;
         out.body = m.subject + (m.snippet.empty() ? "" : "\n\n" + m.snippet);
         return true;
     }
@@ -780,6 +865,7 @@ bool UltraCanvasMessageCenter::BuildEntry(const UltraMsgMessage& message, Messag
     out.sender = out.sourceTitle;
     out.title = out.sourceTitle;
     out.snippet = n.summary + (n.body.empty() ? "" : " \xE2\x80\x94 " + FirstLine(n.body));
+    out.heading = !n.summary.empty() ? n.summary : out.sourceTitle;
     out.body = n.summary + (n.body.empty() ? "" : "\n\n" + n.body);
     out.actions = n.actions;
     if (n.urgency == "critical") out.urgent = true;
@@ -1115,39 +1201,32 @@ void UltraCanvasMessageCenter::ShowDetail(const MessageCenterEntry* entry) {
     if (!entry) {
         detailTitle_->SetText(Tr("Nothing selected"));
         detailMeta_->SetText(entries_.empty() ? Tr("The feed is empty.") : Tr("Select a message."));
-        detailBody_->SetText("");
+        detailBody_->SetText("", false);
         openButton_->SetVisible(false);
         readButton_->SetVisible(false);
         dismissButton_->SetVisible(false);
         detail_->RequestRedraw();
         return;
     }
-    std::string title;
-    switch (entry->section) {
-        case MessageCenterSection::Chats:
-            title = entry->sender.empty() ? entry->sourceTitle : entry->sender;
-            if (!entry->sourceTitle.empty() && entry->sourceTitle != title) title += " in " + entry->sourceTitle;
-            break;
-        case MessageCenterSection::Mail:
-            title = entry->snippet;   // the subject
-            break;
-        default:
-            title = entry->snippet.empty() ? entry->title : entry->snippet;
-            break;
-    }
-    detailTitle_->SetText(title);
+    detailTitle_->SetText(!entry->heading.empty() ? entry->heading : entry->title);
     std::string meta = entry->sourceTitle;
-    if (!entry->service.empty() && entry->service != Lower(entry->sourceTitle)) meta += " \xC2\xB7 " + entry->service;
+    // The service by its name; an application's id ("microsoft.screensketch_8wekyb3d8bbwe!app")
+    // means nothing to a reader.
+    if (!entry->service.empty() && entry->service != Lower(entry->sourceTitle) &&
+        entry->service.find_first_of(".!_") == std::string::npos)
+        meta += " \xC2\xB7 " + entry->service;
     if (entry->section == MessageCenterSection::Mail && !entry->sender.empty()) meta += " \xC2\xB7 " + entry->sender;
     meta += " \xC2\xB7 " + FormatTime(entry->timeMs, NowMs());
     if (!entry->message.envelope.from.displayName.empty())
         meta += " \xC2\xB7 via " + entry->message.envelope.from.displayName;
     if (entry->urgent) meta += " \xC2\xB7 urgent";
     detailMeta_->SetText(meta);
-    detailBody_->SetText(entry->body);
-    openButton_->SetVisible(true);
+    detailBody_->SetText(DetailText(*entry), false);
+    detailBody_->ScrollTo(0);
+    openButton_->SetVisible(CanOpen(*entry));
     readButton_->SetVisible(true);
     readButton_->SetText(entry->unread ? Tr("Mark read") : Tr("Mark unread"));
+    SetButtonIcon(readButton_, IconFile(entry->unread ? MessageCenterIcon::MarkRead : MessageCenterIcon::MarkUnread));
     dismissButton_->SetVisible(true);
     const float bh = static_cast<float>(style_.controlHeight);
     for (const auto& action : entry->actions) {
@@ -1278,13 +1357,20 @@ void UltraCanvasMessageCenter::ShowRowMenu(int row, const UCEvent& event) {
     const bool deletes = keepDismissedElsewhere_;
     rowMenu_ = std::make_shared<UltraCanvasMenu>(GetIdentifier() + ".rowMenu", 0, 0, 260, 0);
     rowMenu_->SetMenuType(MenuType::PopupMenu);
-    rowMenu_->AddItem(MenuItemData::ActionWithShortcut(deletes ? Tr("Delete") : Tr("Dismiss"), "Del",
+    if (CanOpen(entry))
+        rowMenu_->AddItem(MenuItemData::Action(Tr("Open"), IconFile(MessageCenterIcon::Open),
+                                               [this, id]() { Open(id); }));
+    const bool unread = entry.unread;
+    rowMenu_->AddItem(MenuItemData::Action(unread ? Tr("Mark read") : Tr("Mark unread"),
+                                           IconFile(unread ? MessageCenterIcon::MarkRead : MessageCenterIcon::MarkUnread),
+                                           [this, id, unread]() { MarkRead(id, unread); }));
+    rowMenu_->AddItem(MenuItemData::Separator());
+    rowMenu_->AddItem(MenuItemData::ActionWithShortcut(DismissText(), "Del", IconFile(MessageCenterIcon::Delete),
                                                        [this, id]() { DismissEntries({id}); }));
     const std::string who = entry.sender.empty() ? entry.sourceTitle : entry.sender;
-    MenuItemData all = MenuItemData::Action(
+    rowMenu_->AddItem(MenuItemData::Action(
         deletes ? TrF("Delete all from {0} ({1})", who, fromSender) : TrF("Dismiss all from {0} ({1})", who, fromSender),
-        [this, id]() { DismissFromSameSender(id); });
-    rowMenu_->AddItem(all);
+        IconFile(MessageCenterIcon::DeleteAll), [this, id]() { DismissFromSameSender(id); }));
     PopupElementSettings settings;
     rowMenu_->OpenMenu(event.pointerWindow, *window, settings);
 }
@@ -1312,7 +1398,35 @@ void UltraCanvasMessageCenter::Open(const std::string& messageId) {
         onOpen(entry);
         return;
     }
-    if (!entry.actions.empty()) InvokeAction(messageId, entry.actions.front().id);
+    OpenDefault(entry);
+}
+
+void UltraCanvasMessageCenter::OpenDefault(const MessageCenterEntry& entry) {
+    // What the notification offers first; else the application it came from
+    // - its window in front, or started.
+    if (!entry.actions.empty()) {
+        InvokeAction(entry.message.envelope.id, entry.actions.front().id);
+        return;
+    }
+    std::string error;
+    if (!entry.appId.empty() && UltraCanvasDesktopShell::OpenApplication(entry.appId, &error)) return;
+    if (status_) status_->SetText(error.empty() ? TrF("{0} cannot be opened from here.", entry.sourceTitle) : error);
+}
+
+bool UltraCanvasMessageCenter::CanOpen(const MessageCenterEntry& entry) const {
+    return onOpen || !entry.actions.empty() || !entry.appId.empty();
+}
+
+// The text under the heading: the body without the heading it starts with.
+std::string UltraCanvasMessageCenter::DetailText(const MessageCenterEntry& entry) {
+    const std::string& heading = !entry.heading.empty() ? entry.heading : entry.title;
+    std::string text = entry.body;
+    if (!heading.empty() && text.compare(0, heading.size(), heading) == 0) {
+        size_t start = heading.size();
+        while (start < text.size() && (text[start] == '\n' || text[start] == '\r')) ++start;
+        if (start == text.size() || start > heading.size()) text = text.substr(start);
+    }
+    return text;
 }
 
 } // namespace UltraCanvas

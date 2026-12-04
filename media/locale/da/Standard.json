@@ -1641,5 +1641,7 @@
   "{n} was skipped.": {
     "one": "{n} element blev sprunget over.",
     "other": "{n} elementer blev sprunget over."
-  }
+  },
+  "This message has no further text.": "Denne besked har ikke yderligere tekst.",
+  "{0} cannot be opened from here.": "{0} kan ikke åbnes herfra."
 }

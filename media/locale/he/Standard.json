@@ -1721,5 +1721,7 @@
     "two": "{n} פריטים דולגו.",
     "many": "{n} פריטים דולגו.",
     "other": "{n} פריטים דולגו."
-  }
+  },
+  "This message has no further text.": "אין בהודעה זו טקסט נוסף.",
+  "{0} cannot be opened from here.": "לא ניתן לפתוח את {0} מכאן."
 }

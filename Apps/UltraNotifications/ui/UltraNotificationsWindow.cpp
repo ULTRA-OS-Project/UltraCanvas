@@ -1,5 +1,7 @@
 // Apps/UltraNotifications/ui/UltraNotificationsWindow.cpp
 // UltraNotifications' main window. See the header.
+// Version: 0.1.3 - Open falls back to the centre's OpenDefault (the application in front); the
+//                  centre names its Delete button itself
 // Version: 0.1.2 - no chip row; a row goes only by "Delete message" while it runs
 //                  (SetKeepRowsDismissedElsewhere)
 // Version: 0.1.1 - the look from the theme (UltraCanvasTheme roles): the window, the
@@ -68,8 +70,8 @@ bool UltraNotificationsWindow::Create() {
     center_->onUnreadCountChanged = [this](int unread) { UnreadChanged(unread); };
     // What is here stays here: a toast closed or cleared from the system's
     // list does not take its row along; the user deletes it.
+    // ... and so the centre's button and row menu read "Delete".
     center_->SetKeepRowsDismissedElsewhere(true);
-    if (auto remove = center_->GetDismissButton()) remove->SetText(Tr("Delete message"));
     window->AddChild(center_);
 
     // Quit, while closing only hides the window (SetKeepRunning).
@@ -146,7 +148,8 @@ void UltraNotificationsWindow::Open(const MessageCenterEntry& entry) {
         default:
             break;
     }
-    if (!entry.actions.empty()) center_->InvokeAction(entry.message.envelope.id, entry.actions.front().id);
+    // The notification's first action, else its application in front.
+    center_->OpenDefault(entry);
 }
 
 void UltraNotificationsWindow::UnreadChanged(int unread) {

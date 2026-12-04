@@ -1601,5 +1601,7 @@
   },
   "{n} was skipped.": {
     "other": "{n} 個の項目をスキップしました。"
-  }
+  },
+  "This message has no further text.": "このメッセージにはこれ以上のテキストはありません。",
+  "{0} cannot be opened from here.": "{0} はここから開けません。"
 }

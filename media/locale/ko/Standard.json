@@ -1601,5 +1601,7 @@
   },
   "{n} was skipped.": {
     "other": "항목 {n}개를 건너뛰었습니다."
-  }
+  },
+  "This message has no further text.": "이 메시지에는 더 이상 텍스트가 없습니다.",
+  "{0} cannot be opened from here.": "{0}을(를) 여기에서 열 수 없습니다."
 }

@@ -1359,6 +1359,7 @@
   "This computer cannot start programs when you sign in.": "This computer cannot start programs when you sign in.",
   "This document has no comments.": "This document has no comments.",
   "This document has no named styles.": "This document has no named styles.",
+  "This message has no further text.": "This message has no further text.",
   "This pivot table was made with something this program cannot show, so its cells stay as the file has them: {0}": "This pivot table was made with something this program cannot show, so its cells stay as the file has them: {0}",
   "This sheet, from the cell": "This sheet, from the cell",
   "This system cannot run a proxy configuration script.": "This system cannot run a proxy configuration script.",
@@ -1514,6 +1515,7 @@
   "{0} Archive": "{0} Archive",
   "{0} Audio": "{0} Audio",
   "{0} bytes": "{0} bytes",
+  "{0} cannot be opened from here.": "{0} cannot be opened from here.",
   "{0} character": {
     "one": "{0} character",
     "other": "{0} characters"

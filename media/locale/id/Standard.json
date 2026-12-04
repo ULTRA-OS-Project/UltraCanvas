@@ -1601,5 +1601,7 @@
   },
   "{n} was skipped.": {
     "other": "{n} item dilewati."
-  }
+  },
+  "This message has no further text.": "Pesan ini tidak memiliki teks lain.",
+  "{0} cannot be opened from here.": "{0} tidak dapat dibuka dari sini."
 }

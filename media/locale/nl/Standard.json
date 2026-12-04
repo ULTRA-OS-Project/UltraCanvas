@@ -1641,5 +1641,7 @@
   "{n} was skipped.": {
     "one": "{n} item is overgeslagen.",
     "other": "{n} items zijn overgeslagen."
-  }
+  },
+  "This message has no further text.": "Dit bericht bevat geen verdere tekst.",
+  "{0} cannot be opened from here.": "{0} kan hier niet worden geopend."
 }

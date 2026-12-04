@@ -410,6 +410,39 @@ TEST(message_center_reading_a_row_keeps_the_list_where_it_is) {
     REQUIRE_EQ(list->GetVerticalScrollOffset(), scrolled);
 }
 
+TEST(message_center_detail_reads_as_a_mail) {
+    const int64_t now = Now();
+    UltraCanvas::MessageCenterEntry e;
+    // A notification: its summary is the heading, the rest the text.
+    REQUIRE(UltraCanvasMessageCenter::BuildEntry(
+        Message("n1", UltraMsgTopics::SystemNotification,
+                Toast("Snipping Tool", "microsoft.screensketch_8wekyb3d8bbwe!app", "Screenshot copied to clipboard",
+                      "Automatically saved to screenshots folder."), now), e));
+    REQUIRE_EQ(e.heading, std::string("Screenshot copied to clipboard"));
+    REQUIRE_EQ(UltraCanvasMessageCenter::DetailText(e), std::string("Automatically saved to screenshots folder."));
+    // One with a summary only has no text under it (the pane says so).
+    REQUIRE(UltraCanvasMessageCenter::BuildEntry(
+        Message("n2", UltraMsgTopics::SystemNotification, Toast("Claude", "Claude", "#1478 HTML export", ""), now), e));
+    REQUIRE_EQ(UltraCanvasMessageCenter::DetailText(e), std::string());
+    // A mail: the subject heads it, the snippet is the text.
+    REQUIRE(UltraCanvasMessageCenter::BuildEntry(
+        Message("m1", UltraMsgTopics::MailMessage, Mail("erika@example.org", "Konrad", "Relays", "Thursday"), now), e));
+    REQUIRE_EQ(e.heading, std::string("Relays"));
+    REQUIRE_EQ(UltraCanvasMessageCenter::DetailText(e), std::string("Thursday"));
+    // A chat: the sender and the conversation, the whole text.
+    REQUIRE(UltraCanvasMessageCenter::BuildEntry(
+        Message("c1", UltraMsgTopics::MessagingMessage, Chat("telegram", "Engine", "Charles", "the mill\nis finished", true), now), e));
+    REQUIRE_EQ(UltraCanvasMessageCenter::DetailText(e), std::string("the mill\nis finished"));
+    REQUIRE(e.heading.find("Charles") == 0);
+
+    // Open does something for a row that names its application, even
+    // without an action (a Windows notification has none).
+    auto center = MakeCenter("mc-open");
+    REQUIRE(center->CanOpen(e));
+    UltraCanvas::MessageCenterEntry bare;
+    REQUIRE(!center->CanOpen(bare));
+}
+
 TEST(message_center_on_the_bus_receives_reads_and_answers) {
     auto center = MakeCenter("mc-bus");
     UltraMsgConnectOptions options = UltraCanvasMessageCenter::DefaultConnectOptions();

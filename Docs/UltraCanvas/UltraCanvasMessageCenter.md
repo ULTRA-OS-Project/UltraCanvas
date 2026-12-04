@@ -56,12 +56,12 @@ modules › Ultra Message)
 | Part | Element | What it does |
 |---|---|---|
 | Sections | `UltraCanvasSegmentedControl` | *All / Chats / Mail / System*: the three feed topics, or all of them |
-| Unread count | `UltraCanvasBadge` | every unread row, whatever the filters |
+| Unread count | `UltraCanvasBadge` | every unread row, whatever the filters - the number as it is (no *99+*), at the size of the sections' text |
 | Search | `UltraCanvasTextInput` | matches sender, title, snippet, body and source, case-insensitively |
 | Filters | `UltraCanvasChip` | *Unread*, and one chip per service seen (`telegram`, `mail`, an application id) |
 | Sources | `UltraCanvasTreeView` | under *All*: *All messages*, then each section with its sources; under *Chats*, *Mail* or *System* only that section. The chats grouped by messenger (*WhatsApp*, *LINE*, *Telegram*), then their conversations; mail accounts; applications - each with its unread count. Rebuilt in place (the scroll position stays), with the list's thin, rounded scrollbar |
 | Rows | `UltraCanvasListView` | newest first; unread mark (red when urgent), the application's icon, who, what, time — the row delegate paints them. Delete removes the selected row; a right-click offers *Dismiss* and *Dismiss all from …* |
-| Detail | `UltraCanvasLabel` ×3 + `UltraCanvasButton` | title, source · service · time · via, the text; *Open*, *Mark read / unread*, *Dismiss*, and one button per notification action |
+| Detail | `UltraCanvasLabel` ×2 + `UltraCanvasTextArea` + `UltraCanvasButton` | read as a mail: the heading (`MessageCenterEntry::heading` - a notification's summary, a mail's subject, a chat's sender and conversation) wrapped whole; source · time · via; then the text on a white page of its own (a display-only text area: selectable, scrolled, *This message has no further text.* when there is none). *Open*, *Mark read / unread*, *Dismiss* with their icons, and one button per notification action |
 | Status | `UltraCanvasLabel` | the bus it is on, or why it is not |
 
 A row is one of:
@@ -94,8 +94,9 @@ messenger) is one heading with its lines under it.
 The list keeps its place when its rows are rebuilt - a row read, one more
 arriving, one dismissed - so a click on an unread row far down does not scroll
 it back to the top. Delete dismisses the selected row and selects the one that
-takes its place. The right-click menu on a row offers *Dismiss* (Del) and
-*Dismiss all from <sender> (<n>)* (`DismissFromSameSender`); with
+takes its place. The right-click menu on a row offers *Open*, *Mark read /
+unread*, then *Dismiss* (Del) and *Dismiss all from <sender> (<n>)*
+(`DismissFromSameSender`), each with its icon; with
 `SetKeepRowsDismissedElsewhere`, where a row goes only when the user deletes
 it, they read *Delete* and *Delete all from …*.
 
@@ -148,7 +149,9 @@ a demo or a test is `DefaultConnectOptions()` with `busPath` and
 | `GetUnreadCount()`, `GetVisibleCount()`, `GetEntries()`, `GetSelectedEntry()` | state |
 | `Ingest(message)`, `RemoveEntry(id)`, `Clear()` | rows without a bus (a host feeding its own, tests) |
 | `MarkRead(id, read)`, `Dismiss(id)`, `InvokeAction(id, actionId)`, `Open(id)` | what the buttons do |
-| `DismissFromSameSender(id)` | every row from the sender of `id` at once (the right-click menu's second entry) |
+| `DismissFromSameSender(id)` | every row from the sender of `id` at once (the right-click menu's last entry) |
+| `OpenDefault(entry)`, `CanOpen(entry)` | what *Open* does without an `onOpen` - the notification's first action, else its application in front (`UltraCanvasDesktopShell::OpenApplication`: its window, or started) - for a host whose `onOpen` handles some rows itself; whether *Open* does anything for a row (the button and the menu entry show only then) |
+| `DetailText(entry)` | the detail pane's text: the body without the heading it starts with |
 | `IsContinuationRow(row)` | whether the shown row continues the run of the row above it (same sender), and is drawn short |
 | `onOpen`, `onSelectionChanged`, `onUnreadCountChanged`, `onError` | callbacks |
 | `SetStyle(MessageCenterStyle)` | colours, sizes, and `showSources` / `showDetail` / `showSearch` / `showFilters` for a compact embedding; a style set here stops the element following the theme |
@@ -187,7 +190,7 @@ What the element posts back, so sources and other feeds stay in step:
 | marks it unread | `UltraMsg_MarkUnread` | — |
 | dismisses a row | `UltraMsg_Dismiss` | `feed.dismissed {messageId}`; for a notification (or a mirror of one) also `system.notification.dismissed {notificationId}`, which the adapter turns into `NotificationClosed` |
 | presses a notification's button | marks read | `system.notification.action {notificationId, actionId}` |
-| opens a row | marks read | `onOpen`, else the notification's first action |
+| opens a row | marks read | `onOpen`, else the notification's first action, else its application in front (a Windows notification read through the listener has no actions: its application is brought forward or started by its AppUserModelID) |
 
 Selecting a row marks it read, as a mail client does; *Mark unread* undoes it.
 

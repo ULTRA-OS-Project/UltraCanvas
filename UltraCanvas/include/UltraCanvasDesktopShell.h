@@ -320,6 +320,15 @@ namespace UltraCanvas {
         // found. Cached for the process; the first look for an id can take
         // a moment on Windows (the shell is asked).
         static std::string FindApplicationIcon(const std::string& appId, int size = 48);
+        // Brings the application known only by `appId` - what a notification
+        // names its sender with - in front: a window of it that is open is
+        // activated (its AppUserModelID, WM_CLASS or name is the id), else the
+        // application is started - on Windows through the Applications
+        // folder by its AppUserModelID, as the Start menu starts it;
+        // elsewhere the entry of ListApplications whose AppUserModelID,
+        // StartupWMClass, program, icon name or name is the id. False with
+        // the reason when there is nothing to bring forward or start.
+        static bool OpenApplication(const std::string& appId, std::string* error = nullptr);
 
         // ===== VIRTUAL DESKTOPS =====
         static int  GetVirtualDesktopCount();

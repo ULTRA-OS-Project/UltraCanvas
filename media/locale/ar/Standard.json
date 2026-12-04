@@ -1801,5 +1801,7 @@
     "few": "تم تخطي {n} عناصر.",
     "many": "تم تخطي {n} عنصرًا.",
     "other": "تم تخطي {n} عنصر."
-  }
+  },
+  "This message has no further text.": "لا تحتوي هذه الرسالة على نص إضافي.",
+  "{0} cannot be opened from here.": "لا يمكن فتح {0} من هنا."
 }

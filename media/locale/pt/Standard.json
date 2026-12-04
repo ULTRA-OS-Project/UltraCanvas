@@ -1641,5 +1641,7 @@
   "{n} was skipped.": {
     "one": "{n} item foi ignorado.",
     "other": "{n} itens foram ignorados."
-  }
+  },
+  "This message has no further text.": "Esta mensagem não tem mais texto.",
+  "{0} cannot be opened from here.": "Não é possível abrir {0} a partir daqui."
 }

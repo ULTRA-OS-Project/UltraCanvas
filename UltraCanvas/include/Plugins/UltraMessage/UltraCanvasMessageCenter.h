@@ -28,6 +28,10 @@
 // UltraMsg_ProcessPending itself. Journal calls are short blocking round trips
 // to the local broker.
 //
+// Version: 0.4.1 - the detail reads as a mail (heading wrapped whole, the text on a display-only
+//                  UltraCanvasTextArea, DetailText); OpenDefault / CanOpen: Open brings the
+//                  application in front when a notification offers no action; the unread
+//                  count unclipped at the sections' text size; icons on the buttons and the menu
 // Version: 0.4.0 - a message following one from the same sender is a short row of its text
 //                  only (IsContinuationRow); the list keeps its place when rows are rebuilt (a
 //                  click on an unread row no longer scrolls it to the top); Delete removes the
@@ -54,6 +58,7 @@
 #include "UltraCanvasChip.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasTextArea.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasBadge.h"
 #include "UltraCanvasMenu.h"
@@ -112,7 +117,9 @@ struct MessageCenterEntry {
     std::string sender;         // who: chat sender, mail from, application name
     std::string title;          // the row's first line: sender, or subject / summary
     std::string snippet;        // the row's second line
-    std::string body;           // the detail pane's text
+    std::string heading;        // the detail pane's heading: a notification's summary, a mail's
+                                // subject, a chat's sender (in its group); "" = the row's title
+    std::string body;           // the detail pane's text (it may start with the heading)
     bool unread = true;
     bool urgent = false;
     int64_t timeMs = 0;
@@ -151,7 +158,8 @@ public:
     // client dismissing it - and when a Refresh no longer finds it in the
     // journal. On: a row goes only by Dismiss (or RemoveEntry) here, for as
     // long as the element runs. Off (the default): it goes with the message.
-    void SetKeepRowsDismissedElsewhere(bool keep) { keepDismissedElsewhere_ = keep; }
+    // On, the detail pane's button and the row menu read Delete.
+    void SetKeepRowsDismissedElsewhere(bool keep);
     bool GetKeepRowsDismissedElsewhere() const { return keepDismissedElsewhere_; }
 
     // ---- what is shown ---------------------------------------------------
@@ -194,6 +202,16 @@ public:
     // sender in the same conversation. It is drawn short, its text only -
     // the sender's name and the icon stand once, above the run.
     bool IsContinuationRow(int row) const;
+    // What Open does without an onOpen: the notification's first action,
+    // else the application it came from in front (its window, or started:
+    // UltraCanvasDesktopShell::OpenApplication). For a host whose onOpen
+    // handles some rows itself and leaves the rest to the centre.
+    void OpenDefault(const MessageCenterEntry& entry);
+    // Whether Open does anything for the row: an onOpen, an action, or an
+    // application to bring forward. The button and the menu entry show then.
+    bool CanOpen(const MessageCenterEntry& entry) const;
+    // The detail pane's text: the body, without the heading it starts with.
+    static std::string DetailText(const MessageCenterEntry& entry);
     void InvokeAction(const std::string& messageId, const std::string& actionId);
     // What "Open" and a double-click do: onOpen when set, else the first
     // action of a notification.
@@ -264,6 +282,10 @@ private:
     void DismissEntries(const std::vector<std::string>& messageIds);
     void ShowRowMenu(int row, const UCEvent& event);
     static bool SameSender(const MessageCenterEntry& a, const MessageCenterEntry& b);
+    enum class MessageCenterIcon { Open, MarkRead, MarkUnread, Delete, DeleteAll, Refresh };
+    static std::string IconFile(MessageCenterIcon icon);
+    static void SetButtonIcon(const std::shared_ptr<UltraCanvasButton>& button, const std::string& icon);
+    std::string DismissText() const;
 
     MessageCenterStyle style_;
     UltraMsgHandle endpoint_ = UltraMsgInvalidHandle;
@@ -305,7 +327,7 @@ private:
     std::shared_ptr<UltraCanvasContainer> detail_;
     std::shared_ptr<UltraCanvasLabel> detailTitle_;
     std::shared_ptr<UltraCanvasLabel> detailMeta_;
-    std::shared_ptr<UltraCanvasLabel> detailBody_;
+    std::shared_ptr<UltraCanvasTextArea> detailBody_;   // read-only, like a mail's text
     std::shared_ptr<UltraCanvasContainer> detailButtons_;
     std::shared_ptr<UltraCanvasButton> openButton_;
     std::shared_ptr<UltraCanvasButton> readButton_;

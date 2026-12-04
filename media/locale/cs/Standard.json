@@ -1681,5 +1681,7 @@
     "one": "{n} položka byla přeskočena.",
     "few": "{n} položky byly přeskočeny.",
     "other": "{n} položek bylo přeskočeno."
-  }
+  },
+  "This message has no further text.": "Tato zpráva nemá žádný další text.",
+  "{0} cannot be opened from here.": "{0} odsud nelze otevřít."
 }

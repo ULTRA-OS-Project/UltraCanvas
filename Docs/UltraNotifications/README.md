@@ -27,11 +27,14 @@ count for the desktop and what *Open* does.
 | Sources (left) | the chosen section (all three under *All*): the chats under their messenger (WhatsApp, LINE, ...), each mail account and application, with its unread count |
 | Search | narrows the list |
 | The list | newest first, each with its application's icon; unread ones marked, urgent ones in red |
-| The detail (right) | the whole text; *Open*, *Mark read / unread*, *Delete message*, and the notification's own buttons |
+| The detail (right) | read as a mail: the heading, who and when, then the text on a white page; *Open*, *Mark read / unread*, *Delete*, and the notification's own buttons |
 
 Selecting a row marks it read. *Open* (or a double-click) opens a mail in
 UltraMail, a ChatCube chat in ChatCube, and does a notification's first
-action. *Delete message* removes the row and, for a notification, closes
+action; a notification without one - every one Windows' notification
+listener reads - brings its application forward, or starts it. *Delete*
+(the Delete key, or the right-click menu, which also deletes everything
+from one sender) removes the row and, for a notification, closes
 its pop-up too. Nothing else removes a row while UltraNotifications runs: a
 notification Windows (or the application) takes off the screen or out of
 the notification list stays here until it is deleted.

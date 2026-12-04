@@ -1641,5 +1641,7 @@
   "{n} was skipped.": {
     "one": "{n} elem kihagyva.",
     "other": "{n} elem kihagyva."
-  }
+  },
+  "This message has no further text.": "Ennek az üzenetnek nincs további szövege.",
+  "{0} cannot be opened from here.": "{0} innen nem nyitható meg."
 }
