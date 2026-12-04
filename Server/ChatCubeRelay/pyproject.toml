@@ -13,6 +13,8 @@ dependencies = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.29",
     "cryptography>=42",
+    # 1.46 broke FastAPI 0.165 (get_logger by position) - see requirements.txt
+    "opentelemetry-api<1.46",
 ]
 
 [project.optional-dependencies]

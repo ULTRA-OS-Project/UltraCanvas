@@ -1,3 +1,7 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 cryptography>=42
+# opentelemetry-api 1.46 made get_logger's version and provider keyword-only;
+# FastAPI 0.165 still passes them by position, so every request answers 500.
+# Lift this once a FastAPI release calls it by keyword.
+opentelemetry-api<1.46
