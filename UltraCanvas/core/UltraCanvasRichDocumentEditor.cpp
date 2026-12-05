@@ -7,6 +7,8 @@
 // paragraph). That byte belongs to the run it precedes, so a run's byte span
 // is [start, start + (lineBreakBefore ? 1 : 0) + text.size()).
 //
+// Version: 1.10.0 - bold in a heading as it is drawn: GetFormatState reads a heading's text as bold
+//                  unless notBold, and bold off there sets it notBold (regular)
 // Version: 1.9.0 - RichCharFormatDelta::setNotBold; bold on, or clearing the formatting, clears notBold
 // Version: 1.8.0 - GetEffectiveParagraphFormat, GetListMarker / SetListMarker / EndList, GetCellShading / SetCellShading;
 //                  SplitTableCell fills every slot it frees (cells after the span no longer slide into them)
@@ -62,6 +64,26 @@ bool IsContinuationByte(unsigned char c) { return (c & 0xC0) == 0x80; }
 bool IsWordByte(unsigned char c) {
     if (c >= 0x80) return true;
     return std::isalnum(c) != 0 || c == '_';
+}
+
+// A heading is bold of its own (RichTextRun::notBold): its text is bold
+// unless a run says it is regular.
+bool IsBoldParagraph(const RichDocBlock& block) {
+    return block.type == RichBlockType::Heading;
+}
+
+bool RunLooksBold(const RichTextRun& run, bool boldParagraph) {
+    return run.bold || (boldParagraph && !run.notBold);
+}
+
+// Bold off in a heading sets its text regular: plain bold off would leave it
+// as bold as the heading. A delta that says what notBold is (clearing the
+// formatting, a copied format) is left as it is.
+RichCharFormatDelta DeltaForParagraph(const RichCharFormatDelta& delta, bool boldParagraph) {
+    if (!boldParagraph || !delta.setBold || delta.bold || delta.setNotBold) return delta;
+    RichCharFormatDelta regular = delta;
+    regular.setNotBold = regular.notBold = true;
+    return regular;
 }
 
 bool IsTextBlockType(RichBlockType type) {
@@ -1727,8 +1749,9 @@ void UCRichDocumentEditor::ApplyCharFormatToRangeInternal(const RichDocRange& ra
         // Start boundary first — see EraseRunRange for why the order matters.
         int startIdx = SplitRunAt(block.runs, from);
         int endIdx = SplitRunAt(block.runs, to);
+        const RichCharFormatDelta blockDelta = DeltaForParagraph(delta, IsBoldParagraph(block));
         for (int i = startIdx; i < endIdx && i < static_cast<int>(block.runs.size()); i++) {
-            delta.ApplyTo(block.runs[i]);
+            blockDelta.ApplyTo(block.runs[i]);
         }
         CoalesceRuns(block.runs);
     }
@@ -1759,8 +1782,14 @@ void UCRichDocumentEditor::ApplyCharFormat(const RichCharFormatDelta& delta) {
         pendingFormat.lineBreakBefore = false;
         pendingFormatValid = true;
     }
-    delta.ApplyTo(pendingFormat);
+    DeltaForParagraph(delta, CaretInBoldParagraph()).ApplyTo(pendingFormat);
     NotifySelectionChanged();
+}
+
+bool UCRichDocumentEditor::CaretInBoldParagraph() const {
+    const RichDocPosition at = ClampPosition(caret);
+    return !at.InCell() && at.blockIndex >= 0 && at.blockIndex < GetBlockCount()
+        && IsBoldParagraph(doc->blocks[static_cast<size_t>(at.blockIndex)]);
 }
 
 RichTextRun UCRichDocumentEditor::FormatAt(const RichDocPosition& pos) const {
@@ -1792,8 +1821,9 @@ RichCharFormatState UCRichDocumentEditor::GetFormatState() const {
         if (!mixed && current != value) { mixed = true; current.clear(); }
     };
 
-    auto absorb = [&](const RichTextRun& run, bool first) {
-        state.bold = fold(state.bold, run.bold, first);
+    // Bold as it is drawn: a heading's text is bold unless set regular.
+    auto absorb = [&](const RichTextRun& run, bool first, bool boldParagraph = false) {
+        state.bold = fold(state.bold, RunLooksBold(run, boldParagraph), first);
         state.italic = fold(state.italic, run.italic, first);
         state.underline = fold(state.underline, run.underline, first);
         state.strikethrough = fold(state.strikethrough, run.strikethrough, first);
@@ -1819,7 +1849,7 @@ RichCharFormatState UCRichDocumentEditor::GetFormatState() const {
     };
 
     if (!HasSelection()) {
-        absorb(pendingFormatValid ? pendingFormat : FormatAt(caret), true);
+        absorb(pendingFormatValid ? pendingFormat : FormatAt(caret), true, CaretInBoldParagraph());
         return state;
     }
 
@@ -1876,11 +1906,13 @@ RichCharFormatState UCRichDocumentEditor::GetFormatState() const {
             int runEnd = pos + span;
             pos = runEnd;
             if (runEnd <= from || runStart >= to) continue;
-            absorb(run, first);
+            absorb(run, first, IsBoldParagraph(block));
             first = false;
         }
     }
-    if (first) absorb(FormatAt(range.start), true);
+    if (first) absorb(FormatAt(range.start), true,
+                      !range.start.InCell() && range.start.blockIndex >= 0 && range.start.blockIndex < GetBlockCount()
+                          && IsBoldParagraph(doc->blocks[static_cast<size_t>(range.start.blockIndex)]));
     return state;
 }
 

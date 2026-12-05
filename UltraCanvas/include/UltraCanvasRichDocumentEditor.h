@@ -15,6 +15,7 @@
 // to ITextLayout, so layout hit-testing maps to these offsets with no
 // translation step.
 //
+// Version: 1.10.0 - CaretInBoldParagraph
 // Version: 1.9.0 - RichCharFormatDelta::setNotBold / notBold
 // Version: 1.8.0 - what the tool panels show and set: GetEffectiveParagraphFormat (RichParagraphFormatState:
 //                  each value as it applies - the paragraph's, its style's, the view's - and where the
@@ -408,6 +409,8 @@ public:
     RichCharFormatState GetFormatState() const;
     // The run that owns `pos`, or a default-constructed run when there is none.
     RichTextRun FormatAt(const RichDocPosition& pos) const;
+    // The caret is in a paragraph that is bold of its own (a heading).
+    bool CaretInBoldParagraph() const;
     // Format armed for the next insertion, if any.
     bool HasPendingFormat() const { return pendingFormatValid; }
 
