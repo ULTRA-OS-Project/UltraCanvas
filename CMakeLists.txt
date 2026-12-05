@@ -674,6 +674,14 @@ if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
     set(ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN ON)
 endif()
 
+# And for installing a font for the user (UltraCanvasUserFonts: the
+# XDG fonts folder and its fontconfig cache / the per-user Windows fonts
+# folder and its HKCU value / ~/Library/Fonts). Without the define the core
+# file compiles a fallback: UserFontInstallAvailable() is false.
+if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
+    set(ULTRACANVAS_HAS_NATIVE_USER_FONTS ON)
+endif()
+
 # Which platforms can give a copy its original's dates (UltraCanvasFileTimes:
 # SetFileTime on Windows, setattrlist + utimensat on macOS, utimensat on Linux
 # and the BSDs). Elsewhere the core file copies the modification date through
