@@ -1669,6 +1669,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
 
+- **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
+  line at a width in screen pixels, for a line width field: the width at the
+  view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
+  `SetFieldColors`, `CreateStrokePreview`. See
+  `Docs/UltraCanvas/UltraCanvasStrokePreview.md`.
+
 - **UltraCanvasToolbar item badges, reordering and scrolling**
   (`UltraCanvasToolbar.h`, 1.6.0) — `SetItemBadge` / `SetItemBadgeCount` /
   `SetItemBadgeDot` / `ClearItemBadge` / `GetItemBadge` anchor an
@@ -19982,7 +19988,8 @@ mark or the dot in the accent (the element roles `checkbox.mark` and
 font at the body size and the focus ring from `LabeledToggleVisualStyle::FromTheme`.
 Under the theme policy a new control follows the theme by itself; a
 `SetVisualStyle` by hand stops that, `SetFollowTheme(true)` after it keeps
-both.
+both. A checkbox's `SetFont` and `SetFontSize` do not stop it: a theme change
+brings the new colours and keeps the family and size set.
 
 ```cpp
 auto agree = std::make_shared<UltraCanvasCheckbox>("agree", "I agree");
@@ -30331,6 +30338,18 @@ void SetAcceptsFocus(bool accept);  // false: out of the Tab order, mouse only
 ```cpp
 void SetStyle(const DropdownStyle& newStyle);
 const DropdownStyle& GetStyle() const;
+// The text's size (button and open list), kept when the theme changes
+void SetFontSize(float size);
+```
+
+`SetFontSize` is the way to give a dropdown that follows the theme a size of
+its own - to match the 11 pt labels of a tool panel, say. Unlike a
+`SetStyle`, it does not stop the following: a theme change brings the new
+colours and keeps the size.
+
+```cpp
+auto kind = CreateDropdown("kind", 0, 0, 120, 24);
+kind->SetFontSize(11.0f);
 ```
 
 ### Width from the Items
@@ -79518,6 +79537,15 @@ count->SetStyle(SpinnerVisualStyle::FromTheme(UltraCanvasTheme::Current(), wide)
 count->SetFollowTheme(true);
 ```
 
+For only a different text size, `SetFontSize` keeps the following: a theme
+change brings the new colours and keeps the size. (A size written into
+`GetStyle()` lasts only until the next theme change.)
+
+```cpp
+auto radius = std::make_shared<UltraCanvasSpinner>("radius", 90, 24);
+radius->SetFontSize(11.0f);
+```
+
 ## Notes
 
 - In **List** mode `GetValue()` returns the selected index as a `double`; use
@@ -82669,6 +82697,57 @@ wizard->SetFollowTheme(true);
   completed state is derived from the index, so you don't track it separately.
 - With marker-only mode (`SetShowLabels(false)`) plus `Dot` markers you get a
   compact progress indicator.
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasStrokePreview.md
+==============================================================================
+
+# UltraCanvasStrokePreview
+
+A sample of a line as it will be drawn: a stroke of a given width in screen
+pixels across a small field, in the line's colour. A drawing program puts one
+beside its line width field and hands it the width at the view's zoom, so the
+person sees how thick the line really is on screen - 0.25 pt at 400 % is one
+pixel, 8 pt at 25 % two.
+
+**Header:** `UltraCanvasStrokePreview.h` · **Base:** `UltraCanvasUIElement`
+
+<!-- doc-check: std::shared_ptr<UltraCanvasContainer> row; double zoom; Color lineColour; float widthPt; -->
+```cpp
+#include "UltraCanvasStrokePreview.h"
+
+auto preview = CreateStrokePreview("LineWidthPreview", 60, 24);
+preview->SetStrokeWidth(widthPt * static_cast<float>(zoom));   // document points at the view's zoom
+preview->SetStrokeColor(lineColour);
+row->AddChild(preview);
+```
+
+## What it shows
+
+- The line runs across the field, a few pixels in from either end, centred
+  vertically, as wide as `SetStrokeWidth` says. A width below one pixel is
+  drawn as thin as it is, antialiased, as the drawing shows it.
+- A width wider than the field is drawn as wide as the field, with a small
+  "+" at its right end that says the line is wider than shown.
+- The field is the page's white with a light grey frame by default;
+  `SetFieldColors(field, frame)` changes them (a transparent frame draws
+  none).
+
+It takes no events and no focus. Give it a size (or a flex basis) like any
+other element; it has no intrinsic size of its own.
+
+## API
+
+| Call | What it does |
+|---|---|
+| `UltraCanvasStrokePreview(identifier, x, y, w, h)` | The element. |
+| `CreateStrokePreview(identifier, w, h)` | The same at 0, 0. |
+| `SetStrokeWidth(float px)` / `GetStrokeWidth()` | The line's width in screen pixels (at least 0). |
+| `SetStrokeColor(const Color&)` / `GetStrokeColor()` | The line's colour. |
+| `SetFieldColors(field, frame)` | The colours behind the line and of the frame. |
+
+ArtCreator shows one beside every line width field (its shape tools and its
+Line card), updated when the width, the zoom or the line colour changes.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasSunburstChartExamples.md
@@ -93913,6 +93992,7 @@ formats, and does not re-decode on every frame the way an ad-hoc
 | Several tools sharing one slot of a palette or toolbar - the slot shows one, a bar of the whole group folds out while the pointer rests on it, the slot then shows the tool last picked (or always the main one) ([doc](UltraCanvasToolGroupButton.md)) | `UltraCanvasToolGroupButton` (`UltraCanvasToolbar::AddToolGroup`) | `UltraCanvasToolGroupButton.h` |
 | A rule or a gap | `UltraCanvasSeparator`, `UltraCanvasSpacer` | matching `*.h` |
 | The S-curve between two groups on one bar (a taskbar's system group flowing into its running apps) — one group's colour up to the curve, the next group's after it ([doc](UltraCanvasWaveSeparator.md)) | `UltraCanvasWaveSeparator` | `UltraCanvasWaveSeparator.h` |
+| A sample of a line at a width in screen pixels, beside a line width field: the width at the view's zoom, in the line's colour ([doc](UltraCanvasStrokePreview.md)) | `UltraCanvasStrokePreview` | `UltraCanvasStrokePreview.h` |
 
 Positioning inside a container is the CSS layout engine's job (`layout` /
 `layoutItem` — see [CSSLayout.md](../CSSLayout.md)), not manual arithmetic on
@@ -94748,7 +94828,7 @@ DeleteElements(els);
 auto copies = DuplicateElements(els, 10, 10); // above the originals, fresh Ids
 AlignElements(els, AlignMode::Left);          // to the selection, or a reference rect (the page)
 DistributeElements(els, DistributeMode::HorizontalCenters);
-auto path = ConvertToPath(el);                // rect / circle / ellipse / line / polygon → path, in place
+auto path = ConvertToPath(el);                // rect / circle / ellipse / line / polygon → path, in place, keeping style and effects
 auto made = CombineShapes(selection.Elements(), CombineOp::Subtract); // Xara's Combine Shapes: the front shape
                                               // cuts the others (Add / Intersect: one shape, the back one's style)
 ```
@@ -94965,11 +95045,11 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 |---|---|---|---|---|
 | SVG | `SVGConverter` | ✓ | ✓ | Lossless both ways — the storage model is SVG-shaped. Gradients keep all stops, `gradientTransform` and `spreadMethod`, transforms stay attributes, `fill-rule` is kept per shape (see *Fill rule* below), text keeps spans. Reading also takes `<clipPath>` / `clip-path` (as `VectorClipPath` definitions) and `<image>`s that are themselves SVG (`data:image/svg+xml`), which become editable groups rather than pixels. `<pattern>` fills are read (tile, `patternUnits`, `viewBox`, `patternTransform`, content, the `href` chain) and written, so a bitmap fill - `<pattern><image/></pattern>` - goes both ways; see *Bitmap fills* below. |
 | XAR | `XARConverter` | ✓ (XAR plugin) | ✓ | Spec-correct record grammar; native shape records when axis-aligned, paths otherwise; linear / radial / conical gradients with every stop (multistage records), flat and gradient transparency with Xara's mixes, line transparency, shadows (`TAG_SHADOWCONTROLLER`), feathers (`TAG_FEATHER`), dash patterns, text stories (a turned, scaled or skewed one as `TAG_TEXT_STORY_COMPLEX`, its matrix first with the story's start in e,f, read back as the text's `Transform`); clip views, contours, blends, moulds and bevels as Xara's own controller records (`TAG_CLIPVIEWCONTROLLER`, `TAG_CONTOURCONTROLLER`, `TAG_BLEND` with its blenders, `TAG_MOULD_ENVELOPE` / `_PERSPECTIVE` with the shape and sources, `TAG_BEVEL`) read back as the model's containers and effects; Xara's stock arrowheads as `TAG_ARROWHEAD` (start) / `TAG_ARROWTAIL` (end) line attributes with their reference and FIXED16 size, as Xara writes them, every other arrowhead, width profiles and brushes baked into plain shapes under a group carrying a `TAG_USERVALUE` marker (`UltraCanvas.LineGallery`) the reader rebuilds the stroke from. Reading is the XAR plugin's `XARDocument` (compressed files too) translated into the model — with `ULTRACANVAS_PLUGIN_XAR` off the converter only writes and `CanImport()` is false. Pictures go both ways as `TAG_DEFINEBITMAP_JPEG` / `_PNG` with `TAG_NODE_BITMAP` (a turned or skewed one keeps its turn as the image's `Transform`; a contone one is tinted), and bitmap and contone fills as `TAG_BITMAPFILL` - bitmap fills in the model, on the fill's parallelogram. Xara stores a PNG's transparency where PNG keeps opacity; the reader turns it round and the writer stores it Xara's way. Diamond fills read as diamond fills (`MakeDiamondFill`); three- and four-colour fills read as their first colour. Live effects, Xara brushes and pages are read as their contents or dropped, and reported; `TAG_DEFINEARROW` is a tag Xara never writes, and a reference to one reads as the straight arrow. |
-| EPS | `EPSConverter` | – | ✓ | PostScript program restricted to operators the EPS plugin's interpreter knows. Opacity flattens toward white; gradients blend end stops. Reading via the EPS plugin. |
+| EPS | `EPSConverter` | – | ✓ | PostScript program restricted to operators the EPS plugin's interpreter knows. Opacity flattens toward white; gradients blend end stops. Pictures are level-2 `image` dictionaries in ASCII85, their transparency flattened toward white; a crop is a `clip` to its keyholes inside `gsave` / `grestore`. Reading via the EPS plugin. |
 | CDR | `CDRConverter` | ✓ (CDR plugin) | ✓ | Writing: version-7 RIFF targeting libcdr's parser layouts (no public spec exists). Solid fills, outline state, fill opacity; text/bitmaps skipped. Reading: the CDR plugin's libcdr parse, turned into SVG by librevenge's generator and read by `SVGConverter`, first page only. libcdr is the patched copy in `third_party/libcdr` (see its README): it keeps bitmap transparency masks (drop shadows, cut-out overlays) and draws PowerClip contents clipped to their frames — both lost by upstream libcdr 0.1.7 and by LibreOffice. With only a system libcdr available the plugin links that instead; the converter then restores the masks itself from the file's raw bitmap records, and PowerClip contents stay missing. Built on Linux, macOS and Windows (MSYS2 CLANG64/CLANGARM64: librevenge, lcms2, ICU and Boost from MSYS2 packages). Without `ULTRACANVAS_PLUGIN_CDR`, or when librevenge is missing, `CanImport()` is false. |
-| PDF | `PDFVectorConverter` | ✓ ‡ | ✓ | Hand-assembled PDF 1.4: base-14 fonts, ExtGState opacity, dashes, verified xref. Reading (‡ only with MuPDF, `ULTRACANVAS_PDF_MUPDF`) goes through the PDF plugin: `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`) runs the first page through a MuPDF device that builds the document - the page format (crop box, `/Rotate`, `/UserUnit`) as `Size` and `ViewBox`, paths with fill and stroke merged, text as lines of positioned words (outlines when a font has no character codes), JPEG/PNG streams embedded unchanged and every other picture as PNG, clip paths and clipping text, transparency groups, tiling patterns repeated over their area; shadings as pictures, soft masks reported and dropped. Opened for editing only: `pdf` is the provider's `ImportExtensions`, not a previewed or graphics-registry format, so viewers keep their own PDF view. |
-| EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
-| WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
+| PDF | `PDFVectorConverter` | ✓ ‡ | ✓ | Hand-assembled PDF 1.4: base-14 fonts, ExtGState opacity, dashes, verified xref. Pictures are image XObjects, each stored once however often it is placed: a JPEG passed through as it is (`DCTDecode`), anything else as Flate RGB with its transparency as a soft mask (`/SMask`). A crop (`VectorClipView`) clips its contents to its keyholes' outlines (`W n`). Reading (‡ only with MuPDF, `ULTRACANVAS_PDF_MUPDF`) goes through the PDF plugin: `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`) runs the first page through a MuPDF device that builds the document - the page format (crop box, `/Rotate`, `/UserUnit`) as `Size` and `ViewBox`, paths with fill and stroke merged, text as lines of positioned words (outlines when a font has no character codes), JPEG/PNG streams embedded unchanged and every other picture as PNG, clip paths and clipping text, transparency groups, tiling patterns repeated over their area; shadings as pictures, soft masks reported and dropped. Opened for editing only: `pdf` is the provider's `ImportExtensions`, not a previewed or graphics-registry format, so viewers keep their own PDF view. |
+| EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. Pictures are the exception: an opaque one is `STRETCHDIBITS`, one with transparency or opacity `ALPHABLEND` (32-bit premultiplied, as GDI takes it; LibreOffice reads the pixels as straight colour, so a half-clear one shows darker there), a turned or sheared one resampled into the upright box around it with clear corners (LibreOffice stretches a bitmap upright whatever the world transform says). A crop selects its keyholes' outlines as the clip path (`SELECTCLIPPATH`, non-zero) inside `SAVEDC` / `RESTOREDC`. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
+| WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. Pictures are `STRETCHDIB` (24-bit). One with clear pixels is the classic pair GDI drew transparent bitmaps with: a mask ANDed onto the page (`SRCAND`), then the picture, black where clear, ORed over it (`SRCPAINT`), so the page shows through; LibreOffice joins the pair back into one masked picture. A pixel at least half opaque shows, its colour flattened toward white (reported). WMF has no world transform, so a turned picture is resampled into the upright box around it with clear corners. A crop clips to the rectangle around its keyholes (`INTERSECTCLIPRECT`, exact for an upright rectangle; any other keyhole is reported). The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
 | AI | `AIConverter` | ✓ | ✓ | Writing: modern `.ai` is PDF-based, so the output is the PDF writer's under the `.ai` extension — valid for Illustrator and every PDF consumer. Reading (`UltraCanvasAIReader.cpp`): a `.ai` saved *without* "Create PDF Compatible File" has an empty PDF page and keeps all of its artwork in the private `/AIPrivateData` streams, so a PDF engine renders it blank. The reader decodes those streams (ASCIIHex / ASCII85 / Flate) and interprets Illustrator's art language — path construction, painting with closepath on the lowercase operators, clipping (`W`), compound paths (`*u`/`*U`), groups, named layers, the graphics state, the grey/CMYK/RGB/spot colour operators and the AI9 transparency operator `Xy`. Legacy (v8 and earlier) EPS-based `.ai` files carry the same language in the open and read through the same parser; Illustrator's y-down ruler space and PostScript's y-up space both map onto the document page. Gradients and text are reported, not imported. A PDF-compatible `.ai` has no private data and is declined, so the caller falls back to the PDF plugin. **Render trap:** Ghostscript, poppler, ImageMagick and every PDF viewer show such a file as a blank page, correctly — never use them as the reference for a private-data `.ai`; see [UltraCanvasAIExamples](UltraCanvasAIExamples.md#render-trap-do-not-check-an-ai-against-a-pdf-renderer). |
 | DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. |
 | DWG | `DWGConverter` | ✓ | ✓* | Reading is native: `UltraCanvasDWGDecoder` decodes the R13–R2018 drawing database (AC1012–AC1032: bit-coded objects, the R2004+ encrypted header and LZ77-compressed pages, the R2007 Reed-Solomon pages, object map, CLASSES, block definitions) and renders it as DXF for the DXF reader — LINE/POINT/CIRCLE/ARC/ELLIPSE/LWPOLYLINE/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/TRACE/3DFACE/TEXT/ATTRIB/MTEXT/LEADER/INSERT+MINSERT/DIMENSION with the LAYER/LTYPE/STYLE tables, true colours, lineweights and visibility; 3D solids, images, proxies, tables and multileaders are reported and skipped. `DWGConverter::DecodeToDxf()` exposes the conversion. Writing delegates to GNU LibreDWG's `dxf2dwg` (`ULTRACANVAS_DXF2DWG` or PATH) — DWG has no public specification and the only open implementation is GPL, so it stays an optional external process; without it the export warns and declines (use DXF, AutoCAD's own exchange format). `dwg2dxf` is only a fallback for files the native decoder declines (pre-R13 drawings). The reader answers for the whole drawing family, not just `.dwg` — see [The DWG family](#the-dwg-family). |
@@ -120905,6 +120985,128 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
+FILE: Docs/ArtCreator/changelog.d/bubble-cloud.md
+==============================================================================
+
+- **Cloud bubbles and the number of dots**: the Speech Bubble tool's Body
+  can be a Cloud - puffs round an oval, meeting in small points, filling the
+  dragged box; Radius sets how big the puffs are (no wider than half the
+  bubble's height). A straight or curved tail leaves from between two
+  puffs; thought dots start clear of the puffs. A Dots option sets how many
+  dots a thought bubble has (1 to 12), spaced by their sizes and all
+  smaller on a short tail.
+- **Option text size**: the tool options' dropdowns and checkboxes are drawn in the
+  labels' 11 pt, no longer the theme's larger 12 pt, and the length and
+  transform fields keep their 11 pt when the theme changes.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/bubble-tails.md
+==============================================================================
+
+- **Speech bubble tails**: a Tail option - Straight, Curved or Thought dots.
+  A curved tail has a second, hollow grip at its middle that bends it; the
+  bend turns and stretches with the tail when its tip is dragged. Thought
+  dots are three circles shrinking from the body to the tip (the largest as
+  wide as the Tail width), along the same bend, with the body left whole.
+  The option reshapes the selected bubbles.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/convert-keeps-effects.md
+==============================================================================
+
+- **Shapes keep their shadow, feather, contour and bevel when they become
+  paths**: Convert to Editable Shapes, editing a rectangle, ellipse or
+  polygon in the Shape Editor, and rounding a polygon's or star's corners
+  used to drop them.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/crop-tool.md
+==============================================================================
+
+- **Crop tool** (X, in the Select group; also Bitmap > Crop, or a
+  double-click on a picture with the Selector): crops a picture without
+  losing any of it. Eight handles round the part shown - a corner sets its
+  width and height, a side one of them - and a drag inside the frame moves
+  it over the picture. While dragging, the whole picture shows at 30 % (70 %
+  transparent) around the part that stays. A turned picture crops along its
+  own edges; *Show whole picture* undoes the crop. The crop is a ClipView of
+  a rectangle and the picture, so XAR, ODG and SVG keep it, and PDF, EPS,
+  EMF and WMF exports show it cropped; the status bar
+  calls it "1 cropped picture".
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/export-pictures.md
+==============================================================================
+
+- **Pictures and cropped pictures in PDF, AI, EPS, EMF and WMF exports.**
+  A placed picture and a picture cropped with the Crop tool used to be
+  missing from a PDF or AI export, and the crop was lost in EPS, EMF and
+  WMF. They now export as they look on the page:
+  - PDF and AI keep the picture's transparency.
+  - EPS lays the picture on white.
+  - WMF shows the page through a picture's clear parts and turns a
+    turned picture; it clips a crop to the rectangle around it and says so.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/line-width-field.md
+==============================================================================
+
+- **The line width field starts at a 0.25 pt hairline** and steps finely
+  where widths are fine: 0.25 pt below 1 pt, 0.5 pt up to 4 pt, then 1, 2
+  and 5 pt. Beside it, in every tool's options and in the *Line* card, a
+  sample of the line as wide as it shows at the current zoom, in the line
+  colour; it follows the zoom, the width and the colour as they change.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/rounded-corners.md
+==============================================================================
+
+- **Rounded corners for rectangles, polygons and stars.** The Rectangle and
+  Quick Shape tools have a *Rounded corners* section: a button that switches rounded
+  corners on (it stays pressed while they are) and the *Corner radius*, typed
+  or stepped in the page's unit. Both apply to the shapes drawn next and, at
+  once, to the selected rectangles, polygons and stars (one undo step; a
+  held arrow is one step too). A selected one of those shows two round blue
+  grips on the sides of its first corner, where the rounding starts:
+  dragging a grip along its side rounds every corner of the shape, and the
+  status bar shows the radius. Selecting a shape shows its radius in the
+  section.
+- A rounded polygon or star is a path of straight sides and circular
+  corners, so every file format keeps it; ArtCreator reads the corners and
+  the radius back from that path, so it can still be rounded more or less
+  after it was saved and opened again - as can a rounded rectangle saved as
+  XAR, and a plain polygon from any file.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/speech-bubble.md
+==============================================================================
+
+- **Speech Bubble tool** (U), in the Shapes group: drag the bubble's body (a
+  rounded rectangle or an oval), its tail pointing down and to the left. A
+  selected bubble shows a round grip at the tail's tip: drag it to point the
+  tail anywhere - the tail leaves the side the tip lies beyond, slanting
+  towards it - or into the body for no tail. Options: Body (Rounded or
+  Oval), Radius, Tail width; they reshape the selected bubbles. Body and
+  tail are one outline, so a fill, a line or an effect covers both.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/spiral-wave.md
+==============================================================================
+
+- **Spiral and Wave tools**, in the Shapes group. Spiral (S): drag from the
+  centre out to the outer end; Turns, Spacing (even or widening outward),
+  Direction and where it starts (Inner %). Wave (A): drag a rectangle for a
+  sine, triangle, square or sawtooth wave across it; the *Length* of one full
+  wave, and an *Oscillation* - its height rising and falling over a length
+  of its own, down to a lowest height in %. A selected wave shows a round
+  grip on its middle line where its first full wave ends: dragging it sets
+  the wave's length. With the tool active, its options reshape the selected
+  spirals or waves (one undo step) and one selected shows its numbers. Both
+  are ordinary paths, so every file format keeps them; the numbers are
+  remembered while ArtCreator runs (a drawing opened again holds plain
+  paths).
+
+==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -125005,62 +125207,6 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/message-list-translations.md
-==============================================================================
-
-- **The message list's new texts are translated.** The filter panel, the
-  several-messages menu and questions, the *Show emails* choices, "Back to
-  list", the list title's counts and the search field's hint showed in English
-  in every other language; the 29 translated catalogues carry them now
-  (machine drafts, like the rest of those catalogues).
-- **Every UltraMail text has a translation in all 29 languages.** 113 older
-  texts - the reasons a message is flagged as spam, phishing or a scam, the
-  suspicious-link question and the sender-badge descriptions - existed in
-  English and German only and showed in English everywhere else.
-- **175 corrections in the right-to-left and non-Latin catalogues** (Arabic,
-  Hebrew, Hindi, Thai, Japanese, Korean, both Chinese, Russian, Ukrainian,
-  Greek) after a second read: wrong meanings (Hebrew gave "on the left" as "on
-  the right"; Korean said "found" where a plug-in was looked for and not
-  found; Japanese and Korean showed a literal `{0}` in one help text),
-  agreement and plural forms, and terms that differed within one catalogue.
-  Still machine drafts: no native speaker has read them.
-- **A warning reads in one language from start to end.** The reasons for a
-  scam or phishing warning still carried English: the script of look-alike
-  letters ("Cyrillic", "Greek and accented"), the wallet secret a letter asks
-  for (now "recovery phrase", "seed phrase" or "private key", not the letter's
-  own "12-word"), and the ". ", " - " and brackets the program put between
-  two translated parts - a Latin full stop in the middle of a Chinese or Hindi
-  sentence. All of them go through the catalogue now.
-- **"Primary Password" everywhere.** One message ("Your mail account
-  passwords are locked…") still said "master password"; six translations had
-  followed it with a second name for the same password.
-- **One word per thing in three catalogues:** Hebrew says "דואר זבל" for spam
-  throughout (as the shared menu texts do), Thai "ห้องนิรภัย" for the vault,
-  Simplified Chinese "发送" for outgoing.
-- **A second read of the 113 new warning texts** in the eleven reviewed
-  languages: 48 corrections, mostly fragments that did not join their
-  sentence (Japanese, Korean, Greek) and terms that contradicted the rest of
-  the catalogue.
-- **The sender-check tooltips are translated.** What the DMARC, DKIM, SPF,
-  "Not checked", S/MIME and OpenPGP pills say when pointed at, and the
-  "Verified sender" line of the sender's tooltip, were built from English
-  words in every language. Each sentence is a catalogue entry now, with the
-  domain where the language wants it, in all 29 languages. A message's stored
-  verdict keeps the method ("DKIM signature") in English and it is put into
-  the reader's language where it is shown, so a change of language reaches
-  mail already in the store.
-- **A second read of the 113 warning texts in the other seventeen
-  languages:** 35 corrections, most of them fragments that did not fit the
-  sentence they are put into (Finnish, Romanian, Portuguese, Dutch,
-  Hungarian). The German sentence about a wallet's secret is reworded so it
-  reads with each of the three secrets.
-- Impersonation warnings name the agency in the reader's language ("au nom de the FBI" is now "se fait passer pour le FBI"; "the United Nations" is "les Nations unies", "ООН", "联合国") instead of inserting the English name with its article.
-- The agency names in impersonation warnings carry no bracketed explanation any more, so the quoted words from the message are the only bracket in the sentence, and "the Department of Justice" is named as "the US Department of Justice" - the one the check knows the addresses of.
-- A letter in the name of a "Department of Justice" is called the US one only when it says US, U.S. or United States; any other country's is "a Department of Justice".
-- Catalan, Spanish, French, Italian, Portuguese, Dutch, Indonesian and Romanian name the IRS, the Bundeskriminalamt and the Bundespolizei by what they are ("le fisc américain", "la policía federal alemana") instead of the bare foreign name.
-- A letter in the name of a "Ministry of Justice" from an address that is not a government's is flagged like the other agencies.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md
