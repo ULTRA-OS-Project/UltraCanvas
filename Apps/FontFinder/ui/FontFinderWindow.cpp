@@ -5,6 +5,7 @@
 #include "FontFinderWindow.h"
 
 #include "FontFinderBuiltin.h"
+#include "core/FontPairing.h"
 
 #include "UltraCanvasBadge.h"
 #include "UltraCanvasButton.h"
@@ -53,6 +54,8 @@ constexpr float kGridPadding = 18.0f;       // the grid's: 2 left, 16 right for 
 constexpr float kDetailWidth = 380.0f;
 constexpr float kControlHeight = 30.0f;
 constexpr float kGap = 14.0f;
+constexpr size_t kMaxCompare = 4;           // families side by side at most
+constexpr float kCompareMinWidth = 240.0f;  // a comparison column's least width
 
 const ThemeRoles& Roles() { return UltraCanvasTheme::Current().roles; }
 float FontSizeOf(ThemeTextRole role) { return static_cast<float>(UltraCanvasTheme::Current().FontSize(role)); }
@@ -130,6 +133,12 @@ std::shared_ptr<UltraCanvasButton> Pill(const std::string& id, const std::string
 
 // The weights a sample is drawn in: those of the four the text engine is
 // asked for by name (Light, Regular, Bold, Extra Bold) that the family has.
+// What the comparison shows when no text is typed: a sentence with every
+// letter, in the reader's language.
+std::string ComparisonText() {
+    return Tr("The quick brown fox jumps over the lazy dog.");
+}
+
 std::vector<std::pair<FontWeight, std::string>> SampleWeights(const FontFamilyEntry& family) {
     std::vector<std::pair<FontWeight, std::string>> out;
     const std::vector<int> weights = family.Weights();
@@ -222,6 +231,7 @@ bool FontFinderWindow::Create() {
     main->AddChild(BuildHeader());
     main->AddChild(BuildControls());
     main->AddChild(BuildNotice());
+    main->AddChild(BuildCompareBar());
 
     auto body = CreateContainer("ff.body", 0, 0, 0, 0);
     body->layout.SetFlexRow().SetFlexGap(kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -234,6 +244,14 @@ bool FontFinderWindow::Create() {
     grid_->SetShowHorizontalScrollbar(false);
     grid_->SetPadding(2, 16, 18, 2);   // room for the scrollbar and the cards' borders
     body->AddChild(grid_);
+
+    compareView_ = CreateScrollableContainer("ff.compare", 0, 0, 0, 0);
+    compareView_->layout.SetFlexRow().SetFlexGap(kGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    compareView_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    compareView_->SetPadding(2, 16, 18, 2);
+    compareView_->SetShowHorizontalScrollbar(false);
+    compareView_->SetVisible(false);
+    body->AddChild(compareView_);
 
     detail_ = CreateScrollableContainer("ff.detail", 0, 0, kDetailWidth, 0);
     detail_->layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -250,6 +268,7 @@ bool FontFinderWindow::Create() {
     window->onWindowResize = [this](int width, int) {
         windowWidth_ = width;
         LayoutCards();
+        if (comparing_) BuildCompare();
     };
 
     ApplyLook();
@@ -291,6 +310,7 @@ std::shared_ptr<UltraCanvasSidebarNavigation> FontFinderWindow::BuildSidebar() {
     nav->onSelectionChanged = [this](const std::string& id) {
         filter_.view = id == "installed" ? FontView::Installed : FontView::All;
         filter_.category = (id == "all" || id == "installed") ? std::string() : id;
+        ShowComparison(false);
         ApplyFilter();
     };
     return nav;
@@ -315,6 +335,7 @@ std::shared_ptr<UltraCanvasContainer> FontFinderWindow::BuildHeader() {
     search_->layoutItem.SetFlexShrink(0);
     search_->onTextChanged = [this](const std::string& text) {
         filter_.search = text;
+        ShowComparison(false);
         ApplyFilter();
     };
     row->AddChild(search_);
@@ -346,8 +367,11 @@ std::shared_ptr<UltraCanvasContainer> FontFinderWindow::BuildControls() {
     size_->onValueChanged = [this](float value) {
         settings_.sampleSize = std::clamp(static_cast<int>(value + 0.5f), kMinSampleSize, kMaxSampleSize);
         sizeValue_->SetText(TrF("{0} px", std::to_string(settings_.sampleSize)));
-        // The cards' heights follow the size: the page is built again.
+        // The cards' heights follow the size: the page is built again, the
+        // family's page and the comparison with it.
         ApplyFilter();
+        BuildDetail();
+        if (comparing_) BuildCompare();
     };
     row->AddChild(size_);
     sizeValue_ = Line("ff.size.value", TrF("{0} px", std::to_string(settings_.sampleSize)),
@@ -432,10 +456,15 @@ void FontFinderWindow::ApplyLook() {
         detail_->SetBackgroundColor(Roles().panel);
         detail_->SetBorders(1.0f, Roles().line, 14.0f);
     }
+    if (compareBar_) {
+        compareBar_->SetBackgroundColor(Roles().panel);
+        compareBar_->SetBorders(1.0f, Roles().line, 10.0f);
+    }
     // The samples are drawn in the ink of the look: the cards are built again.
     if (haveCatalogue_) {
         ApplyFilter();
         BuildDetail();
+        if (comparing_) BuildCompare();
     }
 }
 
@@ -596,8 +625,7 @@ void FontFinderWindow::ApplyFilter() {
     previewJobs_.DropPending();
     previewAsked_.clear();
     cards_.clear();
-    sampleLabels_.clear();
-    sampleIds_.clear();
+    DropSampleLabels("ff.card.");
     grid_->ClearChildren();
     more_.reset();
     shown_ = 0;
@@ -677,8 +705,9 @@ void FontFinderWindow::UpdateCounts() {
 }
 
 std::shared_ptr<UltraCanvasUIElement> FontFinderWindow::BuildSample(const FontFamilyEntry& family,
-                                                                    const std::string& id, float width) {
-    const float size = static_cast<float>(settings_.sampleSize);
+                                                                    const std::string& id, float width,
+                                                                    float sampleSize) {
+    const float size = sampleSize > 0.0f ? sampleSize : static_cast<float>(settings_.sampleSize);
     if (CanDraw(family)) {
         const std::string text = settings_.sampleText.empty() ? family.name : settings_.sampleText;
         auto label = FontLine(id, text, family.name, size);
@@ -772,6 +801,12 @@ void FontFinderWindow::UpdateCardState(const std::string& id) {
     }
     if (id == selected_) {
         setAction(detailAction_.get());
+        if (detailCompare_) {
+            const bool in = std::count(compare_.begin(), compare_.end(), id) != 0;
+            detailCompare_->SetText(in ? Tr("Comparing") : Tr("Compare"));
+            detailCompare_->SetThemeVariant(in ? ButtonVariant::Primary : ButtonVariant::Standard);
+            detailCompare_->SetDisabled(!in && compare_.size() >= kMaxCompare);
+        }
         if (detailStatus_) {
             const auto busy = busy_.find(id);
             std::string status;
@@ -793,7 +828,10 @@ void FontFinderWindow::UpdateSampleText() {
     for (size_t i = 0; i < sampleLabels_.size(); ++i) {
         const FontFamilyEntry* family = FindFamily(sampleIds_[i]);
         if (!family) continue;
-        sampleLabels_[i]->SetText(settings_.sampleText.empty() ? family->name : settings_.sampleText);
+        std::string text = settings_.sampleText;
+        if (text.empty())
+            text = sampleLabels_[i]->GetIdentifier().rfind("ff.compare.", 0) == 0 ? ComparisonText() : family->name;
+        sampleLabels_[i]->SetText(text);
     }
 }
 
@@ -807,6 +845,7 @@ void FontFinderWindow::Select(const std::string& id) {
     if (now != cards_.end()) now->second.card->SetSelected(true);
     BuildDetail();
     LayoutCards();
+    if (comparing_) BuildCompare();
     if (const FontFamilyEntry* family = FindFamily(id)) {
         if (!CanDraw(*family)) TryFamily(*family);
     }
@@ -817,23 +856,18 @@ void FontFinderWindow::Select(const std::string& id) {
 // ===========================================================================
 void FontFinderWindow::BuildDetail() {
     // The page's sample labels go; the cards' stay.
-    for (size_t i = 0; i < sampleLabels_.size();) {
-        if (sampleLabels_[i]->GetIdentifier().rfind("ff.detail.", 0) == 0) {
-            sampleLabels_.erase(sampleLabels_.begin() + static_cast<long>(i));
-            sampleIds_.erase(sampleIds_.begin() + static_cast<long>(i));
-        } else {
-            ++i;
-        }
-    }
+    DropSampleLabels("ff.detail.");
     detail_->ClearChildren();
     detailAction_.reset();
+    detailCompare_.reset();
     detailStatus_.reset();
     const FontFamilyEntry* family = FindFamily(selected_);
     detail_->SetVisible(family != nullptr);
     if (!family) return;
     const float body = FontSizeOf(ThemeTextRole::Body);
     const float smallSize = FontSizeOf(ThemeTextRole::Small);
-    const float inner = kDetailWidth - 34.0f;
+    // The page's padding, and its scrollbar beside the content.
+    const float inner = kDetailWidth - 34.0f - 16.0f;
 
     auto top = Row("ff.detail.top", 28, 8);
     auto name = Line("ff.detail.name", family->name, FontSizeOf(ThemeTextRole::Title), LabelVariant::Heading,
@@ -864,6 +898,10 @@ void FontFinderWindow::BuildDetail() {
         else Install(f->id);
     };
     actions->AddChild(detailAction_);
+    detailCompare_ = Pill("ff.detail.compare", Tr("Compare"), false, 96);
+    detailCompare_->SetTooltip(Tr("Put this family side by side with others, up to four"));
+    detailCompare_->onClick = [this]() { ToggleCompare(selected_); };
+    actions->AddChild(detailCompare_);
     auto size = Line("ff.detail.size", SizeLabel(family->size), smallSize, LabelVariant::Muted);
     size->layoutItem.SetFlexGrow(1);
     actions->AddChild(size);
@@ -903,6 +941,8 @@ void FontFinderWindow::BuildDetail() {
                                                             : Tr("Your text is shown in this font once it is downloaded."),
                                   smallSize, LabelVariant::Muted));
     }
+
+    BuildPairings(*family, inner);
 
     // What the family is.
     detail_->AddChild(Line("ff.detail.about.title", Tr("About"), body, LabelVariant::Heading, FontWeight::Bold));
@@ -984,6 +1024,11 @@ void FontFinderWindow::OnPreviewReady(const std::string& id, const std::string& 
     if (id == selected_) {
         if (auto* preview = detail_->FindChildById("ff.detail.preview")) load(preview);
     }
+    // A partner on the page, a column of the comparison.
+    if (auto* partner = detail_->FindChildById("ff.detail.pair." + id + ".sample")) load(partner);
+    if (comparing_) {
+        if (auto* column = compareView_->FindChildById("ff.compare." + id + ".preview")) load(column);
+    }
 }
 
 void FontFinderWindow::TryFamily(const FontFamilyEntry& family) {
@@ -1011,6 +1056,7 @@ void FontFinderWindow::TryFamily(const FontFamilyEntry& family) {
                 std::cerr << "FontFinder: " << error << "\n";
             }
             if (id == selected_) BuildDetail();
+            if (comparing_ && std::count(compare_.begin(), compare_.end(), id)) BuildCompare();
         });
     });
 }
@@ -1066,6 +1112,7 @@ void FontFinderWindow::Install(const std::string& id) {
             }
             UpdateCardState(id);
             if (id == selected_) BuildDetail();
+            if (comparing_ && std::count(compare_.begin(), compare_.end(), id)) BuildCompare();
         });
     });
 }
@@ -1139,6 +1186,210 @@ void FontFinderWindow::ShowLicence(const std::string& id) {
             UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window_.get());
         });
     });
+}
+
+// ===========================================================================
+// Goes well with
+// ===========================================================================
+void FontFinderWindow::BuildPairings(const FontFamilyEntry& family, float width) {
+    if (!catalog_) return;
+    const std::vector<FontPairing> pairings = SuggestPairings(*catalog_, family, 4);
+    if (pairings.empty()) return;
+    detail_->AddChild(Line("ff.detail.pairs.title", Tr("Goes well with"), FontSizeOf(ThemeTextRole::Body),
+                           LabelVariant::Heading, FontWeight::Bold));
+    for (const FontPairing& pairing : pairings) {
+        const FontFamilyEntry& partner = *pairing.family;
+        const std::string id = "ff.detail.pair." + partner.id;
+        std::string note = PairingRoleLabel(pairing.role);
+        const std::string reason = PairingReasonLabel(pairing.reason);
+        if (!reason.empty()) note += "  ·  " + reason;
+        auto card = CreateCard(id, partner.name, note);
+        card->size.width = CSSLayout::Dimension::Px(width);
+        card->layoutItem.SetFlexShrink(0).SetFlexGrow(0);
+        card->AddContent(BuildSample(partner, id + ".sample", width - kCardPadding, 28.0f));
+        card->AddActionButton(id + ".compare", Tr("Compare"),
+                              [this, a = family.id, b = partner.id]() { CompareWith(a, b); });
+        card->onClick = [this, pid = partner.id]() { Select(pid); };
+        detail_->AddChild(card);
+        RequestPreview(partner);
+    }
+}
+
+// ===========================================================================
+// Side by side
+// ===========================================================================
+std::shared_ptr<UltraCanvasContainer> FontFinderWindow::BuildCompareBar() {
+    compareBar_ = Row("ff.comparebar", 40, 12);
+    compareBar_->SetPadding(4, 8, 4, 14);
+    compareText_ = Line("ff.comparebar.text", "", FontSizeOf(ThemeTextRole::Body));
+    compareText_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    compareBar_->AddChild(compareText_);
+    compareShow_ = Pill("ff.comparebar.show", Tr("Show side by side"), true, 150);
+    compareShow_->onClick = [this]() { ShowComparison(!comparing_); };
+    compareBar_->AddChild(compareShow_);
+    auto clear = Pill("ff.comparebar.clear", Tr("Clear"), false, 80);
+    clear->SetTooltip(Tr("Take every family out of the comparison"));
+    clear->onClick = [this]() {
+        compare_.clear();
+        ShowComparison(false);
+        if (!selected_.empty()) UpdateCardState(selected_);
+    };
+    compareBar_->AddChild(clear);
+    compareBar_->SetVisible(false);
+    return compareBar_;
+}
+
+void FontFinderWindow::UpdateCompareBar() {
+    if (!compareBar_) return;
+    compareBar_->SetVisible(!compare_.empty());
+    std::vector<std::string> names;
+    for (const std::string& id : compare_)
+        if (const FontFamilyEntry* family = FindFamily(id)) names.push_back(family->name);
+    compareText_->SetText(TrF("Side by side: {0}", JoinStrings(names, ", ")));
+    compareShow_->SetText(comparing_ ? Tr("Back to all fonts") : Tr("Show side by side"));
+}
+
+void FontFinderWindow::ToggleCompare(const std::string& id) {
+    if (id.empty()) return;
+    const auto it = std::find(compare_.begin(), compare_.end(), id);
+    if (it != compare_.end()) {
+        compare_.erase(it);
+    } else {
+        if (compare_.size() >= kMaxCompare) return;
+        compare_.push_back(id);
+    }
+    if (compare_.empty()) ShowComparison(false);
+    else if (comparing_) BuildCompare();
+    UpdateCompareBar();
+    UpdateCardState(id);
+}
+
+void FontFinderWindow::CompareWith(const std::string& a, const std::string& b) {
+    compare_ = {a, b};
+    ShowComparison(true);
+    if (!selected_.empty()) UpdateCardState(selected_);
+}
+
+void FontFinderWindow::ShowComparison(bool show) {
+    if (compare_.empty()) show = false;
+    comparing_ = show;
+    grid_->SetVisible(!show);
+    compareView_->SetVisible(show);
+    if (show) {
+        BuildCompare();
+    } else {
+        DropSampleLabels("ff.compare.");
+        compareView_->ClearChildren();
+    }
+    UpdateCompareBar();
+}
+
+void FontFinderWindow::BuildCompare() {
+    DropSampleLabels("ff.compare.");
+    compareView_->ClearChildren();
+    if (!comparing_ || compare_.empty()) return;
+
+    // The grid's room, shared out among the columns, with a little to spare
+    // for their borders.
+    float room = static_cast<float>(windowWidth_) - kMainPadding - kGridPadding - 8.0f;
+    if (left_) room -= left_->size.width.value;
+    if (detail_ && detail_->IsVisible()) room -= kDetailWidth + kGap;
+    const float count = static_cast<float>(compare_.size());
+    const float width = std::max(kCompareMinWidth, std::floor((room - kGap * (count - 1.0f)) / count));
+    const float inner = width - 32.0f;
+    const float sampleSize = static_cast<float>(std::min(settings_.sampleSize, 48));
+    const float smallSize = FontSizeOf(ThemeTextRole::Small);
+
+    for (const std::string& fid : compare_) {
+        const FontFamilyEntry* family = FindFamily(fid);
+        if (!family) continue;
+        const std::string id = "ff.compare." + fid;
+        auto column = Column(id, 8);
+        column->size.width = CSSLayout::Dimension::Px(width);
+        column->SetPadding(14, 16, 16, 16);
+        column->SetBackgroundColor(Roles().panel);
+        column->SetBorders(1.0f, Roles().line, 14.0f);
+
+        auto top = Row(id + ".top", 28, 8);
+        auto name = Line(id + ".name", family->name, FontSizeOf(ThemeTextRole::Body), LabelVariant::Heading,
+                         FontWeight::Bold);
+        name->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        top->AddChild(name);
+        auto remove = CreateButton(id + ".remove", 0, 0, 26, 26, "");
+        remove->SetIcon(Icon("notification-close.svg"));
+        remove->SetIconPosition(ButtonIconPosition::Center);
+        remove->SetIconSize(12, 12);
+        remove->SetUseIconAsMask(true);
+        remove->SetTooltip(Tr("Take it out of the comparison"));
+        remove->SetThemeVariant(ButtonVariant::Standard);
+        remove->SetFollowTheme(true);
+        remove->onClick = [this, fid]() { ToggleCompare(fid); };
+        top->AddChild(remove);
+        column->AddChild(top);
+
+        std::string subtitle = family->categories.empty() ? std::string() : CategoryLabel(family->categories.front());
+        subtitle += (subtitle.empty() ? "" : "  ·  ") +
+                    (family->variable ? Tr("Variable")
+                                      : TrN("{n} style", "{n} styles", static_cast<long long>(family->files.size())));
+        column->AddChild(Line(id + ".subtitle", subtitle, smallSize, LabelVariant::Muted));
+
+        if (CanDraw(*family)) {
+            const std::string text = settings_.sampleText.empty() ? ComparisonText() : settings_.sampleText;
+            int n = 0;
+            auto add = [&](FontWeight weight, bool italic, const std::string& caption) {
+                const std::string sid = id + ".sample." + std::to_string(n++);
+                column->AddChild(Line(sid + ".caption", caption, smallSize, LabelVariant::Faint));
+                auto label = FontLine(sid, text, family->name, sampleSize, weight, italic);
+                label->SetWrap(TextWrap::WrapWord);
+                label->size.width = CSSLayout::Dimension::Px(inner);
+                label->size.height = CSSLayout::Dimension::Auto();
+                sampleLabels_.push_back(label.get());
+                sampleIds_.push_back(family->id);
+                column->AddChild(label);
+            };
+            for (const auto& [weight, caption] : SampleWeights(*family)) add(weight, false, caption);
+            if (family->HasItalic()) add(FontWeight::Normal, true, Tr("Italic"));
+            auto alphabet = FontLine(id + ".alphabet",
+                                     "ABCDEFGHIJKLM NOPQRSTUVWXYZ abcdefghijklm nopqrstuvwxyz 0123456789 &?!@",
+                                     family->name, 18);
+            alphabet->SetWrap(TextWrap::WrapWord);
+            alphabet->size.width = CSSLayout::Dimension::Px(inner);
+            alphabet->size.height = CSSLayout::Dimension::Auto();
+            column->AddChild(alphabet);
+        } else {
+            column->AddChild(BuildSample(*family, id + ".preview", inner, 28.0f));
+            column->AddChild(Wrapped(id + ".trying", Tr("Downloading the font to show your text in it."), smallSize,
+                                     LabelVariant::Muted));
+            RequestPreview(*family);
+            TryFamily(*family);
+        }
+
+        auto open = Pill(id + ".open", Tr("Open its page"), false, 120);
+        open->onClick = [this, fid]() { Select(fid); };
+        auto openRow = Row(id + ".openrow", kControlHeight);
+        openRow->AddChild(open);
+        column->AddChild(openRow);
+        compareView_->AddChild(column);
+    }
+    if (compare_.size() == 1) {
+        auto hint = Wrapped("ff.compare.hint",
+                            Tr("Add another family with Compare on its page, or from Goes well with."),
+                            FontSizeOf(ThemeTextRole::Body), LabelVariant::Muted);
+        hint->size.width = CSSLayout::Dimension::Px(kCompareMinWidth);
+        compareView_->AddChild(hint);
+    }
+    compareView_->InvalidateLayout();
+}
+
+void FontFinderWindow::DropSampleLabels(const std::string& prefix) {
+    for (size_t i = 0; i < sampleLabels_.size();) {
+        if (sampleLabels_[i]->GetIdentifier().rfind(prefix, 0) == 0) {
+            sampleLabels_.erase(sampleLabels_.begin() + static_cast<long>(i));
+            sampleIds_.erase(sampleIds_.begin() + static_cast<long>(i));
+        } else {
+            ++i;
+        }
+    }
 }
 
 } // namespace FontFinder
