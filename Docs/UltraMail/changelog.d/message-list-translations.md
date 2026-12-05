@@ -31,3 +31,16 @@
   languages: 48 corrections, mostly fragments that did not join their
   sentence (Japanese, Korean, Greek) and terms that contradicted the rest of
   the catalogue.
+- **The sender-check tooltips are translated.** What the DMARC, DKIM, SPF,
+  "Not checked", S/MIME and OpenPGP pills say when pointed at, and the
+  "Verified sender" line of the sender's tooltip, were built from English
+  words in every language. Each sentence is a catalogue entry now, with the
+  domain where the language wants it, in all 29 languages. A message's stored
+  verdict keeps the method ("DKIM signature") in English and it is put into
+  the reader's language where it is shown, so a change of language reaches
+  mail already in the store.
+- **A second read of the 113 warning texts in the other seventeen
+  languages:** 35 corrections, most of them fragments that did not fit the
+  sentence they are put into (Finnish, Romanian, Portuguese, Dutch,
+  Hungarian). The German sentence about a wallet's secret is reworded so it
+  reads with each of the three secrets.

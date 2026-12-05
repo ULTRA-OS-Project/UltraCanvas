@@ -18,6 +18,7 @@
 #include <UltraNet/UltraNetMime.h>
 
 #include <cctype>
+#include "UltraLocalisation/UltraLocalisation.h"
 
 using namespace UltraCanvas;
 
@@ -138,8 +139,8 @@ SenderBadge SenderBadgeResolver::Resolve(const MessageEnvelope& message,
     // The receiving server proved the From domain (DKIM / DMARC): the
     // address is genuine - which is not to say the mail is harmless.
     if (!security.verifiedDomain.empty())
-        tip += "\n\xE2\x9C\x93 Verified sender: " + security.verifiedDomain + " (" +
-               security.verifiedBy + ")";
+        tip += "\n" + TrF("\xE2\x9C\x93 Verified sender: {0} ({1})", security.verifiedDomain,
+                     VerifiedByName(security.verifiedBy));
     if (!security.reason.empty())  tip += "\n" + security.reason;
     badge.tooltip = tip;
     return badge;

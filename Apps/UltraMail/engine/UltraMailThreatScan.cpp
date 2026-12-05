@@ -2702,9 +2702,16 @@ std::string VerifiedSenderDomain(const AuthResults& auth, const std::string& fro
         if (sig.first == "pass" && !sig.second.empty() && RegistrableDomain(sig.second) == fromReg)
             dkim = true;
     if (!dmarc && !dkim) return "";
-    if (method) *method = dkim && dmarc ? Tr("DKIM signature and DMARC")
-                                           : dkim ? Tr("DKIM signature") : std::string("DMARC");
+    if (method) *method = dkim && dmarc ? "DKIM signature and DMARC" : dkim ? "DKIM signature" : "DMARC";
     return from;
+}
+
+// `method` is kept with the message (the store's verdict), so it stays in
+// English there; this puts it into the reader's language where it is shown.
+std::string VerifiedByName(const std::string& method) {
+    if (method == "DKIM signature and DMARC") return Tr("DKIM signature and DMARC");
+    if (method == "DKIM signature")           return Tr("DKIM signature");
+    return method;
 }
 
 namespace {

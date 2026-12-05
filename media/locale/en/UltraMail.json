@@ -802,5 +802,6 @@
   "{n} upload is still running — quit anyway?": {
     "one": "{n} upload is still running — quit anyway?",
     "other": "{n} uploads are still running — quit anyway?"
-  }
+  },
+  "✓ Verified sender: {0} ({1})": "✓ Verified sender: {0} ({1})"
 }
