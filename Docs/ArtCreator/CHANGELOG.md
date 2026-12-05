@@ -1,3 +1,82 @@
+#### 2026-12-05 *0.8.28*
+- **Cloud bubbles and the number of dots**: the Speech Bubble tool's Body
+  can be a Cloud - puffs round an oval, meeting in small points, filling the
+  dragged box; Radius sets how big the puffs are (no wider than half the
+  bubble's height). A straight or curved tail leaves from between two
+  puffs; thought dots start clear of the puffs. A Dots option sets how many
+  dots a thought bubble has (1 to 12), spaced by their sizes and all
+  smaller on a short tail.
+- **Option text size**: the tool options' dropdowns and checkboxes are drawn in the
+  labels' 11 pt, no longer the theme's larger 12 pt, and the length and
+  transform fields keep their 11 pt when the theme changes.
+- **Speech bubble tails**: a Tail option - Straight, Curved or Thought dots.
+  A curved tail has a second, hollow grip at its middle that bends it; the
+  bend turns and stretches with the tail when its tip is dragged. Thought
+  dots are three circles shrinking from the body to the tip (the largest as
+  wide as the Tail width), along the same bend, with the body left whole.
+  The option reshapes the selected bubbles.
+- **Shapes keep their shadow, feather, contour and bevel when they become
+  paths**: Convert to Editable Shapes, editing a rectangle, ellipse or
+  polygon in the Shape Editor, and rounding a polygon's or star's corners
+  used to drop them.
+- **Crop tool** (X, in the Select group; also Bitmap > Crop, or a
+  double-click on a picture with the Selector): crops a picture without
+  losing any of it. Eight handles round the part shown - a corner sets its
+  width and height, a side one of them - and a drag inside the frame moves
+  it over the picture. While dragging, the whole picture shows at 30 % (70 %
+  transparent) around the part that stays. A turned picture crops along its
+  own edges; *Show whole picture* undoes the crop. The crop is a ClipView of
+  a rectangle and the picture, so XAR, ODG and SVG keep it, and PDF, EPS,
+  EMF and WMF exports show it cropped; the status bar
+  calls it "1 cropped picture".
+- **Pictures and cropped pictures in PDF, AI, EPS, EMF and WMF exports.**
+  A placed picture and a picture cropped with the Crop tool used to be
+  missing from a PDF or AI export, and the crop was lost in EPS, EMF and
+  WMF. They now export as they look on the page:
+  - PDF and AI keep the picture's transparency.
+  - EPS lays the picture on white.
+  - WMF shows the page through a picture's clear parts and turns a
+    turned picture; it clips a crop to the rectangle around it and says so.
+- **The line width field starts at a 0.25 pt hairline** and steps finely
+  where widths are fine: 0.25 pt below 1 pt, 0.5 pt up to 4 pt, then 1, 2
+  and 5 pt. Beside it, in every tool's options and in the *Line* card, a
+  sample of the line as wide as it shows at the current zoom, in the line
+  colour; it follows the zoom, the width and the colour as they change.
+- **Rounded corners for rectangles, polygons and stars.** The Rectangle and
+  Quick Shape tools have a *Rounded corners* section: a button that switches rounded
+  corners on (it stays pressed while they are) and the *Corner radius*, typed
+  or stepped in the page's unit. Both apply to the shapes drawn next and, at
+  once, to the selected rectangles, polygons and stars (one undo step; a
+  held arrow is one step too). A selected one of those shows two round blue
+  grips on the sides of its first corner, where the rounding starts:
+  dragging a grip along its side rounds every corner of the shape, and the
+  status bar shows the radius. Selecting a shape shows its radius in the
+  section.
+- A rounded polygon or star is a path of straight sides and circular
+  corners, so every file format keeps it; ArtCreator reads the corners and
+  the radius back from that path, so it can still be rounded more or less
+  after it was saved and opened again - as can a rounded rectangle saved as
+  XAR, and a plain polygon from any file.
+- **Speech Bubble tool** (U), in the Shapes group: drag the bubble's body (a
+  rounded rectangle or an oval), its tail pointing down and to the left. A
+  selected bubble shows a round grip at the tail's tip: drag it to point the
+  tail anywhere - the tail leaves the side the tip lies beyond, slanting
+  towards it - or into the body for no tail. Options: Body (Rounded or
+  Oval), Radius, Tail width; they reshape the selected bubbles. Body and
+  tail are one outline, so a fill, a line or an effect covers both.
+- **Spiral and Wave tools**, in the Shapes group. Spiral (S): drag from the
+  centre out to the outer end; Turns, Spacing (even or widening outward),
+  Direction and where it starts (Inner %). Wave (A): drag a rectangle for a
+  sine, triangle, square or sawtooth wave across it; the *Length* of one full
+  wave, and an *Oscillation* - its height rising and falling over a length
+  of its own, down to a lowest height in %. A selected wave shows a round
+  grip on its middle line where its first full wave ends: dragging it sets
+  the wave's length. With the tool active, its options reshape the selected
+  spirals or waves (one undo step) and one selected shows its numbers. Both
+  are ordinary paths, so every file format keeps them; the numbers are
+  remembered while ArtCreator runs (a drawing opened again holds plain
+  paths).
+
 #### 2026-12-03 *0.8.27*
 - **Typing into a text no longer pushes its lines apart.** A line in a larger
   font, or in two fonts (a bold stencil word beside a monospaced one), sat

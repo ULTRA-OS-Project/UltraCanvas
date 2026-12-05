@@ -54,6 +54,8 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # UltraNotifications keeps the notifications after their toast has gone and
 # counts the unread for UltraDesktop's bell.
 # UltraToDo is the task list, with reminders and alarms.
+# FontFinder offers openly licensed fonts from the ULTRA OS font mirror and
+# installs them for the user; built only with UltraCrypt (libsodium) and UltraNet.
 # UltraAccount is the ULTRA OS account: sign-up, email and phone, subscription.
 # UltraWeb carries its WebAssembly engine (wasmtime) linked in statically.
 # UltraCanvasStart, the setup application, is in the bundle like every app;
@@ -65,7 +67,7 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 APPS=(UltraCanvasDemo Texter UltraFiler UltraMail UltraAIApp UltraViewer UltraPaint ArtCreator
       UltraNetMonitor DeviceExplorer ultramsg UOS-Settings UOS-Localisation UltraClaude
       UltraAuthenticator UltraAccount UltraPassword UltraClipboard UltraNotifications UltraToDo UltraWeb UltraCanvasStart UltraPress
-      SmartHomeCenter UltraDBAdmin)
+      SmartHomeCenter UltraDBAdmin FontFinder)
 
 # AnchorPoint is peer-to-peer file sharing: the window, and `anchorpoint-cli`,
 # the same transfers from a terminal. Both output to bin/.
