@@ -347,13 +347,31 @@ with `"installed"` in `styles` for a voice whose files are there.
 
 - **German is hard to understand.** Ten everyday German sentences spoken
   with the Thorsten voice and transcribed back with Whisper Small came
-  back with 35 of 105 words wrong (33 %); the same voice through Piper's
-  own engine, which uses espeak-ng, had 7 wrong (7 %). Moonshine's
+  back with 27 to 34 % of the words wrong over four runs (28 to 36 of
+  105); the same voice through Piper's own engine, which uses espeak-ng,
+  had 7 to 11 % wrong, part of it Whisper's own spelling. Moonshine's
   phonemiser drops sounds ("Bitte rufen Sie" comes back as "Bitte ufen
   Sie"). Its own documentation gives German twice the reference's error
-  rate. Measured with Moonshine 0.1.6 on 2026-12-02; measure again before
-  relying on it, and when the library is updated. English through Kokoro
-  was not measured.
+  rate. Measured with Moonshine 0.1.6 and Piper 1.8.0 on 2026-12-05.
+  English through Kokoro was not measured.
+
+  `scripts/tts_roundtrip.py` is that measurement: it speaks its built-in
+  sentences (German, English, or a file) through any engine that reads
+  text and writes a WAV, transcribes them with whisper.cpp's `whisper-cli`
+  and counts the wrong words; `--max-wer` makes it fail above a rate. For
+  this adapter the engine is `ultraai_moonshine_say`, built beside the
+  test (`--assets <folder> --language de-de --out {out}`). Run it again
+  when the library or a voice changes, and before a voice is added to the
+  reviewed list. A voice's timing varies, so compare ranges, not single
+  runs.
+
+  **Decided for German (2026-12-05): Piper, not this adapter.** Spoken
+  German for the translator goes through Piper's own engine, run as a
+  separate program and never linked, as
+  `Docs/Research/UltraAILocalRuntimeDesignProposal.md` planned (its
+  GPL-3.0 licence labelled in the catalogue, its source offered); that
+  engine is not built yet. This adapter stays for the languages Kokoro
+  covers and as the path with no GPL program at all.
 - WAV (16-bit mono) and raw PCM only; a request for MP3, the default
   `SpeakRequest::format`, answers `UnsupportedFormat`. No SSML, no pitch,
   no voice cloning (Moonshine has ZipVoice cloning; the adapter does not

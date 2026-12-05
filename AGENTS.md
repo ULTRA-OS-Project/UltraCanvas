@@ -515,7 +515,8 @@ text-to-speech adapter is built on Moonshine's prebuilt library (fetched
 from GitHub, or `ULTRAAI_MOONSHINE_LIBRARY_DIR`), and with
 `-DULTRAAI_MOONSHINE_TEST_ASSETS=ON` its test fetches the German voice
 (47 MB) and speaks; `ultraai-moonshine.yml` runs that in CI, on Linux
-x86_64 only. Framework tests live under `Tests/`.
+x86_64 only. `scripts/tts_roundtrip.py` measures how well a voice is
+understood (speak, transcribe with whisper.cpp, count the wrong words). Framework tests live under `Tests/`.
 
 **Downloads in CI retry.** Apt installs go through `ci-apt.sh`; every other
 download a CI step makes retries too: a file through

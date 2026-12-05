@@ -100,6 +100,11 @@ if(TARGET UltraAI_AdapterMoonshine)
         UltraAI_Core UltraAI_AdapterMoonshine)
     target_compile_features(ultraai_test_moonshine_adapter PRIVATE cxx_std_20)
     add_test(NAME ultraai.moonshine_adapter COMMAND ultraai_test_moonshine_adapter)
+    # Text on standard input to a WAV file: what scripts/tts_roundtrip.py
+    # runs to measure a voice, and a way to hear one.
+    add_executable(ultraai_moonshine_say moonshine_say.cpp)
+    target_link_libraries(ultraai_moonshine_say PRIVATE UltraAI_AdapterMoonshine)
+    target_compile_features(ultraai_moonshine_say PRIVATE cxx_std_20)
     # Windows finds onnxruntime.dll through PATH.
     get_property(_ultraai_moonshine_lib GLOBAL PROPERTY ULTRAAI_MOONSHINE_LIBRARY_PATH)
     if(WIN32)
