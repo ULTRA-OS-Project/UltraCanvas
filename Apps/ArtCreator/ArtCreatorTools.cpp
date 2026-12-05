@@ -1865,10 +1865,8 @@ private:
         }
         if (element->Type == VectorElementType::Polygon) {
             if (radius <= 0) return element;
-            const VectorEffects effects = element->Effects;
-            auto path = ConvertToPath(element);
+            auto path = ConvertToPath(element);   // keeps its effects
             if (!path) return element;
-            path->Effects = effects;
             path->Path = ArtCorners::RoundedPolygonPath(shape.corners, radius);
             path->Path.InvalidateCache();
             return path;
