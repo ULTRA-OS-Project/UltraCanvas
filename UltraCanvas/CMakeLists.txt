@@ -777,6 +777,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSidebarNavigation.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBadge.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasWaveSeparator.cpp
+        # A sample of a line at a width in screen pixels (a line width field's preview)
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasStrokePreview.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDesktopShell.cpp
         # A window manager inside the program, for a backend that draws one
         # output for many windows (Android's desktop mode, MobilePC), and the

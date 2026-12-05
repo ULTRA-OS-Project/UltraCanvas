@@ -1,5 +1,7 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.cpp
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
+// Version: 2.4.3 - a picture's bytes and pixels through UltraCanvasVectorPictures (shared with the
+//                  PDF, EPS, EMF and WMF writers)
 // Version: 2.4.2 - a numbered or bulleted list set on its tab ruler: the number ends on its
 //                 right tab and the item's text starts on the next stop, instead of
 //                 following the number with no gap ("1.short"), by the layout the XAR
@@ -24,7 +26,7 @@
 // Version: 2.1.0 - the winding rule both ways: read into ShapeFillRule; a non-zero shape
 //                  written by the subpaths that bound its fill (Xara fills even-odd)
 // Version: 2.0.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasXARConverter.h"
@@ -33,9 +35,8 @@
 #include "DataFormats/UltraCanvasVectorPathOps.h"
 #include "DataFormats/UltraCanvasVectorFractal.h"
 #include "UltraCanvasVectorFillRule.h"
+#include "UltraCanvasVectorPictures.h"   // PictureBytes, DecodePicture
 #include "UltraCanvasImage.h"   // UCImage: a bitmap fill's picture size, pictures written as PNG
-#include "UltraCanvasClipboardDib.h"   // RgbaImage
-#include "UltraCanvasFileLoader.h"     // LoadFile: a picture kept as a path
 #ifdef ULTRACANVAS_HAS_XAR_PLUGIN
 #include "XAR/UltraCanvasXARPlugin.h"
 #endif
@@ -1799,21 +1800,10 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                 int32_t BitmapRef(const VectorImage& image) {
                     auto it = bitmapRefs.find(&image.Source);
                     if (it != bitmapRefs.end()) return static_cast<int32_t>(it->second);
-                    std::vector<uint8_t> bytes = image.EmbeddedData;
-                    std::string mime = image.MimeType;
-                    if (bytes.empty() && image.Source.compare(0, 5, "data:") == 0) {
-                        const size_t comma = image.Source.find(',');
-                        if (comma != std::string::npos && image.Source.find(";base64") < comma) {
-                            bytes = Base64Decode(image.Source.substr(comma + 1));
-                            if (mime.empty()) mime = image.Source.substr(5, image.Source.find_first_of(";,", 5) - 5);
-                        }
-                    } else if (bytes.empty() && !image.Source.empty()) {
-                        const auto r = UltraCanvasFileLoader::LoadFile(image.Source);
-                        if (r.success) bytes = r.bytes;
-                    }
-                    if (bytes.empty()) return 0;
-                    const bool jpeg = mime == "image/jpeg" ||
-                                      (bytes.size() > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF);
+                    std::vector<uint8_t> bytes;
+                    std::string mime;
+                    if (!PictureBytes(image, bytes, mime)) return 0;
+                    const bool jpeg = IsJpeg(bytes, mime);
                     XarBody b;
                     b.Utf16("Picture " + std::to_string(bitmapRefs.size() + 1));
                     uint32_t ref = 0;
@@ -1821,25 +1811,11 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                         b.bytes.insert(b.bytes.end(), bytes.begin(), bytes.end());
                         ref = Rec(XarOut::DefineBitmapJpeg, b);
                     } else {
-                        auto decoded = UCImage::LoadFromMemory(bytes);
-                        auto pm = decoded ? decoded->GetPixmap() : nullptr;
-                        if (!pm || !pm->IsValid()) return 0;
-                        ClipboardDib::RgbaImage rgba;
-                        rgba.width = pm->GetWidth();
-                        rgba.height = pm->GetHeight();
-                        rgba.pixels.resize(static_cast<size_t>(rgba.width) * rgba.height * 4);
-                        uint8_t* o = rgba.pixels.data();
-                        for (int y = 0; y < rgba.height; ++y)
-                            for (int x = 0; x < rgba.width; ++x, o += 4) {
-                                const uint32_t px = pm->GetPixel(x, y);   // premultiplied ARGB
-                                const uint32_t a = px >> 24;
-                                o[3] = static_cast<uint8_t>(255 - a);
-                                if (a == 0) { o[0] = o[1] = o[2] = 0; continue; }
-                                o[0] = static_cast<uint8_t>(std::min<uint32_t>(255, ((px >> 16) & 0xFF) * 255 / a));
-                                o[1] = static_cast<uint8_t>(std::min<uint32_t>(255, ((px >> 8) & 0xFF) * 255 / a));
-                                o[2] = static_cast<uint8_t>(std::min<uint32_t>(255, (px & 0xFF) * 255 / a));
-                            }
-                        const std::vector<uint8_t> png = EncodeStraightRgbaPng(rgba.pixels, rgba.width, rgba.height);
+                        PicturePixels pixels;
+                        if (!DecodePicture(bytes, pixels)) return 0;
+                        // Xara keeps transparency, not opacity: 255 clear.
+                        for (size_t i = 3; i < pixels.rgba.size(); i += 4) pixels.rgba[i] = static_cast<uint8_t>(255 - pixels.rgba[i]);
+                        const std::vector<uint8_t> png = EncodeStraightRgbaPng(pixels.rgba, pixels.width, pixels.height);
                         if (png.empty()) return 0;
                         b.bytes.insert(b.bytes.end(), png.begin(), png.end());
                         ref = Rec(XarOut::DefineBitmapPng, b);

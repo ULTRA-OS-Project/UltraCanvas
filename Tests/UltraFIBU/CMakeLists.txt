@@ -46,6 +46,10 @@ set(ULTRAFIBU_TEST_SOURCES
     # TryParseFloat / ParseFloatClassic / FormatFloatClassic, which live here.
     ${CMAKE_SOURCE_DIR}/UltraCanvas/core/UltraCanvasTextUtils.cpp
     ${CMAKE_SOURCE_DIR}/UltraCanvas/Plugins/Vector/UltraCanvasPDFVectorConverter.cpp
+    # The writer's pictures and crops, with the stand-in that decodes
+    # nothing in place of the core's decoder (UltraCanvasVectorPictures.h).
+    ${CMAKE_SOURCE_DIR}/UltraCanvas/Plugins/Vector/UltraCanvasVectorPictures.cpp
+    ${CMAKE_SOURCE_DIR}/UltraCanvas/Plugins/Vector/UltraCanvasVectorPictureDecodeNone.cpp
     ${CMAKE_SOURCE_DIR}/UltraCanvas/core/DataFormats/UltraCanvasJSON.cpp
     ${CMAKE_SOURCE_DIR}/UltraCanvas/third_party/yyjson/yyjson.c
 )
@@ -59,6 +63,9 @@ target_include_directories(UltraFIBUEngineTests PRIVATE
     ${CMAKE_SOURCE_DIR}/UltraCanvas/include
     ${CMAKE_SOURCE_DIR}/UltraCanvas/third_party/yyjson)
 target_link_libraries(UltraFIBUEngineTests PRIVATE UltraDatabase)
+# The PDF writer compresses its pictures with zlib.
+find_package(ZLIB REQUIRED)
+target_link_libraries(UltraFIBUEngineTests PRIVATE ZLIB::ZLIB)
 # The DATEV column line of a real EXTF export lives in data/ next to this file.
 # It is passed as a path rather than found relative to the working directory,
 # because the test runs from ${CMAKE_BINARY_DIR}/bin and a fixture that is
