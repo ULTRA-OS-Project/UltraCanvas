@@ -226,22 +226,25 @@ the column, opened.
 **Left to do** after phases 3 to 5 - each a row of the table or a small
 change, none a change of design:
 
-- Tools §3 names that the table does not hold yet, so no panel shows them:
-  the document table's border style (`RichTableProperties` has no line
-  style yet: a field, the Table properties dialog's row and both writers'
-  handling of it, framework work before a panel row), a grid picker for a
-  new table (a new element: a hover-to-size grid popup), a document chart's
-  panel (a chart in a document has no selection state the panels can ask
-  for - `ChartSelected` is a sheet's and a slide's); a sheet's percent and
-  currency buttons and its picture insert; a slide's chart and table
-  insert, a table's cell fill and a chart's type. The first three need
-  framework work first; the sheet's and the slide's are their hosts' next
-  rows of the table.
+- A sheet's picture insert: the sheet holds charts but no pictures - a
+  picture object in the sheet model, its drawing, and its reading and
+  writing in .xlsx and .ods come first, framework work before a panel row.
 - The panels' layout under a layout audit with pseudo-localised texts:
   UltraOffice has no `--audit-layout` of its own (the demo's audits its
   pages only), so the panels were checked by hand in German and Finnish
   and in the dark look (2026-11-27); an audit mode for an application's
   window is a framework change of its own.
+
+Done on 2026-12-05: the document table's **border style** (solid, dashed,
+dotted, double: `RichTableProperties::borderStyle`, the Table properties
+dialog's *Line style*, the HTML reader; DOCX, ODT and the view had it
+already) in the Table panel; the **grid picker** for a new table
+(`UltraCanvasTableSizePicker`, `ToolKind::TableSize`) for Insert table in a
+document and on a slide; a **document chart's panel** (a chart in the text
+selected like a picture - `UltraCanvasRichTextEdit::GetSelectedChart` /
+`SetSelectedChart` -, its type, title, legend and Delete chart, and Insert's
+Chart); a sheet's **Currency** and **Percent style**; a slide's **Insert
+chart**, its **chart type** and a table's **cell fill**.
 
 Done on 2026-11-27: the values in effect (a paragraph's style's, the
 view's, a table's grid line), "-" only for a selection that differs; the
