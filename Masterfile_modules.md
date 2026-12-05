@@ -1941,7 +1941,13 @@ through any text LLM (`UltraAITextLLMTranslator.h`: `CreateTextLLMTranslator`,
 `CreateTextBatch`, `CreateSequentialTextBatch`, `RunBatch`,
 `ValidateBatchItems`, `IsFinished`; `CreateAnthropicTextBatch`,
 `CreateOpenAITextBatch`) send many chat requests as one job at about half
-the price; `Docs/Modules/UltraAI/Batches.md`. The local runtime
+the price; `Docs/Modules/UltraAI/Batches.md`. Speech on this computer
+(`UltraAIMoonshine.h`, opt-in `ULTRAAI_ADAPTER_MOONSHINE`, provider
+`moonshine`: `CreateMoonshineTextToSpeech`, `MoonshineVoiceFiles`,
+`InstallMoonshineVoice`, `ReviewedMoonshineVoices` /
+`IsReviewedMoonshineVoice`, `DefaultMoonshineVoice`) serves
+`ITextToSpeech` through Moonshine Voice in-process, with Kokoro voices and
+the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. The local runtime
 (`UltraAILocalRuntime.h`, `UltraAI/runtime/`: `LocalRuntime::Instance()`,
 `ListModels` / `ListEngines` / `Recommend` / `Fit`, `InstallModel` /
 `InstallEngine` / `Cancel` / `RemoveModel`, `AddModelFile` /

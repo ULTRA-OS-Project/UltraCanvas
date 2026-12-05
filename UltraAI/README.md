@@ -124,6 +124,7 @@ default, nothing leaves the network.
 | `comfyui` | `IImageGen`, `IVideoGen` | local — a ComfyUI server the user runs | `ULTRAAI_ADAPTER_COMFYUI` (ON) |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process | `ULTRAAI_ADAPTER_LLAMACPP` (OFF — vendors the engine) |
+| `moonshine` | `ITextToSpeech` | local, in-process (Moonshine Voice: Kokoro and Piper voices, no GPL phonemiser) | `ULTRAAI_ADAPTER_MOONSHINE` (OFF — fetches its prebuilt library) |
 | *text-LLM translator* | `ITranslator` through any `ITextLLM` above, under that provider's id (`anthropic`, `openai`, `qwen`, `llama-cpp`, …) | wherever the LLM runs | always built (`UltraAITextLLMTranslator.h`) |
 
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,

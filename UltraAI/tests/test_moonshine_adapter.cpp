@@ -11,6 +11,7 @@
 
 #include "UltraAIMoonshine.h"
 #include "UltraAI.h"
+#include "../../UltraCanvas/include/UltraCanvasPathUtf8.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -104,8 +105,9 @@ int main() {
     const std::filesystem::path empty = std::filesystem::temp_directory_path() / "ultraai-moonshine-test-empty";
     std::filesystem::remove_all(empty);
     std::filesystem::create_directories(empty);
+    const std::string emptyRoot = UltraCanvas::PathToUtf8(empty);
     {
-        auto tts = CreateTextToSpeech(Config(empty.string()), &error);
+        auto tts = CreateTextToSpeech(Config(emptyRoot), &error);
         // Not installed: says how many files and where.
         SpeakResponse r = tts->Speak(Request());
         EXPECT_TRUE(r.error.code == ErrorCode::ModelNotFound);
@@ -119,7 +121,7 @@ int main() {
         // Listed voices are the reviewed ones only, none installed.
         const std::vector<VoiceInfo> voices = tts->ListVoices("de-de");
         EXPECT_TRUE(voices.size() == 1 && voices[0].id == kVoice && voices[0].styles.empty());
-        TextToSpeechConfig open = Config(empty.string());
+        TextToSpeechConfig open = Config(emptyRoot);
         open.providerOptions["allowUnreviewedVoices"] = true;
         auto all = CreateTextToSpeech(open, &error);
         EXPECT_TRUE(all->ListVoices("de-de").size() > 1);
@@ -137,7 +139,7 @@ int main() {
             transport.ScriptResponse(ok);
         }
         size_t calls = 0;
-        EXPECT_TRUE(InstallMoonshineVoice("de-de", kVoice, empty.string(), transport, "https://mirror.example/tts/",
+        EXPECT_TRUE(InstallMoonshineVoice("de-de", kVoice, emptyRoot, transport, "https://mirror.example/tts/",
                                           [&](size_t, size_t total, const std::string&) { ++calls; return total == 6; },
                                           &error));
         EXPECT_TRUE(calls == 7);
@@ -147,19 +149,19 @@ int main() {
         std::ifstream in(empty / "de" / "dict.tsv", std::ios::binary);
         std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         EXPECT_TRUE(body == "file-0");
-        for (const auto& f : MoonshineVoiceFiles("de-de", kVoice, empty.string(), &error)) EXPECT_TRUE(f.present);
+        for (const auto& f : MoonshineVoiceFiles("de-de", kVoice, emptyRoot, &error)) EXPECT_TRUE(f.present);
         // Nothing left to fetch; plain http is refused; a failed GET says so.
         ScriptedTransport idle;
-        EXPECT_TRUE(InstallMoonshineVoice("de-de", kVoice, empty.string(), idle, "", nullptr, &error));
+        EXPECT_TRUE(InstallMoonshineVoice("de-de", kVoice, emptyRoot, idle, "", nullptr, &error));
         EXPECT_TRUE(idle.Requests().empty());
         std::filesystem::remove(empty / "de" / "dict.tsv");
-        EXPECT_TRUE(!InstallMoonshineVoice("de-de", kVoice, empty.string(), idle, "http://mirror.example/", nullptr, &error));
+        EXPECT_TRUE(!InstallMoonshineVoice("de-de", kVoice, emptyRoot, idle, "http://mirror.example/", nullptr, &error));
         EXPECT_TRUE(error.code == ErrorCode::InvalidRequest);
         ScriptedTransport failing;
         TransportResponse gone;
         gone.statusCode = 404;
         failing.ScriptResponse(gone);
-        EXPECT_TRUE(!InstallMoonshineVoice("de-de", kVoice, empty.string(), failing, "", nullptr, &error));
+        EXPECT_TRUE(!InstallMoonshineVoice("de-de", kVoice, emptyRoot, failing, "", nullptr, &error));
         EXPECT_TRUE(error.code == ErrorCode::NetworkError);
         EXPECT_TRUE(!std::filesystem::exists(empty / "de" / "dict.tsv"));
     }

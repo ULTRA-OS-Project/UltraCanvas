@@ -1,3 +1,14 @@
+#### 2026-12-05 *0.1.35*
+- **Speech on this computer, through Moonshine Voice.** A new opt-in
+  adapter (`ULTRAAI_ADAPTER_MOONSHINE`, provider `moonshine`) serves
+  `ITextToSpeech` in-process: Kokoro and Piper voices on ONNX Runtime with
+  Moonshine's own phonemiser, so nothing GPL is involved. It lists and
+  fetches a voice's files, writes WAV or raw PCM, and speaks only voices
+  whose licence was reviewed - every Kokoro voice, and for German the
+  Thorsten medium voice. German is hard to understand for now (a third of
+  the words wrong in a round trip through Whisper; `Adapters.md` has the
+  measurement). The dashboard app is not built with it yet.
+
 #### 2026-12-02 *0.1.34*
 - **Gemma 4 for local translation.** The built-in catalogue (and the model
   server's seed) offers Gemma 4 E2B, E4B and 12B (Apache-2.0, Q4_0) in the

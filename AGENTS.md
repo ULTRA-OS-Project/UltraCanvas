@@ -510,7 +510,12 @@ llama.cpp adapter is built (the engine is fetched from GitHub, or taken from
 `ULTRAAI_LLAMACPP_SOURCE_DIR`) and its test runs on a model the build
 generates (`UltraAI/tests/make_tiny_llama_gguf.py`, needs Python with
 numpy); `ultraai-llamacpp.yml` runs that in CI, since the build rows never
-compile the adapter. Framework tests live under `Tests/`.
+compile the adapter. With `-DULTRAAI_ADAPTER_MOONSHINE=ON` the Moonshine
+text-to-speech adapter is built on Moonshine's prebuilt library (fetched
+from GitHub, or `ULTRAAI_MOONSHINE_LIBRARY_DIR`), and with
+`-DULTRAAI_MOONSHINE_TEST_ASSETS=ON` its test fetches the German voice
+(47 MB) and speaks; `ultraai-moonshine.yml` runs that in CI, on Linux
+x86_64 only. Framework tests live under `Tests/`.
 
 **Downloads in CI retry.** Apt installs go through `ci-apt.sh`; every other
 download a CI step makes retries too: a file through

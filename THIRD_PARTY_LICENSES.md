@@ -239,6 +239,31 @@ local modifications.
 
 ---
 
+## Moonshine Voice (+ ONNX Runtime)
+
+- **Used by:** the UltraAI local text-to-speech adapter
+  (`ULTRAAI_ADAPTER_MOONSHINE`, off by default).
+- **Website:** https://github.com/moonshine-ai/moonshine
+- **Upstream:** the prebuilt library archive of release v0.1.6, fetched at
+  configure time and checked against the SHA-256 recorded in
+  `UltraAI/adapters/moonshine/CMakeLists.txt`; not vendored in this
+  repository.
+- **License:** MIT License - Copyright (c) 2025 Useful Sensors, Inc. (dba
+  Moonshine AI) - for the code. The archive carries ONNX Runtime (MIT
+  License - Copyright (c) Microsoft Corporation).
+- **Full text:** `LICENSE` in the Moonshine repository.
+
+Linked into `UltraAI_AdapterMoonshine` only when the adapter option is
+enabled. Moonshine's speech-to-text models for some languages are under its
+own Community License; the adapter uses none of them. The voices it speaks
+with are not in the archive: they are fetched by the user's machine and
+have their own terms - Kokoro-82M's weights are Apache-2.0, and a Piper
+voice carries the licence of its training data, which is why the adapter
+speaks only the reviewed ones (`Docs/Modules/UltraAI/Adapters.md`,
+"Which voices").
+
+---
+
 ## llama.cpp (+ ggml)
 
 - **Used by:** the UltraAI local inference adapter
