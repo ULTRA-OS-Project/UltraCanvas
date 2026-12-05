@@ -121,7 +121,11 @@ What the first runs of the file readers found:
   the in-memory limit first.
 - EPS: an `arc` with an angle of about -1e300 looped for ever, bringing its
   sweep into range by adding 2 pi; it is folded with `fmod` now
-  (`huge-arc-angle.eps`).
+  (`huge-arc-angle.eps`). The first CI run found `sethsbcolor` with an
+  infinite hue turning NaN into an integer, undefined behaviour; every
+  number a program gives is now clamped before it becomes an integer (an
+  image's size, `bitshift` - at most 63 places - and `cvs` of 1e300 had the
+  same flaw) (`infinite-hue.eps`).
 - CDR: libcdr converts a bitmap by visiting every pixel its header claims,
   whether the file holds data for it or not, so an 840-byte file took a
   second to read (over ten under the sanitizers). A bitmap whose data is

@@ -14,7 +14,9 @@
   - **XAR**: a compressed section that ended early made the reader loop for
     ever (124 bytes were enough).
   - **ODG**: a ZIP entry whose header claimed 2.4 GB was allocated in full.
-  - **EPS**: an `arc` with a huge angle looped for ever.
+  - **EPS**: an `arc` with a huge angle looped for ever, and an infinite
+    hue in `sethsbcolor` became an integer through NaN; every number a
+    program gives is now clamped before it becomes an integer.
   - **CDR**: libcdr visited every pixel a bitmap's header claimed, data or
     no data - an 840-byte file took a second to read. Patched in
     `third_party/libcdr` (its README's fourth patch).
