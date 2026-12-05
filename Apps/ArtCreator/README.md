@@ -89,9 +89,9 @@ Mould*, *View* (Zoom, Push).
 | P | Pen | Click for corner nodes, drag for curves; click the first node to close; Enter or double-click finishes, Escape cancels, Backspace removes the last node |
 | N | Freehand | Draw by hand; the stroke is simplified and smoothed on release, and closed when it ends near its start |
 | L | Straight Line | Drag; shift constrains to 45° |
-| R | Rectangle | Drag; shift for a square, ctrl from the centre; corner radius option |
+| R | Rectangle | Drag; shift for a square, ctrl from the centre. *Rounded corners* (see below) |
 | E | Ellipse | Drag; shift for a circle, ctrl from the centre |
-| Q | Quick Shape | Drag from the centre. Options: Shape (Polygon — a regular n-gon, 8 corners for an octagon — or Star), Corners (3–24), Depth (how far a star's inner corners are pulled in). Shift stands it upright: a star's point up, an even polygon on a flat side |
+| Q | Quick Shape | Drag from the centre. Options: Shape (Polygon — a regular n-gon, 8 corners for an octagon — or Star), Corners (3–24), Depth (how far a star's inner corners are pulled in). Shift stands it upright: a star's point up, an even polygon on a flat side. *Rounded corners* (see below) |
 | T | Text | Click on the page and type there, in the text's font, size and colour at the canvas's zoom; click a text (or double-click it with the Selector) to edit it where it lies. Enter starts a new line. The **text bar** (the framework's `UltraCanvasTextFormatBar`) replaces the transform bar while the tool is active: Font (the framework's font list: the drawing's fonts under *In this document*, the ones chosen last under *Recent* - kept in ArtCreator's settings - then every installed family, each shown in itself with its format's icon; type to find one; a family with Light, Condensed or Black styles shows them beside it, and one chosen is the family with Bold and Italic), Size, Bold, Italic, Underline, Strikethrough, Align left / centre / right, Line spacing (%) and Letter spacing (pt). While typing, Font to Strikethrough apply to the selected words, or to the whole text with none selected; the rest always to the whole text. With no text being typed, the bar applies to the selected texts. Escape, Ctrl+Enter or a click outside finishes |
 | G | Fill | Drag across a shape for a linear (or radial) gradient from the fill colour; drag the gradient's ends to adjust; flat / no fill buttons. *Fractal cloud* fills with a cloud from the fill colour to white (*Graininess*, *New cloud*; the selected clouds follow), laid and handled as a bitmap fill. *Bitmap* fills with a picture (*Choose picture...*): a click covers the shape with one copy, a drag lays the picture's top edge from press to release; the tile's square handle moves it, its two round ones stretch, turn and skew it (shift keeps the picture's shape); *Fit to shape*, *Actual size*. A picture dropped on a shape with this tool fills it |
 | Y | Transparency | Click a shape and drag right for a flat level, or drag across it for a linear / radial / conical ramp, a fractal cloud or a picture (its brightness is the transparency, dark opaque); the mix (stained glass, bleach, contrast, ...) and the level are in the options |
@@ -103,6 +103,21 @@ Mould*, *View* (Zoom, Push).
 | M | Mould | Click a shape (or the selection it belongs to) to put it in an envelope or a perspective; drag the corner squares and an envelope's curve handles; reset shape / remove mould |
 | Z | Zoom | Click to zoom in, shift-click out, drag a rectangle to fill the view with it |
 | H | Push | Drag the view (space + drag does the same with any tool) |
+
+**Rounded corners.** Rectangle and Quick Shape share a *Rounded corners*
+section in their options: the rounded-corners button (it stays pressed while corners
+are rounded) and the *Corner radius*, in the page's unit (icon pixels in
+icon mode). Both apply to the shapes drawn next and at once to the selected
+rectangles, polygons and stars. While one of those tools is active, each
+selected rectangle, polygon or star shows two round blue grips on the sides
+of its first corner, where the rounding starts (a little way along the side
+while the corner is sharp): drag one along its side to round every corner
+of the shape, from sharp up to the most its sides allow. A star's inner
+corners are rounded too. A rectangle keeps its radius itself; a rounded
+polygon or star is a path of straight sides and circular fillets
+(`ArtCreatorCorners.h`), and the corners and radius are read back from that
+path - so it stays roundable after a save, as does a rounded rectangle
+saved as XAR and a plain polygon from any file.
 
 The wheel zooms about the pointer, shift + wheel pans, `+` / `-`, Ctrl+0
 fits the page, Ctrl+2 fits the page's width (the toolbar's Fit Page Width

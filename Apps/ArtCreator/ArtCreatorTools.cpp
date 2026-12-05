@@ -3,6 +3,10 @@
 // line, rectangle, ellipse, quick shape, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
+// Version: 1.8.0 - rounded corners: Rectangle and Quick Shape share a Rounded corners section (a
+//                 switch and the radius in the page's unit) that rounds new shapes and the
+//                 selected ones, and two round grips on a shape's first corner that round
+//                 its corners when dragged along its sides
 // Version: 1.7.0 - the Text tool types on the page (requestText at a point or in the clicked
 //                 text), its options on the window's text bar instead of a card; a
 //                 double-click on a text with the Selector opens it for typing
@@ -23,10 +27,11 @@
 // Version: 1.2.2 - the arrow keys nudge by one icon pixel in icon mode
 // Version: 1.2.1 - the Shape Editor button reads "Line / curve", not "Line ⇄ curve"
 // Version: 1.2.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorTools.h"
+#include "ArtCreatorCorners.h"
 
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
@@ -35,6 +40,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasSlider.h"
+#include "UltraCanvasSpinner.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "DataFormats/UltraCanvasVectorFractal.h"
 
@@ -1414,25 +1420,364 @@ protected:
     }
 };
 
-class RectangleTool : public DragShapeTool {
+// Rectangle and Quick Shape round corners, as Xara's curved corners: the
+// Rounded corners section's switch and radius apply to the shapes drawn next and
+// to the selected rectangles, polygons and stars at once, and each of those
+// shows two round grips on the sides of its first corner, where the
+// rounding starts. Dragging a grip along its side rounds every corner of
+// that shape. A polygon or a star rounded becomes a path of straight sides
+// and circular fillets (ArtCreatorCorners.h), which reads back as its
+// corners and radius, so it stays roundable after a save.
+class CornerShapeTool : public DragShapeTool {
 public:
-    RectangleTool() : DragShapeTool(ArtToolId::Rectangle, Tr("Rectangle"), "rectangle.svg", 'R', Tr("Drag a rectangle; shift for a square, ctrl from the centre")) {}
+    using DragShapeTool::DragShapeTool;
+
+    void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (auto grip = GripAt(ctx, e.view)) {
+            radiusDrag = *grip;
+            pressAlong = Along(*grip, e.doc);
+            radiusMoved = false;
+            return;
+        }
+        DragShapeTool::OnPress(ctx, e);
+    }
+    void OnDrag(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (radiusDrag) { DragRadius(ctx, e.doc); return; }
+        DragShapeTool::OnDrag(ctx, e);
+    }
+    void OnRelease(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (radiusDrag) {
+            DragRadius(ctx, e.doc);
+            const double radius = dragRadius;
+            const bool moved = radiusMoved;
+            radiusDrag.reset();
+            radiusMoved = false;
+            if (moved) {
+                ctx.history->EndEdit();
+                // What was dragged is what the next shape gets.
+                ArtToolOptions& o = *ctx.options;
+                o.roundCorners = radius > 0;
+                if (radius > 0) o.cornerRadius = static_cast<float>(radius);
+                if (ctx.refreshOptions) ctx.refreshOptions();
+            }
+            ctx.canvas->Refresh();
+            return;
+        }
+        DragShapeTool::OnRelease(ctx, e);
+    }
+    void OnHover(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        const bool onGrip = GripAt(ctx, e.view).has_value();
+        ctx.canvas->SetToolCursor(onGrip ? UCMouseCursor::Hand : Cursor());
+        if (onGrip != overGrip && ctx.setStatus)
+            ctx.setStatus(onGrip ? Tr("Drag along the side to round the corners") : hint);
+        overGrip = onGrip;
+    }
+    void DrawOverlay(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
+        DragShapeTool::DrawOverlay(tctx, ctx, v);
+        if (dragging) return;
+        ctx->SetLineDash(UCDashPattern());
+        ctx->SetStrokeWidth(1.0);
+        for (const Grip& g : Grips(tctx)) {
+            const Point2Dd p = v.DocToView(g.shown);
+            ctx->SetFillPaint(Color(30, 100, 220, 255));
+            ctx->SetStrokePaint(Colors::White);
+            ctx->FillCircle(p, kGripRadius);
+            ctx->DrawCircle(p, kGripRadius);
+        }
+    }
+    void OnSelectionChanged(ArtToolContext& ctx) override {
+        if (ctx.canvas) ctx.canvas->Refresh();
+        if (radiusDrag || applyingOptions || !ctx.selection || ctx.selection->Count() != 1) return;
+        // One rectangle, polygon or star selected: the section shows its
+        // corners, as the Line card shows a selected line's.
+        auto shape = ArtCorners::CornerShapeOf(*ctx.selection->First());
+        if (!shape) return;
+        ArtToolOptions& o = *ctx.options;
+        const bool round = shape->radius > 1e-6;
+        const bool changed = round != o.roundCorners || (round && std::fabs(o.cornerRadius - shape->radius) > 1e-3);
+        if (!changed) return;
+        o.roundCorners = round;
+        if (round) o.cornerRadius = static_cast<float>(shape->radius);
+        if (ctx.refreshOptions) ctx.refreshOptions();
+    }
+
+protected:
+    // The radius a new shape gets.
+    static double NewRadius(const ArtToolOptions& o) { return o.roundCorners ? std::max(0.0f, o.cornerRadius) : 0.0; }
+
+    // The Rounded corners section: the switch (an icon button that stays pressed
+    // while corners are rounded) and the radius in the page's unit.
+    void CornerOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) {
+        ArtToolOptions& o = *ctx.options;
+        auto section = AddSection(panel, "ac-corners", Tr("Rounded corners"));
+        auto row = std::make_shared<UltraCanvasContainer>("ac-corners-row", 0, 0, 0, 28);
+        row->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        section->AddChild(row);
+
+        auto toggle = std::make_shared<UltraCanvasButton>("ac-corners-round", 0, 0, 28, 28, "");
+        if (ctx.iconPath) toggle->SetIcon(ctx.iconPath("round-corners.svg"));
+        toggle->SetIconSize(20, 20);
+        toggle->SetCanToggled(true);
+        toggle->SetPressed(o.roundCorners);
+        toggle->SetTooltip(Tr("Round the corners of rectangles, polygons and stars"));
+        ButtonStyle st = toggle->GetStyle();
+        st.cornerRadius = 6.0f;
+        st.pressedColor = ArtLook(Colors::ListRowSelected);
+        toggle->SetStyle(st);
+        const UltraCanvasTheme& look = UltraCanvasTheme::Current();
+        toggle->SetUseIconAsMask(look.dark);
+        if (look.dark) toggle->SetIconMaskColor(look.roles.ink);
+        toggle->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->AddChild(toggle);
+
+        // Sizeless: as wide as its text in any language.
+        auto caption = CreateLabel("ac-corners-label", Tr("Corner radius"));
+        caption->SetFontSize(11);
+        caption->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->AddChild(caption);
+
+        double perUnit = 1.0;
+        std::string symbol = "pt";
+        if (ctx.lengthUnit) ctx.lengthUnit(perUnit, symbol);
+        if (perUnit <= 0) perUnit = 1.0;
+        auto field = CreateSpinner("ac-corners-radius", 0, 0, 90, 24);
+        field->SetDecimals(perUnit >= 20 ? 2 : 1);
+        field->SetSnapToStep(false);
+        field->SetRange(0, 100000 / perUnit);
+        field->SetStep(perUnit >= 20 ? 0.1 : 1.0);
+        field->SetValue(o.cornerRadius / perUnit);
+        field->SetSuffix(" " + symbol);
+        field->SetLayout(SpinnerLayout::UpDownRight);
+        field->SetButtonThickness(14.0f);
+        field->GetStyle().fontStyle.fontSize = 11.0f;
+        field->SetTooltip(Tr("How round the corners are: the radius of each rounded corner"));
+        field->SetDisabled(!o.roundCorners);
+        field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        row->AddChild(field);
+
+        auto* fieldPtr = field.get();
+        toggle->onToggle = [this, &ctx, &o, fieldPtr](bool on) {
+            o.roundCorners = on;
+            fieldPtr->SetDisabled(!on);
+            ApplyToSelection(ctx, NewRadius(o), false);
+        };
+        // A held arrow's steps are one undo step, as the transform bar's.
+        field->onValueChanging = [this](double) { fieldStepping = true; };
+        field->onValueChanged = [this, &ctx, &o, perUnit](double v) {
+            const bool step = fieldStepping;
+            fieldStepping = false;
+            o.cornerRadius = static_cast<float>(std::max(0.0, v * perUnit));
+            if (!o.roundCorners) return;
+            const bool applied = ApplyToSelection(ctx, NewRadius(o), step && fieldRunOpen);
+            if (step && applied) fieldRunOpen = true;
+        };
+        field->onStepsFinished = [this](double) { fieldRunOpen = false; };
+    }
+
+    // A shape's outline drawn over the canvas (the preview while dragging).
+    static void StrokePath(IRenderContext* ctx, const VectorViewTransform& v, const PathData& path) {
+        using VectorConverter::PathOps::FlatSeg;
+        ctx->ClearPath();
+        for (const auto& s : VectorConverter::PathOps::NormalizePath(path)) {
+            if (s.kind == FlatSeg::Move) { const Point2Dd p = v.DocToView(s.p[0]); ctx->MoveTo(p.x, p.y); }
+            else if (s.kind == FlatSeg::Line) { const Point2Dd p = v.DocToView(s.p[0]); ctx->LineTo(p.x, p.y); }
+            else {
+                const Point2Dd a = v.DocToView(s.p[0]), b = v.DocToView(s.p[1]), c = v.DocToView(s.p[2]);
+                ctx->BezierCurveTo(a.x, a.y, b.x, b.y, c.x, c.y);
+            }
+            if (s.closeAfter) ctx->ClosePath();
+        }
+        ctx->StrokePathPreserve();
+        ctx->ClearPath();
+    }
+
+private:
+    static constexpr double kGripRadius = 4.0;     // view pixels
+    static constexpr double kGripOffset = 10.0;    // view pixels from a sharp corner
+    static constexpr size_t kMostGrips = 64;       // selected shapes that show grips
+
+    // A grip on one side of a shape's first corner, in document space.
+    struct Grip {
+        std::string id;              // the element's
+        ArtCorners::CornerShape shape;
+        Point2Dd corner;             // the sharp corner
+        Point2Dd along;              // unit direction of the side, away from the corner
+        Point2Dd shown;              // where the grip is drawn
+        double reach = 0;            // how far the rounding reaches along the side now
+        double docPerLocal = 1;      // document units per element unit along the side
+        double halfTan = 1;          // tan(half the corner's angle), local
+        double most = 0;             // the largest useful radius
+    };
+
+    std::vector<Grip> Grips(ArtToolContext& ctx) const {
+        std::vector<Grip> grips;
+        if (!ctx.selection || !ctx.canvas) return grips;
+        for (const auto& e : ctx.selection->Elements()) {
+            if (!e || grips.size() >= 2 * kMostGrips) break;
+            auto shape = ArtCorners::CornerShapeOf(*e);
+            if (!shape || shape->corners.size() < 3) continue;
+            const auto& c = shape->corners;
+            const size_t n = c.size();
+            const double angle = ArtCorners::Detail::CornerAngle(c[n - 1], c[0], c[1]);
+            if (angle > ArtCorners::kPi - 1e-6 || angle < 1e-6) continue;
+            const double t = ArtCorners::TangentLength(c, 0, shape->radius);
+            const Point2Dd cornerDoc = e->LocalToGlobal(c[0]);
+            for (const Point2Dd& other : { c[n - 1], c[1] }) {
+                const Point2Dd otherDoc = e->LocalToGlobal(other);
+                const double sideDoc = std::hypot(otherDoc.x - cornerDoc.x, otherDoc.y - cornerDoc.y);
+                const double sideLocal = std::hypot(other.x - c[0].x, other.y - c[0].y);
+                if (sideDoc < 1e-9 || sideLocal < 1e-9) continue;
+                Grip g;
+                g.id = e->Id;
+                g.shape = *shape;
+                g.corner = cornerDoc;
+                g.along = Point2Dd((otherDoc.x - cornerDoc.x) / sideDoc, (otherDoc.y - cornerDoc.y) / sideDoc);
+                g.docPerLocal = sideDoc / sideLocal;
+                g.halfTan = std::tan(angle / 2.0);
+                g.most = ArtCorners::MaxCornerRadius(c);
+                g.reach = t * g.docPerLocal;
+                // A sharp corner's grip sits a little way along its side,
+                // clear of the corner and of the selection's handle there.
+                const double shown = std::max(g.reach, std::min(ctx.canvas->PixelsToDoc(kGripOffset), sideDoc / 2));
+                g.shown = Point2Dd(cornerDoc.x + g.along.x * shown, cornerDoc.y + g.along.y * shown);
+                grips.push_back(std::move(g));
+            }
+        }
+        return grips;
+    }
+
+    std::optional<Grip> GripAt(ArtToolContext& ctx, const Point2Di& view) const {
+        if (!ctx.canvas) return std::nullopt;
+        const double reach = kGripRadius + 3.0;
+        for (const Grip& g : Grips(ctx)) {
+            const Point2Dd p = ctx.canvas->DocToView(g.shown);
+            if (std::hypot(p.x - view.x, p.y - view.y) <= reach) return g;
+        }
+        return std::nullopt;
+    }
+
+    // How far a document point lies along a grip's side from its corner.
+    static double Along(const Grip& g, const Point2Dd& doc) {
+        return (doc.x - g.corner.x) * g.along.x + (doc.y - g.corner.y) * g.along.y;
+    }
+
+    void DragRadius(ArtToolContext& ctx, const Point2Dd& doc) {
+        if (!radiusDrag) return;
+        const Grip& g = *radiusDrag;
+        // The rounding follows the pointer along the side from where the
+        // grip was taken.
+        const double reachDoc = std::max(0.0, g.reach + Along(g, doc) - pressAlong);
+        double radius = reachDoc / g.docPerLocal * g.halfTan;
+        radius = std::clamp(radius, 0.0, g.most);
+        if (!radiusMoved && std::fabs(Along(g, doc) - pressAlong) < ctx.canvas->PixelsToDoc(1.0)) return;
+        auto doc_ = ctx.getDocument ? ctx.getDocument() : nullptr;
+        ElementPtr e = doc_ ? doc_->FindElementById(g.id) : nullptr;
+        if (!e) return;
+        if (!radiusMoved) { ctx.history->BeginEdit(Tr("Round Corners")); radiusMoved = true; }
+        dragRadius = radius;
+        ElementPtr now = ApplyRadius(e, g.shape, radius);
+        if (now != e && ctx.selection) {
+            // A polygon became a path: select the path in its place.
+            std::vector<ElementPtr> list = ctx.selection->Elements();
+            std::replace(list.begin(), list.end(), e, now);
+            ctx.selection->Set(list);
+        }
+        if (ctx.setStatus) ctx.setStatus(TrF("Corner radius {0}", FormatLength(ctx, radius)));
+        ctx.canvas->Refresh();
+    }
+
+    // The radius as the page's unit shows it.
+    static std::string FormatLength(ArtToolContext& ctx, double points) {
+        double perUnit = 1.0;
+        std::string symbol = "pt";
+        if (ctx.lengthUnit) ctx.lengthUnit(perUnit, symbol);
+        if (perUnit <= 0) perUnit = 1.0;
+        return UltraLocalisation::FormatNumber(points / perUnit, perUnit >= 20 ? 2 : 1) + " " + symbol;
+    }
+
+    // Rounds every corner of `element` to `radius`; returns the element now
+    // in the document (a polygon rounded is replaced by a path).
+    static ElementPtr ApplyRadius(const ElementPtr& element, const ArtCorners::CornerShape& shape, double radius) {
+        if (auto r = std::dynamic_pointer_cast<VectorRect>(element)) {
+            const float most = static_cast<float>(std::min(r->Bounds.width, r->Bounds.height) / 2);
+            r->RadiusX = r->RadiusY = std::clamp(static_cast<float>(radius), 0.0f, std::max(0.0f, most));
+            return element;
+        }
+        if (auto p = std::dynamic_pointer_cast<VectorPath>(element)) {
+            p->Path = ArtCorners::RoundedPolygonPath(shape.corners, radius);
+            p->Path.InvalidateCache();
+            return element;
+        }
+        if (element->Type == VectorElementType::Polygon) {
+            if (radius <= 0) return element;
+            const VectorEffects effects = element->Effects;
+            auto path = ConvertToPath(element);
+            if (!path) return element;
+            path->Effects = effects;
+            path->Path = ArtCorners::RoundedPolygonPath(shape.corners, radius);
+            path->Path.InvalidateCache();
+            return path;
+        }
+        return element;
+    }
+
+    // The selected rectangles, polygons and stars rounded to `radius` in one
+    // undo step (merged into the last with `merge`); false when none is
+    // selected.
+    bool ApplyToSelection(ArtToolContext& ctx, double radius, bool merge) {
+        if (!ctx.selection || !ctx.history) return false;
+        std::vector<std::pair<ElementPtr, ArtCorners::CornerShape>> shapes;
+        for (const auto& e : ctx.selection->Elements())
+            if (e)
+                if (auto s = ArtCorners::CornerShapeOf(*e)) shapes.emplace_back(e, *s);
+        if (shapes.empty()) return false;
+        const std::vector<std::string> ids = ctx.selection->Ids();
+        applyingOptions = true;
+        ctx.history->Record(Tr("Round Corners"), [&]() {
+            for (auto& [e, s] : shapes) ApplyRadius(e, s, radius);
+        }, merge);
+        // A polygon turned into a path is a new object: select it again.
+        if (auto doc = ctx.getDocument ? ctx.getDocument() : nullptr) {
+            std::vector<ElementPtr> list;
+            for (const auto& id : ids)
+                if (auto e = doc->FindElementById(id)) list.push_back(e);
+            ctx.selection->Set(list);
+        }
+        applyingOptions = false;
+        if (ctx.canvas) ctx.canvas->Refresh();
+        return true;
+    }
+
+    std::optional<Grip> radiusDrag;
+    double pressAlong = 0;
+    double dragRadius = 0;
+    bool radiusMoved = false;
+    bool overGrip = false;
+    bool applyingOptions = false;
+    bool fieldStepping = false, fieldRunOpen = false;
+};
+
+class RectangleTool : public CornerShapeTool {
+public:
+    RectangleTool() : CornerShapeTool(ArtToolId::Rectangle, Tr("Rectangle"), "rectangle.svg", 'R', Tr("Drag a rectangle; shift for a square, ctrl from the centre")) {}
 protected:
     void Create(ArtToolContext& ctx) override {
         auto r = std::make_shared<VectorRect>();
         r->Bounds = Box();
-        r->RadiusX = r->RadiusY = ctx.options->cornerRadius;
+        const double most = std::min(r->Bounds.width, r->Bounds.height) / 2;
+        r->RadiusX = r->RadiusY = static_cast<float>(std::min(NewRadius(*ctx.options), most));
         ApplyNewShapeStyle(*r, ctx);
         AddNewElement(ctx, Tr("Rectangle"), r);
     }
     void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
         const Rect2Dd r = v.DocToView(Box());
-        if (tctx.options->cornerRadius > 0) ctx->DrawRoundedRectangle(r, tctx.options->cornerRadius * v.zoom);
+        const double radius = std::min(NewRadius(*tctx.options) * v.zoom, std::min(r.width, r.height) / 2);
+        if (radius > 0) ctx->DrawRoundedRectangle(r, radius);
         else ctx->DrawRectangle(r);
     }
     void ExtraOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) override {
-        ArtToolOptions& o = *ctx.options;
-        AddSliderRow(panel, "ac-rect-radius", Tr("Corner radius"), 0, 100, o.cornerRadius, 1, true, [&o](float v) { o.cornerRadius = v; });
+        CornerOptions(ctx, panel);
     }
 };
 
@@ -1454,9 +1799,9 @@ protected:
     }
 };
 
-class QuickShapeTool : public DragShapeTool {
+class QuickShapeTool : public CornerShapeTool {
 public:
-    QuickShapeTool() : DragShapeTool(ArtToolId::QuickShape, Tr("Quick Shape"), "quickshape.svg", 'Q', Tr("Drag from the centre outwards for a polygon or a star; shift stands it upright")) {}
+    QuickShapeTool() : CornerShapeTool(ArtToolId::QuickShape, Tr("Quick Shape"), "quickshape.svg", 'Q', Tr("Drag from the centre outwards for a polygon or a star; shift stands it upright")) {}
 protected:
     std::vector<Point2Dd> Points(const ArtToolOptions& o) const {
         std::vector<Point2Dd> pts;
@@ -1475,13 +1820,25 @@ protected:
         return pts;
     }
     void Create(ArtToolContext& ctx) override {
+        const std::string label = ctx.options->quickShapeStar ? Tr("Star") : Tr("Polygon");
+        const double radius = NewRadius(*ctx.options);
+        if (radius > 0) {
+            // Rounded: straight sides and a circular fillet at each corner.
+            auto path = std::make_shared<VectorPath>();
+            path->Path = ArtCorners::RoundedPolygonPath(Points(*ctx.options), radius);
+            ApplyNewShapeStyle(*path, ctx);
+            AddNewElement(ctx, label, path);
+            return;
+        }
         auto p = std::make_shared<VectorPolygon>();
         p->Points = Points(*ctx.options);
         ApplyNewShapeStyle(*p, ctx);
-        AddNewElement(ctx, ctx.options->quickShapeStar ? Tr("Star") : Tr("Polygon"), p);
+        AddNewElement(ctx, label, p);
     }
     void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
-        ctx->DrawLinePath(ToView(v, Points(*tctx.options)), true);
+        const double radius = NewRadius(*tctx.options);
+        if (radius > 0) StrokePath(ctx, v, ArtCorners::RoundedPolygonPath(Points(*tctx.options), radius));
+        else ctx->DrawLinePath(ToView(v, Points(*tctx.options)), true);
     }
     void ExtraOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) override {
         ArtToolOptions& o = *ctx.options;
@@ -1491,6 +1848,7 @@ protected:
                     [&o](int i) { o.quickShapeStar = i == 1; });
         AddSliderRow(panel, "ac-qs-sides", Tr("Corners"), 3, 24, static_cast<float>(o.quickShapeSides), 1, true, [&o](float v) { o.quickShapeSides = static_cast<int>(v); });
         AddSliderRow(panel, "ac-qs-inner", Tr("Depth"), 0.1f, 0.95f, o.quickShapeInner, 0.05f, false, [&o](float v) { o.quickShapeInner = v; });
+        CornerOptions(ctx, panel);
     }
 };
 

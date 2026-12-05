@@ -9,6 +9,8 @@
 // user-editable state (line width, shape sides, text font, ...) that
 // survives tool switches, and ArtToolContext is what the window lets a
 // tool reach.
+// Version: 1.8.0 - rounded corners: ArtToolOptions::roundCorners and cornerRadius for rectangles,
+//                  polygons and stars; ArtToolContext::lengthUnit
 // Version: 1.7.0 - text is typed on the page: ArtToolContext::requestText starts typing at a
 //                  point or in a text; ArtToolOptions' text attributes are the window's text
 //                  bar's (italic, underline, strikethrough, alignment, line and letter spacing)
@@ -18,7 +20,7 @@
 // Version: 1.3.0 - ArtToolContext::lockAspectRatio
 // Version: 1.2.0 - ArtToolContext::iconPixel
 // Version: 1.1.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -75,7 +77,10 @@ struct ArtToolOptions {
     bool  shapeFill = true;
     bool  shapeStroke = true;
     float strokeWidth = 2.0f;
-    float cornerRadius = 0.0f;         // rectangles
+    // Rounded corners for new rectangles, polygons and stars (Xara's curved
+    // corners): the switch, and the radius in document units it rounds to.
+    bool  roundCorners = false;
+    float cornerRadius = 10.0f;
     int   quickShapeSides = 5;
     bool  quickShapeStar = true;
     float quickShapeInner = 0.5f;      // star inner radius as a fraction
@@ -168,6 +173,10 @@ struct ArtToolContext {
     // The Selector's Dial / Stem switch: the window shows the rotation
     // handle that way and keeps the choice in its settings.
     std::function<void(VectorRotationHandleStyle)> setRotationHandleStyle;
+    // The unit lengths are typed in, as the transform bar's: the page's
+    // (or icon pixels in icon mode) - document points per unit and the
+    // unit's symbol.
+    std::function<void(double& pointsPerUnit, std::string& symbol)> lengthUnit;
 };
 
 class ArtTool {

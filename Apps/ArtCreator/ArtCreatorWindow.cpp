@@ -320,6 +320,7 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     toolContext.choosePicture = [this](std::function<void(const ArtPicture&)> done) { ChoosePicture(std::move(done)); };
     toolContext.lockAspectRatio = lockAspectRatio;
     toolContext.iconPath = [this](const std::string& file) { return IconPath(file); };
+    toolContext.lengthUnit = [this](double& pointsPerUnit, std::string& symbol) { TransformUnit(pointsPerUnit, symbol); };
     toolContext.setRotationHandleStyle = [this](VectorRotationHandleStyle style) {
         for (const auto& d : drawings) d->canvas->SetRotationHandleStyle(style);
         settings.Update([style](ArtCreatorSettings& s) { s.rotationHandle = style; });

@@ -1973,6 +1973,31 @@ else()
     message(STATUS "  ArtCreatorSettingsTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== ARTCREATOR CORNERS TEST =====
+# Rounded rectangles, polygons and stars: a rounded polygon's path reads
+# back as its corners and its radius, so it stays editable after a save.
+# The geometry is header-only (Apps/ArtCreator/ArtCreatorCorners.h). Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ArtCreatorCornersTest...")
+    add_executable(ArtCreatorCornersTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorCornersTest.cpp
+    )
+    target_include_directories(ArtCreatorCornersTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator
+    )
+    target_compile_features(ArtCreatorCornersTest PRIVATE cxx_std_20)
+    target_link_libraries(ArtCreatorCornersTest PRIVATE UltraCanvas)
+    set_target_properties(ArtCreatorCornersTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ArtCreatorCornersTest COMMAND ArtCreatorCornersTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ArtCreatorCornersTest")
+else()
+    message(STATUS "  ArtCreatorCornersTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== DROPDOWN KEYBOARD TEST =====
 # Down / Up / Return choose an item of an open dropdown; Escape keeps the
 # choice. The dropdown takes the keyboard focus (Tab, a click, Down / Space to
