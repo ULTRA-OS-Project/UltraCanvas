@@ -144,16 +144,18 @@ inline VectorStorage::PathData RoundedPolygonPath(const std::vector<Point2Dd>& c
         f.c2 = Point2Dd(f.out.x + (c.x - f.out.x) * k, f.out.y + (c.y - f.out.y) * k);
         f.round = true;
     }
-    Point2Dd cur = fillets[0].out;
+    // From where the first corner's rounding starts, so that corner is the
+    // first ReadPolygonPath finds again.
+    Point2Dd cur = fillets[0].in;
     segs.push_back({FlatSeg::Move, {cur}, false});
     auto lineTo = [&](const Point2Dd& p) {
         if (Detail::Dist(cur, p) > 1e-9) segs.push_back({FlatSeg::Line, {p}, false});
         cur = p;
     };
-    for (size_t step = 1; step <= n; ++step) {
+    for (size_t step = 0; step <= n; ++step) {
         const Fillet& f = fillets[step % n];
-        lineTo(f.in);
-        if (f.round) { segs.push_back({FlatSeg::Cubic, {f.c1, f.c2, f.out}, false}); cur = f.out; }
+        if (step > 0) lineTo(f.in);
+        if (step < n && f.round) { segs.push_back({FlatSeg::Cubic, {f.c1, f.c2, f.out}, false}); cur = f.out; }
     }
     if (segs.size() > 1) segs.back().closeAfter = true;
     return VectorConverter::PathOps::SegsToPathData(segs);
@@ -197,9 +199,17 @@ inline std::optional<CornerShape> ReadPolygonPath(const VectorStorage::PathData&
 
     // Each fillet names its corner; a point between two straight sides is
     // one; a point where a side meets a fillet, or two fillets meet, is not.
+    // The point the outline starts and ends at comes first.
     CornerShape shape;
     std::vector<double> tangent;   // how far each corner's rounding reaches
     const size_t m = pieces.size();
+    auto sharpJoint = [&](size_t j) {
+        if (!pieces[j].cubic && !pieces[(j + 1) % m].cubic) {
+            shape.corners.push_back(pieces[j].to);
+            tangent.push_back(0);
+        }
+    };
+    sharpJoint(m - 1);
     for (size_t j = 0; j < m; ++j) {
         const Piece& p = pieces[j];
         if (p.cubic) {
@@ -220,11 +230,7 @@ inline std::optional<CornerShape> ReadPolygonPath(const VectorStorage::PathData&
             shape.corners.push_back(*corner);
             tangent.push_back((t1 + t2) / 2.0);
         }
-        const Piece& next = pieces[(j + 1) % m];
-        if (!p.cubic && !next.cubic) {
-            shape.corners.push_back(p.to);
-            tangent.push_back(0);
-        }
+        if (j + 1 < m) sharpJoint(j);
     }
     // Drop the points where two sides run straight on.
     CornerShape kept;

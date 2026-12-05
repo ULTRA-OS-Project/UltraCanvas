@@ -75,6 +75,9 @@ void TestRoundTrip(const std::string& name, const std::vector<Point2Dd>& corners
     // The path stores floats.
     TEST(name + ": the same corners", SameCorners(read->corners, corners, 1e-3));
     TEST(name + ": the same radius", std::fabs(read->radius - radius) < 1e-2 * std::max(1.0, radius));
+    // The first corner stays first: the grips sit on it before and after.
+    TEST(name + ": the first corner first", !read->corners.empty() &&
+         std::hypot(read->corners[0].x - corners[0].x, read->corners[0].y - corners[0].y) < 1e-3);
 }
 
 } // namespace
@@ -95,6 +98,7 @@ int main() {
         TEST("radius 0: closed", path.Closed);
         const auto read = ReadPolygonPath(path);
         TEST("radius 0: reads back with radius 0", read && read->radius == 0 && SameCorners(read->corners, corners, 1e-3));
+        TEST("radius 0: the first corner first", read && std::hypot(read->corners[0].x - corners[0].x, read->corners[0].y - corners[0].y) < 1e-3);
     }
 
     // ----- one fillet per corner, never past the middle of a side -----
@@ -121,6 +125,13 @@ int main() {
         TEST("a written rounded rectangle reads as a rectangle", read && read->corners.size() == 4);
         TEST("... with its radius", read && std::fabs(read->radius - 25) < 1e-2);
         TEST("... and its corners", read && SameCorners(read->corners, {{10, 20}, {310, 20}, {310, 170}, {10, 170}}, 1e-3));
+        // A plain polygon read from a file starts where its outline starts.
+        VectorStorage::PathData plain;
+        plain.commands = {{VectorStorage::PathCommandType::MoveTo, {5, 5}}, {VectorStorage::PathCommandType::LineTo, {50, 5}},
+                          {VectorStorage::PathCommandType::LineTo, {50, 40}}, {VectorStorage::PathCommandType::ClosePath, {}}};
+        const auto tri = ReadPolygonPath(plain);
+        TEST("a closed path of lines is a sharp polygon from its first point",
+             tri && tri->corners.size() == 3 && tri->corners[0].x == 5 && tri->corners[0].y == 5 && tri->radius == 0);
     }
 
     // ----- elements -----
