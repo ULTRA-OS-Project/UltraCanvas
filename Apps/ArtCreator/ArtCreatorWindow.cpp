@@ -545,7 +545,7 @@ void ArtCreatorWindow::WireCanvas(UltraCanvasVectorCanvas* c) {
         DrawTextEditFrame(ctx);
         if (auto* t = ActiveTool()) t->DrawOverlay(toolContext, ctx, v);
     };
-    c->onViewChanged = [this]() { UpdateStatus(); PlaceTextEditor(); };
+    c->onViewChanged = [this]() { UpdateStatus(); PlaceTextEditor(); RefreshLineWidthPreviews(); };
     c->onHandleModeChanged = [this](VectorHandleMode) { ShowCentreGroup(); };
     c->onRotationCenterChanged = [this]() { RefreshTransformBar(); };
     // Dropped drawings open in tabs of their own (nothing open is replaced);
@@ -646,6 +646,7 @@ void ArtCreatorWindow::SwitchToTab(int index) {
         OnSelectionChanged();
         RefreshIconPreview();
         UpdateTitle();
+        RefreshLineWidthPreviews();   // this drawing's zoom
         canvas->Refresh();
     }
 }
@@ -1280,8 +1281,8 @@ void ArtCreatorWindow::BuildRightPanel() {
                            .SetAlignSelf(CSSLayout::AlignSelf::Start);
     colorPicker->onColorChanged = [this](const Color& c) { fillColour = c; ApplyFillColour(c, true); };
     colorPicker->onColorChanging = [this](const Color& c) { fillColour = c; ApplyFillColour(c, false); };
-    colorPicker->onBackgroundChanged = [this](const Color& c) { lineColour = c; ApplyLineColour(c, true); };
-    colorPicker->onBackgroundChanging = [this](const Color& c) { lineColour = c; ApplyLineColour(c, false); };
+    colorPicker->onBackgroundChanged = [this](const Color& c) { lineColour = c; RefreshLineWidthPreviews(); ApplyLineColour(c, true); };
+    colorPicker->onBackgroundChanging = [this](const Color& c) { lineColour = c; RefreshLineWidthPreviews(); ApplyLineColour(c, false); };
     colourPanel->AddChild(colorPicker);
 
     // The palettes under the picker: rows of swatches, more added from the
@@ -2654,6 +2655,7 @@ void ArtCreatorWindow::CmdRemoveLine() {
 
 void ArtCreatorWindow::CmdLineWidth(float width) {
     toolOptions.strokeWidth = width;
+    RefreshLineWidthPreviews();
     if (selection->Empty()) return;
     auto ids = selection->Ids();
     history->Record(Tr("Line Width"), [&]() {
@@ -2836,7 +2838,10 @@ void ArtCreatorWindow::RebuildLinePanel() {
     using namespace ArtOptionWidgets;
     linePanel->ClearChildren();
     ArtToolOptions& o = toolOptions;
-    AddSliderRow(*linePanel, "ac-ln-width", Tr("Width"), 0, 40, o.strokeWidth, 0.5f, false, [this, &o](float v) {
+    // From a 0.25 pt hairline, with the line as it shows at this zoom; a
+    // held arrow's steps are one undo step.
+    AddLineWidthRow(*linePanel, "ac-ln-width", Tr("Width"), o.strokeWidth, canvas ? canvas->GetZoom() : 1.0, lineColour,
+                    [this, &o](float v, bool merge) {
         o.strokeWidth = v;
         if (selection->Empty()) return;
         auto ids = selection->Ids();
@@ -2845,7 +2850,7 @@ void ArtCreatorWindow::RebuildLinePanel() {
                 if (!e->Style.Stroke.has_value()) { StrokeData st; st.Fill = lineColour; e->Style.Stroke = st; }
                 e->Style.Stroke->Width = v;
             }
-        }, true);
+        }, merge);
         Reselect(ids);
     });
     AddDropdown(*linePanel, "ac-ln-start", Tr("Start"), ArtLineGallery::ArrowheadNames(), o.lineStartArrow,
@@ -2859,6 +2864,13 @@ void ArtCreatorWindow::RebuildLinePanel() {
     AddDropdown(*linePanel, "ac-ln-brush", Tr("Brush"), ArtLineGallery::BrushNames(), o.lineBrush,
                 [this, &o](int i) { o.lineBrush = i; ApplyLineGallery(Tr("Brush")); });
     rightPanel->RequestRedraw();
+}
+
+// Every line width field and its preview: the width, the zoom and the line
+// colour now.
+void ArtCreatorWindow::RefreshLineWidthPreviews() {
+    if (!canvas) return;
+    ArtOptionWidgets::RefreshLineWidthRows(toolOptions.strokeWidth, canvas->GetZoom(), lineColour);
 }
 
 void ArtCreatorWindow::ApplyLineGallery(const std::string& label) {
@@ -2883,6 +2895,7 @@ void ArtCreatorWindow::SyncLinePanelFromSelection() {
     toolOptions.strokeWidth = e->Style.Stroke->Width;
     ArtLineGallery::ReadFromStroke(*e->Style.Stroke, toolOptions);
     RebuildLinePanel();
+    RefreshLineWidthPreviews();   // the tool's own width field too
     syncingColours = wasSyncing;
 }
 
@@ -2951,6 +2964,7 @@ void ArtCreatorWindow::SyncColourPanelFromSelection() {
             if (auto* c = std::get_if<Color>(&e->Style.Stroke->Fill)) {
                 lineColour = *c;
                 colorPicker->SetBackgroundColor(*c);
+                RefreshLineWidthPreviews();
             }
         }
     }
@@ -3993,6 +4007,7 @@ void ArtCreatorWindow::SetIconSize(int pixels) {
         if (std::fabs(whole - toolOptions.strokeWidth) > 1e-4f) {
             toolOptions.strokeWidth = whole;
             RebuildLinePanel();
+            RefreshLineWidthPreviews();
         }
     } else if (wasOn) {
         canvas->SetGrid(gridBeforeIcon);

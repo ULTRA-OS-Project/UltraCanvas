@@ -9,6 +9,8 @@
 // user-editable state (line width, shape sides, text font, ...) that
 // survives tool switches, and ArtToolContext is what the window lets a
 // tool reach.
+// Version: 1.9.0 - ArtOptionWidgets::AddLineWidthRow / RefreshLineWidthRows (a 0.25 pt field and a
+//                  preview at the zoom); ArtToolId::Spiral and Wave; their options
 // Version: 1.8.0 - rounded corners: ArtToolOptions::roundCorners and cornerRadius for rectangles,
 //                  polygons and stars; ArtToolContext::lengthUnit
 // Version: 1.7.0 - text is typed on the page: ArtToolContext::requestText starts typing at a
@@ -268,6 +270,21 @@ namespace ArtOptionWidgets {
     // A segmented switch between a few modes, `selected` lit; `icons`
     // (full paths, one per item, or none) go before the captions, in the
     // caption's colour.
+    // The line width: a field in points from 0.25 (hairline) whose arrows
+    // step finer for thin lines and coarser for thick ones, and a preview of
+    // the line at the view's zoom (`zoom`) in the line colour. `onChange`
+    // gets the width and whether it continues a held arrow's run (one undo
+    // step). Every row shows the same width: RefreshLineWidthRows updates
+    // them all.
+    void AddLineWidthRow(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
+                         float widthPt, double zoom, const Color& colour,
+                         const std::function<void(float, bool)>& onChange);
+    // The rows' fields and previews after the width, the zoom or the line
+    // colour changed.
+    void RefreshLineWidthRows(float widthPt, double zoom, const Color& colour);
+    // The step of the width field's arrows at a width: 0.25 pt below 1 pt,
+    // then 0.5, 1, 2 and 5 pt.
+    double LineWidthStep(double widthPt);
     std::shared_ptr<UltraCanvasSegmentedControl> AddSwitch(UltraCanvasContainer& panel, const std::string& id,
                                                            const std::vector<std::string>& items, int selected,
                                                            const std::function<void(int)>& onChange,

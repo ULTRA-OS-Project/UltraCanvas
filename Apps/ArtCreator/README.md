@@ -119,6 +119,11 @@ polygon or star is a path of straight sides and circular fillets
 path - so it stays roundable after a save, as does a rounded rectangle
 saved as XAR and a plain polygon from any file.
 
+**Line width.** Every *Line width* field (the drawing tools' options and the
+*Line* card) starts at a 0.25 pt hairline and steps by 0.25 pt below 1 pt,
+0.5 pt up to 4 pt, then 1, 2 and 5 pt. The sample beside it is the line as
+wide as it shows at the current zoom, in the line colour.
+
 The wheel zooms about the pointer, shift + wheel pans, `+` / `-`, Ctrl+0
 fits the page, Ctrl+2 fits the page's width (the toolbar's Fit Page Width
 button), Ctrl+1 is 100 %. Drag a guide out of a ruler; alt-drag a

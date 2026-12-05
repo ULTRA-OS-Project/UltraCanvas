@@ -41,6 +41,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasSpinner.h"
+#include "UltraCanvasStrokePreview.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "DataFormats/UltraCanvasVectorFractal.h"
 
@@ -242,6 +243,104 @@ std::shared_ptr<UltraCanvasContainer> AddSection(UltraCanvasContainer& panel, co
     box->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     panel.AddChild(box);
     return box;
+}
+
+namespace {
+    // The line width rows on screen, so a width typed in one card, a zoom or
+    // a line colour reaches them all.
+    struct LineWidthRow {
+        std::weak_ptr<UltraCanvasSpinner> field;
+        std::weak_ptr<UltraCanvasStrokePreview> preview;
+    };
+    struct LineWidthRows {
+        std::vector<LineWidthRow> rows;
+        double zoom = 1.0;              // the view's, last given
+        Color colour = Colors::Black;   // the line colour, last given
+    };
+    LineWidthRows& LineWidthState() {
+        static LineWidthRows state;
+        return state;
+    }
+    constexpr float kMinLineWidth = 0.25f;   // a hairline
+    constexpr float kMaxLineWidth = 400.0f;
+}
+
+double LineWidthStep(double widthPt) {
+    if (widthPt < 1.0 - 1e-6) return 0.25;
+    if (widthPt < 4.0 - 1e-6) return 0.5;
+    if (widthPt < 12.0 - 1e-6) return 1.0;
+    if (widthPt < 40.0 - 1e-6) return 2.0;
+    return 5.0;
+}
+
+void AddLineWidthRow(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
+                     float widthPt, double zoom, const Color& colour,
+                     const std::function<void(float, bool)>& onChange) {
+    auto row = MakeRow(id + "-row");
+    auto lbl = CreateLabel(id + "-label", 0, 0, kLabelW, kRowH, label);
+    lbl->SetFontSize(11);
+    lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    row->AddChild(lbl);
+
+    auto field = CreateSpinner(id + "-field", 0, 0, 80, kRowH);
+    field->SetDecimals(2);
+    field->SetSnapToStep(false);
+    field->SetRange(kMinLineWidth, kMaxLineWidth);
+    field->SetValue(std::max(kMinLineWidth, widthPt));
+    field->SetStep(LineWidthStep(field->GetValue()));
+    field->SetSuffix(" pt");
+    field->SetLayout(SpinnerLayout::UpDownRight);
+    field->SetButtonThickness(14.0f);
+    field->GetStyle().fontStyle.fontSize = 11.0f;
+    field->SetTooltip(Tr("Line width in points, from a 0.25 pt hairline"));
+    field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    row->AddChild(field);
+
+    auto preview = CreateStrokePreview(id + "-preview", 54, kRowH - 2);
+    preview->SetStrokeWidth(static_cast<float>(field->GetValue() * zoom));
+    preview->SetStrokeColor(colour);
+    preview->SetTooltip(Tr("The line as wide as it shows at this zoom"));
+    preview->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    row->AddChild(preview);
+
+    // A held arrow's steps are one undo step; the run ends when it is let go.
+    struct Run { bool stepping = false; bool open = false; };
+    auto run = std::make_shared<Run>();
+    auto* fieldPtr = field.get();
+    field->onValueChanging = [run](double) { run->stepping = true; };
+    field->onValueChanged = [run, fieldPtr, onChange](double v) {
+        const bool step = run->stepping;
+        run->stepping = false;
+        const float width = std::clamp(static_cast<float>(v), kMinLineWidth, kMaxLineWidth);
+        fieldPtr->SetStep(LineWidthStep(width));
+        RefreshLineWidthRows(width, LineWidthState().zoom, LineWidthState().colour);
+        if (onChange) onChange(width, step && run->open);
+        if (step) run->open = true;
+    };
+    field->onStepsFinished = [run](double) { run->open = false; };
+
+    LineWidthState().zoom = zoom;
+    LineWidthState().colour = colour;
+    auto& rows = LineWidthState().rows;
+    rows.erase(std::remove_if(rows.begin(), rows.end(), [](const LineWidthRow& r) { return r.field.expired(); }), rows.end());
+    rows.push_back({field, preview});
+    panel.AddChild(row);
+}
+
+void RefreshLineWidthRows(float widthPt, double zoom, const Color& colour) {
+    const float width = std::max(kMinLineWidth, widthPt);
+    LineWidthState().zoom = zoom;
+    LineWidthState().colour = colour;
+    for (const auto& r : LineWidthState().rows) {
+        if (auto f = r.field.lock()) {
+            if (std::fabs(f->GetValue() - width) > 1e-4) f->SetValue(width);
+            f->SetStep(LineWidthStep(width));
+        }
+        if (auto p = r.preview.lock()) {
+            p->SetStrokeWidth(static_cast<float>(width * zoom));
+            p->SetStrokeColor(colour);
+        }
+    }
 }
 
 std::shared_ptr<UltraCanvasSegmentedControl> AddSwitch(UltraCanvasContainer& panel, const std::string& id,
@@ -1288,7 +1387,8 @@ public:
         ArtToolOptions& o = *ctx.options;
         AddCheckbox(panel, "ac-pen-fill", Tr("Fill with the fill colour"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
         AddCheckbox(panel, "ac-pen-stroke", Tr("Line with the line colour"), o.shapeStroke, [&o](bool v) { o.shapeStroke = v; });
-        AddSliderRow(panel, "ac-pen-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddLineWidthRow(panel, "ac-pen-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
+                        ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
     }
 
 private:
@@ -1345,7 +1445,8 @@ public:
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
         AddSliderRow(panel, "ac-fh-smooth", Tr("Smoothing"), 0, 12, o.freehandSmoothing, 0.5f, false, [&o](float v) { o.freehandSmoothing = v; });
-        AddSliderRow(panel, "ac-fh-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddLineWidthRow(panel, "ac-fh-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
+                        ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
         AddCheckbox(panel, "ac-fh-fill", Tr("Fill a closed stroke"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
     }
 private:
@@ -1380,7 +1481,8 @@ public:
         ArtToolOptions& o = *ctx.options;
         AddCheckbox(panel, "ac-shape-fill", Tr("Fill with the fill colour"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
         AddCheckbox(panel, "ac-shape-stroke", Tr("Line with the line colour"), o.shapeStroke, [&o](bool v) { o.shapeStroke = v; });
-        AddSliderRow(panel, "ac-shape-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddLineWidthRow(panel, "ac-shape-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
+                        ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
         ExtraOptions(ctx, panel);
     }
 protected:
@@ -1416,7 +1518,8 @@ protected:
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddSliderRow(panel, "ac-line-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddLineWidthRow(panel, "ac-line-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
+                        ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
     }
 };
 
