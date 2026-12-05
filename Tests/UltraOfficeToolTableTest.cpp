@@ -15,7 +15,10 @@
 //     table's borders; a cell's font, size, colours and borders; a shape's
 //     place, size, turn, fill and outline, a transition's duration; a
 //     picture's width and height, one of no stated size reading its own
-//     (GetImageDisplaySize) before it is set;
+//     (GetImageDisplaySize) before it is set; a slide table cell's fill;
+//   - a cell's currency and percent style turn on and off, and show on the
+//     Home bar; a slide's Insert > Chart puts a sample chart on it, selected,
+//     and its type is changed (one step);
 //   - a toggle's state shows on its bar (Sync).
 //
 // Opens a window (the hosts' elements are laid out in it): skips without a
@@ -34,6 +37,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasClipboardDib.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasSeparator.h"
@@ -118,7 +122,7 @@ ExpectedBars DocumentBars() {
 
 ExpectedBars SpreadsheetBars() {
     return {{{"Home", "sheet-cut sheet-copy sheet-paste | sheet-bold sheet-italic | sheet-left sheet-centre sheet-right sheet-wrap | "
-                      "sheet-format sheet-moredec sheet-lessdec"},
+                      "sheet-format sheet-currency sheet-percent sheet-moredec sheet-lessdec"},
              {"Insert", "sheet-chart sheet-chart-type sheet-chart-properties sheet-chart-delete | sheet-pivot"},
              {"Data", "sheet-sortup sheet-sortdown sheet-filter | sheet-filldown sheet-fillright | sheet-sum | sheet-conditional "
                       "sheet-validation | sheet-pivot-refresh sheet-pivot-source sheet-pivot-fields sheet-pivot-delete"},
@@ -132,7 +136,7 @@ ExpectedBars SpreadsheetBars() {
 ExpectedBars PresentationBars() {
     return {{{"Home", "slides-cut slides-copy slides-paste | slides-new slides-layout slides-duplicate slides-delete slides-hide | "
                       "slides-present"},
-             {"Insert", "slides-textbox slides-shape slides-picture"},
+             {"Insert", "slides-textbox slides-shape slides-picture slides-chart"},
              {"Text", "slides-bold slides-italic slides-underline slides-strike | slides-font slides-size slides-grow slides-shrink "
                       "slides-colour | slides-left slides-centre slides-right slides-justify | slides-bullets slides-numbers "
                       "slides-outdent slides-indent"},
@@ -140,7 +144,7 @@ ExpectedBars PresentationBars() {
                        "slides-col-delete"},
              {"Arrange", "slides-group slides-ungroup | slides-align | slides-front slides-forward slides-backward slides-back | "
                          "slides-shape-duplicate slides-shape-delete"},
-             {"Format", "slides-crop slides-crop-reset | slides-chart-data"},
+             {"Format", "slides-crop slides-crop-reset | slides-chart-type slides-chart-data"},
              {"Slide show", "slides-show-first slides-show-here | slides-transition slides-transition-all"}},
             "| slides-view-normal slides-view-sorter slides-view-notes | slides-fit slides-zoomout slides-zoom slides-zoomin",
             {{"slides-align", "slides-align-left slides-align-centre slides-align-right slides-align-top slides-align-middle "
@@ -449,6 +453,28 @@ int main() {
         if (const ToolEntry* bold = Entry(*spreadsheet, "sheet-bold")) bold->execute();
         auto* boldButton = BarButton(*spreadsheet, "sheet-bold");
         Check(IsOn(*spreadsheet, "sheet-bold") && boldButton && boldButton->IsPressed(), "sheet-bold: on, and pressed on the Home bar");
+        // Currency and percent style: on while B2 is one, back to General
+        // when clicked on.
+        auto category = [sheet]() { return sheet->GetActiveCellNumberFormat().category; };
+        const ToolEntry* percent = Entry(*spreadsheet, "sheet-percent");
+        const ToolEntry* currency = Entry(*spreadsheet, "sheet-currency");
+        if (percent && currency) {
+            Check(!IsOn(*spreadsheet, "sheet-percent") && !IsOn(*spreadsheet, "sheet-currency"), "sheet-percent, sheet-currency: off on a number");
+            percent->execute();
+            auto* percentButton = BarButton(*spreadsheet, "sheet-percent");
+            Check(category() == NumberFormatCategory::Percentage && IsOn(*spreadsheet, "sheet-percent") &&
+                      !IsOn(*spreadsheet, "sheet-currency") && percentButton && percentButton->IsPressed(),
+                  "sheet-percent: B2 a percentage, pressed on the Home bar");
+            currency->execute();
+            Check(category() == NumberFormatCategory::Currency && IsOn(*spreadsheet, "sheet-currency") &&
+                      !IsOn(*spreadsheet, "sheet-percent") && percentButton && !percentButton->IsPressed(),
+                  "sheet-currency: B2 an amount of money, the percent button let go");
+            const ToolEntry* format = Entry(*spreadsheet, "sheet-format");
+            Check(format && format->list.selected && format->list.selected() == 2, "...and the number format list reads Currency");
+            currency->execute();
+            Check(category() == NumberFormatCategory::General && !IsOn(*spreadsheet, "sheet-currency"),
+                  "sheet-currency clicked on again: B2 back to General");
+        }
         Check(!spreadsheet->GetTools().Applies(ToolContext::ChartSelected), "the Chart panel does not apply with no chart selected");
         Check(!spreadsheet->GetTools().Applies(ToolContext::PivotCell), "the Pivot panel does not apply outside a pivot table");
     } else {
@@ -495,6 +521,48 @@ int main() {
               "slides-bold: the title's text bold, and pressed on the Text bar");
         Check(!tools.Applies(ToolContext::PictureSelected) && !tools.Applies(ToolContext::TableSelected),
               "the Picture and Table panels do not apply to a title");
+
+        // Insert > Chart: a chart of sample figures, selected (its data
+        // dialog turned off here: Cancel keeps the sample); its type.
+        const size_t shapesBefore = slides->Editor().CurrentSlide()->shapes.size();
+        UltraCanvasDialogManager::SetEnabled(false);
+        if (const ToolEntry* chart = Entry(*presentation, "slides-chart")) chart->execute();
+        UltraCanvasDialogManager::SetEnabled(true);
+        const PptxSlide* slide = slides->Editor().CurrentSlide();
+        const bool inserted = slide->shapes.size() == shapesBefore + 1 && slide->shapes.back().kind == PptxShapeKind::Chart &&
+                              slide->shapes.back().chart.kind == RichChart::Kind::Column && !slide->shapes.back().chart.series.empty();
+        Check(inserted, "slides-chart: a column chart of sample figures on the slide");
+        Check(inserted && slides->Editor().GetSelection() == std::vector<int>{static_cast<int>(shapesBefore)} &&
+                  tools.Applies(ToolContext::ChartSelected),
+              "...selected: the Chart panel applies");
+        if (const ToolEntry* type = Entry(*presentation, "slides-chart-type")) {
+            Check(type->list.selected && type->list.selected() == 0, "slides-chart-type: the new chart reads Columns");
+            if (type->list.choose) type->list.choose(3);   // Bars, stacked
+            const RichChart& now = slides->Editor().CurrentSlide()->shapes.back().chart;
+            Check(now.kind == RichChart::Kind::Bar && now.stacked && type->list.selected() == 3 && now.series.size() == 2,
+                  "slides-chart-type: Bars, stacked chosen, the chart's data kept");
+            slides->Editor().Undo();
+            Check(slides->Editor().CurrentSlide()->shapes.back().chart.kind == RichChart::Kind::Column,
+                  "slides-chart-type: one step, undone");
+        }
+
+        // A table's cell fill: the cell edited last (the table's last cell
+        // when none was), and taken away again.
+        slides->Editor().ClearSelection();
+        Check(!tools.Applies(ToolContext::TableSelected), "the Table panel does not apply with nothing selected");
+        const ToolEntry* cellFill = Entry(*presentation, "slides-cell-fill");
+        Check(cellFill && !cellFill->value.getColour(), "...and slides-cell-fill reads none");
+        const int table = slides->Editor().InsertTable(SlideBox{914400, 914400, 914400 * 6, 914400 * 2}, 3, 3);
+        Check(table >= 0 && tools.Applies(ToolContext::TableSelected), "a table inserted and selected: the Table panel applies");
+        RoundTripColour(*presentation, "slides-cell-fill", Color(0xFF, 0xC0, 0x00));
+        if (table >= 0) {
+            const PptxShape& cells = slides->Editor().CurrentSlide()->shapes[static_cast<size_t>(table)];
+            Check(cells.cellStyles.size() == 3 && cells.cellStyles[2].size() == 3 && cells.cellStyles[2][2].fill == "FFC000",
+                  "slides-cell-fill: the table's last cell filled");
+        }
+        if (const ToolEntry* noFill = Entry(*presentation, "slides-cell-nofill")) noFill->execute();
+        Check(cellFill && !cellFill->value.getColour(), "slides-cell-nofill: the cell's fill taken away");
+        Check(slides->Editor().GetSelection() == std::vector<int>{table}, "the table stays selected through each change");
     } else {
         Check(false, "the presentation's slide editor");
     }
