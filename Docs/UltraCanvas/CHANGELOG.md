@@ -1,3 +1,109 @@
+#### 2026-12-05 *0.9.652*
+- **A damaged MP4 says how it is damaged, and one that can be put right is
+  repaired.** An MP4 / MOV that no player would open, such as a download that
+  stopped early, used to show "No picture track was found in the file's
+  header" and "No sound track" in the media viewer's Details. That read as if
+  the clip were empty. The real cause is nearly always a missing or unreachable
+  movie header (the `moov` box, the index of every frame).
+  - `ReadVideoFileInfo` lists an MP4's top-level boxes (`VideoFileInfo::boxes`)
+    and sets `damage` (`VideoFileDamage`): `CutShort` (a box runs past the end
+    of the file, with `missingBytes`), `UnfinishedRecording` (an mdat sized 0
+    and no moov), `NoMovieHeader`, or `MovieHeaderUnreachable`. That last one
+    is a moov behind a box of the wrong size, found by a bounded search of the
+    file's last 32 MB and first 8 MB and read, so its tracks are listed.
+    `DescribeVideoFileDamage` says what happened and what to do in plain
+    words. `RepairVideoFileStructure` corrects the hiding box's size in a copy
+    with plain file I/O, and no byte of picture or sound moves.
+  - `UltraCanvasFileLoader::RepairVideoFile` / `CanRepairVideoFile` write a
+    repaired copy beside the target, then move it in place. They first try the
+    in-place size fix. Where the moov is there but the data is cut short or
+    the sample table is broken, they fall back to the type's new
+    `MediaCodecRegistration::rewrapVideo`.
+  - VideoFX: `VideoFX_Rewrap` copies every readable packet into a new file
+    with nothing re-encoded. It drops corrupt packets, generates missing
+    timestamps, skips one that runs backwards, and writes an MP4's index at the
+    front. `VideoFX_RegisterWithFileLoader()` registers it as the rewrapper of
+    every type it writes (`VideoFX_RewrapVideoFile`).
+  - Media viewer: a damaged video shows *DAMAGED: <what>* on the info bar. The
+    Details open with a *File structure* section listing the damage, the movie
+    header's place, the missing bytes, whether Repair can help, the boxes, and
+    the explanation. A file with no moov lists no Video / Audio sections.
+    Where a repair can help, a *Repair* button appears in the info bar and the
+    toolbar (`tools.repair`). `RepairVideo()` asks for the copy's name
+    (`<name> (repaired).mp4` beside the original, which is kept) and writes it
+    on the Save as job's thread behind its progress window with Cancel.
+- **`UltraCanvasMessageCenter` 0.4.0: one sender's messages under one name,
+  Delete and a right-click menu, and the list stays where it is.** Messages
+  that follow one another from the same sender (same section, conversation
+  or application, and sender) stand under one heading: each row under it is
+  short, its text only (`IsContinuationRow`), until another sender comes.
+  Delete dismisses the selected row and selects the next; the right-click
+  menu offers *Dismiss* and *Dismiss all from <sender> (<n>)*
+  (`DismissFromSameSender`), read *Delete* with
+  `SetKeepRowsDismissedElsewhere`. Rebuilding the rows (a row read, one
+  arriving or going) no longer scrolls the list back to the top. A message
+  without an icon that names its application (`MessageCenterEntry::appId`,
+  which the chat and mail mirrors now carry) shows that application's icon
+  instead of its initial.
+- **`UltraCanvasDesktopShell::FindApplicationIcon(appId, size)`**: the icon
+  of an application known only by its id - on Windows the AppUserModelID's
+  icon through `shell:AppsFolder`, as the Start menu shows it; elsewhere
+  `FindDesktopIconFile`.
+- **`UltraCanvasMessageCenter`: the detail reads as a mail; Open always does
+  something; the real unread count; icons.** The detail pane's heading
+  (`MessageCenterEntry::heading`: a notification's summary, a mail's
+  subject, a chat's sender and conversation) wraps whole instead of being
+  cut off, and the text below it - no longer repeating the heading
+  (`DetailText`) - stands on a white page of its own: a display-only
+  `UltraCanvasTextArea`, selectable and scrolled. The meta line no longer
+  spells out an application's id. *Open* without an `onOpen` and without an
+  action brings the notification's application in front, or starts it
+  (`OpenDefault`; a Windows notification read through the listener has no
+  actions, so *Open* did nothing); `CanOpen` hides the button where nothing
+  can be opened. *Open*, *Mark read / unread*, *Dismiss* and
+  *Refresh* carry icons, and the right-click menu offers *Open* and *Mark
+  read / unread* too, each with its icon. `SetKeepRowsDismissedElsewhere`
+  labels the button *Delete* itself, from the standard set.
+- **`UltraCanvasDesktopShell::OpenApplication(appId, &error)`**: an
+  application known only by its id in front - its open window activated,
+  else started (Windows: by its AppUserModelID through `shell:AppsFolder`).
+- **`UltraCanvasMessageCenter` 0.4.1: macOS-like chrome.** The detail's
+  *Open*, *Mark read / unread* and *Delete* are icon buttons of one size
+  beside the heading (Ghost, each with its tooltip); a notification's own
+  actions stay as text buttons of one width below the text. A status bar
+  along the bottom (`GetFooter()`, where an application adds its own
+  controls) counts the messages and the unread ones, and shows the bus as a
+  green or red dot with *Connected* / *Not connected* (the details in its
+  tooltip). Each row is one column the delegate lays out across the list's
+  width - the time right-aligned on the first line - so the time is no
+  longer cut off under the scroll bar and no horizontal scroll bar appears.
+  The list's and the text's scroll bars are slim (8 px, rounded, hidden at
+  rest). The search field shows a magnifier. The section tabs carry each
+  section's message count as a chip (none on an empty section), in place of
+  the separate unread badge.
+- **`UltraCanvasTextInput` 1.16.0: `SetLeadingIcon(path, size)`** - an icon
+  inside the field before the text (a search field's magnifier), drawn in the
+  placeholder's colour; the text, caret and selection start after it.
+- **`UltraCanvasSegmentedControl` 1.9.0: `SetSegmentBadge(index, text)`** - a
+  chip after a segment's caption (a count), a faint pill in the segment's
+  text colour that reads on the selected segment as on the others; the
+  segment widens by it. In `SegmentWidthMode::Equal` the control now
+  measures as wide as its widest segment times their number, so the widest
+  caption is no longer shortened.
+- **`UltraCanvasSingleInstance`: a newer build takes over from an older copy**
+  (1.8.0). `TakeOverOlderCopies(version, endCopiesThatCannotYield)` before
+  `Claim()`: the start asks the running copy on `<appId>.yield`; one of an
+  older version answers, refuses further `show` requests and quits
+  (`RequestExit`, or `SetOnYield`), and `Claim()` answers `First` once it
+  has gone (`TookOver()`). A copy built before there was a take-over cannot
+  be asked; with the flag it is ended - the endpoint on the bus longest,
+  only when it still cannot be asked on the next try, and never while
+  another copy answered. `CompareVersions` compares two versions part by
+  part. For applications kept running in the background, whose old build
+  otherwise outlived every update.
+- **`UltraCanvasDesktopShell::KillProcess(processId, &error)`** (1.18.0):
+  "End task" for a program known by its process id rather than a window.
+
 #### 2026-12-04 *0.9.651*
 - **HTML import rounded a font size to the half point.** 9 px became 7 pt
   instead of 6.75 pt, and `ToHTML` wrote it back as 7 pt (9.33 px), so a
