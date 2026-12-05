@@ -1,4 +1,6 @@
 // Apps/UltraMail/engine/UltraMailThreatScan.cpp
+// Version: 0.13.3 - the agency a letter writes in the name of ("the FBI", "the United
+//                   Nations") in the reader's language (AgencyName)
 // Version: 0.13.2 - the sender-check tooltips (DMARC, DKIM, SPF, "Not checked", S/MIME and
 //                   OpenPGP) in the reader's language: one catalogue sentence each
 // Version: 0.13.1 - nothing English is put into a translated reason: the script of a
@@ -773,6 +775,34 @@ const std::vector<Agency>& Agencies() {
         { "ECOWAS", { "ecowas" }, { "ecowas.int" } },
     };
     return v;
+}
+
+// An agency's name in the reader's language, in the form that follows "in the
+// name of" - with the article where the language wants one ("the FBI").
+std::string AgencyName(const Agency& agency) {
+    const std::string name = agency.name;
+    if (name == "the FBI") return TrC("agency", "the FBI");
+    if (name == "Interpol") return TrC("agency", "Interpol");
+    if (name == "the IMF") return TrC("agency", "the IMF");
+    if (name == "the United Nations") return TrC("agency", "the United Nations");
+    if (name == "the World Bank") return TrC("agency", "the World Bank");
+    if (name == "Europol") return TrC("agency", "Europol");
+    if (name == "the CIA") return TrC("agency", "the CIA");
+    if (name == "Homeland Security") return TrC("agency", "Homeland Security");
+    if (name == "the Department of Justice") return TrC("agency", "the Department of Justice");
+    if (name == "the US Treasury") return TrC("agency", "the US Treasury");
+    if (name == "the Federal Reserve") return TrC("agency", "the Federal Reserve");
+    if (name == "the Secret Service") return TrC("agency", "the Secret Service");
+    if (name == "the IRS") return TrC("agency", "the IRS");
+    if (name == "the European Central Bank") return TrC("agency", "the European Central Bank");
+    if (name == "the European Commission") return TrC("agency", "the European Commission");
+    if (name == "the Bundeskriminalamt") return TrC("agency", "the Bundeskriminalamt");
+    if (name == "the Bundespolizei") return TrC("agency", "the Bundespolizei");
+    if (name == "Scotland Yard") return TrC("agency", "Scotland Yard");
+    if (name == "the National Crime Agency") return TrC("agency", "the National Crime Agency");
+    if (name == "the Central Bank of Nigeria") return TrC("agency", "the Central Bank of Nigeria");
+    if (name == "ECOWAS") return TrC("agency", "ECOWAS");
+    return name;
 }
 
 // A government's own domain: .gov, .mil, .int, a country's gov.xx / gob.xx /
@@ -2144,7 +2174,7 @@ ThreatReport ScanMessage(const ScanInput& input) {
             if (const std::string* claim = FirstWordPhraseIn(named, agency.claims)) {
                 Add(report, 45, "government-impersonation",
                     TrF("The message presents itself as {0} (\"{1}\"), but it was sent from {2}, "
-                        "which is not a government address.", agency.name, *claim, from));
+                        "which is not a government address.", AgencyName(agency), *claim, from));
                 break;
             }
             const std::string* claim = FirstWordPhraseIn(letterText, agency.claims);
@@ -2155,7 +2185,7 @@ ThreatReport ScanMessage(const ScanInput& input) {
                     TrF("The message speaks in the name of {0} about your money, a case or an "
                         "arrest (\"{1}\"), but it was sent from {2}, which is not a government "
                         "address. Agencies do not announce payments, compensation or arrests by "
-                        "email.", agency.name, *letter, from));
+                        "email.", AgencyName(agency), *letter, from));
                 break;
             }
         }
