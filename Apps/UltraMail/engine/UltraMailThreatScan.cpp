@@ -1,4 +1,6 @@
 // Apps/UltraMail/engine/UltraMailThreatScan.cpp
+// Version: 0.13.2 - the sender-check tooltips (DMARC, DKIM, SPF, "Not checked", S/MIME and
+//                   OpenPGP) in the reader's language: one catalogue sentence each
 // Version: 0.13.1 - nothing English is put into a translated reason: the script of a
 //                   look-alike name ("Cyrillic"), a wallet's secret ("recovery phrase") and
 //                   what joins two sentences or adds a bracket all go through Tr
@@ -2700,21 +2702,22 @@ std::string VerifiedSenderDomain(const AuthResults& auth, const std::string& fro
         if (sig.first == "pass" && !sig.second.empty() && RegistrableDomain(sig.second) == fromReg)
             dkim = true;
     if (!dmarc && !dkim) return "";
-    if (method) *method = dkim && dmarc ? "DKIM signature and DMARC" : dkim ? "DKIM signature" : "DMARC";
+    if (method) *method = dkim && dmarc ? Tr("DKIM signature and DMARC")
+                                           : dkim ? Tr("DKIM signature") : std::string("DMARC");
     return from;
 }
 
 namespace {
 
 std::string StateWord(const std::string& result) {
-    if (result == "pass") return "passed";
-    if (result == "fail") return "failed";
-    if (result == "softfail") return "soft fail (not authorised, but the domain does not insist)";
-    if (result == "neutral") return "neutral (the domain makes no statement)";
-    if (result == "none") return "none (the domain publishes no record)";
-    if (result == "temperror") return "temporary error (the check could not be completed)";
-    if (result == "permerror") return "error (the domain's record is broken)";
-    if (result == "policy") return "not accepted by the receiving server's policy";
+    if (result == "pass") return Tr("passed");
+    if (result == "fail") return Tr("failed");
+    if (result == "softfail") return Tr("soft fail (not authorised, but the domain does not insist)");
+    if (result == "neutral") return Tr("neutral (the domain makes no statement)");
+    if (result == "none") return Tr("none (the domain publishes no record)");
+    if (result == "temperror") return Tr("temporary error (the check could not be completed)");
+    if (result == "permerror") return Tr("error (the domain's record is broken)");
+    if (result == "policy") return Tr("not accepted by the receiving server's policy");
     return result;
 }
 
@@ -2724,35 +2727,41 @@ AuthCheckState StateOf(const std::string& result) {
     return AuthCheckState::Neutral;
 }
 
+// The first line of a check's tooltip: "DKIM: passed".
+std::string CheckVerdict(const std::string& check, const std::string& verdict) {
+    return TrF("{0}: {1}", check, verdict);
+}
+
 } // namespace
 
+// Every sentence of a tooltip is one catalogue entry with the domain in it,
+// so a language can put the domain where its grammar wants it.
 std::vector<AuthCheck> DescribeAuthentication(const AuthResults& auth,
                                               const std::string& fromDomain) {
     std::vector<AuthCheck> checks;
     const std::string from    = Lower(Trim(fromDomain));
     const std::string fromReg = RegistrableDomain(from);
-    const std::string fromName = from.empty() ? std::string("the sender's domain") : from;
+    const std::string fromName = from.empty() ? Tr("the sender's domain") : from;
     const std::string checkedBy = auth.authservId.empty()
-        ? std::string("Checked by the receiving server when the message arrived.")
-        : "Checked by " + auth.authservId + " when the message arrived.";
+        ? Tr("Checked by the receiving server when the message arrived.")
+        : TrF("Checked by {0} when the message arrived.", auth.authservId);
 
     if (!auth.dmarc.empty()) {
         AuthCheck c;
         c.label = "DMARC";
         c.state = StateOf(auth.dmarc);
         const std::string domain = auth.dmarcFrom.empty() ? fromName : auth.dmarcFrom;
-        c.tooltip = "DMARC: " + StateWord(auth.dmarc) + "\n";
+        c.tooltip = CheckVerdict("DMARC", StateWord(auth.dmarc)) + "\n";
         if (auth.dmarc == "pass")
-            c.tooltip += "The message meets " + domain + "'s own rules for mail with its "
-                         "From address: a DKIM signature or SPF check of " + domain +
-                         " passed. The From address is genuine - the strongest of the "
-                         "three checks.";
+            c.tooltip += TrF("The message meets {0}'s own rules for mail with its From address: "
+                             "a DKIM signature or SPF check of {0} passed. The From address is "
+                             "genuine - the strongest of the three checks.", domain);
         else if (auth.dmarc == "fail")
-            c.tooltip += "The message does not meet " + domain + "'s own rules for mail "
-                         "with its From address: neither a signature nor the delivering "
-                         "server belongs to " + domain + ". The From address is likely forged.";
+            c.tooltip += TrF("The message does not meet {0}'s own rules for mail with its From "
+                             "address: neither a signature nor the delivering server belongs to "
+                             "{0}. The From address is likely forged.", domain);
         else
-            c.tooltip += "No verdict on whether " + domain + " sent this message.";
+            c.tooltip += TrF("No verdict on whether {0} sent this message.", domain);
         c.tooltip += "\n" + checkedBy;
         checks.push_back(c);
     }
@@ -2768,23 +2777,27 @@ std::vector<AuthCheck> DescribeAuthentication(const AuthResults& auth,
         }
         c.state = anyPass ? AuthCheckState::Passed
                 : anyFail ? AuthCheckState::Failed : AuthCheckState::Neutral;
-        c.tooltip = std::string("DKIM: ") + (anyPass ? "passed" : anyFail ? "failed" : "no verdict");
+        c.tooltip = CheckVerdict("DKIM", anyPass ? Tr("passed") : anyFail ? Tr("failed")
+                                                                          : Tr("no verdict"));
         for (const auto& sig : auth.dkim) {
-            const std::string signer = sig.second.empty() ? std::string("an unnamed domain")
-                                                           : sig.second;
+            const std::string signer = sig.second.empty() ? Tr("an unnamed domain") : sig.second;
             const bool own = !sig.second.empty() && RegistrableDomain(sig.second) == fromReg;
-            c.tooltip += "\n- Signature of " + signer + ": " + StateWord(sig.first);
+            const std::string state = StateWord(sig.first);
+            c.tooltip += "\n";
             if (sig.first == "pass")
-                c.tooltip += own ? " - the message comes from " + signer +
-                                       " and was not changed on the way."
-                                 : " - " + signer + " (a mail service) sent it; that says "
-                                       "nothing about the From address.";
+                c.tooltip += own
+                    ? TrF("- Signature of {0}: {1} - the message comes from {0} and was not "
+                          "changed on the way.", signer, state)
+                    : TrF("- Signature of {0}: {1} - {0} (a mail service) sent it; that says "
+                          "nothing about the From address.", signer, state);
             else if (sig.first == "fail")
-                c.tooltip += " - the message was changed on the way, or the signature "
-                             "is forged.";
+                c.tooltip += TrF("- Signature of {0}: {1} - the message was changed on the way, "
+                                 "or the signature is forged.", signer, state);
+            else
+                c.tooltip += TrF("- Signature of {0}: {1}", signer, state);
         }
         if (anyPass && !ownPass)
-            c.tooltip += "\nNo signature is " + fromName + "'s own.";
+            c.tooltip += "\n" + TrF("No signature is {0}'s own.", fromName);
         c.tooltip += "\n" + checkedBy;
         checks.push_back(c);
     }
@@ -2793,32 +2806,32 @@ std::vector<AuthCheck> DescribeAuthentication(const AuthResults& auth,
         AuthCheck c;
         c.label = "SPF";
         c.state = StateOf(auth.spf);
-        const std::string domain = auth.spfDomain.empty() ? std::string("the envelope sender's domain")
+        const std::string domain = auth.spfDomain.empty() ? Tr("the envelope sender's domain")
                                                           : auth.spfDomain;
-        c.tooltip = "SPF: " + StateWord(auth.spf) + "\n";
+        c.tooltip = CheckVerdict("SPF", StateWord(auth.spf)) + "\n";
         if (auth.spf == "pass")
-            c.tooltip += "The server that delivered the message is one " + domain +
-                         " allows to send its mail.";
+            c.tooltip += TrF("The server that delivered the message is one {0} allows to send "
+                             "its mail.", domain);
         else if (auth.spf == "fail")
-            c.tooltip += "The server that delivered the message is not one " + domain +
-                         " allows to send its mail. Forwarded mail fails this check too.";
+            c.tooltip += TrF("The server that delivered the message is not one {0} allows to "
+                             "send its mail. Forwarded mail fails this check too.", domain);
         else
-            c.tooltip += "No clear answer whether " + domain + " allows the server that "
-                         "delivered the message.";
+            c.tooltip += TrF("No clear answer whether {0} allows the server that delivered the "
+                             "message.", domain);
         if (!auth.spfDomain.empty() && RegistrableDomain(auth.spfDomain) != fromReg)
-            c.tooltip += "\n(" + auth.spfDomain + " is the envelope sender, often a mail "
-                         "service - not necessarily the From address.)";
+            c.tooltip += "\n" + TrF("({0} is the envelope sender, often a mail service - not "
+                                    "necessarily the From address.)", auth.spfDomain);
         c.tooltip += "\n" + checkedBy;
         checks.push_back(c);
     }
 
     if (checks.empty()) {
         AuthCheck c;
-        c.label = "Not checked";
+        c.label = Tr("Not checked");
         c.state = AuthCheckState::Neutral;
-        c.tooltip = "The receiving server recorded no sender checks (DKIM, SPF, DMARC) for "
-                    "this message, so whether " + fromName + " really sent it cannot be "
-                    "told from here. Not a warning: many mail servers do not record them.";
+        c.tooltip = TrF("The receiving server recorded no sender checks (DKIM, SPF, DMARC) for "
+                        "this message, so whether {0} really sent it cannot be told from here. "
+                        "Not a warning: many mail servers do not record them.", fromName);
         checks.push_back(c);
     }
     return checks;
@@ -2844,12 +2857,14 @@ std::vector<AuthCheck> DescribeMessageAuthentication(const std::string& rawMessa
         AuthCheck c;
         c.label = kind;
         c.state = AuthCheckState::Neutral;
-        c.tooltip = kind + ": the author signed this message with " +
-                    (kind == "S/MIME" ? std::string("a personal certificate")
-                                      : std::string("an OpenPGP key")) +
-                    ".\nThis is what the headers say, not yet a check: until the signature is "
-                    "checked against the message (the reading pane does that when it opens "
-                    "it), it says nothing on its own - anyone can attach one.";
+        c.tooltip =
+            (kind == "S/MIME"
+                 ? Tr("S/MIME: the author signed this message with a personal certificate.")
+                 : Tr("OpenPGP: the author signed this message with an OpenPGP key.")) +
+            "\n" +
+            Tr("This is what the headers say, not yet a check: until the signature is checked "
+               "against the message (the reading pane does that when it opens it), it says "
+               "nothing on its own - anyone can attach one.");
         checks.push_back(c);
     }
     return checks;
