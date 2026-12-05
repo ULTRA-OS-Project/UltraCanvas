@@ -1,5 +1,6 @@
 // core/HTMLReader/HTMLStyleResolver.cpp
 // CSS cascade: user-agent defaults → author rules → inline styles.
+// Version: 1.23.0 - border-style double is BorderLineStyle::Double (drawn solid; a document keeps it)
 // Version: 1.22.0 - font-family: the whole list kept (fontFamilyList) for the renderer to
 //                  draw in its first installed entry; -apple-system / system-ui /
 //                  BlinkMacSystemFont are the default font, not a name no system has
@@ -546,7 +547,8 @@ std::optional<BorderLineStyle> ParseBorderLineStyle(const std::string& word) {
     if (word == "none" || word == "hidden") return BorderLineStyle::NoBorder;
     if (word == "dashed") return BorderLineStyle::Dashed;
     if (word == "dotted") return BorderLineStyle::Dotted;
-    if (word == "solid" || word == "double" || word == "groove" || word == "ridge" ||
+    if (word == "double") return BorderLineStyle::Double;
+    if (word == "solid" || word == "groove" || word == "ridge" ||
         word == "inset" || word == "outset") return BorderLineStyle::Solid;
     return std::nullopt;
 }

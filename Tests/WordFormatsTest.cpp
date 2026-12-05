@@ -1371,6 +1371,19 @@ int main(int argc, char** argv) {
             const RichDocBlock* framed = FindBlock(back, "framed paragraph");
             CHECK_MSG(framed && framed->paragraphBorderBottom.style == RichBorderStyle::Dashed, ext);
         }
+
+        // A web page: the HTML writer states each side's style, and the
+        // importer reads a cell's border (its widest side) back in its style.
+        for (RichBorderStyle style : {RichBorderStyle::Dashed, RichBorderStyle::Dotted, RichBorderStyle::Double}) {
+            UCRichDocument page = styled;
+            RichTableCell& only = page.blocks[0].tableRows[0].cells[0];
+            only.borderTop = only.borderBottom = only.borderLeft = only.borderRight = {1.5f, "#000000", style};
+            const std::string html = page.ToHTML();
+            CHECK(html.find(std::string("pt ") + RichBorderStyleOdfName(style) + " #000000") != std::string::npos);
+            const UCRichDocument back = UCRichDocument::FromHTML(html);
+            const RichTableCell* found = FindCell(back, "styled border cell");
+            CHECK_MSG(found && found->borderTop.style == style, RichBorderStyleOdfName(style));
+        }
     }
 
     // ===== 5g3. Check lists: Markdown, ODT, DOCX, editing =====

@@ -100,8 +100,10 @@ panel**'s orientation (Portrait, Landscape), page size (A3, A4, A5, Letter,
 Legal, and Custom for a size of the document's own), margins (Narrow 1.27
 cm, Normal 2 cm, Moderate 2.54 cm, Wide; Custom opens Page setup) and
 columns; the Table panel's merge (the selected cells, or a cell with the one
-at its right), merge down, split, header row, borders and **cell shading**
-(No shading takes it away); the Picture panel's width, height and *Keep
+at its right), merge down, split, header row, borders, **border style**
+(Solid, Dashed, Dotted, Double; "-" while the table's lines differ, and on
+the editor's grid a style gives the table lines of the grid's width) and
+**cell shading** (No shading takes it away); the Picture panel's width, height and *Keep
 proportions*. A presentation's Slide panel has the slide's **background**
 colour.
 
@@ -165,8 +167,8 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   *Cross-reference* (to a caption or a bookmark, its text or its page).
   *Layout*: *Page setup* (paper, orientation, size, margins, header and
   footer distance), *Table* (width, alignment, indent, header row, fitting
-  the contents, borders and their colour, cell padding, the cells' vertical
-  alignment) and *Picture* (alt text, wrapping, position, size). *Review*:
+  the contents, borders with their width, colour and line style, cell
+  padding, the cells' vertical alignment) and *Picture* (alt text, wrapping, position, size). *Review*:
   a new comment, the previous and next comment, *All comments* (go to, edit,
   resolve or reopen, delete), show or hide comments (and their pane); track
   changes, the previous and next change, accept, reject, accept all, reject

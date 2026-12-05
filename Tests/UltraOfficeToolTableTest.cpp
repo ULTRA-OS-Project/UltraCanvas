@@ -12,7 +12,7 @@
 //     selection (a document's table, a slide's shape);
 //   - the value entries' getters and setters round-trip on a sample
 //     document, sheet and deck: line spacing, spacing, indents, colours, a
-//     table's borders; a cell's font, size, colours and borders; a shape's
+//     table's borders and their line style; a cell's font, size, colours and borders; a shape's
 //     place, size, turn, fill and outline, a transition's duration; a
 //     picture's width and height, one of no stated size reading its own
 //     (GetImageDisplaySize) before it is set;
@@ -367,7 +367,41 @@ int main() {
         edit->SelectAll();
         if (const ToolEntry* table = Entry(*document, "doc-table")) table->execute();
         Check(tools.Applies(ToolContext::InTable), "...and applies with the caret in the table Insert made");
+        // The border style: solid on the view's grid; a style chosen there
+        // gives the table lines of the grid's width in it, one undo step.
+        if (const ToolEntry* lineStyle = Entry(*document, "doc-table-borderstyle")) {
+            const bool wired = lineStyle->list.choose && lineStyle->list.selected && lineStyle->list.items;
+            Check(wired && lineStyle->list.items().size() == 4 && lineStyle->list.selected() == 0,
+                  "doc-table-borderstyle: four styles, solid on the view's grid");
+            RichTableProperties own;
+            if (wired) lineStyle->list.choose(3);   // Double
+            Check(wired && lineStyle->list.selected() == 3 && edit->GetTableProperties(own) &&
+                      own.borderStyle == RichBorderStyle::Double && std::fabs(own.borderWidthPt - 0.75f) < 1e-3,
+                  "doc-table-borderstyle: Double chosen reads back, on lines of the grid's width");
+            Check(edit->Undo() && edit->GetTableProperties(own) && own.borderWidthPt < 0.0f,
+                  "doc-table-borderstyle: one undo step");
+        }
         RoundTrip(*document, "doc-table-border", 1.5);
+        if (const ToolEntry* lineStyle = Entry(*document, "doc-table-borderstyle")) {
+            bool all = lineStyle->list.choose && lineStyle->list.selected;
+            for (int choice : {1, 2, 3, 0}) {
+                if (!all) break;
+                lineStyle->list.choose(choice);
+                all = lineStyle->list.selected() == choice;
+            }
+            RichTableProperties own;
+            Check(all && edit->GetTableProperties(own) && own.borderWidthPt == 1.5f,
+                  "doc-table-borderstyle: dashed, dotted, double and solid chosen read back, the width kept");
+            // Lines of two styles: "-".
+            const int at = edit->GetEditor().GetCaret().blockIndex;
+            auto& blocks = edit->GetEditor().GetDocument()->blocks;
+            if (at >= 0 && at < static_cast<int>(blocks.size()) && !blocks[static_cast<size_t>(at)].tableRows.empty()) {
+                blocks[static_cast<size_t>(at)].tableRows.back().cells.back().borderBottom.style = RichBorderStyle::Dotted;
+                Check(lineStyle->list.selected && lineStyle->list.selected() == -1,
+                      "doc-table-borderstyle: lines of two styles show none");
+                blocks[static_cast<size_t>(at)].tableRows.back().cells.back().borderBottom.style = RichBorderStyle::Solid;
+            }
+        }
         const bool header = IsOn(*document, "doc-table-header");
         if (const ToolEntry* toggle = Entry(*document, "doc-table-header")) toggle->execute();
         Check(IsOn(*document, "doc-table-header") != header, "doc-table-header: its toggle changes the header row");

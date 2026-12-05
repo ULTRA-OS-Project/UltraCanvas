@@ -592,6 +592,8 @@ if (editor->GetTableProperties(table)) {         // the caret's table
     table.headerRow = true;
     table.borderWidthPt = 0.5f;                  // < 0: the editor's own grid; 0: no lines
     table.borderColor = "#808080";
+    table.borderStyle = RichBorderStyle::Dashed; // Solid, Dashed, Dotted or Double
+    table.borderStyleMixed = false;              // every line takes it
     table.cellPaddingPt = 4.0f;                  // < 0: the view's default
     editor->SetTableProperties(table);           // one undo step
 }
@@ -604,6 +606,18 @@ header row, and what every cell has in common - its lines, padding and
 vertical alignment. A border of the document's own (`borderWidthPt >= 0`) sets
 `tableBordersFromDocument`, so the cells' lines are drawn instead of the
 editor's grid.
+
+The lines' style - `borderStyle`, a `RichBorderStyle`: `Solid` (the default),
+`Dashed`, `Dotted` or `Double` - is read from the first line a cell draws, and
+`borderStyleMixed` says the cells' lines are not all of it (a Word table with
+a double frame and single lines inside). Set back with the mixed flag still
+on and the style as read - a header row turned on, the padding changed - each
+line keeps its own style; with the flag off every line takes `borderStyle`.
+On the view's own grid (`borderWidthPt < 0`) there are no lines to have a
+style, and a style given with it changes nothing. The view draws a dashed or
+dotted line with a dash pattern and a double one as two thin lines, and the
+DOCX (`w:tcBorders` `w:val`), ODT (`fo:border`) and HTML (`border-*`) writers
+and readers keep it.
 
 `GetEffectiveTableProperties` gives the same as the table is drawn: where
 the document states no lines, the width of the view's grid line (0.75 pt),

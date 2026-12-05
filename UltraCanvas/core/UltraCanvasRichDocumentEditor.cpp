@@ -7,6 +7,8 @@
 // paragraph). That byte belongs to the run it precedes, so a run's byte span
 // is [start, start + (lineBreakBefore ? 1 : 0) + text.size()).
 //
+// Version: 1.10.0 - Get/SetTableProperties: the borders' line style (RichTableProperties::borderStyle, mixed
+//                   when the lines differ; set with the style as read, each line keeps its own)
 // Version: 1.9.0 - RichCharFormatDelta::setNotBold; bold on, or clearing the formatting, clears notBold
 // Version: 1.8.0 - GetEffectiveParagraphFormat, GetListMarker / SetListMarker / EndList, GetCellShading / SetCellShading;
 //                  SplitTableCell fills every slot it frees (cells after the span no longer slide into them)
@@ -2985,6 +2987,20 @@ bool UCRichDocumentEditor::GetTableProperties(int blockIndex, RichTablePropertie
     if (block.tableBordersFromDocument) {
         out.borderWidthPt = first ? first->borderTop.widthPt : 0.0f;
         out.borderColor = first ? first->borderTop.color : std::string();
+        // The style of the first line a cell draws, and whether every other
+        // line is of it too.
+        bool seen = false;
+        for (const RichTableRow& row : block.tableRows) {
+            for (const RichTableCell& cell : row.cells) {
+                for (const RichBorder* side : {&cell.borderTop, &cell.borderBottom, &cell.borderLeft, &cell.borderRight}) {
+                    if (!side->IsVisible()) continue;
+                    if (!seen) out.borderStyle = side->style;
+                    else if (side->style != out.borderStyle) out.borderStyleMixed = true;
+                    seen = true;
+                }
+            }
+        }
+        if (!seen && first) out.borderStyle = first->borderTop.style;
     }
     if (first) {
         out.cellPaddingPt = first->paddingLeftPt;
@@ -2993,9 +3009,18 @@ bool UCRichDocumentEditor::GetTableProperties(int blockIndex, RichTablePropertie
     return true;
 }
 
-bool UCRichDocumentEditor::SetTableProperties(int blockIndex, const RichTableProperties& properties) {
+bool UCRichDocumentEditor::SetTableProperties(int blockIndex, const RichTableProperties& wanted) {
+    // On the view's own grid there are no lines of the document's to have a
+    // style: a style given with it changes nothing.
+    RichTableProperties properties = wanted;
+    if (properties.borderWidthPt < 0.0f) {
+        properties.borderStyle = RichBorderStyle::Solid;
+        properties.borderStyleMixed = false;
+    }
     RichTableProperties now;
     if (!GetTableProperties(blockIndex, now) || now == properties) return false;
+    // Lines of several styles, the style left as read: each keeps its own.
+    const bool keepStyles = properties.borderStyleMixed && now.borderStyleMixed && properties.borderStyle == now.borderStyle;
     {
         EditScope scope(*this, blockIndex, 1);
         RichDocBlock& block = doc->blocks[static_cast<size_t>(blockIndex)];
@@ -3012,11 +3037,16 @@ bool UCRichDocumentEditor::SetTableProperties(int blockIndex, const RichTablePro
         RichBorder line;
         line.widthPt = std::max(0.0f, properties.borderWidthPt);
         line.color = properties.borderColor;
+        line.style = properties.borderStyle;
         const float padding = properties.cellPaddingPt >= 0.0f ? properties.cellPaddingPt : -1.0f;
         for (RichTableRow& row : block.tableRows) {
             for (RichTableCell& cell : row.cells) {
                 if (properties.borderWidthPt >= 0.0f) {
-                    cell.borderTop = cell.borderBottom = cell.borderLeft = cell.borderRight = line;
+                    for (RichBorder* side : {&cell.borderTop, &cell.borderBottom, &cell.borderLeft, &cell.borderRight}) {
+                        const RichBorderStyle own = side->style;
+                        *side = line;
+                        if (keepStyles) side->style = own;
+                    }
                 }
                 cell.paddingTopPt = cell.paddingBottomPt = cell.paddingLeftPt = cell.paddingRightPt = padding;
                 cell.verticalAlign = properties.verticalAlign;
