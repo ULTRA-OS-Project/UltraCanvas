@@ -32,6 +32,8 @@
   second line when its applications no longer fit on one, and gives it
   back when the window is wide again. Before, the lines were those of the
   width the window opened at, and a narrower window cut the tiles off.
+- **A magnifier in the filter box** of the Apps window, before *Find an
+  application…*, in the placeholder's colour.
 - Tested by `Tests/UltraDesktopAppCategoriesTest.cpp` (the two groups, the
   setting across a save) and `Tests/UltraDesktopAppStarterTest.cpp` (the
   boxes, their rows, the tree kept across a rebuild, the switch).

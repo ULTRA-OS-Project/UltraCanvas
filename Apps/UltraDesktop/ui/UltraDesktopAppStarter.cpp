@@ -1,6 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
-// Version: 0.8.0 - the tree beside a list again, as a third display
+// Version: 0.8.0 - the tree beside a list again, as a third display; a
+//                  magnifier in the filter box
 // Version: 0.7.0 - group boxes as a second display, the switch to it; the
 //                  Pinned and ULTRA OS app suite groups
 // Version: 0.6.0 - a card per category, the window fitted to them and centred;
@@ -277,6 +278,8 @@ void UltraDesktopAppStarter::Open() {
     head->AddChild(displaySwitch_);
     filterBox_ = CreateTextInput("appsFilter", 0, 0, 260, 28);
     filterBox_->SetPlaceholder(Tr("Find an application…"));
+    // The magnifier before the text, in the placeholder's colour.
+    filterBox_->SetLeadingIcon(NormalizePath(GetResourcesDir() + "media/icons/menu/search.svg"), 16);
     filterBox_->onTextChanged = [this](const std::string& text) {
         filter_ = Lower(text);
         Rebuild();

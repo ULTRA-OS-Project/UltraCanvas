@@ -30,6 +30,7 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasTextInput.h"
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasWindow.h"
@@ -164,6 +165,9 @@ int main() {
         TEST("a switch between group boxes, cards and the tree", display && display->GetSegmentCount() == 3);
         TEST("on the cards, the second, as the hooks ask by default", display && display->GetSelectedIndex() == 1);
         TEST("no group boxes in the cards", window->FindChildById("appsBox:office") == nullptr);
+        auto* filter = dynamic_cast<UltraCanvasTextInput*>(window->FindChildById("appsFilter"));
+        TEST("the filter box has a magnifier in it",
+             filter && filter->GetLeadingIcon().find("search.svg") != std::string::npos);
 
         UltraCanvasContainer* tiles = TilesOf(starter);
         TEST("it shows the cards", tiles != nullptr);
