@@ -764,6 +764,24 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
   General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+- **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
+  for the user, without an administrator, and taking it away again:
+  `InstallUserFontFile(source, options, result, error)` (`fileName` to install
+  under, `replaceExisting`, `makeAvailableHere` - registered in this program
+  too), `UninstallUserFontFile(path, error)` (only a file in the user's font
+  folder, never one reached through a link or `..`), `IsUserFontFile(path)`,
+  `GetUserFontFiles()`, `GetUserFontDirectory()`,
+  `UserFontInstallAvailable()`. Only TrueType and OpenType files FreeType
+  reads are installed (`.ttf`, `.otf`, `.ttc`, `.otc`). Backends:
+  `OS/Linux/UltraCanvasLinuxUserFonts.cpp` (`$XDG_DATA_HOME/fonts`, its
+  fontconfig cache rebuilt), `OS/MSWindows/UltraCanvasWindowsUserFonts.cpp`
+  (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, the HKCU `Fonts` value,
+  `AddFontResourceEx`, `WM_FONTCHANGE`; Windows 10 1809 and later) and
+  `OS/MacOS/UltraCanvasMacOSUserFonts.cpp` (`~/Library/Fonts`). Not available
+  in a Flatpak, a Snap, an MSIX package or an App Sandbox; Android, iOS and
+  WebAssembly get the fallback in `core/UltraCanvasUserFonts.cpp`
+  (`ULTRACANVAS_HAS_NATIVE_USER_FONTS` unset). For FontFinder. See
+  `Docs/UltraCanvas/UltraCanvasUserFonts.md`.
 - **UltraCanvasFileTimes** (`UltraCanvasFileTimes.h`) — a file's dates read,
   set, and carried to a copy. `FileTimes` (created / modified / accessed,
   nanoseconds since 1970, 0 = unknown), `GetFileTimes(path, out)`,
@@ -831,7 +849,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`cmake/UltraCanvasSingleInstance.cmake`) compiles
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
-  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
+  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
@@ -94662,6 +94680,113 @@ QMP client. The header has nothing of the framework in it, so the modules
 that do not link the core can include it.
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasUserFonts.md
+==============================================================================
+
+# UltraCanvasUserFonts
+
+Installing a font for the person signed in - what a font manager's *Install*
+does - and taking it away again, on Linux and the BSDs, Windows and macOS. No
+administrator is asked: the font goes into the user's own font folder, where
+every program the user starts afterwards finds it, and is made available in
+the calling program straight away.
+
+```cpp
+#include "UltraCanvasUserFonts.h"
+
+// A download the program saved under its hash, installed under a real name.
+std::string downloadedPath = "/home/me/.cache/FontFinder/3f1c9a.ttf";
+
+UserFontInstallOptions options;
+options.fileName = "PlayfairDisplay-Regular.ttf";
+
+UserFontInstallResult installed;
+std::string error;
+if (!InstallUserFontFile(downloadedPath, options, installed, error)) {
+    // error: a short, user-readable reason; nothing was left half installed
+}
+// installed.installedPath - where it is now, for UninstallUserFontFile
+// installed.families      - {"Playfair Display"}
+
+if (!UninstallUserFontFile(installed.installedPath, error)) {
+    // error: not one of the user's fonts, or (Windows) a program holds it open
+}
+```
+
+FontFinder, the font browser, is the first user.
+
+## Calls
+
+| Call | Meaning |
+|---|---|
+| `UserFontInstallAvailable()` | Whether this platform, and this kind of install, can install fonts for the user. False on Android, iOS and WebAssembly, in a Flatpak or a Snap, in an MSIX package, in a macOS App Sandbox, and on Windows before 10 version 1809 - leave *Install* out, or show it disabled with a word on why. |
+| `GetUserFontDirectory()` | The user's font folder (UTF-8), whether or not it exists yet; empty where nothing is available. |
+| `InstallUserFontFile(source, options, result, error)` | Copies the file into the font folder and tells the system. False with a reason in `error` when it could not; a file the system refused is deleted again. |
+| `UninstallUserFontFile(path, error)` | Tells the system and deletes the file. Only a file in the user's font folder is ever taken away - not a system font, not a file elsewhere, not one reached through a link or a `..` out of the folder. False with a reason in `error`; the font is then still installed. |
+| `IsUserFontFile(path)` | Whether `path` is a font file in the user's font folder - one `UninstallUserFontFile` would take away. |
+| `GetUserFontFiles()` | Every font file in the user's font folder, subfolders included, sorted. |
+
+`UserFontInstallOptions`:
+
+| Field | Meaning |
+|---|---|
+| `fileName` | The file's name in the font folder, without a folder. Empty: the source's own name. One name in one folder on every platform: no `/`, `\`, `:` or other character Windows reserves, not starting with a dot, ending in `.ttf`, `.otf`, `.ttc` or `.otc`. |
+| `replaceExisting` | A different file of that name already installed is replaced; false (the default) refuses to. The same bytes already there are never an error. |
+| `makeAvailableHere` | The font is also registered in this program (`RegisterFontFile`, `UltraCanvasApplication.h`), where an application is running; true by default. |
+
+`UserFontInstallResult`:
+
+| Field | Meaning |
+|---|---|
+| `installedPath` | Where the font is now (UTF-8). |
+| `families` | The families the file brings, each once, from its name records. |
+| `alreadyInstalled` | The same file was installed already: nothing was copied, and the install only made sure the system and this program have it. |
+| `replaced` | A different file of that name was replaced. |
+
+## What is installed
+
+Only a font file every platform's font system takes: FreeType must read it
+(`ReadFontFileInfo`, `UltraCanvasFontFile.h`), and it must be TrueType or
+OpenType outlines - a single font (`.ttf`, `.otf`) or a collection (`.ttc`,
+`.otc`). What the file is decides, not its name: a page of HTML that a failed
+download saved as `.ttf` is refused, and so are a web font (WOFF, WOFF2), a
+Type 1 font and a bitmap font, so a font installed here is a font on every
+platform. The file is copied under a hidden temporary name in the font folder
+and renamed into place, so a program scanning the folder meanwhile never
+sees half a font.
+
+## Backends
+
+| Platform | Where the font goes |
+|---|---|
+| Linux, BSD | `$XDG_DATA_HOME/fonts` (`~/.local/share/fonts`), the folder fontconfig's standard configuration reads for the user. Nothing is registered - the font is installed by being there - and the folder's fontconfig cache is rebuilt after an install and an uninstall, so the next program finds the font from the cache. Not available in a Flatpak or a Snap, whose data folder is their own. |
+| Windows | `%LOCALAPPDATA%\Microsoft\Windows\Fonts` and a value naming the file under `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts` ("Playfair Display Regular (TrueType)"), the per-user install Explorer's *Install* performs and Windows loads at sign-in; then `AddFontResourceEx` for the running session and a posted `WM_FONTCHANGE`. Not available before Windows 10 version 1809 (build 17763), which reads no per-user fonts, nor in an MSIX package, whose writes to `HKCU` and `%LOCALAPPDATA%` stay inside the package. |
+| macOS | `~/Library/Fonts`, which the system's font service watches: a file put there is a font of every program, as with a font dragged in in the Finder. Not available in an App Sandbox. |
+| Android, iOS, WebAssembly | None: `UserFontInstallAvailable()` is false and the calls fail (the fallback in `core/UltraCanvasUserFonts.cpp`, `ULTRACANVAS_HAS_NATIVE_USER_FONTS` unset). |
+
+## Things to know
+
+- **Call from the UI thread.** Making the font available in this program
+  changes the text stack's global state, as `RegisterFontFile` does. The
+  files are small; a download belongs on a worker, the install does not
+  need one. A program that installs from a worker passes
+  `makeAvailableHere = false` and calls `RegisterFontFile` on the UI thread
+  itself.
+- **An uninstalled font lingers where it is in use.** A running text stack
+  cannot drop one file's faces, so this program - and on Linux and macOS any
+  program that has the font open - keeps drawing it until it is restarted;
+  `GetInstalledFontCatalogue()` keeps listing it here until then. A font
+  manager that shows what is installed keeps its own record of what it
+  installed and uninstalled.
+- **Windows: a font in use cannot be deleted.** When another program holds
+  the file open, `UninstallUserFontFile` puts the font's registration back
+  and answers that it is in use; it is still installed.
+- **The same font twice.** Two files of the same family under two names are
+  two installs; the system picks one. Install a family's files under stable
+  names (the font's own file names) and replace them with
+  `replaceExisting` rather than adding new ones beside them.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasVectorCanvas.md
 ==============================================================================
 
@@ -120716,6 +120841,164 @@ change is kept in the settings folder and shows at the next start.
 | `main.cpp` | The command line and the single instance |
 
 ==============================================================================
+FILE: Docs/FontFinder/README.md
+==============================================================================
+
+# FontFinder
+
+FontFinder offers openly licensed fonts that are not installed on this
+computer yet. You can try each one with your own words and install it for
+yourself with one click. The fonts come from the ULTRA OS font mirror
+(`Server/FontMirror`), a copy of the Google Fonts collection on our own
+server. Only fonts under the SIL Open Font License, the Apache License 2.0
+or the Ubuntu Font Licence are on it. The font list is signed, and
+FontFinder checks every file it downloads against the list.
+
+## Contents
+
+- [Using it](#using-it)
+- [Trying a font](#trying-a-font)
+- [Installing and removing](#installing-and-removing)
+- [The font list](#the-font-list)
+- [Where things are kept](#where-things-are-kept)
+- [Command line](#command-line)
+- [Building](#building)
+
+## Using it
+
+| Part | What it does |
+|---|---|
+| *All fonts* (left) | every family on the list |
+| *Categories* | serif, sans serif, display, handwriting or monospace families only |
+| *Installed* | the families on this computer, with their count; the ones FontFinder installed can be removed here |
+| *Script* | families that cover one writing system (Latin, Cyrillic, Greek, Arabic and so on), the most common first |
+| *Order* | by name, or the newest families first |
+| *Variable* | only variable fonts: one file covers every weight |
+| *Hide installed* | leaves out the families already on this computer |
+| The search field (top right) | finds families by name or designer |
+| The sample field | your own text, shown in every font that can be drawn here; empty, each family shows its own name |
+| The slider | the sample's size, 12 to 96 px |
+
+Each family is a card. It has the name, the category, the number of styles
+(or *Variable*), the sample, an *Installed* mark when the family is on this
+computer, and an *Install* or *Remove* button. The cards share the window's
+width in columns of at least 280 px. The first 60 are shown; *Show 60 more*
+under them adds the next.
+
+A family that cannot be drawn here yet shows its name as a picture, drawn
+by the mirror (its *preview*) and tinted to the theme's text colour.
+
+## Trying a font
+
+A click on a card opens the family's page on the right. FontFinder
+downloads the regular style into its cache and draws your sample text in
+it, in the weights the family has (light, regular, bold, extra bold, and
+italic when there is one), and the alphabet. Nothing is installed: the font
+is only known to FontFinder while it runs. The page also gives the
+designers, the download size, the licence, the scripts and the family's
+description. *Read the licence* shows the licence text from the mirror.
+
+## Installing and removing
+
+*Install* downloads every file of the family, checks each against the
+signed list, and installs it for you alone, with
+`UltraCanvasUserFonts` (`Docs/UltraCanvas/UltraCanvasUserFonts.md`). No
+administrator password is needed. Other programs see the font when they
+next read the font list; most do so at their next start.
+
+| Platform | Where the font goes |
+|---|---|
+| Linux, BSD | `~/.local/share/fonts` (`$XDG_DATA_HOME/fonts`) |
+| Windows 10 1809 and later | `%LOCALAPPDATA%\Microsoft\Windows\Fonts`, registered for the user |
+| macOS | `~/Library/Fonts` |
+
+If a file fails, the files of that family already installed are taken out
+again, so a family is installed whole or not at all. When the list has a
+newer version of a family FontFinder installed, *Update* replaces it.
+
+*Remove* asks first, then uninstalls the files FontFinder installed. It
+never touches a font that something else installed: those show *Installed*
+without a button. FontFinder keeps its own record of what it installed
+(`installed.json`, below). A file deleted by hand is dropped from that
+record at the next start.
+
+Installing is not available where the platform has no per-user font folder
+the program can write: in a Flatpak or a Snap, in an MSIX package, in the
+macOS App Sandbox, or on Windows before 1809. FontFinder then says so on
+the family's page, and trying a font still works.
+
+## The font list
+
+The list (`catalog.json`) and its signature (`catalog.json.sig`, Ed25519)
+come from the mirror. FontFinder accepts the list only when one of the
+public keys it trusts signed it. Those keys are compiled in from
+`Apps/FontFinder/keys/*.pub` (see the README there). A list signed by no
+trusted key is refused with a message, and so is a list made for a newer
+FontFinder. A family on the list with a broken entry is left out; the rest
+are shown.
+
+At start FontFinder shows the list it downloaded last time, at once, and
+asks the server for a newer one in the background (with an ETag, so an
+unchanged list costs a few hundred bytes). Without the network the last
+list stays, with a notice that says from which day it is, and *Try again*.
+
+Several servers can be named (the build's `FONTFINDER_SERVERS`, the
+settings file's `sources`, `--mirror`): FontFinder takes the first that
+answers. A server can be a folder too, or a `file://` address: a mirror the
+builder wrote on this computer.
+
+## Where things are kept
+
+| What | Where |
+|---|---|
+| The settings: sample text, size, order, script, the two switches, extra `sources` | `settings.json` in FontFinder's data folder (`UltraCanvasDataFolder("FontFinder")`) |
+| What FontFinder installed: each family's id, version and files with their SHA-256 | `installed.json` in the same folder |
+| The list, its signature and when it was fetched; the previews, licences and tried fonts | FontFinder's cache folder (`DiskCache::Directory("FontFinder")`), `mirror/` under it; with `--mirror`, a `command-line` folder of its own |
+
+The cache can be deleted at any time; FontFinder downloads what it needs
+again.
+
+## Command line
+
+```bash
+FontFinder --mirror ~/fontmirror-test --trust-key 889feda6d71c44e0d9c0e0957d7e482b2aedd6105247e409ac287dfb038ae3cd
+```
+
+| Option | Meaning |
+|---|---|
+| `--mirror <URL or folder>` | try this mirror before the built-in servers (repeatable) |
+| `--trust-key <hex>` | also accept a list signed with this public key, 64 hex digits (repeatable) |
+| `-h`, `--help` | the options |
+| `-v`, `--version` | the version |
+
+One copy runs per user: a second start brings the running window forward.
+
+A test mirror for the command above:
+
+```bash
+cd Server/FontMirror && python3 -m fontmirror keygen > key.txt
+```
+
+```bash
+FONTMIRROR_SIGNING_SEED=… python3 -m fontmirror build --source ~/google-fonts --family manrope --out ~/fontmirror-test
+```
+
+## Building
+
+`BUILD_FONTFINDER`, on by default for the desktop platforms. It needs
+UltraCrypt with libsodium (the signature) and UltraNet (the downloads);
+without them the application is skipped with a message. The CMake cache
+variable `FONTFINDER_SERVERS` holds the built-in servers, separated by
+semicolons; the default is `https://fonts.ultraos.eu/v1`.
+
+The parts without a window are the library `FontFinderCore`
+(`Apps/FontFinder/core`): the list and its checks, the mirror client, the
+installer, the filters and the settings. `Tests/FontFinderTests.cpp` (with
+`BUILD_TESTS`) checks them against a small signed mirror built in the test.
+It covers the refused lists, a folder mirror and an HTTP one with its 304,
+and installing and removing on Linux into a temporary `XDG_DATA_HOME`.
+
+==============================================================================
 FILE: Docs/UltraToDo/README.md
 ==============================================================================
 
@@ -120991,128 +121274,6 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/bubble-cloud.md
-==============================================================================
-
-- **Cloud bubbles and the number of dots**: the Speech Bubble tool's Body
-  can be a Cloud - puffs round an oval, meeting in small points, filling the
-  dragged box; Radius sets how big the puffs are (no wider than half the
-  bubble's height). A straight or curved tail leaves from between two
-  puffs; thought dots start clear of the puffs. A Dots option sets how many
-  dots a thought bubble has (1 to 12), spaced by their sizes and all
-  smaller on a short tail.
-- **Option text size**: the tool options' dropdowns and checkboxes are drawn in the
-  labels' 11 pt, no longer the theme's larger 12 pt, and the length and
-  transform fields keep their 11 pt when the theme changes.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/bubble-tails.md
-==============================================================================
-
-- **Speech bubble tails**: a Tail option - Straight, Curved or Thought dots.
-  A curved tail has a second, hollow grip at its middle that bends it; the
-  bend turns and stretches with the tail when its tip is dragged. Thought
-  dots are three circles shrinking from the body to the tip (the largest as
-  wide as the Tail width), along the same bend, with the body left whole.
-  The option reshapes the selected bubbles.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/convert-keeps-effects.md
-==============================================================================
-
-- **Shapes keep their shadow, feather, contour and bevel when they become
-  paths**: Convert to Editable Shapes, editing a rectangle, ellipse or
-  polygon in the Shape Editor, and rounding a polygon's or star's corners
-  used to drop them.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/crop-tool.md
-==============================================================================
-
-- **Crop tool** (X, in the Select group; also Bitmap > Crop, or a
-  double-click on a picture with the Selector): crops a picture without
-  losing any of it. Eight handles round the part shown - a corner sets its
-  width and height, a side one of them - and a drag inside the frame moves
-  it over the picture. While dragging, the whole picture shows at 30 % (70 %
-  transparent) around the part that stays. A turned picture crops along its
-  own edges; *Show whole picture* undoes the crop. The crop is a ClipView of
-  a rectangle and the picture, so XAR, ODG and SVG keep it, and PDF, EPS,
-  EMF and WMF exports show it cropped; the status bar
-  calls it "1 cropped picture".
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/export-pictures.md
-==============================================================================
-
-- **Pictures and cropped pictures in PDF, AI, EPS, EMF and WMF exports.**
-  A placed picture and a picture cropped with the Crop tool used to be
-  missing from a PDF or AI export, and the crop was lost in EPS, EMF and
-  WMF. They now export as they look on the page:
-  - PDF and AI keep the picture's transparency.
-  - EPS lays the picture on white.
-  - WMF shows the page through a picture's clear parts and turns a
-    turned picture; it clips a crop to the rectangle around it and says so.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/line-width-field.md
-==============================================================================
-
-- **The line width field starts at a 0.25 pt hairline** and steps finely
-  where widths are fine: 0.25 pt below 1 pt, 0.5 pt up to 4 pt, then 1, 2
-  and 5 pt. Beside it, in every tool's options and in the *Line* card, a
-  sample of the line as wide as it shows at the current zoom, in the line
-  colour; it follows the zoom, the width and the colour as they change.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/rounded-corners.md
-==============================================================================
-
-- **Rounded corners for rectangles, polygons and stars.** The Rectangle and
-  Quick Shape tools have a *Rounded corners* section: a button that switches rounded
-  corners on (it stays pressed while they are) and the *Corner radius*, typed
-  or stepped in the page's unit. Both apply to the shapes drawn next and, at
-  once, to the selected rectangles, polygons and stars (one undo step; a
-  held arrow is one step too). A selected one of those shows two round blue
-  grips on the sides of its first corner, where the rounding starts:
-  dragging a grip along its side rounds every corner of the shape, and the
-  status bar shows the radius. Selecting a shape shows its radius in the
-  section.
-- A rounded polygon or star is a path of straight sides and circular
-  corners, so every file format keeps it; ArtCreator reads the corners and
-  the radius back from that path, so it can still be rounded more or less
-  after it was saved and opened again - as can a rounded rectangle saved as
-  XAR, and a plain polygon from any file.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/speech-bubble.md
-==============================================================================
-
-- **Speech Bubble tool** (U), in the Shapes group: drag the bubble's body (a
-  rounded rectangle or an oval), its tail pointing down and to the left. A
-  selected bubble shows a round grip at the tail's tip: drag it to point the
-  tail anywhere - the tail leaves the side the tip lies beyond, slanting
-  towards it - or into the body for no tail. Options: Body (Rounded or
-  Oval), Radius, Tail width; they reshape the selected bubbles. Body and
-  tail are one outline, so a fill, a line or an effect covers both.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/spiral-wave.md
-==============================================================================
-
-- **Spiral and Wave tools**, in the Shapes group. Spiral (S): drag from the
-  centre out to the outer end; Turns, Spacing (even or widening outward),
-  Direction and where it starts (Inner %). Wave (A): drag a rectangle for a
-  sine, triangle, square or sawtooth wave across it; the *Length* of one full
-  wave, and an *Oscillation* - its height rising and falling over a length
-  of its own, down to a lowest height in %. A selected wave shows a round
-  grip on its middle line where its first full wave ends: dragging it sets
-  the wave's length. With the tool active, its options reshape the selected
-  spirals or waves (one undo step) and one selected shows its numbers. Both
-  are ordinary paths, so every file format keeps them; the numbers are
-  remembered while ArtCreator runs (a drawing opened again holds plain
-  paths).
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
