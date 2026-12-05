@@ -19,7 +19,9 @@
 //     before, a shape's horizontal position) and follows the caret and the
 //     selection;
 //   - the Table context panel comes when the caret goes into a table and
-//     goes when it leaves; the Pivot table panel holds the pivot field list;
+//     goes when it leaves; the Chart panel comes with a chart Insert's Chart
+//     put in, its type reaches the document, and goes when it is deleted;
+//     the Pivot table panel holds the pivot field list;
 //   - a panel dragged by its header to another place is saved, with the
 //     open panels, and both are back after the window is opened again;
 //   - Settings, Tools: toolbar at the top gives the command tabs and their
@@ -567,6 +569,35 @@ int main() {
     if (edit->onSelectionChanged) edit->onSelectionChanged();
     Pump(app, *window, 200);
     Check(!edit->IsCaretInTable() && !docStack->IsPanelShown("table"), "the caret out of it: the Table panel goes");
+
+    std::printf("\n=== The Chart context panel ===\n");
+    Check(!docStack->IsPanelShown("chart"), "no chart selected: no Chart panel");
+    if (ToolPanels* panels = window->GetToolPanels()) {
+        // Insert's Chart: a sample column chart at the caret, selected.
+        auto* insertChart = dynamic_cast<UltraCanvasButton*>(panels->Widget("doc-chart"));
+        Check(insertChart != nullptr, "the Insert panel has Chart");
+        if (insertChart && insertChart->onClick) insertChart->onClick();
+        Pump(app, *window, 200);
+        const int chartFrame = edit->GetSelectedChartFrame();
+        Check(chartFrame >= 0 && docStack->IsPanelShown("chart") && docStack->IsPanelOpen("chart"),
+              "a chart selected: the Chart panel is there, open");
+        Shoot(*window, "document-1-context-chart");
+        auto* chartType = dynamic_cast<UltraCanvasDropdown*>(panels->Widget("doc-chart-type"));
+        Check(chartType && chartType->GetSelectedIndex() == 0, "Chart type reads Columns");
+        if (chartType) {
+            chartType->SetSelectedIndex(4, true);   // Line
+            Pump(app, *window, 150);
+        }
+        const RichChart* chart = edit->GetEditor().GetChart(chartFrame);
+        Check(chart && chart->kind == RichChart::Kind::Line && chartType && chartType->GetSelectedIndex() == 4 &&
+                  edit->GetSelectedChartFrame() == chartFrame,
+              "Chart type Line: the document's chart is a line chart, still selected, and the list says so");
+        auto* remove = dynamic_cast<UltraCanvasButton*>(panels->Widget("doc-chart-delete"));
+        if (remove && remove->onClick) remove->onClick();
+        Pump(app, *window, 200);
+        Check(edit->GetSelectedChartFrame() < 0 && !edit->SelectChart(chartFrame) && !docStack->IsPanelShown("chart"),
+              "Delete chart: the chart is gone, and the Chart panel with it");
+    }
 
     std::printf("\n=== The Lists and Page panels ===\n");
     if (ToolPanels* panels = window->GetToolPanels()) {

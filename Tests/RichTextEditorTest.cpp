@@ -2052,6 +2052,64 @@ static void TestNamedStyles() {
     CHECK(captured.paragraph.headingLevel.value_or(0) == 1 && captured.character.bold.value_or(false));
 }
 
+// A chart in a frame: found by its placeholder and by its frame, changed
+// in one undo step that takes the frame back, its shapes drawn again.
+static void TestCharts() {
+    auto doc = MakeDocument({"Before ", "After"});
+    UCRichDocumentEditor ed(doc);
+    ed.SetCaret(RichDocPosition(0, 7));
+    RichChart chart;
+    chart.kind = RichChart::Kind::Column;
+    chart.title = "Sales";
+    chart.categories = {"A", "B", "C"};
+    RichChartSeries series;
+    series.name = "2026";
+    series.values = {4.0, 7.0, 5.0};
+    chart.series.push_back(series);
+    const int frame = ed.InsertChart(chart, 300.0f, 180.0f);
+    CHECK(frame >= 0);
+    const RichDocPosition at(0, 7);
+    CHECK_EQ(ed.GetFrameIndexAt(at), frame);
+    CHECK_EQ(ed.GetFrameIndexAt(RichDocPosition(0, 0)), -1);       // text, not an object
+    RichDocPosition found;
+    CHECK(ed.FindFrame(frame, found) && found == at);
+    CHECK(!ed.FindFrame(frame + 100, found));
+    CHECK(ed.GetChart(frame) && ed.GetChart(frame)->kind == RichChart::Kind::Column);
+    // A text frame is no chart.
+    RichTextFrame words;
+    doc->frames.push_back(words);
+    CHECK(ed.GetChart(static_cast<int>(doc->frames.size()) - 1) == nullptr);
+
+    // Another kind and title: one undo step, the shapes drawn again.
+    const size_t shapesBefore = doc->frames[static_cast<size_t>(frame)].shapes.size();
+    RichChart bars = *ed.GetChart(frame);
+    bars.kind = RichChart::Kind::Bar;
+    bars.title = "Costs";
+    bars.legend = true;
+    CHECK(ed.SetChart(frame, bars));
+    CHECK(ed.GetChart(frame)->kind == RichChart::Kind::Bar && ed.GetChart(frame)->legend);
+    CHECK_EQ(doc->frames[static_cast<size_t>(frame)].name, std::string("Costs"));
+    CHECK_EQ(ed.GetBlock(0).runs.back().imageAltText, std::string("Costs"));
+    CHECK(doc->frames[static_cast<size_t>(frame)].shapes.size() == shapesBefore && shapesBefore == 1);
+    CHECK(ed.IsModified());
+    CHECK(!ed.SetChart(frame, bars));                // nothing changes
+    RichChart none;
+    CHECK(!ed.SetChart(frame, none));                // no chart
+    CHECK(!ed.SetChart(static_cast<int>(doc->frames.size()) + 5, bars));
+
+    CHECK(ed.Undo());
+    CHECK(ed.GetChart(frame)->kind == RichChart::Kind::Column && !ed.GetChart(frame)->legend);
+    CHECK_EQ(ed.GetChart(frame)->title, std::string("Sales"));
+    CHECK_EQ(ed.GetBlock(0).runs.back().imageAltText, std::string("Sales"));
+    CHECK(ed.Redo());
+    CHECK(ed.GetChart(frame)->kind == RichChart::Kind::Bar);
+    CHECK_EQ(ed.GetChart(frame)->title, std::string("Costs"));
+    // Undone again, then the insertion too: the text as it was.
+    CHECK(ed.Undo());
+    CHECK(ed.Undo());
+    CHECK_EQ(Shape(ed), std::string("Before |After"));
+}
+
 int main() {
     TestPositionsAndNavigation();
     TestTypingAndDeleting();
@@ -2083,6 +2141,7 @@ int main() {
     TestSections();
     TestHtmlImport();
     TestLeadingLineBreak();
+    TestCharts();
 
     if (failures == 0) {
         std::cout << "ALL TESTS PASSED (" << checks << " checks)\n";
