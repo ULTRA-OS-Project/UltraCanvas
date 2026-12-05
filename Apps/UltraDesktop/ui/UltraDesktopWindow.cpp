@@ -2,6 +2,9 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.10.4 - the widget board's system monitor shows the network's rates (WidgetBoardHooks::traffic)
+// Version: 0.10.3 - an info-bar icon's menu is titled with its name ("USB", "Wi-Fi") and has a switch
+//                  in the title that hides or shows the icon, the menu staying open; "Hide this icon" is gone
 // Version: 0.10.2 - the widgets' settings from UOS-Settings (Desktop > Widgets) taken over
 //                  live; "Widget settings..." on the weather's menu and the board's
 // Version: 0.10.1 - the virtual desktops' numbers shorter along the bar (40 x 26, smaller figures), leaving room for the tools
@@ -1411,14 +1414,14 @@ void UltraDesktopWindow::ShowBatteryMenu(int windowX, int windowY) {
     if (!window_) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("BatteryMenu", 0, 0, 240, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
-    popupMenu_->AddItem(MenuItemData::Header(Tr("Battery")));
+    popupMenu_->AddItem(InfoItemHeader("battery"));
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Show the percentage"), settings_.batteryPercent, [this](bool on) {
         SetBatteryPercentShown(on);
     }));
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Action(Tr("Battery details..."), [this]() { OpenDevicePanel("battery"); }));
     popupMenu_->AddItem(MenuItemData::Separator());
-    AddInfoBarItems(*popupMenu_, "battery");
+    AddInfoBarItems(*popupMenu_);
     PopupElementSettings settings;
     popupMenu_->OpenMenu(Point2Di(windowX - 250, windowY), *window_, settings);
 }
@@ -1663,6 +1666,7 @@ void UltraDesktopWindow::ShowWidgetBoard() {
         hooks.close = [this]() { ToggleWidgetBoard(false); };
         hooks.choosePlace = [this]() { OpenWeatherPanel(); };
         hooks.openSettings = [this]() { OpenSystemSettings(kWidgetSettingsPage); };
+        hooks.traffic = [this]() { return traffic_.Latest(); };
         widgetBoard_ = std::make_shared<UltraDesktopWidgetBoard>("WidgetBoard", settings_, *widgetHub_, std::move(hooks));
         widgetWindow_->AddChild(widgetBoard_);
         auto fit = [board = widgetBoard_.get(), win = widgetWindow_.get()](int w, int h) {
@@ -2589,8 +2593,8 @@ void UltraDesktopWindow::ShowInfoBarMenu(int windowX, int windowY, const std::st
     if (!window_) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("InfoBarMenu", 0, 0, 240, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
-    popupMenu_->AddItem(MenuItemData::Header(Tr("Info bar")));
-    AddInfoBarItems(*popupMenu_, itemId);
+    popupMenu_->AddItem(InfoItemHeader(itemId));
+    AddInfoBarItems(*popupMenu_);
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Theme"), ThemeItems()));
     popupMenu_->AddItem(MenuItemData::Action(Tr("Desktop settings..."), [this]() { OpenSystemSettings(); }));
@@ -2598,13 +2602,19 @@ void UltraDesktopWindow::ShowInfoBarMenu(int windowX, int windowY, const std::st
     popupMenu_->OpenMenu(Point2Di(windowX - 250, windowY), *window_, settings);
 }
 
-void UltraDesktopWindow::AddInfoBarItems(UltraCanvasMenu& menu, const std::string& itemId) {
-    // A service's own icon (not a tray icon, not the space between).
-    bool known = false;
-    for (const InfoItem& item : DesktopSettings::InfoItems()) known = known || itemId == item.id;
-    if (known) {
-        menu.AddItem(MenuItemData::Action(Tr("Hide this icon"), [this, itemId]() { SetInfoItemShown(itemId, false); }));
-    }
+MenuItemData UltraDesktopWindow::InfoItemHeader(const std::string& itemId) {
+    // A service's own icon (not a tray icon, not the space between): its
+    // name, and a switch that hides it - or shows it again, as the menu
+    // stays open after the switch.
+    const std::string title = InfoItemTitle(itemId);
+    if (title.empty()) return MenuItemData::Header(Tr("Info bar"));
+    return MenuItemData::HeaderSwitch(title, settings_.ShowsInfoItem(itemId),
+                                      [this, itemId](bool on) { SetInfoItemShown(itemId, on); },
+                                      Tr("On"), Tr("Off"));
+}
+
+// The icon's own switch is in the menu's title (InfoItemHeader).
+void UltraDesktopWindow::AddInfoBarItems(UltraCanvasMenu& menu) {
     menu.AddItem(MenuItemData::Action(Tr("Info bar icons..."), [this]() { OpenSystemSettings(kInfoBarSettingsPage); }));
 }
 

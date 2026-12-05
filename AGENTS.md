@@ -467,7 +467,11 @@ either, only when asked for: a pull request labelled `ci:intel`, or a Build disp
 with its `intel` input (a release dispatch with it set is the only release
 that carries x86_64 macOS archives). Its runner is five to ten times slower
 than the rest and held the scarce macOS runners for up to three hours a
-run. The `ci:distro` label asks for Linux arm64 and Windows ARM on a pull
+run. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
+that row alone to keep its ccache and vcpkg libraries warm - a pull request
+restores only main's caches, and without it every `ci:intel` run started
+cold, about three and a half hours; build-result.yml leaves those runs out
+of a commit's "Build result". The `ci:distro` label asks for Linux arm64 and Windows ARM on a pull
 request (the distribution build); adding either label starts a run with its
 rows. Ask
 for `ci:distro` when a change touches what only those rows would catch - a

@@ -1334,13 +1334,15 @@ endif()
 # What the desktop's widgets read, with no network: Open-Meteo's forecast and
 # place search, RSS 2.0 / RSS 1.0 / Atom feeds through the HTMLReader parser,
 # Yahoo Finance's chart answer and the symbols a person types; the request
-# addresses in a comma-decimal locale; the widget settings across a save.
+# addresses in a comma-decimal locale; the widget settings across a save;
+# Open-Meteo's air quality answer and the system monitor's readings.
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopWidgetFeedsTest...")
     add_executable(UltraDesktopWidgetFeedsTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopWidgetFeedsTest.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
     )
     target_include_directories(UltraDesktopWidgetFeedsTest PRIVATE
         ${ULTRACANVAS_INCLUDE_DIR}

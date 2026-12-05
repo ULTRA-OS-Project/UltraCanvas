@@ -7,14 +7,16 @@
 // Headless — the module has no UI dependency; the panel that renders it is
 // tested through the demo app.
 //
+// Version: 1.1.0 - the CPU utilisation between two readings of the time counters
 // Version: 1.0.0
-// Last Modified: 2026-08-29
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfo.h"
 #include "UltraCanvasHardwareInfoBackend.h"
 #include "DataFormats/UltraCanvasJSON.h"
 
+#include <cmath>
 #include <cstdio>
 #include <string>
 
@@ -297,6 +299,33 @@ static void TestMaskingAppliesToCapture() {
     UltraCanvasHardwareInfo::SetOptions(options);
 }
 
+// The busy share between two readings, and where there is none to give.
+static void TestCPUUtilization() {
+    std::printf("-- CPU utilisation --\n");
+    const auto share = UltraCanvasHardwareInfo::CPUUtilization(100, 1000, 350, 2000);
+    CHECK(share && std::fabs(*share - 25.0) < 1e-9, "250 busy of 1000 elapsed is 25 %");
+    CHECK(!UltraCanvasHardwareInfo::CPUUtilization(0, 0, 50, 100), "no earlier reading, no figure");
+    CHECK(!UltraCanvasHardwareInfo::CPUUtilization(10, 100, 10, 100), "no time elapsed, no figure");
+    CHECK(!UltraCanvasHardwareInfo::CPUUtilization(90, 100, 10, 50), "counters that went back (a reset), no figure");
+    const auto full = UltraCanvasHardwareInfo::CPUUtilization(0, 100, 150, 200);
+    CHECK(full && *full == 100.0, "never above 100 %");
+
+#if defined(ULTRACANVAS_HARDWAREINFO_NATIVE)
+    uint64_t busy = 0, total = 0;
+    CHECK(HardwareInfoBackend::ReadCPUTimes(busy, total) && total > 0 && busy <= total,
+          "this machine's CPU time counters are read");
+    HardwareSnapshot snapshot = UltraCanvasHardwareInfo::Capture(HardwareQuery::CPU | HardwareQuery::Sensors, true);
+    CHECK(snapshot.cpu.cpuTotalTime > 0 && !snapshot.cpu.utilizationPercent,
+          "a capture keeps the counters, and has no utilisation yet");
+    volatile double sink = 0;
+    for (int i = 0; i < 20000000; ++i) sink = sink + std::sqrt(static_cast<double>(i));
+    UltraCanvasHardwareInfo::RefreshSensors(snapshot);
+    CHECK(snapshot.cpu.utilizationPercent && *snapshot.cpu.utilizationPercent >= 0.0 &&
+                  *snapshot.cpu.utilizationPercent <= 100.0,
+          "RefreshSensors works the utilisation out since the capture");
+#endif
+}
+
 int main() {
     std::printf("=== UltraCanvasHardwareInfo tests ===\n");
     TestFormatters();
@@ -307,6 +336,7 @@ int main() {
     TestReportShape();
     TestLiveCapture();
     TestMaskingAppliesToCapture();
+    TestCPUUtilization();
     std::printf("=== %s ===\n", g_failures == 0 ? "all tests passed" : "FAILURES");
     return g_failures == 0 ? 0 : 1;
 }

@@ -200,7 +200,10 @@ the right-hand monitor the primary.
 - **Info panel**, anchored to the bottom: Email, Notifications, Upload, Download,
   Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone,
   Loudspeaker, Battery and Task Manager, then the tray icons. Each can be
-  switched off: *Hide this icon* on the info panel's right-click menu, or
+  switched off: the icon's right-click menu is titled with its name (*USB*,
+  *Wi-Fi*, *Loudspeaker*) and has an on/off switch in that title - green on,
+  red off; the menu stays open after a switch, so the icon can be switched
+  back on at once - or
   UOS-Settings > Desktop > Info bar, which *Info bar icons...* on the same
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
@@ -449,7 +452,14 @@ UOS-Settings is followed within a second.
   wallpaper's menu): `UltraDesktopWidgetBoard` in a borderless window of its
   own over the work area, like the Sticker board - cards for the weather, a
   news feed (RSS or Atom; the headlines open in the browser), stocks (price
-  and the day's change from Yahoo Finance's chart API, delayed) and a clock.
+  and the day's change from Yahoo Finance's chart API, delayed), a clock, a
+  system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
+  rings, the processor's load over two minutes as a graph, the network's
+  rates from the desktop's traffic history; read every three seconds on a
+  worker thread through `UltraCanvasHardwareInfo` - `utilizationPercent` -
+  and `std::filesystem::space`, and updated in place) and air quality at the
+  weather's place (Open-Meteo's air quality API: the European or, with
+  imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
   **Add widget**, **Refresh** and **Close** in its bar; **Edit** and
   **Remove** on each card. All cards share one cache (`UltraDesktopWidgetHub`)
   that the desktop's timer refreshes every `refreshMinutes` on worker
@@ -646,7 +656,8 @@ search gave it and its coordinates; none until one is chosen), `units`
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
-Yahoo Finance writes them) and `clock`. Without `board` the board starts
+Yahoo Finance writes them), `clock`, `system` (the system monitor) and `air`
+(air quality at the weather's place). Without `board` the board starts
 with a clock, the weather, the BBC's world news and five stocks.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with

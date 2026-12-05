@@ -33,6 +33,7 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.11.1 - InfoItemHeader: an info-bar icon's menu titled with its name, with an on/off switch
 // Version: 0.11.0 - the widgets: the weather beside the clock (BuildWeatherItem), the weather
 //                  panel, the widget board (ToggleWidgetBoard), widgetHub_ feeding all three
 // Version: 0.10.1 - OpenTrafficPanel, traffic_: the download and upload icons open the traffic panel
@@ -401,7 +402,10 @@ private:
     // A right click on the info panel: "Hide this icon" over a service's
     // icon, "Info bar icons..." (UOS-Settings' page), the theme.
     void ShowInfoBarMenu(int windowX, int windowY, const std::string& itemId);
-    void AddInfoBarItems(UltraCanvas::UltraCanvasMenu& menu, const std::string& itemId);
+    void AddInfoBarItems(UltraCanvas::UltraCanvasMenu& menu);
+    // The title of an info-bar icon's menu: its name with a switch that
+    // shows or hides it; "Info bar" for the space between the icons.
+    UltraCanvas::MenuItemData InfoItemHeader(const std::string& itemId);
     // Switches one of the info panel's icons on or off, saves, rebuilds the bars.
     void SetInfoItemShown(const std::string& id, bool shown);
     void SetBatteryPercentShown(bool shown);

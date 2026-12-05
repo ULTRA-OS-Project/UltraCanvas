@@ -116,7 +116,7 @@ enum class MenuItemType {
     Submenu,        // Item with cascading submenu
     Input,          // Reserved: no text-input item is implemented, and there is no factory for one
     Custom,         // Reserved: drawn like a plain item
-    Header          // Non-clickable section title
+    Header          // Section title; with HeaderSwitch, an on/off switch at its right end
 };
 ```
 
@@ -187,6 +187,11 @@ struct MenuItemData {
     // Create a non-clickable section title
     static MenuItemData Header(const std::string& label);
 
+    // Create a section title with an on/off switch at its right end: the
+    // callback receives the new state; the menu stays open
+    static MenuItemData HeaderSwitch(const std::string& label, bool on, std::function<void(bool)> callback,
+                                     const std::string& onText = "", const std::string& offText = "");
+
     // Create checkbox: the callback receives the new checked state
     static MenuItemData Checkbox(const std::string& label, bool checked, std::function<void(bool)> callback);
 
@@ -210,6 +215,22 @@ list as always, activating the entry runs `onClick` and closes the menu.
 ```cpp
 MenuItemData openWith = MenuItemData::Submenu("Open with", appItems);
 openWith.onClick = [] { OpenWithDefaultApplication(); };
+```
+
+A menu about one thing can carry that thing's on/off state in its title:
+`HeaderSwitch` draws a switch at the right end of the header row - green
+(`MenuStyle::switchOnColor`) with the thumb at the right when on, red
+(`switchOffColor`) with the thumb at the left when off, the state's text
+inside the track. A click on the row, or Enter once the arrow keys reach it,
+flips it and calls the callback; the menu stays open, so the new state
+shows and can be set back. The texts come translated from the caller.
+(UltraDesktop's info-bar icons title their menu this way: "USB" with a
+switch that hides or shows the icon.)
+
+```cpp
+bool usbShown = true;
+MenuItemData title = MenuItemData::HeaderSwitch("USB", usbShown,
+        [&usbShown](bool on) { usbShown = on; }, "On", "Off");
 ```
 
 There is no text-input menu item: `MenuItemType::Input` is reserved, and
@@ -236,6 +257,10 @@ struct MenuStyle {
     Color disabledTextColor;  // Disabled item text
     Color headerTextColor;    // Header item text (dark grey by default)
     Color headerBackgroundColor;   // Header item band, darker than the panel; Transparent for none
+    Color switchOnColor;      // A HeaderSwitch's track when on (green)
+    Color switchOffColor;     // ... and when off (red)
+    Color switchThumbColor;   // Its thumb (white)
+    Color switchTextColor;    // The state's text inside the track (white)
 
     // Typography
     FontStyle font;           // Font family, size and weight
