@@ -16,6 +16,8 @@
 //     place, size, turn, fill and outline, a transition's duration; a
 //     picture's width and height, one of no stated size reading its own
 //     (GetImageDisplaySize) before it is set;
+//   - a document's chart: Insert's Chart selects a sample chart, the Chart
+//     panel applies, and its type, legend and Delete chart reach the document;
 //   - a toggle's state shows on its bar (Sync).
 //
 // Opens a window (the hosts' elements are laid out in it): skips without a
@@ -39,6 +41,7 @@
 #include "UltraCanvasSeparator.h"
 #include "UltraCanvasSlideEdit.h"
 #include "UltraCanvasSpreadsheet.h"
+#include "UltraCanvasSpreadsheetChart.h"
 #include "UltraCanvasToolGroupButton.h"
 #include "UltraCanvasToolbar.h"
 #include "UltraCanvasWindow.h"
@@ -107,8 +110,9 @@ struct ExpectedBars {
 ExpectedBars DocumentBars() {
     return {{{"Home", "doc-cut doc-copy doc-paste | doc-style doc-font doc-size | doc-bold doc-italic doc-underline doc-strike | "
                       "doc-lists doc-align | doc-paragraph doc-styles"},
-             {"Insert", "doc-table doc-picture doc-link | doc-pagebreak | doc-footnote doc-toc doc-caption doc-crossref"},
-             {"Layout", "doc-pagesetup | doc-tableprops doc-pictureprops"},
+             {"Insert", "doc-table doc-picture doc-chart doc-link | doc-pagebreak | doc-footnote doc-toc doc-caption doc-crossref"},
+             {"Layout", "doc-pagesetup | doc-tableprops doc-pictureprops | doc-chart-type doc-chart-title doc-chart-legend "
+                        "doc-chart-delete"},
              {"Review", "doc-comment doc-prevcomment doc-nextcomment doc-comments doc-showcomments | doc-track doc-prevchange "
                         "doc-nextchange doc-accept doc-reject doc-acceptall doc-rejectall"}},
             "| doc-navigator doc-pageview | doc-fitwidth doc-fitpage doc-fitshare doc-share | doc-zoomout doc-zoom doc-zoomin",
@@ -412,6 +416,46 @@ int main() {
         RoundTrip(*document, "doc-picture-height", 3.0);
         reads("doc-picture-width", 48.0 * cmPerPt);
         if (const ToolEntry* keep = Entry(*document, "doc-picture-proportions")) keep->execute();
+
+        // A chart: Insert's Chart puts a column chart of sample data in,
+        // selected, and the Chart panel applies; its type, legend and
+        // Delete chart reach the document.
+        edit->SetDocument(std::make_shared<UCRichDocument>());
+        Pump(app, *window, 100);
+        Check(!tools.Applies(ToolContext::ChartSelected), "the Chart panel does not apply with no chart selected");
+        const ToolEntry* chartType = Entry(*document, "doc-chart-type");
+        Check(chartType && chartType->isEnabled && !chartType->isEnabled(), "...and its tools are off");
+        if (const ToolEntry* insert = Entry(*document, "doc-chart")) insert->execute();
+        const RichChart* chart = edit->GetSelectedChart();
+        const int chartFrame = edit->GetSelectedChartFrame();
+        Check(chart && chart->kind == RichChart::Kind::Column && chart->categories.size() == 3 && chart->series.size() == 1 &&
+                  tools.Applies(ToolContext::ChartSelected),
+              "Insert's Chart: a column chart of three categories, selected - the Chart panel applies");
+        Check(chartType && chartType->isEnabled && chartType->isEnabled(), "...its tools are on");
+        if (chartType && chartType->kind == ToolKind::List && chartType->list.items && chartType->list.selected && chartType->list.choose) {
+            const std::vector<std::string> kinds = chartType->list.items();
+            Check(kinds.size() == SpreadsheetChartChoices().size() && !kinds.empty() && kinds[0] == SpreadsheetChartChoiceName(0),
+                  "doc-chart-type lists the kinds a sheet's Insert chart offers, by their names");
+            Check(chartType->list.selected() == 0, "...and reads " + (kinds.empty() ? std::string() : kinds[0]));
+            chartType->list.choose(2);   // Bars
+            chart = edit->GetSelectedChart();
+            Check(chart && chart->kind == RichChart::Kind::Bar && !chart->stacked && chartType->list.selected() == 2 &&
+                      edit->GetSelectedChartFrame() == chartFrame,
+                  "doc-chart-type: Bars reaches the document's chart, which stays selected");
+            Check(edit->Undo() && edit->GetEditor().GetChart(chartFrame) &&
+                      edit->GetEditor().GetChart(chartFrame)->kind == RichChart::Kind::Column,
+                  "...one undo step");
+            Check(edit->SelectChart(chartFrame), "the chart selected again");
+        } else {
+            Check(false, "doc-chart-type is a list with items, a choice and a getter");
+        }
+        Check(!IsOn(*document, "doc-chart-legend"), "doc-chart-legend is off: the sample chart has no legend");
+        if (const ToolEntry* legend = Entry(*document, "doc-chart-legend")) legend->execute();
+        Check(IsOn(*document, "doc-chart-legend") && edit->GetSelectedChart() && edit->GetSelectedChart()->legend,
+              "doc-chart-legend turns the chart's legend on");
+        if (const ToolEntry* remove = Entry(*document, "doc-chart-delete")) remove->execute();
+        Check(edit->GetSelectedChartFrame() < 0 && !edit->SelectChart(chartFrame) && !tools.Applies(ToolContext::ChartSelected),
+              "doc-chart-delete removes the chart; the Chart panel goes");
     } else {
         Check(false, "the document's editor");
     }

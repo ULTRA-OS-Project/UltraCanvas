@@ -26,6 +26,7 @@
 // view tab (kViewGroupTab) and in no panel (ToolPanel::ViewGroup): it stays
 // at the right end of the one top toolbar in both layouts.
 //
+// Version: 0.3.1 - ToolContext::ChartSelected: a document's chart too
 // Version: 0.3.0 - ToolValue::describe: a value a number does not say (a line height in points); getters
 //                  give the value in effect (a paragraph's style's, the view's), none only for several
 // Version: 0.2.0 - the panels built from the table (UltraOfficePanels.h): ToolEntry::panelElement (an
@@ -87,7 +88,7 @@ enum class ToolContext {
     AlwaysShown,       // not "Always": X11 defines that
     InTable,           // a document's caret in a table
     PictureSelected,   // a picture selected (a document's, a slide's)
-    ChartSelected,     // a chart selected (a sheet's, a slide's)
+    ChartSelected,     // a chart selected (a document's, a sheet's, a slide's)
     ShapeSelected,     // one or more shapes of a slide selected
     TextSelected,      // a slide's text being edited, or a shape with text selected
     TableSelected,     // a slide's table selected, or one of its cells edited

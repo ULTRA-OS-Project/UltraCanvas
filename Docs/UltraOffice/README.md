@@ -87,7 +87,7 @@ selection holds, and goes with it:
 
 | Kind | Panels, in their first order | Open at first | Context panels (when) |
 |---|---|---|---|
-| Document | Clipboard, Style, Font, Paragraph, Lists, Insert, Page, Review | Font, Paragraph | Table (the caret in a table), Picture (a picture selected) |
+| Document | Clipboard, Style, Font, Paragraph, Lists, Insert, Page, Review | Font, Paragraph | Table (the caret in a table), Picture (a picture selected - a chart too), Chart (a chart selected) |
 | Spreadsheet | Clipboard, Cell, Alignment, Number, Data, Insert, Page | Cell, Number | Chart (a chart selected), Pivot table (a pivot table's cell active: its tools and the field list) |
 | Presentation | Clipboard, Slide, Insert, Transitions, Slide show | Slide (and Text when shown) | Text (text, or a shape with text, selected), Arrange and Shape (shapes selected: position, size, rotation, fill, line colour and width), Picture, Table, Chart |
 
@@ -102,7 +102,16 @@ cm, Normal 2 cm, Moderate 2.54 cm, Wide; Custom opens Page setup) and
 columns; the Table panel's merge (the selected cells, or a cell with the one
 at its right), merge down, split, header row, borders and **cell shading**
 (No shading takes it away); the Picture panel's width, height and *Keep
-proportions*. A presentation's Slide panel has the slide's **background**
+proportions*. A document's **Chart panel** comes when a chart in the text is
+selected (a click on it, as on a picture): its *Chart type* - the kinds a
+sheet's *Insert chart* offers, by the same names (Columns, Columns stacked,
+Bars, Line, Area, Pie, Doughnut, Scatter, Radar ...) -, *Chart title* (asked
+for in a dialog; empty takes it away), *Legend* on or off and *Delete chart*
+(or Delete); each change is one undo step and the chart is drawn anew. The
+Insert panel's (and the Insert tab's) **Chart** puts a column chart of three
+categories of sample data at the caret, selected, for the Chart panel to
+make it the chart wanted; the Layout tab holds the Chart panel's tools in
+toolbar mode. A presentation's Slide panel has the slide's **background**
 colour.
 
 The Start tab says once where the tools went - in the panels at the left -
@@ -159,14 +168,15 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   alignment, *Paragraph* (indents, space before and after, line spacing,
   alignment, tab stops) and *Styles* (apply a named style, change one, or
   make a new paragraph style from the selection). *Insert*: table, picture,
-  link, page break, *Footnote* (a footnote or an endnote, with its text or
+  chart (a column chart of sample data, selected), link, page break, *Footnote* (a footnote or an endnote, with its text or
   opened for typing), *Contents* (headings to a level; a document that has
   contents rebuilds them), *Caption* (Figure, Table or Equation, numbered),
   *Cross-reference* (to a caption or a bookmark, its text or its page).
   *Layout*: *Page setup* (paper, orientation, size, margins, header and
   footer distance), *Table* (width, alignment, indent, header row, fitting
   the contents, borders and their colour, cell padding, the cells' vertical
-  alignment) and *Picture* (alt text, wrapping, position, size). *Review*:
+  alignment), *Picture* (alt text, wrapping, position, size) and the
+  selected chart's type, title, legend and *Delete chart*. *Review*:
   a new comment, the previous and next comment, *All comments* (go to, edit,
   resolve or reopen, delete), show or hide comments (and their pane); track
   changes, the previous and next change, accept, reject, accept all, reject
