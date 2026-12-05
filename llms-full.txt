@@ -121255,6 +121255,17 @@ it is showing.
   tile; type in **Find an application…** to narrow the list, then click the
   tile. The window closes once the program starts; if it cannot start, the
   window stays open and says why.
+- The switch at the window's top left shows the programs three ways:
+  - **Group boxes** (the default): *Pinned apps* (your taskbar's pins, when you have any)
+    beside *Recently used apps*, the *ULTRA OS app suite* (UltraFiler,
+    UltraOffice, UltraPaint, ArtCreator, UltraVideo, UltraClipboard,
+    UltraToDo, UltraSnip, UltraStore and UltraAI - those that are installed),
+    then the categories two side by side;
+  - **Cards**: a card per category;
+  - **Tree**: the categories as a tree beside a list of the chosen one's
+    programs.
+  The window remembers the choice; UOS-Settings > Desktop > **Apps window**
+  sets it too.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
   where the Start menu would open.
@@ -122306,7 +122317,8 @@ UOS-Settings is followed within a second.
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
   - **Categories.** *Recent* (the last applications started - from this
-    window or a taskbar pin - eight by default), then *Office*, *Internet*,
+    window or a taskbar pin - eight by default), then the *ULTRA OS app
+    suite*, then *Office*, *Internet*,
     *Graphics*, *Video*, *Audio*, *CAD*, *Games*, *Tools* and *System*;
     an empty one is left out. The category is the one the application's
     desktop entry declares (`Categories=Network;WebBrowser` is Internet). A
@@ -122317,6 +122329,14 @@ UOS-Settings is followed within a second.
     The names come from a catalogue of about 2,400 well-known Windows,
     macOS and Linux applications (`UltraDesktopAppCatalogue.cpp`); on macOS
     a bundle's `LSApplicationCategoryType` is read as its category.
+  - **The ULTRA OS app suite.** The suite's own applications that are
+    installed - UltraFiler, UltraOffice, UltraPaint, ArtCreator, UltraVideo,
+    UltraClipboard, UltraToDo, UltraSnip, UltraStore and UltraAI, in that
+    order - as a group of their own. An application is recognised by its
+    name ("Ultra Store" too) or its program (`ultrastore`, `UltraAIApp.exe`),
+    not by one of its actions (*Snip an area*); it stays in its own category
+    as well, as it does in Recent. Like Recent the suite is no category to
+    move an application to.
   - **Folders.** On Windows a Start-menu folder holding five or more
     applications - a maker's folder such as MAGIX, Lenovo or LAV Filters - is
     a category of its own, after the others, named after the folder; on
@@ -122340,6 +122360,31 @@ UOS-Settings is followed within a second.
     it on two lines (then "…"; the tooltip has the whole name). A split
     category shows each sub-category's heading over its own tiles, inside
     the card.
+  - **Three displays.** The switch at the window's top left - *Group
+    boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
+    UOS-Settings > Desktop > *Apps window*; kept as `appsDisplay` in the
+    desktop's settings, the group boxes unless chosen otherwise; a settings
+    file from before 0.18.0 whose `appsView` was the tree opens on the tree).
+    *Cards* is the card per category above. *Tree* shows the groups as a
+    tree, a split category's sub-categories under it, beside a list of the
+    chosen one's applications (icon, name, what it is for); the group
+    chosen, the rows opened and the scroll position are kept while the
+    filter is typed in. An application is dragged from the list onto a
+    category's row. *Group boxes* shows each group as a titled
+    box (`UltraCanvasGroupBox`, the caption over its tiles): *Pinned apps* -
+    the taskbar's pins, in its order, only when there are any - beside
+    *Recently used apps*, then the *ULTRA OS app suite* across the window,
+    then the categories two side by side, the two of a row as high as each
+    other. Either of the first two alone, and the last category of an odd
+    number, takes the whole row. Dragging a tile onto a category's box moves
+    the application, as on the cards; pinning or unpinning one from its menu
+    updates *Pinned apps* at once.
+  - **Names and lines.** A name too long for its tile goes on two lines
+    after a space, `-`, `.` or `_`, or where a small letter meets a capital
+    (*Ultra / Clipboard*, *SmartHome / Center*). A resize that changes how
+    many tiles a line holds lays the tiles out again, so a group that no
+    longer fits on one line - the suite's, in a narrow window - takes
+    another.
   - **Sized to its content.** The window opens centred on the screen and as
     high as its cards need, staying at least one taskbar's thickness away
     from every edge of the screen; with more applications than that holds,
@@ -122735,6 +122780,51 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/apps-window-group-boxes.md
+==============================================================================
+
+- **The Apps window has three displays: group boxes, cards and the tree.**
+  A switch at the window's top left - *Group boxes*, *Cards*, *Tree* -
+  changes the display, and the window remembers it (`appsDisplay` in the
+  desktop's settings, the group boxes unless chosen otherwise; UOS-Settings > Desktop > *Apps
+  window* sets it too). The tree beside a list, removed in 0.4.32, is back
+  as it was: the group chosen, the rows opened and the scroll position kept
+  while the filter is typed in, an application dragged from the list onto
+  a category's row; a settings file whose old `appsView` was the tree opens
+  on it. As group boxes each group is a titled box with its tiles inside:
+  - *Pinned apps* - the taskbar's pins, in its order - beside *Recently used
+    apps*. Pinned shows only when there are pins; either box alone takes the
+    whole row. Pinning or unpinning from a tile's menu updates it at once.
+  - the *ULTRA OS app suite* across the window;
+  - then the categories two side by side, the two of a row as high as each
+    other, the last of an odd number across its row.
+  Dragging a tile onto a category's box moves the application, as on the
+  cards.
+- **An ULTRA OS app suite group.** UltraFiler, UltraOffice, UltraPaint,
+  ArtCreator, UltraVideo, UltraClipboard, UltraToDo, UltraSnip, UltraStore
+  and UltraAI - those that are installed, in that order - are a group of
+  their own after Recent, in both displays. An application is recognised by
+  its name or its program (`ultrastore`, `UltraAIApp.exe`), not by one of
+  its actions; it stays in its own category too. Like Recent, the suite is
+  no target for *Move to* or a drag.
+- **A long name breaks where a person would break it.** A tile's name that
+  does not fit on one line goes on two after a space, a `-`, a `.` or a
+  `_`, or where a small letter meets a capital - *Ultra / Clipboard*,
+  *SmartHome / Center*, *UltraNet / Monitor* - instead of in the middle of a
+  word (*UltraClipboa-rd*).
+- **The tiles follow the window's width.** A resize that changes how many
+  tiles a line holds lays them out again at once: the suite's box takes a
+  second line when its applications no longer fit on one, and gives it
+  back when the window is wide again. Before, the lines were those of the
+  width the window opened at, and a narrower window cut the tiles off.
+- **A magnifier in the filter box** of the Apps window, before *Find an
+  application…*, in the placeholder's colour - the same magnifier, at the
+  same size, as UltraNotifications' *Search messages* field.
+- Tested by `Tests/UltraDesktopAppCategoriesTest.cpp` (the two groups, the
+  setting across a save) and `Tests/UltraDesktopAppStarterTest.cpp` (the
+  boxes, their rows, the tree kept across a rebuild, the switch).
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
