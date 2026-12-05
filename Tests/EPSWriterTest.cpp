@@ -172,22 +172,22 @@ void CheckPictures(const std::string& outPath) {
     cairo_surface_flush(surface);
     const unsigned char* data = cairo_image_surface_get_data(surface);
     const int stride = cairo_image_surface_get_stride(surface);
-    auto near = [&](int x, int y, int r, int g, int b, int tolerance) {
+    auto closeTo = [&](int x, int y, int r, int g, int b, int tolerance) {
         const uint32_t p = reinterpret_cast<const uint32_t*>(data + y * stride)[x];
         return std::abs(static_cast<int>((p >> 16) & 0xFF) - r) <= tolerance &&
                std::abs(static_cast<int>((p >> 8) & 0xFF) - g) <= tolerance &&
                std::abs(static_cast<int>(p & 0xFF) - b) <= tolerance;
     };
-    Check(near(40, 50, 220, 20, 20, 40), "pictures: the PNG's opaque half renders red");
-    Check(near(90, 30, 255, 255, 255, 8), "pictures: the PNG's clear corner is white");
-    Check(near(160, 40, 30, 170, 60, 40), "pictures: the JPEG renders green");
-    Check(near(55, 150, 220, 20, 20, 40), "pictures: the crop shows the picture in its keyhole");
-    Check(near(30, 150, 255, 255, 255, 8), "pictures: the crop hides the picture left of its keyhole");
-    Check(near(100, 180, 255, 255, 255, 8), "pictures: the crop hides the picture right of its keyhole");
-    Check(near(190, 140, 30, 170, 60, 40), "pictures: the circle crop shows its middle");
-    Check(near(163, 113, 255, 255, 255, 8), "pictures: the circle crop hides its corners");
-    Check(near(260, 140, 30, 170, 60, 40), "pictures: the turned picture renders");
-    Check(near(241, 121, 255, 255, 255, 8), "pictures: the turned picture leaves its old corner");
+    Check(closeTo(40, 50, 220, 20, 20, 40), "pictures: the PNG's opaque half renders red");
+    Check(closeTo(90, 30, 255, 255, 255, 8), "pictures: the PNG's clear corner is white");
+    Check(closeTo(160, 40, 30, 170, 60, 40), "pictures: the JPEG renders green");
+    Check(closeTo(55, 150, 220, 20, 20, 40), "pictures: the crop shows the picture in its keyhole");
+    Check(closeTo(30, 150, 255, 255, 255, 8), "pictures: the crop hides the picture left of its keyhole");
+    Check(closeTo(100, 180, 255, 255, 255, 8), "pictures: the crop hides the picture right of its keyhole");
+    Check(closeTo(190, 140, 30, 170, 60, 40), "pictures: the circle crop shows its middle");
+    Check(closeTo(163, 113, 255, 255, 255, 8), "pictures: the circle crop hides its corners");
+    Check(closeTo(260, 140, 30, 170, 60, 40), "pictures: the turned picture renders");
+    Check(closeTo(241, 121, 255, 255, 255, 8), "pictures: the turned picture leaves its old corner");
 #endif
 }
 
