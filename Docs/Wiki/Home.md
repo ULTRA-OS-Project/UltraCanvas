@@ -3,14 +3,14 @@
 **UltraCanvas** is a modular, cross-platform **C++20 UI and rendering
 framework** for Linux (X11 and Wayland), Windows, macOS, BSD, WebAssembly, Android,
 iOS and ULTRA OS. One code base, one API: windows, a CSS-style layout engine,
-an event system, a 2D vector renderer, about <!-- count:elements -->208<!-- /count --> ready-made
+an event system, a 2D vector renderer, about <!-- count:elements -->209<!-- /count --> ready-made
 elements - from a button to a Gantt chart, a spreadsheet or a slide editor -
 and sibling modules for networking, AI, databases, cryptography, archives and
 video.
 
 This wiki documents all of it: what the framework is, how a program is put
 together, and a reference page for **every element** with **every callback**
-(<!-- count:callbacks -->868<!-- /count --> in all), every option, setter and query, and the option
+(<!-- count:callbacks -->872<!-- /count --> in all), every option, setter and query, and the option
 structs and enums it is configured with.
 
 ## Start here

@@ -30,7 +30,7 @@
 | `UltraCanvasScreenAreaPicker` | Let the person choose an area of the screen - a rectangle dragged or a window clicked over the frozen, dimmed screen - for a screenshot or a recording; `UltraCanvasScreenAreaSelection` is its marquee | - |
 | [`UltraCanvasScreenAreaSelection`](../Elements/UltraCanvasScreenAreaSelection.md) | Let the person choose an area of the screen - a rectangle dragged or a window clicked over the frozen, dimmed screen - for a screenshot or a recording; `UltraCanvasScreenAreaSelection` is its marquee | `onSelected`, `onCancelled` (+5 inherited) |
 | `UltraCanvasSplashScreen` | Startup splash (logo, version, "GUI by" attribution, timeout) | - |
-| [`UltraCanvasStartPage`](../Elements/UltraCanvasStartPage.md) | The page an application shows with nothing open yet - title, why this page, the entries opened last as buttons, the open action, a section of the app's own fields for a new thing, a status line; `PreferredHeight()` … | `SetRecent`, `SetRecentTiles`, `AddActionBeside`, `AddAction`, `AddButton` (+8 inherited) |
+| [`UltraCanvasStartPage`](../Elements/UltraCanvasStartPage.md) | The page an application shows with nothing open yet - title, why this page, the entries opened last as buttons, the open action, a section of the app's own fields for a new thing, a status line; `PreferredHeight()` … | `SetRecent`, `SetRecentTiles`, `SetRecentTiles`, `AddActionBeside`, `AddAction`, `AddButton` (+8 inherited) |
 | [`UltraCanvasTimeClockView`](../Elements/UltraCanvasTimeClockView.md) | Time, clock face | `onTimeChanged`, `onAccepted` (+5 inherited) |
 | [`UltraCanvasTimePicker`](../Elements/UltraCanvasTimePicker.md) | Time, clock face | `onTimeChanged`, `onPopupOpened`, `onPopupClosed` (+8 inherited) |
 
