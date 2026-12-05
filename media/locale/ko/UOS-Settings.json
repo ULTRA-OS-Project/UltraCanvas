@@ -110,7 +110,6 @@
   "Text only": "텍스트만",
   "Text scale:": "텍스트 배율:",
   "The application itself": "애플리케이션 자체",
-  "The Apps window sorts the applications into Office, Internet, Graphics, Video, Audio, CAD, Games, Tools and System, after the ones started last (Recent). A category with more applications than the Sub-categories choice is split into its kinds - Web browsers, Painting, Board games - and the window's two icons at its top left switch between the tiles and the categories beside a list.": "앱 창은 애플리케이션을 최근에 시작한 항목(최근 항목) 다음에 오피스, 인터넷, 그래픽, 동영상, 오디오, CAD, 게임, 도구, 시스템으로 분류합니다. 애플리케이션 수가 하위 범주 설정값보다 많은 범주는 웹 브라우저, 그림 그리기, 보드 게임처럼 종류별로 나뉘며, 창 왼쪽 위의 두 아이콘으로 타일 보기와 목록 옆 범주 보기를 전환합니다.",
   "The icons at the foot of the desktop's right bar. Untick one and it leaves the bar; the desktop takes the change over within a second.": "바탕 화면 오른쪽 막대 아래쪽에 있는 아이콘입니다. 선택을 해제하면 막대에서 사라지며, 바탕 화면에는 1초 안에 반영됩니다.",
   "The language every application shows its menus, buttons and messages in. \"System\" follows the computer's own language setting; a language is offered here when a translation of the standard set ships for it.": "모든 애플리케이션이 메뉴, 버튼, 메시지를 표시하는 언어입니다. \"시스템\"은 컴퓨터 자체의 언어 설정을 따릅니다. 표준 세트의 번역이 함께 제공되는 언어가 여기에 표시됩니다.",
   "The language's": "언어의 형식",

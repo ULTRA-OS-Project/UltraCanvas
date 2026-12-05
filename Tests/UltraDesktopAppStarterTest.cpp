@@ -15,18 +15,30 @@
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where a
 // skip would pass for a run.
+// Version: 2.3.0 - the group boxes are the default display
+// Version: 2.2.0 - the tree beside a list is back, as the switch's third
+//                  display (group boxes, cards, tree); a resize re-lines the
+//                  tiles
+// Version: 2.1.0 - the group boxes: Pinned only with pins, Recently used apps,
+//                  the ULTRA OS app suite across the window, the categories in
+//                  pairs; the switch between the two displays
 // Version: 2.0.0 - the cards, the fitted and centred window; the tree view is gone
 // Version: 1.0.0
-// Last Modified: 2026-12-03
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasGroupBox.h"
+#include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasTextInput.h"
+#include "UltraCanvasTreeView.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasWindow.h"
 #include "UltraDesktopAppStarter.h"
 #include "DisplayRequired.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
@@ -113,6 +125,7 @@ UltraDesktopAppStarter::Hooks HooksFor(int each, size_t splitAbove) {
     hooks.splitAbove = splitAbove;
     hooks.screenMargin = kScreenMargin;
     hooks.applications = [each]() { return Applications(each); };
+    hooks.display = "cards";   // the cards' blocks; the others ask for theirs
     return hooks;
 }
 
@@ -137,6 +150,21 @@ int main() {
     UltraCanvasApplication app;
     if (!app.Initialize("UltraDesktopAppStarterTest")) SKIP_ALL("application would not initialise");
 
+    // ----- the default display: the group boxes -----
+    {
+        UltraDesktopAppStarter::Hooks hooks = HooksFor(1, 0);
+        hooks.display = UltraDesktopAppStarter::Hooks{}.display;
+        TEST("the hooks ask for the group boxes by default", hooks.display == "groups");
+        UltraDesktopAppStarter starter(hooks);
+        starter.Open();
+        if (!starter.Window()) SKIP_ALL("window could not be created");
+        starter.ShowApps(Applications(1));
+        Frames(starter.Window());
+        auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(starter.Window()->FindChildById("appsDisplay"));
+        TEST("the switch shows the group boxes, the first", display && display->GetSelectedIndex() == 0);
+        TEST("and the window shows them", starter.Window()->FindChildById("appsBox:office") != nullptr);
+    }
+
     // ----- a few applications: the cards, and a window that fits them -----
     {
         UltraDesktopAppStarter starter(HooksFor(1, 0));   // never split
@@ -148,9 +176,15 @@ int main() {
         starter.ShowApps(Applications(1));
         Frames(window);
 
-        TEST("the Apps window has no category tree", window->FindChildById("appsTree") == nullptr);
+        TEST("no category tree in the cards", window->FindChildById("appsTree") == nullptr);
         TEST("nor a list beside one", window->FindChildById("appsList") == nullptr);
-        TEST("nor a switch between views", window->FindChildById("appsView") == nullptr);
+        auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
+        TEST("a switch between group boxes, cards and the tree", display && display->GetSegmentCount() == 3);
+        TEST("on the cards, the second, as the hooks ask", display && display->GetSelectedIndex() == 1);
+        TEST("no group boxes in the cards", window->FindChildById("appsBox:office") == nullptr);
+        auto* filter = dynamic_cast<UltraCanvasTextInput*>(window->FindChildById("appsFilter"));
+        TEST("the filter box has a magnifier in it",
+             filter && filter->GetLeadingIcon().find("search.svg") != std::string::npos);
 
         UltraCanvasContainer* tiles = TilesOf(starter);
         TEST("it shows the cards", tiles != nullptr);
@@ -228,6 +262,158 @@ int main() {
         starter.Window()->GetWindowSize(widthAfter, heightAfter);
         TEST("the window is sized once, not again with every list",
              widthAfter == width && heightAfter == height);
+    }
+
+    // ----- the tree beside a list -----
+    {
+        UltraDesktopAppStarter::Hooks hooks = HooksFor(2, 2);   // every category splits into its sections
+        hooks.display = "tree";
+        UltraDesktopAppStarter starter(hooks);
+        starter.Open();
+        if (!starter.Window()) SKIP_ALL("window could not be created");
+        starter.ShowApps(Applications(2));
+        Frames(starter.Window());
+
+        auto* tree = dynamic_cast<UltraCanvasTreeView*>(starter.Window()->FindChildById("appsTree"));
+        TEST("the tree display shows a category tree", tree != nullptr);
+        TEST("with a list beside it", starter.Window()->FindChildById("appsList") != nullptr);
+        TEST("and no cards", TilesOf(starter) == nullptr);
+        auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(starter.Window()->FindChildById("appsDisplay"));
+        TEST("the switch shows the tree, the last", display && display->GetSelectedIndex() == 2);
+        if (!tree) return failCount == 0 ? 0 : 1;
+        auto selectedRow = [](UltraCanvasTreeView* t) {
+            TreeNode* node = t ? t->GetFirstSelectedNode() : nullptr;
+            return node ? node->data.nodeId : std::string();
+        };
+        TEST("a category is chosen to begin with", !selectedRow(tree).empty());
+
+        // What the user does: open the categories, pick one. Through
+        // ExpandNode, as a click on the expander does, so the window hears
+        // about it.
+        const auto rows = tree->GetRootNode() ? tree->GetRootNode()->children.size() : 0u;
+        TEST("every category has a row", rows >= 6);
+        for (auto& row : tree->GetRootNode()->children) {
+            if (row->HasChildren()) tree->ExpandNode(row.get());
+        }
+        TreeNode* middle = tree->GetRootNode()->children[rows / 2].get();
+        const std::string chosen = middle->data.nodeId;
+        tree->SelectNode(middle);
+        Frames(starter.Window());
+        const bool openBefore = middle->IsExpanded();
+
+        // A new list of applications: the page is built again.
+        starter.ShowApps(Applications(2));
+        Frames(starter.Window());
+        auto* after = dynamic_cast<UltraCanvasTreeView*>(starter.Window()->FindChildById("appsTree"));
+        TEST("the tree itself is kept, not made again", after == tree);
+        TEST("the category the user chose is still chosen", selectedRow(after) == chosen);
+        TreeNode* chosenNow = after ? after->FindNode(chosen) : nullptr;
+        TEST("the category they opened is still open", !openBefore || (chosenNow && chosenNow->IsExpanded()));
+    }
+
+    // ----- the group boxes -----
+    {
+        // The suite's applications, two of them; and one pin.
+        auto apps = std::make_shared<std::vector<UCDesktopEntry>>(*Applications(1));
+        apps->push_back(Entry("UltraFiler", {"System", "FileManager"}));
+        apps->push_back(Entry("UltraSnip", {"Graphics"}));
+        const AppList list = apps;
+        std::string kept;
+        std::vector<std::string> pins;
+        UltraDesktopAppStarter::Hooks hooks = HooksFor(1, 0);
+        hooks.applications = [list]() { return list; };
+        hooks.display = "groups";
+        hooks.setDisplay = [&kept](const std::string& display) { kept = display; };
+        hooks.pinned = [&pins]() { return pins; };
+        hooks.recent = []() { return std::vector<std::string>{"/usr/bin/Net 1"}; };
+        UltraDesktopAppStarter starter(hooks);
+        starter.Open();
+        if (!starter.Window()) SKIP_ALL("window could not be created");
+        const auto& window = starter.Window();
+        starter.ShowApps(list);
+        Frames(window);
+
+        auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
+        TEST("the switch shows the group boxes chosen, the first", display && display->GetSelectedIndex() == 0);
+        TEST("no cards in the group boxes", window->FindChildById("appsCard:office") == nullptr);
+        TEST("no Pinned box without pins", window->FindChildById("appsBox:pinned") == nullptr);
+        auto* recent = dynamic_cast<UltraCanvasGroupBox*>(window->FindChildById("appsBox:recent"));
+        auto* suite = dynamic_cast<UltraCanvasGroupBox*>(window->FindChildById("appsBox:suite"));
+        auto* office = dynamic_cast<UltraCanvasGroupBox*>(window->FindChildById("appsBox:office"));
+        auto* internet = dynamic_cast<UltraCanvasGroupBox*>(window->FindChildById("appsBox:internet"));
+        TEST("Recently used apps is a group box", recent && recent->GetTitle() == "Recently used apps");
+        TEST("the ULTRA OS app suite is one", suite && suite->GetTitle() == "ULTRA OS app suite");
+        TEST("and every category", office && office->GetTitle() == "Office" && internet);
+        if (recent && suite && office) {
+            const Rect2Df recentBox = recent->GetBoundsInWindow();
+            const Rect2Df suiteBox = suite->GetBoundsInWindow();
+            const Rect2Df officeBox = office->GetBoundsInWindow();
+            TEST("Recent alone takes the whole row", recentBox.width >= suiteBox.width - 1);
+            TEST("the suite comes under it, across the window", suiteBox.y > recentBox.y);
+            TEST("the categories under the suite", officeBox.y > suiteBox.y);
+            TEST("two side by side", officeBox.width < suiteBox.width * 0.6f);
+            auto* firstSuiteTile = window->FindChildById("appsGrid:suite:0");
+            TEST("the suite's tiles inside its box", firstSuiteTile &&
+                 firstSuiteTile->GetBoundsInWindow().y > suiteBox.y &&
+                 firstSuiteTile->GetBoundsInWindow().y + firstSuiteTile->GetBoundsInWindow().height <=
+                     suiteBox.y + suiteBox.height + 1);
+        }
+
+        // A narrower window: a box's tiles take more lines, at once (Office's
+        // three, in one of two boxes side by side, no longer fit on one).
+        {
+            auto* section = window->FindChildById("appsSection:office:0");
+            const float before = section ? section->GetBoundsInWindow().height : 0;
+            int w = 0, h = 0;
+            window->GetWindowSize(w, h);
+            window->SetWindowSize(600, h);
+            if (window->onWindowResize) window->onWindowResize(600, h);
+            Frames(window);
+            section = window->FindChildById("appsSection:office:0");
+            TEST("a narrower window puts a box's tiles on more lines",
+                 section && section->GetBoundsInWindow().height > before + 50);
+            window->SetWindowSize(w, h);
+            if (window->onWindowResize) window->onWindowResize(w, h);
+            Frames(window);
+            section = window->FindChildById("appsSection:office:0");
+            TEST("and a wider one back on one", section && std::abs(section->GetBoundsInWindow().height - before) < 1);
+        }
+
+        // A pin: Pinned beside Recent, each half the row.
+        pins = {"/usr/bin/Mail 1"};
+        starter.ShowApps(list);
+        Frames(window);
+        auto* pinned = dynamic_cast<UltraCanvasGroupBox*>(window->FindChildById("appsBox:pinned"));
+        recent = dynamic_cast<UltraCanvasGroupBox*>(window->FindChildById("appsBox:recent"));
+        TEST("a Pinned box once there is a pin", pinned && pinned->GetTitle() == "Pinned apps");
+        if (pinned && recent) {
+            const Rect2Df a = pinned->GetBoundsInWindow();
+            const Rect2Df b = recent->GetBoundsInWindow();
+            TEST("Pinned beside Recently used apps", std::abs(a.y - b.y) < 1 && a.x + a.width <= b.x);
+            TEST("the two the same height", std::abs(a.height - b.height) < 1);
+        }
+
+        // Back to the cards: remembered, and the cards are shown.
+        // (The switch rebuilds the page a moment later, on the UI thread's
+        // queue, which this test does not run: a new list rebuilds it now.)
+        if (display) {
+            display->SetSelectedIndex(1);
+            if (display->onSegmentSelected) display->onSegmentSelected(1);
+        }
+        Frames(window);
+        TEST("the switch to the cards is kept", kept == "cards");
+        TEST("and the cards are shown", window->FindChildById("appsCard:office") != nullptr &&
+                                            window->FindChildById("appsBox:office") == nullptr);
+
+        // And to the tree, the last.
+        if (display) {
+            display->SetSelectedIndex(2);
+            if (display->onSegmentSelected) display->onSegmentSelected(2);
+        }
+        Frames(window);
+        TEST("the switch to the tree is kept", kept == "tree");
+        TEST("and the tree is shown, the cards gone", window->FindChildById("appsTree") != nullptr &&
+                                                         window->FindChildById("appsCard:office") == nullptr);
     }
 
     std::cerr << std::endl << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
