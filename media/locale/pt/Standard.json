@@ -583,6 +583,7 @@
   "Default": "Predefinição",
   "Defaults": "Predefinições",
   "Delete": "Eliminar",
+  "Delete all from {0} ({1})": "Eliminar tudo de {0} ({1})",
   "Delete \"{0}\"?": "Eliminar \"{0}\"?",
   "Delete anyway": "Eliminar mesmo assim",
   "Delete anyway removes the protection first.": "\"Eliminar mesmo assim\" remove primeiro a proteção.",
@@ -631,6 +632,7 @@
   "Dimensions (bitmaps)": "Dimensões (bitmaps)",
   "Discard": "Descartar",
   "Dismiss": "Dispensar",
+  "Dismiss all from {0} ({1})": "Ignorar tudo de {0} ({1})",
   "Display": "Visualização",
   "Do": "Ação",
   "Do you want to save the changes to {0}?": "Quer guardar as alterações a {0}?",
@@ -1648,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} item foi ignorado.",
     "other": "{n} itens foram ignorados."
+  },
+  "This message has no further text.": "Esta mensagem não tem mais texto.",
+  "{0} cannot be opened from here.": "Não é possível abrir {0} a partir daqui.",
+  "{n} message": {
+    "one": "{n} mensagem",
+    "other": "{n} mensagens"
+  },
+  "{n} unread": {
+    "one": "{n} não lida",
+    "other": "{n} não lidas"
   }
 }

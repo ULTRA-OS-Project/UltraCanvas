@@ -583,6 +583,7 @@
   "Default": "Varsayılan",
   "Defaults": "Varsayılanlar",
   "Delete": "Sil",
+  "Delete all from {0} ({1})": "{0} kaynağından tümünü sil ({1})",
   "Delete \"{0}\"?": "“{0}” silinsin mi?",
   "Delete anyway": "Yine de sil",
   "Delete anyway removes the protection first.": "“Yine de sil” önce korumayı kaldırır.",
@@ -631,6 +632,7 @@
   "Dimensions (bitmaps)": "Boyutlar (bit eşlemler)",
   "Discard": "Vazgeç",
   "Dismiss": "Kapat",
+  "Dismiss all from {0} ({1})": "{0} kaynağından tümünü kapat ({1})",
   "Display": "Görünüm",
   "Do": "Eylem",
   "Do you want to save the changes to {0}?": "{0} üzerindeki değişiklikleri kaydetmek istiyor musunuz?",
@@ -1648,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} öğe atlandı.",
     "other": "{n} öğe atlandı."
+  },
+  "This message has no further text.": "Bu iletide başka metin yok.",
+  "{0} cannot be opened from here.": "{0} buradan açılamıyor.",
+  "{n} message": {
+    "one": "{n} ileti",
+    "other": "{n} ileti"
+  },
+  "{n} unread": {
+    "one": "{n} okunmamış",
+    "other": "{n} okunmamış"
   }
 }

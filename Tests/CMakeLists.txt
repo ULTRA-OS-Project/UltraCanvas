@@ -9579,6 +9579,31 @@ else()
     message(STATUS "  TreeViewFilterTest skipped (UltraCanvas target not present)")
 endif()
 
+# UltraCanvasSingleInstance::TakeOverOlderCopies: a newer build takes over
+# from an older running copy (it gives way, or - built before there was a
+# take-over - is ended), while a copy of the same or a newer version is
+# brought forward. The running copies are the test program itself, started
+# on a private bus and lock folder. Headless; the processes part on POSIX.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SingleInstanceTakeOverTest...")
+    add_executable(SingleInstanceTakeOverTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SingleInstanceTakeOverTest.cpp
+    )
+    ultracanvas_single_instance(SingleInstanceTakeOverTest)
+    target_include_directories(SingleInstanceTakeOverTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SingleInstanceTakeOverTest PRIVATE cxx_std_20)
+    target_link_libraries(SingleInstanceTakeOverTest PRIVATE UltraCanvas)
+    set_target_properties(SingleInstanceTakeOverTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SingleInstanceTakeOverTest COMMAND SingleInstanceTakeOverTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(SingleInstanceTakeOverTest PROPERTIES TIMEOUT 120)
+    message(STATUS "    Test registered: SingleInstanceTakeOverTest")
+else()
+    message(STATUS "  SingleInstanceTakeOverTest skipped (UltraCanvas target not present)")
+endif()
+
 # StartPageTest and AppSettingsTest: defined in StartPageTests.cmake, which
 # the top level also includes on its own under
 # ULTRACANVAS_BUILD_STARTPAGE_TESTS (the macOS and Windows CI rows).

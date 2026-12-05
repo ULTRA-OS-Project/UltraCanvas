@@ -575,6 +575,7 @@
   "Default": "預設",
   "Defaults": "預設值",
   "Delete": "刪除",
+  "Delete all from {0} ({1})": "刪除來自 {0} 的全部 ({1})",
   "Delete \"{0}\"?": "要刪除「{0}」嗎？",
   "Delete anyway": "仍要刪除",
   "Delete anyway removes the protection first.": "「仍要刪除」會先移除保護。",
@@ -621,6 +622,7 @@
   "Dimensions (bitmaps)": "尺寸（點陣圖）",
   "Discard": "捨棄",
   "Dismiss": "忽略",
+  "Dismiss all from {0} ({1})": "忽略來自 {0} 的全部 ({1})",
   "Display": "顯示",
   "Do": "動作",
   "Do you want to save the changes to {0}?": "要儲存對 {0} 的變更嗎？",
@@ -1608,5 +1610,13 @@
   },
   "{n} was skipped.": {
     "other": "已略過 {n} 個項目。"
+  },
+  "This message has no further text.": "此訊息沒有更多文字。",
+  "{0} cannot be opened from here.": "無法從此處開啟 {0}。",
+  "{n} message": {
+    "other": "{n} 則訊息"
+  },
+  "{n} unread": {
+    "other": "{n} 則未讀"
   }
 }

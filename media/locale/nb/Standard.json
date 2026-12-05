@@ -583,6 +583,7 @@
   "Default": "Standard",
   "Defaults": "Standardverdier",
   "Delete": "Slett",
+  "Delete all from {0} ({1})": "Slett alle fra {0} ({1})",
   "Delete \"{0}\"?": "Slett «{0}»?",
   "Delete anyway": "Slett likevel",
   "Delete anyway removes the protection first.": "«Slett likevel» fjerner først beskyttelsen.",
@@ -631,6 +632,7 @@
   "Dimensions (bitmaps)": "Dimensjoner (punktgrafikk)",
   "Discard": "Forkast",
   "Dismiss": "Avvis",
+  "Dismiss all from {0} ({1})": "Avvis alle fra {0} ({1})",
   "Display": "Visning",
   "Do": "Handling",
   "Do you want to save the changes to {0}?": "Vil du lagre endringene i {0}?",
@@ -1648,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} element ble hoppet over.",
     "other": "{n} elementer ble hoppet over."
+  },
+  "This message has no further text.": "Denne meldingen har ingen mer tekst.",
+  "{0} cannot be opened from here.": "{0} kan ikke åpnes herfra.",
+  "{n} message": {
+    "one": "{n} melding",
+    "other": "{n} meldinger"
+  },
+  "{n} unread": {
+    "one": "{n} ulest",
+    "other": "{n} uleste"
   }
 }

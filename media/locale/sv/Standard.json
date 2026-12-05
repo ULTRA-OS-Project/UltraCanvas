@@ -583,6 +583,7 @@
   "Default": "Standard",
   "Defaults": "Standardvärden",
   "Delete": "Ta bort",
+  "Delete all from {0} ({1})": "Ta bort alla från {0} ({1})",
   "Delete \"{0}\"?": "Ta bort ”{0}”?",
   "Delete anyway": "Ta bort ändå",
   "Delete anyway removes the protection first.": "”Ta bort ändå” tar först bort skyddet.",
@@ -631,6 +632,7 @@
   "Dimensions (bitmaps)": "Mått (bitmappar)",
   "Discard": "Förkasta",
   "Dismiss": "Avfärda",
+  "Dismiss all from {0} ({1})": "Avvisa alla från {0} ({1})",
   "Display": "Visning",
   "Do": "Åtgärd",
   "Do you want to save the changes to {0}?": "Vill du spara ändringarna i {0}?",
@@ -1648,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} objekt hoppades över.",
     "other": "{n} objekt hoppades över."
+  },
+  "This message has no further text.": "Det här meddelandet har ingen mer text.",
+  "{0} cannot be opened from here.": "{0} kan inte öppnas härifrån.",
+  "{n} message": {
+    "one": "{n} meddelande",
+    "other": "{n} meddelanden"
+  },
+  "{n} unread": {
+    "one": "{n} oläst",
+    "other": "{n} olästa"
   }
 }

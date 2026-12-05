@@ -583,6 +583,7 @@
   "Default": "Standard",
   "Defaults": "Standardwerte",
   "Delete": "Löschen",
+  "Delete all from {0} ({1})": "Alle von {0} löschen ({1})",
   "Delete \"{0}\"?": "„{0}“ löschen?",
   "Delete anyway": "Trotzdem löschen",
   "Delete anyway removes the protection first.": "„Trotzdem löschen“ entfernt zuerst den Schutz.",
@@ -631,6 +632,7 @@
   "Dimensions (bitmaps)": "Abmessungen (Rasterbilder)",
   "Discard": "Verwerfen",
   "Dismiss": "Verwerfen",
+  "Dismiss all from {0} ({1})": "Alle von {0} verwerfen ({1})",
   "Display": "Anzeige",
   "Do": "Aktion",
   "Do you want to save the changes to {0}?": "Möchten Sie die Änderungen an {0} speichern?",
@@ -1648,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} Element wurde übersprungen.",
     "other": "{n} Elemente wurden übersprungen."
+  },
+  "This message has no further text.": "Diese Nachricht hat keinen weiteren Text.",
+  "{0} cannot be opened from here.": "{0} kann von hier aus nicht geöffnet werden.",
+  "{n} message": {
+    "one": "{n} Nachricht",
+    "other": "{n} Nachrichten"
+  },
+  "{n} unread": {
+    "one": "{n} ungelesen",
+    "other": "{n} ungelesen"
   }
 }

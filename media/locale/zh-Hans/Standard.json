@@ -575,6 +575,7 @@
   "Default": "默认",
   "Defaults": "默认设置",
   "Delete": "删除",
+  "Delete all from {0} ({1})": "删除来自 {0} 的全部 ({1})",
   "Delete \"{0}\"?": "要删除“{0}”吗？",
   "Delete anyway": "仍然删除",
   "Delete anyway removes the protection first.": "“仍然删除”会先解除保护。",
@@ -621,6 +622,7 @@
   "Dimensions (bitmaps)": "尺寸（位图）",
   "Discard": "放弃",
   "Dismiss": "忽略",
+  "Dismiss all from {0} ({1})": "忽略来自 {0} 的全部 ({1})",
   "Display": "显示",
   "Do": "操作",
   "Do you want to save the changes to {0}?": "是否保存对 {0} 的更改？",
@@ -1608,5 +1610,13 @@
   },
   "{n} was skipped.": {
     "other": "已跳过 {n} 个项目。"
+  },
+  "This message has no further text.": "此消息没有更多文本。",
+  "{0} cannot be opened from here.": "无法从此处打开 {0}。",
+  "{n} message": {
+    "other": "{n} 条消息"
+  },
+  "{n} unread": {
+    "other": "{n} 条未读"
   }
 }

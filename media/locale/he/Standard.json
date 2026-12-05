@@ -599,6 +599,7 @@
   "Default": "ברירת מחדל",
   "Defaults": "ברירות מחדל",
   "Delete": "מחיקה",
+  "Delete all from {0} ({1})": "מחק הכול מ־{0} ({1})",
   "Delete \"{0}\"?": "למחוק את \"{0}\"?",
   "Delete anyway": "מחיקה בכל זאת",
   "Delete anyway removes the protection first.": "\"מחיקה בכל זאת\" מסירה קודם את ההגנה.",
@@ -651,6 +652,7 @@
   "Dimensions (bitmaps)": "ממדים (מפות סיביות)",
   "Discard": "השלכה",
   "Dismiss": "ביטול",
+  "Dismiss all from {0} ({1})": "סגור הכול מ־{0} ({1})",
   "Display": "תצוגה",
   "Do": "פעולה",
   "Do you want to save the changes to {0}?": "לשמור את השינויים ב-{0}?",
@@ -1728,5 +1730,19 @@
     "two": "{n} פריטים דולגו.",
     "many": "{n} פריטים דולגו.",
     "other": "{n} פריטים דולגו."
+  },
+  "This message has no further text.": "אין בהודעה זו טקסט נוסף.",
+  "{0} cannot be opened from here.": "לא ניתן לפתוח את {0} מכאן.",
+  "{n} message": {
+    "one": "הודעה {n}",
+    "two": "{n} הודעות",
+    "many": "{n} הודעות",
+    "other": "{n} הודעות"
+  },
+  "{n} unread": {
+    "one": "{n} לא נקראה",
+    "two": "{n} לא נקראו",
+    "many": "{n} לא נקראו",
+    "other": "{n} לא נקראו"
   }
 }

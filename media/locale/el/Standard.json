@@ -583,6 +583,7 @@
   "Default": "Προεπιλογή",
   "Defaults": "Προεπιλογές",
   "Delete": "Διαγραφή",
+  "Delete all from {0} ({1})": "Διαγραφή όλων από {0} ({1})",
   "Delete \"{0}\"?": "Διαγραφή του «{0}»;",
   "Delete anyway": "Διαγραφή παρ' όλα αυτά",
   "Delete anyway removes the protection first.": "Η «Διαγραφή παρ' όλα αυτά» αφαιρεί πρώτα την προστασία.",
@@ -631,6 +632,7 @@
   "Dimensions (bitmaps)": "Διαστάσεις (εικόνες bitmap)",
   "Discard": "Απόρριψη",
   "Dismiss": "Απόρριψη",
+  "Dismiss all from {0} ({1})": "Απόρριψη όλων από {0} ({1})",
   "Display": "Προβολή",
   "Do": "Ενέργεια",
   "Do you want to save the changes to {0}?": "Θέλετε να αποθηκεύσετε τις αλλαγές στο {0};",
@@ -1648,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "Παραλείφθηκε {n} στοιχείο.",
     "other": "Παραλείφθηκαν {n} στοιχεία."
+  },
+  "This message has no further text.": "Αυτό το μήνυμα δεν έχει άλλο κείμενο.",
+  "{0} cannot be opened from here.": "Το {0} δεν μπορεί να ανοίξει από εδώ.",
+  "{n} message": {
+    "one": "{n} μήνυμα",
+    "other": "{n} μηνύματα"
+  },
+  "{n} unread": {
+    "one": "{n} μη αναγνωσμένο",
+    "other": "{n} μη αναγνωσμένα"
   }
 }

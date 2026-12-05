@@ -591,6 +591,7 @@
   "Default": "Výchozí",
   "Defaults": "Výchozí nastavení",
   "Delete": "Odstranit",
+  "Delete all from {0} ({1})": "Smazat vše od {0} ({1})",
   "Delete \"{0}\"?": "Odstranit „{0}“?",
   "Delete anyway": "Přesto odstranit",
   "Delete anyway removes the protection first.": "„Přesto odstranit“ nejprve odebere ochranu.",
@@ -641,6 +642,7 @@
   "Dimensions (bitmaps)": "Rozměry (bitmapy)",
   "Discard": "Zahodit",
   "Dismiss": "Zavřít",
+  "Dismiss all from {0} ({1})": "Zavřít vše od {0} ({1})",
   "Display": "Zobrazení",
   "Do": "Akce",
   "Do you want to save the changes to {0}?": "Chcete uložit změny v {0}?",
@@ -1688,5 +1690,17 @@
     "one": "{n} položka byla přeskočena.",
     "few": "{n} položky byly přeskočeny.",
     "other": "{n} položek bylo přeskočeno."
+  },
+  "This message has no further text.": "Tato zpráva nemá žádný další text.",
+  "{0} cannot be opened from here.": "{0} odsud nelze otevřít.",
+  "{n} message": {
+    "one": "{n} zpráva",
+    "few": "{n} zprávy",
+    "other": "{n} zpráv"
+  },
+  "{n} unread": {
+    "one": "{n} nepřečtená",
+    "few": "{n} nepřečtené",
+    "other": "{n} nepřečtených"
   }
 }

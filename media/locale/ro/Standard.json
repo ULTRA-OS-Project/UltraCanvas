@@ -591,6 +591,7 @@
   "Default": "Implicit",
   "Defaults": "Valori implicite",
   "Delete": "Ștergere",
+  "Delete all from {0} ({1})": "Șterge tot de la {0} ({1})",
   "Delete \"{0}\"?": "Ștergeți „{0}”?",
   "Delete anyway": "Ștergere oricum",
   "Delete anyway removes the protection first.": "„Ștergere oricum” elimină mai întâi protecția.",
@@ -641,6 +642,7 @@
   "Dimensions (bitmaps)": "Dimensiuni (imagini bitmap)",
   "Discard": "Renunțare",
   "Dismiss": "Închide",
+  "Dismiss all from {0} ({1})": "Închide tot de la {0} ({1})",
   "Display": "Afișare",
   "Do": "Acțiune",
   "Do you want to save the changes to {0}?": "Doriți să salvați modificările aduse fișierului {0}?",
@@ -1688,5 +1690,17 @@
     "one": "{n} element a fost omis.",
     "few": "{n} elemente au fost omise.",
     "other": "{n} de elemente au fost omise."
+  },
+  "This message has no further text.": "Acest mesaj nu are alt text.",
+  "{0} cannot be opened from here.": "{0} nu poate fi deschis de aici.",
+  "{n} message": {
+    "one": "{n} mesaj",
+    "few": "{n} mesaje",
+    "other": "{n} de mesaje"
+  },
+  "{n} unread": {
+    "one": "{n} necitit",
+    "few": "{n} necitite",
+    "other": "{n} necitite"
   }
 }

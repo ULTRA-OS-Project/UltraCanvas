@@ -583,6 +583,7 @@
   "Default": "Oletus",
   "Defaults": "Oletusarvot",
   "Delete": "Poista",
+  "Delete all from {0} ({1})": "Poista kaikki lähettäjältä {0} ({1})",
   "Delete \"{0}\"?": "Poistetaanko ”{0}”?",
   "Delete anyway": "Poista silti",
   "Delete anyway removes the protection first.": "”Poista silti” poistaa ensin suojauksen.",
@@ -631,6 +632,7 @@
   "Dimensions (bitmaps)": "Mitat (bittikartat)",
   "Discard": "Hylkää",
   "Dismiss": "Hylkää",
+  "Dismiss all from {0} ({1})": "Hylkää kaikki lähettäjältä {0} ({1})",
   "Display": "Näkymä",
   "Do": "Toiminto",
   "Do you want to save the changes to {0}?": "Haluatko tallentaa kohteeseen {0} tehdyt muutokset?",
@@ -1648,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} kohde ohitettiin.",
     "other": "{n} kohdetta ohitettiin."
+  },
+  "This message has no further text.": "Tässä viestissä ei ole muuta tekstiä.",
+  "{0} cannot be opened from here.": "Kohdetta {0} ei voi avata täältä.",
+  "{n} message": {
+    "one": "{n} viesti",
+    "other": "{n} viestiä"
+  },
+  "{n} unread": {
+    "one": "{n} lukematon",
+    "other": "{n} lukematonta"
   }
 }

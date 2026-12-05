@@ -583,6 +583,7 @@
   "Default": "Per defecte",
   "Defaults": "Valors per defecte",
   "Delete": "Suprimeix",
+  "Delete all from {0} ({1})": "Suprimeix-ho tot de {0} ({1})",
   "Delete \"{0}\"?": "Voleu suprimir «{0}»?",
   "Delete anyway": "Suprimeix igualment",
   "Delete anyway removes the protection first.": "«Suprimeix igualment» primer treu la protecció.",
@@ -631,6 +632,7 @@
   "Dimensions (bitmaps)": "Dimensions (mapes de bits)",
   "Discard": "Descarta",
   "Dismiss": "Descarta",
+  "Dismiss all from {0} ({1})": "Descarta-ho tot de {0} ({1})",
   "Display": "Visualització",
   "Do": "Acció",
   "Do you want to save the changes to {0}?": "Voleu desar els canvis a {0}?",
@@ -1648,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "S'ha omès {n} element.",
     "other": "S'han omès {n} elements."
+  },
+  "This message has no further text.": "Aquest missatge no té més text.",
+  "{0} cannot be opened from here.": "{0} no es pot obrir des d'aquí.",
+  "{n} message": {
+    "one": "{n} missatge",
+    "other": "{n} missatges"
+  },
+  "{n} unread": {
+    "one": "{n} sense llegir",
+    "other": "{n} sense llegir"
   }
 }

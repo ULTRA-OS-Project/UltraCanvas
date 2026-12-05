@@ -575,6 +575,7 @@
   "Default": "Mặc định",
   "Defaults": "Giá trị mặc định",
   "Delete": "Xóa",
+  "Delete all from {0} ({1})": "Xóa tất cả từ {0} ({1})",
   "Delete \"{0}\"?": "Xóa “{0}”?",
   "Delete anyway": "Vẫn xóa",
   "Delete anyway removes the protection first.": "“Vẫn xóa” sẽ gỡ bỏ chế độ bảo vệ trước.",
@@ -621,6 +622,7 @@
   "Dimensions (bitmaps)": "Kích thước (ảnh bitmap)",
   "Discard": "Loại bỏ",
   "Dismiss": "Bỏ qua",
+  "Dismiss all from {0} ({1})": "Bỏ qua tất cả từ {0} ({1})",
   "Display": "Hiển thị",
   "Do": "Thao tác",
   "Do you want to save the changes to {0}?": "Bạn có muốn lưu các thay đổi vào {0} không?",
@@ -1608,5 +1610,13 @@
   },
   "{n} was skipped.": {
     "other": "Đã bỏ qua {n} mục."
+  },
+  "This message has no further text.": "Tin nhắn này không có thêm nội dung.",
+  "{0} cannot be opened from here.": "Không thể mở {0} từ đây.",
+  "{n} message": {
+    "other": "{n} tin nhắn"
+  },
+  "{n} unread": {
+    "other": "{n} chưa đọc"
   }
 }

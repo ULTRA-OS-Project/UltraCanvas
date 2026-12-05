@@ -575,6 +575,7 @@
   "Default": "Default",
   "Defaults": "Default",
   "Delete": "Hapus",
+  "Delete all from {0} ({1})": "Hapus semua dari {0} ({1})",
   "Delete \"{0}\"?": "Hapus \"{0}\"?",
   "Delete anyway": "Tetap hapus",
   "Delete anyway removes the protection first.": "\"Tetap hapus\" melepas perlindungan terlebih dahulu.",
@@ -621,6 +622,7 @@
   "Dimensions (bitmaps)": "Dimensi (bitmap)",
   "Discard": "Buang",
   "Dismiss": "Tutup",
+  "Dismiss all from {0} ({1})": "Tutup semua dari {0} ({1})",
   "Display": "Tampilan",
   "Do": "Tindakan",
   "Do you want to save the changes to {0}?": "Simpan perubahan pada {0}?",
@@ -1608,5 +1610,13 @@
   },
   "{n} was skipped.": {
     "other": "{n} item dilewati."
+  },
+  "This message has no further text.": "Pesan ini tidak memiliki teks lain.",
+  "{0} cannot be opened from here.": "{0} tidak dapat dibuka dari sini.",
+  "{n} message": {
+    "other": "{n} pesan"
+  },
+  "{n} unread": {
+    "other": "{n} belum dibaca"
   }
 }
