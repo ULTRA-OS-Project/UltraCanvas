@@ -8,7 +8,9 @@
   `SetTextIsMarkup(true)` says it is markup (the convention
   `UltraCanvasLabel` already follows). Under markup, `GetRequiredWidth`
   measures a row as what it shows and `SetFilterText` matches what it shows:
-  searching "b" no longer finds every `<b>` row. The demo app's navigation
+  searching "b" no longer finds every `<b>` row. That text is made once per
+  row and kept until the row's text changes, not parsed again on every
+  keystroke. `Tests/TreeViewFilterTest.cpp` covers the markup filter. The demo app's navigation
   tree, whose entries use `&amp;`, turns markup on.
 - **`TreeNodeData::tooltip` is shown.** It was stored and never drawn; now
   the row under the pointer shows its own tooltip in place of the tree's

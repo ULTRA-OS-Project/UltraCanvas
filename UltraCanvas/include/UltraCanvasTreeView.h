@@ -3,7 +3,8 @@
 // Version: 1.21.0 - 2026-12-05 - a row's text is plain text unless SetTextIsMarkup(true): it
 //                   was always parsed as Pango markup, so a name that happens to be markup
 //                   changed (a file "Q&amp;A.txt" showed as "Q&A.txt"). Under markup the
-//                   filter matches what a row shows, not its tags. TreeNodeData::tooltip is
+//                   filter matches what a row shows, not its tags (made once per row
+//                   and text). SetSelectionTextColor's comment says what Transparent does. TreeNodeData::tooltip is
 //                   shown while the pointer is on the row; it was stored and never shown
 // Version: 1.20.0 - 2026-12-02 - a finger's drag scrolls the rows (CanScrollByTouch /
 //                   ScrollByTouch); a press on the visible scrollbar is the bar's
@@ -257,6 +258,11 @@ public:
     // Whether the node was expanded when the filter began - the state it
     // goes back to when the filter ends.
     bool expandedBeforeFilter = false;
+    // Under SetTextIsMarkup(true) the filter matches what the row shows:
+    // that text, and the data.text it was made from, so it is made again only
+    // when the text changes - not for every row on every keystroke.
+    std::string filterShownText;
+    std::string filterShownSource;
     int level;                    // Depth in tree (0 = root level)
     bool selected;
     bool hovered;
@@ -724,8 +730,10 @@ public:
 
     // ===== COLOR PROPERTIES =====
     void SetSelectionColor(const Color &color) { selectionColor = color; }
-    // The text of a selected row; Colors::Transparent keeps the row's own
-    // text colour (a node's own colour wins either way)
+    // The text of a selected row - every cell of it, over a node's or a
+    // cell's own colour, so the whole row reads on the selection.
+    // Colors::Transparent, the default, picks white, or black on a selection
+    // too light for white (under 3:1) - see SelectedRowTextColor
     void SetSelectionTextColor(const Color &color) { selectionTextColor = color; RequestRedraw(); }
     Color GetSelectionTextColor() const { return selectionTextColor; }
     // The text colour a selected row is drawn in: the one set, else white,

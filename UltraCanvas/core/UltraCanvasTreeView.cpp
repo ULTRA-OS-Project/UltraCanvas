@@ -657,11 +657,19 @@ namespace UltraCanvas {
         // A row the application hid neither counts nor opens the way to itself.
         // Matched against what the row shows: under SetTextIsMarkup(true) the
         // tags and entities are not part of it - "b" must not find every
-        // "<b>" row, nor "amp" a "Q&amp;A".
-        const bool matches = node->data.visible &&
-                             utf8_find(textIsMarkup ? HTML::ExtractPlainText(node->data.text)
-                                                    : node->data.text,
-                                       filterText, 0, false) >= 0;
+        // "<b>" row, nor "amp" a "Q&amp;A". That text is kept on the node and
+        // made again only when data.text has changed since: a keystroke in a
+        // filter field over a large tree is a string compare per row, not a
+        // markup parse.
+        const std::string *shown = &node->data.text;
+        if (textIsMarkup) {
+            if (node->filterShownSource != node->data.text) {
+                node->filterShownText = HTML::ExtractPlainText(node->data.text);
+                node->filterShownSource = node->data.text;
+            }
+            shown = &node->filterShownText;
+        }
+        const bool matches = node->data.visible && utf8_find(*shown, filterText, 0, false) >= 0;
         if (matches) ++filterMatchCount;
         bool matchBelow = false;
         for (auto &child: node->children) {
