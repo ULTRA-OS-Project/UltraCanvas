@@ -1,3 +1,7 @@
+#### 2026-12-05 *0.8.12*
+- **A regular word in a heading stays regular.** A `font-weight:normal` word
+  in a heading was shown bold while editing and saved bold.
+
 #### 2026-12-04 *0.8.11*
 - **Editing a text block no longer adds `<b>` around its headings.** The
   saved page keeps `<h2>Title</h2>` as it was written.

@@ -1,3 +1,9 @@
+#### 2026-12-05 *0.1.5*
+- **A system monitor and air quality on the widget board**, from UltraDesktop:
+  processor, memory and disk rings with the processor's load as a graph, and
+  the air quality index, fine dust, ozone, UV and pollen at the weather's
+  place.
+
 #### 2026-12-04 *0.1.4*
 - **The weather on the bar and the widget board**, from UltraDesktop: the
   weather beside the clock with its seven-day panel, and a board of weather,

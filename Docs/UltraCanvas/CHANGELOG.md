@@ -1,3 +1,48 @@
+#### 2026-12-05 *0.9.653*
+- **`UltraCanvasHardwareInfo` measures how busy the processors are.**
+  `CPUInfo::utilizationPercent` is the share of time all the cores were busy
+  between a snapshot's previous reading and this one, 0 to 100: a `Capture`
+  keeps the platform's CPU time counters (`cpuBusyTime`, `cpuTotalTime`) and
+  each `RefreshSensors` works the figure out since the reading before. The
+  counters come from a new backend call, `ReadCPUTimes` - `/proc/stat` on
+  Linux, `GetSystemTimes` on Windows, `host_statistics(HOST_CPU_LOAD_INFO)` on
+  macOS; Android and the web have none and leave the figure empty. Before,
+  Windows had no processor load at all and Linux and macOS only the 1-minute
+  load average (`loadPercent`, unchanged), which lags and can pass 100.
+  `CPUUtilization(previousBusy, previousTotal, busy, total)` is the arithmetic
+  on its own; the text report has an "Utilisation" row and the JSON a
+  `utilizationPercent` field. Tested by `Tests/HardwareInfoTest.cpp`.
+- **A word set regular in a heading came out bold.** A heading is bold
+  whatever its runs say, so a `<span style="font-weight:normal">` in an
+  `<h2>` was drawn bold by the editor and written back bold by `ToHTML`.
+  `RichTextRun::notBold` now marks such a word: the HTML importer sets it,
+  `UltraCanvasRichTextEdit` draws it regular, `ToHTML` writes it as
+  `font-weight:normal`, and bold on (or clearing the formatting) clears it
+  (`RichCharFormatDelta::setNotBold`).
+- **CI: the macOS Intel row keeps a warm cache.** Only a run on `main` saves
+  ccache, and since 2026-11-25 `main` never builds the Intel row - so there
+  was no Intel ccache at all, and the vcpkg libraries a `ci:intel` pull
+  request built were saved in that pull request's own cache scope, which no
+  other pull request can read. Every `ci:intel` run started cold: #1472 on
+  2026-12-04 spent 85 minutes building the bundled libraries from source and
+  about two hours compiling, against about 13 minutes of compiling with a
+  warm ccache. `build.yml` now has a schedule (Mondays and Thursdays, 03:17
+  UTC) whose run builds the Intel row alone on `main`'s head: it saves both
+  caches where every pull request restores them, and its restores keep them
+  from GitHub's 7-day eviction. It runs no other row, no Android check, no
+  clean-Ubuntu SDK check and reports no skipped rows; `build-result.yml`
+  leaves scheduled runs out, so an Intel-only run never sets a commit's
+  "Build result" over the push's build of it.
+- **A menu's header can carry an on/off switch.** `MenuItemData::HeaderSwitch`
+  is a header row with a switch at its right end: green with the thumb at the
+  right when on, red with the thumb at the left when off, the state's text
+  (passed in translated) inside the track. A click on the row, or Enter once
+  the arrow keys reach it, flips the switch and calls the callback; the menu
+  stays open, so the new state shows and can be set back at once. The
+  colours are `MenuStyle::switchOnColor`, `switchOffColor`,
+  `switchThumbColor` and `switchTextColor`. UltraDesktop's info-bar icons use
+  it to show or hide themselves from their own menu.
+
 #### 2026-12-05 *0.9.652*
 - **A damaged MP4 says how it is damaged, and one that can be put right is
   repaired.** An MP4 / MOV that no player would open, such as a download that
