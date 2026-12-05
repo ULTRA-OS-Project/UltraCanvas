@@ -1,0 +1,228 @@
+// Tests/ArtCreatorShapesTest.cpp
+// ArtCreator's spiral and wave (Apps/ArtCreator/ArtCreatorShapes.h): a
+// spiral runs from near its centre out to its outer end, through its turns,
+// either way round; a wave starts on its axis at the box's left edge, ends
+// at its right edge and stays inside the box, its cubics close to the true
+// sine; a square wave's steps are straight up and down; an oscillating
+// wave's crests fall to the lowest height and rise again; a path is known as
+// the spiral or the wave it was made from - also as a copy - and an edited
+// one is not. Headless.
+// Version: 1.0.0
+// Last Modified: 2026-12-05
+// Author: UltraCanvas Framework
+
+#include "ArtCreatorShapes.h"
+
+#include <cmath>
+#include <iostream>
+#include <string>
+#include <vector>
+
+using namespace UltraCanvas;
+using namespace UltraCanvas::ArtShapes;
+using VectorConverter::PathOps::FlatSeg;
+
+static int testCount = 0;
+static int failCount = 0;
+
+#define TEST(name, condition)                                                 \
+    do {                                                                      \
+        bool passed = (condition);                                            \
+        std::cerr << (passed ? "PASS" : "FAIL") << ": " << name << std::endl; \
+        if (!passed) failCount++;                                             \
+        testCount++;                                                          \
+    } while (0)
+
+namespace {
+
+// The path as points: each segment's end, and 16 samples along each cubic.
+std::vector<Point2Dd> Sample(const VectorStorage::PathData& path) {
+    std::vector<Point2Dd> pts;
+    Point2Dd at;
+    for (const auto& s : VectorConverter::PathOps::NormalizePath(path)) {
+        if (s.kind == FlatSeg::Cubic) {
+            for (int i = 1; i <= 16; ++i) {
+                const double t = i / 16.0, u = 1 - t;
+                pts.emplace_back(u * u * u * at.x + 3 * u * u * t * s.p[0].x + 3 * u * t * t * s.p[1].x + t * t * t * s.p[2].x,
+                                 u * u * u * at.y + 3 * u * u * t * s.p[0].y + 3 * u * t * t * s.p[1].y + t * t * t * s.p[2].y);
+            }
+            at = s.p[2];
+        } else {
+            at = s.p[0];
+            pts.push_back(at);
+        }
+    }
+    return pts;
+}
+
+int Moves(const VectorStorage::PathData& path) {
+    int n = 0;
+    for (const auto& s : VectorConverter::PathOps::NormalizePath(path)) n += s.kind == FlatSeg::Move;
+    return n;
+}
+
+double Dist(const Point2Dd& a, const Point2Dd& b) { return std::hypot(a.x - b.x, a.y - b.y); }
+
+} // namespace
+
+int main() {
+    // ----- spiral -----
+    {
+        SpiralSpec s;
+        s.centre = Point2Dd(100, 100);
+        s.radius = 80;
+        s.endAngle = 0;
+        s.turns = 3;
+        s.inner = 0;
+        s.widening = false;
+        const auto path = SpiralPath(s);
+        const auto pts = Sample(path);
+        TEST("spiral: one open line", Moves(path) == 1 && !path.Closed);
+        TEST("spiral: starts at its centre", !pts.empty() && Dist(pts.front(), s.centre) < 1e-3);
+        TEST("spiral: ends at its outer end", !pts.empty() && Dist(pts.back(), Point2Dd(180, 100)) < 1e-3);
+        // An even spiral: its radius grows with its angle, never past the outer end.
+        double most = 0;
+        for (const auto& p : pts) most = std::max(most, Dist(p, s.centre));
+        TEST("spiral: never past its radius", most <= 80 + 0.5);
+        // Three turns: the angle about the centre sweeps three full turns
+        // (from the first sample off the centre).
+        double swept = 0;
+        for (size_t i = 2; i < pts.size(); ++i) {
+            double step = std::atan2(pts[i].y - 100, pts[i].x - 100) - std::atan2(pts[i - 1].y - 100, pts[i - 1].x - 100);
+            while (step > kPi) step -= 2 * kPi;
+            while (step < -kPi) step += 2 * kPi;
+            swept += step;
+        }
+        TEST("spiral: three turns", std::fabs(swept / (2 * kPi) - 3) < 0.05);
+        // Clockwise on the page (y down): going out, the angle grows.
+        const Point2Dd a = pts[pts.size() / 2], b = pts[pts.size() / 2 + 4];
+        const double turn = std::atan2(b.y - 100, b.x - 100) - std::atan2(a.y - 100, a.x - 100);
+        TEST("spiral: clockwise", std::sin(turn) > 0);
+        s.clockwise = false;
+        const auto anti = Sample(SpiralPath(s));
+        const Point2Dd c = anti[anti.size() / 2], d = anti[anti.size() / 2 + 4];
+        TEST("spiral: anticlockwise", std::sin(std::atan2(d.y - 100, d.x - 100) - std::atan2(c.y - 100, c.x - 100)) < 0);
+        TEST("spiral: anticlockwise ends at the same outer end", Dist(anti.back(), Point2Dd(180, 100)) < 1e-3);
+        // Widening: starts at the inner fraction of the radius.
+        s.widening = true;
+        s.inner = 0.1;
+        const auto wide = Sample(SpiralPath(s));
+        TEST("spiral: widening starts at its inner radius", std::fabs(Dist(wide.front(), s.centre) - 8) < 1e-3);
+        // Its radius only grows going out.
+        bool grows = true;
+        double last = 0;
+        for (size_t i = 0; i < wide.size(); i += 4) {
+            const double r = Dist(wide[i], s.centre);
+            if (r < last - 0.05) grows = false;
+            last = r;
+        }
+        TEST("spiral: widening grows outward", grows);
+    }
+
+    // ----- wave -----
+    const Rect2Dd box(10, 20, 300, 60);
+    {
+        WaveSpec w;
+        w.box = box;
+        w.length = 50;
+        const auto path = WavePath(w);
+        const auto pts = Sample(path);
+        TEST("sine: one open line", Moves(path) == 1 && !path.Closed);
+        TEST("sine: starts on its axis at the left edge", Dist(pts.front(), Point2Dd(10, 50)) < 1e-3);
+        TEST("sine: ends at the right edge", std::fabs(pts.back().x - 310) < 1e-3);
+        double worst = 0, top = 1e9, bottom = -1e9;
+        for (const auto& p : pts) {
+            worst = std::max(worst, std::fabs(p.y - (50 - 30 * std::sin(2 * kPi * (p.x - 10) / 50))));
+            top = std::min(top, p.y);
+            bottom = std::max(bottom, p.y);
+        }
+        TEST("sine: close to the true sine (within 1 % of its height)", worst < 0.6);
+        TEST("sine: crests at the box's top and bottom", std::fabs(top - 20) < 0.3 && std::fabs(bottom - 80) < 0.3);
+        // Going up first: a quarter wave in is the top crest.
+        bool crest = false;
+        for (const auto& p : pts) if (std::fabs(p.x - 22.5) < 0.05 && std::fabs(p.y - 20) < 0.3) crest = true;
+        TEST("sine: the first crest a quarter wave in, at the top", crest);
+    }
+    {
+        WaveSpec w;
+        w.box = box;
+        w.length = 60;
+        w.form = WaveForm::Square;
+        const auto pts = Sample(WavePath(w));
+        bool levels = true, steps = true;
+        for (size_t i = 0; i < pts.size(); ++i) {
+            if (std::fabs(pts[i].y - 20) > 1e-3 && std::fabs(pts[i].y - 80) > 1e-3 && std::fabs(pts[i].x - 310) > 1e-3) levels = false;
+            if (i && std::fabs(pts[i].y - pts[i - 1].y) > 1 && std::fabs(pts[i].x - pts[i - 1].x) > 1e-6) steps = false;
+        }
+        TEST("square: only at the top and the bottom", levels);
+        TEST("square: steps straight up and down", steps);
+        TEST("square: five waves across 300 have ten steps", static_cast<int>(pts.size()) >= 20);
+    }
+    {
+        WaveSpec w;
+        w.box = box;
+        w.length = 40;
+        for (WaveForm f : {WaveForm::Triangle, WaveForm::Sawtooth}) {
+            w.form = f;
+            const auto pts = Sample(WavePath(w));
+            bool inside = true;
+            for (const auto& p : pts) inside = inside && p.x >= 10 - 1e-6 && p.x <= 310 + 1e-6 && p.y >= 20 - 1e-6 && p.y <= 80 + 1e-6;
+            const std::string name = f == WaveForm::Triangle ? "triangle" : "sawtooth";
+            TEST(name + ": inside its box", inside);
+            TEST(name + ": ends at the right edge", std::fabs(pts.back().x - 310) < 1e-3);
+        }
+    }
+    {
+        // Oscillating: full at the start, down to the lowest half an
+        // oscillation in, full again after a whole one.
+        WaveSpec w;
+        w.box = box;
+        w.length = 20;
+        w.oscillation = 200;
+        w.minHeight = 0.25;
+        const auto pts = Sample(WavePath(w));
+        auto heightNear = [&](double x) {
+            double h = 0;
+            for (const auto& p : pts) if (std::fabs(p.x - x) <= 10) h = std::max(h, std::fabs(p.y - 50));
+            return h;
+        };
+        TEST("oscillating: full height at the start", std::fabs(heightNear(15) - 30) < 1.5);
+        TEST("oscillating: the lowest half an oscillation in", std::fabs(heightNear(110) - 7.5) < 1.5);
+        TEST("oscillating: full again after a whole one", std::fabs(heightNear(210) - 30) < 1.5);
+        TEST("oscillating: no oscillation at 100 %", Detail::Envelope(WaveSpec{box, WaveForm::Sine, 20, 200, 1.0}, 110) == 1.0);
+    }
+    {
+        // No more than 200 waves across a box, however short the length.
+        WaveSpec w;
+        w.box = box;
+        w.length = 0.001;
+        TEST("a wave length no shorter than the box allows", MinWaveLength(box) == 1.5);
+        TEST("... and the path is drawn at that", !WavePath(w).commands.empty());
+    }
+
+    // ----- what a path was made from -----
+    {
+        SpiralSpec s;
+        s.centre = Point2Dd(5, 5);
+        s.turns = 2.5;
+        const auto spiral = SpiralPath(s);
+        Remember(spiral, s);
+        WaveSpec w;
+        w.box = box;
+        w.length = 33;
+        const auto wave = WavePath(w);
+        Remember(wave, w);
+        const auto copy = spiral;
+        TEST("a spiral is known as its spiral", SpiralOf(spiral).has_value() && SpiralOf(spiral)->turns == 2.5);
+        TEST("... and a copy of it too", SpiralOf(copy).has_value());
+        TEST("... and is no wave", !WaveOf(spiral).has_value());
+        TEST("a wave is known as its wave", WaveOf(wave).has_value() && WaveOf(wave)->length == 33);
+        auto edited = wave;
+        edited.commands[1].Parameters.back() += 1.0f;
+        TEST("an edited wave is not", !WaveOf(edited).has_value());
+        TEST("a path never made is not", !SpiralOf(VectorStorage::PathData()).has_value());
+    }
+
+    std::cerr << "\n" << (testCount - failCount) << " / " << testCount << " passed" << std::endl;
+    return failCount == 0 ? 0 : 1;
+}

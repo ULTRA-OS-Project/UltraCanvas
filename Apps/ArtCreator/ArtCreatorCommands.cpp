@@ -58,6 +58,8 @@ namespace {
             case ArtToolId::Mould:        return "tool.mould";
             case ArtToolId::Zoom:         return "tool.zoom";
             case ArtToolId::Push:         return "tool.push";
+            case ArtToolId::Spiral:       return "tool.spiral";
+            case ArtToolId::Wave:         return "tool.wave";
             default:                      return "tool." + std::to_string(static_cast<int>(id));
         }
     }
@@ -74,7 +76,7 @@ namespace {
         return {
             { "select",  Tr("Select"),  { T::Selector, T::ShapeEditor } },
             { "draw",    Tr("Draw"),    { T::Pen, T::Freehand, T::Line } },
-            { "shapes",  Tr("Shapes"),  { T::Rectangle, T::Ellipse, T::QuickShape } },
+            { "shapes",  Tr("Shapes"),  { T::Rectangle, T::Ellipse, T::QuickShape, T::Spiral, T::Wave } },
             { "text",    Tr("Text"),    { T::Text } },
             { "fill",    Tr("Fill"),    { T::Fill, T::Transparency } },
             { "effects", Tr("Effects"), { T::Shadow, T::Feather, T::Contour, T::Bevel } },   // drawn around a shape

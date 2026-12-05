@@ -10,7 +10,7 @@
 // survives tool switches, and ArtToolContext is what the window lets a
 // tool reach.
 // Version: 1.9.0 - ArtOptionWidgets::AddLineWidthRow / RefreshLineWidthRows (a 0.25 pt field and a
-//                  preview at the zoom); ArtToolId::Spiral and Wave; their options
+//                  preview at the zoom); ArtToolId::Spiral and Wave, their options; AddLengthRow
 // Version: 1.8.0 - rounded corners: ArtToolOptions::roundCorners and cornerRadius for rectangles,
 //                  polygons and stars; ArtToolContext::lengthUnit
 // Version: 1.7.0 - text is typed on the page: ArtToolContext::requestText starts typing at a
@@ -45,6 +45,7 @@ namespace UltraCanvas {
 enum class ArtToolId {
     Selector = 0, ShapeEditor, Pen, Freehand, Line, Rectangle, Ellipse, QuickShape,
     Text, Fill, Transparency, Shadow, Feather, Contour, Bevel, Blend, Mould, Zoom, Push,
+    Spiral, Wave,
     Count
 };
 
@@ -86,6 +87,21 @@ struct ArtToolOptions {
     int   quickShapeSides = 5;
     bool  quickShapeStar = true;
     float quickShapeInner = 0.5f;      // star inner radius as a fraction
+    // Spiral: its turns, whether they widen outward (else evenly spaced),
+    // which way it winds outward, and where it starts (a fraction of its
+    // radius).
+    float spiralTurns = 4.0f;
+    bool  spiralWidening = false;
+    bool  spiralClockwise = true;
+    float spiralInner = 0.0f;
+    // Wave: its form (ArtShapes::WaveForm), a full wave's length in
+    // document units, and whether its height oscillates - over how long, and
+    // down to how low (a fraction of the full height).
+    int   waveForm = 0;
+    float waveLength = 72.0f;
+    bool  waveOscillate = false;
+    float waveOscillation = 240.0f;
+    float waveMinHeight = 0.3f;
     float freehandSmoothing = 2.0f;    // simplification tolerance in screen pixels
     int   fillKind = 1;                // 0 flat, 1 linear, 2 radial, 3 bitmap, 4 fractal cloud
     uint32_t fractalSeed = 1;          // the fractal fill's and fractal transparency's cloud
@@ -267,9 +283,6 @@ namespace ArtOptionWidgets {
     // section's rows to the returned box.
     std::shared_ptr<UltraCanvasContainer> AddSection(UltraCanvasContainer& panel, const std::string& id,
                                                      const std::string& title);
-    // A segmented switch between a few modes, `selected` lit; `icons`
-    // (full paths, one per item, or none) go before the captions, in the
-    // caption's colour.
     // The line width: a field in points from 0.25 (hairline) whose arrows
     // step finer for thin lines and coarser for thick ones, and a preview of
     // the line at the view's zoom (`zoom`) in the line colour. `onChange`
@@ -285,6 +298,16 @@ namespace ArtOptionWidgets {
     // The step of the width field's arrows at a width: 0.25 pt below 1 pt,
     // then 0.5, 1, 2 and 5 pt.
     double LineWidthStep(double widthPt);
+    // A length in the page's unit (`perUnit` document units each, shown
+    // with `symbol`), from `minPt` up: a field whose `onChange` gets the
+    // length in document units and whether it continues a held arrow's run
+    // (one undo step).
+    void AddLengthRow(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
+                      double valuePt, double minPt, double perUnit, const std::string& symbol,
+                      const std::string& tooltip, const std::function<void(double, bool)>& onChange);
+    // A segmented switch between a few modes, `selected` lit; `icons`
+    // (full paths, one per item, or none) go before the captions, in the
+    // caption's colour.
     std::shared_ptr<UltraCanvasSegmentedControl> AddSwitch(UltraCanvasContainer& panel, const std::string& id,
                                                            const std::vector<std::string>& items, int selected,
                                                            const std::function<void(int)>& onChange,
