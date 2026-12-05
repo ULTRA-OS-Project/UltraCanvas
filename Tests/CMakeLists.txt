@@ -2003,8 +2003,10 @@ endif()
 # runs from its centre out to its outer end through its turns; a wave starts
 # on its axis at the box's left edge, ends at its right edge, stays inside the
 # box, and its grip's length is the length of a full wave; an oscillating
-# wave's crests fall to the lowest height and rise again; a path is known as
-# the spiral or wave it was made from, and an edited one is not. Headless.
+# wave's crests fall to the lowest height and rise again; a speech bubble is
+# one closed outline with its tail out to the tip from the side the tip lies
+# beyond; a path is known as the spiral, wave or bubble it was made from, and
+# an edited one is not. Headless.
 if(TARGET UltraCanvas)
     message(STATUS "  Building ArtCreatorShapesTest...")
     add_executable(ArtCreatorShapesTest

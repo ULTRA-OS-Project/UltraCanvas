@@ -92,8 +92,9 @@ Mould*, *View* (Zoom, Push).
 | R | Rectangle | Drag; shift for a square, ctrl from the centre. *Rounded corners* (see below) |
 | E | Ellipse | Drag; shift for a circle, ctrl from the centre |
 | Q | Quick Shape | Drag from the centre. Options: Shape (Polygon — a regular n-gon, 8 corners for an octagon — or Star), Corners (3–24), Depth (how far a star's inner corners are pulled in). Shift stands it upright: a star's point up, an even polygon on a flat side. *Rounded corners* (see below) |
-| S | Spiral | Drag from the centre out to the spiral's outer end; shift turns it in steps of 15°. Options: Turns, Spacing (Even or Widening outward), Direction (Clockwise / Anticlockwise), Inner % (where it starts, in % of its radius). *Spirals and waves* (see below) |
-| A | Wave | Drag a rectangle: the wave fills it, its middle line the axis. Options: Form (Sine, Triangle, Square, Sawtooth), Length (of one full wave), and *Oscillation*: Oscillating height, its Length (one rise and fall) and Lowest % (the lowest height in % of the full). The round grip on a selected wave's axis, where its first full wave ends, sets the length when dragged. *Spirals and waves* (see below) |
+| S | Spiral | Drag from the centre out to the spiral's outer end; shift turns it in steps of 15°. Options: Turns, Spacing (Even or Widening outward), Direction (Clockwise / Anticlockwise), Inner % (where it starts, in % of its radius). *Preset shapes* (see below) |
+| A | Wave | Drag a rectangle: the wave fills it, its middle line the axis. Options: Form (Sine, Triangle, Square, Sawtooth), Length (of one full wave), and *Oscillation*: Oscillating height, its Length (one rise and fall) and Lowest % (the lowest height in % of the full). The round grip on a selected wave's axis, where its first full wave ends, sets the length when dragged. *Preset shapes* (see below) |
+| U | Speech Bubble | Drag the bubble's body; shift for a square, ctrl from the centre. Its tail points down and to the left at first: drag the round grip at the tail's tip to point it anywhere (into the body for no tail). Options: Fill and line, Body (Rounded or Oval), Radius (the rounded body's corners), Tail width. *Preset shapes* (see below) |
 | T | Text | Click on the page and type there, in the text's font, size and colour at the canvas's zoom; click a text (or double-click it with the Selector) to edit it where it lies. Enter starts a new line. The **text bar** (the framework's `UltraCanvasTextFormatBar`) replaces the transform bar while the tool is active: Font (the framework's font list: the drawing's fonts under *In this document*, the ones chosen last under *Recent* - kept in ArtCreator's settings - then every installed family, each shown in itself with its format's icon; type to find one; a family with Light, Condensed or Black styles shows them beside it, and one chosen is the family with Bold and Italic), Size, Bold, Italic, Underline, Strikethrough, Align left / centre / right, Line spacing (%) and Letter spacing (pt). While typing, Font to Strikethrough apply to the selected words, or to the whole text with none selected; the rest always to the whole text. With no text being typed, the bar applies to the selected texts. Escape, Ctrl+Enter or a click outside finishes |
 | G | Fill | Drag across a shape for a linear (or radial) gradient from the fill colour; drag the gradient's ends to adjust; flat / no fill buttons. *Fractal cloud* fills with a cloud from the fill colour to white (*Graininess*, *New cloud*; the selected clouds follow), laid and handled as a bitmap fill. *Bitmap* fills with a picture (*Choose picture...*): a click covers the shape with one copy, a drag lays the picture's top edge from press to release; the tile's square handle moves it, its two round ones stretch, turn and skew it (shift keeps the picture's shape); *Fit to shape*, *Actual size*. A picture dropped on a shape with this tool fills it |
 | Y | Transparency | Click a shape and drag right for a flat level, or drag across it for a linear / radial / conical ramp, a fractal cloud or a picture (its brightness is the transparency, dark opaque); the mix (stained glass, bleach, contrast, ...) and the level are in the options |
@@ -121,13 +122,14 @@ polygon or star is a path of straight sides and circular fillets
 path - so it stays roundable after a save, as does a rounded rectangle
 saved as XAR and a plain polygon from any file.
 
-**Spirals and waves.** The Spiral and Wave tools (in the Shapes group with
+**Preset shapes.** The Spiral and Wave tools (in the Shapes group with
 Rectangle, Ellipse and Quick Shape) draw an open line in the line colour and
-width, unfilled. Each is an ordinary path of cubic curves (a square, triangle
-or sawtooth wave of straight lines), so every file format keeps it
+width, unfilled; the Speech Bubble tool a closed shape in the fill and line
+of its options, its body and tail one outline. Each is an ordinary path of
+cubic curves and straight lines, so every file format keeps it
 (`ArtCreatorShapes.h`). While ArtCreator runs it remembers which numbers
 made which path: with the tool active, its options reshape the selected
-spirals or waves (one undo step), and one selected shows its numbers in the
+spirals, waves or bubbles (one undo step), and one selected shows its numbers in the
 options - also after it was moved, scaled, turned, copied or brought back by
 an undo, but not after its nodes were edited, and not in a drawing opened
 again (there it is a plain path).

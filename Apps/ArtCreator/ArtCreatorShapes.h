@@ -1,8 +1,10 @@
 // Apps/ArtCreator/ArtCreatorShapes.h
 // The preset shapes ArtCreator draws from a few numbers: a spiral (from its
-// centre out to its outer end, so many turns, evenly spaced or widening) and
-// a waveform (sine, triangle, square or sawtooth filling a rectangle, so long
-// a wave, its height optionally oscillating between full and a minimum).
+// centre out to its outer end, so many turns, evenly spaced or widening), a
+// waveform (sine, triangle, square or sawtooth filling a rectangle, so long
+// a wave, its height optionally oscillating between full and a minimum) and
+// a speech bubble (a rounded rectangle or an oval with a tail out to a
+// point, in one outline).
 //
 // Each is an ordinary path - straight lines and cubic Béziers - so every file
 // format keeps it and every tool edits it. To keep its numbers editable the
@@ -12,6 +14,7 @@
 // back by an undo - is that spiral or wave again; a path edited node by node
 // is not. The memory lasts while ArtCreator runs. Header-only, so the test
 // reaches it without the window.
+// Version: 1.1.0 - BubblePath, BubbleOf
 // Version: 1.0.0 - SpiralPath, WavePath, Remember, SpiralOf, WaveOf
 // Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
@@ -57,6 +60,17 @@ struct WaveSpec {
     double length = 40;          // of one full wave, document units
     double oscillation = 160;    // of one rise and fall of the height
     double minHeight = 1.0;      // the lowest height, as a fraction of the full (1: steady)
+};
+
+// A speech bubble: a body (a rounded rectangle, or an oval filling the
+// box) and a straight tail from its edge out to the tip, one closed outline.
+// A tip inside the body draws no tail.
+struct BubbleSpec {
+    Rect2Dd box;                 // the body
+    bool oval = false;
+    double radius = 12;          // the rounded rectangle's corners
+    Point2Dd tip;                // where the tail points
+    double tailWidth = 24;       // where the tail meets the body
 };
 
 namespace Detail {
@@ -187,6 +201,103 @@ inline VectorStorage::PathData WavePath(const WaveSpec& w) {
     }
 }
 
+// The tail of a bubble meets the body half way between the body's centre and
+// the tip, as seen along the side it leaves from: a tip straight below
+// leaves straight down, one off to the side slants towards it.
+inline VectorStorage::PathData BubblePath(const BubbleSpec& b) {
+    using Detail::FlatSeg;
+    std::vector<FlatSeg> segs;
+    const Rect2Dd& r = b.box;
+    if (r.width <= 0 || r.height <= 0) return {};
+    const double cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+    const double rx = r.width / 2, ry = r.height / 2;
+    const double dx = b.tip.x - cx, dy = b.tip.y - cy;
+    const double nx = dx / rx, ny = dy / ry;
+    const double half = std::max(0.0, b.tailWidth / 2);
+
+    if (b.oval) {
+        const bool tail = nx * nx + ny * ny > 1.0 + 1e-9 && half > 0;
+        if (!tail) {
+            auto e = VectorConverter::PathOps::EllipseSegs(Point2Dd(cx, cy), rx, ry);
+            return VectorConverter::PathOps::SegsToPathData(e);
+        }
+        // The ellipse at parametric angle t, and an arc of it as cubics of
+        // at most a quarter turn each, clockwise on the page (y down).
+        auto at = [&](double t) { return Point2Dd(cx + rx * std::cos(t), cy + ry * std::sin(t)); };
+        const double theta = std::atan2(ny, nx);
+        const double delta = std::min(kPi / 3, half / ((rx + ry) / 2));
+        const double a0 = theta + delta, a1 = theta - delta + 2 * kPi;
+        segs.push_back({FlatSeg::Move, {at(a0)}, false});
+        const int parts = std::max(1, static_cast<int>(std::ceil((a1 - a0) / (kPi / 2))));
+        const double step = (a1 - a0) / parts;
+        const double k = 4.0 / 3.0 * std::tan(step / 4);
+        for (int i = 0; i < parts; ++i) {
+            const double t0 = a0 + i * step, t1 = t0 + step;
+            const Point2Dd p0 = at(t0), p1 = at(t1);
+            segs.push_back({FlatSeg::Cubic, {Point2Dd(p0.x - k * rx * std::sin(t0), p0.y + k * ry * std::cos(t0)),
+                                             Point2Dd(p1.x + k * rx * std::sin(t1), p1.y - k * ry * std::cos(t1)), p1}, false});
+        }
+        segs.push_back({FlatSeg::Line, {b.tip}, true});
+        return VectorConverter::PathOps::SegsToPathData(segs);
+    }
+
+    // A rounded rectangle side by side, clockwise from the top; the tail on
+    // the side the tip lies beyond.
+    const double rad = std::clamp(b.radius, 0.0, std::min(rx, ry));
+    const Point2Dd corner[4] = {{r.x, r.y}, {r.x + r.width, r.y}, {r.x + r.width, r.y + r.height}, {r.x, r.y + r.height}};
+    int tailSide = -1;
+    if (std::fabs(nx) > 1.0 + 1e-9 || std::fabs(ny) > 1.0 + 1e-9) {
+        if (std::fabs(ny) >= std::fabs(nx)) tailSide = ny < 0 ? 0 : 2;
+        else tailSide = nx > 0 ? 1 : 3;
+    }
+    const double k = 0.5522847498;   // a circle's quarter as one cubic
+    auto sideStart = [&](int i, Point2Dd& dir, double& len) {
+        const Point2Dd& a = corner[i];
+        const Point2Dd& c = corner[(i + 1) % 4];
+        len = std::hypot(c.x - a.x, c.y - a.y);
+        dir = Point2Dd((c.x - a.x) / len, (c.y - a.y) / len);
+        return Point2Dd(a.x + dir.x * rad, a.y + dir.y * rad);
+    };
+    Point2Dd dir;
+    double len = 0;
+    const Point2Dd first = sideStart(0, dir, len);
+    Point2Dd last = first;
+    auto lineTo = [&](const Point2Dd& p) {
+        if (std::hypot(p.x - last.x, p.y - last.y) > 1e-9) segs.push_back({FlatSeg::Line, {p}, false});
+        last = p;
+    };
+    segs.push_back({FlatSeg::Move, {first}, false});
+    for (int i = 0; i < 4; ++i) {
+        sideStart(i, dir, len);
+        const Point2Dd e(corner[(i + 1) % 4].x - dir.x * rad, corner[(i + 1) % 4].y - dir.y * rad);
+        const double room = (len - 2 * rad) / 2;
+        if (i == tailSide && half > 0 && room > 1e-6) {
+            // Where the tail meets this side, as a distance from the side's start.
+            const double h = std::min(half, room);
+            const Point2Dd target(cx + dx / 2, cy + dy / 2);
+            const double along = std::clamp((target.x - corner[i].x) * dir.x + (target.y - corner[i].y) * dir.y, rad + h, len - rad - h);
+            const Point2Dd b0(corner[i].x + dir.x * (along - h), corner[i].y + dir.y * (along - h));
+            const Point2Dd b1(corner[i].x + dir.x * (along + h), corner[i].y + dir.y * (along + h));
+            lineTo(b0);
+            lineTo(b.tip);
+            lineTo(b1);
+        }
+        // The last side's end is the start again when the corners are sharp:
+        // the close draws it.
+        if (!(i == 3 && rad <= 0)) lineTo(e);
+        if (rad > 0) {
+            Point2Dd nextDir;
+            double nextLen = 0;
+            const Point2Dd n = sideStart((i + 1) % 4, nextDir, nextLen);
+            segs.push_back({FlatSeg::Cubic, {Point2Dd(e.x + dir.x * rad * k, e.y + dir.y * rad * k),
+                                             Point2Dd(n.x - nextDir.x * rad * k, n.y - nextDir.y * rad * k), n}, false});
+            last = n;
+        }
+    }
+    segs.back().closeAfter = true;
+    return VectorConverter::PathOps::SegsToPathData(segs);
+}
+
 // ===== WHAT A PATH WAS MADE FROM =====
 
 // A signature of a path's geometry: its commands and their numbers.
@@ -201,7 +312,7 @@ inline uint64_t PathSignature(const VectorStorage::PathData& path) {
     return h;
 }
 
-using ShapeSpec = std::variant<SpiralSpec, WaveSpec>;
+using ShapeSpec = std::variant<SpiralSpec, WaveSpec, BubbleSpec>;
 
 namespace Detail {
     inline std::map<uint64_t, ShapeSpec>& Remembered() {
@@ -230,6 +341,14 @@ inline std::optional<WaveSpec> WaveOf(const VectorStorage::PathData& path) {
     auto it = specs.find(PathSignature(path));
     if (it == specs.end()) return std::nullopt;
     if (auto* w = std::get_if<WaveSpec>(&it->second)) return *w;
+    return std::nullopt;
+}
+
+inline std::optional<BubbleSpec> BubbleOf(const VectorStorage::PathData& path) {
+    auto& specs = Detail::Remembered();
+    auto it = specs.find(PathSignature(path));
+    if (it == specs.end()) return std::nullopt;
+    if (auto* b = std::get_if<BubbleSpec>(&it->second)) return *b;
     return std::nullopt;
 }
 

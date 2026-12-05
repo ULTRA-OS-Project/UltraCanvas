@@ -6,7 +6,10 @@
 // sine; a square wave's steps are straight up and down; an oscillating
 // wave's crests fall to the lowest height and rise again; a path is known as
 // the spiral or the wave it was made from - also as a copy - and an edited
-// one is not. Headless.
+// one is not. A speech bubble is one closed outline: its body, and a tail
+// out to the tip from the side the tip lies beyond (none when the tip is
+// inside). Headless.
+// Version: 1.1.0 - speech bubbles
 // Version: 1.0.0
 // Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
@@ -198,6 +201,69 @@ int main() {
         w.length = 0.001;
         TEST("a wave length no shorter than the box allows", MinWaveLength(box) == 1.5);
         TEST("... and the path is drawn at that", !WavePath(w).commands.empty());
+    }
+
+    // ----- speech bubble -----
+    {
+        BubbleSpec b;
+        b.box = Rect2Dd(100, 100, 200, 100);
+        b.radius = 10;
+        b.tailWidth = 20;
+        b.tip = Point2Dd(150, 260);
+        const auto path = BubblePath(b);
+        const auto pts = Sample(path);
+        TEST("bubble: one closed outline", Moves(path) == 1 && path.Closed);
+        bool tip = false, inside = true;
+        for (const auto& p : pts) {
+            if (Dist(p, b.tip) < 1e-3) tip = true;
+            else inside = inside && p.x >= 100 - 1e-6 && p.x <= 300 + 1e-6 && p.y >= 100 - 1e-6 && p.y <= 200 + 1e-6;
+        }
+        TEST("bubble: its tail reaches the tip", tip);
+        TEST("bubble: all but the tip is the body", inside);
+        // The tail leaves the bottom, 20 wide, half way from the centre to the tip.
+        bool width = false;
+        for (size_t i = 0; i + 1 < pts.size(); ++i)
+            if (Dist(pts[i + 1], b.tip) < 1e-3 && i + 2 < pts.size())
+                width = std::fabs(pts[i].y - 200) < 1e-6 && std::fabs(pts[i + 2].y - 200) < 1e-6 &&
+                        std::fabs(Dist(pts[i], pts[i + 2]) - 20) < 1e-3 && std::fabs((pts[i].x + pts[i + 2].x) / 2 - 175) < 1e-3;
+        TEST("bubble: the tail 20 wide on the bottom, under the half-way point", width);
+        // A tip off to the right leaves the right side.
+        b.tip = Point2Dd(400, 160);
+        bool right = false;
+        const auto rp = Sample(BubblePath(b));
+        for (size_t i = 0; i + 2 < rp.size(); ++i)
+            if (Dist(rp[i + 1], b.tip) < 1e-3) right = std::fabs(rp[i].x - 300) < 1e-6 && std::fabs(rp[i + 2].x - 300) < 1e-6;
+        TEST("bubble: a tip to the right leaves the right side", right);
+        // A tip inside the body: no tail, the rounded rectangle alone.
+        b.tip = Point2Dd(200, 150);
+        bool none = true;
+        for (const auto& p : Sample(BubblePath(b))) none = none && p.y <= 200 + 1e-6;
+        TEST("bubble: a tip inside draws no tail", none);
+        // Sharp corners: four sides and a tail, seven straight lines.
+        b.radius = 0;
+        b.tip = Point2Dd(150, 260);
+        int lines = 0, cubics = 0;
+        for (const auto& s : VectorConverter::PathOps::NormalizePath(BubblePath(b))) {
+            lines += s.kind == FlatSeg::Line;
+            cubics += s.kind == FlatSeg::Cubic;
+        }
+        TEST("bubble: sharp corners are corners", cubics == 0 && lines >= 6 && lines <= 7);
+        // An oval: on the ellipse but for the tip.
+        b.oval = true;
+        b.tip = Point2Dd(200, 300);
+        double worst = 0;
+        bool ovalTip = false;
+        for (const auto& p : Sample(BubblePath(b))) {
+            if (Dist(p, b.tip) < 1e-3) { ovalTip = true; continue; }
+            const double nx = (p.x - 200) / 100, ny = (p.y - 150) / 50;
+            worst = std::max(worst, std::fabs(std::sqrt(nx * nx + ny * ny) - 1));
+        }
+        TEST("oval bubble: on its ellipse", worst < 2e-3);
+        TEST("oval bubble: its tail reaches the tip", ovalTip);
+        b.tip = Point2Dd(210, 160);
+        TEST("oval bubble: a tip inside is the ellipse alone", Moves(BubblePath(b)) == 1 && BubblePath(b).Closed);
+        Remember(BubblePath(b), b);
+        TEST("a bubble is known as its bubble", BubbleOf(BubblePath(b)).has_value() && !WaveOf(BubblePath(b)).has_value());
     }
 
     // ----- what a path was made from -----

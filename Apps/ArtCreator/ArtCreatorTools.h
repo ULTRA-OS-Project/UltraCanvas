@@ -10,7 +10,7 @@
 // survives tool switches, and ArtToolContext is what the window lets a
 // tool reach.
 // Version: 1.9.0 - ArtOptionWidgets::AddLineWidthRow / RefreshLineWidthRows (a 0.25 pt field and a
-//                  preview at the zoom); ArtToolId::Spiral and Wave, their options; AddLengthRow
+//                  preview at the zoom); ArtToolId::Spiral, Wave and Bubble, their options; AddLengthRow
 // Version: 1.8.0 - rounded corners: ArtToolOptions::roundCorners and cornerRadius for rectangles,
 //                  polygons and stars; ArtToolContext::lengthUnit
 // Version: 1.7.0 - text is typed on the page: ArtToolContext::requestText starts typing at a
@@ -45,7 +45,7 @@ namespace UltraCanvas {
 enum class ArtToolId {
     Selector = 0, ShapeEditor, Pen, Freehand, Line, Rectangle, Ellipse, QuickShape,
     Text, Fill, Transparency, Shadow, Feather, Contour, Bevel, Blend, Mould, Zoom, Push,
-    Spiral, Wave,
+    Spiral, Wave, Bubble,
     Count
 };
 
@@ -102,6 +102,11 @@ struct ArtToolOptions {
     bool  waveOscillate = false;
     float waveOscillation = 240.0f;
     float waveMinHeight = 0.3f;
+    // Speech bubble: an oval body (else a rounded rectangle), its corners'
+    // radius and the tail's width where it meets the body, document units.
+    bool  bubbleOval = false;
+    float bubbleRadius = 12.0f;
+    float bubbleTailWidth = 24.0f;
     float freehandSmoothing = 2.0f;    // simplification tolerance in screen pixels
     int   fillKind = 1;                // 0 flat, 1 linear, 2 radial, 3 bitmap, 4 fractal cloud
     uint32_t fractalSeed = 1;          // the fractal fill's and fractal transparency's cloud

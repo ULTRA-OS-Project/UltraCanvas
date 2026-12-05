@@ -1,11 +1,12 @@
 // Apps/ArtCreator/ArtCreatorTools.cpp
 // ArtCreator tool implementations: selector, shape editor, pen, freehand,
-// line, rectangle, ellipse, quick shape, spiral, wave, text, fill, transparency, shadow,
+// line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
 // Version: 1.9.0 - the line width row (a field from 0.25 pt and a sample at the zoom); the
 //                 Spiral and Wave tools, whose options reshape the selected spirals and waves,
-//                 and a wave's grip that sets the length of a full wave
+//                 and a wave's grip that sets the length of a full wave; the Speech Bubble tool,
+//                 its tail's tip a grip
 // Version: 1.8.0 - rounded corners: Rectangle and Quick Shape share a Rounded corners section (a
 //                 switch and the radius in the page's unit) that rounds new shapes and the
 //                 selected ones, and two round grips on a shape's first corner that round
@@ -2006,13 +2007,14 @@ protected:
 };
 
 // ===========================================================================
-// SPIRAL, WAVE
+// SPIRAL, WAVE, SPEECH BUBBLE
 // ===========================================================================
 
-// A spiral or a wave is an open path made from a few numbers
+// A spiral, a wave or a speech bubble is a path made from a few numbers
 // (ArtCreatorShapes.h). The numbers are remembered against the path, so the
-// tool's options reshape the selected spirals or waves as they change, and
-// one selected shows its numbers in them.
+// tool's options reshape the selected ones as they change, and one selected
+// shows its numbers in them. A tool may give each selected one a round grip
+// (a wave's length, a bubble's tail tip) that reshapes it when dragged.
 template <class Spec>
 class PresetPathTool : public DragShapeTool {
 public:
@@ -2020,11 +2022,62 @@ public:
 
     void OnSelectionChanged(ArtToolContext& ctx) override {
         if (ctx.canvas) ctx.canvas->Refresh();
-        if (applying || !ctx.selection || ctx.selection->Count() != 1) return;
+        if (applying || gripDrag || !ctx.selection || ctx.selection->Count() != 1) return;
         auto p = std::dynamic_pointer_cast<VectorPath>(ctx.selection->First());
         if (!p) return;
         auto spec = SpecOf(p->Path);
         if (spec && ReadOptions(*spec, *ctx.options) && ctx.refreshOptions) ctx.refreshOptions();
+    }
+
+    void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (auto grip = GripAt(ctx, e.view)) {
+            gripDrag = *grip;
+            gripPressed = grip->spec;
+            gripPress = grip->path->GlobalToLocal(e.doc);
+            gripMoved = false;
+            return;
+        }
+        DragShapeTool::OnPress(ctx, e);
+    }
+    void OnDrag(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (gripDrag) { DragGrip(ctx, e); return; }
+        DragShapeTool::OnDrag(ctx, e);
+    }
+    void OnRelease(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (gripDrag) {
+            DragGrip(ctx, e);
+            const Spec spec = gripDrag->spec;
+            const bool moved = gripMoved;
+            gripDrag.reset();
+            gripMoved = false;
+            if (moved) {
+                ctx.history->EndEdit();
+                if (GripDone(spec, *ctx.options) && ctx.refreshOptions) ctx.refreshOptions();
+            }
+            ctx.canvas->Refresh();
+            return;
+        }
+        DragShapeTool::OnRelease(ctx, e);
+    }
+    void OnHover(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        const bool onGrip = GripAt(ctx, e.view).has_value();
+        ctx.canvas->SetToolCursor(onGrip ? UCMouseCursor::Hand : Cursor());
+        if (onGrip != overGrip && ctx.setStatus) ctx.setStatus(onGrip ? GripHint() : hint);
+        overGrip = onGrip;
+    }
+    void DrawOverlay(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
+        DragShapeTool::DrawOverlay(tctx, ctx, v);
+        if (dragging) return;
+        ctx->SetStrokeWidth(1.0);
+        for (const Grip& g : Grips(tctx)) {
+            DrawGripGuide(ctx, v, g);
+            ctx->SetLineDash(UCDashPattern());
+            const Point2Dd b = v.DocToView(g.shown);
+            ctx->SetFillPaint(Color(30, 100, 220, 255));
+            ctx->SetStrokePaint(Colors::White);
+            ctx->FillCircle(b, kGripRadius);
+            ctx->DrawCircle(b, kGripRadius);
+        }
     }
 
 protected:
@@ -2032,19 +2085,42 @@ protected:
     virtual PathData Make(const Spec& spec) const = 0;
     // The options set from a selected one's numbers; true when any changed.
     virtual bool ReadOptions(const Spec& spec, ArtToolOptions& o) const = 0;
+    // The undo step's name for a change.
+    virtual std::string EditLabel() const = 0;
 
-    // A new one: an open line in the line colour and width, unfilled.
-    void AddNew(ArtToolContext& ctx, const std::string& label, const Spec& spec) {
+    struct Grip {
+        std::shared_ptr<VectorPath> path;
+        Spec spec;
+        Point2Dd shown;      // document space
+    };
+    // Where a shape's grip is, in its own (local) space; none by default.
+    virtual std::optional<Point2Dd> GripOf(const Spec&) const { return std::nullopt; }
+    // The shape with its grip dragged from `pressLocal` to `local`, from
+    // what it was when the grip was taken.
+    virtual void MoveGrip(Spec&, const Spec& /*pressed*/, const Point2Dd& /*pressLocal*/,
+                          const Point2Dd& /*local*/, bool /*shift*/) const {}
+    virtual std::string GripHint() const { return hint; }
+    virtual std::string GripStatus(ArtToolContext&, const Spec&) const { return {}; }
+    // The options after a grip drag; true when any changed.
+    virtual bool GripDone(const Spec&, ArtToolOptions&) const { return false; }
+    // What a grip draws besides itself (in view space).
+    virtual void DrawGripGuide(IRenderContext*, const VectorViewTransform&, const Grip&) const {}
+
+    // A new one, in the options' fill and line; an open one (`open`) is a
+    // line in the line colour and width, unfilled.
+    void AddNew(ArtToolContext& ctx, const std::string& label, const Spec& spec, bool open) {
         auto p = std::make_shared<VectorPath>();
         p->Path = Make(spec);
         ArtShapes::Remember(p->Path, spec);
         ApplyNewShapeStyle(*p, ctx);
-        p->Style.Fill.reset();
-        if (!p->Style.Stroke.has_value()) {
-            StrokeData st;
-            st.Fill = ctx.lineColor ? ctx.lineColor() : Colors::Black;
-            st.Width = std::max(0.25f, ctx.options->strokeWidth);
-            p->Style.Stroke = st;
+        if (open) {
+            p->Style.Fill.reset();
+            if (!p->Style.Stroke.has_value()) {
+                StrokeData st;
+                st.Fill = ctx.lineColor ? ctx.lineColor() : Colors::Black;
+                st.Width = std::max(0.25f, ctx.options->strokeWidth);
+                p->Style.Stroke = st;
+            }
         }
         AddNewElement(ctx, label, p);
     }
@@ -2067,12 +2143,11 @@ protected:
 
     // The selected ones changed by `change` in one undo step (merged into
     // the last with `merge`).
-    void ApplyToSelection(ArtToolContext& ctx, const std::string& label,
-                          const std::function<void(Spec&)>& change, bool merge = false) {
+    void ApplyToSelection(ArtToolContext& ctx, const std::function<void(Spec&)>& change, bool merge = false) {
         auto shapes = Selected(ctx);
         if (shapes.empty() || !ctx.history) return;
         applying = true;
-        ctx.history->Record(label, [&]() {
+        ctx.history->Record(EditLabel(), [&]() {
             for (auto& [p, spec] : shapes) { change(spec); Reshape(*p, spec); }
         }, merge);
         applying = false;
@@ -2080,6 +2155,52 @@ protected:
     }
 
     bool applying = false;
+
+private:
+    static constexpr double kGripRadius = 4.0;     // view pixels
+    static constexpr size_t kMostGrips = 64;       // selected shapes that show a grip
+
+    std::vector<Grip> Grips(ArtToolContext& ctx) const {
+        std::vector<Grip> grips;
+        for (auto& [p, spec] : Selected(ctx)) {
+            if (grips.size() >= kMostGrips) break;
+            if (auto at = GripOf(spec)) grips.push_back({p, spec, p->LocalToGlobal(*at)});
+        }
+        return grips;
+    }
+
+    std::optional<Grip> GripAt(ArtToolContext& ctx, const Point2Di& view) const {
+        if (!ctx.canvas) return std::nullopt;
+        const double reach = kGripRadius + 3.0;
+        for (const Grip& g : Grips(ctx)) {
+            const Point2Dd p = ctx.canvas->DocToView(g.shown);
+            if (std::hypot(p.x - view.x, p.y - view.y) <= reach) return g;
+        }
+        return std::nullopt;
+    }
+
+    void DragGrip(ArtToolContext& ctx, const VectorPointerEvent& e) {
+        if (!gripDrag) return;
+        Grip& g = *gripDrag;
+        const Point2Dd local = g.path->GlobalToLocal(e.doc);
+        if (!gripMoved && std::hypot(local.x - gripPress.x, local.y - gripPress.y) < ctx.canvas->PixelsToDoc(1.0)) return;
+        auto docPtr = ctx.getDocument ? ctx.getDocument() : nullptr;
+        auto path = docPtr ? std::dynamic_pointer_cast<VectorPath>(docPtr->FindElementById(g.path->Id)) : nullptr;
+        if (!path) return;
+        if (!gripMoved) { ctx.history->BeginEdit(EditLabel()); gripMoved = true; }
+        MoveGrip(g.spec, gripPressed, gripPress, local, e.shift);
+        g.path = path;
+        Reshape(*path, g.spec);
+        const std::string status = GripStatus(ctx, g.spec);
+        if (!status.empty() && ctx.setStatus) ctx.setStatus(status);
+        ctx.canvas->Refresh();
+    }
+
+    std::optional<Grip> gripDrag;
+    Spec gripPressed{};
+    Point2Dd gripPress;
+    bool gripMoved = false;
+    bool overGrip = false;
 };
 
 class SpiralTool : public PresetPathTool<ArtShapes::SpiralSpec> {
@@ -2091,28 +2212,27 @@ public:
         ArtToolOptions& o = *ctx.options;
         AddLineWidthRow(panel, "ac-spiral-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
                         ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
-        const std::string label = Tr("Change Spiral");
         AddSliderRow(panel, "ac-spiral-turns", Tr("Turns"), 0.5f, 20.0f, o.spiralTurns, 0.25f, false,
-                     [this, &ctx, &o, label](float v) {
+                     [this, &ctx, &o](float v) {
                          o.spiralTurns = v;
-                         ApplyToSelection(ctx, label, [v](ArtShapes::SpiralSpec& s) { s.turns = v; });
+                         ApplyToSelection(ctx, [v](ArtShapes::SpiralSpec& s) { s.turns = v; });
                      });
         AddDropdown(panel, "ac-spiral-spacing", Tr("Spacing"), {Tr("Even"), Tr("Widening")}, o.spiralWidening ? 1 : 0,
-                    [this, &ctx, &o, label](int i) {
+                    [this, &ctx, &o](int i) {
                         o.spiralWidening = i == 1;
-                        ApplyToSelection(ctx, label, [i](ArtShapes::SpiralSpec& s) { s.widening = i == 1; });
+                        ApplyToSelection(ctx, [i](ArtShapes::SpiralSpec& s) { s.widening = i == 1; });
                     });
         AddDropdown(panel, "ac-spiral-way", Tr("Direction"), {Tr("Clockwise"), Tr("Anticlockwise")}, o.spiralClockwise ? 0 : 1,
-                    [this, &ctx, &o, label](int i) {
+                    [this, &ctx, &o](int i) {
                         o.spiralClockwise = i == 0;
-                        ApplyToSelection(ctx, label, [i](ArtShapes::SpiralSpec& s) { s.clockwise = i == 0; });
+                        ApplyToSelection(ctx, [i](ArtShapes::SpiralSpec& s) { s.clockwise = i == 0; });
                     });
         // Where it starts, in % of its radius: 0 at the very centre.
         AddSliderRow(panel, "ac-spiral-inner", Tr("Inner %"), 0.0f, 90.0f, o.spiralInner * 100.0f, 5.0f, true,
-                     [this, &ctx, &o, label](float v) {
+                     [this, &ctx, &o](float v) {
                          o.spiralInner = v / 100.0f;
                          const double inner = o.spiralInner;
-                         ApplyToSelection(ctx, label, [inner](ArtShapes::SpiralSpec& s) { s.inner = inner; });
+                         ApplyToSelection(ctx, [inner](ArtShapes::SpiralSpec& s) { s.inner = inner; });
                      });
     }
 
@@ -2142,7 +2262,8 @@ protected:
         s.inner = o.spiralInner;
         return s;
     }
-    void Create(ArtToolContext& ctx) override { AddNew(ctx, Tr("Spiral"), SpecNow(*ctx.options)); }
+    void Create(ArtToolContext& ctx) override { AddNew(ctx, Tr("Spiral"), SpecNow(*ctx.options), true); }
+    std::string EditLabel() const override { return Tr("Change Spiral"); }
     void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
         StrokePath(ctx, v, Make(SpecNow(*tctx.options)));
     }
@@ -2156,109 +2277,50 @@ public:
     WaveTool() : PresetPathTool(ArtToolId::Wave, Tr("Wave"), "wave.svg", 'A',
                                 Tr("Drag a rectangle for a wave; drag the round grip on a wave's middle line to set the length of a full wave")) {}
 
-    void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
-        if (auto grip = GripAt(ctx, e.view)) {
-            lengthDrag = *grip;
-            pressX = grip->path->GlobalToLocal(e.doc).x;
-            pressLength = std::max(grip->spec.length, ArtShapes::MinWaveLength(grip->spec.box));
-            lengthMoved = false;
-            return;
-        }
-        PresetPathTool::OnPress(ctx, e);
-    }
-    void OnDrag(ArtToolContext& ctx, const VectorPointerEvent& e) override {
-        if (lengthDrag) { DragLength(ctx, e.doc); return; }
-        PresetPathTool::OnDrag(ctx, e);
-    }
-    void OnRelease(ArtToolContext& ctx, const VectorPointerEvent& e) override {
-        if (lengthDrag) {
-            DragLength(ctx, e.doc);
-            const double length = lengthDrag->spec.length;
-            const bool moved = lengthMoved;
-            lengthDrag.reset();
-            lengthMoved = false;
-            if (moved) {
-                ctx.history->EndEdit();
-                // What was dragged is what the next wave gets.
-                ctx.options->waveLength = static_cast<float>(length);
-                if (ctx.refreshOptions) ctx.refreshOptions();
-            }
-            ctx.canvas->Refresh();
-            return;
-        }
-        PresetPathTool::OnRelease(ctx, e);
-    }
-    void OnHover(ArtToolContext& ctx, const VectorPointerEvent& e) override {
-        const bool onGrip = GripAt(ctx, e.view).has_value();
-        ctx.canvas->SetToolCursor(onGrip ? UCMouseCursor::Hand : Cursor());
-        if (onGrip != overGrip && ctx.setStatus)
-            ctx.setStatus(onGrip ? Tr("Drag along the wave to set the length of a full wave") : hint);
-        overGrip = onGrip;
-    }
-    void DrawOverlay(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
-        PresetPathTool::DrawOverlay(tctx, ctx, v);
-        if (dragging) return;
-        ctx->SetStrokeWidth(1.0);
-        for (const Grip& g : Grips(tctx)) {
-            // One full wave marked along the axis, from its start to the grip.
-            const Point2Dd a = v.DocToView(g.origin), b = v.DocToView(g.shown);
-            ctx->SetStrokePaint(Color(30, 100, 220, 200));
-            ctx->SetLineDash(UCDashPattern({4.0, 3.0}, 0.0));
-            ctx->DrawLine(a, b);
-            ctx->SetLineDash(UCDashPattern());
-            ctx->SetFillPaint(Color(30, 100, 220, 255));
-            ctx->FillCircle(a, 2.0);
-            ctx->SetStrokePaint(Colors::White);
-            ctx->FillCircle(b, kGripRadius);
-            ctx->DrawCircle(b, kGripRadius);
-        }
-    }
-
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
         AddLineWidthRow(panel, "ac-wave-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
                         ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
-        const std::string label = Tr("Change Wave");
         AddDropdown(panel, "ac-wave-form", Tr("Form"), {Tr("Sine"), Tr("Triangle"), Tr("Square"), Tr("Sawtooth")},
                     std::clamp(o.waveForm, 0, ArtShapes::WaveFormCount - 1),
-                    [this, &ctx, &o, label](int i) {
+                    [this, &ctx, &o](int i) {
                         o.waveForm = i;
-                        ApplyToSelection(ctx, label, [i](ArtShapes::WaveSpec& w) { w.form = static_cast<ArtShapes::WaveForm>(i); });
+                        ApplyToSelection(ctx, [i](ArtShapes::WaveSpec& w) { w.form = static_cast<ArtShapes::WaveForm>(i); });
                     });
         double perUnit = 1.0;
         std::string symbol;
         PageUnit(ctx, perUnit, symbol);
         AddLengthRow(panel, "ac-wave-length", Tr("Length"), o.waveLength, 0.5, perUnit, symbol,
                      Tr("The length of one full wave; or drag the round grip on a selected wave"),
-                     [this, &ctx, &o, label](double pt, bool merge) {
+                     [this, &ctx, &o](double pt, bool merge) {
                          o.waveLength = static_cast<float>(pt);
-                         ApplyToSelection(ctx, label, [pt](ArtShapes::WaveSpec& w) { w.length = pt; }, merge);
+                         ApplyToSelection(ctx, [pt](ArtShapes::WaveSpec& w) { w.length = pt; }, merge);
                      });
         // The height rising and falling along the wave, down to the lowest
         // (in % of the full height) and back over the oscillation's length.
         auto section = AddSection(panel, "ac-wave-osc", Tr("Oscillation"));
         AddCheckbox(*section, "ac-wave-oscillate", Tr("Oscillating height"), o.waveOscillate,
-                    [this, &ctx, &o, label](bool on) {
+                    [this, &ctx, &o](bool on) {
                         o.waveOscillate = on;
                         const double oscillation = o.waveOscillation, lowest = on ? o.waveMinHeight : 1.0;
-                        ApplyToSelection(ctx, label, [oscillation, lowest](ArtShapes::WaveSpec& w) {
+                        ApplyToSelection(ctx, [oscillation, lowest](ArtShapes::WaveSpec& w) {
                             w.oscillation = oscillation;
                             w.minHeight = lowest;
                         });
                     });
         AddLengthRow(*section, "ac-wave-osc-length", Tr("Length"), o.waveOscillation, 1.0, perUnit, symbol,
                      Tr("How long one rise and fall of the height is"),
-                     [this, &ctx, &o, label](double pt, bool merge) {
+                     [this, &ctx, &o](double pt, bool merge) {
                          o.waveOscillation = static_cast<float>(pt);
                          if (!o.waveOscillate) return;
-                         ApplyToSelection(ctx, label, [pt](ArtShapes::WaveSpec& w) { w.oscillation = pt; }, merge);
+                         ApplyToSelection(ctx, [pt](ArtShapes::WaveSpec& w) { w.oscillation = pt; }, merge);
                      });
         AddSliderRow(*section, "ac-wave-osc-min", Tr("Lowest %"), 0.0f, 100.0f, o.waveMinHeight * 100.0f, 5.0f, true,
-                     [this, &ctx, &o, label](float v) {
+                     [this, &ctx, &o](float v) {
                          o.waveMinHeight = v / 100.0f;
                          if (!o.waveOscillate) return;
                          const double lowest = o.waveMinHeight;
-                         ApplyToSelection(ctx, label, [lowest](ArtShapes::WaveSpec& w) { w.minHeight = lowest; });
+                         ApplyToSelection(ctx, [lowest](ArtShapes::WaveSpec& w) { w.minHeight = lowest; });
                      });
     }
 
@@ -2300,7 +2362,7 @@ protected:
         w.minHeight = o.waveOscillate ? o.waveMinHeight : 1.0;
         return w;
     }
-    void Create(ArtToolContext& ctx) override { AddNew(ctx, Tr("Wave"), SpecNow(ctx)); }
+    void Create(ArtToolContext& ctx) override { AddNew(ctx, Tr("Wave"), SpecNow(ctx), true); }
     void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
         const ArtShapes::WaveSpec w = SpecNow(tctx);
         ctx->DrawRectangle(v.DocToView(w.box));
@@ -2308,66 +2370,118 @@ protected:
         StrokePath(ctx, v, Make(w));
     }
 
-private:
-    static constexpr double kGripRadius = 4.0;     // view pixels
-    static constexpr size_t kMostGrips = 64;       // selected waves that show a grip
+    std::string EditLabel() const override { return Tr("Change Wave"); }
 
-    struct Grip {
-        std::shared_ptr<VectorPath> path;
-        ArtShapes::WaveSpec spec;
-        Point2Dd origin;     // where the wave starts on its axis, document space
-        Point2Dd shown;      // where its first full wave ends: the grip
-    };
-
-    // The local x where a full wave from the start ends.
-    static double GripX(const ArtShapes::WaveSpec& w) {
-        return w.box.x + std::max(w.length, ArtShapes::MinWaveLength(w.box));
+    // The grip: on the axis where the first full wave ends.
+    std::optional<Point2Dd> GripOf(const ArtShapes::WaveSpec& w) const override {
+        return Point2Dd(w.box.x + std::max(w.length, ArtShapes::MinWaveLength(w.box)), w.box.y + w.box.height / 2);
     }
-
-    std::vector<Grip> Grips(ArtToolContext& ctx) const {
-        std::vector<Grip> grips;
-        for (auto& [p, spec] : Selected(ctx)) {
-            if (grips.size() >= kMostGrips) break;
-            const double axis = spec.box.y + spec.box.height / 2;
-            grips.push_back({p, spec, p->LocalToGlobal(Point2Dd(spec.box.x, axis)), p->LocalToGlobal(Point2Dd(GripX(spec), axis))});
-        }
-        return grips;
-    }
-
-    std::optional<Grip> GripAt(ArtToolContext& ctx, const Point2Di& view) const {
-        if (!ctx.canvas) return std::nullopt;
-        const double reach = kGripRadius + 3.0;
-        for (const Grip& g : Grips(ctx)) {
-            const Point2Dd p = ctx.canvas->DocToView(g.shown);
-            if (std::hypot(p.x - view.x, p.y - view.y) <= reach) return g;
-        }
-        return std::nullopt;
-    }
-
-    void DragLength(ArtToolContext& ctx, const Point2Dd& doc) {
-        if (!lengthDrag) return;
-        Grip& g = *lengthDrag;
+    void MoveGrip(ArtShapes::WaveSpec& w, const ArtShapes::WaveSpec& pressed, const Point2Dd& pressLocal,
+                  const Point2Dd& local, bool) const override {
         // The grip follows the pointer along the wave from where it was taken.
-        const double x = g.path->GlobalToLocal(doc).x;
-        if (!lengthMoved && std::fabs(x - pressX) < ctx.canvas->PixelsToDoc(1.0)) return;
-        const double least = ArtShapes::MinWaveLength(g.spec.box);
-        const double length = std::clamp(pressLength + (x - pressX), least, std::max(least, 4 * g.spec.box.width));
-        auto docPtr = ctx.getDocument ? ctx.getDocument() : nullptr;
-        auto e = docPtr ? std::dynamic_pointer_cast<VectorPath>(docPtr->FindElementById(g.path->Id)) : nullptr;
-        if (!e) return;
-        if (!lengthMoved) { ctx.history->BeginEdit(Tr("Change Wave")); lengthMoved = true; }
-        g.spec.length = length;
-        g.path = e;
-        Reshape(*e, g.spec);
-        if (ctx.setStatus) ctx.setStatus(TrF("Wave length {0}", FormatLength(ctx, length)));
-        ctx.canvas->Refresh();
+        const double least = ArtShapes::MinWaveLength(pressed.box);
+        const double from = std::max(pressed.length, least);
+        w.length = std::clamp(from + (local.x - pressLocal.x), least, std::max(least, 4 * pressed.box.width));
+    }
+    std::string GripHint() const override { return Tr("Drag along the wave to set the length of a full wave"); }
+    std::string GripStatus(ArtToolContext& ctx, const ArtShapes::WaveSpec& w) const override {
+        return TrF("Wave length {0}", FormatLength(ctx, w.length));
+    }
+    // What was dragged is what the next wave gets.
+    bool GripDone(const ArtShapes::WaveSpec& w, ArtToolOptions& o) const override {
+        const bool changed = std::fabs(o.waveLength - w.length) > 1e-4;
+        o.waveLength = static_cast<float>(w.length);
+        return changed;
+    }
+    // One full wave marked along the axis, from its start to the grip.
+    void DrawGripGuide(IRenderContext* ctx, const VectorViewTransform& v, const Grip& g) const override {
+        const Point2Dd a = v.DocToView(g.path->LocalToGlobal(Point2Dd(g.spec.box.x, g.spec.box.y + g.spec.box.height / 2)));
+        const Point2Dd b = v.DocToView(g.shown);
+        ctx->SetStrokePaint(Color(30, 100, 220, 200));
+        ctx->SetLineDash(UCDashPattern({4.0, 3.0}, 0.0));
+        ctx->DrawLine(a, b);
+        ctx->SetLineDash(UCDashPattern());
+        ctx->SetFillPaint(Color(30, 100, 220, 255));
+        ctx->FillCircle(a, 2.0);
+    }
+};
+
+// A speech bubble: the rectangle dragged is its body (a rounded rectangle
+// or an oval), its tail pointing down and to the left at first. A selected
+// bubble shows a round grip at its tail's tip; dragging it points the tail
+// (into the body, no tail).
+class BubbleTool : public PresetPathTool<ArtShapes::BubbleSpec> {
+public:
+    BubbleTool() : PresetPathTool(ArtToolId::Bubble, Tr("Speech Bubble"), "bubble.svg", 'U',
+                                  Tr("Drag a speech bubble; drag the round grip at its tail's tip to point it. "
+                                     "Shift for a square, ctrl from the centre")) {}
+
+protected:
+    std::optional<ArtShapes::BubbleSpec> SpecOf(const PathData& path) const override { return ArtShapes::BubbleOf(path); }
+    PathData Make(const ArtShapes::BubbleSpec& spec) const override { return ArtShapes::BubblePath(spec); }
+    std::string EditLabel() const override { return Tr("Change Speech Bubble"); }
+    bool ReadOptions(const ArtShapes::BubbleSpec& b, ArtToolOptions& o) const override {
+        const bool changed = o.bubbleOval != b.oval || std::fabs(o.bubbleRadius - b.radius) > 1e-3 ||
+                             std::fabs(o.bubbleTailWidth - b.tailWidth) > 1e-3;
+        o.bubbleOval = b.oval;
+        o.bubbleRadius = static_cast<float>(b.radius);
+        o.bubbleTailWidth = static_cast<float>(b.tailWidth);
+        return changed;
     }
 
-    std::optional<Grip> lengthDrag;
-    double pressX = 0;
-    double pressLength = 0;
-    bool lengthMoved = false;
-    bool overGrip = false;
+    ArtShapes::BubbleSpec SpecNow(const ArtToolOptions& o) const {
+        ArtShapes::BubbleSpec b;
+        b.box = Box();
+        b.oval = o.bubbleOval;
+        b.radius = o.bubbleRadius;
+        b.tailWidth = o.bubbleTailWidth;
+        b.tip = Point2Dd(b.box.x + b.box.width * 0.25, b.box.y + b.box.height * 1.5);
+        return b;
+    }
+    void Create(ArtToolContext& ctx) override { AddNew(ctx, Tr("Speech Bubble"), SpecNow(*ctx.options), false); }
+    void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
+        StrokePath(ctx, v, Make(SpecNow(*tctx.options)));
+    }
+
+    void ExtraOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) override {
+        ArtToolOptions& o = *ctx.options;
+        AddDropdown(panel, "ac-bubble-body", Tr("Body"), {Tr("Rounded"), Tr("Oval")}, o.bubbleOval ? 1 : 0,
+                    [this, &ctx, &o](int i) {
+                        o.bubbleOval = i == 1;
+                        ApplyToSelection(ctx, [i](ArtShapes::BubbleSpec& b) { b.oval = i == 1; });
+                    });
+        double perUnit = 1.0;
+        std::string symbol;
+        PageUnit(ctx, perUnit, symbol);
+        AddLengthRow(panel, "ac-bubble-radius", Tr("Radius"), o.bubbleRadius, 0.0, perUnit, symbol,
+                     Tr("How round the body's corners are (a rounded body)"),
+                     [this, &ctx, &o](double pt, bool merge) {
+                         o.bubbleRadius = static_cast<float>(pt);
+                         ApplyToSelection(ctx, [pt](ArtShapes::BubbleSpec& b) { b.radius = pt; }, merge);
+                     });
+        AddLengthRow(panel, "ac-bubble-tail", Tr("Tail width"), o.bubbleTailWidth, 0.0, perUnit, symbol,
+                     Tr("How wide the tail is where it meets the body"),
+                     [this, &ctx, &o](double pt, bool merge) {
+                         o.bubbleTailWidth = static_cast<float>(pt);
+                         ApplyToSelection(ctx, [pt](ArtShapes::BubbleSpec& b) { b.tailWidth = pt; }, merge);
+                     });
+    }
+
+    std::optional<Point2Dd> GripOf(const ArtShapes::BubbleSpec& b) const override { return b.tip; }
+    void MoveGrip(ArtShapes::BubbleSpec& b, const ArtShapes::BubbleSpec& pressed, const Point2Dd& pressLocal,
+                  const Point2Dd& local, bool) const override {
+        b.tip = Point2Dd(pressed.tip.x + local.x - pressLocal.x, pressed.tip.y + local.y - pressLocal.y);
+    }
+    std::string GripHint() const override { return Tr("Drag to point the tail; into the bubble for none"); }
+    // A dashed line from the body's centre to the tip, so a tail drawn
+    // into the body can still be found.
+    void DrawGripGuide(IRenderContext* ctx, const VectorViewTransform& v, const Grip& g) const override {
+        const Rect2Dd& r = g.spec.box;
+        const Point2Dd c = v.DocToView(g.path->LocalToGlobal(Point2Dd(r.x + r.width / 2, r.y + r.height / 2)));
+        ctx->SetStrokePaint(Color(30, 100, 220, 140));
+        ctx->SetLineDash(UCDashPattern({4.0, 3.0}, 0.0));
+        ctx->DrawLine(c, v.DocToView(g.shown));
+    }
 };
 
 // ===========================================================================
@@ -3788,6 +3902,7 @@ std::vector<std::unique_ptr<ArtTool>> CreateArtTools() {
     tools.push_back(std::make_unique<QuickShapeTool>());
     tools.push_back(std::make_unique<SpiralTool>());
     tools.push_back(std::make_unique<WaveTool>());
+    tools.push_back(std::make_unique<BubbleTool>());
     tools.push_back(std::make_unique<TextTool>());
     tools.push_back(std::make_unique<FillTool>());
     tools.push_back(std::make_unique<TransparencyTool>());
