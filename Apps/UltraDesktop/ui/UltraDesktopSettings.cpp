@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.22.0 - appsDisplay ("cards" or "groups")
 // Version: 0.21.0 - two more widget kinds: "system" (the system monitor) and "air" (air quality)
 // Version: 0.20.1 - InfoItemTitle
 // Version: 0.20.0 - widgets.stocksSource and stocksKeyStamp; the Finnhub key in a vault
@@ -217,6 +218,7 @@ std::string DesktopSettings::ToJson() const {
     for (const std::string& program : startWithDesktop) startup.Append(JSONValue(program));
     root.Set("startWithDesktop", std::move(startup));
     root.Set("startupDefaults", startupDefaults);
+    root.Set("appsDisplay", appsDisplay);
     root.Set("appsSplitAbove", appsSplitAbove);
     root.Set("recentAppsShown", recentAppsShown);
     JSONValue recent = JSONValue::MakeArray();
@@ -371,6 +373,8 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
             if (!key.empty()) loaded.SetPinned(key, true);
         }
     }
+    const std::string display = root.Get("appsDisplay").GetString(loaded.appsDisplay);
+    if (display == "cards" || display == "groups") loaded.appsDisplay = display;
     const int split = static_cast<int>(root.Get("appsSplitAbove").GetInteger(loaded.appsSplitAbove));
     loaded.appsSplitAbove = split <= 0 ? 0 : std::clamp(split, 2, 50);
     const int shown = static_cast<int>(root.Get("recentAppsShown").GetInteger(loaded.recentAppsShown));

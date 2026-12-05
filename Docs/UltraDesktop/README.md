@@ -387,7 +387,8 @@ UOS-Settings is followed within a second.
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
   - **Categories.** *Recent* (the last applications started - from this
-    window or a taskbar pin - eight by default), then *Office*, *Internet*,
+    window or a taskbar pin - eight by default), then the *ULTRA OS app
+    suite*, then *Office*, *Internet*,
     *Graphics*, *Video*, *Audio*, *CAD*, *Games*, *Tools* and *System*;
     an empty one is left out. The category is the one the application's
     desktop entry declares (`Categories=Network;WebBrowser` is Internet). A
@@ -398,6 +399,14 @@ UOS-Settings is followed within a second.
     The names come from a catalogue of about 2,400 well-known Windows,
     macOS and Linux applications (`UltraDesktopAppCatalogue.cpp`); on macOS
     a bundle's `LSApplicationCategoryType` is read as its category.
+  - **The ULTRA OS app suite.** The suite's own applications that are
+    installed - UltraFiler, UltraOffice, UltraPaint, ArtCreator, UltraVideo,
+    UltraClipboard, UltraToDo, UltraSnip, UltraStore and UltraAI, in that
+    order - as a group of their own. An application is recognised by its
+    name ("Ultra Store" too) or its program (`ultrastore`, `UltraAIApp.exe`),
+    not by one of its actions (*Snip an area*); it stays in its own category
+    as well, as it does in Recent. Like Recent the suite is no category to
+    move an application to.
   - **Folders.** On Windows a Start-menu folder holding five or more
     applications - a maker's folder such as MAGIX, Lenovo or LAV Filters - is
     a category of its own, after the others, named after the folder; on
@@ -421,6 +430,17 @@ UOS-Settings is followed within a second.
     it on two lines (then "…"; the tooltip has the whole name). A split
     category shows each sub-category's heading over its own tiles, inside
     the card.
+  - **Or as group boxes.** The switch at the window's top left (*Cards* /
+    *Group boxes*; also UOS-Settings > Desktop > *Apps window*, kept as
+    `appsDisplay` in the desktop's settings) shows each group as a titled
+    box (`UltraCanvasGroupBox`, the caption over its tiles): *Pinned apps* -
+    the taskbar's pins, in its order, only when there are any - beside
+    *Recently used apps*, then the *ULTRA OS app suite* across the window,
+    then the categories two side by side, the two of a row as high as each
+    other. Either of the first two alone, and the last category of an odd
+    number, takes the whole row. Dragging a tile onto a category's box moves
+    the application, as on the cards; pinning or unpinning one from its menu
+    updates *Pinned apps* at once.
   - **Sized to its content.** The window opens centred on the screen and as
     high as its cards need, staying at least one taskbar's thickness away
     from every edge of the screen; with more applications than that holds,

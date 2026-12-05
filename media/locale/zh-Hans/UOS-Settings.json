@@ -110,7 +110,6 @@
   "Text only": "仅文字",
   "Text scale:": "文字缩放：",
   "The application itself": "应用程序本身",
-  "The Apps window sorts the applications into Office, Internet, Graphics, Video, Audio, CAD, Games, Tools and System, after the ones started last (Recent). A category with more applications than the Sub-categories choice is split into its kinds - Web browsers, Painting, Board games - and the window's two icons at its top left switch between the tiles and the categories beside a list.": "“应用”窗口将应用程序归入办公、互联网、图形、视频、音频、CAD、游戏、工具和系统，排在最近启动的应用程序（最近使用）之后。应用程序数量超过“子类别”选项的类别会按种类细分（网页浏览器、绘画、棋盘游戏），窗口左上角的两个图标可在图块与“类别加列表”之间切换。",
   "The icons at the foot of the desktop's right bar. Untick one and it leaves the bar; the desktop takes the change over within a second.": "桌面右侧栏底部的图标。取消勾选某个图标，它就会从栏中消失；桌面会在一秒内采用此更改。",
   "The language every application shows its menus, buttons and messages in. \"System\" follows the computer's own language setting; a language is offered here when a translation of the standard set ships for it.": "每个应用程序显示菜单、按钮和消息所用的语言。“系统”跟随计算机自身的语言设置；某种语言附带标准文本集的翻译时，此处即提供该语言。",
   "The language's": "语言的格式",

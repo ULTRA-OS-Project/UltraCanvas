@@ -2770,6 +2770,12 @@ void UltraDesktopWindow::OpenAppStarter() {
     hooks.recent = [this]() { return settings_.recentApps; };
     hooks.recentShown = static_cast<size_t>(settings_.recentAppsShown);
     hooks.splitAbove = static_cast<size_t>(settings_.appsSplitAbove);
+    hooks.display = settings_.appsDisplay;
+    hooks.setDisplay = [this](const std::string& display) {
+        settings_.appsDisplay = display;
+        SaveSettings();
+    };
+    hooks.pinned = [this]() { return settings_.pinnedApps; };
     hooks.screenMargin = kBarThickness;   // clear of the bars, on every side
     hooks.moved = [this]() { return settings_.appMoves; };
     hooks.setMoved = [this](const std::string& key, const std::string& groupKey) {

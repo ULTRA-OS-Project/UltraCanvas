@@ -110,7 +110,6 @@
   "Text only": "テキストのみ",
   "Text scale:": "文字の拡大率:",
   "The application itself": "アプリケーション自体",
-  "The Apps window sorts the applications into Office, Internet, Graphics, Video, Audio, CAD, Games, Tools and System, after the ones started last (Recent). A category with more applications than the Sub-categories choice is split into its kinds - Web browsers, Painting, Board games - and the window's two icons at its top left switch between the tiles and the categories beside a list.": "アプリウィンドウは、最近起動したもの (最近使った項目) に続けて、アプリケーションをオフィス、インターネット、グラフィックス、ビデオ、オーディオ、CAD、ゲーム、ツール、システムに分類します。アプリケーションの数が「サブカテゴリ」の設定値を超えるカテゴリは、Web ブラウザー、ペイント、ボードゲームなどの種類に分けられます。ウィンドウ左上の 2 つのアイコンで、タイル表示と、リストの横にカテゴリを並べる表示を切り替えます。",
   "The icons at the foot of the desktop's right bar. Untick one and it leaves the bar; the desktop takes the change over within a second.": "デスクトップの右側のバーの下部にあるアイコンです。チェックを外すとバーから消えます。デスクトップには 1 秒以内に変更が反映されます。",
   "The language every application shows its menus, buttons and messages in. \"System\" follows the computer's own language setting; a language is offered here when a translation of the standard set ships for it.": "すべてのアプリケーションがメニュー、ボタン、メッセージを表示する言語です。「システム」はコンピューター自体の言語設定に従います。標準セットの翻訳が同梱されている言語がここに表示されます。",
   "The language's": "言語の書式",

@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.22.0 - appsDisplay: the Apps window as cards or as group boxes
 // Version: 0.21.0 - widget kinds "system" (processor, memory, disk, network) and "air" (air quality
 //                  at the weather's place)
 // Version: 0.20.1 - InfoItemTitle: an info-bar icon's short name, the title of its menu
@@ -281,8 +282,11 @@ struct DesktopSettings {
     // the recently started ones Recent shows (1..24); and the history
     // itself: the started applications' PinKeys, the latest first, at most
     // kRecentAppsKept. (A file from before 0.18.0 also carries "appsView",
-    // the window's view; the window has one view now and the key is not
-    // read.)
+    // the window's view then - tiles or a tree; the key is not read.)
+    // appsDisplay is how the window shows the groups: "cards" (a card per
+    // category) or "groups" (a group box per group: Pinned, Recent, the
+    // ULTRA OS app suite, the categories two side by side).
+    std::string appsDisplay = "cards";
     int appsSplitAbove = 8;
     int recentAppsShown = 8;
     std::vector<std::string> recentApps;
