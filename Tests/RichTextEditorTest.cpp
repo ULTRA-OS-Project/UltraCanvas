@@ -2109,6 +2109,8 @@ static void TestCharts() {
     CHECK(ed.Undo());
     CHECK(ed.Undo());
     CHECK_EQ(Shape(ed), std::string("Before |After"));
+}
+
 // A heading is bold of its own. The bold button reads its text as bold,
 // bold off sets it regular (notBold) and bold on makes it bold again - plain
 // bold off left it as bold as the heading.
