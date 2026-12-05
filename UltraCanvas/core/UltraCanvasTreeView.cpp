@@ -16,6 +16,7 @@
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasUtilsUtf8.h"
 #include "UltraCanvasTooltipManager.h"
+#include "HTMLReader/HTMLDocument.h"   // HTML::ExtractPlainText: what a markup row shows
 #include <vector>
 #include <string>
 #include <memory>
@@ -654,7 +655,13 @@ namespace UltraCanvas {
 
     bool UltraCanvasTreeView::FilterSubtree(TreeNode *node, bool ancestorMatches) {
         // A row the application hid neither counts nor opens the way to itself.
-        const bool matches = node->data.visible && utf8_find(node->data.text, filterText, 0, false) >= 0;
+        // Matched against what the row shows: under SetTextIsMarkup(true) the
+        // tags and entities are not part of it - "b" must not find every
+        // "<b>" row, nor "amp" a "Q&amp;A".
+        const bool matches = node->data.visible &&
+                             utf8_find(textIsMarkup ? HTML::ExtractPlainText(node->data.text)
+                                                    : node->data.text,
+                                       filterText, 0, false) >= 0;
         if (matches) ++filterMatchCount;
         bool matchBelow = false;
         for (auto &child: node->children) {

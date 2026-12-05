@@ -1,9 +1,10 @@
 // include/UltraCanvasTreeView.h
 // Hierarchical tree view with icons and text for each row
 // Version: 1.21.0 - 2026-12-05 - a row's text is plain text unless SetTextIsMarkup(true): it
-//                   was always Pango markup, so a name with <, > or & in it (std::vector<int>,
-//                   Order&, R&D.txt) drew an empty row. TreeNodeData::tooltip is shown while
-//                   the pointer is on the row; it was stored and never shown
+//                   was always parsed as Pango markup, so a name that happens to be markup
+//                   changed (a file "Q&amp;A.txt" showed as "Q&A.txt"). Under markup the
+//                   filter matches what a row shows, not its tags. TreeNodeData::tooltip is
+//                   shown while the pointer is on the row; it was stored and never shown
 // Version: 1.20.0 - 2026-12-02 - a finger's drag scrolls the rows (CanScrollByTouch /
 //                   ScrollByTouch); a press on the visible scrollbar is the bar's
 // Version: 1.19.0 - 2026-12-02 - SetNodeVisible: a node (and its rows) shown or hidden with the
@@ -648,10 +649,11 @@ public:
 
     // Whether the rows' text is Pango markup ("<b>New</b>", "Q&amp;A"): a
     // node's text and tooltip, and in UltraCanvasColumnsTreeView a cell's
-    // text and a column's title. Off by default - the text is shown as it is
-    // written, so a name with <, > or & in it (std::vector<int>, Order&,
-    // R&D.txt) reads as it should. With it on, escape those three (&lt; &gt;
-    // &amp;) in any text that is not meant as markup, or the row is empty.
+    // text and a column's title. Off by default - the text is shown exactly
+    // as it is written, so a name with <, > or & in it (std::vector<int>,
+    // Order&, a file "Q&amp;A.txt") reads as it should. With it on, escape
+    // those three (&lt; &gt; &amp;) in any text that is not meant as markup;
+    // SetFilterText then matches what a row shows, not its tags.
     void SetTextIsMarkup(bool markup);
     bool GetTextIsMarkup() const { return textIsMarkup; }
     

@@ -601,6 +601,9 @@ the expanded state it had before the filter began, and the selected row -
 perhaps one picked while filtering - is scrolled into view, its parents
 opened. Setting the same text again applies it again, to rows added since.
 
+Under `SetTextIsMarkup(true)` a row is matched against the text it shows,
+without its tags and with its entities decoded (`HTML::ExtractPlainText`).
+
 The filter hides rows with its own flag (`TreeNode::hiddenByFilter`), apart
 from `TreeNodeData::visible`: a row the application hid neither matches nor
 comes back when the filter ends. `TreeNode::IsShown()` is both together.
@@ -689,13 +692,15 @@ bool GetTextIsMarkup() const;
 ```
 Whether the rows' text is Pango markup. Off by default: a node's text, its
 tooltip and, in `UltraCanvasColumnsTreeView`, a cell's text and a column's
-title are shown exactly as written, so names such as `std::vector<int>`,
-`Order&` or `R&D <notes>.txt` read as they should.
+title are shown exactly as written: `std::vector<int>`, `Order&`, or a file
+named `Q&amp;A.txt` or `<b>draft</b>.txt`, reads as it is.
 
 With it on, the text is markup (`<b>`, `<i>`, `<span foreground="...">`) and
 every `<`, `>` and `&` that is not markup must be escaped as `&lt;`, `&gt;`
-and `&amp;`. A row whose markup does not parse is drawn empty. The width
-`GetRequiredWidth` measures is the width of what the markup shows.
+and `&amp;` - a text that does not parse as markup is shown as written
+instead, but one that does is shown as markup. `GetRequiredWidth` measures
+what the markup shows, and `SetFilterText` matches it: searching "b" does not
+find every `<b>` row, and "Q&A" finds `Q&amp;A`.
 
 ```cpp
 auto tree = std::make_shared<UltraCanvasTreeView>("typesTree");

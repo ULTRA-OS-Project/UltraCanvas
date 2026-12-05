@@ -3,8 +3,8 @@
 // full-width section-header bars) on top of the generic UltraCanvasTreeView.
 // Extracted from the Modern display mode that used to live in the base tree.
 // Version: 1.3.0 - a cell's text and a column's title are plain text unless the tree's
-//                  SetTextIsMarkup(true) - they were always Pango markup, so a type such as
-//                  std::vector<int> drew an empty cell
+//                  SetTextIsMarkup(true) - they were always parsed as Pango markup, so a
+//                  value that happens to be markup ("&amp;", "<b>") was shown changed
 // Version: 1.2.0 - TreeViewColumn::textColor defaults to Transparent: a cell without a colour of its own
 //                  takes the tree's text colour (the theme's ink), not a fixed dark grey
 // Version: 1.1.0 - TreeColumnStyle::FromTheme, ApplyTheme: the view follows the theme; a SetColumnStyle by
