@@ -1267,6 +1267,29 @@ For assistants:
    `main` usually moved while the session ran; resolve conflicts locally so
    the new PR is mergeable from the start.
 
+   **Ask who else is in the files when a task starts, not when it ends:**
+
+   ```
+   python3 scripts/check_pr_overlap.py --paths <file or folder> ...
+   ```
+
+   lists the open pull requests - and the branches pushed to in the last
+   three days that have none yet, which is what most work in progress is -
+   that change those files or anything under those folders. Run it as soon as
+   you know where a task will work, before the first edit; nothing of your own
+   branch is compared, so it answers on an empty branch. When it names one,
+   read what that work does (the pull request's description,
+   `git diff origin/main...origin/<branch> -- <file>`). The same task or the
+   same lines: stop and tell the user - build on that branch, wait for it, or
+   split the work. Only the same file: carry on, and say in the reply that the
+   branches meet there. `.claude/hooks/check-overlap.sh` asks for you the
+   first time a session edits each file (a `PostToolUse` hook; once per file,
+   three times per branch, never blocking) - but it only knows a file once
+   you have changed it, and the folder you are about to work in is known
+   sooner. Two sessions once built the same decompression limit and the same
+   five fuzz targets, each for a day, and met at the second one's pull request
+   (#1492); most of the second's work was put aside.
+
    **Check the other open pull requests before opening one, and before every
    push to one:**
 
