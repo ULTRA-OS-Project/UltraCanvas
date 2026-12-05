@@ -6582,6 +6582,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "ページ画像の描画はありません: テキストはどのフォント サイズでも鮮明で、テーマは即座に色を変えます。",
   "These icons provide quick access to documentation and source code.": "これらのアイコンから、ドキュメントとソース コードにすばやくアクセスできます。",
   "Thick sliders • hue bar • dropdown": "太いスライダー • 色相バー • ドロップダウン",
+  "Save-space • ring • dropdown • design selector": "省スペース • リング • ドロップダウン • デザイン セレクター",
   "Thin sliders • ring • tab bar • < > steppers": "細いスライダー • リング • タブ バー • < > ステッパー",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "ガウス平滑化の後の細く正確なエッジ (Convolution::Canny)。",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "3 つの部分からなるもの (票、土壌、合金) を三角形内の点として表示: 各頂点はその部分が 100% で、各点の 3 つの割合の合計は 100% になります",

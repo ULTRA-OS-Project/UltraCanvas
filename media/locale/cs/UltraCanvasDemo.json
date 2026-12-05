@@ -6650,6 +6650,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "Žádné vykreslování stránek jako obrázků: text zůstává ostrý v jakékoli velikosti písma a motivy přebarví okamžitě.",
   "These icons provide quick access to documentation and source code.": "Tyto ikony poskytují rychlý přístup k dokumentaci a zdrojovému kódu.",
   "Thick sliders • hue bar • dropdown": "Tlusté posuvníky • pruh odstínu • rozevírací seznam",
+  "Save-space • ring • dropdown • design selector": "Úspora místa • kruh • rozevírací seznam • volič návrhu",
   "Thin sliders • ring • tab bar • < > steppers": "Tenké posuvníky • prstenec • pruh karet • krokovače < >",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "Tenké, přesné hrany po Gaussově vyhlazení (Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "Věci složené ze tří částí - hlasy, půda, slitiny - jako body v trojúhelníku: každý roh je celý jedna část a tři podíly každého bodu dávají dohromady 100 %",
