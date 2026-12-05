@@ -202,6 +202,12 @@ jobs:
       # AddressSanitizer's container annotations do not hold across that line,
       # and GLib's and Pango's start-up allocations would be reported as leaks.
       ASAN_OPTIONS: detect_container_overflow=0:detect_leaks=0
+      # ccache, as in build.yml (see the notes there): the library is some
+      # 550 objects that a change to one reader leaves as they were. The
+      # instrumented objects are cached like any other - the flags are part
+      # of ccache's key.
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 400M
     steps:
       - uses: actions/checkout@v5
 
@@ -212,7 +218,7 @@ jobs:
         timeout-minutes: 45
         run: |
           scripts/ci-apt.sh update
-          scripts/ci-apt.sh install clang libclang-rt-dev ninja-build cmake pkg-config
+          scripts/ci-apt.sh install clang libclang-rt-dev ninja-build cmake pkg-config ccache
           scripts/ci-apt.sh install libcairo2-dev libpango1.0-dev libharfbuzz-dev \
             libfontconfig1-dev libfreetype6-dev libglib2.0-dev libvips-dev \
             libtinyxml2-dev libfmt-dev
@@ -222,11 +228,37 @@ jobs:
           scripts/ci-apt.sh install librevenge-dev zlib1g-dev libboost-dev liblcms2-dev \
             libicu-dev libarchive-dev libsodium-dev libssl-dev
 
+      # Restored on every run, saved by main alone (the step after the
+      # build): the run-numbered shape scripts/check_cache_keys.py asks for,
+      # which cache-prune.yml keeps to one entry.
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-fuzz-main-build-${{ github.run_id }}
+          restore-keys: |
+            ccache-fuzz-main-build-
+
       - name: Build the five fuzz targets
         run: |
-          cmake -S . -B build-fuzz-main -G Ninja -C Tests/Fuzz/MainBuildFuzz.cmake
+          ccache -z
+          cmake -S . -B build-fuzz-main -G Ninja -C Tests/Fuzz/MainBuildFuzz.cmake \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build-fuzz-main --target CdrReaderFuzzer OdgReaderFuzzer \
             XarReaderFuzzer EpsReaderFuzzer IconReaderFuzzer
+
+      - name: ccache statistics
+        if: always()
+        run: ccache -s -v
+
+      # Before the fuzzing, so a finding does not cost the next run its cache.
+      - name: Save ccache (main)
+        if: always() && github.ref == 'refs/heads/main' && steps.ccache.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ${{ steps.ccache.outputs.cache-primary-key }}
 
       - name: Fuzz
         run: |

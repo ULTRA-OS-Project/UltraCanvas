@@ -727,7 +727,7 @@ endif()
 # click-to-caret hit testing, drag selection, visual-line motion and typed
 # input through real events. Needs the framework and a display; skips itself
 # without one (runs headless under Xvfb).
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building RichTextEditElementTest...")
     add_executable(RichTextEditElementTest
         ${CMAKE_CURRENT_SOURCE_DIR}/RichTextEditElementTest.cpp
@@ -747,7 +747,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: RichTextEditElementTest")
 else()
-    message(STATUS "  RichTextEditElementTest skipped (UltraCanvas target not present)")
+    message(STATUS "  RichTextEditElementTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== DOCUMENT RENDER PROBE =====
@@ -962,7 +962,7 @@ endif()
 # ===== CHART ELEMENT BEHAVIOUR TEST =====
 # The basic chart elements: point radius, zoom and pan, the plot area after a
 # resize, CSV headers, the bar baseline, the waterfall chart's loaders.
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building ChartElementBehaviourTest...")
     add_executable(ChartElementBehaviourTest
         ${CMAKE_CURRENT_SOURCE_DIR}/ChartElementBehaviourTest.cpp
@@ -977,7 +977,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: ChartElementBehaviourTest")
 else()
-    message(STATUS "  ChartElementBehaviourTest skipped (UltraCanvas target not present)")
+    message(STATUS "  ChartElementBehaviourTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== ONE CHARACTER CENTRING TEST =====
@@ -1235,7 +1235,7 @@ endif()
 # Files dropped onto UltraCanvasKanbanBoardElement reach onFilesDropped with
 # the column under the pointer (and pass on without it), BeginColumnRename,
 # and UltraDesktop's settings keeping its Sticker board. Offscreen, headless.
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building KanbanFileDropTest...")
     add_executable(KanbanFileDropTest
         ${CMAKE_CURRENT_SOURCE_DIR}/KanbanFileDropTest.cpp
@@ -1253,7 +1253,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: KanbanFileDropTest")
 else()
-    message(STATUS "  KanbanFileDropTest skipped (UltraCanvas target not present)")
+    message(STATUS "  KanbanFileDropTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== EMBEDDED WINDOW MANAGER TEST =====
@@ -1619,7 +1619,7 @@ endif()
 # hit-tests in local space; a movable toolbar drags by its own surface, in
 # window coordinates, captured. Opens a window, so it skips itself without a
 # DISPLAY.
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building ElementPressTakenTest...")
     add_executable(ElementPressTakenTest
         ${CMAKE_CURRENT_SOURCE_DIR}/ElementPressTakenTest.cpp
@@ -1634,7 +1634,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: ElementPressTakenTest")
 else()
-    message(STATUS "  ElementPressTakenTest skipped (UltraCanvas target not present)")
+    message(STATUS "  ElementPressTakenTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== TOUCH SCROLL TEST =====
@@ -4693,6 +4693,60 @@ if(LIBARCHIVE_TEST_FOUND)
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
     message(STATUS "    Test registered: VirtualFSBridgeArchiveTest")
+
+    # ===== VIRTUALFS BRIDGE CHM TEST =====
+    # UCVFSBridge::ReadFromCHM on a compiled help file (fixtures/chm). With
+    # libmspack, where pkg-config finds it, the entries are read; without, the
+    # test checks the "not available" answer and says it skipped the rest.
+    message(STATUS "  Building VirtualFSBridgeChmTest...")
+    add_executable(VirtualFSBridgeChmTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/VirtualFSBridgeChmTest.cpp
+        ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp
+        ${ULTRACANVAS_ROOT}/VirtualFS/core/VirtualFSManager.cpp
+        ${ULTRACANVAS_ROOT}/VirtualFS/core/VirtualFSCompression.cpp
+        ${ULTRACANVAS_ROOT}/VirtualFS/providers/VirtualFSLibArchiveProvider.cpp
+        ${ULTRACANVAS_ROOT}/UltraCanvas/third_party/miniz/miniz.c
+    )
+    target_include_directories(VirtualFSBridgeChmTest PRIVATE
+        ${ULTRACANVAS_ROOT}/UltraCanvas/include
+        ${ULTRACANVAS_ROOT}/VirtualFS/include
+        ${ULTRACANVAS_ROOT}/VirtualFS/include/VirtualFS
+        ${ULTRACANVAS_ROOT}/VirtualFS/providers
+        ${ULTRACANVAS_ROOT}/UltraCanvas/third_party/miniz
+        ${LIBARCHIVE_TEST_INCLUDE_DIRS}
+    )
+    target_compile_definitions(VirtualFSBridgeChmTest PRIVATE
+        VIRTUALFS_HAS_LIBARCHIVE
+        VIRTUALFS_HAS_MINIZ
+    )
+    target_link_libraries(VirtualFSBridgeChmTest PRIVATE
+        ${LIBARCHIVE_TEST_LIBRARIES}
+        pthread
+    )
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(LIBMSPACK_TEST QUIET libmspack)
+    endif()
+    if(LIBMSPACK_TEST_FOUND)
+        target_compile_definitions(VirtualFSBridgeChmTest PRIVATE VIRTUALFS_HAS_LIBMSPACK)
+        target_include_directories(VirtualFSBridgeChmTest PRIVATE ${LIBMSPACK_TEST_INCLUDE_DIRS})
+        target_link_directories(VirtualFSBridgeChmTest PRIVATE ${LIBMSPACK_TEST_LIBRARY_DIRS})
+        target_link_libraries(VirtualFSBridgeChmTest PRIVATE ${LIBMSPACK_TEST_LIBRARIES})
+        message(STATUS "    libmspack found: the CHM fixture is read")
+    else()
+        message(STATUS "    libmspack not found: VirtualFSBridgeChmTest checks the refusal only")
+    endif()
+    target_compile_features(VirtualFSBridgeChmTest PRIVATE cxx_std_17)
+    set_target_properties(VirtualFSBridgeChmTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(
+        NAME VirtualFSBridgeChmTest
+        COMMAND VirtualFSBridgeChmTest ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/chm/sample.chm
+                ${CMAKE_BINARY_DIR}/vfs-bridge-chm-test-out
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    message(STATUS "    Test registered: VirtualFSBridgeChmTest")
 
     # ===== VIRTUALFS NAME ENCODING TEST =====
     # ZIP entry names in the DOS code page (no UTF-8 flag, as Windows writes

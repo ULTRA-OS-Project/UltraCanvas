@@ -893,6 +893,11 @@ jobs:
           # printer backend (core/IODeviceManager/UltraCanvasIODevicePrinterCUPS.cpp).
           # libsane: the SANE scanner backend (OS/Linux/UltraCanvasLinuxIODeviceScanner.cpp).
           scripts/ci-apt.sh install libudev-dev libcups2-dev libsane-dev
+          # libmspack: nothing the library links by default
+          # (VIRTUALFS_USE_LIBMSPACK is off), but VirtualFSBridgeChmTest reads
+          # its compiled-help fixture only where it finds it; without it the
+          # test checks the "not available" answer and ReadFromCHM runs nowhere.
+          scripts/ci-apt.sh install libmspack-dev
           # UltraNet's optional protocol plug-ins are compiled only when configure
           # finds their library too; without these the MQTT, AMQP, CoAP, SNMP and
           # SSH plug-ins were never built on Linux and a change to them went
