@@ -8,7 +8,17 @@
 // ClipView shows its contents through the union of its keyholes' outlines
 // (VectorRenderer::RenderClipView); the writers that clip need each
 // keyhole as a path, in its own space, as the renderer builds it.
-// Version: 1.0.0 - PictureBytes, DecodePicture, JpegSize, PictureDib, Ascii85, OutlineSegs, TurnPicture
+//
+// Two of these need the UltraCanvas core - DecodePicture (UCImage) and
+// LoadPictureFile (UltraCanvasFileLoader) - and are defined apart from the
+// rest: in UltraCanvasVectorPictureDecode.cpp, which the Vector plugin
+// builds, or in UltraCanvasVectorPictureDecodeNone.cpp, which a target that
+// compiles a writer without the core (UltraFIBU prints invoices on a
+// headless server) builds instead. With the stand-in nothing decodes and no
+// file is read: a writer keeps the JPEGs it can pass through as they are
+// and reports the other pictures as skipped.
+// Version: 1.0.0 - PictureBytes, DecodePicture, LoadPictureFile, JpegSize, PictureDib, Ascii85,
+//                  OutlineSegs, TurnPicture
 // Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
@@ -41,8 +51,14 @@ struct PicturePixels {
     bool opaque = true;    // every pixel's alpha 255
 };
 
-// The bytes decoded (any format UCImage reads); false when they do not.
+// The bytes decoded (any format UCImage reads); false when they do not, or
+// in a build with the headless stand-in.
 bool DecodePicture(const std::vector<uint8_t>& bytes, PicturePixels& out);
+
+// The bytes of the picture file at `path` (UTF-8), through
+// UltraCanvasFileLoader; false when it cannot be read, or in a build with
+// the headless stand-in.
+bool LoadPictureFile(const std::string& path, std::vector<uint8_t>& bytes);
 
 // The picture as it shows when `transform` (its bounds' space to the page)
 // turns or shears it, for a format that can only stretch a picture upright

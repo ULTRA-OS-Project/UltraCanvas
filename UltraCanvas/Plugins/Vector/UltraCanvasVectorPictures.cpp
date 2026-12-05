@@ -1,14 +1,14 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasVectorPictures.cpp
-// A picture's bytes and pixels, and a keyhole's outline, for the Vector
-// plugin's writers - see the header.
-// Version: 1.0.0 - PictureBytes, DecodePicture, JpegSize, PictureDib, Ascii85, OutlineSegs, TurnPicture
+// A picture's bytes, and a keyhole's outline, for the Vector plugin's
+// writers - see the header. Nothing here needs the UltraCanvas core: the
+// two things that do, decoding a picture and reading its file, are in
+// UltraCanvasVectorPictureDecode.cpp (or the headless stand-in).
+// Version: 1.0.0 - PictureBytes, JpegSize, PictureDib, Ascii85, OutlineSegs, TurnPicture
 // Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorPictures.h"
 #include "UltraCanvasTextUtils.h"     // Base64Decode
-#include "UltraCanvasImage.h"         // UCImage
-#include "UltraCanvasFileLoader.h"    // LoadFile: a picture kept as a path
 
 #include <algorithm>
 #include <cmath>
@@ -29,8 +29,7 @@ bool PictureBytes(const VectorImage& image, std::vector<uint8_t>& bytes, std::st
             if (mime.empty()) mime = image.Source.substr(5, image.Source.find_first_of(";,", 5) - 5);
         }
     } else if (bytes.empty() && !image.Source.empty()) {
-        const auto r = UltraCanvasFileLoader::LoadFile(image.Source);
-        if (r.success) bytes = r.bytes;
+        LoadPictureFile(image.Source, bytes);
     }
     return !bytes.empty();
 }
@@ -59,31 +58,6 @@ bool JpegSize(const std::vector<uint8_t>& bytes, int& width, int& height, int& c
         i += 2 + length;
     }
     return false;
-}
-
-bool DecodePicture(const std::vector<uint8_t>& bytes, PicturePixels& out) {
-    if (bytes.empty()) return false;
-    auto decoded = UCImage::LoadFromMemory(bytes);
-    auto pm = decoded ? decoded->GetPixmap() : nullptr;
-    if (!pm || !pm->IsValid()) return false;
-    out.width = pm->GetWidth();
-    out.height = pm->GetHeight();
-    if (out.width <= 0 || out.height <= 0) return false;
-    out.rgba.resize(static_cast<size_t>(out.width) * out.height * 4);
-    out.opaque = true;
-    uint8_t* o = out.rgba.data();
-    for (int y = 0; y < out.height; ++y)
-        for (int x = 0; x < out.width; ++x, o += 4) {
-            const uint32_t px = pm->GetPixel(x, y);   // premultiplied ARGB
-            const uint32_t a = px >> 24;
-            o[3] = static_cast<uint8_t>(a);
-            if (a != 255) out.opaque = false;
-            if (a == 0) { o[0] = o[1] = o[2] = 0; continue; }
-            o[0] = static_cast<uint8_t>(std::min<uint32_t>(255, ((px >> 16) & 0xFF) * 255 / a));
-            o[1] = static_cast<uint8_t>(std::min<uint32_t>(255, ((px >> 8) & 0xFF) * 255 / a));
-            o[2] = static_cast<uint8_t>(std::min<uint32_t>(255, (px & 0xFF) * 255 / a));
-        }
-    return true;
 }
 
 void TurnPicture(const PicturePixels& picture, const Rect2Dd& bounds, const Matrix3x3& transform,

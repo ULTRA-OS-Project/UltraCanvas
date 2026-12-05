@@ -245,17 +245,25 @@ private:
         std::vector<uint8_t> bytes;
         std::string mime;
         PicturePixels pixels;
-        if (!PictureBytes(image, bytes, mime) || !DecodePicture(bytes, pixels)) return -1;
+        if (!PictureBytes(image, bytes, mime)) return -1;
+        int jw = 0, jh = 0, components = 0;
+        const bool jpeg = IsJpeg(bytes, mime) && JpegSize(bytes, jw, jh, components) &&
+                          (components == 1 || components == 3);
+        // Where nothing decodes (a build without the core, see
+        // UltraCanvasVectorPictures.h) a JPEG still goes in as it is.
+        if (!DecodePicture(bytes, pixels)) {
+            if (!jpeg) return -1;
+            pixels.width = jw;
+            pixels.height = jh;
+        }
         ImageObject im;
         im.resource = "Im" + std::to_string(images.size() + 1);
         im.width = pixels.width;
         im.height = pixels.height;
-        int jw = 0, jh = 0, components = 0;
         // A JPEG goes in as it is - unless it is CMYK (Adobe's inverted
         // CMYK reads wrongly without a Decode array) or its pixels are not
         // the frame's (turned by its EXIF orientation when decoded).
-        if (IsJpeg(bytes, mime) && JpegSize(bytes, jw, jh, components) && (components == 1 || components == 3) &&
-            jw == pixels.width && jh == pixels.height) {
+        if (jpeg && jw == pixels.width && jh == pixels.height) {
             im.colorSpace = components == 1 ? "DeviceGray" : "DeviceRGB";
             im.filter = "DCTDecode";
             im.data.assign(bytes.begin(), bytes.end());
@@ -543,7 +551,7 @@ private:
         if (r.width <= 0 || r.height <= 0) return;
         const int index = ImageResource(image);
         if (index < 0) {
-            warn("PDF export: a picture with no readable bytes, skipped");
+            warn("PDF export: a picture that could not be read or decoded, skipped");
             return;
         }
         auto page = [&](double x, double y) {

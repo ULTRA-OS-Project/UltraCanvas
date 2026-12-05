@@ -40,6 +40,9 @@ set(VECTOR_PLUGIN_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasODGReader.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasVectorFillRule.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasVectorPictures.cpp
+    # The pictures' decoder and file reader, through the core; a target that
+    # compiles a writer without the core builds UltraCanvasVectorPictureDecodeNone.cpp.
+    ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasVectorPictureDecode.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasVectorFormatsPlugin.cpp
 )
 

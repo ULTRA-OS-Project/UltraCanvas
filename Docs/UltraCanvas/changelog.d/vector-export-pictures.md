@@ -21,6 +21,12 @@
   - The shared code is `UltraCanvasVectorPictures.h`: a picture's bytes
     (embedded, a `data:` URI or a file) and pixels, DIBs, ASCII85, keyhole
     outlines and `TurnPicture`. The XAR writer's bitmaps now use it too.
+  - Decoding a picture and reading its file need the core, so they live in
+    `UltraCanvasVectorPictureDecode.cpp`. UltraFIBU builds the PDF writer
+    without the core, so it uses `UltraCanvasVectorPictureDecodeNone.cpp`
+    instead: a JPEG logo still goes into an invoice unchanged, and any other
+    picture is reported as skipped. UltraFIBU now links zlib, which the
+    writer compresses pictures with.
   - `PDFVectorWriterTest`, `EPSWriterTest` and `MetafileWriterTest` each
     export a page of pictures and crops (`Tests/VectorPictureFixture.h`). They
     check it pixel by pixel in poppler or ghostscript and in the EPS
