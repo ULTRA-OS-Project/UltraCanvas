@@ -17,7 +17,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.3.0
+**Version**: 1.4.0
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 
@@ -39,6 +39,8 @@ page with their own words and their own "new" fields.
 - ✅ **More recent files in a scrolled box**: `SetRecentTiles`' `visibleRows`
   puts more rows than that in a box with a scrollbar (2.5: two rows and half
   of the third, which says there is more)
+- ✅ **A name of the application's under a tile** (`StartPageRecentTiles::nameFor`):
+  UltraFIBU tells two `buch.db` apart by their folders
 - ✅ **A second button beside the action** (`AddActionBeside`): "Show more
   recent files" at the right of "Open a file...", the action narrowed to
   make room
@@ -70,6 +72,9 @@ void SetRecentTiles(const std::string& heading, const std::vector<std::string>& 
                     std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6,
                     std::function<std::string(const std::string&)> iconFor = nullptr,
                     float visibleRows = 0.0f);              // more rows: a box that tall, scrolled
+void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
+                    std::function<void(const std::string&)> onPick,
+                    const StartPageRecentTiles& options);   // shown, perRow, iconFor, nameFor, visibleRows
 std::shared_ptr<UltraCanvasContainer> AddTiles(const std::string& heading, const std::vector<StartPageTile>& tiles,
                                                int perRow = 3);     // StartPageTile: text, icon, tooltip, onClick
 int TileWidth(int perRow) const;
@@ -151,6 +156,18 @@ std::vector<std::string> fifty;   // the application's recent list
 wide->SetRecentTiles("Recent", fifty, [](const std::string& path) { OpenSite(path); }, 50, 6, nullptr, 2.5f);
 wide->AddAction("Open a file...", []() { PickFolder(); });
 wide->AddActionBeside("Show fewer recent files", []() { /* build the page again with one row */ });
+```
+
+With every choice in one place - a name of the application's under each tile:
+
+```cpp
+UltraCanvas::StartPageRecentTiles tiles;
+tiles.shown = 5;
+tiles.perRow = 5;
+tiles.iconFor = [](const std::string&) { return std::string("media/appicon/UltraFIBU.svg"); };
+tiles.nameFor = [](const std::string& path) { return path; };   // e.g. the file's name and its folder's
+wide->SetRecentTiles("Zuletzt geöffnet", {"/home/erika/Kunden 2026/buch.db"},
+                     [](const std::string& path) { OpenSite(path); }, tiles);
 ```
 
 Why something could not be done goes on the status line:

@@ -50,6 +50,7 @@
     "one": "Tem certeza de que deseja excluir {n} item",
     "other": "Tem certeza de que deseja excluir {n} itens"
   },
+  "As they are": "Como estão",
   "Ascending": "Crescente",
   "ask": "perguntar",
   "Ask about each file that exists already": "Perguntar sobre cada arquivo que já existe",
@@ -70,7 +71,12 @@
   "Close it and delete the folder from elsewhere.": "Feche-o e exclua a pasta a partir de outro local.",
   "Close the program that holds it, then try again. Administrator rights do not help: a file a running program has loaded cannot be deleted by anyone.": "Feche o programa em questão e tente novamente. Permissões de administrador não ajudam: ninguém consegue excluir um arquivo que um programa em execução tenha carregado.",
   "Colour picker design": "Aparência do seletor de cores",
+  "Dashed": "Tracejada",
+  "Dotted": "Pontilhada",
   "Fonts cannot be installed on this computer.": "Não é possível instalar fontes neste computador.",
+  "Insert table": "Inserir tabela",
+  "Line style": "Estilo de linha",
+  "Solid": "Sólida",
   "Transparent": "Transparente",
   "Transparent: click for the foreground, right-click for the background": "Transparente: clique para o primeiro plano, clique com o botão direito para o fundo",
   "Compress": "Compactar",
@@ -401,6 +407,7 @@
   "{0} settings: how the file is written": "Configurações de {0}: como o arquivo é gravado",
   "{0} settings: the size it is written at": "Configurações de {0}: o tamanho com que é gravado",
   "{0} Spreadsheet": "Planilha {0}",
+  "{0} × {1} table": "Tabela {0} × {1}",
   "{n} archive": {
     "one": "{n} arquivo compactado",
     "other": "{n} arquivos compactados"

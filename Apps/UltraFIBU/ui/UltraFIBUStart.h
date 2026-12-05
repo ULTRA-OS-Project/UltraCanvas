@@ -21,6 +21,7 @@
 // only lets one pick a first of a month. Refusing the 15th after it was typed
 // would be the same rule, told later.
 //
+// Version: 0.4.0 - the title column; the files opened last as tiles
 // Version: 0.3.2 - the form's rows laid out by the page
 // Version: 0.3.1 - SeiteBauen builds the page without a window, for a headless test
 // Version: 0.3.0 - on the framework's UltraCanvasStartPage, which UltraPress's start window shares
@@ -67,7 +68,7 @@ public:
     // the user is not left guessing what went wrong. `vorschlag` is a path to
     // offer when setting up - the one that was given and did not exist.
     // `zuletzt` are the files opened last, the last one first; the five
-    // newest become buttons above the open button.
+    // newest become tiles above the open button.
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> Bauen(const std::string& hinweis,
                                                           const std::string& vorschlag,
                                                           const std::vector<std::string>& zuletzt = {});

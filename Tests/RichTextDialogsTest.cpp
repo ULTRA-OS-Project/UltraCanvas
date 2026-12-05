@@ -236,6 +236,7 @@ void TestTable() {
     values.autoFit = true;
     values.borderWidthPt = 1.5f;
     values.borderColor = "#C00000";
+    values.borderStyle = RichBorderStyle::Dashed;
     values.cellPaddingPt = 4.0f;
     values.verticalAlign = RichVerticalAlign::Middle;
     Check(ApplyTableDialogValues(*edit, values), "OK applies them");
@@ -249,6 +250,7 @@ void TestTable() {
     for (const RichTableRow& row : table.tableRows) {
         for (const RichTableCell& cell : row.cells) {
             everyCell = everyCell && cell.borderLeft.widthPt == 1.5f && cell.borderBottom.color == "#C00000"
+                     && cell.borderTop.style == RichBorderStyle::Dashed && cell.borderRight.style == RichBorderStyle::Dashed
                      && cell.paddingTopPt == 4.0f && cell.verticalAlign == RichVerticalAlign::Middle;
         }
     }
