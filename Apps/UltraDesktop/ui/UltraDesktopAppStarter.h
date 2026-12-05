@@ -98,10 +98,10 @@ public:
         size_t recentShown = 8;
         size_t splitAbove = 8;
         // How the window shows the groups (DesktopSettings::appsDisplay):
-        // "cards", "tree" (a tree beside a list) or "groups" (group boxes),
-        // and the person's switch between them, remembered for the next
-        // time.
-        std::string display = "cards";
+        // "groups" (group boxes, the default), "cards" or "tree" (a tree
+        // beside a list), and the person's switch between them, remembered
+        // for the next time.
+        std::string display = "groups";
         std::function<void(const std::string& display)> setDisplay;
         // The taskbar's pins (history keys, in the taskbar's order): the
         // group boxes' Pinned group, shown only when there are any.

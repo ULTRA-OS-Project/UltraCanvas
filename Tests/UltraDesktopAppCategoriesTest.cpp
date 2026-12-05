@@ -456,13 +456,13 @@ void TestSettings() {
     Check(loaded.appsSplitAbove == 12 && loaded.recentAppsShown == 6,
           "the threshold and Recent's count survive a save");
     Check(loaded.appsDisplay == "groups", "the Apps window's display survives a save");
-    Check(DesktopSettings().appsDisplay == "cards", "the Apps window shows cards by default");
+    Check(DesktopSettings().appsDisplay == "groups", "the Apps window shows group boxes by default");
 
     DesktopSettings odd;
     Check(odd.FromJson(R"({"appsView":"cards","appsSplitAbove":1,"recentAppsShown":99})"), "odd values read");
     Check(odd.appsSplitAbove == 2 && odd.recentAppsShown == 24,
           "a view from an older file is ignored; the numbers are kept in range");
-    Check(odd.appsDisplay == "cards", "an old appsView other than the tree is the cards");
+    Check(odd.appsDisplay == "groups", "an old appsView other than the tree is the default, the group boxes");
     DesktopSettings oldTree;
     Check(oldTree.FromJson(R"({"appsView":"tree"})") && oldTree.appsDisplay == "tree",
           "an old file's tree view is the tree display");
@@ -474,8 +474,8 @@ void TestSettings() {
     DesktopSettings treeLoaded;
     Check(treeLoaded.FromJson(treeSaved.ToJson()) && treeLoaded.appsDisplay == "tree", "the tree survives a save");
     DesktopSettings unknown;
-    Check(unknown.FromJson(R"({"appsDisplay":"carousel"})") && unknown.appsDisplay == "cards",
-          "a display this version does not know is cards");
+    Check(unknown.FromJson(R"({"appsDisplay":"carousel"})") && unknown.appsDisplay == "groups",
+          "a display this version does not know is the group boxes");
 }
 
 void TestPinnedAndSuite() {

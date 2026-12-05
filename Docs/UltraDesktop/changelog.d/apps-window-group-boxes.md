@@ -1,7 +1,7 @@
 - **The Apps window has three displays: group boxes, cards and the tree.**
   A switch at the window's top left - *Group boxes*, *Cards*, *Tree* -
   changes the display, and the window remembers it (`appsDisplay` in the
-  desktop's settings, cards unless chosen; UOS-Settings > Desktop > *Apps
+  desktop's settings, the group boxes unless chosen otherwise; UOS-Settings > Desktop > *Apps
   window* sets it too). The tree beside a list, removed in 0.4.32, is back
   as it was: the group chosen, the rows opened and the scroll position kept
   while the filter is typed in, an application dragged from the list onto

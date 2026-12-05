@@ -255,7 +255,7 @@ void UltraDesktopAppStarter::Open() {
     head->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     head->layoutItem.SetFlexShrink(0.0f);
     head->size.height = CSSLayout::Dimension::Px(kHeadHeight);
-    display_ = hooks_.display == "groups" || hooks_.display == "tree" ? hooks_.display : "cards";
+    display_ = hooks_.display == "cards" || hooks_.display == "tree" ? hooks_.display : "groups";
     // As wide as its captions, in whichever language.
     displaySwitch_ = std::make_shared<UltraCanvasSegmentedControl>("appsDisplay");
     displaySwitch_->SetWidthMode(SegmentWidthMode::FitContent);
@@ -379,7 +379,7 @@ void UltraDesktopAppStarter::ApplyLook() {
 }
 
 void UltraDesktopAppStarter::SetDisplay(const std::string& display) {
-    const std::string chosen = display == "groups" || display == "tree" ? display : "cards";
+    const std::string chosen = display == "cards" || display == "tree" ? display : "groups";
     if (chosen == display_) return;
     display_ = chosen;
     if (hooks_.setDisplay) hooks_.setDisplay(display_);

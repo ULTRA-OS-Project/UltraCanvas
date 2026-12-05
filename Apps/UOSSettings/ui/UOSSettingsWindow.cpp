@@ -1229,7 +1229,7 @@ void UOSSettingsWindow::RefreshDesktopPage() {
     if (desktops_) desktops_->SetSelectedIndex(std::clamp(settings.virtualDesktops, 1, 9) - 1, false);
     if (toolApps_) toolApps_->SetSelectedIndex(settings.toolAppsOnTaskbar ? 1 : 0, false);
     if (appsDisplay_) {
-        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "groups" ? 0 : settings.appsDisplay == "tree" ? 2 : 1,
+        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "cards" ? 1 : settings.appsDisplay == "tree" ? 2 : 0,
                                        false);
     }
     if (appsSplit_) appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
@@ -1299,7 +1299,7 @@ void UOSSettingsWindow::SaveDesktopPage() {
     if (toolApps_) settings.toolAppsOnTaskbar = toolApps_->GetSelectedIndex() == 1;
     if (appsDisplay_) {
         const int chosen = appsDisplay_->GetSelectedIndex();
-        settings.appsDisplay = chosen == 0 ? "groups" : chosen == 2 ? "tree" : "cards";
+        settings.appsDisplay = chosen == 1 ? "cards" : chosen == 2 ? "tree" : "groups";
     }
     if (appsSplit_) settings.appsSplitAbove = ChoiceAt(kAppsSplitChoices, appsSplit_->GetSelectedIndex(), 8);
     if (recentShown_) settings.recentAppsShown = ChoiceAt(kRecentShownChoices, recentShown_->GetSelectedIndex(), 8);

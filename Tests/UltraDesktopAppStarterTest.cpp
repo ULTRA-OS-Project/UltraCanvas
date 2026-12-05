@@ -15,6 +15,7 @@
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where a
 // skip would pass for a run.
+// Version: 2.3.0 - the group boxes are the default display
 // Version: 2.2.0 - the tree beside a list is back, as the switch's third
 //                  display (group boxes, cards, tree); a resize re-lines the
 //                  tiles
@@ -124,6 +125,7 @@ UltraDesktopAppStarter::Hooks HooksFor(int each, size_t splitAbove) {
     hooks.splitAbove = splitAbove;
     hooks.screenMargin = kScreenMargin;
     hooks.applications = [each]() { return Applications(each); };
+    hooks.display = "cards";   // the cards' blocks; the others ask for theirs
     return hooks;
 }
 
@@ -148,6 +150,21 @@ int main() {
     UltraCanvasApplication app;
     if (!app.Initialize("UltraDesktopAppStarterTest")) SKIP_ALL("application would not initialise");
 
+    // ----- the default display: the group boxes -----
+    {
+        UltraDesktopAppStarter::Hooks hooks = HooksFor(1, 0);
+        hooks.display = UltraDesktopAppStarter::Hooks{}.display;
+        TEST("the hooks ask for the group boxes by default", hooks.display == "groups");
+        UltraDesktopAppStarter starter(hooks);
+        starter.Open();
+        if (!starter.Window()) SKIP_ALL("window could not be created");
+        starter.ShowApps(Applications(1));
+        Frames(starter.Window());
+        auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(starter.Window()->FindChildById("appsDisplay"));
+        TEST("the switch shows the group boxes, the first", display && display->GetSelectedIndex() == 0);
+        TEST("and the window shows them", starter.Window()->FindChildById("appsBox:office") != nullptr);
+    }
+
     // ----- a few applications: the cards, and a window that fits them -----
     {
         UltraDesktopAppStarter starter(HooksFor(1, 0));   // never split
@@ -163,7 +180,7 @@ int main() {
         TEST("nor a list beside one", window->FindChildById("appsList") == nullptr);
         auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
         TEST("a switch between group boxes, cards and the tree", display && display->GetSegmentCount() == 3);
-        TEST("on the cards, the second, as the hooks ask by default", display && display->GetSelectedIndex() == 1);
+        TEST("on the cards, the second, as the hooks ask", display && display->GetSelectedIndex() == 1);
         TEST("no group boxes in the cards", window->FindChildById("appsBox:office") == nullptr);
         auto* filter = dynamic_cast<UltraCanvasTextInput*>(window->FindChildById("appsFilter"));
         TEST("the filter box has a magnifier in it",

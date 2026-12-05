@@ -122,7 +122,7 @@ it is showing.
   tile. The window closes once the program starts; if it cannot start, the
   window stays open and says why.
 - The switch at the window's top left shows the programs three ways:
-  - **Group boxes**: *Pinned apps* (your taskbar's pins, when you have any)
+  - **Group boxes** (the default): *Pinned apps* (your taskbar's pins, when you have any)
     beside *Recently used apps*, the *ULTRA OS app suite* (UltraFiler,
     UltraOffice, UltraPaint, ArtCreator, UltraVideo, UltraClipboard,
     UltraToDo, UltraSnip, UltraStore and UltraAI - those that are installed),

@@ -433,8 +433,8 @@ UOS-Settings is followed within a second.
   - **Three displays.** The switch at the window's top left - *Group
     boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
     UOS-Settings > Desktop > *Apps window*; kept as `appsDisplay` in the
-    desktop's settings, cards unless chosen otherwise; a settings file from
-    before 0.18.0 whose `appsView` was the tree opens on the tree).
+    desktop's settings, the group boxes unless chosen otherwise; a settings
+    file from before 0.18.0 whose `appsView` was the tree opens on the tree).
     *Cards* is the card per category above. *Tree* shows the groups as a
     tree, a split category's sub-categories under it, beside a list of the
     chosen one's applications (icon, name, what it is for); the group
