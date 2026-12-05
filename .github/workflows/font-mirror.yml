@@ -1,9 +1,8 @@
 # FontFinder's font mirror (Server/FontMirror): its tests, on every change to
 # it. Pure Python: the builder, the METADATA.pb and font readers, the
 # signature, previews through Pillow. The fixtures are the repository's own
-# bundled fonts (media/fonts), so a change there runs it too. No deploy yet:
-# the mirror is built and published on the server that hosts it (README:
-# Publishing).
+# bundled fonts (media/fonts), so a change there runs it too. Publishing is
+# font-mirror-publish.yml (README: Publishing).
 name: Font mirror
 
 on:

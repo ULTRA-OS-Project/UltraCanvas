@@ -176,27 +176,81 @@ only writes what changed.
 ## Updating
 
 Move the pin in `sources.json` to a newer google/fonts commit in a pull
-request: the reviewer sees what moved. Then run `fetch` and `build` on the
-publishing machine. Families that changed get new files, and the old ones
-stay until a `--prune`.
+request: the reviewer sees what moved. Once it is merged, the publish
+workflow builds and uploads the new mirror (*Publishing*). Families that
+changed get new files, and the old ones stay on the server.
 
 ## Publishing
 
-The mirror is a folder of static files. Any web server serves it, with a
-CDN in front:
+The mirror is published by the **Font mirror publish** workflow
+(`.github/workflows/font-mirror-publish.yml`). It builds the mirror on a
+GitHub runner from the pinned commit, signs it, checks the signature
+against a key FontFinder trusts (`Apps/FontFinder/keys/*.pub`), and
+uploads it to the UltraOS server over SFTP with
+`scripts/upload-font-mirror.sh`. It runs when the pin, `exclude.txt`, the
+builder or FontFinder's keys change on `main`, and by hand from the Actions
+tab.
+
+The upload sends only what the server does not have yet. The server keeps
+a `published.txt` listing what is up, and an upload cut off half-way
+continues where it stopped. Every file goes up as `.part` and is renamed
+when complete. The signature and the catalogue go last, so FontFinder sees
+a new list only once every file it names is there. Nothing is deleted.
+
+### Setting it up, once
+
+1. On a machine you trust, make the signing key:
+
+   ```bash
+   cd Server/FontMirror && python3 -m fontmirror keygen
+   ```
+
+   Commit the public key as `Apps/FontFinder/keys/ultraos-2026.pub` (64 hex
+   digits on the first line). FontFinder is built with it from then on.
+2. Store the seed as the repository secret `FONTMIRROR_SIGNING_SEED`
+   (Settings > Secrets and variables > Actions). Keep a copy offline: a
+   lost seed means a new key and a FontFinder release.
+3. On the server, make the directory the mirror goes in and serve it as
+   `https://fonts.ultraos.eu/v1` (a DNS record for `fonts.ultraos.eu` and a
+   virtual host, or the address you choose in `FONTFINDER_SERVERS`). Set
+   `FONTMIRROR_SFTP_DIR` to it, as a variable or a secret.
+4. The SFTP account is the SDKs' (`ULTRAOS_SFTP_*`,
+   `scripts/upload-sdk-website.sh`) unless `FONTMIRROR_SFTP_HOST`,
+   `_PORT`, `_USER`, `_KEY` and `_KNOWN_HOSTS` name another.
+5. Run the workflow by hand with *check only*: it logs in and writes,
+   renames and deletes a probe file in the directory. Then run it without.
+   The first run draws every preview and uploads a few GB; later runs
+   upload only what changed.
+
+### The server
 
 | Path | Cache |
 |---|---|
 | `files/`, `licenses/`, `previews/` | `Cache-Control: public, max-age=31536000, immutable` |
 | `catalog.json`, `catalog.json.sig` | `Cache-Control: no-cache` (revalidated with an ETag), served gzip-compressed |
+| `published.txt`, `*.part` | not served |
+
+Apache takes these rules from the `.htaccess` the upload puts next to the
+catalogue (`scripts/font-mirror.htaccess`; `AllowOverride` must allow
+`FileInfo`, `Indexes` and `AuthConfig`). On nginx:
+
+```nginx
+location /v1/ {
+    alias /srv/fonts/;          # FONTMIRROR_SFTP_DIR
+    autoindex off;
+    types { application/json json; font/ttf ttf; font/otf otf; font/collection ttc otc; image/png png; text/plain txt; }
+    location ~ "/[0-9a-f]{64}\.(ttf|otf|ttc|otc|txt|png)$" { add_header Cache-Control "public, max-age=31536000, immutable"; }
+    location ~ "/catalog\.json(\.sig)?$" { add_header Cache-Control "no-cache"; gzip on; gzip_types application/json; }
+    location ~ "(/published\.txt|\.part)$" { return 404; }
+}
+```
 
 Keep no access logs with client addresses: the mirror's privacy is the
 reason it exists. The traffic is small. A family is 0.1 to 5 MB (a few CJK
 families are more), so 10,000 installs a month come to about 20 GB, and the
 catalogue for the whole collection is a few megabytes before compression.
 
-Where the mirror is hosted is not decided yet. FontFinder
-(`Docs/FontFinder/README.md`) takes the address from the build
+FontFinder (`Docs/FontFinder/README.md`) takes the address from the build
 (`FONTFINDER_SERVERS`, default `https://fonts.ultraos.eu/v1`) and the
 public keys it trusts from `Apps/FontFinder/keys/*.pub`, compiled in. Until
 the production key is committed there, a test mirror is opened with
