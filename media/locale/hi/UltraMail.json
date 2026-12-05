@@ -314,6 +314,14 @@
   "Mail security…": "मेल सुरक्षा…",
   "Mail server connection": "मेल सर्वर कनेक्शन",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "जो मेल आप कहीं और पढ़ चुके हैं, और नए खाते का पहला डाउनलोड, कोई सूचना नहीं देते।",
+  "mail|{n} message": {
+    "one": "{n} संदेश",
+    "other": "{n} संदेश"
+  },
+  "mail|{n} unread": {
+    "one": "{n} अपठित",
+    "other": "{n} अपठित"
+  },
   "Mark as Unread": "अपठित चिह्नित करें",
   "Message sent to {0}.": "संदेश {0} को भेजा गया।",
   "Message source": "संदेश स्रोत",

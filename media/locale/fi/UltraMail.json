@@ -314,6 +314,14 @@
   "Mail security…": "Postin suojaus…",
   "Mail server connection": "Postipalvelimen yhteys",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Muualla jo luettu posti ja uuden tilin ensimmäinen lataus eivät aiheuta ilmoitusta.",
+  "mail|{n} message": {
+    "one": "{n} viesti",
+    "other": "{n} viestiä"
+  },
+  "mail|{n} unread": {
+    "one": "{n} lukematon",
+    "other": "{n} lukematonta"
+  },
   "Mark as Unread": "Merkitse lukemattomaksi",
   "Message sent to {0}.": "Viesti lähetetty vastaanottajalle {0}.",
   "Message source": "Viestin lähde",

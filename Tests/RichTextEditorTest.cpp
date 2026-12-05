@@ -70,6 +70,7 @@ static std::string Runs(const UCRichDocumentEditor& editor, int blockIndex) {
         out += run.text;
         out += "{";
         if (run.bold) out += "b";
+        if (run.notBold) out += "n";
         if (run.italic) out += "i";
         if (run.underline) out += "u";
         if (run.strikethrough) out += "s";
@@ -2108,6 +2109,56 @@ static void TestCharts() {
     CHECK(ed.Undo());
     CHECK(ed.Undo());
     CHECK_EQ(Shape(ed), std::string("Before |After"));
+// A heading is bold of its own. The bold button reads its text as bold,
+// bold off sets it regular (notBold) and bold on makes it bold again - plain
+// bold off left it as bold as the heading.
+static void TestBoldInHeading() {
+    std::cout << "\n--- bold in a heading ---\n";
+    auto doc = MakeDocument({"Title words", "plain"});
+    doc->blocks[0].type = RichBlockType::Heading;
+    doc->blocks[0].headingLevel = 2;
+    UCRichDocumentEditor ed(doc);
+    using Tri = RichCharFormatState::Tri;
+
+    // Text that only the heading makes bold reads as bold.
+    ed.SetSelection({0, 0}, {0, 5});
+    CHECK(ed.GetFormatState().bold == Tri::On);
+    ed.SetCaret({0, 2});
+    CHECK(ed.GetFormatState().bold == Tri::On);
+
+    // Bold off: regular.
+    ed.SetSelection({0, 6}, {0, 11});
+    ed.ToggleBold();
+    CHECK_EQ(Runs(ed, 0), std::string("[Title {}][words{n}]"));
+    CHECK(ed.GetFormatState().bold == Tri::Off);
+    ed.SetSelection({0, 0}, {0, 11});
+    CHECK(ed.GetFormatState().bold == Tri::Mixed);
+
+    // Bold on: bold again, the runs merged back.
+    ed.SetSelection({0, 6}, {0, 11});
+    ed.ToggleBold();
+    CHECK_EQ(Runs(ed, 0), std::string("[Title {}][words{b}]"));
+    CHECK(ed.GetFormatState().bold == Tri::On);
+
+    // At a collapsed caret, bold off arms regular text to type.
+    ed.SetCaret({0, 5});
+    ed.ToggleBold();
+    CHECK(ed.GetFormatState().bold == Tri::Off);
+    ed.InsertText("X");
+    CHECK_EQ(Runs(ed, 0), std::string("[Title{}][X{n}][ {}][words{b}]"));
+
+    // Clearing the formatting gives the text back to the heading's bold.
+    ed.SetSelection({0, 5}, {0, 6});
+    ed.ClearFormatting();
+    CHECK(ed.GetFormatState().bold == Tri::On);
+    CHECK(ed.GetBlock(0).runs.size() >= 2 && !ed.GetBlock(0).runs[1].notBold);
+
+    // A paragraph is not bold of its own: bold off there is plain off.
+    ed.SetSelection({1, 0}, {1, 5});
+    ed.ToggleBold();
+    CHECK_EQ(Runs(ed, 1), std::string("[plain{b}]"));
+    ed.ToggleBold();
+    CHECK_EQ(Runs(ed, 1), std::string("[plain{}]"));
 }
 
 int main() {
@@ -2142,6 +2193,7 @@ int main() {
     TestHtmlImport();
     TestLeadingLineBreak();
     TestCharts();
+    TestBoldInHeading();
 
     if (failures == 0) {
         std::cout << "ALL TESTS PASSED (" << checks << " checks)\n";

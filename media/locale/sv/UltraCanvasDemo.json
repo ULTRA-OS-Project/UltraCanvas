@@ -6612,6 +6612,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "Det finns ingen rendering av sidbilder: texten förblir skarp i alla teckenstorlekar, och teman färgar om omedelbart.",
   "These icons provide quick access to documentation and source code.": "Dessa ikoner ger snabb åtkomst till dokumentation och källkod.",
   "Thick sliders • hue bar • dropdown": "Tjocka reglage • nyansfält • listruta",
+  "Save-space • ring • dropdown • design selector": "Utrymmessnål • ring • listruta • designväljare",
   "Thin sliders • ring • tab bar • < > steppers": "Tunna reglage • ring • flikfält • < > stegknappar",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "Tunna, exakta kanter efter Gauss-utjämning (Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "Saker som består av tre delar - röster, jord, legeringar - som punkter i en triangel: varje hörn är helt av en del, och de tre andelarna för varje punkt summeras till 100%",

@@ -314,6 +314,14 @@
   "Mail security…": "Seguretat del correu…",
   "Mail server connection": "Connexió amb el servidor de correu",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "El correu que ja heu llegit en un altre lloc, i la primera baixada d'un compte nou, no generen cap notificació.",
+  "mail|{n} message": {
+    "one": "{n} missatge",
+    "other": "{n} missatges"
+  },
+  "mail|{n} unread": {
+    "one": "{n} sense llegir",
+    "other": "{n} sense llegir"
+  },
   "Mark as Unread": "Marca com a no llegit",
   "Message sent to {0}.": "Missatge enviat a {0}.",
   "Message source": "Font del missatge",

@@ -314,6 +314,14 @@
   "Mail security…": "Sécurité du courrier…",
   "Mail server connection": "Connexion au serveur de messagerie",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Le courrier que vous avez déjà lu ailleurs, et le premier téléchargement d'un nouveau compte, ne déclenchent aucune notification.",
+  "mail|{n} message": {
+    "one": "{n} message",
+    "other": "{n} messages"
+  },
+  "mail|{n} unread": {
+    "one": "{n} non lu",
+    "other": "{n} non lus"
+  },
   "Mark as Unread": "Marquer comme non lu",
   "Message sent to {0}.": "Message envoyé à {0}.",
   "Message source": "Source du message",

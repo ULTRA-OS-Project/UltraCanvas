@@ -6612,6 +6612,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "Nincs oldalkép-megjelenítés: a szöveg bármilyen betűméretnél éles marad, és a témák azonnal átszíneznek.",
   "These icons provide quick access to documentation and source code.": "Ezek az ikonok gyors hozzáférést biztosítanak a dokumentációhoz és a forráskódhoz.",
   "Thick sliders • hue bar • dropdown": "Vastag csúszkák • színárnyalat-sáv • legördülő lista",
+  "Save-space • ring • dropdown • design selector": "Helytakarékos • gyűrű • legördülő lista • kialakításválasztó",
   "Thin sliders • ring • tab bar • < > steppers": "Vékony csúszkák • gyűrű • lapsáv • < > léptetők",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "Vékony, pontos élek Gauss-simítás után (Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "Három részből álló dolgok – szavazatok, talaj, ötvözetek – pontokként egy háromszögben: minden csúcs egyetlen részből áll, és minden pont három aránya összesen 100%",

@@ -1,3 +1,18 @@
+#### 2026-12-05 *0.9.657*
+- **Bold off in a heading left the text bold.** A heading is bold whatever
+  its runs say, so `UCRichDocumentEditor` read text that only the heading made
+  bold as not bold (the Bold button showed off, and pressing it set the runs
+  bold - no change), and bold off only cleared a run's own bold. The format
+  state now reads a heading's text as bold unless it is set regular
+  (`RichTextRun::notBold`), and bold off in a heading sets it regular; bold on
+  makes it bold again and clearing the formatting gives it back to the
+  heading. New: `UCRichDocumentEditor::CaretInBoldParagraph`.
+- **A regular word in a heading survives DOCX and ODT.** The writers put a
+  `RichTextRun::notBold` run in a heading as bold off (`<w:b w:val="0"/>`,
+  `fo:font-weight="normal"`), and the readers read bold off in a heading back
+  as `notBold`; before, it was written as plain text and came back bold.
+- UltraLocalisation: `TrNC("context", singular, plural, count)` - a plural text with a context, keyed "context|singular" in the catalogues, for a count that reads differently in one application than in the shared set. `extract_ui_strings.py` collects it.
+
 #### 2026-12-05 *0.9.656*
 - **Installing a font for the user (`UltraCanvasUserFonts.h`, new).**
   `InstallUserFontFile` copies a TrueType or OpenType file into the user's

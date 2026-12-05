@@ -6612,6 +6612,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "Δεν υπάρχει απόδοση σε εικόνα σελίδας: το κείμενο μένει ευκρινές σε οποιοδήποτε μέγεθος γραμματοσειράς και τα θέματα αλλάζουν χρώματα αμέσως.",
   "These icons provide quick access to documentation and source code.": "Αυτά τα εικονίδια παρέχουν γρήγορη πρόσβαση στην τεκμηρίωση και στον πηγαίο κώδικα.",
   "Thick sliders • hue bar • dropdown": "Χοντρά ρυθμιστικά • μπάρα απόχρωσης • αναπτυσσόμενο μενού",
+  "Save-space • ring • dropdown • design selector": "Εξοικονόμηση χώρου • δακτύλιος • αναπτυσσόμενο μενού • επιλογέας σχεδίου",
   "Thin sliders • ring • tab bar • < > steppers": "Λεπτά ρυθμιστικά • δακτύλιος • γραμμή καρτελών • βήματα < >",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "Λεπτές, ακριβείς ακμές μετά από γκαουσιανή εξομάλυνση (Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "Πράγματα που αποτελούνται από τρία μέρη - ψήφοι, έδαφος, κράματα - ως σημεία σε τρίγωνο: κάθε γωνία είναι εξ ολοκλήρου ένα μέρος, και τα τρία μερίδια κάθε σημείου αθροίζουν 100%",

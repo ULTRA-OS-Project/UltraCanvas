@@ -112820,6 +112820,7 @@ built, and the element keeps the string it is given.
 std::string save = Tr("Save");                                    // "Speichern" on a German desktop
 std::string open = TrC("button", "Open");                         // the "button|Open" entry: "Öffnen"
 std::string files = TrN("{n} file", "{n} files", count);          // "3 Dateien": the language's plural rule
+std::string mails = TrNC("mail", "{n} message", "{n} messages", count);   // the "mail|{n} message" entry: a plural with a context
 std::string progress = TrF("Deleted {0} of {1}", done, count);    // "1 von 3 gelöscht"
 ```
 
@@ -125378,6 +125379,12 @@ folder.
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
 
 ==============================================================================
+FILE: Docs/UltraMail/changelog.d/mail-count-wording.md
+==============================================================================
+
+- The message list's title counts "messages" and "unread" in mail's own words again in every language (Chinese "封邮件", Vietnamese "thư") instead of the wording shared with chat-style applications.
+
+==============================================================================
 FILE: Docs/UltraVideo/README.md
 ==============================================================================
 
@@ -126129,6 +126136,14 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
+
+==============================================================================
+FILE: Docs/UltraPress/changelog.d/heading-bold-off.md
+==============================================================================
+
+- **Bold off works in a heading.** The Bold button shows a heading's text as
+  bold, and turning it off sets the selected words regular.
+- **A regular word in a heading stays regular in Word and ODT files.**
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/README.md

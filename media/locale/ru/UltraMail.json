@@ -320,6 +320,16 @@
   "Mail security…": "Безопасность почты…",
   "Mail server connection": "Подключение к почтовому серверу",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Почта, которую вы уже прочитали в другом месте, и первая загрузка новой учётной записи не вызывают уведомлений.",
+  "mail|{n} message": {
+    "one": "{n} сообщение",
+    "few": "{n} сообщения",
+    "many": "{n} сообщений"
+  },
+  "mail|{n} unread": {
+    "one": "{n} непрочитанное",
+    "few": "{n} непрочитанных",
+    "many": "{n} непрочитанных"
+  },
   "Mark as Unread": "Пометить как непрочитанное",
   "Message sent to {0}.": "Сообщение отправлено: {0}.",
   "Message source": "Исходный текст сообщения",

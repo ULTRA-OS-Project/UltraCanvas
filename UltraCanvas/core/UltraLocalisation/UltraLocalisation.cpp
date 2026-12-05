@@ -3,6 +3,7 @@
 // with the vendored yyjson engine directly, as UltraWin's QMP client does,
 // so the archive stands without the core; the format is the one
 // UltraCanvasLocalisationProposal.md §4 shows.
+// Version: 1.4.0 - TrNC: a plural text with a context ("mail|{n} message")
 // Version: 1.3.0 - the operating system's formats (GetLocaleInfoEx, CFLocale, nl_langinfo_l, Intl) or CLDR's for
 //                  the language; FormatInteger, FormatPercent, FormatFileSize, FormatDate / Time / DateTime
 // Version: 1.2.0 - DecimalSeparator, GroupSeparator, FormatNumber, ParseNumber (CLDR symbols); TrF's double in them
@@ -752,11 +753,12 @@ std::string TrC(std::string_view context, std::string_view source) {
     return std::string(source);
 }
 
-std::string TrN(std::string_view singular, std::string_view plural, long long count) {
+namespace {
+std::string PluralText(const std::string& key, std::string_view singular, std::string_view plural,
+                       long long count) {
     State& st = S();
     std::string countText = LocalisationDetail::ArgText(count);
     std::shared_lock lock(st.mutex);
-    const std::string key(singular);
     for (const Layer& layer : st.layers) {
         auto p = layer.plurals.find(key);
         if (p != layer.plurals.end()) {
@@ -770,6 +772,19 @@ std::string TrN(std::string_view singular, std::string_view plural, long long co
         if (e != layer.entries.end()) return ReplaceAll(e->second, "{n}", countText);   // a language with one form
     }
     return ReplaceAll(std::string(count == 1 || count == -1 ? singular : plural), "{n}", countText);
+}
+}
+
+std::string TrN(std::string_view singular, std::string_view plural, long long count) {
+    return PluralText(std::string(singular), singular, plural, count);
+}
+
+std::string TrNC(std::string_view context, std::string_view singular, std::string_view plural,
+                 long long count) {
+    std::string key(context);
+    key += '|';
+    key += singular;
+    return PluralText(key, singular, plural, count);
 }
 
 namespace LocalisationDetail {

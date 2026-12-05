@@ -4280,6 +4280,56 @@ int main(int argc, char** argv) {
     }
 #endif
 
+    // ===== A regular word in a heading =====
+    // A heading is bold of its own: a word set regular in it (notBold) is
+    // written as bold off (w:b w:val="0", fo:font-weight="normal") and read
+    // back regular, in both formats; the heading's other words stay bold.
+    {
+        std::cout << "\n--- a regular word in a heading ---\n";
+        UCRichDocument doc;
+        RichDocBlock heading;
+        heading.type = RichBlockType::Heading;
+        heading.headingLevel = 2;
+        RichTextRun title, regular;
+        title.text = "Title ";
+        regular.text = "subtitle";
+        regular.notBold = true;
+        heading.runs = {title, regular};
+        RichDocBlock paragraph;
+        RichTextRun plain;
+        plain.text = "plain";
+        paragraph.runs = {plain};
+        doc.blocks = {heading, paragraph};
+        for (const char* ext : {".docx", ".odt"}) {
+            const std::string path = TmpPath(std::string("heading-regular") + ext);
+            std::string err;
+            UCRichDocument back;
+            CHECK_MSG(UCWordDocumentIO::Save(path, doc, err) && UCWordDocumentIO::Load(path, back, err), err);
+            const RichTextRun* titleBack = nullptr;
+            const RichTextRun* regularBack = nullptr;
+            if (!back.blocks.empty() && back.blocks[0].type == RichBlockType::Heading) {
+                for (const auto& run : back.blocks[0].runs) {
+                    if (run.text == "Title ") titleBack = &run;
+                    if (run.text == "subtitle") regularBack = &run;
+                }
+            }
+            CHECK_MSG(regularBack && regularBack->notBold && !regularBack->bold,
+                      std::string(ext) + ": the heading's regular word is read back regular");
+            CHECK_MSG(titleBack && !titleBack->notBold, std::string(ext) + ": the rest of the heading stays bold");
+            bool paragraphRegular = back.blocks.size() >= 2;
+            if (paragraphRegular)
+                for (const auto& run : back.blocks[1].runs) paragraphRegular = paragraphRegular && !run.notBold;
+            CHECK_MSG(paragraphRegular, std::string(ext) + ": a paragraph's text is not marked regular");
+            // And once more, unchanged.
+            UCRichDocument again;
+            CHECK_MSG(UCWordDocumentIO::Save(path, back, err) && UCWordDocumentIO::Load(path, again, err), err);
+            bool still = false;
+            if (!again.blocks.empty())
+                for (const auto& run : again.blocks[0].runs) still = still || (run.text == "subtitle" && run.notBold);
+            CHECK_MSG(still, std::string(ext) + ": still regular after a second round trip");
+        }
+    }
+
     if (failures == 0) {
         std::cout << "ALL TESTS PASSED\n";
         return 0;

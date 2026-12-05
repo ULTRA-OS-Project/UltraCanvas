@@ -6578,6 +6578,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "페이지 이미지 렌더링이 없습니다: 텍스트는 어떤 글꼴 크기에서도 선명하고, 테마는 즉시 색을 바꿉니다.",
   "These icons provide quick access to documentation and source code.": "이 아이콘을 사용하면 문서와 소스 코드에 빠르게 액세스할 수 있습니다.",
   "Thick sliders • hue bar • dropdown": "두꺼운 슬라이더 • 색조 막대 • 드롭다운",
+  "Save-space • ring • dropdown • design selector": "공간 절약 • 링 • 드롭다운 • 디자인 선택기",
   "Thin sliders • ring • tab bar • < > steppers": "얇은 슬라이더 • 고리 • 탭 표시줄 • < > 스테퍼",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "가우스 평활화 후의 가늘고 정밀한 가장자리(Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "세 부분으로 이루어진 것(득표, 토양, 합금)을 삼각형 안의 점으로: 각 꼭짓점은 한 부분이 전부인 곳이며, 모든 점의 세 비율을 더하면 100%입니다",

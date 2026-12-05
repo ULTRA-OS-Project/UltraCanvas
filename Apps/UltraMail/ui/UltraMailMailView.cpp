@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailMailView.cpp
+// Version: 0.25.1 - the title's "{n} messages" and "{n} unread" are mail's own texts (TrNC "mail"),
+//                   not the ones shared with chat-style applications
 // Version: 0.25.0 - the search field also finds a word in the text of the downloaded
 //                   messages (IndexBodyText, read off the UI thread); the Date column in
 //                   local time (it was UTC); the texts that bypassed Tr go through it
@@ -1963,9 +1965,9 @@ void MailView::UpdateListTitle() {
     if (!searchText_.empty()) title += " \xC2\xB7 \xE2\x80\x9C" + searchText_ + "\xE2\x80\x9D";
     if (criteria_.Active()) title += " \xC2\xB7 " + Tr("filtered");
     if (!messages_.empty()) {
-        title += " \xE2\x80\x94 " + TrN("{n} message", "{n} messages",
-                                         static_cast<long long>(messages_.size()));
-        if (shownUnread_ > 0) title += ", " + TrN("{n} unread", "{n} unread", shownUnread_);
+        title += " \xE2\x80\x94 " + TrNC("mail", "{n} message", "{n} messages",
+                                          static_cast<long long>(messages_.size()));
+        if (shownUnread_ > 0) title += ", " + TrNC("mail", "{n} unread", "{n} unread", shownUnread_);
         // Several selected: how many the menu and the Delete key will take.
         if (const std::size_t selected = SelectedRows().size(); selected > 1)
             title += " \xC2\xB7 " + TrN("{n} selected", "{n} selected", static_cast<long long>(selected));

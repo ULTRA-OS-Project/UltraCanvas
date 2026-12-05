@@ -314,6 +314,14 @@
   "Mail security…": "E-mailbeveiliging…",
   "Mail server connection": "Verbinding met de mailserver",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "E-mail die u al elders hebt gelezen, en de eerste download van een nieuw account, geven geen melding.",
+  "mail|{n} message": {
+    "one": "{n} bericht",
+    "other": "{n} berichten"
+  },
+  "mail|{n} unread": {
+    "one": "{n} ongelezen",
+    "other": "{n} ongelezen"
+  },
   "Mark as Unread": "Markeren als ongelezen",
   "Message sent to {0}.": "Bericht verzonden naar {0}.",
   "Message source": "Berichtbron",

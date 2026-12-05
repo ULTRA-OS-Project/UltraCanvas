@@ -308,6 +308,12 @@
   "Mail security…": "ความปลอดภัยของเมล…",
   "Mail server connection": "การเชื่อมต่อเซิร์ฟเวอร์เมล",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "เมลที่คุณอ่านแล้วที่อื่น และการดาวน์โหลดครั้งแรกของบัญชีใหม่ จะไม่ทำให้มีการแจ้งเตือน",
+  "mail|{n} message": {
+    "other": "{n} ข้อความ"
+  },
+  "mail|{n} unread": {
+    "other": "ยังไม่อ่าน {n}"
+  },
   "Mark as Unread": "ทำเครื่องหมายว่ายังไม่ได้อ่าน",
   "Message sent to {0}.": "ส่งข้อความถึง {0} แล้ว",
   "Message source": "ซอร์สของข้อความ",

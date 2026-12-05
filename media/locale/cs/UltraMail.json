@@ -320,6 +320,16 @@
   "Mail security…": "Zabezpečení pošty…",
   "Mail server connection": "Připojení k poštovnímu serveru",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Pošta, kterou jste již četli jinde, a první stažení nového účtu nevyvolají oznámení.",
+  "mail|{n} message": {
+    "one": "{n} zpráva",
+    "few": "{n} zprávy",
+    "other": "{n} zpráv"
+  },
+  "mail|{n} unread": {
+    "one": "{n} nepřečtená",
+    "few": "{n} nepřečtené",
+    "other": "{n} nepřečtených"
+  },
   "Mark as Unread": "Označit jako nepřečtené",
   "Message sent to {0}.": "Zpráva odeslána pro {0}.",
   "Message source": "Zdroj zprávy",
