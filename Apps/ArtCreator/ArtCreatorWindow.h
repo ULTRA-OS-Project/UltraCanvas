@@ -424,6 +424,7 @@ private:
     void UpdateToolCards();
     void RebuildLayerPanel();
     void RebuildLinePanel();
+    void RefreshLineWidthPreviews();
     void SyncColourPanelFromSelection();
     void SyncLinePanelFromSelection();
     // Applies the options' line gallery (arrowheads, profile, brush) to the

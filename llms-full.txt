@@ -764,6 +764,24 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
   General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+- **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
+  for the user, without an administrator, and taking it away again:
+  `InstallUserFontFile(source, options, result, error)` (`fileName` to install
+  under, `replaceExisting`, `makeAvailableHere` - registered in this program
+  too), `UninstallUserFontFile(path, error)` (only a file in the user's font
+  folder, never one reached through a link or `..`), `IsUserFontFile(path)`,
+  `GetUserFontFiles()`, `GetUserFontDirectory()`,
+  `UserFontInstallAvailable()`. Only TrueType and OpenType files FreeType
+  reads are installed (`.ttf`, `.otf`, `.ttc`, `.otc`). Backends:
+  `OS/Linux/UltraCanvasLinuxUserFonts.cpp` (`$XDG_DATA_HOME/fonts`, its
+  fontconfig cache rebuilt), `OS/MSWindows/UltraCanvasWindowsUserFonts.cpp`
+  (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, the HKCU `Fonts` value,
+  `AddFontResourceEx`, `WM_FONTCHANGE`; Windows 10 1809 and later) and
+  `OS/MacOS/UltraCanvasMacOSUserFonts.cpp` (`~/Library/Fonts`). Not available
+  in a Flatpak, a Snap, an MSIX package or an App Sandbox; Android, iOS and
+  WebAssembly get the fallback in `core/UltraCanvasUserFonts.cpp`
+  (`ULTRACANVAS_HAS_NATIVE_USER_FONTS` unset). For FontFinder. See
+  `Docs/UltraCanvas/UltraCanvasUserFonts.md`.
 - **UltraCanvasFileTimes** (`UltraCanvasFileTimes.h`) — a file's dates read,
   set, and carried to a copy. `FileTimes` (created / modified / accessed,
   nanoseconds since 1970, 0 = unknown), `GetFileTimes(path, out)`,
@@ -831,7 +849,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`cmake/UltraCanvasSingleInstance.cmake`) compiles
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
-  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
+  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
@@ -1668,6 +1686,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   between two groups on one bar; one group's colour up to the curve, the next
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
+
+- **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
+  line at a width in screen pixels, for a line width field: the width at the
+  view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
+  `SetFieldColors`, `CreateStrokePreview`. See
+  `Docs/UltraCanvas/UltraCanvasStrokePreview.md`.
 
 - **UltraCanvasToolbar item badges, reordering and scrolling**
   (`UltraCanvasToolbar.h`, 1.6.0) — `SetItemBadge` / `SetItemBadgeCount` /
@@ -19982,7 +20006,8 @@ mark or the dot in the accent (the element roles `checkbox.mark` and
 font at the body size and the focus ring from `LabeledToggleVisualStyle::FromTheme`.
 Under the theme policy a new control follows the theme by itself; a
 `SetVisualStyle` by hand stops that, `SetFollowTheme(true)` after it keeps
-both.
+both. A checkbox's `SetFont` and `SetFontSize` do not stop it: a theme change
+brings the new colours and keeps the family and size set.
 
 ```cpp
 auto agree = std::make_shared<UltraCanvasCheckbox>("agree", "I agree");
@@ -30331,6 +30356,18 @@ void SetAcceptsFocus(bool accept);  // false: out of the Tab order, mouse only
 ```cpp
 void SetStyle(const DropdownStyle& newStyle);
 const DropdownStyle& GetStyle() const;
+// The text's size (button and open list), kept when the theme changes
+void SetFontSize(float size);
+```
+
+`SetFontSize` is the way to give a dropdown that follows the theme a size of
+its own - to match the 11 pt labels of a tool panel, say. Unlike a
+`SetStyle`, it does not stop the following: a theme change brings the new
+colours and keeps the size.
+
+```cpp
+auto kind = CreateDropdown("kind", 0, 0, 120, 24);
+kind->SetFontSize(11.0f);
 ```
 
 ### Width from the Items
@@ -79518,6 +79555,15 @@ count->SetStyle(SpinnerVisualStyle::FromTheme(UltraCanvasTheme::Current(), wide)
 count->SetFollowTheme(true);
 ```
 
+For only a different text size, `SetFontSize` keeps the following: a theme
+change brings the new colours and keeps the size. (A size written into
+`GetStyle()` lasts only until the next theme change.)
+
+```cpp
+auto radius = std::make_shared<UltraCanvasSpinner>("radius", 90, 24);
+radius->SetFontSize(11.0f);
+```
+
 ## Notes
 
 - In **List** mode `GetValue()` returns the selected index as a `double`; use
@@ -82669,6 +82715,57 @@ wizard->SetFollowTheme(true);
   completed state is derived from the index, so you don't track it separately.
 - With marker-only mode (`SetShowLabels(false)`) plus `Dot` markers you get a
   compact progress indicator.
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasStrokePreview.md
+==============================================================================
+
+# UltraCanvasStrokePreview
+
+A sample of a line as it will be drawn: a stroke of a given width in screen
+pixels across a small field, in the line's colour. A drawing program puts one
+beside its line width field and hands it the width at the view's zoom, so the
+person sees how thick the line really is on screen - 0.25 pt at 400 % is one
+pixel, 8 pt at 25 % two.
+
+**Header:** `UltraCanvasStrokePreview.h` · **Base:** `UltraCanvasUIElement`
+
+<!-- doc-check: std::shared_ptr<UltraCanvasContainer> row; double zoom; Color lineColour; float widthPt; -->
+```cpp
+#include "UltraCanvasStrokePreview.h"
+
+auto preview = CreateStrokePreview("LineWidthPreview", 60, 24);
+preview->SetStrokeWidth(widthPt * static_cast<float>(zoom));   // document points at the view's zoom
+preview->SetStrokeColor(lineColour);
+row->AddChild(preview);
+```
+
+## What it shows
+
+- The line runs across the field, a few pixels in from either end, centred
+  vertically, as wide as `SetStrokeWidth` says. A width below one pixel is
+  drawn as thin as it is, antialiased, as the drawing shows it.
+- A width wider than the field is drawn as wide as the field, with a small
+  "+" at its right end that says the line is wider than shown.
+- The field is the page's white with a light grey frame by default;
+  `SetFieldColors(field, frame)` changes them (a transparent frame draws
+  none).
+
+It takes no events and no focus. Give it a size (or a flex basis) like any
+other element; it has no intrinsic size of its own.
+
+## API
+
+| Call | What it does |
+|---|---|
+| `UltraCanvasStrokePreview(identifier, x, y, w, h)` | The element. |
+| `CreateStrokePreview(identifier, w, h)` | The same at 0, 0. |
+| `SetStrokeWidth(float px)` / `GetStrokeWidth()` | The line's width in screen pixels (at least 0). |
+| `SetStrokeColor(const Color&)` / `GetStrokeColor()` | The line's colour. |
+| `SetFieldColors(field, frame)` | The colours behind the line and of the frame. |
+
+ArtCreator shows one beside every line width field (its shape tools and its
+Line card), updated when the width, the zoom or the line colour changes.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasSunburstChartExamples.md
@@ -93913,6 +94010,7 @@ formats, and does not re-decode on every frame the way an ad-hoc
 | Several tools sharing one slot of a palette or toolbar - the slot shows one, a bar of the whole group folds out while the pointer rests on it, the slot then shows the tool last picked (or always the main one) ([doc](UltraCanvasToolGroupButton.md)) | `UltraCanvasToolGroupButton` (`UltraCanvasToolbar::AddToolGroup`) | `UltraCanvasToolGroupButton.h` |
 | A rule or a gap | `UltraCanvasSeparator`, `UltraCanvasSpacer` | matching `*.h` |
 | The S-curve between two groups on one bar (a taskbar's system group flowing into its running apps) — one group's colour up to the curve, the next group's after it ([doc](UltraCanvasWaveSeparator.md)) | `UltraCanvasWaveSeparator` | `UltraCanvasWaveSeparator.h` |
+| A sample of a line at a width in screen pixels, beside a line width field: the width at the view's zoom, in the line's colour ([doc](UltraCanvasStrokePreview.md)) | `UltraCanvasStrokePreview` | `UltraCanvasStrokePreview.h` |
 
 Positioning inside a container is the CSS layout engine's job (`layout` /
 `layoutItem` — see [CSSLayout.md](../CSSLayout.md)), not manual arithmetic on
@@ -94582,6 +94680,113 @@ QMP client. The header has nothing of the framework in it, so the modules
 that do not link the core can include it.
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasUserFonts.md
+==============================================================================
+
+# UltraCanvasUserFonts
+
+Installing a font for the person signed in - what a font manager's *Install*
+does - and taking it away again, on Linux and the BSDs, Windows and macOS. No
+administrator is asked: the font goes into the user's own font folder, where
+every program the user starts afterwards finds it, and is made available in
+the calling program straight away.
+
+```cpp
+#include "UltraCanvasUserFonts.h"
+
+// A download the program saved under its hash, installed under a real name.
+std::string downloadedPath = "/home/me/.cache/FontFinder/3f1c9a.ttf";
+
+UserFontInstallOptions options;
+options.fileName = "PlayfairDisplay-Regular.ttf";
+
+UserFontInstallResult installed;
+std::string error;
+if (!InstallUserFontFile(downloadedPath, options, installed, error)) {
+    // error: a short, user-readable reason; nothing was left half installed
+}
+// installed.installedPath - where it is now, for UninstallUserFontFile
+// installed.families      - {"Playfair Display"}
+
+if (!UninstallUserFontFile(installed.installedPath, error)) {
+    // error: not one of the user's fonts, or (Windows) a program holds it open
+}
+```
+
+FontFinder, the font browser, is the first user.
+
+## Calls
+
+| Call | Meaning |
+|---|---|
+| `UserFontInstallAvailable()` | Whether this platform, and this kind of install, can install fonts for the user. False on Android, iOS and WebAssembly, in a Flatpak or a Snap, in an MSIX package, in a macOS App Sandbox, and on Windows before 10 version 1809 - leave *Install* out, or show it disabled with a word on why. |
+| `GetUserFontDirectory()` | The user's font folder (UTF-8), whether or not it exists yet; empty where nothing is available. |
+| `InstallUserFontFile(source, options, result, error)` | Copies the file into the font folder and tells the system. False with a reason in `error` when it could not; a file the system refused is deleted again. |
+| `UninstallUserFontFile(path, error)` | Tells the system and deletes the file. Only a file in the user's font folder is ever taken away - not a system font, not a file elsewhere, not one reached through a link or a `..` out of the folder. False with a reason in `error`; the font is then still installed. |
+| `IsUserFontFile(path)` | Whether `path` is a font file in the user's font folder - one `UninstallUserFontFile` would take away. |
+| `GetUserFontFiles()` | Every font file in the user's font folder, subfolders included, sorted. |
+
+`UserFontInstallOptions`:
+
+| Field | Meaning |
+|---|---|
+| `fileName` | The file's name in the font folder, without a folder. Empty: the source's own name. One name in one folder on every platform: no `/`, `\`, `:` or other character Windows reserves, not starting with a dot, ending in `.ttf`, `.otf`, `.ttc` or `.otc`. |
+| `replaceExisting` | A different file of that name already installed is replaced; false (the default) refuses to. The same bytes already there are never an error. |
+| `makeAvailableHere` | The font is also registered in this program (`RegisterFontFile`, `UltraCanvasApplication.h`), where an application is running; true by default. |
+
+`UserFontInstallResult`:
+
+| Field | Meaning |
+|---|---|
+| `installedPath` | Where the font is now (UTF-8). |
+| `families` | The families the file brings, each once, from its name records. |
+| `alreadyInstalled` | The same file was installed already: nothing was copied, and the install only made sure the system and this program have it. |
+| `replaced` | A different file of that name was replaced. |
+
+## What is installed
+
+Only a font file every platform's font system takes: FreeType must read it
+(`ReadFontFileInfo`, `UltraCanvasFontFile.h`), and it must be TrueType or
+OpenType outlines - a single font (`.ttf`, `.otf`) or a collection (`.ttc`,
+`.otc`). What the file is decides, not its name: a page of HTML that a failed
+download saved as `.ttf` is refused, and so are a web font (WOFF, WOFF2), a
+Type 1 font and a bitmap font, so a font installed here is a font on every
+platform. The file is copied under a hidden temporary name in the font folder
+and renamed into place, so a program scanning the folder meanwhile never
+sees half a font.
+
+## Backends
+
+| Platform | Where the font goes |
+|---|---|
+| Linux, BSD | `$XDG_DATA_HOME/fonts` (`~/.local/share/fonts`), the folder fontconfig's standard configuration reads for the user. Nothing is registered - the font is installed by being there - and the folder's fontconfig cache is rebuilt after an install and an uninstall, so the next program finds the font from the cache. Not available in a Flatpak or a Snap, whose data folder is their own. |
+| Windows | `%LOCALAPPDATA%\Microsoft\Windows\Fonts` and a value naming the file under `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts` ("Playfair Display Regular (TrueType)"), the per-user install Explorer's *Install* performs and Windows loads at sign-in; then `AddFontResourceEx` for the running session and a posted `WM_FONTCHANGE`. Not available before Windows 10 version 1809 (build 17763), which reads no per-user fonts, nor in an MSIX package, whose writes to `HKCU` and `%LOCALAPPDATA%` stay inside the package. |
+| macOS | `~/Library/Fonts`, which the system's font service watches: a file put there is a font of every program, as with a font dragged in in the Finder. Not available in an App Sandbox. |
+| Android, iOS, WebAssembly | None: `UserFontInstallAvailable()` is false and the calls fail (the fallback in `core/UltraCanvasUserFonts.cpp`, `ULTRACANVAS_HAS_NATIVE_USER_FONTS` unset). |
+
+## Things to know
+
+- **Call from the UI thread.** Making the font available in this program
+  changes the text stack's global state, as `RegisterFontFile` does. The
+  files are small; a download belongs on a worker, the install does not
+  need one. A program that installs from a worker passes
+  `makeAvailableHere = false` and calls `RegisterFontFile` on the UI thread
+  itself.
+- **An uninstalled font lingers where it is in use.** A running text stack
+  cannot drop one file's faces, so this program - and on Linux and macOS any
+  program that has the font open - keeps drawing it until it is restarted;
+  `GetInstalledFontCatalogue()` keeps listing it here until then. A font
+  manager that shows what is installed keeps its own record of what it
+  installed and uninstalled.
+- **Windows: a font in use cannot be deleted.** When another program holds
+  the file open, `UninstallUserFontFile` puts the font's registration back
+  and answers that it is in use; it is still installed.
+- **The same font twice.** Two files of the same family under two names are
+  two installs; the system picks one. Install a family's files under stable
+  names (the font's own file names) and replace them with
+  `replaceExisting` rather than adding new ones beside them.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasVectorCanvas.md
 ==============================================================================
 
@@ -94748,7 +94953,7 @@ DeleteElements(els);
 auto copies = DuplicateElements(els, 10, 10); // above the originals, fresh Ids
 AlignElements(els, AlignMode::Left);          // to the selection, or a reference rect (the page)
 DistributeElements(els, DistributeMode::HorizontalCenters);
-auto path = ConvertToPath(el);                // rect / circle / ellipse / line / polygon → path, in place
+auto path = ConvertToPath(el);                // rect / circle / ellipse / line / polygon → path, in place, keeping style and effects
 auto made = CombineShapes(selection.Elements(), CombineOp::Subtract); // Xara's Combine Shapes: the front shape
                                               // cuts the others (Add / Intersect: one shape, the back one's style)
 ```
@@ -94965,11 +95170,11 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 |---|---|---|---|---|
 | SVG | `SVGConverter` | ✓ | ✓ | Lossless both ways — the storage model is SVG-shaped. Gradients keep all stops, `gradientTransform` and `spreadMethod`, transforms stay attributes, `fill-rule` is kept per shape (see *Fill rule* below), text keeps spans. Reading also takes `<clipPath>` / `clip-path` (as `VectorClipPath` definitions) and `<image>`s that are themselves SVG (`data:image/svg+xml`), which become editable groups rather than pixels. `<pattern>` fills are read (tile, `patternUnits`, `viewBox`, `patternTransform`, content, the `href` chain) and written, so a bitmap fill - `<pattern><image/></pattern>` - goes both ways; see *Bitmap fills* below. |
 | XAR | `XARConverter` | ✓ (XAR plugin) | ✓ | Spec-correct record grammar; native shape records when axis-aligned, paths otherwise; linear / radial / conical gradients with every stop (multistage records), flat and gradient transparency with Xara's mixes, line transparency, shadows (`TAG_SHADOWCONTROLLER`), feathers (`TAG_FEATHER`), dash patterns, text stories (a turned, scaled or skewed one as `TAG_TEXT_STORY_COMPLEX`, its matrix first with the story's start in e,f, read back as the text's `Transform`); clip views, contours, blends, moulds and bevels as Xara's own controller records (`TAG_CLIPVIEWCONTROLLER`, `TAG_CONTOURCONTROLLER`, `TAG_BLEND` with its blenders, `TAG_MOULD_ENVELOPE` / `_PERSPECTIVE` with the shape and sources, `TAG_BEVEL`) read back as the model's containers and effects; Xara's stock arrowheads as `TAG_ARROWHEAD` (start) / `TAG_ARROWTAIL` (end) line attributes with their reference and FIXED16 size, as Xara writes them, every other arrowhead, width profiles and brushes baked into plain shapes under a group carrying a `TAG_USERVALUE` marker (`UltraCanvas.LineGallery`) the reader rebuilds the stroke from. Reading is the XAR plugin's `XARDocument` (compressed files too) translated into the model — with `ULTRACANVAS_PLUGIN_XAR` off the converter only writes and `CanImport()` is false. Pictures go both ways as `TAG_DEFINEBITMAP_JPEG` / `_PNG` with `TAG_NODE_BITMAP` (a turned or skewed one keeps its turn as the image's `Transform`; a contone one is tinted), and bitmap and contone fills as `TAG_BITMAPFILL` - bitmap fills in the model, on the fill's parallelogram. Xara stores a PNG's transparency where PNG keeps opacity; the reader turns it round and the writer stores it Xara's way. Diamond fills read as diamond fills (`MakeDiamondFill`); three- and four-colour fills read as their first colour. Live effects, Xara brushes and pages are read as their contents or dropped, and reported; `TAG_DEFINEARROW` is a tag Xara never writes, and a reference to one reads as the straight arrow. |
-| EPS | `EPSConverter` | – | ✓ | PostScript program restricted to operators the EPS plugin's interpreter knows. Opacity flattens toward white; gradients blend end stops. Reading via the EPS plugin. |
+| EPS | `EPSConverter` | – | ✓ | PostScript program restricted to operators the EPS plugin's interpreter knows. Opacity flattens toward white; gradients blend end stops. Pictures are level-2 `image` dictionaries in ASCII85, their transparency flattened toward white; a crop is a `clip` to its keyholes inside `gsave` / `grestore`. Reading via the EPS plugin. |
 | CDR | `CDRConverter` | ✓ (CDR plugin) | ✓ | Writing: version-7 RIFF targeting libcdr's parser layouts (no public spec exists). Solid fills, outline state, fill opacity; text/bitmaps skipped. Reading: the CDR plugin's libcdr parse, turned into SVG by librevenge's generator and read by `SVGConverter`, first page only. libcdr is the patched copy in `third_party/libcdr` (see its README): it keeps bitmap transparency masks (drop shadows, cut-out overlays) and draws PowerClip contents clipped to their frames — both lost by upstream libcdr 0.1.7 and by LibreOffice. With only a system libcdr available the plugin links that instead; the converter then restores the masks itself from the file's raw bitmap records, and PowerClip contents stay missing. Built on Linux, macOS and Windows (MSYS2 CLANG64/CLANGARM64: librevenge, lcms2, ICU and Boost from MSYS2 packages). Without `ULTRACANVAS_PLUGIN_CDR`, or when librevenge is missing, `CanImport()` is false. |
-| PDF | `PDFVectorConverter` | ✓ ‡ | ✓ | Hand-assembled PDF 1.4: base-14 fonts, ExtGState opacity, dashes, verified xref. Reading (‡ only with MuPDF, `ULTRACANVAS_PDF_MUPDF`) goes through the PDF plugin: `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`) runs the first page through a MuPDF device that builds the document - the page format (crop box, `/Rotate`, `/UserUnit`) as `Size` and `ViewBox`, paths with fill and stroke merged, text as lines of positioned words (outlines when a font has no character codes), JPEG/PNG streams embedded unchanged and every other picture as PNG, clip paths and clipping text, transparency groups, tiling patterns repeated over their area; shadings as pictures, soft masks reported and dropped. Opened for editing only: `pdf` is the provider's `ImportExtensions`, not a previewed or graphics-registry format, so viewers keep their own PDF view. |
-| EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
-| WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
+| PDF | `PDFVectorConverter` | ✓ ‡ | ✓ | Hand-assembled PDF 1.4: base-14 fonts, ExtGState opacity, dashes, verified xref. Pictures are image XObjects, each stored once however often it is placed: a JPEG passed through as it is (`DCTDecode`), anything else as Flate RGB with its transparency as a soft mask (`/SMask`). A crop (`VectorClipView`) clips its contents to its keyholes' outlines (`W n`). Reading (‡ only with MuPDF, `ULTRACANVAS_PDF_MUPDF`) goes through the PDF plugin: `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`) runs the first page through a MuPDF device that builds the document - the page format (crop box, `/Rotate`, `/UserUnit`) as `Size` and `ViewBox`, paths with fill and stroke merged, text as lines of positioned words (outlines when a font has no character codes), JPEG/PNG streams embedded unchanged and every other picture as PNG, clip paths and clipping text, transparency groups, tiling patterns repeated over their area; shadings as pictures, soft masks reported and dropped. Opened for editing only: `pdf` is the provider's `ImportExtensions`, not a previewed or graphics-registry format, so viewers keep their own PDF view. |
+| EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. Pictures are the exception: an opaque one is `STRETCHDIBITS`, one with transparency or opacity `ALPHABLEND` (32-bit premultiplied, as GDI takes it; LibreOffice reads the pixels as straight colour, so a half-clear one shows darker there), a turned or sheared one resampled into the upright box around it with clear corners (LibreOffice stretches a bitmap upright whatever the world transform says). A crop selects its keyholes' outlines as the clip path (`SELECTCLIPPATH`, non-zero) inside `SAVEDC` / `RESTOREDC`. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
+| WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. Pictures are `STRETCHDIB` (24-bit). One with clear pixels is the classic pair GDI drew transparent bitmaps with: a mask ANDed onto the page (`SRCAND`), then the picture, black where clear, ORed over it (`SRCPAINT`), so the page shows through; LibreOffice joins the pair back into one masked picture. A pixel at least half opaque shows, its colour flattened toward white (reported). WMF has no world transform, so a turned picture is resampled into the upright box around it with clear corners. A crop clips to the rectangle around its keyholes (`INTERSECTCLIPRECT`, exact for an upright rectangle; any other keyhole is reported). The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
 | AI | `AIConverter` | ✓ | ✓ | Writing: modern `.ai` is PDF-based, so the output is the PDF writer's under the `.ai` extension — valid for Illustrator and every PDF consumer. Reading (`UltraCanvasAIReader.cpp`): a `.ai` saved *without* "Create PDF Compatible File" has an empty PDF page and keeps all of its artwork in the private `/AIPrivateData` streams, so a PDF engine renders it blank. The reader decodes those streams (ASCIIHex / ASCII85 / Flate) and interprets Illustrator's art language — path construction, painting with closepath on the lowercase operators, clipping (`W`), compound paths (`*u`/`*U`), groups, named layers, the graphics state, the grey/CMYK/RGB/spot colour operators and the AI9 transparency operator `Xy`. Legacy (v8 and earlier) EPS-based `.ai` files carry the same language in the open and read through the same parser; Illustrator's y-down ruler space and PostScript's y-up space both map onto the document page. Gradients and text are reported, not imported. A PDF-compatible `.ai` has no private data and is declined, so the caller falls back to the PDF plugin. **Render trap:** Ghostscript, poppler, ImageMagick and every PDF viewer show such a file as a blank page, correctly — never use them as the reference for a private-data `.ai`; see [UltraCanvasAIExamples](UltraCanvasAIExamples.md#render-trap-do-not-check-an-ai-against-a-pdf-renderer). |
 | DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. |
 | DWG | `DWGConverter` | ✓ | ✓* | Reading is native: `UltraCanvasDWGDecoder` decodes the R13–R2018 drawing database (AC1012–AC1032: bit-coded objects, the R2004+ encrypted header and LZ77-compressed pages, the R2007 Reed-Solomon pages, object map, CLASSES, block definitions) and renders it as DXF for the DXF reader — LINE/POINT/CIRCLE/ARC/ELLIPSE/LWPOLYLINE/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/TRACE/3DFACE/TEXT/ATTRIB/MTEXT/LEADER/INSERT+MINSERT/DIMENSION with the LAYER/LTYPE/STYLE tables, true colours, lineweights and visibility; 3D solids, images, proxies, tables and multileaders are reported and skipped. `DWGConverter::DecodeToDxf()` exposes the conversion. Writing delegates to GNU LibreDWG's `dxf2dwg` (`ULTRACANVAS_DXF2DWG` or PATH) — DWG has no public specification and the only open implementation is GPL, so it stays an optional external process; without it the export warns and declines (use DXF, AutoCAD's own exchange format). `dwg2dxf` is only a fallback for files the native decoder declines (pre-R13 drawings). The reader answers for the whole drawing family, not just `.dwg` — see [The DWG family](#the-dwg-family). |
@@ -119866,6 +120071,14 @@ id from the list (`app.<name>`, `lib.<name>`) or `other`.
 UltraOffice and UltraClipboard does exactly that, with the
 application and its version filled in.
 
+Those applications start `UltraFeedback` by name: beside their own executable
+first, then on the `PATH` (`UltraCanvasDesktopShell::LaunchProgram`). A
+package that carries one of them therefore carries UltraFeedback in the same
+folder, or the entry answers *UltraFeedback could not be started*.
+`package-linux.sh` refuses to make a package where a program started by name
+was built and left out; `package-win.sh` and `package-macos.sh` take it with
+the other applications.
+
 ## Hearing of an answer
 
 - **In the app**: the count beside *My items*, and the badge on each item.
@@ -120626,6 +120839,164 @@ change is kept in the settings folder and shows at the next start.
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
+
+==============================================================================
+FILE: Docs/FontFinder/README.md
+==============================================================================
+
+# FontFinder
+
+FontFinder offers openly licensed fonts that are not installed on this
+computer yet. You can try each one with your own words and install it for
+yourself with one click. The fonts come from the ULTRA OS font mirror
+(`Server/FontMirror`), a copy of the Google Fonts collection on our own
+server. Only fonts under the SIL Open Font License, the Apache License 2.0
+or the Ubuntu Font Licence are on it. The font list is signed, and
+FontFinder checks every file it downloads against the list.
+
+## Contents
+
+- [Using it](#using-it)
+- [Trying a font](#trying-a-font)
+- [Installing and removing](#installing-and-removing)
+- [The font list](#the-font-list)
+- [Where things are kept](#where-things-are-kept)
+- [Command line](#command-line)
+- [Building](#building)
+
+## Using it
+
+| Part | What it does |
+|---|---|
+| *All fonts* (left) | every family on the list |
+| *Categories* | serif, sans serif, display, handwriting or monospace families only |
+| *Installed* | the families on this computer, with their count; the ones FontFinder installed can be removed here |
+| *Script* | families that cover one writing system (Latin, Cyrillic, Greek, Arabic and so on), the most common first |
+| *Order* | by name, or the newest families first |
+| *Variable* | only variable fonts: one file covers every weight |
+| *Hide installed* | leaves out the families already on this computer |
+| The search field (top right) | finds families by name or designer |
+| The sample field | your own text, shown in every font that can be drawn here; empty, each family shows its own name |
+| The slider | the sample's size, 12 to 96 px |
+
+Each family is a card. It has the name, the category, the number of styles
+(or *Variable*), the sample, an *Installed* mark when the family is on this
+computer, and an *Install* or *Remove* button. The cards share the window's
+width in columns of at least 280 px. The first 60 are shown; *Show 60 more*
+under them adds the next.
+
+A family that cannot be drawn here yet shows its name as a picture, drawn
+by the mirror (its *preview*) and tinted to the theme's text colour.
+
+## Trying a font
+
+A click on a card opens the family's page on the right. FontFinder
+downloads the regular style into its cache and draws your sample text in
+it, in the weights the family has (light, regular, bold, extra bold, and
+italic when there is one), and the alphabet. Nothing is installed: the font
+is only known to FontFinder while it runs. The page also gives the
+designers, the download size, the licence, the scripts and the family's
+description. *Read the licence* shows the licence text from the mirror.
+
+## Installing and removing
+
+*Install* downloads every file of the family, checks each against the
+signed list, and installs it for you alone, with
+`UltraCanvasUserFonts` (`Docs/UltraCanvas/UltraCanvasUserFonts.md`). No
+administrator password is needed. Other programs see the font when they
+next read the font list; most do so at their next start.
+
+| Platform | Where the font goes |
+|---|---|
+| Linux, BSD | `~/.local/share/fonts` (`$XDG_DATA_HOME/fonts`) |
+| Windows 10 1809 and later | `%LOCALAPPDATA%\Microsoft\Windows\Fonts`, registered for the user |
+| macOS | `~/Library/Fonts` |
+
+If a file fails, the files of that family already installed are taken out
+again, so a family is installed whole or not at all. When the list has a
+newer version of a family FontFinder installed, *Update* replaces it.
+
+*Remove* asks first, then uninstalls the files FontFinder installed. It
+never touches a font that something else installed: those show *Installed*
+without a button. FontFinder keeps its own record of what it installed
+(`installed.json`, below). A file deleted by hand is dropped from that
+record at the next start.
+
+Installing is not available where the platform has no per-user font folder
+the program can write: in a Flatpak or a Snap, in an MSIX package, in the
+macOS App Sandbox, or on Windows before 1809. FontFinder then says so on
+the family's page, and trying a font still works.
+
+## The font list
+
+The list (`catalog.json`) and its signature (`catalog.json.sig`, Ed25519)
+come from the mirror. FontFinder accepts the list only when one of the
+public keys it trusts signed it. Those keys are compiled in from
+`Apps/FontFinder/keys/*.pub` (see the README there). A list signed by no
+trusted key is refused with a message, and so is a list made for a newer
+FontFinder. A family on the list with a broken entry is left out; the rest
+are shown.
+
+At start FontFinder shows the list it downloaded last time, at once, and
+asks the server for a newer one in the background (with an ETag, so an
+unchanged list costs a few hundred bytes). Without the network the last
+list stays, with a notice that says from which day it is, and *Try again*.
+
+Several servers can be named (the build's `FONTFINDER_SERVERS`, the
+settings file's `sources`, `--mirror`): FontFinder takes the first that
+answers. A server can be a folder too, or a `file://` address: a mirror the
+builder wrote on this computer.
+
+## Where things are kept
+
+| What | Where |
+|---|---|
+| The settings: sample text, size, order, script, the two switches, extra `sources` | `settings.json` in FontFinder's data folder (`UltraCanvasDataFolder("FontFinder")`) |
+| What FontFinder installed: each family's id, version and files with their SHA-256 | `installed.json` in the same folder |
+| The list, its signature and when it was fetched; the previews, licences and tried fonts | FontFinder's cache folder (`DiskCache::Directory("FontFinder")`), `mirror/` under it; with `--mirror`, a `command-line` folder of its own |
+
+The cache can be deleted at any time; FontFinder downloads what it needs
+again.
+
+## Command line
+
+```bash
+FontFinder --mirror ~/fontmirror-test --trust-key 889feda6d71c44e0d9c0e0957d7e482b2aedd6105247e409ac287dfb038ae3cd
+```
+
+| Option | Meaning |
+|---|---|
+| `--mirror <URL or folder>` | try this mirror before the built-in servers (repeatable) |
+| `--trust-key <hex>` | also accept a list signed with this public key, 64 hex digits (repeatable) |
+| `-h`, `--help` | the options |
+| `-v`, `--version` | the version |
+
+One copy runs per user: a second start brings the running window forward.
+
+A test mirror for the command above:
+
+```bash
+cd Server/FontMirror && python3 -m fontmirror keygen > key.txt
+```
+
+```bash
+FONTMIRROR_SIGNING_SEED=… python3 -m fontmirror build --source ~/google-fonts --family manrope --out ~/fontmirror-test
+```
+
+## Building
+
+`BUILD_FONTFINDER`, on by default for the desktop platforms. It needs
+UltraCrypt with libsodium (the signature) and UltraNet (the downloads);
+without them the application is skipped with a message. The CMake cache
+variable `FONTFINDER_SERVERS` holds the built-in servers, separated by
+semicolons; the default is `https://fonts.ultraos.eu/v1`.
+
+The parts without a window are the library `FontFinderCore`
+(`Apps/FontFinder/core`): the list and its checks, the mirror client, the
+installer, the filters and the settings. `Tests/FontFinderTests.cpp` (with
+`BUILD_TESTS`) checks them against a small signed mirror built in the test.
+It covers the refused lists, a folder mirror and an HTTP one with its 304,
+and installing and removing on Linux into a temporary `XDG_DATA_HOME`.
 
 ==============================================================================
 FILE: Docs/UltraToDo/README.md
@@ -125005,62 +125376,6 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/message-list-translations.md
-==============================================================================
-
-- **The message list's new texts are translated.** The filter panel, the
-  several-messages menu and questions, the *Show emails* choices, "Back to
-  list", the list title's counts and the search field's hint showed in English
-  in every other language; the 29 translated catalogues carry them now
-  (machine drafts, like the rest of those catalogues).
-- **Every UltraMail text has a translation in all 29 languages.** 113 older
-  texts - the reasons a message is flagged as spam, phishing or a scam, the
-  suspicious-link question and the sender-badge descriptions - existed in
-  English and German only and showed in English everywhere else.
-- **175 corrections in the right-to-left and non-Latin catalogues** (Arabic,
-  Hebrew, Hindi, Thai, Japanese, Korean, both Chinese, Russian, Ukrainian,
-  Greek) after a second read: wrong meanings (Hebrew gave "on the left" as "on
-  the right"; Korean said "found" where a plug-in was looked for and not
-  found; Japanese and Korean showed a literal `{0}` in one help text),
-  agreement and plural forms, and terms that differed within one catalogue.
-  Still machine drafts: no native speaker has read them.
-- **A warning reads in one language from start to end.** The reasons for a
-  scam or phishing warning still carried English: the script of look-alike
-  letters ("Cyrillic", "Greek and accented"), the wallet secret a letter asks
-  for (now "recovery phrase", "seed phrase" or "private key", not the letter's
-  own "12-word"), and the ". ", " - " and brackets the program put between
-  two translated parts - a Latin full stop in the middle of a Chinese or Hindi
-  sentence. All of them go through the catalogue now.
-- **"Primary Password" everywhere.** One message ("Your mail account
-  passwords are locked…") still said "master password"; six translations had
-  followed it with a second name for the same password.
-- **One word per thing in three catalogues:** Hebrew says "דואר זבל" for spam
-  throughout (as the shared menu texts do), Thai "ห้องนิรภัย" for the vault,
-  Simplified Chinese "发送" for outgoing.
-- **A second read of the 113 new warning texts** in the eleven reviewed
-  languages: 48 corrections, mostly fragments that did not join their
-  sentence (Japanese, Korean, Greek) and terms that contradicted the rest of
-  the catalogue.
-- **The sender-check tooltips are translated.** What the DMARC, DKIM, SPF,
-  "Not checked", S/MIME and OpenPGP pills say when pointed at, and the
-  "Verified sender" line of the sender's tooltip, were built from English
-  words in every language. Each sentence is a catalogue entry now, with the
-  domain where the language wants it, in all 29 languages. A message's stored
-  verdict keeps the method ("DKIM signature") in English and it is put into
-  the reader's language where it is shown, so a change of language reaches
-  mail already in the store.
-- **A second read of the 113 warning texts in the other seventeen
-  languages:** 35 corrections, most of them fragments that did not fit the
-  sentence they are put into (Finnish, Romanian, Portuguese, Dutch,
-  Hungarian). The German sentence about a wallet's secret is reworded so it
-  reads with each of the three secrets.
-- Impersonation warnings name the agency in the reader's language ("au nom de the FBI" is now "se fait passer pour le FBI"; "the United Nations" is "les Nations unies", "ООН", "联合国") instead of inserting the English name with its article.
-- The agency names in impersonation warnings carry no bracketed explanation any more, so the quoted words from the message are the only bracket in the sentence, and "the Department of Justice" is named as "the US Department of Justice" - the one the check knows the addresses of.
-- A letter in the name of a "Department of Justice" is called the US one only when it says US, U.S. or United States; any other country's is "a Department of Justice".
-- Catalan, Spanish, French, Italian, Portuguese, Dutch, Indonesian and Romanian name the IRS, the Bundeskriminalamt and the Bundespolizei by what they are ("le fisc américain", "la policía federal alemana") instead of the bare foreign name.
-- A letter in the name of a "Ministry of Justice" from an address that is not a government's is flagged like the other agencies.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md

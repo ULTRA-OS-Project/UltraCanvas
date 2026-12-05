@@ -90,6 +90,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetButtonGlyph` | `void SetButtonGlyph(SpinnerButtonGlyph g)` |  |
 | `SetButtonThickness` | `void SetButtonThickness(float t)` |  |
 | `SetStyle` | `void SetStyle(const SpinnerVisualStyle& s)` |  |
+| `SetFontSize` | `void SetFontSize(float size)` | The field's text size, kept when the theme changes while the colours still follow it - as a label's. (A size written into GetStyle() is the theme's again at the next change.) |
 | `SetFocus` | `bool SetFocus(bool focus = true) override` |  |
 
 ## Queries

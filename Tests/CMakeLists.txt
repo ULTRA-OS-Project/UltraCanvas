@@ -536,6 +536,28 @@ if(ULTRACANVAS_HAS_NATIVE_TRASH AND UNIX AND NOT APPLE)
     message(STATUS "    Test registered: TrashTest")
 endif()
 
+# ===== USER FONTS TEST =====
+# Installing a font for the user (UltraCanvasUserFonts.h), Linux and the BSDs:
+# into a private XDG_DATA_HOME, then found and lost again by a fresh
+# fontconfig. The Windows and macOS backends would install into the build
+# machine's own font folder, so it is not built there.
+if(TARGET UltraCanvas AND ULTRACANVAS_HAS_NATIVE_USER_FONTS AND UNIX AND NOT APPLE)
+    pkg_check_modules(USER_FONTS_TEST_FONTCONFIG fontconfig)
+    if(USER_FONTS_TEST_FONTCONFIG_FOUND)
+        message(STATUS "  Building UserFontsTest...")
+        add_executable(UserFontsTest ${CMAKE_CURRENT_SOURCE_DIR}/UserFontsTest.cpp)
+        target_include_directories(UserFontsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR}
+                                   ${USER_FONTS_TEST_FONTCONFIG_INCLUDE_DIRS})
+        target_compile_features(UserFontsTest PRIVATE cxx_std_20)
+        target_compile_definitions(UserFontsTest PRIVATE
+            ULTRACANVAS_TEST_FONTS_DIR="${ULTRACANVAS_ROOT}/media/fonts")
+        target_link_libraries(UserFontsTest PRIVATE UltraCanvas ${USER_FONTS_TEST_FONTCONFIG_LIBRARIES})
+        set_target_properties(UserFontsTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        add_test(NAME UserFontsTest COMMAND UserFontsTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        message(STATUS "    Test registered: UserFontsTest")
+    endif()
+endif()
+
 # ===== FILE TIMES TEST =====
 # CopyFileTimes (UltraCanvasFileTimes.h): a copy given the original's dates, a
 # file and a folder, in a private temporary folder. Built from the core file
@@ -1971,6 +1993,61 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: ArtCreatorSettingsTest")
 else()
     message(STATUS "  ArtCreatorSettingsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ARTCREATOR CORNERS TEST =====
+# Rounded rectangles, polygons and stars: a rounded polygon's path reads
+# back as its corners and its radius, so it stays editable after a save.
+# The geometry is header-only (Apps/ArtCreator/ArtCreatorCorners.h). Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ArtCreatorCornersTest...")
+    add_executable(ArtCreatorCornersTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorCornersTest.cpp
+    )
+    target_include_directories(ArtCreatorCornersTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator
+    )
+    target_compile_features(ArtCreatorCornersTest PRIVATE cxx_std_20)
+    target_link_libraries(ArtCreatorCornersTest PRIVATE UltraCanvas)
+    set_target_properties(ArtCreatorCornersTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ArtCreatorCornersTest COMMAND ArtCreatorCornersTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ArtCreatorCornersTest")
+else()
+    message(STATUS "  ArtCreatorCornersTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ARTCREATOR SHAPES TEST =====
+# ArtCreator's spiral and wave (Apps/ArtCreator/ArtCreatorShapes.h): a spiral
+# runs from its centre out to its outer end through its turns; a wave starts
+# on its axis at the box's left edge, ends at its right edge, stays inside the
+# box, and its grip's length is the length of a full wave; an oscillating
+# wave's crests fall to the lowest height and rise again; a speech bubble is
+# one closed outline with its tail out to the tip from the side the tip lies
+# beyond; a path is known as the spiral, wave or bubble it was made from, and
+# an edited one is not. Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ArtCreatorShapesTest...")
+    add_executable(ArtCreatorShapesTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorShapesTest.cpp
+    )
+    target_include_directories(ArtCreatorShapesTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator
+    )
+    target_compile_features(ArtCreatorShapesTest PRIVATE cxx_std_20)
+    target_link_libraries(ArtCreatorShapesTest PRIVATE UltraCanvas)
+    set_target_properties(ArtCreatorShapesTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ArtCreatorShapesTest COMMAND ArtCreatorShapesTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ArtCreatorShapesTest")
+else()
+    message(STATUS "  ArtCreatorShapesTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== DROPDOWN KEYBOARD TEST =====

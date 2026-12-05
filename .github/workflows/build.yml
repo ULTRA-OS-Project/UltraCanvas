@@ -2782,6 +2782,36 @@ jobs:
         if: runner.os == 'Linux'
         run: BUILDDIR="$PWD/build" SKIP_BUILD=1 ./package-linux.sh
 
+      # "Report a problem" in Texter, ArtCreator, UltraPaint and UltraClipboard
+      # starts UltraFeedback by name from the folder of their own executable.
+      # Every run built it and no Linux archive had it - package-linux.sh
+      # takes a list of names, the list did not say UltraFeedback, and the
+      # menu entry answered "UltraFeedback could not be started" in the
+      # download. The packager now refuses that; this step asks the archive
+      # itself, unpacked away from the build tree as a download is: the apps
+      # and the report window are in one bin/, and the report window starts
+      # there on the package's own libraries.
+      - name: Report window in the Linux package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          archive=$(ls dist/UltraCanvas-Linux-*.tar.gz | head -1)
+          dir=$(mktemp -d)
+          tar -C "$dir" -xzf "$archive"
+          pkg=$(ls -d "$dir"/UltraCanvas-Linux-*/ | head -1); pkg=${pkg%/}
+          for app in Texter ArtCreator UltraPaint UltraClipboard UltraFeedback; do
+            if [ ! -x "$pkg/bin/$app" ] || [ ! -x "$pkg/$app" ]; then
+              echo "::error::$app is not in $(basename "$archive") (bin/$app and its launcher)"
+              exit 1
+            fi
+          done
+          version=$(cd / && env -u LD_LIBRARY_PATH "$pkg/UltraFeedback" --version)
+          case "$version" in
+            "UltraFeedback "*) echo "$version, started from the unpacked archive" ;;
+            *) echo "::error::UltraFeedback --version from the archive answered '$version'"; exit 1 ;;
+          esac
+          rm -rf "$dir"
+
       # NSIS for the installer: preinstalled on the Windows Server 2022 and
       # Windows-on-Arm runner images, not on 2025's, and MSYS2 packages it
       # for CLANG64 but not for CLANGARM64 - so the runner's own copy, else
