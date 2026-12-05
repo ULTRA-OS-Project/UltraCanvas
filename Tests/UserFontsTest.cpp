@@ -71,10 +71,14 @@ static bool FreshFontconfigHas(const std::string& file) {
     return found;
 }
 
+// The files in a folder - an install's hidden copy in progress among them -
+// but not fontconfig's `.uuid`: fontconfig 2.13 (Ubuntu 22.04) writes one
+// into a font folder whose cache it builds; 2.14 and later do not.
 static size_t FilesIn(const fs::path& folder) {
     std::error_code ec;
     size_t count = 0;
-    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) ++count;
+    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))
+        if (it->path().filename() != ".uuid") ++count;
     return count;
 }
 
