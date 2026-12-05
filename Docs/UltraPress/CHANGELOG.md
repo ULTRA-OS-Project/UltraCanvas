@@ -1,3 +1,8 @@
+#### 2026-12-05 *0.8.13*
+- **Bold off works in a heading.** The Bold button shows a heading's text as
+  bold, and turning it off sets the selected words regular.
+- **A regular word in a heading stays regular in Word and ODT files.**
+
 #### 2026-12-05 *0.8.12*
 - **A regular word in a heading stays regular.** A `font-weight:normal` word
   in a heading was shown bold while editing and saved bold.

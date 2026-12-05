@@ -1,1 +1,0 @@
-- UltraLocalisation: `TrNC("context", singular, plural, count)` - a plural text with a context, keyed "context|singular" in the catalogues, for a count that reads differently in one application than in the shared set. `extract_ui_strings.py` collects it.

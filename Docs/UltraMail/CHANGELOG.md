@@ -1,3 +1,6 @@
+#### 2026-12-05 *0.10.105*
+- The message list's title counts "messages" and "unread" in mail's own words again in every language (Chinese "封邮件", Vietnamese "thư") instead of the wording shared with chat-style applications.
+
 #### 2026-12-05 *0.10.104*
 - **The message list's new texts are translated.** The filter panel, the
   several-messages menu and questions, the *Show emails* choices, "Back to
