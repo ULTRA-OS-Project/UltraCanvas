@@ -1,5 +1,6 @@
 // UltraCanvas/include/UltraCanvasVirtualFSBridge.h
 // Bridge module connecting UltraCanvas to VirtualFS for compression and archive operations
+// Version: 1.3.1 - ReadFromCHM: the path is UTF-8, the entry is unpacked into memory
 // Version: 1.3.0 - ExtractArchive's onExistingFile: what to do with an entry whose file exists
 //                  already (overwrite, skip, or write it under another name)
 // Version: 1.2.0 - UCVFSArchiveWriteOptions::method: what CreateArchive compresses
@@ -9,7 +10,7 @@
 //                  compressor level, threads and zstd long mode, the TAR header
 //                  format and what of a file CreateArchive stores
 // Version: 1.0.0
-// Last Modified: 2026-11-19
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -483,13 +484,16 @@ public:
     
     /**
      * @brief Reads file from CHM archive
-     * @param chmPath Path to CHM file
+     * @param chmPath Path to CHM file, UTF-8 (opened by its wide name on
+     *        Windows, so a folder or a name outside the code page is found)
      * @param entryPath Path inside CHM (e.g., "/topic.htm")
-     * @param output Output data
+     * @param output Output data; empty on failure
      * @return true on success
      * 
      * CHM (Compiled HTML Help) files use LZX compression
-     * Requires libmspack for full support
+     * Requires libmspack (-DVIRTUALFS_USE_LIBMSPACK=ON). The entry is
+     * unpacked into memory - nothing is written to disk on the way - and one
+     * larger than VirtualFS_GetMaxInMemoryBytes() is refused.
      */
     static bool ReadFromCHM(
         const std::string& chmPath,

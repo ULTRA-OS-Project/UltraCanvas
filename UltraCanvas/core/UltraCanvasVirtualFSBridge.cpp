@@ -1,5 +1,8 @@
 // UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp
 // Implementation of VirtualFS bridge for UltraCanvas
+// Version: 1.3.2 - ReadFromCHM opens the UTF-8 path itself (libmspack's own
+//                  fopen never found a non-ASCII name on Windows) and unpacks
+//                  the entry into memory, not through a file
 // Version: 1.3.1 - the decompressors grow their buffer with the data that
 //                  arrives and stop at VirtualFS_GetMaxInMemoryBytes() (a
 //                  Zstandard header naming exabytes was allocated as told);
@@ -26,11 +29,8 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
-#include <random>
+#include <new>
 #include <cstdlib>
-#if !defined(_WIN32)
-#include <unistd.h>
-#endif
 #include <system_error>
 #include "UltraCanvasPathUtf8.h"
 
@@ -54,6 +54,160 @@
 #endif
 
 namespace UltraCanvas {
+
+#ifdef VIRTUALFS_HAS_LIBMSPACK
+// ===== LIBMSPACK'S FILE ACCESS =====
+// libmspack reads and writes through a table of functions (mspack_system),
+// and its own opens a path with fopen: on Windows that takes the name in the
+// process's code page, so a .chm in a folder with a Thai or German name was
+// never found. This table opens the UTF-8 path as every other file here is
+// opened (PathFromUtf8, the wide name on Windows), and writes an unpacked
+// entry into memory instead of a file.
+namespace {
+
+    // Where an unpacked entry goes. Its address is the "name" given to
+    // extract(); ChmOpen recognises it among the sinks alive in this thread.
+    struct ChmSink {
+        std::vector<uint8_t> bytes;
+        uint64_t limit = 0;
+        bool refused = false;    // the entry outgrew `limit`
+        ChmSink() : previous(current) { current = this; }
+        ~ChmSink() { current = previous; }
+        ChmSink(const ChmSink&) = delete;
+        ChmSink& operator=(const ChmSink&) = delete;
+        static bool IsSink(const char* name) {
+            for (const ChmSink* sink = current; sink; sink = sink->previous) {
+                if (reinterpret_cast<const char*>(sink) == name) return true;
+            }
+            return false;
+        }
+    private:
+        ChmSink* previous;
+        static thread_local ChmSink* current;
+    };
+    thread_local ChmSink* ChmSink::current = nullptr;
+
+    // One open "file" of libmspack's: the archive on disk, or a sink.
+    struct ChmFile {
+        FILE* disk = nullptr;
+        ChmSink* sink = nullptr;
+    };
+
+    struct mspack_file* ChmOpen(struct mspack_system*, const char* name, int mode) {
+        if (!name) return nullptr;
+        if (mode == MSPACK_SYS_OPEN_WRITE) {
+            // Only into memory: a name that is not a sink is not written.
+            if (!ChmSink::IsSink(name)) return nullptr;
+            ChmFile* file = new (std::nothrow) ChmFile;
+            if (!file) return nullptr;
+            file->sink = reinterpret_cast<ChmSink*>(const_cast<char*>(name));
+            file->sink->bytes.clear();
+            file->sink->refused = false;
+            return reinterpret_cast<struct mspack_file*>(file);
+        }
+        if (mode != MSPACK_SYS_OPEN_READ) return nullptr;
+        FILE* disk = nullptr;
+        try {
+            const std::filesystem::path path = PathFromUtf8(name);
+#if defined(_WIN32)
+            disk = _wfopen(path.c_str(), L"rb");
+#else
+            disk = std::fopen(path.c_str(), "rb");
+#endif
+        } catch (...) {
+            return nullptr;      // not UTF-8, or no memory for the name
+        }
+        if (!disk) return nullptr;
+        ChmFile* file = new (std::nothrow) ChmFile;
+        if (!file) {
+            std::fclose(disk);
+            return nullptr;
+        }
+        file->disk = disk;
+        return reinterpret_cast<struct mspack_file*>(file);
+    }
+
+    void ChmClose(struct mspack_file* handle) {
+        ChmFile* file = reinterpret_cast<ChmFile*>(handle);
+        if (!file) return;
+        if (file->disk) std::fclose(file->disk);
+        delete file;
+    }
+
+    int ChmRead(struct mspack_file* handle, void* buffer, int bytes) {
+        ChmFile* file = reinterpret_cast<ChmFile*>(handle);
+        if (!file || !file->disk || !buffer || bytes < 0) return -1;
+        const size_t got = std::fread(buffer, 1, static_cast<size_t>(bytes), file->disk);
+        return std::ferror(file->disk) ? -1 : static_cast<int>(got);
+    }
+
+    int ChmWrite(struct mspack_file* handle, void* buffer, int bytes) {
+        ChmFile* file = reinterpret_cast<ChmFile*>(handle);
+        if (!file || !file->sink || !buffer || bytes < 0) return -1;
+        ChmSink& sink = *file->sink;
+        if (sink.bytes.size() + static_cast<uint64_t>(bytes) > sink.limit) {
+            sink.refused = true;
+            return -1;
+        }
+        try {
+            const uint8_t* from = static_cast<const uint8_t*>(buffer);
+            sink.bytes.insert(sink.bytes.end(), from, from + bytes);
+        } catch (...) {
+            sink.refused = true;
+            return -1;
+        }
+        return bytes;
+    }
+
+    int ChmSeek(struct mspack_file* handle, off_t offset, int mode) {
+        ChmFile* file = reinterpret_cast<ChmFile*>(handle);
+        if (!file || !file->disk) return -1;
+        const int origin = mode == MSPACK_SYS_SEEK_START ? SEEK_SET
+                         : mode == MSPACK_SYS_SEEK_CUR   ? SEEK_CUR
+                         : mode == MSPACK_SYS_SEEK_END   ? SEEK_END : -1;
+        if (origin < 0) return -1;
+#if defined(_WIN32)
+        return _fseeki64(file->disk, static_cast<long long>(offset), origin);
+#else
+        return fseeko(file->disk, offset, origin);
+#endif
+    }
+
+    off_t ChmTell(struct mspack_file* handle) {
+        ChmFile* file = reinterpret_cast<ChmFile*>(handle);
+        if (!file) return -1;
+        if (file->sink) return static_cast<off_t>(file->sink->bytes.size());
+#if defined(_WIN32)
+        return static_cast<off_t>(_ftelli64(file->disk));
+#else
+        return ftello(file->disk);
+#endif
+    }
+
+    void ChmMessage(struct mspack_file*, const char*, ...) {}
+    void* ChmAlloc(struct mspack_system*, size_t bytes) { return std::malloc(bytes); }
+    void ChmFree(void* pointer) { std::free(pointer); }
+    void ChmCopy(void* from, void* to, size_t bytes) { std::memmove(to, from, bytes); }
+
+    struct mspack_system ChmSystem() {
+        struct mspack_system io;
+        std::memset(&io, 0, sizeof(io));
+        io.open = ChmOpen;
+        io.close = ChmClose;
+        io.read = ChmRead;
+        io.write = ChmWrite;
+        io.seek = ChmSeek;
+        io.tell = ChmTell;
+        io.message = ChmMessage;
+        io.alloc = ChmAlloc;
+        io.free = ChmFree;
+        io.copy = ChmCopy;
+        io.null_ptr = nullptr;
+        return io;
+    }
+
+}  // namespace
+#endif  // VIRTUALFS_HAS_LIBMSPACK
 
 // Static members
 bool UltraCanvasVirtualFSBridge::initialized = false;
@@ -605,76 +759,51 @@ bool UltraCanvasVirtualFSBridge::ReadFromCHM(
     std::vector<uint8_t>& output) {
     
 #ifdef VIRTUALFS_HAS_LIBMSPACK
-    struct mschm_decompressor* chmd = mspack_create_chm_decompressor(nullptr);
+    output.clear();
+    ChmSink sink;
+    sink.limit = VirtualFS::VirtualFS_GetMaxInMemoryBytes();
+    struct mspack_system io = ChmSystem();
+
+    struct mschm_decompressor* chmd = mspack_create_chm_decompressor(&io);
     if (!chmd) {
         SetError("Failed to create CHM decompressor");
         return false;
     }
-    
+
     struct mschmd_header* chm = chmd->open(chmd, chmPath.c_str());
     if (!chm) {
         SetError("Failed to open CHM file: " + chmPath);
         mspack_destroy_chm_decompressor(chmd);
         return false;
     }
-    
-    // Find the requested file
-    struct mschmd_file* file = chm->files;
-    while (file) {
-        if (entryPath == file->filename) {
-            // libmspack unpacks to a file only. The file goes into a folder
-            // made for it alone: a name under the shared temp folder that
-            // another program could guess could be planted there as a link,
-            // and the unpacked bytes would follow it.
-            std::error_code ec;
-            const std::filesystem::path tempRoot = std::filesystem::temp_directory_path(ec);
-            std::filesystem::path workDir;
-            if (!ec) {
-#if defined(_WIN32)
-                std::random_device random;
-                for (int attempt = 0; attempt < 16 && workDir.empty(); ++attempt) {
-                    std::filesystem::path candidate = tempRoot /
-                        ("uc-chm-" + std::to_string(random()) + std::to_string(random()));
-                    // create_directory: false, and nothing made, where the name is taken.
-                    if (std::filesystem::create_directory(candidate, ec) && !ec) workDir = candidate;
-                }
-#else
-                // mkdtemp: a new folder only its owner can enter.
-                std::string pattern = UltraCanvas::PathToUtf8(tempRoot / "uc-chm-XXXXXX");
-                if (mkdtemp(pattern.data())) workDir = UltraCanvas::PathFromUtf8(pattern);
-#endif
-            }
-            if (workDir.empty()) break;
-            const std::filesystem::path tempFile = workDir / "entry";
-            const std::string tempPath = UltraCanvas::PathToUtf8(tempFile);
-            
-            bool read = false;
-            if (chmd->extract(chmd, file, tempPath.c_str()) == MSPACK_ERR_OK) {
-                std::ifstream stream(tempFile, std::ios::binary | std::ios::ate);
-                const std::streamoff size = stream ? static_cast<std::streamoff>(stream.tellg()) : -1;
-                if (size >= 0 &&
-                    static_cast<uint64_t>(size) <= VirtualFS::VirtualFS_GetMaxInMemoryBytes()) {
-                    stream.seekg(0);
-                    output.resize(static_cast<size_t>(size));
-                    stream.read(reinterpret_cast<char*>(output.data()), size);
-                    read = stream.gcount() == size;
-                }
-            }
-            std::filesystem::remove_all(workDir, ec);
-            if (read) {
-                chmd->close(chmd, chm);
-                mspack_destroy_chm_decompressor(chmd);
-                return true;
-            }
+
+    std::string failure = "File not found in CHM: " + entryPath;
+    bool read = false;
+    for (struct mschmd_file* file = chm->files; file; file = file->next) {
+        if (entryPath != file->filename) continue;
+        if (file->length < 0 || static_cast<uint64_t>(file->length) > sink.limit) {
+            failure = "CHM entry is larger than may be held in memory: " + entryPath;
             break;
         }
-        file = file->next;
+        // The "file name" libmspack is to write the entry to is the sink
+        // itself: ChmOpen knows it by its address and hands the bytes to its
+        // vector, so nothing is unpacked to disk on the way.
+        if (chmd->extract(chmd, file, reinterpret_cast<const char*>(&sink)) == MSPACK_ERR_OK &&
+            !sink.refused) {
+            output = std::move(sink.bytes);
+            read = true;
+        } else {
+            failure = sink.refused
+                    ? "CHM entry is larger than may be held in memory: " + entryPath
+                    : "Failed to unpack CHM entry: " + entryPath;
+        }
+        break;
     }
-    
+
     chmd->close(chmd, chm);
     mspack_destroy_chm_decompressor(chmd);
-    SetError("File not found in CHM: " + entryPath);
-    return false;
+    if (!read) SetError(failure);
+    return read;
 #else
     SetError("CHM support requires libmspack library");
     return false;

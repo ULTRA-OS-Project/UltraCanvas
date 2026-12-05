@@ -5,19 +5,25 @@
 //      than one reset interval, and one in a folder, each byte for byte;
 //   2. an entry that is not there, and a file that is no CHM: false, with
 //      the reason;
-//   3. the folder the entry is unpacked into on the way (libmspack unpacks
-//      to a file only) is gone afterwards.
+//   3. the same file under a folder and a name in Thai and German: the path
+//      is UTF-8, and libmspack's own fopen would not find it on Windows;
+//   4. an entry larger than VirtualFS_GetMaxInMemoryBytes() is refused;
+//   5. nothing is written to the temp folder on the way (the entry is
+//      unpacked into memory).
 // Built without libmspack (VIRTUALFS_HAS_LIBMSPACK), ReadFromCHM answers
 // that it is not available, and that is what is checked.
 //
 // Usage: VirtualFSBridgeChmTest <sample.chm> [work-dir]
 // Exit code 0 when every check passes.
+// Version: 1.1.0 - a non-ASCII path, the in-memory limit, nothing in the temp folder
 // Version: 1.0.0
 // Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVirtualFSBridge.h"
 #include "UltraCanvasPathUtf8.h"
+
+#include <VirtualFS/VirtualFSCompression.h>
 
 #include <cstdint>
 #include <cstdio>
@@ -47,6 +53,9 @@ static uint64_t Fnv1a(const std::vector<uint8_t>& bytes) {
     for (uint8_t byte : bytes) hash = (hash ^ byte) * 0x100000001b3ull;
     return hash;
 }
+
+// /topics/second.html, FNV-1a.
+static const uint64_t FNV_SECOND = 0xce4c18923d8b3865ull;
 
 static std::string Text(const std::vector<uint8_t>& bytes) {
     return std::string(bytes.begin(), bytes.end());
@@ -83,7 +92,7 @@ int main(int argc, char** argv) {
     CHECK(UltraCanvasVirtualFSBridge::ReadFromCHM(chm, "/topics/second.html", got),
           "a page of 112 KB reads");
     CHECK(got.size() == 112423, "at its size");
-    CHECK(Fnv1a(got) == 0xce4c18923d8b3865ull, "byte for byte");
+    CHECK(Fnv1a(got) == FNV_SECOND, "byte for byte");
 
     CHECK(UltraCanvasVirtualFSBridge::ReadFromCHM(chm, "/topics/note.txt", got) &&
           Text(got) == "plain text, no markup\n", "a text file in a folder reads");
@@ -104,9 +113,33 @@ int main(int argc, char** argv) {
     CHECK(!UltraCanvasVirtualFSBridge::ReadFromCHM(PathToUtf8(workDir / "missing.chm"), "/index.html", got),
           "a file that does not exist: false");
 
+    // --- 3. A path that is not ASCII -------------------------------------------
+    // "help" in Thai, and a German name with an umlaut and a sharp s.
+    const fs::path namedDir = workDir / PathFromUtf8("\xE0\xB8\x8A\xE0\xB9\x88\xE0\xB8\xA7\xE0\xB8\xA2");
+    const fs::path named = namedDir / PathFromUtf8("Stra\xC3\x9F" "e \xC3\x9C" "bersicht.chm");
+    fs::create_directories(namedDir, ec);
+    fs::copy_file(PathFromUtf8(chm), named, fs::copy_options::overwrite_existing, ec);
+    CHECK(!ec && fs::exists(named), "the fixture is copied under a Thai folder and a German name");
+    CHECK(UltraCanvasVirtualFSBridge::ReadFromCHM(PathToUtf8(named), "/topics/second.html", got) &&
+          got.size() == 112423 && Fnv1a(got) == FNV_SECOND, "and reads from there, by its UTF-8 path");
+
+    // --- 4. The in-memory limit ---------------------------------------------------
+    VirtualFS::VirtualFS_SetMaxInMemoryBytes(64 * 1024);
+    got.assign(4, 0x7F);
+    CHECK(!UltraCanvasVirtualFSBridge::ReadFromCHM(chm, "/topics/second.html", got),
+          "an entry above the in-memory limit is refused");
+    CHECK(got.empty() &&
+          UltraCanvasVirtualFSBridge::GetLastError().find("memory") != std::string::npos,
+          "with nothing in the output, and the reason");
+    CHECK(UltraCanvasVirtualFSBridge::ReadFromCHM(chm, "/index.html", got) && got.size() == 183,
+          "an entry below it still reads");
+    VirtualFS::VirtualFS_SetMaxInMemoryBytes(0);
+    CHECK(UltraCanvasVirtualFSBridge::ReadFromCHM(chm, "/topics/second.html", got) &&
+          Fnv1a(got) == FNV_SECOND, "and the large one again once the limit is back");
+
 #ifndef _WIN32
-    // --- 3. Nothing left behind -----------------------------------------------
-    CHECK(fs::is_empty(tempDir, ec) && !ec, "the folders the entries were unpacked into are gone");
+    // --- 5. Nothing on disk on the way --------------------------------------------
+    CHECK(fs::is_empty(tempDir, ec) && !ec, "nothing was written to the temp folder");
 #endif
 #else
     CHECK(!UltraCanvasVirtualFSBridge::ReadFromCHM(chm, "/index.html", got),

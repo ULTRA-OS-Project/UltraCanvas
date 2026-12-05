@@ -15,3 +15,11 @@
 - **The `Fuzz` workflow's main-build job uses ccache**, restored on every
   run and saved by `main`, so a change to one reader no longer recompiles the
   library.
+- **`ReadFromCHM` finds a file whose path is not ASCII on Windows.** It
+  handed the UTF-8 path to libmspack, whose own `fopen` takes the process's
+  code page there: a `.chm` in a folder with a Thai name, or named
+  `Übersicht.chm`, was "not found". The bridge now gives libmspack its file
+  access (`mspack_system`) and opens the path as every other file is opened
+  (`PathFromUtf8`). The entry is unpacked straight into memory - no file in
+  the temp folder any more - and one larger than
+  `VirtualFS_GetMaxInMemoryBytes()` is refused.
