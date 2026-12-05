@@ -564,7 +564,7 @@ class SanctionForm(forms.Form):
     money = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}), required=False, label="The money", help_text="Which commissions are taken back, and what is paid.")
 
 
-@operator_required
+@operator_required(to="reports.handle")
 @affiliates_on
 def operator_affiliates(request):
     state = request.GET.get("state", AffiliateProfile.APPLIED)
@@ -590,7 +590,7 @@ def operator_affiliates(request):
         "flagged": AffiliateProfile.objects.filter(risk_score__gte=RISK_FLAG).count(), "risk_flag": RISK_FLAG})
 
 
-@operator_required
+@operator_required(to="money.manage")
 @affiliates_on
 def operator_payouts(request):
     """The affiliates' payouts: make them for everything due, and see what
@@ -614,7 +614,7 @@ def operator_payouts(request):
         "approval_days": settings.AFFILIATE_APPROVAL_DAYS})
 
 
-@operator_required
+@operator_required(to="money.manage")
 @affiliates_on
 def operator_payout(request, pk: int):
     """One payout: what it holds, where it goes, and marking it paid."""
@@ -637,7 +637,7 @@ def operator_payout(request, pk: int):
         "document": documents.document(subject) if subject.document_no else None, **services.statement(subject)})
 
 
-@operator_required
+@operator_required(to="programmes.manage")
 @affiliates_on
 def operator_affiliate(request, pk: int):
     profile = get_object_or_404(AffiliateProfile.objects.select_related("user", "superaffiliate"), pk=pk)

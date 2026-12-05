@@ -97,7 +97,7 @@ void SignIn(UltraCanvasWindowBase* parent, const AdminSettings& settings, std::f
     auto* dlg = dialog.get();
 
     dialog->AddChild(Ui::MakeWrapped("siIntro",
-                                     Tr("Sign in with your operator account - the one UltraStore Operator uses. The role it has there decides "
+                                     Tr("Sign in with your operator account at the UltraStore portal. The role it has there decides "
                                         "what you may do here: an auditor reads, everyone else also answers and changes."),
                                      Ui::SizeBody(), LabelVariant::Muted));
 

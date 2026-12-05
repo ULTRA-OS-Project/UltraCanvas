@@ -29,12 +29,22 @@ project that is, in one place, what a store like Google Play is in two:
   whose own card then appears marked *Sponsored* in the store's search, its
   lists and beside similar apps; paid per click from a prepaid balance,
   chosen from what is on the page and never from who is looking
-  (*Advertising*). Off until it is switched on.
+  (*Advertising*). Off until it is switched on;
+- the **feedback board** (UltraFeedback) - error reports, feature wishes,
+  proposals and programming inquiries about every ULTRA OS app and
+  library, the public board with its votes, and the team's side of it, as
+  the JSON service the UltraFeedback applications speak, under
+  `/feedback/` (*Feedback*);
+- the **operator's staff** - an operator is an account with a role
+  (admin, reviewer, support, auditor) and a second factor, and the team's
+  desktop applications sign in here (*The operator's staff*).
 
-It is built to replace the store's small services (`Server/UltraStoreMarket`,
-`UltraStorePay`, and `UltraStoreAccount`, which it has replaced: that one
-was removed from the repository 2026-12-02) and the two desktop tools on them
-(`ultrastoreadmin`, `ultrastoreop`). 0.1.0 was the essential path - register
+It has replaced the store's small services - `Server/UltraStoreAccount`
+(removed from the repository 2026-12-02), `Server/UltraStoreMarket` and
+`Server/UltraStorePay` (removed 2026-12-04 with the database layer they
+shared, `Server/UltraStoreDb`) - and the desktop tools' side of them: the
+operator's `ultrastoreop` is removed, and `ultrastoreadmin` keeps what a
+store of one's own needs. 0.1.0 was the essential path - register
 a publisher, publish an app, show and serve the catalog; 0.2.0 sells; 0.4.0
 is the account for every service; 0.5.0 is advertising's first phase and
 0.6.0 the first half of its second; 0.7.0 splits a sale between the store
@@ -50,8 +60,10 @@ application signs in through the provider, and the recovery keys of the
 applications are kept here (*Recovery keys*); 0.17.0 lets a browser be
 signed in to several accounts, with a chooser between them, and lets an
 application send a person to register and get them back signed in (*One
-sign-in for every service*, *Which account*); *What comes next* names the
-rest.
+sign-in for every service*, *Which account*); 0.18.0 is the feedback
+board (*Feedback*); 0.19.0 is the operator's staff - the roles, two-factor
+sign-in and the sign-in of the team's applications (*The operator's
+staff*); *What comes next* names the rest.
 
 ## Decisions
 
@@ -87,9 +99,12 @@ rest.
 | `/sso/callback` | where the account sends a person back to the store, with two hosts |
 | `/promote/…`, `/console/apps/<app id>/promote/`, `/operator/promote/` | advertising: a publisher's campaigns and balance, the *Promote* page of a listing, the operator's prices and stops; `/promote/go/<token>/` a click on an advertisement, `/promote/why/<token>/` who paid for it and why it was shown (*Advertising*) |
 | `/console/…` | the developer console |
-| `/operator/…` | the operator's pages (staff only) |
-| `/admin/` | Django's admin site: every record as it is (staff only) |
+| `/account/signin/code/`, `/account/two-factor/` | the second step of a sign-in for an account with two-factor sign-in, and the page that sets it up (*The operator's staff*) |
+| `/operator/…` | the operator's pages (staff only; what one may change there is the role's) |
+| `/admin/` | Django's admin site: every record as it is (staff only); `/admin/login/` is the account's sign-in |
+| `/v1/operators/signin`, `…/signout`, `…/me` | the team's applications signing an operator in (*The operator's staff*) |
 | `/v1/…` | the JSON service (below) |
+| `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
 | `/v1/packages/<sha256>.<format>` | the packages of published releases, served by nginx |
 | `/v1/restricted/<sha256>.<format>?md5=&expires=` | a paid app's package, served by nginx to a signed link only |
 | `/media/…`, `/static/…` | pictures and the stylesheet, served by nginx |
@@ -1213,6 +1228,164 @@ and cannot be opened; an order refunded later is not taken out of a report;
 the page a browser is on is not kept from showing the same advertisement
 often (only a client that sends `seen` is).
 
+## Feedback
+
+**UltraFeedback** - what the people using ULTRA OS tell the project: the
+**error reports**, the **feature wishes**, the **proposals** for more apps
+and services, and the **inquiries about programming work**, about any
+ULTRA OS app, the framework or one of its libraries. The
+[UltraFeedback](../../Docs/UltraFeedback/README.md) app is its window for a
+person, [UltraFeedback Admin](../../Docs/UltraFeedbackAdmin/README.md) the
+team's; both speak to the JSON service under **`<root>/feedback/`**
+(`api/feedback.py`, which lists every call; `feedback/` holds the records
+and the rules). It keeps:
+
+- the **products** an item can be about: every app, the framework and each
+  library, from `ultrastore_portal/feedback/products.json` (the app is built
+  with the same file as its offline copy). A product the list gains is
+  added with the next `migrate` - so with the next start - and one the team
+  changed is left as it is. An internal tool - the demo, the test
+  harnesses, the staff consoles - is flagged and offered to nobody outside
+  the team; the form's last choice is always *Other*, with a name typed in;
+- the **items**, each of a kind with its own statuses:
+
+  | kind | statuses | on the board |
+  |---|---|---|
+  | `error` | new, accepted, clarifying, confirmed, planned, in_progress, shipped, declined, forwarded, duplicate | yes, unless written as private |
+  | `feature` | new, accepted, clarifying, under_review, planned, in_progress, shipped, declined, forwarded, duplicate | yes |
+  | `proposal` | the same | yes |
+  | `inquiry` | new, clarifying, quoted, accepted, in_work, delivered, declined, forwarded | never: between the person and the team |
+
+  What a person reads for them: `accepted` is *Accepted*, `clarifying`
+  *Questioned* (the team asked the sender something), `confirmed`
+  *Verified*, `declined` *Rejected*, `forwarded` *Forwarded to email* (the
+  conversation goes on by email with whoever is in charge);
+- the **standard replies**: a text the team sends with one click and the
+  status the item takes with it ("Thanks for your feedback entry. We could
+  reproduce the problem and will inform you when the bug is fixed." →
+  `confirmed`). A dozen come with the portal, in every language the
+  applications are translated into (`reply_texts.json`); the team changes,
+  adds and removes them (`/v1/admin/replies`), and `POST
+  /v1/admin/items/{id}/comments` takes a `status` so the answer and the
+  status are one call. A reply's `body` is its English text and `texts` the
+  same in other languages, by language tag. An item keeps the `language`
+  its sender's app spoke (only the team reads it), and the team's app sends
+  the text in that language;
+- each item's **thread**: the comments, the team's answers, the team's
+  internal notes (read by the team alone) and every change of status as an
+  entry of its own;
+- the **votes** (one a person), who **follows** what, and up to which entry
+  each person has **read** an item, which is what the app's unread badges
+  count;
+- the **attachments**: a screenshot, a log. Their names are part of the
+  report; their bytes are files under `DATA_DIR/feedback/`, read by the
+  author and the team only, and always handed over as a download.
+
+**Who is asking:**
+
+| | |
+|---|---|
+| anyone | reads the products, the public board, an item with its thread, the roadmap. **No sign-in.** |
+| a signed-in person | `Authorization: Bearer <access token>` of the account's sign-in (*One sign-in for every service* - the UltraAccount application's session): writes items and comments, votes, follows, reads their own private items and attachments |
+| the team | `Authorization: Bearer <session>` of an operator signed in at the portal (`POST /v1/operators/signin`, *The operator's staff*): `admin`, `support` and `reviewer` write, `auditor` reads, and the role is the account's at each call. Or `Authorization: Bearer <staff token>` (`FEEDBACK_STAFF_TOKEN`): an admin with no person behind it, for a script; unset, there is none |
+
+A person is the portal's own account: the token is looked up where it was
+issued, an item names its author's account, and what others read beside a
+person's words is the name they gave the account - never the email address
+or a part of it (an account without a name is *User* and four characters).
+Some fields of a form are private whatever the item is: `system` (what the
+machine reported about itself), `output` (a log), `contact` and `budget`.
+The author and the team read them; the board does not.
+
+**Mail** goes out by the portal's own (`SMTP_URL`, `MAIL_FROM`): an answer
+of the team (never an internal note) is mailed to the item's sender, at the
+account's address as it is then, in the item's language (`mail_texts.json`),
+unless they turned that off (`PUT /v1/me/settings`); and `POST
+/v1/admin/items/{id}/forward` mails an item to a colleague with the sender
+as Reply-To and marks it `forwarded`. Where the portal has no mail server -
+a developer's machine, which prints its mail - the board sends and prints
+nothing, and a forward answers 503 `no_mail` rather than mark an item as
+sent on.
+
+**An erased account** (*Leaving an account*) leaves what it wrote on the
+board, as *Former user*; a `contact` field it filled in is removed, and so
+is its choice about mail.
+
+The admin site lists the items read-only and edits the products and the
+standard replies.
+
+## The operator's staff
+
+An operator is a portal account with `is_staff` - the account a person
+signs in with everywhere else, not a second kind. Three things make the
+staff more than that flag (`accounts/roles.py`, `two_factor.py`,
+`operators.py`; 0.19.0):
+
+**Roles.** Every operator opens every operator's page and reads all of it.
+What one may *change* is the role's (`operator_role` on the account; an
+operator with none named is an admin, which every operator was before):
+
+| Role | May |
+|---|---|
+| `admin` | everything |
+| `reviewer` | decide on publishers and releases, choose the editor's picks, publish the catalog, answer the feedback |
+| `support` | handle the reports, suspend and reinstate an app, answer the feedback |
+| `auditor` | read everything, change nothing |
+
+Money - refunds, the tax rates, the payouts - and the two programmes (the
+affiliates' admission and sanctions, advertising's prices and stops) are
+an admin's alone. A page shows an operator the controls of their role and
+no other: a form the role may not send is not drawn, and where a whole
+card would be left empty - the decision on a release, the refund of an
+order - a line says that the role reads this and does not change it; the
+sidebar names the role. The templates ask `may` for that
+(`{% if may.review_decide %}`, the permission's name with an underscore
+for the dot; `web/context.py`). The page is not the guard: a view that
+changes something names what it takes
+(`@operator_required(to="review.decide")`, `web/utils.py`), and a request
+sent by a role without it - from a page left open while the role was
+changed, or by hand - is sent back with a line saying so, and nothing is
+written. Who is an operator, and in which role, is set in the admin site
+(`/admin/`, the account's page, *Permissions*), which is a superuser's.
+
+**Two-factor sign-in.** Any account can have a second factor, and an
+operator's should: an authenticator app (TOTP, RFC 6238 - UltraAuthenticator
+or any other) and eight recovery codes. It is set up on the account's page
+(`/account/two-factor/`): the password, then the secret as text and as a QR
+code (drawn by the portal's own `qr.py`), then the app's first code turns
+it on and the recovery codes are shown, once - they are kept as hashes.
+From then on the sign-in page takes the password and, on a second page
+(`/account/signin/code/`), the app's six digits or a recovery code, which
+is used up; nobody is signed in between the two, and a code is taken once.
+That holds wherever a password signs in: a service's sign-in request
+through the provider passes the same page, a closed account coming back is
+asked too, and the admin site has no sign-in of its own (`/admin/login/`
+leads to the account's). New recovery codes and turning it off take the
+password again. Somebody who lost the phone and the codes asks an
+operator, who - after checking who is asking another way - removes the
+second factor on the account's page in the admin site.
+
+**The team's applications.** A desktop application of the team's -
+UltraFeedback Admin - holds no browser session. It signs an operator in
+with the email and the password, and the second factor when the account
+has one:
+
+| | |
+|---|---|
+| `POST /v1/operators/signin` | `{email, password, totp?, recovery_code?}` → `{token, hours, operator}`. 401 `bad_credentials` (also an address that is not confirmed or an account that is closed); 403 `forbidden` for an account that is not an operator's; 401 `two_factor_required` when the code is missing or wrong; 429 `too_many` after ten tries in a quarter of an hour |
+| `POST /v1/operators/signout` | `Authorization: Bearer <token>` → `{signed_out}`: the session is over on every machine; `false` for a token that is no session or one already over. UltraFeedback Admin's *Sign out* calls it |
+| `GET /v1/operators/me` | `Authorization: Bearer <token>` → `{id, email, name, role, permissions, two_factor}` |
+
+The token is 32 random bytes, kept as its hash, and names the account and
+nothing else: it is good for `OPERATOR_SESSION_HOURS` (12), until it is
+signed out, until the password changes, and for as long as the account is
+an operator's - and the role is read from the account at every call, so a
+changed role counts at once. It is the bearer of the feedback service's
+team calls (*Feedback*). Only an operator signs in this way; everybody
+else signs in to a service through the provider, where no application sees
+a password (*One sign-in for every service*). The daily `accounts
+maintain` removes the sessions a month after they were over.
+
 ## What is where on disk
 
 Under `ULTRASTORE_PORTAL_DATA_DIR` (`./var` on a developer's machine):
@@ -1223,6 +1396,7 @@ Under `ULTRASTORE_PORTAL_DATA_DIR` (`./var` on a developer's machine):
 | `packages/<sha256>.<format>` | every uploaded package; **never served** |
 | `public/v1/` | the publish folder: `catalog.json`, `catalog.json.sig`, `packages/` (hard links into the package store), `restricted/` (a paid app's packages without a trial - served to a signed link only) |
 | `static/` | `collectstatic`'s output |
+| `feedback/<2 hex>/<sha256>` | the attachments of feedback items; **never served** - the portal hands one to its sender and the team |
 
 ## Running
 
@@ -1254,7 +1428,7 @@ mysql -u root -e "CREATE DATABASE ultrastore_portal CHARACTER SET utf8mb4;
 # /etc/ultrastore-portal.env from deploy/ultrastore-portal.env.example, then:
 set -a; . /etc/ultrastore-portal.env; set +a
 ultrastore-portal migrate
-ultrastore-portal createsuperuser           # the first operator
+ultrastore-portal createsuperuser           # the first operator, an admin; the others are made operators in /admin/
 systemctl enable --now ultrastore-portal
 ```
 
@@ -1294,6 +1468,9 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `STORE_FEE_PERCENT` (15) | the store's fee: the percentage of what a buyer pays that the store keeps, from 0 to under 100 with at most two decimals; the rest is the publisher's share. Written on each payment, so a change applies to later sales |
 | `RESTRICTED_SECRET`, `RESTRICTED_TTL` (600) | a buyer's download link: nginx's secret and its seconds |
 | `STORE_DOWNLOAD_PATH` | a path under the root where the UltraStore app is downloaded |
+| `OPERATOR_SESSION_HOURS` (12) | how long an operator's sign-in at one of the team's applications lasts (*The operator's staff*) |
+| `FEEDBACK_STAFF_TOKEN` | a static token that is the feedback team's admin with no person behind it, for a script (*Feedback*); unset, only signed-in operators are the team |
+| `FEEDBACK_MAX_ATTACHMENT_MB` (10), `FEEDBACK_MAX_ATTACHMENTS` (8), `FEEDBACK_ITEMS_PER_HOUR` (20), `FEEDBACK_COMMENTS_PER_HOUR` (60) | the largest attachment and how many an item carries; what one person may write in an hour |
 | `ALLOWED_HOSTS`, `LOG_LEVEL`, `DEBUG` | |
 
 ## The code
@@ -1303,7 +1480,9 @@ ultrastore_portal/
   settings.py, urls.py, wsgi.py
   qr.py            a QR code from a text: the modules, and a picture of them as SVG or PNG
   urls_account.py  the addresses of the account's own host
-  accounts/        the person: email as the sign-in name, the mailed proof; closure.py: closed, deleting, erased
+  accounts/        the person: email as the sign-in name, the mailed proof; closure.py: closed, deleting, erased;
+                   the operator's staff: roles.py (what each role may change), totp.py and two_factor.py (the second
+                   factor), operators.py (the team's applications signing in)
   identity/        signing in for other services: OpenID Connect
     models.py      Client, SignIn, Consent, Grant, Code, Token, SigningKey, RecoveryKey, RecoveryCode
     provider.py    what a request may ask, what a code and a token are worth
@@ -1339,10 +1518,14 @@ ultrastore_portal/
     payouts.py     what a publisher is owed, the payouts, marking one paid
     licence.py     the ULIC1 token
     skrill.py      Quick Checkout's form and signature, the refund and recurring API
+  feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
+                   services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
+                   products.json, reply_texts.json, mail_texts.json
   web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, forms.py,
                    ui.py (a form's field with Bootstrap's classes)
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
-                   recovery.py (the account's: the recovery keys)
+                   recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
+                   operators.py (the team's applications signing in)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
@@ -1391,17 +1574,18 @@ In the order the store needs it:
    back-channel logout; a daily timer for `oidc cleanup`. A recovery code
    by text message, once the account has a verified phone number; a
    subscription on the account for the paid services.
-7. **Two-factor sign-in** for operators and publishers, and operator
-   **roles** (reviewer, support, auditor) - Django's groups and permissions
-   are there, the pages check only *staff* today.
-8. **More people per publisher** - the membership table has the roles
+8. **The operator's staff, what is left** (*The operator's staff*): a rule
+   that an operator must have a second factor before the operator's pages
+   open; a page for an admin to make operators and set roles without the
+   admin site; a page for an operator to see and end their own sessions.
+9. **More people per publisher** - the membership table has the roles
    (Owner, Developer, and advertising's Marketing, Billing, Analyst, which
    the pages hold to), the console has no page to invite anyone.
-9. **Automatic checks on a build**: a malware scan and a smoke run; today
+10. **Automatic checks on a build**: a malware scan and a smoke run; today
    the reviewer downloads the build and checks by hand.
-10. **Translations** of listings (the catalog carries a text per language;
+11. **Translations** of listings (the catalog carries a text per language;
    the portal stores the one the publisher wrote) and of the portal's own
    pages; picture variants (`icon_variants`, `screenshot_variants`).
-11. Discount and affiliate codes (a `code` sent with a checkout is kept on
+12. Discount and affiliate codes (a `code` sent with a checkout is kept on
    the order and takes nothing off), strikes and notices to publishers, a
    hash chain over the audit log, statistics for publishers.

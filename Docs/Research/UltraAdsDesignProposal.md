@@ -804,8 +804,8 @@ is named here so that nothing earlier is built in its way.
   one account, and the session a machine's applications share
 - `Docs/Modules/UltraNet/README.md` - OAuth 2.0 with PKCE, the client half
   of §4.6
-- `Docs/UltraStoreOperator/README.md` - the operator's pages the review
-  queue and the placement table join
+- `Server/UltraStorePortal/README.md`, *The operator's staff* - the
+  operator's pages the review queue and the placement table join
 - `Docs/Legal/Privacy/README.md` - the privacy notes §4.14 keeps true
 - [`UltraPressDesignProposal.md`](UltraPressDesignProposal.md) - the shops
   merchants build on their own hosts, phase 4's outside pages

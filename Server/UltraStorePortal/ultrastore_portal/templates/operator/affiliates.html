@@ -15,8 +15,8 @@
   <div class="border rounded p-3 mb-3">
     <b><a href="{% url 'operator:affiliate' row.affiliate.pk %}" class="font-monospace">{{ row.affiliate.handle }}</a></b>, reported by {{ row.publisher.name }}{% if row.reported_by %} ({{ row.reported_by.display_name }}){% endif %} on {{ row.created|date:"j F Y" }}
     <div class="mt-2">{{ row.what|linebreaksbr }}</div>{% if row.evidence %}<div class="small text-secondary mt-1">Evidence: {{ row.evidence|linebreaksbr }}</div>{% endif %}
-    <form method="post" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}<input type="hidden" name="action" value="close_report"><input type="hidden" name="report" value="{{ row.pk }}">
-      <input class="form-control" style="flex: 1 1 20rem" name="outcome" placeholder="What you found and did - the merchant reads it" aria-label="Outcome" required><button class="btn btn-outline-secondary">Close the report</button></form>
+    {% if may.reports_handle %}<form method="post" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}<input type="hidden" name="action" value="close_report"><input type="hidden" name="report" value="{{ row.pk }}">
+      <input class="form-control" style="flex: 1 1 20rem" name="outcome" placeholder="What you found and did - the merchant reads it" aria-label="Outcome" required><button class="btn btn-outline-secondary">Close the report</button></form>{% endif %}
   </div>
   {% endfor %}
 </div></div>

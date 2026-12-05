@@ -271,8 +271,8 @@ account service `Server/UltraStoreAccount` held the person, the sessions as devi
 second factor, the licences with their seats, the notices, the archive and
 the deletion; the store's window has the *Sign in* pill, the sign-in page
 with its steps and the account page with its rail
-(`Apps/UltraStore/ui/StoreAccountPage.cpp`); the operator's window has the
-*Users* page (`Apps/UltraStoreOperator/ui/OperatorUsersPage.cpp`). What the
+(`Apps/UltraStore/ui/StoreAccountPage.cpp`); the operator's window had the
+*Users* page (`Apps/UltraStoreOperator`, removed 2026-12-04). What the
 pages draw that is not built: passkeys (WebAuthn needs the platform's
 authenticator), the avatar, the sign-in location, and the payment methods,
 subscriptions and orders pages - those are the payment service's, which
@@ -352,10 +352,9 @@ rule is `sellHere` in each artboard's script: the browse pages count their
 sample catalogue against three pages of 24, the home pages model it with a
 `PAGE` and an `ENTRIES` constant standing for the count the store reports.
 The affiliate pages carry no panel: they list products to promote, not to
-buy. The sign-up is the merchant application the marketplace service
-already takes from UltraStoreAdmin (`market apply`), given a front door in
-the store; the page, an account created from it and the fee (`[FEE]`) do
-not exist.
+buy. The sign-up is the publisher's application the UltraStore portal
+takes on its own pages; the page drawn here and the fee (`[FEE]`) do not
+exist.
 
 The `Super*` pages are a **proposal** for a third tier, later: the operator
 of UltraStore running a marketplace in which other publishers (merchants)
@@ -366,21 +365,12 @@ reports, warns, suspends and reinstates merchants and apps, and keeps every
 merchant on the current terms. The dark sidebar marks that tier; every
 merchant, user, report and figure on those pages is invented sample data.
 
-The merchant's self-service (2026-11-19, the store's README, *The operator
-tier*, *How does a merchant join?*) is **built**: `AdminMarketplace` is the
-admin backend's *Marketplace* page (`Apps/UltraStoreAdmin/ui/AdminWindow.cpp`)
-and the applications section of `SuperMerchants` is the operator's
-(`Apps/UltraStoreOperator/ui/OperatorPages.cpp`), both on the marketplace
-service's applications and the merchant's own profile. What the artboards
-draw that is not built: `SuperMerchants`' verification checklist (the
-register extract, the VAT id) and its payouts column, which need the
-payment service's figures per merchant.
-
-The operator accounts with roles (2026-11-19, the store's README, *Who
-sits at the operator's window?*) are **built**: `SuperOperators` is the
-operator window's *Operators* page and the sign-in section of its
-*Settings* page (`Apps/UltraStoreOperator/ui/OperatorOperatorsPage.cpp`), on
-the marketplace service's operator accounts and the session the account
-service verifies too. The sidebar's *Signed in as Alex, operator* on the
-other `Super*` pages now says *admin*, and every one of them has the
-*Operators* item (2026-11-20).
+`AdminMarketplace` (the merchant's self-service) and `SuperOperators` (the
+operator accounts with roles) were **built** on the marketplace service in
+November 2026 - the admin backend's *Marketplace* page, and the operator
+window's *Operators* page and sign-in - and **removed on 2026-12-04** with
+that service, `Apps/UltraStoreOperator` and the admin backend's `market`
+commands. What they draw is the UltraStore portal's now: a publisher
+applies and is decided on its pages, and an operator is a portal account
+with a role and a second factor (the portal's README, *The operator's
+staff*). The artboards stay as drawings.

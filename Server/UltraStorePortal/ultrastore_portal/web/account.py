@@ -4,6 +4,10 @@ With two hosts (identity/hosts.py) these pages are the account's own, at
 its address; what they link to and send people on to in the store is named
 by its whole address then.
 
+Version: 0.12.0 - the second factor: a sign-in with the password of an account
+                  that has one goes on to its code (signin_code), also when a
+                  closed account comes back; the account's page for setting
+                  it up, turning it off and new recovery codes (two_factor_page)
 Version: 0.11.0 - a sign-up a service's request started says so in the mailed
                   link: opened where the browser cannot go back by itself
                   (another browser, half an hour later), it says where to
@@ -43,10 +47,11 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from django.conf import settings
 
-from ..accounts import closure
+from .. import qr
+from ..accounts import closure, two_factor
 from ..identity import hosts, provider, recovery, sessions
 from ..identity.models import Client
-from .forms import ClosedAccountResetForm, EmailForm, LeaveForm, ProfileForm, SignInForm, SignUpForm
+from .forms import ClosedAccountResetForm, CodeForm, EmailForm, LeaveForm, PasswordForm, ProfileForm, SignInForm, SignUpForm
 from .utils import too_many
 
 User = get_user_model()
@@ -57,6 +62,9 @@ BACKEND = "django.contrib.auth.backends.ModelBackend"
 # (UltraAccountClient.h, kCreateAccountTimeoutMs); later, nobody is listening
 # where the way back ends.
 SIGNED_UP, ONWARD_SECONDS = "signed_up", 30 * 60
+# The account whose password was just given here and whose second factor is
+# still owed: {"user", "next", "at"}. Nobody is signed in by it.
+SECOND_FACTOR, SECOND_FACTOR_SECONDS = "second_factor", 10 * 60
 
 
 def _safe(request, target: str) -> str:
@@ -241,6 +249,10 @@ class SignIn(auth_views.LoginView):
         return reverse("account:profile") if hosts.split() else super().get_default_redirect_url()
 
     def form_valid(self, form):
+        # An account with a second factor is not signed in by its password
+        # alone: the code comes first (signin_code).
+        if two_factor.is_on(form.get_user()):
+            return _owe_second_factor(self.request, form.get_user(), self.get_success_url())
         # Someone else signing in where a person is signed in: an account
         # more on this browser. The first one stays signed in beside it,
         # and so does what followed that sign-in elsewhere; *Sign out* ends
@@ -260,6 +272,39 @@ class SignIn(auth_views.LoginView):
         if closed is not None:
             return render(request, "account/reactivate.html", {"token": closure.reactivation_token(closed), "erase_after": closed.erase_after})
         return super().post(request, *args, **kwargs)
+
+
+def _owe_second_factor(request, user, target: str):
+    request.session[SECOND_FACTOR] = {"user": user.pk, "next": target, "at": time.time()}
+    return redirect("account:signin_code")
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def signin_code(request):
+    """The second step of a sign-in: the code of the account whose password
+    was just given in this browser."""
+    owed = request.session.get(SECOND_FACTOR) or {}
+    fresh = time.time() - float(owed.get("at") or 0) < SECOND_FACTOR_SECONDS
+    user = User.objects.filter(pk=owed.get("user"), is_active=True).first() if fresh else None
+    if user is None:
+        request.session.pop(SECOND_FACTOR, None)
+        return redirect("account:signin")
+    form = CodeForm(request.POST or None)
+    if request.method == "POST":
+        if too_many(request, "signin-code", 10, 900, key=str(user.pk)):
+            form.is_valid()
+            form.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
+        elif form.is_valid():
+            if two_factor.check(user, form.cleaned_data["code"]):
+                del request.session[SECOND_FACTOR]
+                sessions.sign_in(request, user, backend=BACKEND)
+                # Where the sign-in page was sending the person: checked there.
+                return HttpResponseRedirect(str(owed.get("next") or "") or reverse("account:profile"))
+            form.add_error("code", "That is not the code your app shows now, nor a recovery code that is still unused.")
+    return render(request, "form_page.html", {
+        "form": form, "title": "Two-factor sign-in", "submit": "Sign in", "lead": f"The password of {user.email} was right. Now the code.",
+        "below": [("Not you?", "Sign in as someone else", reverse("account:signin") + "?reauth=1")]})
 
 
 @never_cache
@@ -340,8 +385,55 @@ def profile(request):
     from ..affiliates import services as affiliates
     return render(request, "account/profile.html", {
         "form": form, "console_url": hosts.store_url("console:home"), "services": provider.services_of(request.user),
+        "two_factor": two_factor.is_on(request.user),
         "recovery_keys": recovery.keys_of(request.user), "others": [entry["user"] for entry in sessions.accounts(request) if not entry["current"]],
         "referred_by": affiliates.binding_of(request.user) if affiliates.enabled() else None})
+
+
+@never_cache
+@login_required
+def two_factor_page(request):
+    """The account's second factor: set up (the password, then the app's
+    first code), turned off and given new recovery codes (the password).
+    The recovery codes are on the page that made them, once."""
+    user = request.user
+    record = two_factor.of(user)
+    password, code, codes = PasswordForm(user=user, prefix="password"), CodeForm(prefix="code"), None
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        if action == "enable":
+            code = CodeForm(request.POST, prefix="code")
+            if too_many(request, "two-factor", 10, 900, key=str(user.pk)):
+                code.is_valid()
+                code.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
+            elif code.is_valid():
+                codes = two_factor.turn_on(user, code.cleaned_data["code"])
+                if codes is None:
+                    code.add_error("code", "That is not the code the app shows now. Check the clock of the phone, and try the next code.")
+        elif action in ("setup", "disable", "codes"):
+            password = PasswordForm(request.POST, user=user, prefix="password")
+            if too_many(request, "two-factor", 10, 900, key=str(user.pk)):
+                password.is_valid()
+                password.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
+            elif password.is_valid():
+                if action == "setup":
+                    two_factor.begin(user)
+                elif action == "disable":
+                    two_factor.turn_off(user)
+                    messages.success(request, "Two-factor sign-in is off. The password alone signs this account in again.")
+                else:
+                    codes = two_factor.new_recovery_codes(user)
+                if codes is None:
+                    return redirect("account:two_factor")
+        record = two_factor.of(user)
+    code.fields["code"].help_text = ""   # here the page itself says which code
+    waiting = record is not None and record.enabled_at is None
+    url = two_factor.otpauth_url(record, hosts.brand()) if waiting else ""
+    return render(request, "account/two_factor.html", {
+        "on": record is not None and record.enabled_at is not None, "waiting": waiting, "since": record.enabled_at if record else None,
+        "left": len(record.recovery) if record else 0, "codes": codes, "password": password, "code": code,
+        "secret": " ".join(record.secret[i:i + 4] for i in range(0, len(record.secret), 4)) if waiting else "", "otpauth_url": url,
+        "picture": qr.svg(qr.encode(url), size=220, title="The secret for the authenticator app") if waiting else ""})
 
 
 @login_required
@@ -394,8 +486,10 @@ def reactivate(request):
         messages.error(request, "That took too long, or the account is no longer closed. Sign in again.")
         return redirect("account:signin")
     closure.reactivate(user)
-    sessions.sign_in(request, user, backend=BACKEND)
     messages.success(request, "Welcome back. The account is as you left it; the services it was signed in to need signing in again.")
+    if two_factor.is_on(user):
+        return _owe_second_factor(request, user, reverse("account:profile"))
+    sessions.sign_in(request, user, backend=BACKEND)
     return redirect("account:profile")
 
 

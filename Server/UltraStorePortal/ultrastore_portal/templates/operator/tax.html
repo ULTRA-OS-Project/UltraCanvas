@@ -45,10 +45,10 @@
 <div class="card form-wide"><div class="card-body">
   <h2>Enter a rate</h2>
   <p class="text-secondary">A rate for a country and a day that is already here is replaced. Payments already made keep the rate they were paid under.</p>
-  <form method="post">
+  {% if may.money_manage %}<form method="post">
     {% csrf_token %}{% include "_form.html" %}
     <button class="btn btn-primary">Save the rate</button>
-  </form>
+  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
 </div>
 {% endblock %}

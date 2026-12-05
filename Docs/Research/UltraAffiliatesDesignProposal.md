@@ -1131,7 +1131,7 @@ one test per row of §2.1, and these besides:
 - `Server/UltraStorePortal/README.md` - *Decisions*, *Buying*, *One sign-in for every service*, *Advertising*, *What comes next*
 - `Server/UltraStorePortal/ultrastore_portal/billing/models.py`, `accounts/models.py`
 - `Server/UltraStoreAccount/README.md` - *What a deletion does*, the handle
-- `Server/UltraStorePay/README.md` - the sales handed to the ledger
+- `Server/UltraStorePay/README.md` (removed 2026-12-04, in the history before) - the sales handed to the ledger
 - `Docs/Research/UltraAdsDesignProposal.md` - §4.1, §4.9
 - `Docs/UltraStore/design/README.md` - the shop variants
 

@@ -368,7 +368,7 @@ void AdminWindow::UpdateAccount() {
     }
     account_->SetText(staff_.name.empty() ? Tr("Sign out") : TrF("{0} · sign out", staff_.name));
     account_->SetTooltip(staff_.role.empty() ? Tr("Signed in")
-                                             : TrF("Signed in as {0}, {1}. Click to sign out on this machine.", staff_.name,
+                                             : TrF("Signed in as {0}, {1}. Click to sign out: the session ends everywhere.", staff_.name,
                                                    RoleLabel(staff_.role)));
 }
 
@@ -859,7 +859,19 @@ void AdminWindow::OpenSignIn() {
     });
 }
 
+// The session is ended at the portal, so the token is good on no machine
+// afterwards, and forgotten here at once whatever the portal answers: a
+// portal that cannot be reached does not keep the window signed in.
 void AdminWindow::SignOut() {
+    async_.Run([signInUrl = settings_.signInUrl, token = settings_.token]() { return AdminClient::SignOut(signInUrl, token); },
+               [this](const Result<bool>& ended) {
+                   if (SignedIn()) return;   // signed in again in the meantime: that notice is not this one's to replace
+                   if (!ended)
+                       SetNotice(TrF("Signed out on this machine. The session could not be ended at the sign-in service ({0}); "
+                                     "it ends there with its hours.", ended.error.message));
+                   else if (ended.Value())
+                       SetNotice(Tr("Signed out. The session is ended at the sign-in service too."));
+               });
     settings_.token.clear();
     settings_.Save();
     staff_ = Staff{};

@@ -2,7 +2,7 @@
 # scripts/package-store-app.sh - one application, or the UltraCanvas runtime,
 # as an UltraStore package: an archive cut out of the suite package the
 # platform's packager has already made, ready for `ultrastoreadmin package
-# add` and then `ultrastoreadmin market submit` (Docs/UltraStore/README.md,
+# add`, or for a release on the store's portal (Docs/UltraStore/README.md,
 # *Packaging an application for the store*).
 #
 # The store unpacks a package into <root>/apps/<id>/<version>/ (an app) or

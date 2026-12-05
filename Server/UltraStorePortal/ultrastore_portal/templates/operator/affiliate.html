@@ -21,7 +21,7 @@
 <div class="card form-wide"><div class="card-body">
   <h2>The review</h2>
   <p class="text-secondary">Look at an identity document - in a video call, or a copy the applicant sends you and you delete afterwards - and write down what it says. No picture of it is kept here. One person has one profile; an affiliate is eighteen or older.</p>
-  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="activate">{% include "_form.html" with form=review %}<button class="btn btn-primary">Identity checked: activate</button></form>
+  {% if may.programmes_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="activate">{% include "_form.html" with form=review %}<button class="btn btn-primary">Identity checked: activate</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
 {% endif %}
 {% if sums %}
@@ -38,15 +38,15 @@
     <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{% url 'operator:affiliate_payout' payout.pk %}">Open</a></td></tr>{% endfor %}
   </tbody></table></div>{% endif %}
   {% if profile.state != "blocked" and profile.state != "banned" %}
-  <form method="post" class="mb-2">{% csrf_token %}<input type="hidden" name="action" value="payout"><button class="btn btn-outline-secondary btn-sm">Make this affiliate's payout for what is due today</button></form>
+  {% if may.programmes_manage %}<form method="post" class="mb-2">{% csrf_token %}<input type="hidden" name="action" value="payout"><button class="btn btn-outline-secondary btn-sm">Make this affiliate's payout for what is due today</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
   {% endif %}
   {% if ban and not ban.settled_at %}
-  <form method="post" class="border rounded p-3 mb-3" onsubmit="return confirm('Settle the ban? It is done once.')">{% csrf_token %}<input type="hidden" name="action" value="settle">
+  {% if may.programmes_manage %}<form method="post" class="border rounded p-3 mb-3" onsubmit="return confirm('Settle the ban? It is done once.')">{% csrf_token %}<input type="hidden" name="action" value="settle">
     <b>Settle the ban.</b> <span class="text-secondary">Every pending commission and what is still held back is forfeited. What was approved and owed:</span>
     <div class="form-check mt-2"><input class="form-check-input" type="radio" name="approved" id="approved-pay" value="pay" checked><label class="form-check-label" for="approved-pay">is paid out, in a last payout whatever the minimum</label></div>
     <div class="form-check"><input class="form-check-input" type="radio" name="approved" id="approved-keep" value="forfeit"><label class="form-check-label" for="approved-keep">is forfeited as well (the terms must say so for the rule broken)</label></div>
     <button class="btn btn-danger btn-sm mt-2">Settle, and put it on the record</button>
-  </form>
+  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
   {% endif %}
   <p class="small text-secondary mb-0">Payouts are made monthly for every affiliate (<a href="{% url 'operator:affiliate_payouts' %}">Payouts</a>); a balance under {{ minimum }} is carried{% if leaving %} - not this one: the account is being left, and whatever is owed is paid{% endif %}. The portal moves no money: pay at the bank or the provider, then mark the payout paid with the reference.</p>
 </div></div>
@@ -79,20 +79,20 @@
   </div>
   {% empty %}<p class="text-secondary">No block and no ban.</p>{% endfor %}
   {% if profile.state == "blocked" %}
-  <form method="post" class="d-flex flex-wrap gap-2 mb-3">{% csrf_token %}<input type="hidden" name="action" value="lift"><input class="form-control" style="max-width: 24rem" name="note" placeholder="Why it is lifted" aria-label="Why it is lifted"><button class="btn btn-outline-secondary">Lift the block</button></form>
+  {% if may.programmes_manage %}<form method="post" class="d-flex flex-wrap gap-2 mb-3">{% csrf_token %}<input type="hidden" name="action" value="lift"><input class="form-control" style="max-width: 24rem" name="note" placeholder="Why it is lifted" aria-label="Why it is lifted"><button class="btn btn-outline-secondary">Lift the block</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
   {% endif %}
   {% if profile.state != "banned" and profile.state != "closed" %}
   <h3 class="h5">Block or ban</h3>
   <p class="text-secondary">A blocked or banned affiliate's links earn nothing and what is owed is held. The rule and what happened are shown to the affiliate at once; the whole record is theirs on request.</p>
-  <form method="post" style="max-width: 40rem" onsubmit="return confirm('Put it on the record?')">{% csrf_token %}<input type="hidden" name="action" value="sanction">{% include "_form.html" with form=sanction_form %}<button class="btn btn-danger">Put it on the record</button></form>
+  {% if may.programmes_manage %}<form method="post" style="max-width: 40rem" onsubmit="return confirm('Put it on the record?')">{% csrf_token %}<input type="hidden" name="action" value="sanction">{% include "_form.html" with form=sanction_form %}<button class="btn btn-danger">Put it on the record</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
   {% endif %}
 </div></div>
 {% if profile.superaffiliate %}
 <div class="card form-wide"><div class="card-body">
   <h2>The superaffiliate's share</h2>
-  <form method="post" class="d-flex flex-wrap gap-2">{% csrf_token %}<input type="hidden" name="action" value="super">
+  {% if may.programmes_manage %}<form method="post" class="d-flex flex-wrap gap-2">{% csrf_token %}<input type="hidden" name="action" value="super">
     <input class="form-control" style="max-width: 10rem" name="super_percent" value="{% if profile.super_percent is not None %}{{ profile.super_percent.normalize }}{% endif %}" placeholder="{{ default_super }}" aria-label="Percent" inputmode="decimal">
-    <button class="btn btn-outline-secondary">Set</button></form>
+    <button class="btn btn-outline-secondary">Set</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
   <p class="small text-secondary mb-0 mt-2">In percent of this affiliate's commissions, paid on top from the store's fee. Empty: the programme's {{ default_super }} %. Zero: none.</p>
 </div></div>
 {% endif %}
