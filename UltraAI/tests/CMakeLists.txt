@@ -94,6 +94,61 @@ if(TARGET UltraAI_AdapterLlama)
     endif()
 endif()
 
+if(TARGET UltraAI_AdapterMoonshine)
+    add_executable(ultraai_test_moonshine_adapter test_moonshine_adapter.cpp)
+    target_link_libraries(ultraai_test_moonshine_adapter PRIVATE
+        UltraAI_Core UltraAI_AdapterMoonshine)
+    target_compile_features(ultraai_test_moonshine_adapter PRIVATE cxx_std_20)
+    add_test(NAME ultraai.moonshine_adapter COMMAND ultraai_test_moonshine_adapter)
+    # Windows finds onnxruntime.dll through PATH.
+    get_property(_ultraai_moonshine_lib GLOBAL PROPERTY ULTRAAI_MOONSHINE_LIBRARY_PATH)
+    if(WIN32)
+        set_tests_properties(ultraai.moonshine_adapter PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_ultraai_moonshine_lib}")
+    endif()
+
+    # The synthesis checks need a voice. With ULTRAAI_MOONSHINE_TEST_ASSETS=ON
+    # the configure step fetches the reviewed German one (six files, about
+    # 47 MB) from Moonshine's own repository on Hugging Face, which has the
+    # layout of its download host; they are checked against the SHA-256 the
+    # files had on 2026-12-05. ULTRAAI_TEST_MOONSHINE_ASSETS in the test's
+    # environment points at the folder; run the binary by hand with it set to
+    # try another asset folder.
+    option(ULTRAAI_MOONSHINE_TEST_ASSETS
+           "Fetch the German Moonshine voice so the adapter test speaks" OFF)
+    if(ULTRAAI_MOONSHINE_TEST_ASSETS)
+        set(_ultraai_moonshine_assets "${CMAKE_CURRENT_BINARY_DIR}/moonshine-assets")
+        set(_ultraai_moonshine_base
+            "https://huggingface.co/moonshine-ai/moonshine-voice-assets/resolve/main/tts")
+        set(_ultraai_moonshine_files
+            "de/dict.tsv|a4df3e443fac0afe2fc19ecb2d713c277388949a6454c7656b3d3f0f9aad5446"
+            "de/piper-voices/de_DE-thorsten-medium.upstream.model.ort|95df21ab4753823381b75ec6d6176b7f7695096e56e34692adcd13140077061d"
+            "de/piper-voices/de_DE-thorsten-medium.upstream.weights.ort|ee438aad0de04b13b10e4a5e9e4b8bbbd03f020f98854b802edab8c926dee128"
+            "de/piper-voices/de_DE-thorsten-medium.generator.model.ort|a3f746257cf1af7f63243af875c2c98b83ee17456fabc5a833b064360744a57d"
+            "de/piper-voices/de_DE-thorsten-medium.generator.weights.ort|d855c8ab7b6a96309eea20042acf7e44b1d155dcbaadb3805b5d2cdfd12a71c3"
+            "de/piper-voices/de_DE-thorsten-medium.onnx.json|974adee790533adb273a1ac88f49027d2a1b8f0f2cf4905954a4791e79264e85"
+        )
+        foreach(_entry IN LISTS _ultraai_moonshine_files)
+            string(REPLACE "|" ";" _entry "${_entry}")
+            list(GET _entry 0 _name)
+            list(GET _entry 1 _sha)
+            if(NOT EXISTS "${_ultraai_moonshine_assets}/${_name}")
+                file(DOWNLOAD "${_ultraai_moonshine_base}/${_name}"
+                     "${_ultraai_moonshine_assets}/${_name}"
+                     EXPECTED_HASH SHA256=${_sha} TLS_VERIFY ON STATUS _status)
+                list(GET _status 0 _code)
+                if(NOT _code EQUAL 0)
+                    file(REMOVE "${_ultraai_moonshine_assets}/${_name}")
+                    message(FATAL_ERROR "UltraAI: could not fetch the Moonshine "
+                                        "test voice file ${_name}: ${_status}")
+                endif()
+            endif()
+        endforeach()
+        set_property(TEST ultraai.moonshine_adapter APPEND PROPERTY
+            ENVIRONMENT "ULTRAAI_TEST_MOONSHINE_ASSETS=${_ultraai_moonshine_assets}")
+    endif()
+endif()
+
 if(TARGET UltraAI_AdapterAnthropic)
     add_executable(ultraai_test_anthropic_adapter test_anthropic_adapter.cpp)
     target_link_libraries(ultraai_test_anthropic_adapter PRIVATE

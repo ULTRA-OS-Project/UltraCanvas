@@ -55,6 +55,9 @@
 #ifdef ULTRAAI_HAS_COMFYUI_ADAPTER
 #include "UltraAIComfyUI.h"
 #endif
+#ifdef ULTRAAI_HAS_MOONSHINE_ADAPTER
+#include "UltraAIMoonshine.h"
+#endif
 
 #include <cmath>
 #include <map>
@@ -255,6 +258,14 @@ Registry<ITextToSpeech, TextToSpeechConfig>& TtsReg() {
                 r.providers["elevenlabs"] = [](const TextToSpeechConfig& cfg,
                                                Error* err) {
                     return CreateElevenLabsTextToSpeech(cfg, err);
+                };
+            }
+#endif
+#ifdef ULTRAAI_HAS_MOONSHINE_ADAPTER
+            if (!r.providers.count("moonshine")) {
+                r.providers["moonshine"] = [](const TextToSpeechConfig& cfg,
+                                              Error* err) {
+                    return CreateMoonshineTextToSpeech(cfg, err);
                 };
             }
 #endif
