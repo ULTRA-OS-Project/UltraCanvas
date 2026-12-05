@@ -14,7 +14,7 @@
   ", in a conversation of {0} that {1} was never part of": ", a(z) {0} egy olyan beszélgetésében, amelynek {1} soha nem volt részese",
   ", sent by a mailing tool (it has an unsubscribe link)": ", tömeges levélküldő eszközzel küldve (van benne leiratkozási hivatkozás)",
   ", sent from a free mailbox ({0})": ", ingyenes postafiókból küldve ({0})",
-  ", to a message that was never sent": ", egy soha el nem küldött üzenetre",
+  ", to a message that was never sent": ", pedig az üzenetet, amelyre válaszol, soha nem küldték el",
   ", with a photo attached": {
     "one": ", {n} csatolt fényképpel",
     "other": ", {n} csatolt fényképpel"

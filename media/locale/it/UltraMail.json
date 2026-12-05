@@ -12,7 +12,7 @@
   ", and names no message it forwards": ", e non indica alcun messaggio che starebbe inoltrando",
   ", from a free mailbox ({0})": ", da una casella gratuita ({0})",
   ", in a conversation of {0} that {1} was never part of": ", in una conversazione di {0} a cui {1} non ha mai partecipato",
-  ", sent by a mailing tool (it has an unsubscribe link)": ", inviato con uno strumento per invii di massa (contiene un link di disiscrizione)",
+  ", sent by a mailing tool (it has an unsubscribe link)": ", inviato con uno strumento per invii di massa (contiene un link per annullare l'iscrizione)",
   ", sent from a free mailbox ({0})": ", inviato da una casella gratuita ({0})",
   ", to a message that was never sent": ", a un messaggio che non è mai stato inviato",
   ", with a photo attached": {

@@ -23,7 +23,7 @@
     "one": "... et {n} autre.",
     "other": "... et {n} autres."
   },
-  "; it is about a bill (\"{0}\")": "; il y est question d'une facture (« {0} »)",
+  "; it is about a bill (\"{0}\")": " ; il y est question d'une facture (« {0} »)",
   "A \"Re:\" or \"Fw:\" from a stranger is a common trick to look like an ongoing conversation. If you know the sender, add them to your contacts.": "Un « Re: » ou un « Fw: » venant d'un inconnu est une ruse courante pour faire croire à une conversation en cours. Si vous connaissez l'expéditeur, ajoutez-le à vos contacts.",
   "A blocked sender's mail is marked as spam: the orange frame and the strip above the message. A blocked domain blocks its subdomains too. Nothing is moved or deleted - \"Mark as spam\" moves a message to the junk folder.": "Le courrier d'un expéditeur bloqué est marqué comme spam : le cadre orange et le bandeau au-dessus du message. Un domaine bloqué bloque aussi ses sous-domaines. Rien n'est déplacé ni supprimé - « Marquer comme spam » déplace un message dans le dossier des indésirables.",
   "A check that is still running when the next one is due is left to finish - an account is never checked twice at once.": "Une vérification encore en cours quand la suivante est due est laissée se terminer - un compte n'est jamais vérifié deux fois en même temps.",
@@ -423,7 +423,7 @@
   "Show scam warning (advance-fee letters, letters in an agency's name)": "Afficher l'avertissement d'arnaque (lettres de paiement anticipé, lettres au nom d'un organisme)",
   "Show the caution on mail about cryptocurrency": "Afficher la mise en garde sur le courrier parlant de cryptomonnaie",
   "Show the warning above a message:": "Afficher l'avertissement au-dessus d'un message :",
-  "shows a page of {0} inside it": "affiche en son sein une page de {0}",
+  "shows a page of {0} inside it": "affiche en son sein une page hébergée sur {0}",
   "Sign": "Signer",
   "Sign and encrypt the message with S/MIME (a certificate) or OpenPGP (a key in GnuPG)": "Signer et chiffrer le message avec S/MIME (un certificat) ou OpenPGP (une clé dans GnuPG)",
   "Sign in with {0}": "Se connecter avec {0}",

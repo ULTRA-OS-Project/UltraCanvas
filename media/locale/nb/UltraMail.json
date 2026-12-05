@@ -372,7 +372,7 @@
   "romance scam": "romansesvindel",
   "Romance scammers write to strangers with a made-up profile and someone else's photos, and once they are trusted they ask for money - a ticket, a visa, the rent, a laptop, crypto.": "Romansesvindlere skriver til fremmede med en oppdiktet profil og en annens bilder, og når de har vunnet tillit, ber de om penger – til en billett, et visum, husleien, en bærbar PC, krypto.",
   "Romance scams are love letters from strangers - a made-up profile, someone else's photos, \"destiny\" - written to win your trust and then your money: for a ticket, a visa, the rent, a hospital bill, a laptop for the webcam, or an \"investment\" in crypto. A reverse image search of the photo often finds it under another name.": "Romansesvindel er kjærlighetsbrev fra fremmede – en oppdiktet profil, andres bilder, «skjebne» – skrevet for å vinne tilliten din og deretter pengene dine: til en billett, et visum, husleien, en sykehusregning, en bærbar PC til webkameraet, eller en «investering» i krypto. Et omvendt bildesøk av bildet finner det ofte under et annet navn.",
-  "runs a script that rewrites the page or sends the browser elsewhere (\"{0}\")": "kjører et skript som skriver om siden eller sender nettleseren et annet sted («{0}»)",
+  "runs a script that rewrites the page or sends the browser elsewhere (\"{0}\")": "kjører et skript som skriver om siden eller sender nettleseren til et annet sted («{0}»)",
   "Same sender ({0})": "Samme avsender ({0})",
   "Save anyway": "Lagre likevel",
   "Save As…": "Lagre som …",

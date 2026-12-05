@@ -551,7 +551,7 @@
   "The receiving server already marked this message as spam.": "El servidor de recepció ja havia marcat aquest missatge com a correu brossa.",
   "The secret key messages from this account are signed with; GnuPG asks for its passphrase itself": "La clau secreta amb què se signen els missatges d'aquest compte; GnuPG demana ell mateix la seva frase de pas",
   "the sender": "el remitent",
-  "The sender calls itself \"{0}\", whose own domain the message gives ({1}), but it was sent from {2}, which has nothing to do with it - a stolen or made-up mailbox writing in a company's name.": "El remitent es fa dir «{0}», el domini propi del qual surt al missatge ({1}), però s'ha enviat des de {2}, que no hi té res a veure: una bústia robada o inventada que escriu en nom d'una empresa.",
+  "The sender calls itself \"{0}\", whose own domain the message gives ({1}), but it was sent from {2}, which has nothing to do with it - a stolen or made-up mailbox writing in a company's name.": "El remitent es fa dir «{0}», el domini propi del qual surt al missatge ({1}), però el missatge s'ha enviat des de {2}, que no hi té res a veure: una bústia robada o inventada que escriu en nom d'una empresa.",
   "The sender's domain {0} {1}, but it is not one of {2}'s domains.": "El domini del remitent, {0}, {1}, però no és cap dels dominis de {2}.",
   "The sender's unsubscribe server answered {0} {1}.": "El servidor de cancel·lació del remitent ha respost {0} {1}.",
   "The senders you trust, and those whose mail is spam to you:": "Els remitents en qui confieu, i aquells el correu dels quals és brossa per a vosaltres:",
