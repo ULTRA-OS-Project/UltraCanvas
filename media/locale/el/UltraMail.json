@@ -314,6 +314,14 @@
   "Mail security…": "Ασφάλεια αλληλογραφίας…",
   "Mail server connection": "Σύνδεση με διακομιστή αλληλογραφίας",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Η αλληλογραφία που έχετε ήδη διαβάσει αλλού και η πρώτη λήψη ενός νέου λογαριασμού δεν προκαλούν ειδοποίηση.",
+  "mail|{n} message": {
+    "one": "{n} μήνυμα",
+    "other": "{n} μηνύματα"
+  },
+  "mail|{n} unread": {
+    "one": "{n} μη αναγνωσμένο",
+    "other": "{n} μη αναγνωσμένα"
+  },
   "Mark as Unread": "Επισήμανση ως μη αναγνωσμένου",
   "Message sent to {0}.": "Το μήνυμα στάλθηκε σε {0}.",
   "Message source": "Πηγή μηνύματος",

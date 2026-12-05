@@ -326,6 +326,18 @@
   "Mail security…": "אבטחת דואר…",
   "Mail server connection": "חיבור לשרת דואר",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "דואר שכבר קראת במקום אחר, וההורדה הראשונה של חשבון חדש, אינם מעלים התראה.",
+  "mail|{n} message": {
+    "one": "{n} הודעה",
+    "two": "{n} הודעות",
+    "many": "{n} הודעות",
+    "other": "{n} הודעות"
+  },
+  "mail|{n} unread": {
+    "one": "{n} שלא נקראה",
+    "two": "{n} שלא נקראו",
+    "many": "{n} שלא נקראו",
+    "other": "{n} שלא נקראו"
+  },
   "Mark as Unread": "סימון כלא נקרא",
   "Message sent to {0}.": "ההודעה נשלחה אל {0}.",
   "Message source": "מקור ההודעה",

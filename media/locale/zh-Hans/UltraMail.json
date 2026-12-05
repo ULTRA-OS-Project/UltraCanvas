@@ -308,6 +308,12 @@
   "Mail security…": "邮件安全…",
   "Mail server connection": "邮件服务器连接",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "您已在别处读过的邮件以及新账户的首次下载不会触发通知。",
+  "mail|{n} message": {
+    "other": "{n} 封邮件"
+  },
+  "mail|{n} unread": {
+    "other": "{n} 封未读"
+  },
   "Mark as Unread": "标为未读",
   "Message sent to {0}.": "邮件已发送给 {0}。",
   "Message source": "邮件源码",

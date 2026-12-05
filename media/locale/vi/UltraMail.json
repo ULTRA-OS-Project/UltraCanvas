@@ -308,6 +308,12 @@
   "Mail security…": "Bảo mật thư…",
   "Mail server connection": "Kết nối máy chủ thư",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Thư bạn đã đọc ở nơi khác, và lần tải đầu tiên của tài khoản mới, không gây thông báo.",
+  "mail|{n} message": {
+    "other": "{n} thư"
+  },
+  "mail|{n} unread": {
+    "other": "{n} chưa đọc"
+  },
   "Mark as Unread": "Đánh dấu chưa đọc",
   "Message sent to {0}.": "Đã gửi thư đến {0}.",
   "Message source": "Nguồn thư",

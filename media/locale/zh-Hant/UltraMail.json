@@ -308,6 +308,12 @@
   "Mail security…": "郵件安全性…",
   "Mail server connection": "郵件伺服器連線",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "您已在別處讀過的郵件，以及新帳號的首次下載，不會產生通知。",
+  "mail|{n} message": {
+    "other": "{n} 封郵件"
+  },
+  "mail|{n} unread": {
+    "other": "{n} 封未讀"
+  },
   "Mark as Unread": "標示為未讀",
   "Message sent to {0}.": "已將郵件寄給 {0}。",
   "Message source": "郵件原始碼",
