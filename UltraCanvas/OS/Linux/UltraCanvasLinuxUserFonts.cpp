@@ -7,6 +7,7 @@
 // program started next finds the font from the cache rather than rescanning
 // the folder itself, and one already running finds it at its next
 // up-to-date check.
+// Version: 1.0.1 - the fontconfig configuration passed explicitly (fontconfig 2.13 crashed on null)
 // Version: 1.0.0
 // Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
@@ -49,7 +50,12 @@ fs::path UserDataDir() {
 void RescanFolderOf(const std::string& fontPath) {
     const std::string folder = PathToUtf8(PathFromUtf8(fontPath).parent_path());
     if (folder.empty()) return;
-    FcCache* cache = FcDirCacheRead(reinterpret_cast<const FcChar8*>(folder.c_str()), FcTrue, nullptr);
+    // The configuration named, never null: fontconfig before 2.14 reads the
+    // cache folders straight off the pointer when it writes the cache
+    // (FcConfigGetCacheDirs), and a null one crashed on Ubuntu 22.04's 2.13.
+    FcConfig* config = FcConfigGetCurrent();
+    if (!config) return;
+    FcCache* cache = FcDirCacheRead(reinterpret_cast<const FcChar8*>(folder.c_str()), FcTrue, config);
     if (cache) {
         FcDirCacheUnload(cache);
     } else {
