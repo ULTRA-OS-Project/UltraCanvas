@@ -12,8 +12,9 @@
 //     shortcut;
 //   - its kind: a button, a toggle, an action group (several tools in one
 //     slot), a list (paragraph styles, fonts, sizes, number formats, layouts,
-//     a percentage), a value (a number or a colour, for the panels) or a
-//     custom widget;
+//     a percentage), a value (a number or a colour, for the panels), a new
+//     table's size (a button opening the grid it is picked on) or a custom
+//     widget;
 //   - the panel it belongs to (proposal §3) and the command tab it is on
 //     today, with its group on that tab's bar; a tool on no tab is shown in
 //     the panels only (the values: line spacing, indents, a shape's size);
@@ -26,13 +27,15 @@
 // view tab (kViewGroupTab) and in no panel (ToolPanel::ViewGroup): it stays
 // at the right end of the one top toolbar in both layouts.
 //
+// Version: 0.4.0 - ToolKind::TableSize: a button that opens the grid a new table's size is picked on
+//                  (UltraCanvasTableSizePicker), on the bars and in the panels alike; ToolWriter::TableSize
 // Version: 0.3.0 - ToolValue::describe: a value a number does not say (a line height in points); getters
 //                  give the value in effect (a paragraph's style's, the view's), none only for several
 // Version: 0.2.0 - the panels built from the table (UltraOfficePanels.h): ToolEntry::panelElement (an
 //                  element a panel shows across its width, the pivot field list), ToolWriter::Custom,
 //                  ToolTable::onSynced (the bars' getters read again: the panels follow)
 // Version: 0.1.0 - the tool table, the toolbars built from it, the tools grouped by panel
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -65,6 +68,7 @@ enum class ToolKind {
     ActionGroup,   // several tools in one slot of a bar (members); a row of buttons in a panel
     List,          // a choice from a list (ToolList)
     Value,         // a number or a colour, edited in place (ToolValue); panels only
+    TableSize,     // a button opening the grid a new table's size is picked on (insertTable)
     Custom         // a widget of its own (addToBar, syncWidget)
 };
 
@@ -191,6 +195,9 @@ struct ToolEntry {
     std::vector<ToolGroupMember> members;   // ActionGroup
     ToolList list;                          // List
     ToolValue value;                        // Value
+    // TableSize: the size picked on the grid (UltraCanvasTableSizePicker)
+    // the tool's button opens under itself - on a bar and in a panel alike.
+    std::function<void(int rows, int columns)> insertTable;
 
     // Custom: the widget, added to `bar` (and returned); brought into step.
     std::function<std::shared_ptr<UltraCanvas::UltraCanvasUIElement>(UltraCanvas::UltraCanvasToolbar& bar)> addToBar;
@@ -260,6 +267,9 @@ public:
     ToolEntry& Colour(const std::string& id, const std::string& label, ToolPanel panel,
                       std::function<std::optional<UltraCanvas::Color>()> get,
                       std::function<void(const UltraCanvas::Color&)> set);
+    // A new table's size, picked on a grid under the tool's button (ToolEntry::insertTable).
+    ToolEntry& TableSize(const std::string& id, const std::string& icon, const std::string& label,
+                         const std::string& tooltip, ToolPanel panel, std::function<void(int rows, int columns)> insertTable);
     // An element of the host's own in a panel (ToolEntry::panelElement).
     ToolEntry& Custom(const std::string& id, const std::string& label, const std::string& tooltip, ToolPanel panel,
                       std::function<std::shared_ptr<UltraCanvas::UltraCanvasUIElement>(bool inPanel)> panelElement);

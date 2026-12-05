@@ -16,7 +16,10 @@
 //     place, size, turn, fill and outline, a transition's duration; a
 //     picture's width and height, one of no stated size reading its own
 //     (GetImageDisplaySize) before it is set;
-//   - a toggle's state shows on its bar (Sync).
+//   - a toggle's state shows on its bar (Sync);
+//   - Insert table (a document's, a deck's) is a TableSize tool: a button on
+//     its bar opening the size grid, and the size it is given is the table
+//     made (4 x 5 in a document, 2 x 3 on a slide).
 //
 // Opens a window (the hosts' elements are laid out in it): skips without a
 // display, fails instead when ULTRACANVAS_TEST_DISPLAY_REQUIRED is set
@@ -365,7 +368,17 @@ int main() {
         const ToolTable& tools = document->GetTools();
         Check(!tools.Applies(ToolContext::InTable), "the Table panel does not apply outside a table");
         edit->SelectAll();
-        if (const ToolEntry* table = Entry(*document, "doc-table")) table->execute();
+        if (const ToolEntry* table = Entry(*document, "doc-table")) {
+            Check(table->kind == ToolKind::TableSize && table->insertTable, "doc-table: a table's size, picked on a grid");
+            auto* button = BarButton(*document, "doc-table");
+            Check(button && button->onClick, "doc-table: a button on the Insert bar that opens the grid");
+            if (table->insertTable) table->insertTable(4, 5);
+            const RichDocPosition caret = edit->GetEditor().GetCaret();
+            const int rows = edit->GetEditor().TableRowCount(caret.blockIndex);
+            const int columns = edit->GetEditor().TableColumnCount(caret.blockIndex, 0);
+            Check(caret.InCell() && rows == 4 && columns == 5, "doc-table: the size picked is the table made (" +
+                                                                   std::to_string(rows) + " x " + std::to_string(columns) + ")");
+        }
         Check(tools.Applies(ToolContext::InTable), "...and applies with the caret in the table Insert made");
         RoundTrip(*document, "doc-table-border", 1.5);
         const bool header = IsOn(*document, "doc-table-header");
@@ -495,6 +508,18 @@ int main() {
               "slides-bold: the title's text bold, and pressed on the Text bar");
         Check(!tools.Applies(ToolContext::PictureSelected) && !tools.Applies(ToolContext::TableSelected),
               "the Picture and Table panels do not apply to a title");
+        if (const ToolEntry* table = Entry(*presentation, "slides-table")) {
+            Check(table->kind == ToolKind::TableSize && table->insertTable, "slides-table: a table's size, picked on a grid");
+            Check(BarButton(*presentation, "slides-table") != nullptr, "slides-table: a button on the Table bar");
+            const PptxSlide* slide = slides->Editor().CurrentSlide();
+            const size_t before = slide ? slide->shapes.size() : 0;
+            if (table->insertTable) table->insertTable(2, 3);
+            slide = slides->Editor().CurrentSlide();
+            const PptxShape* made = slide && slide->shapes.size() == before + 1 ? &slide->shapes.back() : nullptr;
+            const bool sized = made && made->kind == PptxShapeKind::Table && made->rows.size() == 2 &&
+                               made->rows.front().size() == 3;
+            Check(sized, "slides-table: the size picked is the table put on the slide (2 x 3)");
+        }
     } else {
         Check(false, "the presentation's slide editor");
     }

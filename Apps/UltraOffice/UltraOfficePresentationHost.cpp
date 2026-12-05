@@ -10,6 +10,9 @@
 // toolbar's right end the view group: normal, the slide sorter, the notes,
 // the fitted slide and the zoom.
 //
+// Version: 0.13.0 - Insert table is a button opening a grid under it (UltraCanvasTableSizePicker): the pointer
+//                   lights the rows and columns, a click puts a table of that size in the middle of the slide;
+//                   the list of six fixed sizes is gone
 // Version: 0.12.0 - the Slide panel's background colour (the slide's own, else the white it is drawn on)
 // Version: 0.11.0 - the tools are one table (UltraOfficeTools.h) the command tabs and the view group are
 //                   built from, with no change to what they show; the panels' own tools in it too: the
@@ -36,7 +39,7 @@
 //                  columns)
 // Version: 0.2.0 - editing: UltraCanvasSlideEdit, text in place, the show, PDF and print
 // Version: 0.1.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -630,26 +633,15 @@ private:
 
         // Table: a new table | rows and columns in | rows and columns out.
         w.Tab("table", Tr("Table"), "office-slides-table");
-        {
-            ToolEntry& insert = w.List("slides-table", Tr("Insert table"), Tr("A table in the middle of the slide"), P::Insert);
-            insert.list.placeholder = Tr("Insert table");
-            insert.list.keepsChoice = false;
-            insert.list.items = [] {
-                std::vector<std::string> names;
-                for (const auto& size : TableSizes()) names.push_back(TrF("{0} rows, {1} columns", size.first, size.second));
-                return names;
-            };
-            insert.list.choose = [this](int index) {
-                const auto sizes = TableSizes();
-                if (index >= static_cast<int>(sizes.size())) return;
-                CloseText(true);
-                const int rows = sizes[static_cast<size_t>(index)].first, cols = sizes[static_cast<size_t>(index)].second;
-                const int64_t width = Editor().SlideWidth() * 7 / 10, height = rows * (kInch * 2 / 5);
-                Editor().InsertTable(SlideBox{(Editor().SlideWidth() - width) / 2, (Editor().SlideHeight() - height) / 2, width, height},
-                                     rows, cols);
-                edit_->SetFocus(true);
-            };
-        }
+        w.TableSize("slides-table", "table.svg", Tr("Insert table"), Tr("A table in the middle of the slide, its size picked on a grid"),
+                    P::Insert, [this](int rows, int cols) {
+                        CloseText(true);
+                        const int64_t width = Editor().SlideWidth() * 7 / 10, height = rows * (kInch * 2 / 5);
+                        Editor().InsertTable(SlideBox{(Editor().SlideWidth() - width) / 2, (Editor().SlideHeight() - height) / 2,
+                                                      width, height},
+                                             rows, cols);
+                        edit_->SetFocus(true);
+                    }).labelOnBar = true;
         w.NextGroup();
         auto table = [](ToolEntry& entry) {
             entry.labelOnBar = true;
@@ -910,8 +902,6 @@ private:
         return {{Tr("Black"), "000000"}, {Tr("Dark grey"), "404040"}, {Tr("White"), "FFFFFF"}, {Tr("Red"), "C00000"},
                 {Tr("Orange"), "ED7D31"}, {Tr("Green"), "70AD47"}, {Tr("Blue"), "4472C4"}, {Tr("Purple"), "7030A0"}};
     }
-    // The tables Insert table offers: rows, columns.
-    static std::vector<std::pair<int, int>> TableSizes() { return {{2, 2}, {3, 3}, {4, 4}, {3, 5}, {5, 3}, {6, 4}}; }
 
     // Whether a selected shape passes `test`.
     bool SelectedShape(const std::function<bool(const PptxShape&)>& test) const {
