@@ -1,6 +1,8 @@
 // core/UltraCanvasSegmentedControl.cpp
 // Implementation of segmented control component
 // Version: 1.8.0 - a one-character caption alone in its segment is centred on its ink (DrawTextCentredOnInk)
+// Version: 1.8.0 - SetSegmentBadge: a count chip after the caption; in Equal mode the
+//                 control measures as wide as its widest segment times their number
 // Version: 1.7.0 - SetSegmentTooltip: the tooltip follows the segment under the pointer
 // Version: 1.6.1 - a caption stays on one line, shortened with an ellipsis when the segment
 //                 is too narrow, instead of wrapping out of the segment
@@ -125,7 +127,45 @@ namespace UltraCanvas {
             width += textSize.width;
         }
 
+        const Size2Dd badge = BadgeSize(ctx, segment);
+        if (badge.width > 0) {
+            width += static_cast<int>(std::ceil(badge.width));
+            if (segment.HasText() || segment.HasIcon()) width += style.iconSpacing;
+        }
+
         return width;
+    }
+
+    Size2Dd UltraCanvasSegmentedControl::BadgeSize(IRenderContext* ctx, const SegmentData& segment) {
+        if (segment.badge.empty() || !ctx) return Size2Dd(0, 0);
+        ctx->PushState();
+        ctx->SetFontFace(style.fontFamily, FontWeight::Normal, FontSlant::Normal);
+        ctx->SetFontSize(std::max(8.0f, style.fontSize - 1.0f));
+        const double textW = ctx->GetTextLineWidth(segment.badge);
+        ctx->PopState();
+        const double h = std::round(style.fontSize + 5.0);
+        return Size2Dd(std::max(h, std::ceil(textW) + 12.0), h);
+    }
+
+    void UltraCanvasSegmentedControl::DrawBadge(IRenderContext* ctx, const SegmentData& segment, double x,
+                                                double centreY, const Color& textColor, bool selected) {
+        const Size2Dd size = BadgeSize(ctx, segment);
+        if (size.width <= 0) return;
+        const Rect2Dd pill(x, std::round(centreY - size.height / 2.0), size.width, size.height);
+        // The text colour, faint: grey on a plain segment, a lighter wash of
+        // white on an accent-filled selected one, a lighter accent on a white one.
+        Color fill = textColor;
+        fill.a = static_cast<uint8_t>(textColor.a * (selected ? 0.24 : 0.12));
+        ctx->PushState();
+        ctx->SetFillPaint(fill);
+        ctx->FillRoundedRectangle(pill, size.height / 2.0);
+        ctx->SetFontFace(style.fontFamily, FontWeight::Normal, FontSlant::Normal);
+        ctx->SetFontSize(std::max(8.0f, style.fontSize - 1.0f));
+        ctx->SetTextPaint(textColor);
+        ctx->SetTextAlignment(TextAlignment::Center);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
+        ctx->DrawTextInRect(segment.badge, pill);
+        ctx->PopState();
     }
 
     Size2Df UltraCanvasSegmentedControl::MeasureContentSize(IRenderContext* rc) {
@@ -139,9 +179,12 @@ namespace UltraCanvas {
         }
 
         float totalW = 0.f;
+        float widestW = 0.f;
         float maxContentH = 0.f;
         for (auto& segment : segments) {
-            totalW += CalculateSegmentContentWidth(rc, segment);
+            const float contentW = (float)CalculateSegmentContentWidth(rc, segment);
+            totalW += contentW;
+            widestW = std::max(widestW, contentW);
 
             float segH = 0.f;
             if (segment.HasIcon()) segH = std::max(segH, (float)style.iconSize);
@@ -152,6 +195,9 @@ namespace UltraCanvas {
             }
             maxContentH = std::max(maxContentH, segH);
         }
+        // Equal segments share the width out evenly: each as wide as the
+        // widest, or that one's caption would be shortened.
+        if (widthMode == SegmentWidthMode::Equal) totalW = widestW * (float)segments.size();
         totalW += style.segmentSpacing * (float)(segments.size() - 1);
 
         return Size2Df(totalW + frame,
@@ -360,7 +406,45 @@ namespace UltraCanvas {
         // Calculate content layout
         int contentX = rect.x + style.paddingHorizontal;
         int contentY = rect.y + rect.height / 2;
-        int totalContentWidth = 0;
+
+        // A segment with a chip: icon, caption and chip as one group, centred
+        // (or from the left padding), the caption shortened first when the
+        // segment is too narrow for all three.
+        if (!segment.badge.empty()) {
+            const Size2Dd badge = BadgeSize(ctx, segment);
+            const double iconPart = segment.HasIcon() ? style.iconSize + style.iconSpacing : 0.0;
+            ITextLayout* text = segment.HasText() ? GetOrCreateTextLayout(ctx, segment) : nullptr;
+            double textW = 0.0;
+            if (text) {
+                if (text->GetExplicitWidth() >= 0) text->SetExplicitWidth(-1);
+                textW = text->GetLayoutSize().width;
+            }
+            const double gap = (text || segment.HasIcon()) ? style.iconSpacing : 0.0;
+            const double room = rect.width - 2.0 * style.paddingHorizontal - iconPart - gap - badge.width;
+            if (text && textW > room) {
+                textW = std::max(0.0, room);
+                text->SetExplicitWidth(static_cast<int>(textW));
+            }
+            const double groupW = iconPart + textW + gap + badge.width;
+            double x = segment.alignment == TextAlignment::Center
+                       ? rect.x + std::max<double>(style.paddingHorizontal, (rect.width - groupW) / 2.0)
+                       : rect.x + style.paddingHorizontal;
+            x = std::round(x);
+            if (segment.HasIcon()) {
+                const Rect2Dd iconRect(x, contentY - style.iconSize / 2, style.iconSize, style.iconSize);
+                if (style.iconAsMask) ctx->DrawMask(textColor, segment.iconPath, iconRect, ImageFitMode::Contain);
+                else ctx->DrawImage(segment.iconPath, iconRect, ImageFitMode::Contain);
+                x += iconPart;
+            }
+            if (text && textW > 0) {
+                text->ChangeAttribute(TextAttributeFactory::CreateForeground(textColor));
+                if (text->GetExplicitHeight() != rect.height) text->SetExplicitHeight(rect.height);
+                ctx->DrawTextLayout(*text, Point2Dd(x, rect.y));
+                x += textW;
+            }
+            DrawBadge(ctx, segment, x + gap, rect.y + rect.height / 2.0, textColor, isSelected && segment.enabled);
+            return;
+        }
 
         // Render icon if present. Alone in its segment it sits in the middle:
         // the segment is seldom exactly icon + padding wide (equal widths share
@@ -791,6 +875,19 @@ namespace UltraCanvas {
 
     void UltraCanvasSegmentedControl::SetSegmentTooltip(int index, const std::string& text) {
         if (index >= 0 && index < static_cast<int>(segments.size())) segments[index].tooltip = text;
+    }
+
+    void UltraCanvasSegmentedControl::SetSegmentBadge(int index, const std::string& text) {
+        if (index < 0 || index >= static_cast<int>(segments.size()) || segments[index].badge == text) return;
+        segments[index].badge = text;
+        layoutDirty = true;
+        InvalidateLayout();
+        RequestRedraw();
+    }
+
+    std::string UltraCanvasSegmentedControl::GetSegmentBadge(int index) const {
+        if (index >= 0 && index < static_cast<int>(segments.size())) return segments[index].badge;
+        return {};
     }
 
     std::string UltraCanvasSegmentedControl::GetSegmentTooltip(int index) const {

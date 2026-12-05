@@ -157,7 +157,7 @@ Methods: `IsIdentity`
 
 ### struct `MediaViewerTools`
 
-The view / edit groups of the toolbar that mean something for the file on show. The viewer offers only these, so a video, a PDF or a 3D model is not given colour sliders it cannot apply. Details (in the info bar) is always available. bitmap image zoom, transform, colour, save SVG / vector drawing zoom, transform, save - on the image surface; the vector view zooms and saves. Save writes the drawing in any vector or bitmap type, or, turned or mirrored here, the picture *.ucd preview zoom (it is a picture of a document, not an image) PDF, e-book zoom audio save (in any audio type this build encodes) video save (in any type FileLoader's ConvertVideoFile writes - none unless a converter is registered, VideoFX's: VideoFX_RegisterWithFileLoader) everything else nothing: text, spreadsheet, font and 3D model views bring their own controls
+The view / edit groups of the toolbar that mean something for the file on show. The viewer offers only these, so a video, a PDF or a 3D model is not given colour sliders it cannot apply. Details (in the info bar) is always available. bitmap image zoom, transform, colour, save SVG / vector drawing zoom, transform, save - on the image surface; the vector view zooms and saves. Save writes the drawing in any vector or bitmap type, or, turned or mirrored here, the picture *.ucd preview zoom (it is a picture of a document, not an image) PDF, e-book zoom audio save (in any audio type this build encodes) video save (in any type FileLoader's ConvertVideoFile writes - none unless a converter is registered, VideoFX's: VideoFX_RegisterWithFileLoader); repair, for a damaged MP4 / MOV that can be put right (UltraCanvasFileLoader::CanRepairVideoFile) everything else nothing: text, spreadsheet, font and 3D model views bring their own controls
 
 | Field | Declaration | Notes |
 |---|---|---|
@@ -166,6 +166,7 @@ The view / edit groups of the toolbar that mean something for the file on show. 
 | `colour` | `bool colour = false` | adjustments panel and Curves (with its histogram) |
 | `save` | `bool save = false` | Save as... (a picture with its edits, a drawing, a recording, a video) |
 | `unlock` | `bool unlock = false` | Unlock... (a password-protected file not unlocked yet) |
+| `repair` | `bool repair = false` | Repair... (a damaged video whose damage leaves something to repair) |
 
 ### enum `MediaUnlockResult`
 

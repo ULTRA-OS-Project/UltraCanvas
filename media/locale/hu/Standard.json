@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "„{0}” nem helyezhető át a Lomtárba.",
   "\"{0}\" could not be moved to the Trash.": "„{0}” nem helyezhető át a Lomtárba.",
   "\"{0}\" could not be moved.": "„{0}” nem helyezhető át.",
+  "\"{0}\" could not be repaired.": "„{0}” nem javítható.",
   "\"{0}\" could not be unpacked": "„{0}” nem bontható ki",
   "\"{0}\" holds the {1} you are using right now.": "„{0}” tartalmazza a jelenleg használt {1} programot.",
   "\"{0}\" in \"{1}\" could not be deleted.": "„{0}” nem törölhető (mappa: „{1}”).",
@@ -370,6 +371,7 @@
   "month-of|September": "szeptember",
   "Move the heading and its text down": "A címsor és szövege lejjebb",
   "Move the heading and its text up": "A címsor és szövege feljebb",
+  "Not repaired: {0}": "Nincs javítva: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Egy érték egy skálán. Az első számot olvassa; egy második oszlop első száma adja a maximumot.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Egy egész részei gyűrűként. Neveket és egy számoszlopot olvas.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Egy egész részei szeletekként. Neveket és egy számoszlopot olvas.",
@@ -390,6 +392,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "Pontok, amelyek mérete egy harmadik értéket mutat. Három számoszlopot olvas: x, y és méret.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "Árfolyamok időben gyertyákként vagy sávokként. Dátumokat olvas, majd három vagy négy oszlopot: (nyitó,) legmagasabb, legalacsonyabb és záró.",
   "Promote the heading and its subheadings": "A címsor és alcímsorai egy szinttel feljebb",
+  "Repair": "Javítás",
+  "Repair video": "Videó javítása",
+  "Repair: write a copy of this damaged video that plays": "Javítás: a sérült videóról lejátszható másolat írása",
+  "Repaired: {0}": "Javítva: {0}",
+  "Repairing…": "Javítás…",
   "Search the document": "Keresés a dokumentumban",
   "Put it on": "Elhelyezés",
   "Quarters": "Negyedévek",
@@ -413,6 +420,8 @@
   "The pivot table could not be written.": "A kimutatást nem sikerült kiírni.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "A kimutatás számított mezőt, csoportosítást vagy szűrőt használ, amelyet ez a program nem jelenít meg.",
   "The pivot table's data comes from outside the workbook.": "A kimutatás adatai a munkafüzeten kívülről származnak.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "A javított másolat mentve: „{0}”. Az eredeti fájl nem változott.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "A javított másolatnak saját név kell - az eredeti változatlan marad.",
   "The selection holds no numbers to make a chart of.": "A kijelölésben nincsenek számok, amelyekből diagram készülhetne.",
   "The size of each number range": "Az egyes számtartományok mérete",
   "The source needs a row of field names and at least one row of data.": "A forrásnak kell egy sor mezőnévvel és legalább egy adatsor.",
@@ -574,6 +583,7 @@
   "Default": "Alapértelmezett",
   "Defaults": "Alapértelmezések",
   "Delete": "Törlés",
+  "Delete all from {0} ({1})": "Összes törlése tőle: {0} ({1})",
   "Delete \"{0}\"?": "Törli a következőt: „{0}”?",
   "Delete anyway": "Törlés mindenképp",
   "Delete anyway removes the protection first.": "A „Törlés mindenképp” először eltávolítja a védelmet.",
@@ -622,6 +632,7 @@
   "Dimensions (bitmaps)": "Méretek (bitképek)",
   "Discard": "Elvetés",
   "Dismiss": "Elvetés",
+  "Dismiss all from {0} ({1})": "Összes elvetése tőle: {0} ({1})",
   "Display": "Megjelenítés",
   "Do": "Művelet",
   "Do you want to save the changes to {0}?": "Menti a(z) {0} módosításait?",
@@ -1639,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} elem kihagyva.",
     "other": "{n} elem kihagyva."
+  },
+  "This message has no further text.": "Ennek az üzenetnek nincs további szövege.",
+  "{0} cannot be opened from here.": "{0} innen nem nyitható meg.",
+  "{n} message": {
+    "one": "{n} üzenet",
+    "other": "{n} üzenet"
+  },
+  "{n} unread": {
+    "one": "{n} olvasatlan",
+    "other": "{n} olvasatlan"
   }
 }

@@ -35,6 +35,17 @@
 // the build has it. Without UltraMessage the lock still stops a second copy;
 // it just cannot bring the first one forward, and Claim() answers
 // AlreadyRunning.
+//
+// An application that runs in the background for a long time - started with
+// the desktop, closed only to the tray - would otherwise keep an old build
+// running after an update: starting the new one just brought the old window
+// forward. Such an application opts in before Claim(), and a start of a newer
+// build takes over instead - the older copy quits and this one runs:
+//
+//   instance.TakeOverOlderCopies(ULTRANOTIFICATIONS_VERSION, true);
+//   const auto start = instance.Claim();   // First when it took over
+// Version: 1.8.0 - TakeOverOlderCopies / SetOnYield / CompareVersions: a newer
+//                  build takes over from an older copy instead of raising it
 // Version: 1.7.0 - HandOffMessage: the terminal's line about the running copy, translated
 // Version: 1.6.0 - RunAlreadyRunningAlert says why the running copy did not come forward
 // Version: 1.5.0 - BringToFront brings the window to the virtual desktop in view
@@ -48,7 +59,7 @@
 // Version: 1.1.0 - MakeOpenRequest / ListenOpen: the second start's files go
 //                  to the running copy, as absolute paths
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -97,6 +108,35 @@ namespace UltraCanvas {
         // without locks) does not stop the start: it answers First.
         Start Claim(const JSONValue& request = JSONValue::MakeObject(),
                     const std::string& lockDirectory = std::string());
+
+        // Before Claim(): this build is `version` (the application's own, from
+        // its changelog), and a running copy of an older one hands over to it
+        // instead of being brought forward - it quits, and Claim() answers
+        // First once it has gone (TookOver() is then true). A running copy of
+        // the same or a newer version is brought forward as before. The
+        // running copy answers only when it opted in too; a copy built before
+        // there was a take-over cannot be asked, and with
+        // `endCopiesThatCannotYield` it is ended instead
+        // (UltraCanvasDesktopShell::KillProcess: anything it has not saved is
+        // lost, so only for an application that holds nothing of its own -
+        // without it such a copy is brought forward as before). Also makes
+        // this copy, once it listens, give way to a newer start (SetOnYield).
+        void TakeOverOlderCopies(std::string version, bool endCopiesThatCannotYield = false);
+        // What this copy does, on the UI thread, when a newer start takes
+        // over; by default the application exits
+        // (UltraCanvasApplicationBase::RequestExit). A program with no
+        // application has it run on the bus thread. The newer start waits
+        // for this process to end - up to fifteen seconds, as for a copy
+        // still starting - so whatever this does must end it.
+        void SetOnYield(std::function<void()> onYield);
+        // True when Claim() answered First because an older copy gave way
+        // (or was ended) for this one.
+        bool TookOver() const { return tookOver_; }
+        // Compares two versions part by part ("0.1.10" after "0.1.9"; a
+        // missing part counts as 0, the letters after a part's digits are
+        // ignored): negative when `a` is older than `b`, 0 when the same,
+        // positive when newer.
+        static int CompareVersions(const std::string& a, const std::string& b);
 
         // From now on a later start's request arrives in `handler`, on the UI
         // thread. The other start is answered at once from the bus thread,
@@ -164,6 +204,14 @@ namespace UltraCanvas {
         // retaking the lock at `lockPath` between tries: HandedOff, First
         // when the lock came free, else AlreadyRunning.
         Start HandOff(const JSONValue& request, const std::string& lockPath);
+        // With TakeOverOlderCopies: asks the copies on the bus to give way to
+        // this version. True when one did - or, with
+        // endCopiesThatCannotYield_, when the running copy (the one on the
+        // bus longest) cannot be asked twice in a row and was ended - and
+        // this start now waits for the lock. `skipShow` is set when the
+        // show request must wait for the next try: such a copy was seen
+        // once and is asked again before anything is handed to it.
+        bool AskToYield(const std::vector<std::string>& instances, bool& skipShow);
         // Connects (hosting the bus when nobody does) and subscribes to the
         // show topic with `handler_`; false when the bus cannot be reached.
         // Called with busMutex_ held.
@@ -179,6 +227,20 @@ namespace UltraCanvas {
         InstanceLock lock_;
         uint64_t endpoint_ = 0;
         uint64_t subscription_ = 0;
+        uint64_t yieldSubscription_ = 0;
+        // TakeOverOlderCopies.
+        std::string version_;
+        bool endCopiesThatCannotYield_ = false;
+        bool tookOver_ = false;
+        // The running copy that could not be asked to give way on the last
+        // try: it is ended only when the next try finds it the same.
+        std::string unaskableInstance_;
+        // SetOnYield; empty means RequestExit.
+        std::shared_ptr<std::function<void()>> onYield_;
+        // Set once this copy gave way: a later start's request is then
+        // refused, so that start waits for the lock instead of handing over
+        // to a copy on its way out.
+        std::shared_ptr<std::atomic<bool>> yielded_ = std::make_shared<std::atomic<bool>>(false);
         // Cleared by Close(): a request already queued for the UI thread is
         // then dropped instead of run.
         std::shared_ptr<std::atomic<bool>> live_;

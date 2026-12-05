@@ -4,6 +4,8 @@
 // replace rules; and, on a private bus, the element receiving live messages,
 // reading the journal, and posting feed.read / feed.dismissed /
 // system.notification.action back for the sources.
+// Version: 0.2.0 - a run of one sender's messages (short rows), deleting all from a
+//                  sender, Delete on the selected row, the list's place kept on a read
 // Version: 0.1.1 - a NoJournal notice makes no row
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -325,6 +327,120 @@ TEST(message_center_mirrors_and_replacements_keep_one_row) {
                            Toast("UltraMail", "org.ultraos.ultramail", "2 new messages", ""), now - 50, false, "",
                            UltraMsgFlag_NoJournal));
     REQUIRE_EQ(center->GetEntries().size(), size_t(2));
+}
+
+TEST(message_center_runs_of_one_sender_and_deleting_them) {
+    auto center = MakeCenter("mc-runs");
+    const int64_t now = Now();
+    // Ada writes three times, Grace once, Ada once more; newest first the
+    // list reads Ada, Grace, Ada, Ada, Ada.
+    center->Ingest(Message("a1", UltraMsgTopics::MessagingMessage, Chat("whatsapp", "Ada", "Ada", "one"), now - 5000, false, "whatsapp:Ada"));
+    center->Ingest(Message("a2", UltraMsgTopics::MessagingMessage, Chat("whatsapp", "Ada", "Ada", "two"), now - 4000, false, "whatsapp:Ada"));
+    center->Ingest(Message("a3", UltraMsgTopics::MessagingMessage, Chat("whatsapp", "Ada", "Ada", "three"), now - 3000, false, "whatsapp:Ada"));
+    center->Ingest(Message("g1", UltraMsgTopics::MessagingMessage, Chat("whatsapp", "Grace", "Grace", "hello"), now - 2000, false, "whatsapp:Grace"));
+    center->Ingest(Message("a4", UltraMsgTopics::MessagingMessage, Chat("whatsapp", "Ada", "Ada", "four"), now - 1000, false, "whatsapp:Ada"));
+    REQUIRE_EQ(center->GetVisibleCount(), 5);
+    // Only a message under one from the same sender continues the run.
+    REQUIRE(!center->IsContinuationRow(0));   // Ada "four"
+    REQUIRE(!center->IsContinuationRow(1));   // Grace
+    REQUIRE(!center->IsContinuationRow(2));   // Ada "three": another sender above
+    REQUIRE(center->IsContinuationRow(3));    // Ada "two"
+    REQUIRE(center->IsContinuationRow(4));    // Ada "one"
+    // A continuing row is drawn shorter: its text only.
+    auto list = center->GetListView();
+    REQUIRE(list && list->GetDelegate() && list->GetModel());
+    const int full = list->GetDelegate()->GetRowHeight(list->GetModel(), 2);
+    const int shortRow = list->GetDelegate()->GetRowHeight(list->GetModel(), 3);
+    REQUIRE(shortRow > 0);
+    REQUIRE(shortRow < full);
+
+    // Delete all from Ada: Grace's message stays.
+    center->DismissFromSameSender("a2");
+    REQUIRE_EQ(center->GetEntries().size(), size_t(1));
+    REQUIRE_EQ(center->GetEntries()[0].message.envelope.id, std::string("g1"));
+    REQUIRE(!center->IsContinuationRow(0));
+}
+
+TEST(message_center_delete_key_removes_the_selected_row_and_selects_the_next) {
+    auto center = MakeCenter("mc-delete");
+    const int64_t now = Now();
+    for (int i = 0; i < 3; ++i)
+        center->Ingest(Message("d" + std::to_string(i), UltraMsgTopics::SystemNotification,
+                               Toast("App" + std::to_string(i), "org.test.app" + std::to_string(i), "note", ""),
+                               now - 1000 * (i + 1)));
+    auto list = center->GetListView();
+    REQUIRE(list && list->onKeyDown);
+    list->onItemClicked(0);                     // d0, the newest
+    REQUIRE(center->GetSelectedEntry() != nullptr);
+    REQUIRE_EQ(center->GetSelectedEntry()->message.envelope.id, std::string("d0"));
+    UltraCanvas::UCEvent del;
+    del.type = UltraCanvas::UCEventType::KeyDown;
+    del.virtualKey = UltraCanvas::UCKeys::Delete;
+    REQUIRE(list->onKeyDown(del));
+    REQUIRE_EQ(center->GetEntries().size(), size_t(2));
+    // The row that took its place is the one selected now.
+    REQUIRE(center->GetSelectedEntry() != nullptr);
+    REQUIRE_EQ(center->GetSelectedEntry()->message.envelope.id, std::string("d1"));
+    // Another key is not the list's to take.
+    UltraCanvas::UCEvent other;
+    other.type = UltraCanvas::UCEventType::KeyDown;
+    other.virtualKey = UltraCanvas::UCKeys::A;
+    REQUIRE(!list->onKeyDown(other));
+}
+
+TEST(message_center_reading_a_row_keeps_the_list_where_it_is) {
+    auto center = MakeCenter("mc-scroll");
+    const int64_t now = Now();
+    for (int i = 0; i < 60; ++i)
+        center->Ingest(Message("s" + std::to_string(i), UltraMsgTopics::SystemNotification,
+                               Toast("App" + std::to_string(i % 7), "org.test.app" + std::to_string(i % 7),
+                                     "note " + std::to_string(i), ""),
+                               now - 1000 * (i + 1)));
+    auto list = center->GetListView();
+    REQUIRE(list != nullptr);
+    list->SetSize(400, 300);
+    list->SetVerticalScrollOffset(600);
+    const int scrolled = list->GetVerticalScrollOffset();
+    REQUIRE(scrolled > 0);
+    // A click on an unread row far down marks it read, which rebuilds the
+    // rows: the list stays where it was (it used to go back to the top).
+    list->onItemClicked(30);
+    REQUIRE(center->GetSelectedEntry() != nullptr);
+    REQUIRE(!center->GetSelectedEntry()->unread);
+    REQUIRE_EQ(list->GetVerticalScrollOffset(), scrolled);
+}
+
+TEST(message_center_detail_reads_as_a_mail) {
+    const int64_t now = Now();
+    UltraCanvas::MessageCenterEntry e;
+    // A notification: its summary is the heading, the rest the text.
+    REQUIRE(UltraCanvasMessageCenter::BuildEntry(
+        Message("n1", UltraMsgTopics::SystemNotification,
+                Toast("Snipping Tool", "microsoft.screensketch_8wekyb3d8bbwe!app", "Screenshot copied to clipboard",
+                      "Automatically saved to screenshots folder."), now), e));
+    REQUIRE_EQ(e.heading, std::string("Screenshot copied to clipboard"));
+    REQUIRE_EQ(UltraCanvasMessageCenter::DetailText(e), std::string("Automatically saved to screenshots folder."));
+    // One with a summary only has no text under it (the pane says so).
+    REQUIRE(UltraCanvasMessageCenter::BuildEntry(
+        Message("n2", UltraMsgTopics::SystemNotification, Toast("Claude", "Claude", "#1478 HTML export", ""), now), e));
+    REQUIRE_EQ(UltraCanvasMessageCenter::DetailText(e), std::string());
+    // A mail: the subject heads it, the snippet is the text.
+    REQUIRE(UltraCanvasMessageCenter::BuildEntry(
+        Message("m1", UltraMsgTopics::MailMessage, Mail("erika@example.org", "Konrad", "Relays", "Thursday"), now), e));
+    REQUIRE_EQ(e.heading, std::string("Relays"));
+    REQUIRE_EQ(UltraCanvasMessageCenter::DetailText(e), std::string("Thursday"));
+    // A chat: the sender and the conversation, the whole text.
+    REQUIRE(UltraCanvasMessageCenter::BuildEntry(
+        Message("c1", UltraMsgTopics::MessagingMessage, Chat("telegram", "Engine", "Charles", "the mill\nis finished", true), now), e));
+    REQUIRE_EQ(UltraCanvasMessageCenter::DetailText(e), std::string("the mill\nis finished"));
+    REQUIRE(e.heading.find("Charles") == 0);
+
+    // Open does something for a row that names its application, even
+    // without an action (a Windows notification has none).
+    auto center = MakeCenter("mc-open");
+    REQUIRE(center->CanOpen(e));
+    UltraCanvas::MessageCenterEntry bare;
+    REQUIRE(!center->CanOpen(bare));
 }
 
 TEST(message_center_on_the_bus_receives_reads_and_answers) {

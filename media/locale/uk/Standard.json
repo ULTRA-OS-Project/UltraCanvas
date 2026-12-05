@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "Не вдалося перемістити «{0}» до кошика.",
   "\"{0}\" could not be moved to the Trash.": "Не вдалося перемістити «{0}» до смітника.",
   "\"{0}\" could not be moved.": "Не вдалося перемістити «{0}».",
+  "\"{0}\" could not be repaired.": "Не вдалося відновити «{0}».",
   "\"{0}\" could not be unpacked": "Не вдалося розпакувати «{0}»",
   "\"{0}\" holds the {1} you are using right now.": "«{0}» містить програму {1}, з якою ви зараз працюєте.",
   "\"{0}\" in \"{1}\" could not be deleted.": "Не вдалося видалити «{0}» у папці «{1}».",
@@ -375,6 +376,7 @@
   "month-of|September": "вересня",
   "Move the heading and its text down": "Перемістити заголовок із текстом униз",
   "Move the heading and its text up": "Перемістити заголовок із текстом угору",
+  "Not repaired: {0}": "Не відновлено: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Одне значення на шкалі. Читає перше число; перше число другого стовпця задає максимум.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Частини цілого у вигляді кільця. Читає назви та стовпець чисел.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Частини цілого у вигляді секторів. Читає назви та стовпець чисел.",
@@ -395,6 +397,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "Точки, розмір яких показує третє значення. Читає три стовпці чисел: x, y і розмір.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "Ціни в часі як свічки або смуги. Читає дати, потім три або чотири стовпці: (відкриття,) максимум, мінімум і закриття.",
   "Promote the heading and its subheadings": "Підвищити рівень заголовка та його підзаголовків",
+  "Repair": "Відновити",
+  "Repair video": "Відновити відео",
+  "Repair: write a copy of this damaged video that plays": "Відновити: записати копію цього пошкодженого відео, яку можна відтворити",
+  "Repaired: {0}": "Відновлено: {0}",
+  "Repairing…": "Відновлення…",
   "Search the document": "Пошук у документі",
   "Put it on": "Розмістити на",
   "Quarters": "Квартали",
@@ -418,6 +425,8 @@
   "The pivot table could not be written.": "Не вдалося записати зведену таблицю.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "Зведена таблиця використовує обчислюване поле, групування або фільтр, яких ця програма не показує.",
   "The pivot table's data comes from outside the workbook.": "Дані зведеної таблиці взято не з цієї книги.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "Відновлену копію збережено як «{0}». Оригінальний файл не змінено.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "Відновленій копії потрібна власна назва - оригінал залишається без змін.",
   "The selection holds no numbers to make a chart of.": "Виділення не містить чисел для побудови діаграми.",
   "The size of each number range": "Розмір кожного діапазону чисел",
   "The source needs a row of field names and at least one row of data.": "Джерелу потрібен рядок з іменами полів і щонайменше один рядок даних.",
@@ -582,6 +591,7 @@
   "Default": "Типово",
   "Defaults": "Типові значення",
   "Delete": "Видалити",
+  "Delete all from {0} ({1})": "Видалити все від {0} ({1})",
   "Delete \"{0}\"?": "Видалити «{0}»?",
   "Delete anyway": "Все одно видалити",
   "Delete anyway removes the protection first.": "«Все одно видалити» спершу знімає захист.",
@@ -632,6 +642,7 @@
   "Dimensions (bitmaps)": "Розміри (растрові зображення)",
   "Discard": "Відкинути зміни",
   "Dismiss": "Закрити",
+  "Dismiss all from {0} ({1})": "Закрити все від {0} ({1})",
   "Display": "Відображення",
   "Do": "Дія",
   "Do you want to save the changes to {0}?": "Зберегти зміни в {0}?",
@@ -1680,5 +1691,17 @@
     "one": "Пропущено {n} елемент.",
     "few": "Пропущено {n} елементи.",
     "many": "Пропущено {n} елементів."
+  },
+  "This message has no further text.": "У цьому повідомленні більше немає тексту.",
+  "{0} cannot be opened from here.": "{0} неможливо відкрити звідси.",
+  "{n} message": {
+    "one": "{n} повідомлення",
+    "few": "{n} повідомлення",
+    "many": "{n} повідомлень"
+  },
+  "{n} unread": {
+    "one": "{n} непрочитане",
+    "few": "{n} непрочитані",
+    "many": "{n} непрочитаних"
   }
 }

@@ -72,6 +72,7 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `SetText` | `void SetText(const std::string& newText)` |  |
 | `SetPlaceholder` | `void SetPlaceholder(const std::string& placeholder)` |  |
+| `SetLeadingIcon` | `void SetLeadingIcon(const std::string& iconPath, int size = 14)` | An icon inside the field, before the text - a search field's magnifier, as a Mac draws one: `size` px square, tinted in the placeholder colour, the text starting after it. "" removes it. |
 | `SetAccessibleValueText` | `bool SetAccessibleValueText(const std::string& newText) override` |  |
 | `SetInputType` | `void SetInputType(TextInputType type)` |  |
 | `SetReadOnly` | `void SetReadOnly(bool readonly)` |  |
@@ -100,6 +101,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetDisplayText` | `const std::string& GetDisplayText() const` |  |
 | `GetRenderText` | `std::string GetRenderText() const` | The text exactly as painted: masked with one '*' per character in password mode, otherwise the formatted display text. ALL width/caret/hit-test/scroll geometry must measure this (never GetDisplayText) so the computed positions match what the user sees - and must convert its offsets with … |
 | `GetPlaceholder` | `const std::string& GetPlaceholder() const` |  |
+| `GetLeadingIcon` | `const std::string& GetLeadingIcon() const` |  |
 | `GetCompositionText` | `const std::string& GetCompositionText() const` | The text being composed ("" when nothing is). |
 | `GetAccessibleRole` | `AccessibleRole GetAccessibleRole() const override` | A one-line text field to a screen reader, and in password mode a password field - revealed or not, the content is a secret. |
 | `IsAccessiblePassword` | `bool IsAccessiblePassword() const override` |  |

@@ -65,6 +65,9 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.56.4 - the folder tree's context menu and the Add drive menu carry icons
+//                  (MenuIconPath): the file display's copy / delete / paste / pin / refresh
+//                  pictures, and new ones for the drives - server, cloud, RAM, eject
 // Version: 1.56.3 - the Extras entries this window adds carry menu icons (MenuIconPath,
 //                  media/icons/menu/), as the filer's own entries above them do
 // Version: 1.56.2 - a folder pinned to the tree carries the icon and name of its own row: a drive,
@@ -3316,17 +3319,17 @@ void UltraFilerWindow::ShowAddDriveMenu() {
     // Shown disabled rather than left out when the build lacks them, so the
     // menu looks the same on every build and the missing kind is visible.
     MenuItemData ftpItem = MenuItemData::Action(
-            Tr("FTP / SFTP server..."),
+            Tr("FTP / SFTP server..."), MenuIconPath("server.svg"),
             [this]() { AddDriveOfKind(RemoteDriveKind::FtpOrSftp); });
     ftpItem.enabled = remote;
     MenuItemData cloudItem = MenuItemData::Action(
-            Tr("Cloud storage..."),
+            Tr("Cloud storage..."), MenuIconPath("cloud.svg"),
             [this]() { AddDriveOfKind(RemoteDriveKind::CloudStorage); });
     cloudItem.enabled = remote;
     // A third kind, set up differently again: nothing to sign in to, only a
     // name and a size, and the disc lives in this machine's memory.
     MenuItemData ramItem = MenuItemData::Action(
-            Tr("RAM disc..."), [this]() { AddRamDisk(); });
+            Tr("RAM disc..."), MenuIconPath("ram.svg"), [this]() { AddRamDisk(); });
     ramItem.enabled = ram;
     addDriveMenu->AddItem(ftpItem);
     addDriveMenu->AddItem(cloudItem);
@@ -3337,7 +3340,8 @@ void UltraFilerWindow::ShowAddDriveMenu() {
     // display is on a drive. Here it is also reachable after a sign-in that
     // failed, before there is any drive to open.
     MenuItemData logItem = MenuItemData::Action(
-            Tr("Connection log..."), [this]() { OpenConnectionLog(); });
+            Tr("Connection log..."), MenuIconPath("connection-log.svg"),
+            [this]() { OpenConnectionLog(); });
     logItem.enabled = remote;
     addDriveMenu->AddItem(MenuItemData::Separator());
     addDriveMenu->AddItem(logItem);
@@ -6796,20 +6800,22 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
     if (UltraCanvasClipboard* cb = GetClipboard())
         cb->GetFiles(clipboardFiles, clipboardCut);
 
-    MenuItemData copyItem = MenuItemData::Action(Tr("Copy"), [target]() {
+    MenuItemData copyItem = MenuItemData::Action(Tr("Copy"), MenuIconPath("copy.svg"), [target]() {
         if (UltraCanvasClipboard* cb = GetClipboard())
             cb->SetFiles({target}, false);
     });
     copyItem.enabled = isFolder;
 
-    MenuItemData deleteItem = MenuItemData::Action(Tr("Delete"), [this, target, isRemoteDriveRow]() {
+    MenuItemData deleteItem = MenuItemData::Action(Tr("Delete"), MenuIconPath("delete.svg"),
+            [this, target, isRemoteDriveRow]() {
         if (isRemoteDriveRow) ConfirmRemoveRemoteDrive(target);
         else ConfirmDeleteTreeFolder(target);
     });
     deleteItem.enabled = isFolder && (!isTopLevelRoot || isRemoteDriveRow);
 
     // Paste needs a target folder under the cursor - and files to paste.
-    MenuItemData pasteItem = MenuItemData::Action(Tr("Paste"), [this, target]() {
+    MenuItemData pasteItem = MenuItemData::Action(Tr("Paste"), MenuIconPath("paste.svg"),
+            [this, target]() {
         PasteIntoFolder(target);
     });
     pasteItem.enabled = isFolder && !clipboardFiles.empty();
@@ -6851,11 +6857,12 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
     // once it is pinned; a folder's list stays open for the other flag.
     pinToFavorites.closesMenu = isApp;
 
-    MenuItemData pinSubmenu = MenuItemData::Submenu(Tr("Pin"),
+    MenuItemData pinSubmenu = MenuItemData::Submenu(Tr("Pin"), MenuIconPath("pin.svg"),
             {pinToTree, pinToFavorites});
     pinSubmenu.enabled = isFolder;
 
-    MenuItemData unpinItem = MenuItemData::Action(Tr("Unpin"), [this, target]() {
+    MenuItemData unpinItem = MenuItemData::Action(Tr("Unpin"), MenuIconPath("unpin.svg"),
+            [this, target]() {
         favorites.Unpin(FilerFavoriteKind::Tree, target);
         RefreshPinnedTreeNodes();
     });
@@ -6864,26 +6871,33 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
     // The folder read again, with its rows below it - on a drive, asked of
     // the server again, which is the only way to see what another device
     // changed there.
-    MenuItemData refreshItem = MenuItemData::Action(Tr("Refresh"), [this, target]() {
+    MenuItemData refreshItem = MenuItemData::Action(Tr("Refresh"), MenuIconPath("refresh.svg"),
+            [this, target]() {
         RefreshFolderEverywhere(target);
     });
     refreshItem.enabled = isFolder;
 
-    MenuItemData configureDrive = MenuItemData::Action(Tr("Configure drive"), [this, target]() {
+    MenuItemData configureDrive = MenuItemData::Action(Tr("Configure drive"), MenuIconPath("settings.svg"),
+            [this, target]() {
         ConfigureRemoteDrive(target);
     });
 
     // The drive rows follow the machine on their own (RefreshDriveNodes, run
     // from the volume monitor); this is the manual way to the same pass, for a
     // mount the platform reports through a channel nothing listens on.
-    MenuItemData refreshDrives = MenuItemData::Action(Tr("Refresh drives"), [this]() {
+    MenuItemData refreshDrives = MenuItemData::Action(Tr("Refresh drives"), MenuIconPath("refresh-drives.svg"),
+            [this]() {
         RefreshDriveNodes();
     });
 
-    MenuItemData ejectRamDisk = MenuItemData::Action(Tr("Eject RAM disc"), [this, target]() {
+    MenuItemData ejectRamDisk = MenuItemData::Action(Tr("Eject RAM disc"), MenuIconPath("eject.svg"),
+            [this, target]() {
         ConfirmEjectRamDisk(target);
     });
 
+    // Every entry carries an icon of media/icons/menu/ (MenuIconPath), the
+    // set of the file display's context menu: Copy, Delete, Paste, Pin and
+    // Unpin show the same pictures in both.
     MenuStyle style = MenuStyle::Default();
     style.font.fontSize = UiFontSize();
     treeContextMenu = std::make_shared<UltraCanvasMenu>("ufl-tree-menu", 0, 0, 180, 0);

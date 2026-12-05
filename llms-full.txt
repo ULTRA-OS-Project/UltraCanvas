@@ -28216,6 +28216,7 @@ panel never disagree about an interface.
 | `MoveWindow(id, x, y)` | Its top-left corner there, its size kept (X11: `_NET_MOVERESIZE_WINDOW` through the manager; Windows: `SetWindowPos`, the restored place of a minimized window, a maximized one left alone). |
 | `BringWindowOnScreen(id)` | A window whose title bar is on no screen - so it cannot be taken and moved back - is centred on the screen it is mostly over, else the primary one; a window on a screen is left where it is. |
 | `KillWindowProcess(id, &error)` | End the window's program at once, as a task manager's "End task" - unsaved work is lost (Linux: `SIGTERM`, then `SIGKILL` after two seconds; Windows: `TerminateProcess`). Refused for a window that names no process, the desktop's own process, and a program of another user or run as administrator, with the reason. |
+| `KillProcess(processId, &error)` | The same for a program known by its process id instead of a window - one running in the background with no window open. Refused for this process itself; macOS ends no programs from here yet. |
 
 ### Virtual desktops
 
@@ -28296,6 +28297,8 @@ second or two is fine.
 | `LaunchApplication(entry, files, &error)` | Start it detached through `DesktopEntryCommand`; a `Terminal=true` entry is wrapped in the terminal the machine has. An entry with a `shortcutPath` is opened the way Explorer opens the shortcut — files, if any, go to its `program`. While no Explorer taskbar runs (the desktop is the shell), a shortcut to a bare `explorer.exe` — the Start menu's *File Explorer* — opens *This PC*: started with nothing to open, Explorer would take over as the session's desktop. An entry with an `appUserModelId` is started through `IApplicationActivationManager`, as the Start menu starts it (`shell:AppsFolder\<id>` when that is not there); it takes no files and refuses them with a reason. On macOS an application bundle is started through `NSWorkspace openApplicationAtURL` and brought to the front, as Finder starts it; a failure macOS reports later is logged. |
 | `LaunchProgram(name, args, &error)` / `FindProgram(name)` | A program by name — `"UltraFiler"` — looked for next to this executable first (a build tree, a bundle), then on `PATH`. On macOS, where each application is a bundle of its own, `<name>.app` beside this application's bundle and in `~/Applications` and `/Applications` comes before `PATH`. An application hosted in this program that stands in for the name ([UltraCanvasHostedApps](UltraCanvasHostedApps.md#standing-in-for-a-program), MobilePC's UltraFiler) is started instead, with the arguments; `FindProgram` does not report it. |
 | `MatchApplication(window, applications)` | The desktop entry a window (`DesktopWindowInfo`) belongs to, among `ListApplications()`: on Windows first the entry whose `appUserModelId` is the window's (a Store application: Calculator's window is Calculator's entry), then the entry whose `StartupWMClass` is the window's `WM_CLASS`, else whose program, icon name or name the class or instance spells, case aside (`Gimp-2.10` is `gimp-2.10`'s). `nullptr` when none matches. UltraDesktop's clipboard panel uses it to know what the window being pasted into takes. |
+| `FindApplicationIcon(appId, size)` | The icon file of an application known only by its id - the `appId` a notification or a message names: on Windows the AppUserModelID's icon through `shell:AppsFolder`, as the Start menu shows it (also for a Store application with no desktop entry); elsewhere, or when Windows has none, `FindDesktopIconFile(appId, size)` (an icon-theme name or the desktop entry's). Empty when none is found. |
+| `OpenApplication(appId, &error)` | Brings an application known only by its id in front - what a notification's *Open* does when it offers nothing itself: a window whose AppUserModelID, WM_CLASS or name is the id is activated; else the application is started - on Windows through `shell:AppsFolder` by its AppUserModelID (Store and desktop applications alike), elsewhere the `ListApplications` entry whose AppUserModelID, `StartupWMClass`, program, icon name or name is the id. False with the reason. |
 
 ### In place of the system's desktop
 
@@ -53990,6 +53993,8 @@ if (tools.colour) { /* the adjustments panel and Curves apply */ }
 
 *Unlock* (`tools.unlock`) is there only while the shown file is
 password-protected and not unlocked yet - see *Password-protected files*.
+*Repair* (`tools.repair`) is there only while the shown video is damaged in a
+way a repair can put right - see *A damaged video*.
 Separators follow the groups, so none is left standing alone. Text,
 spreadsheet, font, 3D, video and audio views carry their own controls (the
 players' transport bar, the model's orbit and dolly), so the toolbar is down to
@@ -54336,6 +54341,15 @@ with subtitles, a *Tracks* section. For a container the reader does not know
 (WMV, MPEG-TS) the size, frame rate and length come from the playback
 backend's `VideoStreamInfo` once it has opened the file.
 
+A **damaged** MP4 / MOV (`VideoFileInfo::damage`) says so on the info bar -
+`clip.mp4 · VIDEO · DAMAGED: cut short · 91.3 MB` - and the Details panel
+opens with a *File structure* section: the damage, where the movie header is
+(or that it is missing), how many bytes are missing, whether *Repair* can
+help, each top-level box with its offset and size, and what happened in plain
+words (`DescribeVideoFileDamage`). A file with no movie header lists no
+*Video* and *Audio* sections, which would only say "no picture track" and "no
+sound track" of a file whose tracks are simply not known.
+
 A **sound** is read through `ReadAudioFileInfo` (`UltraCanvasAudioFileInfo.h`,
 see `UltraCanvasAudio.md`): its headers and tags once per file, the same on
 every platform. The info bar names who and what, then the sound and its
@@ -54674,6 +54688,23 @@ its caption (`Gamma  1.37`), so an edit can be read off and repeated. The
 panel ends in two icon buttons: *Auto-optimise* (the `wand`), a toggle whose
 pressed look says whether it is on, and *Reset* (the `reload` arrow). *Reset*
 puts the controls and the values back in one pass — curves included.
+
+### A damaged video
+
+A video whose movie header (an MP4's `moov` box) is out of reach behind a box
+of the wrong size, or one that is there in a file cut short or with a broken
+sample table, gets a *Repair* button in the info bar and the toolbar
+(`tools.repair`, `CanRepairShownVideo`). `RepairVideo()` asks where to write
+the repaired copy - `<name> (repaired).<type>` beside the original, which is
+kept - and writes it with `UltraCanvasFileLoader::RepairVideoFile` on the
+Save as job's thread, behind the same progress window with *Cancel*. The
+first repair corrects the box size in place and works in every build; the
+second copies every readable packet into a new file with the rewrapper
+VideoFX registers (`VideoFX_RegisterWithFileLoader()`, FFmpeg linked in - no
+`ffmpeg` program needed). Done, a message names the copy; failed, it says
+why. A file with no movie header at all - a download that stopped before it,
+a recording never finished - gets no button: no repair can rebuild an index
+that is not there, and the Details say what to do instead.
 
 ### Curves (highlights, midtones, shadows)
 
@@ -55868,9 +55899,10 @@ FILE: Docs/UltraCanvas/UltraCanvasMessageCenter.md
 # UltraCanvasMessageCenter — The Desktop Message Centre
 
 **Status:** Phase 2 of UltraMessage (first UI consumer of the feed)
-**Version:** 0.3.0 - the application's icon on each row; the sources tree shows the chosen section only and groups the chats by messenger; `SetKeepRowsDismissedElsewhere`
+**Version:** 0.4.1 - macOS-like chrome: icon buttons of one size beside the heading, a status bar (`GetFooter`), one full-width column per row (the time no longer cut off), slim scroll bars, a magnifier in the search field, each section's count as a chip in its tab
+**Earlier:** 0.4.0 - a run of one sender's messages under one name; Delete and a right-click menu (*Delete all from …*); the list keeps its place when rows change; the application's icon found from its id
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-12-02
+**Last Modified:** 2026-12-04
 
 `UltraCanvasMessageCenter` is the desktop message centre as one composite
 element: every chat message, mail and system notification on the UltraMessage
@@ -55903,33 +55935,32 @@ modules › Ultra Message)
 ## 1. What it shows
 
 ```
-┌ All | Chats | Mail | System ──── (3) ──────── [Search messages] [Refresh] ┐
-│ [Unread] [telegram] [mail] [org.ultraos.filer]                              │
-├───────────────┬──────────────────────────────────┬─────────────────────────┤
-│ Sources       │ ● [T] Ada Lovelace        09:12  │ Ada Lovelace            │
-│  All messages │       engine review at 9?        │ Ada Lovelace · telegram │
-│  Chats (2)    │ ● [M] Konrad Zuse         Mon    │   · 09:12 · via Demo    │
-│   Telegram (2)│       Z3 relay order             │                         │
-│    Ada (1)    │   [D] Downloads           21.09. │ Are we still on for the │
-│    Engine (1) │       Download finished — arch…  │ engine review at 9?     │
-│  Mail (1)     │                                  │                         │
-│   erika@…     │                                  │ [Open] [Mark unread]    │
-│  System       │                                  │ [Dismiss]               │
-│   Downloads   │                                  │                         │
-└───────────────┴──────────────────────────────────┴─────────────────────────┘
- Connected to /run/user/1000/ultramessage/bus.sock
+┌ All (4) | Chats (2) | Mail (1) | System (1) ──── [🔍 Search messages] [Refresh] ┐
+│ [Unread] [telegram] [mail] [org.ultraos.filer]                                  │
+├───────────────┬──────────────────────────────────┬─────────────────────────────┤
+│ Sources       │ ● [T] Ada Lovelace        09:12  │ Ada Lovelace — Engine [↗][✓][🗑] │
+│  All messages │       engine review at 9?        │ telegram · 09:12 · via Demo │
+│  Chats (2)    │ ● [M] Konrad Zuse         Mon    │ ┌─────────────────────────┐ │
+│   Telegram (2)│       Z3 relay order             │ │ Are we still on for the │ │
+│    Ada (1)    │   [D] Downloads           21.09. │ │ engine review at 9?     │ │
+│  Mail (1)     │       Download finished — arch…  │ │                         │ │
+│   erika@…     │                                  │ └─────────────────────────┘ │
+│  System       │                                  │ [Action] [Action]           │
+│   Downloads   │                                  │                             │
+├───────────────┴──────────────────────────────────┴─────────────────────────────┤
+│ 4 messages · 2 unread                                   ● Connected  [host's]  │
+└────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 | Part | Element | What it does |
 |---|---|---|
-| Sections | `UltraCanvasSegmentedControl` | *All / Chats / Mail / System*: the three feed topics, or all of them |
-| Unread count | `UltraCanvasBadge` | every unread row, whatever the filters |
-| Search | `UltraCanvasTextInput` | matches sender, title, snippet, body and source, case-insensitively |
+| Sections | `UltraCanvasSegmentedControl` | *All / Chats / Mail / System*: the three feed topics, or all of them; each tab carries its message count as a chip (`SetSegmentBadge`; none on an empty section), and the control is as wide as its captions and chips need |
+| Search | `UltraCanvasTextInput` | a magnifier inside the field (`SetLeadingIcon`); matches sender, title, snippet, body and source, case-insensitively |
 | Filters | `UltraCanvasChip` | *Unread*, and one chip per service seen (`telegram`, `mail`, an application id) |
 | Sources | `UltraCanvasTreeView` | under *All*: *All messages*, then each section with its sources; under *Chats*, *Mail* or *System* only that section. The chats grouped by messenger (*WhatsApp*, *LINE*, *Telegram*), then their conversations; mail accounts; applications - each with its unread count. Rebuilt in place (the scroll position stays), with the list's thin, rounded scrollbar |
-| Rows | `UltraCanvasListView` | newest first; unread mark (red when urgent), the application's icon, who, what, time — the row delegate paints them |
-| Detail | `UltraCanvasLabel` ×3 + `UltraCanvasButton` | title, source · service · time · via, the text; *Open*, *Mark read / unread*, *Dismiss*, and one button per notification action |
-| Status | `UltraCanvasLabel` | the bus it is on, or why it is not |
+| Rows | `UltraCanvasListView` | newest first; one column the row delegate lays out across the list's width: the unread mark (red when urgent; gone once read, as in a mail client), the application's icon, who (bold while unread) with the time right-aligned beside it, what below. Slim scroll bars (`ScrollbarStyle::Minimal`, hidden at rest); no horizontal one. Delete removes the selected row; a right-click offers *Dismiss* and *Dismiss all from …* |
+| Detail | `UltraCanvasLabel` ×2 + `UltraCanvasTextArea` + `UltraCanvasButton` | read as a mail: the heading (`MessageCenterEntry::heading` - a notification's summary, a mail's subject, a chat's sender and conversation) wrapped whole, with *Open*, *Mark read / unread* and *Dismiss* beside it as icon buttons of one size (Ghost, each named by its tooltip; *Open* only where `CanOpen`); source · time · via; then the text on a white page of its own (a display-only text area: selectable, scrolled, *This message has no further text.* when there is none). A notification's own actions are text buttons of one width below it |
+| Status bar | `UltraCanvasContainer` (`GetFooter()`) + `UltraCanvasLabel` ×2 | along the bottom: *n messages · m unread* (a passing note in red in its place), then the bus as a green or red dot with *Connected* / *Not connected*, its address in the tooltip. A host adds its own controls at the right end (UltraNotifications its *Quit*) |
 
 A row is one of:
 
@@ -55943,8 +55974,29 @@ The icon is `MessageCenterEntry::icon`: the `icon` of the message's body
 (a notification's own, or the one an adapter copied into its mirror) - an
 image file, a `file://` URI or an icon-theme name (`FindDesktopIconFile`).
 Windows' notification listener gives each notification its application's
-logo, the one the Start menu and the taskbar show. A row without one shows
-the application's initial on a disc.
+logo, the one the Start menu and the taskbar show. A message without one
+that names its application (`MessageCenterEntry::appId`: a notification's
+`appId`, or the one an adapter copied into its mirror) shows that
+application's icon, found by `UltraCanvasDesktopShell::FindApplicationIcon`
+(on Windows by its AppUserModelID, as the Start menu does; elsewhere its
+desktop entry's). Only a row with neither shows the application's initial on
+a disc.
+
+Messages that follow one another from the same sender - the same section,
+conversation (or mail account, or application) and sender - stand under one
+name: the first, newest row of the run is drawn in full, each row under it
+(`IsContinuationRow`) short, with its text only, until another sender's row
+comes. A notification that repeats ("You may have new messages" from one
+messenger) is one heading with its lines under it.
+
+The list keeps its place when its rows are rebuilt - a row read, one more
+arriving, one dismissed - so a click on an unread row far down does not scroll
+it back to the top. Delete dismisses the selected row and selects the one that
+takes its place. The right-click menu on a row offers *Open*, *Mark read /
+unread*, then *Dismiss* (Del) and *Dismiss all from <sender> (<n>)*
+(`DismissFromSameSender`), each with its icon; with
+`SetKeepRowsDismissedElsewhere`, where a row goes only when the user deletes
+it, they read *Delete* and *Delete all from …*.
 
 A chat or mail row an adapter *mirrored* from a notification (its body has
 `mirrorOf`) replaces the notification's own row, so a Telegram toast is listed
@@ -55995,10 +56047,14 @@ a demo or a test is `DefaultConnectOptions()` with `busPath` and
 | `GetUnreadCount()`, `GetVisibleCount()`, `GetEntries()`, `GetSelectedEntry()` | state |
 | `Ingest(message)`, `RemoveEntry(id)`, `Clear()` | rows without a bus (a host feeding its own, tests) |
 | `MarkRead(id, read)`, `Dismiss(id)`, `InvokeAction(id, actionId)`, `Open(id)` | what the buttons do |
+| `DismissFromSameSender(id)` | every row from the sender of `id` at once (the right-click menu's last entry) |
+| `OpenDefault(entry)`, `CanOpen(entry)` | what *Open* does without an `onOpen` - the notification's first action, else its application in front (`UltraCanvasDesktopShell::OpenApplication`: its window, or started) - for a host whose `onOpen` handles some rows itself; whether *Open* does anything for a row (the button and the menu entry show only then) |
+| `DetailText(entry)` | the detail pane's text: the body without the heading it starts with |
+| `IsContinuationRow(row)` | whether the shown row continues the run of the row above it (same sender), and is drawn short |
 | `onOpen`, `onSelectionChanged`, `onUnreadCountChanged`, `onError` | callbacks |
 | `SetStyle(MessageCenterStyle)` | colours, sizes, and `showSources` / `showDetail` / `showSearch` / `showFilters` for a compact embedding; a style set here stops the element following the theme |
 | `MessageCenterStyle::FromTheme(theme, base)`, `ApplyTheme(theme)` | the theme's roles over a style's sizes and flags (below) |
-| `GetListView()`, `GetSourcesTree()`, `GetSectionControl()`, `GetSearchInput()`, `GetDetailPane()`, `GetStatusLabel()`, `GetDismissButton()` | the parts, for a host that restyles or renames them |
+| `GetListView()`, `GetSourcesTree()`, `GetSectionControl()`, `GetSearchInput()`, `GetDetailPane()`, `GetStatusLabel()`, `GetDismissButton()`, `GetFooter()` | the parts, for a host that restyles or renames them; the status bar for a host's own controls |
 | `BuildEntry(message, out)`, `SectionForTopic(topic)`, `FormatTime(ms, nowMs)` | the translation, static, for tests |
 
 Under the theme policy the element follows the framework theme
@@ -56021,7 +56077,8 @@ center->SetFollowTheme(true);   // the theme's colours over the compact shape, o
 ```
 
 Its own texts - the sections, *Search messages*, *Unread*, *Refresh*, the
-detail pane's buttons and notes, the status line - are in the person's
+detail pane's tooltips and notes, the status bar's counts (plural forms,
+`TrN`) and connection - are in the person's
 language (`Tr`, the standard set).
 
 What the element posts back, so sources and other feeds stay in step:
@@ -56032,7 +56089,7 @@ What the element posts back, so sources and other feeds stay in step:
 | marks it unread | `UltraMsg_MarkUnread` | — |
 | dismisses a row | `UltraMsg_Dismiss` | `feed.dismissed {messageId}`; for a notification (or a mirror of one) also `system.notification.dismissed {notificationId}`, which the adapter turns into `NotificationClosed` |
 | presses a notification's button | marks read | `system.notification.action {notificationId, actionId}` |
-| opens a row | marks read | `onOpen`, else the notification's first action |
+| opens a row | marks read | `onOpen`, else the notification's first action, else its application in front (a Windows notification read through the listener has no actions: its application is brought forward or started by its AppUserModelID) |
 
 Selecting a row marks it read, as a mail client does; *Mark unread* undoes it.
 
@@ -74848,6 +74905,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSegmentedControlExamples.md
   - [Disabled Segments](#disabled-segments)
   - [A Segment in Its Own Colour](#a-segment-in-its-own-colour)
   - [A Tooltip for Each Segment](#a-tooltip-for-each-segment)
+  - [A Count in Each Segment](#a-count-in-each-segment)
   - [One Character per Segment (a Pager)](#one-character-per-segment-a-pager)
   - [Variable-Length Segments with a Custom Theme](#variable-length-segments-with-a-custom-theme)
 - [Keyboard Navigation](#keyboard-navigation)
@@ -74930,7 +74988,16 @@ void SetSegmentTextColor(int index, const Color& color);
 // to the next; a segment without one shows the control's (SetTooltip).
 void        SetSegmentTooltip(int index, const std::string& text);
 std::string GetSegmentTooltip(int index) const;
+// A chip after one segment's caption - a count. A faint pill in the
+// segment's text colour, so it reads on the selected segment as on the
+// others; the segment widens by it. "" removes it.
+void        SetSegmentBadge(int index, const std::string& text);
+std::string GetSegmentBadge(int index) const;
 ```
+
+In `SegmentWidthMode::Equal` (the default) the control measures as wide as
+its widest segment times the number of segments, so a control made without
+a width (`-1`) leaves room for its longest caption.
 
 ### Selection — Single Mode
 
@@ -75258,6 +75325,24 @@ shape->AddSegment("", "media/icons/snip-screen.svg");
 shape->SetSegmentTooltip(0, "Rectangle: an area you drag out");
 shape->SetSegmentTooltip(1, "Window: the window you click");
 shape->SetSegmentTooltip(2, "Full screen: the whole screen");
+```
+
+### A Count in Each Segment
+
+A mail folder's tabs show how many messages each holds. The chip follows
+the caption and takes the segment's text colour (white on the selected
+accent segment, ink on the others), faint behind and full in its digits.
+A width of `-1` lets the control measure itself, chips included:
+
+```cpp
+auto folders = CreateSegmentedControl("folders", 50, 860, -1, 28);
+folders->AddSegment("All");
+folders->AddSegment("Chats");
+folders->AddSegment("Mail");
+folders->SetSegmentBadge(0, "40");
+folders->SetSegmentBadge(1, "12");
+folders->SetSegmentBadge(2, "");     // an empty folder: no chip
+folders->SetSelectedIndex(0);
 ```
 
 ### One Character per Segment (a Pager)
@@ -76247,7 +76332,46 @@ being built when `Listen` is called.
 |---|---|
 | `First` | This process holds the lock: carry on. Also the answer when the lock cannot be taken for any other reason (an unwritable folder, a platform without locks) — better two copies than none. |
 | `HandedOff` | Another copy runs and took the request: quit. |
+| `First` after a take-over | With `TakeOverOlderCopies`: the running copy was an older build and gave way (or was ended); `TookOver()` is true. |
 | `AlreadyRunning` | Another copy held the lock for the whole fifteen seconds without answering (busy, or a build without UltraMessage): say so with `RunAlreadyRunningAlert`, then quit. |
+
+## A newer build takes over
+
+An application that runs for a long time in the background - started with the
+desktop, closed only to the tray, as UltraNotifications - would otherwise keep
+the old build running after an update: starting the new one brought the old
+window forward, and the update showed only after the old copy was quit by
+hand. Such an application opts in before `Claim()`:
+
+```cpp
+int TakeOverMain(const std::string& version) {
+    UltraCanvasSingleInstance instance("org.ultraos.ultranotifications", "UltraNotifications");
+    instance.TakeOverOlderCopies(version, true);   // the application's own version, from its changelog
+    const auto start = instance.Claim();
+    if (start == UltraCanvasSingleInstance::Start::HandedOff) return 0;   // the same or a newer copy runs
+    // First: nothing ran, or an older copy gave way (instance.TookOver())
+    return 0;
+}
+```
+
+The start first asks the running copy on `<appId>.yield`, with its version.
+A copy that also opted in compares (`CompareVersions`): when the start is
+newer it answers *yes*, refuses any further `show` request, and quits on its
+UI thread - `UltraCanvasApplicationBase::RequestExit()`, or what
+`SetOnYield` gave. The start then waits for the lock, as for a copy still
+ending, and runs. A running copy of the same or a newer version answers *no*
+and is brought forward as before.
+
+A copy built before there was a take-over has no `<appId>.yield`
+subscription, and the bus says so (`NotHandled`). With
+`endCopiesThatCannotYield` the start ends it
+(`UltraCanvasDesktopShell::KillProcess`, Linux and Windows) - it is the
+endpoint on the bus longest, and is ended only when it still cannot be asked
+on the next try, so a copy that has only just joined is never taken for one.
+When another copy did answer, the one that cannot is a start still waiting
+and nothing is ended. Without the flag, or where the copy cannot be ended,
+such a copy is brought forward as before. Ending loses whatever the copy has
+not saved, so the flag is for an application that holds nothing of its own.
 
 ## API
 
@@ -76260,6 +76384,10 @@ being built when `Listen` is called.
 | `ListenOpen(openPaths)` | For an application that opens files: a later start's files arrive in `openPaths(const std::vector<std::string>&)` — absolute, UTF-8 — and the application opens them the way it opens a file while running (a new window, a tab, an import), then raises what shows them. A later start without files gets `BringToFront()`. |
 | `MakeOpenRequest(paths)` | The `Claim()` request carrying this start's files, `{"paths": [...]}`. Each path is made absolute against this process's working folder — the running copy was started somewhere else — and an argument containing `://` (a URL) passes through unchanged. |
 | `RequestPaths(request)` | The paths of such a request, for an application that uses `Listen` with a handler of its own. |
+| `TakeOverOlderCopies(version, endCopiesThatCannotYield = false)` | Before `Claim()`: this build is `version`, and a running copy of an older one gives way to it (see *A newer build takes over*). Also makes this copy give way to a newer start once it listens. |
+| `SetOnYield(onYield)` | What this copy does on its UI thread when a newer start takes over; by default `RequestExit()`. It must end the process: the newer start waits fifteen seconds for the lock. |
+| `TookOver()` | True when `Claim()` answered `First` because an older copy gave way or was ended. |
+| `CompareVersions(a, b)` | Negative when `a` is older than `b`, 0 when the same, positive when newer - part by part as numbers (`"0.1.10"` after `"0.1.9"`; a missing part is 0, letters after a part's digits are ignored). |
 | `Close()` | Stops listening. The lock stays until the object goes, so no second copy slips in while this one shuts down. |
 | `BringToFront()` | Restores and raises the first window that is not a dialog, or the open dialog, which keeps what is typed in it. A window on another virtual desktop (workspace) is brought to the one in view, where the start that asked for it was made - with its window, when a dialog is what comes forward (`UltraCanvasWindowBase::MoveToCurrentDesktop`, which `RaiseAndFocus` calls; X11 - elsewhere the system decides whether the window comes over or the desktop changes). |
 | `RunAlreadyRunningAlert(app, displayName)` | *"<displayName> is already running."*, then runs the event loop until it is dismissed. Returns `EXIT_SUCCESS`. When this process's `Claim()` answered `AlreadyRunning`, the alert also says why the running copy's window did not come by itself: the bus's own reason when the bus could not be joined ("It could not be asked to come forward: ..." - a bus folder that is not this user's alone, a path too long for a socket), or "It did not answer when asked to come forward." when the copy is on the bus and silent. All of it in the application's language (`Tr`, the standard set): `Claim()` loads the language before it asks the bus, since the bus words its reason when it refuses. |
@@ -76280,7 +76408,9 @@ UltraMail (lock in its data folder: one copy per mailbox), UltraClipboard
 (hands over the search and the entry to edit), DeviceExplorer, UOS-Settings,
 UltraNetMonitor, UltraPassword, UltraAuthenticator, UltraCleaner,
 EmailCleaner, UltraClaude, the UltraAI dashboard, UltraSocial, UltraFIBU and
-UltraWin Manager raise their window. The document applications - Texter,
+UltraWin Manager raise their window. UltraNotifications, started with the
+desktop and kept in the background, also lets a newer build take over
+(`TakeOverOlderCopies`). The document applications - Texter,
 UltraFiler, UltraViewer, UltraPaint, ArtCreator, UltraVideo and AnchorPoint -
 use `ListenOpen`: a file opened from the file manager while one of them runs
 opens in the running copy. Command-line tools (`ultramsg`, `anchorpoint-cli`,
@@ -86176,6 +86306,22 @@ void SetShowPlaceholderAlways(bool show);
 bool IsShowPlaceholderAlways() const;
 ```
 
+An icon inside the field before the text - a search field's magnifier -
+drawn in the placeholder's colour (faded when the field is disabled); the
+text, the caret and the selection start after it:
+
+```cpp
+// The icon's file and its side in pixels; "" removes it
+void SetLeadingIcon(const std::string& iconPath, int size = 14);
+const std::string& GetLeadingIcon() const;
+```
+
+```cpp
+auto search = CreateTextInput("search", 0, 0, 220, 28);
+search->SetPlaceholder("Search messages");
+search->SetLeadingIcon(GetResourcesDir() + "media/icons/menu/search.svg", 14);
+```
+
 ### Text Properties
 
 ```cpp
@@ -95886,6 +96032,50 @@ dot-decimal whatever the locale. `UltraCanvasMediaViewer` uses it for a
 video's Details panel and status bar, falling back on the player's
 `VideoStreamInfo` for a container it does not read (WMV, MPEG-TS).
 
+#### A damaged MP4
+
+An MP4 / MOV that no player opens is nearly always one whose movie header -
+the `moov` box, the index of every frame and sound - is missing or out of
+reach. `VideoFileInfo::damage` says which (`VideoFileDamage`):
+
+| Value | What happened | Repairable |
+|---|---|---|
+| `Intact` | nothing found wrong | - |
+| `CutShort` | a box runs past the end of the file (`missingBytes`): a download or a copy stopped | only with `hasMovieHeader`: what arrived is rewrapped (VideoFX) |
+| `UnfinishedRecording` | an mdat sized 0 ("to the end") and no moov: the recorder was stopped before it wrote its index | no |
+| `NoMovieHeader` | no moov anywhere | no |
+| `MovieHeaderUnreachable` | a moov is in the file, but a box before it has the wrong size, so players never reach it | yes, in place: `RepairVideoFileStructure` |
+
+`boxes` lists the top-level boxes as their headers lay them out (`type`,
+`offset`, `size`, `toEnd`), `hasMovieHeader` says whether a moov was read,
+and `DescribeVideoFileDamage(info)` says what is wrong in plain words with
+what to do about it - the media viewer's Details show it under *File
+structure*. A movie header out of reach is found by a bounded search of the
+last 32 MB and the first 8 MB, and read, so its tracks are listed too.
+
+`RepairVideoFileStructure(source, target, error)` writes a copy with the
+size of the box that hides the moov corrected - plain file I/O, no decoder:
+not a byte of picture or sound moves, since a sample's place is its absolute
+offset. A file whose moov is there but whose data is cut short, or whose
+sample table is damaged, needs its packets copied into a new file instead:
+that is `UltraCanvasFileLoader::RepairVideoFile`, which tries both
+([FileLoader](../Modules/FileLoader/README.md#a-damaged-video-repaired)).
+FFmpeg cannot rebuild a moov that is not in the file at all - neither can
+anything else without a good recording made the same way to model it on.
+
+```cpp
+#include "UltraCanvasVideoFileInfo.h"
+using namespace UltraCanvas;
+
+VideoFileInfo info;
+if (ReadVideoFileInfo("recording.mp4", info) && info.damage != VideoFileDamage::Intact) {
+    std::string why = DescribeVideoFileDamage(info);
+    std::string error;
+    if (CanRepairVideoFileStructure(info))
+        RepairVideoFileStructure("recording.mp4", "recording (repaired).mp4", error);
+}
+```
+
 ### Thumbnails / poster frames — `UltraCanvasVideoThumbnail.h`
 
 One-call extraction of a single representative frame from a video file or URL —
@@ -102096,6 +102286,7 @@ FILE: Docs/Modules/FileLoader/README.md
   - [Save Settings](#save-settings)
   - [A Drawing Saved as a Bitmap](#a-drawing-saved-as-a-bitmap)
   - [A Video Saved in Another Type](#a-video-saved-in-another-type)
+  - [A Damaged Video Repaired](#a-damaged-video-repaired)
   - [Transparent Decompression](#transparent-decompression)
   - [Runtime Format Inventory](#runtime-format-inventory)
   - [A Dialog's File Types](#a-dialogs-file-types)
@@ -102423,6 +102614,48 @@ if (!UltraCanvasFileLoader::ConvertVideoFile("holiday.mp4", "holiday.webm", erro
 
 The media viewer's *Save as* for a video is this call - see
 [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md#saving-a-drawing-a-recording-or-a-video).
+
+### A Damaged Video Repaired
+
+`RepairVideoFile(source, target, error, progress)` writes a copy of a damaged
+MP4 / MOV that plays, in the same type, and keeps the original. It tries two
+repairs, neither of which decodes or encodes a frame:
+
+1. A movie header (the `moov` box) that is in the file but out of reach
+   behind a box of the wrong size - typically an mdat a recorder never went
+   back to size - is reached by correcting that size
+   (`RepairVideoFileStructure`, in every build).
+2. Otherwise, where the file still has its movie header - one cut short
+   after it, a damaged sample table - every packet that can be read is copied
+   into a new file and the index written afresh, by the rewrapper the type's
+   codec registration carries (`MediaCodecRegistration::rewrapVideo`).
+   `VideoFX_RegisterWithFileLoader()` registers VideoFX's (`VideoFX_Rewrap`,
+   on FFmpeg - linked in, so no `ffmpeg` program needs to be installed).
+
+A file with no movie header at all cannot be repaired either way, and
+`error` then says why (`DescribeVideoFileDamage`: a download that stopped, a
+recording never finished). `CanRepairVideoFile(path)` says beforehand whether
+there is anything to work from. Like a conversion it runs off the UI thread,
+`progress` returning false stops it, and it is written beside the target and
+moved there when complete.
+
+<!-- doc-check: void ShowProgress(double fraction); bool StopRequested(); void ShowError(const std::string& message); -->
+```cpp
+#include "VideoFXUltraCanvasFormats.h"   // link VideoFXUltraCanvasFormats
+
+VideoFX::VideoFX_RegisterWithFileLoader();   // once, at start-up
+
+if (UltraCanvasFileLoader::CanRepairVideoFile("meeting.mp4")) {
+    // On a worker thread (the media viewer runs it behind a progress window):
+    std::string error;
+    if (!UltraCanvasFileLoader::RepairVideoFile("meeting.mp4", "meeting (repaired).mp4", error,
+            [](double fraction) { ShowProgress(fraction); return !StopRequested(); }))
+        ShowError(error);
+}
+```
+
+The media viewer's *Repair* is this call - see
+[UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md#a-damaged-video).
 
 ### Transparent Decompression
 Apps never need to care about what compression format they are dealing
@@ -117665,6 +117898,7 @@ And one that is not:
 | Call | Does |
 |---|---|
 | `VideoFX_TrimLossless(in, out, start, end)` | Cut by copying the compressed streams: no quality loss and very fast, but the cut starts at the keyframe at or before `start` (often a few seconds earlier) |
+| `VideoFX_Rewrap(in, out, progress, &dropped)` | Repair by copying: every packet that can still be read copied into a new file - nothing decoded or encoded - with the index written afresh (at the front of an MP4 / MOV). Read tolerantly: corrupt packets dropped, missing timestamps generated, a file that ends early ends the copy there. Rescues a file cut short after its movie header or with a broken sample table; an MP4 with no moov cannot be opened, and gives `OpenFailed`. FileLoader's `RepairVideoFile` calls it through `VideoFX_RegisterWithFileLoader()` |
 
 ---
 
@@ -120137,11 +120371,14 @@ count for the desktop and what *Open* does.
 | Sources (left) | the chosen section (all three under *All*): the chats under their messenger (WhatsApp, LINE, ...), each mail account and application, with its unread count |
 | Search | narrows the list |
 | The list | newest first, each with its application's icon; unread ones marked, urgent ones in red |
-| The detail (right) | the whole text; *Open*, *Mark read / unread*, *Delete message*, and the notification's own buttons |
+| The detail (right) | read as a mail: the heading, who and when, then the text on a white page; *Open*, *Mark read / unread*, *Delete*, and the notification's own buttons |
 
 Selecting a row marks it read. *Open* (or a double-click) opens a mail in
 UltraMail, a ChatCube chat in ChatCube, and does a notification's first
-action. *Delete message* removes the row and, for a notification, closes
+action; a notification without one - every one Windows' notification
+listener reads - brings its application forward, or starts it. *Delete*
+(the Delete key, or the right-click menu, which also deletes everything
+from one sender) removes the row and, for a notification, closes
 its pop-up too. Nothing else removes a row while UltraNotifications runs: a
 notification Windows (or the application) takes off the screen or out of
 the notification list stays here until it is deleted.
@@ -120158,7 +120395,12 @@ UltraDesktop starts it so when *Start with the desktop* names it - the
 settings button's right-click menu, or UOS-Settings > Desktop - which it
 does by default. One copy runs
 per user (UltraCanvasSingleInstance): a second start brings the running one
-forward, and a second background start changes nothing.
+forward, and a second background start changes nothing - unless the second
+start is a newer build. Then it takes over: the older copy quits and the new
+one runs, so an update is in use as soon as it is started, without first
+quitting the old copy that the desktop started at sign-in. A copy from
+before 0.2 cannot be asked to quit and is ended instead (as its *Quit*
+would, nothing is lost: the messages are in the UltraMessage journal).
 
 ## The bell on the desktop
 
@@ -120180,6 +120422,60 @@ UltraNotifications --version | --help
 `BUILD_ULTRANOTIFICATIONS` (on by default) builds it wherever the
 `UltraMessageCenter` library is built. It is packaged with the other
 applications on Linux, Windows and macOS.
+
+==============================================================================
+FILE: Docs/UltraNotifications/changelog.d/newer-copy-takes-over.md
+==============================================================================
+
+- **A newer UltraNotifications takes over from an older one.** Starting a
+  new build while an older copy ran - the one the desktop started at
+  sign-in, closed only to the background - brought the old window forward,
+  so the update did not show until the old copy was quit by hand (*Quit*).
+  Now the older copy gives way and the new one runs. A copy from before this
+  release cannot be asked, and is ended instead; nothing is lost, the
+  messages are in the UltraMessage journal. A start of the same or an older
+  version brings the running copy forward as before.
+
+==============================================================================
+FILE: Docs/UltraNotifications/changelog.d/sender-runs-delete-icons.md
+==============================================================================
+
+- **One sender's messages under one name.** Several messages in a row from
+  the same sender - or the same "You may have new messages" from one
+  messenger - no longer each start an entry of their own: the sender stands
+  once, and the messages are listed under it until another sender comes.
+- **Delete, and Delete all from a sender.** The Delete key deletes the
+  selected message; a right-click on a message offers *Delete* and
+  *Delete all from <sender>*.
+- **The list no longer jumps to the top** when an unread message is clicked.
+- **The messenger's icon instead of its letter** where the notification
+  itself gave no picture: the application's icon, found by its id as the
+  Start menu shows it.
+- **The message reads like a mail.** Its heading is shown whole (it was cut
+  off), with who and when below it, and the text stands on a white page of
+  its own, no longer repeating the heading. The line under the heading no
+  longer shows Windows' internal application id.
+- **Open opens the application.** For a notification that offers nothing
+  itself - every one read from Windows - *Open* brings its application to
+  the front, or starts it; before, it did nothing.
+- **Message counts in the tabs.** *All*, *Chats*, *Mail* and *System* each
+  show how many messages they hold, as a small chip after the name, in place
+  of the separate *99+* badge.
+- **Icons** on *Open*, *Mark read / unread*, *Delete* and *Refresh*, and in
+  the right-click menu, which now also offers *Open* and *Mark read /
+  unread*.
+- **"Delete" in the user's language.** The button read "Delete message" in
+  English on Windows even with the rest of the window in German; it now
+  takes its word from the framework's shared translations.
+- **A calmer, macOS-like window.** *Open*, *Mark read* and *Delete* are icon
+  buttons of one size beside the message's heading, each naming itself in its
+  tooltip. A status bar along the bottom counts the messages and the unread
+  ones and shows the connection as a green or red dot; *Quit* sits at its
+  right end.
+- **The time is no longer cut off** behind the scroll bar, and the
+  horizontal scroll bar under the list is gone. The scroll bars are slim and
+  fade out at rest.
+- **A magnifier in the search field.**
 
 ==============================================================================
 FILE: Docs/UltraSnip/README.md

@@ -16,8 +16,13 @@
 // A library of its own (VideoFXUltraCanvasFormats) beside VideoFX, which
 // stays free of UltraCanvas, as VideoFXUltraCanvasText is: an application
 // that does no video never loads VideoFX or FFmpeg.
+// Each type also gets VideoFX's rewrapper (MediaCodecRegistration::
+// rewrapVideo, VideoFX_Rewrap): FileLoader's RepairVideoFile copies a damaged
+// file's readable packets into a new one with it - the media viewer's Repair.
+//
+// Version: 0.2.0 - rewrapVideo: VideoFX_RewrapVideoFile, FileLoader's RepairVideoFile
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -41,5 +46,12 @@ int VideoFX_RegisterWithFileLoader();
 // stopped conversion wrote is removed. Slow: call it off the UI thread.
 bool VideoFX_ConvertVideoFile(const std::string& sourcePath, const std::string& targetPath,
                               const std::function<bool(double fraction)>& progress, std::string& error);
+
+// The rewrapper on its own: every packet of `sourcePath` that can be read
+// copied into `targetPath` - nothing encoded - with the index written afresh
+// (VideoFX_Rewrap). Same contract as VideoFX_ConvertVideoFile: `progress` on
+// the calling thread, false stops it ("Stopped"), a failure leaves no file.
+bool VideoFX_RewrapVideoFile(const std::string& sourcePath, const std::string& targetPath,
+                             const std::function<bool(double fraction)>& progress, std::string& error);
 
 } // namespace VideoFX

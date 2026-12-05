@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "無法將「{0}」移到資源回收筒。",
   "\"{0}\" could not be moved to the Trash.": "無法將「{0}」移到垃圾桶。",
   "\"{0}\" could not be moved.": "無法移動「{0}」。",
+  "\"{0}\" could not be repaired.": "無法修復「{0}」。",
   "\"{0}\" could not be unpacked": "無法解壓縮「{0}」",
   "\"{0}\" holds the {1} you are using right now.": "「{0}」包含目前正在使用的 {1}。",
   "\"{0}\" in \"{1}\" could not be deleted.": "無法刪除「{1}」中的「{0}」。",
@@ -365,6 +366,7 @@
   "month-of|September": "九月",
   "Move the heading and its text down": "將標題及其內文下移",
   "Move the heading and its text up": "將標題及其內文上移",
+  "Not repaired: {0}": "未修復：{0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "錶盤上的一個值。讀取第一個數字;第二欄的第一個數字設定最大值。",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "以環形顯示整體的各部分。讀取名稱和一欄數字。",
   "Parts of a whole as slices. Reads names and one column of numbers.": "以扇形顯示整體的各部分。讀取名稱和一欄數字。",
@@ -385,6 +387,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "大小表示第三個值的點。讀取三欄數字：x、y 和大小。",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "隨時間變化的價格,顯示為 K 線或橫條。讀取日期,然後讀取三欄或四欄：（開盤、）最高、最低和收盤。",
   "Promote the heading and its subheadings": "提升標題及其子標題的層級",
+  "Repair": "修復",
+  "Repair video": "修復影片",
+  "Repair: write a copy of this damaged video that plays": "修復：寫入此損壞影片的可播放副本",
+  "Repaired: {0}": "已修復：{0}",
+  "Repairing…": "正在修復…",
   "Search the document": "在文件中搜尋",
   "Put it on": "放置位置",
   "Quarters": "季度",
@@ -408,6 +415,8 @@
   "The pivot table could not be written.": "無法寫入樞紐分析表。",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "樞紐分析表使用了本程式無法顯示的計算欄位、分組或篩選。",
   "The pivot table's data comes from outside the workbook.": "樞紐分析表的資料來自活頁簿之外。",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "修復後的副本已儲存為「{0}」。原始檔案未變更。",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "修復後的副本需要自己的名稱 - 原始檔案保持不變。",
   "The selection holds no numbers to make a chart of.": "選取範圍中沒有可製作圖表的數字。",
   "The size of each number range": "每個數字區間的大小",
   "The source needs a row of field names and at least one row of data.": "來源需要一列欄位名稱和至少一列資料。",
@@ -566,6 +575,7 @@
   "Default": "預設",
   "Defaults": "預設值",
   "Delete": "刪除",
+  "Delete all from {0} ({1})": "刪除來自 {0} 的全部 ({1})",
   "Delete \"{0}\"?": "要刪除「{0}」嗎？",
   "Delete anyway": "仍要刪除",
   "Delete anyway removes the protection first.": "「仍要刪除」會先移除保護。",
@@ -612,6 +622,7 @@
   "Dimensions (bitmaps)": "尺寸（點陣圖）",
   "Discard": "捨棄",
   "Dismiss": "忽略",
+  "Dismiss all from {0} ({1})": "忽略來自 {0} 的全部 ({1})",
   "Display": "顯示",
   "Do": "動作",
   "Do you want to save the changes to {0}?": "要儲存對 {0} 的變更嗎？",
@@ -1599,5 +1610,13 @@
   },
   "{n} was skipped.": {
     "other": "已略過 {n} 個項目。"
+  },
+  "This message has no further text.": "此訊息沒有更多文字。",
+  "{0} cannot be opened from here.": "無法從此處開啟 {0}。",
+  "{n} message": {
+    "other": "{n} 則訊息"
+  },
+  "{n} unread": {
+    "other": "{n} 則未讀"
   }
 }

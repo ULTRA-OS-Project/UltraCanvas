@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "«{0}» kunne ikke flyttes til papirkurven.",
   "\"{0}\" could not be moved to the Trash.": "«{0}» kunne ikke flyttes til papirkurven.",
   "\"{0}\" could not be moved.": "«{0}» kunne ikke flyttes.",
+  "\"{0}\" could not be repaired.": "«{0}» kunne ikke repareres.",
   "\"{0}\" could not be unpacked": "«{0}» kunne ikke pakkes ut",
   "\"{0}\" holds the {1} you are using right now.": "«{0}» inneholder programmet {1} som du bruker akkurat nå.",
   "\"{0}\" in \"{1}\" could not be deleted.": "«{0}» i «{1}» kunne ikke slettes.",
@@ -370,6 +371,7 @@
   "month-of|September": "september",
   "Move the heading and its text down": "Flytt overskriften og teksten ned",
   "Move the heading and its text up": "Flytt overskriften og teksten opp",
+  "Not repaired: {0}": "Ikke reparert: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Én verdi på en skive. Leser det første tallet; det første tallet i en annen kolonne setter maksimum.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Deler av en helhet som en ring. Leser navn og en kolonne med tall.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Deler av en helhet som sektorer. Leser navn og en kolonne med tall.",
@@ -390,6 +392,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "Punkter der størrelsen viser en tredje verdi. Leser tre kolonner med tall: x, y og størrelse.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "Kurser over tid som lys eller stolper. Leser datoer, deretter tre eller fire kolonner: (åpning,) høy, lav og slutt.",
   "Promote the heading and its subheadings": "Hev overskriften og underoverskriftene ett nivå",
+  "Repair": "Reparer",
+  "Repair video": "Reparer video",
+  "Repair: write a copy of this damaged video that plays": "Reparer: skriv en kopi av denne skadde videoen som kan spilles av",
+  "Repaired: {0}": "Reparert: {0}",
+  "Repairing…": "Reparerer…",
   "Search the document": "Søk i dokumentet",
   "Put it on": "Plasser den på",
   "Quarters": "Kvartaler",
@@ -413,6 +420,8 @@
   "The pivot table could not be written.": "Pivottabellen kunne ikke skrives.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "Pivottabellen bruker et beregnet felt, en gruppering eller et filter som dette programmet ikke viser.",
   "The pivot table's data comes from outside the workbook.": "Pivottabellens data kommer fra utenfor arbeidsboken.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "Den reparerte kopien er lagret som «{0}». Originalfilen er uendret.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "Den reparerte kopien trenger sitt eget navn - originalen beholdes som den er.",
   "The selection holds no numbers to make a chart of.": "Utvalget inneholder ingen tall å lage et diagram av.",
   "The size of each number range": "Størrelsen på hvert tallområde",
   "The source needs a row of field names and at least one row of data.": "Kilden trenger en rad med feltnavn og minst én rad med data.",
@@ -574,6 +583,7 @@
   "Default": "Standard",
   "Defaults": "Standardverdier",
   "Delete": "Slett",
+  "Delete all from {0} ({1})": "Slett alle fra {0} ({1})",
   "Delete \"{0}\"?": "Slett «{0}»?",
   "Delete anyway": "Slett likevel",
   "Delete anyway removes the protection first.": "«Slett likevel» fjerner først beskyttelsen.",
@@ -622,6 +632,7 @@
   "Dimensions (bitmaps)": "Dimensjoner (punktgrafikk)",
   "Discard": "Forkast",
   "Dismiss": "Avvis",
+  "Dismiss all from {0} ({1})": "Avvis alle fra {0} ({1})",
   "Display": "Visning",
   "Do": "Handling",
   "Do you want to save the changes to {0}?": "Vil du lagre endringene i {0}?",
@@ -1639,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} element ble hoppet over.",
     "other": "{n} elementer ble hoppet over."
+  },
+  "This message has no further text.": "Denne meldingen har ingen mer tekst.",
+  "{0} cannot be opened from here.": "{0} kan ikke åpnes herfra.",
+  "{n} message": {
+    "one": "{n} melding",
+    "other": "{n} meldinger"
+  },
+  "{n} unread": {
+    "one": "{n} ulest",
+    "other": "{n} uleste"
   }
 }

@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "Không thể chuyển “{0}” vào Thùng rác.",
   "\"{0}\" could not be moved to the Trash.": "Không thể chuyển “{0}” vào Thùng rác.",
   "\"{0}\" could not be moved.": "Không thể di chuyển “{0}”.",
+  "\"{0}\" could not be repaired.": "Không thể sửa “{0}”.",
   "\"{0}\" could not be unpacked": "Không thể giải nén “{0}”",
   "\"{0}\" holds the {1} you are using right now.": "“{0}” chứa {1} mà bạn đang sử dụng.",
   "\"{0}\" in \"{1}\" could not be deleted.": "Không thể xóa “{0}” trong “{1}”.",
@@ -365,6 +366,7 @@
   "month-of|September": "tháng 9",
   "Move the heading and its text down": "Di chuyển tiêu đề cùng văn bản xuống",
   "Move the heading and its text up": "Di chuyển tiêu đề cùng văn bản lên",
+  "Not repaired: {0}": "Chưa sửa: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Một giá trị trên mặt đồng hồ. Đọc số đầu tiên; số đầu tiên của cột thứ hai đặt mức tối đa.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Các phần của một tổng thể dạng vòng. Đọc tên và một cột số.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Các phần của một tổng thể dạng lát. Đọc tên và một cột số.",
@@ -385,6 +387,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "Các điểm có kích thước thể hiện giá trị thứ ba. Đọc ba cột số: x, y và kích thước.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "Giá theo thời gian dạng nến hoặc thanh. Đọc ngày, rồi ba hoặc bốn cột: (mở cửa,) cao nhất, thấp nhất và đóng cửa.",
   "Promote the heading and its subheadings": "Nâng cấp tiêu đề và các tiêu đề con",
+  "Repair": "Sửa chữa",
+  "Repair video": "Sửa video",
+  "Repair: write a copy of this damaged video that plays": "Sửa chữa: ghi một bản sao phát được của video bị hỏng này",
+  "Repaired: {0}": "Đã sửa: {0}",
+  "Repairing…": "Đang sửa…",
   "Search the document": "Tìm trong tài liệu",
   "Put it on": "Đặt vào",
   "Quarters": "Quý",
@@ -408,6 +415,8 @@
   "The pivot table could not be written.": "Không thể ghi bảng tổng hợp.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "Bảng tổng hợp dùng trường được tính, cách nhóm hoặc bộ lọc mà chương trình này không hiển thị.",
   "The pivot table's data comes from outside the workbook.": "Dữ liệu của bảng tổng hợp đến từ bên ngoài sổ làm việc.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "Bản sao đã sửa được lưu thành “{0}”. Tệp gốc không thay đổi.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "Bản sao đã sửa cần một tên riêng - tệp gốc được giữ nguyên.",
   "The selection holds no numbers to make a chart of.": "Vùng chọn không có số nào để tạo biểu đồ.",
   "The size of each number range": "Kích thước của mỗi khoảng số",
   "The source needs a row of field names and at least one row of data.": "Nguồn cần một hàng tên trường và ít nhất một hàng dữ liệu.",
@@ -566,6 +575,7 @@
   "Default": "Mặc định",
   "Defaults": "Giá trị mặc định",
   "Delete": "Xóa",
+  "Delete all from {0} ({1})": "Xóa tất cả từ {0} ({1})",
   "Delete \"{0}\"?": "Xóa “{0}”?",
   "Delete anyway": "Vẫn xóa",
   "Delete anyway removes the protection first.": "“Vẫn xóa” sẽ gỡ bỏ chế độ bảo vệ trước.",
@@ -612,6 +622,7 @@
   "Dimensions (bitmaps)": "Kích thước (ảnh bitmap)",
   "Discard": "Loại bỏ",
   "Dismiss": "Bỏ qua",
+  "Dismiss all from {0} ({1})": "Bỏ qua tất cả từ {0} ({1})",
   "Display": "Hiển thị",
   "Do": "Thao tác",
   "Do you want to save the changes to {0}?": "Bạn có muốn lưu các thay đổi vào {0} không?",
@@ -1599,5 +1610,13 @@
   },
   "{n} was skipped.": {
     "other": "Đã bỏ qua {n} mục."
+  },
+  "This message has no further text.": "Tin nhắn này không có thêm nội dung.",
+  "{0} cannot be opened from here.": "Không thể mở {0} từ đây.",
+  "{n} message": {
+    "other": "{n} tin nhắn"
+  },
+  "{n} unread": {
+    "other": "{n} chưa đọc"
   }
 }

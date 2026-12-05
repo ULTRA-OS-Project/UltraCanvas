@@ -60,7 +60,6 @@ private:
     UltraCanvas::UltraCanvasApplication& app_;
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasMessageCenter> center_;
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> footer_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> quit_;
     bool keepRunning_ = false;
     bool shown_ = false;

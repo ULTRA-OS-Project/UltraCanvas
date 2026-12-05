@@ -87,6 +87,9 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.36.0 - a damaged MP4 / MOV says how in the Details (File structure) and the info bar;
+//                  Repair (RepairVideo, info bar and toolbar) writes a copy that plays, through
+//                  FileLoader's RepairVideoFile, where the damage leaves something to repair
 // Version: 1.35.0 - a sound file's facts and tags (ShownAudioInfo, ReadAudioFileInfo) in the Details
 //                  panel and the info bar
 // Version: 1.34.0 - Auto-replay (SetAutoReplay, the repeat toggle): the list plays through,
@@ -147,7 +150,7 @@
 // Version: 1.13.0 - one compact toolbar row (flat, 16 px icons, scrolls when
 //                   narrow); Details only in the info bar
 // Version: 1.12.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -272,7 +275,9 @@ struct MediaAdjustments {
 //   audio                 save (in any audio type this build encodes)
 //   video                 save (in any type FileLoader's ConvertVideoFile
 //                         writes - none unless a converter is registered,
-//                         VideoFX's: VideoFX_RegisterWithFileLoader)
+//                         VideoFX's: VideoFX_RegisterWithFileLoader); repair,
+//                         for a damaged MP4 / MOV that can be put right
+//                         (UltraCanvasFileLoader::CanRepairVideoFile)
 //   everything else       nothing: text, spreadsheet, font and 3D model
 //                         views bring their own controls
 struct MediaViewerTools {
@@ -281,6 +286,7 @@ struct MediaViewerTools {
     bool colour    = false;   // adjustments panel and Curves (with its histogram)
     bool save      = false;   // Save as... (a picture with its edits, a drawing, a recording, a video)
     bool unlock    = false;   // Unlock... (a password-protected file not unlocked yet)
+    bool repair    = false;   // Repair... (a damaged video whose damage leaves something to repair)
 };
 
 // What UltraCanvasMediaViewer::UnlockWithPassword made of a password.
@@ -731,6 +737,20 @@ public:
     // (see ForgetPasswords), so going back to a file - or on to another file
     // there with the same password - shows it without asking again.
     bool IsLocked() const { return locked != MediaLock::NotLocked; }
+
+    // ===== DAMAGED VIDEOS =====
+    // A damaged MP4 / MOV (VideoFileInfo::damage) says what is wrong in the
+    // Details - a File structure section - and on the info bar. Where the
+    // damage leaves something to repair (UltraCanvasFileLoader::
+    // CanRepairVideoFile: an index out of reach, or one that is there with a
+    // rewrapper registered - VideoFX's), a Repair button comes up in the info
+    // bar and the toolbar. RepairVideo asks where to write the repaired copy
+    // ("<name> (repaired).mp4" beside it; the original is kept) and writes it
+    // on a thread of its own behind a progress window with Cancel. A file with
+    // no index at all gets no button: the Details say why nothing repairs it.
+    void RepairVideo();
+    // Whether the shown file is a video Repair can work on.
+    bool CanRepairShownVideo();
     // Asks for the password in a dialog over the viewer's window - again
     // when it is not right - and shows the file whole once it is.
     void Unlock();
@@ -949,7 +969,8 @@ private:
     // ConvertVideoFile runs on a thread of its own (VideoSaveJob, in the
     // .cpp) while a progress window with Cancel follows it from a timer.
     struct VideoSaveJob;
-    void StartVideoSave(const std::string& source, const std::string& target);
+    // `repair`: RepairVideoFile instead of ConvertVideoFile, same window.
+    void StartVideoSave(const std::string& source, const std::string& target, bool repair = false);
     void PollVideoSave();
     void FinishVideoSave();
     void StopVideoSave();   // cancels and waits: the viewer is going away
@@ -1157,6 +1178,7 @@ private:
     TimerId idleTimer = 0;
     SessionLockListenerId sessionLockListener = 0;
     std::shared_ptr<UltraCanvasButton> unlockButton;   // in the info bar
+    std::shared_ptr<UltraCanvasButton> repairButton;   // in the info bar: a damaged video
     std::shared_ptr<UltraCanvasButton> settingsButton; // ... and the host's settings (SetSettingsAction)
     std::function<void()> settingsAction;
 

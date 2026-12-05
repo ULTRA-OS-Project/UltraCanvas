@@ -12,6 +12,10 @@ license = { text = "MIT" }
 dependencies = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.29",
+    # FastAPI 0.165's telemetry calls opentelemetry._logs.get_logger with the
+    # arguments opentelemetry-api 1.46.0 no longer takes: every request answers
+    # 500. Lift once a FastAPI release follows the new signature.
+    "opentelemetry-api<1.46",
     "ultrastore-db>=0.4",
 ]
 

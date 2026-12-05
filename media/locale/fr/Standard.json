@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "Impossible de déplacer « {0} » vers la Corbeille.",
   "\"{0}\" could not be moved to the Trash.": "Impossible de déplacer « {0} » vers la corbeille.",
   "\"{0}\" could not be moved.": "« {0} » n'a pas pu être déplacé.",
+  "\"{0}\" could not be repaired.": "« {0} » n'a pas pu être réparé.",
   "\"{0}\" could not be unpacked": "Impossible de décompresser « {0} »",
   "\"{0}\" holds the {1} you are using right now.": "« {0} » contient {1}, que vous utilisez en ce moment.",
   "\"{0}\" in \"{1}\" could not be deleted.": "Impossible de supprimer « {0} » dans « {1} ».",
@@ -370,6 +371,7 @@
   "month-of|September": "septembre",
   "Move the heading and its text down": "Descendre le titre et son texte",
   "Move the heading and its text up": "Monter le titre et son texte",
+  "Not repaired: {0}": "Non réparé : {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Une valeur sur un cadran. Lit le premier nombre ; le premier nombre d’une deuxième colonne fixe le maximum.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Les parts d’un tout en anneau. Lit des noms et une colonne de nombres.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Les parts d’un tout en secteurs. Lit des noms et une colonne de nombres.",
@@ -390,6 +392,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "Des points dont la taille montre une troisième valeur. Lit trois colonnes de nombres : x, y et taille.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "Des cours dans le temps en chandeliers ou en barres. Lit des dates, puis trois ou quatre colonnes : (ouverture,) haut, bas et clôture.",
   "Promote the heading and its subheadings": "Hausser le titre et ses sous-titres d'un niveau",
+  "Repair": "Réparer",
+  "Repair video": "Réparer la vidéo",
+  "Repair: write a copy of this damaged video that plays": "Réparer : écrire une copie lisible de cette vidéo endommagée",
+  "Repaired: {0}": "Réparé : {0}",
+  "Repairing…": "Réparation…",
   "Search the document": "Rechercher dans le document",
   "Put it on": "Le placer sur",
   "Quarters": "Trimestres",
@@ -413,6 +420,8 @@
   "The pivot table could not be written.": "Le tableau croisé n’a pas pu être écrit.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "Le tableau croisé utilise un champ calculé, un regroupement ou un filtre que ce programme ne montre pas.",
   "The pivot table's data comes from outside the workbook.": "Les données du tableau croisé viennent de l’extérieur du classeur.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "La copie réparée est enregistrée sous « {0} ». Le fichier d'origine n'est pas modifié.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "La copie réparée doit avoir son propre nom - l'original est conservé tel quel.",
   "The selection holds no numbers to make a chart of.": "La sélection ne contient aucun nombre pour faire un graphique.",
   "The size of each number range": "La taille de chaque plage de nombres",
   "The source needs a row of field names and at least one row of data.": "La source doit avoir une ligne de noms de champs et au moins une ligne de données.",
@@ -574,6 +583,7 @@
   "Default": "Par défaut",
   "Defaults": "Valeurs par défaut",
   "Delete": "Supprimer",
+  "Delete all from {0} ({1})": "Supprimer tout de {0} ({1})",
   "Delete \"{0}\"?": "Supprimer « {0} » ?",
   "Delete anyway": "Supprimer quand même",
   "Delete anyway removes the protection first.": "« Supprimer quand même » retire d'abord la protection.",
@@ -622,6 +632,7 @@
   "Dimensions (bitmaps)": "Dimensions (images matricielles)",
   "Discard": "Abandonner",
   "Dismiss": "Ignorer",
+  "Dismiss all from {0} ({1})": "Ignorer tout de {0} ({1})",
   "Display": "Affichage",
   "Do": "Action",
   "Do you want to save the changes to {0}?": "Voulez-vous enregistrer les modifications apportées à {0} ?",
@@ -1639,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} élément a été ignoré.",
     "other": "{n} éléments ont été ignorés."
+  },
+  "This message has no further text.": "Ce message n'a pas d'autre texte.",
+  "{0} cannot be opened from here.": "{0} ne peut pas être ouvert d'ici.",
+  "{n} message": {
+    "one": "{n} message",
+    "other": "{n} messages"
+  },
+  "{n} unread": {
+    "one": "{n} non lu",
+    "other": "{n} non lus"
   }
 }

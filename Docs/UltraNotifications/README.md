@@ -27,11 +27,14 @@ count for the desktop and what *Open* does.
 | Sources (left) | the chosen section (all three under *All*): the chats under their messenger (WhatsApp, LINE, ...), each mail account and application, with its unread count |
 | Search | narrows the list |
 | The list | newest first, each with its application's icon; unread ones marked, urgent ones in red |
-| The detail (right) | the whole text; *Open*, *Mark read / unread*, *Delete message*, and the notification's own buttons |
+| The detail (right) | read as a mail: the heading, who and when, then the text on a white page; *Open*, *Mark read / unread*, *Delete*, and the notification's own buttons |
 
 Selecting a row marks it read. *Open* (or a double-click) opens a mail in
 UltraMail, a ChatCube chat in ChatCube, and does a notification's first
-action. *Delete message* removes the row and, for a notification, closes
+action; a notification without one - every one Windows' notification
+listener reads - brings its application forward, or starts it. *Delete*
+(the Delete key, or the right-click menu, which also deletes everything
+from one sender) removes the row and, for a notification, closes
 its pop-up too. Nothing else removes a row while UltraNotifications runs: a
 notification Windows (or the application) takes off the screen or out of
 the notification list stays here until it is deleted.
@@ -48,7 +51,12 @@ UltraDesktop starts it so when *Start with the desktop* names it - the
 settings button's right-click menu, or UOS-Settings > Desktop - which it
 does by default. One copy runs
 per user (UltraCanvasSingleInstance): a second start brings the running one
-forward, and a second background start changes nothing.
+forward, and a second background start changes nothing - unless the second
+start is a newer build. Then it takes over: the older copy quits and the new
+one runs, so an update is in use as soon as it is started, without first
+quitting the old copy that the desktop started at sign-in. A copy from
+before 0.2 cannot be asked to quit and is ended instead (as its *Quit*
+would, nothing is lost: the messages are in the UltraMessage journal).
 
 ## The bell on the desktop
 

@@ -1,8 +1,9 @@
 // VideoFX/ultracanvas/VideoFXUltraCanvasFormats.cpp
 // VideoFX's converter in the framework's media codec registry
 // (VideoFXUltraCanvasFormats.h).
+// Version: 0.2.0 - the rewrapper (VideoFX_RewrapVideoFile) on every type it registers
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #include "VideoFXUltraCanvasFormats.h"
 
@@ -37,6 +38,22 @@ bool VideoFX_ConvertVideoFile(const std::string& sourcePath, const std::string& 
     return false;
 }
 
+bool VideoFX_RewrapVideoFile(const std::string& sourcePath, const std::string& targetPath,
+                             const std::function<bool(double fraction)>& progress, std::string& error) {
+    error.clear();
+    VideoFXProgressCallback report;
+    if (progress) report = progress;
+    const VideoFXResult result = VideoFX_Rewrap(sourcePath, targetPath, report);
+    if (result == VideoFXResult::Ok) return true;
+    if (result == VideoFXResult::Cancelled) {
+        error = "Stopped";
+        return false;
+    }
+    error = VideoFX_GetLastError();
+    if (error.empty()) error = VideoFX_ResultToString(result);
+    return false;
+}
+
 int VideoFX_RegisterWithFileLoader() {
     static std::once_flag once;
     static int registered = 0;
@@ -61,6 +78,10 @@ int VideoFX_RegisterWithFileLoader() {
             codec.convertVideo = [](const std::string& source, const std::string& target,
                                     const MediaProgressFn& progress, std::string& error) {
                 return VideoFX_ConvertVideoFile(source, target, progress, error);
+            };
+            codec.rewrapVideo = [](const std::string& source, const std::string& target,
+                                   const MediaProgressFn& progress, std::string& error) {
+                return VideoFX_RewrapVideoFile(source, target, progress, error);
             };
             RegisterMediaCodec(codec);
             ++registered;

@@ -9,7 +9,11 @@
 //                                     next start shows the window at once
 //
 // One copy per user (UltraCanvasSingleInstance): a later start brings the
-// running one forward - a --background start changes nothing.
+// running one forward - a --background start changes nothing. A start of a
+// newer build takes over instead: the older copy - started with the desktop,
+// closed only to the background - quits, or is ended when it was built before
+// copies could be asked, and the new one runs.
+// Version: 0.2.0 - a newer build takes over from an older copy that runs
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UltraNotificationsWindow.h"
@@ -85,6 +89,10 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<UltraNotifications::UltraNotificationsWindow> window;
     // Declared after the window, so it stops listening before the window goes.
     UltraCanvasSingleInstance instance("org.ultraos.ultranotifications", "UltraNotifications");
+    // An update must not keep the old build running behind the new one's
+    // start. Ending a copy that cannot be asked loses no more than its Quit
+    // would: the messages are in the UltraMessage journal, not in the program.
+    instance.TakeOverOlderCopies(ULTRANOTIFICATIONS_VERSION, true);
     JSONValue request = JSONValue::MakeObject();
     if (background) request.Set("background", true);
     const UltraCanvasSingleInstance::Start start = instance.Claim(request);
