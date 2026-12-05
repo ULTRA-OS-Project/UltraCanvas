@@ -3260,8 +3260,15 @@ jobs:
       # the name says so: a pull request's image used to carry the release's
       # exact name, so UCDemo-MacOS-0.9.147-arm64 was both a notarized build
       # and one macOS calls "damaged".
+      # The disk image goes up once more if the first upload fails: a
+      # network timeout to the artifact service at the end of a macOS row
+      # (four to five hours on Intel) must not throw the row away. The retry
+      # overwrites whatever the failed attempt left; a second failure fails
+      # the row.
       - name: Upload build artifacts (macOS)
+        id: upload-macos
         if: runner.os == 'macOS'
+        continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
           name: UCDemo-MacOS-${{ env.VERSION }}-${{ matrix.arch_label }}${{ env.RELEASE_BUILD != 'true' && '-unsigned' || '' }}
@@ -3269,6 +3276,17 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+      - name: Upload build artifacts (macOS, retry)
+        if: runner.os == 'macOS' && steps.upload-macos.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UCDemo-MacOS-${{ env.VERSION }}-${{ matrix.arch_label }}${{ env.RELEASE_BUILD != 'true' && '-unsigned' || '' }}
+          path: dist-macos/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
 
       - name: Upload build artifacts (Linux)
         if: runner.os == 'Linux'
