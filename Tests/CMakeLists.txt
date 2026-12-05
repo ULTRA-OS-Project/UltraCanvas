@@ -5581,6 +5581,26 @@ add_test(NAME ReferencePointPickerTest COMMAND ReferencePointPickerTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: ReferencePointPickerTest")
 
+# ===== TABLE SIZE PICKER TEST =====
+# UltraCanvasTableSizePicker: the grid a new table's size is picked on -
+# without a window (the size lit, the growing grid, the keys) and as a popup
+# under its button in a window (the pointer, a click, Escape, a click
+# outside). The window half skips without a display (fails with
+# ULTRACANVAS_TEST_DISPLAY_REQUIRED).
+message(STATUS "  Building TableSizePickerTest...")
+add_executable(TableSizePickerTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/TableSizePickerTest.cpp
+)
+target_include_directories(TableSizePickerTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(TableSizePickerTest PRIVATE cxx_std_20)
+target_link_libraries(TableSizePickerTest PRIVATE UltraCanvas)
+set_target_properties(TableSizePickerTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME TableSizePickerTest COMMAND TableSizePickerTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: TableSizePickerTest")
+
 # VectorEdit::SnapToPixels: shapes onto the pixel grid of an icon's size -
 # whole-pixel line widths, odd widths on pixel centres, even widths and
 # fills on pixel edges, paths made absolute with their control points

@@ -2682,7 +2682,7 @@ jobs:
             LabelSelectionTest MediaViewerLoadingTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             PopupOwnWindowTest RichTextEditElementTest SessionLockTest
-            TabPillStyleScreenshotTest TagInputGrowTest
+            TabPillStyleScreenshotTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
             TextAreaAutoCompleteTest TextAreaDetachedTest
             TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest
