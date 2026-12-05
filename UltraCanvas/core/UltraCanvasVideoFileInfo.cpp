@@ -3,8 +3,10 @@
 // media (MP4 / MOV / 3GP), Matroska / WebM and AVI. See
 // UltraCanvasVideoFileInfo.h. Every read is bounds-checked against the bytes
 // actually read; nothing here throws or trusts a size field.
+// Version: 1.1.0 - an MP4's damage: its top-level boxes listed, a file cut short, a missing
+//                  movie header, one out of reach found by a bounded search and repaired
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoFileInfo.h"
@@ -13,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <locale>
 #include <sstream>
@@ -701,6 +704,101 @@ void ReadMp4Fragments(FileBytes& file, std::vector<Mp4Track>& tracks) {
         if (t.sttsDelta && t.mediaDuration < t.sttsDelta) t.mediaDuration = t.sttsDelta;
 }
 
+// A box type is four printable characters (or the (c) of a QuickTime tag):
+// anything else is bytes that are no box - the end of the readable file.
+bool IsBoxTypeText(const unsigned char* p) {
+    for (int i = 0; i < 4; ++i)
+        if (!((p[i] >= 0x20 && p[i] <= 0x7E) || p[i] == 0xA9)) return false;
+    return true;
+}
+
+// The top-level boxes as their headers lay them out, and where the walk
+// stopped: at the end of the file, at a box that runs past it, or at bytes
+// that are no box.
+struct Mp4Walk {
+    std::vector<VideoFileBox> boxes;
+    uint64_t moovOffset = 0, moovSize = 0, moovHeader = 0;
+    bool     moovFound = false;
+    uint64_t missingBytes = 0;     // the last box ends this far past the end of the file
+    bool     brokenAt = false;     // bytes that are no box at `brokenOffset`
+    uint64_t brokenOffset = 0;
+    bool     mdatToEnd = false;    // an mdat whose size field says "to the end of the file"
+};
+
+constexpr size_t kMaxListedBoxes = 64;
+
+Mp4Walk WalkMp4(FileBytes& file) {
+    Mp4Walk w;
+    uint64_t pos = 0;
+    // A fragmented file has a moof and an mdat a second or two: the walk
+    // reads only their 16-byte headers, but stops listing them early.
+    for (int i = 0; i < 100000 && pos + 8 <= file.Size(); ++i) {
+        const Bytes bh = file.Read(pos, 16);
+        if (bh.size() < 8) break;
+        uint64_t size = U32BE(bh.data());
+        uint64_t header = 8;
+        bool toEnd = false;
+        if (size == 1 && bh.size() >= 16) { size = U64BE(bh.data() + 8); header = 16; }
+        else if (size == 0) { size = file.Size() - pos; toEnd = true; }
+        if (size < header || !IsBoxTypeText(bh.data() + 4)) {
+            w.brokenAt = true;
+            w.brokenOffset = pos;
+            if (w.boxes.size() < kMaxListedBoxes) w.boxes.push_back({"????", pos, file.Size() - pos, false});
+            break;
+        }
+        const std::string type = FourCC(bh.data() + 4);
+        if (w.boxes.size() < kMaxListedBoxes) w.boxes.push_back({type, pos, size, toEnd});
+        if (type == "mdat" && toEnd) w.mdatToEnd = true;
+        if (type == "moov" && !w.moovFound) {
+            w.moovFound = true;
+            w.moovOffset = pos;
+            w.moovSize = size;
+            w.moovHeader = header;
+        }
+        if (size > file.Size() - pos) {
+            w.missingBytes = size - (file.Size() - pos);
+            break;
+        }
+        pos += size;
+    }
+    return w;
+}
+
+// A moov the walk did not reach: behind an mdat whose size is 0 or too large
+// (a recorder that wrote its index but never went back to the size), or
+// behind bytes that are no box. Found by its own header - a plausible size
+// that ends inside the file, followed by a box a movie header starts with -
+// searched in the last 32 MB and the first 8 MB, where a writer puts it. A
+// bounded search, and only for a file the walk found no moov in.
+bool FindUnreachableMoov(FileBytes& file, uint64_t& offset, uint64_t& size) {
+    const uint64_t total = file.Size();
+    auto searchRange = [&](uint64_t from, uint64_t to) -> bool {
+        const size_t chunk = 1u << 20;
+        for (uint64_t at = from; at < to; at += chunk) {
+            const Bytes b = file.Read(at, size_t(std::min<uint64_t>(chunk + 16, total - at)));
+            if (b.size() < 16) break;
+            for (size_t i = 4; i + 12 <= b.size() && at + i - 4 < to; ++i) {
+                if (std::memcmp(b.data() + i, "moov", 4) != 0) continue;
+                const uint64_t boxAt = at + i - 4;
+                const uint64_t boxSize = U32BE(b.data() + i - 4);
+                if (boxSize < 16 || boxSize > total - boxAt) continue;
+                const std::string first = FourCC(b.data() + i + 8);
+                if (first != "mvhd" && first != "cmov" && first != "prfl" && first != "iods" &&
+                    first != "trak")
+                    continue;
+                offset = boxAt;
+                size = boxSize;
+                return true;
+            }
+        }
+        return false;
+    };
+    const uint64_t tail = 32ull << 20, head = 8ull << 20;
+    const uint64_t tailFrom = total > tail ? total - tail : 0;
+    if (searchRange(tailFrom, total)) return true;
+    return tailFrom > 0 && searchRange(0, std::min(head, tailFrom));
+}
+
 bool ReadMp4(FileBytes& file, VideoFileInfo& out) {
     const Bytes head = file.Read(0, 16);
     if (head.size() < 12) return false;
@@ -721,25 +819,36 @@ bool ReadMp4(FileBytes& file, VideoFileInfo& out) {
     }
 
     // Find the moov box among the top-level boxes - at the start for a file
-    // made for streaming, after mdat for most cameras.
-    Bytes moov;
-    uint64_t pos = 0;
-    for (int i = 0; i < 256 && pos + 8 <= file.Size(); ++i) {
-        const Bytes bh = file.Read(pos, 16);
-        if (bh.size() < 8) break;
-        uint64_t size = U32BE(bh.data());
-        uint64_t header = 8;
-        if (size == 1 && bh.size() >= 16) { size = U64BE(bh.data() + 8); header = 16; }
-        else if (size == 0) size = file.Size() - pos;
-        if (size < header) break;
-        if (std::memcmp(bh.data() + 4, "moov", 4) == 0) {
-            // Bounded: a two-hour film's sample tables run to tens of MB.
-            moov = file.Read(pos + header, size_t(std::min<uint64_t>(size - header, 64ull << 20)));
-            break;
+    // made for streaming, after mdat for most cameras - and say what is
+    // wrong where it is not there.
+    out.fileSize = file.Size();
+    const Mp4Walk walk = WalkMp4(file);
+    out.boxes = walk.boxes;
+    uint64_t moovOffset = walk.moovOffset, moovSize = walk.moovSize, moovHeader = walk.moovHeader;
+    if (walk.moovFound) {
+        if (walk.missingBytes > 0) {
+            // The index is there; the file ends early - what is there plays.
+            out.damage = VideoFileDamage::CutShort;
+            out.missingBytes = walk.missingBytes;
         }
-        pos += size;
+    } else if (FindUnreachableMoov(file, moovOffset, moovSize)) {
+        out.damage = VideoFileDamage::MovieHeaderUnreachable;
+        moovHeader = 8;
+    } else if (walk.missingBytes > 0) {
+        out.damage = VideoFileDamage::CutShort;
+        out.missingBytes = walk.missingBytes;
+    } else if (walk.mdatToEnd) {
+        out.damage = VideoFileDamage::UnfinishedRecording;
+    } else {
+        out.damage = VideoFileDamage::NoMovieHeader;
     }
+    if (!walk.moovFound && out.damage != VideoFileDamage::MovieHeaderUnreachable) return true;
+    out.movieHeaderOffset = moovOffset;
+    // Bounded: a two-hour film's sample tables run to tens of MB.
+    const Bytes moov = file.Read(moovOffset + moovHeader,
+                                 size_t(std::min<uint64_t>(moovSize - moovHeader, 64ull << 20)));
     if (moov.empty()) return true;   // the container, but no header to read
+    out.hasMovieHeader = true;
 
     std::vector<Mp4Track> tracks;
     uint32_t movieScale = 0;
@@ -1319,6 +1428,189 @@ bool ReadVideoFileInfo(const std::string& utf8Path, VideoFileInfo& out) {
         out.displayWidth = out.width;
         out.displayHeight = out.height;
     }
+    return true;
+}
+
+namespace {
+
+// "91.3 MB", "512.0 KB", "800 B" - for a damage report, in the units a file
+// manager shows a file's size in (1 KB = 1024 bytes, one decimal), so the
+// numbers match the Size beside them. Always dot-decimal.
+std::string DescribeByteCount(uint64_t bytes) {
+    static const char* const units[] = {"B", "KB", "MB", "GB", "TB"};
+    double v = double(bytes);
+    int u = 0;
+    while (v >= 1024.0 && u < 4) { v /= 1024.0; ++u; }
+    if (u == 0) return std::to_string(bytes) + " B";
+    std::ostringstream os;
+    os.imbue(std::locale::classic());
+    os.setf(std::ios::fixed);
+    os.precision(1);
+    os << v << " " << units[u];
+    return os.str();
+}
+
+// Where the walk stopped at bytes that are no box, if it did.
+bool BrokenBoxAt(const VideoFileInfo& info, uint64_t& offset) {
+    if (info.boxes.empty() || info.boxes.back().type != "????") return false;
+    offset = info.boxes.back().offset;
+    return true;
+}
+
+constexpr const char* kIndex = "movie header (the moov box, the index of every frame and sound)";
+
+} // namespace
+
+std::string DescribeVideoFileDamage(const VideoFileInfo& info) {
+    std::ostringstream os;
+    switch (info.damage) {
+        case VideoFileDamage::Intact:
+            return std::string();
+        case VideoFileDamage::CutShort:
+            os << "The file ends " << DescribeByteCount(info.missingBytes) << " before its own boxes say it should ("
+               << DescribeByteCount(info.fileSize) << " of " << DescribeByteCount(info.fileSize + info.missingBytes)
+               << "): a download or a copy stopped early. ";
+            if (info.hasMovieHeader) {
+                os << "Its movie header is there, so Repair can write a copy of what arrived that plays - "
+                      "shorter than the original. For the whole video, download or copy it again.";
+            } else {
+                os << "The missing part held its " << kIndex << ", which is written last, so no player can open "
+                      "the file, and FFmpeg cannot rebuild an index that is not there. Download or copy the "
+                      "file again, in full, and check that its size matches the original's.";
+            }
+            break;
+        case VideoFileDamage::UnfinishedRecording:
+            os << "The media data runs to the end of the file and there is no " << kIndex << ": the "
+                  "recording was never finished - the recording program was closed or crashed, or the disc "
+                  "filled up, before it wrote its index. No player can open it, and FFmpeg cannot rebuild "
+                  "the index from the file alone. The pictures and sound are still in it: a recovery tool "
+                  "that works from a good recording made by the same program with the same settings can "
+                  "rebuild it.";
+            break;
+        case VideoFileDamage::NoMovieHeader: {
+            os << "The file has no " << kIndex << ", so no player can open it, and FFmpeg cannot rebuild "
+                  "an index that is not there. ";
+            uint64_t broken = 0;
+            if (BrokenBoxAt(info, broken))
+                os << "From byte " << broken << " on it holds no readable boxes. ";
+            os << "If it came from a download or a copy, get it again in full; if it is a recording, it "
+                  "was never finished.";
+            break;
+        }
+        case VideoFileDamage::MovieHeaderUnreachable:
+            os << "The movie header (the moov box) is in the file, at byte " << info.movieHeaderOffset
+               << ", but the box before it has the wrong size, so players never reach it - often a "
+                  "recording whose program wrote its index but not the size of its media data. Repair "
+                  "writes a copy with that size corrected; not a byte of picture or sound changes.";
+            break;
+    }
+    return os.str();
+}
+
+std::string VideoFileDamageLabel(VideoFileDamage damage) {
+    switch (damage) {
+        case VideoFileDamage::Intact:                   return std::string();
+        case VideoFileDamage::NoMovieHeader:          return "no movie header";
+        case VideoFileDamage::CutShort:               return "cut short";
+        case VideoFileDamage::UnfinishedRecording:    return "unfinished recording";
+        case VideoFileDamage::MovieHeaderUnreachable: return "index out of reach";
+    }
+    return std::string();
+}
+
+bool CanRepairVideoFileStructure(const VideoFileInfo& info) {
+    return info.damage == VideoFileDamage::MovieHeaderUnreachable && info.hasMovieHeader;
+}
+
+bool RepairVideoFileStructure(const std::string& sourceUtf8Path, const std::string& targetUtf8Path,
+                              std::string& error) {
+    namespace fs = std::filesystem;
+    error.clear();
+    VideoFileInfo info;
+    if (!ReadVideoFileInfo(sourceUtf8Path, info)) { error = "Not an MP4 or QuickTime file"; return false; }
+    if (!CanRepairVideoFileStructure(info)) {
+        error = info.damage == VideoFileDamage::Intact ? std::string("Nothing in the file's boxes needs repairing")
+                                                     : DescribeVideoFileDamage(info);
+        return false;
+    }
+
+    // The box that hides the moov: the one whose stated range covers it - an
+    // mdat sized 0 ("to the end") or too large - or the bytes that are no box
+    // the walk stopped at, made into an mdat that ends where the moov starts.
+    // A sample's place is its absolute offset in the file, so neither moves a
+    // byte of picture or sound.
+    const uint64_t moovAt = info.movieHeaderOffset;
+    FileBytes file(sourceUtf8Path);
+    uint64_t patchAt = 0;
+    Bytes patch;
+    bool found = false;
+    {
+        uint64_t pos = 0;
+        for (int i = 0; i < 100000 && pos + 8 <= file.Size() && pos < moovAt; ++i) {
+            const Bytes bh = file.Read(pos, 16);
+            if (bh.size() < 8) break;
+            uint64_t size = U32BE(bh.data());
+            uint64_t header = 8;
+            const bool large = size == 1 && bh.size() >= 16;
+            if (large) { size = U64BE(bh.data() + 8); header = 16; }
+            else if (size == 0) size = file.Size() - pos;
+            const bool noBox = size < header || !IsBoxTypeText(bh.data() + 4);
+            if (noBox || size > moovAt - pos) {
+                const uint64_t fixed = moovAt - pos;
+                if (fixed < 8) break;   // no room for a box header
+                if (!noBox && large) {
+                    patchAt = pos + 8;
+                    patch.resize(8);
+                    for (int k = 0; k < 8; ++k) patch[size_t(k)] = uint8_t(fixed >> (56 - 8 * k));
+                } else if (fixed <= 0xFFFFFFFFull) {
+                    patchAt = pos;
+                    patch = {uint8_t(fixed >> 24), uint8_t(fixed >> 16), uint8_t(fixed >> 8), uint8_t(fixed)};
+                    if (noBox) patch.insert(patch.end(), {'m', 'd', 'a', 't'});
+                } else {
+                    break;   // a 4 GB box with a 32-bit header: it cannot grow one in place
+                }
+                found = true;
+                break;
+            }
+            pos += size;
+        }
+    }
+    if (!found) { error = "The box in front of the movie header cannot be corrected in place"; return false; }
+
+    const fs::path target = PathFromUtf8(targetUtf8Path);
+    fs::path partial = target;
+    partial += PathFromUtf8(".partial");
+    auto fail = [&](const std::string& why) {
+        std::error_code ignored;
+        fs::remove(partial, ignored);
+        error = why;
+        return false;
+    };
+    {
+        std::ofstream outFile(partial, std::ios::binary | std::ios::trunc);
+        if (!outFile) return fail("Cannot create " + targetUtf8Path);
+        const size_t chunk = 4u << 20;
+        for (uint64_t at = 0; at < file.Size(); at += chunk) {
+            Bytes b = file.Read(at, chunk);
+            if (b.empty()) return fail("Cannot read " + sourceUtf8Path);
+            // The corrected size, where it falls in this piece.
+            for (size_t k = 0; k < patch.size(); ++k) {
+                const uint64_t where = patchAt + k;
+                if (where >= at && where < at + b.size()) b[size_t(where - at)] = patch[k];
+            }
+            outFile.write(reinterpret_cast<const char*>(b.data()), std::streamsize(b.size()));
+            if (!outFile) return fail("Cannot write " + targetUtf8Path + " - is the disc full?");
+        }
+        outFile.close();
+        if (!outFile) return fail("Cannot write " + targetUtf8Path);
+    }
+    VideoFileInfo repaired;
+    if (!ReadVideoFileInfo(PathToUtf8(partial), repaired) || !repaired.hasMovieHeader ||
+        repaired.damage == VideoFileDamage::MovieHeaderUnreachable)
+        return fail("The corrected copy still has no reachable movie header");
+    std::error_code ec;
+    fs::rename(partial, target, ec);
+    if (ec) return fail("Cannot put the repaired file in place: " + ec.message());
     return true;
 }
 

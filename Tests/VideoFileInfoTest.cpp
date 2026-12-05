@@ -5,8 +5,13 @@
 // frame rate, frame count, bit rates, rotation, the sound's codec, rate and
 // channels, language and title - plus the formatting helpers. No media assets,
 // no decoder, no display. Exits non-zero on any failure.
+// Damaged MP4s too: cut short before and after the movie header, a recording
+// never finished, a movie header out of reach behind an mdat sized 0, too
+// large or behind bytes that are no box - and RepairVideoFileStructure putting
+// the last right without changing another byte.
+// Version: 1.1.0 - damage and RepairVideoFileStructure
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoFileInfo.h"
@@ -16,7 +21,9 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <algorithm>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -157,6 +164,26 @@ Bytes Mvhd(uint32_t timescale, uint32_t duration) {
     return Box("mvhd", b);
 }
 
+Bytes ReadAll(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    return Bytes(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+// A small but complete movie header: one H.264 track of 4 s.
+Bytes SmallMoov() {
+    const Bytes video = Box("trak", Boxes({
+        Tkhd(1, 640, 360, false),
+        Box("mdia", Boxes({Mdhd(25, 100, "und"), Hdlr("vide"),
+            Box("minf", Box("stbl", Boxes({Stsd(Avc1Entry(640, 360)), Stts(100, 1),
+                                           Stsz(1000, 100)})))}))}));
+    return Box("moov", Boxes({Mvhd(1000, 4000), video}));
+}
+
+Bytes MdatHeader(uint32_t declaredSize) {
+    Bytes b; U32(b, declaredSize); Str(b, "mdat");
+    return b;
+}
+
 void TestMp4() {
     std::printf("MP4 (progressive)\n");
     const Bytes video = Box("trak", Boxes({
@@ -202,6 +229,130 @@ void TestMp4() {
     CheckEq(v.title, "Test title", "title");
     Check(!v.creationTime.empty(), "creation time set: " + v.creationTime);
     Check(v.overallBitRate > 0, "overall bit rate");
+    Check(v.damage == VideoFileDamage::Intact, "not damaged");
+    Check(v.hasMovieHeader, "movie header read");
+    CheckEq((long long)v.boxes.size(), 3, "three top-level boxes");
+    if (v.boxes.size() == 3) {
+        CheckEq(v.boxes[0].type, "ftyp", "box 1");
+        CheckEq(v.boxes[1].type, "moov", "box 2");
+        CheckEq(v.boxes[2].type, "mdat", "box 3");
+    }
+    Check(DescribeVideoFileDamage(v).empty(), "nothing to describe");
+}
+
+void TestDamagedMp4() {
+    std::printf("MP4 (damaged)\n");
+    const Bytes data(5000, 0x11);   // stands for the pictures
+
+    // A download that stopped: the mdat says 20000 bytes, 5000 arrived, and
+    // the moov that would follow it never did.
+    {
+        Bytes file = Ftyp("isom");
+        Append(file, MdatHeader(20008));
+        Append(file, data);
+        VideoFileInfo v;
+        Check(ReadVideoFileInfo(WriteTemp("cut.mp4", file), v), "cut short: read");
+        Check(v.damage == VideoFileDamage::CutShort, "cut short: CutShort");
+        Check(!v.hasMovieHeader, "cut short: no movie header");
+        CheckEq((long long)v.missingBytes, 15000, "cut short: bytes missing");
+        Check(!v.hasVideo && v.duration == 0, "cut short: no tracks");
+        Check(!CanRepairVideoFileStructure(v), "cut short: no structural repair");
+        Check(DescribeVideoFileDamage(v).find("download") != std::string::npos, "cut short: says download");
+        CheckEq(VideoFileDamageLabel(v.damage), "cut short", "cut short: label");
+    }
+    // The same with the moov at the front: the index is there, the data ends early.
+    {
+        Bytes file = Boxes({Ftyp("isom"), SmallMoov()});
+        Append(file, MdatHeader(100008));
+        Append(file, data);
+        VideoFileInfo v;
+        Check(ReadVideoFileInfo(WriteTemp("cut2.mp4", file), v), "cut after moov: read");
+        Check(v.damage == VideoFileDamage::CutShort, "cut after moov: CutShort");
+        Check(v.hasMovieHeader && v.hasVideo, "cut after moov: tracks read");
+        CheckEq((long long)v.missingBytes, 95000, "cut after moov: bytes missing");
+        Check(DescribeVideoFileDamage(v).find("Repair") != std::string::npos, "cut after moov: offers Repair");
+    }
+    // A recorder that was stopped: mdat sized 0 ("to the end"), no moov.
+    {
+        Bytes file = Ftyp("isom");
+        Append(file, MdatHeader(0));
+        Append(file, data);
+        VideoFileInfo v;
+        Check(ReadVideoFileInfo(WriteTemp("unfinished.mp4", file), v), "unfinished: read");
+        Check(v.damage == VideoFileDamage::UnfinishedRecording, "unfinished: UnfinishedRecording");
+        Check(!v.hasMovieHeader, "unfinished: no movie header");
+        Check(!v.boxes.empty() && v.boxes.back().toEnd, "unfinished: mdat runs to the end");
+    }
+    // Every box whole, but no moov among them.
+    {
+        Bytes file = Boxes({Ftyp("isom"), Box("free", Bytes(16, 0)), Box("mdat", data)});
+        VideoFileInfo v;
+        Check(ReadVideoFileInfo(WriteTemp("nomoov.mp4", file), v), "no moov: read");
+        Check(v.damage == VideoFileDamage::NoMovieHeader, "no moov: NoMovieHeader");
+        CheckEq((long long)v.boxes.size(), 3, "no moov: three boxes listed");
+    }
+
+    // The moov written, but out of reach - three ways - and repaired.
+    struct Case { const char* name; Bytes file; };
+    std::vector<Case> cases;
+    {
+        Bytes f = Ftyp("isom");             // mdat sized 0, the moov after it
+        Append(f, MdatHeader(0)); Append(f, data); Append(f, SmallMoov());
+        cases.push_back({"mdat sized 0", f});
+    }
+    {
+        Bytes f = Ftyp("isom");             // mdat sized past the end
+        Append(f, MdatHeader(900000)); Append(f, data); Append(f, SmallMoov());
+        cases.push_back({"mdat too large", f});
+    }
+    {
+        Bytes f = Ftyp("isom");             // the mdat header overwritten
+        Bytes garbage = {0x00, 0x00, 0x00, 0x03, 0x01, 0x02, 0x03, 0x04};
+        Append(f, garbage); Append(f, data); Append(f, SmallMoov());
+        cases.push_back({"bytes that are no box", f});
+    }
+    for (const Case& c : cases) {
+        const std::string what = std::string(c.name) + ": ";
+        const std::string src = WriteTemp(std::string("unreach_") + std::to_string(&c - cases.data()) + ".mp4",
+                                          c.file);
+        VideoFileInfo v;
+        Check(ReadVideoFileInfo(src, v), what + "read");
+        Check(v.damage == VideoFileDamage::MovieHeaderUnreachable, what + "MovieHeaderUnreachable");
+        Check(v.hasMovieHeader && v.hasVideo, what + "the moov found is read");
+        CheckNear(v.duration, 4.0, 1e-6, what + "duration from it");
+        Check(CanRepairVideoFileStructure(v), what + "structural repair possible");
+
+        const std::string dst = WriteTemp(std::string("repaired_") + std::to_string(&c - cases.data()) + ".mp4",
+                                          Bytes());
+        std::string error;
+        Check(RepairVideoFileStructure(src, dst, error), what + "repaired (" + error + ")");
+        VideoFileInfo r;
+        Check(ReadVideoFileInfo(dst, r), what + "repaired copy read");
+        Check(r.damage == VideoFileDamage::Intact, what + "repaired copy not damaged");
+        Check(r.hasVideo && r.width == 640, what + "repaired copy's track");
+        const Bytes before = ReadAll(src), after = ReadAll(dst);
+        CheckEq((long long)after.size(), (long long)before.size(), what + "same size");
+        size_t changed = 0;
+        for (size_t i = 0; i < before.size() && i < after.size(); ++i) changed += before[i] != after[i];
+        Check(changed > 0 && changed <= 8, what + "only a box header changed (" + std::to_string(changed) + " bytes)");
+        // The picture data is where it was.
+        const size_t dataAt = Ftyp("isom").size() + 8;
+        Check(std::equal(data.begin(), data.end(), after.begin() + std::ptrdiff_t(dataAt)), what + "data untouched");
+    }
+
+    // A file that needs no repair, or cannot have one, is refused.
+    {
+        std::string error;
+        Bytes good = Boxes({Ftyp("isom"), SmallMoov(), Box("mdat", data)});
+        const std::string goodPath = WriteTemp("good.mp4", good);
+        Check(!RepairVideoFileStructure(goodPath, WriteTemp("good_out.mp4", Bytes()), error) && !error.empty(),
+              "an undamaged file is not rewritten");
+        Bytes cut = Ftyp("isom");
+        Append(cut, MdatHeader(20008)); Append(cut, data);
+        Check(!RepairVideoFileStructure(WriteTemp("cut3.mp4", cut), WriteTemp("cut3_out.mp4", Bytes()), error) &&
+              error.find("download") != std::string::npos,
+              "a file with no moov is refused, and says why");
+    }
 }
 
 void TestFragmentedMp4() {
@@ -361,6 +512,7 @@ void TestOthers() {
 
 int main() {
     TestMp4();
+    TestDamagedMp4();
     TestFragmentedMp4();
     TestWebM();
     TestAvi();

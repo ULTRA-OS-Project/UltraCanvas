@@ -2422,6 +2422,17 @@ if (BUILD_ULTRAFILER_APP)
         message(STATUS "  UltraFiler: RAM discs disabled (VirtualFS not built)")
     endif()
 
+    # The preview's Repair of a damaged MP4 / MOV and a video's Save as run on
+    # VideoFX where it is built (FFmpeg linked in, as in UltraViewer); linked
+    # before the core library for the left-to-right reason given above.
+    if(TARGET VideoFXUltraCanvasFormats)
+        target_link_libraries(UltraFiler PRIVATE VideoFXUltraCanvasFormats)
+        target_compile_definitions(UltraFiler PRIVATE ULTRAFILER_WITH_VIDEOFX=1)
+        message(STATUS "  UltraFiler: video repair and Save as enabled (VideoFX)")
+    else()
+        message(STATUS "  UltraFiler: video repair by FFmpeg disabled (VideoFX not built)")
+    endif()
+
     target_link_libraries(UltraFiler PRIVATE
             ${ULTRACANVAS_LIBRARY}
     )

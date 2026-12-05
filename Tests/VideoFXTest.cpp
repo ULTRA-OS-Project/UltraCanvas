@@ -10,6 +10,7 @@
 // joining segments of different sizes, GIF / WAV / WebM-free outputs, the
 // lossless cut, cancellation, the background job, a UTF-8 file name, and the
 // error codes. No media file from the repository is needed.
+// Version: 0.19.0 - VideoFX_Rewrap: a file rewrapped, one cut short after its index repaired, one without refused
 // Version: 0.18.0 - a text overlay's formatting in project files, a host's text renderer
 //                  (VideoFX_SetTextRenderer / VideoFX_DrawTextOverlays), a program's file around the project
 // Version: 0.17.0 - VideoFXFrameRecorder: frames pushed with their time land on the
@@ -1225,6 +1226,16 @@ static bool Exists(const std::string& p) {
     return fs::exists(UltraCanvas::PathFromUtf8(p), ec);
 }
 
+// A copy of `source` that ends at `fraction` of its length: a download that
+// stopped.
+static void CopyCutShort(const std::string& source, const std::string& target, double fraction) {
+    std::error_code ec;
+    const fs::path from = UltraCanvas::PathFromUtf8(source), to = UltraCanvas::PathFromUtf8(target);
+    fs::copy_file(from, to, fs::copy_options::overwrite_existing, ec);
+    const uintmax_t size = fs::file_size(to, ec);
+    fs::resize_file(to, uintmax_t(double(size) * fraction), ec);
+}
+
 // Average of a frame's centre 8x8 block. A frame that is not valid (its
 // extraction failed, which a check already reported) reads as black rather
 // than ending the run on a stray read.
@@ -1634,6 +1645,40 @@ static void TestEngine() {
         CHECK(c.HasVideo() && c.duration >= 0.9 && c.duration <= 2.2, "cut starts at a keyframe <= 1 s, ends at 2 s");
         CHECK(c.streams.size() == info.streams.size() && c.streams[0].codecName == info.streams[0].codecName,
               "streams copied, not re-encoded");
+    }
+
+    // ---- repair by rewrapping (VideoFX_Rewrap) ----
+    {
+        // MKV into MP4: every stream copied, the index at the front.
+        const std::string whole = TempPath("whole.mp4");
+        CHECK_OK(VideoFX_Rewrap(clip, whole), "rewrap MKV into MP4");
+        VideoFXMediaInfo w;
+        CHECK_OK(VideoFX_Probe(whole, w), "probe the rewrapped MP4");
+        CHECK(w.HasVideo() && w.HasAudio() && Near(w.duration, 3.0, 0.15), "rewrapped: both streams, 3 s");
+        CHECK(w.streams.size() == info.streams.size() && w.streams[0].codecName == info.streams[0].codecName,
+              "rewrapped: streams copied, not re-encoded");
+
+        // Cut short after its index: what arrived is written so it plays.
+        const std::string cut = TempPath("cut.mp4");
+        CopyCutShort(whole, cut, 0.6);
+        const std::string fixed = TempPath("fixed.mp4");
+        int dropped = -1;
+        CHECK_OK(VideoFX_Rewrap(cut, fixed, {}, &dropped), "rewrap an MP4 cut short");
+        CHECK(dropped >= 0, "dropped packets counted");
+        VideoFXMediaInfo f;
+        CHECK_OK(VideoFX_Probe(fixed, f), "probe the repaired MP4");
+        CHECK(f.HasVideo() && f.duration > 0.5 && f.duration < 2.95, "repaired: what arrived, shorter than 3 s");
+        VideoFXFrame first;
+        CHECK_OK(VideoFX_ExtractFrame(fixed, 0.2, first), "repaired: a frame decodes");
+
+        // The index at the end, and cut off: nothing to rewrap from.
+        const std::string tail = TempPath("index-last.mp4");
+        CHECK_OK(VideoFX_TrimLossless(clip, tail, 0.0, 0.0), "an MP4 with its index at the end");
+        const std::string noIndex = TempPath("no-index.mp4");
+        CopyCutShort(tail, noIndex, 0.6);
+        const std::string noIndexOut = TempPath("no-index-out.mp4");
+        CHECK(VideoFX_Rewrap(noIndex, noIndexOut) != VideoFXResult::Ok, "an MP4 without its index cannot be rewrapped");
+        CHECK(!Exists(noIndexOut), "... and leaves no file");
     }
 
     // ---- cancellation removes the partial file ----

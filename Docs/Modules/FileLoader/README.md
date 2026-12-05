@@ -12,6 +12,7 @@
   - [Save Settings](#save-settings)
   - [A Drawing Saved as a Bitmap](#a-drawing-saved-as-a-bitmap)
   - [A Video Saved in Another Type](#a-video-saved-in-another-type)
+  - [A Damaged Video Repaired](#a-damaged-video-repaired)
   - [Transparent Decompression](#transparent-decompression)
   - [Runtime Format Inventory](#runtime-format-inventory)
   - [A Dialog's File Types](#a-dialogs-file-types)
@@ -339,6 +340,48 @@ if (!UltraCanvasFileLoader::ConvertVideoFile("holiday.mp4", "holiday.webm", erro
 
 The media viewer's *Save as* for a video is this call - see
 [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md#saving-a-drawing-a-recording-or-a-video).
+
+### A Damaged Video Repaired
+
+`RepairVideoFile(source, target, error, progress)` writes a copy of a damaged
+MP4 / MOV that plays, in the same type, and keeps the original. It tries two
+repairs, neither of which decodes or encodes a frame:
+
+1. A movie header (the `moov` box) that is in the file but out of reach
+   behind a box of the wrong size - typically an mdat a recorder never went
+   back to size - is reached by correcting that size
+   (`RepairVideoFileStructure`, in every build).
+2. Otherwise, where the file still has its movie header - one cut short
+   after it, a damaged sample table - every packet that can be read is copied
+   into a new file and the index written afresh, by the rewrapper the type's
+   codec registration carries (`MediaCodecRegistration::rewrapVideo`).
+   `VideoFX_RegisterWithFileLoader()` registers VideoFX's (`VideoFX_Rewrap`,
+   on FFmpeg - linked in, so no `ffmpeg` program needs to be installed).
+
+A file with no movie header at all cannot be repaired either way, and
+`error` then says why (`DescribeVideoFileDamage`: a download that stopped, a
+recording never finished). `CanRepairVideoFile(path)` says beforehand whether
+there is anything to work from. Like a conversion it runs off the UI thread,
+`progress` returning false stops it, and it is written beside the target and
+moved there when complete.
+
+<!-- doc-check: void ShowProgress(double fraction); bool StopRequested(); void ShowError(const std::string& message); -->
+```cpp
+#include "VideoFXUltraCanvasFormats.h"   // link VideoFXUltraCanvasFormats
+
+VideoFX::VideoFX_RegisterWithFileLoader();   // once, at start-up
+
+if (UltraCanvasFileLoader::CanRepairVideoFile("meeting.mp4")) {
+    // On a worker thread (the media viewer runs it behind a progress window):
+    std::string error;
+    if (!UltraCanvasFileLoader::RepairVideoFile("meeting.mp4", "meeting (repaired).mp4", error,
+            [](double fraction) { ShowProgress(fraction); return !StopRequested(); }))
+        ShowError(error);
+}
+```
+
+The media viewer's *Repair* is this call - see
+[UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md#a-damaged-video).
 
 ### Transparent Decompression
 Apps never need to care about what compression format they are dealing
