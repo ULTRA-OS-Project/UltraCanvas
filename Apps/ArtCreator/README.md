@@ -77,21 +77,26 @@ one button, which shows the tool last picked from its group. Resting the
 pointer on it folds out a bar with the whole group, and a click there picks
 a tool; a small triangle in a button's corner marks a group. A tool's key
 picks it as before and shows it in its group's button. The groups, top to
-bottom: *Select* (Selector, Shape Editor), *Draw* (Pen, Freehand, Straight
-Line), *Shapes* (Rectangle, Ellipse, Quick Shape), Text, *Fill* (Fill,
+bottom: *Select* (Selector, Shape Editor, Crop), *Draw* (Pen, Freehand, Straight
+Line), *Shapes* (Rectangle, Ellipse, Quick Shape, Spiral, Wave, Speech
+Bubble), Text, *Fill* (Fill,
 Transparency), *Effects* (Shadow, Feather, Contour, Bevel), *Blend and
 Mould*, *View* (Zoom, Push).
 
 | Key | Tool | What it does |
 |---|---|---|
-| V | Selector | Click / shift-click / marquee; drag to move (ctrl constrains); handles scale (shift: keep aspect, ctrl: about the centre); click a selected shape again for rotate (corners, ctrl: 15° steps) and skew (edges) with a movable centre; arrows nudge (shift: 10 px); double-click a shape to edit its nodes |
+| V | Selector | Click / shift-click / marquee; drag to move (ctrl constrains); handles scale (shift: keep aspect, ctrl: about the centre); click a selected shape again for rotate (corners, ctrl: 15° steps) and skew (edges) with a movable centre; arrows nudge (shift: 10 px); double-click a shape to edit its nodes, a picture to crop it |
 | F | Shape Editor | Drag nodes and handles; click a line to select it, double-click it to add a node; Delete removes nodes; options: corner / smooth / symmetric, line ⇄ curve, close / open, reverse. A rectangle, ellipse or polygon becomes an editable shape on first edit |
 | P | Pen | Click for corner nodes, drag for curves; click the first node to close; Enter or double-click finishes, Escape cancels, Backspace removes the last node |
 | N | Freehand | Draw by hand; the stroke is simplified and smoothed on release, and closed when it ends near its start |
 | L | Straight Line | Drag; shift constrains to 45° |
-| R | Rectangle | Drag; shift for a square, ctrl from the centre; corner radius option |
+| R | Rectangle | Drag; shift for a square, ctrl from the centre. *Rounded corners* (see below) |
 | E | Ellipse | Drag; shift for a circle, ctrl from the centre |
-| Q | Quick Shape | Drag from the centre. Options: Shape (Polygon — a regular n-gon, 8 corners for an octagon — or Star), Corners (3–24), Depth (how far a star's inner corners are pulled in). Shift stands it upright: a star's point up, an even polygon on a flat side |
+| Q | Quick Shape | Drag from the centre. Options: Shape (Polygon — a regular n-gon, 8 corners for an octagon — or Star), Corners (3–24), Depth (how far a star's inner corners are pulled in). Shift stands it upright: a star's point up, an even polygon on a flat side. *Rounded corners* (see below) |
+| S | Spiral | Drag from the centre out to the spiral's outer end; shift turns it in steps of 15°. Options: Turns, Spacing (Even or Widening outward), Direction (Clockwise / Anticlockwise), Inner % (where it starts, in % of its radius). *Preset shapes* (see below) |
+| A | Wave | Drag a rectangle: the wave fills it, its middle line the axis. Options: Form (Sine, Triangle, Square, Sawtooth), Length (of one full wave), and *Oscillation*: Oscillating height, its Length (one rise and fall) and Lowest % (the lowest height in % of the full). The round grip on a selected wave's axis, where its first full wave ends, sets the length when dragged. *Preset shapes* (see below) |
+| U | Speech Bubble | Drag the bubble's body; shift for a square, ctrl from the centre. Its tail points down and to the left at first: drag the round grip at the tail's tip to point it anywhere (into the body for no tail). A curved tail, or a thought bubble's row of dots, shows a second, hollow grip at its middle: drag it to bend the tail (the bend turns with the tail when the tip moves). Options: Fill and line, Body (Rounded, Oval or Cloud - puffs round an oval, meeting in small points, filling the box), Tail (Straight, Curved or Thought dots - dots shrinking towards the tip, the body without a tail), Dots (how many, 1 to 12; on a short tail they all get smaller rather than overlap), Radius (the rounded body's corners, or a cloud's puffs - each about three radii wide, at most half the bubble's height), Tail width (also the largest dot). A tail out of a cloud leaves from between two puffs. *Preset shapes* (see below) |
+| X | Crop | Crops a picture without losing any of it. The selected picture shows its crop frame with eight handles: a corner sets the width and the height of the part shown, a side one of them; a drag inside the frame moves it over the picture. While a handle or the frame is dragged, the whole picture shows at 30 % (70 % transparent) around the part that stays, its edge dashed. A turned or skewed picture crops along its own edges. *Show whole picture* undoes the crop; cropped back to the whole picture it is a plain picture again. A double-click on a picture with the Selector, or Bitmap > Crop, picks the tool. The crop is a ClipView of a rectangle and the picture, so XAR, ODG and SVG (a `<clipPath>`) keep it |
 | T | Text | Click on the page and type there, in the text's font, size and colour at the canvas's zoom; click a text (or double-click it with the Selector) to edit it where it lies. Enter starts a new line. The **text bar** (the framework's `UltraCanvasTextFormatBar`) replaces the transform bar while the tool is active: Font (the framework's font list: the drawing's fonts under *In this document*, the ones chosen last under *Recent* - kept in ArtCreator's settings - then every installed family, each shown in itself with its format's icon; type to find one; a family with Light, Condensed or Black styles shows them beside it, and one chosen is the family with Bold and Italic), Size, Bold, Italic, Underline, Strikethrough, Align left / centre / right, Line spacing (%) and Letter spacing (pt). While typing, Font to Strikethrough apply to the selected words, or to the whole text with none selected; the rest always to the whole text. With no text being typed, the bar applies to the selected texts. Escape, Ctrl+Enter or a click outside finishes |
 | G | Fill | Drag across a shape for a linear (or radial) gradient from the fill colour; drag the gradient's ends to adjust; flat / no fill buttons. *Fractal cloud* fills with a cloud from the fill colour to white (*Graininess*, *New cloud*; the selected clouds follow), laid and handled as a bitmap fill. *Bitmap* fills with a picture (*Choose picture...*): a click covers the shape with one copy, a drag lays the picture's top edge from press to release; the tile's square handle moves it, its two round ones stretch, turn and skew it (shift keeps the picture's shape); *Fit to shape*, *Actual size*. A picture dropped on a shape with this tool fills it |
 | Y | Transparency | Click a shape and drag right for a flat level, or drag across it for a linear / radial / conical ramp, a fractal cloud or a picture (its brightness is the transparency, dark opaque); the mix (stained glass, bleach, contrast, ...) and the level are in the options |
@@ -103,6 +108,39 @@ Mould*, *View* (Zoom, Push).
 | M | Mould | Click a shape (or the selection it belongs to) to put it in an envelope or a perspective; drag the corner squares and an envelope's curve handles; reset shape / remove mould |
 | Z | Zoom | Click to zoom in, shift-click out, drag a rectangle to fill the view with it |
 | H | Push | Drag the view (space + drag does the same with any tool) |
+
+**Rounded corners.** Rectangle and Quick Shape share a *Rounded corners*
+section in their options: the rounded-corners button (it stays pressed while corners
+are rounded) and the *Corner radius*, in the page's unit (icon pixels in
+icon mode). Both apply to the shapes drawn next and at once to the selected
+rectangles, polygons and stars. While one of those tools is active, each
+selected rectangle, polygon or star shows two round blue grips on the sides
+of its first corner, where the rounding starts (a little way along the side
+while the corner is sharp): drag one along its side to round every corner
+of the shape, from sharp up to the most its sides allow. A star's inner
+corners are rounded too. A rectangle keeps its radius itself; a rounded
+polygon or star is a path of straight sides and circular fillets
+(`ArtCreatorCorners.h`), and the corners and radius are read back from that
+path - so it stays roundable after a save, as does a rounded rectangle
+saved as XAR and a plain polygon from any file.
+
+**Preset shapes.** The Spiral and Wave tools (in the Shapes group with
+Rectangle, Ellipse and Quick Shape) draw an open line in the line colour and
+width, unfilled; the Speech Bubble tool a closed shape in the fill and line
+of its options, its body and tail one outline (a thought bubble's dots
+are circles in the same path). Each is an ordinary path of
+cubic curves and straight lines, so every file format keeps it
+(`ArtCreatorShapes.h`). While ArtCreator runs it remembers which numbers
+made which path: with the tool active, its options reshape the selected
+spirals, waves or bubbles (one undo step), and one selected shows its numbers in the
+options - also after it was moved, scaled, turned, copied or brought back by
+an undo, but not after its nodes were edited, and not in a drawing opened
+again (there it is a plain path).
+
+**Line width.** Every *Line width* field (the drawing tools' options and the
+*Line* card) starts at a 0.25 pt hairline and steps by 0.25 pt below 1 pt,
+0.5 pt up to 4 pt, then 1, 2 and 5 pt. The sample beside it is the line as
+wide as it shows at the current zoom, in the line colour.
 
 The wheel zooms about the pointer, shift + wheel pans, `+` / `-`, Ctrl+0
 fits the page, Ctrl+2 fits the page's width (the toolbar's Fit Page Width
@@ -286,7 +324,9 @@ stop, text, transparency ramps and mixes, shadows and feathers, clip
 views, contours, blends, moulds and bevels all round trip as Xara's own
 records; Xara's own arrowheads as Xara arrowheads, the rest of the line
 gallery as plain shapes that read back as strokes), SVG (shapes, fills,
-text - no effects), DXF, EMF, WMF; exports PDF, AI, EPS and CDR too, and the
+text - no effects), DXF, EMF, WMF; exports PDF, AI, EPS and CDR too
+(pictures and cropped pictures included in PDF, AI, EPS, EMF and WMF; WMF
+clips a crop to the rectangle around it), and the
 page as a bitmap at any size - PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI
 or a Windows icon, each one this build can write (AVIF and HEIC need
 libheif's encoders): the Export dialog's Settings for those types open on

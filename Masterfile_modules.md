@@ -1466,6 +1466,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
 
+- **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
+  line at a width in screen pixels, for a line width field: the width at the
+  view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
+  `SetFieldColors`, `CreateStrokePreview`. See
+  `Docs/UltraCanvas/UltraCanvasStrokePreview.md`.
+
 - **UltraCanvasToolbar item badges, reordering and scrolling**
   (`UltraCanvasToolbar.h`, 1.6.0) — `SetItemBadge` / `SetItemBadgeCount` /
   `SetItemBadgeDot` / `ClearItemBadge` / `GetItemBadge` anchor an

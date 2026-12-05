@@ -20,6 +20,7 @@
 //
 // Usage: SVGConverterTest [output.svg]
 // Exit code is the number of failed checks.
+// Version: 1.9.0 - a clip view written as a <clipPath> and a clipped group, read back
 // Version: 1.8.0 - fill-rule: read (inherited, CSS), written on shapes, drawn; PDF f*, EPS eofill
 // Version: 1.7.0 - gradientTransform and spreadMethod read, written and drawn by the renderer
 // Version: 1.6.0
@@ -394,6 +395,46 @@ int main(int argc, char** argv) {
               "viewBox offset/scale and a layer transform map the drawing onto the page");
         Check(pdoc && std::fabs(pdoc->ViewBox.x) < 1e-9 && std::fabs(pdoc->ViewBox.width - 20) < 1e-9,
               "the page becomes the viewBox");
+
+        // A clip view (ArtCreator's cropped picture: a rectangle keyhole and
+        // the picture) is written as a <clipPath> of its keyholes and a
+        // group clipped to it - not left out, and the keyhole not drawn.
+        {
+            auto cvDoc = std::make_shared<VectorDocument>();
+            auto cvLayer = std::make_shared<VectorLayer>();
+            cvDoc->Layers.push_back(cvLayer);
+            auto cv = std::make_shared<VectorClipView>();
+            cv->Id = "crop";
+            cv->Keyholes = 1;
+            auto keyhole = std::make_shared<VectorRect>();
+            keyhole->Bounds = Rect2Dd(10, 10, 30, 20);
+            keyhole->Style.Fill = FillData(Color(0, 0, 0, 255));
+            auto picture = std::make_shared<VectorRect>();
+            picture->Id = "picture";
+            picture->Bounds = Rect2Dd(0, 0, 80, 60);
+            picture->Style.Fill = FillData(Color(0, 128, 255, 255));
+            cv->AddChild(keyhole);
+            cv->AddChild(picture);
+            cvLayer->AddChild(cv);
+            const std::string cvSvg = converter.ExportToString(*cvDoc, options);
+            Check(cvSvg.find("<clipPath id=\"clipview-1\"") != std::string::npos &&
+                  cvSvg.find("clip-path=\"url(#clipview-1)\"") != std::string::npos,
+                  "a clip view is written as a <clipPath> and a group clipped to it");
+            auto cvBack = converter.ImportFromString(cvSvg, options);
+            std::shared_ptr<VectorElement> clippedGroup, pictureBack;
+            int drawnRects = 0;
+            std::function<void(const std::shared_ptr<VectorElement>&)> walk = [&](const std::shared_ptr<VectorElement>& e) {
+                if (!e) return;
+                if (e->Style.ClipPath && *e->Style.ClipPath == "clipview-1") clippedGroup = e;
+                if (e->Id == "picture") pictureBack = e;
+                if (std::dynamic_pointer_cast<VectorRect>(e)) ++drawnRects;
+                if (auto g = std::dynamic_pointer_cast<VectorGroup>(e)) for (auto& c : g->Children) walk(c);
+            };
+            if (cvBack) for (auto& l : cvBack->Layers) walk(l);
+            Check(clippedGroup && pictureBack && drawnRects == 1 &&
+                  std::dynamic_pointer_cast<VectorClipPath>(cvBack->GetDefinition("clipview-1")) != nullptr,
+                  "... and reads back as the picture clipped to the keyhole, the keyhole not drawn");
+        }
 
         // <clipPath> becomes a definition an element points at; an <image>
         // that is SVG arrives as an editable group placed on its box, with

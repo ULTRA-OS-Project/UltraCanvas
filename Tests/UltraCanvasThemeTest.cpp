@@ -3,6 +3,7 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
+// Version: 1.22.0 - a dropdown's, a spinner's and a checkbox's size set by hand (SetFontSize) through ApplyTheme
 // Version: 1.21.0 - Accented and the presets that wore the fixed blue follow the accent; the plain tree checked under Light and Dark
 // Version: 1.20.0 - the dark selection tint shows on the panel for dark accents; the Selected button label
 // Version: 1.19.0 - the rich text page the lighter of well and panel, the desk darker (rich-text.desk)
@@ -1186,6 +1187,27 @@ int main() {
         sizedTree->SetFontSize(10.0f);
         sizedTree->OnThemeChanged(dark);
         CHECK(Near(sizedTree->GetFontSize(), 10.0, 1e-6) && Same(sizedTree->GetTextColor(), dark.roles.ink), "tree view: SetFontSize stays while the colours follow");
+        auto sizedPick = std::make_shared<UltraCanvasDropdown>("sized-pick", 0, 0, 120, 24);
+        sizedPick->SetFollowTheme(true);
+        sizedPick->SetFontSize(11.0f);
+        sizedPick->OnThemeChanged(dark);
+        CHECK(Near(sizedPick->GetStyle().fontSize, 11.0, 1e-6) && sizedPick->GetFollowTheme()
+              && Same(sizedPick->GetStyle().normalColor, DropdownStyle::FromTheme(dark).normalColor),
+              "dropdown: SetFontSize stays while the colours follow");
+        auto sizedSpin = std::make_shared<UltraCanvasSpinner>("sized-spin", 0, 0, 100, 24);
+        sizedSpin->SetFollowTheme(true);
+        sizedSpin->SetFontSize(11.0f);
+        sizedSpin->OnThemeChanged(dark);
+        CHECK(Near(sizedSpin->GetStyle().fontStyle.fontSize, 11.0, 1e-6) && sizedSpin->GetFollowTheme()
+              && Same(sizedSpin->GetStyle().backgroundColor, SpinnerVisualStyle::FromTheme(dark).backgroundColor),
+              "spinner: SetFontSize stays while the colours follow");
+        auto sizedBox = std::make_shared<UltraCanvasCheckbox>("sized-box", 0, 0, 0, 24, "Sized");
+        sizedBox->SetFollowTheme(true);
+        sizedBox->SetFontSize(11.0f);
+        sizedBox->OnThemeChanged(dark);
+        CHECK(Near(sizedBox->GetVisualStyle().base.fontSize, 11.0, 1e-6) && sizedBox->GetFollowTheme()
+              && Same(sizedBox->GetVisualStyle().base.textColor, CheckboxVisualStyle::FromTheme(dark).base.textColor),
+              "checkbox: SetFontSize stays while the colours follow");
     }
 
     std::printf("a delegate set after the list was made\n");

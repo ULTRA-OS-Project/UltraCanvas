@@ -1,8 +1,21 @@
 // Apps/ArtCreator/ArtCreatorTools.cpp
 // ArtCreator tool implementations: selector, shape editor, pen, freehand,
-// line, rectangle, ellipse, quick shape, text, fill, transparency, shadow,
+// line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
+// Version: 1.9.0 - option dropdowns, checkboxes and length fields in the labels' 11 pt (SetFontSize, kept
+//                 through a theme change); the line width row (a field from 0.25 pt and a sample at the zoom); the
+//                 Spiral and Wave tools, whose options reshape the selected spirals and waves,
+//                 and a wave's grip that sets the length of a full wave; the Speech Bubble tool,
+//                 its tail's tip a grip, its tail straight, curved (a second grip bends it) or a
+//                 thought bubble's shrinking dots (how many an option), its body rounded, oval
+//                 or a cloud of puffs; the Crop tool (a picture's crop as a ClipView keyhole,
+//                 eight handles, the whole picture faint while dragging); a double-click on a
+//                 picture with the Selector crops it
+// Version: 1.8.0 - rounded corners: Rectangle and Quick Shape share a Rounded corners section (a
+//                 switch and the radius in the page's unit) that rounds new shapes and the
+//                 selected ones, and two round grips on a shape's first corner that round
+//                 its corners when dragged along its sides
 // Version: 1.7.0 - the Text tool types on the page (requestText at a point or in the clicked
 //                 text), its options on the window's text bar instead of a card; a
 //                 double-click on a text with the Selector opens it for typing
@@ -23,10 +36,12 @@
 // Version: 1.2.2 - the arrow keys nudge by one icon pixel in icon mode
 // Version: 1.2.1 - the Shape Editor button reads "Line / curve", not "Line ⇄ curve"
 // Version: 1.2.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorTools.h"
+#include "ArtCreatorCorners.h"
+#include "ArtCreatorShapes.h"
 
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
@@ -35,6 +50,8 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasSlider.h"
+#include "UltraCanvasSpinner.h"
+#include "UltraCanvasStrokePreview.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "DataFormats/UltraCanvasVectorFractal.h"
 
@@ -105,6 +122,7 @@ void AddSliderRow(UltraCanvasContainer& panel, const std::string& id, const std:
 void AddCheckbox(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
                  bool checked, const std::function<void(bool)>& onChange) {
     auto cb = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 0, kRowH, label);
+    cb->SetFontSize(11.0f);    // the labels' size
     cb->SetChecked(checked);
     cb->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     cb->onStateChanged = [onChange](CheckedState, CheckedState n) {
@@ -122,6 +140,7 @@ void AddDropdown(UltraCanvasContainer& panel, const std::string& id, const std::
     lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     row->AddChild(lbl);
     auto dd = CreateDropdown(id + "-dropdown", 0, 0, 120, kRowH);
+    dd->SetFontSize(11.0f);    // the labels' size
     for (const auto& it : items) dd->AddItem(it);
     dd->SetSelectedIndex(std::clamp(selected, 0, static_cast<int>(items.size()) - 1), false);
     dd->onSelectionChanged = [onChange](int index, const DropdownItem&) { if (onChange) onChange(index); };
@@ -236,6 +255,142 @@ std::shared_ptr<UltraCanvasContainer> AddSection(UltraCanvasContainer& panel, co
     box->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     panel.AddChild(box);
     return box;
+}
+
+namespace {
+    // The line width rows on screen, so a width typed in one card, a zoom or
+    // a line colour reaches them all.
+    struct LineWidthRow {
+        std::weak_ptr<UltraCanvasSpinner> field;
+        std::weak_ptr<UltraCanvasStrokePreview> preview;
+    };
+    struct LineWidthRows {
+        std::vector<LineWidthRow> rows;
+        double zoom = 1.0;              // the view's, last given
+        Color colour = Colors::Black;   // the line colour, last given
+    };
+    LineWidthRows& LineWidthState() {
+        static LineWidthRows state;
+        return state;
+    }
+    constexpr float kMinLineWidth = 0.25f;   // a hairline
+    constexpr float kMaxLineWidth = 400.0f;
+}
+
+double LineWidthStep(double widthPt) {
+    if (widthPt < 1.0 - 1e-6) return 0.25;
+    if (widthPt < 4.0 - 1e-6) return 0.5;
+    if (widthPt < 12.0 - 1e-6) return 1.0;
+    if (widthPt < 40.0 - 1e-6) return 2.0;
+    return 5.0;
+}
+
+void AddLineWidthRow(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
+                     float widthPt, double zoom, const Color& colour,
+                     const std::function<void(float, bool)>& onChange) {
+    auto row = MakeRow(id + "-row");
+    auto lbl = CreateLabel(id + "-label", 0, 0, kLabelW, kRowH, label);
+    lbl->SetFontSize(11);
+    lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    row->AddChild(lbl);
+
+    auto field = CreateSpinner(id + "-field", 0, 0, 80, kRowH);
+    field->SetDecimals(2);
+    field->SetSnapToStep(false);
+    field->SetRange(kMinLineWidth, kMaxLineWidth);
+    field->SetValue(std::max(kMinLineWidth, widthPt));
+    field->SetStep(LineWidthStep(field->GetValue()));
+    field->SetSuffix(" pt");
+    field->SetLayout(SpinnerLayout::UpDownRight);
+    field->SetButtonThickness(14.0f);
+    field->SetFontSize(11.0f);
+    field->SetTooltip(Tr("Line width in points, from a 0.25 pt hairline"));
+    field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    row->AddChild(field);
+
+    auto preview = CreateStrokePreview(id + "-preview", 54, kRowH - 2);
+    preview->SetStrokeWidth(static_cast<float>(field->GetValue() * zoom));
+    preview->SetStrokeColor(colour);
+    preview->SetTooltip(Tr("The line as wide as it shows at this zoom"));
+    preview->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    row->AddChild(preview);
+
+    // A held arrow's steps are one undo step; the run ends when it is let go.
+    struct Run { bool stepping = false; bool open = false; };
+    auto run = std::make_shared<Run>();
+    auto* fieldPtr = field.get();
+    field->onValueChanging = [run](double) { run->stepping = true; };
+    field->onValueChanged = [run, fieldPtr, onChange](double v) {
+        const bool step = run->stepping;
+        run->stepping = false;
+        const float width = std::clamp(static_cast<float>(v), kMinLineWidth, kMaxLineWidth);
+        fieldPtr->SetStep(LineWidthStep(width));
+        RefreshLineWidthRows(width, LineWidthState().zoom, LineWidthState().colour);
+        if (onChange) onChange(width, step && run->open);
+        if (step) run->open = true;
+    };
+    field->onStepsFinished = [run](double) { run->open = false; };
+
+    LineWidthState().zoom = zoom;
+    LineWidthState().colour = colour;
+    auto& rows = LineWidthState().rows;
+    rows.erase(std::remove_if(rows.begin(), rows.end(), [](const LineWidthRow& r) { return r.field.expired(); }), rows.end());
+    rows.push_back({field, preview});
+    panel.AddChild(row);
+}
+
+void RefreshLineWidthRows(float widthPt, double zoom, const Color& colour) {
+    const float width = std::max(kMinLineWidth, widthPt);
+    LineWidthState().zoom = zoom;
+    LineWidthState().colour = colour;
+    for (const auto& r : LineWidthState().rows) {
+        if (auto f = r.field.lock()) {
+            if (std::fabs(f->GetValue() - width) > 1e-4) f->SetValue(width);
+            f->SetStep(LineWidthStep(width));
+        }
+        if (auto p = r.preview.lock()) {
+            p->SetStrokeWidth(static_cast<float>(width * zoom));
+            p->SetStrokeColor(colour);
+        }
+    }
+}
+
+void AddLengthRow(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
+                  double valuePt, double minPt, double perUnit, const std::string& symbol,
+                  const std::string& tooltip, const std::function<void(double, bool)>& onChange) {
+    if (perUnit <= 0) perUnit = 1.0;
+    auto row = MakeRow(id + "-row");
+    auto lbl = CreateLabel(id + "-label", 0, 0, kLabelW, kRowH, label);
+    lbl->SetFontSize(11);
+    lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    row->AddChild(lbl);
+
+    auto field = CreateSpinner(id + "-field", 0, 0, 90, kRowH);
+    field->SetDecimals(perUnit >= 20 ? 2 : 1);
+    field->SetSnapToStep(false);
+    field->SetRange(minPt / perUnit, 100000 / perUnit);
+    field->SetStep(perUnit >= 20 ? 0.1 : 1.0);
+    field->SetValue(std::max(minPt, valuePt) / perUnit);
+    field->SetSuffix(" " + symbol);
+    field->SetLayout(SpinnerLayout::UpDownRight);
+    field->SetButtonThickness(14.0f);
+    field->SetFontSize(11.0f);
+    if (!tooltip.empty()) field->SetTooltip(tooltip);
+    field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    row->AddChild(field);
+
+    // A held arrow's steps are one undo step; the run ends when it is let go.
+    struct Run { bool stepping = false; bool open = false; };
+    auto run = std::make_shared<Run>();
+    field->onValueChanging = [run](double) { run->stepping = true; };
+    field->onValueChanged = [run, onChange, perUnit, minPt](double v) {
+        const bool step = run->stepping;
+        run->stepping = false;
+        if (onChange) onChange(std::max(minPt, v * perUnit), step && run->open);
+        if (step) run->open = true;
+    };
+    field->onStepsFinished = [run](double) { run->open = false; };
+    panel.AddChild(row);
 }
 
 std::shared_ptr<UltraCanvasSegmentedControl> AddSwitch(UltraCanvasContainer& panel, const std::string& id,
@@ -633,6 +788,14 @@ public:
             auto text = std::static_pointer_cast<VectorText>(hit->element);
             if (ctx.selectTool) ctx.selectTool(ArtToolId::Text);
             if (ctx.requestText) ctx.requestText(e.doc, text);
+            return;
+        }
+        // A picture (or a cropped one) opens for cropping, with the Crop tool.
+        if (hit->element->Type == VectorElementType::Image) {
+            const ElementPtr parent = ParentOf(hit->element);
+            const bool cropped = parent && parent->Type == VectorElementType::ClipView;
+            ctx.selection->Set(cropped ? parent : hit->element);
+            if (ctx.selectTool) ctx.selectTool(ArtToolId::Crop);
             return;
         }
         ctx.selection->Set(hit->element);
@@ -1282,7 +1445,8 @@ public:
         ArtToolOptions& o = *ctx.options;
         AddCheckbox(panel, "ac-pen-fill", Tr("Fill with the fill colour"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
         AddCheckbox(panel, "ac-pen-stroke", Tr("Line with the line colour"), o.shapeStroke, [&o](bool v) { o.shapeStroke = v; });
-        AddSliderRow(panel, "ac-pen-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddLineWidthRow(panel, "ac-pen-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
+                        ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
     }
 
 private:
@@ -1339,7 +1503,8 @@ public:
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
         AddSliderRow(panel, "ac-fh-smooth", Tr("Smoothing"), 0, 12, o.freehandSmoothing, 0.5f, false, [&o](float v) { o.freehandSmoothing = v; });
-        AddSliderRow(panel, "ac-fh-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddLineWidthRow(panel, "ac-fh-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
+                        ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
         AddCheckbox(panel, "ac-fh-fill", Tr("Fill a closed stroke"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
     }
 private:
@@ -1349,6 +1514,40 @@ private:
 // ===========================================================================
 // LINE, RECTANGLE, ELLIPSE, QUICK SHAPE
 // ===========================================================================
+
+// The unit lengths are typed in (the page's, or icon pixels): document
+// points per unit and its symbol.
+static void PageUnit(ArtToolContext& ctx, double& perUnit, std::string& symbol) {
+    perUnit = 1.0;
+    symbol = "pt";
+    if (ctx.lengthUnit) ctx.lengthUnit(perUnit, symbol);
+    if (perUnit <= 0) perUnit = 1.0;
+}
+
+// A length as the page's unit shows it.
+static std::string FormatLength(ArtToolContext& ctx, double points) {
+    double perUnit = 1.0;
+    std::string symbol;
+    PageUnit(ctx, perUnit, symbol);
+    return UltraLocalisation::FormatNumber(points / perUnit, perUnit >= 20 ? 2 : 1) + " " + symbol;
+}
+
+// A shape's outline drawn over the canvas (the preview while dragging).
+static void StrokePath(IRenderContext* ctx, const VectorViewTransform& v, const PathData& path) {
+    using VectorConverter::PathOps::FlatSeg;
+    ctx->ClearPath();
+    for (const auto& s : VectorConverter::PathOps::NormalizePath(path)) {
+        if (s.kind == FlatSeg::Move) { const Point2Dd p = v.DocToView(s.p[0]); ctx->MoveTo(p.x, p.y); }
+        else if (s.kind == FlatSeg::Line) { const Point2Dd p = v.DocToView(s.p[0]); ctx->LineTo(p.x, p.y); }
+        else {
+            const Point2Dd a = v.DocToView(s.p[0]), b = v.DocToView(s.p[1]), c = v.DocToView(s.p[2]);
+            ctx->BezierCurveTo(a.x, a.y, b.x, b.y, c.x, c.y);
+        }
+        if (s.closeAfter) ctx->ClosePath();
+    }
+    ctx->StrokePathPreserve();
+    ctx->ClearPath();
+}
 
 class DragShapeTool : public ArtTool {
 public:
@@ -1374,7 +1573,8 @@ public:
         ArtToolOptions& o = *ctx.options;
         AddCheckbox(panel, "ac-shape-fill", Tr("Fill with the fill colour"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
         AddCheckbox(panel, "ac-shape-stroke", Tr("Line with the line colour"), o.shapeStroke, [&o](bool v) { o.shapeStroke = v; });
-        AddSliderRow(panel, "ac-shape-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddLineWidthRow(panel, "ac-shape-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
+                        ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
         ExtraOptions(ctx, panel);
     }
 protected:
@@ -1410,29 +1610,341 @@ protected:
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddSliderRow(panel, "ac-line-width", Tr("Line width"), 0.25f, 40, o.strokeWidth, 0.25f, false, [&o](float v) { o.strokeWidth = v; });
+        AddLineWidthRow(panel, "ac-line-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
+                        ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
     }
 };
 
-class RectangleTool : public DragShapeTool {
+// Rectangle and Quick Shape round corners, as Xara's curved corners: the
+// Rounded corners section's switch and radius apply to the shapes drawn next and
+// to the selected rectangles, polygons and stars at once, and each of those
+// shows two round grips on the sides of its first corner, where the
+// rounding starts. Dragging a grip along its side rounds every corner of
+// that shape. A polygon or a star rounded becomes a path of straight sides
+// and circular fillets (ArtCreatorCorners.h), which reads back as its
+// corners and radius, so it stays roundable after a save.
+class CornerShapeTool : public DragShapeTool {
 public:
-    RectangleTool() : DragShapeTool(ArtToolId::Rectangle, Tr("Rectangle"), "rectangle.svg", 'R', Tr("Drag a rectangle; shift for a square, ctrl from the centre")) {}
+    using DragShapeTool::DragShapeTool;
+
+    void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (auto grip = GripAt(ctx, e.view)) {
+            radiusDrag = *grip;
+            pressAlong = Along(*grip, e.doc);
+            radiusMoved = false;
+            return;
+        }
+        DragShapeTool::OnPress(ctx, e);
+    }
+    void OnDrag(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (radiusDrag) { DragRadius(ctx, e.doc); return; }
+        DragShapeTool::OnDrag(ctx, e);
+    }
+    void OnRelease(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (radiusDrag) {
+            DragRadius(ctx, e.doc);
+            const double radius = dragRadius;
+            const bool moved = radiusMoved;
+            radiusDrag.reset();
+            radiusMoved = false;
+            if (moved) {
+                ctx.history->EndEdit();
+                // What was dragged is what the next shape gets.
+                ArtToolOptions& o = *ctx.options;
+                o.roundCorners = radius > 0;
+                if (radius > 0) o.cornerRadius = static_cast<float>(radius);
+                if (ctx.refreshOptions) ctx.refreshOptions();
+            }
+            ctx.canvas->Refresh();
+            return;
+        }
+        DragShapeTool::OnRelease(ctx, e);
+    }
+    void OnHover(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        const bool onGrip = GripAt(ctx, e.view).has_value();
+        ctx.canvas->SetToolCursor(onGrip ? UCMouseCursor::Hand : Cursor());
+        if (onGrip != overGrip && ctx.setStatus)
+            ctx.setStatus(onGrip ? Tr("Drag along the side to round the corners") : hint);
+        overGrip = onGrip;
+    }
+    void DrawOverlay(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
+        DragShapeTool::DrawOverlay(tctx, ctx, v);
+        if (dragging) return;
+        ctx->SetLineDash(UCDashPattern());
+        ctx->SetStrokeWidth(1.0);
+        for (const Grip& g : Grips(tctx)) {
+            const Point2Dd p = v.DocToView(g.shown);
+            ctx->SetFillPaint(Color(30, 100, 220, 255));
+            ctx->SetStrokePaint(Colors::White);
+            ctx->FillCircle(p, kGripRadius);
+            ctx->DrawCircle(p, kGripRadius);
+        }
+    }
+    void OnSelectionChanged(ArtToolContext& ctx) override {
+        if (ctx.canvas) ctx.canvas->Refresh();
+        if (radiusDrag || applyingOptions || !ctx.selection || ctx.selection->Count() != 1) return;
+        // One rectangle, polygon or star selected: the section shows its
+        // corners, as the Line card shows a selected line's.
+        auto shape = ArtCorners::CornerShapeOf(*ctx.selection->First());
+        if (!shape) return;
+        ArtToolOptions& o = *ctx.options;
+        const bool round = shape->radius > 1e-6;
+        const bool changed = round != o.roundCorners || (round && std::fabs(o.cornerRadius - shape->radius) > 1e-3);
+        if (!changed) return;
+        o.roundCorners = round;
+        if (round) o.cornerRadius = static_cast<float>(shape->radius);
+        if (ctx.refreshOptions) ctx.refreshOptions();
+    }
+
+protected:
+    // The radius a new shape gets.
+    static double NewRadius(const ArtToolOptions& o) { return o.roundCorners ? std::max(0.0f, o.cornerRadius) : 0.0; }
+
+    // The Rounded corners section: the switch (an icon button that stays pressed
+    // while corners are rounded) and the radius in the page's unit.
+    void CornerOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) {
+        ArtToolOptions& o = *ctx.options;
+        auto section = AddSection(panel, "ac-corners", Tr("Rounded corners"));
+        auto row = std::make_shared<UltraCanvasContainer>("ac-corners-row", 0, 0, 0, 28);
+        row->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        section->AddChild(row);
+
+        auto toggle = std::make_shared<UltraCanvasButton>("ac-corners-round", 0, 0, 28, 28, "");
+        if (ctx.iconPath) toggle->SetIcon(ctx.iconPath("round-corners.svg"));
+        toggle->SetIconSize(20, 20);
+        toggle->SetCanToggled(true);
+        toggle->SetPressed(o.roundCorners);
+        toggle->SetTooltip(Tr("Round the corners of rectangles, polygons and stars"));
+        ButtonStyle st = toggle->GetStyle();
+        st.cornerRadius = 6.0f;
+        st.pressedColor = ArtLook(Colors::ListRowSelected);
+        toggle->SetStyle(st);
+        const UltraCanvasTheme& look = UltraCanvasTheme::Current();
+        toggle->SetUseIconAsMask(look.dark);
+        if (look.dark) toggle->SetIconMaskColor(look.roles.ink);
+        toggle->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->AddChild(toggle);
+
+        // Sizeless: as wide as its text in any language.
+        auto caption = CreateLabel("ac-corners-label", Tr("Corner radius"));
+        caption->SetFontSize(11);
+        caption->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->AddChild(caption);
+
+        double perUnit = 1.0;
+        std::string symbol = "pt";
+        if (ctx.lengthUnit) ctx.lengthUnit(perUnit, symbol);
+        if (perUnit <= 0) perUnit = 1.0;
+        auto field = CreateSpinner("ac-corners-radius", 0, 0, 90, 24);
+        field->SetDecimals(perUnit >= 20 ? 2 : 1);
+        field->SetSnapToStep(false);
+        field->SetRange(0, 100000 / perUnit);
+        field->SetStep(perUnit >= 20 ? 0.1 : 1.0);
+        field->SetValue(o.cornerRadius / perUnit);
+        field->SetSuffix(" " + symbol);
+        field->SetLayout(SpinnerLayout::UpDownRight);
+        field->SetButtonThickness(14.0f);
+        field->SetFontSize(11.0f);
+        field->SetTooltip(Tr("How round the corners are: the radius of each rounded corner"));
+        field->SetDisabled(!o.roundCorners);
+        field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        row->AddChild(field);
+
+        auto* fieldPtr = field.get();
+        toggle->onToggle = [this, &ctx, &o, fieldPtr](bool on) {
+            o.roundCorners = on;
+            fieldPtr->SetDisabled(!on);
+            ApplyToSelection(ctx, NewRadius(o), false);
+        };
+        // A held arrow's steps are one undo step, as the transform bar's.
+        field->onValueChanging = [this](double) { fieldStepping = true; };
+        field->onValueChanged = [this, &ctx, &o, perUnit](double v) {
+            const bool step = fieldStepping;
+            fieldStepping = false;
+            o.cornerRadius = static_cast<float>(std::max(0.0, v * perUnit));
+            if (!o.roundCorners) return;
+            const bool applied = ApplyToSelection(ctx, NewRadius(o), step && fieldRunOpen);
+            if (step && applied) fieldRunOpen = true;
+        };
+        field->onStepsFinished = [this](double) { fieldRunOpen = false; };
+    }
+
+private:
+    static constexpr double kGripRadius = 4.0;     // view pixels
+    static constexpr double kGripOffset = 10.0;    // view pixels from a sharp corner
+    static constexpr size_t kMostGrips = 64;       // selected shapes that show grips
+
+    // A grip on one side of a shape's first corner, in document space.
+    struct Grip {
+        std::string id;              // the element's
+        ArtCorners::CornerShape shape;
+        Point2Dd corner;             // the sharp corner
+        Point2Dd along;              // unit direction of the side, away from the corner
+        Point2Dd shown;              // where the grip is drawn
+        double reach = 0;            // how far the rounding reaches along the side now
+        double docPerLocal = 1;      // document units per element unit along the side
+        double halfTan = 1;          // tan(half the corner's angle), local
+        double most = 0;             // the largest useful radius
+    };
+
+    std::vector<Grip> Grips(ArtToolContext& ctx) const {
+        std::vector<Grip> grips;
+        if (!ctx.selection || !ctx.canvas) return grips;
+        for (const auto& e : ctx.selection->Elements()) {
+            if (!e || grips.size() >= 2 * kMostGrips) break;
+            auto shape = ArtCorners::CornerShapeOf(*e);
+            if (!shape || shape->corners.size() < 3) continue;
+            const auto& c = shape->corners;
+            const size_t n = c.size();
+            const double angle = ArtCorners::Detail::CornerAngle(c[n - 1], c[0], c[1]);
+            if (angle > ArtCorners::kPi - 1e-6 || angle < 1e-6) continue;
+            const double t = ArtCorners::TangentLength(c, 0, shape->radius);
+            const Point2Dd cornerDoc = e->LocalToGlobal(c[0]);
+            for (const Point2Dd& other : { c[n - 1], c[1] }) {
+                const Point2Dd otherDoc = e->LocalToGlobal(other);
+                const double sideDoc = std::hypot(otherDoc.x - cornerDoc.x, otherDoc.y - cornerDoc.y);
+                const double sideLocal = std::hypot(other.x - c[0].x, other.y - c[0].y);
+                if (sideDoc < 1e-9 || sideLocal < 1e-9) continue;
+                Grip g;
+                g.id = e->Id;
+                g.shape = *shape;
+                g.corner = cornerDoc;
+                g.along = Point2Dd((otherDoc.x - cornerDoc.x) / sideDoc, (otherDoc.y - cornerDoc.y) / sideDoc);
+                g.docPerLocal = sideDoc / sideLocal;
+                g.halfTan = std::tan(angle / 2.0);
+                g.most = ArtCorners::MaxCornerRadius(c);
+                g.reach = t * g.docPerLocal;
+                // A sharp corner's grip sits a little way along its side,
+                // clear of the corner and of the selection's handle there.
+                const double shown = std::max(g.reach, std::min(ctx.canvas->PixelsToDoc(kGripOffset), sideDoc / 2));
+                g.shown = Point2Dd(cornerDoc.x + g.along.x * shown, cornerDoc.y + g.along.y * shown);
+                grips.push_back(std::move(g));
+            }
+        }
+        return grips;
+    }
+
+    std::optional<Grip> GripAt(ArtToolContext& ctx, const Point2Di& view) const {
+        if (!ctx.canvas) return std::nullopt;
+        const double reach = kGripRadius + 3.0;
+        for (const Grip& g : Grips(ctx)) {
+            const Point2Dd p = ctx.canvas->DocToView(g.shown);
+            if (std::hypot(p.x - view.x, p.y - view.y) <= reach) return g;
+        }
+        return std::nullopt;
+    }
+
+    // How far a document point lies along a grip's side from its corner.
+    static double Along(const Grip& g, const Point2Dd& doc) {
+        return (doc.x - g.corner.x) * g.along.x + (doc.y - g.corner.y) * g.along.y;
+    }
+
+    void DragRadius(ArtToolContext& ctx, const Point2Dd& doc) {
+        if (!radiusDrag) return;
+        const Grip& g = *radiusDrag;
+        // The rounding follows the pointer along the side from where the
+        // grip was taken.
+        const double reachDoc = std::max(0.0, g.reach + Along(g, doc) - pressAlong);
+        double radius = reachDoc / g.docPerLocal * g.halfTan;
+        radius = std::clamp(radius, 0.0, g.most);
+        if (!radiusMoved && std::fabs(Along(g, doc) - pressAlong) < ctx.canvas->PixelsToDoc(1.0)) return;
+        auto doc_ = ctx.getDocument ? ctx.getDocument() : nullptr;
+        ElementPtr e = doc_ ? doc_->FindElementById(g.id) : nullptr;
+        if (!e) return;
+        if (!radiusMoved) { ctx.history->BeginEdit(Tr("Round Corners")); radiusMoved = true; }
+        dragRadius = radius;
+        ElementPtr now = ApplyRadius(e, g.shape, radius);
+        if (now != e && ctx.selection) {
+            // A polygon became a path: select the path in its place.
+            std::vector<ElementPtr> list = ctx.selection->Elements();
+            std::replace(list.begin(), list.end(), e, now);
+            ctx.selection->Set(list);
+        }
+        if (ctx.setStatus) ctx.setStatus(TrF("Corner radius {0}", FormatLength(ctx, radius)));
+        ctx.canvas->Refresh();
+    }
+
+    // Rounds every corner of `element` to `radius`; returns the element now
+    // in the document (a polygon rounded is replaced by a path).
+    static ElementPtr ApplyRadius(const ElementPtr& element, const ArtCorners::CornerShape& shape, double radius) {
+        if (auto r = std::dynamic_pointer_cast<VectorRect>(element)) {
+            const float most = static_cast<float>(std::min(r->Bounds.width, r->Bounds.height) / 2);
+            r->RadiusX = r->RadiusY = std::clamp(static_cast<float>(radius), 0.0f, std::max(0.0f, most));
+            return element;
+        }
+        if (auto p = std::dynamic_pointer_cast<VectorPath>(element)) {
+            p->Path = ArtCorners::RoundedPolygonPath(shape.corners, radius);
+            p->Path.InvalidateCache();
+            return element;
+        }
+        if (element->Type == VectorElementType::Polygon) {
+            if (radius <= 0) return element;
+            auto path = ConvertToPath(element);   // keeps its effects
+            if (!path) return element;
+            path->Path = ArtCorners::RoundedPolygonPath(shape.corners, radius);
+            path->Path.InvalidateCache();
+            return path;
+        }
+        return element;
+    }
+
+    // The selected rectangles, polygons and stars rounded to `radius` in one
+    // undo step (merged into the last with `merge`); false when none is
+    // selected.
+    bool ApplyToSelection(ArtToolContext& ctx, double radius, bool merge) {
+        if (!ctx.selection || !ctx.history) return false;
+        std::vector<std::pair<ElementPtr, ArtCorners::CornerShape>> shapes;
+        for (const auto& e : ctx.selection->Elements())
+            if (e)
+                if (auto s = ArtCorners::CornerShapeOf(*e)) shapes.emplace_back(e, *s);
+        if (shapes.empty()) return false;
+        const std::vector<std::string> ids = ctx.selection->Ids();
+        applyingOptions = true;
+        ctx.history->Record(Tr("Round Corners"), [&]() {
+            for (auto& [e, s] : shapes) ApplyRadius(e, s, radius);
+        }, merge);
+        // A polygon turned into a path is a new object: select it again.
+        if (auto doc = ctx.getDocument ? ctx.getDocument() : nullptr) {
+            std::vector<ElementPtr> list;
+            for (const auto& id : ids)
+                if (auto e = doc->FindElementById(id)) list.push_back(e);
+            ctx.selection->Set(list);
+        }
+        applyingOptions = false;
+        if (ctx.canvas) ctx.canvas->Refresh();
+        return true;
+    }
+
+    std::optional<Grip> radiusDrag;
+    double pressAlong = 0;
+    double dragRadius = 0;
+    bool radiusMoved = false;
+    bool overGrip = false;
+    bool applyingOptions = false;
+    bool fieldStepping = false, fieldRunOpen = false;
+};
+
+class RectangleTool : public CornerShapeTool {
+public:
+    RectangleTool() : CornerShapeTool(ArtToolId::Rectangle, Tr("Rectangle"), "rectangle.svg", 'R', Tr("Drag a rectangle; shift for a square, ctrl from the centre")) {}
 protected:
     void Create(ArtToolContext& ctx) override {
         auto r = std::make_shared<VectorRect>();
         r->Bounds = Box();
-        r->RadiusX = r->RadiusY = ctx.options->cornerRadius;
+        const double most = std::min(r->Bounds.width, r->Bounds.height) / 2;
+        r->RadiusX = r->RadiusY = static_cast<float>(std::min(NewRadius(*ctx.options), most));
         ApplyNewShapeStyle(*r, ctx);
         AddNewElement(ctx, Tr("Rectangle"), r);
     }
     void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
         const Rect2Dd r = v.DocToView(Box());
-        if (tctx.options->cornerRadius > 0) ctx->DrawRoundedRectangle(r, tctx.options->cornerRadius * v.zoom);
+        const double radius = std::min(NewRadius(*tctx.options) * v.zoom, std::min(r.width, r.height) / 2);
+        if (radius > 0) ctx->DrawRoundedRectangle(r, radius);
         else ctx->DrawRectangle(r);
     }
     void ExtraOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) override {
-        ArtToolOptions& o = *ctx.options;
-        AddSliderRow(panel, "ac-rect-radius", Tr("Corner radius"), 0, 100, o.cornerRadius, 1, true, [&o](float v) { o.cornerRadius = v; });
+        CornerOptions(ctx, panel);
     }
 };
 
@@ -1454,9 +1966,9 @@ protected:
     }
 };
 
-class QuickShapeTool : public DragShapeTool {
+class QuickShapeTool : public CornerShapeTool {
 public:
-    QuickShapeTool() : DragShapeTool(ArtToolId::QuickShape, Tr("Quick Shape"), "quickshape.svg", 'Q', Tr("Drag from the centre outwards for a polygon or a star; shift stands it upright")) {}
+    QuickShapeTool() : CornerShapeTool(ArtToolId::QuickShape, Tr("Quick Shape"), "quickshape.svg", 'Q', Tr("Drag from the centre outwards for a polygon or a star; shift stands it upright")) {}
 protected:
     std::vector<Point2Dd> Points(const ArtToolOptions& o) const {
         std::vector<Point2Dd> pts;
@@ -1475,13 +1987,25 @@ protected:
         return pts;
     }
     void Create(ArtToolContext& ctx) override {
+        const std::string label = ctx.options->quickShapeStar ? Tr("Star") : Tr("Polygon");
+        const double radius = NewRadius(*ctx.options);
+        if (radius > 0) {
+            // Rounded: straight sides and a circular fillet at each corner.
+            auto path = std::make_shared<VectorPath>();
+            path->Path = ArtCorners::RoundedPolygonPath(Points(*ctx.options), radius);
+            ApplyNewShapeStyle(*path, ctx);
+            AddNewElement(ctx, label, path);
+            return;
+        }
         auto p = std::make_shared<VectorPolygon>();
         p->Points = Points(*ctx.options);
         ApplyNewShapeStyle(*p, ctx);
-        AddNewElement(ctx, ctx.options->quickShapeStar ? Tr("Star") : Tr("Polygon"), p);
+        AddNewElement(ctx, label, p);
     }
     void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
-        ctx->DrawLinePath(ToView(v, Points(*tctx.options)), true);
+        const double radius = NewRadius(*tctx.options);
+        if (radius > 0) StrokePath(ctx, v, ArtCorners::RoundedPolygonPath(Points(*tctx.options), radius));
+        else ctx->DrawLinePath(ToView(v, Points(*tctx.options)), true);
     }
     void ExtraOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) override {
         ArtToolOptions& o = *ctx.options;
@@ -1491,7 +2015,856 @@ protected:
                     [&o](int i) { o.quickShapeStar = i == 1; });
         AddSliderRow(panel, "ac-qs-sides", Tr("Corners"), 3, 24, static_cast<float>(o.quickShapeSides), 1, true, [&o](float v) { o.quickShapeSides = static_cast<int>(v); });
         AddSliderRow(panel, "ac-qs-inner", Tr("Depth"), 0.1f, 0.95f, o.quickShapeInner, 0.05f, false, [&o](float v) { o.quickShapeInner = v; });
+        CornerOptions(ctx, panel);
     }
+};
+
+// ===========================================================================
+// SPIRAL, WAVE, SPEECH BUBBLE
+// ===========================================================================
+
+// A spiral, a wave or a speech bubble is a path made from a few numbers
+// (ArtCreatorShapes.h). The numbers are remembered against the path, so the
+// tool's options reshape the selected ones as they change, and one selected
+// shows its numbers in them. A tool may give each selected one a round grip
+// (a wave's length, a bubble's tail tip) that reshapes it when dragged.
+template <class Spec>
+class PresetPathTool : public DragShapeTool {
+public:
+    using DragShapeTool::DragShapeTool;
+
+    void OnSelectionChanged(ArtToolContext& ctx) override {
+        if (ctx.canvas) ctx.canvas->Refresh();
+        if (applying || gripDrag || !ctx.selection || ctx.selection->Count() != 1) return;
+        auto p = std::dynamic_pointer_cast<VectorPath>(ctx.selection->First());
+        if (!p) return;
+        auto spec = SpecOf(p->Path);
+        if (spec && ReadOptions(*spec, *ctx.options) && ctx.refreshOptions) ctx.refreshOptions();
+    }
+
+    void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (auto grip = GripAt(ctx, e.view)) {
+            gripDrag = *grip;
+            gripPressed = grip->spec;
+            gripPress = grip->path->GlobalToLocal(e.doc);
+            gripMoved = false;
+            return;
+        }
+        DragShapeTool::OnPress(ctx, e);
+    }
+    void OnDrag(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (gripDrag) { DragGrip(ctx, e); return; }
+        DragShapeTool::OnDrag(ctx, e);
+    }
+    void OnRelease(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (gripDrag) {
+            DragGrip(ctx, e);
+            const Spec spec = gripDrag->spec;
+            const bool moved = gripMoved;
+            gripDrag.reset();
+            gripMoved = false;
+            if (moved) {
+                ctx.history->EndEdit();
+                if (GripDone(spec, *ctx.options) && ctx.refreshOptions) ctx.refreshOptions();
+            }
+            ctx.canvas->Refresh();
+            return;
+        }
+        DragShapeTool::OnRelease(ctx, e);
+    }
+    void OnHover(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        const auto grip = GripAt(ctx, e.view);
+        const int onGrip = grip ? grip->index : -1;
+        ctx.canvas->SetToolCursor(grip ? UCMouseCursor::Hand : Cursor());
+        if (onGrip != overGrip && ctx.setStatus) ctx.setStatus(grip ? GripHint(onGrip) : hint);
+        overGrip = onGrip;
+    }
+    void DrawOverlay(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
+        DragShapeTool::DrawOverlay(tctx, ctx, v);
+        if (dragging) return;
+        ctx->SetStrokeWidth(1.0);
+        for (const Grip& g : Grips(tctx)) {
+            DrawGripGuide(ctx, v, g);
+            ctx->SetLineDash(UCDashPattern());
+            const Point2Dd b = v.DocToView(g.shown);
+            const bool hollow = GripHollow(g.index);
+            ctx->SetFillPaint(hollow ? Colors::White : Color(30, 100, 220, 255));
+            ctx->SetStrokePaint(hollow ? Color(30, 100, 220, 255) : Colors::White);
+            ctx->FillCircle(b, kGripRadius);
+            ctx->DrawCircle(b, kGripRadius);
+        }
+    }
+
+protected:
+    virtual std::optional<Spec> SpecOf(const PathData& path) const = 0;
+    virtual PathData Make(const Spec& spec) const = 0;
+    // The options set from a selected one's numbers; true when any changed.
+    virtual bool ReadOptions(const Spec& spec, ArtToolOptions& o) const = 0;
+    // The undo step's name for a change.
+    virtual std::string EditLabel() const = 0;
+
+    struct Grip {
+        std::shared_ptr<VectorPath> path;
+        Spec spec;
+        int index = 0;       // which of the shape's grips
+        Point2Dd shown;      // document space
+    };
+    // Where a shape's grips are, in its own (local) space; none by default.
+    virtual std::vector<Point2Dd> GripsOf(const Spec&) const { return {}; }
+    // The shape with its grip `index` dragged from `pressLocal` to
+    // `local`, from what it was when the grip was taken.
+    virtual void MoveGrip(Spec&, const Spec& /*pressed*/, int /*index*/, const Point2Dd& /*pressLocal*/,
+                          const Point2Dd& /*local*/, bool /*shift*/) const {}
+    virtual std::string GripHint(int /*index*/) const { return hint; }
+    // A grip drawn white with a blue ring (a secondary one) rather than solid.
+    virtual bool GripHollow(int /*index*/) const { return false; }
+    virtual std::string GripStatus(ArtToolContext&, const Spec&) const { return {}; }
+    // The options after a grip drag; true when any changed.
+    virtual bool GripDone(const Spec&, ArtToolOptions&) const { return false; }
+    // What a grip draws besides itself (in view space).
+    virtual void DrawGripGuide(IRenderContext*, const VectorViewTransform&, const Grip&) const {}
+
+    // A new one, in the options' fill and line; an open one (`open`) is a
+    // line in the line colour and width, unfilled.
+    void AddNew(ArtToolContext& ctx, const std::string& label, const Spec& spec, bool open) {
+        auto p = std::make_shared<VectorPath>();
+        p->Path = Make(spec);
+        ArtShapes::Remember(p->Path, spec);
+        ApplyNewShapeStyle(*p, ctx);
+        if (open) {
+            p->Style.Fill.reset();
+            if (!p->Style.Stroke.has_value()) {
+                StrokeData st;
+                st.Fill = ctx.lineColor ? ctx.lineColor() : Colors::Black;
+                st.Width = std::max(0.25f, ctx.options->strokeWidth);
+                p->Style.Stroke = st;
+            }
+        }
+        AddNewElement(ctx, label, p);
+    }
+
+    // Reshapes a path to `spec`, remembering what it was made from.
+    void Reshape(VectorPath& p, const Spec& spec) const {
+        p.Path = Make(spec);
+        p.Path.InvalidateCache();
+        ArtShapes::Remember(p.Path, spec);
+    }
+
+    std::vector<std::pair<std::shared_ptr<VectorPath>, Spec>> Selected(ArtToolContext& ctx) const {
+        std::vector<std::pair<std::shared_ptr<VectorPath>, Spec>> found;
+        if (!ctx.selection) return found;
+        for (const auto& e : ctx.selection->Elements())
+            if (auto p = std::dynamic_pointer_cast<VectorPath>(e))
+                if (auto spec = SpecOf(p->Path)) found.emplace_back(p, *spec);
+        return found;
+    }
+
+    // The selected ones changed by `change` in one undo step (merged into
+    // the last with `merge`).
+    void ApplyToSelection(ArtToolContext& ctx, const std::function<void(Spec&)>& change, bool merge = false) {
+        auto shapes = Selected(ctx);
+        if (shapes.empty() || !ctx.history) return;
+        applying = true;
+        ctx.history->Record(EditLabel(), [&]() {
+            for (auto& [p, spec] : shapes) { change(spec); Reshape(*p, spec); }
+        }, merge);
+        applying = false;
+        if (ctx.canvas) ctx.canvas->Refresh();
+    }
+
+    bool applying = false;
+
+private:
+    static constexpr double kGripRadius = 4.0;     // view pixels
+    static constexpr size_t kMostGrips = 64;       // grips shown, over all selected shapes
+
+    std::vector<Grip> Grips(ArtToolContext& ctx) const {
+        std::vector<Grip> grips;
+        for (auto& [p, spec] : Selected(ctx)) {
+            if (grips.size() >= kMostGrips) break;
+            const auto at = GripsOf(spec);
+            for (size_t i = 0; i < at.size(); ++i)
+                grips.push_back({p, spec, static_cast<int>(i), p->LocalToGlobal(at[i])});
+        }
+        return grips;
+    }
+
+    // The grip under the pointer; of two on top of each other, the last
+    // drawn (the one on top).
+    std::optional<Grip> GripAt(ArtToolContext& ctx, const Point2Di& view) const {
+        if (!ctx.canvas) return std::nullopt;
+        const double reach = kGripRadius + 3.0;
+        const auto grips = Grips(ctx);
+        for (auto g = grips.rbegin(); g != grips.rend(); ++g) {
+            const Point2Dd p = ctx.canvas->DocToView(g->shown);
+            if (std::hypot(p.x - view.x, p.y - view.y) <= reach) return *g;
+        }
+        return std::nullopt;
+    }
+
+    void DragGrip(ArtToolContext& ctx, const VectorPointerEvent& e) {
+        if (!gripDrag) return;
+        Grip& g = *gripDrag;
+        const Point2Dd local = g.path->GlobalToLocal(e.doc);
+        if (!gripMoved && std::hypot(local.x - gripPress.x, local.y - gripPress.y) < ctx.canvas->PixelsToDoc(1.0)) return;
+        auto docPtr = ctx.getDocument ? ctx.getDocument() : nullptr;
+        auto path = docPtr ? std::dynamic_pointer_cast<VectorPath>(docPtr->FindElementById(g.path->Id)) : nullptr;
+        if (!path) return;
+        if (!gripMoved) { ctx.history->BeginEdit(EditLabel()); gripMoved = true; }
+        MoveGrip(g.spec, gripPressed, g.index, gripPress, local, e.shift);
+        g.path = path;
+        Reshape(*path, g.spec);
+        const std::string status = GripStatus(ctx, g.spec);
+        if (!status.empty() && ctx.setStatus) ctx.setStatus(status);
+        ctx.canvas->Refresh();
+    }
+
+    std::optional<Grip> gripDrag;
+    Spec gripPressed{};
+    Point2Dd gripPress;
+    bool gripMoved = false;
+    int overGrip = -1;      // the grip under the pointer, -1 none
+};
+
+class SpiralTool : public PresetPathTool<ArtShapes::SpiralSpec> {
+public:
+    SpiralTool() : PresetPathTool(ArtToolId::Spiral, Tr("Spiral"), "spiral.svg", 'S',
+                                  Tr("Drag from the centre out to the spiral's outer end; shift turns it in steps of 15°")) {}
+
+    void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
+        ArtToolOptions& o = *ctx.options;
+        AddLineWidthRow(panel, "ac-spiral-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
+                        ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
+        AddSliderRow(panel, "ac-spiral-turns", Tr("Turns"), 0.5f, 20.0f, o.spiralTurns, 0.25f, false,
+                     [this, &ctx, &o](float v) {
+                         o.spiralTurns = v;
+                         ApplyToSelection(ctx, [v](ArtShapes::SpiralSpec& s) { s.turns = v; });
+                     });
+        AddDropdown(panel, "ac-spiral-spacing", Tr("Spacing"), {Tr("Even"), Tr("Widening")}, o.spiralWidening ? 1 : 0,
+                    [this, &ctx, &o](int i) {
+                        o.spiralWidening = i == 1;
+                        ApplyToSelection(ctx, [i](ArtShapes::SpiralSpec& s) { s.widening = i == 1; });
+                    });
+        AddDropdown(panel, "ac-spiral-way", Tr("Direction"), {Tr("Clockwise"), Tr("Anticlockwise")}, o.spiralClockwise ? 0 : 1,
+                    [this, &ctx, &o](int i) {
+                        o.spiralClockwise = i == 0;
+                        ApplyToSelection(ctx, [i](ArtShapes::SpiralSpec& s) { s.clockwise = i == 0; });
+                    });
+        // Where it starts, in % of its radius: 0 at the very centre.
+        AddSliderRow(panel, "ac-spiral-inner", Tr("Inner %"), 0.0f, 90.0f, o.spiralInner * 100.0f, 5.0f, true,
+                     [this, &ctx, &o](float v) {
+                         o.spiralInner = v / 100.0f;
+                         const double inner = o.spiralInner;
+                         ApplyToSelection(ctx, [inner](ArtShapes::SpiralSpec& s) { s.inner = inner; });
+                     });
+    }
+
+protected:
+    std::optional<ArtShapes::SpiralSpec> SpecOf(const PathData& path) const override { return ArtShapes::SpiralOf(path); }
+    PathData Make(const ArtShapes::SpiralSpec& spec) const override { return ArtShapes::SpiralPath(spec); }
+    bool ReadOptions(const ArtShapes::SpiralSpec& s, ArtToolOptions& o) const override {
+        const bool changed = std::fabs(o.spiralTurns - s.turns) > 1e-4 || o.spiralWidening != s.widening ||
+                             o.spiralClockwise != s.clockwise || std::fabs(o.spiralInner - s.inner) > 1e-4;
+        o.spiralTurns = static_cast<float>(s.turns);
+        o.spiralWidening = s.widening;
+        o.spiralClockwise = s.clockwise;
+        o.spiralInner = static_cast<float>(s.inner);
+        return changed;
+    }
+
+    ArtShapes::SpiralSpec SpecNow(const ArtToolOptions& o) const {
+        ArtShapes::SpiralSpec s;
+        s.centre = start;
+        s.radius = std::hypot(current.x - start.x, current.y - start.y);
+        double a = std::atan2(current.y - start.y, current.x - start.x);
+        if (shift) a = std::round(a / (M_PI / 12)) * (M_PI / 12);
+        s.endAngle = a;
+        s.turns = o.spiralTurns;
+        s.widening = o.spiralWidening;
+        s.clockwise = o.spiralClockwise;
+        s.inner = o.spiralInner;
+        return s;
+    }
+    void Create(ArtToolContext& ctx) override { AddNew(ctx, Tr("Spiral"), SpecNow(*ctx.options), true); }
+    std::string EditLabel() const override { return Tr("Change Spiral"); }
+    void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
+        StrokePath(ctx, v, Make(SpecNow(*tctx.options)));
+    }
+};
+
+// A wave fills the rectangle dragged: its middle line the axis, its height
+// the crests'. Each selected wave shows a round grip on its axis where its
+// first full wave ends; dragging it along sets the length of a full wave.
+class WaveTool : public PresetPathTool<ArtShapes::WaveSpec> {
+public:
+    WaveTool() : PresetPathTool(ArtToolId::Wave, Tr("Wave"), "wave.svg", 'A',
+                                Tr("Drag a rectangle for a wave; drag the round grip on a wave's middle line to set the length of a full wave")) {}
+
+    void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
+        ArtToolOptions& o = *ctx.options;
+        AddLineWidthRow(panel, "ac-wave-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
+                        ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
+        AddDropdown(panel, "ac-wave-form", Tr("Form"), {Tr("Sine"), Tr("Triangle"), Tr("Square"), Tr("Sawtooth")},
+                    std::clamp(o.waveForm, 0, ArtShapes::WaveFormCount - 1),
+                    [this, &ctx, &o](int i) {
+                        o.waveForm = i;
+                        ApplyToSelection(ctx, [i](ArtShapes::WaveSpec& w) { w.form = static_cast<ArtShapes::WaveForm>(i); });
+                    });
+        double perUnit = 1.0;
+        std::string symbol;
+        PageUnit(ctx, perUnit, symbol);
+        AddLengthRow(panel, "ac-wave-length", Tr("Length"), o.waveLength, 0.5, perUnit, symbol,
+                     Tr("The length of one full wave; or drag the round grip on a selected wave"),
+                     [this, &ctx, &o](double pt, bool merge) {
+                         o.waveLength = static_cast<float>(pt);
+                         ApplyToSelection(ctx, [pt](ArtShapes::WaveSpec& w) { w.length = pt; }, merge);
+                     });
+        // The height rising and falling along the wave, down to the lowest
+        // (in % of the full height) and back over the oscillation's length.
+        auto section = AddSection(panel, "ac-wave-osc", Tr("Oscillation"));
+        AddCheckbox(*section, "ac-wave-oscillate", Tr("Oscillating height"), o.waveOscillate,
+                    [this, &ctx, &o](bool on) {
+                        o.waveOscillate = on;
+                        const double oscillation = o.waveOscillation, lowest = on ? o.waveMinHeight : 1.0;
+                        ApplyToSelection(ctx, [oscillation, lowest](ArtShapes::WaveSpec& w) {
+                            w.oscillation = oscillation;
+                            w.minHeight = lowest;
+                        });
+                    });
+        AddLengthRow(*section, "ac-wave-osc-length", Tr("Length"), o.waveOscillation, 1.0, perUnit, symbol,
+                     Tr("How long one rise and fall of the height is"),
+                     [this, &ctx, &o](double pt, bool merge) {
+                         o.waveOscillation = static_cast<float>(pt);
+                         if (!o.waveOscillate) return;
+                         ApplyToSelection(ctx, [pt](ArtShapes::WaveSpec& w) { w.oscillation = pt; }, merge);
+                     });
+        AddSliderRow(*section, "ac-wave-osc-min", Tr("Lowest %"), 0.0f, 100.0f, o.waveMinHeight * 100.0f, 5.0f, true,
+                     [this, &ctx, &o](float v) {
+                         o.waveMinHeight = v / 100.0f;
+                         if (!o.waveOscillate) return;
+                         const double lowest = o.waveMinHeight;
+                         ApplyToSelection(ctx, [lowest](ArtShapes::WaveSpec& w) { w.minHeight = lowest; });
+                     });
+    }
+
+protected:
+    std::optional<ArtShapes::WaveSpec> SpecOf(const PathData& path) const override { return ArtShapes::WaveOf(path); }
+    PathData Make(const ArtShapes::WaveSpec& spec) const override { return ArtShapes::WavePath(spec); }
+    bool ReadOptions(const ArtShapes::WaveSpec& w, ArtToolOptions& o) const override {
+        const bool oscillating = w.minHeight < 1.0 - 1e-6;
+        bool changed = o.waveForm != static_cast<int>(w.form) || std::fabs(o.waveLength - w.length) > 1e-3 ||
+                       o.waveOscillate != oscillating;
+        o.waveForm = static_cast<int>(w.form);
+        o.waveLength = static_cast<float>(w.length);
+        o.waveOscillate = oscillating;
+        if (oscillating) {
+            changed = changed || std::fabs(o.waveOscillation - w.oscillation) > 1e-3 || std::fabs(o.waveMinHeight - w.minHeight) > 1e-4;
+            o.waveOscillation = static_cast<float>(w.oscillation);
+            o.waveMinHeight = static_cast<float>(w.minHeight);
+        }
+        return changed;
+    }
+
+    // The box dragged; a flat drag makes a wave a quarter as high as long.
+    Rect2Dd WaveBox(ArtToolContext& ctx) const {
+        Rect2Dd b = Box();
+        if (ctx.canvas && b.height < ctx.canvas->PixelsToDoc(2.0)) {
+            const double h = b.width / 4;
+            b.y += b.height / 2 - h / 2;
+            b.height = h;
+        }
+        return b;
+    }
+    ArtShapes::WaveSpec SpecNow(ArtToolContext& ctx) const {
+        const ArtToolOptions& o = *ctx.options;
+        ArtShapes::WaveSpec w;
+        w.box = WaveBox(ctx);
+        w.form = static_cast<ArtShapes::WaveForm>(std::clamp(o.waveForm, 0, ArtShapes::WaveFormCount - 1));
+        w.length = o.waveLength;
+        w.oscillation = o.waveOscillation;
+        w.minHeight = o.waveOscillate ? o.waveMinHeight : 1.0;
+        return w;
+    }
+    void Create(ArtToolContext& ctx) override { AddNew(ctx, Tr("Wave"), SpecNow(ctx), true); }
+    void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
+        const ArtShapes::WaveSpec w = SpecNow(tctx);
+        ctx->DrawRectangle(v.DocToView(w.box));
+        ctx->SetLineDash(UCDashPattern());
+        StrokePath(ctx, v, Make(w));
+    }
+
+    std::string EditLabel() const override { return Tr("Change Wave"); }
+
+    // The grip: on the axis where the first full wave ends.
+    std::vector<Point2Dd> GripsOf(const ArtShapes::WaveSpec& w) const override {
+        return {Point2Dd(w.box.x + std::max(w.length, ArtShapes::MinWaveLength(w.box)), w.box.y + w.box.height / 2)};
+    }
+    void MoveGrip(ArtShapes::WaveSpec& w, const ArtShapes::WaveSpec& pressed, int, const Point2Dd& pressLocal,
+                  const Point2Dd& local, bool) const override {
+        // The grip follows the pointer along the wave from where it was taken.
+        const double least = ArtShapes::MinWaveLength(pressed.box);
+        const double from = std::max(pressed.length, least);
+        w.length = std::clamp(from + (local.x - pressLocal.x), least, std::max(least, 4 * pressed.box.width));
+    }
+    std::string GripHint(int) const override { return Tr("Drag along the wave to set the length of a full wave"); }
+    std::string GripStatus(ArtToolContext& ctx, const ArtShapes::WaveSpec& w) const override {
+        return TrF("Wave length {0}", FormatLength(ctx, w.length));
+    }
+    // What was dragged is what the next wave gets.
+    bool GripDone(const ArtShapes::WaveSpec& w, ArtToolOptions& o) const override {
+        const bool changed = std::fabs(o.waveLength - w.length) > 1e-4;
+        o.waveLength = static_cast<float>(w.length);
+        return changed;
+    }
+    // One full wave marked along the axis, from its start to the grip.
+    void DrawGripGuide(IRenderContext* ctx, const VectorViewTransform& v, const Grip& g) const override {
+        const Point2Dd a = v.DocToView(g.path->LocalToGlobal(Point2Dd(g.spec.box.x, g.spec.box.y + g.spec.box.height / 2)));
+        const Point2Dd b = v.DocToView(g.shown);
+        ctx->SetStrokePaint(Color(30, 100, 220, 200));
+        ctx->SetLineDash(UCDashPattern({4.0, 3.0}, 0.0));
+        ctx->DrawLine(a, b);
+        ctx->SetLineDash(UCDashPattern());
+        ctx->SetFillPaint(Color(30, 100, 220, 255));
+        ctx->FillCircle(a, 2.0);
+    }
+};
+
+// A speech bubble: the rectangle dragged is its body (a rounded rectangle,
+// an oval or a cloud), its tail pointing down and to the left at first. A selected
+// bubble shows a round grip at its tail's tip; dragging it points the tail
+// (into the body, no tail). A curved tail, or a thought bubble's row of
+// dots, has a second, hollow grip at its middle that bends it.
+class BubbleTool : public PresetPathTool<ArtShapes::BubbleSpec> {
+public:
+    BubbleTool() : PresetPathTool(ArtToolId::Bubble, Tr("Speech Bubble"), "bubble.svg", 'U',
+                                  Tr("Drag a speech bubble; drag the round grip at its tail's tip to point it. "
+                                     "Shift for a square, ctrl from the centre")) {}
+
+protected:
+    std::optional<ArtShapes::BubbleSpec> SpecOf(const PathData& path) const override { return ArtShapes::BubbleOf(path); }
+    PathData Make(const ArtShapes::BubbleSpec& spec) const override { return ArtShapes::BubblePath(spec); }
+    std::string EditLabel() const override { return Tr("Change Speech Bubble"); }
+    bool ReadOptions(const ArtShapes::BubbleSpec& b, ArtToolOptions& o) const override {
+        const bool changed = o.bubbleBody != static_cast<int>(b.body) || std::fabs(o.bubbleRadius - b.radius) > 1e-3 ||
+                             std::fabs(o.bubbleTailWidth - b.tailWidth) > 1e-3 ||
+                             o.bubbleTail != static_cast<int>(b.tail) || o.bubbleDots != b.dots;
+        o.bubbleBody = static_cast<int>(b.body);
+        o.bubbleTail = static_cast<int>(b.tail);
+        o.bubbleDots = b.dots;
+        o.bubbleRadius = static_cast<float>(b.radius);
+        o.bubbleTailWidth = static_cast<float>(b.tailWidth);
+        return changed;
+    }
+
+    ArtShapes::BubbleSpec SpecNow(const ArtToolOptions& o) const {
+        ArtShapes::BubbleSpec b;
+        b.box = Box();
+        b.body = BodyKind(o.bubbleBody);
+        b.dots = std::clamp(o.bubbleDots, 1, ArtShapes::MostBubbleDots);
+        b.radius = o.bubbleRadius;
+        b.tailWidth = o.bubbleTailWidth;
+        b.tip = Point2Dd(b.box.x + b.box.width * 0.25, b.box.y + b.box.height * 1.5);
+        b.tail = TailKind(o.bubbleTail);
+        if (b.tail != ArtShapes::BubbleTail::Straight) b.bend = ArtShapes::DefaultBubbleBend(b);
+        return b;
+    }
+    static ArtShapes::BubbleBody BodyKind(int i) {
+        return static_cast<ArtShapes::BubbleBody>(std::clamp(i, 0, ArtShapes::BubbleBodyCount - 1));
+    }
+    static ArtShapes::BubbleTail TailKind(int i) {
+        return static_cast<ArtShapes::BubbleTail>(std::clamp(i, 0, ArtShapes::BubbleTailCount - 1));
+    }
+    void Create(ArtToolContext& ctx) override { AddNew(ctx, Tr("Speech Bubble"), SpecNow(*ctx.options), false); }
+    void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
+        StrokePath(ctx, v, Make(SpecNow(*tctx.options)));
+    }
+
+    void ExtraOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) override {
+        ArtToolOptions& o = *ctx.options;
+        AddDropdown(panel, "ac-bubble-body", Tr("Body"), {Tr("Rounded"), Tr("Oval"), Tr("Cloud")}, o.bubbleBody,
+                    [this, &ctx, &o](int i) {
+                        o.bubbleBody = i;
+                        ApplyToSelection(ctx, [i](ArtShapes::BubbleSpec& b) { b.body = BodyKind(i); });
+                    });
+        AddDropdown(panel, "ac-bubble-tail-kind", Tr("Tail"), {Tr("Straight"), Tr("Curved"), Tr("Thought dots")},
+                    o.bubbleTail, [this, &ctx, &o](int i) {
+                        o.bubbleTail = i;
+                        ApplyToSelection(ctx, [i](ArtShapes::BubbleSpec& b) {
+                            b.tail = TailKind(i);
+                            // A tail that was straight gets a bend to drag.
+                            if (b.tail != ArtShapes::BubbleTail::Straight && std::hypot(b.bend.x, b.bend.y) < 1e-9)
+                                b.bend = ArtShapes::DefaultBubbleBend(b);
+                        });
+                    });
+        AddSliderRow(panel, "ac-bubble-dots", Tr("Dots"), 1.0f, static_cast<float>(ArtShapes::MostBubbleDots),
+                     static_cast<float>(o.bubbleDots), 1.0f, true, [this, &ctx, &o](float v) {
+                         const int n = std::clamp(static_cast<int>(std::lround(v)), 1, ArtShapes::MostBubbleDots);
+                         if (n == o.bubbleDots) return;
+                         o.bubbleDots = n;
+                         ApplyToSelection(ctx, [n](ArtShapes::BubbleSpec& b) { b.dots = n; });
+                     });
+        double perUnit = 1.0;
+        std::string symbol;
+        PageUnit(ctx, perUnit, symbol);
+        AddLengthRow(panel, "ac-bubble-radius", Tr("Radius"), o.bubbleRadius, 0.0, perUnit, symbol,
+                     Tr("How round the body's corners are (a rounded body), or how big a cloud's puffs are"),
+                     [this, &ctx, &o](double pt, bool merge) {
+                         o.bubbleRadius = static_cast<float>(pt);
+                         ApplyToSelection(ctx, [pt](ArtShapes::BubbleSpec& b) { b.radius = pt; }, merge);
+                     });
+        AddLengthRow(panel, "ac-bubble-tail", Tr("Tail width"), o.bubbleTailWidth, 0.0, perUnit, symbol,
+                     Tr("How wide the tail is where it meets the body, or the largest dot"),
+                     [this, &ctx, &o](double pt, bool merge) {
+                         o.bubbleTailWidth = static_cast<float>(pt);
+                         ApplyToSelection(ctx, [pt](ArtShapes::BubbleSpec& b) { b.tailWidth = pt; }, merge);
+                     });
+    }
+
+    // The tip, then (a curved tail or dots that show) the bend at the middle.
+    std::vector<Point2Dd> GripsOf(const ArtShapes::BubbleSpec& b) const override {
+        std::vector<Point2Dd> grips{b.tip};
+        if (b.tail != ArtShapes::BubbleTail::Straight) {
+            const auto tail = ArtShapes::BubbleTailOf(b);
+            if (tail.any) grips.push_back(ArtShapes::BubbleBendHandle(b, tail));
+        }
+        return grips;
+    }
+    void MoveGrip(ArtShapes::BubbleSpec& b, const ArtShapes::BubbleSpec& pressed, int index, const Point2Dd& pressLocal,
+                  const Point2Dd& local, bool) const override {
+        const Point2Dd by(local.x - pressLocal.x, local.y - pressLocal.y);
+        if (index != 0) {
+            b.bend = Point2Dd(pressed.bend.x + by.x, pressed.bend.y + by.y);
+            return;
+        }
+        b.tip = Point2Dd(pressed.tip.x + by.x, pressed.tip.y + by.y);
+        // The bend turns and stretches with the tail, keeping its shape.
+        const auto was = ArtShapes::BubbleTailOf(pressed);
+        b.bend = pressed.bend;
+        const auto now = ArtShapes::BubbleTailOf(b);
+        const Point2Dd u(pressed.tip.x - was.base.x, pressed.tip.y - was.base.y);
+        const Point2Dd w(b.tip.x - now.base.x, b.tip.y - now.base.y);
+        const double uu = u.x * u.x + u.y * u.y;
+        if (!was.any || !now.any || uu < 1e-12) return;
+        // bend * (w / u), as complex numbers.
+        const double re = (w.x * u.x + w.y * u.y) / uu, im = (w.y * u.x - w.x * u.y) / uu;
+        b.bend = Point2Dd(pressed.bend.x * re - pressed.bend.y * im, pressed.bend.x * im + pressed.bend.y * re);
+    }
+    std::string GripHint(int index) const override {
+        return index == 0 ? Tr("Drag to point the tail; into the bubble for none") : Tr("Drag to bend the tail");
+    }
+    bool GripHollow(int index) const override { return index > 0; }
+    // A dashed line from the body's centre to the tip, so a tail drawn
+    // into the body can still be found.
+    void DrawGripGuide(IRenderContext* ctx, const VectorViewTransform& v, const Grip& g) const override {
+        if (g.index != 0) return;
+        const Rect2Dd& r = g.spec.box;
+        const Point2Dd c = v.DocToView(g.path->LocalToGlobal(Point2Dd(r.x + r.width / 2, r.y + r.height / 2)));
+        ctx->SetStrokePaint(Color(30, 100, 220, 140));
+        ctx->SetLineDash(UCDashPattern({4.0, 3.0}, 0.0));
+        ctx->DrawLine(c, v.DocToView(g.shown));
+    }
+};
+
+// ===========================================================================
+// CROP
+// ===========================================================================
+
+// Crops a picture without throwing any of it away: the part shown is the
+// rectangle keyhole of a ClipView around the picture, in the picture's own
+// space (a turned or skewed picture crops along its own edges), so every
+// format that keeps a ClipView keeps the crop and it can be widened again.
+// The selected picture (or cropped picture) shows its crop's frame with
+// eight handles: a corner sets the width and the height, a side one of
+// them; a drag inside the frame moves it over the picture. While a handle
+// or the frame is dragged, the whole picture shows at 30 % (70 %
+// transparent) around the part that stays. Cropped back to the whole
+// picture, it is a plain picture again.
+class CropTool : public ArtTool {
+public:
+    CropTool() : ArtTool(ArtToolId::Crop, Tr("Crop"), "crop.svg", 'X',
+                         Tr("Drag a handle of the selected picture to crop it, or inside its frame to move the crop; "
+                            "click a picture to select it")) {}
+
+    void Activate(ArtToolContext& ctx) override { if (ctx.canvas) ctx.canvas->Refresh(); }
+    void Deactivate(ArtToolContext&) override { EndGhost(); drag.reset(); }
+    void OnSelectionChanged(ArtToolContext& ctx) override { if (ctx.canvas) ctx.canvas->Refresh(); }
+
+    void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (auto t = Current(ctx)) {
+            const int handle = HandleAt(ctx, *t, e.view);
+            const Point2Dd local = t->image->GlobalToLocal(e.doc);
+            if (handle >= 0 || Inside(t->crop, local)) {
+                drag = Drag{handle >= 0 ? handle : kMove, t->crop, local, false, t->top->Id};
+                BeginGhost(*t);
+                return;
+            }
+        }
+        // Elsewhere: select what was clicked (a picture shows its handles).
+        auto hit = ctx.canvas->HitTest(e.doc, 4.0);
+        if (hit && hit->element) ctx.selection->Set(hit->topLevel ? hit->topLevel : hit->element);
+        else ctx.selection->Clear();
+        ctx.canvas->Refresh();
+    }
+    void OnDrag(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (!drag) return;
+        auto t = Current(ctx);
+        if (!t) return;
+        const Point2Dd local = t->image->GlobalToLocal(e.doc);
+        if (!drag->moved) {
+            const Point2Dd a = ctx.canvas->DocToView(t->image->LocalToGlobal(drag->pressLocal));
+            const Point2Dd b = ctx.canvas->DocToView(e.doc);
+            if (std::hypot(a.x - b.x, a.y - b.y) < 2.0) return;
+            ctx.history->BeginEdit(Tr("Crop"));
+            drag->moved = true;
+        }
+        SetCrop(ctx, *t, NewCrop(*drag, local, t->image->Bounds));
+        if (auto now = Current(ctx); now && ctx.setStatus) ctx.setStatus(CropStatus(ctx, *now));
+        ctx.canvas->Refresh();
+    }
+    void OnRelease(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (!drag) return;
+        if (drag->moved) {
+            bool changed = false;
+            if (auto t = Current(ctx)) {
+                const Rect2Dd crop = NewCrop(*drag, t->image->GlobalToLocal(e.doc), t->image->Bounds);
+                changed = !Same(crop, drag->pressCrop, t->image->Bounds);
+                SetCrop(ctx, *t, crop);
+                // Back to the whole picture: a plain picture again.
+                if (auto now = Current(ctx); now && now->clip && Same(now->crop, now->image->Bounds, now->image->Bounds)) Uncrop(ctx, *now);
+            }
+            if (changed) {
+                ctx.history->EndEdit();
+            } else {
+                // Dragged and back, or against the picture's edge: no step.
+                ctx.history->CancelEdit();
+                ReselectByIds(ctx, {drag->pressId});
+            }
+        }
+        drag.reset();
+        EndGhost();
+        ctx.canvas->Refresh();
+    }
+    void OnHover(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        UCMouseCursor cursor = Cursor();
+        if (auto t = Current(ctx)) {
+            const int handle = HandleAt(ctx, *t, e.view);
+            if (handle >= 0) cursor = HandleCursor(handle);
+            else if (Inside(t->crop, t->image->GlobalToLocal(e.doc))) cursor = UCMouseCursor::SizeAll;
+        }
+        ctx.canvas->SetToolCursor(cursor);
+    }
+    UCMouseCursor Cursor() const override { return UCMouseCursor::Arrow; }
+
+    void DrawOverlay(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
+        auto t = Current(tctx);
+        if (!t) return;
+        // The whole picture, faint, while the crop is dragged.
+        if (drag && ghost && ghostRenderer) {
+            ctx->PushState();
+            ctx->Translate(v.originX, v.originY);
+            ctx->Scale(v.zoom, v.zoom);
+            ghostRenderer->RenderElement(ctx, *ghost);
+            ctx->PopState();
+            ctx->SetAlpha(1.0);
+        }
+        std::vector<Point2Dd> frame;
+        for (int i : {0, 2, 4, 6}) frame.push_back(v.DocToView(t->image->LocalToGlobal(HandleLocal(t->crop, i))));
+        ctx->SetLineDash(UCDashPattern());
+        ctx->SetStrokeWidth(1.0);
+        ctx->SetStrokePaint(Color(30, 100, 220, 255));
+        ctx->DrawLinePath(frame, true);
+        // The picture's own edge while dragging, so its limit shows.
+        if (drag) {
+            std::vector<Point2Dd> whole;
+            for (int i : {0, 2, 4, 6}) whole.push_back(v.DocToView(t->image->LocalToGlobal(HandleLocal(t->image->Bounds, i))));
+            ctx->SetStrokePaint(Color(30, 100, 220, 120));
+            ctx->SetLineDash(UCDashPattern({4.0, 3.0}, 0.0));
+            ctx->DrawLinePath(whole, true);
+            ctx->SetLineDash(UCDashPattern());
+        }
+        for (int i = 0; i < 8; ++i)
+            DrawViewSquare(ctx, v.DocToView(t->image->LocalToGlobal(HandleLocal(t->crop, i))), 7.0,
+                           Colors::White, Color(30, 100, 220, 255));
+    }
+
+    void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
+        AddCaption(panel, "ac-crop-help", Tr("Drag the handles to crop a picture"));
+        AddButtonRow(panel, "ac-crop-actions", {
+            {Tr("Show whole picture"), [this, &ctx]() {
+                auto t = Current(ctx);
+                if (!t || !t->clip) return;
+                ctx.history->Record(Tr("Crop"), [&]() { Uncrop(ctx, *t); });
+                ctx.canvas->Refresh();
+            }},
+        });
+    }
+
+private:
+    static constexpr int kMove = 8;           // the frame dragged, not a handle
+    static constexpr double kHandleReach = 6.0;   // view pixels
+
+    struct Target {
+        ElementPtr top;                          // the picture, or the clip view round it
+        std::shared_ptr<VectorImage> image;
+        std::shared_ptr<VectorClipView> clip;    // none: not cropped yet
+        std::shared_ptr<VectorRect> keyhole;
+        Rect2Dd crop;                            // the part shown, in the picture's space
+    };
+    struct Drag {
+        int handle;
+        Rect2Dd pressCrop;
+        Point2Dd pressLocal;
+        bool moved;
+        std::string pressId;     // what was selected (for a drag that changed nothing)
+    };
+
+    // A picture, or a clip view of a rectangle and a picture (a cropped
+    // picture), or the picture inside one.
+    static std::optional<Target> TargetOf(const ElementPtr& e) {
+        if (!e) return std::nullopt;
+        if (auto image = std::dynamic_pointer_cast<VectorImage>(e)) {
+            if (auto clip = std::dynamic_pointer_cast<VectorClipView>(ParentOf(e)))
+                if (auto t = TargetOf(clip)) return t;
+            if (image->Bounds.width <= 0 || image->Bounds.height <= 0) return std::nullopt;
+            return Target{e, image, nullptr, nullptr, image->Bounds};
+        }
+        auto clip = std::dynamic_pointer_cast<VectorClipView>(e);
+        if (!clip || clip->Keyholes != 1 || clip->Children.size() != 2) return std::nullopt;
+        auto keyhole = std::dynamic_pointer_cast<VectorRect>(clip->Children[0]);
+        auto image = std::dynamic_pointer_cast<VectorImage>(clip->Children[1]);
+        if (!keyhole || !image || image->Bounds.width <= 0 || image->Bounds.height <= 0) return std::nullopt;
+        // The keyhole's corners in the picture's space.
+        double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+        for (int i : {0, 2, 4, 6}) {
+            const Point2Dd p = image->GlobalToLocal(keyhole->LocalToGlobal(HandleLocal(keyhole->Bounds, i)));
+            x0 = std::min(x0, p.x); y0 = std::min(y0, p.y);
+            x1 = std::max(x1, p.x); y1 = std::max(y1, p.y);
+        }
+        return Target{clip, image, clip, keyhole, Rect2Dd(x0, y0, x1 - x0, y1 - y0)};
+    }
+
+    static std::optional<Target> Current(ArtToolContext& ctx) {
+        if (!ctx.selection || ctx.selection->Count() != 1) return std::nullopt;
+        return TargetOf(ctx.selection->First());
+    }
+
+    // The handles clockwise from the top left corner: corners even, sides odd.
+    static Point2Dd HandleLocal(const Rect2Dd& r, int i) {
+        static const double xs[8] = {0, 0.5, 1, 1, 1, 0.5, 0, 0};
+        static const double ys[8] = {0, 0, 0, 0.5, 1, 1, 1, 0.5};
+        return Point2Dd(r.x + xs[i] * r.width, r.y + ys[i] * r.height);
+    }
+    static UCMouseCursor HandleCursor(int i) {
+        switch (i) {
+            case 0: case 4: return UCMouseCursor::SizeNWSE;
+            case 2: case 6: return UCMouseCursor::SizeNESW;
+            case 1: case 5: return UCMouseCursor::SizeNS;
+            default:        return UCMouseCursor::SizeWE;
+        }
+    }
+    static bool Inside(const Rect2Dd& r, const Point2Dd& p) {
+        return p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+    }
+    // Two crops alike, to a millionth of the picture.
+    static bool Same(const Rect2Dd& a, const Rect2Dd& b, const Rect2Dd& whole) {
+        const double eps = 1e-6 * std::max(whole.width, whole.height);
+        return std::fabs(a.x - b.x) <= eps && std::fabs(a.y - b.y) <= eps &&
+               std::fabs(a.width - b.width) <= eps && std::fabs(a.height - b.height) <= eps;
+    }
+
+    int HandleAt(ArtToolContext& ctx, const Target& t, const Point2Di& view) const {
+        for (int i = 0; i < 8; ++i) {
+            const Point2Dd p = ctx.canvas->DocToView(t.image->LocalToGlobal(HandleLocal(t.crop, i)));
+            if (std::hypot(p.x - view.x, p.y - view.y) <= kHandleReach) return i;
+        }
+        return -1;
+    }
+
+    // The crop after a drag to `local`, inside the picture and never
+    // thinner than a two-hundredth of it.
+    static Rect2Dd NewCrop(const Drag& d, const Point2Dd& local, const Rect2Dd& whole) {
+        const double dx = local.x - d.pressLocal.x, dy = local.y - d.pressLocal.y;
+        const double wx0 = whole.x, wy0 = whole.y, wx1 = whole.x + whole.width, wy1 = whole.y + whole.height;
+        double x0 = d.pressCrop.x, y0 = d.pressCrop.y, x1 = x0 + d.pressCrop.width, y1 = y0 + d.pressCrop.height;
+        if (d.handle == kMove) {
+            const double mx = std::clamp(dx, wx0 - x0, wx1 - x1), my = std::clamp(dy, wy0 - y0, wy1 - y1);
+            return Rect2Dd(x0 + mx, y0 + my, x1 - x0, y1 - y0);
+        }
+        const double least = std::max(whole.width, whole.height) / 200;
+        const int h = d.handle;
+        if (h == 0 || h == 6 || h == 7) x0 = std::clamp(x0 + dx, wx0, std::max(wx0, x1 - least));
+        if (h == 2 || h == 3 || h == 4) x1 = std::clamp(x1 + dx, std::min(wx1, x0 + least), wx1);
+        if (h == 0 || h == 1 || h == 2) y0 = std::clamp(y0 + dy, wy0, std::max(wy0, y1 - least));
+        if (h == 4 || h == 5 || h == 6) y1 = std::clamp(y1 + dy, std::min(wy1, y0 + least), wy1);
+        return Rect2Dd(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    // Shows `crop` of the picture: wraps a plain picture in a clip view
+    // first (inside an open history edit).
+    static void SetCrop(ArtToolContext& ctx, Target t, const Rect2Dd& crop) {
+        if (!t.clip) {
+            auto parent = ParentOf(t.image);
+            if (!parent) return;
+            auto clip = std::make_shared<VectorClipView>();
+            clip->Id = GenerateId("crop");
+            clip->Keyholes = 1;
+            auto keyhole = std::make_shared<VectorRect>();
+            keyhole->Id = GenerateId("crop-frame");
+            keyhole->Style.Fill = Color(0, 0, 0, 255);
+            keyhole->Style.Stroke.reset();
+            WrapInContainer(clip, parent, IndexInParent(t.image), {});
+            clip->AddChild(keyhole);
+            ReparentElement(t.image, clip, 1);
+            ctx.selection->Set(clip);
+            t.clip = clip;
+            t.keyhole = keyhole;
+        }
+        // The keyhole lies in the picture's space: the same transform.
+        t.keyhole->Transform = t.image->Transform;
+        t.keyhole->Bounds = crop;
+    }
+
+    // The picture freed of its clip view, whole (inside a history edit).
+    static void Uncrop(ArtToolContext& ctx, const Target& t) {
+        if (!t.clip) return;
+        DeleteElements({t.keyhole});
+        UngroupElements({t.clip});
+        ctx.selection->Set(t.image);
+    }
+
+    // The crop's size as the page's unit shows it.
+    static std::string CropStatus(ArtToolContext& ctx, const Target& t) {
+        const Point2Dd a = t.image->LocalToGlobal(HandleLocal(t.crop, 0));
+        const Point2Dd b = t.image->LocalToGlobal(HandleLocal(t.crop, 2));
+        const Point2Dd c = t.image->LocalToGlobal(HandleLocal(t.crop, 6));
+        return TrF("Crop {0} x {1}", FormatLength(ctx, std::hypot(b.x - a.x, b.y - a.y)),
+                   FormatLength(ctx, std::hypot(c.x - a.x, c.y - a.y)));
+    }
+
+    // The faint whole picture: a copy placed in document space, drawn by a
+    // renderer of its own (which keeps the decoded picture for the drag).
+    void BeginGhost(const Target& t) {
+        auto copy = std::static_pointer_cast<VectorImage>(t.image->Clone());
+        Matrix3x3 m = ParentToDocument(t.image);
+        if (t.image->Transform) m = m * *t.image->Transform;
+        copy->Transform = m;
+        copy->Effects = VectorEffects();
+        copy->Style.Opacity = 0.3f;
+        ghost = copy;
+        ghostRenderer = std::make_unique<VectorRenderer>();
+        VectorRenderOptions opts = ghostRenderer->GetOptions();
+        opts.ClipToViewport = false;
+        opts.EnableCulling = false;
+        ghostRenderer->SetOptions(opts);
+    }
+    void EndGhost() {
+        ghost.reset();
+        ghostRenderer.reset();
+    }
+
+    std::optional<Drag> drag;
+    std::shared_ptr<VectorImage> ghost;
+    std::unique_ptr<VectorRenderer> ghostRenderer;
 };
 
 // ===========================================================================
@@ -2910,6 +4283,10 @@ std::vector<std::unique_ptr<ArtTool>> CreateArtTools() {
     tools.push_back(std::make_unique<RectangleTool>());
     tools.push_back(std::make_unique<EllipseTool>());
     tools.push_back(std::make_unique<QuickShapeTool>());
+    tools.push_back(std::make_unique<SpiralTool>());
+    tools.push_back(std::make_unique<WaveTool>());
+    tools.push_back(std::make_unique<BubbleTool>());
+    tools.push_back(std::make_unique<CropTool>());
     tools.push_back(std::make_unique<TextTool>());
     tools.push_back(std::make_unique<FillTool>());
     tools.push_back(std::make_unique<TransparencyTool>());
