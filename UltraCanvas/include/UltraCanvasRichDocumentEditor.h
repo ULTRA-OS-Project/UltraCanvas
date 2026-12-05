@@ -15,6 +15,8 @@
 // to ITextLayout, so layout hit-testing maps to these offsets with no
 // translation step.
 //
+// Version: 1.10.0 - RichTableProperties::borderStyle / borderStyleMixed: the line style of a table's
+//                   borders (solid, dashed, dotted, double), read and set with the rest
 // Version: 1.9.0 - RichCharFormatDelta::setNotBold / notBold
 // Version: 1.8.0 - what the tool panels show and set: GetEffectiveParagraphFormat (RichParagraphFormatState:
 //                  each value as it applies - the paragraph's, its style's, the view's - and where the
@@ -258,6 +260,13 @@ struct RichTableProperties {
     // document's), 0 = none, > 0 = lines this wide, in borderColor.
     float borderWidthPt = -1.0f;
     std::string borderColor;            // "#RRGGBB"; empty = automatic (black)
+    // How the lines are drawn: solid, dashed, dotted or double. Read from the
+    // first line a cell draws; borderStyleMixed when the cells' lines are not
+    // all of one style. Set with the mixed flag still on and the style as
+    // read, every line keeps its own style (a header row turned on does not
+    // flatten a table's double frame); otherwise every line takes this one.
+    RichBorderStyle borderStyle = RichBorderStyle::Solid;
+    bool borderStyleMixed = false;
     float cellPaddingPt = -1.0f;        // < 0 = the view's default
     RichVerticalAlign verticalAlign = RichVerticalAlign::Top;
     bool operator==(const RichTableProperties& other) const = default;
@@ -507,9 +516,10 @@ public:
     bool SetPageSetup(const RichPageSetup& page);
     // The properties of the table at `blockIndex`; false when it is none.
     bool GetTableProperties(int blockIndex, RichTableProperties& out) const;
-    // Sets them, one undo step. The border, padding and vertical alignment
-    // go to every cell; a border of the document's own (borderWidthPt >= 0)
-    // makes the table draw the cells' lines rather than the view's grid.
+    // Sets them, one undo step. The border (width, colour and line style),
+    // padding and vertical alignment go to every cell; a border of the
+    // document's own (borderWidthPt >= 0) makes the table draw the cells'
+    // lines rather than the view's grid.
     bool SetTableProperties(int blockIndex, const RichTableProperties& properties);
 
     // ===== HEADING SECTIONS =====

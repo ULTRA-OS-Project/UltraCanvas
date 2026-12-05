@@ -13,6 +13,7 @@
 // chosen and the share. A new document starts with the Settings window's
 // font, size and page.
 //
+// Version: 0.10.0 - the Table panel's border style (solid, dashed, dotted, double; "-" while the lines differ)
 // Version: 0.9.1 - the font sizes and "exactly 14,5 pt" with the language's decimal separator
 // Version: 0.9.0 - the panels show the values in effect (the paragraph's, its style's, the view's; the table's
 //                  grid line), "-" only for a selection that differs; the Page panel's orientation, page size,
@@ -691,6 +692,41 @@ private:
                              edit->SetTableProperties(table);
                              Sync();
                          }));
+        // How the table's lines are drawn; "-" while they differ. A table on
+        // the view's grid takes lines of the grid's width in the style, one
+        // with no lines the Table properties dialog's half point.
+        {
+            ToolEntry& lineStyle = w.List("doc-table-borderstyle", Tr("Border style"),
+                                          Tr("How the table's lines are drawn: solid, dashed, dotted or double"), P::Table);
+            lineStyle.list.items = []() {
+                std::vector<std::string> names;
+                for (const TableLineStyle& choice : TableLineStyles()) names.push_back(choice.name);
+                return names;
+            };
+            lineStyle.list.placeholder = "-";
+            lineStyle.list.choose = [this, edit](int index) {
+                const std::vector<TableLineStyle> choices = TableLineStyles();
+                RichTableProperties table, drawn;
+                if (index < 0 || index >= static_cast<int>(choices.size()) || !edit->GetTableProperties(table)
+                    || !edit->GetEffectiveTableProperties(drawn)) return;
+                if (table.borderWidthPt < 0.0f) table.borderWidthPt = drawn.borderWidthPt;
+                else if (table.borderWidthPt == 0.0f) table.borderWidthPt = 0.5f;
+                table.borderStyle = choices[static_cast<size_t>(index)].style;
+                table.borderStyleMixed = false;
+                edit->SetTableProperties(table);
+                Sync();
+                edit->SetFocus(true);
+            };
+            lineStyle.list.selected = [edit]() {
+                RichTableProperties table;
+                if (!edit->GetEffectiveTableProperties(table) || table.borderStyleMixed) return -1;
+                const std::vector<TableLineStyle> choices = TableLineStyles();
+                for (size_t i = 0; i < choices.size(); ++i)
+                    if (choices[i].style == table.borderStyle) return static_cast<int>(i);
+                return -1;
+            };
+            inTable(lineStyle);
+        }
         // The fill of this cell, or of the selected cells; "No shading" takes it away.
         inTable(w.Colour("doc-cell-shading", Tr("Cell shading"), P::Table,
                          [edit]() -> std::optional<Color> {
@@ -856,7 +892,17 @@ private:
                  });
     }
 
-    // ===== LISTS AND PAGES, AS THE PANELS OFFER THEM =====
+    // ===== TABLE LINES, LISTS AND PAGES, AS THE PANELS OFFER THEM =====
+    struct TableLineStyle {
+        std::string name;
+        RichBorderStyle style;
+    };
+    static std::vector<TableLineStyle> TableLineStyles() {
+        return {{Tr("Solid"), RichBorderStyle::Solid},
+                {Tr("Dashed"), RichBorderStyle::Dashed},
+                {Tr("Dotted"), RichBorderStyle::Dotted},
+                {Tr("Double"), RichBorderStyle::Double}};
+    }
     struct ListStyleChoice {
         std::string name;
         RichListMarker marker;

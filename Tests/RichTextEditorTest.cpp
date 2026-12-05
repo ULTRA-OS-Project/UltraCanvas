@@ -1021,6 +1021,64 @@ static void TestTableInsertion() {
     CHECK(empty.GetBlock(0).type == RichBlockType::Table);
 }
 
+static void TestTableBorderStyle() {
+    std::cout << "\n--- Table border style ---\n";
+
+    UCRichDocumentEditor ed(MakeDocument({"intro"}));
+    const int table = ed.InsertTable(2, 2);
+    ed.ClearUndoHistory();
+    RichTableProperties props;
+    CHECK(ed.GetTableProperties(table, props));
+    CHECK(props.borderWidthPt < 0.0f && props.borderStyle == RichBorderStyle::Solid && !props.borderStyleMixed);
+    // A style on the view's own grid has no lines to go to: nothing changes.
+    props.borderStyle = RichBorderStyle::Dashed;
+    CHECK(!ed.SetTableProperties(table, props));
+    CHECK(!ed.CanUndo());
+
+    // Lines of the document's own, double: every side of every cell, one step.
+    props.borderWidthPt = 1.5f;
+    props.borderStyle = RichBorderStyle::Double;
+    CHECK(ed.SetTableProperties(table, props));
+    bool everySide = true;
+    for (const RichTableRow& row : ed.GetBlock(table).tableRows) {
+        for (const RichTableCell& cell : row.cells) {
+            for (const RichBorder* side : {&cell.borderTop, &cell.borderBottom, &cell.borderLeft, &cell.borderRight})
+                everySide = everySide && side->style == RichBorderStyle::Double && side->widthPt == 1.5f;
+        }
+    }
+    CHECK(everySide);
+    RichTableProperties back;
+    CHECK(ed.GetTableProperties(table, back));
+    CHECK(back == props);
+    CHECK(!ed.SetTableProperties(table, back));      // the same again changes nothing
+
+    // Lines that differ read as mixed, the first line's style named; set
+    // with the style as read (a header row turned on), each keeps its own.
+    ed.GetDocument()->blocks[static_cast<size_t>(table)].tableRows[1].cells[1].borderBottom.style = RichBorderStyle::Dotted;
+    CHECK(ed.GetTableProperties(table, back));
+    CHECK(back.borderStyleMixed && back.borderStyle == RichBorderStyle::Double);
+    back.headerRow = true;
+    CHECK(ed.SetTableProperties(table, back));
+    CHECK(ed.GetBlock(table).tableRows[1].cells[1].borderBottom.style == RichBorderStyle::Dotted);
+    CHECK(ed.GetBlock(table).tableRows[0].cells[0].borderTop.style == RichBorderStyle::Double);
+    // A style chosen: every line takes it.
+    back.borderStyle = RichBorderStyle::Dashed;
+    back.borderStyleMixed = false;
+    CHECK(ed.SetTableProperties(table, back));
+    CHECK(ed.GetTableProperties(table, props));
+    CHECK(!props.borderStyleMixed && props.borderStyle == RichBorderStyle::Dashed);
+    CHECK(ed.GetBlock(table).tableRows[1].cells[1].borderBottom.style == RichBorderStyle::Dashed);
+
+    // Each change one undo step.
+    CHECK(ed.Undo());
+    CHECK(ed.GetBlock(table).tableRows[1].cells[1].borderBottom.style == RichBorderStyle::Dotted);
+    CHECK(ed.Undo());
+    CHECK(!ed.GetBlock(table).tableRows[0].header);
+    CHECK(ed.Undo());
+    CHECK(!ed.GetBlock(table).tableBordersFromDocument);
+    CHECK(ed.GetBlock(table).tableRows[0].cells[0].borderTop.style == RichBorderStyle::Solid);
+}
+
 static void TestTableRowsAndColumns() {
     std::cout << "\n--- Table rows and columns ---\n";
 
@@ -2009,6 +2067,7 @@ int main() {
     TestTableOpensDocument();
     TestTableGrid();
     TestTableInsertion();
+    TestTableBorderStyle();
     TestTableRowsAndColumns();
     TestTableStructureWithSpans();
     TestTableMergeAndSplit();

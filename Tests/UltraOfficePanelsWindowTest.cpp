@@ -8,7 +8,7 @@
 //     view's, a heading its style's, a table on the view's grid its line;
 //     "-" only for a selection of paragraphs that differ;
 //   - the list style, the page's orientation, size, margins and columns,
-//     the table's merge, split and cell shading and a slide's background
+//     the table's border style, merge, split and cell shading and a slide's background
 //     each set from their panel and read back;
 //   - F6 on the tab strip draws its focus ring;
 //   - the one top row holds File, Undo, Redo and Save, and the view group
@@ -518,6 +518,21 @@ int main() {
         Check(border && shows(border) && edit->GetTableProperties(own) && own.borderWidthPt < 0.0f &&
                   std::fabs(border->GetValue() - 0.75) < 0.01,
               "a table on the view's grid: Borders shows its line, 0.75 pt (" + (border ? border->GetDisplayText() : "") + ")");
+        // Border style: solid on the grid; Dotted chosen in the list, the
+        // table's lines are dotted ones of the grid's width; undone, solid again.
+        auto* lineStyle = dynamic_cast<UltraCanvasDropdown*>(panels->Widget("doc-table-borderstyle"));
+        Check(lineStyle && lineStyle->GetSelectedIndex() == 0, "Border style reads Solid on the view's grid");
+        if (lineStyle) {
+            lineStyle->SetSelectedIndex(2, true);
+            Pump(app, *window, 150);
+            Check(edit->GetTableProperties(own) && own.borderStyle == RichBorderStyle::Dotted &&
+                      std::fabs(own.borderWidthPt - 0.75f) < 0.01f && lineStyle->GetSelectedIndex() == 2,
+                  "Border style Dotted: the table's lines are dotted, 0.75 pt, and the list says so");
+            edit->Undo();
+            caretTo(edit->GetEditor().GetCaret());
+            Check(edit->GetTableProperties(own) && own.borderWidthPt < 0.0f && lineStyle->GetSelectedIndex() == 0,
+                  "...undone: the view's grid, Solid");
+        }
         // Cell shading, both ways.
         auto* shading = dynamic_cast<UltraCanvasColorSwatchBar*>(panels->Widget("doc-cell-shading"));
         std::string fill;
