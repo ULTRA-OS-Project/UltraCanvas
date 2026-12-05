@@ -1374,10 +1374,14 @@ int main(int argc, char** argv) {
 
         // A web page: the HTML writer states each side's style, and the
         // importer reads a cell's border (its widest side) back in its style.
+        // Two columns: a one-column table is a layout's scaffolding to it.
         for (RichBorderStyle style : {RichBorderStyle::Dashed, RichBorderStyle::Dotted, RichBorderStyle::Double}) {
             UCRichDocument page = styled;
             RichTableCell& only = page.blocks[0].tableRows[0].cells[0];
             only.borderTop = only.borderBottom = only.borderLeft = only.borderRight = {1.5f, "#000000", style};
+            RichTableCell next = only;
+            next.runs[0].text = "next cell";
+            page.blocks[0].tableRows[0].cells.push_back(next);
             const std::string html = page.ToHTML();
             CHECK(html.find(std::string("pt ") + RichBorderStyleOdfName(style) + " #000000") != std::string::npos);
             const UCRichDocument back = UCRichDocument::FromHTML(html);
