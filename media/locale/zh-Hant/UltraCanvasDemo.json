@@ -6582,7 +6582,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "沒有頁面影像算繪：文字在任何字型大小下都保持清晰，佈景主題可立即重新著色。",
   "These icons provide quick access to documentation and source code.": "這些圖示可讓您快速存取文件與原始碼。",
   "Thick sliders • hue bar • dropdown": "粗滑桿 • 色相列 • 下拉式清單",
-  "Save-space • ring • dropdown": "節省空間 • 色環 • 下拉式清單",
+  "Save-space • ring • dropdown • design selector": "節省空間 • 色環 • 下拉式清單 • 設計選擇器",
   "Thin sliders • ring • tab bar • < > steppers": "細滑桿 • 圓環 • 分頁列 • < > 步進器",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "高斯平滑後的細緻、精確邊緣（Convolution::Canny）。",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "由三個部分組成的事物 - 選票、土壤、合金 - 以三角形中的點表示：每個角都是單一部分的全部，每個點的三個比例加起來為 100%",

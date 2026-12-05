@@ -6616,7 +6616,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "Não há renderização de imagens de página: o texto mantém-se nítido em qualquer tamanho de letra e os temas mudam de cor instantaneamente.",
   "These icons provide quick access to documentation and source code.": "Estes ícones dão acesso rápido à documentação e ao código-fonte.",
   "Thick sliders • hue bar • dropdown": "Controlos de deslize grossos • barra de matiz • lista pendente",
-  "Save-space • ring • dropdown": "Poupança de espaço • anel • lista pendente",
+  "Save-space • ring • dropdown • design selector": "Poupança de espaço • anel • lista pendente • seletor de desenho",
   "Thin sliders • ring • tab bar • < > steppers": "Controlos de deslize finos • anel • barra de separadores • < > botões de passo",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "Arestas finas e precisas após suavização gaussiana (Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "Coisas feitas de três partes - votos, solos, ligas - como pontos num triângulo: cada canto é só uma das partes, e as três quotas de cada ponto somam 100%",

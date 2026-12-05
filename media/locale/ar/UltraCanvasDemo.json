@@ -6752,7 +6752,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "لا يوجد عرض للصفحات كصور: يبقى النص واضحًا بأي حجم خط، وتعيد السمات التلوين فورًا.",
   "These icons provide quick access to documentation and source code.": "توفر هذه الأيقونات وصولًا سريعًا إلى التوثيق والتعليمات البرمجية المصدرية.",
   "Thick sliders • hue bar • dropdown": "أشرطة تمرير سميكة • شريط تدرّج الألوان • قائمة منسدلة",
-  "Save-space • ring • dropdown": "توفير المساحة • حلقة • قائمة منسدلة",
+  "Save-space • ring • dropdown • design selector": "توفير المساحة • حلقة • قائمة منسدلة • محدد التصميم",
   "Thin sliders • ring • tab bar • < > steppers": "أشرطة تمرير رفيعة • حلقة • شريط علامات تبويب • أزرار خطوة < >",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "حواف رفيعة ودقيقة بعد التنعيم الغاوسي (Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "أشياء مكوّنة من ثلاثة أجزاء - أصوات، وتربة، وسبائك - كنقاط في مثلث: كل زاوية هي جزء واحد بالكامل، والحصص الثلاث لكل نقطة مجموعها 100%",
