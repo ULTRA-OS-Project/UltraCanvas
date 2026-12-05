@@ -125,7 +125,8 @@ What the first runs of the file readers found:
   infinite hue turning NaN into an integer, undefined behaviour; every
   number a program gives is now clamped before it becomes an integer (an
   image's size, `bitshift` - at most 63 places - and `cvs` of 1e300 had the
-  same flaw) (`infinite-hue.eps`).
+  same flaw) (`infinite-hue.eps`, and the input CI found,
+  `hsb-nan-from-ci.eps`).
 - CDR: libcdr converts a bitmap by visiting every pixel its header claims,
   whether the file holds data for it or not, so an 840-byte file took a
   second to read (over ten under the sanitizers). A bitmap whose data is
