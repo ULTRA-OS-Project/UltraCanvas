@@ -3678,6 +3678,42 @@ int main() {
         window->RemoveChild(lines);
     }
 
+    // ===== A REGULAR WORD IN A HEADING =====
+    // A heading is drawn bold whatever its runs say; a word set regular in
+    // it (notBold, font-weight:normal in HTML) is drawn regular - narrower
+    // than the same word bold.
+    std::cerr << "\n--- A regular word in a heading ---" << std::endl;
+    {
+        auto heading = std::make_shared<UltraCanvasRichTextEdit>("RegularInHeading", 0, 0, 600, 300);
+        window->AddChild(heading);
+        // Narrow letters: a bold one is clearly wider (bold and regular M
+        // differ by under a pixel in some faces).
+        auto wordEnd = [&](bool bold, bool notBold) {
+            auto doc = std::make_shared<UCRichDocument>();
+            RichDocBlock block;
+            block.type = RichBlockType::Heading;
+            block.headingLevel = 2;
+            RichTextRun word;
+            word.text = "iiiiiiiiiiiiiiiiiiii";
+            word.bold = bold;
+            word.notBold = notBold;
+            block.runs = {word};
+            doc->blocks = {block};
+            heading->SetDocument(doc);
+            heading->GetEditor().SetCaret(RichDocPosition(0, static_cast<int>(word.text.size())));
+            window->UpdateAndRender();
+            window->UpdateAndRender();
+            return heading->GetCaretRectForTest().x;
+        };
+        const float bold = wordEnd(true, false);
+        const float plain = wordEnd(false, false);
+        const float regular = wordEnd(false, true);
+        TEST("A heading's plain run is bold, as the heading", std::abs(plain - bold) < 0.5f);
+        TEST("A regular word in a heading is drawn regular: " + std::to_string(regular) + " px against "
+             + std::to_string(bold) + " px bold", regular < bold - 2.0f);
+        window->RemoveChild(heading);
+    }
+
     std::cerr << "\n========================================" << std::endl;
     std::cerr << "   " << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
     std::cerr << "========================================" << std::endl;
