@@ -279,7 +279,7 @@ void UltraDesktopAppStarter::Open() {
     filterBox_ = CreateTextInput("appsFilter", 0, 0, 260, 28);
     filterBox_->SetPlaceholder(Tr("Find an application…"));
     // The magnifier before the text, in the placeholder's colour.
-    filterBox_->SetLeadingIcon(NormalizePath(GetResourcesDir() + "media/icons/menu/search.svg"), 16);
+    filterBox_->SetLeadingIcon(NormalizePath(GetResourcesDir() + "media/icons/menu/search.svg"), 14);
     filterBox_->onTextChanged = [this](const std::string& text) {
         filter_ = Lower(text);
         Rebuild();
