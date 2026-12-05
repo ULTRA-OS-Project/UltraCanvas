@@ -121,13 +121,17 @@ it is showing.
   tile; type in **Find an application…** to narrow the list, then click the
   tile. The window closes once the program starts; if it cannot start, the
   window stays open and says why.
-- The switch at the window's top left shows the programs as **Cards** (a
-  card per category) or as **Group boxes**: *Pinned apps* (your taskbar's
-  pins, when you have any) beside *Recently used apps*, the *ULTRA OS app
-  suite* (UltraFiler, UltraOffice, UltraPaint, ArtCreator, UltraVideo,
-  UltraClipboard, UltraToDo, UltraSnip, UltraStore and UltraAI - those that
-  are installed), then the categories two side by side. The window remembers
-  the choice; UOS-Settings > Desktop > **Apps window** sets it too.
+- The switch at the window's top left shows the programs three ways:
+  - **Group boxes**: *Pinned apps* (your taskbar's pins, when you have any)
+    beside *Recently used apps*, the *ULTRA OS app suite* (UltraFiler,
+    UltraOffice, UltraPaint, ArtCreator, UltraVideo, UltraClipboard,
+    UltraToDo, UltraSnip, UltraStore and UltraAI - those that are installed),
+    then the categories two side by side;
+  - **Cards**: a card per category;
+  - **Tree**: the categories as a tree beside a list of the chosen one's
+    programs.
+  The window remembers the choice; UOS-Settings > Desktop > **Apps window**
+  sets it too.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
   where the Start menu would open.

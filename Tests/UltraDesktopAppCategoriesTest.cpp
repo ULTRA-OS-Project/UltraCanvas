@@ -462,7 +462,17 @@ void TestSettings() {
     Check(odd.FromJson(R"({"appsView":"cards","appsSplitAbove":1,"recentAppsShown":99})"), "odd values read");
     Check(odd.appsSplitAbove == 2 && odd.recentAppsShown == 24,
           "a view from an older file is ignored; the numbers are kept in range");
-    Check(odd.appsDisplay == "cards", "the old appsView key does not choose the display");
+    Check(odd.appsDisplay == "cards", "an old appsView other than the tree is the cards");
+    DesktopSettings oldTree;
+    Check(oldTree.FromJson(R"({"appsView":"tree"})") && oldTree.appsDisplay == "tree",
+          "an old file's tree view is the tree display");
+    DesktopSettings both;
+    Check(both.FromJson(R"({"appsView":"tree","appsDisplay":"groups"})") && both.appsDisplay == "groups",
+          "appsDisplay wins over an old appsView");
+    DesktopSettings treeSaved;
+    treeSaved.appsDisplay = "tree";
+    DesktopSettings treeLoaded;
+    Check(treeLoaded.FromJson(treeSaved.ToJson()) && treeLoaded.appsDisplay == "tree", "the tree survives a save");
     DesktopSettings unknown;
     Check(unknown.FromJson(R"({"appsDisplay":"carousel"})") && unknown.appsDisplay == "cards",
           "a display this version does not know is cards");

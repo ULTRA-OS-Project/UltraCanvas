@@ -430,9 +430,17 @@ UOS-Settings is followed within a second.
     it on two lines (then "…"; the tooltip has the whole name). A split
     category shows each sub-category's heading over its own tiles, inside
     the card.
-  - **Or as group boxes.** The switch at the window's top left (*Cards* /
-    *Group boxes*; also UOS-Settings > Desktop > *Apps window*, kept as
-    `appsDisplay` in the desktop's settings) shows each group as a titled
+  - **Three displays.** The switch at the window's top left - *Group
+    boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
+    UOS-Settings > Desktop > *Apps window*; kept as `appsDisplay` in the
+    desktop's settings, cards unless chosen otherwise; a settings file from
+    before 0.18.0 whose `appsView` was the tree opens on the tree).
+    *Cards* is the card per category above. *Tree* shows the groups as a
+    tree, a split category's sub-categories under it, beside a list of the
+    chosen one's applications (icon, name, what it is for); the group
+    chosen, the rows opened and the scroll position are kept while the
+    filter is typed in. An application is dragged from the list onto a
+    category's row. *Group boxes* shows each group as a titled
     box (`UltraCanvasGroupBox`, the caption over its tiles): *Pinned apps* -
     the taskbar's pins, in its order, only when there are any - beside
     *Recently used apps*, then the *ULTRA OS app suite* across the window,
@@ -441,6 +449,12 @@ UOS-Settings is followed within a second.
     number, takes the whole row. Dragging a tile onto a category's box moves
     the application, as on the cards; pinning or unpinning one from its menu
     updates *Pinned apps* at once.
+  - **Names and lines.** A name too long for its tile goes on two lines
+    after a space, `-`, `.` or `_`, or where a small letter meets a capital
+    (*Ultra / Clipboard*, *SmartHome / Center*). A resize that changes how
+    many tiles a line holds lays the tiles out again, so a group that no
+    longer fits on one line - the suite's, in a narrow window - takes
+    another.
   - **Sized to its content.** The window opens centred on the screen and as
     high as its cards need, staying at least one taskbar's thickness away
     from every edge of the screen; with more applications than that holds,

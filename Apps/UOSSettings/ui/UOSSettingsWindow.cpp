@@ -1,7 +1,7 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
-// Version: 0.25.0 - Desktop: the Apps window as cards or as group boxes (appsDisplay_)
+// Version: 0.25.0 - Desktop: the Apps window as group boxes, cards or a tree (appsDisplay_)
 // Version: 0.24.1 - Desktop > Info bar: the note names the switch in an icon's menu, not "Hide this icon"
 // Version: 0.24.0 - Desktop > Widgets: the weather's place, units and refresh, the stocks source and the Finnhub key
 // Version: 0.23.0 - Desktop: the span of the traffic panel's graph
@@ -1037,8 +1037,9 @@ void UOSSettingsWindow::BuildDesktopPage() {
     // The Apps window: how it shows the groups, when a category is split
     // into its sub-categories, and how many applications Recent shows.
     appsDisplay_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appsdisplay", 0, 0, 200, 28);
-    appsDisplay_->AddItem(Tr("Cards"), "cards");
     appsDisplay_->AddItem(Tr("Group boxes"), "groups");
+    appsDisplay_->AddItem(Tr("Cards"), "cards");
+    appsDisplay_->AddItem(Tr("Tree and list"), "tree");
     appsDisplay_->onSelectionChanged = [this](int, const DropdownItem&) {
         if (!refreshing_) SaveDesktopPage();
     };
@@ -1151,8 +1152,9 @@ void UOSSettingsWindow::BuildDesktopPage() {
                "ones started last (Recent) and the ULTRA OS app suite. A category "
                "with more applications than the Sub-categories choice is split into "
                "its kinds - Web browsers, Painting, Board games. Apps window shows "
-               "them as a card per category or as group boxes, with your taskbar's "
-               "pins first; the switch at the window's top left changes it too."),
+               "them as group boxes, with your taskbar's pins first, as a card per "
+               "category, or as a tree beside a list; the switch at the window's top "
+               "left changes it too."),
             Tr("A program that starts with the desktop opens minimized a few seconds "
                "after it - unless it is running already - and keeps working in the "
                "background: ChatCube receives messages, UltraMail fetches mail and "
@@ -1226,7 +1228,10 @@ void UOSSettingsWindow::RefreshDesktopPage() {
     if (filer_) filer_->SetText(settings.filerProgram);
     if (desktops_) desktops_->SetSelectedIndex(std::clamp(settings.virtualDesktops, 1, 9) - 1, false);
     if (toolApps_) toolApps_->SetSelectedIndex(settings.toolAppsOnTaskbar ? 1 : 0, false);
-    if (appsDisplay_) appsDisplay_->SetSelectedIndex(settings.appsDisplay == "groups" ? 1 : 0, false);
+    if (appsDisplay_) {
+        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "groups" ? 0 : settings.appsDisplay == "tree" ? 2 : 1,
+                                       false);
+    }
     if (appsSplit_) appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
     if (recentShown_) recentShown_->SetSelectedIndex(NearestChoice(kRecentShownChoices, settings.recentAppsShown), false);
     if (boardDisplay_) {
@@ -1292,7 +1297,10 @@ void UOSSettingsWindow::SaveDesktopPage() {
     if (filer_ && !filer_->GetText().empty()) settings.filerProgram = filer_->GetText();
     if (desktops_) settings.virtualDesktops = std::clamp(desktops_->GetSelectedIndex() + 1, 1, 9);
     if (toolApps_) settings.toolAppsOnTaskbar = toolApps_->GetSelectedIndex() == 1;
-    if (appsDisplay_) settings.appsDisplay = appsDisplay_->GetSelectedIndex() == 1 ? "groups" : "cards";
+    if (appsDisplay_) {
+        const int chosen = appsDisplay_->GetSelectedIndex();
+        settings.appsDisplay = chosen == 0 ? "groups" : chosen == 2 ? "tree" : "cards";
+    }
     if (appsSplit_) settings.appsSplitAbove = ChoiceAt(kAppsSplitChoices, appsSplit_->GetSelectedIndex(), 8);
     if (recentShown_) settings.recentAppsShown = ChoiceAt(kRecentShownChoices, recentShown_->GetSelectedIndex(), 8);
     if (boardDisplay_) {
