@@ -7,6 +7,8 @@
 // paragraph). That byte belongs to the run it precedes, so a run's byte span
 // is [start, start + (lineBreakBefore ? 1 : 0) + text.size()).
 //
+// Version: 1.10.0 - GetFrameIndexAt, FindFrame, GetChart, SetChart: a frame's chart changed in one undo step
+//                   (the frame recorded in it)
 // Version: 1.9.0 - RichCharFormatDelta::setNotBold; bold on, or clearing the formatting, clears notBold
 // Version: 1.8.0 - GetEffectiveParagraphFormat, GetListMarker / SetListMarker / EndList, GetCellShading / SetCellShading;
 //                  SplitTableCell fills every slot it frees (cells after the span no longer slide into them)
@@ -28,6 +30,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 
 namespace UltraCanvas {
 
@@ -333,6 +336,11 @@ UCRichDocumentEditor::EditScope::~EditScope() {
         step.pageChanged = true;
         step.pageBefore = pageBefore;
         step.pageAfter = ed.doc->page;
+    }
+    if (captureFrame >= 0 && captureFrame < static_cast<int>(ed.doc->frames.size())) {
+        step.frameChanged = captureFrame;
+        step.frameBefore = std::move(frameBefore);
+        step.frameAfter = ed.doc->frames[static_cast<size_t>(captureFrame)];
     }
     ed.CommitStep(std::move(step));
 }
@@ -932,6 +940,7 @@ void UCRichDocumentEditor::CommitStep(UndoStep step) {
     if (coalescing && step.typing && !undoStack.empty()) {
         UndoStep& last = undoStack.back();
         if (last.typing && !last.stylesChanged && !step.stylesChanged && !last.pageChanged && !step.pageChanged
+            && last.frameChanged < 0 && step.frameChanged < 0
             && last.firstBlock == step.firstBlock
             && last.after.size() == step.before.size()) {
             // Same span, still typing: fold this keystroke into the open step
@@ -965,6 +974,8 @@ bool UCRichDocumentEditor::Undo() {
     doc->blocks.insert(doc->blocks.begin() + first, step.before.begin(), step.before.end());
     if (step.stylesChanged) doc->styles = step.stylesBefore;
     if (step.pageChanged) doc->page = step.pageBefore;
+    if (step.frameChanged >= 0 && step.frameChanged < static_cast<int>(doc->frames.size()))
+        doc->frames[static_cast<size_t>(step.frameChanged)] = step.frameBefore;
     EnsureNotEmpty();
     caret = ClampPosition(step.caretBefore);
     anchor = ClampPosition(step.anchorBefore);
@@ -992,6 +1003,8 @@ bool UCRichDocumentEditor::Redo() {
     doc->blocks.insert(doc->blocks.begin() + first, step.after.begin(), step.after.end());
     if (step.stylesChanged) doc->styles = step.stylesAfter;
     if (step.pageChanged) doc->page = step.pageAfter;
+    if (step.frameChanged >= 0 && step.frameChanged < static_cast<int>(doc->frames.size()))
+        doc->frames[static_cast<size_t>(step.frameChanged)] = step.frameAfter;
     EnsureNotEmpty();
     caret = ClampPosition(step.caretAfter);
     anchor = ClampPosition(step.anchorAfter);
@@ -3835,6 +3848,122 @@ bool UCRichDocumentEditor::SetImageWrap(const RichDocPosition& image, RichTextRu
                 run->imageOffsetXPt = 0.0f;
             }
         }
+    }
+    coalescing = false;
+    NotifyChanged();
+    return true;
+}
+
+// ===== CHARTS =====
+
+namespace {
+bool SameNumber(double a, double b) {
+    return (std::isnan(a) && std::isnan(b)) || a == b;
+}
+
+bool SameChart(const RichChart& a, const RichChart& b) {
+    if (a.kind != b.kind || a.stacked != b.stacked || a.percent != b.percent || a.legend != b.legend
+        || a.filled != b.filled || a.bins != b.bins || a.title != b.title || a.categories != b.categories
+        || a.pointColors != b.pointColors || a.series.size() != b.series.size()
+        || !SameNumber(a.valueMin, b.valueMin) || !SameNumber(a.valueMax, b.valueMax)
+        || !SameNumber(a.xMin, b.xMin) || !SameNumber(a.xMax, b.xMax)) return false;
+    for (size_t i = 0; i < a.series.size(); i++) {
+        const RichChartSeries& x = a.series[i];
+        const RichChartSeries& y = b.series[i];
+        if (x.name != y.name || x.color != y.color || x.values != y.values || x.xValues != y.xValues
+            || x.sizes != y.sizes || x.labels != y.labels || x.smooth != y.smooth || x.joined != y.joined
+            || x.marked != y.marked) return false;
+    }
+    return true;
+}
+
+// The first run of `runs` standing for frame `frameIndex`: its offset.
+bool FrameRunIn(const std::vector<RichTextRun>& runs, int frameIndex, int& byteOffset) {
+    int position = 0;
+    for (const RichTextRun& run : runs) {
+        const int start = position + (run.lineBreakBefore ? 1 : 0);
+        if (run.frameIndex == frameIndex && run.IsTextFrame()) {
+            byteOffset = start;
+            return true;
+        }
+        position = start + static_cast<int>(run.text.size());
+    }
+    return false;
+}
+} // namespace
+
+int UCRichDocumentEditor::GetFrameIndexAt(const RichDocPosition& object) const {
+    if (object.blockIndex < 0 || object.blockIndex >= GetBlockCount()) return -1;
+    const std::vector<RichTextRun>* runs = RunsAt(object);
+    const RichTextRun* run = runs ? ImageRunAt(*runs, object.byteOffset) : nullptr;
+    if (!run || !run->IsTextFrame()) return -1;
+    return run->frameIndex >= 0 && run->frameIndex < static_cast<int>(doc->frames.size()) ? run->frameIndex : -1;
+}
+
+bool UCRichDocumentEditor::FindFrame(int frameIndex, RichDocPosition& out) const {
+    if (frameIndex < 0 || frameIndex >= static_cast<int>(doc->frames.size())) return false;
+    for (int b = 0; b < GetBlockCount(); b++) {
+        const RichDocBlock& block = doc->blocks[static_cast<size_t>(b)];
+        int offset = 0;
+        if (IsTextBlockType(block.type) && FrameRunIn(block.runs, frameIndex, offset)) {
+            out = RichDocPosition(b, offset);
+            return true;
+        }
+        if (block.type != RichBlockType::Table) continue;
+        for (size_t r = 0; r < block.tableRows.size(); r++) {
+            const std::vector<RichTableCell>& cells = block.tableRows[r].cells;
+            for (size_t c = 0; c < cells.size(); c++) {
+                if (FrameRunIn(cells[c].runs, frameIndex, offset)) {
+                    out = RichDocPosition(b, static_cast<int>(r), static_cast<int>(c), offset);
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+const RichChart* UCRichDocumentEditor::GetChart(int frameIndex) const {
+    if (frameIndex < 0 || frameIndex >= static_cast<int>(doc->frames.size())) return nullptr;
+    const RichChart& chart = doc->frames[static_cast<size_t>(frameIndex)].chart;
+    return chart.IsChart() ? &chart : nullptr;
+}
+
+bool UCRichDocumentEditor::SetChart(int frameIndex, const RichChart& chart) {
+    const RichChart* now = GetChart(frameIndex);
+    if (!now || !chart.IsChart() || SameChart(*now, chart)) return false;
+    // The run standing for it carries the title as its alt text; a chart no
+    // run of the body stands for (a header's) changes alone.
+    RichDocPosition at;
+    const bool placed = FindFrame(frameIndex, at);
+    {
+        EditScope scope(*this, placed ? at.blockIndex : 0, placed ? 1 : 0);
+        scope.CaptureFrame(frameIndex);
+        // The box its shapes were drawn for (the run's size where none is kept).
+        float width = doc->frames[static_cast<size_t>(frameIndex)].drawingWidthPt;
+        float height = doc->frames[static_cast<size_t>(frameIndex)].drawingHeightPt;
+        RichTextRun* run = nullptr;
+        if (placed) {
+            run = const_cast<RichTextRun*>(ImageRunAt(*MutableRunsAt(at), at.byteOffset));
+            if (run && (width <= 0.0f || height <= 0.0f)) {
+                width = run->imageWidthPt;
+                height = run->imageHeightPt;
+            }
+        }
+        // (The shapes' words are new frames at the end: the frame is taken
+        // by its index afterwards, the vector having grown.)
+        RichShape group;
+        const bool drawn = UCRichDocument::ChartAsShapes(chart, width, height, doc->frames, group);
+        RichTextFrame& frame = doc->frames[static_cast<size_t>(frameIndex)];
+        if (drawn) {
+            frame.shapes.clear();
+            frame.shapes.push_back(std::move(group));
+            frame.drawingWidthPt = width;
+            frame.drawingHeightPt = height;
+        }
+        frame.chart = chart;
+        frame.name = chart.title.empty() ? "Chart" : chart.title;
+        if (run) run->imageAltText = frame.name;
     }
     coalescing = false;
     NotifyChanged();
