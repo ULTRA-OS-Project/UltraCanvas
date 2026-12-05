@@ -11,9 +11,13 @@
     opacity is `ALPHABLEND`. A turned picture is resampled upright with
     clear corners, because LibreOffice ignores a world transform on a bitmap.
     A crop is the keyholes' clip path (`SELECTCLIPPATH`).
-  - **WMF**: a picture is `STRETCHDIB`. A crop clips to the rectangle around
-    its keyholes. WMF cannot turn a picture or clip to a curve, so both are
-    reported.
+  - **WMF**: a picture is `STRETCHDIB`. One with clear pixels is a mask
+    ANDed onto the page and then the picture ORed over it, so the page
+    shows through. LibreOffice and Windows both draw that pair. A turned
+    picture is resampled upright with clear corners. A crop clips to the
+    rectangle around its keyholes, because WMF cannot clip to a curve, and
+    the export reports it. Partly clear pixels are flattened toward white,
+    which is reported too.
   - The shared code is `UltraCanvasVectorPictures.h`: a picture's bytes
     (embedded, a `data:` URI or a file) and pixels, DIBs, ASCII85, keyhole
     outlines and `TurnPicture`. The XAR writer's bitmaps now use it too.

@@ -4,5 +4,5 @@
   WMF. They now export as they look on the page:
   - PDF and AI keep the picture's transparency.
   - EPS lays the picture on white.
-  - WMF clips a crop to the rectangle around it and draws a turned picture
-    upright, and says so.
+  - WMF shows the page through a picture's clear parts and turns a
+    turned picture; it clips a crop to the rectangle around it and says so.

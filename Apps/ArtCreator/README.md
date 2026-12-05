@@ -326,8 +326,7 @@ records; Xara's own arrowheads as Xara arrowheads, the rest of the line
 gallery as plain shapes that read back as strokes), SVG (shapes, fills,
 text - no effects), DXF, EMF, WMF; exports PDF, AI, EPS and CDR too
 (pictures and cropped pictures included in PDF, AI, EPS, EMF and WMF; WMF
-clips a crop to the rectangle around it and draws a turned picture
-upright), and the
+clips a crop to the rectangle around it), and the
 page as a bitmap at any size - PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI
 or a Windows icon, each one this build can write (AVIF and HEIC need
 libheif's encoders): the Export dialog's Settings for those types open on

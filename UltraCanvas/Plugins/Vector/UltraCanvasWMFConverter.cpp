@@ -11,12 +11,16 @@
 // delete. Like EMF, WMF has no transparency - opacity flattens toward the
 // white page - and dash patterns approximate as PS_DASH.
 //
-// A picture is STRETCHDIB (24-bit, its transparency flattened toward white
-// like any other). WMF has no world transform: a turned picture is drawn
-// upright at its own size about its centre, with a warning. WMF has no
+// A picture is STRETCHDIB (24-bit); one with clear pixels is a mask ANDed
+// onto the page and the picture ORed over it, so the page shows through
+// (partly clear pixels flatten toward white). WMF has no world transform:
+// a turned picture is resampled into the upright box around it, clear in
+// the corners. WMF has no
 // clip path either: a ClipView (a crop) clips to its keyholes' bounding
 // rectangle (INTERSECTCLIPRECT inside SAVEDC / RESTOREDC) - exact for the
 // usual crop, an upright rectangle - and warns for any other keyhole.
+// Version: 1.3.0 - clear pixels through a mask (SRCAND, then SRCPAINT); a turned picture
+//                  resampled upright with clear corners instead of drawn upright
 // Version: 1.2.0 - pictures (STRETCHDIB) and ClipViews (the keyholes' rectangle as the clip)
 // Version: 1.1.0 - each filled shape's fill rule (SETPOLYFILLMODE ALTERNATE / WINDING), and a
 //                  non-zero shape as the subpaths that bound its fill, for readers that ignore WINDING
@@ -176,7 +180,7 @@ private:
     uint16_t maxObjects = 0;
     uint32_t maxRecordWords = 0;
     bool warnedAlpha = false, warnedGradient = false, warnedDash = false,
-         warnedAnchor = false, warnedAnsi = false, warnedTurned = false, warnedClip = false;
+         warnedAnchor = false, warnedAnsi = false, warnedClip = false;
 
     int16_t T(double pt) const {
         double v = pt * scale;
@@ -403,8 +407,34 @@ private:
 
     // ===== PICTURES AND CLIPS =====
 
-    // A picture: STRETCHDIB onto its bounds; turned, upright at its own size
-    // about its centre (WMF has no world transform).
+    // One STRETCHDIB of the whole of `pixels` (24-bit, no alpha) onto the
+    // page rectangle a - b (a negative extent mirrors), with raster op `rop`.
+    void StretchDib(const PicturePixels& pixels, const Point2Dd& a, const Point2Dd& b, uint32_t rop) {
+        std::vector<uint8_t> bmi, bits;
+        PictureDib(pixels, false, 1.0, bmi, bits);
+        Rec(META_STRETCHDIB, [&](WmfBuf& o) {
+            o.U32(rop);
+            o.U16(0);                                            // DIB_RGB_COLORS
+            o.I16(static_cast<int16_t>(pixels.height));          // source: the whole picture
+            o.I16(static_cast<int16_t>(pixels.width));
+            o.I16(0); o.I16(0);
+            o.I16(static_cast<int16_t>(T(b.y) - T(a.y)));         // destination
+            o.I16(static_cast<int16_t>(T(b.x) - T(a.x)));
+            o.I16(T(a.y)); o.I16(T(a.x));
+            o.bytes.insert(o.bytes.end(), bmi.begin(), bmi.end());
+            o.bytes.insert(o.bytes.end(), bits.begin(), bits.end());
+        });
+    }
+
+    // A picture: STRETCHDIB onto its bounds. One with clear pixels is the
+    // classic pair GDI drew transparent bitmaps with before alpha: a mask,
+    // black where the picture shows, ANDed onto the page (SRCAND), then the
+    // picture, black where it is clear, ORed over it (SRCPAINT) - so the
+    // page shows through the clear pixels (LibreOffice joins the pair back
+    // into one picture with its mask). A pixel shows when it is at least
+    // half opaque, its colour flattened toward white by its alpha and the
+    // opacity. A turned picture is resampled into the upright box around
+    // it, clear in the corners (WMF has no world transform).
     void EmitImage(const VectorImage& image, const VectorStyle& style, const Matrix3x3& ctm) {
         const Rect2Dd& r = image.Bounds;
         if (r.width <= 0 || r.height <= 0) return;
@@ -415,44 +445,60 @@ private:
             warn("WMF export: a picture with no readable bytes, skipped");
             return;
         }
-        if (pixels.width > 32767 || pixels.height > 32767) {
-            warn("WMF export: a picture wider or taller than 32767 pixels, skipped");
-            return;
-        }
         const double opacity = std::clamp(static_cast<double>(style.Opacity), 0.0, 1.0);
-        if ((!pixels.opaque || opacity < 0.999) && !warnedAlpha) {
+        if (opacity <= 0) return;
+        bool partly = opacity < 0.999;   // a pixel between clear and opaque, flattened
+        for (size_t i = 3; i < pixels.rgba.size() && !partly; i += 4)
+            partly = pixels.rgba[i] != 0 && pixels.rgba[i] != 255;
+        if (partly && !warnedAlpha) {
             warnedAlpha = true;
             warn("WMF export: WMF has no transparency; opacity is flattened toward white");
         }
+
         Point2Dd a, b;
         if (AxisAligned(ctm)) {
             a = ctm.Transform(Point2Dd(r.x, r.y));
             b = ctm.Transform(Point2Dd(r.x + r.width, r.y + r.height));
         } else {
-            if (!warnedTurned) {
-                warnedTurned = true;
-                warn("WMF export: WMF cannot turn a picture; a turned picture is drawn upright");
-            }
-            const Point2Dd c = ctm.Transform(Point2Dd(r.x + r.width / 2, r.y + r.height / 2));
-            const double w = r.width * std::hypot(ctm.m[0][0], ctm.m[1][0]);
-            const double h = r.height * std::hypot(ctm.m[0][1], ctm.m[1][1]);
-            a = Point2Dd(c.x - w / 2, c.y - h / 2);
-            b = Point2Dd(c.x + w / 2, c.y + h / 2);
+            PicturePixels turned;
+            Rect2Dd box;
+            TurnPicture(pixels, r, ctm, turned, box);
+            pixels = std::move(turned);
+            a = Point2Dd(box.x, box.y);
+            b = Point2Dd(box.x + box.width, box.y + box.height);
         }
-        std::vector<uint8_t> bmi, bits;
-        PictureDib(pixels, false, opacity, bmi, bits);
-        Rec(META_STRETCHDIB, [&](WmfBuf& o) {
-            o.U32(0x00CC0020);                                   // SRCCOPY
-            o.U16(0);                                            // DIB_RGB_COLORS
-            o.I16(static_cast<int16_t>(pixels.height));          // source: the whole picture
-            o.I16(static_cast<int16_t>(pixels.width));
-            o.I16(0); o.I16(0);
-            o.I16(static_cast<int16_t>(T(b.y) - T(a.y)));         // destination (a negative extent mirrors)
-            o.I16(static_cast<int16_t>(T(b.x) - T(a.x)));
-            o.I16(T(a.y)); o.I16(T(a.x));
-            o.bytes.insert(o.bytes.end(), bmi.begin(), bmi.end());
-            o.bytes.insert(o.bytes.end(), bits.begin(), bits.end());
-        });
+        if (pixels.width > 32767 || pixels.height > 32767) {
+            warn("WMF export: a picture wider or taller than 32767 pixels, skipped");
+            return;
+        }
+
+        // The picture flattened toward white; with clear pixels, the mask
+        // and the clear pixels black.
+        const bool masked = !pixels.opaque;
+        PicturePixels mask;
+        if (masked) {
+            mask.width = pixels.width;
+            mask.height = pixels.height;
+            mask.rgba.assign(pixels.rgba.size(), 255);
+        }
+        for (size_t i = 0; i < pixels.rgba.size(); i += 4) {
+            uint8_t* p = pixels.rgba.data() + i;
+            if (masked && p[3] < 128) {
+                p[0] = p[1] = p[2] = 0;                           // clear: black, ORed in as nothing
+            } else {
+                const double alpha = p[3] / 255.0 * opacity;
+                for (int c = 0; c < 3; ++c)
+                    p[c] = static_cast<uint8_t>(std::lround(p[c] * alpha + 255.0 * (1.0 - alpha)));
+                if (masked) mask.rgba[i] = mask.rgba[i + 1] = mask.rgba[i + 2] = 0;   // shows: black
+            }
+            p[3] = 255;
+        }
+        if (masked) {
+            StretchDib(mask, a, b, 0x008800C6);                   // SRCAND
+            StretchDib(pixels, a, b, 0x00EE0086);                 // SRCPAINT
+        } else {
+            StretchDib(pixels, a, b, 0x00CC0020);                 // SRCCOPY
+        }
     }
 
     // A ClipView: its contents clipped to the rectangle that bounds its

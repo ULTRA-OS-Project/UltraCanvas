@@ -7,12 +7,14 @@
 // proving the drawing is where it should be. A second drawing of pictures
 // and crops (VectorPictureFixture.h) checks the EMF's AlphaBlend and
 // StretchDIBits records and its clip paths, and the WMF's StretchDIB and
-// clip rectangles.
+// clip rectangles, and the WMF's mask pairs for clear pixels; a coloured
+// square behind a picture's clear corner must show through in both.
 //
 // Usage: MetafileWriterTest [basename]
 // Files are written as <basename>.emf/.wmf/.ai and
 // <basename>_pictures.emf/.wmf (default: metafile_test).
 // Exit code is the number of failed checks.
+// Version: 1.2.0 - WMF pictures with clear pixels as mask pairs
 // Version: 1.1.0 - pictures and crops
 // Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
@@ -287,6 +289,50 @@ void CheckPictureRender(const std::string& tag, const std::string& cmd, const st
     Check(ratio > 0.45 && ratio < 0.75, tag + ": the crops hide what lies outside their keyholes");
 }
 
+// A yellow square behind the PNG's clear top-right quarter (60, 20) -
+// (100, 50): it shows through only if the picture's clear pixels let the
+// page through. 1200 square points of yellow against 2400 of red; none of
+// it, or black there, means the clear pixels were painted.
+std::shared_ptr<VectorDocument> BuildBackdropDocument() {
+    auto doc = std::make_shared<VectorDocument>();
+    doc->Size = Size2Dd{120, 100};
+    auto layer = doc->AddLayer("Backdrop");
+    auto square = std::make_shared<VectorRect>();
+    square->Bounds = Rect2Dd{60, 20, 40, 30};
+    square->Style.Fill = Color(250, 220, 0, 255);
+    layer->AddChild(square);
+    layer->AddChild(VectorPictureFixture::Picture(VectorPictureFixture::PngUri(), Rect2Dd{20, 20, 80, 60}));
+    return doc;
+}
+
+void CheckBackdropRender(const std::string& tag, const std::string& cmd, const std::string& png) {
+    std::remove(png.c_str());
+    std::system(cmd.c_str());
+    if (std::ifstream(UltraCanvas::PathFromUtf8(png)).fail()) {
+        std::printf("  note: %s produced no output; render checks skipped\n", tag.c_str());
+        return;
+    }
+    auto img = UCImage::Get(png);
+    auto pm = img ? img->GetPixmap(img->GetWidth(), img->GetHeight(), ImageFitMode::Contain, 1.0f) : nullptr;
+    Check(pm != nullptr, tag + ": rendering decodes");
+    if (!pm) return;
+    const uint32_t* px = pm->GetPixelData();
+    const long n = static_cast<long>(pm->GetRawWidth()) * pm->GetRawHeight();
+    long red = 0, yellow = 0, black = 0;
+    for (long i = 0; i < n; ++i) {
+        const uint32_t p = px[i];
+        if (((p >> 24) & 0xFF) < 128) continue;
+        const int r = (p >> 16) & 0xFF, g = (p >> 8) & 0xFF, b = p & 0xFF;
+        if (std::abs(r - 220) < 40 && g < 60 && b < 60) ++red;
+        if (r > 210 && g > 180 && b < 60) ++yellow;
+        if (r < 40 && g < 40 && b < 40) ++black;
+    }
+    const double ratio = red ? static_cast<double>(yellow) / red : 0;
+    std::printf("      red %ld, yellow %ld, black %ld, ratio %.2f\n", red, yellow, black, ratio);
+    Check(ratio > 0.35 && ratio < 0.65, tag + ": the page shows through the picture's clear pixels");
+    Check(black < red / 50, tag + ": the clear pixels are not painted black");
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -356,13 +402,23 @@ int main(int argc, char** argv) {
             std::printf("      warning: %s\n", msg.c_str());
         };
         Check(wmf.Export(*pictures, base + "_pictures.wmf", pictureOptions), "WMF pictures: file written");
-        // Transparency flattened, the round crop clipped to its square, the
-        // turned picture drawn upright.
-        Check(warnings == 3, "WMF pictures: what WMF cannot say is reported");
+        // The half-clear pixels flattened, the round crop clipped to its
+        // square; the turned picture is resampled, nothing lost.
+        Check(warnings == 2, "WMF pictures: what WMF cannot say is reported");
         std::string data = wmf.ExportToString(*pictures, pictureOptions);
         auto records = WmfRecords(data);
         Check(!records.empty(), "WMF pictures: record walk lands exactly on META_EOF");
-        Check(records[0x0F43] == 5, "WMF pictures: each picture is a StretchDIB");
+        // Two PNGs and the turned JPEG (clear corners) are a mask and the
+        // picture; the upright JPEGs one StretchDIB each.
+        Check(records[0x0F43] == 8, "WMF pictures: a picture with clear pixels is a mask and the picture");
+        auto ropCount = [&](uint32_t rop) {
+            int n = 0;
+            for (size_t pos = 22 + 18; pos + 10 <= data.size(); pos += RdU32(data, pos) * 2)
+                if (RdU16(data, pos + 4) == 0x0F43 && RdU32(data, pos + 6) == rop) ++n;
+            return n;
+        };
+        Check(ropCount(0x008800C6) == 3 && ropCount(0x00EE0086) == 3,
+              "WMF pictures: each mask is ANDed on and its picture ORed over it");
         Check(records[0x0416] == 2, "WMF pictures: each crop intersects the clip rectangle");
         Check(records[0x001E] == records[0x0127], "WMF pictures: every SaveDC has its RestoreDC");
     }
@@ -385,6 +441,17 @@ int main(int argc, char** argv) {
         cmd = "soffice --headless --convert-to png --outdir . " +
               base + ".wmf >/dev/null 2>&1";
         CheckRender("WMF/soffice", cmd, base + ".png");
+        auto backdrop = BuildBackdropDocument();
+        VectorConverter::ConversionOptions quiet;
+        Check(VectorConverter::EMFConverter().Export(*backdrop, base + "_backdrop.emf", quiet) &&
+              VectorConverter::WMFConverter().Export(*backdrop, base + "_backdrop.wmf", quiet),
+              "backdrop: files written");
+        for (const char* ext : {"emf", "wmf"}) {
+            const std::string png = base + "_backdrop_" + ext + ".png";
+            cmd = "soffice --headless --convert-to png --outdir . " + base + "_backdrop." + ext +
+                  " >/dev/null 2>&1 && mv " + base + "_backdrop.png " + png;
+            CheckBackdropRender(std::string(ext) + " backdrop/soffice", cmd, png);
+        }
         for (const char* ext : {"emf", "wmf"}) {
             // Renamed after each conversion: the image cache keys on the path.
             const std::string png = base + "_pictures_" + ext + ".png";
