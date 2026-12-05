@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fontmirror"
+version = "0.1.0"
+description = "FontFinder's font mirror: google/fonts' openly licensed families as a signed, content-addressed static catalogue"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "cryptography>=42",
+]
+
+[project.optional-dependencies]
+previews = ["Pillow>=10"]
+
+[project.scripts]
+fontmirror = "fontmirror.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["fontmirror*"]

@@ -561,6 +561,24 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
   General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+- **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
+  for the user, without an administrator, and taking it away again:
+  `InstallUserFontFile(source, options, result, error)` (`fileName` to install
+  under, `replaceExisting`, `makeAvailableHere` - registered in this program
+  too), `UninstallUserFontFile(path, error)` (only a file in the user's font
+  folder, never one reached through a link or `..`), `IsUserFontFile(path)`,
+  `GetUserFontFiles()`, `GetUserFontDirectory()`,
+  `UserFontInstallAvailable()`. Only TrueType and OpenType files FreeType
+  reads are installed (`.ttf`, `.otf`, `.ttc`, `.otc`). Backends:
+  `OS/Linux/UltraCanvasLinuxUserFonts.cpp` (`$XDG_DATA_HOME/fonts`, its
+  fontconfig cache rebuilt), `OS/MSWindows/UltraCanvasWindowsUserFonts.cpp`
+  (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, the HKCU `Fonts` value,
+  `AddFontResourceEx`, `WM_FONTCHANGE`; Windows 10 1809 and later) and
+  `OS/MacOS/UltraCanvasMacOSUserFonts.cpp` (`~/Library/Fonts`). Not available
+  in a Flatpak, a Snap, an MSIX package or an App Sandbox; Android, iOS and
+  WebAssembly get the fallback in `core/UltraCanvasUserFonts.cpp`
+  (`ULTRACANVAS_HAS_NATIVE_USER_FONTS` unset). For FontFinder. See
+  `Docs/UltraCanvas/UltraCanvasUserFonts.md`.
 - **UltraCanvasFileTimes** (`UltraCanvasFileTimes.h`) — a file's dates read,
   set, and carried to a copy. `FileTimes` (created / modified / accessed,
   nanoseconds since 1970, 0 = unknown), `GetFileTimes(path, out)`,
@@ -628,7 +646,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`cmake/UltraCanvasSingleInstance.cmake`) compiles
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
-  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
+  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,

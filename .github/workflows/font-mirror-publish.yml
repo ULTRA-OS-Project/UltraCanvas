@@ -1,0 +1,155 @@
+# Publishes FontFinder's font mirror on the UltraOS server: builds it from
+# the google/fonts commit Server/FontMirror/sources.json pins, signs it with
+# the mirror's key, checks it against a public key FontFinder trusts
+# (Apps/FontFinder/keys/*.pub) and uploads what the server does not have yet
+# (scripts/upload-font-mirror.sh). The catalogue goes up last, so FontFinder
+# sees the new list only once every file it names is there.
+#
+# Runs when the pin, the exclude list, the builder or FontFinder's keys
+# change on main, and by hand from the Actions tab (Run workflow) - with
+# "check only" to test the SFTP settings without building anything.
+#
+# Settings (Settings > Secrets and variables > Actions); without them the
+# job says what is missing and stops, green:
+#
+#   FONTMIRROR_SIGNING_SEED      secret: the seed `python3 -m fontmirror
+#                                keygen` printed; its public half is a file
+#                                in Apps/FontFinder/keys/
+#   FONTMIRROR_SFTP_DIR          variable or secret: the directory the
+#                                server serves as https://fonts.ultraos.eu/v1
+#   FONTMIRROR_SFTP_HOST, _PORT, _USER, _KEY, _KNOWN_HOSTS
+#                                optional: each falls back to the
+#                                ULTRAOS_SFTP_* the SDKs are uploaded with
+#                                (scripts/upload-sdk-website.sh)
+name: Font mirror publish
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Server/FontMirror/sources.json'
+      - 'Server/FontMirror/exclude.txt'
+      - 'Server/FontMirror/fontmirror/**'
+      - 'Apps/FontFinder/keys/**'
+      - 'scripts/upload-font-mirror.sh'
+      - 'scripts/font-mirror.htaccess'
+      - '.github/workflows/font-mirror-publish.yml'
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: "Only check the SFTP settings (log in, write, rename, delete a probe); build and upload nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One publish at a time, and never one cut off half-way by the next.
+concurrency:
+  group: font-mirror-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04   # the pool the build legs use
+    # A first publish draws a preview for every family and uploads a few
+    # GB; later ones upload only what changed.
+    timeout-minutes: 300
+    env:
+      FONTMIRROR_SFTP_DIR: ${{ vars.FONTMIRROR_SFTP_DIR || secrets.FONTMIRROR_SFTP_DIR }}
+      FONTMIRROR_SFTP_HOST: ${{ vars.FONTMIRROR_SFTP_HOST || secrets.FONTMIRROR_SFTP_HOST || vars.ULTRAOS_SFTP_HOST || secrets.ULTRAOS_SFTP_HOST }}
+      FONTMIRROR_SFTP_PORT: ${{ vars.FONTMIRROR_SFTP_PORT || secrets.FONTMIRROR_SFTP_PORT || vars.ULTRAOS_SFTP_PORT || secrets.ULTRAOS_SFTP_PORT }}
+      FONTMIRROR_SFTP_USER: ${{ vars.FONTMIRROR_SFTP_USER || secrets.FONTMIRROR_SFTP_USER || vars.ULTRAOS_SFTP_USER || secrets.ULTRAOS_SFTP_USER }}
+      HAVE_SEED: ${{ secrets.FONTMIRROR_SIGNING_SEED != '' }}
+      CHECK_ONLY: ${{ inputs.check_only == true }}
+    steps:
+      - name: Is the mirror configured?
+        id: configured
+        run: |
+          missing=()
+          [ -n "$FONTMIRROR_SFTP_DIR" ] || missing+=(FONTMIRROR_SFTP_DIR)
+          [ -n "$FONTMIRROR_SFTP_HOST" ] || missing+=("FONTMIRROR_SFTP_HOST (or ULTRAOS_SFTP_HOST)")
+          [ -n "$FONTMIRROR_SFTP_USER" ] || missing+=("FONTMIRROR_SFTP_USER (or ULTRAOS_SFTP_USER)")
+          if [ "$CHECK_ONLY" != true ] && [ "$HAVE_SEED" != true ]; then
+            missing+=(FONTMIRROR_SIGNING_SEED)
+          fi
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::the font mirror was not published - not set: ${missing[*]} (.github/workflows/font-mirror-publish.yml names each)"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.configured.outputs.run == 'true'
+
+      - name: Check the SFTP settings
+        if: steps.configured.outputs.run == 'true' && env.CHECK_ONLY == 'true'
+        env:
+          FONTMIRROR_SFTP_KEY: ${{ secrets.FONTMIRROR_SFTP_KEY || secrets.ULTRAOS_SFTP_KEY }}
+          FONTMIRROR_SFTP_KNOWN_HOSTS: ${{ secrets.FONTMIRROR_SFTP_KNOWN_HOSTS || secrets.ULTRAOS_SFTP_KNOWN_HOSTS }}
+        run: scripts/upload-font-mirror.sh --check
+
+      - name: The keys FontFinder trusts
+        id: keys
+        if: steps.configured.outputs.run == 'true' && env.CHECK_ONLY != 'true'
+        run: |
+          keys=$(for f in Apps/FontFinder/keys/*.pub; do [ -f "$f" ] && head -n 1 "$f" | tr -d '[:space:]' && echo; done | grep -E '^[0-9a-fA-F]{64}$' || true)
+          if [ -z "$keys" ]; then
+            echo "::error::Apps/FontFinder/keys/ has no public key: commit the one 'python3 -m fontmirror keygen' printed with FONTMIRROR_SIGNING_SEED's seed, or FontFinder would refuse this mirror"
+            exit 1
+          fi
+          echo "keys=$(echo $keys)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v5
+        if: steps.configured.outputs.run == 'true' && env.CHECK_ONLY != 'true'
+        with:
+          python-version: '3.12'
+
+      - name: Install the builder
+        if: steps.configured.outputs.run == 'true' && env.CHECK_ONLY != 'true'
+        run: pip install -e 'Server/FontMirror[previews]'
+
+      - name: Fetch google/fonts at the pinned commit
+        if: steps.configured.outputs.run == 'true' && env.CHECK_ONLY != 'true'
+        working-directory: Server/FontMirror
+        run: python -m fontmirror fetch --dest "$RUNNER_TEMP/google-fonts"
+
+      - name: Build and sign the mirror
+        if: steps.configured.outputs.run == 'true' && env.CHECK_ONLY != 'true'
+        working-directory: Server/FontMirror
+        env:
+          FONTMIRROR_SIGNING_SEED: ${{ secrets.FONTMIRROR_SIGNING_SEED }}
+        run: |
+          python -m fontmirror build --source "$RUNNER_TEMP/google-fonts" --out "$RUNNER_TEMP/mirror" \
+              --report "$RUNNER_TEMP/build-report.json"
+
+      - name: Verify it against a key FontFinder trusts
+        if: steps.configured.outputs.run == 'true' && env.CHECK_ONLY != 'true'
+        working-directory: Server/FontMirror
+        env:
+          KEYS: ${{ steps.keys.outputs.keys }}
+        run: |
+          for key in $KEYS; do
+            if python -m fontmirror verify --out "$RUNNER_TEMP/mirror" --public-key "$key"; then
+              echo "signed with $key"
+              exit 0
+            fi
+          done
+          echo "::error::the mirror is not signed by a key in Apps/FontFinder/keys/ - FONTMIRROR_SIGNING_SEED is not the seed of a committed key"
+          exit 1
+
+      - name: Upload over SFTP
+        if: steps.configured.outputs.run == 'true' && env.CHECK_ONLY != 'true'
+        env:
+          FONTMIRROR_SFTP_KEY: ${{ secrets.FONTMIRROR_SFTP_KEY || secrets.ULTRAOS_SFTP_KEY }}
+          FONTMIRROR_SFTP_KNOWN_HOSTS: ${{ secrets.FONTMIRROR_SFTP_KNOWN_HOSTS || secrets.ULTRAOS_SFTP_KNOWN_HOSTS }}
+        run: scripts/upload-font-mirror.sh "$RUNNER_TEMP/mirror"
+
+      - name: Keep the build report
+        if: always() && steps.configured.outputs.run == 'true' && env.CHECK_ONLY != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: font-mirror-build-report
+          path: ${{ runner.temp }}/build-report.json
+          if-no-files-found: ignore
