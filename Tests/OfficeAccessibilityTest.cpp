@@ -9,7 +9,9 @@
 //  - the slide editor is a canvas named by the slide shown, whose parts are
 //    the strip (a list of the slides) and the slide's shapes, named by their
 //    text's first words or else their kind; the selected shape is focused,
-//    and a change of selection or slide is announced.
+//    and a change of selection or slide is announced;
+//  - on a long sheet scrolled far down, the cell under a point is found
+//    without measuring every row from the scroll position.
 //
 // Runs headless: only the elements' answers are checked, no window or bridge.
 // Usage: OfficeAccessibilityTest
@@ -20,6 +22,7 @@
 #include "UltraCanvasSlideEdit.h"
 #include "UltraCanvasSpreadsheet.h"
 
+#include <chrono>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -118,6 +121,35 @@ int main() {
               "another sheet renames the table");
         grid->SetAccessibleName("Budget");
         Check(grid->GetAccessibleName() == "Budget", "SetAccessibleName replaces the sheet's name");
+    }
+
+    // ----- a long sheet -----
+    // A screen reader finds the cell under a point by asking each row for its
+    // box. Measuring a box walks the rows from the scroll position to it, so
+    // a row far from the view must be ruled out without that walk.
+    std::printf("\n-- a long sheet, scrolled half-way down --\n");
+    {
+        constexpr int kRows = 60000;
+        constexpr int kTop = 30000;
+        auto grid = std::make_shared<UltraCanvasSpreadsheet>("long", 0, 0, 900, 600);
+        grid->SetCellValue(kRows - 1, 0, std::string("last"));
+        // Rows of their own height, as an imported sheet has: each row is
+        // then looked up as it is measured.
+        for (int row = 0; row < kRows; row += 7) grid->GetActiveSheet()->SetRowHeight(row, 22, true);
+        grid->GetActiveSheet()->SetScrollPosition(kTop, 0);
+        IAccessibleTable* table = grid->GetAccessibleTableInterface();
+        Check(table && table->GetRowCount() == kRows, "the table reaches the last used row");
+        if (!table) return failures + 1;
+        const AccessiblePart shown = table->GetCell(kTop + 1, 0);
+        Check(shown.bounds.width > 0 && shown.bounds.height > 0, "a cell in view has its box");
+        Check(table->GetCell(kTop - 1, 0).bounds.width == 0 && table->GetCell(kTop + 1000, 0).bounds.width == 0,
+              "cells above and below the view have none");
+        const auto start = std::chrono::steady_clock::now();
+        const std::vector<int> hit = AccessibilityBridge::PartAt(
+                grid.get(), Point2Df(shown.bounds.x + 2.0f, shown.bounds.y + 2.0f));
+        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        Check(hit == std::vector<int>({kTop + 1, 0}), "the cell under a point is found");
+        Check(seconds < 2.0, "...without measuring every row on the way [" + std::to_string(seconds) + " s]");
     }
 
     // ----- the slide editor -----

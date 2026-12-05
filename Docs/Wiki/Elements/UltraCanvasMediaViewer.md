@@ -49,6 +49,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | Callback | Signature | When it fires |
 |---|---|---|
 | `onCurrentFileChanged` | `std::function<void(const std::string& path)> onCurrentFileChanged` | The file on show changed: the path now shown, the one being loaded (see OpenFileWhenShown), or "" when nothing is. For a window title. |
+| `onAutoReplayChanged` | `std::function<void(bool on)> onAutoReplayChanged` | The toggle was flipped (by the user or SetAutoReplay) - for a host that keeps the choice in its settings. |
 | `onTransparentBackgroundChanged` | `std::function<void(TransparentImageBackground, const Color&)> onTransparentBackgroundChanged` | Fired whenever the backdrop changes through the strip, so a host can remember the choice (the UltraFiler saves it to its settings). |
 | `SetSettingsAction()` | `void SetSettingsAction(std::function<void()> action, const std::string& tooltip = "Settings")` | A gear at the right end of the info bar, beside Details, that runs `action` - the host's settings (UltraViewer's: how long before the passwords are forgotten). Hidden while no action is set; an empty one hides it again. |
 
@@ -67,6 +68,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ShowOpenDialog` | `void ShowOpenDialog()` | Native open dialog (multi-select) through UltraCanvasFileLoader. Picking a single file browses its folder (OpenFile); picking several sets them as the playlist (SetFiles). |
 | `SetFilesWhenShown` | `void SetFilesWhenShown(const std::vector<std::string>& files, size_t startIndex = 0)` |  |
 | `SetSlideshowIntervalSeconds` | `void SetSlideshowIntervalSeconds(double sec)` |  |
+| `SetAutoReplay` | `void SetAutoReplay(bool on)` | Play the whole list and start it again at the front (the repeat toggle on the toolbar). On: a video or a sound that ends moves on to the next entry by itself - slideshow or not - and the entry after the last is the first, so the list plays round for as long as it is left (a list of one replays that file). The … |
 | `SetPresentationOutline` | `void SetPresentationOutline(bool outline)` | A deck (.pptx, .odp ...) is shown as its slides, drawn as pages in the document view - zoom, the thumbnail strip, the page keys, search - its speaker notes on the info bar. With the outline chosen it is shown as the outline of its slides in the text view instead (the O key toggles). Builds without the PDF view always … |
 | `SetTransition` | `void SetTransition(MediaTransition t)` |  |
 | `SetVideoPreviewMode` | `void SetVideoPreviewMode(VideoPreviewMode mode)` | Selects what happens when a video file is shown (see VideoPreviewMode). Changing the mode also applies it to a currently shown video: Autoplay resumes playback with sound, PreviewClip restarts the muted clip and Still pauses. |
@@ -98,6 +100,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetCurrentPath` | `std::string GetCurrentPath() const` |  |
 | `IsSlideshowPlaying` | `bool IsSlideshowPlaying() const` |  |
 | `GetSlideshowIntervalSeconds` | `double GetSlideshowIntervalSeconds() const` |  |
+| `GetAutoReplay` | `bool GetAutoReplay() const` |  |
 | `GetPresentationOutline` | `bool GetPresentationOutline() const` |  |
 | `IsPresenting` | `bool IsPresenting() const` |  |
 | `GetTransition` | `MediaTransition GetTransition() const` |  |
@@ -121,6 +124,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetInfoBarVisible` | `bool GetInfoBarVisible() const` |  |
 | `GetAvailableTools` | `MediaViewerTools GetAvailableTools() const` | Which view / edit tools apply to what is on show (see MediaViewerTools), decided on every load. The toolbar shows only these groups, and the adjustments panel folds away while colour does not apply (it comes back with the next bitmap if its toggle is still on). A host with its own controls can ask the same question. … |
 | `IsLocked` | `bool IsLocked() const` | A password-protected file the viewer can open with its password - a layered *.ucd image (UCD 2.2) or a PDF - first shows what it can without it: the *.ucd's thumbnail (nothing when it is private), a note for the PDF. An Unlock button comes up in the info bar and the toolbar (Enter does the same), and the Details say … |
+| `CanRepairShownVideo` | `bool CanRepairShownVideo()` | Whether the shown file is a video Repair can work on. |
 | `GetRememberPasswords` | `bool GetRememberPasswords() const` |  |
 | `GetForgetPasswordsAfterIdle` | `std::chrono::seconds GetForgetPasswordsAfterIdle() const` |  |
 | `IsUnlocked` | `bool IsUnlocked() const` | The shown file is password-protected and showing whole: opened with its password, typed or kept. The info bar says "unlocked" beside its kind, and the Details say so. |
@@ -147,11 +151,13 @@ Everything that configures the element: appearance, behaviour and content.
 | `GoTo` | `void GoTo(size_t index, bool animated)` |  |
 | `PlaySlideshow` | `void PlaySlideshow()` |  |
 | `PauseSlideshow` | `void PauseSlideshow()` |  |
-| `ToggleSlideshow` | `void ToggleSlideshow()` |  |
+| `ToggleSlideshow` | `void ToggleSlideshow()` | Space and the toolbar toggle. Without Auto-replay, starting the slideshow on the last entry begins it at the first. |
+| `AdvanceAfterEntryFinished` | `bool AdvanceAfterEntryFinished(bool mediaEnded)` | What the viewer does when the entry on show has finished - a clip or a sound ended (`mediaEnded`), or the slideshow interval passed (false). Returns true when it moved to another entry (or replayed the only one). Called by the players and the slideshow timer; public so a host with a player of its own, and a test, can … |
 | `StartPresenting` | `bool StartPresenting(bool fromCurrentSlide = false)` | The slide show: the deck's slides one at a time, the whole screen, no bars (F5 from the first slide, Shift+F5 from the one shown). The arrows, Space, Page Up / Down, Home and End move through the slides; Escape (or StopPresenting) ends it and restores the window. False when the shown file is no deck shown as its … |
 | `StopPresenting` | `void StopPresenting()` |  |
 | `StopPlayback` | `void StopPlayback()` | Stop any running video / audio playback (and a pending PreviewClip timer). For hosts that hide or detach the viewer: without this the sound would keep playing while nothing is visible. |
 | `ContrastingBackdropFor` | `static Color ContrastingBackdropFor(const std::vector<Color>& pixels)` | The backdrop Auto would pick under `pixels` (straight, not premultiplied, alpha; fully transparent ones count for nothing): white, mid grey (153) or dark grey (51) - all in the strip's palette - whichever gives the most of the artwork a contrast of 4.5:1 or better, the brighter one on a tie. So black line art gets … |
+| `RepairVideo` | `void RepairVideo()` | A damaged MP4 / MOV (VideoFileInfo::damage) says what is wrong in the Details - a File structure section - and on the info bar. Where the damage leaves something to repair (UltraCanvasFileLoader:: CanRepairVideoFile: an index out of reach, or one that is there with a rewrapper registered - VideoFX's), a Repair button … |
 | `Unlock` | `void Unlock()` | Asks for the password in a dialog over the viewer's window - again when it is not right - and shows the file whole once it is. |
 | `UnlockWithPassword` | `MediaUnlockResult UnlockWithPassword(const std::string& password, std::string& error)` | Tries `password` on the shown file without asking: what Unlock does with the answer. `error` says why when it is not Unlocked. |
 | `ForgetPasswords` | `void ForgetPasswords()` | Forgets the kept passwords, and shows a file showing unlocked locked again. The viewer does this itself when the desktop session locks (UltraCanvasSessionLock.h) and when its window has had no key or mouse input for GetForgetPasswordsAfterIdle(), so neither a password nor an opened document outlives the user stepping … |
@@ -235,7 +241,7 @@ Methods: `IsIdentity`
 
 ### struct `MediaViewerTools`
 
-The view / edit groups of the toolbar that mean something for the file on show. The viewer offers only these, so a video, a PDF or a 3D model is not given colour sliders it cannot apply. Details (in the info bar) is always available. bitmap image zoom, transform, colour, save SVG / vector drawing zoom, transform, save - on the image surface; the vector view zooms and saves. Save writes the drawing in any vector or bitmap type, or, turned or mirrored here, the picture *.ucd preview zoom (it is a picture of a document, not an image) PDF, e-book zoom audio save (in any audio type this build encodes) video save (in any type FileLoader's ConvertVideoFile writes - none unless a converter is registered, VideoFX's: VideoFX_RegisterWithFileLoader) everything else nothing: text, spreadsheet, font and 3D model views bring their own controls
+The view / edit groups of the toolbar that mean something for the file on show. The viewer offers only these, so a video, a PDF or a 3D model is not given colour sliders it cannot apply. Details (in the info bar) is always available. bitmap image zoom, transform, colour, save SVG / vector drawing zoom, transform, save - on the image surface; the vector view zooms and saves. Save writes the drawing in any vector or bitmap type, or, turned or mirrored here, the picture *.ucd preview zoom (it is a picture of a document, not an image) PDF, e-book zoom audio save (in any audio type this build encodes) video save (in any type FileLoader's ConvertVideoFile writes - none unless a converter is registered, VideoFX's: VideoFX_RegisterWithFileLoader); repair, for a damaged MP4 / MOV that can be put right (UltraCanvasFileLoader::CanRepairVideoFile) everything else nothing: text, spreadsheet, font and 3D model views bring their own controls
 
 | Field | Declaration | Notes |
 |---|---|---|
@@ -244,6 +250,7 @@ The view / edit groups of the toolbar that mean something for the file on show. 
 | `colour` | `bool colour = false` | adjustments panel and Curves (with its histogram) |
 | `save` | `bool save = false` | Save as... (a picture with its edits, a drawing, a recording, a video) |
 | `unlock` | `bool unlock = false` | Unlock... (a password-protected file not unlocked yet) |
+| `repair` | `bool repair = false` | Repair... (a damaged video whose damage leaves something to repair) |
 
 ### enum `MediaUnlockResult`
 

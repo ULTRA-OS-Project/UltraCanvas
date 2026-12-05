@@ -108,12 +108,14 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetSelectedImageAltText` | `bool SetSelectedImageAltText(const std::string& altText)` |  |
 | `SetSelectedImageWrap` | `bool SetSelectedImageWrap(RichTextRun::ImageWrap wrap, RichTextAlign align = RichTextAlign::Left)` |  |
 | `SetParagraphFormat` | `bool SetParagraphFormat(const RichParagraphFormat& format)` |  |
+| `SetListMarker` | `bool SetListMarker(const RichListMarker& marker)` |  |
 | `InsertTable` | `void InsertTable(int rows, int columns, bool headerRow = false)` | Structural table editing, addressed from the caret: a menu item says "insert row below" and means the row the caret is in, so the element resolves the caret's cell to its grid position and the editing core does the span bookkeeping. Each returns false when the caret is not in a table (or the operation does not apply), … |
 | `InsertRowAbove` | `bool InsertRowAbove()` |  |
 | `InsertRowBelow` | `bool InsertRowBelow()` |  |
 | `InsertColumnLeft` | `bool InsertColumnLeft()` |  |
 | `InsertColumnRight` | `bool InsertColumnRight()` |  |
 | `SetTableProperties` | `bool SetTableProperties(const RichTableProperties& properties)` |  |
+| `SetCellShading` | `bool SetCellShading(const std::string& colour)` |  |
 | `SetAutoFormatEnabled` | `void SetAutoFormatEnabled(bool enabled)` | On by default: typed quotes become “curly”, "--" a dash, "..." an ellipsis, (c) ©, and "1. ", "- ", "\[ \] ", "# " or "&gt; " opening a paragraph make it a list, check list, heading or quote; a paragraph of "---" becomes a rule on Enter. Each correction is its own undo step, so Ctrl+Z straight after takes back just the … |
 | `SetAutoFormatOptions` | `void SetAutoFormatOptions(const RichAutoFormatOptions& options)` |  |
 | `SetFindOptions` | `void SetFindOptions(const RichFindOptions& options)` | FindNext starts at the end of the selection (so repeated calls walk forwards through matches) and FindPrevious at its start. A match becomes the selection and is scrolled into view. |
@@ -176,11 +178,17 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSelectedImage` | `RichDocPosition GetSelectedImage() const` | {block, 0} for an Image block, the placeholder's offset for a picture in the line (see UCRichDocumentEditor::IsImageAt). |
 | `GetSelectedImageAltText` | `std::string GetSelectedImageAltText() const` |  |
 | `GetSelectedImageWrap` | `bool GetSelectedImageWrap(RichTextRun::ImageWrap& wrap, RichTextAlign& align) const` | How the text goes round the selected picture, and where a floating one sits (UCRichDocumentEditor::SetImageWrap). One undo step. |
+| `GetImageDisplaySize` | `bool GetImageDisplaySize(const RichDocPosition& image, float& widthPt, float& heightPt) const` | The size the picture at `image` is laid out at, in points: the size it states (UCRichDocumentEditor::GetImageInfo) where it states one, else - on a side stated as 0, "its own size", which Word and ODF files use for some pictures - its decoded pixels at one to each 1/96 inch, exactly as the layout sizes it. A line or … |
+| `GetImageNaturalSize` | `bool GetImageNaturalSize(const RichDocPosition& image, float& widthPt, float& heightPt) const` | Its size at 100 %: its decoded pixels at one to each 1/96 inch, whatever size it states. False when nothing is there or it has no media that decodes (a text frame, a drawing). |
 | `GetParagraphFormat` | `RichParagraphFormat GetParagraphFormat() const` | The caret paragraph's indents, spacing, line spacing, alignment and tab stops, and the same given to every paragraph the selection touches (one undo step; see UCRichDocumentEditor::SetParagraphFormat). |
+| `GetEffectiveParagraphFormat` | `RichParagraphFormatState GetEffectiveParagraphFormat() const` | The same as it is laid out, for a panel that shows the values in effect: what the paragraph states, else its style's, else the view's (UCRichDocumentEditor::GetEffectiveParagraphFormat) - a paragraph that states no spacing has the view's block spacing after it and none before, and single lines. The flags name what the … |
+| `GetListMarker` | `bool GetListMarker(RichListMarker& out, bool& mixed) const` | The caret paragraph's list marker (false: no list item; `mixed`: the selection's paragraphs differ), and every paragraph the selection touches given one, or made plain paragraphs again: one undo step each. |
 | `IsCaretInTable` | `bool IsCaretInTable() const` |  |
 | `HasCellSelection` | `bool HasCellSelection() const` | A selection dragged (or Shift+arrowed) from one cell into another is a block of whole cells: Delete empties them, formatting and alignment apply to all of them, Copy copies them as a table, and this merges them into one. False without such a selection. |
 | `CanSplitCurrentCell` | `bool CanSplitCurrentCell() const` |  |
 | `GetTableProperties` | `bool GetTableProperties(RichTableProperties& out) const` | The caret's table's width, alignment, header row, borders and cell padding (RichTableProperties); false when the caret is not in a table. |
+| `GetEffectiveTableProperties` | `bool GetEffectiveTableProperties(RichTableProperties& out) const` | The same as the table is drawn: where the document states no lines (borderWidthPt &lt; 0) the width of the view's own grid line, where it states no cell padding the view's default, in points. |
+| `GetCellShading` | `bool GetCellShading(std::string& colour) const` | The fill of the caret's cell, or of every selected cell ("#RRGGBB", "" for none; false outside a table or for cells that differ), and the same given to them: one undo step. |
 | `IsAutoFormatEnabled` | `bool IsAutoFormatEnabled() const` |  |
 | `GetAutoFormatOptions` | `const RichAutoFormatOptions& GetAutoFormatOptions() const` |  |
 | `GetFindOptions` | `const RichFindOptions& GetFindOptions() const` |  |
@@ -194,6 +202,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetEffectivePageSetup` | `RichPageSetup GetEffectivePageSetup() const` | The page the document is laid out on: its own, or A4 with 2 cm margins. |
 | `GetZoom` | `float GetZoom() const` |  |
 | `GetZoomFit` | `ZoomFit GetZoomFit() const` |  |
+| `GetZoomWidthShare` | `float GetZoomWidthShare() const` |  |
 | `GetHorizontalScrollOffset` | `float GetHorizontalScrollOffset() const` | A page wider than the view (a landscape page, or zoomed in) scrolls sideways too: a horizontal scrollbar appears, Shift+wheel scrolls it. |
 | `GetScrollOffset` | `float GetScrollOffset() const` |  |
 | `GetContentHeight` | `float GetContentHeight() const` |  |
@@ -268,6 +277,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `MoveHeadingSectionDown` | `bool MoveHeadingSectionDown(int headingBlock)` |  |
 | `ChangeHeadingSectionLevel` | `bool ChangeHeadingSectionLevel(int headingBlock, int delta)` |  |
 | `SelectImage` | `bool SelectImage(const RichDocPosition& image)` | Selects the picture at `image`; false when there is none. |
+| `EndList` | `bool EndList()` |  |
 | `CaretTableGeometry` | `bool CaretTableGeometry(int& outRows, int& outColumns, int& outRow, int& outColumn) const` | Geometry of the table the caret is in, for a menu that wants to say "Delete row 2 of 5". Zeroes when the caret is not in a table. |
 | `DeleteCurrentRow` | `bool DeleteCurrentRow()` |  |
 | `DeleteCurrentColumn` | `bool DeleteCurrentColumn()` |  |
@@ -284,6 +294,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `BeginPrintLayout` | `int BeginPrintLayout(IRenderContext* ctx)` | Lays the document out as pages, measuring with `ctx`, and returns how many there are. Until EndPrintLayout() the element is in its output state (page view, zoom 1, no editing marks) and should not be shown. |
 | `RenderPrintPage` | `void RenderPrintPage(IRenderContext* ctx, int pageIndex)` | Draws page `pageIndex` (0-based), its top-left corner at the context's origin, one unit per view pixel (96 to the inch). Only between BeginPrintLayout() and EndPrintLayout(). |
 | `EndPrintLayout` | `void EndPrintLayout()` | Puts the view back as it was and lets the screen lay it out again. |
+| `ZoomToWidthShare` | `void ZoomToWidthShare(float share)` | ZoomFit::WidthShare with `share` of the view's width (0.1 to 1). |
 | `ScrollToTop` | `void ScrollToTop()` |  |
 | `ScrollToCaret` | `void ScrollToCaret()` |  |
 | `DismissFontNotice` | `void DismissFontNotice()` |  |
@@ -378,13 +389,14 @@ A clickable region inside a rendered block (hyperlinks today).
 
 ### enum `ZoomFit`
 
-Zoom that follows the element's size, as a word processor's "Page width" and "Whole page": the page (with the desk either side) fills the width, or the whole page fits in the view. It is worked out again whenever the element is resized; SetZoom, Ctrl+wheel and Off end it. Only page view has a page to fit; outside it the zoom stays as it is.
+Zoom that follows the element's size, as a word processor's "Page width" and "Whole page": the page (with the desk either side) fills the width, or the whole page fits in the view. WidthShare makes the page itself a share of the view's width (GetZoomWidthShare, 0.6 unless ZoomToWidthShare chose another), centred on the desk - a page of comfortable reading width on a wide screen. It is worked out again whenever the element is resized; SetZoom, Ctrl+wheel and Off end it. Only page view has a page to fit; outside it the zoom stays as it is. The view's width is the element's less its padding, the vertical scrollbar and the comment pane while it is shown.
 
 | Value | Meaning |
 |---|---|
 | `Off` |  |
 | `PageWidth` |  |
 | `WholePage` |  |
+| `WidthShare` |  |
 
 ### struct `FontReport`
 
@@ -394,6 +406,7 @@ What this computer lacks to show the document as it was written: the font famili
 |---|---|---|
 | `missingFamilies` | `std::vector<std::string> missingFamilies` |  |
 | `missingScripts` | `std::vector<MissingScriptFont> missingScripts` |  |
+| `namedFamilies` | `std::vector<std::string> namedFamilies` | Every family the document's text names, installed or not, each once in the order it first appears - the "in this document" section of a font list (UltraCanvasFontPicker::SetDocumentFonts). Not part of IsEmpty: a document set in installed fonts has nothing to report. |
 
 Methods: `IsEmpty`
 

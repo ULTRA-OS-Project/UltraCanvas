@@ -223,6 +223,32 @@ Backends deliver raw per-finger touches; turning two of them into a pinch/rotate
 | `pointerId` | `int pointerId = 0` |  |
 | `position` | `Point2Di position` |  |
 
+### struct `TouchScrollState`
+
+A press a finger made (UCEvent::fromTouch) that drags past a few points over a scroll view scrolls it, and a release while moving flings it on (UltraCanvasUIElement::ScrollByTouch has the rules). Raw pointers, as hoveredElement: CleanupElementReferences and CleanupWindowReferences clear them.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `tracking` | `bool tracking = false` | a finger's press is down, and may turn into a scroll |
+| `scrolling` | `bool scrolling = false` | it did: its moves go to `scroller` |
+| `swallow` | `bool swallow = false` | the press stopped a fling, which is all it does |
+| `window` | `UltraCanvasWindowBase* window = nullptr` |  |
+| `pressed` | `UltraCanvasUIElement* pressed = nullptr` | what the press landed on |
+| `scroller` | `UltraCanvasUIElement* scroller = nullptr` |  |
+| `start` | `Point2Di start` |  |
+| `last` | `Point2Di last` |  |
+| `samples` | `std::deque<std::pair<std::chrono::steady_clock::time_point, Point2Di>> samples` | The finger's latest positions, for its speed when it lets go. |
+
+### struct `TouchFlingState`
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `timer` | `TimerId timer = InvalidTimerId` |  |
+| `scroller` | `UltraCanvasUIElement* scroller = nullptr` |  |
+| `vx` | `float vx = 0.0f, vy = 0.0f` | the finger's direction, points per second |
+| `restX` | `float restX = 0.0f, restY = 0.0f` | movement under a point, not delivered yet |
+| `lastTick` | `std::chrono::steady_clock::time_point lastTick` |  |
+
 ---
 
 [← Application, windows and dialogs](../Groups/Application-Windows-And-Dialogs.md) · [All elements](../Element-Index.md) · [Callback index](../Callback-Index.md) · [Home](../Home.md)

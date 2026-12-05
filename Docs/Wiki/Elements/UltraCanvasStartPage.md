@@ -22,7 +22,7 @@ The component documentation with explained, compiled C++ examples:
 Constructors:
 
 ```cpp
-explicit UltraCanvasStartPage(const std::string& identifier, int width);
+explicit UltraCanvasStartPage(const std::string& identifier, int width, int sideWidth = 0);
 ```
 
 The first string argument is always the element's **identifier**, never its text (see [Core concepts](../Core-Concepts.md#identifiers)).
@@ -34,6 +34,8 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | Callback | Signature | When it fires |
 |---|---|---|
 | `SetRecent()` | `void SetRecent(const std::string& heading, const std::vector<std::string>& entries, std::function<void(const std::string&)> onPick, int shown = 5)` | The entries opened last, the first one first, each a button that shows its last path part and the whole entry (shortened in the middle where it does not fit, so the drive and the last part stay; the whole entry as the tooltip) and calls `onPick` with the entry. At most `shown` of them; nothing is added for an empty … |
+| `SetRecentTiles()` | `void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries, std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6, std::function<std::string(const std::string&)> iconFor = nullptr, float visibleRows = 0.0f)` | The same entries as tiles, `perRow` to a row: a picture of each file (the file preview providers' thumbnail, drawn one per tick after the page is shown; `iconFor`'s icon until then, or for good where none can be drawn) above its name without the extension, the whole entry as the tooltip. At most `shown` of them; … |
+| `AddActionBeside()` | `std::shared_ptr<UltraCanvasButton> AddActionBeside(const std::string& text, std::function<void()> onClick, int width = 0)` | A second button on the row of the action added last, at its right (`width` wide; 0: a third of the column), the action narrowed to make room: "Show more recent files" beside "Open a file...". Styled as the secondary action; null when the part added last is not an action. |
 | `AddAction()` | `std::shared_ptr<UltraCanvasButton> AddAction(const std::string& text, std::function<void()> onClick, const std::string& note = std::string(), bool primary = true)` | The action that opens an existing thing: the primary button, as wide as the column, and a muted note under it when `note` is given. Returns the button. |
 | `AddButton()` | `std::shared_ptr<UltraCanvasButton> AddButton(const std::string& text, std::function<void()> onClick, int width = 0)` | A button in the current section, `width` wide (0: the column), styled as the secondary action. Returns the button. |
 
@@ -50,6 +52,7 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `SetTitle` | `void SetTitle(const std::string& text)` | The heading at the top, and the sentence under it that says why this page is showing (up to three lines). |
 | `SetHint` | `void SetHint(const std::string& text)` |  |
+| `AddTiles` | `std::shared_ptr<UltraCanvasContainer> AddTiles(const std::string& heading, const std::vector<StartPageTile>& tiles, int perRow = 3)` | A heading and tiles, `perRow` to a row: each an icon above its text, clicked as a whole. Returns the container that holds them. |
 | `AddSection` | `std::shared_ptr<UltraCanvasContainer> AddSection(const std::string& heading, int height = 0)` | A section for the application's own fields: a heading and a container as wide as the content column. With a `height` the application places its fields in it from (0, 0) itself; without one the section grows with the rows the three calls below add to it (the section added last, until the next part is added). |
 | `AddField` | `int AddField(const std::string& caption, const std::shared_ptr<UltraCanvasUIElement>& input, int captionWidth = 190)` | A row of the current section: `caption` in a label `captionWidth` wide at the left, `input` beside it - as wide as the rest of the column and a row tall unless it has a width of its own, in which case it keeps its size. Returns the row's y in the section. |
 | `AddNote` | `std::shared_ptr<UltraCanvasLabel> AddNote(const std::string& text, int height = 40)` | A line of text across the current section, `height` tall, muted and wrapping: a note under the fields, or the reason a button is greyed (set its text later). Returns the label. |
@@ -59,12 +62,30 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `TileWidth` | `int TileWidth(int perRow) const` | A tile's width at `perRow` to a row of the content column, and the gap between tiles. |
+| `TileGap` | `static int TileGap()` |  |
 | `RowHeight` | `static int RowHeight()` | The row height the page lays fields and buttons out with. |
 | `Say` | `void Say(const std::string& text, bool error)` |  |
 | `PreferredHeight` | `int PreferredHeight() const` | What the window holding the page should be, for everything added. |
 | `Width` | `int Width() const` |  |
 | `Margin` | `static int Margin()` | The margin the content column keeps from the page's edge, and the column's width: for a field laid out beside the page's own parts. |
+| `SideGap` | `static int SideGap()` | Between the title's column and the content's. |
+| `SideWidth` | `int SideWidth() const` |  |
+| `ContentLeft` | `int ContentLeft() const` | Where the content column starts, and how wide it is. |
 | `ContentWidth` | `int ContentWidth() const` |  |
+
+## Option types in this header
+
+### struct `StartPageTile`
+
+One tile of AddTiles: an icon above its text, the whole tile a button.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `text` | `std::string text` |  |
+| `icon` | `std::string icon` | an SVG or image path; empty: the text alone |
+| `tooltip` | `std::string tooltip` |  |
+| `onClick` | `std::function<void()> onClick` |  |
 
 ---
 

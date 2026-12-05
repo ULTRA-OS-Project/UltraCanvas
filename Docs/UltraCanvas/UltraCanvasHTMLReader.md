@@ -72,6 +72,18 @@ second newline is a blank line. It never fails; `Errors()` lists what it had to
 repair. The result is an `HTML::Document` whose `root` is always an `<html>`
 with a body, even for a fragment, so `Body()` is always there.
 
+A CDATA section is dropped, as a browser drops it in HTML content. XML that
+wraps its text in CDATA - an RSS or Atom feed's titles and descriptions - is
+read with `ParseOptions::cdataAsText`, which keeps each section as the text
+of its element, its characters as written:
+
+```cpp
+HTML::ParseOptions options;
+options.cdataAsText = true;
+HTML::Document feed = HTML::Parser().Parse("<item><title><![CDATA[A & B]]></title></item>", options);
+// feed.root->FindFirst("title")->TextContent() == "A & B"
+```
+
 ```cpp
 HTML::Parser parser;
 HTML::Document doc = parser.Parse(html);

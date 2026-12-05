@@ -1,3 +1,590 @@
+#### 2026-12-05 *0.9.654*
+- **The filer's New > and Open with > carry an icon on every entry.** New >
+  shows the folder and a line icon per document kind, picked by extension -
+  a text page, a document, a sheet, a picture, a curve, a note, a film, and a
+  plain page for an extension it does not know (new
+  `UltraCanvasFilerWidget::NewDocumentIconPath` and `NewFolderIconPath`,
+  static so a host's mirror of the submenu shows the same). In Open with >, an
+  application the system names no icon for shows a plain window and Other
+  application an app grid. Ten new icons in `media/icons/menu/`.
+
+#### 2026-12-05 *0.9.653*
+- **`UltraCanvasHardwareInfo` measures how busy the processors are.**
+  `CPUInfo::utilizationPercent` is the share of time all the cores were busy
+  between a snapshot's previous reading and this one, 0 to 100: a `Capture`
+  keeps the platform's CPU time counters (`cpuBusyTime`, `cpuTotalTime`) and
+  each `RefreshSensors` works the figure out since the reading before. The
+  counters come from a new backend call, `ReadCPUTimes` - `/proc/stat` on
+  Linux, `GetSystemTimes` on Windows, `host_statistics(HOST_CPU_LOAD_INFO)` on
+  macOS; Android and the web have none and leave the figure empty. Before,
+  Windows had no processor load at all and Linux and macOS only the 1-minute
+  load average (`loadPercent`, unchanged), which lags and can pass 100.
+  `CPUUtilization(previousBusy, previousTotal, busy, total)` is the arithmetic
+  on its own; the text report has an "Utilisation" row and the JSON a
+  `utilizationPercent` field. Tested by `Tests/HardwareInfoTest.cpp`.
+- **A word set regular in a heading came out bold.** A heading is bold
+  whatever its runs say, so a `<span style="font-weight:normal">` in an
+  `<h2>` was drawn bold by the editor and written back bold by `ToHTML`.
+  `RichTextRun::notBold` now marks such a word: the HTML importer sets it,
+  `UltraCanvasRichTextEdit` draws it regular, `ToHTML` writes it as
+  `font-weight:normal`, and bold on (or clearing the formatting) clears it
+  (`RichCharFormatDelta::setNotBold`).
+- **CI: the macOS Intel row keeps a warm cache.** Only a run on `main` saves
+  ccache, and since 2026-11-25 `main` never builds the Intel row - so there
+  was no Intel ccache at all, and the vcpkg libraries a `ci:intel` pull
+  request built were saved in that pull request's own cache scope, which no
+  other pull request can read. Every `ci:intel` run started cold: #1472 on
+  2026-12-04 spent 85 minutes building the bundled libraries from source and
+  about two hours compiling, against about 13 minutes of compiling with a
+  warm ccache. `build.yml` now has a schedule (Mondays and Thursdays, 03:17
+  UTC) whose run builds the Intel row alone on `main`'s head: it saves both
+  caches where every pull request restores them, and its restores keep them
+  from GitHub's 7-day eviction. It runs no other row, no Android check, no
+  clean-Ubuntu SDK check and reports no skipped rows; `build-result.yml`
+  leaves scheduled runs out, so an Intel-only run never sets a commit's
+  "Build result" over the push's build of it.
+- **A menu's header can carry an on/off switch.** `MenuItemData::HeaderSwitch`
+  is a header row with a switch at its right end: green with the thumb at the
+  right when on, red with the thumb at the left when off, the state's text
+  (passed in translated) inside the track. A click on the row, or Enter once
+  the arrow keys reach it, flips the switch and calls the callback; the menu
+  stays open, so the new state shows and can be set back at once. The
+  colours are `MenuStyle::switchOnColor`, `switchOffColor`,
+  `switchThumbColor` and `switchTextColor`. UltraDesktop's info-bar icons use
+  it to show or hide themselves from their own menu.
+
+#### 2026-12-05 *0.9.652*
+- **A damaged MP4 says how it is damaged, and one that can be put right is
+  repaired.** An MP4 / MOV that no player would open, such as a download that
+  stopped early, used to show "No picture track was found in the file's
+  header" and "No sound track" in the media viewer's Details. That read as if
+  the clip were empty. The real cause is nearly always a missing or unreachable
+  movie header (the `moov` box, the index of every frame).
+  - `ReadVideoFileInfo` lists an MP4's top-level boxes (`VideoFileInfo::boxes`)
+    and sets `damage` (`VideoFileDamage`): `CutShort` (a box runs past the end
+    of the file, with `missingBytes`), `UnfinishedRecording` (an mdat sized 0
+    and no moov), `NoMovieHeader`, or `MovieHeaderUnreachable`. That last one
+    is a moov behind a box of the wrong size, found by a bounded search of the
+    file's last 32 MB and first 8 MB and read, so its tracks are listed.
+    `DescribeVideoFileDamage` says what happened and what to do in plain
+    words. `RepairVideoFileStructure` corrects the hiding box's size in a copy
+    with plain file I/O, and no byte of picture or sound moves.
+  - `UltraCanvasFileLoader::RepairVideoFile` / `CanRepairVideoFile` write a
+    repaired copy beside the target, then move it in place. They first try the
+    in-place size fix. Where the moov is there but the data is cut short or
+    the sample table is broken, they fall back to the type's new
+    `MediaCodecRegistration::rewrapVideo`.
+  - VideoFX: `VideoFX_Rewrap` copies every readable packet into a new file
+    with nothing re-encoded. It drops corrupt packets, generates missing
+    timestamps, skips one that runs backwards, and writes an MP4's index at the
+    front. `VideoFX_RegisterWithFileLoader()` registers it as the rewrapper of
+    every type it writes (`VideoFX_RewrapVideoFile`).
+  - Media viewer: a damaged video shows *DAMAGED: <what>* on the info bar. The
+    Details open with a *File structure* section listing the damage, the movie
+    header's place, the missing bytes, whether Repair can help, the boxes, and
+    the explanation. A file with no moov lists no Video / Audio sections.
+    Where a repair can help, a *Repair* button appears in the info bar and the
+    toolbar (`tools.repair`). `RepairVideo()` asks for the copy's name
+    (`<name> (repaired).mp4` beside the original, which is kept) and writes it
+    on the Save as job's thread behind its progress window with Cancel.
+- **`UltraCanvasMessageCenter` 0.4.0: one sender's messages under one name,
+  Delete and a right-click menu, and the list stays where it is.** Messages
+  that follow one another from the same sender (same section, conversation
+  or application, and sender) stand under one heading: each row under it is
+  short, its text only (`IsContinuationRow`), until another sender comes.
+  Delete dismisses the selected row and selects the next; the right-click
+  menu offers *Dismiss* and *Dismiss all from <sender> (<n>)*
+  (`DismissFromSameSender`), read *Delete* with
+  `SetKeepRowsDismissedElsewhere`. Rebuilding the rows (a row read, one
+  arriving or going) no longer scrolls the list back to the top. A message
+  without an icon that names its application (`MessageCenterEntry::appId`,
+  which the chat and mail mirrors now carry) shows that application's icon
+  instead of its initial.
+- **`UltraCanvasDesktopShell::FindApplicationIcon(appId, size)`**: the icon
+  of an application known only by its id - on Windows the AppUserModelID's
+  icon through `shell:AppsFolder`, as the Start menu shows it; elsewhere
+  `FindDesktopIconFile`.
+- **`UltraCanvasMessageCenter`: the detail reads as a mail; Open always does
+  something; the real unread count; icons.** The detail pane's heading
+  (`MessageCenterEntry::heading`: a notification's summary, a mail's
+  subject, a chat's sender and conversation) wraps whole instead of being
+  cut off, and the text below it - no longer repeating the heading
+  (`DetailText`) - stands on a white page of its own: a display-only
+  `UltraCanvasTextArea`, selectable and scrolled. The meta line no longer
+  spells out an application's id. *Open* without an `onOpen` and without an
+  action brings the notification's application in front, or starts it
+  (`OpenDefault`; a Windows notification read through the listener has no
+  actions, so *Open* did nothing); `CanOpen` hides the button where nothing
+  can be opened. *Open*, *Mark read / unread*, *Dismiss* and
+  *Refresh* carry icons, and the right-click menu offers *Open* and *Mark
+  read / unread* too, each with its icon. `SetKeepRowsDismissedElsewhere`
+  labels the button *Delete* itself, from the standard set.
+- **`UltraCanvasDesktopShell::OpenApplication(appId, &error)`**: an
+  application known only by its id in front - its open window activated,
+  else started (Windows: by its AppUserModelID through `shell:AppsFolder`).
+- **`UltraCanvasMessageCenter` 0.4.1: macOS-like chrome.** The detail's
+  *Open*, *Mark read / unread* and *Delete* are icon buttons of one size
+  beside the heading (Ghost, each with its tooltip); a notification's own
+  actions stay as text buttons of one width below the text. A status bar
+  along the bottom (`GetFooter()`, where an application adds its own
+  controls) counts the messages and the unread ones, and shows the bus as a
+  green or red dot with *Connected* / *Not connected* (the details in its
+  tooltip). Each row is one column the delegate lays out across the list's
+  width - the time right-aligned on the first line - so the time is no
+  longer cut off under the scroll bar and no horizontal scroll bar appears.
+  The list's and the text's scroll bars are slim (8 px, rounded, hidden at
+  rest). The search field shows a magnifier. The section tabs carry each
+  section's message count as a chip (none on an empty section), in place of
+  the separate unread badge.
+- **`UltraCanvasTextInput` 1.16.0: `SetLeadingIcon(path, size)`** - an icon
+  inside the field before the text (a search field's magnifier), drawn in the
+  placeholder's colour; the text, caret and selection start after it.
+- **`UltraCanvasSegmentedControl` 1.9.0: `SetSegmentBadge(index, text)`** - a
+  chip after a segment's caption (a count), a faint pill in the segment's
+  text colour that reads on the selected segment as on the others; the
+  segment widens by it. In `SegmentWidthMode::Equal` the control now
+  measures as wide as its widest segment times their number, so the widest
+  caption is no longer shortened.
+- **`UltraCanvasSingleInstance`: a newer build takes over from an older copy**
+  (1.8.0). `TakeOverOlderCopies(version, endCopiesThatCannotYield)` before
+  `Claim()`: the start asks the running copy on `<appId>.yield`; one of an
+  older version answers, refuses further `show` requests and quits
+  (`RequestExit`, or `SetOnYield`), and `Claim()` answers `First` once it
+  has gone (`TookOver()`). A copy built before there was a take-over cannot
+  be asked; with the flag it is ended - the endpoint on the bus longest,
+  only when it still cannot be asked on the next try, and never while
+  another copy answered. `CompareVersions` compares two versions part by
+  part. For applications kept running in the background, whose old build
+  otherwise outlived every update.
+- **`UltraCanvasDesktopShell::KillProcess(processId, &error)`** (1.18.0):
+  "End task" for a program known by its process id rather than a window.
+
+#### 2026-12-04 *0.9.651*
+- **HTML import rounded a font size to the half point.** 9 px became 7 pt
+  instead of 6.75 pt, and `ToHTML` wrote it back as 7 pt (9.33 px), so a
+  small size crept up with every UltraPress text edit. A pixel size is now
+  kept to the hundredth of a point, as letter-spacing already was.
+- **A heading written as HTML wrapped its text in a `<b>` of its own.**
+  `UCRichDocument::ToHTML` wrote a heading's bold runs - a heading style's
+  bold, or the bold the HTML importer reads from `<hN>` itself - as
+  `<h2><b>Title</b></h2>`, and every UltraPress text edit added it to the
+  page. A heading's text now goes out without it (`<hN>` is bold already), as
+  the Markdown writer already did; a bold word in a paragraph keeps its `<b>`.
+
+#### 2026-12-04 *0.9.650*
+- **Every FastAPI service holds opentelemetry-api below 1.46**, as the
+  ChatCube relay does: UltraFeedback, UltraStorePay, UltraStoreMarket,
+  OAuthCallback and UltraAIModelServer. With FastAPI 0.165 and
+  opentelemetry-api 1.46.0 every request answered 500 (`TypeError` from
+  `get_logger` in FastAPI's telemetry), failing their tests on a fresh
+  install. Their `pyproject.toml` (and `requirements.txt` where there is
+  one) carry the pin until a FastAPI release follows the new signature.
+
+#### 2026-12-04 *0.9.649*
+- **The filer's Extras submenu carries icons.** Share, Attributes, Copy path
+  and Access in `UltraCanvasFilerWidget`'s context menu now have line icons
+  (new `share.svg`, `attributes.svg`, `copy-path.svg`, `access.svg` in
+  `media/icons/menu/`, beside eleven more for the host's tail of the
+  submenu), so the submenu lines up like every other entry of the menu.
+- **`scripts/check_menu_icons.py`**, run by the source checks: every icon a
+  `MenuIconPath("…")` call or the filer menu's `addAction(Tr("…"), "….svg")`
+  names is a file of `media/icons/menu/` - a path to no file draws nothing,
+  silently. Its tests (`scripts/tests/test_check_menu_icons.py`) also hold
+  that each Extras entry is built with an icon.
+- **CI: the ChatCube relay answered every request with a 500, failing
+  `DirectProviderTests` on Linux.** opentelemetry-api 1.46.0 (2026-12-04)
+  changed `opentelemetry._logs.get_logger`, and FastAPI 0.165's built-in
+  telemetry still calls it the old way, so a fresh install of the relay's
+  unpinned requirements raised a `TypeError` in `fastapi/telemetry/_asgi.py`
+  on every request, `/healthz` included. The relay's `requirements.txt` and
+  `pyproject.toml` hold `opentelemetry-api<1.46` until a FastAPI release
+  follows the new signature.
+
+#### 2026-12-04 *0.9.648*
+- **HTML line spacing reaches rich documents and comes back out.** The HTML
+  importer (`ImportHTMLToRichDocument`) reads `line-height` on paragraphs,
+  headings and list items. A length or percentage becomes a set line height;
+  a plain number becomes a line spacing, counted as a multiple of CSS's normal
+  line of 1.2 font sizes. `UCRichDocument::ToHTML` writes both back, so
+  `line-height:2` stays `2`. A Word document's line spacing now goes out as the
+  CSS that sets it (1.15 lines as `line-height:1.38`).
+
+#### 2026-12-04 *0.9.647*
+- **`HTML::Parser` can keep CDATA sections as text.** `ParseOptions::cdataAsText`
+  (off by default, so HTML parses as before) turns `<![CDATA[ ... ]]>` into a
+  text node holding the section's contents verbatim instead of dropping it,
+  as an XML-flavoured document such as an RSS or Atom feed needs - its titles
+  and descriptions are often wrapped in CDATA. UltraDesktop's news widget
+  reads feeds with it.
+- The head of `HTMLParser.h` now says what happens to a CDATA section: its
+  text is dropped, as a browser does in HTML, unless `cdataAsText` is set. It
+  used to list CDATA among what the parser "handles", which read as if the
+  text were kept.
+
+#### 2026-12-04 *0.9.646*
+- **`UltraCanvasListView`: a multi-selection from the keyboard, and the scroll
+  position from code.** With a `UltraCanvasMultiSelection`, Shift with Up,
+  Down, Page Up, Page Down, Home or End now extends the selected range from
+  its anchor, and Ctrl+A (Cmd+A) selects every row; before, the keyboard could
+  only move a single selection, so several rows could be chosen with the
+  mouse alone. A second Shift+click moves the end of the range and leaves its
+  start where it was (`UltraCanvasMultiSelection::GetAnchorRow`) - it used to
+  start the new range at the previous Shift+click's target.
+  `GetVerticalScrollOffset` / `SetVerticalScrollOffset` read and set where the
+  rows are scrolled to, for a host that changes rows above the ones in view
+  and puts the same rows back under the reader's eyes (UltraMail's message
+  list on every mail check). Doc: `UltraCanvasListViewExamples.md`.
+- **`utf8_lower` (`UltraCanvasUtilsUtf8.h`).** A string lower-cased in every
+  script, in the form the case-insensitive `utf8_find` / `utf8_find_all`
+  compare in. Those lower-case the whole haystack on each call; a caller that
+  searches one long text many times (UltraMail's search over the text of a
+  folder's messages) lower-cases it once and searches it case-sensitively.
+
+#### 2026-12-03 *0.9.645*
+- **UltraCanvasRichTextEdit: a line of a set height no longer grows by the
+  spaces it ends with.** Spaces at the end of a line are hidden as a box of no
+  size, and a line of *exactly* or *at least* height stretched that box to the
+  whole height around the baseline. Lines ending in a space were taller than
+  set, and grew or shrank as the caret came to the end of the line or left
+  it. The hidden spaces are now left out of the line's height.
+
+#### 2026-12-03 *0.9.644*
+- **The wiki generator runs on the runner's Python 3.10.** The first
+  `llms-regenerate.yml` run of `scripts/generate_wiki.py` (0.9.642) stopped
+  at once, and with it the regeneration of `llms.txt`, so the wiki pages did
+  not come up to date then: a backslash inside an f-string's expression,
+  which Python 3.12 accepts and the runner's 3.10 refuses. The line is
+  rewritten, and `scripts/tests/test_scripts_compile.py` compiles every
+  script under `scripts/` in the source checks, which run on the same
+  Python.
+
+#### 2026-12-03 *0.9.643*
+- **Six spreadsheet tests link again.** `SpreadsheetColumnSizingTest`,
+  `SpreadsheetRangeSortTest`, `SpreadsheetAutoFillTest`,
+  `SpreadsheetSheetNameTest`, `SpreadsheetValidationTest` and
+  `SpreadsheetMoveReferencesTest` compiled `UltraCanvasSpreadsheetSheet.cpp`
+  on its own. That file now calls the chart and formula code, so all six
+  failed to link. They link the `UltraCanvas` library instead.
+- **SVG export: a fill drawn once stays drawn once; Xara numbered lists and
+  tabbed text keep their tab stops.**
+  - The SVG writer wrote every pattern as a repeating `<pattern>`, so a
+    diamond fill or a picture fill Xara draws only once tiled across the
+    shape in an exported SVG. A pattern whose `PatternData::Extend` is
+    `NoExtend` or `Pad` is now written as one tile that covers the whole
+    element it paints, with the picture where its tile lies; a padded diamond
+    sits on a rectangle of its outer colour, so the colour carries on past
+    the parallelogram. A browser draws both as the framework does.
+  - A Xara numbered list in the Filer's preview pane read "1.short" where
+    Xara and the XAR plugin's own viewer have "1. short". Xara writes the
+    number between two tabs and lays them out on the paragraph's tab ruler,
+    which the reader skipped. It now reads the ruler (`TAG_TEXT_RULER`, as
+    `XARTabStop`s), the story's left indent and the tabs before each span,
+    and the converter ends the number on its right tab and starts the text on
+    the next stop, as in Xara's PDF export.
+  - The XAR plugin's own viewer lays its lists out the same way: both it and
+    the converter call `XARLayoutTabbedLine`, so they put a list's numbers and
+    its text in the same places, within a pixel of each other and of Xara's
+    PDF. The viewer measures its widths with the font, and the converter
+    estimates them. Before, the viewer used fixed indents - the number from
+    0.375 em, the text from 1.5 em - which stay only for a list line without
+    tabs. A line an item's text wraps onto starts on the paragraph's left
+    indent.
+  - Ordinary Xara text with tabs is set on its tab stops too, in both
+    renderers: a line "Name, tab, Value, tab, 42" ran together as
+    "NameValue42". A right or centred stop lines the text after it up with
+    the stop. Past the last stop a tab goes to the left indent, if that is
+    still ahead, and otherwise to the next half inch.
+  - `media/vector/XAR/text_test_2.xar`, a Designer Pro X19 page of text with
+    a numbered list and a diamond-filled ball, is a new sample. The XAR demo
+    page shows it as a fourth tile, `XARProbeTest` probes it, and
+    `XARFidelityTest` checks its six list items against the positions in
+    Xara's PDF and its diamond fill.
+- **Thin lines round artwork no longer draw as heavy black frames.** The
+  vector renderer draws no stroke thinner than one device pixel
+  (`VectorRenderOptions::MinStrokePixels`), and drew such a stroke solid: the
+  0.25 pt frames round the icons of a Xara Christmas sheet, seen at 58 %, came
+  out as black pixel lines where Xara and Acrobat show a faint grey.
+  - In artwork with fills, a stroke thinner than the minimum is still drawn
+    one pixel wide, but with the ink of its own width - a 0.15 px line at
+    15 % - and never fainter than `VectorRenderOptions::MinStrokeOpacity`
+    (0.3 by default; 1 draws it solid as before).
+  - Line art - a drawing in which nine in ten of the drawn elements only
+    stroke, such as a DXF plan or an Illustrator cutting outline - keeps its
+    hairlines solid, as does a stroke of width 0 and an element drawn without
+    a document. The DXF and AI samples draw exactly as before.
+  - Midget.xar's windscreen outlines and signature now come out as light as in
+    the XAR plugin's own renderer, which draws exact widths.
+- **Xara drawings: arrowheads at Xara's size, moulds mapped by corner order,
+  turned text in place.** A 3D Filer sketch drew its arrowheads three times
+  too big, and its turned axis labels upright in the page's bottom-left
+  corner. A cube logo drew its "$" and "€" mirrored, its stripes turned a
+  quarter and its "IOI OII" upright across two faces, and showed no preview
+  at all in the Filer's details pane on `main`.
+  - Xara's stock arrowheads were drawn three times their size. Measured
+    against Xara's PDF export, a straight arrow at Xara's default size 3 is
+    3.5 line widths long and 3 across; the model's `ArrowheadData::Scale` 1
+    is that size, and every size grows with the line width
+    (`XaraStockArrowhead`).
+  - The plugin's own renderer (`UltraCanvasXARElement`) now draws arrowheads
+    (`TAG_ARROWHEAD` for the start, `TAG_ARROWTAIL` for the end) with the
+    model's geometry, `ArrowheadOutline`. It drew none before.
+  - A mould maps by the order of its path's corners, not by where they lie:
+    the first corner takes the source's bottom-left, the second its top-left.
+    The importer and the plugin matched corners by position, which mirrored or
+    turned whatever the mould held. `VectorMould::ShapeStartingAt` rebuilds a
+    four-sided shape from a given corner; the XAR writer stores the shape in Xara's order.
+  - In the vector renderer, a moulded shape's gradient, pattern or bitmap
+    fill is not bent: as Xara does, its handles (a picture's bottom-left,
+    bottom-right and top-left corners, a gradient's start, end and a point
+    square to them) go where the mould takes them, and the fill follows them
+    straight. The cube's smiley bitmap was drawn twice.
+  - Text and pictures inside a mould are drawn through the straight map
+    nearest the mould, `VectorMould::AffineAt` (new): their start where the
+    mould takes it, slanted and scaled as the mould slants its source as a
+    whole. The cube's "IOI OII" lies on its left face as in Xara; the model
+    only moved it there upright, and the plugin left it out.
+  - Turned, scaled or skewed text stories (`TAG_TEXT_STORY_COMPLEX` and its
+    start / end variants) start with the story's matrix, not a position. The
+    reader took the first eight bytes as a position, so such text lost its
+    turn and landed near the page's corner, and Midget.xar's tax disc came out
+    blank. The model reads the matrix as the text's `Transform`. The XAR
+    writer writes turned text as a complex story; it wrote it upright before.
+  - The cube logo's missing preview was the mould-path misreading fixed in the
+    previous entry: the three-bytes-off outline stretched the drawing's bounds
+    to about 69 by 50 metres, and the preview shrank it to nothing.
+- **Xara drawings: diamond fills and non-repeating bitmap fills.** A green
+  ball with a diamond fill vanished from the Filer's preview pane, and a
+  shopping-bag sheet's gear, a bitmap fill in a perspective mould, sat too
+  high with a tooth cut off.
+  - Diamond fills (`TAG_DIAMONDFILL`, and `TAG_SQUAREFILLMULTISTAGE` with
+    stops) were read as their first colour, white on a white page. They now
+    read as `VectorStorage::MakeDiamondFill`: the colour runs from the centre
+    to the edge of the fill's parallelogram, every contour a smaller
+    parallelogram like it, and the end colour carries on beyond - measured
+    against Xara's PDF export. The model keeps the picture with its stops
+    (`PatternData::Diamond`), and the XAR writer writes Xara's diamond record.
+  - The XAR plugin's own renderer drew a diamond fill as a radial one; it
+    draws the same diamond now. `TAG_SQUAREFILLMULTISTAGE` was read as an
+    elliptical fill.
+  - `PatternData::Extend` (new) says what lies beyond a pattern's tile:
+    `Repeat` (the default), `Pad` (the edge carried on outward, for the
+    diamond) or `NoExtend` (the tile once). A Xara bitmap fill marked
+    `TAG_FILL_NONREPEATING` is drawn once: the gear's picture repeated into
+    the shape where the mould stretched it, and a "Zarch" picture on the
+    Backside sample showed a sliver of its next copy along two edges. The XAR
+    writer writes the repeat record with every bitmap and diamond fill.
+  - The shopping-bag sheet showed no preview on `main` for the same reason as
+    the cube logo before it: the mould outline misread three bytes off made
+    the drawing about 53 by 56 metres.
+- **Xara drawings: rounded QuickShapes, the 3D extrude and perspective
+  moulds now draw as Xara draws them.** A MAGIX Photo & Graphic Designer 16
+  icon sheet in the Filer's preview pane had square buttons, its cube's camera
+  and chat icons flat and out of place, and its stripes unwarped.
+  - Rounded QuickShapes (`TAG_REGULAR_SHAPE` with the primary-curvature flag)
+    keep their rounded corners in both the plugin's renderer and the
+    converter's model (`XARPolygonNode::GenerateOutline`). Xara cuts each
+    corner at `curvature` times the centre-to-corner distance and pulls the
+    handles 0.552 of the way back to the corner, measured against Xara's PDF
+    export of the file.
+  - Designer's 3D extrude, which the specification does not have
+    (`TAG_EXTRUDE` 4301 with its matrix, X / Y / Z turns 4143 - 4145 in whole
+    degrees, the source under 4148), draws as its shape turned and seen
+    straight on, lit from the viewer (`XARExtrudeNode`). The green camera
+    comes out at Xara's own colour. The extrusion's side walls are not drawn.
+  - Absolute path records (`TAG_PATH`, `TAG_MOULD_PATH`, ...) were read with
+    the verbs padded to 4 bytes, which Xara never writes, so a perspective
+    mould's five-corner outline was read three bytes off. The XAR writer
+    padded the same way, so Xara would have misread such records in files
+    saved from the framework. Both are fixed; a record whose size says it was
+    padded is still read with the padding.
+  - Unknown records no longer hand their children to the object before them.
+    An unknown record the file lists in `TAG_ATOMICTAGS` keeps its subtree
+    under a `Skipped` node that is read (its font and colour definitions
+    still register) but not drawn. Any other unknown record leaves its
+    children where they are.
+  - `XARProbeTest --render` also writes `<stem>-model.png`: the converter's
+    `VectorDocument` drawn by the vector renderer. That is what the Filer's
+    preview pane shows.
+  - The plugin's own renderer (`UltraCanvasXARElement`) draws a mould the file
+    stored without its moulded result - Designer 16 stores only the sources -
+    by warping the sources into the shape (`XARDocument::ResolveMould`,
+    `XARMouldNode::warped`) through the vector model's mould,
+    `VectorMould::Warp`. The cube's orange stripes lie on its top in both
+    renderers, within one grey level of each other.
+
+#### 2026-12-03 *0.9.642*
+- **A screen reader moves from cell to cell.** The spreadsheet's rows and
+  cells and the slide editor's slides and shapes (`IAccessibleParts`) were
+  described, but no bridge published them, so a screen reader heard only
+  the grid's value text. Every bridge now makes each part an object of its
+  own, after the element's child elements, with its role, name,
+  description, box and selected and focused states, and the part with the
+  focus is followed as the active cell moves.
+  - Linux (AT-SPI): parts are objects with `Accessible` and `Component`; a
+    grid answers `Table` and its cells `TableCell`; the focused part is the
+    grid's active descendant, so Orca reads each new active cell.
+  - Windows (UI Automation): parts are fragments; a grid offers the Grid and
+    Table patterns and its cells GridItem, TableItem and SelectionItem;
+    hit-testing and the focused element reach the part, and the focus
+    follows the active cell.
+  - macOS (NSAccessibility): parts are accessibility elements; a grid
+    answers its rows, its counts, its selected cells and the cell at a row
+    and column; the focus follows the active cell.
+  - The shared bridge layer names parts (`PartIdMap`) and finds them
+    (`Part`, `PartCount`, `PartAt`, `PartScreenBounds`).
+  - A spreadsheet rules out a row far from the view before measuring it,
+    so finding the cell under a point on a long sheet scrolled far down no
+    longer walks every row in between (23 s to 0.02 s on 60,000 rows of
+    their own height).
+  - `AtspiBridgeTest` walks a spreadsheet as Orca does - the Table
+    interface, the rows and cells, the cell under a point - and hears the
+    new active cell: 53/53 against a real AT-SPI registry. The Windows and
+    macOS bridges are compile-checked, not run against a screen reader.
+- **A Markdown text area reads as it is shown, and misspelled words are
+  marked.** A screen reader got a Markdown text area's source, markup and
+  all. Once drawn, the area's `IAccessibleText` reads each line as rendered:
+  no markup, a list item with its bullet or number, a table row's cells
+  between tabs, a picture's alt text, a rule or a table's separator row as an
+  empty line. The caret, the selection, character boxes and hit-testing map
+  back to the source (a point on a table cell is that cell's text), and
+  headings and list items are text attributes (`headingLevel`, `listItem`).
+  - A word the text area's spell checker flagged is a `misspelled` run:
+    AT-SPI's `invalid:spelling` and UI Automation's spelling-error
+    annotation, as before for other elements, and now on macOS too - the
+    bridge's attributed string marks it, so VoiceOver says it is misspelled.
+  - A text area tells a change of text when it is next drawn, before the
+    caret or selection change, once a frame (it was told at once): a
+    Markdown area's text is then read from layouts built for that frame.
+  - `TextAccessibilityWindowTest` covers the Markdown text, its mapping and
+    attributes, and the misspelled runs (that part skips itself without a
+    spell service and an English dictionary).
+- **The wiki's element reference is regenerated on main.** Its pages
+  (`Docs/Wiki/Elements/`, `Groups/`, the element and callback indexes, the
+  sidebar and the counts on Home) are read from the headers by
+  `scripts/generate_wiki.py`, but only a pull request whose author reran the
+  script updated them: 56 had fallen behind, and five elements had no page.
+  `llms-regenerate.yml` now also runs the wiki generator, on a change to
+  `Docs/` or to a header under `UltraCanvas/include`, `Plugins`, `dialogs` or
+  `SmartHome`, and commits the pages with `llms.txt`. Its first run, on this
+  change, brings them up to date. A branch need not carry them;
+  `check_pr_overlap.py` reports a conflict in a generated page as generated,
+  not as a real one.
+
+#### 2026-12-03 *0.9.641*
+- **CI: "Build result" no longer turns red for a Build run a newer one
+  replaced.** On 2026-12-02 pull request #1453 opened with two labels: three
+  Build runs started, and the build's concurrency cancelled the first two
+  for the third. The run listing that `build-result.yml` reads lagged behind.
+  Fourteen minutes later it had the two cancelled runs but not the third,
+  which was building every row, so the second run's event took itself for
+  the newest and set "The Build run was cancelled - re-run it". The re-run
+  done on that word cancelled the healthy run 15 minutes in.
+  - A run the concurrency cancelled for a newer one never sets the status.
+    GitHub notes "a higher priority waiting request" on the jobs it
+    cancelled; a run cancelled by hand is still red.
+  - The run an event is about counts before the listing shows it, so its
+    "requested" event sets "pending". That day it set nothing for nine
+    minutes.
+  - The status follows the newest run's state, read from the run itself.
+    Any event after that run ended sets what it ended with, so an event
+    this workflow's own concurrency dropped, or one that ran out of order,
+    no longer leaves the status behind. A late "requested" event no longer
+    turns a finished result back to "pending".
+  - Since the status jobs of different Build runs of a commit run side by
+    side (they wait only for their own run's events now), each job reads
+    the run again after setting the status, and sets it again until a read
+    matches, so a "pending" read just before the run ended cannot land on
+    top of its result. A re-run of dropped jobs that GitHub refuses, because
+    another job re-ran the run first, is read again instead of failing the
+    job.
+  - `scripts/tests/test_build_result.py` runs the step's script against a
+    stand-in `gh`, including that day's events in the order they ran.
+
+#### 2026-12-02 *0.9.640*
+- **Build: MobilePC builds UltraDesktop's sources from UltraDesktop's own
+  list.** `Apps/UltraDesktop/UltraDesktopSources.cmake` names the desktop's
+  `ui/*.cpp` once, and `Apps/UltraDesktop/CMakeLists.txt` and
+  `Apps/MobilePC/CMakeLists.txt` both include it. MobilePC kept a copy of the
+  list, so a file added to UltraDesktop alone built everywhere but Android,
+  where `libMobilePC.so` then failed to link (the traffic panel did exactly
+  that).
+- **CI: the Wayland GL check goes straight to the software renderer.** The
+  runner has no GPU, and Mesa looked for a device and a Vulkan driver (zink)
+  before settling on llvmpipe; now and then the check failed with no verdict
+  from the GL child at all - not even `gl=none` - which points at that
+  probing outlasting the 15 s `DesktopShellTest` waited, or ending the child. The sway step now sets
+  `LIBGL_ALWAYS_SOFTWARE=1` and `GALLIUM_DRIVER=llvmpipe`, the test waits
+  45 s and reads the verdict once more after the child has ended, and its
+  message carries the child's exit code. A surface that gets no context is
+  still a failure (`gl=none`).
+
+#### 2026-12-02 *0.9.639*
+- **Demo: Word documents and presentations in the tree.** *Document support*
+  lists **Word Documents (.docx, .doc, .odt)** (was *ODT Documents*, with a
+  description that still said "rendered as markdown") and a new
+  **Presentations (.pptx, .ppt, .odp)** page
+  (`Apps/DemoApp/UltraCanvasPresentationExamples.cpp`): a sample deck in each
+  of the three formats (`media/docs/presentation.pptx` / `.ppt` / `.odp`),
+  Open and Save As through `UltraCanvasFileLoader`, the slides in
+  `UltraCanvasSlideEdit` and the slide sorter, and the show with
+  `UltraCanvasSlideShowPlayer` in the page or full screen. The formats are
+  in the labels, so the tree's filter finds "docx", "ppt" or "odp".
+- **FileLoader: `AddPresentationLoadTypes`** - the Open dialog's types for a
+  deck: one "Presentations" filter with every type `LoadPresentation` reads,
+  then each under its name.
+- **Slides draw Windows metafile pictures.** `RenderPptxSlide` / `DrawPptxSlide`
+  draw an EMF or WMF picture - what a `.ppt` keeps of an OLE object or a
+  chart - as vectors through the vector readers
+  (`RegisterVectorFormatsPlugin()`), in thumbnails, the slide editor, the show
+  and PDF export alike; before, the slide showed an empty grey box. The
+  demo's sample `.ppt` shows its chart.
+- **.ppt / .doc: shapes LibreOffice wrote with outlines of their own.** A
+  shape of type 0xFFF is read from its vertices; vertices that refer to the
+  shape's formulas (`pGuides`, [MS-ODRAW] SG) are worked out; a geometry
+  space of 0 x 0 is the outline's own extent; LibreOffice's `arcTo`s (two
+  vertices in a run of lines) are drawn as arcs. An oval a `.pptx` gave
+  LibreOffice comes back an ellipse. An outline that leaves its box or has no
+  area - LibreOffice writes DrawingML's 100000 as 32767, which breaks the
+  formulas of most presets with adjust values - is left a rectangle (in a
+  `.doc`, its shape type's outline) instead of drawn wrong or not at all.
+- **Demo: Ridgeline Chart, Spiral Chart and WYSIWYG Editor marked Fully
+  Implemented.** The component browser lists **Charts > Ridgeline Chart**,
+  **Charts > Spiral Chart** and **Text Documents > WYSIWYG Editor** with the
+  green *Fully Implemented* tick instead of *Partially Implemented*.
+- **The demo's sample .ppt keeps its shapes.** `media/docs/presentation.ppt`
+  is written from LibreOffice's own shapes (rounded rectangle, ellipse, right
+  arrow, hexagon), which its `.ppt` export gives their shape types, instead of
+  the DrawingML presets it read from the `.pptx`, whose formulas it damages:
+  slide 6 now shows all four (in LibreOffice too), and the file is 93 KB
+  without LibreOffice's 400 KB thumbnail. `scripts/make_presentation_samples.py`
+  rebuilds the three samples (or, with `--ppt-only`, the `.ppt` from the
+  checked-in `.pptx`). The damaged outlines are kept as a fixture,
+  `Tests/fixtures/ppt-libreoffice-shapes.ppt`: PresentationPptTest reads its
+  oval as an ellipse and leaves the arrow and the hexagon rectangles.
+- **WYSIWYG: right-to-left paragraphs indent from the right.** A right-to-left
+  paragraph's indents are now the mirror image of a left-to-right one's: its
+  left indent is on the right, its right indent on the left, a first-line
+  indent moves the first line in from the right and a hanging first line
+  reaches out to the right. The limit is gone from *What is not implemented
+  yet* in `UltraCanvasRichTextEdit.md`.
+- **WYSIWYG: right-to-left tab stops from the right.** In a paragraph whose
+  first letter is right-to-left, tab stops (and the default ones after them)
+  are measured from the column's right edge instead of from the paragraph's
+  indented right edge. A paragraph marked right-to-left that starts with a
+  left-to-right letter still measures them from where each line starts; that
+  is listed under *What is not implemented yet*.
+- **WYSIWYG: a paragraph marked right-to-left runs right to left whatever its
+  first letter.** `RichDocBlock::rightToLeft` is now the paragraph's base
+  direction (`ITextLayout::SetBaseDirection`), not only its alignment: a line
+  of mixed text is ordered as a right-to-left paragraph orders it, its tab
+  stops are measured from the right edge even when it starts with a Latin
+  letter, a justified paragraph's last line ends on the right, and Left and
+  Right off its ends go the way the arrow points. That removes the last
+  right-to-left tab limit.
+
+#### 2026-12-02 *0.9.638*
+- **CI: "Build result" no longer waits for the status jobs of other runs of its commit** (`.github/workflows/build-result.yml`). The status jobs were serialised per commit, so each Build event of a commit waited for the one before it, and each of those waited for a runner of its own. On 2026-12-01 and 02 a status job waited up to 48 minutes for earlier jobs of its commit, on top of up to 48 minutes for a runner, and "Build result" of #1439 read pending long after its Build run had succeeded. The jobs are now serialised per Build run. Which run may set the status is still decided by the newest-run check when the job runs. A `requested` event whose run has already ended no longer sets pending, and a status job times out after 5 minutes. The wait for a runner itself remains: the account's concurrent jobs are taken by the build legs, and every runner label queues alike.
+
 #### 2026-12-02 *0.9.637*
 - **The file dialog has a minimize button; a fixed-size dialog has none.**
   The file dialog's title bar now has minimize beside maximize (restored from

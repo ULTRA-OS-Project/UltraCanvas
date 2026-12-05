@@ -2,6 +2,14 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.10.4 - the widget board's system monitor shows the network's rates (WidgetBoardHooks::traffic)
+// Version: 0.10.3 - an info-bar icon's menu is titled with its name ("USB", "Wi-Fi") and has a switch
+//                  in the title that hides or shows the icon, the menu staying open; "Hide this icon" is gone
+// Version: 0.10.2 - the widgets' settings from UOS-Settings (Desktop > Widgets) taken over
+//                  live; "Widget settings..." on the weather's menu and the board's
+// Version: 0.10.1 - the virtual desktops' numbers shorter along the bar (40 x 26, smaller figures), leaving room for the tools
+// Version: 0.10.0 - the widgets: the weather beside the clock and its panel, the widget
+//                  board over the work area (the organiser's widgets button), widgetHub_
 // Version: 0.9.2 - ApplyTrafficIcons: the download and upload icons in colour while data moves; the panel layout's traffic row
 // Version: 0.9.1 - the download and upload icons open the traffic panel; a rate sample per device poll
 // Version: 0.9.0 - the "dock" (top strip and dock) and "panel" (one panel with labels) layouts beside the bars
@@ -81,6 +89,10 @@
 #include "UltraDesktopBluetoothPanel.h"
 #include "UltraDesktopDevicePanel.h"
 #include "UltraDesktopWindowPreviews.h"
+#include "UltraDesktopWeatherPanel.h"
+#include "UltraDesktopWidgetBoard.h"
+#include "UltraDesktopWidgetHub.h"
+#include "UltraDesktopWidgetViews.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraCanvasAlert.h"
@@ -140,6 +152,10 @@ constexpr int   kBarThickness   = 52;   // the taskbar's width (height when hori
 constexpr int   kInfoPanelWidth = 48;   // the right bar: icons only, labels are tooltips
 constexpr int   kBarButton      = 40;   // one item's box
 constexpr int   kBarIcon        = 24;
+// A virtual desktop's number: as wide as an item across the bar, shorter
+// along it, so the organiser leaves room for the tools and applications.
+constexpr int   kDesktopButtonShort = 26;
+constexpr float kDesktopNumberSize  = 12;
 constexpr float kBarSpacing     = 6;    // between two items of a group (MakeGroup)
 // The running applications when they do not all fit (FitRunningButtons):
 // first the gap shrinks, then the highlight around the icon - the icon
@@ -245,6 +261,7 @@ uint64_t NativeHandleId(Handle handle) {
 
 // UOS-Settings' page with a switch for each icon of the info panel.
 constexpr const char* kInfoBarSettingsPage = "desktop/info-bar";
+constexpr const char* kWidgetSettingsPage = "desktop/widgets";
 
 // Below this, and not charging, the battery is red.
 constexpr int kBatteryLowPercent = 25;
@@ -359,6 +376,15 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     previews_.reset();
     clipboardPanel_.reset();
     clockPanel_.reset();
+    weatherPanel_.reset();
+    if (widgetWindow_) {
+        widgetWindow_->onWindowClosed = nullptr;
+        widgetWindow_->Close();
+    }
+    widgetBoard_.reset();
+    widgetWindow_.reset();
+    if (widgetHub_ && widgetListener_) widgetHub_->RemoveListener(widgetListener_);
+    widgetHub_.reset();
     volumePanel_.reset();
     trafficPanel_.reset();
     wifiPanel_.reset();
@@ -418,6 +444,10 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
     window_ = CreateDesktopWindow(area_, oneOfSeveral);
     if (!window_) return false;
 
+    // The widgets' data, before the bars that show the weather.
+    widgetHub_ = std::make_unique<UltraDesktopWidgetHub>(settings_);
+    widgetListener_ = widgetHub_->AddListener([this]() { UpdateWeatherItem(); });
+
     BuildLayout();
     CoverOtherScreens();
     StartNotifications();
@@ -445,6 +475,12 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
     }
     if (auto* app = UltraCanvasApplication::GetInstance()) {
         uiTimer_ = app->StartTimer(kUiTimerMs, /*periodic=*/true, [this](TimerId) { OnTimer(); });
+        // The widget board as it was left, once the bars have their size.
+        if (settings_.widgets.boardVisible) {
+            app->StartTimer(kStartupProgramsDelayMs, false, [this](TimerId) {
+                if (settings_.widgets.boardVisible) ToggleWidgetBoard(true);
+            });
+        }
     }
     return true;
 }
@@ -536,6 +572,10 @@ void UltraDesktopWindow::BuildLayout() {
     clockTime_.reset();
     clockDate_.reset();
     clockStamp_.clear();
+    weatherItem_.reset();
+    weatherIcon_.reset();
+    weatherTemperature_.reset();
+    weatherStamp_.clear();
     windowsDirty_.store(true);
     haveLastActivity_ = false;
 
@@ -556,6 +596,9 @@ void UltraDesktopWindow::BuildLayout() {
     if (volumePanel_ && volumePanel_->IsOpen()) volumePanel_->Close();
     if (trafficPanel_ && trafficPanel_->IsOpen()) trafficPanel_->Close();
     if (wifiPanel_ && wifiPanel_->IsOpen()) wifiPanel_->Close();
+    if (weatherPanel_ && weatherPanel_->IsOpen()) weatherPanel_->Close();
+    // The board takes the theme of the bars, the place and the units.
+    if (widgetBoard_) widgetBoard_->Sync();
 
     root_ = CreateContainer("Desktop", 0, 0, 0, 0);
     root_->SetBackgroundColor(Bars().inset);
@@ -650,6 +693,7 @@ void UltraDesktopWindow::BuildDockLayout() {
     info_ = BuildInfoGroup(false, false);
     info_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
     strip->AddChild(info_);
+    if (settings_.widgets.weatherOnBar) strip->AddChild(BuildWeatherItem(true));
     strip->AddChild(BuildFlatClock(false));
     ApplySpeaker();
 
@@ -776,6 +820,7 @@ void UltraDesktopWindow::BuildPanelLayout() {
     system->SetPadding(0);
     system->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
     header->AddChild(system);
+    if (settings_.widgets.weatherOnBar) header->AddChild(BuildWeatherItem(true));
     header->AddChild(BuildFlatClock(true));
     panel->AddChild(header);
 
@@ -1369,14 +1414,14 @@ void UltraDesktopWindow::ShowBatteryMenu(int windowX, int windowY) {
     if (!window_) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("BatteryMenu", 0, 0, 240, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
-    popupMenu_->AddItem(MenuItemData::Header(Tr("Battery")));
+    popupMenu_->AddItem(InfoItemHeader("battery"));
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Show the percentage"), settings_.batteryPercent, [this](bool on) {
         SetBatteryPercentShown(on);
     }));
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Action(Tr("Battery details..."), [this]() { OpenDevicePanel("battery"); }));
     popupMenu_->AddItem(MenuItemData::Separator());
-    AddInfoBarItems(*popupMenu_, "battery");
+    AddInfoBarItems(*popupMenu_);
     PopupElementSettings settings;
     popupMenu_->OpenMenu(Point2Di(windowX - 250, windowY), *window_, settings);
 }
@@ -1406,6 +1451,262 @@ void UltraDesktopWindow::OpenClockPanel() {
     }
     const Rect2Df bounds = face ? face->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
     OpenBeside(*clockPanel_, bounds, 0);
+}
+
+// ===== THE WIDGETS =====
+
+// The weather beside the clock: on the right bar under the clock, its
+// picture over the temperature in the clock's colours; on the dock's strip
+// and in the panel's head before the clock, side by side.
+std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildWeatherItem(bool flat) {
+    const bool inPanel = flat && PanelLayout();
+    const float width = flat ? (inPanel ? 58.0f : 70.0f) : static_cast<float>(kInfoPanelWidth);
+    const float height = flat ? (inPanel ? 44.0f : static_cast<float>(kStripHeight)) : 46.0f;
+    auto item = CreateContainer("Weather", 0, 0, 0, 0);
+    item->SetBackgroundColor(Bars().clockBack);
+    if (inPanel) item->SetBorderRadius(8);
+    item->SetElementSize(CSSLayout::Dimension::Px(width), CSSLayout::Dimension::Px(height));
+    if (flat) item->layout.SetFlexRow().SetFlexGap(2);
+    else item->layout.SetFlexColumn().SetFlexGap(0);
+    item->layout.SetFlexAlignItems(CSSLayout::AlignItems::Center)
+            .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
+    item->layoutItem.SetFlexShrink(0.0f);
+
+    // A left click opens the weather panel; a right click offers the rest.
+    const auto onClick = [this](const UCEvent& event) {
+        if (event.type != UCEventType::MouseDown) return false;
+        if (event.button == UCMouseButton::Left) {
+            OpenWeatherPanel();
+            return true;
+        }
+        if (event.button == UCMouseButton::Right) {
+            ShowWeatherMenu(event.pointerWindow.x, event.pointerWindow.y);
+            return true;
+        }
+        return false;
+    };
+    const float iconSize = flat ? 26.0f : 24.0f;
+    weatherIcon_ = CreateImageElement("WeatherIcon", iconSize, iconSize);
+    weatherIcon_->SetElementSize(Size2Df(iconSize, iconSize));
+    weatherIcon_->SetFitMode(ImageFitMode::Contain);
+    weatherIcon_->layoutItem.SetFlexShrink(0.0f);
+    weatherIcon_->SetEventCallback(onClick);
+    item->AddChild(weatherIcon_);
+    const float textWidth = flat ? width - iconSize - 4 : static_cast<float>(kInfoPanelWidth);
+    weatherTemperature_ = CreateLabel("WeatherTemperature", 0, 0, textWidth, 16, "");
+    weatherTemperature_->SetFontSize(flat ? 11.0f : 10.0f);
+    weatherTemperature_->SetFontWeight(FontWeight::Bold);
+    weatherTemperature_->SetPadding(0);
+    weatherTemperature_->SetTextColor(Bars().clockInk);
+    weatherTemperature_->SetAlignment(TextAlignment::Center);
+    weatherTemperature_->layoutItem.SetFlexShrink(0.0f);
+    weatherTemperature_->SetEventCallback(onClick);
+    item->AddChild(weatherTemperature_);
+    item->SetEventCallback(onClick);
+    weatherItem_ = item;
+    weatherStamp_.clear();
+    UpdateWeatherItem();
+    return item;
+}
+
+// The picture, the temperature and the tooltip from the hub's last answer;
+// changed only when one of them changes.
+void UltraDesktopWindow::UpdateWeatherItem() {
+    if (!weatherItem_ || !weatherIcon_ || !weatherTemperature_) return;
+    const WidgetSettings& widgets = settings_.widgets;
+    const WeatherReport* report = widgetHub_ ? widgetHub_->Weather() : nullptr;
+    std::string icon = WeatherIconPath(-1, true);
+    std::string text = "--";
+    std::string tip;
+    if (!widgets.HasPlace()) {
+        tip = Tr("Weather: a click chooses the place");
+    } else if (!report) {
+        text = "...";
+        tip = TrF("Weather in {0}: reading...", widgets.placeName);
+    } else if (!report->ok) {
+        tip = TrF("The weather in {0} could not be read: {1}", widgets.placeName, report->error);
+    } else {
+        icon = WeatherIconPath(report->code, report->day);
+        text = FormatTemperature(report->temperature);
+        tip = widgets.placeName + ": " + WeatherWords(report->code) + ", " + FormatTemperature(report->temperature) +
+              (report->temperatureUnit.size() > 2 ? report->temperatureUnit.substr(2) : std::string());
+    }
+    const std::string stamp = icon + "|" + text + "|" + tip;
+    if (stamp == weatherStamp_) return;
+    weatherStamp_ = stamp;
+    weatherIcon_->LoadFromFile(icon);
+    weatherTemperature_->SetText(text);
+    weatherItem_->SetTooltip(tip);
+    weatherIcon_->SetTooltip(tip);
+    weatherTemperature_->SetTooltip(tip);
+    if (window_) window_->RequestRedraw();
+}
+
+void UltraDesktopWindow::ShowWeatherMenu(int windowX, int windowY) {
+    if (!window_) return;
+    popupMenu_ = std::make_shared<UltraCanvasMenu>("WeatherMenu", 0, 0, 240, 0);
+    popupMenu_->SetMenuType(MenuType::PopupMenu);
+    popupMenu_->AddItem(MenuItemData::Header(Tr("Weather")));
+    popupMenu_->AddItem(MenuItemData::Action(Tr("Weather and forecast..."), [this]() { OpenWeatherPanel(); }));
+    popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Widget board"), widgetWindow_ && settings_.widgets.boardVisible,
+                                               [this](bool on) { ToggleWidgetBoard(on); }));
+    popupMenu_->AddItem(MenuItemData::Separator());
+    popupMenu_->AddItem(MenuItemData::Radio(Tr("Degrees Celsius"), 1, settings_.widgets.units != "imperial",
+                                            [this]() { SetWeatherUnits("metric"); }));
+    popupMenu_->AddItem(MenuItemData::Radio(Tr("Degrees Fahrenheit"), 1, settings_.widgets.units == "imperial",
+                                            [this]() { SetWeatherUnits("imperial"); }));
+    popupMenu_->AddItem(MenuItemData::Separator());
+    popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Weather beside the clock"), settings_.widgets.weatherOnBar,
+                                               [this](bool on) { SetWeatherOnBar(on); }));
+    popupMenu_->AddItem(MenuItemData::Action(Tr("Widget settings..."),
+                                             [this]() { OpenSystemSettings(kWidgetSettingsPage); }));
+    PopupElementSettings settings;
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+}
+
+void UltraDesktopWindow::OpenWeatherPanel() {
+    if (!window_ || !widgetHub_) return;
+    if (!weatherPanel_) {
+        WeatherPanelHooks hooks;
+        hooks.setPlace = [this](const WeatherPlace& place) { SetWeatherPlace(place); };
+        hooks.setUnits = [this](const std::string& units) { SetWeatherUnits(units); };
+        hooks.showOnBar = [this](bool shown) { SetWeatherOnBar(shown); };
+        hooks.openBoard = [this]() { ToggleWidgetBoard(true); };
+        weatherPanel_ = std::make_shared<UltraDesktopWeatherPanel>(settings_, *widgetHub_, std::move(hooks));
+    }
+    if (weatherPanel_->IsOpen()) {
+        weatherPanel_->Close();
+        return;
+    }
+    // Beside the weather item; without one (taken off the bar), beside the clock.
+    UltraCanvasUIElement* anchor = weatherItem_.get();
+    if (!anchor) {
+        anchor = clock_ ? static_cast<UltraCanvasUIElement*>(clock_.get())
+                        : static_cast<UltraCanvasUIElement*>(clockTime_.get());
+    }
+    const Rect2Df bounds = anchor ? anchor->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
+    OpenBeside(*weatherPanel_, bounds, 0);
+}
+
+void UltraDesktopWindow::SetWeatherPlace(const WeatherPlace& place) {
+    settings_.widgets.placeName = DescribePlace(place);
+    settings_.widgets.latitude = place.latitude;
+    settings_.widgets.longitude = place.longitude;
+    SaveSettings();
+    UpdateWeatherItem();
+    if (widgetBoard_) widgetBoard_->Sync();
+    if (widgetHub_) widgetHub_->Tick();
+}
+
+void UltraDesktopWindow::SetWeatherUnits(const std::string& units) {
+    if (!IsWeatherUnits(units) || settings_.widgets.units == units) return;
+    settings_.widgets.units = units;
+    SaveSettings();
+    UpdateWeatherItem();
+    if (widgetBoard_) widgetBoard_->Sync();
+    if (widgetHub_) widgetHub_->Tick();
+}
+
+void UltraDesktopWindow::SetWeatherOnBar(bool shown) {
+    if (settings_.widgets.weatherOnBar == shown) return;
+    settings_.widgets.weatherOnBar = shown;
+    SaveSettings();
+    // The bars again, with or without the item - not from inside the
+    // panel's or the menu's own event.
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
+        app->PostToUIThread([this]() {
+            BuildLayout();
+            RefreshDesktops();
+        });
+    }
+}
+
+void UltraDesktopWindow::SetWidgetsButtonPressed(bool pressed) {
+    if (!organiser_) return;
+    if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget("widgets"))) {
+        toggle->SetPressed(pressed);
+    }
+}
+
+void UltraDesktopWindow::ToggleWidgetBoard(bool visible) {
+    // Open on another virtual desktop: the click brings it here, as the
+    // Sticker board's does.
+    if (!visible && widgetWindow_ && widgetWindow_->IsWindowVisible() && !widgetWindow_->IsOnCurrentDesktop()) {
+        visible = true;
+    }
+    settings_.widgets.boardVisible = visible;
+    if (visible) ShowWidgetBoard();
+    else if (widgetWindow_) widgetWindow_->Hide();
+    SetWidgetsButtonPressed(visible);
+    SaveSettings();
+}
+
+// The board fills the work area - the space between the bars - in a
+// borderless window of its own, over the applications until it is closed.
+void UltraDesktopWindow::ShowWidgetBoard() {
+    if (!window_ || !workArea_ || !widgetHub_) return;
+    if (!widgetWindow_) {
+        WindowConfig config;
+        config.title = Tr("Widgets");
+        config.type = WindowType::Borderless;
+        const Rect2Df bounds = workArea_->GetBoundsInWindow();
+        config.width = std::max(400, static_cast<int>(bounds.width));
+        config.height = std::max(300, static_cast<int>(bounds.height));
+        config.resizable = false;
+        config.minimizable = false;
+        config.maximizable = false;
+        config.minWidth = 200;
+        config.minHeight = 150;
+        config.backgroundColor = PanelColors().panel;
+        widgetWindow_ = CreateWindow(config);
+        if (!widgetWindow_) return;
+        widgetRect_ = Rect2Di(0, 0, 0, 0);
+        WidgetBoardHooks hooks;
+        hooks.save = [this]() { SaveSettings(); };
+        hooks.close = [this]() { ToggleWidgetBoard(false); };
+        hooks.choosePlace = [this]() { OpenWeatherPanel(); };
+        hooks.openSettings = [this]() { OpenSystemSettings(kWidgetSettingsPage); };
+        hooks.traffic = [this]() { return traffic_.Latest(); };
+        widgetBoard_ = std::make_shared<UltraDesktopWidgetBoard>("WidgetBoard", settings_, *widgetHub_, std::move(hooks));
+        widgetWindow_->AddChild(widgetBoard_);
+        auto fit = [board = widgetBoard_.get(), win = widgetWindow_.get()](int w, int h) {
+            board->SetElementAbsolutePosition(Point2Df(0, 0));
+            board->SetElementSize(Size2Df(static_cast<float>(std::max(1, w)), static_cast<float>(std::max(1, h))));
+            board->InvalidateLayout();
+            win->AddDirtyRectangle(Rect2Di(0, 0, w, h));
+        };
+        int w = 0, h = 0;
+        widgetWindow_->GetWindowSize(w, h);
+        fit(w, h);
+        widgetWindow_->onWindowResize = fit;
+        // Closed from outside: gone, and the button says so.
+        widgetWindow_->onWindowClosed = [this]() {
+            widgetBoard_.reset();
+            widgetWindow_.reset();
+            settings_.widgets.boardVisible = false;
+            SetWidgetsButtonPressed(false);
+        };
+    }
+    PlaceWidgetBoard();
+    widgetWindow_->Show();
+    widgetWindow_->RaiseAndFocus();
+    widgetHub_->Tick();
+}
+
+// Over the work area, in screen pixels; again whenever the bars move.
+void UltraDesktopWindow::PlaceWidgetBoard() {
+    if (!widgetWindow_ || !workArea_) return;
+    const Rect2Df bounds = workArea_->GetBoundsInWindow();
+    if (bounds.width < 10 || bounds.height < 10) return;
+    const Rect2Di wanted(ScreenX(bounds.x), ScreenY(bounds.y), static_cast<int>(bounds.width),
+                         static_cast<int>(bounds.height));
+    if (wanted.x == widgetRect_.x && wanted.y == widgetRect_.y && wanted.width == widgetRect_.width &&
+        wanted.height == widgetRect_.height) {
+        return;
+    }
+    widgetRect_ = wanted;
+    widgetWindow_->SetWindowSize(wanted.width, wanted.height);
+    widgetWindow_->SetWindowPosition(wanted.x, wanted.y);
 }
 
 // ===== THE LOUDSPEAKER =====
@@ -1896,10 +2197,21 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
     desktopCount_ = std::clamp(DesiredDesktopCount(), 1, 9);
     for (int i = 0; i < desktopCount_; ++i) {
         const std::string id = "desktop" + std::to_string(i + 1);
-        AddBarToggle(desktopBar_, id,
-                     i == 0 ? Tr("Desktop 1: the wallpaper (a click while on it shows the wallpaper)")
-                            : TrF("Desktop {0}", i + 1),
-                     "", std::to_string(i + 1), [this, i](bool) { OnDesktopButton(i); });
+        auto button = AddBarToggle(desktopBar_, id,
+                                   i == 0 ? Tr("Desktop 1: the wallpaper (a click while on it shows the wallpaper)")
+                                          : TrF("Desktop {0}", i + 1),
+                                   "", std::to_string(i + 1), [this, i](bool) { OnDesktopButton(i); });
+        // On a bar the numbers are short along it; the panel layout sizes
+        // its row of them itself (BuildPanelLayout).
+        if (!desktopsApart) {
+            ButtonStyle style = button->GetStyle();
+            style.fontSize = kDesktopNumberSize;
+            style.cornerRadius = 6;
+            button->SetStyle(style);
+            const float across = static_cast<float>(kBarButton);
+            const float along = static_cast<float>(kDesktopButtonShort);
+            button->SetElementSize(vertical ? Size2Df(across, along) : Size2Df(along, across));
+        }
     }
     if (!desktopsApart) organiser_->AddSeparator();
     // The pinboard is the Sticker board; the free-form notes keep a note
@@ -1908,6 +2220,8 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
                  IconPath("pinboard.svg"), "", [this](bool on) { ToggleCategoryBoard(on); });
     AddBarToggle(organiser_, "stickerboard", Tr("Notes on the wallpaper"), IconPath("notes.svg"), "",
                  [this](bool on) { ToggleStickerboard(on); });
+    AddBarToggle(organiser_, "widgets", Tr("Widgets: the weather, news and share prices on a page of their own"),
+                 IconPath("widgets.svg"), "", [this](bool on) { ToggleWidgetBoard(on); });
     auto clipboard = AddBarButton(organiser_, "clipboard", Tr("UltraClipboard: the clipboard history (Super+V: the quick panel)"),
                                   IconPath("clipboard.svg"), nullptr);
     clipboardButton_ = clipboard.get();
@@ -2028,6 +2342,8 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildRightBar() {
 
     // The clock at the top of the bar, above the organiser.
     bar->AddChild(BuildClock());
+    // The weather under it, in the clock's colours.
+    if (settings_.widgets.weatherOnBar) bar->AddChild(BuildWeatherItem(false));
 
     bar->AddChild(BuildOrganiserGroup(true, false));
 
@@ -2126,6 +2442,9 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildWorkArea() {
         if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget("categoryboard"))) {
             toggle->SetPressed(boardWindow_ && settings_.categoryBoard.visible);
         }
+        if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget("widgets"))) {
+            toggle->SetPressed(widgetWindow_ && settings_.widgets.boardVisible && widgetWindow_->IsWindowVisible());
+        }
     }
     return area;
 }
@@ -2218,6 +2537,10 @@ void UltraDesktopWindow::ShowDesktopMenu(int windowX, int windowY) {
             }
         }
     }));
+    popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Widget board"), widgetWindow_ && settings_.widgets.boardVisible,
+                                               [this](bool on) { ToggleWidgetBoard(on); }));
+    popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Weather beside the clock"), settings_.widgets.weatherOnBar,
+                                               [this](bool on) { SetWeatherOnBar(on); }));
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Tool applications on the taskbar too"),
                                                settings_.toolAppsOnTaskbar,
                                                [this](bool on) { SetToolAppsOnTaskbar(on); }));
@@ -2270,8 +2593,8 @@ void UltraDesktopWindow::ShowInfoBarMenu(int windowX, int windowY, const std::st
     if (!window_) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("InfoBarMenu", 0, 0, 240, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
-    popupMenu_->AddItem(MenuItemData::Header(Tr("Info bar")));
-    AddInfoBarItems(*popupMenu_, itemId);
+    popupMenu_->AddItem(InfoItemHeader(itemId));
+    AddInfoBarItems(*popupMenu_);
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Theme"), ThemeItems()));
     popupMenu_->AddItem(MenuItemData::Action(Tr("Desktop settings..."), [this]() { OpenSystemSettings(); }));
@@ -2279,13 +2602,19 @@ void UltraDesktopWindow::ShowInfoBarMenu(int windowX, int windowY, const std::st
     popupMenu_->OpenMenu(Point2Di(windowX - 250, windowY), *window_, settings);
 }
 
-void UltraDesktopWindow::AddInfoBarItems(UltraCanvasMenu& menu, const std::string& itemId) {
-    // A service's own icon (not a tray icon, not the space between).
-    bool known = false;
-    for (const InfoItem& item : DesktopSettings::InfoItems()) known = known || itemId == item.id;
-    if (known) {
-        menu.AddItem(MenuItemData::Action(Tr("Hide this icon"), [this, itemId]() { SetInfoItemShown(itemId, false); }));
-    }
+MenuItemData UltraDesktopWindow::InfoItemHeader(const std::string& itemId) {
+    // A service's own icon (not a tray icon, not the space between): its
+    // name, and a switch that hides it - or shows it again, as the menu
+    // stays open after the switch.
+    const std::string title = InfoItemTitle(itemId);
+    if (title.empty()) return MenuItemData::Header(Tr("Info bar"));
+    return MenuItemData::HeaderSwitch(title, settings_.ShowsInfoItem(itemId),
+                                      [this, itemId](bool on) { SetInfoItemShown(itemId, on); },
+                                      Tr("On"), Tr("Off"));
+}
+
+// The icon's own switch is in the menu's title (InfoItemHeader).
+void UltraDesktopWindow::AddInfoBarItems(UltraCanvasMenu& menu) {
     menu.AddItem(MenuItemData::Action(Tr("Info bar icons..."), [this]() { OpenSystemSettings(kInfoBarSettingsPage); }));
 }
 
@@ -2441,11 +2770,13 @@ void UltraDesktopWindow::OpenAppStarter() {
     hooks.recent = [this]() { return settings_.recentApps; };
     hooks.recentShown = static_cast<size_t>(settings_.recentAppsShown);
     hooks.splitAbove = static_cast<size_t>(settings_.appsSplitAbove);
-    hooks.view = settings_.appsView;
-    hooks.setView = [this](const std::string& view) {
-        settings_.appsView = view;
+    hooks.display = settings_.appsDisplay;
+    hooks.setDisplay = [this](const std::string& display) {
+        settings_.appsDisplay = display;
         SaveSettings();
     };
+    hooks.pinned = [this]() { return settings_.pinnedApps; };
+    hooks.screenMargin = kBarThickness;   // clear of the bars, on every side
     hooks.moved = [this]() { return settings_.appMoves; };
     hooks.setMoved = [this](const std::string& key, const std::string& groupKey) {
         if (key.empty()) return;
@@ -2822,7 +3153,33 @@ void UltraDesktopWindow::CheckSettingsFile() {
         settings_.categoryBoard.hoverPreview = written.categoryBoard.hoverPreview;
         if (categoryBoard_) categoryBoard_->ApplyDisplaySettings(settings_.categoryBoard);
     }
-    const bool changed = written.taskbarEdge != settings_.taskbarEdge ||
+    // The widgets' settings UOS-Settings edits (Desktop > Widgets): the place,
+    // the units, how often, the stocks source and key. The board's cards and
+    // whether it is open are this process's.
+    {
+        WidgetSettings& mine = settings_.widgets;
+        const WidgetSettings& theirs = written.widgets;
+        if (mine.placeName != theirs.placeName || mine.latitude != theirs.latitude ||
+            mine.longitude != theirs.longitude || mine.units != theirs.units ||
+            mine.refreshMinutes != theirs.refreshMinutes || mine.stocksSource != theirs.stocksSource ||
+            mine.stocksKeyStamp != theirs.stocksKeyStamp) {
+            mine.placeName = theirs.placeName;
+            mine.latitude = theirs.latitude;
+            mine.longitude = theirs.longitude;
+            mine.units = theirs.units;
+            mine.refreshMinutes = theirs.refreshMinutes;
+            mine.stocksSource = theirs.stocksSource;
+            mine.stocksKeyStamp = theirs.stocksKeyStamp;
+            UpdateWeatherItem();
+            if (widgetBoard_) widgetBoard_->Sync();
+            if (widgetHub_) widgetHub_->Tick();
+        }
+    }
+    // The weather on the bar: the bars again, with or without it (below).
+    const bool weatherOnBarChanged = written.widgets.weatherOnBar != settings_.widgets.weatherOnBar;
+    settings_.widgets.weatherOnBar = written.widgets.weatherOnBar;
+    const bool changed = weatherOnBarChanged ||
+                         written.taskbarEdge != settings_.taskbarEdge ||
                          written.layout != settings_.layout ||
                          written.wallpaper != settings_.wallpaper ||
                          written.ramDiscPath != settings_.ramDiscPath ||
@@ -2933,6 +3290,8 @@ void UltraDesktopWindow::OnTimer() {
     PlaceDock();
     SyncInfoRows();
     if (boardWindow_ && settings_.categoryBoard.visible) PlaceCategoryBoard();
+    if (widgetWindow_ && settings_.widgets.boardVisible) PlaceWidgetBoard();
+    if (widgetHub_) widgetHub_->Tick();
     if (desktopIcons_ && settings_.dropFilesOn == "desktop" && ++desktopIconTicks_ >= kDesktopIconTicks) {
         desktopIconTicks_ = 0;
         desktopIcons_->Refresh();

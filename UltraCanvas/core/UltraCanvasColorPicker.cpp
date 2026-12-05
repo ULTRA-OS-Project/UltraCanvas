@@ -376,6 +376,14 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    void UltraCanvasColorPicker::SetSaveSpace(bool on) {
+        if (saveSpace == on) return;
+        saveSpace = on;
+        layoutValid = false;
+        FitHeightToContent();
+        RequestRedraw();
+    }
+
     void UltraCanvasColorPicker::SetSurfacePreview(const Color& c) {
         if (surfacePreviewActive && surfacePreview == c) return;
         surfacePreviewActive = true;
@@ -438,9 +446,58 @@ namespace UltraCanvas {
         const int nRows = 3 + (showAlpha ? 1 : 0);
         const float rowsH = SlidersVisible() ? nRows * (rh + gap) : 0.0f;
         const float headerH = slidersCollapsible ? (rh + gap) : 0.0f;
-        const float previewRowH = 2.0f * rh + gap;       // swatches / hex block
+        // Swatches / hex block. Save-space raises that block into the
+        // circle's bottom corners: HeightForWidth counts it with the circle
+        // (SaveSpaceDrop), so it is not part of the controls.
+        const float previewRowH = 2.0f * rh + gap;
+        const float previewH = SaveSpaceActive() ? 0.0f : previewRowH + gap;
         const float tabsH = TabsVisible() ? (tabH + gap) : 0.0f;
-        return previewRowH + gap + tabsH + headerH + rowsH;
+        return previewH + tabsH + headerH + rowsH;
+    }
+
+    bool UltraCanvasColorPicker::SaveSpaceActive() const {
+        return saveSpace && showColorWheel && wheelStyle == ColorPickerWheelStyle::Ring;
+    }
+
+    float UltraCanvasColorPicker::SwatchSide() const {
+        const float rh = Scaled(style.rowHeight);
+        const float gap = Scaled(style.rowGap);
+        return std::min(Scaled(style.swatchSize), 2.0f * rh + gap);
+    }
+
+    float UltraCanvasColorPicker::SaveSpaceDrop(float wheelSize, float innerW) const {
+        // The block under the circle, laid out as RecalculateLayout does it
+        // and bottom-aligned: the swatch square at the left with the
+        // eyedropper bottom-aligned beside it; at the right the hex field on
+        // the bottom line and, in Dropdown mode, the HSV/HSL/RGB dropdown on
+        // the line above. Each box rises into the circle's free bottom
+        // corners until the ring is a row gap away from it; the box that
+        // gets there first decides how far below the circle the block ends.
+        const float rh = Scaled(style.rowHeight);
+        const float gap = Scaled(style.rowGap);
+        const float pairSpan = SwatchSide() * 1.45f;
+        const float hexFieldW = std::min(Scaled(120.0f), innerW * 0.45f);
+        struct Box { float left, right, top; };   // top: its height above the block's bottom
+        std::vector<Box> boxes;
+        boxes.push_back({0.0f, pairSpan, pairSpan});
+        boxes.push_back({pairSpan + Scaled(6.0f), pairSpan + Scaled(6.0f) + rh, rh});
+        boxes.push_back({innerW - hexFieldW - Scaled(40.0f), innerW, rh});   // label + field
+        if (modeSelector == ColorPickerModeSelector::Dropdown)
+            boxes.push_back({innerW - Scaled(64.0f), innerW, 2.0f * rh + gap});
+
+        const float R = wheelSize * 0.5f;
+        const float centreX = innerW * 0.5f;
+        const float need = R + gap;
+        float drop = 0.0f;
+        for (const Box& b : boxes) {
+            const float dx = (centreX < b.left) ? b.left - centreX
+                           : (centreX > b.right) ? centreX - b.right : 0.0f;
+            if (dx >= need) continue;
+            // The box's top must be at least this far below the centre.
+            const float below = std::sqrt(need * need - dx * dx);
+            drop = std::max(drop, below + b.top - R);
+        }
+        return std::ceil(drop);
     }
 
     float UltraCanvasColorPicker::SquareSVSide(float roomW, float roomH) const {
@@ -468,6 +525,7 @@ namespace UltraCanvas {
             switch (wheelStyle) {
                 case ColorPickerWheelStyle::Ring:
                     wheelAreaH = innerW;
+                    if (SaveSpaceActive()) wheelAreaH += SaveSpaceDrop(innerW, innerW);
                     break;
                 case ColorPickerWheelStyle::Bar: {
                     float svH = (svAreaShape == ColorPickerSVAreaShape::Fill)
@@ -495,7 +553,11 @@ namespace UltraCanvas {
             const int nRows = 3 + (showAlpha ? 1 : 0);
             controlsH += nRows * (Scaled(style.rowHeight) + gap);
         }
-        return pad + wheelAreaH + gap + controlsH + pad;
+        // Save-space: the gap between the swatch / hex block and the controls
+        // is the controls' own leading gap (RecalculateLayout), so no second
+        // one below the circle - it would end up as extra margin at the bottom.
+        const float wheelGap = SaveSpaceActive() ? 0.0f : gap;
+        return pad + wheelAreaH + wheelGap + controlsH + pad;
     }
 
     void UltraCanvasColorPicker::RecalculateLayout() {
@@ -523,9 +585,24 @@ namespace UltraCanvas {
         // --- Optional colour wheel occupies the space above the controls ---
         float cursorY = pad;
         if (showColorWheel) {
-            float wheelAreaH = H - pad - bottomH - gap - pad;
+            // (Save-space: no gap below the circle - see HeightForWidth.)
+            float wheelAreaH = H - pad - bottomH - (SaveSpaceActive() ? 0.0f : gap) - pad;
             if (wheelStyle == ColorPickerWheelStyle::Ring) {
                 float wheelSize = std::min(innerW, std::max(60.0f, wheelAreaH));
+                float drop = 0.0f;
+                if (SaveSpaceActive()) {
+                    // The drop grows with the circle: settle the size that
+                    // fits the area with its own drop (a few rounds converge).
+                    for (int i = 0; i < 4; ++i) {
+                        drop = SaveSpaceDrop(wheelSize, innerW);
+                        wheelSize = std::min(innerW, std::max(60.0f, wheelAreaH - drop));
+                    }
+                    drop = SaveSpaceDrop(wheelSize, innerW);
+                }
+                // Save-space: the circle stays at the top; the swatch / hex
+                // block rises into its free bottom corners and ends `drop`
+                // below its bottom.
+                saveSpaceSwatchDrop = drop;
                 wheelRect = Rect2Df(x0 + (innerW - wheelSize) * 0.5f, pad, wheelSize, wheelSize);
                 wheelCenter = Point2Df(wheelRect.x + wheelSize * 0.5f, wheelRect.y + wheelSize * 0.5f);
                 ringOuter = wheelSize * 0.5f;
@@ -594,24 +671,49 @@ namespace UltraCanvas {
         }
 
         // --- Preview row: swatches on the left, mode + hex on the right ---
-        const float swatch = std::min(Scaled(style.swatchSize), previewRowH);
-        currentSwatchRect  = Rect2Df(x0, cursorY, swatch, swatch);
-        previousSwatchRect = Rect2Df(x0 + swatch * 0.55f, cursorY + swatch * 0.45f, swatch, swatch);
+        // Save-space: the same block, bottom-aligned and raised into the
+        // circle's free bottom corners until the ring is a row gap from its
+        // nearest box (SaveSpaceDrop). The hex field then takes the block's
+        // bottom line in either mode, with the dropdown above it.
+        const bool spaceSaving = SaveSpaceActive();
+        const float swatch = SwatchSide();
+        const float blockBottom = wheelRect.y + wheelRect.height + saveSpaceSwatchDrop;
+        const float swatchTop = spaceSaving ? blockBottom - swatch * 1.45f : cursorY;
+        currentSwatchRect  = Rect2Df(x0, swatchTop, swatch, swatch);
+        // The background swatch is offset by the same amount across and down,
+        // so the pair - with the swap arrow and the transparent tile in its two
+        // free corners - forms a square (pairSpan x pairSpan).
+        const float pairOffset = swatch * 0.45f;
+        const float pairSpan = swatch + pairOffset;
+        previousSwatchRect = Rect2Df(x0 + pairOffset, swatchTop + pairOffset, swatch, swatch);
 
         // Swap symbol tucked into the free top-right corner of the swatch pair
         // (right of the foreground swatch, above the background swatch).
-        swapArrowRect = Rect2Df(x0 + swatch + Scaled(3.0f), cursorY,
-                                swatch * 0.5f, swatch * 0.42f);
+        swapArrowRect = Rect2Df(x0 + swatch + Scaled(2.0f), swatchTop,
+                                pairOffset - Scaled(2.0f), pairOffset * 0.93f);
+
+        // Transparent tile in the free bottom-left corner (below the
+        // foreground swatch, left of the background swatch), bottom-aligned
+        // with the background swatch.
+        const float transSize = swatch * 0.38f;
+        transparentRect = Rect2Df(x0, swatchTop + pairSpan - transSize,
+                                  transSize, transSize);
 
         // Eyedropper (screen colour picker) sits just right of the background
-        // swatch, bottom-aligned with it.
-        const float iconSize = Scaled(20.0f);
+        // swatch, bottom-aligned with it, as tall as the text fields (the hex
+        // field, the channel values).
+        const float iconSize = rh;
         screenPickRect = Rect2Df(previousSwatchRect.x + previousSwatchRect.width + Scaled(6.0f),
                                  previousSwatchRect.y + previousSwatchRect.height - iconSize,
                                  iconSize, iconSize);
 
         const float hexFieldW = std::min(Scaled(120.0f), innerW * 0.45f);
-        if (modeSelector == ColorPickerModeSelector::Dropdown) {
+        if (spaceSaving) {
+            hexFieldRect = Rect2Df(rightEdge - hexFieldW, blockBottom - rh, hexFieldW, rh);
+            modeButtonRect = (modeSelector == ColorPickerModeSelector::Dropdown)
+                ? Rect2Df(rightEdge - Scaled(64.0f), hexFieldRect.y - gap - rh, Scaled(64.0f), rh)
+                : Rect2Df();
+        } else if (modeSelector == ColorPickerModeSelector::Dropdown) {
             const float modeW = Scaled(64.0f);
             modeButtonRect = Rect2Df(rightEdge - modeW, cursorY, modeW, rh);
             hexFieldRect = Rect2Df(rightEdge - hexFieldW, cursorY + rh + gap, hexFieldW, rh);
@@ -623,7 +725,7 @@ namespace UltraCanvas {
         hexLabelRect = Rect2Df(hexFieldRect.x - Scaled(40.0f), hexFieldRect.y,
                                Scaled(34.0f), rh);
 
-        cursorY += previewRowH + gap;
+        cursorY = spaceSaving ? blockBottom + gap : cursorY + previewRowH + gap;
 
         // --- Disclosure header: the colour definitions (the tabs and the
         //     channel sliders) open and close under it ---
@@ -1106,6 +1208,13 @@ namespace UltraCanvas {
         ctx->DrawRectangle(Rect2Dd(currentSwatchRect.x, currentSwatchRect.y,
                                    currentSwatchRect.width, currentSwatchRect.height));
         ctx->SetStrokeWidth(1.0);
+
+        // Transparent tile: a plain checkerboard.
+        DrawCheckerboard(ctx, transparentRect, std::max(2.0f, transparentRect.width / 3.0f));
+        ctx->SetStrokePaint(style.borderColor);
+        ctx->SetStrokeWidth(1.0);
+        ctx->DrawRectangle(Rect2Dd(transparentRect.x, transparentRect.y,
+                                   transparentRect.width, transparentRect.height));
         if (!showBackground) return;
 
         // Swap symbol: bent double-headed arrow in the corner between the two
@@ -1553,6 +1662,21 @@ namespace UltraCanvas {
                 Changed(false);
                 return true;
             }
+            if (transparentRect.Contains(p)) {
+                // Left/Select: foreground transparent; right/Adjust: background.
+                // The colour is kept, only its alpha goes to 0, so raising the
+                // alpha again brings the colour back.
+                if (adjust) {
+                    Color bg = previousColor;
+                    bg.a = 0;
+                    SetBackgroundColor(bg, true);
+                } else {
+                    // Alpha alone: a round trip through SetColor would
+                    // re-derive hue/saturation/value from RGB and drift.
+                    SetAlpha(0, true);
+                }
+                return true;
+            }
             if (currentSwatchRect.Contains(p)) {
                 return true; // current swatch is informational
             }
@@ -1719,6 +1843,13 @@ namespace UltraCanvas {
                     break;
                 }
             }
+        }
+
+        // Transparent tile.
+        if (text.empty() && showColorWheel && over(transparentRect)) {
+            text = showBackground
+                   ? Tr("Transparent: click for the foreground, right-click for the background")
+                   : Tr("Transparent");
         }
 
         // Hex label.

@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "”{0}” kunde inte flyttas till papperskorgen.",
   "\"{0}\" could not be moved to the Trash.": "”{0}” kunde inte flyttas till papperskorgen.",
   "\"{0}\" could not be moved.": "”{0}” kunde inte flyttas.",
+  "\"{0}\" could not be repaired.": "”{0}” kunde inte repareras.",
   "\"{0}\" could not be unpacked": "”{0}” kunde inte packas upp",
   "\"{0}\" holds the {1} you are using right now.": "”{0}” innehåller programmet {1} som du använder just nu.",
   "\"{0}\" in \"{1}\" could not be deleted.": "”{0}” i ”{1}” kunde inte tas bort.",
@@ -370,6 +371,7 @@
   "month-of|September": "september",
   "Move the heading and its text down": "Flytta rubriken med dess text nedåt",
   "Move the heading and its text up": "Flytta rubriken med dess text uppåt",
+  "Not repaired: {0}": "Inte reparerad: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Ett värde på en skala. Läser det första talet; det första talet i en andra kolumn anger maximum.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Delar av en helhet som en ring. Läser namn och en kolumn med tal.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Delar av en helhet som tårtbitar. Läser namn och en kolumn med tal.",
@@ -390,6 +392,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "Punkter vars storlek visar ett tredje värde. Läser tre kolumner med tal: x, y och storlek.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "Kurser över tid som ljus eller staplar. Läser datum, sedan tre eller fyra kolumner: (öppning,) högsta, lägsta och stängning.",
   "Promote the heading and its subheadings": "Höj rubriken och dess underrubriker en nivå",
+  "Repair": "Reparera",
+  "Repair video": "Reparera video",
+  "Repair: write a copy of this damaged video that plays": "Reparera: skriv en kopia av den här skadade videon som kan spelas upp",
+  "Repaired: {0}": "Reparerad: {0}",
+  "Repairing…": "Reparerar…",
   "Search the document": "Sök i dokumentet",
   "Put it on": "Placera på",
   "Quarters": "Kvartal",
@@ -413,6 +420,8 @@
   "The pivot table could not be written.": "Pivottabellen kunde inte skrivas.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "Pivottabellen använder ett beräknat fält, en gruppering eller ett filter som det här programmet inte visar.",
   "The pivot table's data comes from outside the workbook.": "Pivottabellens data kommer utifrån arbetsboken.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "Den reparerade kopian är sparad som ”{0}”. Originalfilen är oförändrad.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "Den reparerade kopian behöver ett eget namn - originalet behålls som det är.",
   "The selection holds no numbers to make a chart of.": "Markeringen innehåller inga tal att göra ett diagram av.",
   "The size of each number range": "Storleken på varje talintervall",
   "The source needs a row of field names and at least one row of data.": "Källan behöver en rad med fältnamn och minst en rad med data.",
@@ -476,6 +485,8 @@
   "Colour circle": "Färgcirkel",
   "Colour model": "Färgmodell",
   "Colour picker design": "Färgväljarens utseende",
+  "Transparent": "Transparent",
+  "Transparent: click for the foreground, right-click for the background": "Transparent: klicka för förgrunden, högerklicka för bakgrunden",
   "Colour rectangle": "Färgrektangel",
   "Colour slider + square": "Färgreglage + kvadrat",
   "Colours": "Färger",
@@ -572,6 +583,7 @@
   "Default": "Standard",
   "Defaults": "Standardvärden",
   "Delete": "Ta bort",
+  "Delete all from {0} ({1})": "Ta bort alla från {0} ({1})",
   "Delete \"{0}\"?": "Ta bort ”{0}”?",
   "Delete anyway": "Ta bort ändå",
   "Delete anyway removes the protection first.": "”Ta bort ändå” tar först bort skyddet.",
@@ -620,6 +632,7 @@
   "Dimensions (bitmaps)": "Mått (bitmappar)",
   "Discard": "Förkasta",
   "Dismiss": "Avfärda",
+  "Dismiss all from {0} ({1})": "Avvisa alla från {0} ({1})",
   "Display": "Visning",
   "Do": "Åtgärd",
   "Do you want to save the changes to {0}?": "Vill du spara ändringarna i {0}?",
@@ -1637,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} objekt hoppades över.",
     "other": "{n} objekt hoppades över."
+  },
+  "This message has no further text.": "Det här meddelandet har ingen mer text.",
+  "{0} cannot be opened from here.": "{0} kan inte öppnas härifrån.",
+  "{n} message": {
+    "one": "{n} meddelande",
+    "other": "{n} meddelanden"
+  },
+  "{n} unread": {
+    "one": "{n} oläst",
+    "other": "{n} olästa"
   }
 }

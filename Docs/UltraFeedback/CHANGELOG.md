@@ -1,0 +1,53 @@
+#### 2026-12-05 *0.1.1*
+- **The feedback service is part of the UltraStore portal** (`Server/UltraStorePortal`, its README's *Feedback*) and no longer a service of its own. The address is the same, `https://store.ultraos.eu/feedback`, and so is everything the window asks. The product list compiled into the app is read from `Server/UltraStorePortal/ultrastore_portal/feedback/products.json`.
+- The name others read beside what a person wrote is the one given to the UltraAccount; an account without a name shows as *User* and four characters, never as part of its email address.
+
+#### 2026-12-02 *0.1.0*
+- **UltraFeedback: tell the ULTRA OS Project what goes wrong, what is
+  missing, what should exist and what you need programmed.** Four kinds of
+  item, each with a short form of its own: an error report, a feature wish,
+  a proposal for an app or a service, and an inquiry about programming work.
+  Every form names what it is about from one list - every ULTRA OS app, the
+  framework and each of its libraries (FileLoader, UltraAI, UltraNet and the
+  rest), or *Other* with a name typed in; internal tools are not offered. A
+  report about a library asks a developer's questions instead: the version
+  or commit, platform and compiler, the smallest code that shows it. While
+  the title is typed, the items already on the board that resemble it are
+  named, so a vote can take the place of a duplicate.
+- **The public board, read without signing in.** Search it, filter it by
+  kind, product and status, order it by votes, age or activity; open an item
+  to read its conversation; see what is planned, in progress and shipped on
+  the roadmap. Voting, following, commenting and sending take an
+  **UltraAccount**: *Sign in* opens UltraAccount, and this window follows
+  the session the two share.
+- **My items**, with what is new on each: the team's answers and every
+  change of status count as unread until the item is opened. An inquiry is
+  always between the person and the team; an error report can be kept so
+  too, and what a machine says about itself is read by the team alone.
+- **Started by another application**: `UltraFeedback --kind error --product
+  app.texter --app-version 1.70` opens the form filled in that far.
+- The window follows the theme, light and dark, and rebuilds its lists
+  when the desktop changes its look. Headings are kept small: a card's title
+  is the body size in bold, and its status sits at the card's top right.
+- **Statuses a sender can follow**: *New*, *Accepted*, *Questioned* (the
+  team asked something), *Verified* (an error the team reproduced), *Under
+  review*, *Planned*, *In progress*, *Shipped*, *Rejected* and *Forwarded to
+  email*; an inquiry also *Quoted*, *In work* and *Delivered*. Each change
+  and each answer of the team counts as unread under *My items*.
+- **Files**: *Attach files* under the form sends a screenshot, a log or a
+  file that shows the problem with the item (up to eight, 10 MB each), and
+  more can be added to one's own item later. An item lists its files with
+  their sizes; whoever sent them opens a picture or a text in the window
+  (*Open*) or keeps a copy (*Save*). Others on the board see that there is
+  a file, never its content.
+- **Answers in the sender's language**: the form says which language the
+  app speaks, so the team's standard reply arrives in it (English where a
+  reply has no such text yet).
+- **Hearing of an answer**: the team's answer is also mailed to the
+  UltraAccount's address, in the item's language (*Email me answers* in the
+  side bar turns it off), and while UltraFeedback runs an answer or a new
+  status is a notification on the desktop that opens the item.
+- **Report a problem** in the menus of ArtCreator, UltraTexter, UltraPaint,
+  UltraOffice and UltraClipboard opens the form with the
+  application and its version filled in.
+- The service is `Server/UltraFeedback`. Drafts are not in this release.

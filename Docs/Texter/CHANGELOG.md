@@ -1,3 +1,33 @@
+#### 2026-12-05 *1.97*
+- **Info > About UltraTexter no longer cuts off its feature list** when a
+  translation runs longer than the English (German wrapped a line, and the
+  last two features were hidden): the description is as tall as its text and
+  scrolls in its own box when the dialog cannot hold it.
+- **Texter's newer texts are translated** into all 30 languages (machine
+  drafts, to be reviewed): the menu bar's Info, "Report a problem", the
+  status bar, the file types in Open / Save, the save and PDF messages, the
+  search count and the rest that showed in English.
+- The old Find and Replace dialogs, which the search bar replaced and nothing
+  opened any more, are removed, with their texts in the catalogues.
+
+#### 2026-12-04 *1.96*
+- **Info > File Statistics scrolls when more files are open than fit.** The
+  rows sit in a scrolling body under a fixed header; at most 16 show, fewer
+  where the dialog would be taller than 85% of the monitor. Sizes, counts and
+  dates are in the person's formats ("26,4 KB", "1.600.023",
+  "04.12.2026 07:39:40"), and the columns are as wide as their values and
+  headers - the status column no longer cuts "Gespeichert".
+- **Texter's remaining English texts go through the translations:** the menu
+  bar's titles, the empty recent-files and templates items, new tab names
+  (Untitled, Recovered), the tab tooltip's save state, the status bar, the
+  save-failed and no-PDF messages, the file types in Open / Save, the rich
+  editor's context-menu toggles and the Markdown snippets' placeholders. The
+  search count reads "1 match" / "{n} matches".
+
+#### 2026-12-03 *1.95*
+- **Help > Report a problem** opens UltraFeedback's error report with
+  UltraTexter and its version filled in.
+
 #### 2026-11-26 *1.94*
 - **Markdown: a selection over several lines shows on the rendered lines too**
   (table cells, rules, pictures, formulas), not only on the line being edited;

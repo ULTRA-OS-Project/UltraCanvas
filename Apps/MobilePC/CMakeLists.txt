@@ -10,6 +10,8 @@
 # (MobilePCHostedApps.cpp); Texter's window manager is in TexterWindowManager.h
 # for that.
 #
+# Version: 0.3.2 - UltraNet for the desktop's widgets (ULTRADESKTOP_HAVE_NET)
+# Version: 0.3.1 - UltraDesktop's sources from its own list (UltraDesktopSources.cmake)
 # Version: 0.3.0 - the Vector plug-in: ArtCreator opens and saves drawings
 # Version: 0.2.0 - UltraFiler
 # Version: 0.1.0
@@ -25,33 +27,16 @@ if(NOT ULTRACANVAS_LIBRARY)
 endif()
 
 set(_mpc_root ${CMAKE_SOURCE_DIR}/Apps)
-set(_mpc_desktop ${_mpc_root}/UltraDesktop/ui)
+include(${_mpc_root}/UltraDesktop/UltraDesktopSources.cmake)
+set(_mpc_desktop ${ULTRADESKTOP_UI_DIR})
 
 add_library(MobilePC SHARED
     main.cpp
     MobilePCControlPad.cpp
     MobilePCHostedApps.cpp
-    # UltraDesktop, as its own target builds it (Apps/UltraDesktop), less its
-    # main.cpp: MobilePC makes the desktop window itself.
-    ${_mpc_desktop}/UltraDesktopAppCatalogue.cpp
-    ${_mpc_desktop}/UltraDesktopAppCategories.cpp
-    ${_mpc_desktop}/UltraDesktopAppStarter.cpp
-    ${_mpc_desktop}/UltraDesktopBluetoothPanel.cpp
-    ${_mpc_desktop}/UltraDesktopCategoryBoard.cpp
-    ${_mpc_desktop}/UltraDesktopClipboardPanel.cpp
-    ${_mpc_desktop}/UltraDesktopClockPanel.cpp
-    ${_mpc_desktop}/UltraDesktopDevicePanel.cpp
-    ${_mpc_desktop}/UltraDesktopPanelTheme.cpp
-    ${_mpc_desktop}/UltraDesktopPopupPanel.cpp
-    ${_mpc_desktop}/UltraDesktopSettings.cpp
-    ${_mpc_desktop}/UltraDesktopStickerboard.cpp
-    ${_mpc_desktop}/UltraDesktopDesktopIcons.cpp
-    ${_mpc_desktop}/UltraDesktopTasksWindow.cpp
-    ${_mpc_desktop}/UltraDesktopVolumePanel.cpp
-    ${_mpc_desktop}/UltraDesktopTrafficPanel.cpp
-    ${_mpc_desktop}/UltraDesktopWifiPanel.cpp
-    ${_mpc_desktop}/UltraDesktopWindow.cpp
-    ${_mpc_desktop}/UltraDesktopWindowPreviews.cpp
+    # UltraDesktop, as its own target builds it, less its main.cpp: MobilePC
+    # makes the desktop window itself. The same list (UltraDesktopSources.cmake).
+    ${ULTRADESKTOP_UI_SOURCES}
 )
 
 # The framework's Android folder for UltraCanvasAndroidDesktop.h, which the
@@ -78,6 +63,12 @@ if(TARGET UltraClipboardHistory)
 endif()
 if(TARGET fmt::fmt)
     target_link_libraries(MobilePC PRIVATE fmt::fmt)
+endif()
+# The widgets fetch the weather, news and share prices through UltraNet,
+# where the build has it (not WebAssembly, nor iOS without its net feature).
+if(TARGET UltraNet)
+    target_link_libraries(MobilePC PRIVATE UltraNet)
+    target_compile_definitions(MobilePC PRIVATE ULTRADESKTOP_HAVE_NET=1)
 endif()
 target_compile_features(MobilePC PRIVATE cxx_std_20)
 

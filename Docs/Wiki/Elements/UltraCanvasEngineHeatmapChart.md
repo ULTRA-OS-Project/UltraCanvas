@@ -117,11 +117,14 @@ Where data row 0 is shown: at the top (matrix order) or the bottom.
 
 ### enum `ChartHeatmapCellShape`
 
+Hexagon: regular pointy-top hexagons in an offset grid (odd rows shifted right by half a cell), as large as fit the plot - a hexagonal heatmap or self-organising-map look. The cells keep their shape whatever the plot's aspect, so they do not follow the row and column axes, whose labels are hidden (their titles stay).
+
 | Value | Meaning |
 |---|---|
 | `Rectangle` |  |
 | `RoundedRectangle` |  |
 | `Circle` |  |
+| `Hexagon` |  |
 
 ### enum `ChartHeatmapMask`
 

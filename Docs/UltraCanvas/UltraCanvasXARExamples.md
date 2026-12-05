@@ -35,7 +35,7 @@
 
 The `UltraCanvasXARElement` is a UI element that loads and renders **Xara vector graphics** (`.xar`, `.web`, `.wix`) inside an UltraCanvas window. It is part of the `UltraCanvasXARPlugin`, which parses the binary Xara record stream (per the Xara Format Specification, Appendix A) into an in-memory tree of `XARNode` objects — spreads, layers, groups, paths, regular shapes (rectangles, ellipses, polygons), text stories, bitmaps and effect nodes — and then plays that tree back through the standard `IRenderContext`. Coordinates are stored internally in millipoints (1/72000 inch) and converted to pixels at render time.
 
-XAR support is **implemented**: the document structure and every core renderable node (paths, rectangles, ellipses, polygons, groups, layers, text stories, bitmaps) parse and render, along with flat / gradient / bitmap / contone fills, soft shadows, line attributes, transparency and the attribute stack. The one documented gap is at the top end of the format — the higher-level effect nodes `XARBlendNode`, `XARMouldNode`, `XARBevelNode`, `XARContourNode`, `XARFeatherNode` and `XARLiveEffectNode` are parsed into the tree but have limited or no visual rendering, so a file that leans on them draws its geometry without the effect rather than failing to open. The element exposes a multi-page API (`GetPageCount` / `GetCurrentPage` / `SetCurrentPage` / `onPageChanged` — one page per spread) and viewport handling with a uniform `scale` plus an aspect-ratio flag; there is **no `CDRFitMode`-style fit-mode enum**. The demo's XAR page (`DemoApp/UltraCanvasXARExamples.cpp`) shows all three shipped samples from `media/vector/XAR/` (`Midget.xar`, `Apple5.xar`, `Backside.xar`) with a fullscreen viewer, page navigation and zoom.
+XAR support is **implemented**: the document structure and every core renderable node (paths, rectangles, ellipses, polygons, groups, layers, text stories, bitmaps) parse and render, along with flat / gradient / bitmap / contone fills, soft shadows, line attributes, transparency and the attribute stack. The one documented gap is at the top end of the format — the higher-level effect nodes `XARBlendNode`, `XARMouldNode`, `XARBevelNode`, `XARContourNode`, `XARFeatherNode` and `XARLiveEffectNode` are parsed into the tree but have limited or no visual rendering, so a file that leans on them draws its geometry without the effect rather than failing to open. The element exposes a multi-page API (`GetPageCount` / `GetCurrentPage` / `SetCurrentPage` / `onPageChanged` — one page per spread) and viewport handling with a uniform `scale` plus an aspect-ratio flag; there is **no `CDRFitMode`-style fit-mode enum**. The demo's XAR page (`DemoApp/UltraCanvasXARExamples.cpp`) shows all four shipped samples from `media/vector/XAR/` (`Midget.xar`, `Apple5.xar`, `Backside.xar`, and `text_test_2.xar` - a Designer Pro X19 text page with a numbered list on its tab ruler and a diamond-filled ball) with a fullscreen viewer, page navigation and zoom.
 
 **Version:** 1.0.0  
 **Header:** `Plugins/Vector/XAR/UltraCanvasXARPlugin.h`  
@@ -156,7 +156,10 @@ enum class XARNodeType {
     Text, TextStory, TextLine, TextString,
     Bitmap, ContonedBitmap,
     Blend, Mould, Bevel, Contour, Shadow,
-    ClipView, Feather, LiveEffect, Brush, Unknown
+    ClipView, Feather, LiveEffect, Brush, Unknown,
+    ClipViewMarker, ContourSteps, Blender, MouldPath, MouldGroup, BevelInk,
+    Extrude,   // TAG_EXTRUDE: a shape turned in 3D (see "3D extrude" below)
+    Skipped    // an unknown atomic record: its subtree, read, never drawn
 };
 ```
 
@@ -237,12 +240,57 @@ not):
 - `warnings` — structural parse problems (bad signature, truncated record,
   failed decompression). These are parser defects or corrupt files.
 - `recordCount` — how much of the file was walked before parsing stopped.
+- `atomicRecordsHidden` — unknown records the file itself lists as atomic
+  (`TAG_ATOMICTAGS`), see *Unknown records* below.
 
 `Tests/XARProbeTest` (built with `-DBUILD_TESTS=ON` whenever the XAR plugin
 target exists) runs this triage from the command line: it prints the node
 tree by type, the unhandled tags and the warnings for the repo's `media/vector/XAR/`
 samples or for any `.xar` files passed as arguments — the first thing to run
-on a file that renders wrong.
+on a file that renders wrong. With `--render <dir>` it writes two pictures per
+file: `<stem>.png`, the plugin's own renderer (what `UltraCanvasXARElement`
+draws), and `<stem>-model.png`, the file read by the Vector plugin's
+`XARConverter` into a `VectorDocument` and drawn by the vector renderer — what
+the Filer's preview pane, the media viewer and ArtCreator show — with the
+converter's "approximated or dropped" report printed beside it. The two differ
+where one of them approximates.
+
+#### Unknown records
+
+Newer Xara writers add records the published specification does not have. The
+file says which of them are *atomic* - their children are part of the record
+and mean nothing drawn on their own - in `TAG_ATOMICTAGS`. An unknown atomic
+record becomes an `XARNodeType::Skipped` node: its subtree is still read,
+because definitions inside it are referred to from outside (a paragraph style
+carries the font and colour definitions its text uses), but neither renderer
+draws it. The children of any other unknown record stay in the scope the
+record is in. Before 2026-12 both kinds handed their children to whatever
+object came before them, so a MAGIX Designer 3D extrude drew its shape inside
+the mould ahead of it.
+
+#### 3D extrude
+
+MAGIX Photo & Graphic Designer 16 writes its 3D extrude as records the
+specification does not have; they were read off a Designer file against
+Xara's own PDF export of it, which clips each extruded object's bitmap with
+the turned outline - the reference geometry:
+
+| Tag | Body | Meaning |
+|---|---|---|
+| `TAG_EXTRUDE = 4301` | MATRIX | the object; scales and places the turned shape |
+| `TAG_EXTRUDE_ROTATE_X / _Y / _Z = 4143 / 4144 / 4145` | INT32 | the turn, whole degrees |
+| `TAG_EXTRUDE_DEPTH = 4302` | INT32 | the extrusion's depth (kept, not drawn) |
+| `TAG_EXTRUDE_SOURCE = 4148` | none | holds the flat shape that is turned |
+
+The shape is turned about its own centre - Z, then Y, then X - and seen
+straight on, so the turn is a 2D affine map (`XARExtrudeNode::projection`).
+The source sits in spread coordinates, so the matrix places its centre plus
+the spread margin (`TAG_SPREADINFORMATION`). The face is lit from the viewer:
+its colours are scaled by how squarely it faces the eye, which reproduced
+Xara's colour exactly (a green turned 34 and 43 degrees came out at 0.606 of
+itself in both). The side walls are not drawn; in the files seen they are a
+hair's breadth, and Xara's lighting of them is not known. The records
+4303 - 4315 in the same scope (lighting, by their values) stay unhandled.
 
 `Tests/XARFidelityTest` covers the other half of "parses fine, looks wrong":
 it checks that the samples' colours, winding rules and text kerns resolve to
@@ -281,8 +329,8 @@ first INT32 is the kern, in millipoints, and it is horizontal; applying the
 second as a Y offset puts a visible step in the middle of a line of text.
 
 Known renderer gaps (parse succeeds, display is approximate): conical
-gradients fall back to a linear ramp and diamond fills to a radial one (cairo
-has neither primitive), fractal /
+gradients fall back to a linear ramp (cairo
+has no such primitive), fractal /
 noise fills fall back to simplified paints, transparency tiling modes are
 treated as flat, brush strokes render as plain lines, and some text layout remains
 approximate (explicit tab stops and ruler indents are not applied; lines,
@@ -294,8 +342,51 @@ bitmap's luminance between the fill's two colours and keeps that alpha).
 Soft shadows (`TAG_SHADOWCONTROLLER`) render as flat silhouettes of the
 shadowed objects — glows as a symmetric halo, wall/floor shadows offset —
 with the penumbra approximated by widened fainter strokes instead of a true
-blur. Regular shapes render as plain polygons/ellipses — stellation and
-rounded corners are ignored.
+blur. Regular shapes (QuickShapes) render as polygons and ellipses with
+their rounded corners (`XARPolygonNode::GenerateOutline`: Xara cuts each
+corner at `curvature` times the centre-to-corner distance and pulls the
+curve's handles 0.552 of the way back to the corner); stellation is ignored.
+A mould draws its moulded result when the file stores one. When it does not
+(Designer 16 stores only the sources), the plugin's renderer warps the sources
+into the shape when the mould's scope closes (`XARDocument::ResolveMould`,
+the copies in `XARMouldNode::warped`), through the vector model's own mould
+(`VectorMould::Warp`) - so the plugin and the converter's model bend a mould
+the same way. Xara maps by the order of the mould path's corners, not by where
+they lie: the path's first corner takes the source's bottom-left, the second
+its top-left, the third its top-right (`VectorMould::ShapeStartingAt(shape, 1)`
+gives the model's order, which starts at the top-left). Paths and QuickShapes
+are flattened and bent, a gradient's and a bitmap fill's points move with
+them; a text story is not bent but drawn through the straight map nearest
+the mould (`VectorMould::AffineAt`), its start where the mould takes it - so
+text on a cube's face slants with the face; bitmaps and effect nodes among the sources are not drawn by
+the plugin.
+
+Arrowheads (`TAG_ARROWHEAD` for the line's start, `TAG_ARROWTAIL` for its end:
+Xara's stock reference, -2 straight to -9 hollow diamond, and the FIXED16 size,
+3 by default) are drawn by the plugin after the stroke, with the vector
+model's geometry (`VectorStorage::ArrowheadOutline`), so both renderers agree:
+at size 3 a straight arrow is 3.5 line widths long and 3 across, and the head
+grows with the size and with the line width.
+
+A text story turned, scaled or skewed in Xara is a complex story
+(`TAG_TEXT_STORY_COMPLEX` and its four start / end variants): the record
+starts with the story's matrix (a-d as FIXED16, e,f in millipoints - the
+story's start) where a simple story has its position, then Xara's 4-byte
+autokern flag. The reader took the first eight bytes as a position until
+2026-12, so turned labels lost their turn and landed near the page's corner.
+A diamond fill (`TAG_DIAMONDFILL`, and `TAG_SQUAREFILLMULTISTAGE` with
+its stops) draws as Xara draws it: every contour a parallelogram like the
+fill's own (centre plus and minus each axis), the end colour beyond it - the
+vector model's diamond picture (`VectorStorage::DiamondGradientPixels`) laid
+on that parallelogram with its edge carried outward. It was drawn as a radial
+fill, and the multistage record was read as an elliptical one.
+
+Absolute path
+records (`TAG_PATH`, `TAG_MOULD_PATH`, ...) carry their coordinates straight
+after the verbs; this reader padded to 4 bytes first until 2026-12, and so
+read a perspective mould's five-verb outline three bytes off. The framework's
+own writer padded the same way; a record whose size says it was padded is
+still read with the padding.
 
 ### XARNode
 

@@ -76,6 +76,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `DrawDocumentGlyph` | `static void DrawDocumentGlyph(IRenderContext* ctx, const Rect2Di& rect, const std::string& name, const Color& band, const Color& ink)` | A file type's logo, as the Save dialog shows it big: a page with a folded corner and the type's extension (upper case, up to four letters) on a band of `band` in `ink` across its lower half. The extension is left off below 28 pixels, where it could not be read. |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` | A finger's drag that starts here is this element's own, never a scroll of the view around it (UltraCanvasUIElement). |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 
 ## Public fields

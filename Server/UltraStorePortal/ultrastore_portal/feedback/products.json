@@ -1,0 +1,675 @@
+{
+ "version": 1,
+ "products": [
+  {
+   "id": "app.anchorpoint",
+   "name": "AnchorPoint",
+   "kind": "app",
+   "description": "File sharing",
+   "icon": "AnchorPoint",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.artcreator",
+   "name": "ArtCreator",
+   "kind": "app",
+   "description": "Vector drawing editor",
+   "icon": "ArtCreator",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.chatcube",
+   "name": "ChatCube",
+   "kind": "app",
+   "description": "Messenger",
+   "icon": "ChatCube",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.deviceexplorer",
+   "name": "DeviceExplorer",
+   "kind": "app",
+   "description": "Device explorer",
+   "icon": "DeviceExplorer",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.emailcleaner",
+   "name": "EmailCleaner",
+   "kind": "app",
+   "description": "Mailbox analyzer",
+   "icon": "EmailCleaner",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.mobilepc",
+   "name": "MobilePC",
+   "kind": "app",
+   "description": "The desktop on a TV, run by a phone",
+   "icon": "MobilePC",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.smarthomecenter",
+   "name": "SmartHome Center",
+   "kind": "app",
+   "description": "Home control",
+   "icon": "SmartHomeCenter",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.texter",
+   "name": "UltraTexter",
+   "kind": "app",
+   "description": "Text editor",
+   "icon": "Texter",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.uoslocalisation",
+   "name": "UOS-Localisation",
+   "kind": "app",
+   "description": "Translation editor",
+   "icon": "UOS-Localisation",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.uossettings",
+   "name": "UOS-Settings",
+   "kind": "app",
+   "description": "ULTRA OS settings",
+   "icon": "UOS-Settings",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultraai",
+   "name": "UltraAI",
+   "kind": "app",
+   "description": "AI services dashboard",
+   "icon": "UltraAI",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultraaccount",
+   "name": "UltraAccount",
+   "kind": "app",
+   "description": "Account",
+   "icon": "UltraAccount",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultraauthenticator",
+   "name": "UltraAuthenticator",
+   "kind": "app",
+   "description": "Two-factor authenticator",
+   "icon": "UltraAuthenticator",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultracanvasstart",
+   "name": "UltraCanvasStart",
+   "kind": "app",
+   "description": "Development setup",
+   "icon": "UltraCanvasStart",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultraclaude",
+   "name": "UltraClaude",
+   "kind": "app",
+   "description": "AI chat",
+   "icon": "UltraClaude",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultracleaner",
+   "name": "UltraCleaner",
+   "kind": "app",
+   "description": "System cleaner",
+   "icon": "UltraCleaner",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultraclipboard",
+   "name": "UltraClipboard",
+   "kind": "app",
+   "description": "Clipboard history",
+   "icon": "UltraClipboard",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultradbadmin",
+   "name": "UltraDBAdmin",
+   "kind": "app",
+   "description": "Database administration",
+   "icon": "UltraDBAdmin",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultradesktop",
+   "name": "UltraDesktop",
+   "kind": "app",
+   "description": "Desktop",
+   "icon": "UltraDesktop",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultrafeedback",
+   "name": "UltraFeedback",
+   "kind": "app",
+   "description": "Feedback",
+   "icon": "UltraFeedback",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultrafibu",
+   "name": "UltraFIBU",
+   "kind": "app",
+   "description": "Accounting",
+   "icon": "UltraFIBU",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultrafiler",
+   "name": "UltraFiler",
+   "kind": "app",
+   "description": "File manager",
+   "icon": "UltraFiler",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultramail",
+   "name": "UltraMail",
+   "kind": "app",
+   "description": "Mail client",
+   "icon": "UltraMail",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultranetmonitor",
+   "name": "UltraNetMonitor",
+   "kind": "app",
+   "description": "Network monitor",
+   "icon": "UltraNetMonitor",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultranotifications",
+   "name": "UltraNotifications",
+   "kind": "app",
+   "description": "Notifications",
+   "icon": "UltraNotifications",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultraoffice",
+   "name": "UltraOffice",
+   "kind": "app",
+   "description": "Office suite",
+   "icon": "UltraOffice",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultrapaint",
+   "name": "UltraPaint",
+   "kind": "app",
+   "description": "Bitmap editor",
+   "icon": "UltraPaint",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultrapassword",
+   "name": "UltraPassword",
+   "kind": "app",
+   "description": "Password manager",
+   "icon": "UltraPassword",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultrapress",
+   "name": "UltraPress",
+   "kind": "app",
+   "description": "Website builder",
+   "icon": "UltraPress",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultrasnip",
+   "name": "UltraSnip",
+   "kind": "app",
+   "description": "Screenshots and screen recordings",
+   "icon": "UltraSnip",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultrasocial",
+   "name": "UltraSocial",
+   "kind": "app",
+   "description": "Social media poster",
+   "icon": "UltraSocial",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultrastore",
+   "name": "UltraStore",
+   "kind": "app",
+   "description": "App store",
+   "icon": "UltraStore",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultratodo",
+   "name": "UltraToDo",
+   "kind": "app",
+   "description": "Task list",
+   "icon": "UltraToDo",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultravideo",
+   "name": "UltraVideo",
+   "kind": "app",
+   "description": "Video editor",
+   "icon": "UltraVideo",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultraviewer",
+   "name": "UltraViewer",
+   "kind": "app",
+   "description": "Media viewer",
+   "icon": "UltraViewer",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultraweb",
+   "name": "UltraWeb",
+   "kind": "app",
+   "description": "Web browser",
+   "icon": "UltraWeb",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.ultrawinmanager",
+   "name": "UltraWin Manager",
+   "kind": "app",
+   "description": "Windows applications",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "app.demoapp",
+   "name": "UltraCanvas Demo",
+   "kind": "app",
+   "description": "Framework showcase",
+   "icon": "",
+   "internal": true,
+   "components": []
+  },
+  {
+   "id": "app.csslayouttests",
+   "name": "CSSLayoutTests",
+   "kind": "app",
+   "description": "Layout test harness",
+   "icon": "",
+   "internal": true,
+   "components": []
+  },
+  {
+   "id": "app.ultralocalisationdraft",
+   "name": "ultralocalisation-draft",
+   "kind": "app",
+   "description": "Translation drafting tool",
+   "icon": "",
+   "internal": true,
+   "components": []
+  },
+  {
+   "id": "app.ultramessagecli",
+   "name": "ultramsg",
+   "kind": "app",
+   "description": "Message bus command line",
+   "icon": "",
+   "internal": true,
+   "components": []
+  },
+  {
+   "id": "app.ultrastoreadmin",
+   "name": "UltraStoreAdmin",
+   "kind": "app",
+   "description": "App store publisher",
+   "icon": "",
+   "internal": true,
+   "components": []
+  },
+  {
+   "id": "app.ultraaiserveradmin",
+   "name": "UltraAI ServerAdmin",
+   "kind": "app",
+   "description": "AI model server administration",
+   "icon": "",
+   "internal": true,
+   "components": []
+  },
+  {
+   "id": "app.ultrafeedbackadmin",
+   "name": "UltraFeedback Admin",
+   "kind": "app",
+   "description": "Feedback administration",
+   "icon": "",
+   "internal": true,
+   "components": []
+  },
+  {
+   "id": "lib.ultracanvas",
+   "name": "UltraCanvas (framework)",
+   "kind": "library",
+   "description": "UI elements, layout, rendering, events",
+   "icon": "",
+   "internal": false,
+   "components": [
+    "Buttons and inputs",
+    "Text and editors",
+    "Lists, trees and tables",
+    "Menus and dialogs",
+    "Containers and layout",
+    "Rendering and drawing",
+    "Events, keyboard and mouse",
+    "Windows and platform",
+    "Charts and diagrams",
+    "Images and media",
+    "Theming and appearance",
+    "Something else"
+   ]
+  },
+  {
+   "id": "lib.audiofx",
+   "name": "AudioFX",
+   "kind": "library",
+   "description": "Audio processing",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.fileloader",
+   "name": "FileLoader",
+   "kind": "library",
+   "description": "Loading, saving and converting files",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.filetypeplugins",
+   "name": "File-type plug-ins",
+   "kind": "library",
+   "description": "Charts, diagrams, vector, documents, video",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.iodevicemanager",
+   "name": "IODeviceManager",
+   "kind": "library",
+   "description": "Devices: network, USB, Bluetooth",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.networkmonitor",
+   "name": "NetworkMonitor",
+   "kind": "library",
+   "description": "The system's sockets and their processes",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ocr",
+   "name": "OCR",
+   "kind": "library",
+   "description": "Text recognition",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.pdf",
+   "name": "PDF",
+   "kind": "library",
+   "description": "PDF reading and writing",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.pixelfx",
+   "name": "PixelFX",
+   "kind": "library",
+   "description": "Bitmap effects",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.qrcode",
+   "name": "QRCode",
+   "kind": "library",
+   "description": "QR codes and barcodes",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.smarthome",
+   "name": "Smarthome",
+   "kind": "library",
+   "description": "Smart home devices",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultraai",
+   "name": "UltraAI",
+   "kind": "library",
+   "description": "AI capabilities: LLM, speech, image, video",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultraandroid",
+   "name": "UltraAndroid",
+   "kind": "library",
+   "description": "The Android tier",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultracloud",
+   "name": "UltraCloud",
+   "kind": "library",
+   "description": "Cloud storage providers",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultracrypt",
+   "name": "UltraCrypt",
+   "kind": "library",
+   "description": "Cryptography",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultradatabase",
+   "name": "UltraDatabase",
+   "kind": "library",
+   "description": "Databases",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultraim",
+   "name": "UltraIM",
+   "kind": "library",
+   "description": "Instant messaging",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultralocalisation",
+   "name": "UltraLocalisation",
+   "kind": "library",
+   "description": "Translations and regional formats",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultramessage",
+   "name": "UltraMessage",
+   "kind": "library",
+   "description": "Messages between applications",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultranet",
+   "name": "UltraNet",
+   "kind": "library",
+   "description": "HTTP, WebSocket, FTP, TCP/UDP, TLS, DNS",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultrartc",
+   "name": "UltraRTC",
+   "kind": "library",
+   "description": "Calls and real-time media",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultrascript",
+   "name": "UltraScript",
+   "kind": "library",
+   "description": "Scripting",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultrasite",
+   "name": "UltraSite",
+   "kind": "library",
+   "description": "Websites",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultravault",
+   "name": "UltraVault",
+   "kind": "library",
+   "description": "Encrypted storage",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.ultrawin",
+   "name": "UltraWin",
+   "kind": "library",
+   "description": "The Windows tier",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.vectorizer",
+   "name": "Vectorizer",
+   "kind": "library",
+   "description": "Bitmap to vector",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.videofx",
+   "name": "VideoFX",
+   "kind": "library",
+   "description": "Video editing and conversion",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.virtualfs",
+   "name": "VirtualFS",
+   "kind": "library",
+   "description": "Virtual filesystem and compression",
+   "icon": "",
+   "internal": false,
+   "components": []
+  },
+  {
+   "id": "lib.wasmhost",
+   "name": "WasmHost",
+   "kind": "library",
+   "description": "WebAssembly apps",
+   "icon": "",
+   "internal": false,
+   "components": []
+  }
+ ]
+}

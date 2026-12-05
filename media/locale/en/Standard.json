@@ -9,6 +9,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "\"{0}\" could not be moved to the Recycle Bin.",
   "\"{0}\" could not be moved to the Trash.": "\"{0}\" could not be moved to the Trash.",
   "\"{0}\" could not be moved.": "\"{0}\" could not be moved.",
+  "\"{0}\" could not be repaired.": "\"{0}\" could not be repaired.",
   "\"{0}\" could not be unpacked": "\"{0}\" could not be unpacked",
   "\"{0}\" holds the {1} you are using right now.": "\"{0}\" holds the {1} you are using right now.",
   "\"{0}\" in \"{1}\" could not be deleted.": "\"{0}\" in \"{1}\" could not be deleted.",
@@ -445,6 +446,7 @@
   "Defaults": "Defaults",
   "Delete": "Delete",
   "Delete \"{0}\"?": "Delete \"{0}\"?",
+  "Delete all from {0} ({1})": "Delete all from {0} ({1})",
   "Delete anyway": "Delete anyway",
   "Delete anyway removes the protection first.": "Delete anyway removes the protection first.",
   "Delete as administrator": "Delete as administrator",
@@ -494,6 +496,7 @@
   "Dimensions (bitmaps)": "Dimensions (bitmaps)",
   "Discard": "Discard",
   "Dismiss": "Dismiss",
+  "Dismiss all from {0} ({1})": "Dismiss all from {0} ({1})",
   "Display": "Display",
   "Do": "Do",
   "Do you want to save the changes to {0}?": "Do you want to save the changes to {0}?",
@@ -958,6 +961,7 @@
   "Not connected: {0}": "Not connected: {0}",
   "not equal to": "not equal to",
   "Not everything in \"{0}\" was extracted. The rest of the archive was unpacked.": "Not everything in \"{0}\" was extracted. The rest of the archive was unpacked.",
+  "Not repaired: {0}": "Not repaired: {0}",
   "Not saved {0}: {1}": "Not saved {0}: {1}",
   "Not saved: {0}": "Not saved: {0}",
   "Note": "Note",
@@ -1087,6 +1091,11 @@
   "Renamed": "Renamed",
   "Renaming could not replace {0}: {1}": "Renaming could not replace {0}: {1}",
   "Renaming {0} failed: {1}": "Renaming {0} failed: {1}",
+  "Repair": "Repair",
+  "Repair video": "Repair video",
+  "Repair: write a copy of this damaged video that plays": "Repair: write a copy of this damaged video that plays",
+  "Repaired: {0}": "Repaired: {0}",
+  "Repairing…": "Repairing…",
   "Replace": "Replace",
   "Replace always": "Replace always",
   "replace always": "replace always",
@@ -1307,6 +1316,8 @@
   "the read-only attribute is set": "the read-only attribute is set",
   "The remembered proxy passwords could not be removed.": "The remembered proxy passwords could not be removed.",
   "The remembered proxy passwords were removed.": "The remembered proxy passwords were removed.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "The repaired copy is saved as \"{0}\". The original file is unchanged.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "The repaired copy needs a name of its own - the original is kept as it is.",
   "The screen picture could not be prepared.": "The screen picture could not be prepared.",
   "The selection holds no numbers to make a chart of.": "The selection holds no numbers to make a chart of.",
   "The selection window could not be opened.": "The selection window could not be opened.",
@@ -1357,6 +1368,7 @@
   "This computer cannot start programs when you sign in.": "This computer cannot start programs when you sign in.",
   "This document has no comments.": "This document has no comments.",
   "This document has no named styles.": "This document has no named styles.",
+  "This message has no further text.": "This message has no further text.",
   "This pivot table was made with something this program cannot show, so its cells stay as the file has them: {0}": "This pivot table was made with something this program cannot show, so its cells stay as the file has them: {0}",
   "This sheet, from the cell": "This sheet, from the cell",
   "This system cannot run a proxy configuration script.": "This system cannot run a proxy configuration script.",
@@ -1389,6 +1401,8 @@
   "Tracked changes": "Tracked changes",
   "Translate {0}": "Translate {0}",
   "Translation": "Translation",
+  "Transparent": "Transparent",
+  "Transparent: click for the foreground, right-click for the background": "Transparent: click for the foreground, right-click for the background",
   "Treemap": "Treemap",
   "Try Again": "Try Again",
   "Try again": "Try again",
@@ -1510,6 +1524,7 @@
   "{0} Archive": "{0} Archive",
   "{0} Audio": "{0} Audio",
   "{0} bytes": "{0} bytes",
+  "{0} cannot be opened from here.": "{0} cannot be opened from here.",
   "{0} character": {
     "one": "{0} character",
     "other": "{0} characters"
@@ -1625,6 +1640,10 @@
     "one": "{n} line",
     "other": "{n} lines"
   },
+  "{n} message": {
+    "one": "{n} message",
+    "other": "{n} messages"
+  },
   "{n} minute": {
     "one": "{n} minute",
     "other": "{n} minutes"
@@ -1632,6 +1651,10 @@
   "{n} second": {
     "one": "{n} second",
     "other": "{n} seconds"
+  },
+  "{n} unread": {
+    "one": "{n} unread",
+    "other": "{n} unread"
   },
   "{n} was skipped.": {
     "one": "{n} was skipped.",

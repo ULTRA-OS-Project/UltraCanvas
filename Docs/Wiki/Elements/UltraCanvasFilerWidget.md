@@ -66,6 +66,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onFolderModified` | `std::function<void(const std::string& folderPath)> onFolderModified` | After the user changed a folder's content through this widget — an entry created, pasted, dropped in or out, renamed, duplicated, deleted, packed or extracted. The argument is the folder that changed; normally the displayed one, but a subfolder when that is where the change landed (files dropped onto it, an archive … |
 | `onFolderChangedOnDisk` | `std::function<void(const std::string& folderPath)> onFolderChangedOnDisk` | After the folder watch noticed the shown folder change on disk and the display re-listed it: what the widget's own operations do not report through onFolderModified. Another program created, deleted or renamed something in it; an entry this widget deleted while a program still held it went at last (Windows keeps such … |
 | `onTransferFinished` | `std::function<void(const FilerTransferResult&)> onTransferFinished` | A copy or move has ended - walked to its end, or cancelled part-way - with what arrived where (see FilerTransferResult). For a confirmation on the host's status line; the widget shows nothing of its own beyond the summary window for skipped entries. |
+| `onClipboardSet` | `std::function<void(const std::vector<FilerEntry>& entries, bool cut)> onClipboardSet` | Entries have gone to the clipboard - Ctrl+C / Ctrl+X, the context or icon menu's Copy / Cut: the entries, and whether it was a cut. For a confirmation on the host's status line; the widget shows only the cut entries' ghosting. |
 | `onBackgroundProgress` | `std::function<void(const FilerBackgroundProgress&)> onBackgroundProgress` | A copy, move, delete, pack or unpack whose window the user sent to the background: its progress, for the host's status bar (see FilerBackgroundProgress). Without a handler the window offers no "Run in background" button - there would be nowhere to show it. |
 | `onDeleteFinished` | `std::function<void(const FilerDeleteResult&)> onDeleteFinished` | The same for a delete (see FilerDeleteResult). A delete on a remote drive is the host's own and does not report here. |
 | `onViewTypeChanged` | `std::function<void(FilerViewType)> onViewTypeChanged` | _View type changed_ |
@@ -326,6 +327,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `ExtractSelection` | `void ExtractSelection()` | unpack selected archives alongside |
 | `OpenExtractDialog` | `void OpenExtractDialog()` | The context menu's Extract: the same overlay dialog as Compress, editing the destination folder name (default: the archive's name without its suffix). The icon can be dragged onto a folder to retarget where the archives unpack; several selected archives each unpack into their own subfolder of the named folder. |
 | `ClipboardHasContent` | `static bool ClipboardHasContent()` |  |
+| `NewDocumentIconPath` | `static std::string NewDocumentIconPath(const FilerNewDocumentType& type)` | The menu icon of a "New &gt;" kind, a line icon of media/icons/menu/ picked by its extension: a text page, a document, a sheet, a picture, a curve, a note, a film - a plain page for any other. Static, so a host's mirror of the submenu shows the same pictures. |
+| `NewFolderIconPath` | `static std::string NewFolderIconPath()` | The menu icon of New &gt; Folder (media/icons/menu/folder.svg). |
 | `CreateNewDocument` | `void CreateNewDocument(const FilerNewDocumentType& type)` | Creating an entry (either method below) first returns a file-list display to the folder and ends an active name filter: the fresh entry has to be visible and its inline rename editor reachable, which neither a result display nor a narrowed listing guarantees. |
 | `CreateNewFolder` | `void CreateNewFolder()` | Create a subfolder of the shown folder ("New folder", uniquely numbered when that name is taken) and open the inline rename editor on it, so it can be named straight away. This is what the context menu's "New &gt; Folder" and its Ctrl+F shortcut do. |
 | `OpenEntryWithOS` | `void OpenEntryWithOS(const FilerEntry& e)` | Explorer-semantics activation of one file entry: an executable runs — a native binary (or AppImage) directly, a script through the Run / Open / Cancel dialog — and everything else opens with the OS default application. Hosts with their own onFileActivated call this for the "launch it" part of their handling. A program … |
@@ -1181,6 +1184,8 @@ The summary's "Copy skipped items again": the skipped entries grouped by destina
 | `itemKinds` | `std::vector<ItemKind> itemKinds` |  |
 | `next` | `size_t next = 0` |  |
 | `cut` | `bool cut = false` |  |
+| `counted` | `std::unordered_map<std::string, Counted> counted` |  |
+| `totalsCounted` | `bool totalsCounted = false` |  |
 | `action` | `PasteConflictAction action = PasteConflictAction::KeepBoth` |  |
 | `applyToAll` | `bool applyToAll = false` | reuse `action` for later file conflicts |
 | `replaceCondition` | `PasteReplaceCondition replaceCondition = PasteReplaceCondition::Unconditionally` | What a Replace of a file asks of the pasted file first. |

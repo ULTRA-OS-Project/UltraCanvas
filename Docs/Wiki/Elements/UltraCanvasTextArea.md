@@ -23,7 +23,7 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasTextInputExamples](../../UltraCanvas/UltraCanvasTextInputExamples.md)
 - [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
 - [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
-- [UltraCanvasLaTeXDocumentReader](../../UltraCanvas/UltraCanvasLaTeXDocumentReader.md)
+- [UltraCanvasAccessibility](../../UltraCanvas/UltraCanvasAccessibility.md)
 
 ## Creating it
 
@@ -130,7 +130,11 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `GetAccessibleRole` | `AccessibleRole GetAccessibleRole() const override` | Multi-line text to a screen reader, named by SetAccessibleName(), else by its placeholder. The text interface counts characters over GetText() (lines joined by line feeds) - in Markdown mode, once in a window, over the text as rendered; none in hex mode, whose bytes are not text. |
+| `GetAccessibleName` | `std::string GetAccessibleName() const override` |  |
+| `GetAccessibleTextInterface` | `IAccessibleText* GetAccessibleTextInterface() override` |  |
 | `GetCompositionText` | `const std::string& GetCompositionText() const` | The text being composed ("" when nothing is). |
+| `CanScrollByTouch` | `bool CanScrollByTouch(int dx, int dy) const override` | A finger's drag scrolls the text (UltraCanvasUIElement); one that starts on a scrollbar's thumb is the thumb's. Not in hex mode, which scrolls by rows. |
 | `GetText` | `std::string GetText() const` |  |
 | `GetTextForSave` | `std::string GetTextForSave() const` | Text with internal \n converted to the detected lineEndingType sequence (for file save / external export). GetText() itself returns normalized LF. |
 | `GetCursorPosition` | `LineColumnIndex GetCursorPosition() const` |  |
@@ -202,6 +206,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `Render` | `virtual void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` | Render method |
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` | CSS layout: externally sized (explicit size or parent stretch). The engine sets finalBounds via Arrange; we flag the visible-area cache for recompute on resize. (UpdateLineLayouts/CalculateVisibleArea still run lazily in Render via the flag.) |
 | `OnEvent` | `virtual bool OnEvent(const UCEvent& event) override` |  |
+| `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The theme's roles over the light or dark token colours: the well behind the text, ink, the hover fill for the current line, the accent behind a selection, faint ink for line numbers |
 | `Invalidate` | `void Invalidate()` |  |
 | `InvalidateAllLineLayouts` | `void InvalidateAllLineLayouts()` |  |

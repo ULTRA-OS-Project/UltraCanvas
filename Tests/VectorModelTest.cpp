@@ -8,11 +8,14 @@
 //
 // Usage: VectorModelTest
 // Exit code is the number of failed checks.
+// Version: 1.5.0 - Xara's stock arrowheads at Xara's own size (a third of what was tested);
+//                 VectorMould::AffineAt, the straight map nearest a mould; Xara's diamond fill
+//                 (MakeDiamondFill)
 // Version: 1.4.0 - a span in its own colour is painted in it (TestSpanColours)
 // Version: 1.3.0 - text bounds: every line of a multi-line text, anchored on its own, with
 //                  letter spacing
 // Version: 1.2.0 - width profiles along straight segments
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorStorage.h"
@@ -234,6 +237,32 @@ void TestSpanColours() {
 
 } // namespace
 
+// Xara's diamond fill: square contours along its two axes, the first stop
+// at the centre, the last on the parallelogram's edge and beyond it.
+void TestDiamondFill() {
+    VectorDocument doc;
+    doc.Size = Size2Dd{200, 200};
+    doc.ViewBox = Rect2Dd{0, 0, 200, 200};
+    auto layer = doc.AddLayer("main");
+    auto box = MakeRect(0, 0, 200, 200);
+    box->Style.Fill = MakeDiamondFill({GradientStop(0.0, Color(255, 255, 255, 255)), GradientStop(1.0, Color(0, 128, 0, 255))},
+                                      Point2Dd(100, 100), Point2Dd(150, 100), Point2Dd(100, 150));
+    layer->AddChild(box);
+    const Rgba centre = RenderAndSample(doc, 200, 200, 100, 100);
+    const Rgba along = RenderAndSample(doc, 200, 200, 125, 100);     // half way along one axis
+    const Rgba corner = RenderAndSample(doc, 200, 200, 125, 125);    // half way to a corner
+    const Rgba outside = RenderAndSample(doc, 200, 200, 185, 185);   // beyond the parallelogram
+    const Rgba pastAxis = RenderAndSample(doc, 200, 200, 100, 15);
+    Check(centre.r > 240 && centre.g > 240, "a diamond fill is its first colour at the centre");
+    Check(std::abs(along.r - 128) < 12 && std::abs(along.r - corner.r) < 6,
+          "half way along an axis and half way to a corner match (square contours)");
+    Check(outside.r < 6 && std::abs(outside.g - 128) < 6 && pastAxis.r < 6,
+          "beyond the parallelogram the last colour carries on (the tile is not repeated)");
+    const auto* p = std::get_if<PatternData>(&*box->Style.Fill);
+    Check(p && p->Diamond && p->Diamond->size() == 2 && p->Extend == PatternExtend::Pad,
+          "the pattern keeps its stops and is drawn once, padded");
+}
+
 int main() {
     TestPathBounds();
     TestTextBounds();
@@ -384,6 +413,7 @@ int main() {
     // ===== Renderer: arcs, gradient bounds, fill opacity, clip =====
     {
         UCImage::InitializeImageSubsysterm("VectorModelTest");
+        TestDiamondFill();
 
         // A half-disc drawn with one SVG arc, filled red. Before 0.8.50 the
         // renderer drew the arc as a straight chord, so the bulge was empty.
@@ -560,10 +590,11 @@ int main() {
         Check(arrowBody.a == 255, "the end arrowhead fills beside the line");
         Check(beyondTip.a == 0, "nothing past the arrow's tip");
 
-        // Xara's stock arrowheads keep Xara's geometry: for a 4 wide line at
-        // Scale 1 (Xara's size 3) the straight arrow's tip is 39 past the
-        // end, its base 3 behind it and 18 high; the spot is a circle of
-        // radius 18 centred on the start.
+        // Xara's stock arrowheads keep Xara's geometry and size: for a 4
+        // wide line at Scale 1 (Xara's size 3) the straight arrow's tip is
+        // 13 past the end, its base 1 behind it and 6 to either side; the
+        // spot is a circle of radius 6 centred on the start - as Xara's PDF
+        // export draws them.
         VectorDocument xdoc;
         auto xlayer = MakeDoc(xdoc, 200, 100);
         auto xline = std::make_shared<VectorLine>();
@@ -576,14 +607,16 @@ int main() {
         xst.EndArrow.Kind = ArrowheadKind::StraightArrow;
         xline->Style.Stroke = xst;
         xlayer->AddChild(xline);
-        Rgba headMid = RenderAndSample(xdoc, 200, 100, 150, 50);    // 30 past the end, inside the head
-        Rgba headBase = RenderAndSample(xdoc, 200, 100, 118, 62);   // 2 behind the end, 12 aside: in the head, off the line
-        Rgba pastTip = RenderAndSample(xdoc, 200, 100, 161, 50);
-        Rgba spotEdge = RenderAndSample(xdoc, 200, 100, 25, 50);    // 15 before the start, inside the spot
-        Rgba beforeSpot = RenderAndSample(xdoc, 200, 100, 19, 50);
+        Rgba headMid = RenderAndSample(xdoc, 200, 100, 128, 50);    // 8 past the end, inside the head
+        Rgba headBase = RenderAndSample(xdoc, 200, 100, 121, 53);   // just past the end, 3.5 aside: in the head, off the line
+        Rgba headAside = RenderAndSample(xdoc, 200, 100, 121, 58);  // 8 aside: outside the head
+        Rgba pastTip = RenderAndSample(xdoc, 200, 100, 135, 50);
+        Rgba spotEdge = RenderAndSample(xdoc, 200, 100, 35, 50);    // 5 before the start, inside the spot
+        Rgba beforeSpot = RenderAndSample(xdoc, 200, 100, 32, 50);
         Check(headMid.a == 255 && headBase.a == 255, "the Xara straight arrow reaches past the line's end at Xara's size");
-        Check(pastTip.a == 0, "nothing past the straight arrow's tip (39 beyond the end)");
-        Check(spotEdge.a == 255 && beforeSpot.a == 0, "the Xara spot is centred on the start with radius 18");
+        Check(headAside.a == 0, "the Xara straight arrow is 6 to either side of the line, not more");
+        Check(pastTip.a == 0, "nothing past the straight arrow's tip (13 beyond the end)");
+        Check(spotEdge.a == 255 && beforeSpot.a == 0, "the Xara spot is centred on the start with radius 6");
 
         // ----- phase 5: ClipView, contour, blend, mould, bevel -----
 
@@ -690,6 +723,46 @@ int main() {
         Rgba moIdentity = RenderAndSample(modoc, 200, 200, 50, 50);
         Rgba moIdentityOut = RenderAndSample(modoc, 200, 200, 150, 150);
         Check(moIdentity.g == 200 && moIdentityOut.a == 0, "an identity envelope leaves the square where it was");
+        Check(mould->AffineAt(Point2Dd(30, 40)).IsIdentity(1e-4), "an identity mould's straight map is the identity");
+        // A perspective onto a parallelogram is itself straight: the map
+        // nearest it is exact everywhere, wherever it is anchored.
+        mould->Kind = MouldKind::Perspective;
+        {
+            PathData shape;
+            auto cmd = [&](PathCommandType t, std::initializer_list<float> v) { PathCommand c; c.Type = t; c.Parameters = v; shape.commands.push_back(c); };
+            cmd(PathCommandType::MoveTo, {20, 10});
+            cmd(PathCommandType::LineTo, {120, 30});
+            cmd(PathCommandType::LineTo, {140, 130});
+            cmd(PathCommandType::LineTo, {40, 110});
+            cmd(PathCommandType::ClosePath, {});
+            shape.Closed = true;
+            mould->Shape = shape;
+        }
+        const Matrix3x3 straight = mould->AffineAt(Point2Dd(0, 100));
+        bool exact = true;
+        for (const Point2Dd p : {Point2Dd(0, 0), Point2Dd(70, 30), Point2Dd(100, 100), Point2Dd(15, 85)}) {
+            const Point2Dd a = straight.Transform(p), w = mould->Warp(p);
+            if (std::fabs(a.x - w.x) > 1e-6 || std::fabs(a.y - w.y) > 1e-6) exact = false;
+        }
+        Check(exact, "a parallelogram mould's straight map is its warp");
+        // On a real trapezoid the anchor is exact and the rest follows the
+        // mould's overall slant.
+        mould->Shape = VectorMould::IdentityShape(MouldKind::Perspective, Rect2Dd(0, 0, 100, 100));
+        {
+            PathData shape;
+            auto cmd = [&](PathCommandType t, std::initializer_list<float> v) { PathCommand c; c.Type = t; c.Parameters = v; shape.commands.push_back(c); };
+            cmd(PathCommandType::MoveTo, {50, 20});
+            cmd(PathCommandType::LineTo, {150, 20});
+            cmd(PathCommandType::LineTo, {190, 180});
+            cmd(PathCommandType::LineTo, {10, 180});
+            cmd(PathCommandType::ClosePath, {});
+            shape.Closed = true;
+            mould->Shape = shape;
+        }
+        const Point2Dd anchorAt = mould->AffineAt(Point2Dd(20, 70)).Transform(Point2Dd(20, 70));
+        const Point2Dd warpedAt = mould->Warp(Point2Dd(20, 70));
+        Check(std::fabs(anchorAt.x - warpedAt.x) < 1e-6 && std::fabs(anchorAt.y - warpedAt.y) < 1e-6,
+              "the straight map puts its anchor where the warp takes it");
 
         // Bevel: lit from the upper left, the left rim brightens and the
         // right rim darkens; the middle keeps its colour.

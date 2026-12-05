@@ -8,13 +8,17 @@
 //   - an ObjectBoundingBox pattern stretches over the shape's box;
 //   - SVG writes it as <pattern><image/></pattern> and reads it back as a
 //     bitmap fill that draws the same;
+//   - a fill drawn once (PatternData::Extend) - a picture not repeated, a
+//     diamond whose edge colour carries on - draws so, and an SVG written
+//     from it draws the same;
 //   - XAR writes it as TAG_BITMAPFILL and a picture as TAG_NODE_BITMAP, and
 //     both read back where they were.
 //
 // Usage: VectorBitmapFillTest
 // Exit code is the number of failed checks.
+// Version: 1.1.0 - fills drawn once (NoExtend, a padded diamond), drawn and through SVG
 // Version: 1.0.0
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorFormatsPlugin.h"
@@ -186,6 +190,42 @@ int main() {
             const Drawn d = Draw(*back);
             if (name == "upright") CheckUpright(d, "SVG upright");
             else Expect(d, 37, 12, Hue::Red, "SVG turned: red at the turned top left");
+        }
+    }
+
+    std::printf("--- drawn once (PatternData::Extend) ---\n");
+    // The upright picture drawn once: nothing beyond its tile. A diamond
+    // (red at the middle of the square's top-left quarter, blue on its
+    // edge) padded: blue carries on over the rest of the square.
+    PatternData once = upright;
+    once.Extend = PatternExtend::NoExtend;
+    const PatternData diamond = MakeDiamondFill({GradientStop(0.0, Color(255, 0, 0, 255)), GradientStop(1.0, Color(0, 0, 255, 255))},
+                                                Point2Dd(25, 25), Point2Dd(50, 25), Point2Dd(25, 50));
+    auto checkOnce = [&](const Drawn& d, const std::string& what) {
+        Expect(d, 12, 12, Hue::Red, what + ": the picture's top left");
+        Expect(d, 37, 37, Hue::Yellow, what + ": its bottom right");
+        Expect(d, 62, 12, Hue::Other, what + ": not repeated to the right");
+        Expect(d, 87, 87, Hue::Other, what + ": nor down and right");
+    };
+    auto checkDiamond = [&](const Drawn& d, const std::string& what) {
+        Expect(d, 25, 25, Hue::Red, what + ": the diamond's first colour at its centre");
+        Expect(d, 62, 62, Hue::Blue, what + ": its last colour beyond it");
+        Expect(d, 87, 25, Hue::Blue, what + ": and beside it, not a repeat");
+    };
+    checkOnce(Draw(*Square(once)), "once");
+    checkDiamond(Draw(*Square(diamond)), "diamond");
+    if (converter && converter->CanExport() && converter->CanImport()) {
+        const std::filesystem::path dir = std::filesystem::temp_directory_path() / "uc-bitmap-fill-test";
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        for (const auto& [name, fill] : std::vector<std::pair<std::string, PatternData>>{{"once", once}, {"diamond", diamond}}) {
+            const std::string path = PathToUtf8(dir / (name + ".svg"));
+            Check(UltraCanvasVectorFormatsPlugin::SaveVectorDocument(*Square(fill), path), "SVG " + name + ": written");
+            auto back = UltraCanvasVectorFormatsPlugin::LoadVectorDocument(path);
+            Check(back != nullptr, "SVG " + name + ": read back");
+            if (!back) continue;
+            if (name == "once") checkOnce(Draw(*back), "SVG once");
+            else checkDiamond(Draw(*back), "SVG diamond");
         }
     }
 

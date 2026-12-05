@@ -13,6 +13,7 @@
   - [Light and dark styles](#light-and-dark-styles)
   - [Compact (sliders-only) variant](#compact-sliders-only-variant)
 - [Colour Space Helpers](#colour-space-helpers)
+- [Save-space layout (colour circle)](#save-space-layout-colour-circle)
 - [Foreground-only picker](#foreground-only-picker)
 - [Previewing a colour from elsewhere](#previewing-a-colour-from-elsewhere)
 - [Interaction Summary](#interaction-summary)
@@ -89,6 +90,10 @@ natively with the framework's `IRenderContext` primitives.
 - ✅ **Preview swatches** — foreground (current) vs. background (previous) colour,
   with a swap symbol tucked into the corner between the two swatches. Click the
   background swatch to revert.
+- ✅ **Transparent tile** — a small checkerboard tile in the
+  free bottom-left corner between the two swatches. A left (Select) click makes
+  the foreground transparent, a right (Adjust) click the background; only the
+  alpha goes to 0, so the colour comes back when the alpha is raised again.
 - ✅ **Select / Adjust editing** — using the colour controls (hue wheel/bar, SV
   area and channel sliders) with the **Select (left)** button edits the
   **foreground** colour; using them with the **Adjust (right)** button edits the
@@ -208,6 +213,8 @@ namespace UltraCanvas {
         // false: foreground only - one swatch, no swap arrow, the right
         // button edits the same colour (a palette entry's editor)
         void SetShowBackgroundColor(bool show);
+        // Ring design: swatches in the circle's corner, hex row under them
+        void SetSaveSpace(bool on);
 
         // Foreground = current swatch, Background = previous swatch.
         Color GetForegroundColor() const;
@@ -368,6 +375,26 @@ Color HSLToRGB(float h, float s, float l, uint8_t a = 255);
 // HSV -> RGB is provided by the existing global Color HSV(h, s, v, a) helper.
 ```
 
+## Save-space layout (colour circle)
+
+`SetSaveSpace(true)` tightens the colour circle (`ColorPickerWheelStyle::Ring`)
+design. The block under the circle - the swatches and the eyedropper at the
+left; at the right the hex field on the block's bottom line and, in Dropdown
+mode, the HSV/HSL/RGB dropdown above it - rises into the circle's free bottom
+corners until the ring is a row gap (6 px) from the nearest part of it. With
+the tab bar the hex field shares the swatches' lower row instead of their
+upper one. The other designs ignore the flag.
+
+At the default sizes (a 290 px wide picker, 36 px swatches) it saves 30 px
+with the tab bar (494 -> 464) and 25 px in Dropdown mode (464 -> 439).
+
+```cpp
+auto picker = CreateColorPicker("fill", Color(32, 128, 192, 255), 0, 0, 290, 480);
+picker->SetWheelStyle(ColorPickerWheelStyle::Ring);
+picker->SetSaveSpace(true);
+picker->SetAutoHeight(true);   // the height follows the new arrangement
+```
+
 ## Foreground-only picker
 
 A picker that edits one colour - a palette entry, a single fill - has no
@@ -418,6 +445,8 @@ picker->ClearSurfacePreview();                        // the pointer left it
 | Hover a swatch | Floods the whole widget surface with that colour for a big-area preview |
 | Click background (previous) swatch | Reverts to the background colour |
 | Click the corner swap symbol | Swaps foreground and background colours |
+| Left (Select) click the bottom-left transparent tile | Makes the foreground transparent (alpha 0, colour kept) |
+| Right (Adjust) click the bottom-left transparent tile | Makes the background transparent (alpha 0, colour kept) |
 | Click the eyedropper button | Arms picking: pointer becomes an eyedropper cursor |
 | …then left (Select) click | Samples the pixel under the pointer into the foreground colour |
 | …then right (Adjust) click | Samples the pixel under the pointer into the background colour |
@@ -459,7 +488,7 @@ picker->onScreenColorPick = [picker](bool foreground) {
 };
 ```
 
-The built-in eyedropper and the swap arrow report a changed background
+The built-in eyedropper, the swap arrow and the transparent tile report a changed background
 through `onBackgroundChanged` as well, so a host that mirrors the background
 into its own state (a line colour, a secondary paint colour) stays in step.
 A host may set the foreground or background from inside a background

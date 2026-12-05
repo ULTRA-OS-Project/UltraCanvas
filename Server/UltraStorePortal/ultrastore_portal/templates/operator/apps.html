@@ -13,16 +13,16 @@
       <td><a href="{% url 'operator:publisher' app.publisher.slug %}">{{ app.publisher.name }}</a></td>
       <td>{% if app.suspended %}<span class="badge bg-danger-subtle text-danger-emphasis">Suspended</span>{% elif app.is_public %}<a class="badge bg-success-subtle text-success-emphasis" href="{{ app.get_absolute_url }}">Published</a>{% else %}<span class="badge">Not public</span>{% endif %}</td>
       <td>
-        <form method="post" action="{% url 'operator:app_action' app.app_id app.featured|yesno:'unfeature,feature' %}">{% csrf_token %}
-          <button class="btn {% if app.featured %}btn-soft-primary{% else %}btn-outline-secondary{% endif %} btn-sm">{% if app.featured %}Picked - remove{% else %}Pick{% endif %}</button></form>
+        {% if may.apps_feature %}<form method="post" action="{% url 'operator:app_action' app.app_id app.featured|yesno:'unfeature,feature' %}">{% csrf_token %}
+          <button class="btn {% if app.featured %}btn-soft-primary{% else %}btn-outline-secondary{% endif %} btn-sm">{% if app.featured %}Picked - remove{% else %}Pick{% endif %}</button></form>{% elif app.featured %}<span class="badge">Picked</span>{% endif %}
       </td>
       <td>
         {% if app.suspended %}
-          <form method="post" action="{% url 'operator:app_action' app.app_id 'reinstate' %}">{% csrf_token %}<span class="small text-secondary">{{ app.suspend_reason|truncatechars:60 }}</span> <button class="btn btn-primary btn-sm">Reinstate</button></form>
+          {% if may.apps_suspend %}<form method="post" action="{% url 'operator:app_action' app.app_id 'reinstate' %}">{% csrf_token %}<span class="small text-secondary">{{ app.suspend_reason|truncatechars:60 }}</span> <button class="btn btn-primary btn-sm">Reinstate</button></form>{% else %}<span class="small text-secondary">{{ app.suspend_reason|truncatechars:60 }}</span>{% endif %}
         {% else %}
-          <form method="post" action="{% url 'operator:app_action' app.app_id 'suspend' %}" class="d-flex flex-nowrap align-items-center gap-2">{% csrf_token %}
+          {% if may.apps_suspend %}<form method="post" action="{% url 'operator:app_action' app.app_id 'suspend' %}" class="d-flex flex-nowrap align-items-center gap-2">{% csrf_token %}
             <input class="form-control" type="text" name="reason" placeholder="Reason" aria-label="Reason for the suspension" required style="min-width:160px">
-            <button class="btn btn-soft-danger btn-sm">Suspend</button></form>
+            <button class="btn btn-soft-danger btn-sm">Suspend</button></form>{% endif %}
         {% endif %}
       </td>
     </tr>

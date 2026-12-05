@@ -4,7 +4,16 @@
 //
 //   /org/a11y/atspi/accessible/root   the application (Accessible, Application)
 //   /org/a11y/atspi/accessible/<id>   a window or element (Accessible,
-//                                     Component, and Text when it has text)
+//                                     Component, Text when it has text,
+//                                     Table when it is a grid of cells)
+//   /org/a11y/atspi/accessible/p<id>  a part an element draws itself
+//                                     (IAccessibleParts): a spreadsheet's row
+//                                     or cell, a slide, a shape (Accessible,
+//                                     Component, TableCell for a cell)
+//
+// An element's parts are its children after its child elements; the part
+// with the focus is its active descendant, so a screen reader follows the
+// active cell as it moves.
 //
 // What an element says comes from UltraCanvasAccessibility.h (role, name,
 // IAccessibleText); the tree, ids and geometry from
@@ -15,6 +24,8 @@
 // select() loop services through an fd watch on that context's wake-up fd, so
 // every call is answered on the UI thread, between events, with no thread of
 // our own and no GLib main loop in the application.
+// Version: 1.3.0 - parts as objects of their own; the Table and TableCell interfaces; the focused part
+//                  is the active descendant
 // Version: 1.2.0 - the roles TableRow, TableCell and Canvas
 // Version: 1.1.0
 // Last Modified: 2026-11-25
@@ -63,8 +74,9 @@ enum Role : uint32_t {
 
 enum State : uint32_t {
     StateActive = 1, StateChecked = 4, StateEditable = 7, StateEnabled = 8, StateFocusable = 11, StateFocused = 12,
-    StateMultiLine = 17, StateResizable = 21, StateSensitive = 24, StateShowing = 25,
-    StateSingleLine = 26, StateVisible = 30, StateIndeterminate = 32, StateSelectableText = 38,
+    StateMultiLine = 17, StateResizable = 21, StateSelectable = 22, StateSelected = 23, StateSensitive = 24,
+    StateShowing = 25, StateSingleLine = 26, StateTransient = 28, StateVisible = 30, StateManagesDescendants = 31,
+    StateIndeterminate = 32, StateSelectableText = 38,
     StateCheckable = 41, StateReadOnly = 43, StatePressed = 20
 };
 
@@ -160,6 +172,43 @@ constexpr const char* kIntrospection = R"XML(<node>
     <method name="GetActions"><arg direction="out" type="a(sss)"/></method>
     <method name="DoAction"><arg name="index" direction="in" type="i"/><arg direction="out" type="b"/></method>
   </interface>
+  <interface name="org.a11y.atspi.Table">
+    <property name="NRows" type="i" access="read"/>
+    <property name="NColumns" type="i" access="read"/>
+    <property name="Caption" type="(so)" access="read"/>
+    <property name="Summary" type="(so)" access="read"/>
+    <property name="NSelectedRows" type="i" access="read"/>
+    <property name="NSelectedColumns" type="i" access="read"/>
+    <method name="GetAccessibleAt"><arg name="row" direction="in" type="i"/><arg name="column" direction="in" type="i"/><arg direction="out" type="(so)"/></method>
+    <method name="GetIndexAt"><arg name="row" direction="in" type="i"/><arg name="column" direction="in" type="i"/><arg direction="out" type="i"/></method>
+    <method name="GetRowAtIndex"><arg name="index" direction="in" type="i"/><arg direction="out" type="i"/></method>
+    <method name="GetColumnAtIndex"><arg name="index" direction="in" type="i"/><arg direction="out" type="i"/></method>
+    <method name="GetRowDescription"><arg name="row" direction="in" type="i"/><arg direction="out" type="s"/></method>
+    <method name="GetColumnDescription"><arg name="column" direction="in" type="i"/><arg direction="out" type="s"/></method>
+    <method name="GetRowExtentAt"><arg name="row" direction="in" type="i"/><arg name="column" direction="in" type="i"/><arg direction="out" type="i"/></method>
+    <method name="GetColumnExtentAt"><arg name="row" direction="in" type="i"/><arg name="column" direction="in" type="i"/><arg direction="out" type="i"/></method>
+    <method name="GetRowHeader"><arg name="row" direction="in" type="i"/><arg direction="out" type="(so)"/></method>
+    <method name="GetColumnHeader"><arg name="column" direction="in" type="i"/><arg direction="out" type="(so)"/></method>
+    <method name="GetSelectedRows"><arg direction="out" type="ai"/></method>
+    <method name="GetSelectedColumns"><arg direction="out" type="ai"/></method>
+    <method name="IsRowSelected"><arg name="row" direction="in" type="i"/><arg direction="out" type="b"/></method>
+    <method name="IsColumnSelected"><arg name="column" direction="in" type="i"/><arg direction="out" type="b"/></method>
+    <method name="IsSelected"><arg name="row" direction="in" type="i"/><arg name="column" direction="in" type="i"/><arg direction="out" type="b"/></method>
+    <method name="AddRowSelection"><arg name="row" direction="in" type="i"/><arg direction="out" type="b"/></method>
+    <method name="AddColumnSelection"><arg name="column" direction="in" type="i"/><arg direction="out" type="b"/></method>
+    <method name="RemoveRowSelection"><arg name="row" direction="in" type="i"/><arg direction="out" type="b"/></method>
+    <method name="RemoveColumnSelection"><arg name="column" direction="in" type="i"/><arg direction="out" type="b"/></method>
+    <method name="GetRowColumnExtentsAtIndex"><arg name="index" direction="in" type="i"/><arg direction="out" type="b"/><arg name="row" direction="out" type="i"/><arg name="col" direction="out" type="i"/><arg name="row_extents" direction="out" type="i"/><arg name="col_extents" direction="out" type="i"/><arg name="is_selected" direction="out" type="b"/></method>
+  </interface>
+  <interface name="org.a11y.atspi.TableCell">
+    <property name="ColumnSpan" type="i" access="read"/>
+    <property name="Position" type="(ii)" access="read"/>
+    <property name="RowSpan" type="i" access="read"/>
+    <property name="Table" type="(so)" access="read"/>
+    <method name="GetRowColumnSpan"><arg direction="out" type="b"/><arg name="row" direction="out" type="i"/><arg name="col" direction="out" type="i"/><arg name="row_extents" direction="out" type="i"/><arg name="col_extents" direction="out" type="i"/></method>
+    <method name="GetColumnHeaderCells"><arg direction="out" type="a(so)"/></method>
+    <method name="GetRowHeaderCells"><arg direction="out" type="a(so)"/></method>
+  </interface>
   <interface name="org.a11y.atspi.Cache">
     <method name="GetItems"><arg direction="out" name="nodes" type="a((so)(so)(so)iiassusau)"/></method>
   </interface>
@@ -172,6 +221,8 @@ constexpr const char* kText = "org.a11y.atspi.Text";
 constexpr const char* kCache = "org.a11y.atspi.Cache";
 constexpr const char* kValue = "org.a11y.atspi.Value";
 constexpr const char* kAction = "org.a11y.atspi.Action";
+constexpr const char* kTable = "org.a11y.atspi.Table";
+constexpr const char* kTableCell = "org.a11y.atspi.TableCell";
 constexpr const char* kCachePath = "/org/a11y/atspi/cache";
 
 // ===== STATE =====
@@ -196,7 +247,9 @@ struct Bridge {
 
     int listener = 0;
     AB::IdMap ids;
+    AB::PartIdMap partIds;
     std::map<uint32_t, std::string> textCache;   // last text sent, per element
+    std::map<UltraCanvasUIElement*, std::vector<int>> focusedParts;   // last announced, per element
     UltraCanvasUIElement* focused = nullptr;
     UltraCanvasWindowBase* activeWindow = nullptr;
 };
@@ -215,12 +268,24 @@ private:
 
 // ===== OBJECTS =====
 
-// A node is the application (root) or an element by id.
+// A node is the application (root), an element by id, or a part of an
+// element (its path) by part id.
 struct Node {
     bool root = false;
     UltraCanvasUIElement* element = nullptr;
+    std::vector<int> part;   // empty: the element itself
     bool Valid() const { return root || element; }
+    bool IsPart() const { return !part.empty(); }
 };
+
+// The part of a grid at (row, column) when the element is one and the part
+// is a cell of it; else false.
+bool CellOf(const Node& node, int& row, int& column) {
+    if (!node.IsPart() || node.part.size() != 2 || !node.element->GetAccessibleTableInterface()) return false;
+    row = node.part[0];
+    column = node.part[1];
+    return true;
+}
 
 Node NodeFromPath(const char* path) {
     Node node;
@@ -232,9 +297,22 @@ Node NodeFromPath(const char* path) {
     const size_t prefix = std::strlen(kObjectPrefix);
     if (std::strncmp(path, kObjectPrefix, prefix) != 0 || path[prefix] != '/') return node;
     const char* name = path + prefix + 1;
+    const bool part = *name == 'p';
+    if (part) name++;
     char* end = nullptr;
     const unsigned long id = std::strtoul(name, &end, 10);
     if (end == name || *end != '\0') return node;
+    if (part) {
+        // A part is there while its element is and still has it.
+        UltraCanvasUIElement* element = nullptr;
+        std::vector<int> partPath;
+        if (gBridge->partIds.PartOf(static_cast<uint32_t>(id), element, partPath) && AB::IsLive(element) &&
+            AB::Part(element, partPath).role != AccessibleRole::Unknown) {
+            node.element = element;
+            node.part = std::move(partPath);
+        }
+        return node;
+    }
     UltraCanvasUIElement* element = gBridge->ids.ElementOf(static_cast<uint32_t>(id));
     if (element && AB::IsLive(element)) node.element = element;
     return node;
@@ -243,6 +321,11 @@ Node NodeFromPath(const char* path) {
 std::string PathOf(UltraCanvasUIElement* element) {
     if (!element) return kNullPath;
     return std::string(kObjectPrefix) + "/" + std::to_string(gBridge->ids.IdOf(element));
+}
+
+std::string PathOf(UltraCanvasUIElement* element, const std::vector<int>& part) {
+    if (part.empty()) return PathOf(element);
+    return std::string(kObjectPrefix) + "/p" + std::to_string(gBridge->partIds.IdOf(element, part));
 }
 
 GVariant* Reference(const std::string& path) {
@@ -256,8 +339,13 @@ GVariant* ElementReference(UltraCanvasUIElement* element) {
     return element ? Reference(PathOf(element)) : NullReference();
 }
 
+GVariant* PartReference(UltraCanvasUIElement* element, const std::vector<int>& part) {
+    return Reference(PathOf(element, part));
+}
+
 GVariant* ParentReference(const Node& node) {
     if (node.root) return g_variant_new("(so)", gBridge->parentName.c_str(), gBridge->parentPath.c_str());
+    if (node.IsPart()) return PartReference(node.element, std::vector<int>(node.part.begin(), node.part.end() - 1));
     if (UltraCanvasUIElement* parent = AB::Parent(node.element)) return ElementReference(parent);
     return RootReference();    // a window
 }
@@ -268,11 +356,55 @@ std::vector<UltraCanvasUIElement*> ChildrenOf(const Node& node) {
         for (UltraCanvasWindowBase* window : AB::Windows()) windows.push_back(window);
         return windows;
     }
+    if (node.IsPart()) return {};
     return AB::Children(node.element);
+}
+
+// A node's children: its child elements (windows for the application), then
+// its parts.
+int ChildCount(const Node& node) {
+    if (node.root) return static_cast<int>(ChildrenOf(node).size());
+    return static_cast<int>(ChildrenOf(node).size()) + AB::PartCount(node.element, node.part);
+}
+
+GVariant* ChildReference(const Node& node, int index) {
+    const auto children = ChildrenOf(node);
+    if (index >= 0 && index < static_cast<int>(children.size())) return ElementReference(children[index]);
+    const int part = index - static_cast<int>(children.size());
+    if (node.root || part < 0 || part >= AB::PartCount(node.element, node.part)) return NullReference();
+    std::vector<int> path = node.part;
+    path.push_back(part);
+    return PartReference(node.element, path);
+}
+
+int IndexInParent(const Node& node) {
+    if (node.root) return -1;
+    if (!node.IsPart()) return AB::IndexInParent(node.element);
+    // A top-level part comes after its element's child elements.
+    const int before = node.part.size() == 1 ? static_cast<int>(AB::Children(node.element).size()) : 0;
+    return before + node.part.back();
 }
 
 uint32_t RoleOf(const Node& node) {
     if (node.root) return RoleApplication;
+    if (node.IsPart()) {
+        // A part has no element of its own: its role as it says.
+        switch (AB::Part(node.element, node.part).role) {
+            case AccessibleRole::TableRow:  return RoleTableRow;
+            case AccessibleRole::TableCell: return RoleTableCell;
+            case AccessibleRole::ListItem:  return RoleListItem;
+            case AccessibleRole::List:      return RoleList;
+            case AccessibleRole::Table:     return RoleTable;
+            case AccessibleRole::Image:     return RoleImage;
+            case AccessibleRole::Label:     return RoleLabel;
+            case AccessibleRole::Group:     return RoleGrouping;
+            case AccessibleRole::Canvas:    return RoleCanvas;
+            case AccessibleRole::Button:    return RolePushButton;
+            case AccessibleRole::Link:      return RoleLink;
+            case AccessibleRole::MenuItem:  return RoleMenuItem;
+            default:                        return RoleUnknown;
+        }
+    }
     if (AB::AsWindow(node.element)) return RoleFrame;
     switch (node.element->GetAccessibleRole()) {
         case AccessibleRole::Window:    return RoleFrame;
@@ -357,7 +489,29 @@ const char* RoleName(uint32_t role) {
 GVariant* StateSet(const Node& node) {
     uint32_t words[2] = {0, 0};
     const auto set = [&](uint32_t state) { words[state / 32] |= 1u << (state % 32); };
-    if (!node.root) {
+    if (node.IsPart()) {
+        // A part is drawn by its element: enabled and shown with it, and
+        // selectable, selected and focused as the element says. Cells and
+        // rows come and go with the grid's scrolling: transient, as a tree
+        // view's cells are.
+        UltraCanvasUIElement* element = node.element;
+        const AccessiblePart part = AB::Part(element, node.part);
+        UltraCanvasWindowBase* window = AB::WindowOf(element);
+        if (!element->IsDisabled()) { set(StateEnabled); set(StateSensitive); }
+        if (element->IsVisible()) set(StateVisible);
+        if (element->IsVisible() && window && window->IsWindowVisible() && part.bounds.width > 0 &&
+            part.bounds.height > 0) {
+            set(StateShowing);
+        }
+        if (part.role == AccessibleRole::TableCell || part.role == AccessibleRole::ListItem ||
+            part.role == AccessibleRole::TableRow) {
+            set(StateSelectable);
+            set(StateTransient);
+        }
+        if (part.role == AccessibleRole::TableCell || part.role == AccessibleRole::ListItem) set(StateFocusable);
+        if (part.selected) set(StateSelected);
+        if (part.focused) set(StateFocused);
+    } else if (!node.root) {
         UltraCanvasUIElement* element = node.element;
         UltraCanvasWindowBase* window = AB::WindowOf(element);
         const bool shown = element->IsVisible() && window && window->IsWindowVisible();
@@ -371,6 +525,9 @@ GVariant* StateSet(const Node& node) {
             if (element->AcceptsFocus()) set(StateFocusable);
             if (element->IsFocused()) set(StateFocused);
         }
+        // Its parts are its descendants: the focused one is followed through
+        // ActiveDescendantChanged, not by each part's focus.
+        if (AB::PartsInterface(element)) set(StateManagesDescendants);
         const AccessibleRole role = element->GetAccessibleRole();
         const bool textRole = role == AccessibleRole::TextField || role == AccessibleRole::TextArea ||
                               role == AccessibleRole::Document;
@@ -522,21 +679,49 @@ GVariant* EmptyProperties() {
 
 // ===== EVENTS =====
 
+void EmitAt(const std::string& path, const char* interface, const char* member,
+            const char* detail, int detail1, int detail2, GVariant* data) {
+    if (!gBridge || !gBridge->connected) {
+        if (data) g_variant_unref(g_variant_ref_sink(data));
+        return;
+    }
+    GVariant* body = g_variant_new("(siiv@a{sv})", detail, detail1, detail2,
+                                   data ? data : g_variant_new_int32(0), EmptyProperties());
+    g_dbus_connection_emit_signal(gBridge->bus, nullptr, path.c_str(), interface, member, body, nullptr);
+}
+
 void Emit(UltraCanvasUIElement* element, const char* interface, const char* member,
           const char* detail, int detail1, int detail2, GVariant* data) {
     if (!gBridge || !gBridge->connected) {
         if (data) g_variant_unref(g_variant_ref_sink(data));
         return;
     }
-    const std::string path = element ? PathOf(element) : std::string(kRootPath);
-    GVariant* body = g_variant_new("(siiv@a{sv})", detail, detail1, detail2,
-                                   data ? data : g_variant_new_int32(0), EmptyProperties());
-    g_dbus_connection_emit_signal(gBridge->bus, nullptr, path.c_str(), interface, member, body, nullptr);
+    EmitAt(element ? PathOf(element) : std::string(kRootPath), interface, member, detail, detail1, detail2, data);
 }
 
 void EmitObject(UltraCanvasUIElement* element, const char* member, const char* detail,
                 int detail1, int detail2, GVariant* data = nullptr) {
     Emit(element, "org.a11y.atspi.Event.Object", member, detail, detail1, detail2, data);
+}
+
+// The part of `element` that has the focus now (a spreadsheet's active cell,
+// a slide editor's shape): its element's active descendant, focused, and the
+// one before it no longer focused.
+void OnPartFocus(UltraCanvasUIElement* element, const std::vector<int>& part) {
+    if (!element || part.empty() || AB::Part(element, part).role == AccessibleRole::Unknown) return;
+    auto previous = gBridge->focusedParts.find(element);
+    if (previous != gBridge->focusedParts.end() && previous->second != part) {
+        EmitAt(PathOf(element, previous->second), "org.a11y.atspi.Event.Object", "StateChanged", "focused", 0, 0,
+               nullptr);
+    }
+    gBridge->focusedParts[element] = part;
+    const std::string path = PathOf(element, part);
+    Node node;
+    node.element = element;
+    node.part = part;
+    EmitObject(element, "ActiveDescendantChanged", "", IndexInParent(node), 0, Reference(path));
+    EmitAt(path, "org.a11y.atspi.Event.Object", "StateChanged", "focused", 1, 0, nullptr);
+    EmitObject(element, "SelectionChanged", "", 0, 0);
 }
 
 void RememberText(UltraCanvasUIElement* element) {
@@ -595,6 +780,8 @@ void OnAccessibilityEvent(const AccessibilityEvent& event) {
             if (gBridge->activeWindow == element) gBridge->activeWindow = nullptr;
             gBridge->textCache.erase(gBridge->ids.IdOf(element));
             gBridge->ids.Forget(element);
+            gBridge->partIds.Forget(element);
+            gBridge->focusedParts.erase(element);
             break;
         case AccessibilityEventType::FocusChanged:
             OnFocus(element);
@@ -604,6 +791,7 @@ void OnAccessibilityEvent(const AccessibilityEvent& event) {
             break;
         case AccessibilityEventType::CaretMoved:
         case AccessibilityEventType::SelectionChanged: {
+            if (event.type == AccessibilityEventType::SelectionChanged && !event.part.empty()) OnPartFocus(element, event.part);
             IAccessibleText* text = element ? AB::TextInterface(element) : nullptr;
             if (!text) break;
             const int caret = event.offset >= 0 ? event.offset : text->GetCaretOffset();
@@ -646,20 +834,39 @@ void ReturnBool(GDBusMethodInvocation* invocation, bool value) {
     g_dbus_method_invocation_return_value(invocation, g_variant_new("(b)", value ? TRUE : FALSE));
 }
 
+// The interfaces a node answers, Accessible first.
+std::vector<const char*> InterfacesOf(const Node& node) {
+    std::vector<const char*> names{kAccessible};
+    if (node.root) {
+        names.push_back(kApplication);
+    } else if (node.IsPart()) {
+        names.push_back(kComponent);
+        int row = 0, column = 0;
+        if (CellOf(node, row, column)) names.push_back(kTableCell);
+    } else {
+        names.push_back(kComponent);
+        if (AB::TextInterface(node.element)) names.push_back(kText);
+        AccessibleRange range;
+        if (node.element->GetAccessibleRange(range)) names.push_back(kValue);
+        if (!node.element->GetAccessibleActionName().empty()) names.push_back(kAction);
+        if (node.element->GetAccessibleTableInterface()) names.push_back(kTable);
+    }
+    return names;
+}
+
 void AccessibleCall(const Node& node, const char* method, GVariant* parameters, GDBusMethodInvocation* invocation) {
     if (!std::strcmp(method, "GetChildAtIndex")) {
         gint32 index = 0;
         g_variant_get(parameters, "(i)", &index);
-        const auto children = ChildrenOf(node);
-        UltraCanvasUIElement* child = index >= 0 && index < static_cast<int>(children.size()) ? children[index] : nullptr;
-        g_dbus_method_invocation_return_value(invocation, g_variant_new("(@(so))", ElementReference(child)));
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(@(so))", ChildReference(node, index)));
     } else if (!std::strcmp(method, "GetChildren")) {
         GVariantBuilder builder;
         g_variant_builder_init(&builder, G_VARIANT_TYPE("a(so)"));
-        for (UltraCanvasUIElement* child : ChildrenOf(node)) g_variant_builder_add_value(&builder, ElementReference(child));
+        const int count = ChildCount(node);
+        for (int i = 0; i < count; i++) g_variant_builder_add_value(&builder, ChildReference(node, i));
         g_dbus_method_invocation_return_value(invocation, g_variant_new("(@a(so))", g_variant_builder_end(&builder)));
     } else if (!std::strcmp(method, "GetIndexInParent")) {
-        g_dbus_method_invocation_return_value(invocation, g_variant_new("(i)", node.root ? -1 : AB::IndexInParent(node.element)));
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(i)", IndexInParent(node)));
     } else if (!std::strcmp(method, "GetRelationSet")) {
         g_dbus_method_invocation_return_value(invocation,
             g_variant_new("(@a(ua(so)))", g_variant_new_array(G_VARIANT_TYPE("(ua(so))"), nullptr, 0)));
@@ -671,7 +878,9 @@ void AccessibleCall(const Node& node, const char* method, GVariant* parameters, 
         g_dbus_method_invocation_return_value(invocation, g_variant_new("(@au)", StateSet(node)));
     } else if (!std::strcmp(method, "GetAttributes")) {
         std::map<std::string, std::string> attributes{{"toolkit", "UltraCanvas"}};
-        if (!node.root && !node.element->GetIdentifier().empty()) attributes["id"] = node.element->GetIdentifier();
+        if (!node.root && !node.IsPart() && !node.element->GetIdentifier().empty()) {
+            attributes["id"] = node.element->GetIdentifier();
+        }
         g_dbus_method_invocation_return_value(invocation, g_variant_new("(@a{ss})", StringMap(attributes)));
     } else if (!std::strcmp(method, "GetApplication")) {
         g_dbus_method_invocation_return_value(invocation, g_variant_new("(@(so))", RootReference()));
@@ -679,14 +888,8 @@ void AccessibleCall(const Node& node, const char* method, GVariant* parameters, 
         GVariantBuilder builder;
         g_variant_builder_init(&builder, G_VARIANT_TYPE("as"));
         g_variant_builder_add(&builder, "s", kAccessible);
-        if (node.root) {
-            g_variant_builder_add(&builder, "s", kApplication);
-        } else {
-            g_variant_builder_add(&builder, "s", kComponent);
-            if (AB::TextInterface(node.element)) g_variant_builder_add(&builder, "s", kText);
-            AccessibleRange range;
-            if (node.element->GetAccessibleRange(range)) g_variant_builder_add(&builder, "s", kValue);
-            if (!node.element->GetAccessibleActionName().empty()) g_variant_builder_add(&builder, "s", kAction);
+        for (const char* name : InterfacesOf(node)) {
+            if (std::strcmp(name, kAccessible)) g_variant_builder_add(&builder, "s", name);
         }
         g_dbus_method_invocation_return_value(invocation, g_variant_new("(@as)", g_variant_builder_end(&builder)));
     } else {
@@ -704,7 +907,17 @@ void ComponentCall(UltraCanvasUIElement* element, const char* method, GVariant* 
             ReturnBool(invocation, AB::ScreenBounds(element).Contains(x, y));
         } else {
             UltraCanvasUIElement* hit = AB::HitTest(element, x, y);
-            if (hit == element) hit = nullptr;   // the point is on the element itself, not a child
+            if (hit == element) {
+                // Not on a child element: on one of its parts, or on itself.
+                std::vector<int> part;
+                if (UltraCanvasWindowBase* window = AB::WindowOf(element)) {
+                    part = AB::PartAt(element, AB::ScreenToWindow(window, x, y));
+                }
+                if (!part.empty()) part.resize(1);
+                g_dbus_method_invocation_return_value(invocation,
+                    g_variant_new("(@(so))", part.empty() ? NullReference() : PartReference(element, part)));
+                return;
+            }
             g_dbus_method_invocation_return_value(invocation, g_variant_new("(@(so))", ElementReference(hit)));
         }
     } else if (!std::strcmp(method, "GetExtents")) {
@@ -739,6 +952,154 @@ void ComponentCall(UltraCanvasUIElement* element, const char* method, GVariant* 
         // SetExtents, SetPosition, SetSize, ScrollTo, ScrollToPoint: elements
         // are placed by their layout, not by assistive technology.
         ReturnBool(invocation, false);
+    }
+}
+
+// A part's Component: its box, and its own parts under a point. Parts are
+// placed by their element; they cannot be moved, sized or given the focus
+// by assistive technology.
+void PartComponentCall(const Node& node, const char* method, GVariant* parameters, GDBusMethodInvocation* invocation) {
+    UltraCanvasUIElement* element = node.element;
+    const AB::ScreenRect box = AB::PartScreenBounds(element, node.part);
+    // The box in `coordType` coordinates: the screen's, the window's, or its
+    // parent's - the part it belongs to, or (a top-level part) the element.
+    const auto relative = [&](uint32_t coordType) {
+        if (coordType == CoordWindow) return Relative(box, element, CoordWindow);
+        AB::ScreenRect r = box;
+        if (coordType == CoordParent) {
+            const AB::ScreenRect parent =
+                    node.part.size() > 1
+                    ? AB::PartScreenBounds(element, std::vector<int>(node.part.begin(), node.part.end() - 1))
+                    : AB::ScreenBounds(element);
+            r.x -= parent.x;
+            r.y -= parent.y;
+        }
+        return r;
+    };
+    if (!std::strcmp(method, "Contains") || !std::strcmp(method, "GetAccessibleAtPoint")) {
+        gint32 x = 0, y = 0;
+        guint32 coordType = CoordScreen;
+        g_variant_get(parameters, "(iiu)", &x, &y, &coordType);
+        const AB::ScreenRect zero = relative(coordType);
+        x += box.x - zero.x;
+        y += box.y - zero.y;
+        if (!std::strcmp(method, "Contains")) {
+            ReturnBool(invocation, box.Contains(x, y));
+            return;
+        }
+        std::vector<int> part;
+        if (UltraCanvasWindowBase* window = AB::WindowOf(element)) {
+            part = AB::PartAt(element, AB::ScreenToWindow(window, x, y), node.part);
+        }
+        if (part.size() > node.part.size()) part.resize(node.part.size() + 1);
+        g_dbus_method_invocation_return_value(invocation,
+            g_variant_new("(@(so))", part.size() > node.part.size() ? PartReference(element, part) : NullReference()));
+    } else if (!std::strcmp(method, "GetExtents")) {
+        guint32 coordType = CoordScreen;
+        g_variant_get(parameters, "(u)", &coordType);
+        const AB::ScreenRect r = relative(coordType);
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("((iiii))", r.x, r.y, r.width, r.height));
+    } else if (!std::strcmp(method, "GetPosition")) {
+        guint32 coordType = CoordScreen;
+        g_variant_get(parameters, "(u)", &coordType);
+        const AB::ScreenRect r = relative(coordType);
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(ii)", r.x, r.y));
+    } else if (!std::strcmp(method, "GetSize")) {
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(ii)", box.width, box.height));
+    } else if (!std::strcmp(method, "GetLayer")) {
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(u)", LayerWidget));
+    } else if (!std::strcmp(method, "GetMDIZOrder")) {
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(n)", static_cast<gint16>(0)));
+    } else if (!std::strcmp(method, "GetAlpha")) {
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(d)", 1.0));
+    } else {
+        ReturnBool(invocation, false);
+    }
+}
+
+// A grid of cells (IAccessibleTable). Cells are its parts {row, column};
+// a cell's index is row * columns + column. Its selection is one block.
+void TableCall(UltraCanvasUIElement* element, IAccessibleTable* table, const char* method, GVariant* parameters,
+               GDBusMethodInvocation* invocation) {
+    const int rows = table->GetRowCount();
+    const int columns = std::max(1, table->GetColumnCount());
+    int firstRow = 0, firstColumn = 0, lastRow = -1, lastColumn = -1;
+    const bool selection = table->GetSelectedCells(firstRow, firstColumn, lastRow, lastColumn);
+    const auto selected = [&](int row, int column) {
+        return selection && row >= firstRow && row <= lastRow && column >= firstColumn && column <= lastColumn;
+    };
+    const auto inside = [&](int row, int column) {
+        return row >= 0 && row < rows && column >= 0 && column < table->GetColumnCount();
+    };
+    gint32 a = 0, b = 0;
+    if (!std::strcmp(method, "GetAccessibleAt")) {
+        g_variant_get(parameters, "(ii)", &a, &b);
+        g_dbus_method_invocation_return_value(invocation,
+            g_variant_new("(@(so))", inside(a, b) ? PartReference(element, {a, b}) : NullReference()));
+    } else if (!std::strcmp(method, "GetIndexAt")) {
+        g_variant_get(parameters, "(ii)", &a, &b);
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(i)", inside(a, b) ? a * columns + b : -1));
+    } else if (!std::strcmp(method, "GetRowAtIndex") || !std::strcmp(method, "GetColumnAtIndex")) {
+        g_variant_get(parameters, "(i)", &a);
+        const bool valid = a >= 0 && a < rows * columns;
+        const int value = !valid ? -1 : (!std::strcmp(method, "GetRowAtIndex") ? a / columns : a % columns);
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(i)", value));
+    } else if (!std::strcmp(method, "GetRowDescription")) {
+        g_variant_get(parameters, "(i)", &a);
+        g_dbus_method_invocation_return_value(invocation,
+            g_variant_new("(s)", a >= 0 && a < rows ? table->GetRowHeader(a).c_str() : ""));
+    } else if (!std::strcmp(method, "GetColumnDescription")) {
+        g_variant_get(parameters, "(i)", &a);
+        g_dbus_method_invocation_return_value(invocation,
+            g_variant_new("(s)", a >= 0 && a < table->GetColumnCount() ? table->GetColumnHeader(a).c_str() : ""));
+    } else if (!std::strcmp(method, "GetRowExtentAt") || !std::strcmp(method, "GetColumnExtentAt")) {
+        g_variant_get(parameters, "(ii)", &a, &b);
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(i)", inside(a, b) ? 1 : 0));
+    } else if (!std::strcmp(method, "GetRowHeader") || !std::strcmp(method, "GetColumnHeader")) {
+        // The headers are the description (GetRowDescription); a cell's name
+        // carries its address.
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(@(so))", NullReference()));
+    } else if (!std::strcmp(method, "GetSelectedRows") || !std::strcmp(method, "GetSelectedColumns")) {
+        // Whole rows or columns: those the selected block spans entirely.
+        const bool wantRows = !std::strcmp(method, "GetSelectedRows");
+        GVariantBuilder builder;
+        g_variant_builder_init(&builder, G_VARIANT_TYPE("ai"));
+        if (selection) {
+            if (wantRows && firstColumn == 0 && lastColumn >= table->GetColumnCount() - 1) {
+                for (int row = firstRow; row <= lastRow; row++) g_variant_builder_add(&builder, "i", row);
+            } else if (!wantRows && firstRow == 0 && lastRow >= rows - 1) {
+                for (int column = firstColumn; column <= lastColumn; column++) g_variant_builder_add(&builder, "i", column);
+            }
+        }
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(@ai)", g_variant_builder_end(&builder)));
+    } else if (!std::strcmp(method, "IsRowSelected")) {
+        g_variant_get(parameters, "(i)", &a);
+        ReturnBool(invocation, selected(a, 0) && selected(a, table->GetColumnCount() - 1));
+    } else if (!std::strcmp(method, "IsColumnSelected")) {
+        g_variant_get(parameters, "(i)", &a);
+        ReturnBool(invocation, selected(0, a) && selected(rows - 1, a));
+    } else if (!std::strcmp(method, "IsSelected")) {
+        g_variant_get(parameters, "(ii)", &a, &b);
+        ReturnBool(invocation, selected(a, b));
+    } else if (!std::strcmp(method, "GetRowColumnExtentsAtIndex")) {
+        g_variant_get(parameters, "(i)", &a);
+        const bool valid = a >= 0 && a < rows * columns;
+        const int row = valid ? a / columns : 0, column = valid ? a % columns : 0;
+        g_dbus_method_invocation_return_value(invocation,
+            g_variant_new("(biiiib)", valid, row, column, valid ? 1 : 0, valid ? 1 : 0, valid && selected(row, column)));
+    } else {
+        // AddRowSelection and the rest: the selection is the user's.
+        ReturnBool(invocation, false);
+    }
+}
+
+void TableCellCall(const Node& node, int row, int column, const char* method, GDBusMethodInvocation* invocation) {
+    if (!std::strcmp(method, "GetRowColumnSpan")) {
+        g_dbus_method_invocation_return_value(invocation, g_variant_new("(biiii)", TRUE, row, column, 1, 1));
+    } else {   // GetColumnHeaderCells, GetRowHeaderCells: no header objects
+        (void)node;
+        g_dbus_method_invocation_return_value(invocation,
+            g_variant_new("(@a(so))", g_variant_new_array(G_VARIANT_TYPE("(so)"), nullptr, 0)));
     }
 }
 
@@ -898,7 +1259,20 @@ void HandleMethodCall(GDBusConnection*, const gchar*, const gchar* objectPath, c
     }
     if (!std::strcmp(interfaceName, kAccessible)) {
         AccessibleCall(node, methodName, parameters, invocation);
-    } else if (!std::strcmp(interfaceName, kApplication)) {
+        return;
+    }
+    if (node.IsPart()) {
+        int row = 0, column = 0;
+        if (!std::strcmp(interfaceName, kComponent)) {
+            PartComponentCall(node, methodName, parameters, invocation);
+        } else if (!std::strcmp(interfaceName, kTableCell) && CellOf(node, row, column)) {
+            TableCellCall(node, row, column, methodName, invocation);
+        } else {
+            g_dbus_method_invocation_return_dbus_error(invocation, "org.freedesktop.DBus.Error.UnknownInterface", interfaceName);
+        }
+        return;
+    }
+    if (!std::strcmp(interfaceName, kApplication)) {
         g_dbus_method_invocation_return_value(invocation, g_variant_new("(s)", Locale().c_str()));   // GetLocale
     } else if (!std::strcmp(interfaceName, kComponent) && node.element) {
         ComponentCall(node.element, methodName, parameters, invocation);
@@ -906,6 +1280,8 @@ void HandleMethodCall(GDBusConnection*, const gchar*, const gchar* objectPath, c
         TextCall(node.element, AB::TextInterface(node.element), methodName, parameters, invocation);
     } else if (!std::strcmp(interfaceName, kAction) && node.element) {
         ActionCall(node.element, methodName, parameters, invocation);
+    } else if (!std::strcmp(interfaceName, kTable) && node.element && node.element->GetAccessibleTableInterface()) {
+        TableCall(node.element, node.element->GetAccessibleTableInterface(), methodName, parameters, invocation);
     } else {
         g_dbus_method_invocation_return_dbus_error(invocation, "org.freedesktop.DBus.Error.UnknownInterface", interfaceName);
     }
@@ -919,6 +1295,24 @@ GVariant* HandleGetProperty(GDBusConnection*, const gchar*, const gchar* objectP
         return nullptr;
     }
     const std::string property = propertyName;
+    if (node.IsPart()) {
+        const AccessiblePart part = AB::Part(node.element, node.part);
+        int row = 0, column = 0;
+        if (!std::strcmp(interfaceName, kAccessible)) {
+            if (property == "Name") return g_variant_new_string(part.name.c_str());
+            if (property == "Description") return g_variant_new_string(part.description.c_str());
+            if (property == "HelpText" || property == "AccessibleId") return g_variant_new_string("");
+            if (property == "Parent") return ParentReference(node);
+            if (property == "ChildCount") return g_variant_new_int32(ChildCount(node));
+            if (property == "Locale") return g_variant_new_string(Locale().c_str());
+        } else if (!std::strcmp(interfaceName, kTableCell) && CellOf(node, row, column)) {
+            if (property == "ColumnSpan" || property == "RowSpan") return g_variant_new_int32(1);
+            if (property == "Position") return g_variant_new("(ii)", row, column);
+            if (property == "Table") return ElementReference(node.element);
+        }
+        g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_UNKNOWN_PROPERTY, "No property %s", propertyName);
+        return nullptr;
+    }
     if (!std::strcmp(interfaceName, kAccessible)) {
         if (property == "Name") {
             std::string name;
@@ -936,7 +1330,7 @@ GVariant* HandleGetProperty(GDBusConnection*, const gchar*, const gchar* objectP
         }
         if (property == "HelpText") return g_variant_new_string("");
         if (property == "Parent") return ParentReference(node);
-        if (property == "ChildCount") return g_variant_new_int32(static_cast<gint32>(ChildrenOf(node).size()));
+        if (property == "ChildCount") return g_variant_new_int32(ChildCount(node));
         if (property == "Locale") return g_variant_new_string(Locale().c_str());
         if (property == "AccessibleId") return g_variant_new_string(node.root ? "" : node.element->GetIdentifier().c_str());
     } else if (!std::strcmp(interfaceName, kApplication) && node.root) {
@@ -960,6 +1354,24 @@ GVariant* HandleGetProperty(GDBusConnection*, const gchar*, const gchar* objectP
         }
     } else if (!std::strcmp(interfaceName, kAction) && node.element) {
         if (property == "NActions") return g_variant_new_int32(node.element->GetAccessibleActionName().empty() ? 0 : 1);
+    } else if (!std::strcmp(interfaceName, kTable) && node.element) {
+        if (IAccessibleTable* table = node.element->GetAccessibleTableInterface()) {
+            if (property == "NRows") return g_variant_new_int32(table->GetRowCount());
+            if (property == "NColumns") return g_variant_new_int32(table->GetColumnCount());
+            if (property == "Caption" || property == "Summary") return NullReference();
+            if (property == "NSelectedRows" || property == "NSelectedColumns") {
+                int firstRow = 0, firstColumn = 0, lastRow = -1, lastColumn = -1;
+                int whole = 0;
+                if (table->GetSelectedCells(firstRow, firstColumn, lastRow, lastColumn)) {
+                    if (property == "NSelectedRows" && firstColumn == 0 && lastColumn >= table->GetColumnCount() - 1) {
+                        whole = lastRow - firstRow + 1;
+                    } else if (property == "NSelectedColumns" && firstRow == 0 && lastRow >= table->GetRowCount() - 1) {
+                        whole = lastColumn - firstColumn + 1;
+                    }
+                }
+                return g_variant_new_int32(whole);
+            }
+        }
     }
     g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_UNKNOWN_PROPERTY, "No property %s", propertyName);
     return nullptr;
@@ -1000,16 +1412,7 @@ GDBusInterfaceInfo** IntrospectNode(GDBusConnection*, const gchar*, const gchar*
     Node target = NodeFromPath(objectPath);
     if (!target.Valid()) target = NodeFromPath((std::string(objectPath) + "/" + node).c_str());
     if (!target.Valid()) return nullptr;
-    std::vector<const char*> names{kAccessible};
-    if (target.root) {
-        names.push_back(kApplication);
-    } else {
-        names.push_back(kComponent);
-        if (AB::TextInterface(target.element)) names.push_back(kText);
-        AccessibleRange range;
-        if (target.element->GetAccessibleRange(range)) names.push_back(kValue);
-        if (!target.element->GetAccessibleActionName().empty()) names.push_back(kAction);
-    }
+    const std::vector<const char*> names = InterfacesOf(target);
     GDBusInterfaceInfo** infos = g_new0(GDBusInterfaceInfo*, names.size() + 1);
     for (size_t i = 0; i < names.size(); i++) {
         infos[i] = g_dbus_interface_info_ref(g_dbus_node_info_lookup_interface(gBridge->nodeInfo, names[i]));

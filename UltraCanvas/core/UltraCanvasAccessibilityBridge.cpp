@@ -1,6 +1,7 @@
 // core/UltraCanvasAccessibilityBridge.cpp
 // The tree, ids, geometry and text helpers the platform accessibility bridges
 // share (see UltraCanvasAccessibilityBridge.h).
+// Version: 1.2.0 - parts as objects: PartIdMap, Part, PartCount, PartAt, PartScreenBounds
 // Version: 1.1.2 - nor is a popup's own window
 // Version: 1.1.1 - the tooltip's own window is not one of the accessible windows
 // Version: 1.1.0
@@ -181,6 +182,88 @@ void IdMap::Forget(UltraCanvasUIElement* element) {
 void IdMap::Clear() {
     ids.clear();
     elements.clear();
+}
+
+// ===== PARTS =====
+
+IAccessibleParts* PartsInterface(UltraCanvasUIElement* element) {
+    return element ? element->GetAccessiblePartsInterface() : nullptr;
+}
+
+int PartCount(UltraCanvasUIElement* element, const std::vector<int>& parent) {
+    IAccessibleParts* parts = PartsInterface(element);
+    return parts ? std::max(0, parts->GetPartCount(parent)) : 0;
+}
+
+AccessiblePart Part(UltraCanvasUIElement* element, const std::vector<int>& path) {
+    IAccessibleParts* parts = PartsInterface(element);
+    if (!parts || path.empty()) return AccessiblePart();
+    // An index past its parent's count is no part, whatever the element
+    // would answer for it.
+    std::vector<int> parent(path.begin(), path.end() - 1);
+    if (path.back() < 0 || path.back() >= parts->GetPartCount(parent)) return AccessiblePart();
+    return parts->GetPart(path);
+}
+
+std::vector<int> PartAt(UltraCanvasUIElement* element, const Point2Df& windowPoint, const std::vector<int>& parent) {
+    std::vector<int> path = parent;
+    // One level at a time: a row under the point, then the cell in it - as
+    // many parts as the levels have, not as the grid has cells.
+    for (int depth = 0; depth < 8; depth++) {
+        const int count = PartCount(element, path);
+        bool found = false;
+        for (int i = 0; i < count && !found; i++) {
+            path.push_back(i);
+            const AccessiblePart part = Part(element, path);
+            const Rect2Df& b = part.bounds;
+            if (b.width > 0 && b.height > 0 && windowPoint.x >= b.x && windowPoint.y >= b.y &&
+                windowPoint.x < b.x + b.width && windowPoint.y < b.y + b.height) {
+                found = true;
+            } else {
+                path.pop_back();
+            }
+        }
+        if (!found) break;
+    }
+    return path;
+}
+
+ScreenRect PartScreenBounds(UltraCanvasUIElement* element, const std::vector<int>& path) {
+    const AccessiblePart part = Part(element, path);
+    UltraCanvasWindowBase* window = WindowOf(element);
+    if (!window || part.bounds.width <= 0 || part.bounds.height <= 0) return ScreenRect();
+    return WindowRectToScreen(window, part.bounds);
+}
+
+uint32_t PartIdMap::IdOf(UltraCanvasUIElement* element, const std::vector<int>& path) {
+    auto key = std::make_pair(element, path);
+    auto found = ids.find(key);
+    if (found != ids.end()) return found->second;
+    const uint32_t id = next++;
+    ids.emplace(key, id);
+    parts.emplace(id, std::move(key));
+    return id;
+}
+
+bool PartIdMap::PartOf(uint32_t id, UltraCanvasUIElement*& element, std::vector<int>& path) const {
+    auto found = parts.find(id);
+    if (found == parts.end()) return false;
+    element = found->second.first;
+    path = found->second.second;
+    return true;
+}
+
+void PartIdMap::Forget(UltraCanvasUIElement* element) {
+    for (auto it = ids.lower_bound(std::make_pair(element, std::vector<int>()));
+         it != ids.end() && it->first.first == element;) {
+        parts.erase(it->second);
+        it = ids.erase(it);
+    }
+}
+
+void PartIdMap::Clear() {
+    ids.clear();
+    parts.clear();
 }
 
 // ===== TEXT =====

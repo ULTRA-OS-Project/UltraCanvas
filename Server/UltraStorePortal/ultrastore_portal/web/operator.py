@@ -1,7 +1,9 @@
 """The operator's pages: the queue of publishers that applied and of
 releases in review, the decision on each, the reports, the catalog and the
-audit log. Staff only.
+audit log. Staff only: every operator reads them, and what one may change
+is the role's (accounts/roles.py).
 
+Version: 0.10.0 - the roles: a decision, a publish, a suspension, a report, money each ask for theirs
 Version: 0.9.0 - tax (the rates, a quarter's figures) and the payouts
 Version: 0.7.0 - an order's payments with their split
 Version: 0.1.0
@@ -27,7 +29,7 @@ from ..store import catalog, services
 from ..store.models import App, AuditEntry, Package, Publisher, Release, Report
 from ..store.packages import package_path
 from .forms import DecisionForm, ReportDecisionForm, VatRateForm
-from .utils import operator_required
+from .utils import may, operator_required, refuse_role
 
 
 @operator_required
@@ -52,7 +54,7 @@ def publishers(request):
     return render(request, "operator/publishers.html", {"publishers": Publisher.objects.all().order_by("-created")})
 
 
-@operator_required
+@operator_required(to="review.decide")
 def publisher(request, slug: str):
     subject = get_object_or_404(Publisher, slug=slug)
     if request.method == "POST":
@@ -69,7 +71,7 @@ def publisher(request, slug: str):
         "history": AuditEntry.objects.filter(target_kind="publisher", target=subject.slug)[:30]})
 
 
-@operator_required
+@operator_required(to="review.decide")
 def release(request, pk: int):
     subject = get_object_or_404(Release.objects.select_related("app__publisher"), pk=pk)
     if request.method == "POST":
@@ -110,6 +112,8 @@ def apps(request):
 @operator_required
 def app_action(request, app_id: str, action: str):
     subject = get_object_or_404(App, app_id=app_id)
+    if not may(request, "apps.feature" if action in ("feature", "unfeature") else "apps.suspend"):
+        return refuse_role(request)
     try:
         if action == "suspend":
             services.set_app_suspended(subject, request.user, True, request.POST.get("reason", ""))
@@ -125,7 +129,7 @@ def app_action(request, app_id: str, action: str):
     return redirect("operator:apps")
 
 
-@operator_required
+@operator_required(to="reports.handle")
 def report(request, pk: int):
     subject = get_object_or_404(Report, pk=pk)
     form = ReportDecisionForm(request.POST or None)
@@ -153,7 +157,7 @@ def orders(request):
                                                     "missing": billing.missing_settings()})
 
 
-@operator_required
+@operator_required(to="money.manage")
 def order(request, pk: int):
     subject = get_object_or_404(Order.objects.select_related("app__publisher"), pk=pk)
     if request.method == "POST":
@@ -170,7 +174,7 @@ def order(request, pk: int):
                                                    "history": AuditEntry.objects.filter(target_kind="order", target=subject.public_id)[:30]})
 
 
-@operator_required
+@operator_required(to="money.manage")
 def tax_page(request):
     """Tax: what is missing, the VAT rates, and a quarter's figures by
     country and rate - what the one-stop-shop return asks for."""
@@ -201,7 +205,7 @@ def tax_page(request):
         "previous": (year, quarter - 1) if quarter > 1 else (year - 1, 4), "following": (year, quarter + 1) if quarter < 4 else (year + 1, 1)})
 
 
-@operator_required
+@operator_required(to="money.manage")
 def payouts_page(request):
     """The payouts: make them for everything due, and see what is to pay."""
     until = payouts.default_until()
@@ -222,7 +226,7 @@ def payouts_page(request):
                                                      "hold_days": settings.PAYOUT_HOLD_DAYS, "minimum": settings.PAYOUT_MINIMUM})
 
 
-@operator_required
+@operator_required(to="money.manage")
 def payout_page(request, pk: int):
     """One payout: what it holds, where it goes, and marking it paid."""
     subject = get_object_or_404(Payout.objects.select_related("publisher"), pk=pk)
@@ -238,7 +242,7 @@ def payout_page(request, pk: int):
 
 
 @require_POST
-@operator_required
+@operator_required(to="publish")
 def publish(request):
     snapshot, made = catalog.publish_catalog(request.user, force=request.POST.get("force") == "1")
     messages.success(request, f"Catalog {snapshot.sequence} is published." if made else f"Nothing changed: catalog {snapshot.sequence} stands.")

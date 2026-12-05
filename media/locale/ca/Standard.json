@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "No s'ha pogut moure «{0}» a la Paperera de reciclatge.",
   "\"{0}\" could not be moved to the Trash.": "No s'ha pogut moure «{0}» a la paperera.",
   "\"{0}\" could not be moved.": "No s'ha pogut moure «{0}».",
+  "\"{0}\" could not be repaired.": "No s'ha pogut reparar «{0}».",
   "\"{0}\" could not be unpacked": "No s'ha pogut desempaquetar «{0}»",
   "\"{0}\" holds the {1} you are using right now.": "«{0}» conté {1}, que esteu utilitzant ara mateix.",
   "\"{0}\" in \"{1}\" could not be deleted.": "No s'ha pogut suprimir «{0}» dins de «{1}».",
@@ -370,6 +371,7 @@
   "month-of|September": "de setembre",
   "Move the heading and its text down": "Mou l'encapçalament i el seu text avall",
   "Move the heading and its text up": "Mou l'encapçalament i el seu text amunt",
+  "Not repaired: {0}": "No reparat: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Un valor en una esfera. Llegeix el primer nombre; el primer nombre d’una segona columna fixa el màxim.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Parts d’un tot com un anell. Llegeix noms i una columna de nombres.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Parts d’un tot com a porcions. Llegeix noms i una columna de nombres.",
@@ -390,6 +392,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "Punts la mida dels quals mostra un tercer valor. Llegeix tres columnes de nombres: x, y i mida.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "Preus en el temps com a espelmes o barres. Llegeix dates i després tres o quatre columnes: (obertura,) màxim, mínim i tancament.",
   "Promote the heading and its subheadings": "Puja l'encapçalament i els seus subencapçalaments",
+  "Repair": "Repara",
+  "Repair video": "Repara el vídeo",
+  "Repair: write a copy of this damaged video that plays": "Repara: desa una còpia d'aquest vídeo malmès que es pugui reproduir",
+  "Repaired: {0}": "Reparat: {0}",
+  "Repairing…": "S'està reparant…",
   "Search the document": "Cerca al document",
   "Put it on": "Posa-la a",
   "Quarters": "Trimestres",
@@ -413,6 +420,8 @@
   "The pivot table could not be written.": "No s’ha pogut escriure la taula dinàmica.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "La taula dinàmica fa servir un camp calculat, una agrupació o un filtre que aquest programa no mostra.",
   "The pivot table's data comes from outside the workbook.": "Les dades de la taula dinàmica vénen de fora del llibre.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "La còpia reparada s'ha desat com a «{0}». El fitxer original no ha canviat.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "La còpia reparada necessita un nom propi - l'original es manté tal com és.",
   "The selection holds no numbers to make a chart of.": "La selecció no conté nombres per fer-ne un gràfic.",
   "The size of each number range": "La mida de cada interval de nombres",
   "The source needs a row of field names and at least one row of data.": "L’origen necessita una fila de noms de camp i almenys una fila de dades.",
@@ -476,6 +485,8 @@
   "Colour circle": "Cercle de color",
   "Colour model": "Model de color",
   "Colour picker design": "Aspecte del selector de color",
+  "Transparent": "Transparent",
+  "Transparent: click for the foreground, right-click for the background": "Transparent: feu clic per al primer pla, clic dret per al fons",
   "Colour rectangle": "Rectangle de color",
   "Colour slider + square": "Control lliscant de color + quadrat",
   "Colours": "Colors",
@@ -572,6 +583,7 @@
   "Default": "Per defecte",
   "Defaults": "Valors per defecte",
   "Delete": "Suprimeix",
+  "Delete all from {0} ({1})": "Suprimeix-ho tot de {0} ({1})",
   "Delete \"{0}\"?": "Voleu suprimir «{0}»?",
   "Delete anyway": "Suprimeix igualment",
   "Delete anyway removes the protection first.": "«Suprimeix igualment» primer treu la protecció.",
@@ -620,6 +632,7 @@
   "Dimensions (bitmaps)": "Dimensions (mapes de bits)",
   "Discard": "Descarta",
   "Dismiss": "Descarta",
+  "Dismiss all from {0} ({1})": "Descarta-ho tot de {0} ({1})",
   "Display": "Visualització",
   "Do": "Acció",
   "Do you want to save the changes to {0}?": "Voleu desar els canvis a {0}?",
@@ -1637,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "S'ha omès {n} element.",
     "other": "S'han omès {n} elements."
+  },
+  "This message has no further text.": "Aquest missatge no té més text.",
+  "{0} cannot be opened from here.": "{0} no es pot obrir des d'aquí.",
+  "{n} message": {
+    "one": "{n} missatge",
+    "other": "{n} missatges"
+  },
+  "{n} unread": {
+    "one": "{n} sense llegir",
+    "other": "{n} sense llegir"
   }
 }

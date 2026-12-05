@@ -1,10 +1,11 @@
 // Apps/DemoApp/UltraCanvasXARExamples.cpp
 // Xara (.xar) vector graphics demo examples for UltraCanvas Framework
+// Version: 1.4.1 - a fourth tile: text_test_2.xar (text, a numbered list, a diamond fill)
 // Version: 1.4.0 - the shared page look (UltraCanvasDemoPageKit): the drawings as
 //                  tiles in a wrapping row, the notes and the history as cards,
 //                  every text sized to fit and wrapped
 // Version: 1.3.1
-// Last Modified: 2026-10-23
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -82,6 +83,7 @@ namespace UltraCanvas {
         makeTile("XARContainer1", "Midget.xar");
         makeTile("XARContainer2", "Apple5.xar");
         makeTile("XARContainer3", "Backside.xar");
+        makeTile("XARContainer4", "text_test_2.xar");
 
         auto panelRow = DemoKit::AddRow(container, "XARPanels");
 

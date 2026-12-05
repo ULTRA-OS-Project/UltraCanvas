@@ -87,6 +87,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetShowColorWheel` | `void SetShowColorWheel(bool show)` | Compact mode hides the colour wheel and preview swatches, leaving only the channel sliders (useful as an inline editor inside a toolbar/panel). |
 | `SetShowAlpha` | `void SetShowAlpha(bool show)` |  |
 | `SetShowBackgroundColor` | `void SetShowBackgroundColor(bool show)` | Foreground only (false): one colour is edited - a palette entry, a single fill. The background swatch and the swap arrow are not drawn, and the right button and the eyedropper's right click work on the foreground as the left ones do. On by default. |
+| `SetSaveSpace` | `void SetSaveSpace(bool on)` | Save-space layout, colour circle (Ring) design only: the block under the circle - the swatches and eyedropper at the left, the hex field (bottom line) and in Dropdown mode the HSV/HSL/RGB dropdown (above it) at the right - rises into the circle's free bottom corners as far as keeps the ring a row gap clear of each … |
 | `SetSurfacePreview` | `void SetSurfacePreview(const Color& c)` | A colour the pointer is over somewhere else - a palette swatch under the picker - floods the picker's surface, as hovering its own foreground or background swatch does, until ClearSurfacePreview. Hovering one of the picker's own swatches still shows that one. |
 | `ClearSurfacePreview` | `void ClearSurfacePreview()` |  |
 | `SetAutoHeight` | `void SetAutoHeight(bool on)` |  |
@@ -108,7 +109,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetModel` | `ColorPickerModel GetModel() const` |  |
 | `GetModeSelector` | `ColorPickerModeSelector GetModeSelector() const` | How the HSV/HSL/RGB model selector is presented: a clickable tab bar OR a dropdown button — never both at the same time. |
 | `GetSliderStyle` | `ColorPickerSliderStyle GetSliderStyle() const` | Channel slider presentation: thin track with an overhanging handle, or a thick bar that encloses the control point (Slider-demo style). |
-| `GetWheelStyle` | `ColorPickerWheelStyle GetWheelStyle() const` | Hue/SV presentation: circular ring with the inscribed SV square, a maximised SV rectangle with the full hue range as a bar underneath, a hue x lightness field, or a hue slider plus an intensity (white -&gt; colour -&gt; black) slider. The last two pick at full saturation; the channel sliders below still edit any colour. |
+| `GetWheelStyle` | `ColorPickerWheelStyle GetWheelStyle() const` | Hue/SV presentation: circular ring with the inscribed SV square, a maximised SV rectangle with the full hue range as a bar underneath, a hue x lightness field, or a hue slider plus an intensity (white -&gt; colour -&gt; black) slider. The last two pick at full saturation; the channel sliders below still edit any colour. … |
 | `GetShowWheelStyleSelector` | `bool GetShowWheelStyleSelector() const` | Optional design selector: a small dropdown in the top-right corner that lets the user switch between the four designs, each shown by its icon - colour circle (Ring), colour slider + square (Bar), colour rectangle (HueLightnessField) and colour + brightness sliders (HueLightnessSliders). Off by default. On the two … |
 | `GetSVAreaShape` | `ColorPickerSVAreaShape GetSVAreaShape() const` | Shape of the Bar style's saturation/value area: stretched over the space above the controls (default), square, or square at PixelExactSVSide pixels. A square area is centred, the hue bar takes its width, and the controls follow straight under it; height the area does not use stays free at the bottom. That free space … |
 | `GetShowValueSpinners` | `bool GetShowValueSpinners() const` | Show &lt; and &gt; step arrows inside each numeric value field. |
@@ -117,6 +118,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetShowColorWheel` | `bool GetShowColorWheel() const` |  |
 | `GetShowAlpha` | `bool GetShowAlpha() const` |  |
 | `GetShowBackgroundColor` | `bool GetShowBackgroundColor() const` |  |
+| `GetSaveSpace` | `bool GetSaveSpace() const` |  |
 | `HasSurfacePreview` | `bool HasSurfacePreview() const` |  |
 | `GetAutoHeight` | `bool GetAutoHeight() const` | The widget sets its own height to what its content needs at its width, and keeps it so as the content changes: the channel section opened or closed, another design chosen, the alpha row, the UI scale. In a flex column - a toolbox panel - what is below the picker moves up and down with it, so a collapsed picker takes … |
 | `GetStyle` | `const ColorPickerStyle& GetStyle() const` |  |
@@ -229,6 +231,7 @@ No TextDrag member: selecting text by dragging is the editor child's own gesture
 | `SVSquare` |  |
 | `HLField` |  |
 | `LightnessBar` |  |
+| `AlphaBar` |  |
 | `Channel0` |  |
 | `Channel1` |  |
 | `Channel2` |  |

@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "Impossibile spostare «{0}» nel Cestino.",
   "\"{0}\" could not be moved to the Trash.": "Impossibile spostare «{0}» nel cestino.",
   "\"{0}\" could not be moved.": "Impossibile spostare «{0}».",
+  "\"{0}\" could not be repaired.": "Impossibile riparare «{0}».",
   "\"{0}\" could not be unpacked": "Impossibile decomprimere «{0}»",
   "\"{0}\" holds the {1} you are using right now.": "«{0}» contiene {1}, che stai usando in questo momento.",
   "\"{0}\" in \"{1}\" could not be deleted.": "Impossibile eliminare «{0}» in «{1}».",
@@ -370,6 +371,7 @@
   "month-of|September": "settembre",
   "Move the heading and its text down": "Sposta in basso il titolo e il suo testo",
   "Move the heading and its text up": "Sposta in alto il titolo e il suo testo",
+  "Not repaired: {0}": "Non riparato: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Un valore su un quadrante. Legge il primo numero; il primo numero di una seconda colonna fissa il massimo.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Parti di un intero come anello. Legge nomi e una colonna di numeri.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Parti di un intero come spicchi. Legge nomi e una colonna di numeri.",
@@ -390,6 +392,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "Punti la cui dimensione mostra un terzo valore. Legge tre colonne di numeri: x, y e dimensione.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "Prezzi nel tempo come candele o barre. Legge date, poi tre o quattro colonne: (apertura,) massimo, minimo e chiusura.",
   "Promote the heading and its subheadings": "Alza di livello il titolo e i suoi sottotitoli",
+  "Repair": "Ripara",
+  "Repair video": "Ripara video",
+  "Repair: write a copy of this damaged video that plays": "Ripara: scrivi una copia riproducibile di questo video danneggiato",
+  "Repaired: {0}": "Riparato: {0}",
+  "Repairing…": "Riparazione…",
   "Search the document": "Cerca nel documento",
   "Put it on": "Mettila su",
   "Quarters": "Trimestri",
@@ -413,6 +420,8 @@
   "The pivot table could not be written.": "Impossibile scrivere la tabella pivot.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "La tabella pivot usa un campo calcolato, un raggruppamento o un filtro che questo programma non mostra.",
   "The pivot table's data comes from outside the workbook.": "I dati della tabella pivot vengono dall’esterno della cartella di lavoro.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "La copia riparata è salvata come «{0}». Il file originale non è stato modificato.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "La copia riparata deve avere un nome proprio - l'originale resta com'è.",
   "The selection holds no numbers to make a chart of.": "La selezione non contiene numeri per creare un grafico.",
   "The size of each number range": "La dimensione di ogni intervallo di numeri",
   "The source needs a row of field names and at least one row of data.": "L’origine deve avere una riga di nomi di campo e almeno una riga di dati.",
@@ -476,6 +485,8 @@
   "Colour circle": "Cerchio dei colori",
   "Colour model": "Modello di colore",
   "Colour picker design": "Aspetto del selettore colore",
+  "Transparent": "Trasparente",
+  "Transparent: click for the foreground, right-click for the background": "Trasparente: clic per il primo piano, clic destro per lo sfondo",
   "Colour rectangle": "Rettangolo dei colori",
   "Colour slider + square": "Cursore colore + quadrato",
   "Colours": "Colori",
@@ -572,6 +583,7 @@
   "Default": "Predefinito",
   "Defaults": "Valori predefiniti",
   "Delete": "Elimina",
+  "Delete all from {0} ({1})": "Elimina tutto da {0} ({1})",
   "Delete \"{0}\"?": "Eliminare «{0}»?",
   "Delete anyway": "Elimina comunque",
   "Delete anyway removes the protection first.": "«Elimina comunque» rimuove prima la protezione.",
@@ -620,6 +632,7 @@
   "Dimensions (bitmaps)": "Dimensioni (bitmap)",
   "Discard": "Scarta",
   "Dismiss": "Ignora",
+  "Dismiss all from {0} ({1})": "Ignora tutto da {0} ({1})",
   "Display": "Visualizzazione",
   "Do": "Azione",
   "Do you want to save the changes to {0}?": "Salvare le modifiche a {0}?",
@@ -1637,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} elemento è stato saltato.",
     "other": "{n} elementi sono stati saltati."
+  },
+  "This message has no further text.": "Questo messaggio non contiene altro testo.",
+  "{0} cannot be opened from here.": "{0} non può essere aperto da qui.",
+  "{n} message": {
+    "one": "{n} messaggio",
+    "other": "{n} messaggi"
+  },
+  "{n} unread": {
+    "one": "{n} non letto",
+    "other": "{n} non letti"
   }
 }

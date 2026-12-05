@@ -208,6 +208,12 @@ jobs:
           WLR_BACKENDS: headless
           WLR_LIBINPUT_NO_DEVICES: 1
           WLR_RENDERER: pixman
+          # The runner has no GPU: Mesa goes straight to its software
+          # renderer for the test's GL surface instead of first looking for
+          # a device and a Vulkan driver (zink), which only fails here and
+          # on a slow runner outlasted the test's wait for the first frame.
+          LIBGL_ALWAYS_SOFTWARE: 1
+          GALLIUM_DRIVER: llvmpipe
         run: |
           set -euo pipefail
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg"

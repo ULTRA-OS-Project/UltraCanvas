@@ -3,6 +3,11 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas, selection and history
 // each).
+// Version: 1.16.0 - the line width rows follow the zoom and the line colour (RefreshLineWidthPreviews);
+//                  the Crop tool hides the selection frame; a cropped picture is "1 cropped picture";
+//                  the transform fields keep their 11 pt through a theme change (SetFontSize)
+// Version: 1.15.1 - a text typed on the page keeps its lines' baselines a line spacing apart, as the
+//                  drawing does: a line of a larger font, or of two fonts, no longer lower
 // Version: 1.15.0 - ObjectCountOf (a host asks whether a file it handed over was read)
 // Version: 1.14.0 - the text bar's font list (the framework's font picker): the drawing's fonts
 //                  under "In this document", the recent fonts kept in the settings
@@ -57,7 +62,7 @@
 //                 and edit commands (was the black Texter set), and an icon on
 //                 most menu items
 // Version: 1.3.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -225,7 +230,14 @@ namespace {
             case VectorElementType::Path: return Tr("1 shape");
             case VectorElementType::Text: return Tr("1 text");
             case VectorElementType::Group: return Tr("1 group");
-            case VectorElementType::ClipView: return Tr("1 clip view");
+            case VectorElementType::ClipView: {
+                // The Crop tool's cropped picture: a rectangle keyhole and a picture.
+                const auto& cv = static_cast<const VectorClipView&>(e);
+                const bool cropped = cv.Keyholes == 1 && cv.Children.size() == 2 && cv.Children[0] && cv.Children[1] &&
+                                     cv.Children[0]->Type == VectorElementType::Rectangle &&
+                                     cv.Children[1]->Type == VectorElementType::Image;
+                return cropped ? Tr("1 cropped picture") : Tr("1 clip view");
+            }
             case VectorElementType::Blend: return Tr("1 blend");
             case VectorElementType::Mould: return Tr("1 mould");
             case VectorElementType::Image: return Tr("1 picture");
@@ -318,6 +330,7 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     toolContext.choosePicture = [this](std::function<void(const ArtPicture&)> done) { ChoosePicture(std::move(done)); };
     toolContext.lockAspectRatio = lockAspectRatio;
     toolContext.iconPath = [this](const std::string& file) { return IconPath(file); };
+    toolContext.lengthUnit = [this](double& pointsPerUnit, std::string& symbol) { TransformUnit(pointsPerUnit, symbol); };
     toolContext.setRotationHandleStyle = [this](VectorRotationHandleStyle style) {
         for (const auto& d : drawings) d->canvas->SetRotationHandleStyle(style);
         settings.Update([style](ArtCreatorSettings& s) { s.rotationHandle = style; });
@@ -542,7 +555,7 @@ void ArtCreatorWindow::WireCanvas(UltraCanvasVectorCanvas* c) {
         DrawTextEditFrame(ctx);
         if (auto* t = ActiveTool()) t->DrawOverlay(toolContext, ctx, v);
     };
-    c->onViewChanged = [this]() { UpdateStatus(); PlaceTextEditor(); };
+    c->onViewChanged = [this]() { UpdateStatus(); PlaceTextEditor(); RefreshLineWidthPreviews(); };
     c->onHandleModeChanged = [this](VectorHandleMode) { ShowCentreGroup(); };
     c->onRotationCenterChanged = [this]() { RefreshTransformBar(); };
     // Dropped drawings open in tabs of their own (nothing open is replaced);
@@ -643,6 +656,7 @@ void ArtCreatorWindow::SwitchToTab(int index) {
         OnSelectionChanged();
         RefreshIconPreview();
         UpdateTitle();
+        RefreshLineWidthPreviews();   // this drawing's zoom
         canvas->Refresh();
     }
 }
@@ -843,7 +857,7 @@ void ArtCreatorWindow::BuildTransformBar() {
         s->SetStep(step);
         s->SetLayout(SpinnerLayout::UpDownRight);
         s->SetButtonThickness(14.0f);
-        s->GetStyle().fontStyle.fontSize = 11.0f;
+        s->SetFontSize(11.0f);
         s->SetTooltip(tooltip);
         s->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         // Every step applies at once, so the drawing follows a held arrow;
@@ -1277,8 +1291,8 @@ void ArtCreatorWindow::BuildRightPanel() {
                            .SetAlignSelf(CSSLayout::AlignSelf::Start);
     colorPicker->onColorChanged = [this](const Color& c) { fillColour = c; ApplyFillColour(c, true); };
     colorPicker->onColorChanging = [this](const Color& c) { fillColour = c; ApplyFillColour(c, false); };
-    colorPicker->onBackgroundChanged = [this](const Color& c) { lineColour = c; ApplyLineColour(c, true); };
-    colorPicker->onBackgroundChanging = [this](const Color& c) { lineColour = c; ApplyLineColour(c, false); };
+    colorPicker->onBackgroundChanged = [this](const Color& c) { lineColour = c; RefreshLineWidthPreviews(); ApplyLineColour(c, true); };
+    colorPicker->onBackgroundChanging = [this](const Color& c) { lineColour = c; RefreshLineWidthPreviews(); ApplyLineColour(c, false); };
     colourPanel->AddChild(colorPicker);
 
     // The palettes under the picker: rows of swatches, more added from the
@@ -2651,6 +2665,7 @@ void ArtCreatorWindow::CmdRemoveLine() {
 
 void ArtCreatorWindow::CmdLineWidth(float width) {
     toolOptions.strokeWidth = width;
+    RefreshLineWidthPreviews();
     if (selection->Empty()) return;
     auto ids = selection->Ids();
     history->Record(Tr("Line Width"), [&]() {
@@ -2737,7 +2752,7 @@ void ArtCreatorWindow::SelectTool(ArtToolId id) {
     t->Activate(toolContext);
     canvas->SetToolCursor(t->Cursor());
     canvas->SetHandleMode(VectorHandleMode::Scale);
-    canvas->SetShowSelection(id != ArtToolId::ShapeEditor);
+    canvas->SetShowSelection(id != ArtToolId::ShapeEditor && id != ArtToolId::Crop);
     if (statusHint) statusHint->SetText(t->name + ": " + t->hint);
     RebuildToolOptions();
     canvas->Refresh();
@@ -2833,7 +2848,10 @@ void ArtCreatorWindow::RebuildLinePanel() {
     using namespace ArtOptionWidgets;
     linePanel->ClearChildren();
     ArtToolOptions& o = toolOptions;
-    AddSliderRow(*linePanel, "ac-ln-width", Tr("Width"), 0, 40, o.strokeWidth, 0.5f, false, [this, &o](float v) {
+    // From a 0.25 pt hairline, with the line as it shows at this zoom; a
+    // held arrow's steps are one undo step.
+    AddLineWidthRow(*linePanel, "ac-ln-width", Tr("Width"), o.strokeWidth, canvas ? canvas->GetZoom() : 1.0, lineColour,
+                    [this, &o](float v, bool merge) {
         o.strokeWidth = v;
         if (selection->Empty()) return;
         auto ids = selection->Ids();
@@ -2842,7 +2860,7 @@ void ArtCreatorWindow::RebuildLinePanel() {
                 if (!e->Style.Stroke.has_value()) { StrokeData st; st.Fill = lineColour; e->Style.Stroke = st; }
                 e->Style.Stroke->Width = v;
             }
-        }, true);
+        }, merge);
         Reselect(ids);
     });
     AddDropdown(*linePanel, "ac-ln-start", Tr("Start"), ArtLineGallery::ArrowheadNames(), o.lineStartArrow,
@@ -2856,6 +2874,13 @@ void ArtCreatorWindow::RebuildLinePanel() {
     AddDropdown(*linePanel, "ac-ln-brush", Tr("Brush"), ArtLineGallery::BrushNames(), o.lineBrush,
                 [this, &o](int i) { o.lineBrush = i; ApplyLineGallery(Tr("Brush")); });
     rightPanel->RequestRedraw();
+}
+
+// Every line width field and its preview: the width, the zoom and the line
+// colour now.
+void ArtCreatorWindow::RefreshLineWidthPreviews() {
+    if (!canvas) return;
+    ArtOptionWidgets::RefreshLineWidthRows(toolOptions.strokeWidth, canvas->GetZoom(), lineColour);
 }
 
 void ArtCreatorWindow::ApplyLineGallery(const std::string& label) {
@@ -2880,6 +2905,7 @@ void ArtCreatorWindow::SyncLinePanelFromSelection() {
     toolOptions.strokeWidth = e->Style.Stroke->Width;
     ArtLineGallery::ReadFromStroke(*e->Style.Stroke, toolOptions);
     RebuildLinePanel();
+    RefreshLineWidthPreviews();   // the tool's own width field too
     syncingColours = wasSyncing;
 }
 
@@ -2948,6 +2974,7 @@ void ArtCreatorWindow::SyncColourPanelFromSelection() {
             if (auto* c = std::get_if<Color>(&e->Style.Stroke->Fill)) {
                 lineColour = *c;
                 colorPicker->SetBackgroundColor(*c);
+                RefreshLineWidthPreviews();
             }
         }
     }
@@ -3089,6 +3116,86 @@ namespace {
         }
         ctx->PopState();
         return baseline;
+    }
+
+    // The editor's lines set so their baselines lie the text's line spacing
+    // apart, as the drawing puts them: a line of exactly `advance` centres
+    // its fonts in it (a larger font's baseline lower, a line of two fonts
+    // taller), so each line after the first gets the height that brings its
+    // baseline one spacing below the last one's. Each paragraph's height in
+    // document units, and how far below the first line's top its baseline
+    // lies - measured as the editor lays the lines out.
+    struct EditorLines {
+        std::vector<double> heights;
+        double firstBaseline = 0.0;
+    };
+    EditorLines EditorLineHeights(IRenderContext* ctx, const UCRichDocument& words, const VectorText& text,
+                                  double advance) {
+        EditorLines lines;
+        const FontStyle base = SpanFont(text.BaseStyle, text.BaseStyle);
+        lines.firstBaseline = EditorBaseline(ctx, base, advance);
+        // The part of a line below its baseline, which with the next line's
+        // part above it makes the spacing.
+        double below = advance - lines.firstBaseline;
+        for (size_t k = 0; k < words.blocks.size(); ++k) {
+            const RichDocBlock& block = words.blocks[k];
+            std::string all = UCRichDocument::ConcatenateRunText(block.runs);
+            // The spaces a line ends with take no room in the editor.
+            size_t used = all.find_last_not_of(' ');
+            used = used == std::string::npos ? 0 : used + 1;
+            double height = advance;
+            if (ctx && used > 0 && all.find('\n') == std::string::npos) {
+                ctx->PushState();
+                if (auto probe = ctx->CreateDocumentTextLayout(all.substr(0, used))) {
+                    probe->SetFontStyle(base);
+                    probe->SetLineSpacing(0.0f);
+                    int at = 0;
+                    for (const RichTextRun& run : block.runs) {
+                        const int from = std::min<int>(at, static_cast<int>(used));
+                        at += static_cast<int>(run.text.size());
+                        const int to = std::min<int>(at, static_cast<int>(used));
+                        if (from >= to) continue;
+                        auto put = [&](std::unique_ptr<ITextAttribute> attribute) {
+                            if (!attribute) return;
+                            attribute->SetRange(from, to);
+                            probe->InsertAttribute(std::move(attribute));
+                        };
+                        if (run.bold) put(TextAttributeFactory::CreateFontWeight(FontWeight::Bold));
+                        if (run.italic) put(TextAttributeFactory::CreateFontStyle(FontSlant::Italic));
+                        if (!run.fontFamily.empty()) put(TextAttributeFactory::CreateFontFamily(run.fontFamily));
+                        if (run.fontSizePt > 0.0f) put(TextAttributeFactory::CreateFontSize(run.fontSizePt));
+                    }
+                    if (auto exactly = TextAttributeFactory::CreateAbsoluteLineHeight(advance)) {
+                        exactly->SetRange(0, static_cast<int>(used));
+                        probe->InsertAttribute(std::move(exactly));
+                    }
+                    // A line of height h has its baseline (h + top) / 2 below
+                    // its top and reaches (h - bottom) / 2 below it, `top` and
+                    // `bottom` of its fonts (what the editor's text layout does
+                    // with a line of a set height).
+                    const double baseline = probe->GetBaseline();
+                    const double tall = probe->GetLayoutHeight();
+                    if (baseline > 0.0 && tall > 0.0) {
+                        const double top = 2.0 * baseline - advance;
+                        const double bottom = top - 2.0 * (tall - advance);
+                        if (k == 0) {
+                            lines.firstBaseline = baseline;
+                        } else {
+                            height = std::max(1.0, 2.0 * (advance - below) - top);
+                        }
+                        below = (height - bottom) / 2.0;
+                        ctx->PopState();
+                        lines.heights.push_back(height);
+                        continue;
+                    }
+                }
+                ctx->PopState();
+            }
+            // An empty line (or one this cannot measure) is the spacing tall:
+            // the next line's baseline a spacing below where its own would be.
+            lines.heights.push_back(height);
+        }
+        return lines;
     }
 
     // A run of the editor in a span's style, against the text's base style
@@ -3294,10 +3401,13 @@ void ArtCreatorWindow::StampEditorParagraphs() {
     auto words = textEditor->GetDocument();
     if (!words) return;
     const VectorText& t = *textSession->model;
-    const float heightPt = static_cast<float>(LineAdvance(t)) * kTextPointsPerUnit;
+    if (!textMeasure) textMeasure = CreateRenderContext(Size2Di(4, 4), nullptr);
+    const EditorLines lines = EditorLineHeights(textMeasure.get(), *words, t, LineAdvance(t));
     const RichTextAlign align = AlignOfAnchor(t.BaseStyle.Anchor);
     bool changed = false;
-    for (auto& block : words->blocks) {
+    for (size_t k = 0; k < words->blocks.size(); ++k) {
+        RichDocBlock& block = words->blocks[k];
+        const float heightPt = static_cast<float>(lines.heights[k]) * kTextPointsPerUnit;
         if (std::fabs(block.lineHeightPt - heightPt) > 1e-4f || block.lineHeightAtLeast || block.align != align) {
             block.lineHeightPt = heightPt;
             block.lineHeightAtLeast = false;
@@ -3461,7 +3571,9 @@ void ArtCreatorWindow::PlaceTextEditor() {
     // editor's width (with room for the next letters, so it never wraps),
     // its lines its height.
     const double advance = LineAdvance(t);
-    const double baseline = EditorBaseline(textMeasure.get(), SpanFont(t.BaseStyle, t.BaseStyle), advance);
+    double baseline = EditorBaseline(textMeasure.get(), SpanFont(t.BaseStyle, t.BaseStyle), advance);
+    if (auto words = textEditor->GetDocument())
+        baseline = EditorLineHeights(textMeasure.get(), *words, t, advance).firstBaseline;
     double widest = 0;
     int lineCount = 1;
     // The lines' heights as their largest letters need them: the editor
@@ -3905,6 +4017,7 @@ void ArtCreatorWindow::SetIconSize(int pixels) {
         if (std::fabs(whole - toolOptions.strokeWidth) > 1e-4f) {
             toolOptions.strokeWidth = whole;
             RebuildLinePanel();
+            RefreshLineWidthPreviews();
         }
     } else if (wasOn) {
         canvas->SetGrid(gridBeforeIcon);

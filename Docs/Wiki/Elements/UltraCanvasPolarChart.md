@@ -19,6 +19,7 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasEngineCharts](../../UltraCanvas/UltraCanvasEngineCharts.md)
 - [UltraCanvasCircularChartProposal](../../UltraCanvas/UltraCanvasCircularChartProposal.md)
 - [UltraCanvasBezierEditorProposal](../../UltraCanvas/UltraCanvasBezierEditorProposal.md)
+- [UltraCanvasSpiralChartProposal](../../UltraCanvas/UltraCanvasSpiralChartProposal.md)
 
 ## Creating it
 

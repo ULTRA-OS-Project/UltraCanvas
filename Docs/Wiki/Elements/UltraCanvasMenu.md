@@ -80,6 +80,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetStyle` | `const MenuStyle& GetStyle() const` |  |
 | `GetItems` | `std::vector<MenuItemData>& GetItems()` |  |
 | `GetItem` | `MenuItemData* GetItem(int index)` |  |
+| `HasScrollbar` | `bool HasScrollbar() const` | The open menu is taller than the window can hold and scrolls (a menu opened at a point first moves up to fit the window whole). |
 | `GetItemX` | `int GetItemX(int index) const` | UPDATE: Fix for GetItemX method to properly calculate horizontal positions |
 | `GetItemY` | `int GetItemY(int index) const` |  |
 | `GetPopupShadow` | `PopupShadow GetPopupShadow() const override` | The style's soft drop shadow, for a popup or submenu with showShadow; none for a menubar. |
@@ -155,6 +156,8 @@ Hooks for a class that derives from this one.
 | `visible` | `bool visible = true` |  |
 | `checked` | `bool checked = false` |  |
 | `radioGroup` | `int radioGroup = 0` |  |
+| `closesMenu` | `bool closesMenu = false` | A Checkbox or Radio entry leaves the menu open once toggled, so several ticks can be set in one visit. Set closesMenu to close the whole menu after the toggle, as an Action does - for a tick that is the only thing left to choose there. Ignored by the other types and in a menu bar. |
+| `switchOffText` | `std::string switchOnText, switchOffText` | A Header made by HeaderSwitch: the texts inside its switch for the two states (both empty for a plain switch). The state is `checked`, and onToggle hears a change. |
 | `onClick` | `std::function<void()> onClick` | Callbacks. onClick on a Submenu item makes the parent entry itself actionable: hovering opens the child list as always, activating the entry runs the action and closes the menu (the Filer's "Open with" opens the default application that way). Without it, activating a submenu entry only opens its list. |
 | `onToggle` | `std::function<void(bool)> onToggle` |  |
 | `subItems` | `std::vector<MenuItemData> subItems` | Submenu items — either static (subItems) or lambda-provided (subItemsProvider). If subItemsProvider is set, it is invoked each time the submenu opens, and the returned vector is used instead of subItems. |
@@ -165,7 +168,7 @@ Hooks for a class that derives from this one.
 | `ellipsize` | `EllipsizeMode ellipsize = EllipsizeMode::EllipsizeMiddle` | How the label is shortened when it doesn't fit horizontally. |
 | `submenuMaxWidth` | `int submenuMaxWidth = 0` | For Submenu items: max width applied to the auto-opened child menu (0 = inherit from parent's MenuStyle::maxWidth). |
 
-Methods: `Action`, `ActionWithShortcut`, `Separator`, `Header`, `Checkbox`, `Radio`, `Submenu`, `HasSubmenu`
+Methods: `Action`, `ActionWithShortcut`, `Separator`, `Header`, `HeaderSwitch`, `Checkbox`, `Radio`, `Submenu`, `HasSubmenu`, `HasSwitch`
 
 ### enum `MenuRadioShape`
 
@@ -220,6 +223,10 @@ Which edges of a menu opened with OpenMenuAnchored line up with the anchor's.
 | `disabledTextColor` | `Color disabledTextColor = Color(160, 160, 160)` |  |
 | `headerTextColor` | `Color headerTextColor = Color(64, 64, 64)` |  |
 | `headerBackgroundColor` | `Color headerBackgroundColor = Color(0, 0, 0, 22)` | A header row sits on a band darker than the panel, so a menu's title stands apart from its entries; Transparent for none. |
+| `switchOnColor` | `Color switchOnColor = Color(46, 160, 67)` | A HeaderSwitch's track when on and when off, its thumb, and the state's text inside the track. |
+| `switchOffColor` | `Color switchOffColor = Color(209, 52, 56)` |  |
+| `switchThumbColor` | `Color switchThumbColor = Colors::White` |  |
+| `switchTextColor` | `Color switchTextColor = Colors::White` |  |
 | `font` | `FontStyle font` | Typography |
 | `itemHeight` | `int itemHeight = 28` | Dimensions. A popup or submenu is a panel: borderWidth, then paddingTop / paddingBottom above the first and below the last row, and itemInset on both sides of every row. A row's highlight fills the row, rounded by itemCornerRadius, and its contents start paddingLeft inside it and end paddingRight before its right end. … |
 | `iconSize` | `int iconSize = 16` |  |
@@ -259,7 +266,8 @@ What is kept per entry between draws and layout passes, one slot per item and in
 |---|---|---|
 | `shortcut` | `std::string label, shortcut` |  |
 | `font` | `FontStyle font` |  |
-| `icon` | `bool icon = false, submenu = false, check = false, vertical = false` |  |
+| `switchOffText` | `std::string switchOnText, switchOffText` |  |
+| `icon` | `bool icon = false, submenu = false, check = false, vertical = false, headerSwitch = false` |  |
 | `iconSize` | `int iconSize = 0, iconSpacing = 0, shortcutSpacing = 0` |  |
 | `width` | `int width = -1` |  |
 

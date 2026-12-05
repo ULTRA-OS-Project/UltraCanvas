@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "Δεν ήταν δυνατή η μετακίνηση του «{0}» στον Κάδο Ανακύκλωσης.",
   "\"{0}\" could not be moved to the Trash.": "Δεν ήταν δυνατή η μετακίνηση του «{0}» στα Απορρίμματα.",
   "\"{0}\" could not be moved.": "Δεν ήταν δυνατή η μετακίνηση του «{0}».",
+  "\"{0}\" could not be repaired.": "Δεν ήταν δυνατή η επιδιόρθωση του «{0}».",
   "\"{0}\" could not be unpacked": "Δεν ήταν δυνατή η αποσυμπίεση του «{0}»",
   "\"{0}\" holds the {1} you are using right now.": "Το «{0}» περιέχει το {1} που χρησιμοποιείτε αυτή τη στιγμή.",
   "\"{0}\" in \"{1}\" could not be deleted.": "Δεν ήταν δυνατή η διαγραφή του «{0}» στον φάκελο «{1}».",
@@ -370,6 +371,7 @@
   "month-of|September": "Σεπτεμβρίου",
   "Move the heading and its text down": "Μετακίνηση της επικεφαλίδας και του κειμένου της προς τα κάτω",
   "Move the heading and its text up": "Μετακίνηση της επικεφαλίδας και του κειμένου της προς τα πάνω",
+  "Not repaired: {0}": "Δεν επιδιορθώθηκε: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Μία τιμή σε καντράν. Διαβάζει τον πρώτο αριθμό· ο πρώτος αριθμός μιας δεύτερης στήλης ορίζει το μέγιστο.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Μέρη ενός συνόλου ως δακτύλιος. Διαβάζει ονόματα και μια στήλη αριθμών.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Μέρη ενός συνόλου ως φέτες. Διαβάζει ονόματα και μια στήλη αριθμών.",
@@ -390,6 +392,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "Σημεία των οποίων το μέγεθος δείχνει μια τρίτη τιμή. Διαβάζει τρεις στήλες αριθμών: x, y και μέγεθος.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "Τιμές στον χρόνο ως κεριά ή ράβδοι. Διαβάζει ημερομηνίες, μετά τρεις ή τέσσερις στήλες: (άνοιγμα,) υψηλό, χαμηλό και κλείσιμο.",
   "Promote the heading and its subheadings": "Προβιβασμός της επικεφαλίδας και των υποεπικεφαλίδων της",
+  "Repair": "Επιδιόρθωση",
+  "Repair video": "Επιδιόρθωση βίντεο",
+  "Repair: write a copy of this damaged video that plays": "Επιδιόρθωση: εγγραφή ενός αντιγράφου αυτού του κατεστραμμένου βίντεο που αναπαράγεται",
+  "Repaired: {0}": "Επιδιορθώθηκε: {0}",
+  "Repairing…": "Γίνεται επιδιόρθωση…",
   "Search the document": "Αναζήτηση στο έγγραφο",
   "Put it on": "Τοποθέτηση σε",
   "Quarters": "Τρίμηνα",
@@ -413,6 +420,8 @@
   "The pivot table could not be written.": "Δεν ήταν δυνατή η εγγραφή του συγκεντρωτικού πίνακα.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "Ο συγκεντρωτικός πίνακας χρησιμοποιεί υπολογιζόμενο πεδίο, ομαδοποίηση ή φίλτρο που αυτό το πρόγραμμα δεν εμφανίζει.",
   "The pivot table's data comes from outside the workbook.": "Τα δεδομένα του συγκεντρωτικού πίνακα προέρχονται από έξω από το βιβλίο εργασίας.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "Το επιδιορθωμένο αντίγραφο αποθηκεύτηκε ως «{0}». Το αρχικό αρχείο δεν άλλαξε.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "Το επιδιορθωμένο αντίγραφο χρειάζεται δικό του όνομα - το αρχικό παραμένει ως έχει.",
   "The selection holds no numbers to make a chart of.": "Η επιλογή δεν περιέχει αριθμούς για γράφημα.",
   "The size of each number range": "Το μέγεθος κάθε περιοχής αριθμών",
   "The source needs a row of field names and at least one row of data.": "Η πηγή χρειάζεται μια γραμμή με ονόματα πεδίων και τουλάχιστον μία γραμμή δεδομένων.",
@@ -476,6 +485,8 @@
   "Colour circle": "Κύκλος χρωμάτων",
   "Colour model": "Χρωματικό μοντέλο",
   "Colour picker design": "Σχεδίαση επιλογέα χρώματος",
+  "Transparent": "Διαφανές",
+  "Transparent: click for the foreground, right-click for the background": "Διαφανές: κλικ για το προσκήνιο, δεξί κλικ για το φόντο",
   "Colour rectangle": "Ορθογώνιο χρωμάτων",
   "Colour slider + square": "Ρυθμιστικό χρώματος + τετράγωνο",
   "Colours": "Χρώματα",
@@ -572,6 +583,7 @@
   "Default": "Προεπιλογή",
   "Defaults": "Προεπιλογές",
   "Delete": "Διαγραφή",
+  "Delete all from {0} ({1})": "Διαγραφή όλων από {0} ({1})",
   "Delete \"{0}\"?": "Διαγραφή του «{0}»;",
   "Delete anyway": "Διαγραφή παρ' όλα αυτά",
   "Delete anyway removes the protection first.": "Η «Διαγραφή παρ' όλα αυτά» αφαιρεί πρώτα την προστασία.",
@@ -620,6 +632,7 @@
   "Dimensions (bitmaps)": "Διαστάσεις (εικόνες bitmap)",
   "Discard": "Απόρριψη",
   "Dismiss": "Απόρριψη",
+  "Dismiss all from {0} ({1})": "Απόρριψη όλων από {0} ({1})",
   "Display": "Προβολή",
   "Do": "Ενέργεια",
   "Do you want to save the changes to {0}?": "Θέλετε να αποθηκεύσετε τις αλλαγές στο {0};",
@@ -1637,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "Παραλείφθηκε {n} στοιχείο.",
     "other": "Παραλείφθηκαν {n} στοιχεία."
+  },
+  "This message has no further text.": "Αυτό το μήνυμα δεν έχει άλλο κείμενο.",
+  "{0} cannot be opened from here.": "Το {0} δεν μπορεί να ανοίξει από εδώ.",
+  "{n} message": {
+    "one": "{n} μήνυμα",
+    "other": "{n} μηνύματα"
+  },
+  "{n} unread": {
+    "one": "{n} μη αναγνωσμένο",
+    "other": "{n} μη αναγνωσμένα"
   }
 }

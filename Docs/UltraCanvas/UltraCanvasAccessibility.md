@@ -108,12 +108,31 @@ if (IAccessibleParts* parts = element->GetAccessiblePartsInterface()) {
 
 An `AccessibilityEvent` about a part carries its path in `part`.
 
-**Not yet on the platforms.** The bridges map the roles `TableRow`,
-`TableCell` and `Canvas`, and an element's own name, value text and events
-reach the screen reader as before - the grid's active cell is its value text.
-They do not yet publish the parts as objects of their own (AT-SPI's `Table`
-and child objects, UI Automation's Grid pattern and fragments, AppKit's rows
-and cells), so a screen reader cannot yet walk from cell to cell by itself.
+**On the platforms.** Every bridge publishes the parts as objects of their
+own, children of the element after its child elements, each with its role,
+name, description, box, and selected and focused states:
+
+- **AT-SPI** - a part is an object of its own (`Accessible`, `Component`); a
+  grid answers `Table` (cells by row and column, the headers as row and
+  column descriptions, the selected block) and its cells `TableCell` (their
+  place, their table). The element manages its descendants: the part with the
+  focus is its active descendant (`ActiveDescendantChanged`, the part
+  `StateChanged:focused`), so Orca follows the active cell.
+- **UI Automation** - a part is a fragment; a grid offers the Grid and Table
+  patterns, its cells GridItem, TableItem and SelectionItem. Hit-testing and
+  `GetFocus` reach the part, and a grid that gets the keyboard focus hands it
+  to its active cell; the active cell's move raises ElementSelected and,
+  while the grid has the keyboard focus, a focus change.
+- **NSAccessibility** - a part is an accessibility element of its own (rows
+  and cells of a table, a slide editor's slides and shapes); a grid answers
+  its rows (all, visible, selected), row and column counts, selected cells
+  and the cell at a row and column, a row its index and a cell its row and
+  column. Hit-testing and the focused element reach the part, and a grid
+  that gets the keyboard focus hands it to its active cell; the active
+  cell's move posts a selected-cells change and, while the grid has the
+  keyboard focus, a focus change, so VoiceOver reads the new cell.
+
+A cell's headers are in its name ("B3 42"), not header objects.
 
 ## Text
 
@@ -140,15 +159,30 @@ headings, list items, links, tracked insertions and deletions and comments.
 **The text field and the text area.** `UltraCanvasTextInput` keeps byte
 offsets and `UltraCanvasTextArea` a line and a column; their text interfaces
 count characters over `GetText()`, as the platform APIs do. The text area's
-text is its lines joined by line feeds - in Markdown mode the source, with its
-markup - and a line is a line as drawn: a wrapped paragraph is several, each
-with the characters whose caret sits on the same row. Words, sentences and
-paragraphs are looked for in the caret's paragraph alone, not in the whole
-text, so a long document costs a screen reader no more than a short one.
-Before an element is laid out in a window it has no character boxes
-(`GetCharacterBounds` is empty, `GetOffsetAtPoint` is -1) and a text area's
-lines are its paragraphs. Both are plain text: one run of default attributes.
-A text field in password mode has no text interface at all.
+text is its lines joined by line feeds, and a line is a line as drawn: a
+wrapped paragraph is several, each with the characters whose caret sits on the
+same row. Words, sentences and paragraphs are looked for in the caret's
+paragraph alone, not in the whole text, so a long document costs a screen
+reader no more than a short one. Before an element is laid out in a window it
+has no character boxes (`GetCharacterBounds` is empty, `GetOffsetAtPoint` is
+-1) and a text area's lines are its paragraphs. A text field in password mode
+has no text interface at all.
+
+A text area in Markdown mode reads as it is shown once it has been drawn: the
+markup gone, a list item with its bullet or number, a table row's cells
+between tabs, a picture's alt text, a rule or a table's separator row an empty
+line. The caret, the selection, character boxes and hit-testing are mapped
+back to the source, so `SetCaretOffset` on a word puts the caret in that word
+in the source and a point on a table cell is that cell's text. The line the
+caret is on reads the same, although it shows its source while it is edited.
+Until it is first drawn the area reads its source. A heading is a run with
+`headingLevel`, a list item one with `listItem`.
+
+The text field is one run of default attributes. In the text area a word its
+spell checker flagged (`SetSpellCheckEnabled`) is a run with `misspelled`,
+and the stretches between such words are runs of their own: AT-SPI reports
+`invalid:spelling`, UI Automation a spelling-error annotation, and VoiceOver
+says the word is misspelled.
 
 ## Events
 
@@ -167,8 +201,9 @@ without an offset (the bridges work out what was inserted or deleted), and a
 selection change rather than a caret move when both happen. A text field
 announces as it changes - the text first, then the caret, the order a screen
 reader expects after a keystroke - and nothing in password mode. A text area
-announces its text as it changes and its caret and selection when it is next
-drawn: once a frame, however many steps moved them. Every element
+announces its text, its caret and its selection when it is next drawn, in
+that order: once a frame, however many edits and steps there were, and with
+the text a Markdown area reads already laid out for that frame. Every element
 announces `ElementDestroyed` from its destructor, so a bridge can drop the id
 it gave it. Elements build events only while someone listens
 (`HasListeners()`), so the layer costs nothing otherwise. Listeners are called
@@ -272,9 +307,12 @@ when VoiceOver first asks a window for its children.
 **Testing.** `Tests/AtspiBridgeTest` runs a libatspi client - the library Orca
 uses - against a test application on a private accessibility bus: the tree,
 names, roles, states, text, words, sentences, attributes, extents, hit
-testing, moving the caret, the insert/delete events of typing, and the common
+testing, moving the caret, the insert/delete events of typing, the common
 widgets - pressing a button, ticking a checkbox, reading and setting a
-slider, reading a text field. It is built when the `atspi-2` development
+slider, reading a text field - and a spreadsheet walked as Orca walks a
+table: its `Table` interface, its rows and cells as objects, `TableCell`, the
+cell under a point, and the new active cell as the grid's focused active
+descendant. It is built when the `atspi-2` development
 package is installed and skips itself without a display or at-spi2-core.
 `Tests/WidgetAccessibilityTest` checks every widget's answers headless. The
 UI Automation and NSAccessibility bridges have no automated test yet: they

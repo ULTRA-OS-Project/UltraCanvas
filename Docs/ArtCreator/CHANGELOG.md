@@ -1,3 +1,15 @@
+#### 2026-12-03 *0.8.27*
+- **Typing into a text no longer pushes its lines apart.** A line in a larger
+  font, or in two fonts (a bold stencil word beside a monospaced one), sat
+  lower in the text editor than in the drawing, and clicking in the text could
+  move the lines further apart. Each line in the editor now has the height
+  that keeps its baseline one line spacing below the line above, as in the
+  drawing.
+
+#### 2026-12-03 *0.8.26*
+- **Help > Report a problem** opens UltraFeedback's error report with ArtCreator
+  and its version filled in.
+
 #### 2026-12-01 *0.8.25*
 - The active tool's wash is the desktop's accent colour, not a fixed blue.
 

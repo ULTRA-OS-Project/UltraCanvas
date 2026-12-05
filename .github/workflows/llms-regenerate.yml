@@ -1,6 +1,14 @@
-name: llms.txt regenerate
+name: llms.txt and wiki regenerate
 
-# Regenerates llms.txt / llms-full.txt on main, once, after a docs change lands.
+# Regenerates llms.txt / llms-full.txt and the wiki's element reference
+# (Docs/Wiki, scripts/generate_wiki.py) on main, once, after a docs or header
+# change lands.
+#
+# The wiki reference is read from the headers and the element catalogue, so
+# every pull request that changed a public header left pages behind unless
+# its author remembered to rerun the generator - by 2026-12-02, 56 of them
+# (and the element and callback counts on Home). It is regenerated here, in
+# the same commit as llms.txt; a pull request need not carry it.
 #
 # The two files are the whole docs corpus run through
 # scripts/generate_llms_txt.py, and every pull request that touched a doc used
@@ -31,6 +39,12 @@ on:
       - 'Apps/UltraCanvasStart/README.md'
       - 'Masterfile_modules.md'
       - 'scripts/generate_llms_txt.py'
+      # What the wiki reference is read from (besides Docs/).
+      - 'UltraCanvas/include/**/*.h'
+      - 'UltraCanvas/Plugins/**/*.h'
+      - 'UltraCanvas/dialogs/**/*.h'
+      - 'SmartHome/**/*.h'
+      - 'scripts/generate_wiki.py'
       - '.github/workflows/llms-regenerate.yml'
   workflow_dispatch:
 
@@ -59,19 +73,23 @@ jobs:
           for attempt in 1 2 3; do
             git fetch --quiet --no-tags origin main
             git reset --quiet --hard origin/main
+            # The wiki first: it writes no file llms.txt reads, but keep the
+            # order if that ever changes.
+            python3 scripts/generate_wiki.py
             python3 scripts/generate_llms_txt.py
-            if git diff --quiet -- llms.txt llms-full.txt; then
-              echo "llms.txt and llms-full.txt are current"
+            git add -A -- llms.txt llms-full.txt Docs/Wiki
+            if git diff --cached --quiet; then
+              echo "llms.txt, llms-full.txt and the wiki reference are current"
               exit 0
             fi
-            git add llms.txt llms-full.txt
-            git commit --quiet -m "llms.txt: regenerate from the docs on main" \
-                       -m "Written by llms-regenerate.yml; pull requests do not carry these files."
+            git diff --cached --stat | tail -1
+            git commit --quiet -m "llms.txt and wiki: regenerate from main" \
+                       -m "Written by llms-regenerate.yml (generate_llms_txt.py, generate_wiki.py); pull requests do not carry these files."
             if git push --quiet origin HEAD:main; then
               echo "pushed $(git rev-parse --short HEAD) (attempt $attempt)"
               exit 0
             fi
             echo "push refused (main moved on); starting again from the new main"
           done
-          echo "::error::could not push the regenerated llms.txt after three attempts; the next docs change on main will regenerate it"
+          echo "::error::could not push the regenerated llms.txt / wiki after three attempts; the next docs or header change on main will regenerate them"
           exit 1

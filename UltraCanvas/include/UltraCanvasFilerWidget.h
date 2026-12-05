@@ -104,6 +104,8 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.64.0 - NewDocumentIconPath, NewFolderIconPath: the menu icons of New's entries;
+//                  New > and Open with > carry an icon on every entry
 // Version: 1.63.0 - onClipboardSet: entries went to the clipboard (Copy / Cut), for a confirmation
 // Version: 1.62.0 - CountTree, CountPasteTotals, DropFromPasteTotals: a copy of several entries
 //                  counts them up front, so its window shows "done / total" and a time left
@@ -1923,6 +1925,13 @@ namespace UltraCanvas {
         const std::vector<FilerNewDocumentType>& GetNewDocumentTypes() const {
             return newDocumentTypes;
         }
+        // The menu icon of a "New >" kind, a line icon of media/icons/menu/
+        // picked by its extension: a text page, a document, a sheet, a
+        // picture, a curve, a note, a film - a plain page for any other.
+        // Static, so a host's mirror of the submenu shows the same pictures.
+        static std::string NewDocumentIconPath(const FilerNewDocumentType& type);
+        // The menu icon of New > Folder (media/icons/menu/folder.svg).
+        static std::string NewFolderIconPath();
         // Creating an entry (either method below) first returns a file-list
         // display to the folder and ends an active name filter: the fresh
         // entry has to be visible and its inline rename editor reachable,

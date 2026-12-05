@@ -3,7 +3,7 @@
 {% block content %}
 <div class="narrow">
   <h1>Your account</h1>
-  <p class="text-secondary">Signed in as {{ user.email }}.</p>
+  <p class="text-secondary">Signed in as {{ user.email }}.{% if others %} Also signed in on this browser: {% for other in others %}{{ other.email }}{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %} <a href="{% url 'account:choose' %}">{% if others %}Switch account{% else %}Add another account{% endif %}</a></p>
   {% if user.state == "deleting" %}
   <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="alert">
     <div class="me-auto">This account will be deleted on <b>{{ user.erase_after|date:"j F Y" }}</b>. Until then it works as before.</div>
@@ -16,6 +16,7 @@
   </form>
   <div class="mt-4 d-grid gap-1 small">
     <div><a href="{% url 'account:password_change' %}">Change the password</a></div>
+    <div><a href="{% url 'account:two_factor' %}">Two-factor sign-in</a>: {% if two_factor %}on{% else %}off{% endif %}</div>
     <div><a href="{{ console_url }}">Developer console</a></div>
     {% if user.state != "deleting" %}<div><a href="{% url 'account:leave' %}">Close or delete the account</a></div>{% endif %}
   </div>

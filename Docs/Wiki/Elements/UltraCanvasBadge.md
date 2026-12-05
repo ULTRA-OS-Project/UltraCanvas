@@ -17,7 +17,6 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasBadge](../../UltraCanvas/UltraCanvasBadge.md)
 - [UltraCanvasToolbarExamples](../../UltraCanvas/UltraCanvasToolbarExamples.md)
 - [UltraCanvasCard](../../UltraCanvas/UltraCanvasCard.md)
-- [UltraCanvasMessageCenter](../../UltraCanvas/UltraCanvasMessageCenter.md)
 
 ## Creating it
 

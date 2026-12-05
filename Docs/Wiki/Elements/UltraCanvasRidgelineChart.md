@@ -40,6 +40,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | Callback | Signature | When it fires |
 |---|---|---|
 | `onRowHover` | `std::function<void(int row)> onRowHover` | The pointer entered a row, moved along it (GetHoveredX changed) or left every row (-1). |
+| `onRowClick` | `std::function<void(int row)> onRowClick` | A row was clicked (pressed and released on it). |
 
 **Inherited callbacks:**
 
@@ -64,7 +65,11 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetFillOpacity` | `void SetFillOpacity(float opacity)` | 0..1 |
 | `SetGradientFill` | `void SetGradientFill(bool gradient)` | Fills fade from the row's colour at the curve's top towards its baseline. |
 | `SetOutline` | `void SetOutline(const Color& color, float width)` | The curve's outline: alpha 0 = a darker shade of the fill; width 0 = none. |
-| `SetValueColumn` | `void SetValueColumn(const std::string& title, RidgelineValue value, int decimals = 2)` | `title` is the column's header; `decimals` for Mean, Median and Peak. |
+| `SetMarks` | `void SetMarks(unsigned marks)` | RidgelineMarkMean \| RidgelineMarkMedian \| RidgelineMarkQuartiles; 0 = none. |
+| `SetQuantileBands` | `void SetQuantileBands(bool show)` | The middle half of each curve (first to third quartile) shaded darker. |
+| `SetSeriesVisible` | `void SetSeriesVisible(size_t series, bool visible)` | A series switched off (as its legend entry does) is not drawn. |
+| `SetValueColumn` | `void SetValueColumn(const std::string& title, RidgelineValue value, int decimals = 2)` | `title` is the column's header. Mean, median and peak are x values: written by the x formatter when there is one, otherwise to `decimals`. The column describes each row's first series. |
+| `SetHighlightOnHover` | `void SetHighlightOnHover(bool highlight)` | While a row is hovered, the other rows fade. |
 
 ## Queries
 
@@ -73,6 +78,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetModel` | `const UltraCanvasRidgelineModel& GetModel() const` |  |
 | `GetOverlap` | `double GetOverlap() const` |  |
 | `GetColoring` | `RidgelineColoring GetColoring() const` |  |
+| `GetMarks` | `unsigned GetMarks() const` |  |
+| `IsSeriesVisible` | `bool IsSeriesVisible(size_t series) const` |  |
 | `GetHoveredRow` | `int GetHoveredRow() const` | The row under the pointer (-1 when none), and the x there. |
 | `GetHoveredX` | `double GetHoveredX() const` |  |
 
@@ -80,17 +87,21 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
-| `RowColor` | `Color RowColor(size_t row) const` | The colour a row is filled with. |
+| `RowColor` | `Color RowColor(size_t row, size_t series = 0) const` | The colour a row's series is filled with. |
+| `SeriesColor` | `Color SeriesColor(size_t series) const` | A series' colour: its own, or the theme palette's. |
 | `RowValue` | `double RowValue(size_t row) const` |  |
 | `RowValueText` | `std::string RowValueText(size_t row) const` |  |
-| `DescribeRow` | `std::string DescribeRow(size_t row, double x) const` | The tooltip text for a row at an x. |
+| `DescribeRow` | `std::string DescribeRow(size_t row, double x) const` | The tooltip text for a row at an x: every shown series' height there and statistics. |
 | `RowBaseline` | `double RowBaseline(size_t row) const` | A row's baseline in normalised plot height (0 = bottom, 1 = top). |
-| `RowHeightAt` | `double RowHeightAt(size_t row, double x) const` | The drawn height of a row's curve at x, in normalised plot height above its baseline (0 outside the curve). |
+| `RowHeightAt` | `double RowHeightAt(size_t row, double x, size_t series = 0) const` | The drawn height of a row's curve at x, in normalised plot height above its baseline (0 outside the curve). |
 | `DescribeAxes` | `void DescribeAxes(ChartAxisSet& axes) override` |  |
 | `MeasureContent` | `void MeasureContent(IRenderContext* ctx, ChartLayoutRequest& request) override` |  |
 | `RenderChartContent` | `void RenderChartContent(IRenderContext* ctx, const ChartEngineFrame& frame) override` |  |
 | `RenderInteractionOverlay` | `void RenderInteractionOverlay(IRenderContext* ctx, const ChartEngineFrame& frame) override` |  |
 | `OnHitRegionHoverChanged` | `void OnHitRegionHoverChanged(int64_t regionId) override` |  |
+| `OnLegendEntryToggled` | `void OnLegendEntryToggled(size_t entryIndex, bool enabled) override` |  |
+| `OnChartThemeChanged` | `void OnChartThemeChanged() override` |  |
+| `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
 
 ## Overridable (protected)
 
@@ -104,7 +115,7 @@ Hooks for a class that derives from this one.
 
 ### enum `RidgelineColoring`
 
-How the rows are coloured (a row's own colour always wins).
+How the rows are coloured. A row's own colour wins; with two or more series every curve takes its series' colour instead.
 
 | Value | Meaning |
 |---|---|
@@ -124,6 +135,16 @@ What the value column beside the row names shows. (Hidden, not None: X11's Xlib.
 | `Median` |  |
 | `Count` |  |
 | `Peak` |  |
+
+### enum `RidgelineMark`
+
+Marks drawn inside each curve, as a rule from the baseline up to the curve (combine with |).
+
+| Value | Meaning |
+|---|---|
+| `RidgelineMarkMean = 1u` |  |
+| `RidgelineMarkMedian = 2u` |  |
+| `RidgelineMarkQuartiles = 4u` |  |
 
 ---
 

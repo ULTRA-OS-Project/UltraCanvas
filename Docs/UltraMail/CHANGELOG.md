@@ -1,3 +1,108 @@
+#### 2026-12-05 *0.10.104*
+- **The message list's new texts are translated.** The filter panel, the
+  several-messages menu and questions, the *Show emails* choices, "Back to
+  list", the list title's counts and the search field's hint showed in English
+  in every other language; the 29 translated catalogues carry them now
+  (machine drafts, like the rest of those catalogues).
+- **Every UltraMail text has a translation in all 29 languages.** 113 older
+  texts - the reasons a message is flagged as spam, phishing or a scam, the
+  suspicious-link question and the sender-badge descriptions - existed in
+  English and German only and showed in English everywhere else.
+- **175 corrections in the right-to-left and non-Latin catalogues** (Arabic,
+  Hebrew, Hindi, Thai, Japanese, Korean, both Chinese, Russian, Ukrainian,
+  Greek) after a second read: wrong meanings (Hebrew gave "on the left" as "on
+  the right"; Korean said "found" where a plug-in was looked for and not
+  found; Japanese and Korean showed a literal `{0}` in one help text),
+  agreement and plural forms, and terms that differed within one catalogue.
+  Still machine drafts: no native speaker has read them.
+- **A warning reads in one language from start to end.** The reasons for a
+  scam or phishing warning still carried English: the script of look-alike
+  letters ("Cyrillic", "Greek and accented"), the wallet secret a letter asks
+  for (now "recovery phrase", "seed phrase" or "private key", not the letter's
+  own "12-word"), and the ". ", " - " and brackets the program put between
+  two translated parts - a Latin full stop in the middle of a Chinese or Hindi
+  sentence. All of them go through the catalogue now.
+- **"Primary Password" everywhere.** One message ("Your mail account
+  passwords are locked…") still said "master password"; six translations had
+  followed it with a second name for the same password.
+- **One word per thing in three catalogues:** Hebrew says "דואר זבל" for spam
+  throughout (as the shared menu texts do), Thai "ห้องนิรภัย" for the vault,
+  Simplified Chinese "发送" for outgoing.
+- **A second read of the 113 new warning texts** in the eleven reviewed
+  languages: 48 corrections, mostly fragments that did not join their
+  sentence (Japanese, Korean, Greek) and terms that contradicted the rest of
+  the catalogue.
+- **The sender-check tooltips are translated.** What the DMARC, DKIM, SPF,
+  "Not checked", S/MIME and OpenPGP pills say when pointed at, and the
+  "Verified sender" line of the sender's tooltip, were built from English
+  words in every language. Each sentence is a catalogue entry now, with the
+  domain where the language wants it, in all 29 languages. A message's stored
+  verdict keeps the method ("DKIM signature") in English and it is put into
+  the reader's language where it is shown, so a change of language reaches
+  mail already in the store.
+- **A second read of the 113 warning texts in the other seventeen
+  languages:** 35 corrections, most of them fragments that did not fit the
+  sentence they are put into (Finnish, Romanian, Portuguese, Dutch,
+  Hungarian). The German sentence about a wallet's secret is reworded so it
+  reads with each of the three secrets.
+- Impersonation warnings name the agency in the reader's language ("au nom de the FBI" is now "se fait passer pour le FBI"; "the United Nations" is "les Nations unies", "ООН", "联合国") instead of inserting the English name with its article.
+- The agency names in impersonation warnings carry no bracketed explanation any more, so the quoted words from the message are the only bracket in the sentence, and "the Department of Justice" is named as "the US Department of Justice" - the one the check knows the addresses of.
+- A letter in the name of a "Department of Justice" is called the US one only when it says US, U.S. or United States; any other country's is "a Department of Justice".
+- Catalan, Spanish, French, Italian, Portuguese, Dutch, Indonesian and Romanian name the IRS, the Bundeskriminalamt and the Bundespolizei by what they are ("le fisc américain", "la policía federal alemana") instead of the bare foreign name.
+- A letter in the name of a "Ministry of Justice" from an address that is not a government's is flagged like the other agencies.
+
+#### 2026-12-04 *0.10.103*
+- **The search field finds words in the text of the messages.** It looked in
+  the sender and the subject only. Now every word typed may also occur in the
+  message itself - the body as it reads (an HTML body without its markup) and
+  the names of the attachments - for the messages already downloaded to this
+  computer; nothing is fetched for a search. The first search in a folder
+  reads its bodies in the background: matches by sender and subject show at
+  once, the rest as the text arrives, and the list's title says "searching
+  the message text…" until it is done. The text is held in memory for that
+  folder only and never written to disk. Needs `utf8_lower` of the framework
+  change `utf8-lower`.
+- **The dates in the message list and the reading pane are in local time.**
+  They were formatted in UTC while "today" was counted from local midnight,
+  so a message from late last evening could show a bare time of day as if it
+  were today's (east of Greenwich), today's early mail a date (west of it),
+  and every time was off by the zone's offset.
+- **The message list's remaining English-only texts are translatable.** The
+  *Show emails* choices, "Needs an answer" / "Doesn't need an answer", "Block
+  / Unblock everything from …", "Back to list", "(no subject)", the badge
+  column's tooltip, the folder tree's "Inbox" and the list title's "N
+  messages, N unread" and filter name went straight to the screen; they go
+  through `Tr` / `TrF` / `TrN` now.
+- **The message list no longer jumps back to the selected message.** Every
+  mail check updates the rows in place, and each time it scrolled the list
+  until the selected message was in view again - so reading further down the
+  list than the message last clicked was interrupted every few minutes. The
+  list now stays where it was scrolled to: the rows in view stay in view,
+  whatever arrived or was deleted above them (mail streaming in during a sync
+  included). At the top it stays at the top, where new mail shows.
+- **Several messages can be selected and acted on together.** Ctrl+click adds
+  a message to the selection or takes it out, Shift+click and Shift with the
+  arrow keys select a range, Ctrl+A selects everything; the list's title says
+  how many are selected. Selecting several opens none of them and marks none
+  read. The right-click menu on a selection marks them read or unread, marks
+  them as spam (or not spam), moves them to a folder or deletes them - over
+  one connection, with one refresh of the list at the end.
+- **Delete in the message list's menu, and the Delete key.** The row menu has
+  a *Delete* entry, and the Delete key deletes what is selected in the list,
+  one message or many: to the Trash folder where the account has one. Without
+  a trash (or inside it), deleting several at once asks first, because they
+  are then gone for good. A message deleted, moved or marked as spam from the
+  list or the reading pane hands the selection to the message after it, so
+  the Delete key works its way down the list; before, the pane was left
+  empty and nothing was selected.
+- **A filter panel beside the search field.** The funnel button opens a panel
+  with a sender or recipient address, a subject and a span of days (from a
+  date, to a date, both included; either may be left open). The conditions
+  apply together and on top of the search field and the *Show emails* kind,
+  *Clear* takes them off, and the funnel stays lit - and the title says
+  "filtered" - for as long as one narrows the list. Needs the list view of
+  the framework change `listview-multi-selection-keys`.
+
 #### 2026-11-29 *0.10.102*
 - **An attachment's size as you write it.** An attachment chip shows its size
   in the system's regional format and the interface language's unit: "1,5 MB"

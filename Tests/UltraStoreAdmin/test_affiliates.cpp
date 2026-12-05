@@ -291,32 +291,18 @@ TEST(the_catalog_carries_the_enabled_codes_and_publish_writes_their_pages) {
     RemoveDir(dir);
 }
 
-TEST(the_sales_of_the_payment_service_go_into_the_ledger_once) {
-    const std::string dir = TempDir("sync");
+TEST(a_sale_keeps_its_reference_and_the_catalog_names_the_payment_service) {
+    const std::string dir = TempDir("reference");
     AdminDatabase db;
     REQUIRE(db.Open(Join(dir, "admin.sqlite")).Ok());
     REQUIRE(db.PutAffiliate(Aff("aff-super", "Super", 10, 5)).Ok());
     REQUIRE(db.PutAffiliate(Aff("aff-anna", "Anna", 20, 0, "aff-super")).Ok());
     REQUIRE(db.PutCode(Code("anna-20", UltraStore::CodeKind::Affiliate, "aff-anna", 20)).Ok());
-    std::vector<std::string> asked;
-    std::string page1 = R"({"sales": [
-        {"seq": 1, "order_id": "ord1", "at": "2026-10-27T12:00:00Z", "code": "ANNA-20", "app": "org.ultraos.hello", "amount": "23.92", "currency": "EUR", "receipt_no": 1},
-        {"seq": 2, "order_id": "ord2", "at": "2026-10-27T12:05:00Z", "code": "", "app": "org.ultraos.hello", "amount": "29.90", "currency": "EUR", "receipt_no": 2},
-        {"seq": 3, "order_id": "ord1", "reference": "ord1/7", "kind": "renewal", "at": "2026-11-27T12:00:00Z", "code": "", "app": "org.ultraos.hello", "amount": "4.90", "currency": "EUR", "receipt_no": 3}], "next": 3})";
-    std::string empty = R"({"sales": [], "next": 3})";
-    auto fetch = [&](const std::string& url, const std::string& token) -> UltraStore::Result<std::string> {
-        asked.push_back(url + " " + token);
-        if (url.find("since=0") != std::string::npos) return UltraStore::Result<std::string>::Succeed(page1);
-        return UltraStore::Result<std::string>::Succeed(empty);
-    };
-    REQUIRE(!SyncSales(db, "", "t", fetch).Ok());
-    REQUIRE(!SyncSales(db, "https://pay.example", "", fetch).Ok());
-    const auto first = SyncSales(db, "https://pay.example/", "admin-token", fetch);
-    REQUIRE(first.Ok());
-    REQUIRE_EQ(first.Value().recorded, size_t(3));   // a subscription's renewal is a sale of its own, under its reference
-    REQUIRE_EQ(first.Value().sequence, uint64_t(3));
-    REQUIRE_EQ(asked[0], std::string("https://pay.example/v1/sales?since=0 admin-token"));
-    REQUIRE_EQ(db.Setting("payment.sales_seq"), std::string("3"));
+    // A sale recorded with the reference of where it was made: an order, or
+    // an order and its payment for a subscription's renewal.
+    REQUIRE(RecordSale(db, "ANNA-20", "org.ultraos.hello", "23.92", "EUR", "2026-10-27T12:00:00Z", "ord1").Ok());
+    REQUIRE(RecordSale(db, "", "org.ultraos.hello", "29.90", "EUR", "2026-10-27T12:05:00Z", "ord2").Ok());
+    REQUIRE(RecordSale(db, "", "org.ultraos.hello", "4.90", "EUR", "2026-11-27T12:00:00Z", "ord1/7").Ok());
     const auto sales = db.Sales();
     REQUIRE_EQ(sales.Value().size(), size_t(3));
     REQUIRE_EQ(sales.Value()[2].reference, std::string("ord1/7"));
@@ -326,15 +312,8 @@ TEST(the_sales_of_the_payment_service_go_into_the_ledger_once) {
     REQUIRE_EQ(sales.Value()[0].affiliateCredit, std::string("4.78"));
     REQUIRE_EQ(sales.Value()[0].recruiterCredit, std::string("1.20"));
     REQUIRE(sales.Value()[1].affiliate.empty());
-    // Again: nothing new from the sequence kept; a sequence set back does not record an order twice.
-    const auto second = SyncSales(db, "https://pay.example", "admin-token", fetch);
-    REQUIRE_EQ(second.Value().recorded, size_t(0));
-    REQUIRE(db.SetSetting("payment.sales_seq", "0").Ok());
-    const auto third = SyncSales(db, "https://pay.example", "admin-token", fetch);
-    REQUIRE_EQ(third.Value().recorded, size_t(0));
-    REQUIRE_EQ(third.Value().skipped, size_t(3));
-    REQUIRE_EQ(db.Sales().Value().size(), size_t(3));
     REQUIRE(db.HasSaleReference("ord2"));
+    REQUIRE(!db.HasSaleReference("ord3"));
     REQUIRE(!db.HasSaleReference(""));
     // The catalog names the payment service and its key from the settings.
     REQUIRE(db.SetSetting("payment.url", "https://pay.example/").Ok());

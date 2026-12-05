@@ -2,7 +2,7 @@
 
 # Element index
 
-All 211 element classes, A-Z, with their group and header.
+All 217 element classes, A-Z, with their group and header.
 
 | Element | Group | Header | Callbacks |
 |---|---|---|---|
@@ -88,12 +88,13 @@ All 211 element classes, A-Z, with their group and header.
 | [`UltraCanvasERDiagram`](Elements/UltraCanvasERDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasERDiagram.h` | 9 own, 5 inherited |
 | [`UltraCanvasFileDialog`](Elements/UltraCanvasFileDialog.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasModalDialog.h` | 3 own, 4 inherited |
 | [`UltraCanvasFileDragIcon`](Elements/UltraCanvasFileDragIcon.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasFileDragIcon.h` | 5 own, 5 inherited |
-| [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasFileLoader.h` | 14 own, 0 inherited |
-| [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasFilerWidget.h` | 49 own, 8 inherited |
+| [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasFileLoader.h` | 15 own, 0 inherited |
+| [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasFilerWidget.h` | 50 own, 8 inherited |
 | [`UltraCanvasFinancialChartElement`](Elements/UltraCanvasFinancialChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasFinancialChart.h` | 0 own, 6 inherited |
 | [`UltraCanvasFishboneDiagram`](Elements/UltraCanvasFishboneDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasFishboneDiagram.h` | 5 own, 6 inherited |
 | [`UltraCanvasFlowChart`](Elements/UltraCanvasFlowChart.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasFlowChart.h` | 8 own, 5 inherited |
 | [`UltraCanvasFlowChartPalette`](Elements/UltraCanvasFlowChartPalette.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasFlowChartPalette.h` | 1 own, 8 inherited |
+| [`UltraCanvasFontPicker`](Elements/UltraCanvasFontPicker.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasFontPicker.h` | 5 own, 5 inherited |
 | [`UltraCanvasFontViewer`](Elements/UltraCanvasFontViewer.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasFontViewer.h` | 2 own, 8 inherited |
 | [`UltraCanvasFunnelChart`](Elements/UltraCanvasFunnelChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasFunnelChart.h` | 3 own, 6 inherited |
 | [`UltraCanvasGalleryPicker`](Elements/UltraCanvasGalleryPicker.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasGalleryPicker.h` | 2 own, 5 inherited |
@@ -103,7 +104,7 @@ All 211 element classes, A-Z, with their group and header.
 | [`UltraCanvasGLSurface`](Elements/UltraCanvasGLSurface.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasGLSurface.h` | 0 own, 5 inherited |
 | [`UltraCanvasGourceTree`](Elements/UltraCanvasGourceTree.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasGourceTree.h` | 7 own, 5 inherited |
 | [`UltraCanvasGradientEditor`](Elements/UltraCanvasGradientEditor.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasGradientEditor.h` | 3 own, 5 inherited |
-| [`UltraCanvasGroupBox`](Elements/UltraCanvasGroupBox.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasGroupBox.h` | 3 own, 8 inherited |
+| [`UltraCanvasGroupBox`](Elements/UltraCanvasGroupBox.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasGroupBox.h` | 8 own, 8 inherited |
 | [`UltraCanvasHeatmapChartElement`](Elements/UltraCanvasHeatmapChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasHeatmapChart.h` | 0 own, 6 inherited |
 | [`UltraCanvasHexbinChartElement`](Elements/UltraCanvasHexbinChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasHexbinChart.h` | 0 own, 6 inherited |
 | [`UltraCanvasHistogramChart`](Elements/UltraCanvasHistogramChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.h` | 1 own, 6 inherited |
@@ -122,7 +123,7 @@ All 211 element classes, A-Z, with their group and header.
 | [`UltraCanvasMarkdownDisplay`](Elements/UltraCanvasMarkdownDisplay.md) | [Codes and documents](Groups/Codes-and-documents.md) | `UltraCanvas/include/Plugins/Text/UltraCanvasMarkdown.h` | 3 own, 5 inherited |
 | [`UltraCanvasMatrixDiagram`](Elements/UltraCanvasMatrixDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasMatrixDiagram.h` | 7 own, 6 inherited |
 | [`UltraCanvasMediaSurface`](Elements/UltraCanvasMediaSurface.md) | [Base classes and other elements](Groups/Base-And-Other-Elements.md) | `UltraCanvas/include/UltraCanvasMediaViewer.h` | 4 own, 5 inherited |
-| [`UltraCanvasMediaViewer`](Elements/UltraCanvasMediaViewer.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasMediaViewer.h` | 3 own, 8 inherited |
+| [`UltraCanvasMediaViewer`](Elements/UltraCanvasMediaViewer.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasMediaViewer.h` | 4 own, 8 inherited |
 | [`UltraCanvasMekkoChartElement`](Elements/UltraCanvasMekkoChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasMekkoChart.h` | 0 own, 6 inherited |
 | [`UltraCanvasMenu`](Elements/UltraCanvasMenu.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasMenu.h` | 4 own, 5 inherited |
 | [`UltraCanvasMessageCenter`](Elements/UltraCanvasMessageCenter.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/Plugins/UltraMessage/UltraCanvasMessageCenter.h` | 4 own, 8 inherited |
@@ -158,7 +159,7 @@ All 211 element classes, A-Z, with their group and header.
 | [`UltraCanvasReferencePointPicker`](Elements/UltraCanvasReferencePointPicker.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasReferencePointPicker.h` | 1 own, 5 inherited |
 | [`UltraCanvasRequirementDiagram`](Elements/UltraCanvasRequirementDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasRequirementDiagram.h` | 12 own, 5 inherited |
 | [`UltraCanvasRichTextEdit`](Elements/UltraCanvasRichTextEdit.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasRichTextEdit.h` | 13 own, 5 inherited |
-| [`UltraCanvasRidgelineChart`](Elements/UltraCanvasRidgelineChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/Engine/Charts/UltraCanvasRidgelineChart.h` | 1 own, 6 inherited |
+| [`UltraCanvasRidgelineChart`](Elements/UltraCanvasRidgelineChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/Engine/Charts/UltraCanvasRidgelineChart.h` | 2 own, 6 inherited |
 | [`UltraCanvasSankeyDiagram`](Elements/UltraCanvasSankeyDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasSankey.h` | 4 own, 5 inherited |
 | [`UltraCanvasScatterPlot3DElement`](Elements/UltraCanvasScatterPlot3DElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasScatterPlot3D.h` | 0 own, 6 inherited |
 | [`UltraCanvasScatterPlotElement`](Elements/UltraCanvasScatterPlotElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasSpecificChartElements.h` | 0 own, 6 inherited |
@@ -175,20 +176,22 @@ All 211 element classes, A-Z, with their group and header.
 | [`UltraCanvasSpacer`](Elements/UltraCanvasSpacer.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasSpacer.h` | 0 own, 5 inherited |
 | [`UltraCanvasSpectrogramElement`](Elements/UltraCanvasSpectrogramElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasSpectrogram.h` | 0 own, 6 inherited |
 | [`UltraCanvasSpinner`](Elements/UltraCanvasSpinner.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasSpinner.h` | 6 own, 5 inherited |
+| [`UltraCanvasSpiralChart`](Elements/UltraCanvasSpiralChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/Engine/Charts/UltraCanvasSpiralChart.h` | 1 own, 6 inherited |
 | [`UltraCanvasSplitPane`](Elements/UltraCanvasSplitPane.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasSplitPane.h` | 4 own, 8 inherited |
 | [`UltraCanvasSplitter`](Elements/UltraCanvasSplitter.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasSplitPane.h` | 0 own, 5 inherited |
 | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasSpreadsheet.h` | 24 own, 8 inherited |
 | [`UltraCanvasSpreadsheetPivotPanel`](Elements/UltraCanvasSpreadsheetPivotPanel.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasSpreadsheetPivotPanel.h` | 1 own, 8 inherited |
-| [`UltraCanvasStartPage`](Elements/UltraCanvasStartPage.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasStartPage.h` | 3 own, 8 inherited |
+| [`UltraCanvasStartPage`](Elements/UltraCanvasStartPage.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasStartPage.h` | 5 own, 8 inherited |
 | [`UltraCanvasStepper`](Elements/UltraCanvasStepper.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasStepper.h` | 2 own, 5 inherited |
 | [`UltraCanvasSTLElement`](Elements/UltraCanvasSTLElement.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/Plugins/Models/STL/UltraCanvasSTLElement.h` | 2 own, 5 inherited |
+| [`UltraCanvasStrokePreview`](Elements/UltraCanvasStrokePreview.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasStrokePreview.h` | 0 own, 5 inherited |
 | [`UltraCanvasSunburstChart`](Elements/UltraCanvasSunburstChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasSunburstChart.h` | 6 own, 6 inherited |
 | [`UltraCanvasSWOTDiagram`](Elements/UltraCanvasSWOTDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasSWOTDiagram.h` | 4 own, 6 inherited |
 | [`UltraCanvasTabbedContainer`](Elements/UltraCanvasTabbedContainer.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasTabbedContainer.h` | 11 own, 8 inherited |
 | [`UltraCanvasTagInput`](Elements/UltraCanvasTagInput.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasChip.h` | 4 own, 5 inherited |
 | [`UltraCanvasTernaryChart`](Elements/UltraCanvasTernaryChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/Engine/Charts/UltraCanvasTernaryChart.h` | 3 own, 6 inherited |
 | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasTextArea.h` | 12 own, 5 inherited |
-| [`UltraCanvasTextFormatBar`](Elements/UltraCanvasTextFormatBar.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasTextFormatBar.h` | 2 own, 8 inherited |
+| [`UltraCanvasTextFormatBar`](Elements/UltraCanvasTextFormatBar.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasTextFormatBar.h` | 4 own, 8 inherited |
 | [`UltraCanvasTextInput`](Elements/UltraCanvasTextInput.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasTextInput.h` | 9 own, 5 inherited |
 | [`UltraCanvasTheme`](Elements/UltraCanvasTheme.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasTheme.h` | 0 own, 0 inherited |
 | [`UltraCanvasTickerBoard`](Elements/UltraCanvasTickerBoard.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasTickerBoard.h` | 2 own, 5 inherited |
@@ -198,11 +201,14 @@ All 211 element classes, A-Z, with their group and header.
 | [`UltraCanvasTimelineDiagram`](Elements/UltraCanvasTimelineDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasTimelineDiagram.h` | 4 own, 6 inherited |
 | [`UltraCanvasTimePicker`](Elements/UltraCanvasTimePicker.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasTimePicker.h` | 3 own, 8 inherited |
 | [`UltraCanvasToolbar`](Elements/UltraCanvasToolbar.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasToolbar.h` | 12 own, 8 inherited |
+| [`UltraCanvasToolButtonRow`](Elements/UltraCanvasToolButtonRow.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasToolRows.h` | 2 own, 8 inherited |
+| [`UltraCanvasToolPanelStack`](Elements/UltraCanvasToolPanelStack.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasToolPanelStack.h` | 3 own, 8 inherited |
 | [`UltraCanvasTooltipManager`](Elements/UltraCanvasTooltipManager.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasTooltipManager.h` | 0 own, 0 inherited |
+| [`UltraCanvasToolValueRows`](Elements/UltraCanvasToolValueRows.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasToolRows.h` | 7 own, 8 inherited |
 | [`UltraCanvasTreeMapElement`](Elements/UltraCanvasTreeMapElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasTreeMapElement.h` | 8 own, 6 inherited |
 | [`UltraCanvasTreeView`](Elements/UltraCanvasTreeView.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasTreeView.h` | 11 own, 5 inherited |
 | [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md) | [Base classes and other elements](Groups/Base-And-Other-Elements.md) | `UltraCanvas/include/UltraCanvasUIElement.h` | 5 own, 0 inherited |
-| [`UltraCanvasVectorCanvas`](Elements/UltraCanvasVectorCanvas.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasVectorCanvas.h` | 12 own, 5 inherited |
+| [`UltraCanvasVectorCanvas`](Elements/UltraCanvasVectorCanvas.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasVectorCanvas.h` | 13 own, 5 inherited |
 | [`UltraCanvasVectorElement`](Elements/UltraCanvasVectorElement.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasVectorElement.h` | 0 own, 5 inherited |
 | [`UltraCanvasVennDiagramElement`](Elements/UltraCanvasVennDiagramElement.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasVennDiagram.h` | 4 own, 6 inherited |
 | [`UltraCanvasVideoPlayerElement`](Elements/UltraCanvasVideoPlayerElement.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasVideoPlayerElement.h` | 7 own, 5 inherited |

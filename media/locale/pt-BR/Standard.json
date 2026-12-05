@@ -66,6 +66,8 @@
   "Close it and delete the folder from elsewhere.": "Feche-o e exclua a pasta a partir de outro local.",
   "Close the program that holds it, then try again. Administrator rights do not help: a file a running program has loaded cannot be deleted by anyone.": "Feche o programa em questão e tente novamente. Permissões de administrador não ajudam: ninguém consegue excluir um arquivo que um programa em execução tenha carregado.",
   "Colour picker design": "Aparência do seletor de cores",
+  "Transparent": "Transparente",
+  "Transparent: click for the foreground, right-click for the background": "Transparente: clique para o primeiro plano, clique com o botão direito para o fundo",
   "Compress": "Compactar",
   "Connected": "Conectado",
   "Copy files": "Copiar arquivos",
@@ -84,6 +86,7 @@
   "Default": "Padrão",
   "Defaults": "Padrões",
   "Delete": "Excluir",
+  "Delete all from {0} ({1})": "Excluir tudo de {0} ({1})",
   "Delete \"{0}\"?": "Excluir \"{0}\"?",
   "Delete anyway": "Excluir mesmo assim",
   "Delete anyway removes the protection first.": "\"Excluir mesmo assim\" remove a proteção primeiro.",
@@ -416,5 +419,16 @@
   "{n} was skipped.": {
     "one": "{n} item foi pulado.",
     "other": "{n} itens foram pulados."
+  },
+  "Dismiss all from {0} ({1})": "Dispensar tudo de {0} ({1})",
+  "This message has no further text.": "Esta mensagem não tem mais texto.",
+  "{0} cannot be opened from here.": "Não é possível abrir {0} daqui.",
+  "{n} message": {
+    "one": "{n} mensagem",
+    "other": "{n} mensagens"
+  },
+  "{n} unread": {
+    "one": "{n} não lida",
+    "other": "{n} não lidas"
   }
 }

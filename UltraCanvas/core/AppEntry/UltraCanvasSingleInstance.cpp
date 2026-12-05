@@ -7,6 +7,9 @@
 // hand-off needs UltraMessage, a separate module the core does not link, and
 // the function defines ULTRACANVAS_SINGLE_INSTANCE_HAVE_ULTRAMESSAGE where
 // the build has it.
+// Version: 1.8.0 - a newer build takes over from an older copy (TakeOverOlderCopies): it
+//                  asks the copy to give way on `<appId>.yield`, and ends one built
+//                  before there was a take-over when the application allows it
 // Version: 1.7.0 - HandOffMessage: what a start says on the terminal about the running
 //                  copy, in the person's language
 // Version: 1.6.0 - the "already running" alert says why the running copy was not brought
@@ -28,7 +31,7 @@
 //                  no longer makes the other start wait and give up
 // Version: 1.1.0 - MakeOpenRequest / RequestPaths / ListenOpen
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSingleInstance.h"
@@ -36,6 +39,7 @@
 #include "UltraCanvasAlert.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasDebug.h"
+#include "UltraCanvasDesktopShell.h"   // KillProcess: a copy built before the take-over
 #include "UltraCanvasModalDialog.h"   // UltraCanvasDialogManager
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSettingsFolder.h"
@@ -44,6 +48,8 @@
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <system_error>
@@ -120,6 +126,9 @@ namespace UltraCanvas {
         // something else (UltraMail's feed publisher) is never asked.
         std::string EndpointAppId(const std::string& appId) { return appId + ".instance"; }
         std::string ShowTopic(const std::string& appId) { return appId + ".show"; }
+        // A newer start asks the running copy to give way: {"version": its
+        // own}, answered {"yield": bool, "version": the running copy's}.
+        std::string YieldTopic(const std::string& appId) { return appId + ".yield"; }
 
         // `quiet` keeps the retry loop from saying the same thing forty times.
         // `why`, when given, takes the bus's reason for a failure.
@@ -142,6 +151,66 @@ namespace UltraCanvas {
 
     } // namespace
 
+    bool UltraCanvasSingleInstance::AskToYield(const std::vector<std::string>& instances, bool& skipShow) {
+        skipShow = false;
+        JSONValue ask = JSONValue::MakeObject();
+        ask.Set("version", JSONValue(version_));
+        std::vector<std::string> unaskable;
+        bool answered = false;
+        for (const std::string& instance : instances) {
+            UltraMsgMessage reply;
+            const UltraMsgResult result =
+                UltraMsg_Request(endpoint_, instance, YieldTopic(appId_), ask, kAnswerTimeoutMs, reply);
+            if (result) {
+                if (reply.body.Get("yield").GetBoolean()) {
+                    debugOutput << displayName_ << ": the running copy (" << reply.body.Get("version").GetString()
+                                << ") is older than " << version_ << " and gives way" << std::endl;
+                    return true;
+                }
+                answered = true;
+                continue;   // the same version or a newer one: it comes forward
+            }
+            // On the bus and without the topic: a copy built before there was
+            // a take-over - or a start of either kind still waiting, as this
+            // one does, which never listens.
+            if (result.code == UltraMsgResultCode::NotHandled) unaskable.push_back(instance);
+        }
+        // A copy that answered is the running one: the others are starts
+        // waiting, as this one, and are never ended.
+        if (unaskable.empty() || answered || !endCopiesThatCannotYield_) {
+            unaskableInstance_.clear();
+            return false;
+        }
+        // The running copy is the one on the bus longest: it joined when it
+        // started to listen, a waiting start only when it was made.
+        std::vector<UltraMsgEndpointInfo> endpoints;
+        if (!UltraMsg_ListEndpoints(endpoint_, endpoints)) return false;
+        const UltraMsgEndpointInfo* oldest = nullptr;
+        for (const UltraMsgEndpointInfo& info : endpoints) {
+            if (std::find(unaskable.begin(), unaskable.end(), info.instanceId) == unaskable.end()) continue;
+            if (!oldest || info.connectedAtMs < oldest->connectedAtMs) oldest = &info;
+        }
+        if (!oldest) return false;
+        // A copy that has just joined may not have subscribed yet: it is
+        // ended only when it still cannot be asked on the next try, and
+        // nothing is handed to it meanwhile.
+        if (oldest->instanceId != unaskableInstance_) {
+            unaskableInstance_ = oldest->instanceId;
+            skipShow = true;
+            return false;
+        }
+        unaskableInstance_.clear();
+        std::string why;
+        if (!UltraCanvasDesktopShell::KillProcess(oldest->processId, &why)) {
+            debugOutput << displayName_ << ": the older copy (process " << oldest->processId
+                        << ") could not be ended (" << why << "); bringing it forward instead" << std::endl;
+            return false;
+        }
+        debugOutput << displayName_ << ": ended the older copy (process " << oldest->processId
+                    << "), which cannot be asked to give way" << std::endl;
+        return true;
+    }
+
     UltraCanvasSingleInstance::Start UltraCanvasSingleInstance::HandOff(const JSONValue& request,
                                                                         const std::string& lockPath) {
         const JSONValue body = request.IsObject() ? request : JSONValue::MakeObject();
@@ -149,6 +218,7 @@ namespace UltraCanvas {
         failure = HandOffFailure();
         std::string busError;
         bool firstTry = true;
+        bool takingOver = false;   // the running copy is giving way: wait for the lock
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kStartingGraceMs);
         do {
             // The copy holding the lock may be on its way out - its window
@@ -156,6 +226,7 @@ namespace UltraCanvas {
             // it is gone the lock is free, and this start is the application.
             if (!firstTry && lock_.Acquire(lockPath) == InstanceLockResult::Acquired) {
                 debugOutput << displayName_ << ": the running copy has ended; starting" << std::endl;
+                tookOver_ = takingOver;
                 return Start::First;
             }
             // The running copy hosts the bus once it listens, so this start
@@ -164,13 +235,17 @@ namespace UltraCanvas {
                 const UltraMsgHandle endpoint = Connect(appId_, displayName_, false, !firstTry, &busError);
                 if (endpoint != UltraMsgInvalidHandle) endpoint_ = endpoint;
             }
-            if (endpoint_ != 0) {
+            if (endpoint_ != 0 && !takingOver) {
                 UltraMsgEndpointInfo self;
                 std::vector<std::string> instances;
                 if (UltraMsg_GetEndpointInfo(endpoint_, self) &&
                     UltraMsg_ResolveApp(endpoint_, EndpointAppId(appId_), instances)) {
+                    instances.erase(std::remove(instances.begin(), instances.end(), self.instanceId),
+                                    instances.end());
+                    bool skipShow = false;
+                    if (!version_.empty() && !instances.empty()) takingOver = AskToYield(instances, skipShow);
+                    if (takingOver || skipShow) instances.clear();
                     for (const std::string& instance : instances) {
-                        if (instance == self.instanceId) continue;
                         UltraMsgMessage reply;
                         if (UltraMsg_Request(endpoint_, instance, ShowTopic(appId_), body, kAnswerTimeoutMs, reply))
                             return Start::HandedOff;
@@ -180,7 +255,10 @@ namespace UltraCanvas {
             firstTry = false;
             std::this_thread::sleep_for(std::chrono::milliseconds(kRetryPauseMs));
         } while (std::chrono::steady_clock::now() < deadline);
-        if (lock_.Acquire(lockPath) == InstanceLockResult::Acquired) return Start::First;
+        if (lock_.Acquire(lockPath) == InstanceLockResult::Acquired) {
+            tookOver_ = takingOver;
+            return Start::First;
+        }
         // For the alert: never on the bus - its reason - or on it and unanswered.
         if (endpoint_ == 0) failure.busError = busError;
         else failure.noAnswer = true;
@@ -206,10 +284,50 @@ namespace UltraCanvas {
         const auto live = live_;
         const std::string name = displayName_;
         const UltraMsgHandle endpoint = endpoint_;
+        const auto yielded = yielded_;
         UltraMsgSubscribeOptions options;
         options.onWorkerThread = true;
+        // Before the show topic: a copy that answers it answers this too, so
+        // a newer start never takes one that is only starting to listen for
+        // a copy built before there was a take-over.
+        if (!version_.empty() && yieldSubscription_ == 0) {
+            const auto onYield = onYield_;
+            const UltraMsgHandle yieldSubscription = UltraMsg_Subscribe(endpoint, YieldTopic(appId_),
+                [endpoint, live, yielded, onYield, name, mine = version_](const UltraMsgMessage& message) {
+                    const std::string theirs = message.body.Get("version").GetString();
+                    const bool giveWay = !yielded->load() && CompareVersions(theirs, mine) > 0;
+                    JSONValue answer = JSONValue::MakeObject();
+                    answer.Set("yield", JSONValue(giveWay));
+                    answer.Set("version", JSONValue(mine));
+                    if (giveWay) yielded->store(true);
+                    UltraMsg_Reply(endpoint, message, answer);
+                    if (!giveWay) return;
+                    auto* app = UltraCanvasApplicationBase::GetCurrent();
+                    // A program without an application (no window, no UI
+                    // thread) gives way from here, as it asked.
+                    if (!app) {
+                        if (onYield && *onYield) (*onYield)();
+                        return;
+                    }
+                    app->PostToUIThread([live, onYield, name, mine, theirs]() {
+                        if (!live->load()) return;   // Close() came first: on its way out already
+                        debugOutput << name << " " << mine << ": giving way to " << theirs << std::endl;
+                        if (onYield && *onYield) (*onYield)();
+                        else if (auto* current = UltraCanvasApplicationBase::GetCurrent()) current->RequestExit();
+                    });
+                },
+                options);
+            if (yieldSubscription == UltraMsgInvalidHandle) return false;
+            yieldSubscription_ = yieldSubscription;
+        }
         const UltraMsgHandle subscription = UltraMsg_Subscribe(endpoint, ShowTopic(appId_),
-            [endpoint, run, live, name](const UltraMsgMessage& message) {
+            [endpoint, run, live, name, yielded](const UltraMsgMessage& message) {
+                // Giving way to a newer start: a start made meanwhile waits
+                // for the lock instead of handing over to a copy that quits.
+                if (yielded->load()) {
+                    UltraMsg_ReplyError(endpoint, message, "Yielding", name + " is giving way to a newer copy");
+                    return;
+                }
                 UltraMsg_Reply(endpoint, message, JSONValue::MakeObject());
                 auto* app = UltraCanvasApplicationBase::GetCurrent();
                 if (!app) return;
@@ -238,8 +356,9 @@ namespace UltraCanvas {
                 // whose subscription was refused: it tries again.
                 if (subscription_ == 0) {
                     if (endpoint_ != 0 && !UltraMsg_IsConnected(endpoint_)) {
-                        UltraMsg_Disconnect(endpoint_);
+                        UltraMsg_Disconnect(endpoint_);   // ends its subscriptions too
                         endpoint_ = 0;
+                        yieldSubscription_ = 0;
                     }
                     if (JoinBus(true))
                         debugOutput << displayName_ << ": single instance: joined the bus" << std::endl;
@@ -275,6 +394,8 @@ namespace UltraCanvas {
         std::lock_guard<std::mutex> bus(busMutex_);
         if (subscription_ != 0) UltraMsg_Unsubscribe(subscription_);
         subscription_ = 0;
+        if (yieldSubscription_ != 0) UltraMsg_Unsubscribe(yieldSubscription_);
+        yieldSubscription_ = 0;
         if (endpoint_ != 0) UltraMsg_Disconnect(endpoint_);
         endpoint_ = 0;
         if (live_) live_->store(false);
@@ -290,6 +411,36 @@ namespace UltraCanvas {
     void UltraCanvasSingleInstance::Listen(Handler) {}
     void UltraCanvasSingleInstance::Close() {}
 #endif
+
+    void UltraCanvasSingleInstance::TakeOverOlderCopies(std::string version, bool endCopiesThatCannotYield) {
+        version_ = std::move(version);
+        endCopiesThatCannotYield_ = endCopiesThatCannotYield;
+    }
+
+    void UltraCanvasSingleInstance::SetOnYield(std::function<void()> onYield) {
+        onYield_ = std::make_shared<std::function<void()>>(std::move(onYield));
+    }
+
+    int UltraCanvasSingleInstance::CompareVersions(const std::string& a, const std::string& b) {
+        // One part's number: its leading digits (a suffix such as "rc1" is
+        // ignored); a part without any counts as 0.
+        auto part = [](const std::string& text, size_t& at) {
+            long long value = 0;
+            while (at < text.size() && std::isdigit(static_cast<unsigned char>(text[at])) &&
+                   value < 1000000000LL)
+                value = value * 10 + (text[at++] - '0');
+            while (at < text.size() && text[at] != '.') ++at;
+            if (at < text.size()) ++at;   // past the dot
+            return value;
+        };
+        size_t i = 0, j = 0;
+        while (i < a.size() || j < b.size()) {
+            const long long x = part(a, i);
+            const long long y = part(b, j);
+            if (x != y) return x < y ? -1 : 1;
+        }
+        return 0;
+    }
 
     UltraCanvasSingleInstance::Start UltraCanvasSingleInstance::Claim(const JSONValue& request,
                                                                       const std::string& lockDirectory) {

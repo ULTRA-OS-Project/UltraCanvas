@@ -1,6 +1,9 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
+Version: 0.19.0 - the team's applications sign in at the portal (OPERATOR_SESSION_HOURS); FEEDBACK_OPERATOR_SESSION_SECRET went
+Version: 0.18.0 - the feedback board (FEEDBACK_STAFF_TOKEN, FEEDBACK_MAX_ATTACHMENT_MB, FEEDBACK_MAX_ATTACHMENTS,
+                  FEEDBACK_ITEMS_PER_HOUR, FEEDBACK_COMMENTS_PER_HOUR)
 Version: 0.16.0 - recovery keys (ESCROW_KEY, RECOVERY_CODE_MINUTES, RECOVERY_CODES_PER_DAY)
 Version: 0.12.0 - the affiliates' holdback and payout minimum (AFFILIATE_HOLDBACK_..., _PAYOUT_MINIMUM)
 Version: 0.11.0 - the binding's win-back (AFFILIATE_WINBACK_MONTHS, _WINBACK_DAYS)
@@ -139,6 +142,7 @@ INSTALLED_APPS = [
     "ultrastore_portal.promote",
     "ultrastore_portal.affiliates",
     "ultrastore_portal.shops",
+    "ultrastore_portal.feedback",
 ]
 
 MIDDLEWARE = [
@@ -252,6 +256,8 @@ USE_TZ = True
 #              root: v1/catalog.json, its signature, and the packages of
 #              published releases (v1/packages/, v1/restricted/)
 #   static/    collectstatic's output (/static/)
+#   feedback/  the attachments of feedback items under their hash - never
+#              served directly
 DATA_DIR = Path(env("DATA_DIR", str(BASE_DIR / "var")))
 MEDIA_ROOT = DATA_DIR / "media"
 MEDIA_URL = "/media/"
@@ -260,6 +266,7 @@ PUBLISH_DIR = DATA_DIR / "public"
 STATIC_ROOT = DATA_DIR / "static"
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [PACKAGE_DIR_ / "static"]
+FEEDBACK_DIR = DATA_DIR / "feedback"
 
 MAX_PACKAGE_MB = int(env("MAX_PACKAGE_MB", "512"))
 MAX_IMAGE_MB = int(env("MAX_IMAGE_MB", "8"))
@@ -441,3 +448,22 @@ TEXT_GATEWAY_URL = env("TEXT_GATEWAY_URL")
 TEXT_GATEWAY_TOKEN = env("TEXT_GATEWAY_TOKEN")
 if TEXT_GATEWAY_URL and not TEXT_GATEWAY_URL.startswith("https://"):
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_TEXT_GATEWAY_URL is an https address")
+
+# The team's applications (accounts/operators.py): how long an operator's
+# sign-in at one of them lasts.
+OPERATOR_SESSION_HOURS = int(env("OPERATOR_SESSION_HOURS", "12"))
+if OPERATOR_SESSION_HOURS < 1:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_OPERATOR_SESSION_HOURS is at least 1")
+
+# The feedback board (feedback/, UltraFeedback), under <root>/feedback/. The
+# team is the portal's operators, signed in (accounts/operators.py); the
+# static token, when one is set, is an admin with no person behind it - for
+# a script. Then the largest attachment taken and how many an item may
+# carry, and what one person may write in an hour.
+FEEDBACK_STAFF_TOKEN = env("FEEDBACK_STAFF_TOKEN")
+FEEDBACK_MAX_ATTACHMENT_MB = int(env("FEEDBACK_MAX_ATTACHMENT_MB", "10"))
+FEEDBACK_MAX_ATTACHMENTS = int(env("FEEDBACK_MAX_ATTACHMENTS", "8"))
+FEEDBACK_ITEMS_PER_HOUR = int(env("FEEDBACK_ITEMS_PER_HOUR", "20"))
+FEEDBACK_COMMENTS_PER_HOUR = int(env("FEEDBACK_COMMENTS_PER_HOUR", "60"))
+if min(FEEDBACK_MAX_ATTACHMENT_MB, FEEDBACK_MAX_ATTACHMENTS, FEEDBACK_ITEMS_PER_HOUR, FEEDBACK_COMMENTS_PER_HOUR) < 1:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_FEEDBACK_MAX_ATTACHMENT_MB, _MAX_ATTACHMENTS, _ITEMS_PER_HOUR and _COMMENTS_PER_HOUR are at least 1")

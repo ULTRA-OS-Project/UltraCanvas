@@ -1,5 +1,7 @@
 // include/UltraCanvasTextInput.h
 // Advanced text input component with validation, formatting, and feedback systems
+// Version: 1.16.0 - SetLeadingIcon: an icon inside the field before the text (a search
+//                  field's magnifier), in the placeholder colour
 // Version: 1.15.0 - IAccessibleText: a screen reader gets the text, caret, selection and
 //                  character boxes (never in password mode), and hears the text, caret
 //                  and selection change
@@ -340,6 +342,11 @@ private:
     // ===== CORE PROPERTIES =====
     std::string text;
     std::string placeholderText;
+    std::string leadingIconPath;             // SetLeadingIcon
+    std::shared_ptr<UCImage> leadingIcon;
+    int leadingIconSize = 14;
+    // The text's left edge: the padding, and the leading icon with its gap.
+    int TextLeft() const;
     bool placeholderFromFormatter = false;   // placeholderText is the formatter's, not the caller's
     bool formatterFromInputType = false;     // SetInputType chose the formatter, so a new type replaces it
     TextInputType inputType;
@@ -463,6 +470,12 @@ public:
     }
     
     const std::string& GetPlaceholder() const { return placeholderText; }
+
+    // An icon inside the field, before the text - a search field's
+    // magnifier, as a Mac draws one: `size` px square, tinted in the
+    // placeholder colour, the text starting after it. "" removes it.
+    void SetLeadingIcon(const std::string& iconPath, int size = 14);
+    const std::string& GetLeadingIcon() const { return leadingIconPath; }
 
     bool AcceptsFocus() const override { return true; }
 

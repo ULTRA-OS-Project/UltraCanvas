@@ -1330,11 +1330,41 @@ else()
     message(STATUS "  UltraDesktopAppCategoriesTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== ULTRADESKTOP WIDGET FEEDS TEST =====
+# What the desktop's widgets read, with no network: Open-Meteo's forecast and
+# place search, RSS 2.0 / RSS 1.0 / Atom feeds through the HTMLReader parser,
+# Yahoo Finance's chart answer and the symbols a person types; the request
+# addresses in a comma-decimal locale; the widget settings across a save;
+# Open-Meteo's air quality answer and the system monitor's readings.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraDesktopWidgetFeedsTest...")
+    add_executable(UltraDesktopWidgetFeedsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopWidgetFeedsTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
+    )
+    target_include_directories(UltraDesktopWidgetFeedsTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopWidgetFeedsTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopWidgetFeedsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopWidgetFeedsTest COMMAND UltraDesktopWidgetFeedsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopWidgetFeedsTest")
+else()
+    message(STATUS "  UltraDesktopWidgetFeedsTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== ULTRADESKTOP APPS WINDOW TEST =====
 # The Apps window keeps the user's place when its page is built again - on
 # every keystroke in the filter box, every new list of applications, every
-# application moved: the category chosen, the categories opened and the place
-# scrolled to, in the tree view and in the tiles. Opens a real window, so it
+# application moved: the place scrolled to in the cards - and that it shows a
+# card per category, opens centred and clear of the screen's edges, as high
+# as its cards need. Opens a real window, so it
 # runs under Xvfb and skips itself without a display (CI's virtual-display
 # step sets ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where a skip fails instead).
 if(TARGET UltraCanvas)
@@ -1730,6 +1760,50 @@ else()
     message(STATUS "  ColorPickerDragTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== COLOUR PICKER TRANSPARENT TILE TEST =====
+# The tile in the bottom-left corner between the swatches: left click makes
+# the foreground transparent, right click the background (alpha 0, colour
+# kept). Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ColorPickerTransparentTileTest...")
+    add_executable(ColorPickerTransparentTileTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ColorPickerTransparentTileTest.cpp
+    )
+    target_include_directories(ColorPickerTransparentTileTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ColorPickerTransparentTileTest PRIVATE cxx_std_20)
+    target_link_libraries(ColorPickerTransparentTileTest PRIVATE UltraCanvas)
+    set_target_properties(ColorPickerTransparentTileTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ColorPickerTransparentTileTest COMMAND ColorPickerTransparentTileTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ColorPickerTransparentTileTest")
+else()
+    message(STATUS "  ColorPickerTransparentTileTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== COLOUR PICKER SAVE-SPACE TEST =====
+# SetSaveSpace on the Ring design: swatches beside the circle, the circle
+# clear of them, the hex row under it. Opens a window, so it skips itself
+# without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ColorPickerSaveSpaceTest...")
+    add_executable(ColorPickerSaveSpaceTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ColorPickerSaveSpaceTest.cpp
+    )
+    target_include_directories(ColorPickerSaveSpaceTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ColorPickerSaveSpaceTest PRIVATE cxx_std_20)
+    target_link_libraries(ColorPickerSaveSpaceTest PRIVATE UltraCanvas)
+    set_target_properties(ColorPickerSaveSpaceTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ColorPickerSaveSpaceTest COMMAND ColorPickerSaveSpaceTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ColorPickerSaveSpaceTest")
+else()
+    message(STATUS "  ColorPickerSaveSpaceTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== PROFILE PICTURE TEST =====
 # The profile picture without a display: initials and their colour, the
 # frame's square, CropProfilePicture as JPEG and PNG, the cropper's drag,
@@ -1897,6 +1971,61 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: ArtCreatorSettingsTest")
 else()
     message(STATUS "  ArtCreatorSettingsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ARTCREATOR CORNERS TEST =====
+# Rounded rectangles, polygons and stars: a rounded polygon's path reads
+# back as its corners and its radius, so it stays editable after a save.
+# The geometry is header-only (Apps/ArtCreator/ArtCreatorCorners.h). Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ArtCreatorCornersTest...")
+    add_executable(ArtCreatorCornersTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorCornersTest.cpp
+    )
+    target_include_directories(ArtCreatorCornersTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator
+    )
+    target_compile_features(ArtCreatorCornersTest PRIVATE cxx_std_20)
+    target_link_libraries(ArtCreatorCornersTest PRIVATE UltraCanvas)
+    set_target_properties(ArtCreatorCornersTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ArtCreatorCornersTest COMMAND ArtCreatorCornersTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ArtCreatorCornersTest")
+else()
+    message(STATUS "  ArtCreatorCornersTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ARTCREATOR SHAPES TEST =====
+# ArtCreator's spiral and wave (Apps/ArtCreator/ArtCreatorShapes.h): a spiral
+# runs from its centre out to its outer end through its turns; a wave starts
+# on its axis at the box's left edge, ends at its right edge, stays inside the
+# box, and its grip's length is the length of a full wave; an oscillating
+# wave's crests fall to the lowest height and rise again; a speech bubble is
+# one closed outline with its tail out to the tip from the side the tip lies
+# beyond; a path is known as the spiral, wave or bubble it was made from, and
+# an edited one is not. Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ArtCreatorShapesTest...")
+    add_executable(ArtCreatorShapesTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorShapesTest.cpp
+    )
+    target_include_directories(ArtCreatorShapesTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator
+    )
+    target_compile_features(ArtCreatorShapesTest PRIVATE cxx_std_20)
+    target_link_libraries(ArtCreatorShapesTest PRIVATE UltraCanvas)
+    set_target_properties(ArtCreatorShapesTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ArtCreatorShapesTest COMMAND ArtCreatorShapesTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ArtCreatorShapesTest")
+else()
+    message(STATUS "  ArtCreatorShapesTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== DROPDOWN KEYBOARD TEST =====
@@ -2936,17 +3065,14 @@ message(STATUS "    Test registered: SpreadsheetNumberFormatTest")
 message(STATUS "  Building SpreadsheetColumnSizingTest...")
 add_executable(SpreadsheetColumnSizingTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetColumnSizingTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    # SpreadsheetLengthToPixels reads lengths with TryParseFloat, which lives
-    # in UltraCanvasTextUtils.cpp; see HTMLReaderTest above.
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetColumnSizingTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetColumnSizingTest PRIVATE cxx_std_20)
-# Data validation's default messages go through Tr; UltraLocalisation is UI-free.
-target_link_libraries(SpreadsheetColumnSizingTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetColumnSizingTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetColumnSizingTest PROPERTIES
     OUTPUT_NAME "SpreadsheetColumnSizingTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -2965,15 +3091,14 @@ message(STATUS "    Test registered: SpreadsheetColumnSizingTest")
 message(STATUS "  Building SpreadsheetRangeSortTest...")
 add_executable(SpreadsheetRangeSortTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetRangeSortTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetRangeSortTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetRangeSortTest PRIVATE cxx_std_20)
-# Data validation's default messages go through Tr; UltraLocalisation is UI-free.
-target_link_libraries(SpreadsheetRangeSortTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetRangeSortTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetRangeSortTest PROPERTIES
     OUTPUT_NAME "SpreadsheetRangeSortTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -2992,15 +3117,14 @@ message(STATUS "    Test registered: SpreadsheetRangeSortTest")
 message(STATUS "  Building SpreadsheetAutoFillTest...")
 add_executable(SpreadsheetAutoFillTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetAutoFillTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetAutoFillTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetAutoFillTest PRIVATE cxx_std_20)
-# Data validation's default messages go through Tr; UltraLocalisation is UI-free.
-target_link_libraries(SpreadsheetAutoFillTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetAutoFillTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetAutoFillTest PROPERTIES
     OUTPUT_NAME "SpreadsheetAutoFillTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -3018,15 +3142,14 @@ message(STATUS "    Test registered: SpreadsheetAutoFillTest")
 message(STATUS "  Building SpreadsheetSheetNameTest...")
 add_executable(SpreadsheetSheetNameTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetSheetNameTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetSheetNameTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetSheetNameTest PRIVATE cxx_std_20)
-# Data validation's default messages go through Tr; UltraLocalisation is UI-free.
-target_link_libraries(SpreadsheetSheetNameTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetSheetNameTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetSheetNameTest PROPERTIES
     OUTPUT_NAME "SpreadsheetSheetNameTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -3045,14 +3168,14 @@ message(STATUS "    Test registered: SpreadsheetSheetNameTest")
 message(STATUS "  Building SpreadsheetValidationTest...")
 add_executable(SpreadsheetValidationTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetValidationTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetValidationTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetValidationTest PRIVATE cxx_std_20)
-target_link_libraries(SpreadsheetValidationTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetValidationTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetValidationTest PROPERTIES
     OUTPUT_NAME "SpreadsheetValidationTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -3071,14 +3194,14 @@ message(STATUS "    Test registered: SpreadsheetValidationTest")
 message(STATUS "  Building SpreadsheetMoveReferencesTest...")
 add_executable(SpreadsheetMoveReferencesTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetMoveReferencesTest.cpp
-    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasSpreadsheetSheet.cpp
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(SpreadsheetMoveReferencesTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetMoveReferencesTest PRIVATE cxx_std_20)
-target_link_libraries(SpreadsheetMoveReferencesTest PRIVATE UltraLocalisation)
+# Linked against the library: UltraCanvasSpreadsheetSheet.cpp calls the chart
+# and formula code, which needs the UI stack, so it no longer links on its own.
+target_link_libraries(SpreadsheetMoveReferencesTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetMoveReferencesTest PROPERTIES
     OUTPUT_NAME "SpreadsheetMoveReferencesTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -5756,8 +5879,14 @@ add_executable(FileLoaderOfficeKindTest
 target_include_directories(FileLoaderOfficeKindTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
 target_compile_features(FileLoaderOfficeKindTest PRIVATE cxx_std_20)
 target_link_libraries(FileLoaderOfficeKindTest PRIVATE UltraCanvas)
+# The vector readers draw the sample .ppt's chart, a Windows metafile picture.
+if(TARGET UltraCanvasVectorPlugin)
+    target_link_libraries(FileLoaderOfficeKindTest PRIVATE UltraCanvasVectorPlugin)
+    target_compile_definitions(FileLoaderOfficeKindTest PRIVATE OFFICETEST_HAS_VECTOR_PLUGIN=1)
+endif()
 target_compile_definitions(FileLoaderOfficeKindTest PRIVATE
-    OFFICETEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    OFFICETEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+    OFFICETEST_MEDIA_DOCS_DIR="${ULTRACANVAS_ROOT}/media/docs")
 set_target_properties(FileLoaderOfficeKindTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
@@ -5796,6 +5925,11 @@ if(BUILD_ULTRAOFFICE AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
     message(STATUS "  Building UltraOfficeTemplateWindowTest...")
     file(GLOB _ultraOfficeSources CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/Apps/UltraOffice/*.cpp)
     list(FILTER _ultraOfficeSources EXCLUDE REGEX "/main\\.cpp$")
+    # The window names its version when it starts UltraFeedback ("Report a
+    # problem"); the application's own target defines it, these tests build
+    # the same sources themselves.
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/Apps/UltraOffice/UltraOfficeWindow.cpp PROPERTIES
+        COMPILE_DEFINITIONS "ULTRAOFFICE_VERSION=\"${ULTRAOFFICE_VERSION}\"")
     add_executable(UltraOfficeTemplateWindowTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraOfficeTemplateWindowTest.cpp
         ${_ultraOfficeSources}
@@ -6090,6 +6224,12 @@ if(TARGET UltraCanvasXARPlugin)
         target_compile_definitions(XARProbeTest PRIVATE XARPROBE_HAVE_CAIRO)
         target_include_directories(XARProbeTest PRIVATE ${XARPROBE_CAIRO_INCLUDE_DIRS})
         target_link_libraries(XARProbeTest PRIVATE ${XARPROBE_CAIRO_LIBRARIES})
+    endif()
+    # --render also draws the converter's VectorDocument (<stem>-model.png),
+    # what the Filer's preview pane shows, when the Vector plugin is built.
+    if(TARGET UltraCanvasVectorPlugin)
+        target_compile_definitions(XARProbeTest PRIVATE XARPROBE_HAVE_VECTOR)
+        target_link_libraries(XARProbeTest PRIVATE UltraCanvasVectorPlugin)
     endif()
     set_target_properties(XARProbeTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -9494,6 +9634,31 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TreeViewFilterTest")
 else()
     message(STATUS "  TreeViewFilterTest skipped (UltraCanvas target not present)")
+endif()
+
+# UltraCanvasSingleInstance::TakeOverOlderCopies: a newer build takes over
+# from an older running copy (it gives way, or - built before there was a
+# take-over - is ended), while a copy of the same or a newer version is
+# brought forward. The running copies are the test program itself, started
+# on a private bus and lock folder. Headless; the processes part on POSIX.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SingleInstanceTakeOverTest...")
+    add_executable(SingleInstanceTakeOverTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SingleInstanceTakeOverTest.cpp
+    )
+    ultracanvas_single_instance(SingleInstanceTakeOverTest)
+    target_include_directories(SingleInstanceTakeOverTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SingleInstanceTakeOverTest PRIVATE cxx_std_20)
+    target_link_libraries(SingleInstanceTakeOverTest PRIVATE UltraCanvas)
+    set_target_properties(SingleInstanceTakeOverTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SingleInstanceTakeOverTest COMMAND SingleInstanceTakeOverTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(SingleInstanceTakeOverTest PROPERTIES TIMEOUT 120)
+    message(STATUS "    Test registered: SingleInstanceTakeOverTest")
+else()
+    message(STATUS "  SingleInstanceTakeOverTest skipped (UltraCanvas target not present)")
 endif()
 
 # StartPageTest and AppSettingsTest: defined in StartPageTests.cmake, which

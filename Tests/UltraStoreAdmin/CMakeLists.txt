@@ -14,7 +14,6 @@ add_executable(UltraStoreAdminCoreTests
     test_upload.cpp
     test_affiliates.cpp
     test_pages.cpp
-    test_market.cpp
     test_finance.cpp
 )
 target_compile_features(UltraStoreAdminCoreTests PRIVATE cxx_std_20)

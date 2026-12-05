@@ -1,9 +1,10 @@
 """What every page knows: the store's categories and the signed-in person's
-publisher."""
+publisher, and what an operator's role may change."""
 
 from django.conf import settings
 from django.utils.functional import SimpleLazyObject
 
+from ..accounts.roles import PERMISSIONS
 from ..identity import hosts
 from ..shops import constants as shops_constants
 from ..shops import services as shops_services
@@ -24,6 +25,10 @@ def portal(request):
         "affiliates_on": settings.AFFILIATES,
         "my_publisher": SimpleLazyObject(lambda: services.publisher_of(request.user)),
         "my_role": SimpleLazyObject(lambda: getattr(services.membership_of(request.user), "role", "")),
+        # What the operator looking at a page may change there, by the
+        # permission's name with an underscore for the dot (`may.review_decide`):
+        # a page shows the controls of nothing else (accounts/roles.py).
+        "may": SimpleLazyObject(lambda: {name.replace(".", "_"): True for name in PERMISSIONS.get(getattr(request.user, "role", ""), ())}),
         "shops": shops_constants.SHOPS,
         "basket_count": SimpleLazyObject(lambda: shops_services.basket_count(request)),
     }

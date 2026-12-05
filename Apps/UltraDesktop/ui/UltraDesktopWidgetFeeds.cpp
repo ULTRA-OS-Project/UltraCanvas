@@ -1,0 +1,732 @@
+// Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
+// The widgets' data: parsers and fetches. See the header.
+// Version: 0.3.0 - air quality from Open-Meteo's air quality API
+// Version: 0.2.0 - Finnhub beside Yahoo, each the other's fallback; FetchBody takes headers
+// Version: 0.1.0
+// Author: UltraCanvas Framework / ULTRA OS
+
+#include "UltraDesktopWidgetFeeds.h"
+
+#include "DataFormats/UltraCanvasJSON.h"
+#include "HTMLReader/HTMLDocument.h"
+#include "HTMLReader/HTMLParser.h"
+#include "UltraCanvasTextUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
+
+#ifdef ULTRADESKTOP_HAVE_NET
+#include "UltraNet/UltraNetCore.h"
+#include "UltraNet/UltraNetHttp.h"
+#endif
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <utility>
+
+using namespace UltraCanvas;
+
+namespace UltraDesktop {
+
+namespace {
+
+// A query parameter's value, percent-encoded (RFC 3986's unreserved set kept).
+std::string EncodeQueryValue(const std::string& text) {
+    static const char kHex[] = "0123456789ABCDEF";
+    std::string out;
+    for (unsigned char c : text) {
+        if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+            out += static_cast<char>(c);
+        } else {
+            out += '%';
+            out += kHex[c >> 4];
+            out += kHex[c & 15];
+        }
+    }
+    return out;
+}
+
+std::string Trimmed(const std::string& text) {
+    size_t begin = 0, end = text.size();
+    while (begin < end && std::isspace(static_cast<unsigned char>(text[begin]))) ++begin;
+    while (end > begin && std::isspace(static_cast<unsigned char>(text[end - 1]))) --end;
+    return text.substr(begin, end - begin);
+}
+
+// Cut at a word near `limit` bytes, never inside a UTF-8 sequence.
+std::string Shortened(const std::string& text, size_t limit) {
+    if (text.size() <= limit) return text;
+    size_t cut = limit;
+    while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) --cut;
+    const size_t space = text.rfind(' ', cut);
+    if (space != std::string::npos && space > limit / 2) cut = space;
+    return Trimmed(text.substr(0, cut)) + "\xE2\x80\xA6";   // …
+}
+
+// A number in a JSON array at `index`, or `fallback`.
+double NumberAt(const JSONValue& array, size_t index, double fallback = 0) {
+    const JSONValue& v = array.At(index);
+    return v.IsNumber() ? v.GetNumber(fallback) : fallback;
+}
+
+// ----- feeds: element names with or without their namespace prefix -----
+
+// "dc:date" and "date" both answer "date"; tag names are lower-cased by the parser.
+std::string LocalName(const std::string& tag) {
+    const size_t colon = tag.find(':');
+    return colon == std::string::npos ? tag : tag.substr(colon + 1);
+}
+
+HTML::Node* ChildNamed(HTML::Node& parent, const std::string& local) {
+    for (const auto& child : parent.children) {
+        if (child->IsElement() && LocalName(child->tag) == local) return child.get();
+    }
+    return nullptr;
+}
+
+std::string ChildText(HTML::Node& parent, const std::string& local) {
+    HTML::Node* child = ChildNamed(parent, local);
+    return child ? Trimmed(child->TextContent()) : std::string();
+}
+
+// RSS's <link>https://...</link>. The HTML parser knows <link> as an empty
+// element, so the address lands as the text right after it rather than in
+// it: take that. Atom's <link href="..." rel="alternate"/> carries it as an
+// attribute; the alternate (or unnamed) one is the page.
+std::string ItemLink(HTML::Node& item) {
+    std::string fallback;
+    for (size_t i = 0; i < item.children.size(); ++i) {
+        HTML::Node& child = *item.children[i];
+        if (!child.IsElement() || LocalName(child.tag) != "link") continue;
+        const std::string href = Trimmed(child.GetAttribute("href"));
+        if (!href.empty()) {
+            const std::string rel = child.GetAttribute("rel");
+            if (rel.empty() || rel == "alternate") return href;
+            if (fallback.empty()) fallback = href;
+            continue;
+        }
+        std::string text = Trimmed(child.TextContent());
+        if (text.empty() && i + 1 < item.children.size() && item.children[i + 1]->IsText()) {
+            text = Trimmed(item.children[i + 1]->text);
+        }
+        if (!text.empty()) return text;
+    }
+    if (!fallback.empty()) return fallback;
+    // RSS 1.0 names the item's page in rdf:about; an RSS 2.0 guid may be one.
+    const std::string about = item.GetAttribute("rdf:about");
+    if (!about.empty()) return about;
+    HTML::Node* guid = ChildNamed(item, "guid");
+    if (guid && guid->GetAttribute("ispermalink") != "false") {
+        const std::string text = Trimmed(guid->TextContent());
+        if (text.rfind("http", 0) == 0) return text;
+    }
+    return {};
+}
+
+// A description holds HTML as text (escaped, or in CDATA): its words, on one line.
+std::string SummaryText(const std::string& html) {
+    return Shortened(Trimmed(HTML::ExtractPlainText(html)), 300);
+}
+
+} // namespace
+
+// ===== THE WEATHER =====
+
+std::string DescribePlace(const WeatherPlace& place) {
+    std::string out = place.name;
+    for (const std::string* part : {&place.region, &place.country}) {
+        if (part->empty() || *part == place.name || (part == &place.country && *part == place.region)) continue;
+        if (!out.empty()) out += ", ";
+        out += *part;
+    }
+    return out;
+}
+
+bool IsWeatherUnits(const std::string& units) { return units == "metric" || units == "imperial"; }
+
+std::string WeatherForecastUrl(double latitude, double longitude, const std::string& units, int days) {
+    std::string url = "https://api.open-meteo.com/v1/forecast?latitude=" + FormatFixedClassic(latitude, 4) +
+                      "&longitude=" + FormatFixedClassic(longitude, 4) +
+                      "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,"
+                      "wind_speed_10m,is_day"
+                      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+                      "&timezone=auto&forecast_days=" +
+                      std::to_string(std::clamp(days, 1, 16));
+    if (units == "imperial") url += "&temperature_unit=fahrenheit&wind_speed_unit=mph";
+    return url;
+}
+
+std::string WeatherSearchUrl(const std::string& name, const std::string& language, int count) {
+    std::string url = "https://geocoding-api.open-meteo.com/v1/search?name=" + EncodeQueryValue(Trimmed(name)) +
+                      "&count=" + std::to_string(std::clamp(count, 1, 100)) + "&format=json";
+    if (!language.empty()) url += "&language=" + EncodeQueryValue(language);
+    return url;
+}
+
+WeatherReport ParseWeatherReport(const std::string& json) {
+    WeatherReport report;
+    JSONParseResult parsed;
+    const JSONValue root = JSON::Parse(json, &parsed);
+    if (!parsed.success || !root.IsObject()) {
+        report.error = Tr("The weather service's answer could not be read");
+        return report;
+    }
+    if (root.Get("error").GetBoolean(false)) {
+        report.error = root.Get("reason").GetString(Tr("The weather service refused the request"));
+        return report;
+    }
+    const JSONValue& current = root.Get("current");
+    if (!current.IsObject() || !current.Get("temperature_2m").IsNumber()) {
+        report.error = Tr("The weather service sent no reading");
+        return report;
+    }
+    report.time = current.Get("time").GetString();
+    report.temperature = current.Get("temperature_2m").GetNumber();
+    report.feelsLike = current.Get("apparent_temperature").GetNumber(report.temperature);
+    report.wind = current.Get("wind_speed_10m").GetNumber();
+    report.humidity = static_cast<int>(current.Get("relative_humidity_2m").GetInteger(-1));
+    report.code = static_cast<int>(current.Get("weather_code").GetInteger(-1));
+    report.day = current.Get("is_day").GetInteger(1) != 0;
+    const JSONValue& units = root.Get("current_units");
+    report.temperatureUnit = units.Get("temperature_2m").GetString("\xC2\xB0" "C");
+    report.windUnit = units.Get("wind_speed_10m").GetString("km/h");
+
+    const JSONValue& daily = root.Get("daily");
+    const JSONValue& dates = daily.Get("time");
+    const JSONValue& codes = daily.Get("weather_code");
+    const JSONValue& highs = daily.Get("temperature_2m_max");
+    const JSONValue& lows = daily.Get("temperature_2m_min");
+    const JSONValue& rain = daily.Get("precipitation_probability_max");
+    for (size_t i = 0; i < dates.GetSize(); ++i) {
+        if (!highs.At(i).IsNumber() || !lows.At(i).IsNumber()) continue;   // a day the model has no figures for
+        WeatherDay day;
+        day.date = dates.At(i).GetString();
+        day.code = static_cast<int>(codes.At(i).GetInteger(-1));
+        day.high = NumberAt(highs, i);
+        day.low = NumberAt(lows, i);
+        day.precipitationChance = rain.At(i).IsNumber() ? static_cast<int>(std::lround(NumberAt(rain, i))) : -1;
+        report.days.push_back(std::move(day));
+    }
+    report.ok = true;
+    return report;
+}
+
+std::vector<WeatherPlace> ParseWeatherPlaces(const std::string& json) {
+    std::vector<WeatherPlace> places;
+    JSONParseResult parsed;
+    const JSONValue root = JSON::Parse(json, &parsed);
+    if (!parsed.success) return places;
+    const JSONValue& results = root.Get("results");
+    for (const JSONValue& r : results.GetElements()) {
+        if (!r.Get("latitude").IsNumber() || !r.Get("longitude").IsNumber()) continue;
+        WeatherPlace place;
+        place.name = r.Get("name").GetString();
+        place.region = r.Get("admin1").GetString();
+        place.country = r.Get("country").GetString(r.Get("country_code").GetString());
+        place.latitude = r.Get("latitude").GetNumber();
+        place.longitude = r.Get("longitude").GetNumber();
+        if (!place.name.empty()) places.push_back(std::move(place));
+    }
+    return places;
+}
+
+std::string WeatherIconName(int code, bool day) {
+    switch (code) {
+        case 0: case 1: return day ? "clear-day" : "clear-night";
+        case 2: return day ? "partly-cloudy-day" : "partly-cloudy-night";
+        case 3: return "cloudy";
+        case 45: case 48: return "fog";
+        case 51: case 53: case 55: case 56: case 57: return "drizzle";
+        case 61: case 63: case 65: case 66: case 67: case 80: case 81: case 82: return "rain";
+        case 71: case 73: case 75: case 77: case 85: case 86: return "snow";
+        case 95: case 96: case 99: return "thunderstorm";
+        default: return "unknown";
+    }
+}
+
+std::string WeatherWords(int code) {
+    switch (code) {
+        case 0: return Tr("Clear sky");
+        case 1: return Tr("Mainly clear");
+        case 2: return Tr("Partly cloudy");
+        case 3: return Tr("Overcast");
+        case 45: return Tr("Fog");
+        case 48: return Tr("Freezing fog");
+        case 51: return Tr("Light drizzle");
+        case 53: return Tr("Drizzle");
+        case 55: return Tr("Heavy drizzle");
+        case 56: case 57: return Tr("Freezing drizzle");
+        case 61: return Tr("Light rain");
+        case 63: return Tr("Rain");
+        case 65: return Tr("Heavy rain");
+        case 66: case 67: return Tr("Freezing rain");
+        case 71: return Tr("Light snow");
+        case 73: return Tr("Snow");
+        case 75: return Tr("Heavy snow");
+        case 77: return Tr("Snow grains");
+        case 80: return Tr("Light showers");
+        case 81: return Tr("Showers");
+        case 82: return Tr("Violent showers");
+        case 85: case 86: return Tr("Snow showers");
+        case 95: return Tr("Thunderstorm");
+        case 96: case 99: return Tr("Thunderstorm with hail");
+        default: return Tr("Unknown weather");
+    }
+}
+
+std::string FormatTemperature(double value) {
+    long rounded = std::lround(value);
+    if (rounded == 0) rounded = 0;   // never "-0°"
+    return std::to_string(rounded) + "\xC2\xB0";   // a whole number: no decimal separator to localise
+}
+
+// ===== NEWS =====
+
+// ===== AIR QUALITY =====
+
+namespace {
+const char* const kPollenKinds[] = {"alder", "birch", "grass", "mugwort", "olive", "ragweed"};
+}
+
+std::string AirQualityUrl(double latitude, double longitude) {
+    std::string url = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" +
+                      FormatFixedClassic(latitude, 4) + "&longitude=" + FormatFixedClassic(longitude, 4) +
+                      "&current=european_aqi,us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,uv_index";
+    for (const char* kind : kPollenKinds) url += std::string(",") + kind + "_pollen";
+    return url + "&timezone=auto";
+}
+
+AirQualityReport ParseAirQuality(const std::string& json) {
+    AirQualityReport report;
+    JSONParseResult parsed;
+    const JSONValue root = JSON::Parse(json, &parsed);
+    if (!parsed.success || !root.IsObject()) {
+        report.error = Tr("The air quality service's answer could not be read");
+        return report;
+    }
+    if (root.Get("error").GetBoolean(false)) {
+        report.error = root.Get("reason").GetString(Tr("The air quality service refused the request"));
+        return report;
+    }
+    const JSONValue& current = root.Get("current");
+    if (!current.IsObject()) {
+        report.error = Tr("The air quality service sent no reading");
+        return report;
+    }
+    auto number = [&current](const char* name) {
+        const JSONValue& v = current.Get(name);
+        return v.IsNumber() ? std::max(0.0, v.GetNumber()) : -1.0;
+    };
+    report.time = current.Get("time").GetString();
+    const double european = number("european_aqi");
+    const double us = number("us_aqi");
+    report.europeanAqi = european < 0 ? -1 : static_cast<int>(std::lround(european));
+    report.usAqi = us < 0 ? -1 : static_cast<int>(std::lround(us));
+    report.pm25 = number("pm2_5");
+    report.pm10 = number("pm10");
+    report.ozone = number("ozone");
+    report.nitrogenDioxide = number("nitrogen_dioxide");
+    report.uvIndex = number("uv_index");
+    for (const char* kind : kPollenKinds) {
+        const double grains = number((std::string(kind) + "_pollen").c_str());
+        if (grains >= 0) report.pollen.push_back({kind, grains});
+    }
+    if (report.europeanAqi < 0 && report.usAqi < 0 && report.pm25 < 0 && report.pm10 < 0) {
+        report.error = Tr("The air quality service has no figures for this place");
+        return report;
+    }
+    report.ok = true;
+    return report;
+}
+
+std::string AirQualityScale(const std::string& units) { return units == "imperial" ? "us" : "european"; }
+
+int AirQualityBand(const std::string& scale, int index) {
+    if (index < 0) return -1;
+    static const int european[] = {20, 40, 60, 80, 100};
+    static const int us[] = {50, 100, 150, 200, 300};
+    const int* limits = scale == "us" ? us : european;
+    for (int band = 0; band < 5; ++band) {
+        if (index <= limits[band]) return band;
+    }
+    return 5;
+}
+
+std::string AirQualityWords(const std::string& scale, int band) {
+    if (scale == "us") {
+        switch (band) {
+            case 0: return Tr("Good");
+            case 1: return TrC("air quality", "Moderate");
+            case 2: return Tr("Unhealthy for sensitive groups");
+            case 3: return Tr("Unhealthy");
+            case 4: return Tr("Very unhealthy");
+            case 5: return Tr("Hazardous");
+            default: return std::string();
+        }
+    }
+    switch (band) {
+        case 0: return Tr("Good");
+        case 1: return TrC("air quality", "Fair");
+        case 2: return TrC("air quality", "Moderate");
+        case 3: return TrC("air quality", "Poor");
+        case 4: return TrC("air quality", "Very poor");
+        case 5: return TrC("air quality", "Extremely poor");
+        default: return std::string();
+    }
+}
+
+int UvBand(double index) {
+    if (index < 0) return -1;
+    if (index < 3) return 0;
+    if (index < 6) return 1;
+    if (index < 8) return 2;
+    if (index < 11) return 3;
+    return 4;
+}
+
+std::string UvWords(int band) {
+    switch (band) {
+        case 0: return TrC("UV index", "Low");
+        case 1: return TrC("UV index", "Moderate");
+        case 2: return TrC("UV index", "High");
+        case 3: return TrC("UV index", "Very high");
+        case 4: return TrC("UV index", "Extreme");
+        default: return std::string();
+    }
+}
+
+int PollenBand(const std::string& kind, double grains) {
+    if (grains < 1) return 0;
+    const bool tree = kind == "alder" || kind == "birch" || kind == "olive";
+    const double moderate = tree ? 30 : 10;
+    const double high = tree ? 100 : 50;
+    if (grains < moderate) return 1;
+    if (grains < high) return 2;
+    return 3;
+}
+
+std::string PollenWords(int band) {
+    switch (band) {
+        case 0: return TrC("pollen", "None");
+        case 1: return TrC("pollen", "Low");
+        case 2: return TrC("pollen", "Moderate");
+        case 3: return TrC("pollen", "High");
+        default: return std::string();
+    }
+}
+
+std::string PollenName(const std::string& kind) {
+    if (kind == "alder") return Tr("Alder");
+    if (kind == "birch") return Tr("Birch");
+    if (kind == "grass") return Tr("Grass");
+    if (kind == "mugwort") return Tr("Mugwort");
+    if (kind == "olive") return Tr("Olive");
+    if (kind == "ragweed") return Tr("Ragweed");
+    return kind;
+}
+
+NewsFeed ParseNewsFeed(const std::string& xml, size_t maxItems) {
+    NewsFeed feed;
+    HTML::Parser parser;
+    // Feeds wrap titles and descriptions in CDATA, which HTML would drop.
+    // Whitespace-only text stays out: the text node after RSS's <link> is
+    // then the address itself.
+    HTML::ParseOptions options;
+    options.cdataAsText = true;
+    HTML::Document document = parser.Parse(xml, options);
+    if (!document.root) {
+        feed.error = Tr("The news feed could not be read");
+        return feed;
+    }
+    // The channel (RSS 2.0), the feed (Atom) or the RDF root (RSS 1.0) holds
+    // the title; the items are its <item> or <entry> descendants.
+    HTML::Node* channel = document.root->FindFirst("channel");
+    if (!channel) channel = document.root->FindFirst("feed");
+    if (channel) {
+        feed.title = ChildText(*channel, "title");
+        feed.link = ItemLink(*channel);
+    }
+    document.root->ForEachElement([&](HTML::Node& node) {
+        if (feed.items.size() >= maxItems) return false;
+        const std::string local = LocalName(node.tag);
+        if (local != "item" && local != "entry") return true;
+        NewsItem item;
+        item.title = HTML::ExtractPlainText(ChildText(node, "title"));
+        item.link = ItemLink(node);
+        std::string summary = ChildText(node, "description");
+        if (summary.empty()) summary = ChildText(node, "summary");
+        if (summary.empty()) summary = ChildText(node, "content");
+        item.summary = SummaryText(summary);
+        item.published = ChildText(node, "pubdate");
+        if (item.published.empty()) item.published = ChildText(node, "updated");
+        if (item.published.empty()) item.published = ChildText(node, "published");
+        if (item.published.empty()) item.published = ChildText(node, "date");   // dc:date
+        if (!item.title.empty() || !item.link.empty()) feed.items.push_back(std::move(item));
+        return true;
+    });
+    // RSS 1.0 keeps its <channel> beside the items rather than around them.
+    if (feed.title.empty()) {
+        if (HTML::Node* title = document.root->FindFirst("title")) feed.title = Trimmed(title->TextContent());
+    }
+    if (feed.items.empty() && feed.title.empty()) {
+        feed.error = Tr("This is not a news feed");
+        return feed;
+    }
+    feed.ok = true;
+    return feed;
+}
+
+// ===== SHARE PRICES =====
+
+std::string StockChartUrl(const std::string& symbol) {
+    return "https://query1.finance.yahoo.com/v8/finance/chart/" + EncodeQueryValue(symbol) +
+           "?range=1mo&interval=1d";
+}
+
+StockQuote ParseStockChart(const std::string& json, const std::string& symbol) {
+    StockQuote quote;
+    quote.symbol = symbol;
+    JSONParseResult parsed;
+    const JSONValue root = JSON::Parse(json, &parsed);
+    const JSONValue& chart = root.Get("chart");
+    if (!parsed.success || !chart.IsObject()) {
+        quote.error = Tr("The price service's answer could not be read");
+        return quote;
+    }
+    const JSONValue& result = chart.Get("result").At(0);
+    if (!result.IsObject()) {
+        const std::string why = chart.Get("error").Get("description").GetString();
+        quote.error = why.empty() ? Tr("No such symbol") : why;
+        return quote;
+    }
+    const JSONValue& meta = result.Get("meta");
+    quote.name = meta.Get("longName").GetString(meta.Get("shortName").GetString());
+    quote.currency = meta.Get("currency").GetString();
+    const JSONValue& closes = result.Get("indicators").Get("quote").At(0).Get("close");
+    for (const JSONValue& c : closes.GetElements()) {
+        if (c.IsNumber()) quote.closes.push_back(c.GetNumber());   // null on a day without trading
+    }
+    quote.price = meta.Get("regularMarketPrice").GetNumber(quote.closes.empty() ? 0.0 : quote.closes.back());
+    // The previous close: the close before the last one in the chart, which
+    // is today's (or the last trading day's) - the meta's chartPreviousClose
+    // is the close before the whole month.
+    if (quote.closes.size() >= 2) quote.previousClose = quote.closes[quote.closes.size() - 2];
+    else quote.previousClose = meta.Get("chartPreviousClose").GetNumber(meta.Get("previousClose").GetNumber(0));
+    if (quote.price <= 0 && quote.closes.empty()) {
+        quote.error = Tr("No price for this symbol");
+        return quote;
+    }
+    if (quote.previousClose > 0) {
+        quote.change = quote.price - quote.previousClose;
+        quote.changePercent = quote.change / quote.previousClose * 100.0;
+    }
+    quote.ok = true;
+    quote.source = "yahoo";
+    return quote;
+}
+
+std::string FinnhubQuoteUrl(const std::string& symbol) {
+    return "https://finnhub.io/api/v1/quote?symbol=" + EncodeQueryValue(symbol);
+}
+
+StockQuote ParseFinnhubQuote(const std::string& json, const std::string& symbol) {
+    StockQuote quote;
+    quote.symbol = symbol;
+    quote.name = symbol;   // the quote carries no name
+    JSONParseResult parsed;
+    const JSONValue root = JSON::Parse(json, &parsed);
+    if (!parsed.success || !root.IsObject()) {
+        quote.error = Tr("The price service's answer could not be read");
+        return quote;
+    }
+    const std::string why = root.Get("error").GetString();
+    if (!why.empty()) {
+        quote.error = why;
+        return quote;
+    }
+    quote.price = root.Get("c").GetNumber(0);
+    quote.previousClose = root.Get("pc").GetNumber(0);
+    // An unknown symbol - or one the free plan does not cover - is all zeros.
+    if (quote.price <= 0) {
+        quote.error = Tr("No price for this symbol");
+        return quote;
+    }
+    if (quote.previousClose > 0) {
+        quote.change = quote.price - quote.previousClose;
+        quote.changePercent = quote.change / quote.previousClose * 100.0;
+    }
+    quote.ok = true;
+    quote.source = "finnhub";
+    return quote;
+}
+
+std::vector<std::string> StockSourceOrder(const StockSourceOptions& options) {
+    std::vector<std::string> order;
+    const bool finnhub = !options.finnhubKey.empty();
+    if (options.preferred == "finnhub" && finnhub) order.push_back("finnhub");
+    order.push_back("yahoo");
+    if (options.preferred != "finnhub" && finnhub) order.push_back("finnhub");
+    return order;
+}
+
+std::vector<std::string> ParseStockSymbols(const std::string& text, size_t max) {
+    std::vector<std::string> symbols;
+    std::string current;
+    auto flush = [&]() {
+        std::string symbol = Trimmed(current);
+        current.clear();
+        if (symbol.empty() || symbols.size() >= max) return;
+        for (char& c : symbol) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        if (std::find(symbols.begin(), symbols.end(), symbol) == symbols.end()) symbols.push_back(symbol);
+    };
+    for (char c : text) {
+        if (c == ',' || c == ';' || std::isspace(static_cast<unsigned char>(c))) flush();
+        else current += c;
+    }
+    flush();
+    return symbols;
+}
+
+// ===== FETCHING =====
+
+namespace {
+
+// The body of a GET, or "" with `error` set.
+using Headers = std::vector<std::pair<std::string, std::string>>;
+
+std::string FetchBody(const std::string& url, std::string& error, const Headers& headers = {}) {
+#ifdef ULTRADESKTOP_HAVE_NET
+    if (!UltraNet_IsInitialized()) UltraNet_Initialize();
+    UltraNetHttpRequest request;
+    request.url = url;
+    request.method = UltraNetHttpMethod::Get;
+    request.options.timeoutMs = 15000;
+    request.options.httpsOnlyRedirects = false;   // a feed may well move to http
+    request.options.maxReceiveSize = int64_t(4) << 20;
+    // Yahoo answers a request with no browser-like agent with 429.
+    request.headers.Set("User-Agent", "Mozilla/5.0 (compatible; UltraDesktop widgets)");
+    request.headers.Set("Accept", "application/json, application/rss+xml, application/atom+xml, text/xml, */*");
+    for (const auto& [name, value] : headers) request.headers.Set(name, value);
+    UltraNetResponse response;
+    const UltraNetResult result = UltraNet_HttpRequest(request, response);
+    if (!response.IsComplete()) {
+        error = response.transferError;
+        return {};
+    }
+    if (!result && result.code != UltraNetResultCode::HttpError) {
+        error = result.message.empty() ? Tr("No answer from the server") : result.message;
+        return {};
+    }
+    if (response.statusCode == 401 || response.statusCode == 403) {
+        error = TrF("The server refused the request ({0}): check the key", response.statusCode);
+        return {};
+    }
+    if (response.statusCode == 429) {
+        error = Tr("The server asks to wait: too many requests");
+        return {};
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+        error = TrF("The server answered {0}", response.statusCode);
+        return {};
+    }
+    return response.GetBodyAsString();
+#else
+    (void)url;
+    (void)headers;
+    error = Tr("This build has no network support");
+    return {};
+#endif
+}
+
+} // namespace
+
+bool WidgetNetworkAvailable() {
+#ifdef ULTRADESKTOP_HAVE_NET
+    return true;
+#else
+    return false;
+#endif
+}
+
+WeatherReport FetchWeather(double latitude, double longitude, const std::string& units) {
+    std::string error;
+    const std::string body = FetchBody(WeatherForecastUrl(latitude, longitude, units), error);
+    if (!error.empty()) {
+        WeatherReport report;
+        report.error = error;
+        return report;
+    }
+    return ParseWeatherReport(body);
+}
+
+std::vector<WeatherPlace> SearchWeatherPlaces(const std::string& name, const std::string& language,
+                                              std::string* error) {
+    std::string why;
+    const std::string body = FetchBody(WeatherSearchUrl(name, language), why);
+    if (error) *error = why;
+    if (!why.empty()) return {};
+    return ParseWeatherPlaces(body);
+}
+
+NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems) {
+    std::string error;
+    const std::string body = FetchBody(url, error);
+    if (!error.empty()) {
+        NewsFeed feed;
+        feed.error = error;
+        return feed;
+    }
+    return ParseNewsFeed(body, maxItems);
+}
+
+AirQualityReport FetchAirQuality(double latitude, double longitude) {
+    std::string error;
+    const std::string body = FetchBody(AirQualityUrl(latitude, longitude), error);
+    if (!error.empty()) {
+        AirQualityReport report;
+        report.error = error;
+        return report;
+    }
+    return ParseAirQuality(body);
+}
+
+namespace {
+
+StockQuote FetchStockQuoteFrom(const std::string& source, const std::string& symbol,
+                               const StockSourceOptions& options) {
+    std::string error;
+    const bool finnhub = source == "finnhub";
+    const std::string body = finnhub ? FetchBody(FinnhubQuoteUrl(symbol), error,
+                                                 {{"X-Finnhub-Token", options.finnhubKey}})
+                                     : FetchBody(StockChartUrl(symbol), error);
+    if (!error.empty()) {
+        StockQuote quote;
+        quote.symbol = symbol;
+        quote.error = error;
+        return quote;
+    }
+    return finnhub ? ParseFinnhubQuote(body, symbol) : ParseStockChart(body, symbol);
+}
+
+std::string SourceName(const std::string& source) {
+    return source == "finnhub" ? std::string("Finnhub") : std::string("Yahoo Finance");
+}
+
+} // namespace
+
+StockQuote FetchStockQuote(const std::string& symbol, const StockSourceOptions& options) {
+    const std::vector<std::string> order = StockSourceOrder(options);
+    StockQuote first;
+    for (size_t i = 0; i < order.size(); ++i) {
+        StockQuote quote = FetchStockQuoteFrom(order[i], symbol, options);
+        if (quote.ok) return quote;
+        if (i == 0) {
+            first = std::move(quote);
+            if (order.size() > 1) first.error = SourceName(order[0]) + ": " + first.error;
+        } else {
+            first.error += "; " + SourceName(order[i]) + ": " + quote.error;
+        }
+    }
+    return first;
+}
+
+} // namespace UltraDesktop

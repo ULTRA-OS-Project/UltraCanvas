@@ -34,7 +34,7 @@ from an external "Show password" checkbox. See
 | [`UltraCanvasSpinner`](../Elements/UltraCanvasSpinner.md) | A number with up/down steppers | `SetFormatter`, `onValueChanged`, `onValueChanging`, `onSelectionChanged`, `onEditingFinished`, `onStepsFinished` (+5 inherited) |
 | [`UltraCanvasTagInput`](../Elements/UltraCanvasTagInput.md) | Tokens / tags typed into a field | `onTagsChanged`, `onTagAdded`, `onTagRemoved`, `validator` (+5 inherited) |
 | [`UltraCanvasTextArea`](../Elements/UltraCanvasTextArea.md) | Multi-line text or code | `onLineEndingChanged`, `onTextChanged`, `onCursorPositionChanged`, `onSelectionChanged`, `onContextMenu`, `onBeforeKeyDown`, `onFocusGained`, `onFocusLost` … (+5 inherited) |
-| [`UltraCanvasTextFormatBar`](../Elements/UltraCanvasTextFormatBar.md) | The **text formatting bar** over text the user sets — Font (every installed family, each shown in itself), Size, Bold, Italic, Underline, Strikethrough, alignment, line and letter spacing; reports each change, helpers … | `onFormatChanged`, `onControlDone` (+8 inherited) |
+| [`UltraCanvasTextFormatBar`](../Elements/UltraCanvasTextFormatBar.md) | The **text formatting bar** over text the user sets — Font (every installed family, each shown in itself), Size, Bold, Italic, Underline, Strikethrough, alignment, line and letter spacing; reports each change, helpers … | `onFormatChanged`, `onFontListOpening`, `onRecentFontsChanged`, `onControlDone` (+8 inherited) |
 | [`UltraCanvasTextInput`](../Elements/UltraCanvasTextInput.md) | Single-line text | `onTextChanged`, `onSelectionChanged`, `onValidationChanged`, `onEnterPressed`, `onEscapePressed`, `onFocusGained`, `onFocusLost`, `onCleared` … (+5 inherited) |
 
 ## Related types named in this group

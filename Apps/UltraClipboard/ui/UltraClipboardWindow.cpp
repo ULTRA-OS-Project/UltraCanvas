@@ -1396,6 +1396,11 @@ void UltraClipboardWindow::ShowMoreMenu() {
         search_->SelectAll();
     }));
     menu_->AddItem(MenuItemData::Action(Tr("Settings\xE2\x80\xA6"), [this]() { OpenSettings(); }));
+    // UltraFeedback's form, with this application and its version filled in.
+    menu_->AddItem(MenuItemData::Action(Tr("Report a problem"), [this]() {
+        if (!UltraCanvasDesktopShell::LaunchProgram("UltraFeedback", {"--kind", "error", "--product", "app.ultraclipboard", "--app-version", ULTRACLIPBOARD_VERSION}))
+            UltraCanvasAlert::Error(Tr("UltraFeedback could not be started."), Tr("Report a problem"), nullptr, window_.get());
+    }));
     menu_->AddItem(MenuItemData::Separator());
     menu_->AddItem(MenuItemData::Action(Tr("Clear history\xE2\x80\xA6"), [this]() { ConfirmClear(); }));
     if (keepRunning_) {

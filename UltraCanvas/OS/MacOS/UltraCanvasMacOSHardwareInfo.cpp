@@ -4,8 +4,9 @@
 // Apple keeps thermal sensors behind private frameworks (SMC on Intel,
 // IOHIDEventSystem on Apple Silicon) and Wi-Fi association behind CoreWLAN, so
 // those values are reported as warnings rather than guessed at.
+// Version: 0.2.0 - ReadCPUTimes: the host's CPU load ticks (HOST_CPU_LOAD_INFO)
 // Version: 0.1.0
-// Last Modified: 2026-08-29
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -771,6 +772,22 @@ void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::str
 }
 
 // ===== SENSOR REFRESH =====
+
+bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
+    busy = total = 0;
+    host_cpu_load_info_data_t load{};
+    mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
+    // One send right for the process: mach_host_self() hands out a new one each call.
+    static const host_t host = ::mach_host_self();
+    if (::host_statistics(host, HOST_CPU_LOAD_INFO, reinterpret_cast<host_info_t>(&load), &count) != KERN_SUCCESS) {
+        return false;
+    }
+    // Ticks summed over the processors, by state.
+    busy = static_cast<uint64_t>(load.cpu_ticks[CPU_STATE_USER]) + load.cpu_ticks[CPU_STATE_SYSTEM] +
+           load.cpu_ticks[CPU_STATE_NICE];
+    total = busy + load.cpu_ticks[CPU_STATE_IDLE];
+    return total > 0;
+}
 
 void RefreshSensors(HardwareSnapshot& snapshot) {
     if (snapshot.Has(HardwareQuery::Memory) && snapshot.memory.pageSizeBytes > 0) {

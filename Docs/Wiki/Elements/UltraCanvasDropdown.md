@@ -8,7 +8,7 @@
 
 ## What it is for
 
-Pick one of a list (a row can be drawn in a font of its own: a font list, `DropdownItem::fontFamily`)
+Pick one of a list (a row can be drawn in a font of its own: `DropdownItem::fontFamily`; for a font list use the font picker below)
 
 ## Guides and examples
 
@@ -76,6 +76,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetItemSelected` | `void SetItemSelected(int index, bool selected)` |  |
 | `SetAcceptsFocus` | `void SetAcceptsFocus(bool accept)` |  |
 | `SetStyle` | `void SetStyle(const DropdownStyle& newStyle)` |  |
+| `SetFontSize` | `void SetFontSize(float size)` | The text's size (the button's and the open list's), kept when the theme changes while the colours still follow it - as a label's. |
 | `SetFitWidthToItems` | `void SetFitWidthToItems(bool fit)` | On, the button is as wide as its widest item needs - icon, text and arrow - so whichever item is chosen reads whole: a translation longer than the English ("Automatisch abspielen") widens it rather than being cut off. The width given to the constructor (or a fixed size.width) stays the least it is, so a layout made … |
 | `SetIconsAsMask` | `void SetIconsAsMask(bool asMask)` | Every item's icon - in the open list and on the button - drawn as a mask in the item's text colour, so black line icons follow the theme's ink (DropdownStyle::iconsAsMask; a single item can ask with DropdownItem::iconAsMask). Not a SetStyle: the dropdown keeps following the theme. |
 | `SetWindow` | `void SetWindow(UltraCanvasWindowBase* win) override` |  |

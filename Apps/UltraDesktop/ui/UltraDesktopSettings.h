@@ -5,6 +5,14 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.22.0 - appsDisplay: the Apps window as group boxes (the default), cards or a tree
+// Version: 0.21.0 - widget kinds "system" (processor, memory, disk, network) and "air" (air quality
+//                  at the weather's place)
+// Version: 0.20.1 - InfoItemTitle: an info-bar icon's short name, the title of its menu
+// Version: 0.20.0 - widgets: stocksSource, stocksKeyStamp, the Finnhub key in a
+//                  device-key vault (LoadStocksKey / SaveStocksKey), kWidgetRefreshChoices
+// Version: 0.19.0 - widgets: the weather on the bars and the widget board
+// Version: 0.18.0 - appsView is gone: the Apps window has one view
 // Version: 0.17.0 - trafficIconColors
 // Version: 0.16.0 - trafficMinutes: the span of the traffic panel's graph
 // Version: 0.15.0 - layout: the desktop's arrangement ("bars", "dock" or "panel")
@@ -58,6 +66,61 @@ struct Sticker {
     std::string color = "#FFF59D";   // the note's paper, as CSS hex
 };
 
+// One card on the widget board. `kind` is "weather", "news", "stocks",
+// "clock", "system" (the system monitor) or "air" (air quality at the
+// weather's place); a news card reads `feed`, a stocks card shows `symbols`.
+struct DesktopWidget {
+    std::string id;                    // stable across sessions; the card's element id derives from it
+    std::string kind;
+    std::string feed;                  // news: the RSS or Atom address
+    std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"
+};
+
+// The widgets: the weather beside the clock on the bars, and the widget
+// board - a page of cards over the work area, shown and hidden like the
+// Sticker board. The place is the weather's for both; with no place chosen
+// (placeName empty) the bar's item asks for one.
+struct WidgetSettings {
+    bool weatherOnBar = true;
+    std::string placeName;             // "Berlin, Land Berlin, Germany"; "" = none chosen
+    double latitude = 0;
+    double longitude = 0;
+    std::string units = "metric";      // "metric" (°C, km/h) | "imperial" (°F, mph)
+    int refreshMinutes = 30;           // 10..240: how often the weather, news and prices are read
+    bool boardVisible = false;
+    // Where share prices come from: "yahoo" (Yahoo Finance's chart API, no
+    // key - unofficial, so it may change or refuse) or "finnhub" (Finnhub's
+    // documented quote API, with a free key). Each is tried after the other
+    // fails, Finnhub only when a key is stored.
+    std::string stocksSource = "yahoo";
+    // Raised whenever the key is stored or removed: the key itself is in a
+    // vault (SaveStocksKey), not in this file, so this is how a running
+    // desktop learns to read it again.
+    int stocksKeyStamp = 0;
+    std::vector<DesktopWidget> board = DefaultBoard();
+
+    static bool IsWidgetKind(const std::string& kind);
+    static bool IsStocksSource(const std::string& source);
+    static std::vector<DesktopWidget> DefaultBoard();
+    bool HasPlace() const { return !placeName.empty(); }
+    DesktopWidget* FindWidget(const std::string& id);
+    // Adds a card of `kind` at the end with a new id, and returns it.
+    DesktopWidget& AddWidget(const std::string& kind);
+    void RemoveWidget(const std::string& id);
+};
+
+// How often the widgets may read their sources again, in minutes: the
+// choices UOS-Settings offers (the file takes any value from 10 to 240).
+inline constexpr int kWidgetRefreshChoices[] = {10, 15, 30, 60, 120, 240};
+
+// The Finnhub key for the stocks widget, kept encrypted in a device-key
+// vault (UltraVault::DeviceKeyVault) in "Widgets" beside the settings file,
+// never in the file itself. Both are slow (the vault derives its key with
+// Argon2id): call them off the UI thread. LoadStocksKey answers true with an
+// empty key when none is stored; SaveStocksKey with "" removes it.
+bool LoadStocksKey(std::string& key, std::string* error = nullptr);
+bool SaveStocksKey(const std::string& key, std::string* error = nullptr);
+
 // The Sticker board: files and notes sorted into categories on a Kanban
 // board over the wallpaper. The board itself is kept as the Kanban
 // element's own JSON document, so this file needs no UI to read it.
@@ -103,6 +166,10 @@ struct InfoItem {
 };
 // InfoItem::label in the person's language, for showing.
 std::string InfoItemLabel(const InfoItem& item);
+// The icon's short name in the person's language - "USB", "Wi-Fi",
+// "Loudspeaker" - the title of its right-click menu; empty for an id that
+// names no InfoItem.
+std::string InfoItemTitle(const std::string& id);
 
 // One arrangement of the desktop the person can choose
 // (DesktopSettings::layout), with the picture the settings show for it.
@@ -191,6 +258,8 @@ struct DesktopSettings {
     bool stickerboardVisible = false;
     std::vector<Sticker> stickers;
     CategoryBoardSettings categoryBoard;
+    // The weather on the bars and the widget board.
+    WidgetSettings widgets;
     // The applications pinned to the taskbar, after the RAM disc and the
     // file manager, in the order they were pinned: each the key
     // UltraDesktopWindow::PinKey gives its desktop entry (the program's
@@ -208,13 +277,17 @@ struct DesktopSettings {
     static constexpr int kStartupDefaults = 2;   // 1: UltraNotifications, 2: UltraSnip
     int startupDefaults = kStartupDefaults;
 
-    // The Apps window. Its view ("tiles", a grid per category as on Windows'
-    // Start, or "tree", the categories beside a list of their applications);
-    // how many applications a category may hold before it is split into its
-    // sub-categories (0: never, else 2..50); how many of the recently
-    // started ones Recent shows (1..24); and the history itself: the
-    // started applications' PinKeys, the latest first, at most kRecentAppsKept.
-    std::string appsView = "tiles";
+    // The Apps window: how many applications a category may hold before it
+    // is split into its sub-categories (0: never, else 2..50); how many of
+    // the recently started ones Recent shows (1..24); and the history
+    // itself: the started applications' PinKeys, the latest first, at most
+    // kRecentAppsKept. appsDisplay is how the window shows the groups:
+    // "groups" (a group box per group: Pinned, Recent, the ULTRA OS app
+    // suite, the categories two side by side), "cards" (a card per
+    // category) or "tree" (the groups as a tree beside a list). A file from
+    // before 0.18.0 carries "appsView" instead; its "tree" is read as the
+    // tree display, anything else as the default, the group boxes.
+    std::string appsDisplay = "groups";
     int appsSplitAbove = 8;
     int recentAppsShown = 8;
     std::vector<std::string> recentApps;

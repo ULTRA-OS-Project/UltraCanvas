@@ -6,6 +6,18 @@ service that signs a person in through the account is told the sign-in's id
 itself (sso.py) - checks on every request that the sign-in its session came
 from has not ended: signing out at the account signs the store out too.
 
+A browser can be signed in to several accounts at once, as with the large
+mail services: one is the account the browser acts as (Django's session
+user), the others wait beside it in the session (OTHERS), each with its own
+sign-in record. Signing in as someone else adds an account instead of
+ending the first one's sign-in; the chooser (web/account.py, `choose`)
+switches between them without a password, because each of them gave theirs
+here; signing out ends them all. An account waiting there is good only
+while its sign-in record is - a new password, a closed account, a sign-out
+elsewhere end it, and it is dropped the next time the list is read.
+
+Version: 0.5.0 - several accounts signed in on one browser (sign_in, switch,
+                 accounts, chose)
 Version: 0.4.0
 """
 
@@ -14,7 +26,7 @@ from __future__ import annotations
 import time
 from datetime import datetime, timezone as utc
 
-from django.contrib.auth import logout
+from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.signals import user_logged_in, user_logged_out
 from django.dispatch import receiver
 from django.utils import timezone
@@ -23,6 +35,11 @@ from . import hosts
 from .models import SignIn
 
 SID, AUTH_TIME = "sso_sid", "auth_time"
+# The other accounts signed in on this browser: [{"user", "sid", "auth_time"}].
+# And when the person last picked one on the chooser.
+OTHERS, CHOSEN = "sso_others", "account_chosen"
+MAX_ACCOUNTS = 5
+BACKEND = "django.contrib.auth.backends.ModelBackend"
 
 
 def _at_the_account(request) -> bool:
@@ -40,10 +57,15 @@ def started(sender, request, user, **kwargs) -> None:
     without an end and everything hanging on it signed in for good."""
     if not _at_the_account(request):
         return
-    sid = request.session.get(SID)
+    # An account that was waiting beside another one comes back with the
+    # sign-in it had (sign_in, switch): its record, and - when no password
+    # was given now - the time it was.
+    resumed, since = getattr(request, "_sign_in_resumed", ("", None))
+    sid = resumed or request.session.get(SID)
     if not (sid and SignIn.objects.filter(sid=sid, user=user, ended__isnull=True).exists()):
-        request.session[SID] = SignIn.objects.create(user=user).sid
-    request.session[AUTH_TIME] = time.time()   # to the fraction: "after the account asked" is decided by it
+        sid = SignIn.objects.create(user=user).sid
+    request.session[SID] = sid
+    request.session[AUTH_TIME] = since or time.time()   # to the fraction: "after the account asked" is decided by it
 
 
 def end(sid: str) -> None:
@@ -53,8 +75,105 @@ def end(sid: str) -> None:
 
 @receiver(user_logged_out)
 def ended(sender, request, user, **kwargs) -> None:
+    """Signing out at the account signs every account of this browser out."""
     if _at_the_account(request):
         end(request.session.get(SID, ""))
+        for entry in request.session.get(OTHERS, []):
+            end(entry.get("sid", ""))
+
+
+# -- several accounts on one browser -------------------------------------------
+
+def _good(entry) -> bool:
+    return (isinstance(entry, dict) and bool(entry.get("sid")) and
+            SignIn.objects.filter(sid=entry["sid"], user_id=entry.get("user"), ended__isnull=True, user__is_active=True).exists())
+
+
+def others(request) -> list[dict]:
+    """The accounts signed in on this browser beside the one it acts as,
+    each still good; what is not is dropped from the session."""
+    listed = request.session.get(OTHERS, [])
+    me = request.user.pk if request.user.is_authenticated else None
+    kept = [entry for entry in listed if _good(entry) and entry["user"] != me]
+    if kept != listed:
+        request.session[OTHERS] = kept
+    return kept
+
+
+def accounts(request) -> list[dict]:
+    """Every account signed in on this browser, the one it acts as first:
+    [{"user": User, "current": bool}]."""
+    waiting = others(request)
+    users = get_user_model().objects.in_bulk([entry["user"] for entry in waiting])
+    listed = [{"user": request.user, "current": True}] if request.user.is_authenticated else []
+    return listed + [{"user": users[entry["user"]], "current": False} for entry in waiting if entry["user"] in users]
+
+
+def _with_current(request, waiting: list[dict]) -> list[dict]:
+    """The waiting accounts, and the one the browser acts as now among them."""
+    if not request.user.is_authenticated:
+        return waiting
+    sid, _ = current(request)
+    # The time as the session has it, to the fraction: it is compared with
+    # the moment a service's request was sent to the sign-in page.
+    return waiting + [{"user": request.user.pk, "sid": sid, "auth_time": request.session[AUTH_TIME]}]
+
+
+def sign_in(request, user, backend: str | None = None) -> None:
+    """`user` signed in as the account this browser acts as - the password
+    given, or the address just proven. Whoever was signed in here stays
+    signed in beside them; an account that was waiting there comes back
+    with its own sign-in record, as of now."""
+    waiting = []
+    if _at_the_account(request):
+        waiting = others(request)
+        if request.user.is_authenticated and request.user.pk != user.pk:
+            waiting = _with_current(request, waiting)
+    mine = next((entry for entry in waiting if entry["user"] == user.pk), None)
+    waiting = [entry for entry in waiting if entry["user"] != user.pk]
+    keep = MAX_ACCOUNTS - 1
+    for entry in waiting[:-keep]:   # more than a browser keeps: the one waiting longest is signed out
+        end(entry["sid"])
+    waiting = waiting[-keep:]
+    request._sign_in_resumed = (mine["sid"] if mine else "", None)
+    login(request, user, backend=backend)   # a different person: the session starts afresh
+    if waiting:
+        request.session[OTHERS] = waiting
+
+
+def switch(request, user_id) -> bool:
+    """The browser acts as another of its accounts from now on. No password:
+    that account gave its own here, and its sign-in has not ended. Whether
+    there was such an account."""
+    waiting = others(request)
+    chosen = next((entry for entry in waiting if str(entry["user"]) == str(user_id)), None)
+    if chosen is None:
+        return False
+    user = get_user_model().objects.filter(pk=chosen["user"], is_active=True).first()
+    if user is None:
+        return False
+    waiting = _with_current(request, [entry for entry in waiting if entry is not chosen])
+    request._sign_in_resumed = (chosen["sid"], chosen["auth_time"])
+    login(request, user, backend=BACKEND)
+    request.session[OTHERS] = waiting
+    return True
+
+
+def drop(request, sid: str) -> bool:
+    """One of the waiting accounts signed out (a service said so). Whether
+    it was one of them."""
+    waiting = request.session.get(OTHERS, [])
+    kept = [entry for entry in waiting if entry.get("sid") != sid]
+    if len(kept) == len(waiting):
+        return False
+    end(sid)
+    request.session[OTHERS] = kept
+    return True
+
+
+def chose(request) -> None:
+    """The person picked the account to go on with, now."""
+    request.session[CHOSEN] = time.time()
 
 
 def current(request) -> tuple[str, datetime]:

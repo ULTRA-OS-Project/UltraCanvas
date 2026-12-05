@@ -342,7 +342,6 @@ namespace UltraCanvas {
         std::shared_ptr<UltraCanvasToolbar> headingSubToolbar;
 
         // ===== DIALOGS =====
-        std::shared_ptr<UltraCanvasFindDialog> findDialog;
         // ===== INLINE SEARCH/REPLACE BAR =====
         std::shared_ptr<UltraCanvasSearchBar> searchBar;
         static constexpr int searchBarHeight = 32; // single-row height; doubles for replace mode
@@ -351,7 +350,6 @@ namespace UltraCanvas {
         void ShowSearchBar(SearchBarMode mode);
         void HideSearchBar();
 
-        std::shared_ptr<UltraCanvasReplaceDialog> replaceDialog;
         std::shared_ptr<UltraCanvasGoToLineDialog> goToLineDialog;
         std::shared_ptr<UltraCanvasModalDialog> aboutDialog;
         std::shared_ptr<UltraCanvasModalDialog> fileStatsDialog;
@@ -668,8 +666,6 @@ namespace UltraCanvas {
         void HandleDragLeave(const UCEvent& event);
         void HandleFileDrop(const UCEvent& event);
         void RenderDropOverlay(IRenderContext* ctx);
-
-        static std::string FormatFileSize(uintmax_t bytes);
 
     public:
         static std::string version;

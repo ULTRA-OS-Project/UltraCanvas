@@ -9,11 +9,14 @@
 // its name and its folder, in English and German. GroupApplications splits a
 // category only above the threshold, puts "Other" last, and fills Recent
 // from the history in its order, at most recentShown. The settings keep the
-// history (latest first, once each), the view and the threshold across a save.
+// history (latest first, once each), the display and the threshold across a
+// save. The Pinned group follows the taskbar's order and the ULTRA OS app
+// suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.1.0 - the Pinned and ULTRA OS app suite groups; appsDisplay
 // Version: 1.0.0
-// Last Modified: 2026-11-01
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopAppCategories.h"
@@ -442,21 +445,104 @@ void TestSettings() {
     Check(settings.recentApps.size() == DesktopSettings::kRecentAppsKept, "at most kRecentAppsKept kept");
     settings.appMoves["/usr/bin/firefox"] = "games";
     settings.appMoves["C:\\x.lnk"] = "folder:MAGIX";
-    settings.appsView = "tree";
     settings.appsSplitAbove = 12;
     settings.recentAppsShown = 6;
+    settings.appsDisplay = "groups";
 
     DesktopSettings loaded;
     Check(loaded.FromJson(settings.ToJson()), "the settings read back");
     Check(loaded.recentApps == settings.recentApps, "the history survives a save");
     Check(loaded.appMoves == settings.appMoves, "the applications moved to another category survive a save");
-    Check(loaded.appsView == "tree" && loaded.appsSplitAbove == 12 && loaded.recentAppsShown == 6,
-          "the view, the threshold and Recent's count survive a save");
+    Check(loaded.appsSplitAbove == 12 && loaded.recentAppsShown == 6,
+          "the threshold and Recent's count survive a save");
+    Check(loaded.appsDisplay == "groups", "the Apps window's display survives a save");
+    Check(DesktopSettings().appsDisplay == "groups", "the Apps window shows group boxes by default");
 
     DesktopSettings odd;
     Check(odd.FromJson(R"({"appsView":"cards","appsSplitAbove":1,"recentAppsShown":99})"), "odd values read");
-    Check(odd.appsView == "tiles" && odd.appsSplitAbove == 2 && odd.recentAppsShown == 24,
-          "an unknown view is tiles; the numbers are kept in range");
+    Check(odd.appsSplitAbove == 2 && odd.recentAppsShown == 24,
+          "a view from an older file is ignored; the numbers are kept in range");
+    Check(odd.appsDisplay == "groups", "an old appsView other than the tree is the default, the group boxes");
+    DesktopSettings oldTree;
+    Check(oldTree.FromJson(R"({"appsView":"tree"})") && oldTree.appsDisplay == "tree",
+          "an old file's tree view is the tree display");
+    DesktopSettings both;
+    Check(both.FromJson(R"({"appsView":"tree","appsDisplay":"groups"})") && both.appsDisplay == "groups",
+          "appsDisplay wins over an old appsView");
+    DesktopSettings treeSaved;
+    treeSaved.appsDisplay = "tree";
+    DesktopSettings treeLoaded;
+    Check(treeLoaded.FromJson(treeSaved.ToJson()) && treeLoaded.appsDisplay == "tree", "the tree survives a save");
+    DesktopSettings unknown;
+    Check(unknown.FromJson(R"({"appsDisplay":"carousel"})") && unknown.appsDisplay == "groups",
+          "a display this version does not know is the group boxes");
+}
+
+void TestPinnedAndSuite() {
+    std::cout << "Pinned and the ULTRA OS app suite\n";
+    std::vector<UCDesktopEntry> apps = {
+        Entry("Firefox", {"Network", "WebBrowser"}),
+        Entry("UltraSnip", {"Graphics"}),
+        Entry("UltraFiler", {"System", "FileManager"}),
+        Entry("Ultra Store", {"System"}, "/usr/bin/ultrastore"),
+        Entry("KI-Zentrale", {"Utility"}, "C:\\Programs\\UltraAIApp.exe"),
+        Entry("Snip an area", {"Graphics"}, "/usr/bin/UltraSnip"),
+        Entry("UltraToDo", {"Office"}),
+        Entry("UltraFiler", {"System"}, "/opt/other/UltraFiler"),
+    };
+    apps[5].exec = "/usr/bin/UltraSnip --rectangle";
+
+    Check(UltraOSSuite().size() == 10, "the suite has ten applications");
+    Check(UltraOSSuiteIndex(apps[0]) < 0, "Firefox is not one of the suite");
+    Check(UltraOSSuiteIndex(apps[2]) == 0, "UltraFiler is, first");
+    Check(UltraOSSuiteIndex(apps[3]) == 8, "a name with a space matches (Ultra Store)");
+    Check(UltraOSSuiteIndex(apps[4]) == 9, "UltraAI is found by its program, UltraAIApp.exe");
+    Check(UltraOSSuiteIndex(apps[5]) < 0, "an action of UltraSnip is not UltraSnip");
+
+    AppGroupingOptions options;
+    options.keyOf = [](const UCDesktopEntry& entry) { return entry.program; };
+    options.splitAbove = 0;
+    options.recent = {"/usr/bin/Firefox"};
+    std::vector<AppGroup> groups = GroupApplications(apps, options);
+    bool any = false;
+    for (const AppGroup& group : groups) {
+        any = any || group.category == AppCategory::Pinned || group.category == AppCategory::Suite;
+    }
+    Check(!any, "neither group unless asked for");
+
+    options.suite = true;
+    options.pinned = {"/usr/bin/UltraToDo", "/usr/bin/gone", "/usr/bin/Firefox"};
+    groups = GroupApplications(apps, options);
+    Check(groups.size() >= 3 && groups[0].category == AppCategory::Pinned, "Pinned comes first");
+    Check(groups.size() >= 3 && groups[1].category == AppCategory::Recent, "then Recent");
+    Check(groups.size() >= 3 && groups[2].category == AppCategory::Suite, "then the suite");
+    if (groups.size() >= 3) {
+        const std::vector<size_t>& pinned = groups[0].sections.at(0).apps;
+        Check(pinned == std::vector<size_t>({6, 0}), "the pins in the taskbar's order, an uninstalled one left out");
+        const std::vector<size_t>& suite = groups[2].sections.at(0).apps;
+        Check(suite == std::vector<size_t>({2, 6, 1, 3, 4}),
+              "the suite in its own order, each application once, its actions left out");
+        Check(groups[2].count == 5, "the suite's count");
+    }
+    Check(!IsCategoryGroup(AppCategory::Pinned) && !IsCategoryGroup(AppCategory::Suite) &&
+              !IsCategoryGroup(AppCategory::Recent) && IsCategoryGroup(AppCategory::Office),
+          "Pinned, Recent and the suite are no category to move an application to");
+    bool office = false;
+    for (const AppGroup& group : groups) {
+        if (group.key != "office") continue;
+        for (size_t index : group.sections.at(0).apps) office = office || index == 6;
+    }
+    Check(office, "a suite application stays in its own category too");
+
+    options.pinned = {"/usr/bin/gone"};
+    options.suite = true;
+    options.filter = "firefox";
+    groups = GroupApplications(apps, options);
+    any = false;
+    for (const AppGroup& group : groups) {
+        any = any || group.category == AppCategory::Pinned || group.category == AppCategory::Suite;
+    }
+    Check(!any, "no Pinned group without a pin installed, no suite group when the filter leaves none of it");
 }
 
 } // namespace
@@ -620,6 +706,7 @@ int main() {
     TestFoldersAndMoves();
     TestMacOSFolders();
     TestSettings();
+    TestPinnedAndSuite();
     TestStartupDefaults();
     TestLayout();
     TestTraffic();

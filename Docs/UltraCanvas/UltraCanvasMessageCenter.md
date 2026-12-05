@@ -1,9 +1,10 @@
 # UltraCanvasMessageCenter — The Desktop Message Centre
 
 **Status:** Phase 2 of UltraMessage (first UI consumer of the feed)
-**Version:** 0.3.0 - the application's icon on each row; the sources tree shows the chosen section only and groups the chats by messenger; `SetKeepRowsDismissedElsewhere`
+**Version:** 0.4.1 - macOS-like chrome: icon buttons of one size beside the heading, a status bar (`GetFooter`), one full-width column per row (the time no longer cut off), slim scroll bars, a magnifier in the search field, each section's count as a chip in its tab
+**Earlier:** 0.4.0 - a run of one sender's messages under one name; Delete and a right-click menu (*Delete all from …*); the list keeps its place when rows change; the application's icon found from its id
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-12-02
+**Last Modified:** 2026-12-04
 
 `UltraCanvasMessageCenter` is the desktop message centre as one composite
 element: every chat message, mail and system notification on the UltraMessage
@@ -36,33 +37,32 @@ modules › Ultra Message)
 ## 1. What it shows
 
 ```
-┌ All | Chats | Mail | System ──── (3) ──────── [Search messages] [Refresh] ┐
-│ [Unread] [telegram] [mail] [org.ultraos.filer]                              │
-├───────────────┬──────────────────────────────────┬─────────────────────────┤
-│ Sources       │ ● [T] Ada Lovelace        09:12  │ Ada Lovelace            │
-│  All messages │       engine review at 9?        │ Ada Lovelace · telegram │
-│  Chats (2)    │ ● [M] Konrad Zuse         Mon    │   · 09:12 · via Demo    │
-│   Telegram (2)│       Z3 relay order             │                         │
-│    Ada (1)    │   [D] Downloads           21.09. │ Are we still on for the │
-│    Engine (1) │       Download finished — arch…  │ engine review at 9?     │
-│  Mail (1)     │                                  │                         │
-│   erika@…     │                                  │ [Open] [Mark unread]    │
-│  System       │                                  │ [Dismiss]               │
-│   Downloads   │                                  │                         │
-└───────────────┴──────────────────────────────────┴─────────────────────────┘
- Connected to /run/user/1000/ultramessage/bus.sock
+┌ All (4) | Chats (2) | Mail (1) | System (1) ──── [🔍 Search messages] [Refresh] ┐
+│ [Unread] [telegram] [mail] [org.ultraos.filer]                                  │
+├───────────────┬──────────────────────────────────┬─────────────────────────────┤
+│ Sources       │ ● [T] Ada Lovelace        09:12  │ Ada Lovelace — Engine [↗][✓][🗑] │
+│  All messages │       engine review at 9?        │ telegram · 09:12 · via Demo │
+│  Chats (2)    │ ● [M] Konrad Zuse         Mon    │ ┌─────────────────────────┐ │
+│   Telegram (2)│       Z3 relay order             │ │ Are we still on for the │ │
+│    Ada (1)    │   [D] Downloads           21.09. │ │ engine review at 9?     │ │
+│  Mail (1)     │       Download finished — arch…  │ │                         │ │
+│   erika@…     │                                  │ └─────────────────────────┘ │
+│  System       │                                  │ [Action] [Action]           │
+│   Downloads   │                                  │                             │
+├───────────────┴──────────────────────────────────┴─────────────────────────────┤
+│ 4 messages · 2 unread                                   ● Connected  [host's]  │
+└────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 | Part | Element | What it does |
 |---|---|---|
-| Sections | `UltraCanvasSegmentedControl` | *All / Chats / Mail / System*: the three feed topics, or all of them |
-| Unread count | `UltraCanvasBadge` | every unread row, whatever the filters |
-| Search | `UltraCanvasTextInput` | matches sender, title, snippet, body and source, case-insensitively |
+| Sections | `UltraCanvasSegmentedControl` | *All / Chats / Mail / System*: the three feed topics, or all of them; each tab carries its message count as a chip (`SetSegmentBadge`; none on an empty section), and the control is as wide as its captions and chips need |
+| Search | `UltraCanvasTextInput` | a magnifier inside the field (`SetLeadingIcon`); matches sender, title, snippet, body and source, case-insensitively |
 | Filters | `UltraCanvasChip` | *Unread*, and one chip per service seen (`telegram`, `mail`, an application id) |
 | Sources | `UltraCanvasTreeView` | under *All*: *All messages*, then each section with its sources; under *Chats*, *Mail* or *System* only that section. The chats grouped by messenger (*WhatsApp*, *LINE*, *Telegram*), then their conversations; mail accounts; applications - each with its unread count. Rebuilt in place (the scroll position stays), with the list's thin, rounded scrollbar |
-| Rows | `UltraCanvasListView` | newest first; unread mark (red when urgent), the application's icon, who, what, time — the row delegate paints them |
-| Detail | `UltraCanvasLabel` ×3 + `UltraCanvasButton` | title, source · service · time · via, the text; *Open*, *Mark read / unread*, *Dismiss*, and one button per notification action |
-| Status | `UltraCanvasLabel` | the bus it is on, or why it is not |
+| Rows | `UltraCanvasListView` | newest first; one column the row delegate lays out across the list's width: the unread mark (red when urgent; gone once read, as in a mail client), the application's icon, who (bold while unread) with the time right-aligned beside it, what below. Slim scroll bars (`ScrollbarStyle::Minimal`, hidden at rest); no horizontal one. Delete removes the selected row; a right-click offers *Dismiss* and *Dismiss all from …* |
+| Detail | `UltraCanvasLabel` ×2 + `UltraCanvasTextArea` + `UltraCanvasButton` | read as a mail: the heading (`MessageCenterEntry::heading` - a notification's summary, a mail's subject, a chat's sender and conversation) wrapped whole, with *Open*, *Mark read / unread* and *Dismiss* beside it as icon buttons of one size (Ghost, each named by its tooltip; *Open* only where `CanOpen`); source · time · via; then the text on a white page of its own (a display-only text area: selectable, scrolled, *This message has no further text.* when there is none). A notification's own actions are text buttons of one width below it |
+| Status bar | `UltraCanvasContainer` (`GetFooter()`) + `UltraCanvasLabel` ×2 | along the bottom: *n messages · m unread* (a passing note in red in its place), then the bus as a green or red dot with *Connected* / *Not connected*, its address in the tooltip. A host adds its own controls at the right end (UltraNotifications its *Quit*) |
 
 A row is one of:
 
@@ -76,8 +76,29 @@ The icon is `MessageCenterEntry::icon`: the `icon` of the message's body
 (a notification's own, or the one an adapter copied into its mirror) - an
 image file, a `file://` URI or an icon-theme name (`FindDesktopIconFile`).
 Windows' notification listener gives each notification its application's
-logo, the one the Start menu and the taskbar show. A row without one shows
-the application's initial on a disc.
+logo, the one the Start menu and the taskbar show. A message without one
+that names its application (`MessageCenterEntry::appId`: a notification's
+`appId`, or the one an adapter copied into its mirror) shows that
+application's icon, found by `UltraCanvasDesktopShell::FindApplicationIcon`
+(on Windows by its AppUserModelID, as the Start menu does; elsewhere its
+desktop entry's). Only a row with neither shows the application's initial on
+a disc.
+
+Messages that follow one another from the same sender - the same section,
+conversation (or mail account, or application) and sender - stand under one
+name: the first, newest row of the run is drawn in full, each row under it
+(`IsContinuationRow`) short, with its text only, until another sender's row
+comes. A notification that repeats ("You may have new messages" from one
+messenger) is one heading with its lines under it.
+
+The list keeps its place when its rows are rebuilt - a row read, one more
+arriving, one dismissed - so a click on an unread row far down does not scroll
+it back to the top. Delete dismisses the selected row and selects the one that
+takes its place. The right-click menu on a row offers *Open*, *Mark read /
+unread*, then *Dismiss* (Del) and *Dismiss all from <sender> (<n>)*
+(`DismissFromSameSender`), each with its icon; with
+`SetKeepRowsDismissedElsewhere`, where a row goes only when the user deletes
+it, they read *Delete* and *Delete all from …*.
 
 A chat or mail row an adapter *mirrored* from a notification (its body has
 `mirrorOf`) replaces the notification's own row, so a Telegram toast is listed
@@ -128,10 +149,14 @@ a demo or a test is `DefaultConnectOptions()` with `busPath` and
 | `GetUnreadCount()`, `GetVisibleCount()`, `GetEntries()`, `GetSelectedEntry()` | state |
 | `Ingest(message)`, `RemoveEntry(id)`, `Clear()` | rows without a bus (a host feeding its own, tests) |
 | `MarkRead(id, read)`, `Dismiss(id)`, `InvokeAction(id, actionId)`, `Open(id)` | what the buttons do |
+| `DismissFromSameSender(id)` | every row from the sender of `id` at once (the right-click menu's last entry) |
+| `OpenDefault(entry)`, `CanOpen(entry)` | what *Open* does without an `onOpen` - the notification's first action, else its application in front (`UltraCanvasDesktopShell::OpenApplication`: its window, or started) - for a host whose `onOpen` handles some rows itself; whether *Open* does anything for a row (the button and the menu entry show only then) |
+| `DetailText(entry)` | the detail pane's text: the body without the heading it starts with |
+| `IsContinuationRow(row)` | whether the shown row continues the run of the row above it (same sender), and is drawn short |
 | `onOpen`, `onSelectionChanged`, `onUnreadCountChanged`, `onError` | callbacks |
 | `SetStyle(MessageCenterStyle)` | colours, sizes, and `showSources` / `showDetail` / `showSearch` / `showFilters` for a compact embedding; a style set here stops the element following the theme |
 | `MessageCenterStyle::FromTheme(theme, base)`, `ApplyTheme(theme)` | the theme's roles over a style's sizes and flags (below) |
-| `GetListView()`, `GetSourcesTree()`, `GetSectionControl()`, `GetSearchInput()`, `GetDetailPane()`, `GetStatusLabel()`, `GetDismissButton()` | the parts, for a host that restyles or renames them |
+| `GetListView()`, `GetSourcesTree()`, `GetSectionControl()`, `GetSearchInput()`, `GetDetailPane()`, `GetStatusLabel()`, `GetDismissButton()`, `GetFooter()` | the parts, for a host that restyles or renames them; the status bar for a host's own controls |
 | `BuildEntry(message, out)`, `SectionForTopic(topic)`, `FormatTime(ms, nowMs)` | the translation, static, for tests |
 
 Under the theme policy the element follows the framework theme
@@ -154,7 +179,8 @@ center->SetFollowTheme(true);   // the theme's colours over the compact shape, o
 ```
 
 Its own texts - the sections, *Search messages*, *Unread*, *Refresh*, the
-detail pane's buttons and notes, the status line - are in the person's
+detail pane's tooltips and notes, the status bar's counts (plural forms,
+`TrN`) and connection - are in the person's
 language (`Tr`, the standard set).
 
 What the element posts back, so sources and other feeds stay in step:
@@ -165,7 +191,7 @@ What the element posts back, so sources and other feeds stay in step:
 | marks it unread | `UltraMsg_MarkUnread` | — |
 | dismisses a row | `UltraMsg_Dismiss` | `feed.dismissed {messageId}`; for a notification (or a mirror of one) also `system.notification.dismissed {notificationId}`, which the adapter turns into `NotificationClosed` |
 | presses a notification's button | marks read | `system.notification.action {notificationId, actionId}` |
-| opens a row | marks read | `onOpen`, else the notification's first action |
+| opens a row | marks read | `onOpen`, else the notification's first action, else its application in front (a Windows notification read through the listener has no actions: its application is brought forward or started by its AppUserModelID) |
 
 Selecting a row marks it read, as a mail client does; *Mark unread* undoes it.
 

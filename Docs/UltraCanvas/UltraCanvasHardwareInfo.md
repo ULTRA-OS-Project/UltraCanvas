@@ -99,6 +99,32 @@ clocks, utilisation, free memory and link state into an existing snapshot
 without walking the device trees again, and it never adds or removes a device —
 indices into `storage`, `network` and `usbDevices` stay valid across it.
 
+**How busy the processors are** is `cpu.utilizationPercent`: the share of time
+all the cores were busy between a snapshot's previous reading and this one,
+0 to 100. The snapshot keeps the platform's CPU time counters
+(`cpuBusyTime`, `cpuTotalTime` - `/proc/stat` on Linux, `GetSystemTimes` on
+Windows, `host_statistics` on macOS); a `Capture` reads them, and each
+`RefreshSensors` works the figure out since the reading before and keeps the
+new counters. So a capture alone has no figure - one reading has nothing to
+compare with - and the first `RefreshSensors` after it does. Each snapshot
+keeps its own counters, so two monitors refreshing at their own pace do not
+disturb each other. Where the platform has no counters (Android, the web)
+`utilizationPercent` stays empty. `loadPercent` is something else: the
+1-minute load average per core on Linux and macOS, which lags and can pass
+100 when processes wait for a core.
+
+```cpp
+HardwareSnapshot cpu = UltraCanvasHardwareInfo::Capture(HardwareQuery::CPU | HardwareQuery::Sensors, true);
+// ... a few seconds later, on a timer:
+UltraCanvasHardwareInfo::RefreshSensors(cpu);
+if (cpu.cpu.utilizationPercent)
+    std::printf("CPU busy: %.0f %%\n", *cpu.cpu.utilizationPercent);
+```
+
+`UltraCanvasHardwareInfo::CPUUtilization(previousBusy, previousTotal, busy,
+total)` is the arithmetic on its own: nothing when there is no earlier
+reading, no time passed or the counters went back.
+
 Snapshots are cached for `HardwareInfoOptions::cacheLifetimeMs` (2 s by
 default), so several widgets asking at once cost one probe. `forceRefresh`
 bypasses that.
@@ -128,7 +154,7 @@ deliberate call, and it clears the snapshot cache so nothing masked is reused.
 | Struct | Notable fields |
 |---|---|
 | `SystemInfo` | host name, OS and kernel, vendor/model, mainboard, firmware, chassis, uptime |
-| `CPUInfo` | vendor, model, architecture, packages/cores/threads, base/max/current clock, `caches`, `coreGroups` (hybrid P/E tiers), `instructionSets`, `x86MicroarchitectureLevel`, `emulation`, `temperatureC`, `loadPercent` |
+| `CPUInfo` | vendor, model, architecture, packages/cores/threads, base/max/current clock, `caches`, `coreGroups` (hybrid P/E tiers), `instructionSets`, `x86MicroarchitectureLevel`, `emulation`, `temperatureC`, `loadPercent`, `utilizationPercent` (with the counters `cpuBusyTime`, `cpuTotalTime`) |
 | `CPUCacheInfo` | level, type, size, line size, associativity, `instanceCount`, `sharedByLogicalCores`, `Describe()` |
 | `GPUInfo` | vendor, model, driver, PCI ids, `kind` (integrated/discrete/virtual/software), VRAM, compute units, clock, temperature, utilisation |
 | `NPUInfo` | vendor, model, driver, `runtime` (OpenVINO / DirectML / Core ML / RKNN …), integrated flag |

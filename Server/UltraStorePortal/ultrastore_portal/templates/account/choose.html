@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Choose an account - {{ brand }}{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Choose an account</h1>
+  <p class="text-secondary">{% if next %}Go on with one of the accounts signed in on this browser, with another one, or with a new one.{% else %}The accounts signed in on this browser.{% endif %}</p>
+  <div class="list-group mt-4">
+    {% for entry in accounts %}
+    <form method="post" class="list-group-item list-group-item-action p-0">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><input type="hidden" name="account" value="{{ entry.user.pk }}">
+      <button class="btn w-100 text-start d-flex align-items-center gap-3 px-3 py-3 border-0 rounded-0">
+        <span class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center flex-shrink-0 fw-semibold" style="width: 2.5rem; height: 2.5rem;" aria-hidden="true">{{ entry.user.display_name|slice:":1"|upper }}</span>
+        <span class="me-auto"><span class="d-block fw-semibold">{{ entry.user.display_name }}</span><span class="d-block small text-secondary">{{ entry.user.email }}</span></span>
+        {% if entry.current %}<span class="badge text-bg-light border">In use</span>{% endif %}
+      </button>
+    </form>
+    {% endfor %}
+    <a class="list-group-item list-group-item-action px-3 py-3" href="{{ add_url }}">Use another account</a>
+    <a class="list-group-item list-group-item-action px-3 py-3" href="{{ create_url }}">Create an account</a>
+  </div>
+  <form method="post" action="{% url 'account:signout' %}" class="mt-4">
+    {% csrf_token %}<button class="btn btn-link btn-sm p-0 text-secondary">Sign out of {% if accounts|length > 1 %}all accounts{% else %}this account{% endif %}</button>
+  </form>
+</div>
+{% endblock %}

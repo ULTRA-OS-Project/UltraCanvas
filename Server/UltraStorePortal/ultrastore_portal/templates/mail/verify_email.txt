@@ -3,7 +3,9 @@ Hello {{ user.display_name }},
 confirm that this address is yours by opening this link. It is good for two days.
 
 {{ link }}
-
+{% if service %}
+Open it in the browser you registered in: it takes you on to {{ service.name }}. Opened anywhere else it still confirms the address; then sign in from {{ service.name }} yourself.
+{% endif %}
 If you did not create an account, ignore this mail: nothing happens without the link.
 
 {{ brand|default:"UltraStore" }}

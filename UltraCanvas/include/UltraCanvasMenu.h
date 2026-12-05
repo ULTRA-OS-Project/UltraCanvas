@@ -1,5 +1,7 @@
 // include/UltraCanvasMenu.h
 // Interactive menu component with styling options and submenu support
+// Version: 1.23.0 - MenuItemData::HeaderSwitch: a header row with an on/off switch at its right end,
+//                  green when on, red when off; toggling it leaves the menu open (MenuStyle::switch*)
 // Version: 1.22.0 - MenuItemData::closesMenu: a Checkbox or Radio entry that closes the menu once
 //                  toggled, like an Action - for a tick that is the only choice the menu offers
 // Version: 1.21.0 - HasScrollbar: whether the open menu scrolls
@@ -23,7 +25,7 @@
 // Version: 1.10.0 - enableAnimations fades the entries in when a popup opens; the
 //                  MenuItemData::Input() declarations, never defined, are gone
 // Version: 1.9.0 - round Checkbox indicators, aligned check and icon columns
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -112,6 +114,10 @@ namespace UltraCanvas {
         // the only thing left to choose there. Ignored by the other types and
         // in a menu bar.
         bool closesMenu = false;
+        // A Header made by HeaderSwitch: the texts inside its switch for the
+        // two states (both empty for a plain switch). The state is `checked`,
+        // and onToggle hears a change.
+        std::string switchOnText, switchOffText;
 
         // Callbacks. onClick on a Submenu item makes the parent entry itself
         // actionable: hovering opens the child list as always, activating the
@@ -162,6 +168,15 @@ namespace UltraCanvas {
         static MenuItemData ActionWithShortcut(const std::string& label, const std::string& itemShortcut, const std::string& iconPath, const FontStyle& font, std::function<void()> callback);
         static MenuItemData Separator();
         static MenuItemData Header(const std::string& label);
+        // A header with an on/off switch at its right end - the title of a
+        // menu about one thing, and whether that thing is on: green when on,
+        // red when off (MenuStyle::switchOnColor / switchOffColor), the
+        // state's text inside the track. A click on the row, or Enter on it,
+        // flips the switch and calls `callback` with the new state; the menu
+        // stays open, so the person sees the switch change and can set it
+        // back. onText / offText come translated from the caller.
+        static MenuItemData HeaderSwitch(const std::string& label, bool on, std::function<void(bool)> callback,
+                                         const std::string& onText = "", const std::string& offText = "");
         static MenuItemData Checkbox(const std::string& label, bool checked, std::function<void(bool)> callback);
         static MenuItemData Checkbox(const std::string& label, bool checked, const FontStyle& font, std::function<void(bool)> callback);
         static MenuItemData Radio(const std::string& label, int group, bool checked, std::function<void()> callback);
@@ -176,6 +191,8 @@ namespace UltraCanvas {
         static MenuItemData Submenu(const std::string& label, const std::string& iconPath, const FontStyle& font, std::function<std::vector<MenuItemData>()> provider);
 
         bool HasSubmenu() const { return type == MenuItemType::Submenu; }
+        // A header carrying an on/off switch (HeaderSwitch).
+        bool HasSwitch() const { return type == MenuItemType::Header && static_cast<bool>(onToggle); }
     };
 
 // ===== MENU STYLING =====
@@ -245,6 +262,12 @@ namespace UltraCanvas {
         // A header row sits on a band darker than the panel, so a menu's
         // title stands apart from its entries; Transparent for none.
         Color headerBackgroundColor = Color(0, 0, 0, 22);
+        // A HeaderSwitch's track when on and when off, its thumb, and the
+        // state's text inside the track.
+        Color switchOnColor = Color(46, 160, 67);
+        Color switchOffColor = Color(209, 52, 56);
+        Color switchThumbColor = Colors::White;
+        Color switchTextColor = Colors::White;
 
         // Typography
         FontStyle font;
@@ -335,7 +358,8 @@ namespace UltraCanvas {
         struct ItemWidth {
             std::string label, shortcut;
             FontStyle font;
-            bool icon = false, submenu = false, check = false, vertical = false;
+            std::string switchOnText, switchOffText;
+            bool icon = false, submenu = false, check = false, vertical = false, headerSwitch = false;
             int iconSize = 0, iconSpacing = 0, shortcutSpacing = 0;
             int width = -1;
             bool operator==(const ItemWidth&) const = default;
@@ -554,6 +578,9 @@ namespace UltraCanvas {
         void RenderItem(int index, const MenuItemData& item, IRenderContext* ctx);
         void RenderSeparator(const Rect2Di& bounds, IRenderContext* ctx);
         void RenderHeader(int index, const MenuItemData& item, const Rect2Di& bounds, IRenderContext* ctx);
+        // A HeaderSwitch's switch, at the right end of its row, and its size.
+        void RenderHeaderSwitch(int index, const MenuItemData& item, const Rect2Di& bounds, IRenderContext* ctx);
+        Size2Di SwitchTrackSize(const MenuItemData& item, IRenderContext* ctx) const;
         void RenderCheckbox(const MenuItemData& item, const Point2Di& position, IRenderContext* ctx);
         void RenderSubmenuArrow(const Point2Di& position, IRenderContext* ctx);
         // An entry's icon in `rect`, tinted with `textColor` when the style's
@@ -880,6 +907,18 @@ namespace UltraCanvas {
         item.type = MenuItemType::Header;
         item.label = label;
         item.enabled = false;
+        return item;
+    }
+
+    inline MenuItemData MenuItemData::HeaderSwitch(const std::string& label, bool on, std::function<void(bool)> callback,
+                                                   const std::string& onText, const std::string& offText) {
+        MenuItemData item;
+        item.type = MenuItemType::Header;
+        item.label = label;
+        item.checked = on;
+        item.onToggle = std::move(callback);
+        item.switchOnText = onText;
+        item.switchOffText = offText;
         return item;
     }
 

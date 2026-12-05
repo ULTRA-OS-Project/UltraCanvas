@@ -19,6 +19,7 @@
 // (UltraOfficeSettingsDialog.h, File > Settings, Ctrl+,) sets what
 // UltraOfficeSettings.h names.
 //
+// Version: 0.10.0 - ShowAllRecentFiles, RecentFilesExpanded
 // Version: 0.9.0 - recentExpanded_: "Show more recent files" on the Start tab
 // Version: 0.8.0 - startLayout_: the Start tab's columns follow the window's width
 // Version: 0.7.0 - the Start tab says once where the tools went, with Settings to switch back; the tab
@@ -95,6 +96,10 @@ public:
     OfficeSettings& Settings() { return prefs_; }
     // The Settings window (File > Settings..., Ctrl+, , the Start tab).
     void ShowSettings();
+    // The Start tab, with every recent file kept shown (File > Open recent,
+    // More recent files...).
+    void ShowAllRecentFiles();
+    bool RecentFilesExpanded() const { return recentExpanded_; }
     // Builds the Start tab again on the next tick (its recent files, its
     // columns changed); never from inside one of its own buttons' clicks.
     void RebuildStartPageLater();

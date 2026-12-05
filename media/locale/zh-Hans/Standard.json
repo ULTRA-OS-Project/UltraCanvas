@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "无法将“{0}”移动到回收站。",
   "\"{0}\" could not be moved to the Trash.": "无法将“{0}”移动到回收站。",
   "\"{0}\" could not be moved.": "无法移动“{0}”。",
+  "\"{0}\" could not be repaired.": "无法修复“{0}”。",
   "\"{0}\" could not be unpacked": "无法解压“{0}”",
   "\"{0}\" holds the {1} you are using right now.": "“{0}”包含当前正在使用的 {1}。",
   "\"{0}\" in \"{1}\" could not be deleted.": "无法删除“{1}”中的“{0}”。",
@@ -365,6 +366,7 @@
   "month-of|September": "九月",
   "Move the heading and its text down": "将标题及其正文下移",
   "Move the heading and its text up": "将标题及其正文上移",
+  "Not repaired: {0}": "未修复：{0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "表盘上的一个值。读取第一个数字;第二列的第一个数字设定最大值。",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "以环形显示整体的各部分。读取名称和一列数字。",
   "Parts of a whole as slices. Reads names and one column of numbers.": "以扇区显示整体的各部分。读取名称和一列数字。",
@@ -385,6 +387,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "大小表示第三个值的点。读取三列数字：x、y 和大小。",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "随时间变化的价格,显示为蜡烛或条形。读取日期,然后读取三列或四列：（开盘、）最高、最低和收盘。",
   "Promote the heading and its subheadings": "提升标题及其子标题的级别",
+  "Repair": "修复",
+  "Repair video": "修复视频",
+  "Repair: write a copy of this damaged video that plays": "修复：写入此损坏视频的可播放副本",
+  "Repaired: {0}": "已修复：{0}",
+  "Repairing…": "正在修复…",
   "Search the document": "在文档中搜索",
   "Put it on": "放置位置",
   "Quarters": "季度",
@@ -408,6 +415,8 @@
   "The pivot table could not be written.": "无法写入数据透视表。",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "数据透视表使用了本程序无法显示的计算字段、分组或筛选。",
   "The pivot table's data comes from outside the workbook.": "数据透视表的数据来自工作簿之外。",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "修复后的副本已另存为“{0}”。原始文件未更改。",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "修复后的副本需要自己的名称 - 原始文件保持不变。",
   "The selection holds no numbers to make a chart of.": "所选内容中没有可制作图表的数字。",
   "The size of each number range": "每个数字区间的大小",
   "The source needs a row of field names and at least one row of data.": "源数据需要一行字段名和至少一行数据。",
@@ -471,6 +480,8 @@
   "Colour circle": "色轮",
   "Colour model": "颜色模型",
   "Colour picker design": "颜色选择器样式",
+  "Transparent": "透明",
+  "Transparent: click for the foreground, right-click for the background": "透明：单击设置前景，右键单击设置背景",
   "Colour rectangle": "颜色矩形",
   "Colour slider + square": "颜色滑块 + 方块",
   "Colours": "颜色",
@@ -564,6 +575,7 @@
   "Default": "默认",
   "Defaults": "默认设置",
   "Delete": "删除",
+  "Delete all from {0} ({1})": "删除来自 {0} 的全部 ({1})",
   "Delete \"{0}\"?": "要删除“{0}”吗？",
   "Delete anyway": "仍然删除",
   "Delete anyway removes the protection first.": "“仍然删除”会先解除保护。",
@@ -610,6 +622,7 @@
   "Dimensions (bitmaps)": "尺寸（位图）",
   "Discard": "放弃",
   "Dismiss": "忽略",
+  "Dismiss all from {0} ({1})": "忽略来自 {0} 的全部 ({1})",
   "Display": "显示",
   "Do": "操作",
   "Do you want to save the changes to {0}?": "是否保存对 {0} 的更改？",
@@ -1597,5 +1610,13 @@
   },
   "{n} was skipped.": {
     "other": "已跳过 {n} 个项目。"
+  },
+  "This message has no further text.": "此消息没有更多文本。",
+  "{0} cannot be opened from here.": "无法从此处打开 {0}。",
+  "{n} message": {
+    "other": "{n} 条消息"
+  },
+  "{n} unread": {
+    "other": "{n} 条未读"
   }
 }

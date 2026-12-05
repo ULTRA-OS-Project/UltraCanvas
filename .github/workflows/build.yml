@@ -34,11 +34,26 @@ on:
   # signer of a failed CMS signature and #1280, a Word reader change, went
   # red on it - and it held five to six runners, the macOS Intel one for up
   # to three hours, every night. Such a change now shows on the next merge
-  # or pull request. To turn it back on, add here:
-  #   schedule:
-  #     - cron: '23 2 * * *'
-  # (the gate gives a scheduled run the rows a push gets, and the concurrency
-  # group below already keeps it apart from main's release builds).
+  # or pull request.
+  #
+  # The schedule below is not that run: it builds the macOS Intel row ALONE
+  # (the gate's `matrix` step), twice a week, to keep that row's caches
+  # warm. Only a run on main saves ccache, and since 2026-11-25 main never
+  # builds the Intel row - so no Intel ccache existed at all, and the vcpkg
+  # libraries a `ci:intel` pull request built were saved in that pull
+  # request's own cache scope, which no other pull request can read. Every
+  # `ci:intel` run therefore started cold: #1472 on 2026-12-04 spent 85
+  # minutes building the bundled libraries from source and then about two
+  # hours compiling (110-127 minutes in the Intel runs before it), against
+  # about 13 minutes of compiling with a warm ccache (2026-10-13). This run
+  # saves both caches on main, where every pull request restores them, and
+  # its restores keep them from GitHub's 7-day eviction of unused entries.
+  # Its result is the Intel row's alone, so build-result.yml leaves it out
+  # of main's "Build result" (a green Intel-only run must not stand in for
+  # the push's build of the same commit). To turn the nightly back on, give
+  # it a cron of its own and have the gate build every row for it.
+  schedule:
+    - cron: '17 3 * * 1,4'   # Mondays and Thursdays, 03:17 UTC
   workflow_dispatch:
     inputs:
       # Set only by changelog-fold.yml. Its "Changelog: x.y.z" commit is pushed
@@ -85,7 +100,8 @@ on:
 # pending run per group, so with a shared key a third release dispatched while
 # one builds and one waits would silently replace the waiting one. The nightly
 # run (switched off, see `on:`) has a group of its own for the same reason: sharing main's, it would
-# replace a push's release build that was waiting behind another.
+# replace a push's release build that was waiting behind another; the
+# Intel cache warm-up (the schedule) keeps that group for the same reason.
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -173,7 +189,8 @@ jobs:
       #
       # macOS Intel builds only when asked for, on main as well (since
       # 2026-11-25): a pull request labelled `ci:intel`, or a dispatch with
-      # the `intel` input. Its runner compiles five to ten times slower than
+      # the `intel` input - and the scheduled cache warm-up, which builds
+      # that row and nothing else (see `on:`). Its runner compiles five to ten times slower than
       # the rest and is the scarcest - 88 to 198 minutes a run, and up to
       # three hours of queueing for the other macOS jobs behind it - so a
       # release no longer waits on it, and carries no x86_64 macOS archives
@@ -211,8 +228,9 @@ jobs:
           ALL_ROWS: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:distro') }}
           WITH_INTEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:intel') || inputs.intel == true }}
           WITH_WINDOWS_ARM: ${{ contains(github.event.pull_request.labels.*.name, 'ci:distro') || inputs.release == true || inputs.windows_arm == true }}
+          INTEL_ONLY: ${{ github.event_name == 'schedule' }}
         run: |
-          python3 - "$ALL_ROWS" "$WITH_INTEL" "$WITH_WINDOWS_ARM" >> "$GITHUB_OUTPUT" <<'PY'
+          python3 - "$ALL_ROWS" "$WITH_INTEL" "$WITH_WINDOWS_ARM" "$INTEL_ONLY" >> "$GITHUB_OUTPUT" <<'PY'
           import json, sys
           rows = [
               {"os": "macos-15",         "arch_label": "arm64"},
@@ -239,7 +257,12 @@ jobs:
               keep.add("windows-11-arm")
           if sys.argv[2] == "true":
               keep.add("macos-15-intel")
-          skipped = [r["os"] for r in rows if r["os"] not in keep]
+          # The scheduled cache warm-up: the Intel row and nothing else.
+          # Its left-out rows are not reported either (build-skipped).
+          intel_only = sys.argv[4] == "true"
+          if intel_only:
+              keep = {"macos-15-intel"}
+          skipped = [] if intel_only else [r["os"] for r in rows if r["os"] not in keep]
           rows = [r for r in rows if r["os"] in keep]
           print("os=" + json.dumps([r["os"] for r in rows]))
           print("include=" + json.dumps(rows))
@@ -1452,7 +1475,6 @@ jobs:
             -DULTRACANVAS_BUILD_ULTRACANVASSTART_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASTORE_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASTOREADMIN_TESTS=ON \
-            -DULTRACANVAS_BUILD_ULTRASTOREOPERATOR_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
@@ -1497,7 +1519,6 @@ jobs:
             -DULTRACANVAS_BUILD_ULTRACANVASSTART_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASTORE_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASTOREADMIN_TESTS=ON \
-            -DULTRACANVAS_BUILD_ULTRASTOREOPERATOR_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_CRYPT_TESTS=ON \
             -DULTRACANVAS_BUILD_DATABASE_TESTS=ON \
@@ -1896,14 +1917,6 @@ jobs:
           "$admin" --version
           "$admin" --store "$RUNNER_TEMP/ultrastoreadmin-smoke" init
           "$admin" --store "$RUNNER_TEMP/ultrastoreadmin-smoke" app list
-          # The operator's client against a fake service: the bearer header,
-          # the bodies, the records, the settings file; then the program.
-          (cd build && ctest --output-on-failure --no-tests=error -R "^UltraStoreOperatorCore$")
-          op=build/ultrastoreop
-          [ "${{ runner.os }}" = "Windows" ] && op="$op.exe"
-          "$op" --version
-          "$op" --settings "$RUNNER_TEMP/ultrastoreop-smoke.json" settings set url https://market.example
-          "$op" --settings "$RUNNER_TEMP/ultrastoreop-smoke.json" settings
           exe=build/UltraCanvasStart
           [ "${{ runner.os }}" = "Windows" ] && exe="$exe.exe"
           "$exe" --version
@@ -2561,7 +2574,7 @@ jobs:
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
           ctest --output-on-failure --no-tests=error --timeout 600
-          -R "^(UltraMailAccountBar|UltraMailFolderTree|UltraMailMessagePreview|UltraMailFormatBar)$"
+          -R "^(UltraMailAccountBar|UltraMailFolderTree|UltraMailMessageList|UltraMailMessagePreview|UltraMailFormatBar)$"
 
       # UltraDesktop's Apps window: the category chosen, the categories
       # opened and the place scrolled to survive the page being built again,
@@ -2660,6 +2673,7 @@ jobs:
             CaretStackingTest ClipboardIncrTest ClipboardTargetsTest
             ColorPaletteManagerTest ColorPickerAutoHeightTest
             ColorPickerDesignSelectorTest ColorPickerDragTest
+            ColorPickerSaveSpaceTest ColorPickerTransparentTileTest
             ColorPickerModelDropdownTest DialogCloseAllTest DialogEscapeTest
             DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
@@ -2767,6 +2781,36 @@ jobs:
       - name: Package portable Linux bundle (Linux)
         if: runner.os == 'Linux'
         run: BUILDDIR="$PWD/build" SKIP_BUILD=1 ./package-linux.sh
+
+      # "Report a problem" in Texter, ArtCreator, UltraPaint and UltraClipboard
+      # starts UltraFeedback by name from the folder of their own executable.
+      # Every run built it and no Linux archive had it - package-linux.sh
+      # takes a list of names, the list did not say UltraFeedback, and the
+      # menu entry answered "UltraFeedback could not be started" in the
+      # download. The packager now refuses that; this step asks the archive
+      # itself, unpacked away from the build tree as a download is: the apps
+      # and the report window are in one bin/, and the report window starts
+      # there on the package's own libraries.
+      - name: Report window in the Linux package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          archive=$(ls dist/UltraCanvas-Linux-*.tar.gz | head -1)
+          dir=$(mktemp -d)
+          tar -C "$dir" -xzf "$archive"
+          pkg=$(ls -d "$dir"/UltraCanvas-Linux-*/ | head -1); pkg=${pkg%/}
+          for app in Texter ArtCreator UltraPaint UltraClipboard UltraFeedback; do
+            if [ ! -x "$pkg/bin/$app" ] || [ ! -x "$pkg/$app" ]; then
+              echo "::error::$app is not in $(basename "$archive") (bin/$app and its launcher)"
+              exit 1
+            fi
+          done
+          version=$(cd / && env -u LD_LIBRARY_PATH "$pkg/UltraFeedback" --version)
+          case "$version" in
+            "UltraFeedback "*) echo "$version, started from the unpacked archive" ;;
+            *) echo "::error::UltraFeedback --version from the archive answered '$version'"; exit 1 ;;
+          esac
+          rm -rf "$dir"
 
       # NSIS for the installer: preinstalled on the Windows Server 2022 and
       # Windows-on-Arm runner images, not on 2025's, and MSYS2 packages it
@@ -3276,6 +3320,9 @@ jobs:
   sdk-linux:
     name: Linux SDK on a clean Ubuntu 22.04 (${{ matrix.arch }})
     needs: [gate, build]
+    # No Linux row built (the Intel cache warm-up): no SDK to test, and a
+    # matrix with no entries would fail the run.
+    if: needs.gate.outputs.sdk_linux != '[]' && needs.gate.outputs.sdk_linux != ''
     strategy:
       fail-fast: false
       # One leg per Linux row the build job ran (the gate's `sdk_linux`): a
@@ -3529,7 +3576,8 @@ jobs:
   android-check:
     name: Android backend check
     needs: gate
-    if: needs.gate.outputs.pending == 'false'
+    # Not for the Intel cache warm-up, which checks the Intel row alone.
+    if: needs.gate.outputs.pending == 'false' && github.event_name != 'schedule'
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # The whole job, not only its apt step: without one only GitHub's 6-hour
     # default applied, and on 2026-10-07 a hung apt held PR #720's checks for

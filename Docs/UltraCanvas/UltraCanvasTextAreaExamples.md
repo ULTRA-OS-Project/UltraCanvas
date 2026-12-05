@@ -55,7 +55,7 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.22.0 - accessibility  
+**Version:** 3.23.0 - a Markdown area reads as shown; misspelled words  
 **Last Modified:** 2026-12-02  
 **Author:** UltraCanvas Framework  
 
@@ -1248,14 +1248,30 @@ unescaped, and the document view typesets them.
 
 To a screen reader a text area is a `TextArea`, named by `SetAccessibleName()`
 or else by its placeholder. `GetAccessibleTextInterface()` hands out its text
-(`GetText()`, the lines joined by line feeds - in Markdown mode the source),
-the caret and the selection, settable, in characters rather than lines and
-columns; each character's box and the character under a point once it is laid
-out; and its lines as drawn, so a wrapped paragraph reads as several lines. It
-is read-only when the area is read-only, display-only or disabled. The area
-announces a change of text as it happens and its caret and selection when it
-is next drawn, once a frame. In hex mode it hands out no text. See
+(`GetText()`, the lines joined by line feeds), the caret and the selection,
+settable, in characters rather than lines and columns; each character's box
+and the character under a point once it is laid out; and its lines as drawn,
+so a wrapped paragraph reads as several lines. It is read-only when the area
+is read-only, display-only or disabled. The area announces a change of text,
+then of its caret or selection, when it is next drawn, once a frame. In hex
+mode it hands out no text. See
 [UltraCanvasAccessibility](UltraCanvasAccessibility.md).
+
+In Markdown mode, once drawn, the text reads as it is shown: no markup, a list
+item's bullet or number, a table row's cells between tabs, a picture's alt
+text. Offsets, boxes and hit-testing map back to the source, and a heading or a
+list item is a text attribute (`headingLevel`, `listItem`). With spell checking
+on, a word the checker flagged is a `misspelled` run, which a screen reader
+reads out as misspelled.
+
+```cpp
+auto doc = std::make_shared<UltraCanvasTextArea>("doc", 10, 220, 400, 200);
+doc->SetEditingMode(TextAreaEditingMode::MarkdownHybrid);
+doc->SetSpellCheckEnabled(true);
+doc->SetText("# Plan\n- **ship** it");
+// Once drawn, the text reads "Plan\n• ship it"; GetAttributesAt(0, ...) has
+// headingLevel 1 for "Plan\n", and a flagged word is a misspelled run.
+```
 
 ```cpp
 auto notes = std::make_shared<UltraCanvasTextArea>("notes", 10, 10, 400, 200);
@@ -1290,6 +1306,7 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.23.0** (2026-12-02): Accessibility in Markdown mode - the text as shown, mapped back to the source; headings and list items as attributes; words the spell checker flagged as `misspelled` runs; the text change told at the end of the frame
 - **3.22.0** (2026-12-02): Accessibility - role `TextArea`, named by the placeholder; `GetAccessibleTextInterface()` with the text, caret, selection, character boxes and drawn lines; the events when they change
 - **3.20.0** (2026-11-26): `MarkdownHybridStyle::styleCaretLine` and `markupColor` - the caret's line in Markdown mode is formatted like the rendered lines, its markup dimmed and a table row under its columns; a selection shows in table cells and over rules, pictures and formulas
 - **3.19.0** (2026-11-25): `GetLineSpans()` (protected, virtual) and `TextAreaLineSpan` - a subclass styles ranges of a plain line; `InvalidateLineSpans()`

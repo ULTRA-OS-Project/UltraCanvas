@@ -76,6 +76,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetColumnsResizable` | `void SetColumnsResizable(bool resizable)` | Interactive column resizing by dragging the header column borders (on by default; needs the header shown and &gt;= 2 columns). |
 | `SetShowItemTooltips` | `void SetShowItemTooltips(bool enable)` | Hover tooltips. On by default: resting the pointer on a row shows the cell's ToolTipRole text (per-cell, falling back to the row tooltip), and resting it on a column header shows that column's ListColumnDef::tooltip. `tooltipProvider` overrides both. |
 | `SetFocusedRow` | `void SetFocusedRow(int row)` | Puts the keyboard's row - and the selection - on `row` and scrolls it into view, as the arrow keys do; Return then activates it. |
+| `SetVerticalScrollOffset` | `void SetVerticalScrollOffset(int offset)` |  |
 | `SetBounds` | `void SetBounds(const Rect2Df& bounds) override` |  |
 | `SetWindow` | `void SetWindow(UltraCanvasWindowBase* win) override` |  |
 | `SetAcceptsFocus` | `void SetAcceptsFocus(bool accept)` |  |
@@ -102,10 +103,12 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetColumnsResizable` | `bool GetColumnsResizable() const` |  |
 | `GetShowItemTooltips` | `bool GetShowItemTooltips() const` |  |
 | `GetHorizontalScrollOffset` | `int GetHorizontalScrollOffset() const` |  |
+| `GetVerticalScrollOffset` | `int GetVerticalScrollOffset() const` | Where the rows are scrolled to, in pixels from the top of the first row, and the same set from code (clamped to what there is to scroll). For a host that changes rows above the ones on screen and wants the reader to keep looking at the same rows. |
 | `GetColumnAt` | `int GetColumnAt(int x, int* columnStartX = nullptr) const` | Column under an element-local x coordinate (-1 if outside the rows viewport). columnStartX receives the column's element-local left edge. |
 | `GetCellRect` | `Rect2Di GetCellRect(int row, int column) const` | Where a cell is, element-local, as it is drawn now (scrolled): its column's left edge and width, its row's top and height. An owner lays an editor over it (GetPositionInWindow for the window's coordinates). Empty for a row or column that does not exist; a row scrolled out of view lies outside the viewport. |
 | `GetHeaderColumnAt` | `int GetHeaderColumnAt(int x, int y, int* columnStartX = nullptr) const` | Header column under an element-local point (-1 when the header is hidden or the point is outside it). columnStartX receives the column's element-local left edge. |
 | `GetTooltipTextAt` | `std::string GetTooltipTextAt(int row, int column) const` | Tooltip text for a cell (row &gt;= 0) or a column header (row == -1), as the hover tooltip would show it. Empty when there is none. |
+| `CanScrollByTouch` | `bool CanScrollByTouch(int dx, int dy) const override` | A finger's drag scrolls the rows (UltraCanvasUIElement); one that starts on a scrollbar is the bar's. |
 | `GetFocusRingColor` | `Color GetFocusRingColor() const` |  |
 
 ## Other methods
@@ -126,6 +129,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` | ListView is externally sized (explicit size or parent stretch); the base block measure is sufficient. We hook Arrange to recompute the scrollbar against the resolved finalBounds. SetBounds is kept because dropdown/ autocomplete popups size this view imperatively (SetSize -&gt; SetBounds) and the window popup pass does … |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` | A view takes the keyboard focus (Tab, a click) by default. A list that is part of another element - a dropdown's popup list - turns it off, so the focus stays with that element while the list is open and a click on a row does not leave it on a list that then closes. |
 | `SelectsOnContextMenu` | `bool SelectsOnContextMenu() const` |  |
 

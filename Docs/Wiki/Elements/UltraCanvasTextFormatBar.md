@@ -16,6 +16,7 @@ The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasTextFormatBar](../../UltraCanvas/UltraCanvasTextFormatBar.md)
 - [UltraCanvasDropDownExamples](../../UltraCanvas/UltraCanvasDropDownExamples.md)
+- [UltraCanvasFontPicker](../../UltraCanvas/UltraCanvasFontPicker.md)
 
 ## Creating it
 
@@ -39,7 +40,9 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 
 | Callback | Signature | When it fires |
 |---|---|---|
-| `onFormatChanged` | `std::function<void(TextFormatAttribute attribute, const TextFormat& format)> onFormatChanged` | An attribute was changed by the user; `format` is the whole new format. |
+| `onFormatChanged` | `std::function<void(TextFormatAttribute attribute, const TextFormat& format)> onFormatChanged` | An attribute was changed by the user; `format` is the whole new format. A style chosen in the Font list's styles (Light Italic) is a Font change followed by Bold and Italic where those changed, one call each. |
+| `onFontListOpening` | `std::function<void()> onFontListOpening` | Just before the Font list opens: the host hands it the document's fonts (SetDocumentFonts). |
+| `onRecentFontsChanged` | `std::function<void(const std::vector<std::string>& families)> onRecentFontsChanged` | A font was chosen, so the recent ones changed: the host saves them. |
 | `onControlDone` | `std::function<void()> onControlDone` | A control of the bar has finished with the keyboard (a choice made, a list closed, a field left): a host typing a text gives it back to the text. Called after the event, as a list reports its closing from inside the event that closed it. |
 
 **Inherited callbacks:**
@@ -57,6 +60,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetAttributeVisible` | `void SetAttributeVisible(TextFormatAttribute attribute, bool visible)` | Leaves an attribute's control out (a renderer that cannot draw it). |
 | `SetSizeUnit` | `void SetSizeUnit(const std::string& suffix, double minimum, double maximum, int decimals, double step)` | The size field's unit, range, decimals and arrow step; letter spacing takes the same unit unless SetLetterSpacingUnit gives it its own. |
 | `SetLetterSpacingUnit` | `void SetLetterSpacingUnit(const std::string& suffix, double minimum, double maximum, int decimals, double step)` |  |
+| `SetDocumentFonts` | `void SetDocumentFonts(const std::vector<std::string>& families)` | The Font list's "In this document": the families the host's document uses (AddTextFormatFonts gathers them), in its order. The text's own family is there too when it is not installed. Set it in onFontListOpening, so it is current each time the list opens. |
+| `SetRecentFonts` | `void SetRecentFonts(const std::vector<std::string>& families)` | The Font list's "Recent": the fonts chosen last, newest first - the host reads them from its settings at the start and saves them in onRecentFontsChanged. |
 
 ## Queries
 
@@ -64,14 +69,17 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `GetFormat` | `const TextFormat& GetFormat() const` |  |
 | `IsAttributeVisible` | `bool IsAttributeVisible(TextFormatAttribute attribute) const` |  |
+| `GetDocumentFonts` | `const std::vector<std::string>& GetDocumentFonts() const` |  |
+| `GetRecentFonts` | `const std::vector<std::string>& GetRecentFonts() const` |  |
+| `GetFontPicker` | `UltraCanvasFontPicker* GetFontPicker() const` | The Font list itself, for a host that words or styles it otherwise and for a test. |
 | `GetFontFamilies` | `const std::vector<std::string>& GetFontFamilies() const` |  |
-| `HasKeyboardFocus` | `bool HasKeyboardFocus() const` | A control of the bar has the keyboard: a size or a spacing being typed, a font looked up by its first letters. A host's own shortcuts leave the keys to it then - a shortcut that finished the text being typed would send what is typed next to the whole text instead of the selected words. |
+| `HasKeyboardFocus` | `bool HasKeyboardFocus() const` | A control of the bar has the keyboard: a size or a spacing being typed, the Font list open (a font looked up by its first letters, though the keyboard focus stays with the text). A host's own shortcuts leave the keys to it then - a shortcut that finished the text being typed would send what is typed next to the whole … |
 
 ## Other methods
 
 | Member | Signature | Notes |
 |---|---|---|
-| `RefreshFonts` | `void RefreshFonts()` | The Font list again from the fonts installed now (one installed meanwhile joins it). Each family is shown in itself; the list prepares those previews in idle slices once the bar is on screen. The bar does this itself when the fonts the text engine knows change (GetFontSetGeneration) - the system fonts that arrive … |
+| `RefreshFonts` | `void RefreshFonts()` | The Font list again from the fonts installed now (one installed meanwhile joins it): the generic names (Sans, Serif, Monospace) first, then every installed family A to Z. Each is shown in itself; the list prepares those pictures in idle slices once it opens. The bar does this itself when the fonts the text engine … |
 | `InvalidateLayout` | `void InvalidateLayout() override` | Laid out again: the window does this to every element after the fonts changed, and the bar then makes its Font list again. |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The bar's ground, ink and controls from a theme (a dark program's bar is dark; the icons take the ink). |
 

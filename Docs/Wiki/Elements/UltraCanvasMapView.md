@@ -71,6 +71,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Zoom` | `void Zoom(int by)` | By one step (+1 in, -1 out), about the centre |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` | A finger's drag that starts here is this element's own, never a scroll of the view around it (UltraCanvasUIElement). |
 
 ## Option types in this header
 

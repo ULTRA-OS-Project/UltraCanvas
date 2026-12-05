@@ -2,8 +2,11 @@
  * The assistive-technology side of AtspiBridgeTest, written against libatspi
  * as Orca uses it: finds AtspiBridgeTestApp on the desktop, walks its tree,
  * reads the document through the Text interface, checks that the password
- * field is reported as one, moves the caret and checks the events the
- * application sends back. Exits 0 when every check passes.
+ * field is reported as one, walks a spreadsheet's rows and cells as objects
+ * (Table, TableCell), moves the caret and checks the events the application
+ * sends back - the last the grid's new active cell. Exits 0 when every check
+ * passes.
+ * Version: 1.3.0 - a spreadsheet's cells as objects, and its active descendant
  * Version: 1.2.0
  * Last Modified: 2026-10-08
  * Author: UltraCanvas Framework */
@@ -22,7 +25,7 @@ static void check(const char* what, int ok) {
     fflush(stdout);
 }
 
-static int sawInsert = 0, sawDelete = 0, sawCaret = 0;
+static int sawInsert = 0, sawDelete = 0, sawCaret = 0, sawActiveCell = 0;
 
 static void onEvent(AtspiEvent* event, void* data) {
     (void)data;
@@ -33,8 +36,18 @@ static void onEvent(AtspiEvent* event, void* data) {
     if (!strcmp(event->type, "object:text-changed:delete") && event->detail1 == 8 && event->detail2 == 2 &&
         any && !strcmp(any, "XY")) sawDelete = 1;
     if (!strcmp(event->type, "object:text-caret-moved") && event->detail1 == 8) sawCaret = 1;
+    if (!strcmp(event->type, "object:active-descendant-changed") && G_VALUE_HOLDS(&event->any_data, ATSPI_TYPE_ACCESSIBLE)) {
+        AtspiAccessible* cell = g_value_get_object(&event->any_data);
+        gchar* name = cell ? atspi_accessible_get_name(cell, NULL) : NULL;
+        AtspiStateSet* states = cell ? atspi_accessible_get_state_set(cell) : NULL;
+        printf("EVENT active descendant \"%s\"\n", name ? name : "");
+        if (name && !strcmp(name, "B3 42") && states && atspi_state_set_contains(states, ATSPI_STATE_FOCUSED)) {
+            sawActiveCell = 1;
+        }
+        g_free(name);
+    }
     g_boxed_free(ATSPI_TYPE_EVENT, event);
-    if (sawInsert && sawDelete) atspi_event_quit();
+    if (sawInsert && sawDelete && sawActiveCell) atspi_event_quit();
 }
 
 static gboolean giveUp(gpointer data) {
@@ -62,6 +75,7 @@ int main(void) {
     AtspiEventListener* listener = atspi_event_listener_new((AtspiEventListenerCB)onEvent, NULL, NULL);
     atspi_event_listener_register(listener, "object:text-changed", NULL);
     atspi_event_listener_register(listener, "object:text-caret-moved", NULL);
+    atspi_event_listener_register(listener, "object:active-descendant-changed", NULL);
 
     AtspiAccessible* app = NULL;
     for (int tries = 0; tries < 100 && !app; tries++) {
@@ -153,6 +167,66 @@ int main(void) {
     gchar* typed = fieldText ? atspi_text_get_text(fieldText, 0, -1, NULL) : NULL;
     check("...whose text can be read", typed && !strcmp(typed, "Ada"));
 
+    /* A spreadsheet: a table whose rows and cells are objects of their own,
+       as Orca walks a table - by the Table interface, the tree, and the
+       point under the mouse. */
+    AtspiAccessible* grid = findRole(app, ATSPI_ROLE_TABLE, 0);
+    check("a spreadsheet is a table", grid != NULL);
+    AtspiStateSet* gridStates = grid ? atspi_accessible_get_state_set(grid) : NULL;
+    check("...that manages its descendants", gridStates && atspi_state_set_contains(gridStates, ATSPI_STATE_MANAGES_DESCENDANTS));
+    AtspiTable* table = grid ? atspi_accessible_get_table_iface(grid) : NULL;
+    check("...with the Table interface", table != NULL);
+    check("...as many rows and columns as are used",
+          table && atspi_table_get_n_rows(table, NULL) == 4 && atspi_table_get_n_columns(table, NULL) == 2);
+    gchar* columnB = table ? atspi_table_get_column_description(table, 1, NULL) : NULL;
+    gchar* row3 = table ? atspi_table_get_row_description(table, 2, NULL) : NULL;
+    check("...its headers as descriptions", columnB && !strcmp(columnB, "B") && row3 && !strcmp(row3, "3"));
+    check("...its children its rows", grid && atspi_accessible_get_child_count(grid, NULL) == 4);
+    AtspiAccessible* cell = table ? atspi_table_get_accessible_at(table, 2, 1, NULL) : NULL;
+    gchar* cellName = cell ? atspi_accessible_get_name(cell, NULL) : NULL;
+    check("a cell is an object, named by its address and value",
+          cell && atspi_accessible_get_role(cell, NULL) == ATSPI_ROLE_TABLE_CELL && cellName && !strcmp(cellName, "B3 42"));
+    AtspiAccessible* row = cell ? atspi_accessible_get_parent(cell, NULL) : NULL;
+    gchar* rowName = row ? atspi_accessible_get_name(row, NULL) : NULL;
+    check("...in its row, named by its number",
+          row && atspi_accessible_get_role(row, NULL) == ATSPI_ROLE_TABLE_ROW && rowName && !strcmp(rowName, "3") &&
+          atspi_accessible_get_child_count(row, NULL) == 2 && atspi_accessible_get_index_in_parent(cell, NULL) == 1);
+    AtspiAccessible* rowParent = row ? atspi_accessible_get_parent(row, NULL) : NULL;
+    check("...a row of the table", rowParent && atspi_accessible_get_role(rowParent, NULL) == ATSPI_ROLE_TABLE);
+    AtspiTableCell* tableCell = cell ? atspi_accessible_get_table_cell(cell) : NULL;
+    gint cellRow = -1, cellColumn = -1;
+    if (tableCell) atspi_table_cell_get_position(tableCell, &cellRow, &cellColumn, NULL);
+    AtspiAccessible* owner = tableCell ? atspi_table_cell_get_table(tableCell, NULL) : NULL;
+    check("...that knows its place and its table",
+          cellRow == 2 && cellColumn == 1 && owner && atspi_accessible_get_role(owner, NULL) == ATSPI_ROLE_TABLE);
+    AtspiAccessible* formula = table ? atspi_table_get_accessible_at(table, 3, 1, NULL) : NULL;
+    gchar* formulaName = formula ? atspi_accessible_get_name(formula, NULL) : NULL;
+    gchar* formulaText = formula ? atspi_accessible_get_description(formula, NULL) : NULL;
+    check("a formula's cell: its value as name, the formula as description",
+          formulaName && !strcmp(formulaName, "B4 84") && formulaText && !strcmp(formulaText, "=B3*2"));
+    AtspiComponent* gridBox = grid ? atspi_accessible_get_component_iface(grid) : NULL;
+    AtspiComponent* cellBox = cell ? atspi_accessible_get_component_iface(cell) : NULL;
+    AtspiRect* gridRect = gridBox ? atspi_component_get_extents(gridBox, ATSPI_COORD_TYPE_WINDOW, NULL) : NULL;
+    AtspiRect* cellRect = cellBox ? atspi_component_get_extents(cellBox, ATSPI_COORD_TYPE_WINDOW, NULL) : NULL;
+    printf("grid %d,%d %dx%d; cell B3 %d,%d %dx%d\n", gridRect ? gridRect->x : -1, gridRect ? gridRect->y : -1,
+           gridRect ? gridRect->width : -1, gridRect ? gridRect->height : -1, cellRect ? cellRect->x : -1,
+           cellRect ? cellRect->y : -1, cellRect ? cellRect->width : -1, cellRect ? cellRect->height : -1);
+    check("the cell has a box inside the grid",
+          gridRect && cellRect && cellRect->width > 0 && cellRect->height > 0 && cellRect->x >= gridRect->x &&
+          cellRect->y >= gridRect->y && cellRect->x + cellRect->width <= gridRect->x + gridRect->width &&
+          cellRect->y + cellRect->height <= gridRect->y + gridRect->height);
+    AtspiAccessible* underRow = gridBox && cellRect
+        ? atspi_component_get_accessible_at_point(gridBox, cellRect->x + cellRect->width / 2,
+                                                  cellRect->y + cellRect->height / 2, ATSPI_COORD_TYPE_WINDOW, NULL)
+        : NULL;
+    AtspiComponent* underRowBox = underRow ? atspi_accessible_get_component_iface(underRow) : NULL;
+    AtspiAccessible* underCell = underRowBox
+        ? atspi_component_get_accessible_at_point(underRowBox, cellRect->x + cellRect->width / 2,
+                                                  cellRect->y + cellRect->height / 2, ATSPI_COORD_TYPE_WINDOW, NULL)
+        : NULL;
+    gchar* underName = underCell ? atspi_accessible_get_name(underCell, NULL) : NULL;
+    check("the point in it is its row, and in the row the cell", underName && !strcmp(underName, "B3 42"));
+
     AtspiText* text = atspi_accessible_get_text_iface(doc);
     check("it has the Text interface", text != NULL);
     if (!text) return 1;
@@ -193,6 +267,7 @@ int main(void) {
     check("the caret move is announced", sawCaret);
     check("typing is announced as an insertion of \"XY\" at 8", sawInsert);
     check("deleting is announced as a deletion of \"XY\" at 8", sawDelete);
+    check("a new active cell is the grid's active descendant, focused", sawActiveCell);
 
     printf("%d/%d checks passed\n", checks - failures, checks);
     return failures == 0 ? 0 : 1;

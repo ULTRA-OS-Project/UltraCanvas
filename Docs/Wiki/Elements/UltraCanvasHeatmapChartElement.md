@@ -159,6 +159,7 @@ Shape drawn for each cell in Cells render mode.
 | `Rectangle` |  |
 | `RoundedRectangle` |  |
 | `Circle` | dot heatmap |
+| `Hexagon` | regular pointy-top hexagons in an offset grid (odd |
 
 ### enum `HeatmapTriangularMask`
 

@@ -708,6 +708,7 @@ DomainLookalike BrandImitatedByDomain(const std::string& domainIn) {
     auto homograph = [&](DomainLookalike found) {
         if (foreign) {
             found.letters = letters;
+            found.scripts = scripts;
             found.unicode = unicode;
             if (found.kind != LookalikeKind::OwnDomain) found.kind = LookalikeKind::Homograph;
         }

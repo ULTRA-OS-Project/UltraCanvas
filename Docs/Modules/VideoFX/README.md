@@ -1031,6 +1031,7 @@ And one that is not:
 | Call | Does |
 |---|---|
 | `VideoFX_TrimLossless(in, out, start, end)` | Cut by copying the compressed streams: no quality loss and very fast, but the cut starts at the keyframe at or before `start` (often a few seconds earlier) |
+| `VideoFX_Rewrap(in, out, progress, &dropped)` | Repair by copying: every packet that can still be read copied into a new file - nothing decoded or encoded - with the index written afresh (at the front of an MP4 / MOV). Read tolerantly: corrupt packets dropped, missing timestamps generated, a file that ends early ends the copy there. Rescues a file cut short after its movie header or with a broken sample table; an MP4 with no moov cannot be opened, and gives `OpenFailed`. FileLoader's `RepairVideoFile` calls it through `VideoFX_RegisterWithFileLoader()` |
 
 ---
 

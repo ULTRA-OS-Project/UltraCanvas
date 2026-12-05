@@ -1,3 +1,138 @@
+#### 2026-12-05 *0.4.35*
+- **The Apps window has three displays: group boxes, cards and the tree.**
+  A switch at the window's top left - *Group boxes*, *Cards*, *Tree* -
+  changes the display, and the window remembers it (`appsDisplay` in the
+  desktop's settings, the group boxes unless chosen otherwise; UOS-Settings > Desktop > *Apps
+  window* sets it too). The tree beside a list, removed in 0.4.32, is back
+  as it was: the group chosen, the rows opened and the scroll position kept
+  while the filter is typed in, an application dragged from the list onto
+  a category's row; a settings file whose old `appsView` was the tree opens
+  on it. As group boxes each group is a titled box with its tiles inside:
+  - *Pinned apps* - the taskbar's pins, in its order - beside *Recently used
+    apps*. Pinned shows only when there are pins; either box alone takes the
+    whole row. Pinning or unpinning from a tile's menu updates it at once.
+  - the *ULTRA OS app suite* across the window;
+  - then the categories two side by side, the two of a row as high as each
+    other, the last of an odd number across its row.
+  Dragging a tile onto a category's box moves the application, as on the
+  cards.
+- **An ULTRA OS app suite group.** UltraFiler, UltraOffice, UltraPaint,
+  ArtCreator, UltraVideo, UltraClipboard, UltraToDo, UltraSnip, UltraStore
+  and UltraAI - those that are installed, in that order - are a group of
+  their own after Recent, in both displays. An application is recognised by
+  its name or its program (`ultrastore`, `UltraAIApp.exe`), not by one of
+  its actions; it stays in its own category too. Like Recent, the suite is
+  no target for *Move to* or a drag.
+- **A long name breaks where a person would break it.** A tile's name that
+  does not fit on one line goes on two after a space, a `-`, a `.` or a
+  `_`, or where a small letter meets a capital - *Ultra / Clipboard*,
+  *SmartHome / Center*, *UltraNet / Monitor* - instead of in the middle of a
+  word (*UltraClipboa-rd*).
+- **The tiles follow the window's width.** A resize that changes how many
+  tiles a line holds lays them out again at once: the suite's box takes a
+  second line when its applications no longer fit on one, and gives it
+  back when the window is wide again. Before, the lines were those of the
+  width the window opened at, and a narrower window cut the tiles off.
+- **A magnifier in the filter box** of the Apps window, before *Find an
+  application…*, in the placeholder's colour - the same magnifier, at the
+  same size, as UltraNotifications' *Search messages* field.
+- Tested by `Tests/UltraDesktopAppCategoriesTest.cpp` (the two groups, the
+  setting across a save) and `Tests/UltraDesktopAppStarterTest.cpp` (the
+  boxes, their rows, the tree kept across a rebuild, the switch).
+
+#### 2026-12-05 *0.4.34*
+- **An info-bar icon's menu is titled with its name and switches it on and
+  off.** A right click on Bluetooth, Wi-Fi, USB, the loudspeaker or any other
+  icon of the info bar opens a menu titled with that icon's name ("USB",
+  "Wi-Fi", "Loudspeaker") instead of "Info bar", with an on/off switch in the
+  title - green when the icon shows, red when it is hidden. The menu stays
+  open after a switch, so an icon switched off by mistake is switched back
+  on at once. The switch replaces the "Hide this icon" item; the battery's
+  menu has it too. A right click on the space between the icons still opens
+  the "Info bar" menu.
+- **Two new cards on the widget board: a system monitor and air quality.**
+  - **System monitor** - how busy the processor is, how much memory is in use
+    and how full the home folder's disk is, as three rings (blue, orange above
+    70 %, red above 90 %); the processor's load over the last two minutes as
+    a graph; the memory and the disk in figures and the network's speed in
+    each direction. Read every three seconds on a worker thread, only while
+    the card is on the board, and updated in place - the board is no longer
+    laid out again when nothing but a card's values changed.
+  - **Air quality** - at the weather's place, from Open-Meteo's air quality
+    API (Copernicus CAMS, no key): the European index (or, with imperial
+    units, the US one) large, in its band's colour, with its band's words;
+    PM2.5, PM10, ozone and nitrogen dioxide in µg/m³, the UV index, and the
+    pollen in the air now (alder, birch, grass, mugwort, olive, ragweed;
+    Europe only). Fetched with the weather's refresh interval; **Place**
+    chooses the place.
+  - Both are in the board's **Add** menu, saved as the `system` and `air`
+    kinds. German translations included. Tested by
+    `Tests/UltraDesktopWidgetFeedsTest.cpp`.
+
+#### 2026-12-04 *0.4.33*
+- **The virtual desktops' numbers take less room.** On the right bar and the
+  top strip each number is now 26 px along the bar instead of 40, in smaller
+  figures, so the tools and the applications have more space; across the bar
+  they are as wide as before, so they are as easy to hit. The panel layout's
+  row of numbers is unchanged.
+- **The weather beside the clock.** A small weather picture and the
+  temperature now sit on the bar next to the clock (under it on the right
+  bar, before it on the top strip and in the panel). A click opens the
+  weather panel: the place, the reading now - picture, temperature, words,
+  feels like, wind and humidity - and the next seven days, each with its
+  picture, the chance of rain and the high and low. **Change** searches for
+  a place by name (in the desktop's language) and offers the matches to
+  choose from; °C / °F and **On the bar** are switched on the panel.
+  Right-click the bar item for the same choices. The data comes from
+  Open-Meteo, which needs no key; it is fetched every 30 minutes on a
+  worker thread, and a failed fetch keeps the last good reading and tries
+  again two minutes later.
+- **A widget board.** A new button in the desktop organiser (beside the
+  Sticker board's) - also *Widget board* in the desktop's menu - opens a
+  board of cards over the work area:
+  - **Weather** for the chosen place, as on the panel;
+  - **News** - the headlines of any RSS or Atom feed (BBC World by default),
+    each opening its article in the browser;
+  - **Stocks** - the price and the day's change of each symbol (AAPL, MSFT,
+    NVDA, SAP.DE and the S&P 500 by default), green or red, from Yahoo
+    Finance, delayed;
+  - **Clock** - an analog face with today written out.
+  **Add widget** adds a card, each card's **Edit** changes its feed or its
+  symbols, **Remove** takes it away, **Refresh** fetches everything again.
+  The board, its cards, the place, the units and whether the weather shows
+  on the bar are kept under `widgets` in `desktop.json`.
+- Every reading is shown in the desktop language's number format, and every
+  text the widgets show is translatable (`media/locale/en/UltraDesktop.json`).
+- **Share prices from a second source.** Yahoo Finance's chart API is not an
+  official one and may change or refuse requests, so a free Finnhub key can
+  be added (UOS-Settings: *Desktop > Widgets*): prices are then asked from
+  the chosen source first and from the other when it fails, and the stocks
+  card says which source they came from. The key is kept encrypted in a
+  vault in `Widgets/` beside `desktop.json`, never in the file; it is sent
+  to Finnhub in a header, never in the address. `stocksSource` and
+  `stocksKeyStamp` are new in the `widgets` settings.
+- **The widgets' settings in UOS-Settings**: the place, the units, how often
+  they are read and the stocks source are on the new *Desktop > Widgets*
+  page, and the running desktop takes a change over within a second.
+  *Widget settings...* on the weather's right-click menu and under the
+  board's *Add widget* opens it.
+
+#### 2026-12-03 *0.4.32*
+- **The Apps window shows a card per category.** Each category - Recent,
+  Office, Internet and the rest - is a card of its own: a coloured bar at its
+  left edge, the category's name over the number of applications in it, and
+  the applications to the right as tiles, each icon on a plate with the name
+  under it. A category that is split shows each sub-category's heading over
+  its own tiles inside the card. Dragging a tile onto another category's card
+  moves the application there, as dropping it on a heading did.
+- **The window fits what it shows.** It opens centred on the screen, wide
+  enough for eight tiles beside a category's name and as high as its cards
+  need, and keeps at least one taskbar's thickness clear on every side of
+  the screen; past that the cards scroll.
+- **The tree-and-list view is gone**, and with it the two view icons at the
+  window's top left and the *Apps window* choice in UOS-Settings. `appsView`
+  in `desktop.json` is no longer read or written.
+
 #### 2026-12-02 *0.4.31*
 - **The download and upload icons change colour while data moves**: Download
   blue, Upload orange, the bar's own white (black in the light theme) when

@@ -1,5 +1,7 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.23.0 - accessibility: a Markdown area reads as rendered, with headings, list items and
+//                  misspelled words as attributes; a text change is told at the end of the frame
 // Version: 3.22.0 - accessibility: role TextArea, named by SetAccessibleName() or the placeholder;
 //                  IAccessibleText gives a screen reader the text, caret, selection, character
 //                  boxes and laid-out lines (none in hex mode), and it hears them change
@@ -549,8 +551,9 @@ namespace UltraCanvas {
         // ===== ACCESSIBILITY =====
         // Multi-line text to a screen reader, named by SetAccessibleName(),
         // else by its placeholder. The text interface counts characters over
-        // GetText() (lines joined by line feeds); none in hex mode, whose
-        // bytes are not text.
+        // GetText() (lines joined by line feeds) - in Markdown mode, once in
+        // a window, over the text as rendered; none in hex mode, whose bytes
+        // are not text.
         AccessibleRole GetAccessibleRole() const override { return AccessibleRole::TextArea; }
         std::string GetAccessibleName() const override;
         IAccessibleText* GetAccessibleTextInterface() override;
@@ -1362,13 +1365,14 @@ namespace UltraCanvas {
         bool isDraggingVerticalThumb = false;
         bool isCursorMoved = false;
         // Accessibility: the text interface, and what assistive technology
-        // last heard. The text is told as it changes (TextChanged); the caret
-        // and the selection when the area is next drawn (AnnounceCaretMoves),
-        // after however many steps moved them.
+        // last heard. A change of text is noted (AnnounceTextChange) and told
+        // at the end of the next frame with the caret and the selection
+        // (AnnounceAccessibility), after however many edits and steps.
         class AccessibleText;
         std::shared_ptr<AccessibleText> accessibleText;
         void AnnounceTextChange();
-        void AnnounceCaretMoves();
+        void AnnounceAccessibility();
+        bool accessibleTextChanged = false;
         LineColumnIndex announcedCursor = {0, 0};
         LineColumnIndex announcedSelectionStart = LineColumnIndex::INVALID;
         LineColumnIndex announcedSelectionEnd = LineColumnIndex::INVALID;

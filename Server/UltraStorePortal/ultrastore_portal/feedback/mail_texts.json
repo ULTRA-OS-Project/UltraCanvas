@@ -1,0 +1,126 @@
+{
+ "ar": {
+  "intro": "أجاب فريق ULTRA OS على ملاحظتك «{title}»:",
+  "outro": "افتح UltraFeedback لقراءة المحادثة كاملة وللرد. يمكنك إيقاف هذه الرسائل من هناك."
+ },
+ "ca": {
+  "intro": "L'equip d'ULTRA OS ha respost al vostre comentari «{title}»:",
+  "outro": "Obriu UltraFeedback per llegir tota la conversa i respondre. Allà podeu desactivar aquests correus."
+ },
+ "cs": {
+  "intro": "Tým ULTRA OS odpověděl na vaši zpětnou vazbu „{title}“:",
+  "outro": "Otevřete UltraFeedback, kde si přečtete celou konverzaci a můžete odpovědět. Tyto e-maily tam lze vypnout."
+ },
+ "da": {
+  "intro": "ULTRA OS-teamet har svaret på din tilbagemelding \"{title}\":",
+  "outro": "Åbn UltraFeedback for at læse hele samtalen og svare. Du kan slå disse e-mails fra dér."
+ },
+ "de": {
+  "intro": "Das ULTRA-OS-Team hat auf Ihre Rückmeldung „{title}“ geantwortet:",
+  "outro": "Öffnen Sie UltraFeedback, um die ganze Unterhaltung zu lesen und zu antworten. Dort können Sie diese E-Mails auch abschalten."
+ },
+ "el": {
+  "intro": "Η ομάδα του ULTRA OS απάντησε στο σχόλιό σας «{title}»:",
+  "outro": "Ανοίξτε το UltraFeedback για να διαβάσετε όλη τη συζήτηση και να απαντήσετε. Εκεί μπορείτε να απενεργοποιήσετε αυτά τα email."
+ },
+ "en": {
+  "intro": "The ULTRA OS team answered your feedback \"{title}\":",
+  "outro": "Open UltraFeedback to read the whole conversation and to reply. You can turn these emails off there."
+ },
+ "es": {
+  "intro": "El equipo de ULTRA OS ha respondido a su comentario «{title}»:",
+  "outro": "Abra UltraFeedback para leer toda la conversación y responder. Allí puede desactivar estos correos."
+ },
+ "fi": {
+  "intro": "ULTRA OS -tiimi vastasi palautteeseesi \"{title}\":",
+  "outro": "Avaa UltraFeedback lukeaksesi koko keskustelun ja vastataksesi. Voit poistaa nämä sähköpostit käytöstä siellä."
+ },
+ "fr": {
+  "intro": "L'équipe ULTRA OS a répondu à votre retour « {title} » :",
+  "outro": "Ouvrez UltraFeedback pour lire toute la conversation et répondre. Vous pouvez y désactiver ces e-mails."
+ },
+ "he": {
+  "intro": "צוות ULTRA OS השיב למשוב שלך \"{title}\":",
+  "outro": "פתחו את UltraFeedback כדי לקרוא את כל השיחה ולהשיב. אפשר לכבות שם את הודעות הדוא\"ל האלה."
+ },
+ "hi": {
+  "intro": "ULTRA OS टीम ने आपकी प्रतिक्रिया \"{title}\" का उत्तर दिया है:",
+  "outro": "पूरी बातचीत पढ़ने और उत्तर देने के लिए UltraFeedback खोलें। आप ये ईमेल वहीं बंद कर सकते हैं।"
+ },
+ "hu": {
+  "intro": "Az ULTRA OS csapata válaszolt a(z) „{title}” visszajelzésére:",
+  "outro": "Nyissa meg az UltraFeedback alkalmazást a teljes beszélgetés elolvasásához és a válaszadáshoz. Ezeket az e-maileket ott kikapcsolhatja."
+ },
+ "id": {
+  "intro": "Tim ULTRA OS telah menjawab masukan Anda \"{title}\":",
+  "outro": "Buka UltraFeedback untuk membaca seluruh percakapan dan membalas. Anda dapat menonaktifkan email ini di sana."
+ },
+ "it": {
+  "intro": "Il team di ULTRA OS ha risposto alla vostra segnalazione «{title}»:",
+  "outro": "Aprite UltraFeedback per leggere tutta la conversazione e rispondere. Lì potete disattivare queste e-mail."
+ },
+ "ja": {
+  "intro": "ULTRA OS チームがフィードバック「{title}」に回答しました:",
+  "outro": "会話全体の確認と返信は UltraFeedback を開いて行ってください。このメールは UltraFeedback で停止できます。"
+ },
+ "ko": {
+  "intro": "ULTRA OS 팀이 의견 \"{title}\"에 답변했습니다:",
+  "outro": "전체 대화를 읽고 답장하려면 UltraFeedback을 여세요. 이 이메일은 그곳에서 끌 수 있습니다."
+ },
+ "nb": {
+  "intro": "ULTRA OS-teamet har svart på tilbakemeldingen din «{title}»:",
+  "outro": "Åpne UltraFeedback for å lese hele samtalen og svare. Du kan slå av disse e-postene der."
+ },
+ "nl": {
+  "intro": "Het ULTRA OS-team heeft gereageerd op uw feedback \"{title}\":",
+  "outro": "Open UltraFeedback om het hele gesprek te lezen en te antwoorden. Daar kunt u deze e-mails ook uitzetten."
+ },
+ "pl": {
+  "intro": "Zespół ULTRA OS odpowiedział na Twoje zgłoszenie „{title}”:",
+  "outro": "Otwórz UltraFeedback, aby przeczytać całą rozmowę i odpowiedzieć. Możesz tam wyłączyć te wiadomości."
+ },
+ "pt": {
+  "intro": "A equipa do ULTRA OS respondeu ao seu comentário «{title}»:",
+  "outro": "Abra o UltraFeedback para ler toda a conversa e responder. Pode desativar estes e-mails aí."
+ },
+ "pt-BR": {
+  "intro": "A equipe do ULTRA OS respondeu ao seu feedback \"{title}\":",
+  "outro": "Abra o UltraFeedback para ler toda a conversa e responder. Você pode desativar estes e-mails por lá."
+ },
+ "ro": {
+  "intro": "Echipa ULTRA OS a răspuns la feedbackul dumneavoastră „{title}”:",
+  "outro": "Deschideți UltraFeedback pentru a citi toată conversația și a răspunde. De acolo puteți dezactiva aceste e-mailuri."
+ },
+ "ru": {
+  "intro": "Команда ULTRA OS ответила на ваш отзыв «{title}»:",
+  "outro": "Откройте UltraFeedback, чтобы прочитать всю переписку и ответить. Там же можно отключить эти письма."
+ },
+ "sv": {
+  "intro": "ULTRA OS-teamet har svarat på din återkoppling \"{title}\":",
+  "outro": "Öppna UltraFeedback för att läsa hela konversationen och svara. Där kan du också stänga av de här mejlen."
+ },
+ "th": {
+  "intro": "ทีม ULTRA OS ได้ตอบความคิดเห็นของคุณ \"{title}\":",
+  "outro": "เปิด UltraFeedback เพื่ออ่านบทสนทนาทั้งหมดและตอบกลับ คุณสามารถปิดอีเมลเหล่านี้ได้ที่นั่น"
+ },
+ "tr": {
+  "intro": "ULTRA OS ekibi \"{title}\" başlıklı geri bildiriminizi yanıtladı:",
+  "outro": "Tüm görüşmeyi okumak ve yanıtlamak için UltraFeedback'i açın. Bu e-postaları oradan kapatabilirsiniz."
+ },
+ "uk": {
+  "intro": "Команда ULTRA OS відповіла на ваш відгук «{title}»:",
+  "outro": "Відкрийте UltraFeedback, щоб прочитати всю розмову й відповісти. Там само можна вимкнути ці листи."
+ },
+ "vi": {
+  "intro": "Nhóm ULTRA OS đã trả lời phản hồi \"{title}\" của bạn:",
+  "outro": "Mở UltraFeedback để đọc toàn bộ cuộc trò chuyện và trả lời. Bạn có thể tắt các email này tại đó."
+ },
+ "zh-Hans": {
+  "intro": "ULTRA OS 团队已答复您的反馈“{title}”：",
+  "outro": "请打开 UltraFeedback 阅读完整对话并回复。您可以在那里关闭这些邮件。"
+ },
+ "zh-Hant": {
+  "intro": "ULTRA OS 團隊已回覆您的回饋「{title}」：",
+  "outro": "請開啟 UltraFeedback 閱讀完整對話並回覆。您可以在那裡關閉這些郵件。"
+ }
+}

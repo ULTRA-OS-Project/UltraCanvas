@@ -53,6 +53,14 @@ before adding cross-module code.
   `python3 scripts/generate_llms_txt.py` locally is fine (it also rewrites
   the README mirrors, which ARE committed); leave the two files out of the
   commit (`git checkout origin/main -- llms.txt llms-full.txt`).
+- `Docs/Wiki/` — the wiki. The guide pages are written by hand; the element
+  reference (`Elements/`, `Groups/`, `Element-Index.md`, `Callback-Index.md`,
+  `_Sidebar.md` and the counts on `Home.md`) is generated from the headers and
+  the element catalogue by `scripts/generate_wiki.py`. **Written on `main`**:
+  the same job as `llms.txt` regenerates it after a header or docs change
+  lands, so a branch that changes a public header need not rerun it, and one
+  that does may leave the pages out (`check_pr_overlap.py` reports a conflict
+  in them as generated). `--check` says whether it is current.
 - Every document the demo app opens (the `Docs/....md` paths in
   `Apps/DemoApp/*.cpp`) starts with a generated `## Contents` inventory
   linking each `##` / `###` section. After adding, renaming or removing a
@@ -459,7 +467,11 @@ either, only when asked for: a pull request labelled `ci:intel`, or a Build disp
 with its `intel` input (a release dispatch with it set is the only release
 that carries x86_64 macOS archives). Its runner is five to ten times slower
 than the rest and held the scarce macOS runners for up to three hours a
-run. The `ci:distro` label asks for Linux arm64 and Windows ARM on a pull
+run. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
+that row alone to keep its ccache and vcpkg libraries warm - a pull request
+restores only main's caches, and without it every `ci:intel` run started
+cold, about three and a half hours; build-result.yml leaves those runs out
+of a commit's "Build result". The `ci:distro` label asks for Linux arm64 and Windows ARM on a pull
 request (the distribution build); adding either label starts a run with its
 rows. Ask
 for `ci:distro` when a change touches what only those rows would catch - a
@@ -770,6 +782,8 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 | `Docs/UltraAIServerAdmin/CHANGELOG.md` | UltraAI ServerAdmin — the model server's admin tool |
 | `Docs/UltraAuthenticator/CHANGELOG.md` | UltraAuthenticator |
 | `Docs/UltraAccount/CHANGELOG.md` | UltraAccount — the ULTRA OS account: sign-up, email and phone, subscription |
+| `Docs/UltraFeedback/CHANGELOG.md` | UltraFeedback — error reports, feature wishes, proposals and programming inquiries, with a public board |
+| `Docs/UltraFeedbackAdmin/CHANGELOG.md` | UltraFeedback Admin — the team's triage, answers, merges and product list |
 | `Docs/UltraCleaner/CHANGELOG.md` | UltraCleaner |
 | `Docs/UltraClaude/CHANGELOG.md` | UltraClaude — chat with Claude through the Claude Code CLI |
 | `Docs/UltraClipboard/CHANGELOG.md` | UltraClipboard — the clipboard history |
@@ -786,7 +800,6 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 | `Docs/UltraPassword/CHANGELOG.md` | UltraPassword — the password vault |
 | `Docs/UltraStore/CHANGELOG.md` | UltraStore — the app store |
 | `Docs/UltraStoreAdmin/CHANGELOG.md` | UltraStoreAdmin — the store's admin backend |
-| `Docs/UltraStoreOperator/CHANGELOG.md` | UltraStoreOperator — the marketplace operator's window and command line |
 | `Docs/UltraPaint/CHANGELOG.md` | UltraPaint |
 | `Docs/UltraSocial/CHANGELOG.md` | UltraSocial |
 | `Docs/UltraViewer/CHANGELOG.md` | UltraViewer |
@@ -1351,7 +1364,10 @@ For assistants:
    for"*). Say which rows built and which were left out, and treat
    "Build result" (the commit status `build-result.yml` keeps) as the
    verdict of the Build run - it is green only when that run succeeded with
-   jobs. (#1243 changed Windows and macOS file naming without the label: its
+   jobs. Before re-running a cancelled Build run, look for a newer run of the
+   same commit still going (`actions/workflows/build.yml/runs?head_sha=`,
+   and the pull request's checks): a re-run joins the branch's concurrency
+   group and cancels it. (#1243 changed Windows and macOS file naming without the label: its
    Windows ARM and macOS Intel rows read green after three seconds and were
    first built on `main`.)
 

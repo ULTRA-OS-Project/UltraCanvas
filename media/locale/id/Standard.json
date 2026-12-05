@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "\"{0}\" tidak dapat dipindahkan ke Keranjang Sampah.",
   "\"{0}\" could not be moved to the Trash.": "\"{0}\" tidak dapat dipindahkan ke Tempat Sampah.",
   "\"{0}\" could not be moved.": "\"{0}\" tidak dapat dipindahkan.",
+  "\"{0}\" could not be repaired.": "\"{0}\" tidak dapat diperbaiki.",
   "\"{0}\" could not be unpacked": "\"{0}\" tidak dapat dibongkar",
   "\"{0}\" holds the {1} you are using right now.": "\"{0}\" berisi {1} yang sedang Anda gunakan saat ini.",
   "\"{0}\" in \"{1}\" could not be deleted.": "\"{0}\" di \"{1}\" tidak dapat dihapus.",
@@ -365,6 +366,7 @@
   "month-of|September": "September",
   "Move the heading and its text down": "Pindahkan judul beserta teksnya ke bawah",
   "Move the heading and its text up": "Pindahkan judul beserta teksnya ke atas",
+  "Not repaired: {0}": "Tidak diperbaiki: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Satu nilai pada sebuah dial. Membaca angka pertama; angka pertama kolom kedua menetapkan maksimum.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Bagian dari keseluruhan sebagai cincin. Membaca nama dan satu kolom angka.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Bagian dari keseluruhan sebagai irisan. Membaca nama dan satu kolom angka.",
@@ -385,6 +387,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "Titik yang ukurannya menunjukkan nilai ketiga. Membaca tiga kolom angka: x, y, dan ukuran.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "Harga dari waktu ke waktu sebagai lilin atau batang. Membaca tanggal, lalu tiga atau empat kolom: (pembukaan,) tertinggi, terendah, dan penutupan.",
   "Promote the heading and its subheadings": "Naikkan tingkat judul dan subjudulnya",
+  "Repair": "Perbaiki",
+  "Repair video": "Perbaiki video",
+  "Repair: write a copy of this damaged video that plays": "Perbaiki: tulis salinan video rusak ini yang dapat diputar",
+  "Repaired: {0}": "Diperbaiki: {0}",
+  "Repairing…": "Memperbaiki…",
   "Search the document": "Cari di dokumen",
   "Put it on": "Letakkan di",
   "Quarters": "Triwulan",
@@ -408,6 +415,8 @@
   "The pivot table could not be written.": "Tabel pivot tidak dapat ditulis.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "Tabel pivot memakai bidang terhitung, pengelompokan, atau filter yang tidak ditampilkan program ini.",
   "The pivot table's data comes from outside the workbook.": "Data tabel pivot berasal dari luar buku kerja.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "Salinan yang diperbaiki disimpan sebagai \"{0}\". File asli tidak berubah.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "Salinan yang diperbaiki memerlukan nama sendiri - file asli tetap seperti adanya.",
   "The selection holds no numbers to make a chart of.": "Pilihan tidak berisi angka untuk dibuat bagan.",
   "The size of each number range": "Ukuran setiap rentang angka",
   "The source needs a row of field names and at least one row of data.": "Sumber memerlukan satu baris nama bidang dan sedikitnya satu baris data.",
@@ -471,6 +480,8 @@
   "Colour circle": "Lingkaran warna",
   "Colour model": "Model warna",
   "Colour picker design": "Desain pemilih warna",
+  "Transparent": "Transparan",
+  "Transparent: click for the foreground, right-click for the background": "Transparan: klik untuk latar depan, klik kanan untuk latar belakang",
   "Colour rectangle": "Persegi panjang warna",
   "Colour slider + square": "Penggeser warna + kotak",
   "Colours": "Warna",
@@ -564,6 +575,7 @@
   "Default": "Default",
   "Defaults": "Default",
   "Delete": "Hapus",
+  "Delete all from {0} ({1})": "Hapus semua dari {0} ({1})",
   "Delete \"{0}\"?": "Hapus \"{0}\"?",
   "Delete anyway": "Tetap hapus",
   "Delete anyway removes the protection first.": "\"Tetap hapus\" melepas perlindungan terlebih dahulu.",
@@ -610,6 +622,7 @@
   "Dimensions (bitmaps)": "Dimensi (bitmap)",
   "Discard": "Buang",
   "Dismiss": "Tutup",
+  "Dismiss all from {0} ({1})": "Tutup semua dari {0} ({1})",
   "Display": "Tampilan",
   "Do": "Tindakan",
   "Do you want to save the changes to {0}?": "Simpan perubahan pada {0}?",
@@ -1597,5 +1610,13 @@
   },
   "{n} was skipped.": {
     "other": "{n} item dilewati."
+  },
+  "This message has no further text.": "Pesan ini tidak memiliki teks lain.",
+  "{0} cannot be opened from here.": "{0} tidak dapat dibuka dari sini.",
+  "{n} message": {
+    "other": "{n} pesan"
+  },
+  "{n} unread": {
+    "other": "{n} belum dibaca"
   }
 }

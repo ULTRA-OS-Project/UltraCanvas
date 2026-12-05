@@ -6,6 +6,8 @@
 // The model is deliberately UI-free: only std types, no framework headers.
 // FromHTML reads Word's list paragraphs as list items.
 // ConcatenateRunText counts the first run's line break.
+// Version: 1.24.0 - RichTextRun::notBold: a regular word in a paragraph that is bold of its own (a heading)
+// Version: 1.23.1 - RichTabStop::positionPt: from the column's right edge in a right-to-left paragraph
 // Version: 1.23.0 - ParagraphStyleOf: what a paragraph takes from its style where it states nothing;
 //                   a cell's fill is drawn and written whether or not its table's lines are the document's
 // Version: 1.22.0 - RichPageSetup::furnitureSpacingPt: the room between a header or footer and the text
@@ -64,6 +66,10 @@ enum class RichTextAlign {
 struct RichTextRun {
     std::string text;               // UTF-8; may contain '\n' only via lineBreakBefore handling
     bool bold = false;
+    // Set in a regular weight where its paragraph is bold of its own: a word
+    // of a heading set font-weight:normal. A heading is bold whatever its
+    // runs say, so a run that is only not bold is still drawn bold there.
+    bool notBold = false;
     bool italic = false;
     bool underline = false;
     bool strikethrough = false;
@@ -201,7 +207,7 @@ struct RichTextRun {
         // run is what carries which picture it is.
         if (IsInlineImage() || other.IsInlineImage()) return false;
         if (IsTextFrame() || other.IsTextFrame()) return false;
-        return bold == other.bold && italic == other.italic && underline == other.underline
+        return bold == other.bold && notBold == other.notBold && italic == other.italic && underline == other.underline
             && strikethrough == other.strikethrough && code == other.code
             && subscript == other.subscript && superscript == other.superscript
             && math == other.math && linkTarget == other.linkTarget && fontFamily == other.fontFamily
@@ -278,7 +284,9 @@ enum class RichTabKind {
 };
 
 struct RichTabStop {
-    float positionPt = 0.0f;   // from the text column's left edge (not the indent)
+    // From the text column's left edge (not the indent); from its right edge
+    // in a right-to-left paragraph, whose tab stops are mirrored.
+    float positionPt = 0.0f;
     RichTabKind kind = RichTabKind::Left;
     bool operator==(const RichTabStop& other) const = default;
 };

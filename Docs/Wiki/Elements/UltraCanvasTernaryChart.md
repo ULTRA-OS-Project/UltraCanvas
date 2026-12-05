@@ -17,6 +17,7 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasTernaryChart](../../UltraCanvas/UltraCanvasTernaryChart.md)
 - [UltraCanvasTernaryChartProposal](../../UltraCanvas/UltraCanvasTernaryChartProposal.md)
 - [UltraCanvasChartEngine](../../UltraCanvas/UltraCanvasChartEngine.md)
+- [UltraCanvasSpiralChartProposal](../../UltraCanvas/UltraCanvasSpiralChartProposal.md)
 
 ## Creating it
 

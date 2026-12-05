@@ -230,6 +230,18 @@ void TestBuiltinData() {
         if (m.capability == "speechtotext") speech = m.engineId == "whisper-server";
     }
     EXPECT_TRUE(chat && embed && speech);
+    // Gemma 4: pinned hashes, and no thinking step before a translation.
+    for (const char* id : {"gemma-4-e2b-it-q4", "gemma-4-e4b-it-q4", "gemma-4-12b-it-q4"}) {
+        const LocalModelInfo* g = catalogue.Find(id);
+        EXPECT_TRUE(g != nullptr);
+        if (!g) continue;
+        EXPECT_EQ(g->files[0].sha256.size(), size_t(64));
+        const std::vector<std::string> wanted = {"--ctx-size", "8192", "--reasoning", "off"};
+        EXPECT_TRUE(g->engineArgs == wanted);
+        // A model server hands the same entry out as a catalogue source.
+        EXPECT_TRUE(SafeEngineArgs(g->engineArgs) == wanted);
+    }
+    EXPECT_TRUE(SafeEngineArgs({"--reasoning", "off;rm"}).empty());
 
     // A bad document says what is wrong.
     EXPECT_TRUE(!ParseGallery("{\"formatVersion\": 2}", gallery, error));

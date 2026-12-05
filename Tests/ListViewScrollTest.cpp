@@ -39,6 +39,10 @@
 //    (false) says not to: in ChatCube's chat list selecting a row opens the
 //    chat, so the menu must act on the row it is handed and leave the
 //    selection (the open chat) where it was.
+//  - A multi-selection from the keyboard (Shift with the navigation keys,
+//    Ctrl+A) and the scroll position from code (SetVerticalScrollOffset):
+//    UltraMail's message list selects several messages and stays where it
+//    was scrolled to across a mail check.
 // No window and no display: the view is sized with SetBounds, and text is
 // measured on an offscreen render context.
 #include "UltraCanvasListView.h"
@@ -213,6 +217,68 @@ static void TestKeyboardFollowsSelectionSetInCode() {
     // Home still starts over.
     view->OnEvent(Key(UCKeys::Home));
     CHECK_EQ(view->GetSelection()->GetCurrentRow(), 0);
+}
+
+// A multi-selection from the keyboard: Shift with a navigation key extends
+// the range from its anchor, Ctrl+A takes every row, a key alone goes back to
+// one row. The keyboard could only move a single selection before.
+static void TestMultiSelectionFromTheKeyboard() {
+    auto view = MakeView(40);
+    view->SetBounds(Rect2Df(0, 0, 400, 300));
+    auto multi = std::make_shared<UltraCanvasMultiSelection>();
+    view->SetSelection(multi);
+    multi->Select(5);
+    UCEvent shiftDown = Key(UCKeys::Down);
+    shiftDown.shift = true;
+    view->OnEvent(shiftDown);
+    view->OnEvent(shiftDown);
+    CHECK_EQ(multi->GetSelectedRows().size(), (size_t)3);     // 5, 6, 7
+    CHECK_EQ(multi->IsSelected(5) && multi->IsSelected(7), true);
+    CHECK_EQ(multi->GetAnchorRow(), 5);
+    CHECK_EQ(multi->GetCurrentRow(), 7);
+    UCEvent shiftUp = Key(UCKeys::Up);
+    shiftUp.shift = true;
+    for (int i = 0; i < 4; ++i) view->OnEvent(shiftUp);       // back past the anchor: 3..5
+    CHECK_EQ(multi->GetSelectedRows().size(), (size_t)3);
+    CHECK_EQ(multi->IsSelected(3) && multi->IsSelected(5) && !multi->IsSelected(6), true);
+    UCEvent shiftEnd = Key(UCKeys::End);
+    shiftEnd.shift = true;
+    view->OnEvent(shiftEnd);
+    CHECK_EQ(multi->GetSelectedRows().size(), (size_t)35);    // 5..39
+    view->OnEvent(Key(UCKeys::Down));                         // alone: one row again
+    CHECK_EQ(multi->GetSelectedRows().size(), (size_t)1);
+
+    UCEvent selectAll = Key(UCKeys::A);
+    selectAll.ctrl = true;
+    CHECK_EQ(view->OnEvent(selectAll), true);
+    CHECK_EQ(multi->GetSelectedRows().size(), (size_t)40);
+
+    // A single selection is moved by Shift+arrow as by the arrow alone, and
+    // leaves Ctrl+A to whoever wants it.
+    auto single = MakeView(10);
+    single->SetBounds(Rect2Df(0, 0, 400, 300));
+    single->GetSelection()->Select(2);
+    single->OnEvent(shiftDown);
+    CHECK_EQ(single->GetSelection()->GetSelectedRows().size(), (size_t)1);
+    CHECK_EQ(single->GetSelection()->GetCurrentRow(), 3);
+    CHECK_EQ(single->OnEvent(selectAll), false);
+}
+
+// The scroll position read and set from code, clamped to what there is.
+static void TestVerticalScrollOffset() {
+    auto view = MakeView(100);
+    view->SetBounds(Rect2Df(0, 0, 400, 300));
+    view->SetVerticalScrollOffset(30 * 22 + 5);
+    CHECK_EQ(view->GetVerticalScrollOffset(), 30 * 22 + 5);
+    view->SetVerticalScrollOffset(1000000);
+    CHECK_EQ(view->GetVerticalScrollOffset(), view->GetScrollMetrics().maxScroll);
+    view->SetVerticalScrollOffset(-50);
+    CHECK_EQ(view->GetVerticalScrollOffset(), 0);
+    // Rows that arrived since the last paint count at once.
+    auto* model = static_cast<UltraCanvasMultiColumnListModel*>(view->GetModel());
+    for (int i = 0; i < 50; ++i) model->AddItem(MultiColumnListItem({ "Later", "mail" }));
+    view->SetVerticalScrollOffset(120 * 22);                  // past the old end
+    CHECK_EQ(view->GetVerticalScrollOffset(), 120 * 22);
 }
 
 static void TestContextMenuSelection() {
@@ -567,6 +633,8 @@ int main() {
     TestSelectionFollowsInsertedAndRemovedRows();
     TestMultiSelectionShift();
     TestKeyboardFollowsSelectionSetInCode();
+    TestMultiSelectionFromTheKeyboard();
+    TestVerticalScrollOffset();
     TestContextMenuSelection();
     TestColumnFitMeasurements();
     TestColumnFitting();

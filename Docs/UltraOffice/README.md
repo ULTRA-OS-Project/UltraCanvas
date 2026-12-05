@@ -444,7 +444,7 @@ and each page says when it applies.
 | General | Your name | signs comments and tracked changes; empty: the login name | at once, every open document |
 | | Language | *System language* (the one UOS-Settings sets for every application) or one of the languages there are catalogues for, for UltraOffice alone | at the next start (`ULTRACANVAS_LANG` still wins) |
 | | Look | as the desktop, light or dark (`ThemePolicy`) | at once |
-| | Recent files kept | none, 4, 8, 12, 20, 30 or 50 (the default); the Start tab shows six, or all with *Show more recent files*, File > Open recent the first 12; *Clear recent files* empties the list | at once |
+| | Recent files kept | none, 4, 8, 12, 20, 30 or 50 (the default); the Start tab shows six, or all with *Show more recent files*, File > Open recent the first 12 and, when there are more, *More recent files...*, which shows them all on the Start tab; *Clear recent files* empties the list | at once |
 | | Reopen the files open at the last close | off by default; a start with files of its own opens those | the next start |
 | | Tools | *Panels at the left* (the default) or *Toolbar at the top*, the command tabs | at once, every tab |
 | | Icon rail | the panels as a strip of icons at any width (they are one anyway below 1100 px) | at once, every tab |

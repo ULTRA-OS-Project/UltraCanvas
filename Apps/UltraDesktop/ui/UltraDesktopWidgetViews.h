@@ -1,0 +1,69 @@
+// Apps/UltraDesktop/ui/UltraDesktopWidgetViews.h
+// The pieces of the weather that the weather panel and the widget board both
+// show, built from the framework's elements in the panels' colours
+// (UltraDesktopPanelTheme): the reading now - the picture, the temperature
+// large, the words and the details - and the days ahead, a row each. Also
+// where the weather pictures are and what a day of the forecast is called,
+// and the system monitor's graph of the processor's load.
+// Version: 0.2.0 - UsageGraph: a load of 0..100 over the last readings
+// Version: 0.1.0
+// Author: UltraCanvas Framework / ULTRA OS
+#pragma once
+
+#include "UltraDesktopWidgetFeeds.h"
+
+#include "UltraCanvasUIElement.h"
+
+#include <deque>
+#include <memory>
+#include <string>
+
+namespace UltraCanvas {
+    class UltraCanvasContainer;
+    class UltraCanvasTextInput;
+}
+
+namespace UltraDesktop {
+
+// The picture for a WMO code: media/icons/weather/<WeatherIconName>.svg.
+std::string WeatherIconPath(int code, bool day);
+
+// "Today", "Tomorrow", or the short day name ("Fr") for "2026-12-04";
+// `today` is today's date as the service writes it (the forecast's first day).
+std::string ForecastDayName(const std::string& isoDate, const std::string& today);
+
+// The reading now: the picture, "3°", "Overcast", "Feels like -1° · Wind 12 km/h · Humidity 81 %".
+std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWeatherNow(const std::string& id,
+                                                                   const WeatherReport& report, float width,
+                                                                   float pictureSize = 64.0f);
+// The days ahead, at most `maxDays`: day, picture, the chance of rain, high / low.
+std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWeatherDays(const std::string& id,
+                                                                    const WeatherReport& report, float width,
+                                                                    size_t maxDays = 7);
+
+// A load of 0..100 over the last readings, oldest first, as a line with the
+// area under it tinted, on the panels' inset ground with quarter lines. The
+// newest reading is at the right edge; the readings fill from there, so a
+// graph that has just started is short on the left, not stretched.
+class UsageGraph : public UltraCanvas::UltraCanvasUIElement {
+public:
+    UsageGraph(const std::string& id, float width, float height, size_t capacity);
+    void Show(const std::deque<double>& values);
+    void SetLineColor(const UltraCanvas::Color& color);
+    void Render(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Df& dirtyRect) override;
+
+private:
+    std::deque<double> values_;
+    size_t capacity_;
+    UltraCanvas::Color line_;
+};
+
+// A text field in the panels' colours: inset, the edge, the accent when focused.
+void StyleWidgetInput(UltraCanvas::UltraCanvasTextInput& input);
+
+// A price as people read it, in their own number format: "189.84".
+std::string FormatPrice(double value);
+// "+1.25 (+0.66 %)", "-3.10 (-1.20 %)".
+std::string FormatPriceChange(double change, double percent);
+
+} // namespace UltraDesktop

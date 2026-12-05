@@ -77,42 +77,6 @@ TEST(a_reversal_takes_the_partners_credits_back_in_proportion) {
     RemoveDir(dir);
 }
 
-TEST(the_reversals_of_the_payment_service_go_into_the_ledger_once) {
-    const std::string dir = TempDir("finance-sync");
-    AdminDatabase db;
-    REQUIRE(db.Open(Join(dir, "admin.sqlite")).Ok());
-    REQUIRE(db.PutAffiliate(Aff("aff-anna", "Anna", 20, 0)).Ok());
-    REQUIRE(db.PutCode(Code("ANNA-20", "aff-anna", 20)).Ok());
-    REQUIRE(RecordSale(db, "ANNA-20", "org.ultraos.hello", "23.92", "EUR", "2026-10-05T12:00:00Z", "ord1").Ok());
-    std::vector<std::string> asked;
-    const std::string page = R"({"reversals": [
-        {"seq": 1, "order_id": "ord1", "reference": "ord1/5", "reverses": "ord1", "kind": "refund", "at": "2026-10-20T09:00:00Z", "app": "org.ultraos.hello", "amount": "23.92", "currency": "EUR", "revoked": true},
-        {"seq": 2, "order_id": "ord9", "reverses": "ord9", "kind": "chargeback", "at": "2026-10-21T09:00:00Z", "app": "org.ultraos.other", "amount": "9.90", "currency": "EUR", "revoked": true}], "next": 2})";
-    const std::string empty = R"({"reversals": [], "next": 2})";
-    auto fetch = [&](const std::string& url, const std::string& token) -> UltraStore::Result<std::string> {
-        asked.push_back(url + " " + token);
-        if (url.find("since=0") != std::string::npos) return UltraStore::Result<std::string>::Succeed(page);
-        return UltraStore::Result<std::string>::Succeed(empty);
-    };
-    REQUIRE(!SyncReversals(db, "", "t", fetch).Ok());
-    const auto first = SyncReversals(db, "https://pay.example/", "admin-token", fetch);
-    REQUIRE(first.Ok());
-    REQUIRE_EQ(first.Value().recorded, size_t(2));
-    REQUIRE_EQ(first.Value().sequence, uint64_t(2));
-    REQUIRE_EQ(asked[0], std::string("https://pay.example/v1/reversals?since=0 admin-token"));
-    REQUIRE_EQ(db.Setting("payment.reversals_seq"), std::string("2"));
-    const auto all = db.Reversals().Value();
-    REQUIRE_EQ(all.size(), size_t(2));
-    REQUIRE_EQ(all[0].affiliateCredit, std::string("4.78"));   // the whole sale back: the whole credit back
-    REQUIRE_EQ(all[1].reference, std::string("ord9/rev2"));    // an older service names no reference of its own
-    REQUIRE_EQ(all[1].kind, std::string("chargeback"));
-    REQUIRE(db.SetSetting("payment.reversals_seq", "0").Ok());
-    const auto again = SyncReversals(db, "https://pay.example", "admin-token", fetch);
-    REQUIRE_EQ(again.Value().recorded, size_t(0));
-    REQUIRE_EQ(again.Value().skipped, size_t(2));
-    RemoveDir(dir);
-}
-
 TEST(the_report_adds_up_by_period_app_month_and_partner) {
     const std::string dir = TempDir("finance-report");
     AdminDatabase db;

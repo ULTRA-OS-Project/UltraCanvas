@@ -1,12 +1,16 @@
 // UltraCanvasVectorStorage.h
 // Internal Vector Graphics Storage System for UltraCanvas
+// Version: 2.5.0 - VectorMould::ShapeStartingAt: a mould shape turned to start at another corner;
+//                 Xara's stock arrowheads drawn at Xara's size (a third of what they were);
+//                 VectorMould::AffineAt: the straight map nearest a mould, for text and pictures;
+//                 MakeDiamondFill (Xara's diamond fill) and PatternData::Extend
 // Version: 2.4.0 - FractalParameters (PatternData::Fractal): a fractal cloud fill; TransparencyShape::Picture
 //                 (TransparencyData::Picture): a picture's brightness as the transparency; IsPicture, IsMasked
 // Version: 2.3.0 - MakeBitmapFill / BitmapFillImage: a picture as a repeating pattern fill
 // Version: 2.2.0 - VectorStyle::ShapeFillRule: a shape filled even-odd
 // Version: 2.1.0 - VectorTextStyle::FillColor: a span of a text in its own colour
 // Version: 2.0.0
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 //
 // REFACTORED: Uses types from UltraCanvasRenderContext.h (GradientStop, FontWeight, FontSlant)
@@ -294,6 +298,15 @@ namespace UltraCanvas {
             // cloud from these: a tool can make it again, a writer that has
             // fractal fills (XAR) writes the fractal instead of the pixels.
             std::optional<FractalParameters> Fractal;
+            // Set when the picture is a diamond gradient made from these
+            // stops (MakeDiamondFill): a writer that has diamond fills (XAR)
+            // writes the gradient instead of the pixels.
+            std::optional<std::vector<GradientStop>> Diamond;
+            // Beyond the tile: Repeat (the default) tiles it; Pad draws it
+            // once with each edge pixel carried on outward (a diamond fill's
+            // outer colour); NoExtend draws it once and nothing beyond (a
+            // Xara bitmap fill that does not repeat).
+            PatternExtend Extend = PatternExtend::Repeat;
         };
         using FillData = std::variant<std::monostate, Color, GradientData, PatternData, std::string>;
 
@@ -308,7 +321,8 @@ namespace UltraCanvas {
         // placement (they reach past the line's end, as in Xara; Spot and
         // SolidDiamond sit centred on it) - the XAR converter writes them as
         // Xara's own line attributes. For them Scale 1 is Xara's default
-        // arrow size (its size 3: a StraightArrow is 10.5 widths long).
+        // arrow size (its size 3: a StraightArrow is 3.5 widths long and 3
+        // across, as Xara's PDF export draws it), Scale 8 / 3 its size 8.
         // Scale 0 draws nothing.
         enum class ArrowheadKind {
             NoArrowhead, Triangle, OpenArrow, Circle, Square, Diamond, Bar,
@@ -826,6 +840,21 @@ namespace UltraCanvas {
             static PathData IdentityShape(MouldKind kind, const Rect2Dd& bounds);
             // Maps a point of the source rectangle into the shape.
             Point2Dd Warp(const Point2Dd& p) const;
+            // The straight (affine) map nearest the warp, placed on `anchor`:
+            // the scale, slant and turn the mould gives the source as a whole
+            // (from where it takes the source's middle and the middles of its
+            // sides), shifted so `anchor` lands where Warp takes it. What the
+            // warp cannot bend - text, a picture - is drawn through this.
+            Matrix3x3 AffineAt(const Point2Dd& anchor) const;
+            // A four-sided shape rebuilt to start at its corner `corner`
+            // (0 to 3, in the order the path visits them), running the same
+            // way round; any other shape comes back as it is. The order of
+            // the corners is what maps the source onto the shape - the
+            // first takes the source's top-left, the next its top-right -
+            // so a format that starts elsewhere turns its shape with this:
+            // Xara's start at the source's bottom-left (corner 1 is its
+            // top-left).
+            static PathData ShapeStartingAt(const PathData& shape, int corner);
         };
 
         class VectorUse : public VectorElement {
@@ -1079,6 +1108,23 @@ namespace UltraCanvas {
         // The picture of a bitmap fill (a pattern that holds exactly one
         // image), or nullptr for any other pattern.
         const VectorImage *BitmapFillImage(const PatternData &pattern);
+
+        // ===== DIAMOND FILLS =====
+        // Xara's diamond fill: the colour runs from the first stop at
+        // `centre` to the last at the edge of the parallelogram whose sides'
+        // middles are `end1` and `end2` (its corners centre +- (end1 -
+        // centre) +- (end2 - centre)); every contour is a smaller
+        // parallelogram like it - the value is max(|u|, |v|) along the two
+        // axes - and beyond it the last stop's colour carries on. Kept as a
+        // picture of the parallelogram in a padded pattern, with the stops
+        // in PatternData::Diamond (Extend Pad).
+        PatternData MakeDiamondFill(const std::vector<GradientStop> &stops, const Point2Dd &centre,
+                                    const Point2Dd &end1, const Point2Dd &end2);
+        // The picture: `size` x `size` RGBA pixels (not premultiplied), row
+        // by row, the parallelogram's edge on the outermost pixels.
+        std::vector<uint8_t> DiamondGradientPixels(const std::vector<GradientStop> &stops, int size);
+        // A gradient's colour at t (0 to 1) between its stops.
+        Color GradientColourAt(const std::vector<GradientStop> &stops, double t);
         // The fill's pattern when it is one (inline, not a reference).
         const PatternData *PatternOf(const std::optional<FillData> &fill);
     } // namespace VectorStorage

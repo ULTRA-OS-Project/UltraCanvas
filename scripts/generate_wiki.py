@@ -23,6 +23,10 @@ fall behind the headers:
   the constructors, the `Create*` factories and the option structs and enums
   declared in the element's header are read from the header itself.
 
+On main, .github/workflows/llms-regenerate.yml runs this after every header
+or docs change lands and commits the result with llms.txt, so a branch need
+not carry the generated pages.
+
 Usage:
     python3 scripts/generate_wiki.py           # (re)write the reference
     python3 scripts/generate_wiki.py --check   # exit 1 when it is stale
@@ -984,7 +988,11 @@ def render_group(reg: Registry, g: Group) -> str:
             if c in seen:
                 continue
             seen.add(c)
-            lines.append(f"| `{c}` | {doc_cell(re.sub(r'\(\[doc\]\([^)]*\)\)', '', need), 200, header_text=False)} | {md_escape(hdr)} |")
+            # Outside the f-string: Python before 3.12 (the ubuntu-22.04
+            # runner of llms-regenerate.yml has 3.10) refuses a backslash
+            # in an f-string's expression.
+            used_for = doc_cell(re.sub(r'\(\[doc\]\([^)]*\)\)', '', need), 200, header_text=False)
+            lines.append(f"| `{c}` | {used_for} | {md_escape(hdr)} |")
         lines.append("")
     lines += ["---", "", "[Home](../Home.md) · [All elements](../Element-Index.md) · [Callback index](../Callback-Index.md)", ""]
     return "\n".join(lines)

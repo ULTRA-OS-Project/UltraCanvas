@@ -9,6 +9,10 @@
 // importer parses with tinyxml2 and leans on the storage utilities
 // (ParsePathString, ParseColorString, ParseTransformString), and applies
 // <style> sheets through the HTMLReader's CSS parser.
+// Version: 1.10.0 - a ClipView written as a <clipPath> of its keyholes and a group clipped to it
+//                   (it was left out: a cropped picture vanished from the SVG)
+// Version: 1.9.0 - a pattern drawn once (PatternData::Extend NoExtend / Pad) written as one tile
+//                 over the whole element, a padded diamond on its outer colour
 // Version: 1.8.0 - <pattern> fills read (tile, units, viewBox, patternTransform, href), so a
 //                 bitmap fill written as <pattern><image/></pattern> reads back as one
 // Version: 1.7.0 - fill-rule read (inherited) into VectorStyle::ShapeFillRule and written on shapes
@@ -23,7 +27,7 @@
 // Version: 1.2.0 - <style> sheets: class/id/type/descendant selectors cascade
 //                  with presentation attributes and style="" (SVG 2 order)
 // Version: 1.1.0
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorConverter.h"
@@ -207,6 +211,7 @@ private:
     std::map<std::string, std::string> arrowheadMarkers;
     // Brush stamps already written into <defs>.
     std::map<const VectorGroup*, std::string> stampDefinitions;
+    int clipViewCount = 0;
 
     std::string NL() const { return opts.Minify ? "" : "\n"; }
     std::string Ind(int level) const {
@@ -288,7 +293,45 @@ private:
         return id;
     }
 
+    // The element whose fill or stroke is being written (CommonAttrs): a
+    // pattern drawn once needs its extent.
+    const VectorElement* paintTarget = nullptr;
+
+    // Where a pattern drawn once must reach, in its own (pattern) space: the
+    // painted element's bounds in its user space, widened by its stroke,
+    // taken back through the patternTransform. False when unknown.
+    bool PatternReach(const PatternData& p, Rect2Dd& reach) const {
+        if (!paintTarget || p.Units != GradientUnits::UserSpaceOnUse) return false;
+        Rect2Dd b = paintTarget->GetBoundingBox();
+        if (paintTarget->Transform) {
+            // GetBoundingBox is in the parent's space; the pattern is in the
+            // element's own, inside its transform.
+            const Matrix3x3 inv = paintTarget->Transform->Inverse();
+            if (!(std::fabs(paintTarget->Transform->Determinant()) > 1e-18)) return false;
+            b = inv.Transform(b);
+        }
+        double margin = 1.0;
+        if (paintTarget->Style.Stroke) margin += paintTarget->Style.Stroke->Width;
+        b = Rect2Dd(b.x - margin, b.y - margin, b.width + 2 * margin, b.height + 2 * margin);
+        if (p.Transform) {
+            if (!(std::fabs(p.Transform->Determinant()) > 1e-18)) return false;
+            b = p.Transform->Inverse().Transform(b);
+        }
+        if (!std::isfinite(b.x) || !std::isfinite(b.y) || !std::isfinite(b.width) || !std::isfinite(b.height)) return false;
+        const double x0 = std::min(b.x, p.PatternRect.x), y0 = std::min(b.y, p.PatternRect.y);
+        const double x1 = std::max(b.x + b.width, p.PatternRect.x + p.PatternRect.width);
+        const double y1 = std::max(b.y + b.height, p.PatternRect.y + p.PatternRect.height);
+        reach = Rect2Dd(x0, y0, x1 - x0, y1 - y0);
+        return reach.width > 0 && reach.height > 0;
+    }
+
     std::string RegisterPattern(const PatternData& p) {
+        // SVG patterns always repeat. One drawn once (PatternData::Extend)
+        // gets a tile that reaches over the whole element, with the picture
+        // at its own place in it; a padded diamond's tile is first painted
+        // in its outer colour, which is what its edge carries on.
+        Rect2Dd reach;
+        if (p.Extend != PatternExtend::Repeat && PatternReach(p, reach)) return RegisterOncePattern(p, reach);
         std::string id = "pat" + std::to_string(nextDefId++);
         std::ostringstream d;
         d << Ind(2) << "<pattern id=\"" << id << "\""
@@ -318,6 +361,55 @@ private:
             }
             depth = savedDepth;
         }
+        d << Ind(2) << "</pattern>" << NL();
+        defs << d.str();
+        return id;
+    }
+
+    std::string RegisterOncePattern(const PatternData& p, const Rect2Dd& reach) {
+        std::string id = "pat" + std::to_string(nextDefId++);
+        std::ostringstream d;
+        d << Ind(2) << "<pattern id=\"" << id << "\" patternUnits=\"userSpaceOnUse\""
+          << " x=\"" << Num(reach.x) << "\" y=\"" << Num(reach.y) << "\""
+          << " width=\"" << Num(reach.width) << "\" height=\"" << Num(reach.height) << "\"";
+        if (p.Transform) {
+            std::string t = SerializeTransform(*p.Transform);
+            if (!t.empty()) d << " patternTransform=\"" << t << "\"";
+        }
+        d << ">" << NL();
+        // The content's origin is the tile's corner: the background spans
+        // the tile, the picture is moved from the reach's corner to its own
+        // tile (and its viewBox stretched over that tile).
+        if (p.Extend == PatternExtend::Pad && p.Diamond && !p.Diamond->empty()) {
+            const Color& outer = p.Diamond->back().color;
+            d << Ind(3) << "<rect width=\"" << Num(reach.width) << "\" height=\"" << Num(reach.height)
+              << "\" fill=\"" << HexColor(outer) << "\"";
+            if (outer.a < 255) d << " fill-opacity=\"" << Num(outer.a / 255.0) << "\"";
+            d << "/>" << NL();
+        }
+        const Rect2Dd& tile = p.PatternRect;
+        const Rect2Dd vb = p.ViewBox;
+        double sx = 1, sy = 1, tx = tile.x - reach.x, ty = tile.y - reach.y;
+        if (vb.width > 0 && vb.height > 0) {
+            sx = tile.width / vb.width;
+            sy = tile.height / vb.height;
+            tx -= vb.x * sx;
+            ty -= vb.y * sy;
+        }
+        d << Ind(3) << "<g transform=\"matrix(" << Num(sx) << " 0 0 " << Num(sy) << " " << Num(tx) << " " << Num(ty)
+          << ")\">" << NL();
+        if (p.Content) {
+            int savedDepth = depth;
+            depth = 4;
+            const VectorElement* savedTarget = paintTarget;
+            paintTarget = nullptr;
+            for (const auto& child : p.Content->Children) {
+                if (child) WriteElement(d, *child);
+            }
+            paintTarget = savedTarget;
+            depth = savedDepth;
+        }
+        d << Ind(3) << "</g>" << NL();
         d << Ind(2) << "</pattern>" << NL();
         defs << d.str();
         return id;
@@ -420,7 +512,10 @@ private:
                            e.Type == VectorElementType::Polyline ||
                            e.Type == VectorElementType::Polygon ||
                            e.Type == VectorElementType::Path;
+        const VectorElement* savedTarget = paintTarget;
+        paintTarget = &e;
         a << StyleAttrs(e.Style, shape);
+        paintTarget = savedTarget;
         if (e.Type == VectorElementType::Line || e.Type == VectorElementType::Polyline ||
             e.Type == VectorElementType::Path)
             a << ArrowheadAttrs(e);
@@ -807,6 +902,32 @@ private:
                 if (!g.Children.empty()) {
                     ++depth;
                     for (const auto& child : g.Children) {
+                        if (child) WriteElement(out, *child);
+                    }
+                    --depth;
+                    CloseTag(out, "g");
+                }
+                break;
+            }
+            case VectorElementType::ClipView: {
+                // A clip view: its keyholes as a <clipPath> - in the view's
+                // own space, which is the clipped group's user space - and
+                // the rest drawn in a group clipped to it. Without this a
+                // clip view (a cropped picture) was left out.
+                const auto& cv = static_cast<const VectorClipView&>(e);
+                const std::string clipId = "clipview-" + std::to_string(++clipViewCount);
+                OpenTag(out, "clipPath", " id=\"" + clipId + "\"", false);
+                ++depth;
+                for (const auto& k : cv.KeyholeShapes()) {
+                    if (k) WriteElement(out, *k);
+                }
+                --depth;
+                CloseTag(out, "clipPath");
+                const auto contents = cv.Contents();
+                OpenTag(out, "g", CommonAttrs(e, forcedId) + " clip-path=\"url(#" + clipId + ")\"", contents.empty());
+                if (!contents.empty()) {
+                    ++depth;
+                    for (const auto& child : contents) {
                         if (child) WriteElement(out, *child);
                     }
                     --depth;

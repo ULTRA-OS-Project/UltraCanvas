@@ -2,6 +2,7 @@
 // The UltraOffice window: tabs, the Start tab, the per-document panes, the
 // File menu, opening, saving, closing, and the recovery copies.
 //
+// Version: 0.14.0 - File > Open recent ends with "More recent files...": the Start tab with all of them shown
 // Version: 0.13.0 - "Show more recent files" beside Open a file: all the recent files kept (up to 50) in a
 //                   scrolled box; File > Open recent the first 12
 // Version: 0.12.0 - the Start tab: the title and its overview at the left of the choices on a wide tab, the
@@ -33,6 +34,7 @@
 #include "UltraOfficeToolbar.h"
 
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
@@ -43,6 +45,10 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+
+#ifndef ULTRAOFFICE_VERSION
+#error "ULTRAOFFICE_VERSION is set by Apps/UltraOffice/CMakeLists.txt from Docs/UltraOffice/CHANGELOG.md"
+#endif
 
 namespace UltraOffice {
 
@@ -727,9 +733,15 @@ void UltraOfficeWindow::ShowFileMenu(UltraCanvasUIElement* anchor) {
     menu_->AddItem(MenuItemData::Submenu(Tr("New from template..."), fromTemplate));
     menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Open..."), "Ctrl+O", [this]() { ShowOpenDialog(); }));
     std::vector<MenuItemData> recent;
-    for (const std::string& path : prefs_.GetRecentFiles()) {
+    const std::vector<std::string> recentFiles = prefs_.GetRecentFiles();
+    for (const std::string& path : recentFiles) {
         if (static_cast<int>(recent.size()) >= OfficeSettings::kRecentInMenu) break;   // the rest on the Start tab
         recent.push_back(MenuItemData::Action(FileNameOf(path), [this, path]() { OpenPath(path); }));
+    }
+    // More than the menu lists: the rest on the Start tab, all of them shown.
+    if (static_cast<int>(recentFiles.size()) > OfficeSettings::kRecentInMenu) {
+        recent.push_back(MenuItemData::Separator());
+        recent.push_back(MenuItemData::Action(Tr("More recent files..."), [this]() { ShowAllRecentFiles(); }));
     }
     if (!recent.empty()) menu_->AddItem(MenuItemData::Submenu(Tr("Open recent"), recent));
     if (doc) {
@@ -752,6 +764,12 @@ void UltraOfficeWindow::ShowFileMenu(UltraCanvasUIElement* anchor) {
         MenuItemData::Radio(Tr("OpenDocument (.odt, .ods, .odp)"), 1, format == SaveFormat::OpenDocument,
                             [this]() { SetSaveFormat(SaveFormat::OpenDocument); })}));
     menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Settings..."), "Ctrl+,", [this]() { ShowSettings(); }));
+    // UltraFeedback's form, with this application and its version filled in.
+    menu_->AddItem(MenuItemData::Action(Tr("Report a problem"), [this]() {
+        if (!UltraCanvasDesktopShell::LaunchProgram("UltraFeedback", {"--kind", "error", "--product", "app.ultraoffice", "--app-version",
+                                                                      ULTRAOFFICE_VERSION}))
+            UltraCanvasDialogManager::ShowError(Tr("UltraFeedback could not be started."), Tr("Report a problem"), nullptr, this);
+    }));
     menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Quit"), "Ctrl+Q", [this]() { Close(); }));
 
     PopupElementSettings popup;
@@ -1042,6 +1060,12 @@ void UltraOfficeWindow::OfferRecovery() {
 void UltraOfficeWindow::ShowRecoveryBadge() {
     if (recoveryNotes_.empty()) tabs_->ClearTabBadge(0);
     else tabs_->SetTabBadge(0, std::to_string(recoveryNotes_.size()));
+}
+
+void UltraOfficeWindow::ShowAllRecentFiles() {
+    recentExpanded_ = true;
+    if (startPane_) tabs_->SetActiveTab(0);
+    RebuildStartPageLater();
 }
 
 void UltraOfficeWindow::RebuildStartPageLater() {

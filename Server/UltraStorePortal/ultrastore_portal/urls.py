@@ -2,6 +2,9 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.8.0 - the team's applications sign in: v1/operators/; the second factor: account signin/code/,
+                 two-factor/; admin/login/ is the account's sign-in
+Version: 0.7.0 - the feedback board's JSON service: feedback/
 Version: 0.6.0 - the account's JSON service: v1/me/recovery-keys, v1/recovery-keys/<id>;
                  account/recovery-keys/<id>/remove/
 Version: 0.5.0 - advertising: promote/, console apps/<id>/promote/,
@@ -14,11 +17,15 @@ Version: 0.1.0
 
 from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path, re_path, register_converter
+from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import redirect
+from django.urls import include, path, re_path, register_converter, reverse
 from django.views.static import serve
 
 from .api import affiliates as referrals
 from .api import billing as buying
+from .api import feedback, operators
 from .api import promote as ads
 from .api import recovery as recovery_keys
 from .api import views as api
@@ -66,6 +73,9 @@ account_patterns = ([
     path("verify/<str:token>/", account_page(account.verify), name="verify"),
     path("resend/", account_page(account.resend), name="resend"),
     path("signin/", account_page(account.SignIn.as_view(), on_store=sso.start), name="signin"),
+    path("signin/code/", account_page(account.signin_code), name="signin_code"),
+    path("choose/", account_page(account.choose), name="choose"),
+    path("two-factor/", account_page(account.two_factor_page), name="two_factor"),
     path("signout/", account_page(account.SignOut.as_view(), on_store=sso.signout), name="signout"),
     path("password/reset/", account_page(account.PasswordReset.as_view()), name="password_reset"),
     path("password/reset/sent/", account_page(account.auth_views.PasswordResetDoneView.as_view(template_name="account/reset_sent.html")), name="password_reset_done"),
@@ -223,6 +233,40 @@ api_patterns = ([
     path("promote/skrill/status", ads.skrill_status, name="promote_skrill_status"),
 ], "api")
 
+# The feedback board (api/feedback.py), under <root>/feedback/ - where the
+# UltraFeedback applications look for it. Its addresses end without a slash,
+# as the rest of the JSON service's do.
+feedback_patterns = ([
+    path("healthz", feedback.route(GET=feedback.healthz), name="healthz"),
+    path("v1/products", feedback.route(GET=feedback.products), name="products"),
+    path("v1/kinds", feedback.route(GET=feedback.kinds), name="kinds"),
+    path("v1/roadmap", feedback.route(GET=feedback.roadmap), name="roadmap"),
+    path("v1/items", feedback.route(GET=feedback.list_items, POST=feedback.add_item), name="items"),
+    path("v1/items/similar", feedback.route(GET=feedback.similar), name="similar"),
+    path("v1/items/<int:item_id>", feedback.route(GET=feedback.get_item), name="item"),
+    path("v1/items/<int:item_id>/comments", feedback.route(POST=feedback.add_comment), name="comments"),
+    path("v1/items/<int:item_id>/vote", feedback.route(PUT=feedback.vote_on, DELETE=feedback.vote_off), name="vote"),
+    path("v1/items/<int:item_id>/follow", feedback.route(PUT=feedback.follow_on, DELETE=feedback.follow_off), name="follow"),
+    path("v1/items/<int:item_id>/seen", feedback.route(POST=feedback.seen), name="seen"),
+    path("v1/items/<int:item_id>/attachments", feedback.route(POST=feedback.add_attachment), name="attachments"),
+    path("v1/items/<int:item_id>/attachments/<int:attachment_id>", feedback.route(GET=feedback.get_attachment), name="attachment"),
+    path("v1/me", feedback.route(GET=feedback.me), name="me"),
+    path("v1/me/settings", feedback.route(PUT=feedback.my_settings), name="my_settings"),
+    path("v1/me/items", feedback.route(GET=feedback.my_items), name="my_items"),
+    path("v1/me/following", feedback.route(GET=feedback.my_following), name="my_following"),
+    path("v1/admin/me", feedback.route(GET=feedback.admin_me), name="admin_me"),
+    path("v1/admin/items", feedback.route(GET=feedback.admin_items), name="admin_items"),
+    path("v1/admin/items/<int:item_id>", feedback.route(GET=feedback.admin_item, PUT=feedback.admin_update), name="admin_item"),
+    path("v1/admin/items/<int:item_id>/comments", feedback.route(POST=feedback.admin_comment), name="admin_comments"),
+    path("v1/admin/items/<int:item_id>/forward", feedback.route(POST=feedback.admin_forward), name="admin_forward"),
+    path("v1/admin/items/<int:item_id>/merge", feedback.route(POST=feedback.admin_merge), name="admin_merge"),
+    path("v1/admin/replies", feedback.route(GET=feedback.admin_replies), name="admin_replies"),
+    path("v1/admin/replies/<str:reply_id>", feedback.route(PUT=feedback.admin_put_reply, DELETE=feedback.admin_delete_reply), name="admin_reply"),
+    path("v1/admin/products", feedback.route(GET=feedback.admin_products), name="admin_products"),
+    path("v1/admin/products/<str:product_id>", feedback.route(PUT=feedback.admin_put_product), name="admin_product"),
+    path("v1/admin/stats", feedback.route(GET=feedback.admin_stats), name="admin_stats"),
+], "feedback")
+
 # Advertising (UltraAds): a publisher's campaigns and balance, and what
 # everyone reaches from an advertisement. The addresses say "promote", not
 # "ads": content blockers refuse the latter by pattern, and a publisher who
@@ -265,6 +309,22 @@ affiliate_patterns = ([
     re_path(r"^join/(?P<handle>[^/]+)/qr\.(?P<kind>svg|png)$", affiliates.join_qr, name="join_qr"),
 ], "affiliate")
 
+# The team's applications signing an operator in (api/operators.py).
+operators_patterns = ([
+    path("signin", operators.route(POST=operators.signin), name="signin"),
+    path("signout", operators.route(POST=operators.signout), name="signout"),
+    path("me", operators.route(GET=operators.me), name="me"),
+], "operators")
+
+
+def admin_signin(request):
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.GET.get("next") or reverse("admin:index"))
+    if not request.user.is_staff:
+        raise PermissionDenied   # signed in, and not an operator: signing in again changes nothing
+    return redirect("admin:index")
+
+
 urlpatterns = [
     # Before the links themselves: "qr.svg" has the shape of an app's id.
     re_path(r"^r/(?P<handle>[^/]+)/qr\.(?P<kind>svg|png)$", affiliates.link_qr, name="affiliate_link_qr"),
@@ -283,7 +343,12 @@ urlpatterns = [
     path("operator/", include(operator_patterns)),
     path("v1/", include(account_api_patterns)),
     path("v1/", include(api_patterns)),
+    path("v1/operators/", include(operators_patterns)),
+    path("feedback/", include(feedback_patterns)),
     path("healthz", api.healthz, name="healthz"),
+    # The admin site has no sign-in of its own: the account's, with its
+    # second factor and its record of the sign-in.
+    path("admin/login/", admin_signin),
     path("admin/", admin.site.urls),
 ]
 

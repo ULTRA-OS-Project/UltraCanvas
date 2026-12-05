@@ -141,6 +141,10 @@ struct DomainLookalike {
     std::string        worn;      // the part that looks like the brand: "faceebook", "pаypal"
     std::string        letters;   // Homograph: whose letters - "Cyrillic", "Greek and accented"
     std::string        unicode;   // Homograph: the domain as it reads ("pаypal.com")
+    std::vector<std::string> scripts; // Homograph: the same, one by one, in English
+                                      // ("Cyrillic", "Greek", "accented", "IPA",
+                                      // "full-width") - what a reader's-language
+                                      // text is built from
 };
 DomainLookalike BrandImitatedByDomain(const std::string& domain);
 

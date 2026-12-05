@@ -646,7 +646,7 @@ std::vector<MenuItemData> UltraCanvasTextEditor::BuildEditorContextMenuItems(
         items.push_back(MenuItemData::Submenu(Tr("References"), [this]() {
             return BuildReferenceMenuItems();
         }));
-        items.push_back(MenuItemData::Action(richEdit->IsRightToLeft() ? "Paragraph Left-to-Right" : "Paragraph Right-to-Left",
+        items.push_back(MenuItemData::Action(richEdit->IsRightToLeft() ? Tr("Paragraph Left-to-Right") : Tr("Paragraph Right-to-Left"),
             [this]() {
                 if (UltraCanvasRichTextEdit* edit = GetActiveRichEdit()) edit->SetRightToLeft(!edit->IsRightToLeft());
             }));
@@ -675,7 +675,7 @@ std::vector<MenuItemData> UltraCanvasTextEditor::BuildEditorContextMenuItems(
             UltraCanvasRichTextEdit* edit = GetActiveRichEdit();
             if (!edit) return review;
             const bool any = edit->GetDocument()->HasTrackedChanges();
-            review.push_back(MenuItemData::Action(edit->IsTrackingChanges() ? "Stop Tracking Changes" : "Track Changes",
+            review.push_back(MenuItemData::Action(edit->IsTrackingChanges() ? Tr("Stop Tracking Changes") : Tr("Track Changes"),
                 [this]() {
                     if (UltraCanvasRichTextEdit* target = GetActiveRichEdit()) {
                         target->SetTrackChanges(!target->IsTrackingChanges());
@@ -712,7 +712,7 @@ std::vector<MenuItemData> UltraCanvasTextEditor::BuildEditorContextMenuItems(
             const int index = here.back();
             const bool resolved = richEdit->GetDocument()->comments[static_cast<size_t>(index)].resolved;
             items.push_back(MenuItemData::Action(Tr("Edit Comment..."), [this, index]() { EditRichComment(index); }));
-            items.push_back(MenuItemData::Action(resolved ? "Reopen Comment" : "Resolve Comment", [this, index, resolved]() {
+            items.push_back(MenuItemData::Action(resolved ? Tr("Reopen Comment") : Tr("Resolve Comment"), [this, index, resolved]() {
                 if (UltraCanvasRichTextEdit* edit = GetActiveRichEdit()) edit->SetCommentResolved(index, !resolved);
             }));
             items.push_back(MenuItemData::Action(Tr("Delete Comment"), [this, index]() {

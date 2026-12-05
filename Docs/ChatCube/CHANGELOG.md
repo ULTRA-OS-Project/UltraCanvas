@@ -1,3 +1,10 @@
+#### 2026-12-02 *0.1.39*
+- **A new app icon.** ChatCube's icon is now a cube with a speech bubble, a
+  camera and message lines on its faces (`media/appicon/ChatCube.svg`, with
+  `ChatCube.png` rendered from it at 256 pixels). The window, the taskbar,
+  the about and settings logos, the Windows `.exe` and the Android launcher
+  all take it from there.
+
 #### 2026-11-26 *0.1.38*
 - **Start ChatCube with the computer.** *Settings > General > Startup* has
   two choices: *Manually* (when you open it) and *When the computer starts*,

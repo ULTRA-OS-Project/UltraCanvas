@@ -1,6 +1,9 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
+// Version: 1.17.0 - RepairVideoFile / CanRepairVideoFile: a movie header out of reach corrected in
+//                  place, else the packets rewrapped by the type's registered rewrapper (VideoFX)
+// Version: 1.16.0 - AddPresentationLoadTypes
 // Version: 1.15.1 - LoadVectorDocument / CanLoadVectorDocument / GetVectorLoadExtensions: the formats
 //                  opened for editing only (ImportableVectorExtensions - PDF) as well
 // Version: 1.15.0 - LoadPresentation (.pptx, .odp, and PowerPoint 97-2003 .ppt by content);
@@ -35,6 +38,7 @@
 #include "UltraCanvasImage.h"
 #include "UltraCanvasAudio.h"
 #include "UltraCanvasMediaCodecRegistry.h"   // SaveAudio's encoders, ConvertVideoFile's converters
+#include "UltraCanvasVideoFileInfo.h"         // RepairVideoFile: what is wrong with the file
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasConfig.h"   // GetResourcesDir: the prompt's lock icon
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
@@ -890,6 +894,107 @@ namespace UltraCanvas {
         PutDefaultTypeFirst(opts);
     }
 
+    // ===== A DAMAGED VIDEO REPAIRED =====
+
+    namespace {
+        // The video registration whose rewrapper writes `ext`, or null.
+        std::shared_ptr<const MediaCodecRegistration> VideoRewrapperFor(const std::string& ext) {
+            if (ext.empty()) return nullptr;
+            auto codec = FindMediaCodecByExtension(MediaCodecKind::Video, ext);
+            return codec && codec->rewrapVideo ? codec : nullptr;
+        }
+    } // namespace
+
+    bool UltraCanvasFileLoader::CanRepairVideoFile(const std::string& path) {
+        VideoFileInfo info;
+        if (path.empty() || IsUrl(path) || !ReadVideoFileInfo(path, info)) return false;
+        if (CanRepairVideoFileStructure(info)) return true;
+        return info.hasMovieHeader && VideoRewrapperFor(LowerExtensionOf(path)) != nullptr;
+    }
+
+    bool UltraCanvasFileLoader::RepairVideoFile(const std::string& sourcePath, const std::string& targetPath,
+                                                std::string& outError,
+                                                const std::function<bool(double fraction)>& progress) {
+        namespace fs = std::filesystem;
+        outError.clear();
+        if (sourcePath.empty() || targetPath.empty()) { outError = "No file to repair"; return false; }
+        if (IsUrl(sourcePath) || IsUrl(targetPath)) { outError = "a URL cannot be repaired"; return false; }
+        const fs::path source = PathFromUtf8(sourcePath);
+        const fs::path target = PathFromUtf8(targetPath);
+        std::error_code ec;
+        if (!fs::is_regular_file(source, ec)) { outError = "Cannot read " + sourcePath; return false; }
+        if (fs::equivalent(source, target, ec)) {
+            outError = "The repaired copy needs a name of its own - the original is kept";
+            return false;
+        }
+        VideoFileInfo info;
+        if (!ReadVideoFileInfo(sourcePath, info)) {
+            outError = "Only MP4, MOV and 3GP files can be repaired";
+            return false;
+        }
+        if (progress && !progress(0.0)) { outError = "Stopped"; return false; }
+
+        // 1. The index is in the file, out of reach: one size corrected.
+        if (CanRepairVideoFileStructure(info)) {
+            const fs::path partial = PartialVideoPath(target);
+            if (!RepairVideoFileStructure(sourcePath, PathToUtf8(partial), outError)) {
+                std::error_code ignored;
+                fs::remove(partial, ignored);
+                return false;
+            }
+            if (progress) progress(1.0);
+            return PutVideoInPlace(partial, target, outError);
+        }
+
+        // 2. No index at all: nothing can rebuild it from this file alone.
+        if (!info.hasMovieHeader) {
+            outError = DescribeVideoFileDamage(info);
+            if (outError.empty()) outError = "The file has no movie header to repair from";
+            return false;
+        }
+
+        // 3. The index is there: every packet that reads copied into a new
+        //    file, by the type's rewrapper.
+        const std::string ext = LowerExtensionOf(targetPath);
+        const auto codec = VideoRewrapperFor(ext);
+        if (!codec) {
+            outError = "This build has no video repair for ." + ext + " files (it comes with VideoFX, on FFmpeg)";
+            return false;
+        }
+        bool stopped = false;
+        MediaProgressFn report;
+        if (progress) {
+            report = [&progress, &stopped](double fraction) {
+                if (stopped) return false;
+                if (!progress(fraction)) stopped = true;
+                return !stopped;
+            };
+        }
+        const fs::path partial = PartialVideoPath(target);
+        std::string error;
+        bool ok = false;
+        try {
+            ok = codec->rewrapVideo(sourcePath, PathToUtf8(partial), report, error);
+        } catch (const std::exception& e) {
+            ok = false;
+            error = e.what();
+        } catch (...) {
+            ok = false;                  // a throwing rewrapper must not take the program down
+            error = "the repair failed";
+        }
+        if (ok && !stopped && !fs::is_regular_file(partial, ec)) {
+            ok = false;
+            error = "the repair wrote no file";
+        }
+        if (!ok || stopped) {
+            std::error_code ignored;
+            fs::remove(partial, ignored);
+            outError = stopped ? std::string("Stopped") : error.empty() ? std::string("The repair failed") : error;
+            return false;
+        }
+        return PutVideoInPlace(partial, target, outError);
+    }
+
     std::shared_ptr<UCRichDocument> UltraCanvasFileLoader::LoadTextDocument(
             const std::string& filePath, std::string& outError, const std::string& password) {
         outError.clear();
@@ -1112,6 +1217,19 @@ namespace UltraCanvas {
         if (!documents.empty()) opts.AddFilter(Tr("Documents"), documents);
         if (!sheets.empty()) opts.AddFilter(Tr("Spreadsheets"), sheets);
         if (!decks.empty()) opts.AddFilter(Tr("Presentations"), decks);
+    }
+
+    void UltraCanvasFileLoader::AddPresentationLoadTypes(FileDialogOptions& opts) {
+        std::vector<MediaFormatInfo> formats;
+        std::vector<std::string> all;
+        for (const MediaFormatInfo& format : GetSupportedFormats(MediaFormatCategory::Document)) {
+            if (!format.canLoad || !IsDeckExtension(format.extension)) continue;
+            formats.push_back(format);
+            for (const std::string& ext : ExtensionsOf(format)) all.push_back(ext);
+        }
+        if (all.empty()) return;
+        opts.AddFilter(Tr("Presentations"), all);
+        for (const MediaFormatInfo& format : formats) opts.AddFilter(format.description, ExtensionsOf(format));
     }
 
     void UltraCanvasFileLoader::AddPresentationSaveTypes(FileDialogOptions& opts) {

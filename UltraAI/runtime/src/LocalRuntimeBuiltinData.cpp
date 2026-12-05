@@ -20,11 +20,12 @@
 // hash is recorded in the model's model.json. Pinning the hashes here is
 // the curation step the proposal describes (§6.3); sizes are approximate
 // until then and are corrected from the host at install time.
+// Version: 0.5.0 - Gemma 4 E2B, E4B and 12B, for translation (hashes pinned, run on b11669)
 // Version: 0.4.0 - no default gallery address (the repository it named was never made)
 // Version: 0.3.0 - whisper-server: our builds for macOS, Windows on ARM and Vulkan
 // Version: 0.2.0 - the built-in topics
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-02
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"
@@ -88,7 +89,7 @@ const char* BuiltinGalleryJson() {
 const char* BuiltinCatalogueJson() {
     return R"json({
   "formatVersion": 1,
-  "published": "2026-10-21",
+  "published": "2026-12-02",
   "models": [
     {
       "id": "qwen3-4b-q4",
@@ -144,6 +145,45 @@ const char* BuiltinCatalogueJson() {
       "features": {"contextWindow": 32768, "vision": true},
       "engineArgs": ["--ctx-size", "8192"],
       "tags": ["chat", "vision"]
+    },
+    {
+      "id": "gemma-4-e4b-it-q4",
+      "displayName": "Gemma 4 E4B Instruct (Q4_0)",
+      "description": "Google's small multilingual model, answering at once (its thinking step is off). Good translation between the major languages on a laptop; about 8 GB of memory.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [{"name": "gemma-4-E4B-it-Q4_0.gguf", "url": "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_0.gguf", "sha256": "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2", "size": 4590807392}],
+      "requires": {"memoryBytes": 8000000000, "gpuMemoryBytes": 6000000000},
+      "features": {"contextWindow": 131072},
+      "engineArgs": ["--ctx-size", "8192", "--reasoning", "off"],
+      "tags": ["chat", "multilingual", "translation"]
+    },
+    {
+      "id": "gemma-4-e2b-it-q4",
+      "displayName": "Gemma 4 E2B Instruct (Q4_0)",
+      "description": "The smallest Gemma 4, answering at once (its thinking step is off). The fastest translation, for live conversation or a computer with 8 GB.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [{"name": "gemma-4-E2B-it-Q4_0.gguf", "url": "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_0.gguf", "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52", "size": 2841481184}],
+      "requires": {"memoryBytes": 5000000000, "gpuMemoryBytes": 4000000000},
+      "features": {"contextWindow": 131072},
+      "engineArgs": ["--ctx-size", "8192", "--reasoning", "off"],
+      "tags": ["chat", "small", "multilingual", "translation"]
+    },
+    {
+      "id": "gemma-4-12b-it-q4",
+      "displayName": "Gemma 4 12B Instruct (Q4_0)",
+      "description": "A larger Gemma 4, answering at once (its thinking step is off). More careful translation and writing; for a computer with 24 GB of memory or a GPU with 12 GB.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [{"name": "gemma-4-12B-it-Q4_0.gguf", "url": "https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/main/gemma-4-12B-it-Q4_0.gguf", "sha256": "3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70", "size": 7219673216}],
+      "requires": {"memoryBytes": 14000000000, "gpuMemoryBytes": 9500000000},
+      "features": {"contextWindow": 262144},
+      "engineArgs": ["--ctx-size", "8192", "--reasoning", "off"],
+      "tags": ["chat", "multilingual", "translation"]
     },
     {
       "id": "qwen3-embedding-0.6b-q8",
@@ -213,7 +253,7 @@ const char* BuiltinCatalogueJson() {
 const char* BuiltinTopicsJson() {
     return R"json({
   "formatVersion": 1,
-  "published": "2026-11-06",
+  "published": "2026-12-02",
   "topics": [
     {
       "id": "chat",
@@ -234,7 +274,7 @@ const char* BuiltinTopicsJson() {
       "name": "Translation",
       "description": "Translating text between languages.",
       "capability": "textllm",
-      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-1.7b-q8"}]
+      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "gemma-4-e4b-it-q4"}, {"id": "gemma-4-12b-it-q4"}, {"id": "gemma-4-e2b-it-q4"}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-1.7b-q8"}]
     },
     {
       "id": "summary",

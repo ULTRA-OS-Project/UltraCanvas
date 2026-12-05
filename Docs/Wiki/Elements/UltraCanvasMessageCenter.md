@@ -55,8 +55,10 @@ Everything that configures the element: appearance, behaviour and content.
 | Member | Signature | Notes |
 |---|---|---|
 | `SetHistoryLimit` | `void SetHistoryLimit(int rows)` |  |
+| `SetKeepRowsDismissedElsewhere` | `void SetKeepRowsDismissedElsewhere(bool keep)` | Whether a row stays when its message is dismissed somewhere else - the toast closed, or cleared from the system's notification list, another client dismissing it - and when a Refresh no longer finds it in the journal. On: a row goes only by Dismiss (or RemoveEntry) here, for as long as the element runs. Off (the … |
 | `SetSection` | `void SetSection(MessageCenterSection section)` |  |
 | `SetSource` | `void SetSource(const std::string& sourceKey)` | A source key from the tree ("" = every source of the section). |
+| `SetSourceService` | `void SetSourceService(const std::string& service)` | The messenger group of the tree's Chats ("" = every service); what selecting a group's node there sets. |
 | `SetServiceFilter` | `void SetServiceFilter(const std::string& service)` | A service chip ("" = every service). |
 | `SetUnreadOnly` | `void SetUnreadOnly(bool unreadOnly)` |  |
 | `SetSearchText` | `void SetSearchText(const std::string& text)` |  |
@@ -71,13 +73,17 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsConnected` | `bool IsConnected() const` |  |
 | `GetEndpoint` | `UltraMsgHandle GetEndpoint() const` |  |
 | `GetHistoryLimit` | `int GetHistoryLimit() const` |  |
+| `GetKeepRowsDismissedElsewhere` | `bool GetKeepRowsDismissedElsewhere() const` |  |
 | `GetSection` | `MessageCenterSection GetSection() const` |  |
 | `GetSource` | `const std::string& GetSource() const` |  |
+| `GetSourceService` | `const std::string& GetSourceService() const` |  |
 | `IsUnreadOnly` | `bool IsUnreadOnly() const` |  |
 | `GetUnreadCount` | `int GetUnreadCount() const` | over every entry, whatever the filters |
 | `GetVisibleCount` | `int GetVisibleCount() const` |  |
 | `GetSelectedEntry` | `const MessageCenterEntry* GetSelectedEntry() const` |  |
 | `GetEntries` | `const std::vector<MessageCenterEntry>& GetEntries() const` |  |
+| `IsContinuationRow` | `bool IsContinuationRow(int row) const` | Whether the shown row `row` continues the one above it: the same sender in the same conversation. It is drawn short, its text only - the sender's name and the icon stand once, above the run. |
+| `CanOpen` | `bool CanOpen(const MessageCenterEntry& entry) const` | Whether Open does anything for the row: an onOpen, an action, or an application to bring forward. The button and the menu entry show then. |
 | `GetStyle` | `const MessageCenterStyle& GetStyle() const` |  |
 | `GetListView` | `std::shared_ptr<UltraCanvasListView> GetListView() const` |  |
 | `GetSourcesTree` | `std::shared_ptr<UltraCanvasTreeView> GetSourcesTree() const` |  |
@@ -85,6 +91,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSearchInput` | `std::shared_ptr<UltraCanvasTextInput> GetSearchInput() const` |  |
 | `GetDetailPane` | `std::shared_ptr<UltraCanvasContainer> GetDetailPane() const` |  |
 | `GetStatusLabel` | `std::shared_ptr<UltraCanvasLabel> GetStatusLabel() const` |  |
+| `GetFooter` | `std::shared_ptr<UltraCanvasContainer> GetFooter() const` | The footer row (counts, then the bus): a host adds its own quiet controls at its end, as UltraNotifications its Quit. |
+| `GetDismissButton` | `std::shared_ptr<UltraCanvasButton> GetDismissButton() const` | The detail pane's Dismiss: a host may name it after what it does there. |
 
 ## Other methods
 
@@ -97,6 +105,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `Ingest` | `void Ingest(const UltraMsgMessage& message)` | Adds a feed message, or replaces the row with the same id (what the subscriptions call; a host or a test may push rows without a bus). |
 | `MarkRead` | `void MarkRead(const std::string& messageId, bool read)` |  |
 | `Dismiss` | `void Dismiss(const std::string& messageId)` |  |
+| `DismissFromSameSender` | `void DismissFromSameSender(const std::string& messageId)` | Every row from the sender of `messageId` - the same conversation (or mail account, or application) and the same sender - dismissed at once. What the list's right-click offers beside Dismiss. |
+| `OpenDefault` | `void OpenDefault(const MessageCenterEntry& entry)` | What Open does without an onOpen: the notification's first action, else the application it came from in front (its window, or started: UltraCanvasDesktopShell::OpenApplication). For a host whose onOpen handles some rows itself and leaves the rest to the centre. |
+| `DetailText` | `static std::string DetailText(const MessageCenterEntry& entry)` | The detail pane's text: the body, without the heading it starts with. |
 | `InvokeAction` | `void InvokeAction(const std::string& messageId, const std::string& actionId)` |  |
 | `Open` | `void Open(const std::string& messageId)` | What "Open" and a double-click do: onOpen when set, else the first action of a notification. |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | MessageCenterStyle::FromTheme over the current style. The parts it colours itself (the feed, the sources, the detail labels, the status line) take it from here; the controls in the header and the filter row follow the theme on their own. |
@@ -150,17 +161,32 @@ One row of the feed, as the element understands it.
 | `message` | `UltraMsgMessage message` |  |
 | `section` | `MessageCenterSection section = MessageCenterSection::System` |  |
 | `service` | `std::string service` | "telegram", "mail", "org.example.app", ... |
+| `serviceTitle` | `std::string serviceTitle` | the service's name to show: "WhatsApp", "Telegram", the mail account |
 | `sourceKey` | `std::string sourceKey` | conversation key / mail account / application id |
 | `sourceTitle` | `std::string sourceTitle` | what the sources tree shows for it |
 | `sender` | `std::string sender` | who: chat sender, mail from, application name |
 | `title` | `std::string title` | the row's first line: sender, or subject / summary |
 | `snippet` | `std::string snippet` | the row's second line |
-| `body` | `std::string body` | the detail pane's text |
+| `heading` | `std::string heading` | the detail pane's heading: a notification's summary, a mail's |
+| `body` | `std::string body` | subject, a chat's sender (in its group); "" = the row's title the detail pane's text (it may start with the heading) |
 | `unread` | `bool unread = true` |  |
 | `urgent` | `bool urgent = false` |  |
 | `timeMs` | `int64_t timeMs = 0` |  |
 | `actions` | `std::vector<UltraMessage::NotificationAction> actions` | system notifications only |
 | `mirrorOf` | `std::string mirrorOf` | a chat / mail row mirrored from a notification: its id |
+| `icon` | `std::string icon` | the application's icon: a file path, file:// URI or icon-theme name; "" = none |
+| `appId` | `std::string appId` | the application it came from (Windows: its AppUserModelID); its |
+
+### enum `MessageCenterIcon`
+
+| Value | Meaning |
+|---|---|
+| `Open` |  |
+| `MarkRead` |  |
+| `MarkUnread` |  |
+| `Delete` |  |
+| `DeleteAll` |  |
+| `Refresh` |  |
 
 ---
 

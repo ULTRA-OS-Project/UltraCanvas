@@ -18,6 +18,7 @@
 // caret at the end, and a text area offered nothing.
 //
 // Runs headless: only the element's answers are checked, no window or bridge.
+// Version: 1.2.0 - a text area's new text is told when it is drawn
 // Version: 1.1.0 - the text field's and the text area's IAccessibleText, and their events
 // Version: 1.0.0
 // Last Modified: 2026-12-02
@@ -253,9 +254,11 @@ int main() {
         TEST("a word in it is found in it",
              text && text->GetTextAtOffset(middle, AccessibleTextBoundary::Word, start, end).rfind("word", 0) == 0);
 
+        // Told with the caret at the end of the frame (TextAccessibilityWindowTest):
+        // an area never drawn has nothing to tell.
         EventLog log;
         area->SetText("changed");
-        TEST("new text is a text change", log.Has(area.get(), AccessibilityEventType::TextChanged));
+        TEST("new text is not told before the area is drawn", !log.Has(area.get(), AccessibilityEventType::TextChanged));
 
         area->SetEditingMode(TextAreaEditingMode::Hex);
         TEST("in hex mode there is no text to hand out", area->GetAccessibleTextInterface() == nullptr);

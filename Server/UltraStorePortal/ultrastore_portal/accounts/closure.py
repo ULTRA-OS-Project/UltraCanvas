@@ -15,7 +15,9 @@ Two ways to leave, because they mean different things:
 **Erased** is the end of both: the row stays under its id, so what names it
 still names something, with the address replaced (and free again), the name
 and the password gone, every grant, token, sign-in and consent removed, the
-recovery keys applications left with it removed, the memberships removed, and the audit rows it acted in naming "account <id>"
+second factor removed, the
+recovery keys applications left with it removed, the memberships removed, the name taken off what it wrote on the
+feedback board, and the audit rows it acted in naming "account <id>"
 in place of the address. Orders are not the account's (a purchase is
 reached by its order's secret) and stay as the law asks.
 
@@ -40,7 +42,7 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from .models import User
+from .models import OperatorSession, TwoFactor, User
 
 REACTIVATE_SALT = "ultrastore-portal.reactivate-account"
 REACTIVATE_MAX_AGE = 15 * 60
@@ -145,6 +147,7 @@ def cancel_deletion(user) -> User:
 def erase(user) -> User:
     """The end of a closed account and of a deletion: nothing of the person
     is left but the row's id."""
+    from ..feedback import services as feedback
     from ..identity import recovery
     from ..identity.models import Consent, Grant, SignIn
     from ..store.models import AuditEntry, PublisherMember
@@ -154,11 +157,14 @@ def erase(user) -> User:
         return user
     was = user.state
     Grant.objects.filter(user=user).delete()      # with their codes and tokens
+    TwoFactor.objects.filter(user=user).delete()
+    OperatorSession.objects.filter(user=user).delete()
     SignIn.objects.filter(user=user).delete()
     Consent.objects.filter(user=user).delete()
     recovery.erase(user)                          # the halves of the applications' recovery keys
     PublisherMember.objects.filter(user=user).delete()
     _affiliates().account_erased(user)
+    feedback.account_erased(user)                 # what they wrote stays, without their name
     AuditEntry.objects.filter(actor=user).update(actor_name=f"account {user.pk}")
     user.email = f"erased-{user.pk}@erased.invalid"
     user.name = ""
@@ -181,6 +187,8 @@ def maintain(today: dt.date | None = None) -> dict:
     for user in User.objects.filter(erased_at__isnull=True, erase_after__isnull=False, erase_after__lte=today):
         counts[user.state] = counts.get(user.state, 0) + 1
         erase(user)
+    # The team's applications' sign-ins, a month after each was over.
+    OperatorSession.objects.filter(expires__lt=timezone.now() - dt.timedelta(days=30)).delete()
     return counts
 
 

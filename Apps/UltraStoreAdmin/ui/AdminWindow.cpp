@@ -3,6 +3,7 @@
 // worker thread; the component form is in AdminComponentPage.cpp.
 // Version: 0.7.0 - the Apps and components page
 // Version: 0.6.0 - the Overview as the dashboard
+// Version: 0.6.0 - the Marketplace page, the notices banner and Sync sales removed with the services they spoke to (2026-12-04)
 // Version: 0.5.0 - the Finance page; Sync sales pulls the reversals too
 // Version: 0.5.0 - the Marketplace page and the notices banner
 // Version: 0.4.0 - the payment settings and Sync sales
@@ -49,13 +50,11 @@ constexpr const char* kKeys = "keys";
 constexpr const char* kAffiliates = "affiliates";
 constexpr const char* kFinance = "finance";
 constexpr const char* kSettings = "settings";
-constexpr const char* kMarket = "market";
 constexpr const char* kComponent = "component";
 constexpr const char* kItemPrefix = "c:";
 
 const char* kSettingKeys[] = {"catalog.base_url", "packages.base_url", "store.contact", "texts.languages", "ai.provider",
-                               "ai.base_url", "ai.model", "payment.url", "payment.licence_key", "payment.token",
-                               "market.url", "market.merchant_id", "market.key", "market.application_id"};
+                               "ai.base_url", "ai.model", "payment.url", "payment.licence_key", "market.url"};
 
 // A setting's label, in the person's language.
 std::string SettingLabel(const std::string& key) {
@@ -68,11 +67,7 @@ std::string SettingLabel(const std::string& key) {
     if (key == "ai.model")            return Tr("UltraAI model");
     if (key == "payment.url")         return Tr("Payment service URL");
     if (key == "payment.licence_key") return Tr("Licence key (hex, GET /v1/keys)");
-    if (key == "payment.token")       return Tr("Payment service admin token");
-    if (key == "market.url")          return Tr("Marketplace service URL");
-    if (key == "market.merchant_id")  return Tr("Merchant id at the marketplace (from the operator)");
-    if (key == "market.key")          return Tr("Key that signs submissions (id; empty: the first active)");
-    if (key == "market.application_id") return Tr("Application for a shop (id; from Marketplace, Apply)");
+    if (key == "market.url")          return Tr("Where the store reports a problem (the store's root URL)");
     return key;
 }
 
@@ -171,7 +166,6 @@ void AdminWindow::BuildShell() {
     sidebar_->AddItem(store, kKeys, Tr("Keys"), Theme::Icon("list-check.svg"));
     sidebar_->AddItem(store, kAffiliates, Tr("Affiliates and codes"), Theme::Icon("user-plus.svg"));
     sidebar_->AddItem(store, kFinance, Tr("Finance"), Theme::Icon("chart.svg"));
-    sidebar_->AddItem(store, kMarket, Tr("Marketplace"), Theme::Icon("mail.svg"));
     sidebar_->AddItem(store, kSettings, Tr("Settings"), Theme::Icon("settings.svg"));
     appsSection_ = sidebar_->AddSection(Tr("Apps"));
     componentsSection_ = sidebar_->AddSection(Tr("Runtimes and libraries"));
@@ -188,25 +182,11 @@ void AdminWindow::BuildShell() {
 
     pageHost_ = Theme::Column("uaPages", 0);
     pageHost_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    // The notices banner: the operator's unacknowledged notices, above every page until acknowledged.
-    noticesBanner_ = Theme::Row("uaBanner", Theme::kInnerGap, true);
-    noticesBanner_->SetPadding(8, Theme::kPagePadding);
-    noticesBanner_->SetBackgroundColor(Theme::kAccentSoft);
-    noticesBanner_->SetBorders(0.0f, Theme::kBorder, 0.0f);
-    bannerLabel_ = Theme::Caption("uaBanner.text", "");
-    bannerLabel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    noticesBanner_->AddChild(bannerLabel_);
-    auto openNotices = Theme::Button("uaBanner.open", Tr("Open"), 70, Theme::ButtonKind::Secondary);
-    openNotices->onClick = [this]() { EnsureDraftSaved([this]() { ShowPage(kMarket); }); };
-    noticesBanner_->AddChild(openNotices);
-    noticesBanner_->SetVisible(false);
-    pageHost_->AddChild(noticesBanner_);
     BuildOverviewPage();
     BuildAppsPage();
     BuildPublishPage();
     BuildAffiliatesPage();
     BuildFinancePage();
-    BuildMarketPage();
     BuildKeysPage();
     BuildSettingsPage();
     BuildComponentPage();
@@ -257,7 +237,6 @@ void AdminWindow::ShowPage(const std::string& id) {
     if (id == kPublish) RefreshKeysPage();
     if (id == kAffiliates) RefreshAffiliatesPage();
     if (id == kFinance) RefreshFinancePage();
-    if (id == kMarket) RefreshMarketPage();
     pageHost_->InvalidateLayout();
     pageHost_->RequestRedraw();
 }
@@ -532,7 +511,7 @@ void AdminWindow::RefreshOverview() {
         tileRevenue_->SetText("0.00");
         tileRevenueSub_->SetText(Tr("No sale in the last 30 days"));
         tileOrders_->SetText("0");
-        tileOrdersSub_->SetText(Tr("Sync sales on the Finance page pulls the payment service's orders"));
+        tileOrdersSub_->SetText(Tr("Affiliates and codes records a sale by hand"));
     }
     // The apps: listed, without a release, changed since the last publish.
     size_t changed = 0;
@@ -1299,22 +1278,6 @@ void AdminWindow::BuildAffiliatesPage() {
     sCurrency_ = Theme::Pin(CreateTextInput("uaS2.currency", 0, 0, 70, Theme::kControlHeight));
     sCurrency_->SetPlaceholder("EUR");
     saleRow->AddChild(sCurrency_);
-    auto sync = Theme::Button("uaS2.sync", Tr("Sync sales"), 100, Theme::ButtonKind::Primary);
-    sync->SetTooltip(Tr("Fetch the paid orders from the payment service (Settings: payment.url and the admin token) into the ledger"));
-    sync->onClick = [this]() {
-        const std::string url = db_.Setting("payment.url"), token = db_.Setting("payment.token");
-        RunJob(Tr("Syncing the sales"), [this, url, token]() {
-            JobOutcome out;
-            const auto report = SyncSales(db_, url, token);
-            if (!report) { out.ok = false; out.message = report.error.message + (report.error.detail.empty() ? "" : " (" + report.error.detail + ")"); return out; }
-            out.message = TrF("Synced: {0} sale(s) recorded, {1} already there", report.Value().recorded, report.Value().skipped);
-            // The refunds and the chargebacks too; a service from before them is said, not fatal.
-            if (const auto reversals = SyncReversals(db_, url, token)) out.message += "; " + TrF("{0} reversal(s) recorded, {1} already there", reversals.Value().recorded, reversals.Value().skipped);
-            else out.message += "; " + TrF("reversals not synced: {0}", reversals.error.message);
-            return out;
-        }, [this](const JobOutcome&) { RefreshAffiliatesPage(); });
-    };
-    saleRow->AddChild(sync);
     auto record = Theme::Button("uaS2.record", Tr("Record sale"), 110);
     record->onClick = [this]() {
         const auto sale = RecordSale(db_, sCode_->GetText(), sApp_->GetText(), sAmount_->GetText(), sCurrency_->GetText());
@@ -1494,21 +1457,6 @@ void AdminWindow::BuildFinancePage() {
         });
     };
     header->AddChild(exportCsv);
-    auto sync = Theme::Button("uaF.sync", Tr("Sync sales"), 100, Theme::ButtonKind::Primary);
-    sync->SetTooltip(Tr("Fetch the paid orders, the refunds and the chargebacks from the payment service into the ledger"));
-    sync->onClick = [this]() {
-        const std::string url = db_.Setting("payment.url"), token = db_.Setting("payment.token");
-        RunJob(Tr("Syncing the sales"), [this, url, token]() {
-            JobOutcome out;
-            const auto report = SyncSales(db_, url, token);
-            if (!report) { out.ok = false; out.message = report.error.message + (report.error.detail.empty() ? "" : " (" + report.error.detail + ")"); return out; }
-            out.message = TrF("Synced: {0} sale(s) recorded, {1} already there", report.Value().recorded, report.Value().skipped);
-            if (const auto reversals = SyncReversals(db_, url, token)) out.message += "; " + TrF("{0} reversal(s) recorded, {1} already there", reversals.Value().recorded, reversals.Value().skipped);
-            else out.message += "; " + TrF("reversals not synced: {0}", reversals.error.message);
-            return out;
-        }, [this](const JobOutcome&) { RefreshFinancePage(); });
-    };
-    header->AddChild(sync);
     body->AddChild(Theme::Caption("uaF.hint",
         Tr("The books from the ledger: what the buyers paid, what the payment service gave back, what the partners earned, and what is left to the store. "
            "Each currency is listed on its own; nothing is converted. Net is paid less refunded less the partners' credits.")));
@@ -1722,392 +1670,6 @@ void AdminWindow::RefreshFinancePage() {
     }
     financeApps_->InvalidateLayout();
     financePartners_->InvalidateLayout();
-    pageHost_->InvalidateLayout();
-    pageHost_->RequestRedraw();
-}
-
-// ===========================================================================
-// Marketplace
-// ===========================================================================
-// A multi-line text box of the given height, in the store look (the
-// component form's description is the same).
-std::shared_ptr<UltraCanvasTextArea> MultilineBox(const std::string& id, float height, const std::string& placeholder) {
-    auto area = Theme::Pin(std::make_shared<UltraCanvasTextArea>(id, 0.0f, height));
-    area->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
-    area->SetWordWrap(true);
-    area->SetShowLineNumbers(false);
-    area->SetHighlightSyntax(false);
-    area->SetFontSize(12.0f);
-    area->SetBackgroundColor(Theme::kPageBackground);
-    area->SetBorders(1.0f, Theme::kBorder, 4.0f);
-    if (!placeholder.empty()) area->SetPlaceholder(placeholder);
-    return area;
-}
-
-void AdminWindow::BuildMarketPage() {
-    std::shared_ptr<Container> header, body;
-    BuildPage(kMarket, Tr("Marketplace"), header, body);
-    body->AddChild(Theme::Caption("uaM.hint",
-        Tr("The operator's marketplace service (Settings: market.url, market.merchant_id): where this backend stands with the terms, the notices "
-        "the operator sent, a release submitted for review - the component as it is here, signed with this backend's key - and the reports about "
-        "this merchant. Every request is signed with the key, so the passphrase is asked for once per visit.")));
-
-    auto standing = Theme::Surface("uaM.standing", Theme::kInnerGap);
-    marketStandingLabel_ = Theme::Text("uaM.standing.text", Tr("Not asked yet."), 14.0f, FontWeight::Bold);
-    standing->AddChild(marketStandingLabel_);
-    auto keyRow = Theme::Row("uaM.keyRow", Theme::kInnerGap, true);
-    marketPassphrase_ = Theme::Pin(CreatePasswordInput("uaM.pass", 0, 0, 260, Theme::kControlHeight));
-    marketPassphrase_->SetPlaceholder(Tr("the key's passphrase"));
-    keyRow->AddChild(Theme::Field("uaM.passField", Tr("Passphrase"), marketPassphrase_));
-    auto refresh = Theme::Button("uaM.refresh", Tr("Ask the service"), 130, Theme::ButtonKind::Primary);
-    refresh->onClick = [this]() { RefreshMarketPage(); };
-    keyRow->AddChild(refresh);
-    standing->AddChild(keyRow);
-    body->AddChild(standing);
-
-    // Before the merchant id: a shop asked for.
-    applyBox_ = Theme::Surface("uaM.apply", Theme::kInnerGap);
-    applyBox_->AddChild(Theme::Text("uaM.apply.title", Tr("Apply for a shop"), 14.0f, FontWeight::Bold));
-    applyBox_->AddChild(Theme::Caption("uaM.apply.hint",
-        Tr("The operator decides. The application carries the public half of this backend's key, signed with it, so the key that signs your submissions is the one the operator registers; the name and the website are what the catalog shows as the publisher.")));
-    apName_ = Theme::Pin(CreateTextInput("uaM.apply.name", 0, 0, 320, Theme::kControlHeight));
-    applyBox_->AddChild(Theme::Field("uaM.apply.nameRow", Tr("Shop name"), apName_));
-    apContact_ = Theme::Pin(CreateTextInput("uaM.apply.contact", 0, 0, 320, Theme::kControlHeight));
-    apContact_->SetPlaceholder(Tr("an address or a page the operator can reach you at"));
-    applyBox_->AddChild(Theme::Field("uaM.apply.contactRow", Tr("Contact"), apContact_));
-    apEmail_ = Theme::Pin(CreateTextInput("uaM.apply.email", 0, 0, 320, Theme::kControlHeight));
-    applyBox_->AddChild(Theme::Field("uaM.apply.emailRow", Tr("Email (the operator's to see)"), apEmail_));
-    apWebsite_ = Theme::Pin(CreateTextInput("uaM.apply.website", 0, 0, 320, Theme::kControlHeight));
-    apWebsite_->SetPlaceholder("https://");
-    applyBox_->AddChild(Theme::Field("uaM.apply.websiteRow", Tr("Website"), apWebsite_));
-    apDescription_ = MultilineBox("uaM.apply.description", 64.0f, Tr("a line about the publisher, shown with the shop"));
-    applyBox_->AddChild(apDescription_);
-    auto applyRow = Theme::Row("uaM.apply.row", Theme::kInnerGap, true);
-    auto applyButton = Theme::Button("uaM.apply.go", Tr("Apply"), 100, Theme::ButtonKind::Primary);
-    applyButton->onClick = [this]() { ApplyForShop(); };
-    applyRow->AddChild(applyButton);
-    auto checkButton = Theme::Button("uaM.apply.check", Tr("Check the application"), 160);
-    checkButton->onClick = [this]() { CheckApplication(); };
-    applyRow->AddChild(checkButton);
-    applyState_ = Theme::Caption("uaM.apply.state", "");
-    applyState_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    applyRow->AddChild(applyState_);
-    applyBox_->AddChild(applyRow);
-    applyBox_->SetVisible(false);
-    body->AddChild(applyBox_);
-
-    // The merchant's own profile.
-    profileBox_ = Theme::Surface("uaM.profile", Theme::kInnerGap);
-    profileBox_->AddChild(Theme::Text("uaM.profile.title", Tr("Your shop's profile"), 14.0f, FontWeight::Bold));
-    profileBox_->AddChild(Theme::Caption("uaM.profile.hint", Tr("The name and the website are what the catalog shows as the publisher; the contact is the operator's. The key is rotated from the command line (market profile --rotate-key).")));
-    prName_ = Theme::Pin(CreateTextInput("uaM.profile.name", 0, 0, 320, Theme::kControlHeight));
-    profileBox_->AddChild(Theme::Field("uaM.profile.nameRow", Tr("Shop name"), prName_));
-    prContact_ = Theme::Pin(CreateTextInput("uaM.profile.contact", 0, 0, 320, Theme::kControlHeight));
-    profileBox_->AddChild(Theme::Field("uaM.profile.contactRow", Tr("Contact"), prContact_));
-    prWebsite_ = Theme::Pin(CreateTextInput("uaM.profile.website", 0, 0, 320, Theme::kControlHeight));
-    profileBox_->AddChild(Theme::Field("uaM.profile.websiteRow", Tr("Website"), prWebsite_));
-    prDescription_ = MultilineBox("uaM.profile.description", 64.0f, Tr("a line about the publisher"));
-    profileBox_->AddChild(prDescription_);
-    auto saveProfile = Theme::Button("uaM.profile.save", Tr("Save the profile"), 140, Theme::ButtonKind::Primary);
-    saveProfile->onClick = [this]() { SaveProfile(); };
-    profileBox_->AddChild(saveProfile);
-    profileBox_->SetVisible(false);
-    body->AddChild(profileBox_);
-
-    auto notices = Theme::Surface("uaM.notices", Theme::kInnerGap);
-    notices->AddChild(Theme::Text("uaM.notices.title", Tr("Notices"), 14.0f, FontWeight::Bold));
-    noticesList_ = Theme::Column("uaM.notices.list", Theme::kInnerGap);
-    notices->AddChild(noticesList_);
-    body->AddChild(notices);
-
-    auto terms = Theme::Surface("uaM.terms", Theme::kInnerGap);
-    terms->AddChild(Theme::Text("uaM.terms.title", Tr("Terms"), 14.0f, FontWeight::Bold));
-    marketTermsLabel_ = Theme::Caption("uaM.terms.state", "");
-    terms->AddChild(marketTermsLabel_);
-    marketTermsText_ = Theme::Caption("uaM.terms.text", "");
-    terms->AddChild(marketTermsText_);
-    auto acceptRow = Theme::Row("uaM.acceptRow", Theme::kInnerGap, true);
-    marketAcceptedBy_ = Theme::Pin(CreateTextInput("uaM.by", 0, 0, 220, Theme::kControlHeight));
-    marketAcceptedBy_->SetPlaceholder(Tr("who accepts, by name"));
-    acceptRow->AddChild(marketAcceptedBy_);
-    auto accept = Theme::Button("uaM.accept", Tr("Accept the terms"), 140);
-    accept->onClick = [this]() {
-        if (!haveTerms_) { SetStatus(Tr("No terms are in force"), true); return; }
-        const std::string by = marketAcceptedBy_->GetText();
-        if (by.empty()) { SetStatus(Tr("Say who accepts the terms"), true); return; }
-        const auto seed = MarketSeed();
-        if (!seed) { SetStatus(seed.error.message, true); return; }
-        MarketClient client(MarketSettings::From(db_), seed.Value());
-        const int version = terms_.version;
-        RunJob(Tr("Accepting the terms"), [client, version, by]() {
-            JobOutcome out;
-            const auto s = client.AcceptTerms(version, by);
-            if (!s) { out.ok = false; out.message = s.error.message; return out; }
-            out.message = TrF("Terms version {0} accepted; standing {1}", version, s.Value().standing);
-            return out;
-        }, [this](const JobOutcome& out) { if (out.ok) RefreshMarketPage(); });
-    };
-    acceptRow->AddChild(accept);
-    terms->AddChild(acceptRow);
-    body->AddChild(terms);
-
-    auto submit = Theme::Surface("uaM.submit", Theme::kInnerGap);
-    submit->AddChild(Theme::Text("uaM.submit.title", Tr("Submit a release"), 14.0f, FontWeight::Bold));
-    submit->AddChild(Theme::Caption("uaM.submit.hint", Tr("The app as it is saved here goes to the review, signed; the packages are named by their hashes and, when the operator keeps a package store, uploaded from this store's packages folder.")));
-    submitApp_ = Theme::Pin(CreateDropdown("uaM.app", 0, 0, 320, Theme::kControlHeight));
-    submit->AddChild(Theme::Field("uaM.appRow", Tr("App"), submitApp_));
-    submitAnswers_ = Theme::Pin(CreateTextInput("uaM.answers", 0, 0, 200, Theme::kControlHeight));
-    submitAnswers_->SetPlaceholder(Tr("s-00000012 (a resubmission)"));
-    submit->AddChild(Theme::Field("uaM.answersRow", Tr("Answers"), submitAnswers_));
-    auto send = Theme::Button("uaM.send", Tr("Submit"), 100, Theme::ButtonKind::Primary);
-    send->onClick = [this]() {
-        const int at = submitApp_->GetSelectedIndex();
-        if (at < 0) { SetStatus(Tr("Pick the app to submit"), true); return; }
-        const std::string appId = submitApp_->GetItem(at)->value;
-        const auto component = db_.GetComponent(appId);
-        if (!component) { SetStatus(component.error.message, true); return; }
-        const auto seed = MarketSeed();
-        if (!seed) { SetStatus(seed.error.message, true); return; }
-        MarketClient client(MarketSettings::From(db_), seed.Value());
-        const std::string answers = submitAnswers_->GetText();
-        RunJob(TrF("Submitting {0}", appId), [client, c = component.Value(), answers, packagesDir = store_.PackagesDir()]() {
-            JobOutcome out;
-            const auto sent = client.Submit(c, answers);
-            if (!sent) { out.ok = false; out.message = sent.error.message; return out; }
-            out.message = TrF("Submitted {0} {1} as {2}: {3}", sent.Value().app, sent.Value().version, sent.Value().id, sent.Value().state);
-            bool waiting = false;
-            for (const auto& [name, outcome] : sent.Value().checks) { out.lines.push_back(name + ": " + outcome); if (name == "packages" && outcome == "waiting") waiting = true; }
-            if (waiting) {
-                // The packages into the operator's package store.
-                const auto ups = client.UploadPackages(sent.Value().id, c, packagesDir, [&out](const PackageUpload& up) {
-                    out.lines.push_back(up.skipped ? TrF("{0}: not in the package store, its URL stays", up.fileName)
-                                                   : TrF("{0} uploaded ({1} bytes): packages {2}, {3}", up.fileName, up.size, up.packagesCheck, up.state));
-                });
-                if (!ups) { out.ok = false; out.message = ups.error.message; return out; }
-            }
-            return out;
-        }, [this](const JobOutcome& out) { if (out.ok) { submitAnswers_->SetText(""); RefreshMarketPage(); } });
-    };
-    submit->AddChild(send);
-    body->AddChild(submit);
-
-    auto submissions = Theme::Surface("uaM.submissions", Theme::kInnerGap);
-    submissions->AddChild(Theme::Text("uaM.submissions.title", Tr("Submissions"), 14.0f, FontWeight::Bold));
-    submissionsList_ = Theme::Column("uaM.submissions.list", Theme::kInnerGap);
-    submissions->AddChild(submissionsList_);
-    body->AddChild(submissions);
-
-    auto reports = Theme::Surface("uaM.reports", Theme::kInnerGap);
-    reports->AddChild(Theme::Text("uaM.reports.title", Tr("Reports about this merchant"), 14.0f, FontWeight::Bold));
-    reportsList_ = Theme::Column("uaM.reports.list", Theme::kInnerGap);
-    reports->AddChild(reportsList_);
-    body->AddChild(reports);
-}
-
-Result<std::vector<uint8_t>> AdminWindow::MarketSeed(bool needMerchant) {
-    const MarketSettings settings = MarketSettings::From(db_);
-    if (settings.url.empty()) return Result<std::vector<uint8_t>>::Failure(ErrorCode::InvalidArgument, Tr("Settings: market.url names the marketplace service"));
-    if (needMerchant && !settings.Complete()) return Result<std::vector<uint8_t>>::Failure(ErrorCode::InvalidArgument, Tr("No merchant id yet: apply for a shop below, then check the application"));
-    if (!marketPassphrase_ || marketPassphrase_->GetText().empty()) return Result<std::vector<uint8_t>>::Failure(ErrorCode::InvalidArgument, Tr("The key's passphrase signs the request"));
-    return OpenKeySeed(db_, 0, marketPassphrase_->GetText());
-}
-
-void AdminWindow::RefreshMarketPage() {
-    if (submitApp_) {
-        submitApp_->ClearItems();
-        for (const UltraStore::Component& c : components_) if (c.kind == UltraStore::ComponentKind::App) submitApp_->AddItem(c.name.empty() ? c.id : c.name + " (" + c.id + ")", c.id);
-    }
-    if (!MarketSettings::From(db_).Complete()) { marketError_.clear(); marketStanding_ = Tr("No shop yet: apply for one below."); ShowMarketPage(); return; }
-    const auto seed = MarketSeed();
-    if (!seed) { marketError_ = seed.error.message; ShowMarketPage(); return; }
-    MarketClient client(MarketSettings::From(db_), seed.Value());
-    RunJob(Tr("Asking the marketplace service"), [client]() {
-        JobOutcome out;
-        out.message = Tr("Marketplace: up to date");
-        return out;
-    }, nullptr);
-    // The job above only keeps the status line honest; the fetch itself:
-    std::weak_ptr<int> token = alive_;
-    std::thread([this, token, client]() {
-        std::string standingText, error;
-        std::vector<Notice> notices;
-        bool haveTerms = false;
-        Terms terms;
-        Standing profile;
-        std::vector<std::string> subs, reps;
-        const auto standing = client.GetStanding();
-        if (!standing) error = standing.error.message;
-        else {
-            const Standing& s = standing.Value();
-            profile = s;
-            standingText = TrF("{0} ({1}): {2}, {3} strike(s), terms in force {4}, accepted {5}", s.name, s.id, s.standing,
-                               s.strikes, s.termsInForce, s.termsAccepted);
-        }
-        if (const auto n = client.Notices()) notices = n.Value();
-        if (const auto t = client.CurrentTerms()) { haveTerms = true; terms = t.Value(); }
-        if (const auto list = client.Submissions()) {
-            for (const UltraCanvas::JSONValue& sub : list.Value().Get("submissions").GetElements()) {
-                std::string line = sub.Get("id").GetString() + "  " + sub.Get("app").GetString() + " " + sub.Get("version").GetString() + "  " + sub.Get("state").GetString();
-                const UltraCanvas::JSONValue& decisions = sub.Get("decisions");
-                if (decisions.GetSize() > 0) {
-                    const UltraCanvas::JSONValue& last = decisions.At(decisions.GetSize() - 1);
-                    line += "  (" + last.Get("action").GetString() + (last.Get("message").GetString().empty() ? "" : ": " + last.Get("message").GetString()) + ")";
-                }
-                subs.push_back(line);
-            }
-        }
-        if (const auto list = client.Reports()) {
-            for (const UltraCanvas::JSONValue& r : list.Value().Get("reports").GetElements()) {
-                reps.push_back(r.Get("id").GetString() + "  " + TrF("{0} about {1}", r.Get("kind").GetString(), r.Get("target").GetString()) + ", " + r.Get("state").GetString() +
-                               (r.Get("outcome").GetString().empty() ? "" : ": " + r.Get("outcome").GetString()) + "\n" + r.Get("text").GetString());
-            }
-        }
-        app_.PostToUIThread([this, token, standingText, error, notices, haveTerms, terms, subs, reps, profile]() {
-            if (!token.lock()) return;
-            marketStanding_ = standingText;
-            marketError_ = error;
-            marketProfile_ = profile;
-            notices_ = notices;
-            haveTerms_ = haveTerms;
-            terms_ = terms;
-            submissionLines_ = subs;
-            reportLines_ = reps;
-            ShowMarketPage();
-        });
-    }).detach();
-}
-
-void AdminWindow::ShowMarketPage() {
-    if (!marketStandingLabel_) return;
-    marketStandingLabel_->SetText(!marketError_.empty() ? marketError_ : marketStanding_.empty() ? Tr("Not asked yet.") : marketStanding_);
-    marketStandingLabel_->SetTextColor(marketError_.empty() ? Theme::kTextPrimary : Theme::kDanger);
-    const MarketSettings settings = MarketSettings::From(db_);
-    if (applyBox_) {
-        applyBox_->SetVisible(!settings.Complete());
-        if (applyState_ && settings.Applied()) applyState_->SetText(TrF("Applied as {0}; the operator decides", settings.applicationId));
-    }
-    if (profileBox_) {
-        profileBox_->SetVisible(settings.Complete() && marketError_.empty() && !marketProfile_.id.empty());
-        if (!marketProfile_.id.empty()) {
-            prName_->SetText(marketProfile_.name);
-            prContact_->SetText(marketProfile_.contact);
-            prWebsite_->SetText(marketProfile_.website);
-            prDescription_->SetText(marketProfile_.description, false);
-        }
-    }
-    noticesList_->ClearChildren();
-    if (notices_.empty()) noticesList_->AddChild(Theme::Caption("uaM.n.none", Tr("No notices.")));
-    int n = 0;
-    for (const Notice& notice : notices_) {
-        const std::string id = "uaM.n" + std::to_string(n++);
-        auto row = Theme::Row(id, Theme::kInnerGap, true);
-        auto text = Theme::Caption(id + ".t", notice.kind + ": " + notice.subject + (notice.clause.empty() ? std::string() : " " + TrF("(clause {0})", notice.clause)) +
-                                   (notice.deadline.empty() ? std::string() : ", " + TrF("answer by {0}", notice.deadline)) +
-                                   (notice.Acknowledged() ? " - " + Tr("acknowledged") : std::string()) +
-                                   (notice.text.empty() ? "" : "\n" + notice.text));
-        text->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-        row->AddChild(text);
-        if (!notice.Acknowledged()) {
-            auto ack = Theme::Button(id + ".ack", Tr("Acknowledge"), 110);
-            ack->onClick = [this, noticeId = notice.id]() {
-                const auto seed = MarketSeed();
-                if (!seed) { SetStatus(seed.error.message, true); return; }
-                MarketClient client(MarketSettings::From(db_), seed.Value());
-                RunJob(TrF("Acknowledging {0}", noticeId), [client, noticeId]() {
-                    JobOutcome out;
-                    const auto at = client.Acknowledge(noticeId);
-                    if (!at) { out.ok = false; out.message = at.error.message; return out; }
-                    out.message = Tr("Acknowledged ") + noticeId;
-                    return out;
-                }, [this](const JobOutcome& out) { if (out.ok) RefreshMarketPage(); });
-            };
-            row->AddChild(ack);
-        }
-        noticesList_->AddChild(row);
-    }
-    if (haveTerms_) {
-        marketTermsLabel_->SetText(TrF("Version {0}, in force from {1}", terms_.version, terms_.inForceFrom) + (terms_.changes.empty() ? "" : " (" + terms_.changes + ")"));
-        marketTermsText_->SetText(terms_.text);
-    } else {
-        marketTermsLabel_->SetText(Tr("No terms are in force."));
-        marketTermsText_->SetText("");
-    }
-    submissionsList_->ClearChildren();
-    if (submissionLines_.empty()) submissionsList_->AddChild(Theme::Caption("uaM.s.none", Tr("Nothing submitted yet.")));
-    n = 0;
-    for (const std::string& line : submissionLines_) submissionsList_->AddChild(Theme::Caption("uaM.s" + std::to_string(n++), line));
-    reportsList_->ClearChildren();
-    if (reportLines_.empty()) reportsList_->AddChild(Theme::Caption("uaM.r.none", Tr("No reports.")));
-    n = 0;
-    for (const std::string& line : reportLines_) reportsList_->AddChild(Theme::Caption("uaM.r" + std::to_string(n++), line));
-    UpdateNoticesBanner();
-    pageHost_->InvalidateLayout();
-    pageHost_->RequestRedraw();
-}
-
-void AdminWindow::ApplyForShop() {
-    if (!apName_ || apName_->GetText().empty() || apContact_->GetText().empty()) { SetStatus(Tr("An application names the shop and how to reach you"), true); return; }
-    const auto seed = MarketSeed(false);
-    if (!seed) { SetStatus(seed.error.message, true); return; }
-    MarketClient client(MarketSettings::From(db_), seed.Value());
-    RunJob(Tr("Applying for a shop"), [client, name = apName_->GetText(), contact = apContact_->GetText(), email = apEmail_->GetText(), website = apWebsite_->GetText(),
-                                       description = apDescription_->GetText()]() {
-        JobOutcome out;
-        const auto r = client.Apply(name, contact, email, website, description);
-        if (!r) { out.ok = false; out.message = r.error.message; return out; }
-        out.message = TrF("Applied as {0}: the operator decides", r.Value().id);
-        out.lines = {r.Value().id, r.Value().secret};
-        return out;
-    }, [this](const JobOutcome& out) {
-        if (!out.ok || out.lines.size() < 2) return;
-        db_.SetSetting("market.application_id", out.lines[0]);
-        db_.SetSetting("market.application_secret", out.lines[1]);
-        ShowMarketPage();
-    });
-}
-
-void AdminWindow::CheckApplication() {
-    const MarketSettings settings = MarketSettings::From(db_);
-    if (!settings.Applied()) { SetStatus(Tr("No application was made from here"), true); return; }
-    RunJob(Tr("Asking about the application"), [settings]() {
-        JobOutcome out;
-        const auto a = MarketClient::ApplicationState(settings.url, settings.applicationId, settings.applicationSecret);
-        if (!a) { out.ok = false; out.message = a.error.message; return out; }
-        out.message = a.Value().Approved() ? TrF("Approved: the shop is open as {0}", a.Value().merchant)
-                    : a.Value().state == "rejected" ? TrF("Rejected: {0}", a.Value().message) : Tr("Still waiting for the operator");
-        if (a.Value().Approved()) out.lines = {a.Value().merchant};
-        return out;
-    }, [this](const JobOutcome& out) {
-        if (applyState_) applyState_->SetText(out.message);
-        if (out.ok && !out.lines.empty()) { db_.SetSetting("market.merchant_id", out.lines[0]); RefreshMarketPage(); }
-    });
-}
-
-void AdminWindow::SaveProfile() {
-    const auto seed = MarketSeed();
-    if (!seed) { SetStatus(seed.error.message, true); return; }
-    MarketClient client(MarketSettings::From(db_), seed.Value());
-    ProfileChange change;
-    change.name = prName_->GetText();
-    change.contact = prContact_->GetText();
-    change.website = prWebsite_->GetText();
-    change.description = prDescription_->GetText();
-    RunJob(Tr("Saving the profile"), [client, change]() {
-        JobOutcome out;
-        const auto r = client.UpdateProfile(change);
-        if (!r) { out.ok = false; out.message = r.error.message; return out; }
-        out.message = Tr("Profile saved: the next publish of the catalog names it");
-        return out;
-    }, [this](const JobOutcome& out) { if (out.ok) RefreshMarketPage(); });
-}
-
-void AdminWindow::UpdateNoticesBanner() {
-    if (!noticesBanner_) return;
-    size_t open = 0;
-    std::string first;
-    for (const Notice& notice : notices_) if (!notice.Acknowledged()) { if (first.empty()) first = notice.kind + ": " + notice.subject; ++open; }
-    noticesBanner_->SetVisible(open > 0);
-    if (open > 0) bannerLabel_->SetText(TrN("{n} notice from the operator - ", "{n} notices from the operator - ", static_cast<long long>(open)) + first);
     pageHost_->InvalidateLayout();
     pageHost_->RequestRedraw();
 }
