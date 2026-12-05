@@ -10,17 +10,27 @@
 // modelled faithfully: objects take the lowest free slot and free it on
 // delete. Like EMF, WMF has no transparency - opacity flattens toward the
 // white page - and dash patterns approximate as PS_DASH.
+//
+// A picture is STRETCHDIB (24-bit, its transparency flattened toward white
+// like any other). WMF has no world transform: a turned picture is drawn
+// upright at its own size about its centre, with a warning. WMF has no
+// clip path either: a ClipView (a crop) clips to its keyholes' bounding
+// rectangle (INTERSECTCLIPRECT inside SAVEDC / RESTOREDC) - exact for the
+// usual crop, an upright rectangle - and warns for any other keyhole.
+// Version: 1.2.0 - pictures (STRETCHDIB) and ClipViews (the keyholes' rectangle as the clip)
 // Version: 1.1.0 - each filled shape's fill rule (SETPOLYFILLMODE ALTERNATE / WINDING), and a
 //                  non-zero shape as the subpaths that bound its fill, for readers that ignore WINDING
 // Version: 1.0.0
-// Last Modified: 2026-08-26
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetafileConverters.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "DataFormats/UltraCanvasVectorPathOps.h"
 #include "UltraCanvasVectorFillRule.h"
+#include "UltraCanvasVectorPictures.h"   // PictureBytes, DecodePicture, PictureDib, OutlineSegs
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <functional>
@@ -42,6 +52,7 @@ constexpr int kCurveSteps = 16;   // cubic flattening
 // [MS-WMF] record functions used here.
 enum : uint16_t {
     META_EOF_REC = 0x0000,
+    META_SAVEDC = 0x001E,
     META_SETBKMODE = 0x0102,
     META_SETMAPMODE = 0x0103,
     META_SETPOLYFILLMODE = 0x0106,
@@ -49,12 +60,15 @@ enum : uint16_t {
     META_SETWINDOWORG = 0x020B,
     META_SETWINDOWEXT = 0x020C,
     META_MOVETO = 0x0214,
+    META_RESTOREDC = 0x0127,
     META_SELECTOBJECT = 0x012D,
     META_SETTEXTALIGN = 0x012E,
     META_DELETEOBJECT = 0x01F0,
     META_CREATEPENINDIRECT = 0x02FA,
     META_CREATEFONTINDIRECT = 0x02FB,
     META_CREATEBRUSHINDIRECT = 0x02FC,
+    META_INTERSECTCLIPRECT = 0x0416,
+    META_STRETCHDIB = 0x0F43,
     META_POLYGON = 0x0324,
     META_POLYLINE = 0x0325,
     META_TEXTOUT = 0x0521,
@@ -162,7 +176,7 @@ private:
     uint16_t maxObjects = 0;
     uint32_t maxRecordWords = 0;
     bool warnedAlpha = false, warnedGradient = false, warnedDash = false,
-         warnedAnchor = false, warnedAnsi = false;
+         warnedAnchor = false, warnedAnsi = false, warnedTurned = false, warnedClip = false;
 
     int16_t T(double pt) const {
         double v = pt * scale;
@@ -374,11 +388,109 @@ private:
             case VectorElementType::Text:
                 EmitText(static_cast<const VectorText&>(e), eff, ctm);
                 break;
+            case VectorElementType::Image:
+                EmitImage(static_cast<const VectorImage&>(e), eff, ctm);
+                break;
+            case VectorElementType::ClipView:
+                EmitClipView(static_cast<const VectorClipView&>(e), eff, ctm);
+                break;
             default:
                 warn("WMF export: element type not supported, skipped (type " +
                      std::to_string(static_cast<int>(e.Type)) + ")");
                 break;
         }
+    }
+
+    // ===== PICTURES AND CLIPS =====
+
+    // A picture: STRETCHDIB onto its bounds; turned, upright at its own size
+    // about its centre (WMF has no world transform).
+    void EmitImage(const VectorImage& image, const VectorStyle& style, const Matrix3x3& ctm) {
+        const Rect2Dd& r = image.Bounds;
+        if (r.width <= 0 || r.height <= 0) return;
+        std::vector<uint8_t> bytes;
+        std::string mime;
+        PicturePixels pixels;
+        if (!PictureBytes(image, bytes, mime) || !DecodePicture(bytes, pixels)) {
+            warn("WMF export: a picture with no readable bytes, skipped");
+            return;
+        }
+        if (pixels.width > 32767 || pixels.height > 32767) {
+            warn("WMF export: a picture wider or taller than 32767 pixels, skipped");
+            return;
+        }
+        const double opacity = std::clamp(static_cast<double>(style.Opacity), 0.0, 1.0);
+        if ((!pixels.opaque || opacity < 0.999) && !warnedAlpha) {
+            warnedAlpha = true;
+            warn("WMF export: WMF has no transparency; opacity is flattened toward white");
+        }
+        Point2Dd a, b;
+        if (AxisAligned(ctm)) {
+            a = ctm.Transform(Point2Dd(r.x, r.y));
+            b = ctm.Transform(Point2Dd(r.x + r.width, r.y + r.height));
+        } else {
+            if (!warnedTurned) {
+                warnedTurned = true;
+                warn("WMF export: WMF cannot turn a picture; a turned picture is drawn upright");
+            }
+            const Point2Dd c = ctm.Transform(Point2Dd(r.x + r.width / 2, r.y + r.height / 2));
+            const double w = r.width * std::hypot(ctm.m[0][0], ctm.m[1][0]);
+            const double h = r.height * std::hypot(ctm.m[0][1], ctm.m[1][1]);
+            a = Point2Dd(c.x - w / 2, c.y - h / 2);
+            b = Point2Dd(c.x + w / 2, c.y + h / 2);
+        }
+        std::vector<uint8_t> bmi, bits;
+        PictureDib(pixels, false, opacity, bmi, bits);
+        Rec(META_STRETCHDIB, [&](WmfBuf& o) {
+            o.U32(0x00CC0020);                                   // SRCCOPY
+            o.U16(0);                                            // DIB_RGB_COLORS
+            o.I16(static_cast<int16_t>(pixels.height));          // source: the whole picture
+            o.I16(static_cast<int16_t>(pixels.width));
+            o.I16(0); o.I16(0);
+            o.I16(static_cast<int16_t>(T(b.y) - T(a.y)));         // destination (a negative extent mirrors)
+            o.I16(static_cast<int16_t>(T(b.x) - T(a.x)));
+            o.I16(T(a.y)); o.I16(T(a.x));
+            o.bytes.insert(o.bytes.end(), bmi.begin(), bmi.end());
+            o.bytes.insert(o.bytes.end(), bits.begin(), bits.end());
+        });
+    }
+
+    // A ClipView: its contents clipped to the rectangle that bounds its
+    // keyholes (each in its own transform), inside SAVEDC / RESTOREDC.
+    void EmitClipView(const VectorClipView& clip, const VectorStyle& style, const Matrix3x3& ctm) {
+        double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+        bool exact = true;
+        for (const auto& k : clip.KeyholeShapes()) {
+            if (!k) continue;
+            const Matrix3x3 kctm = k->Transform ? ctm * (*k->Transform) : ctm;
+            const auto segs = OutlineSegs(*k);
+            for (const auto& sg : segs) {
+                const int n = sg.kind == FlatSeg::Cubic ? 3 : 1;
+                for (int i = 0; i < n; ++i) {
+                    const Point2Dd p = kctm.Transform(sg.p[i]);
+                    x0 = std::min(x0, p.x); y0 = std::min(y0, p.y);
+                    x1 = std::max(x1, p.x); y1 = std::max(y1, p.y);
+                }
+            }
+            const auto* rect = dynamic_cast<const VectorRect*>(k.get());
+            if (!segs.empty() && !(rect && rect->RadiusX <= 0 && rect->RadiusY <= 0 && AxisAligned(kctm))) exact = false;
+        }
+        if (x0 > x1 || y0 > y1) return;   // no keyhole: nothing shows
+        if (!exact && !warnedClip) {
+            warnedClip = true;
+            warn("WMF export: WMF clips only to rectangles; a crop that is not an upright "
+                 "rectangle clips to the rectangle around it");
+        }
+        Rec(META_SAVEDC, [](WmfBuf&) {});
+        Rec(META_INTERSECTCLIPRECT, [&](WmfBuf& o) {
+            o.I16(T(y1)); o.I16(T(x1)); o.I16(T(y0)); o.I16(T(x0));   // bottom, right, top, left
+        });
+        const uint16_t modeBefore = polyFillMode;
+        for (const auto& child : clip.Contents()) {
+            if (child) EmitElement(*child, style, ctm);
+        }
+        Rec(META_RESTOREDC, [](WmfBuf& o) { o.I16(-1); });
+        polyFillMode = modeBefore;   // as the restore leaves it
     }
 
     // ===== GEOMETRY =====

@@ -16,16 +16,24 @@
 // back to the blend of their end stops (no shading dictionaries yet), and
 // centre/right text anchoring is approximated from an average glyph width
 // (exact metrics would need embedded font programs) - each warned.
+//
+// Pictures are image XObjects: a JPEG as it is (DCTDecode), anything else
+// as Flate-compressed RGB with its transparency as a soft mask (SMask). A
+// ClipView (a crop) clips its contents to the union of its keyholes (W n),
+// as the renderer shows it.
+// Version: 1.4.0 - pictures (image XObjects, a JPEG passed through, transparency as an SMask) and
+//                  ClipViews (the keyholes as a clipping path)
 // Version: 1.3.0 - Import: through the PDF plugin (MuPDF), the page format kept
 // Version: 1.2.0 - an even-odd shape is filled with f* / B*
 // Version: 1.1.0
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorConverter.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "DataFormats/UltraCanvasVectorPathOps.h"
 #include "UltraCanvasTextUtils.h"   // FormatFixedClassic - dot-decimal, fixed point
+#include "UltraCanvasVectorPictures.h"   // PictureBytes, DecodePicture, JpegSize, OutlineSegs
 #ifdef ULTRACANVAS_PDF_MUPDF
 #include "Plugins/Documents/UltraCanvasPDF.h"   // ImportPDFAsVectorDocument
 #endif
@@ -43,6 +51,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasFileError.h"   // WriteFileAtomically, FileWriteFailureReason
 #include <cerrno>
+#include <zlib.h>
 
 namespace UltraCanvas {
 namespace VectorConverter {
@@ -93,6 +102,10 @@ public:
         int next = 5;
         for (auto& [name, info] : fonts) info.object = next++;
         for (auto& [alpha, info] : gstates) info.object = next++;
+        for (auto& im : images) {
+            im.object = next++;
+            if (!im.mask.empty()) im.maskObject = next++;
+        }
 
         std::vector<std::string> objects;
         objects.push_back("<< /Type /Catalog /Pages 2 0 R >>");
@@ -120,6 +133,11 @@ public:
             }
             res << " >>";
         }
+        if (!images.empty()) {
+            res << " /XObject <<";
+            for (const auto& im : images) res << " /" << im.resource << " " << im.object << " 0 R";
+            res << " >>";
+        }
         res << " >>";
 
         std::ostringstream page;
@@ -142,6 +160,23 @@ public:
         for (const auto& [alpha, info] : gstates) {
             objects.push_back("<< /Type /ExtGState /ca " + Num(alpha) +
                               " /CA " + Num(alpha) + " >>");
+        }
+        for (const auto& im : images) {
+            std::ostringstream head;
+            head.imbue(std::locale::classic());
+            head << "<< /Type /XObject /Subtype /Image /Width " << im.width << " /Height " << im.height
+                 << " /ColorSpace /" << im.colorSpace << " /BitsPerComponent 8 /Filter /" << im.filter;
+            if (!im.mask.empty()) head << " /SMask " << im.maskObject << " 0 R";
+            head << " /Length " << im.data.size() << " >>\nstream\n";
+            objects.push_back(head.str() + im.data + "\nendstream");
+            if (!im.mask.empty()) {
+                std::ostringstream mask;
+                mask.imbue(std::locale::classic());
+                mask << "<< /Type /XObject /Subtype /Image /Width " << im.width << " /Height " << im.height
+                     << " /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length "
+                     << im.mask.size() << " >>\nstream\n";
+                objects.push_back(mask.str() + im.mask + "\nendstream");
+            }
         }
 
         std::ostringstream out;
@@ -177,6 +212,71 @@ private:
     struct Resource { std::string resource; int object; };
     std::map<std::string, Resource> fonts;   // BaseFont name -> resource
     std::map<double, Resource> gstates;      // alpha -> resource
+
+    // A picture as an image XObject (and its soft mask, when it has
+    // transparency): the stream bytes, already encoded.
+    struct ImageObject {
+        std::string resource;
+        int width = 0, height = 0;
+        std::string colorSpace = "DeviceRGB", filter = "FlateDecode";
+        std::string data, mask;
+        int object = 0, maskObject = 0;
+    };
+    std::vector<ImageObject> images;
+    std::map<std::string, size_t> imageIndex;   // a picture's bytes (or source) -> its object, once each
+
+    static std::string Deflate(const uint8_t* data, size_t size) {
+        uLongf length = compressBound(static_cast<uLong>(size));
+        std::string out(length, '\0');
+        if (compress2(reinterpret_cast<Bytef*>(out.data()), &length, data, static_cast<uLong>(size), 6) != Z_OK) return {};
+        out.resize(length);
+        return out;
+    }
+
+    // The picture's XObject, made the first time it is drawn; -1 when its
+    // bytes are missing or do not decode.
+    int ImageResource(const VectorImage& image) {
+        // Keyed by content, so a copied picture (the same data URI) is stored once.
+        const std::string key = image.EmbeddedData.empty()
+            ? "s" + image.Source
+            : "b" + std::string(image.EmbeddedData.begin(), image.EmbeddedData.end());
+        auto it = imageIndex.find(key);
+        if (it != imageIndex.end()) return static_cast<int>(it->second);
+        std::vector<uint8_t> bytes;
+        std::string mime;
+        PicturePixels pixels;
+        if (!PictureBytes(image, bytes, mime) || !DecodePicture(bytes, pixels)) return -1;
+        ImageObject im;
+        im.resource = "Im" + std::to_string(images.size() + 1);
+        im.width = pixels.width;
+        im.height = pixels.height;
+        int jw = 0, jh = 0, components = 0;
+        // A JPEG goes in as it is - unless it is CMYK (Adobe's inverted
+        // CMYK reads wrongly without a Decode array) or its pixels are not
+        // the frame's (turned by its EXIF orientation when decoded).
+        if (IsJpeg(bytes, mime) && JpegSize(bytes, jw, jh, components) && (components == 1 || components == 3) &&
+            jw == pixels.width && jh == pixels.height) {
+            im.colorSpace = components == 1 ? "DeviceGray" : "DeviceRGB";
+            im.filter = "DCTDecode";
+            im.data.assign(bytes.begin(), bytes.end());
+        } else {
+            const size_t count = static_cast<size_t>(pixels.width) * pixels.height;
+            std::vector<uint8_t> rgb(count * 3), alpha;
+            if (!pixels.opaque) alpha.resize(count);
+            for (size_t i = 0; i < count; ++i) {
+                rgb[i * 3] = pixels.rgba[i * 4];
+                rgb[i * 3 + 1] = pixels.rgba[i * 4 + 1];
+                rgb[i * 3 + 2] = pixels.rgba[i * 4 + 2];
+                if (!alpha.empty()) alpha[i] = pixels.rgba[i * 4 + 3];
+            }
+            im.data = Deflate(rgb.data(), rgb.size());
+            if (!alpha.empty()) im.mask = Deflate(alpha.data(), alpha.size());
+            if (im.data.empty()) return -1;
+        }
+        images.push_back(std::move(im));
+        imageIndex[key] = images.size() - 1;
+        return static_cast<int>(images.size() - 1);
+    }
 
     std::string FontResource(const VectorTextStyle& s, const VectorTextStyle& base) {
         std::string family = s.FontFamily.empty() ? base.FontFamily : s.FontFamily;
@@ -423,11 +523,70 @@ private:
             case VectorElementType::Text:
                 EmitText(static_cast<const VectorText&>(e), eff, ctm);
                 break;
+            case VectorElementType::Image:
+                EmitImage(static_cast<const VectorImage&>(e), eff, ctm);
+                break;
+            case VectorElementType::ClipView:
+                EmitClipView(static_cast<const VectorClipView&>(e), eff, ctm);
+                break;
             default:
                 warn("PDF export: element type not supported, skipped (type " +
                      std::to_string(static_cast<int>(e.Type)) + ")");
                 break;
         }
+    }
+
+    // A picture: its image drawn onto the unit square that `cm` maps onto
+    // its bounds (the first row at the top), turned with its transform.
+    void EmitImage(const VectorImage& image, const VectorStyle& style, const Matrix3x3& ctm) {
+        const Rect2Dd& r = image.Bounds;
+        if (r.width <= 0 || r.height <= 0) return;
+        const int index = ImageResource(image);
+        if (index < 0) {
+            warn("PDF export: a picture with no readable bytes, skipped");
+            return;
+        }
+        auto page = [&](double x, double y) {
+            const Point2Dd p = ctm.Transform(Point2Dd(x, y));
+            return Point2Dd(p.x, pageH - p.y);
+        };
+        const Point2Dd origin = page(r.x, r.y + r.height);      // the image's bottom left
+        const Point2Dd across = page(r.x + r.width, r.y + r.height);
+        const Point2Dd up = page(r.x, r.y);
+        content << "q\n";
+        if (style.Opacity < 0.999) content << "/" << GStateResource(std::max(0.0, static_cast<double>(style.Opacity))) << " gs\n";
+        content << Num(across.x - origin.x) << " " << Num(across.y - origin.y) << " "
+                << Num(up.x - origin.x) << " " << Num(up.y - origin.y) << " "
+                << Num(origin.x) << " " << Num(origin.y) << " cm\n";
+        content << "/" << images[static_cast<size_t>(index)].resource << " Do\nQ\n";
+    }
+
+    // A ClipView: its contents clipped to the union of its keyholes (each
+    // in its own transform), the keyholes themselves not drawn.
+    void EmitClipView(const VectorClipView& clip, const VectorStyle& style, const Matrix3x3& ctm) {
+        std::ostringstream path;
+        path.imbue(std::locale::classic());
+        for (const auto& k : clip.KeyholeShapes()) {
+            if (!k) continue;
+            const Matrix3x3 kctm = k->Transform ? ctm * (*k->Transform) : ctm;
+            for (const auto& s : OutlineSegs(*k)) {
+                switch (s.kind) {
+                    case FlatSeg::Move: path << Pt(kctm.Transform(s.p[0])) << " m\n"; break;
+                    case FlatSeg::Line: path << Pt(kctm.Transform(s.p[0])) << " l\n"; break;
+                    case FlatSeg::Cubic:
+                        path << Pt(kctm.Transform(s.p[0])) << " " << Pt(kctm.Transform(s.p[1])) << " "
+                             << Pt(kctm.Transform(s.p[2])) << " c\n";
+                        break;
+                }
+                if (s.closeAfter) path << "h\n";
+            }
+        }
+        if (path.tellp() <= 0) return;   // no keyhole: nothing shows
+        content << "q\n" << path.str() << "W n\n";
+        for (const auto& child : clip.Contents()) {
+            if (child) EmitElement(*child, style, ctm);
+        }
+        content << "Q\n";
     }
 
     void EmitPoly(const std::vector<Point2Dd>& pts, bool closed,

@@ -4,13 +4,17 @@
 // terminating record), and then rendered by an independent consumer when
 // one is installed - LibreOffice (soffice) rasterizes the EMF and WMF,
 // ghostscript the (PDF-based) AI - with pixel probes at relative positions
-// proving the drawing is where it should be.
+// proving the drawing is where it should be. A second drawing of pictures
+// and crops (VectorPictureFixture.h) checks the EMF's AlphaBlend and
+// StretchDIBits records and its clip paths, and the WMF's StretchDIB and
+// clip rectangles.
 //
 // Usage: MetafileWriterTest [basename]
-// Files are written as <basename>.emf/.wmf/.ai (default: metafile_test).
+// Files are written as <basename>.emf/.wmf/.ai and
+// <basename>_pictures.emf/.wmf (default: metafile_test).
 // Exit code is the number of failed checks.
-// Version: 1.0.0
-// Last Modified: 2026-08-26
+// Version: 1.1.0 - pictures and crops
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasMetafileConverters.h"
@@ -24,6 +28,9 @@
 #include <fstream>
 #include <string>
 #include "UltraCanvasPathUtf8.h"
+#include "VectorPictureFixture.h"
+
+#include <map>
 
 using namespace UltraCanvas;
 using namespace UltraCanvas::VectorStorage;
@@ -161,6 +168,22 @@ uint32_t WalkWmf(const std::string& d) {
     return 0;
 }
 
+// How many records of each type an EMF holds (0 when the walk fails).
+std::map<uint32_t, int> EmfRecords(const std::string& d) {
+    std::map<uint32_t, int> count;
+    if (!WalkEmf(d)) return count;
+    for (size_t pos = 0; pos + 8 <= d.size(); pos += RdU32(d, pos + 4)) ++count[RdU32(d, pos)];
+    return count;
+}
+
+// How many records of each function a WMF holds.
+std::map<uint16_t, int> WmfRecords(const std::string& d) {
+    std::map<uint16_t, int> count;
+    if (!WalkWmf(d)) return count;
+    for (size_t pos = 22 + 18; pos + 6 <= d.size(); pos += RdU32(d, pos) * 2) ++count[RdU16(d, pos + 4)];
+    return count;
+}
+
 bool HaveTool(const char* probe) { return std::system(probe) == 0; }
 
 // Rasterize `src` to PNG via the given shell command (which must produce
@@ -232,6 +255,38 @@ void CheckRender(const std::string& tag, const std::string& cmd, const std::stri
     }
 }
 
+// The pictures page rendered by an outside program, which may scale and
+// place it anywhere: the red and green areas must both show, and their
+// ratio must be the cropped one. Uncropped, the red PNG covers 7200 square
+// points against 8400 of green; cropped, 4200 against about 6800 (7300
+// when the circle keyhole becomes its bounding square, as in a WMF).
+void CheckPictureRender(const std::string& tag, const std::string& cmd, const std::string& png) {
+    std::remove(png.c_str());
+    std::system(cmd.c_str());
+    if (std::ifstream(UltraCanvas::PathFromUtf8(png)).fail()) {
+        std::printf("  note: %s produced no output; render checks skipped\n", tag.c_str());
+        return;
+    }
+    auto img = UCImage::Get(png);
+    auto pm = img ? img->GetPixmap(img->GetWidth(), img->GetHeight(), ImageFitMode::Contain, 1.0f) : nullptr;
+    Check(pm != nullptr, tag + ": rendering decodes");
+    if (!pm) return;
+    const uint32_t* px = pm->GetPixelData();
+    const long n = static_cast<long>(pm->GetRawWidth()) * pm->GetRawHeight();
+    long red = 0, green = 0;
+    for (long i = 0; i < n; ++i) {
+        const uint32_t p = px[i];
+        if (((p >> 24) & 0xFF) < 128) continue;
+        const int r = (p >> 16) & 0xFF, g = (p >> 8) & 0xFF, b = p & 0xFF;
+        if (std::abs(r - 220) < 40 && g < 60 && b < 60) ++red;
+        if (std::abs(r - 30) < 40 && std::abs(g - 170) < 40 && std::abs(b - 60) < 40) ++green;
+    }
+    Check(red > n / 400 && green > n / 400, tag + ": the pictures render");
+    const double ratio = green ? static_cast<double>(red) / green : 0;
+    std::printf("      red %ld, green %ld, ratio %.2f\n", red, green, ratio);
+    Check(ratio > 0.45 && ratio < 0.75, tag + ": the crops hide what lies outside their keyholes");
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -271,6 +326,47 @@ int main(int argc, char** argv) {
               "WMF: header size matches the file");
     }
 
+    // ===== PICTURES AND CROPS =====
+    auto pictures = VectorPictureFixture::BuildPictureDocument();
+    {
+        VectorConverter::EMFConverter emf;
+        int warnings = 0;
+        VectorConverter::ConversionOptions pictureOptions;
+        pictureOptions.WarningCallback = [&warnings](const std::string& msg) {
+            ++warnings;
+            std::printf("      warning: %s\n", msg.c_str());
+        };
+        Check(emf.Export(*pictures, base + "_pictures.emf", pictureOptions), "EMF pictures: file written");
+        std::string data = emf.ExportToString(*pictures, pictureOptions);
+        auto records = EmfRecords(data);
+        Check(!records.empty(), "EMF pictures: record walk lands exactly on EMR_EOF");
+        // The PNGs have clear pixels; the turned JPEG gains clear corners.
+        Check(records[114] == 3, "EMF pictures: each picture with transparency is an AlphaBlend");  // EMR_ALPHABLEND
+        Check(records[81] == 2, "EMF pictures: each upright JPEG is a StretchDIBits");              // EMR_STRETCHDIBITS
+        Check(records[67] == 2, "EMF pictures: each crop selects a clip path");                 // EMR_SELECTCLIPPATH
+        Check(records[33] == records[34], "EMF pictures: every SaveDC has its RestoreDC");
+        Check(warnings == 0, "EMF pictures: nothing is reported as lost");
+    }
+    {
+        VectorConverter::WMFConverter wmf;
+        int warnings = 0;
+        VectorConverter::ConversionOptions pictureOptions;
+        pictureOptions.WarningCallback = [&warnings](const std::string& msg) {
+            ++warnings;
+            std::printf("      warning: %s\n", msg.c_str());
+        };
+        Check(wmf.Export(*pictures, base + "_pictures.wmf", pictureOptions), "WMF pictures: file written");
+        // Transparency flattened, the round crop clipped to its square, the
+        // turned picture drawn upright.
+        Check(warnings == 3, "WMF pictures: what WMF cannot say is reported");
+        std::string data = wmf.ExportToString(*pictures, pictureOptions);
+        auto records = WmfRecords(data);
+        Check(!records.empty(), "WMF pictures: record walk lands exactly on META_EOF");
+        Check(records[0x0F43] == 5, "WMF pictures: each picture is a StretchDIB");
+        Check(records[0x0416] == 2, "WMF pictures: each crop intersects the clip rectangle");
+        Check(records[0x001E] == records[0x0127], "WMF pictures: every SaveDC has its RestoreDC");
+    }
+
     // ===== AI =====
     {
         VectorConverter::AIConverter ai;
@@ -289,6 +385,13 @@ int main(int argc, char** argv) {
         cmd = "soffice --headless --convert-to png --outdir . " +
               base + ".wmf >/dev/null 2>&1";
         CheckRender("WMF/soffice", cmd, base + ".png");
+        for (const char* ext : {"emf", "wmf"}) {
+            // Renamed after each conversion: the image cache keys on the path.
+            const std::string png = base + "_pictures_" + ext + ".png";
+            cmd = "soffice --headless --convert-to png --outdir . " + base + "_pictures." + ext +
+                  " >/dev/null 2>&1 && mv " + base + "_pictures.png " + png;
+            CheckPictureRender(std::string(ext) + " pictures/soffice", cmd, png);
+        }
     } else {
         std::printf("  note: LibreOffice not found; EMF/WMF render checks skipped\n");
     }

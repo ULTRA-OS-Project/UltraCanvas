@@ -9,14 +9,19 @@
 // Usage: EPSWriterTest [output.eps]
 // The export is kept on disk (default: eps_writer_roundtrip.eps in the
 // working directory) so it can be rendered with EPSProbeTest --render or
-// ghostscript. Exit code is the number of failed checks.
-// Version: 1.0.0
-// Last Modified: 2026-08-26
+// ghostscript. A second file of pictures and crops (VectorPictureFixture.h)
+// goes through the same interpreter: the pictures as ASCII85 image
+// dictionaries, the crops as clip paths.
+// Exit code is the number of failed checks.
+// Version: 1.1.0 - pictures and crops
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasEPSConverter.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "../UltraCanvas/Plugins/Vector/EPS/UltraCanvasEPSPlugin.h"
+#include "UltraCanvasImage.h"
+#include "VectorPictureFixture.h"
 
 #ifdef EPSWRITER_HAVE_CAIRO
 #include <cairo.h>
@@ -24,6 +29,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 using namespace UltraCanvas;
@@ -130,11 +136,67 @@ std::shared_ptr<VectorDocument> BuildTestDocument() {
     return doc;
 }
 
+void CheckPictures(const std::string& outPath) {
+    auto doc = VectorPictureFixture::BuildPictureDocument();
+    VectorConverter::EPSConverter converter;
+    VectorConverter::ConversionOptions options;
+    int warnings = 0;
+    options.WarningCallback = [&warnings](const std::string& msg) {
+        ++warnings;
+        std::printf("      export warning: %s\n", msg.c_str());
+    };
+    std::string eps = converter.ExportToString(*doc, options);
+    Check(converter.Export(*doc, outPath, options), "pictures: Export() returns true");
+    Check(eps.find("/ASCII85Decode filter") != std::string::npos && eps.find(" image") != std::string::npos,
+          "pictures: written as ASCII85 image dictionaries");
+    Check(eps.find(" clip") != std::string::npos, "pictures: the crops clip");
+    Check(warnings >= 1, "pictures: the flattened transparency is reported");
+
+    EPSDocument reader;
+    Check(reader.LoadFromFile(outPath), "pictures: EPSDocument loads the file");
+    auto ctx = CreateRenderContext(Size2Di(300, 200), nullptr);
+    if (!ctx) return;
+    ctx->SetFillPaint(Color(255, 255, 255, 255));
+    ctx->FillRectangle(Rect2Dd(0, 0, 300, 200));
+    reader.Render(ctx.get(), 1.0f);
+    const auto& diag = reader.GetDiagnostics();
+    Check(diag.unknownOperators.empty(), "pictures: interpreter reports no unknown operators");
+    for (const auto& [op, count] : diag.unknownOperators) std::printf("      unknown operator: %s x%zu\n", op.c_str(), count);
+    Check(diag.warnings.empty(), "pictures: interpreter reports no warnings");
+    for (const auto& w : diag.warnings) std::printf("      warning: %s\n", w.c_str());
+
+#ifdef EPSWRITER_HAVE_CAIRO
+    cairo_t* cr = static_cast<cairo_t*>(ctx->GetNativeContext());
+    cairo_surface_t* surface = cr ? cairo_get_target(cr) : nullptr;
+    if (!surface) return;
+    cairo_surface_flush(surface);
+    const unsigned char* data = cairo_image_surface_get_data(surface);
+    const int stride = cairo_image_surface_get_stride(surface);
+    auto near = [&](int x, int y, int r, int g, int b, int tolerance) {
+        const uint32_t p = reinterpret_cast<const uint32_t*>(data + y * stride)[x];
+        return std::abs(static_cast<int>((p >> 16) & 0xFF) - r) <= tolerance &&
+               std::abs(static_cast<int>((p >> 8) & 0xFF) - g) <= tolerance &&
+               std::abs(static_cast<int>(p & 0xFF) - b) <= tolerance;
+    };
+    Check(near(40, 50, 220, 20, 20, 40), "pictures: the PNG's opaque half renders red");
+    Check(near(90, 30, 255, 255, 255, 8), "pictures: the PNG's clear corner is white");
+    Check(near(160, 40, 30, 170, 60, 40), "pictures: the JPEG renders green");
+    Check(near(55, 150, 220, 20, 20, 40), "pictures: the crop shows the picture in its keyhole");
+    Check(near(30, 150, 255, 255, 255, 8), "pictures: the crop hides the picture left of its keyhole");
+    Check(near(100, 180, 255, 255, 255, 8), "pictures: the crop hides the picture right of its keyhole");
+    Check(near(190, 140, 30, 170, 60, 40), "pictures: the circle crop shows its middle");
+    Check(near(163, 113, 255, 255, 255, 8), "pictures: the circle crop hides its corners");
+    Check(near(260, 140, 30, 170, 60, 40), "pictures: the turned picture renders");
+    Check(near(241, 121, 255, 255, 255, 8), "pictures: the turned picture leaves its old corner");
+#endif
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
     std::string outPath = argc > 1 ? argv[1] : "eps_writer_roundtrip.eps";
 
+    UCImage::InitializeImageSubsysterm("EPSWriterTest");
     auto doc = BuildTestDocument();
 
     VectorConverter::EPSConverter converter;
@@ -206,6 +268,11 @@ int main(int argc, char** argv) {
         }
 #endif
     }
+
+    std::string picturesPath = outPath;
+    const size_t dot = picturesPath.rfind(".eps");
+    picturesPath.insert(dot == std::string::npos ? picturesPath.size() : dot, "_pictures");
+    CheckPictures(picturesPath);
 
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures;

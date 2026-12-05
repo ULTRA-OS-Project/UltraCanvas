@@ -5,5 +5,6 @@
   it over the picture. While dragging, the whole picture shows at 30 % (70 %
   transparent) around the part that stays. A turned picture crops along its
   own edges; *Show whole picture* undoes the crop. The crop is a ClipView of
-  a rectangle and the picture, so XAR, ODG and SVG keep it; the status bar
+  a rectangle and the picture, so XAR, ODG and SVG keep it, and PDF, EPS,
+  EMF and WMF exports show it cropped; the status bar
   calls it "1 cropped picture".

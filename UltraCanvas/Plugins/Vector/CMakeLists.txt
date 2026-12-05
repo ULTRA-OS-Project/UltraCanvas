@@ -39,6 +39,7 @@ set(VECTOR_PLUGIN_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasODGConverter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasODGReader.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasVectorFillRule.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasVectorPictures.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasVectorFormatsPlugin.cpp
 )
 
@@ -51,6 +52,7 @@ set(VECTOR_PLUGIN_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasVectorFormatsPlugin.h
     ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasODGConverter.h
     ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasVectorFillRule.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvasVectorPictures.h
 )
 
 # ===== BUILD STATIC LIBRARY =====
