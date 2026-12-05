@@ -58,6 +58,7 @@
 //                  {{"New document", "media/icons/office/document.svg", "", [] {}},
 //                   {"New spreadsheet", "media/icons/office/spreadsheet.svg", "", [] {}}});
 //
+// Version: 1.4.0 - StartPageRecentTiles: SetRecentTiles with a name of the caller's under each tile (nameFor)
 // Version: 1.3.0 - AddActionBeside; SetRecentTiles' visibleRows: more rows in a box with a scrollbar
 // Version: 1.2.0 - the title and hint in a column at the left (sideWidth); SetRecentTiles, AddTiles
 // Version: 1.1.1 - a recent entry too long for its button loses its middle, not its end
@@ -83,6 +84,19 @@ namespace UltraCanvas {
         std::string icon;        // an SVG or image path; empty: the text alone
         std::string tooltip;
         std::function<void()> onClick;
+    };
+
+    // How SetRecentTiles shows the entries: how many, how many to a row, the
+    // icon until a picture is drawn, the name under each, and the rows seen
+    // before a scrollbar.
+    struct StartPageRecentTiles {
+        int shown = 6;
+        int perRow = 6;
+        std::function<std::string(const std::string& entry)> iconFor;
+        // The name under the picture; absent: the last path part without
+        // its extension.
+        std::function<std::string(const std::string& entry)> nameFor;
+        float visibleRows = 0.0f;
     };
 
     class UltraCanvasStartPage : public UltraCanvasContainer {
@@ -117,6 +131,10 @@ namespace UltraCanvas {
                             std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6,
                             std::function<std::string(const std::string&)> iconFor = nullptr,
                             float visibleRows = 0.0f);
+        // The same with every choice in one place, a name of the caller's
+        // under each tile among them.
+        void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
+                            std::function<void(const std::string&)> onPick, const StartPageRecentTiles& options);
 
         // A heading and tiles, `perRow` to a row: each an icon above its
         // text, clicked as a whole. Returns the container that holds them.
