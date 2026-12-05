@@ -1,3 +1,15 @@
+#### 2026-12-05 *1.97*
+- **Info > About UltraTexter no longer cuts off its feature list** when a
+  translation runs longer than the English (German wrapped a line, and the
+  last two features were hidden): the description is as tall as its text and
+  scrolls in its own box when the dialog cannot hold it.
+- **Texter's newer texts are translated** into all 30 languages (machine
+  drafts, to be reviewed): the menu bar's Info, "Report a problem", the
+  status bar, the file types in Open / Save, the save and PDF messages, the
+  search count and the rest that showed in English.
+- The old Find and Replace dialogs, which the search bar replaced and nothing
+  opened any more, are removed, with their texts in the catalogues.
+
 #### 2026-12-04 *1.96*
 - **Info > File Statistics scrolls when more files are open than fit.** The
   rows sit in a scrolling body under a fixed header; at most 16 show, fewer
