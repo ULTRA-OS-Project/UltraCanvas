@@ -15,6 +15,7 @@
 //
 // Usage: VirtualFSBridgeChmTest <sample.chm> [work-dir]
 // Exit code 0 when every check passes.
+// Version: 1.2.0 - IsCHMSupported / IsCABSupported / IsLZXSupported
 // Version: 1.1.0 - a non-ASCII path, the in-memory limit, nothing in the temp folder
 // Version: 1.0.0
 // Last Modified: 2026-12-05
@@ -76,6 +77,23 @@ int main(int argc, char** argv) {
     CHECK(fs::exists(PathFromUtf8(chm)), "the fixture is there");
 
     std::vector<uint8_t> got;
+
+    // --- 0. What the build says it opens ------------------------------------------
+#ifdef VIRTUALFS_HAS_LIBMSPACK
+    CHECK(UltraCanvasVirtualFSBridge::IsCHMSupported(), "IsCHMSupported: yes, with libmspack");
+#else
+    CHECK(!UltraCanvasVirtualFSBridge::IsCHMSupported(), "IsCHMSupported: no, without libmspack");
+#endif
+#ifdef VIRTUALFS_HAS_LIBARCHIVE
+    CHECK(UltraCanvasVirtualFSBridge::IsCABSupported(), "IsCABSupported: yes, with libarchive");
+#else
+    CHECK(!UltraCanvasVirtualFSBridge::IsCABSupported(), "IsCABSupported: no, without libarchive");
+#endif
+    CHECK(UltraCanvasVirtualFSBridge::IsLZXSupported() ==
+                  (UltraCanvasVirtualFSBridge::IsCABSupported() ||
+                   UltraCanvasVirtualFSBridge::IsCHMSupported()),
+          "IsLZXSupported: where one of the two is");
+
 #ifdef VIRTUALFS_HAS_LIBMSPACK
 #ifndef _WIN32
     // The temp folder of this run alone, so what is left in it can be seen.

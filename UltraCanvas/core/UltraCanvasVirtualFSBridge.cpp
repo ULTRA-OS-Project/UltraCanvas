@@ -1,5 +1,7 @@
 // UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp
 // Implementation of VirtualFS bridge for UltraCanvas
+// Version: 1.3.3 - IsLZXSupported answers for the build (it said true without
+//                  libarchive and libmspack); IsCABSupported, IsCHMSupported
 // Version: 1.3.2 - ReadFromCHM opens the UTF-8 path itself (libmspack's own
 //                  fopen never found a non-ASCII name on Windows) and unpacks
 //                  the entry into memory, not through a file
@@ -810,13 +812,26 @@ bool UltraCanvasVirtualFSBridge::ReadFromCHM(
 #endif
 }
 
-bool UltraCanvasVirtualFSBridge::IsLZXSupported() {
+bool UltraCanvasVirtualFSBridge::IsCABSupported() {
+#ifdef VIRTUALFS_HAS_LIBARCHIVE
+    return true;     // libarchive reads a cabinet, its LZX folders included
+#else
+    return false;
+#endif
+}
+
+bool UltraCanvasVirtualFSBridge::IsCHMSupported() {
 #ifdef VIRTUALFS_HAS_LIBMSPACK
     return true;
 #else
-    // Basic LZX (CAB) support via libarchive
-    return true; // CAB files work, CHM requires libmspack
+    return false;
 #endif
+}
+
+bool UltraCanvasVirtualFSBridge::IsLZXSupported() {
+    // LZX is read inside the containers that hold it; a bare stream
+    // (LZXDecompress) by no build.
+    return IsCABSupported() || IsCHMSupported();
 }
 
 bool UltraCanvasVirtualFSBridge::ReadFileFromArchive(

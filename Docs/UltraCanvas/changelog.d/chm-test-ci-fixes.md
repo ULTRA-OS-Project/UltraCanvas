@@ -23,3 +23,9 @@
   (`PathFromUtf8`). The entry is unpacked straight into memory - no file in
   the temp folder any more - and one larger than
   `VirtualFS_GetMaxInMemoryBytes()` is refused.
+- **`IsLZXSupported` answers for the build.** It returned true everywhere,
+  with or without a library that reads LZX. It is now true where a cabinet
+  or a compiled help file can be opened, and `IsCABSupported` (libarchive)
+  and `IsCHMSupported` (libmspack) say which. The Windows CI rows install
+  libmspack where MSYS2 packages it, so `ReadFromCHM`'s Windows path is
+  compiled and tested.

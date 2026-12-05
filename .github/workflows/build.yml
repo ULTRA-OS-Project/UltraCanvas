@@ -501,6 +501,15 @@ jobs:
             ${{ matrix.msys_prefix }}-boost
             ${{ matrix.msys_prefix }}-python
             zip
+          # Installed where the environment's repository has them, and a
+          # warning where it has not - a name that one of CLANG64 / CLANGARM64
+          # lacks must not cost the row its build. libmspack: nothing the
+          # library links by default, but with it VirtualFSBridgeChmTest reads
+          # its fixture through ReadFromCHM, from a folder with a Thai name -
+          # which is the Windows half of that function (the wide file name)
+          # and is compiled and run nowhere else.
+          MSYS2_OPTIONAL_PACKAGES: >-
+            ${{ matrix.msys_prefix }}-libmspack
         run: |
           # Every pacman call goes through the action's msys2.cmd wrapper as
           # a child process (as the action itself does), so a core upgrade
@@ -542,6 +551,18 @@ jobs:
           Invoke-Pacman 'Upgrade the installation' "pacman --noconfirm -Suu --overwrite '*'"
 
           Invoke-Pacman 'Install the build dependencies' "pacman --noconfirm -S --needed --overwrite '*' $env:MSYS2_PACKAGES"
+
+          # The optional ones: asked of the synchronized database first (no
+          # download), so "not packaged here" is a warning and a failed
+          # download of a package that exists is still an error.
+          foreach ($package in ($env:MSYS2_OPTIONAL_PACKAGES -split '\s+' | Where-Object { $_ })) {
+            msys2 -c "pacman -Si $package > /dev/null 2>&1"
+            if ($LASTEXITCODE -eq 0) {
+              Invoke-Pacman "Install $package" "pacman --noconfirm -S --needed --overwrite '*' $package"
+            } else {
+              Write-Host "::warning::$package is not in this environment's repository: left out"
+            }
+          }
 
           # One version per package in the cache, then a hash of its file
           # names for the save step: the same set of files is the same cache.

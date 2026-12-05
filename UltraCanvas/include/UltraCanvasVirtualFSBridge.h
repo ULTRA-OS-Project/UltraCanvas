@@ -1,5 +1,6 @@
 // UltraCanvas/include/UltraCanvasVirtualFSBridge.h
 // Bridge module connecting UltraCanvas to VirtualFS for compression and archive operations
+// Version: 1.3.2 - IsCABSupported, IsCHMSupported; IsLZXSupported is true only where one of them is
 // Version: 1.3.1 - ReadFromCHM: the path is UTF-8, the entry is unpacked into memory
 // Version: 1.3.0 - ExtractArchive's onExistingFile: what to do with an entry whose file exists
 //                  already (overwrite, skip, or write it under another name)
@@ -501,10 +502,28 @@ public:
         std::vector<uint8_t>& output);
     
     /**
-     * @brief Checks if LZX support is available
-     * @return true if libmspack/wimlib is linked
+     * @brief Whether this build opens an LZX-compressed container at all
+     * @return IsCABSupported() || IsCHMSupported()
+     *
+     * LZX is read inside the containers that hold it. A bare LZX stream
+     * (LZXDecompress) is read by no build, whatever this answers. Ask
+     * IsCABSupported / IsCHMSupported for the one you are about to open.
      */
     static bool IsLZXSupported();
+
+    /**
+     * @brief Whether ReadFromCAB can open a cabinet
+     * @return true where VirtualFS is built with libarchive
+     */
+    static bool IsCABSupported();
+
+    /**
+     * @brief Whether ReadFromCHM can open a compiled help file
+     * @return true where VirtualFS is built with libmspack
+     *         (-DVIRTUALFS_USE_LIBMSPACK=ON); ReadFromCHM fails with
+     *         "requires libmspack" otherwise
+     */
+    static bool IsCHMSupported();
     
     // =========================================================================
     // ARCHIVE OPERATIONS (via VirtualFS)
