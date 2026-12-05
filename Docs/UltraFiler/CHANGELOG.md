@@ -1,3 +1,7 @@
+#### 2026-12-05 *1.107.41*
+- **The toolbar's New menu has icons**, the same as the file display's
+  New > submenu: the folder, and a picture per document kind.
+
 #### 2026-12-05 *1.107.40*
 - **A video that will not play says why, and Repair writes a copy that does.**
   A damaged MP4 or MOV now shows *DAMAGED: cut short* (or *no movie header*,
