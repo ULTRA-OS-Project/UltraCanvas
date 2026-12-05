@@ -540,6 +540,7 @@ int main() {
             // The keyboard: the first arrow lights 1 x 1.
             h.Key(UCKeys::Right);
             h.Key(UCKeys::Right);
+            h.Key(UCKeys::Right);
             h.Key(UCKeys::Down);
             Check(grid->GetHighlightRows() == 2 && grid->GetHighlightColumns() == 3 &&
                       grid->GetSizeText() == TrF("{0} × {1} table", 2, 3),
