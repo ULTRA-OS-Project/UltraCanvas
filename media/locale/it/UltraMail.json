@@ -730,10 +730,6 @@
     "one": "{n} download è ancora in corso: uscire comunque?",
     "other": "{n} download sono ancora in corso: uscire comunque?"
   },
-  "{n} message": {
-    "one": "{n} messaggio",
-    "other": "{n} messaggi"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "one": "{n} messaggio è in attesa di invio. UltraMail riprova da solo, prima se la connessione torna. Un messaggio che il server continua a rifiutare si può correggere (Modifica) o eliminare qui.",
     "other": "{n} messaggi sono in attesa di invio. UltraMail riprova da solo, prima se la connessione torna. Un messaggio che il server continua a rifiutare si può correggere (Modifica) o eliminare qui."
@@ -749,10 +745,6 @@
   "{n} transfer is still running — quit anyway?": {
     "one": "{n} trasferimento è ancora in corso: uscire comunque?",
     "other": "{n} trasferimenti sono ancora in corso: uscire comunque?"
-  },
-  "{n} unread": {
-    "one": "{n} non letto",
-    "other": "{n} non letti"
   },
   "{n} upload is still running — quit anyway?": {
     "one": "{n} upload è ancora in corso: uscire comunque?",

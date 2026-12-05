@@ -730,10 +730,6 @@
     "one": "{n} nedlasting pågår fortsatt — avslutt likevel?",
     "other": "{n} nedlastinger pågår fortsatt — avslutt likevel?"
   },
-  "{n} message": {
-    "one": "{n} melding",
-    "other": "{n} meldinger"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "one": "{n} melding venter på å bli sendt. UltraMail prøver igjen av seg selv – raskere når forbindelsen er tilbake. En melding serveren stadig avslår, kan rettes (Rediger) eller slettes her.",
     "other": "{n} meldinger venter på å bli sendt. UltraMail prøver igjen av seg selv – raskere når forbindelsen er tilbake. En melding serveren stadig avslår, kan rettes (Rediger) eller slettes her."
@@ -749,10 +745,6 @@
   "{n} transfer is still running — quit anyway?": {
     "one": "{n} overføring pågår fortsatt — avslutt likevel?",
     "other": "{n} overføringer pågår fortsatt — avslutt likevel?"
-  },
-  "{n} unread": {
-    "one": "{n} ulest",
-    "other": "{n} uleste"
   },
   "{n} upload is still running — quit anyway?": {
     "one": "{n} opplasting pågår fortsatt — avslutt likevel?",

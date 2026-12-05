@@ -721,9 +721,6 @@
   "{n} download is still running — quit anyway?": {
     "other": "{n} lượt tải xuống vẫn đang chạy — vẫn thoát?"
   },
-  "{n} message": {
-    "other": "{n} thư"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "other": "{n} thư đang chờ gửi. UltraMail tự thử lại - sớm hơn khi có lại kết nối. Thư mà máy chủ liên tục từ chối có thể sửa (Sửa) hoặc xóa ở đây."
   },
@@ -735,9 +732,6 @@
   },
   "{n} transfer is still running — quit anyway?": {
     "other": "{n} lượt truyền vẫn đang chạy — vẫn thoát?"
-  },
-  "{n} unread": {
-    "other": "{n} chưa đọc"
   },
   "{n} upload is still running — quit anyway?": {
     "other": "{n} lượt tải lên vẫn đang chạy — vẫn thoát?"

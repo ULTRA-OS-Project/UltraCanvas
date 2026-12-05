@@ -730,10 +730,6 @@
     "one": "{n} letöltés még folyamatban van – mégis kilép?",
     "other": "{n} letöltés még folyamatban van – mégis kilép?"
   },
-  "{n} message": {
-    "one": "{n} üzenet",
-    "other": "{n} üzenet"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "one": "{n} üzenet vár elküldésre. Az UltraMail magától újra próbálkozik – hamarabb, ha helyreáll a kapcsolat. A kiszolgáló által folyton elutasított üzenet itt javítható (Szerkesztés) vagy törölhető.",
     "other": "{n} üzenet vár elküldésre. Az UltraMail magától újra próbálkozik – hamarabb, ha helyreáll a kapcsolat. A kiszolgáló által folyton elutasított üzenet itt javítható (Szerkesztés) vagy törölhető."
@@ -749,10 +745,6 @@
   "{n} transfer is still running — quit anyway?": {
     "one": "{n} átvitel még folyamatban van – mégis kilép?",
     "other": "{n} átvitel még folyamatban van – mégis kilép?"
-  },
-  "{n} unread": {
-    "one": "{n} olvasatlan",
-    "other": "{n} olvasatlan"
   },
   "{n} upload is still running — quit anyway?": {
     "one": "{n} feltöltés még folyamatban van – mégis kilép?",

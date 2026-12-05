@@ -730,10 +730,6 @@
     "one": "{n} indirme hâlâ sürüyor — yine de çıkılsın mı?",
     "other": "{n} indirme hâlâ sürüyor — yine de çıkılsın mı?"
   },
-  "{n} message": {
-    "one": "{n} ileti",
-    "other": "{n} ileti"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "one": "{n} ileti gönderilmeyi bekliyor. UltraMail kendiliğinden yeniden dener; bağlantı geri geldiğinde daha erken. Sunucunun reddetmeyi sürdürdüğü bir ileti burada düzeltilebilir (Düzenle) veya silinebilir.",
     "other": "{n} ileti gönderilmeyi bekliyor. UltraMail kendiliğinden yeniden dener; bağlantı geri geldiğinde daha erken. Sunucunun reddetmeyi sürdürdüğü bir ileti burada düzeltilebilir (Düzenle) veya silinebilir."
@@ -749,10 +745,6 @@
   "{n} transfer is still running — quit anyway?": {
     "one": "{n} aktarım hâlâ sürüyor — yine de çıkılsın mı?",
     "other": "{n} aktarım hâlâ sürüyor — yine de çıkılsın mı?"
-  },
-  "{n} unread": {
-    "one": "{n} okunmamış",
-    "other": "{n} okunmamış"
   },
   "{n} upload is still running — quit anyway?": {
     "one": "{n} yükleme hâlâ sürüyor — yine de çıkılsın mı?",

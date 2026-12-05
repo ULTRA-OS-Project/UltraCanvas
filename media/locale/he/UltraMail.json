@@ -748,12 +748,6 @@
     "many": "{n} הורדות עדיין מתבצעות — לצאת בכל זאת?",
     "other": "{n} הורדות עדיין מתבצעות — לצאת בכל זאת?"
   },
-  "{n} message": {
-    "one": "{n} הודעה",
-    "two": "{n} הודעות",
-    "many": "{n} הודעות",
-    "other": "{n} הודעות"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "one": "{n} הודעה ממתינה לשליחה. UltraMail מנסה שוב מעצמו - מוקדם יותר כשהחיבור חוזר. הודעה שהשרת ממשיך לדחות אפשר לתקן (עריכה) או למחוק כאן.",
     "two": "{n} הודעות ממתינות לשליחה. UltraMail מנסה שוב מעצמו - מוקדם יותר כשהחיבור חוזר. הודעה שהשרת ממשיך לדחות אפשר לתקן (עריכה) או למחוק כאן.",
@@ -777,12 +771,6 @@
     "two": "{n} העברות עדיין מתבצעות — לצאת בכל זאת?",
     "many": "{n} העברות עדיין מתבצעות — לצאת בכל זאת?",
     "other": "{n} העברות עדיין מתבצעות — לצאת בכל זאת?"
-  },
-  "{n} unread": {
-    "one": "{n} שלא נקראה",
-    "two": "{n} שלא נקראו",
-    "many": "{n} שלא נקראו",
-    "other": "{n} שלא נקראו"
   },
   "{n} upload is still running — quit anyway?": {
     "one": "{n} העלאה עדיין מתבצעת — לצאת בכל זאת?",

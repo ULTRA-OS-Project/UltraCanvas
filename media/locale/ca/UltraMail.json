@@ -730,10 +730,6 @@
     "one": "Hi ha {n} baixada en curs: voleu sortir igualment?",
     "other": "Hi ha {n} baixades en curs: voleu sortir igualment?"
   },
-  "{n} message": {
-    "one": "{n} missatge",
-    "other": "{n} missatges"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "one": "Hi ha {n} missatge esperant per ser enviat. UltraMail ho torna a provar per si sol, abans si la connexió torna. Un missatge que el servidor continua rebutjant es pot corregir (Edita) o suprimir aquí.",
     "other": "Hi ha {n} missatges esperant per ser enviats. UltraMail ho torna a provar per si sol, abans si la connexió torna. Un missatge que el servidor continua rebutjant es pot corregir (Edita) o suprimir aquí."
@@ -749,10 +745,6 @@
   "{n} transfer is still running — quit anyway?": {
     "one": "Hi ha {n} transferència en curs: voleu sortir igualment?",
     "other": "Hi ha {n} transferències en curs: voleu sortir igualment?"
-  },
-  "{n} unread": {
-    "one": "{n} sense llegir",
-    "other": "{n} sense llegir"
   },
   "{n} upload is still running — quit anyway?": {
     "one": "Hi ha {n} pujada en curs: voleu sortir igualment?",

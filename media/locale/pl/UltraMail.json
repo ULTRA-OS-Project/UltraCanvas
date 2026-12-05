@@ -739,11 +739,6 @@
     "few": "{n} pobierania wciąż trwają – zakończyć mimo to?",
     "many": "{n} pobrań wciąż trwa – zakończyć mimo to?"
   },
-  "{n} message": {
-    "one": "{n} wiadomość",
-    "few": "{n} wiadomości",
-    "many": "{n} wiadomości"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "one": "{n} wiadomość oczekuje na wysłanie. UltraMail sam ponawia próbę – wcześniej, gdy połączenie wróci. Wiadomość, którą serwer ciągle odrzuca, można poprawić (Edytuj) lub usunąć tutaj.",
     "few": "{n} wiadomości oczekują na wysłanie. UltraMail sam ponawia próbę – wcześniej, gdy połączenie wróci. Wiadomość, którą serwer ciągle odrzuca, można poprawić (Edytuj) lub usunąć tutaj.",
@@ -763,11 +758,6 @@
     "one": "{n} transfer wciąż trwa – zakończyć mimo to?",
     "few": "{n} transfery wciąż trwają – zakończyć mimo to?",
     "many": "{n} transferów wciąż trwa – zakończyć mimo to?"
-  },
-  "{n} unread": {
-    "one": "{n} nieprzeczytana",
-    "few": "{n} nieprzeczytane",
-    "many": "{n} nieprzeczytanych"
   },
   "{n} upload is still running — quit anyway?": {
     "one": "{n} wysyłanie wciąż trwa – zakończyć mimo to?",

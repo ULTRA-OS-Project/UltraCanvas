@@ -721,9 +721,6 @@
   "{n} download is still running — quit anyway?": {
     "other": "{n} 个下载仍在进行：仍要退出吗？"
   },
-  "{n} message": {
-    "other": "{n} 封邮件"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "other": "有 {n} 封邮件等待发送。UltraMail 会自动重试，连接恢复后会更快。服务器一再拒绝的邮件可在此更正（编辑）或删除。"
   },
@@ -735,9 +732,6 @@
   },
   "{n} transfer is still running — quit anyway?": {
     "other": "{n} 个传输仍在进行：仍要退出吗？"
-  },
-  "{n} unread": {
-    "other": "{n} 封未读"
   },
   "{n} upload is still running — quit anyway?": {
     "other": "{n} 个上传仍在进行：仍要退出吗？"

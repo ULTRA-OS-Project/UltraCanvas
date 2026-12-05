@@ -730,10 +730,6 @@
     "one": "{n} डाउनलोड अभी चल रहा है — फिर भी बंद करें?",
     "other": "{n} डाउनलोड अभी चल रहे हैं — फिर भी बंद करें?"
   },
-  "{n} message": {
-    "one": "{n} संदेश",
-    "other": "{n} संदेश"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "one": "{n} संदेश भेजे जाने की प्रतीक्षा में है। UltraMail स्वयं फिर कोशिश करता है - कनेक्शन लौटने पर जल्दी। जिस संदेश को सर्वर लगातार अस्वीकार करता है उसे यहाँ ठीक किया (संपादित करें) या हटाया जा सकता है।",
     "other": "{n} संदेश भेजे जाने की प्रतीक्षा में हैं। UltraMail स्वयं फिर कोशिश करता है - कनेक्शन लौटने पर जल्दी। जिस संदेश को सर्वर लगातार अस्वीकार करता है उसे यहाँ ठीक किया (संपादित करें) या हटाया जा सकता है।"
@@ -749,10 +745,6 @@
   "{n} transfer is still running — quit anyway?": {
     "one": "{n} ट्रांसफ़र अभी चल रहा है — फिर भी बंद करें?",
     "other": "{n} ट्रांसफ़र अभी चल रहे हैं — फिर भी बंद करें?"
-  },
-  "{n} unread": {
-    "one": "{n} अपठित",
-    "other": "{n} अपठित"
   },
   "{n} upload is still running — quit anyway?": {
     "one": "{n} अपलोड अभी चल रहा है — फिर भी बंद करें?",

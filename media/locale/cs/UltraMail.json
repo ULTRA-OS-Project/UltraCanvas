@@ -739,11 +739,6 @@
     "few": "{n} stahování stále probíhají – přesto ukončit?",
     "other": "{n} stahování stále probíhá – přesto ukončit?"
   },
-  "{n} message": {
-    "one": "{n} zpráva",
-    "few": "{n} zprávy",
-    "other": "{n} zpráv"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "one": "{n} zpráva čeká na odeslání. UltraMail to zkusí znovu sám – dříve, až se obnoví připojení. Zprávu, kterou server stále odmítá, lze zde opravit (Upravit) nebo odstranit.",
     "few": "{n} zprávy čekají na odeslání. UltraMail to zkusí znovu sám – dříve, až se obnoví připojení. Zprávu, kterou server stále odmítá, lze zde opravit (Upravit) nebo odstranit.",
@@ -763,11 +758,6 @@
     "one": "{n} přenos stále probíhá – přesto ukončit?",
     "few": "{n} přenosy stále probíhají – přesto ukončit?",
     "other": "{n} přenosů stále probíhá – přesto ukončit?"
-  },
-  "{n} unread": {
-    "one": "{n} nepřečtená",
-    "few": "{n} nepřečtené",
-    "other": "{n} nepřečtených"
   },
   "{n} upload is still running — quit anyway?": {
     "one": "{n} nahrávání stále probíhá – přesto ukončit?",
