@@ -9,6 +9,7 @@
 // one is not. A speech bubble is one closed outline: its body, and a tail
 // out to the tip from the side the tip lies beyond (none when the tip is
 // inside). Headless.
+// Version: 1.2.0 - a bubble's curved tail and thought-bubble dots
 // Version: 1.1.0 - speech bubbles
 // Version: 1.0.0
 // Last Modified: 2026-12-05
@@ -264,6 +265,97 @@ int main() {
         TEST("oval bubble: a tip inside is the ellipse alone", Moves(BubblePath(b)) == 1 && BubblePath(b).Closed);
         Remember(BubblePath(b), b);
         TEST("a bubble is known as its bubble", BubbleOf(BubblePath(b)).has_value() && !WaveOf(BubblePath(b)).has_value());
+    }
+
+    // ----- a bubble's curved tail and thought dots -----
+    {
+        BubbleSpec b;
+        b.box = Rect2Dd(100, 100, 200, 100);
+        b.radius = 10;
+        b.tailWidth = 20;
+        b.tip = Point2Dd(150, 260);
+        const auto straight = BubblePath(b);
+        b.tail = BubbleTail::Curved;
+        TEST("curved tail: no bend is the straight tail", Sample(BubblePath(b)).size() == Sample(straight).size());
+        b.bend = Point2Dd(30, 0);
+        const auto curved = BubblePath(b);
+        const auto cp = Sample(curved);
+        bool tip = false, bent = false;
+        for (const auto& p : cp) {
+            tip = tip || Dist(p, b.tip) < 1e-3;
+            bent = bent || (p.y > 200 + 1e-3 && p.x > 188);   // right of the straight tail (at most 185)
+        }
+        TEST("curved tail: one closed outline", Moves(curved) == 1 && curved.Closed);
+        TEST("curved tail: it reaches the tip", tip);
+        TEST("curved tail: it bows towards the bend", bent);
+        // The handle is on the curve's middle: the tail's two sides pass
+        // either side of it, a little apart.
+        const auto tail = BubbleTailOf(b);
+        const Point2Dd handle = BubbleBendHandle(b, tail);
+        double nearest = 1e9;
+        for (const auto& p : cp) if (p.y > 200 + 1e-3) nearest = std::min(nearest, Dist(p, handle));
+        TEST("curved tail: the bend handle lies on the tail", tail.any && nearest < 10);
+        TEST("curved tail: the handle is the base-tip middle moved by the bend",
+             Dist(handle, Point2Dd((tail.base.x + b.tip.x) / 2 + 30, (tail.base.y + b.tip.y) / 2)) < 1e-9);
+
+        b.tail = BubbleTail::Dots;
+        b.bend = Point2Dd(0, 0);
+        const auto dots = BubblePath(b);
+        TEST("thought dots: the body and three dots", Moves(dots) == 4);
+        // Each dot's centre and size from its samples.
+        std::vector<std::vector<Point2Dd>> parts;
+        Point2Dd at;
+        for (const auto& s : VectorConverter::PathOps::NormalizePath(dots)) {
+            if (s.kind == FlatSeg::Move) parts.emplace_back();
+            if (s.kind == FlatSeg::Cubic) {
+                for (int i = 1; i <= 16; ++i) {
+                    const double t = i / 16.0, u = 1 - t;
+                    parts.back().emplace_back(u * u * u * at.x + 3 * u * u * t * s.p[0].x + 3 * u * t * t * s.p[1].x + t * t * t * s.p[2].x,
+                                              u * u * u * at.y + 3 * u * u * t * s.p[0].y + 3 * u * t * t * s.p[1].y + t * t * t * s.p[2].y);
+                }
+                at = s.p[2];
+            } else {
+                at = s.p[0];
+                parts.back().push_back(at);
+            }
+        }
+        std::vector<Point2Dd> centres;
+        std::vector<double> sizes;
+        for (size_t i = 1; i < parts.size(); ++i) {
+            double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+            for (const auto& p : parts[i]) { x0 = std::min(x0, p.x); x1 = std::max(x1, p.x); y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); }
+            centres.emplace_back((x0 + x1) / 2, (y0 + y1) / 2);
+            sizes.push_back(x1 - x0);
+        }
+        bool body = true;
+        for (const auto& p : parts.empty() ? std::vector<Point2Dd>{} : parts[0])
+            body = body && p.y <= 200 + 1e-6;
+        TEST("thought dots: the body has no tail", !parts.empty() && body);
+        TEST("thought dots: they shrink", sizes.size() == 3 && sizes[0] > sizes[1] && sizes[1] > sizes[2]);
+        TEST("thought dots: the largest is the tail width", sizes.size() == 3 && std::fabs(sizes[0] - 20) < 0.1);
+        TEST("thought dots: the last sits on the tip", centres.size() == 3 && Dist(centres[2], b.tip) < 0.05);
+        bool outside = true;
+        for (const auto& c : centres) outside = outside && c.y > 200;
+        TEST("thought dots: all outside the body", outside);
+        b.bend = Point2Dd(30, 0);
+        const auto bentDots = BubblePath(b);
+        TEST("thought dots: a bend moves the middle dot",
+             Sample(bentDots).size() == Sample(dots).size() && Dist(Sample(bentDots).back(), Sample(dots).back()) < 1e-6 &&
+             Dist(Sample(bentDots)[Sample(bentDots).size() / 2], Sample(dots)[Sample(dots).size() / 2]) > 1);
+        b.tip = Point2Dd(200, 150);
+        TEST("thought dots: a tip inside draws none", Moves(BubblePath(b)) == 1);
+        b.oval = true;
+        b.tip = Point2Dd(200, 300);
+        TEST("oval thought bubble: the ellipse and three dots", Moves(BubblePath(b)) == 4);
+        b.tail = BubbleTail::Curved;
+        b.bend = Point2Dd(20, 0);
+        bool ovalTip = false;
+        for (const auto& p : Sample(BubblePath(b))) ovalTip = ovalTip || Dist(p, b.tip) < 1e-3;
+        TEST("oval curved tail: one outline to the tip", Moves(BubblePath(b)) == 1 && ovalTip);
+        Remember(BubblePath(b), b);
+        const auto known = BubbleOf(BubblePath(b));
+        TEST("a curved bubble is known with its bend",
+             known && known->tail == BubbleTail::Curved && Dist(known->bend, b.bend) < 1e-12);
     }
 
     // ----- what a path was made from -----

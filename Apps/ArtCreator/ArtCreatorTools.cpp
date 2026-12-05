@@ -6,7 +6,8 @@
 // Version: 1.9.0 - the line width row (a field from 0.25 pt and a sample at the zoom); the
 //                 Spiral and Wave tools, whose options reshape the selected spirals and waves,
 //                 and a wave's grip that sets the length of a full wave; the Speech Bubble tool,
-//                 its tail's tip a grip; the Crop tool (a picture's crop as a ClipView keyhole,
+//                 its tail's tip a grip, its tail straight, curved (a second grip bends it) or a
+//                 thought bubble's shrinking dots; the Crop tool (a picture's crop as a ClipView keyhole,
 //                 eight handles, the whole picture faint while dragging); a double-click on a
 //                 picture with the Selector crops it
 // Version: 1.8.0 - rounded corners: Rectangle and Quick Shape share a Rounded corners section (a
@@ -2068,9 +2069,10 @@ public:
         DragShapeTool::OnRelease(ctx, e);
     }
     void OnHover(ArtToolContext& ctx, const VectorPointerEvent& e) override {
-        const bool onGrip = GripAt(ctx, e.view).has_value();
-        ctx.canvas->SetToolCursor(onGrip ? UCMouseCursor::Hand : Cursor());
-        if (onGrip != overGrip && ctx.setStatus) ctx.setStatus(onGrip ? GripHint() : hint);
+        const auto grip = GripAt(ctx, e.view);
+        const int onGrip = grip ? grip->index : -1;
+        ctx.canvas->SetToolCursor(grip ? UCMouseCursor::Hand : Cursor());
+        if (onGrip != overGrip && ctx.setStatus) ctx.setStatus(grip ? GripHint(onGrip) : hint);
         overGrip = onGrip;
     }
     void DrawOverlay(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
@@ -2081,8 +2083,9 @@ public:
             DrawGripGuide(ctx, v, g);
             ctx->SetLineDash(UCDashPattern());
             const Point2Dd b = v.DocToView(g.shown);
-            ctx->SetFillPaint(Color(30, 100, 220, 255));
-            ctx->SetStrokePaint(Colors::White);
+            const bool hollow = GripHollow(g.index);
+            ctx->SetFillPaint(hollow ? Colors::White : Color(30, 100, 220, 255));
+            ctx->SetStrokePaint(hollow ? Color(30, 100, 220, 255) : Colors::White);
             ctx->FillCircle(b, kGripRadius);
             ctx->DrawCircle(b, kGripRadius);
         }
@@ -2099,15 +2102,18 @@ protected:
     struct Grip {
         std::shared_ptr<VectorPath> path;
         Spec spec;
+        int index = 0;       // which of the shape's grips
         Point2Dd shown;      // document space
     };
-    // Where a shape's grip is, in its own (local) space; none by default.
-    virtual std::optional<Point2Dd> GripOf(const Spec&) const { return std::nullopt; }
-    // The shape with its grip dragged from `pressLocal` to `local`, from
-    // what it was when the grip was taken.
-    virtual void MoveGrip(Spec&, const Spec& /*pressed*/, const Point2Dd& /*pressLocal*/,
+    // Where a shape's grips are, in its own (local) space; none by default.
+    virtual std::vector<Point2Dd> GripsOf(const Spec&) const { return {}; }
+    // The shape with its grip `index` dragged from `pressLocal` to
+    // `local`, from what it was when the grip was taken.
+    virtual void MoveGrip(Spec&, const Spec& /*pressed*/, int /*index*/, const Point2Dd& /*pressLocal*/,
                           const Point2Dd& /*local*/, bool /*shift*/) const {}
-    virtual std::string GripHint() const { return hint; }
+    virtual std::string GripHint(int /*index*/) const { return hint; }
+    // A grip drawn white with a blue ring (a secondary one) rather than solid.
+    virtual bool GripHollow(int /*index*/) const { return false; }
     virtual std::string GripStatus(ArtToolContext&, const Spec&) const { return {}; }
     // The options after a grip drag; true when any changed.
     virtual bool GripDone(const Spec&, ArtToolOptions&) const { return false; }
@@ -2166,23 +2172,28 @@ protected:
 
 private:
     static constexpr double kGripRadius = 4.0;     // view pixels
-    static constexpr size_t kMostGrips = 64;       // selected shapes that show a grip
+    static constexpr size_t kMostGrips = 64;       // grips shown, over all selected shapes
 
     std::vector<Grip> Grips(ArtToolContext& ctx) const {
         std::vector<Grip> grips;
         for (auto& [p, spec] : Selected(ctx)) {
             if (grips.size() >= kMostGrips) break;
-            if (auto at = GripOf(spec)) grips.push_back({p, spec, p->LocalToGlobal(*at)});
+            const auto at = GripsOf(spec);
+            for (size_t i = 0; i < at.size(); ++i)
+                grips.push_back({p, spec, static_cast<int>(i), p->LocalToGlobal(at[i])});
         }
         return grips;
     }
 
+    // The grip under the pointer; of two on top of each other, the last
+    // drawn (the one on top).
     std::optional<Grip> GripAt(ArtToolContext& ctx, const Point2Di& view) const {
         if (!ctx.canvas) return std::nullopt;
         const double reach = kGripRadius + 3.0;
-        for (const Grip& g : Grips(ctx)) {
-            const Point2Dd p = ctx.canvas->DocToView(g.shown);
-            if (std::hypot(p.x - view.x, p.y - view.y) <= reach) return g;
+        const auto grips = Grips(ctx);
+        for (auto g = grips.rbegin(); g != grips.rend(); ++g) {
+            const Point2Dd p = ctx.canvas->DocToView(g->shown);
+            if (std::hypot(p.x - view.x, p.y - view.y) <= reach) return *g;
         }
         return std::nullopt;
     }
@@ -2196,7 +2207,7 @@ private:
         auto path = docPtr ? std::dynamic_pointer_cast<VectorPath>(docPtr->FindElementById(g.path->Id)) : nullptr;
         if (!path) return;
         if (!gripMoved) { ctx.history->BeginEdit(EditLabel()); gripMoved = true; }
-        MoveGrip(g.spec, gripPressed, gripPress, local, e.shift);
+        MoveGrip(g.spec, gripPressed, g.index, gripPress, local, e.shift);
         g.path = path;
         Reshape(*path, g.spec);
         const std::string status = GripStatus(ctx, g.spec);
@@ -2208,7 +2219,7 @@ private:
     Spec gripPressed{};
     Point2Dd gripPress;
     bool gripMoved = false;
-    bool overGrip = false;
+    int overGrip = -1;      // the grip under the pointer, -1 none
 };
 
 class SpiralTool : public PresetPathTool<ArtShapes::SpiralSpec> {
@@ -2381,17 +2392,17 @@ protected:
     std::string EditLabel() const override { return Tr("Change Wave"); }
 
     // The grip: on the axis where the first full wave ends.
-    std::optional<Point2Dd> GripOf(const ArtShapes::WaveSpec& w) const override {
-        return Point2Dd(w.box.x + std::max(w.length, ArtShapes::MinWaveLength(w.box)), w.box.y + w.box.height / 2);
+    std::vector<Point2Dd> GripsOf(const ArtShapes::WaveSpec& w) const override {
+        return {Point2Dd(w.box.x + std::max(w.length, ArtShapes::MinWaveLength(w.box)), w.box.y + w.box.height / 2)};
     }
-    void MoveGrip(ArtShapes::WaveSpec& w, const ArtShapes::WaveSpec& pressed, const Point2Dd& pressLocal,
+    void MoveGrip(ArtShapes::WaveSpec& w, const ArtShapes::WaveSpec& pressed, int, const Point2Dd& pressLocal,
                   const Point2Dd& local, bool) const override {
         // The grip follows the pointer along the wave from where it was taken.
         const double least = ArtShapes::MinWaveLength(pressed.box);
         const double from = std::max(pressed.length, least);
         w.length = std::clamp(from + (local.x - pressLocal.x), least, std::max(least, 4 * pressed.box.width));
     }
-    std::string GripHint() const override { return Tr("Drag along the wave to set the length of a full wave"); }
+    std::string GripHint(int) const override { return Tr("Drag along the wave to set the length of a full wave"); }
     std::string GripStatus(ArtToolContext& ctx, const ArtShapes::WaveSpec& w) const override {
         return TrF("Wave length {0}", FormatLength(ctx, w.length));
     }
@@ -2417,7 +2428,8 @@ protected:
 // A speech bubble: the rectangle dragged is its body (a rounded rectangle
 // or an oval), its tail pointing down and to the left at first. A selected
 // bubble shows a round grip at its tail's tip; dragging it points the tail
-// (into the body, no tail).
+// (into the body, no tail). A curved tail, or a thought bubble's row of
+// dots, has a second, hollow grip at its middle that bends it.
 class BubbleTool : public PresetPathTool<ArtShapes::BubbleSpec> {
 public:
     BubbleTool() : PresetPathTool(ArtToolId::Bubble, Tr("Speech Bubble"), "bubble.svg", 'U',
@@ -2430,8 +2442,10 @@ protected:
     std::string EditLabel() const override { return Tr("Change Speech Bubble"); }
     bool ReadOptions(const ArtShapes::BubbleSpec& b, ArtToolOptions& o) const override {
         const bool changed = o.bubbleOval != b.oval || std::fabs(o.bubbleRadius - b.radius) > 1e-3 ||
-                             std::fabs(o.bubbleTailWidth - b.tailWidth) > 1e-3;
+                             std::fabs(o.bubbleTailWidth - b.tailWidth) > 1e-3 ||
+                             o.bubbleTail != static_cast<int>(b.tail);
         o.bubbleOval = b.oval;
+        o.bubbleTail = static_cast<int>(b.tail);
         o.bubbleRadius = static_cast<float>(b.radius);
         o.bubbleTailWidth = static_cast<float>(b.tailWidth);
         return changed;
@@ -2444,7 +2458,12 @@ protected:
         b.radius = o.bubbleRadius;
         b.tailWidth = o.bubbleTailWidth;
         b.tip = Point2Dd(b.box.x + b.box.width * 0.25, b.box.y + b.box.height * 1.5);
+        b.tail = TailKind(o.bubbleTail);
+        if (b.tail != ArtShapes::BubbleTail::Straight) b.bend = ArtShapes::DefaultBubbleBend(b);
         return b;
+    }
+    static ArtShapes::BubbleTail TailKind(int i) {
+        return static_cast<ArtShapes::BubbleTail>(std::clamp(i, 0, ArtShapes::BubbleTailCount - 1));
     }
     void Create(ArtToolContext& ctx) override { AddNew(ctx, Tr("Speech Bubble"), SpecNow(*ctx.options), false); }
     void Preview(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
@@ -2458,6 +2477,16 @@ protected:
                         o.bubbleOval = i == 1;
                         ApplyToSelection(ctx, [i](ArtShapes::BubbleSpec& b) { b.oval = i == 1; });
                     });
+        AddDropdown(panel, "ac-bubble-tail-kind", Tr("Tail"), {Tr("Straight"), Tr("Curved"), Tr("Thought dots")},
+                    o.bubbleTail, [this, &ctx, &o](int i) {
+                        o.bubbleTail = i;
+                        ApplyToSelection(ctx, [i](ArtShapes::BubbleSpec& b) {
+                            b.tail = TailKind(i);
+                            // A tail that was straight gets a bend to drag.
+                            if (b.tail != ArtShapes::BubbleTail::Straight && std::hypot(b.bend.x, b.bend.y) < 1e-9)
+                                b.bend = ArtShapes::DefaultBubbleBend(b);
+                        });
+                    });
         double perUnit = 1.0;
         std::string symbol;
         PageUnit(ctx, perUnit, symbol);
@@ -2468,22 +2497,50 @@ protected:
                          ApplyToSelection(ctx, [pt](ArtShapes::BubbleSpec& b) { b.radius = pt; }, merge);
                      });
         AddLengthRow(panel, "ac-bubble-tail", Tr("Tail width"), o.bubbleTailWidth, 0.0, perUnit, symbol,
-                     Tr("How wide the tail is where it meets the body"),
+                     Tr("How wide the tail is where it meets the body, or the largest dot"),
                      [this, &ctx, &o](double pt, bool merge) {
                          o.bubbleTailWidth = static_cast<float>(pt);
                          ApplyToSelection(ctx, [pt](ArtShapes::BubbleSpec& b) { b.tailWidth = pt; }, merge);
                      });
     }
 
-    std::optional<Point2Dd> GripOf(const ArtShapes::BubbleSpec& b) const override { return b.tip; }
-    void MoveGrip(ArtShapes::BubbleSpec& b, const ArtShapes::BubbleSpec& pressed, const Point2Dd& pressLocal,
-                  const Point2Dd& local, bool) const override {
-        b.tip = Point2Dd(pressed.tip.x + local.x - pressLocal.x, pressed.tip.y + local.y - pressLocal.y);
+    // The tip, then (a curved tail or dots that show) the bend at the middle.
+    std::vector<Point2Dd> GripsOf(const ArtShapes::BubbleSpec& b) const override {
+        std::vector<Point2Dd> grips{b.tip};
+        if (b.tail != ArtShapes::BubbleTail::Straight) {
+            const auto tail = ArtShapes::BubbleTailOf(b);
+            if (tail.any) grips.push_back(ArtShapes::BubbleBendHandle(b, tail));
+        }
+        return grips;
     }
-    std::string GripHint() const override { return Tr("Drag to point the tail; into the bubble for none"); }
+    void MoveGrip(ArtShapes::BubbleSpec& b, const ArtShapes::BubbleSpec& pressed, int index, const Point2Dd& pressLocal,
+                  const Point2Dd& local, bool) const override {
+        const Point2Dd by(local.x - pressLocal.x, local.y - pressLocal.y);
+        if (index != 0) {
+            b.bend = Point2Dd(pressed.bend.x + by.x, pressed.bend.y + by.y);
+            return;
+        }
+        b.tip = Point2Dd(pressed.tip.x + by.x, pressed.tip.y + by.y);
+        // The bend turns and stretches with the tail, keeping its shape.
+        const auto was = ArtShapes::BubbleTailOf(pressed);
+        b.bend = pressed.bend;
+        const auto now = ArtShapes::BubbleTailOf(b);
+        const Point2Dd u(pressed.tip.x - was.base.x, pressed.tip.y - was.base.y);
+        const Point2Dd w(b.tip.x - now.base.x, b.tip.y - now.base.y);
+        const double uu = u.x * u.x + u.y * u.y;
+        if (!was.any || !now.any || uu < 1e-12) return;
+        // bend * (w / u), as complex numbers.
+        const double re = (w.x * u.x + w.y * u.y) / uu, im = (w.y * u.x - w.x * u.y) / uu;
+        b.bend = Point2Dd(pressed.bend.x * re - pressed.bend.y * im, pressed.bend.x * im + pressed.bend.y * re);
+    }
+    std::string GripHint(int index) const override {
+        return index == 0 ? Tr("Drag to point the tail; into the bubble for none") : Tr("Drag to bend the tail");
+    }
+    bool GripHollow(int index) const override { return index > 0; }
     // A dashed line from the body's centre to the tip, so a tail drawn
     // into the body can still be found.
     void DrawGripGuide(IRenderContext* ctx, const VectorViewTransform& v, const Grip& g) const override {
+        if (g.index != 0) return;
         const Rect2Dd& r = g.spec.box;
         const Point2Dd c = v.DocToView(g.path->LocalToGlobal(Point2Dd(r.x + r.width / 2, r.y + r.height / 2)));
         ctx->SetStrokePaint(Color(30, 100, 220, 140));

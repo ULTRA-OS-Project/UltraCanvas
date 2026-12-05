@@ -14,6 +14,8 @@
 // back by an undo - is that spiral or wave again; a path edited node by node
 // is not. The memory lasts while ArtCreator runs. Header-only, so the test
 // reaches it without the window.
+// Version: 1.2.0 - a bubble's tail straight, curved (BubbleSpec::bend) or a thought bubble's dots;
+//                  BubbleTailOf, BubbleBendHandle, DefaultBubbleBend
 // Version: 1.1.0 - BubblePath, BubbleOf
 // Version: 1.0.0 - SpiralPath, WavePath, Remember, SpiralOf, WaveOf
 // Last Modified: 2026-12-05
@@ -65,12 +67,22 @@ struct WaveSpec {
 // A speech bubble: a body (a rounded rectangle, or an oval filling the
 // box) and a straight tail from its edge out to the tip, one closed outline.
 // A tip inside the body draws no tail.
+// A speech bubble's tail: straight, curved (bent by a handle at its
+// middle), or a thought bubble's row of shrinking dots (along the same
+// bend).
+enum class BubbleTail { Straight = 0, Curved, Dots };
+constexpr int BubbleTailCount = 3;
+
 struct BubbleSpec {
     Rect2Dd box;                 // the body
     bool oval = false;
     double radius = 12;          // the rounded rectangle's corners
     Point2Dd tip;                // where the tail points
-    double tailWidth = 24;       // where the tail meets the body
+    double tailWidth = 24;       // where the tail meets the body (the largest dot's width)
+    BubbleTail tail = BubbleTail::Straight;
+    // How far the middle of a curved tail (or of the row of dots) lies off
+    // the straight line from its base to the tip.
+    Point2Dd bend{0, 0};
 };
 
 namespace Detail {
@@ -201,9 +213,134 @@ inline VectorStorage::PathData WavePath(const WaveSpec& w) {
     }
 }
 
-// The tail of a bubble meets the body half way between the body's centre and
-// the tip, as seen along the side it leaves from: a tip straight below
-// leaves straight down, one off to the side slants towards it.
+// Where a bubble's tail leaves the body. A straight or curved tail meets
+// the body half way between the body's centre and the tip, as seen along
+// the side it leaves from: a tip straight below leaves straight down, one
+// off to the side slants towards it. A row of dots starts where the line
+// from the centre to the tip leaves the body.
+struct BubbleTailLayout {
+    bool any = false;            // false: the tip lies inside the body
+    Point2Dd base;               // the middle of the tail's base, or where the dots start
+    Point2Dd b0, b1;             // a tail's base, in the outline's direction (clockwise)
+    int side = -1;               // a rounded body: the side it leaves (0 top, clockwise)
+    double a0 = 0, a1 = 0;       // an oval: the arc drawn, parametric angles
+};
+
+namespace Detail {
+    inline Point2Dd OvalAt(const Rect2Dd& r, double t) {
+        return Point2Dd(r.x + r.width / 2 * (1 + std::cos(t)), r.y + r.height / 2 * (1 + std::sin(t)));
+    }
+    inline double BubbleRadius(const BubbleSpec& b) {
+        return std::clamp(b.radius, 0.0, std::min(b.box.width, b.box.height) / 2);
+    }
+}
+
+inline BubbleTailLayout BubbleTailOf(const BubbleSpec& b) {
+    BubbleTailLayout t;
+    const Rect2Dd& r = b.box;
+    if (r.width <= 0 || r.height <= 0) return t;
+    const double cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+    const double rx = r.width / 2, ry = r.height / 2;
+    const double dx = b.tip.x - cx, dy = b.tip.y - cy;
+    const double nx = dx / rx, ny = dy / ry;
+    const double half = std::max(0.0, b.tailWidth / 2);
+    if (b.oval) {
+        if (nx * nx + ny * ny <= 1.0 + 1e-9) return t;
+        const double theta = std::atan2(ny, nx);
+        t.any = true;
+        if (b.tail == BubbleTail::Dots) { t.base = Detail::OvalAt(r, theta); return t; }
+        if (half <= 0) return BubbleTailLayout{};
+        const double delta = std::min(kPi / 3, half / ((rx + ry) / 2));
+        t.a0 = theta + delta;
+        t.a1 = theta - delta + 2 * kPi;
+        t.b0 = Detail::OvalAt(r, t.a1);
+        t.b1 = Detail::OvalAt(r, t.a0);
+        t.base = Point2Dd((t.b0.x + t.b1.x) / 2, (t.b0.y + t.b1.y) / 2);
+        return t;
+    }
+    if (std::fabs(nx) <= 1.0 + 1e-9 && std::fabs(ny) <= 1.0 + 1e-9) return t;
+    t.any = true;
+    if (b.tail == BubbleTail::Dots) {
+        const double k = 1.0 / std::max(std::fabs(nx), std::fabs(ny));
+        t.base = Point2Dd(cx + dx * k, cy + dy * k);
+        return t;
+    }
+    t.side = std::fabs(ny) >= std::fabs(nx) ? (ny < 0 ? 0 : 2) : (nx > 0 ? 1 : 3);
+    const double rad = Detail::BubbleRadius(b);
+    const Point2Dd corner[4] = {{r.x, r.y}, {r.x + r.width, r.y}, {r.x + r.width, r.y + r.height}, {r.x, r.y + r.height}};
+    const Point2Dd& a = corner[t.side];
+    const Point2Dd& c = corner[(t.side + 1) % 4];
+    const double len = std::hypot(c.x - a.x, c.y - a.y);
+    const Point2Dd dir((c.x - a.x) / len, (c.y - a.y) / len);
+    const double room = (len - 2 * rad) / 2;
+    if (half <= 0 || room <= 1e-6) return BubbleTailLayout{};
+    const double h = std::min(half, room);
+    const Point2Dd target(cx + dx / 2, cy + dy / 2);
+    const double along = std::clamp((target.x - a.x) * dir.x + (target.y - a.y) * dir.y, rad + h, len - rad - h);
+    t.b0 = Point2Dd(a.x + dir.x * (along - h), a.y + dir.y * (along - h));
+    t.b1 = Point2Dd(a.x + dir.x * (along + h), a.y + dir.y * (along + h));
+    t.base = Point2Dd(a.x + dir.x * along, a.y + dir.y * along);
+    return t;
+}
+
+// The handle that bends a tail: the middle of the tail (or of the row of
+// dots), on its curve.
+inline Point2Dd BubbleBendHandle(const BubbleSpec& b, const BubbleTailLayout& t) {
+    return Point2Dd((t.base.x + b.tip.x) / 2 + b.bend.x, (t.base.y + b.tip.y) / 2 + b.bend.y);
+}
+
+// A first bend for a tail that had none: a quarter of its length off the
+// straight line, bowing clockwise.
+inline Point2Dd DefaultBubbleBend(const BubbleSpec& b) {
+    const double dx = b.tip.x - (b.box.x + b.box.width / 2), dy = b.tip.y - (b.box.y + b.box.height / 2);
+    return Point2Dd(-dy * 0.2, dx * 0.2);
+}
+
+namespace Detail {
+    // The quadratic curve through `from` and `to` whose middle is `mid`, as
+    // a cubic; its control point.
+    inline Point2Dd QuadControl(const Point2Dd& from, const Point2Dd& to, const Point2Dd& mid) {
+        return Point2Dd(2 * mid.x - (from.x + to.x) / 2, 2 * mid.y - (from.y + to.y) / 2);
+    }
+    inline void QuadTo(std::vector<FlatSeg>& segs, const Point2Dd& from, const Point2Dd& q, const Point2Dd& to) {
+        segs.push_back({FlatSeg::Cubic, {Point2Dd(from.x + 2.0 / 3 * (q.x - from.x), from.y + 2.0 / 3 * (q.y - from.y)),
+                                         Point2Dd(to.x + 2.0 / 3 * (q.x - to.x), to.y + 2.0 / 3 * (q.y - to.y)), to}, false});
+    }
+    // A tail from b0 out to the tip and back to b1: two lines, or two
+    // curves bent alike, half as wide at the middle as at the base.
+    inline void Tail(std::vector<FlatSeg>& segs, const BubbleSpec& b, const BubbleTailLayout& t) {
+        if (b.tail != BubbleTail::Curved || std::hypot(b.bend.x, b.bend.y) < 1e-9) {
+            segs.push_back({FlatSeg::Line, {b.tip}, false});
+            segs.push_back({FlatSeg::Line, {t.b1}, false});
+            return;
+        }
+        const Point2Dd q = QuadControl(t.base, b.tip, BubbleBendHandle(b, t));
+        const Point2Dd q0(q.x + (t.b0.x - t.base.x) / 2, q.y + (t.b0.y - t.base.y) / 2);
+        const Point2Dd q1(q.x + (t.b1.x - t.base.x) / 2, q.y + (t.b1.y - t.base.y) / 2);
+        QuadTo(segs, t.b0, q0, b.tip);
+        QuadTo(segs, b.tip, q1, t.b1);
+    }
+    // A thought bubble's dots: three, shrinking, along the bend from the
+    // body out to the tip - the last one on the tip.
+    inline void Dots(std::vector<FlatSeg>& segs, const BubbleSpec& b, const BubbleTailLayout& t) {
+        const double big = std::max(0.5, b.tailWidth / 2);
+        const Point2Dd q = QuadControl(t.base, b.tip, BubbleBendHandle(b, t));
+        auto along = [&](double f) {
+            const double u = 1 - f;
+            return Point2Dd(u * u * t.base.x + 2 * u * f * q.x + f * f * b.tip.x,
+                            u * u * t.base.y + 2 * u * f * q.y + f * f * b.tip.y);
+        };
+        const double length = std::hypot(b.tip.x - t.base.x, b.tip.y - t.base.y);
+        const double fractions[3] = {0.3, 0.68, 1.0};
+        const double sizes[3] = {1.0, 0.65, 0.4};
+        for (int i = 0; i < 3; ++i) {
+            // Never wider than the room between it and its neighbours.
+            const double rr = std::min(big * sizes[i], length * 0.16 * sizes[i] + 0.25);
+            for (const auto& seg : VectorConverter::PathOps::EllipseSegs(along(fractions[i]), rr, rr)) segs.push_back(seg);
+        }
+    }
+}
+
 inline VectorStorage::PathData BubblePath(const BubbleSpec& b) {
     using Detail::FlatSeg;
     std::vector<FlatSeg> segs;
@@ -211,90 +348,72 @@ inline VectorStorage::PathData BubblePath(const BubbleSpec& b) {
     if (r.width <= 0 || r.height <= 0) return {};
     const double cx = r.x + r.width / 2, cy = r.y + r.height / 2;
     const double rx = r.width / 2, ry = r.height / 2;
-    const double dx = b.tip.x - cx, dy = b.tip.y - cy;
-    const double nx = dx / rx, ny = dy / ry;
-    const double half = std::max(0.0, b.tailWidth / 2);
+    const BubbleTailLayout tail = BubbleTailOf(b);
+    const bool joined = tail.any && b.tail != BubbleTail::Dots;
 
     if (b.oval) {
-        const bool tail = nx * nx + ny * ny > 1.0 + 1e-9 && half > 0;
-        if (!tail) {
-            auto e = VectorConverter::PathOps::EllipseSegs(Point2Dd(cx, cy), rx, ry);
-            return VectorConverter::PathOps::SegsToPathData(e);
+        if (!joined) {
+            segs = VectorConverter::PathOps::EllipseSegs(Point2Dd(cx, cy), rx, ry);
+        } else {
+            // The ellipse's arc as cubics of at most a quarter turn each,
+            // clockwise on the page (y down), then the tail.
+            const double a0 = tail.a0, a1 = tail.a1;
+            segs.push_back({FlatSeg::Move, {Detail::OvalAt(r, a0)}, false});
+            const int parts = std::max(1, static_cast<int>(std::ceil((a1 - a0) / (kPi / 2))));
+            const double step = (a1 - a0) / parts;
+            const double k = 4.0 / 3.0 * std::tan(step / 4);
+            for (int i = 0; i < parts; ++i) {
+                const double t0 = a0 + i * step, t1 = t0 + step;
+                const Point2Dd p0 = Detail::OvalAt(r, t0), p1 = Detail::OvalAt(r, t1);
+                segs.push_back({FlatSeg::Cubic, {Point2Dd(p0.x - k * rx * std::sin(t0), p0.y + k * ry * std::cos(t0)),
+                                                 Point2Dd(p1.x + k * rx * std::sin(t1), p1.y - k * ry * std::cos(t1)), p1}, false});
+            }
+            Detail::Tail(segs, b, tail);
+            segs.back().closeAfter = true;
         }
-        // The ellipse at parametric angle t, and an arc of it as cubics of
-        // at most a quarter turn each, clockwise on the page (y down).
-        auto at = [&](double t) { return Point2Dd(cx + rx * std::cos(t), cy + ry * std::sin(t)); };
-        const double theta = std::atan2(ny, nx);
-        const double delta = std::min(kPi / 3, half / ((rx + ry) / 2));
-        const double a0 = theta + delta, a1 = theta - delta + 2 * kPi;
-        segs.push_back({FlatSeg::Move, {at(a0)}, false});
-        const int parts = std::max(1, static_cast<int>(std::ceil((a1 - a0) / (kPi / 2))));
-        const double step = (a1 - a0) / parts;
-        const double k = 4.0 / 3.0 * std::tan(step / 4);
-        for (int i = 0; i < parts; ++i) {
-            const double t0 = a0 + i * step, t1 = t0 + step;
-            const Point2Dd p0 = at(t0), p1 = at(t1);
-            segs.push_back({FlatSeg::Cubic, {Point2Dd(p0.x - k * rx * std::sin(t0), p0.y + k * ry * std::cos(t0)),
-                                             Point2Dd(p1.x + k * rx * std::sin(t1), p1.y - k * ry * std::cos(t1)), p1}, false});
+    } else {
+        // A rounded rectangle side by side, clockwise from the top; the tail
+        // on the side the tip lies beyond.
+        const double rad = Detail::BubbleRadius(b);
+        const Point2Dd corner[4] = {{r.x, r.y}, {r.x + r.width, r.y}, {r.x + r.width, r.y + r.height}, {r.x, r.y + r.height}};
+        const double k = 0.5522847498;   // a circle's quarter as one cubic
+        auto sideStart = [&](int i, Point2Dd& dir) {
+            const Point2Dd& a = corner[i];
+            const Point2Dd& c = corner[(i + 1) % 4];
+            const double len = std::hypot(c.x - a.x, c.y - a.y);
+            dir = Point2Dd((c.x - a.x) / len, (c.y - a.y) / len);
+            return Point2Dd(a.x + dir.x * rad, a.y + dir.y * rad);
+        };
+        Point2Dd dir;
+        const Point2Dd first = sideStart(0, dir);
+        Point2Dd last = first;
+        auto lineTo = [&](const Point2Dd& p) {
+            if (std::hypot(p.x - last.x, p.y - last.y) > 1e-9) segs.push_back({FlatSeg::Line, {p}, false});
+            last = p;
+        };
+        segs.push_back({FlatSeg::Move, {first}, false});
+        for (int i = 0; i < 4; ++i) {
+            sideStart(i, dir);
+            const Point2Dd e(corner[(i + 1) % 4].x - dir.x * rad, corner[(i + 1) % 4].y - dir.y * rad);
+            if (joined && i == tail.side) {
+                lineTo(tail.b0);
+                Detail::Tail(segs, b, tail);
+                last = tail.b1;
+            }
+            // The last side's end is the start again when the corners are
+            // sharp: the close draws it.
+            if (!(i == 3 && rad <= 0)) lineTo(e);
+            if (rad > 0) {
+                Point2Dd nextDir;
+                const Point2Dd n = sideStart((i + 1) % 4, nextDir);
+                segs.push_back({FlatSeg::Cubic, {Point2Dd(e.x + dir.x * rad * k, e.y + dir.y * rad * k),
+                                                 Point2Dd(n.x - nextDir.x * rad * k, n.y - nextDir.y * rad * k), n}, false});
+                last = n;
+            }
         }
-        segs.push_back({FlatSeg::Line, {b.tip}, true});
-        return VectorConverter::PathOps::SegsToPathData(segs);
+        segs.back().closeAfter = true;
     }
-
-    // A rounded rectangle side by side, clockwise from the top; the tail on
-    // the side the tip lies beyond.
-    const double rad = std::clamp(b.radius, 0.0, std::min(rx, ry));
-    const Point2Dd corner[4] = {{r.x, r.y}, {r.x + r.width, r.y}, {r.x + r.width, r.y + r.height}, {r.x, r.y + r.height}};
-    int tailSide = -1;
-    if (std::fabs(nx) > 1.0 + 1e-9 || std::fabs(ny) > 1.0 + 1e-9) {
-        if (std::fabs(ny) >= std::fabs(nx)) tailSide = ny < 0 ? 0 : 2;
-        else tailSide = nx > 0 ? 1 : 3;
-    }
-    const double k = 0.5522847498;   // a circle's quarter as one cubic
-    auto sideStart = [&](int i, Point2Dd& dir, double& len) {
-        const Point2Dd& a = corner[i];
-        const Point2Dd& c = corner[(i + 1) % 4];
-        len = std::hypot(c.x - a.x, c.y - a.y);
-        dir = Point2Dd((c.x - a.x) / len, (c.y - a.y) / len);
-        return Point2Dd(a.x + dir.x * rad, a.y + dir.y * rad);
-    };
-    Point2Dd dir;
-    double len = 0;
-    const Point2Dd first = sideStart(0, dir, len);
-    Point2Dd last = first;
-    auto lineTo = [&](const Point2Dd& p) {
-        if (std::hypot(p.x - last.x, p.y - last.y) > 1e-9) segs.push_back({FlatSeg::Line, {p}, false});
-        last = p;
-    };
-    segs.push_back({FlatSeg::Move, {first}, false});
-    for (int i = 0; i < 4; ++i) {
-        sideStart(i, dir, len);
-        const Point2Dd e(corner[(i + 1) % 4].x - dir.x * rad, corner[(i + 1) % 4].y - dir.y * rad);
-        const double room = (len - 2 * rad) / 2;
-        if (i == tailSide && half > 0 && room > 1e-6) {
-            // Where the tail meets this side, as a distance from the side's start.
-            const double h = std::min(half, room);
-            const Point2Dd target(cx + dx / 2, cy + dy / 2);
-            const double along = std::clamp((target.x - corner[i].x) * dir.x + (target.y - corner[i].y) * dir.y, rad + h, len - rad - h);
-            const Point2Dd b0(corner[i].x + dir.x * (along - h), corner[i].y + dir.y * (along - h));
-            const Point2Dd b1(corner[i].x + dir.x * (along + h), corner[i].y + dir.y * (along + h));
-            lineTo(b0);
-            lineTo(b.tip);
-            lineTo(b1);
-        }
-        // The last side's end is the start again when the corners are sharp:
-        // the close draws it.
-        if (!(i == 3 && rad <= 0)) lineTo(e);
-        if (rad > 0) {
-            Point2Dd nextDir;
-            double nextLen = 0;
-            const Point2Dd n = sideStart((i + 1) % 4, nextDir, nextLen);
-            segs.push_back({FlatSeg::Cubic, {Point2Dd(e.x + dir.x * rad * k, e.y + dir.y * rad * k),
-                                             Point2Dd(n.x - nextDir.x * rad * k, n.y - nextDir.y * rad * k), n}, false});
-            last = n;
-        }
-    }
-    segs.back().closeAfter = true;
+    if (tail.any && b.tail == BubbleTail::Dots) Detail::Dots(segs, b, tail);
     return VectorConverter::PathOps::SegsToPathData(segs);
 }
 
