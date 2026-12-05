@@ -44861,6 +44861,32 @@ clocks, utilisation, free memory and link state into an existing snapshot
 without walking the device trees again, and it never adds or removes a device —
 indices into `storage`, `network` and `usbDevices` stay valid across it.
 
+**How busy the processors are** is `cpu.utilizationPercent`: the share of time
+all the cores were busy between a snapshot's previous reading and this one,
+0 to 100. The snapshot keeps the platform's CPU time counters
+(`cpuBusyTime`, `cpuTotalTime` - `/proc/stat` on Linux, `GetSystemTimes` on
+Windows, `host_statistics` on macOS); a `Capture` reads them, and each
+`RefreshSensors` works the figure out since the reading before and keeps the
+new counters. So a capture alone has no figure - one reading has nothing to
+compare with - and the first `RefreshSensors` after it does. Each snapshot
+keeps its own counters, so two monitors refreshing at their own pace do not
+disturb each other. Where the platform has no counters (Android, the web)
+`utilizationPercent` stays empty. `loadPercent` is something else: the
+1-minute load average per core on Linux and macOS, which lags and can pass
+100 when processes wait for a core.
+
+```cpp
+HardwareSnapshot cpu = UltraCanvasHardwareInfo::Capture(HardwareQuery::CPU | HardwareQuery::Sensors, true);
+// ... a few seconds later, on a timer:
+UltraCanvasHardwareInfo::RefreshSensors(cpu);
+if (cpu.cpu.utilizationPercent)
+    std::printf("CPU busy: %.0f %%\n", *cpu.cpu.utilizationPercent);
+```
+
+`UltraCanvasHardwareInfo::CPUUtilization(previousBusy, previousTotal, busy,
+total)` is the arithmetic on its own: nothing when there is no earlier
+reading, no time passed or the counters went back.
+
 Snapshots are cached for `HardwareInfoOptions::cacheLifetimeMs` (2 s by
 default), so several widgets asking at once cost one probe. `forceRefresh`
 bypasses that.
@@ -44890,7 +44916,7 @@ deliberate call, and it clears the snapshot cache so nothing masked is reused.
 | Struct | Notable fields |
 |---|---|
 | `SystemInfo` | host name, OS and kernel, vendor/model, mainboard, firmware, chassis, uptime |
-| `CPUInfo` | vendor, model, architecture, packages/cores/threads, base/max/current clock, `caches`, `coreGroups` (hybrid P/E tiers), `instructionSets`, `x86MicroarchitectureLevel`, `emulation`, `temperatureC`, `loadPercent` |
+| `CPUInfo` | vendor, model, architecture, packages/cores/threads, base/max/current clock, `caches`, `coreGroups` (hybrid P/E tiers), `instructionSets`, `x86MicroarchitectureLevel`, `emulation`, `temperatureC`, `loadPercent`, `utilizationPercent` (with the counters `cpuBusyTime`, `cpuTotalTime`) |
 | `CPUCacheInfo` | level, type, size, line size, associativity, `instanceCount`, `sharedByLogicalCores`, `Describe()` |
 | `GPUInfo` | vendor, model, driver, PCI ids, `kind` (integrated/discrete/virtual/software), VRAM, compute units, clock, temperature, utilisation |
 | `NPUInfo` | vendor, model, driver, `runtime` (OpenVINO / DirectML / Core ML / RKNN …), integrated flag |
@@ -55074,7 +55100,7 @@ enum class MenuItemType {
     Submenu,        // Item with cascading submenu
     Input,          // Reserved: no text-input item is implemented, and there is no factory for one
     Custom,         // Reserved: drawn like a plain item
-    Header          // Non-clickable section title
+    Header          // Section title; with HeaderSwitch, an on/off switch at its right end
 };
 ```
 
@@ -55145,6 +55171,11 @@ struct MenuItemData {
     // Create a non-clickable section title
     static MenuItemData Header(const std::string& label);
 
+    // Create a section title with an on/off switch at its right end: the
+    // callback receives the new state; the menu stays open
+    static MenuItemData HeaderSwitch(const std::string& label, bool on, std::function<void(bool)> callback,
+                                     const std::string& onText = "", const std::string& offText = "");
+
     // Create checkbox: the callback receives the new checked state
     static MenuItemData Checkbox(const std::string& label, bool checked, std::function<void(bool)> callback);
 
@@ -55168,6 +55199,22 @@ list as always, activating the entry runs `onClick` and closes the menu.
 ```cpp
 MenuItemData openWith = MenuItemData::Submenu("Open with", appItems);
 openWith.onClick = [] { OpenWithDefaultApplication(); };
+```
+
+A menu about one thing can carry that thing's on/off state in its title:
+`HeaderSwitch` draws a switch at the right end of the header row - green
+(`MenuStyle::switchOnColor`) with the thumb at the right when on, red
+(`switchOffColor`) with the thumb at the left when off, the state's text
+inside the track. A click on the row, or Enter once the arrow keys reach it,
+flips it and calls the callback; the menu stays open, so the new state
+shows and can be set back. The texts come translated from the caller.
+(UltraDesktop's info-bar icons title their menu this way: "USB" with a
+switch that hides or shows the icon.)
+
+```cpp
+bool usbShown = true;
+MenuItemData title = MenuItemData::HeaderSwitch("USB", usbShown,
+        [&usbShown](bool on) { usbShown = on; }, "On", "Off");
 ```
 
 There is no text-input menu item: `MenuItemType::Input` is reserved, and
@@ -55194,6 +55241,10 @@ struct MenuStyle {
     Color disabledTextColor;  // Disabled item text
     Color headerTextColor;    // Header item text (dark grey by default)
     Color headerBackgroundColor;   // Header item band, darker than the panel; Transparent for none
+    Color switchOnColor;      // A HeaderSwitch's track when on (green)
+    Color switchOffColor;     // ... and when off (red)
+    Color switchThumbColor;   // Its thumb (white)
+    Color switchTextColor;    // The state's text inside the track (white)
 
     // Typography
     FontStyle font;           // Font family, size and weight
@@ -119816,13 +119867,6 @@ running (the email covers that). The team's side is
 [UltraFeedback Admin](../UltraFeedbackAdmin/README.md).
 
 ==============================================================================
-FILE: Docs/UltraFeedback/changelog.d/service-in-the-portal.md
-==============================================================================
-
-- **The feedback service is part of the UltraStore portal** (`Server/UltraStorePortal`, its README's *Feedback*) and no longer a service of its own. The address is the same, `https://store.ultraos.eu/feedback`, and so is everything the window asks. The product list compiled into the app is read from `Server/UltraStorePortal/ultrastore_portal/feedback/products.json`.
-- The name others read beside what a person wrote is the one given to the UltraAccount; an account without a name shows as *User* and four characters, never as part of its email address.
-
-==============================================================================
 FILE: Docs/UltraFeedbackAdmin/README.md
 ==============================================================================
 
@@ -120002,14 +120046,6 @@ here appears in UltraFeedback's form at its next start, without a new build.
 The quote and the stages of an inquiry
 beyond its status, new-item notifications on the desktop, saved filters,
 and a link from an item to a GitHub issue.
-
-==============================================================================
-FILE: Docs/UltraFeedbackAdmin/changelog.d/service-in-the-portal.md
-==============================================================================
-
-- **The feedback service is part of the UltraStore portal** (`Server/UltraStorePortal`, its README's *Feedback*): the same address and the same calls. The staff token is the portal's `ULTRASTORE_PORTAL_FEEDBACK_STAFF_TOKEN`, and the mail an answer and a forward go out by is the portal's (`ULTRASTORE_PORTAL_SMTP_URL`).
-- **The team signs in at the portal.** An operator's account is a portal account with a role (admin, support, reviewer, auditor); the window sends the email, the password and - for an account with two-factor sign-in - the code to the portal's `POST /v1/operators/signin`. The *Sign-in service* is the portal's root, `https://store.ultraos.eu` by default (it was the marketplace service's address; that service is removed). A setting that still names another address is changed in the sign-in dialog, with `--signin-service` or `ULTRAFEEDBACK_ADMIN_SIGNIN_URL`.
-- **Sign out ends the session at the portal.** *Sign out* forgot the session on this machine and left it good until its hours were over; it now also ends it at the portal (`POST /v1/operators/signout`), so the token is good nowhere afterwards. The window is signed out at once whatever the portal answers, and says so when the portal could not be reached. A window signed in with the service's static staff token has no session to end.
 
 ==============================================================================
 FILE: Docs/UltraPassword/README.md
@@ -121560,9 +121596,26 @@ button, **Close** or Escape close it. The cards:
   (it covers US shares; Yahoo still stands in for the others). The card's
   foot says which source its prices came from.
 - **Clock** - an analog clock with today's date written out.
+- **System monitor** - how busy the processor is, how much of the memory is
+  in use and how full the disk with your home folder is, as three rings that
+  turn orange above 70 % and red above 90 %; under them the processor's load
+  over the last two minutes as a graph, the memory and the disk in figures,
+  and the network's speed in each direction. It updates every three seconds.
+  The processor shows a dash for its first three seconds - it needs two
+  readings to tell how busy it was in between.
+- **Air quality** - the air at the weather's place: the air quality index
+  large, in its band's colour, with what it means (*Good*, *Fair*,
+  *Moderate*, ...); fine dust (PM2.5 and PM10), ozone and nitrogen dioxide
+  in µg/m³; the UV index; and the pollen in the air now, each kind with how
+  much there is. With °C the index is the European one (0 to 100 and more,
+  lower is better), with °F the US one (0 to 500). Pollen is forecast for
+  Europe only; elsewhere the card says so. **Place** chooses another place,
+  the same as the weather's. The figures come from Open-Meteo's air quality
+  service (Copernicus CAMS data), with no key.
 
 **Add widget** adds a card of any kind, **Remove** on a card takes it away,
-**Refresh** fetches everything again at once. **Add widget ▸ Widget
+**Refresh** fetches everything again at once (the system monitor needs no
+refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or
@@ -122066,7 +122119,10 @@ the right-hand monitor the primary.
 - **Info panel**, anchored to the bottom: Email, Notifications, Upload, Download,
   Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone,
   Loudspeaker, Battery and Task Manager, then the tray icons. Each can be
-  switched off: *Hide this icon* on the info panel's right-click menu, or
+  switched off: the icon's right-click menu is titled with its name (*USB*,
+  *Wi-Fi*, *Loudspeaker*) and has an on/off switch in that title - green on,
+  red off; the menu stays open after a switch, so the icon can be switched
+  back on at once - or
   UOS-Settings > Desktop > Info bar, which *Info bar icons...* on the same
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
@@ -122315,7 +122371,14 @@ UOS-Settings is followed within a second.
   wallpaper's menu): `UltraDesktopWidgetBoard` in a borderless window of its
   own over the work area, like the Sticker board - cards for the weather, a
   news feed (RSS or Atom; the headlines open in the browser), stocks (price
-  and the day's change from Yahoo Finance's chart API, delayed) and a clock.
+  and the day's change from Yahoo Finance's chart API, delayed), a clock, a
+  system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
+  rings, the processor's load over two minutes as a graph, the network's
+  rates from the desktop's traffic history; read every three seconds on a
+  worker thread through `UltraCanvasHardwareInfo` - `utilizationPercent` -
+  and `std::filesystem::space`, and updated in place) and air quality at the
+  weather's place (Open-Meteo's air quality API: the European or, with
+  imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
   **Add widget**, **Refresh** and **Close** in its bar; **Edit** and
   **Remove** on each card. All cards share one cache (`UltraDesktopWidgetHub`)
   that the desktop's timer refreshes every `refreshMinutes` on worker
@@ -122512,7 +122575,8 @@ search gave it and its coordinates; none until one is chosen), `units`
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
-Yahoo Finance writes them) and `clock`. Without `board` the board starts
+Yahoo Finance writes them), `clock`, `system` (the system monitor) and `air`
+(air quality at the weather's place). Without `board` the board starts
 with a clock, the weather, the BBC's world news and five stocks.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with
@@ -122671,6 +122735,43 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/info-icon-menu-switch.md
+==============================================================================
+
+- **An info-bar icon's menu is titled with its name and switches it on and
+  off.** A right click on Bluetooth, Wi-Fi, USB, the loudspeaker or any other
+  icon of the info bar opens a menu titled with that icon's name ("USB",
+  "Wi-Fi", "Loudspeaker") instead of "Info bar", with an on/off switch in the
+  title - green when the icon shows, red when it is hidden. The menu stays
+  open after a switch, so an icon switched off by mistake is switched back
+  on at once. The switch replaces the "Hide this icon" item; the battery's
+  menu has it too. A right click on the space between the icons still opens
+  the "Info bar" menu.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/system-monitor-and-air-quality.md
+==============================================================================
+
+- **Two new cards on the widget board: a system monitor and air quality.**
+  - **System monitor** - how busy the processor is, how much memory is in use
+    and how full the home folder's disk is, as three rings (blue, orange above
+    70 %, red above 90 %); the processor's load over the last two minutes as
+    a graph; the memory and the disk in figures and the network's speed in
+    each direction. Read every three seconds on a worker thread, only while
+    the card is on the board, and updated in place - the board is no longer
+    laid out again when nothing but a card's values changed.
+  - **Air quality** - at the weather's place, from Open-Meteo's air quality
+    API (Copernicus CAMS, no key): the European index (or, with imperial
+    units, the US one) large, in its band's colour, with its band's words;
+    PM2.5, PM10, ozone and nitrogen dioxide in µg/m³, the UV index, and the
+    pollen in the air now (alder, birch, grass, mugwort, olive, ragweed;
+    Europe only). Fetched with the weather's refresh interval; **Place**
+    chooses the place.
+  - Both are in the board's **Add** menu, saved as the `system` and `air`
+    kinds. German translations included. Tested by
+    `Tests/UltraDesktopWidgetFeedsTest.cpp`.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
