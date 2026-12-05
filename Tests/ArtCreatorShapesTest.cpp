@@ -8,7 +8,10 @@
 // the spiral or the wave it was made from - also as a copy - and an edited
 // one is not. A speech bubble is one closed outline: its body, and a tail
 // out to the tip from the side the tip lies beyond (none when the tip is
-// inside). Headless.
+// inside). A swept tail bows on its outer edge to a sharp point; a flush
+// one runs straight on from a rounded body's side out of a sharp corner, or
+// leaves an oval along a line touching it. Headless.
+// Version: 1.4.0 - swept and flush tails, against two reference bubbles
 // Version: 1.3.0 - a cloud bubble; how many dots
 // Version: 1.2.0 - a bubble's curved tail and thought-bubble dots
 // Version: 1.1.0 - speech bubbles
@@ -373,6 +376,146 @@ int main() {
         const auto known = BubbleOf(BubblePath(b));
         TEST("a curved bubble is known with its bend",
              known && known->tail == BubbleTail::Curved && Dist(known->bend, b.bend) < 1e-12);
+    }
+
+    // ----- swept and flush tails -----
+    {
+        // The ends of a path's segments.
+        auto ends = [](const VectorStorage::PathData& path) {
+            std::vector<Point2Dd> pts;
+            for (const auto& s : VectorConverter::PathOps::NormalizePath(path))
+                pts.push_back(s.kind == FlatSeg::Cubic ? s.p[2] : s.p[0]);
+            return pts;
+        };
+        auto has = [](const std::vector<Point2Dd>& pts, const Point2Dd& q, double tol) {
+            for (const auto& p : pts) if (Dist(p, q) < tol) return true;
+            return false;
+        };
+
+        // A reference: a rounded bubble whose tail runs straight down from
+        // its left side, its base along the bottom.
+        BubbleSpec f;
+        f.box = Rect2Dd(353.027, -566.709, 63.459, 50.796);
+        f.radius = 6.257;
+        f.tip = Point2Dd(353.027, -503.25);
+        f.tailWidth = 12.663;
+        f.tail = BubbleTail::Flush;
+        const auto flush = BubblePath(f);
+        const auto fe = ends(flush);
+        TEST("flush tail: one closed outline", Moves(flush) == 1 && flush.Closed);
+        TEST("flush tail: the reference's base, tip and left side",
+             has(fe, Point2Dd(365.690, -515.913), 1e-3) && has(fe, f.tip, 1e-3) && has(fe, Point2Dd(353.027, -560.452), 1e-3));
+        TEST("flush tail: no corner left between the tip and the side in line with it",
+             !has(fe, Point2Dd(353.027, -515.913), 1e-3));
+        bool flushLeft = true;
+        for (const auto& p : Sample(flush)) flushLeft = flushLeft && p.x >= 353.027 - 1e-6;
+        TEST("flush tail: nothing beyond the side it runs on from", flushLeft);
+        TEST("flush tail: no bend grip", !BubbleTailBends(BubbleTail::Flush) && BubbleTailBends(BubbleTail::Swept) &&
+                                         BubbleTailBends(BubbleTail::Curved) && !BubbleTailBends(BubbleTail::Straight));
+
+        BubbleSpec g;
+        g.box = Rect2Dd(100, 100, 200, 100);
+        g.radius = 10;
+        g.tailWidth = 20;
+        g.tail = BubbleTail::Flush;
+        g.tip = Point2Dd(60, 200);   // further left than below: the base up the left side, the bottom running on
+        const auto side = BubblePath(g);
+        bool level = true;
+        for (const auto& p : Sample(side)) level = level && p.y <= 200 + 1e-6;
+        TEST("flush tail to the left: the bottom runs on to the tip", has(ends(side), g.tip, 1e-6) && level);
+        TEST("flush tail to the left: its base up the left side", has(ends(side), Point2Dd(100, 180), 1e-6));
+        g.tip = Point2Dd(130, 240);  // below, off the line of the left side
+        TEST("flush tail off the side's line: the corner stays, sharp",
+             Moves(BubblePath(g)) == 1 && has(ends(BubblePath(g)), Point2Dd(100, 200), 1e-6) &&
+             has(ends(BubblePath(g)), Point2Dd(120, 200), 1e-6));
+        g.tip = Point2Dd(330, 240);  // below the right side: out of the bottom right corner
+        TEST("flush tail on the right: its base along the bottom from that corner",
+             has(ends(BubblePath(g)), Point2Dd(280, 200), 1e-6) && has(ends(BubblePath(g)), Point2Dd(300, 200), 1e-6));
+        g.tailWidth = 1000;
+        g.tip = Point2Dd(100, 240);
+        bool finite = true;
+        for (const auto& p : Sample(BubblePath(g))) finite = finite && std::isfinite(p.x) && std::isfinite(p.y);
+        TEST("flush tail wider than the side: kept short of the next corner",
+             finite && has(ends(BubblePath(g)), Point2Dd(290, 200), 1e-6));
+        g.tip = Point2Dd(200, 150);
+        TEST("flush tail: a tip inside draws none", Moves(BubblePath(g)) == 1 && BubblePath(g).commands.size() > 4);
+
+        // An oval: the tail leaves along a line touching it, on the side
+        // further out across the way the tip lies.
+        g.body = BubbleBody::Oval;
+        g.tailWidth = 20;
+        g.tip = Point2Dd(120, 260);
+        const auto ot = BubbleTailOf(g);
+        auto touching = [&](const Point2Dd& p) {
+            const double nx = (p.x - 200) / (100.0 * 100.0), ny = (p.y - 150) / (50.0 * 50.0);
+            const double dx = p.x - g.tip.x, dy = p.y - g.tip.y;
+            return std::fabs(nx * dx + ny * dy) / (std::hypot(nx, ny) * std::hypot(dx, dy)) < 1e-6;
+        };
+        const Point2Dd& outer = ot.b0.x < ot.b1.x ? ot.b0 : ot.b1;
+        const Point2Dd& inner = ot.b0.x < ot.b1.x ? ot.b1 : ot.b0;
+        TEST("oval flush tail: the outer edge touches the oval", ot.any && touching(outer) && !touching(inner));
+        TEST("oval flush tail: the base the tail's width round", std::fabs(Dist(outer, inner) - 20) < 1.5);
+        bool outside = true;
+        for (const auto& p : Sample(BubblePath(g)))
+            if (p.y > 190) outside = outside && std::pow((p.x - 200) / 100, 2) + std::pow((p.y - 150) / 50, 2) >= 1 - 2e-3;
+        TEST("oval flush tail: its edges stay outside the oval", Moves(BubblePath(g)) == 1 && outside);
+        g.body = BubbleBody::Cloud;
+        BubbleSpec straightCloud = g;
+        straightCloud.tail = BubbleTail::Straight;
+        TEST("cloud flush tail: the straight one", Sample(BubblePath(g)).size() == Sample(BubblePath(straightCloud)).size() &&
+                                                   Dist(Sample(BubblePath(g))[5], Sample(BubblePath(straightCloud))[5]) < 1e-12);
+
+        // Swept: the edge outside the bend bent by it, the other two fifths
+        // as much, to a point sharper than a curved tail's.
+        BubbleSpec w;
+        w.box = Rect2Dd(100, 100, 200, 100);
+        w.radius = 10;
+        w.tailWidth = 20;
+        w.tip = Point2Dd(150, 260);
+        w.bend = Point2Dd(12, 0);
+        w.tail = BubbleTail::Swept;
+        const auto swept = BubblePath(w);
+        TEST("swept tail: one closed outline to the tip", Moves(swept) == 1 && swept.Closed && has(ends(swept), w.tip, 1e-6));
+        // The base runs from 185 to 165 along the bottom; the outer edge's
+        // middle is its straight line's moved by the bend.
+        TEST("swept tail: the outer edge bows out by the bend", has(Sample(swept), Point2Dd((185 + 150) / 2.0 + 12, 230), 1e-6));
+        // The angle between the two edges where they meet at the tip.
+        auto tipAngle = [&](const VectorStorage::PathData& path) {
+            const auto segs = VectorConverter::PathOps::NormalizePath(path);
+            for (size_t i = 0; i + 1 < segs.size(); ++i) {
+                if (segs[i].kind != FlatSeg::Cubic || Dist(segs[i].p[2], w.tip) > 1e-9 || segs[i + 1].kind != FlatSeg::Cubic) continue;
+                const Point2Dd a(segs[i].p[1].x - w.tip.x, segs[i].p[1].y - w.tip.y);
+                const Point2Dd c(segs[i + 1].p[0].x - w.tip.x, segs[i + 1].p[0].y - w.tip.y);
+                return std::acos((a.x * c.x + a.y * c.y) / (std::hypot(a.x, a.y) * std::hypot(c.x, c.y))) * 180 / kPi;
+            }
+            return -1.0;
+        };
+        BubbleSpec curved = w;
+        curved.tail = BubbleTail::Curved;
+        TEST("swept tail: sharper at the tip than a curved one", tipAngle(swept) > 20 && tipAngle(swept) > 2 * tipAngle(BubblePath(curved)));
+        w.bend = Point2Dd(-12, 0);
+        TEST("swept tail: bent the other way, the other edge bows",
+             has(Sample(BubblePath(w)), Point2Dd((165 + 150) / 2.0 - 12, 230), 1e-6));
+        w.bend = Point2Dd(0, 0);
+        BubbleSpec straight = w;
+        straight.tail = BubbleTail::Straight;
+        TEST("swept tail: no bend is the straight tail", Sample(BubblePath(w)).size() == Sample(BubblePath(straight)).size());
+        TEST("swept tail: its first bend a fifth of a curved one's, the other way",
+             Dist(DefaultBubbleBend(w), Point2Dd(-DefaultBubbleBend(straight).x * 0.2, -DefaultBubbleBend(straight).y * 0.2)) < 1e-12);
+
+        // A reference: an oval bubble whose tail sweeps down and left,
+        // drawn from the tool's first bend.
+        BubbleSpec c;
+        c.box = Rect2Dd(110.945, -566.709, 66.306, 47.364);
+        c.body = BubbleBody::Oval;
+        c.tip = Point2Dd(116.9, -510.0);
+        c.tailWidth = 16;
+        c.tail = BubbleTail::Swept;
+        c.bend = DefaultBubbleBend(c);
+        const auto ct = BubbleTailOf(c);
+        TEST("swept reference: the first bend near the reference's", Dist(c.bend, Point2Dd(1.2, 1.15)) < 0.3);
+        TEST("swept reference: the base near the reference's",
+             ct.any && Dist(ct.b0, Point2Dd(138.732, -519.643)) < 5 && Dist(ct.b1, Point2Dd(123.453, -524.489)) < 5);
     }
 
     // ----- how many dots -----
