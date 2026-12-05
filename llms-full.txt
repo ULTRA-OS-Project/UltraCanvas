@@ -119946,6 +119946,14 @@ id from the list (`app.<name>`, `lib.<name>`) or `other`.
 UltraOffice and UltraClipboard does exactly that, with the
 application and its version filled in.
 
+Those applications start `UltraFeedback` by name: beside their own executable
+first, then on the `PATH` (`UltraCanvasDesktopShell::LaunchProgram`). A
+package that carries one of them therefore carries UltraFeedback in the same
+folder, or the entry answers *UltraFeedback could not be started*.
+`package-linux.sh` refuses to make a package where a program started by name
+was built and left out; `package-win.sh` and `package-macos.sh` take it with
+the other applications.
+
 ## Hearing of an answer
 
 - **In the app**: the count beside *My items*, and the badge on each item.
