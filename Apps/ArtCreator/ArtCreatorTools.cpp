@@ -3,11 +3,13 @@
 // line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
-// Version: 1.9.0 - the line width row (a field from 0.25 pt and a sample at the zoom); the
+// Version: 1.9.0 - option dropdowns, checkboxes and length fields in the labels' 11 pt (SetFontSize, kept
+//                 through a theme change); the line width row (a field from 0.25 pt and a sample at the zoom); the
 //                 Spiral and Wave tools, whose options reshape the selected spirals and waves,
 //                 and a wave's grip that sets the length of a full wave; the Speech Bubble tool,
 //                 its tail's tip a grip, its tail straight, curved (a second grip bends it) or a
-//                 thought bubble's shrinking dots; the Crop tool (a picture's crop as a ClipView keyhole,
+//                 thought bubble's shrinking dots (how many an option), its body rounded, oval
+//                 or a cloud of puffs; the Crop tool (a picture's crop as a ClipView keyhole,
 //                 eight handles, the whole picture faint while dragging); a double-click on a
 //                 picture with the Selector crops it
 // Version: 1.8.0 - rounded corners: Rectangle and Quick Shape share a Rounded corners section (a
@@ -120,6 +122,7 @@ void AddSliderRow(UltraCanvasContainer& panel, const std::string& id, const std:
 void AddCheckbox(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
                  bool checked, const std::function<void(bool)>& onChange) {
     auto cb = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 0, kRowH, label);
+    cb->SetFontSize(11.0f);    // the labels' size
     cb->SetChecked(checked);
     cb->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     cb->onStateChanged = [onChange](CheckedState, CheckedState n) {
@@ -137,6 +140,7 @@ void AddDropdown(UltraCanvasContainer& panel, const std::string& id, const std::
     lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     row->AddChild(lbl);
     auto dd = CreateDropdown(id + "-dropdown", 0, 0, 120, kRowH);
+    dd->SetFontSize(11.0f);    // the labels' size
     for (const auto& it : items) dd->AddItem(it);
     dd->SetSelectedIndex(std::clamp(selected, 0, static_cast<int>(items.size()) - 1), false);
     dd->onSelectionChanged = [onChange](int index, const DropdownItem&) { if (onChange) onChange(index); };
@@ -299,7 +303,7 @@ void AddLineWidthRow(UltraCanvasContainer& panel, const std::string& id, const s
     field->SetSuffix(" pt");
     field->SetLayout(SpinnerLayout::UpDownRight);
     field->SetButtonThickness(14.0f);
-    field->GetStyle().fontStyle.fontSize = 11.0f;
+    field->SetFontSize(11.0f);
     field->SetTooltip(Tr("Line width in points, from a 0.25 pt hairline"));
     field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(field);
@@ -370,7 +374,7 @@ void AddLengthRow(UltraCanvasContainer& panel, const std::string& id, const std:
     field->SetSuffix(" " + symbol);
     field->SetLayout(SpinnerLayout::UpDownRight);
     field->SetButtonThickness(14.0f);
-    field->GetStyle().fontStyle.fontSize = 11.0f;
+    field->SetFontSize(11.0f);
     if (!tooltip.empty()) field->SetTooltip(tooltip);
     field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(field);
@@ -1741,7 +1745,7 @@ protected:
         field->SetSuffix(" " + symbol);
         field->SetLayout(SpinnerLayout::UpDownRight);
         field->SetButtonThickness(14.0f);
-        field->GetStyle().fontStyle.fontSize = 11.0f;
+        field->SetFontSize(11.0f);
         field->SetTooltip(Tr("How round the corners are: the radius of each rounded corner"));
         field->SetDisabled(!o.roundCorners);
         field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -2425,8 +2429,8 @@ protected:
     }
 };
 
-// A speech bubble: the rectangle dragged is its body (a rounded rectangle
-// or an oval), its tail pointing down and to the left at first. A selected
+// A speech bubble: the rectangle dragged is its body (a rounded rectangle,
+// an oval or a cloud), its tail pointing down and to the left at first. A selected
 // bubble shows a round grip at its tail's tip; dragging it points the tail
 // (into the body, no tail). A curved tail, or a thought bubble's row of
 // dots, has a second, hollow grip at its middle that bends it.
@@ -2441,11 +2445,12 @@ protected:
     PathData Make(const ArtShapes::BubbleSpec& spec) const override { return ArtShapes::BubblePath(spec); }
     std::string EditLabel() const override { return Tr("Change Speech Bubble"); }
     bool ReadOptions(const ArtShapes::BubbleSpec& b, ArtToolOptions& o) const override {
-        const bool changed = o.bubbleOval != b.oval || std::fabs(o.bubbleRadius - b.radius) > 1e-3 ||
+        const bool changed = o.bubbleBody != static_cast<int>(b.body) || std::fabs(o.bubbleRadius - b.radius) > 1e-3 ||
                              std::fabs(o.bubbleTailWidth - b.tailWidth) > 1e-3 ||
-                             o.bubbleTail != static_cast<int>(b.tail);
-        o.bubbleOval = b.oval;
+                             o.bubbleTail != static_cast<int>(b.tail) || o.bubbleDots != b.dots;
+        o.bubbleBody = static_cast<int>(b.body);
         o.bubbleTail = static_cast<int>(b.tail);
+        o.bubbleDots = b.dots;
         o.bubbleRadius = static_cast<float>(b.radius);
         o.bubbleTailWidth = static_cast<float>(b.tailWidth);
         return changed;
@@ -2454,13 +2459,17 @@ protected:
     ArtShapes::BubbleSpec SpecNow(const ArtToolOptions& o) const {
         ArtShapes::BubbleSpec b;
         b.box = Box();
-        b.oval = o.bubbleOval;
+        b.body = BodyKind(o.bubbleBody);
+        b.dots = std::clamp(o.bubbleDots, 1, ArtShapes::MostBubbleDots);
         b.radius = o.bubbleRadius;
         b.tailWidth = o.bubbleTailWidth;
         b.tip = Point2Dd(b.box.x + b.box.width * 0.25, b.box.y + b.box.height * 1.5);
         b.tail = TailKind(o.bubbleTail);
         if (b.tail != ArtShapes::BubbleTail::Straight) b.bend = ArtShapes::DefaultBubbleBend(b);
         return b;
+    }
+    static ArtShapes::BubbleBody BodyKind(int i) {
+        return static_cast<ArtShapes::BubbleBody>(std::clamp(i, 0, ArtShapes::BubbleBodyCount - 1));
     }
     static ArtShapes::BubbleTail TailKind(int i) {
         return static_cast<ArtShapes::BubbleTail>(std::clamp(i, 0, ArtShapes::BubbleTailCount - 1));
@@ -2472,10 +2481,10 @@ protected:
 
     void ExtraOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) override {
         ArtToolOptions& o = *ctx.options;
-        AddDropdown(panel, "ac-bubble-body", Tr("Body"), {Tr("Rounded"), Tr("Oval")}, o.bubbleOval ? 1 : 0,
+        AddDropdown(panel, "ac-bubble-body", Tr("Body"), {Tr("Rounded"), Tr("Oval"), Tr("Cloud")}, o.bubbleBody,
                     [this, &ctx, &o](int i) {
-                        o.bubbleOval = i == 1;
-                        ApplyToSelection(ctx, [i](ArtShapes::BubbleSpec& b) { b.oval = i == 1; });
+                        o.bubbleBody = i;
+                        ApplyToSelection(ctx, [i](ArtShapes::BubbleSpec& b) { b.body = BodyKind(i); });
                     });
         AddDropdown(panel, "ac-bubble-tail-kind", Tr("Tail"), {Tr("Straight"), Tr("Curved"), Tr("Thought dots")},
                     o.bubbleTail, [this, &ctx, &o](int i) {
@@ -2487,11 +2496,18 @@ protected:
                                 b.bend = ArtShapes::DefaultBubbleBend(b);
                         });
                     });
+        AddSliderRow(panel, "ac-bubble-dots", Tr("Dots"), 1.0f, static_cast<float>(ArtShapes::MostBubbleDots),
+                     static_cast<float>(o.bubbleDots), 1.0f, true, [this, &ctx, &o](float v) {
+                         const int n = std::clamp(static_cast<int>(std::lround(v)), 1, ArtShapes::MostBubbleDots);
+                         if (n == o.bubbleDots) return;
+                         o.bubbleDots = n;
+                         ApplyToSelection(ctx, [n](ArtShapes::BubbleSpec& b) { b.dots = n; });
+                     });
         double perUnit = 1.0;
         std::string symbol;
         PageUnit(ctx, perUnit, symbol);
         AddLengthRow(panel, "ac-bubble-radius", Tr("Radius"), o.bubbleRadius, 0.0, perUnit, symbol,
-                     Tr("How round the body's corners are (a rounded body)"),
+                     Tr("How round the body's corners are (a rounded body), or how big a cloud's puffs are"),
                      [this, &ctx, &o](double pt, bool merge) {
                          o.bubbleRadius = static_cast<float>(pt);
                          ApplyToSelection(ctx, [pt](ArtShapes::BubbleSpec& b) { b.radius = pt; }, merge);

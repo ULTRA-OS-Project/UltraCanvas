@@ -4,7 +4,8 @@
 // and every command; the drawings' tabs (one canvas, selection and history
 // each).
 // Version: 1.16.0 - the line width rows follow the zoom and the line colour (RefreshLineWidthPreviews);
-//                  the Crop tool hides the selection frame; a cropped picture is "1 cropped picture"
+//                  the Crop tool hides the selection frame; a cropped picture is "1 cropped picture";
+//                  the transform fields keep their 11 pt through a theme change (SetFontSize)
 // Version: 1.15.1 - a text typed on the page keeps its lines' baselines a line spacing apart, as the
 //                  drawing does: a line of a larger font, or of two fonts, no longer lower
 // Version: 1.15.0 - ObjectCountOf (a host asks whether a file it handed over was read)
@@ -856,7 +857,7 @@ void ArtCreatorWindow::BuildTransformBar() {
         s->SetStep(step);
         s->SetLayout(SpinnerLayout::UpDownRight);
         s->SetButtonThickness(14.0f);
-        s->GetStyle().fontStyle.fontSize = 11.0f;
+        s->SetFontSize(11.0f);
         s->SetTooltip(tooltip);
         s->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         // Every step applies at once, so the drawing follows a held arrow;

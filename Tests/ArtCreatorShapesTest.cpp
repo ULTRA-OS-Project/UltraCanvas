@@ -9,6 +9,7 @@
 // one is not. A speech bubble is one closed outline: its body, and a tail
 // out to the tip from the side the tip lies beyond (none when the tip is
 // inside). Headless.
+// Version: 1.3.0 - a cloud bubble; how many dots
 // Version: 1.2.0 - a bubble's curved tail and thought-bubble dots
 // Version: 1.1.0 - speech bubbles
 // Version: 1.0.0
@@ -57,6 +58,36 @@ std::vector<Point2Dd> Sample(const VectorStorage::PathData& path) {
         }
     }
     return pts;
+}
+
+// Each subpath's points, as Sample.
+std::vector<std::vector<Point2Dd>> Parts(const VectorStorage::PathData& path) {
+    std::vector<std::vector<Point2Dd>> parts;
+    Point2Dd at;
+    for (const auto& s : VectorConverter::PathOps::NormalizePath(path)) {
+        if (s.kind == FlatSeg::Move) parts.emplace_back();
+        if (parts.empty()) parts.emplace_back();
+        if (s.kind == FlatSeg::Cubic) {
+            for (int i = 1; i <= 16; ++i) {
+                const double t = i / 16.0, u = 1 - t;
+                parts.back().emplace_back(u * u * u * at.x + 3 * u * u * t * s.p[0].x + 3 * u * t * t * s.p[1].x + t * t * t * s.p[2].x,
+                                          u * u * u * at.y + 3 * u * u * t * s.p[0].y + 3 * u * t * t * s.p[1].y + t * t * t * s.p[2].y);
+            }
+            at = s.p[2];
+        } else {
+            at = s.p[0];
+            parts.back().push_back(at);
+        }
+    }
+    return parts;
+}
+
+// A subpath's bounding box centre and width.
+void Extent(const std::vector<Point2Dd>& pts, Point2Dd& centre, double& width) {
+    double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const auto& p : pts) { x0 = std::min(x0, p.x); x1 = std::max(x1, p.x); y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); }
+    centre = Point2Dd((x0 + x1) / 2, (y0 + y1) / 2);
+    width = x1 - x0;
 }
 
 int Moves(const VectorStorage::PathData& path) {
@@ -250,7 +281,7 @@ int main() {
         }
         TEST("bubble: sharp corners are corners", cubics == 0 && lines >= 6 && lines <= 7);
         // An oval: on the ellipse but for the tip.
-        b.oval = true;
+        b.body = BubbleBody::Oval;
         b.tip = Point2Dd(200, 300);
         double worst = 0;
         bool ovalTip = false;
@@ -303,29 +334,15 @@ int main() {
         const auto dots = BubblePath(b);
         TEST("thought dots: the body and three dots", Moves(dots) == 4);
         // Each dot's centre and size from its samples.
-        std::vector<std::vector<Point2Dd>> parts;
-        Point2Dd at;
-        for (const auto& s : VectorConverter::PathOps::NormalizePath(dots)) {
-            if (s.kind == FlatSeg::Move) parts.emplace_back();
-            if (s.kind == FlatSeg::Cubic) {
-                for (int i = 1; i <= 16; ++i) {
-                    const double t = i / 16.0, u = 1 - t;
-                    parts.back().emplace_back(u * u * u * at.x + 3 * u * u * t * s.p[0].x + 3 * u * t * t * s.p[1].x + t * t * t * s.p[2].x,
-                                              u * u * u * at.y + 3 * u * u * t * s.p[0].y + 3 * u * t * t * s.p[1].y + t * t * t * s.p[2].y);
-                }
-                at = s.p[2];
-            } else {
-                at = s.p[0];
-                parts.back().push_back(at);
-            }
-        }
+        const auto parts = Parts(dots);
         std::vector<Point2Dd> centres;
         std::vector<double> sizes;
         for (size_t i = 1; i < parts.size(); ++i) {
-            double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-            for (const auto& p : parts[i]) { x0 = std::min(x0, p.x); x1 = std::max(x1, p.x); y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); }
-            centres.emplace_back((x0 + x1) / 2, (y0 + y1) / 2);
-            sizes.push_back(x1 - x0);
+            Point2Dd c;
+            double w = 0;
+            Extent(parts[i], c, w);
+            centres.push_back(c);
+            sizes.push_back(w);
         }
         bool body = true;
         for (const auto& p : parts.empty() ? std::vector<Point2Dd>{} : parts[0])
@@ -344,7 +361,7 @@ int main() {
              Dist(Sample(bentDots)[Sample(bentDots).size() / 2], Sample(dots)[Sample(dots).size() / 2]) > 1);
         b.tip = Point2Dd(200, 150);
         TEST("thought dots: a tip inside draws none", Moves(BubblePath(b)) == 1);
-        b.oval = true;
+        b.body = BubbleBody::Oval;
         b.tip = Point2Dd(200, 300);
         TEST("oval thought bubble: the ellipse and three dots", Moves(BubblePath(b)) == 4);
         b.tail = BubbleTail::Curved;
@@ -356,6 +373,99 @@ int main() {
         const auto known = BubbleOf(BubblePath(b));
         TEST("a curved bubble is known with its bend",
              known && known->tail == BubbleTail::Curved && Dist(known->bend, b.bend) < 1e-12);
+    }
+
+    // ----- how many dots -----
+    {
+        BubbleSpec b;
+        b.box = Rect2Dd(100, 100, 200, 100);
+        b.tailWidth = 20;
+        b.tip = Point2Dd(150, 260);
+        b.tail = BubbleTail::Dots;
+        b.dots = 5;
+        TEST("dots: five asked, five drawn", Moves(BubblePath(b)) == 6);
+        b.dots = 1;
+        const auto one = Parts(BubblePath(b));
+        Point2Dd c;
+        double w = 0;
+        if (one.size() == 2) Extent(one[1], c, w);
+        TEST("dots: one is the full size, on the tip", one.size() == 2 && std::fabs(w - 20) < 0.1 && Dist(c, b.tip) < 0.05);
+        b.dots = 99;
+        TEST("dots: no more than the most", Moves(BubblePath(b)) == 1 + MostBubbleDots);
+        // Twelve on a short row: smaller, so none overlaps the next.
+        b.dots = 12;
+        b.tip = Point2Dd(150, 230);
+        const auto many = Parts(BubblePath(b));
+        bool apart = many.size() == 13;
+        for (size_t i = 1; apart && i + 1 < many.size(); ++i) {
+            Point2Dd c0, c1;
+            double w0 = 0, w1 = 0;
+            Extent(many[i], c0, w0);
+            Extent(many[i + 1], c1, w1);
+            apart = w0 > w1 && Dist(c0, c1) > (w0 + w1) / 2;
+        }
+        TEST("dots: many on a short row shrink apart", apart);
+    }
+
+    // ----- a cloud -----
+    {
+        BubbleSpec b;
+        b.box = Rect2Dd(100, 100, 200, 100);
+        b.body = BubbleBody::Cloud;
+        b.radius = 12;
+        b.tip = Point2Dd(200, 150);
+        const auto puffs = CloudPuffs(b);
+        TEST("cloud: a puff for about every three radii round it", puffs.size() == 13);
+        bool joined = true;
+        for (size_t k = 0; k < puffs.size(); ++k)
+            joined = joined && Dist(puffs[k].End(), puffs[(k + 1) % puffs.size()].Start()) < 1e-9;
+        TEST("cloud: each puff ends where the next starts", joined);
+        const auto cloud = BubblePath(b);
+        double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (const auto& p : Sample(cloud)) { x0 = std::min(x0, p.x); x1 = std::max(x1, p.x); y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); }
+        TEST("cloud: one closed outline", Moves(cloud) == 1 && cloud.Closed);
+        TEST("cloud: it fills its box", std::fabs(x0 - 100) < 0.5 && std::fabs(x1 - 300) < 0.5 && std::fabs(y0 - 100) < 0.5 && std::fabs(y1 - 200) < 0.5);
+        int cubics = 0;
+        for (const auto& s : VectorConverter::PathOps::NormalizePath(cloud)) cubics += s.kind == FlatSeg::Cubic;
+        TEST("cloud: two curves a puff", cubics == 26);
+        b.radius = 0;
+        TEST("cloud: no more than forty puffs", CloudPuffs(b).size() == 40);
+        b.radius = 1000;
+        TEST("cloud: big puffs no wider than half the box", CloudPuffs(b).size() == 10);
+        b.radius = 12;
+        b.tailWidth = 20;
+        b.tip = Point2Dd(150, 260);
+        const auto tailed = BubblePath(b);
+        bool tip = false;
+        for (const auto& p : Sample(tailed)) tip = tip || Dist(p, b.tip) < 1e-3;
+        TEST("cloud: a tail out of it, one outline", Moves(tailed) == 1 && tailed.Closed && tip);
+        const auto t = BubbleTailOf(b);
+        TEST("cloud: the tail leaves from the bottom", t.any && t.base.y > 180 && Dist(t.b0, t.b1) > 5 && Dist(t.b0, t.b1) < 25);
+        b.tail = BubbleTail::Curved;
+        b.bend = Point2Dd(20, 0);
+        tip = false;
+        for (const auto& p : Sample(BubblePath(b))) tip = tip || Dist(p, b.tip) < 1e-3;
+        TEST("cloud: a curved tail reaches the tip", Moves(BubblePath(b)) == 1 && tip);
+        b.tail = BubbleTail::Dots;
+        b.bend = Point2Dd(0, 0);
+        TEST("cloud: a thought cloud and its dots", Moves(BubblePath(b)) == 4);
+        // The dots start at the puffs' edge: the first clear of every puff.
+        const auto cloudPuffs = CloudPuffs(b);
+        const auto parts = Parts(BubblePath(b));
+        Point2Dd first;
+        double firstWidth = 0;
+        if (parts.size() == 4) Extent(parts[1], first, firstWidth);
+        bool clear = parts.size() == 4;
+        for (const auto& c : cloudPuffs) clear = clear && Dist(first, c.centre) > c.radius + firstWidth / 2;
+        TEST("cloud: the first dot clear of the puffs", clear);
+        const auto edge = CloudEdge(cloudPuffs, Point2Dd(200, 150), b.tip);
+        TEST("cloud: its edge found below", edge && edge->y > 185 && edge->y < 201);
+        // Big puffs in a flat box: no wider than most of its height.
+        b.box = Rect2Dd(0, 0, 210, 56);
+        b.radius = 25;
+        bool narrow = true;
+        for (const auto& c : CloudPuffs(b)) narrow = narrow && Dist(c.Start(), c.End()) < 0.5 * 56 + 1;
+        TEST("cloud: puffs no wider than a flat box allows", narrow);
     }
 
     // ----- what a path was made from -----

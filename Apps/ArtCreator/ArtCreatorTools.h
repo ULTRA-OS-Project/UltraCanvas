@@ -102,11 +102,13 @@ struct ArtToolOptions {
     bool  waveOscillate = false;
     float waveOscillation = 240.0f;
     float waveMinHeight = 0.3f;
-    // Speech bubble: an oval body (else a rounded rectangle), its corners'
-    // radius and the tail's width where it meets the body, document units;
-    // the tail straight, curved or a thought bubble's dots (BubbleTail).
-    bool  bubbleOval = false;
+    // Speech bubble: its body (BubbleBody: rounded, oval or a cloud), the
+    // corners' radius (a cloud's puff size) and the tail's width where it
+    // meets the body, document units; the tail straight, curved or a
+    // thought bubble's dots (BubbleTail), and how many dots.
+    int   bubbleBody = 0;
     int   bubbleTail = 0;
+    int   bubbleDots = 3;
     float bubbleRadius = 12.0f;
     float bubbleTailWidth = 24.0f;
     float freehandSmoothing = 2.0f;    // simplification tolerance in screen pixels

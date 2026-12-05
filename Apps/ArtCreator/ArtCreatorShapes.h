@@ -14,6 +14,8 @@
 // back by an undo - is that spiral or wave again; a path edited node by node
 // is not. The memory lasts while ArtCreator runs. Header-only, so the test
 // reaches it without the window.
+// Version: 1.3.0 - a bubble's body Rounded, Oval or a Cloud of puffs (BubbleBody, CloudPuffs);
+//                  a thought bubble's number of dots (BubbleSpec::dots)
 // Version: 1.2.0 - a bubble's tail straight, curved (BubbleSpec::bend) or a thought bubble's dots;
 //                  BubbleTailOf, BubbleBendHandle, DefaultBubbleBend
 // Version: 1.1.0 - BubblePath, BubbleOf
@@ -64,25 +66,31 @@ struct WaveSpec {
     double minHeight = 1.0;      // the lowest height, as a fraction of the full (1: steady)
 };
 
-// A speech bubble: a body (a rounded rectangle, or an oval filling the
-// box) and a straight tail from its edge out to the tip, one closed outline.
-// A tip inside the body draws no tail.
-// A speech bubble's tail: straight, curved (bent by a handle at its
-// middle), or a thought bubble's row of shrinking dots (along the same
-// bend).
+// A speech bubble: a body filling the box and a tail from its edge out to
+// the tip, one closed outline; or a thought bubble's row of dots, circles
+// in the same path. A tip inside the body draws no tail.
+//
+// The body: a rounded rectangle, an oval, or a cloud - puffs (circle arcs)
+// round an oval, meeting in small inward points.
+enum class BubbleBody { Rounded = 0, Oval, Cloud };
+constexpr int BubbleBodyCount = 3;
+// The tail: straight, curved (bent by a handle at its middle), or a
+// thought bubble's row of shrinking dots (along the same bend).
 enum class BubbleTail { Straight = 0, Curved, Dots };
 constexpr int BubbleTailCount = 3;
+constexpr int MostBubbleDots = 12;
 
 struct BubbleSpec {
     Rect2Dd box;                 // the body
-    bool oval = false;
-    double radius = 12;          // the rounded rectangle's corners
+    BubbleBody body = BubbleBody::Rounded;
+    double radius = 12;          // the rounded rectangle's corners; a cloud's puffs (about a third as wide)
     Point2Dd tip;                // where the tail points
     double tailWidth = 24;       // where the tail meets the body (the largest dot's width)
     BubbleTail tail = BubbleTail::Straight;
     // How far the middle of a curved tail (or of the row of dots) lies off
     // the straight line from its base to the tip.
     Point2Dd bend{0, 0};
+    int dots = 3;                // a thought bubble's dots, 1 to MostBubbleDots
 };
 
 namespace Detail {
@@ -224,7 +232,134 @@ struct BubbleTailLayout {
     Point2Dd b0, b1;             // a tail's base, in the outline's direction (clockwise)
     int side = -1;               // a rounded body: the side it leaves (0 top, clockwise)
     double a0 = 0, a1 = 0;       // an oval: the arc drawn, parametric angles
+    int puff = -1;               // a cloud: the tail leaves where this puff starts,
+    double cut = 0, cutBefore = 0;   // ... angles cut from its start and from the end of the one before
 };
+
+// One puff of a cloud: a circle arc, `sweep` radians from `from` (page y
+// down), clockwise round the cloud.
+struct BubblePuff {
+    Point2Dd centre;
+    double radius = 0, from = 0, sweep = 0;
+    Point2Dd At(double a) const { return Point2Dd(centre.x + radius * std::cos(a), centre.y + radius * std::sin(a)); }
+    Point2Dd Start() const { return At(from); }
+    Point2Dd End() const { return At(from + sweep); }
+};
+
+// A cloud's puffs: their ends evenly spaced round an inner oval, each puff
+// a 160° arc (bulging out a little under half its width), about three
+// times the radius wide but no wider than half the box's height (or
+// width); 5 to 40 of them, the first starting at the top.
+// The inner oval is sized so the puffs just reach the box.
+inline std::vector<BubblePuff> CloudPuffs(const BubbleSpec& b) {
+    const Rect2Dd& r = b.box;
+    if (r.width <= 0 || r.height <= 0) return {};
+    const double rx = r.width / 2, ry = r.height / 2, cx = r.x + rx, cy = r.y + ry;
+    const double around = kPi * (3 * (rx + ry) - std::sqrt((3 * rx + ry) * (rx + 3 * ry)));
+    const double width = std::clamp(3 * b.radius, around / 40, 0.5 * std::min(r.width, r.height));
+    const int n = std::clamp(static_cast<int>(std::lround(around / width)), 5, 40);
+    const double half = 80.0 * kPi / 180;
+
+    auto build = [&](double ix, double iy, double ox, double oy) {
+        // Evenly along the inner oval: its length sampled finely.
+        constexpr int kSamples = 720;
+        std::vector<double> length(kSamples + 1, 0.0);
+        auto at = [&](double t) { return Point2Dd(ox + ix * std::cos(t), oy + iy * std::sin(t)); };
+        auto angle = [&](int i) { return -kPi / 2 + 2 * kPi * i / kSamples; };
+        for (int i = 1; i <= kSamples; ++i) {
+            const Point2Dd p = at(angle(i - 1)), q = at(angle(i));
+            length[i] = length[i - 1] + std::hypot(q.x - p.x, q.y - p.y);
+        }
+        std::vector<Point2Dd> ends;
+        for (int k = 0, i = 0; k < n; ++k) {
+            const double want = length[kSamples] * k / n;
+            while (i < kSamples - 1 && length[i + 1] < want) ++i;
+            const double part = length[i + 1] > length[i] ? (want - length[i]) / (length[i + 1] - length[i]) : 0;
+            ends.push_back(at(angle(i) + part * (angle(i + 1) - angle(i))));
+        }
+        std::vector<BubblePuff> puffs;
+        for (int k = 0; k < n; ++k) {
+            const Point2Dd& p = ends[k];
+            const Point2Dd& q = ends[(k + 1) % n];
+            const double chord = std::hypot(q.x - p.x, q.y - p.y);
+            if (chord < 1e-12) continue;
+            // Clockwise on the page, the outside is to the left of the way along.
+            const Point2Dd out((q.y - p.y) / chord, -(q.x - p.x) / chord);
+            BubblePuff puff;
+            puff.radius = chord / 2 / std::sin(half);
+            const double back = puff.radius * std::cos(half);
+            puff.centre = Point2Dd((p.x + q.x) / 2 - out.x * back, (p.y + q.y) / 2 - out.y * back);
+            puff.from = std::atan2(p.y - puff.centre.y, p.x - puff.centre.x);
+            double sweep = std::atan2(q.y - puff.centre.y, q.x - puff.centre.x) - puff.from;
+            while (sweep > kPi) sweep -= 2 * kPi;
+            while (sweep <= -kPi) sweep += 2 * kPi;
+            puff.sweep = sweep;
+            puffs.push_back(puff);
+        }
+        return puffs;
+    };
+    // The box the puffs fill.
+    auto reach = [&](const std::vector<BubblePuff>& puffs, Rect2Dd& box) {
+        double x0 = 1e300, x1 = -1e300, y0 = 1e300, y1 = -1e300;
+        for (const BubblePuff& c : puffs) {
+            auto take = [&](double a) {
+                const Point2Dd p = c.At(a);
+                x0 = std::min(x0, p.x);
+                x1 = std::max(x1, p.x);
+                y0 = std::min(y0, p.y);
+                y1 = std::max(y1, p.y);
+            };
+            take(c.from);
+            take(c.from + c.sweep);
+            for (int q = -4; q <= 4; ++q) {   // the circle's own extremes inside the arc
+                const double a = q * kPi / 2, d = std::remainder(a - c.from, 2 * kPi);
+                if (c.sweep > 0 ? (d > 0 && d < c.sweep) : (d < 0 && d > c.sweep)) take(a);
+            }
+        }
+        box = Rect2Dd(x0, y0, x1 - x0, y1 - y0);
+    };
+    const double bulge = 0.5 / std::sin(half) * (1 - std::cos(half));   // of a puff's width
+    const double inset = std::min(bulge * around / n, 0.45 * std::min(rx, ry));
+    // Grown and moved until the puffs fill the box (it is not quite even:
+    // a point between two puffs at the top, maybe a puff at the bottom).
+    double ix = rx - inset, iy = ry - inset, ox = cx, oy = cy;
+    auto puffs = build(ix, iy, ox, oy);
+    for (int pass = 0; pass < 6; ++pass) {
+        Rect2Dd got;
+        reach(puffs, got);
+        const double gx = r.width - got.width, gy = r.height - got.height;
+        const double mx = cx - (got.x + got.width / 2), my = cy - (got.y + got.height / 2);
+        if (std::fabs(gx) + std::fabs(mx) < 1e-4 * r.width && std::fabs(gy) + std::fabs(my) < 1e-4 * r.height) break;
+        ix = std::max(0.05 * rx, ix + gx / 2);
+        iy = std::max(0.05 * ry, iy + gy / 2);
+        ox += mx;
+        oy += my;
+        puffs = build(ix, iy, ox, oy);
+    }
+    return puffs;
+}
+
+// Where a line from the cloud's centre out towards `to` leaves the puffs.
+inline std::optional<Point2Dd> CloudEdge(const std::vector<BubblePuff>& puffs, const Point2Dd& from, const Point2Dd& to) {
+    const double len = std::hypot(to.x - from.x, to.y - from.y);
+    if (len < 1e-12) return std::nullopt;
+    const Point2Dd u((to.x - from.x) / len, (to.y - from.y) / len);
+    double best = -1;
+    for (const BubblePuff& c : puffs) {
+        const Point2Dd d(from.x - c.centre.x, from.y - c.centre.y);
+        const double half = u.x * d.x + u.y * d.y, rest = d.x * d.x + d.y * d.y - c.radius * c.radius;
+        const double disc = half * half - rest;
+        if (disc < 0) continue;
+        for (const double s : {-half + std::sqrt(disc), -half - std::sqrt(disc)}) {
+            if (s <= best) continue;
+            const double a = std::atan2(from.y + u.y * s - c.centre.y, from.x + u.x * s - c.centre.x);
+            const double along = std::remainder(a - c.from, 2 * kPi);
+            if (c.sweep > 0 ? (along >= -1e-9 && along <= c.sweep + 1e-9) : (along <= 1e-9 && along >= c.sweep - 1e-9)) best = s;
+        }
+    }
+    if (best < 0) return std::nullopt;
+    return Point2Dd(from.x + u.x * best, from.y + u.y * best);
+}
 
 namespace Detail {
     inline Point2Dd OvalAt(const Rect2Dd& r, double t) {
@@ -244,7 +379,37 @@ inline BubbleTailLayout BubbleTailOf(const BubbleSpec& b) {
     const double dx = b.tip.x - cx, dy = b.tip.y - cy;
     const double nx = dx / rx, ny = dy / ry;
     const double half = std::max(0.0, b.tailWidth / 2);
-    if (b.oval) {
+    if (b.body == BubbleBody::Cloud) {
+        if (nx * nx + ny * ny <= 1.0 + 1e-9) return t;
+        t.any = true;
+        const auto puffs = CloudPuffs(b);
+        if (b.tail == BubbleTail::Dots) {
+            const auto edge = CloudEdge(puffs, Point2Dd(cx, cy), b.tip);
+            t.base = edge ? *edge : Detail::OvalAt(r, std::atan2(ny, nx));
+            return t;
+        }
+        // From the inward point between two puffs nearest the half-way point.
+        if (puffs.empty() || half <= 0) return BubbleTailLayout{};
+        const Point2Dd target(cx + dx / 2, cy + dy / 2);
+        double best = 1e300;
+        for (size_t k = 0; k < puffs.size(); ++k) {
+            const Point2Dd p = puffs[k].Start();
+            const double d = std::hypot(p.x - target.x, p.y - target.y);
+            if (d < best) { best = d; t.puff = static_cast<int>(k); }
+        }
+        const BubblePuff& after = puffs[t.puff];
+        const BubblePuff& before = puffs[(t.puff + puffs.size() - 1) % puffs.size()];
+        // As far along each puff as half the tail's width, at most most of it.
+        const double h = std::min(half, 0.45 * std::min(std::hypot(after.End().x - after.Start().x, after.End().y - after.Start().y),
+                                                        std::hypot(before.End().x - before.Start().x, before.End().y - before.Start().y)));
+        t.cut = 2 * std::asin(std::min(1.0, h / (2 * after.radius)));
+        t.cutBefore = 2 * std::asin(std::min(1.0, h / (2 * before.radius)));
+        t.b0 = before.At(before.from + before.sweep - std::copysign(t.cutBefore, before.sweep));
+        t.b1 = after.At(after.from + std::copysign(t.cut, after.sweep));
+        t.base = Point2Dd((t.b0.x + t.b1.x) / 2, (t.b0.y + t.b1.y) / 2);
+        return t;
+    }
+    if (b.body == BubbleBody::Oval) {
         if (nx * nx + ny * ny <= 1.0 + 1e-9) return t;
         const double theta = std::atan2(ny, nx);
         t.any = true;
@@ -320,9 +485,11 @@ namespace Detail {
         QuadTo(segs, t.b0, q0, b.tip);
         QuadTo(segs, b.tip, q1, t.b1);
     }
-    // A thought bubble's dots: three, shrinking, along the bend from the
-    // body out to the tip - the last one on the tip.
+    // A thought bubble's dots: shrinking from the body out to the tip, the
+    // last one on it, along the bend; spaced by their sizes, and all
+    // smaller when the row is too short for them.
     inline void Dots(std::vector<FlatSeg>& segs, const BubbleSpec& b, const BubbleTailLayout& t) {
+        const int n = std::clamp(b.dots, 1, MostBubbleDots);
         const double big = std::max(0.5, b.tailWidth / 2);
         const Point2Dd q = QuadControl(t.base, b.tip, BubbleBendHandle(b, t));
         auto along = [&](double f) {
@@ -330,13 +497,26 @@ namespace Detail {
             return Point2Dd(u * u * t.base.x + 2 * u * f * q.x + f * f * b.tip.x,
                             u * u * t.base.y + 2 * u * f * q.y + f * f * b.tip.y);
         };
+        std::vector<double> size(n), at(n);
+        for (int i = 0; i < n; ++i) size[i] = big * (n == 1 ? 1.0 : 1.0 - 0.6 * i / (n - 1));
+        at[0] = 1.6 * size[0];                    // a gap from the body
+        for (int i = 1; i < n; ++i) at[i] = at[i - 1] + size[i - 1] + 1.5 * size[i];
         const double length = std::hypot(b.tip.x - t.base.x, b.tip.y - t.base.y);
-        const double fractions[3] = {0.3, 0.68, 1.0};
-        const double sizes[3] = {1.0, 0.65, 0.4};
-        for (int i = 0; i < 3; ++i) {
-            // Never wider than the room between it and its neighbours.
-            const double rr = std::min(big * sizes[i], length * 0.16 * sizes[i] + 0.25);
-            for (const auto& seg : VectorConverter::PathOps::EllipseSegs(along(fractions[i]), rr, rr)) segs.push_back(seg);
+        const double scale = std::min(1.0, length / at[n - 1]);
+        for (int i = 0; i < n; ++i) {
+            const double rr = std::max(0.25, size[i] * scale);
+            for (const auto& seg : VectorConverter::PathOps::EllipseSegs(along(at[i] / at[n - 1]), rr, rr)) segs.push_back(seg);
+        }
+    }
+    // A circle arc as cubics of at most a quarter turn each.
+    inline void ArcTo(std::vector<FlatSeg>& segs, const BubblePuff& c, double from, double sweep) {
+        const int parts = std::max(1, static_cast<int>(std::ceil(std::fabs(sweep) / (kPi / 2) - 1e-9)));
+        const double step = sweep / parts, k = 4.0 / 3.0 * std::tan(step / 4);
+        for (int i = 0; i < parts; ++i) {
+            const double a0 = from + i * step, a1 = a0 + step;
+            const Point2Dd p0 = c.At(a0), p1 = c.At(a1);
+            segs.push_back({FlatSeg::Cubic, {Point2Dd(p0.x - k * c.radius * std::sin(a0), p0.y + k * c.radius * std::cos(a0)),
+                                             Point2Dd(p1.x + k * c.radius * std::sin(a1), p1.y - k * c.radius * std::cos(a1)), p1}, false});
         }
     }
 }
@@ -351,7 +531,24 @@ inline VectorStorage::PathData BubblePath(const BubbleSpec& b) {
     const BubbleTailLayout tail = BubbleTailOf(b);
     const bool joined = tail.any && b.tail != BubbleTail::Dots;
 
-    if (b.oval) {
+    if (b.body == BubbleBody::Cloud) {
+        const auto puffs = CloudPuffs(b);
+        const int n = static_cast<int>(puffs.size());
+        if (n == 0) return {};
+        // From the puff the tail leaves at (or the first) round to the one
+        // before it, then the tail.
+        const int first = joined ? tail.puff : 0;
+        for (int i = 0; i < n; ++i) {
+            const BubblePuff& c = puffs[(first + i) % n];
+            double from = c.from, sweep = c.sweep;
+            if (joined && i == 0) { from += std::copysign(tail.cut, sweep); sweep -= std::copysign(tail.cut, sweep); }
+            if (joined && i == n - 1) sweep -= std::copysign(tail.cutBefore, sweep);
+            if (i == 0) segs.push_back({FlatSeg::Move, {c.At(from)}, false});
+            Detail::ArcTo(segs, c, from, sweep);
+        }
+        if (joined) Detail::Tail(segs, b, tail);
+        segs.back().closeAfter = true;
+    } else if (b.body == BubbleBody::Oval) {
         if (!joined) {
             segs = VectorConverter::PathOps::EllipseSegs(Point2Dd(cx, cy), rx, ry);
         } else {
