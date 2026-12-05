@@ -55,8 +55,8 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.23.0 - a Markdown area reads as shown; misspelled words  
-**Last Modified:** 2026-12-02  
+**Version:** 3.24.0 - every syntax colour set by both presets (dark punctuation showed black)  
+**Last Modified:** 2026-12-05  
 **Author:** UltraCanvas Framework  
 
 <!-- doc-check: void SendChatText(); void SaveNote(const std::string& text); std::vector<std::pair<size_t, size_t>> FindNoSpellRanges(const std::string& text); bool RangesOverlap(const std::vector<std::pair<size_t, size_t>>& ranges, size_t startByte, size_t byteLength); std::vector<std::string> lines; std::vector<size_t> matchOffsets; std::string term; -->
@@ -586,7 +586,9 @@ void SetCursorColor(const Color& color);
 ```cpp
 void ApplyDarkTheme();
 ```
-Applies dark color scheme with syntax highlighting.
+Applies dark color scheme with syntax highlighting. Every token colour is
+set, punctuation, assembly and registers included, so each one shows on the
+dark ground.
 
 #### ApplyTheme
 ```cpp
@@ -595,7 +597,8 @@ void ApplyTheme(const UltraCanvasTheme& theme);
 The light or dark preset by the theme's `dark` flag (the token colours),
 then the theme's roles for the surfaces and ink: the well behind the text,
 ink, the hover fill on the current line, the accent behind a selection,
-faint ink for the line numbers over the panel. A text area asked to follow
+faint ink for the line numbers over the panel; plain text and punctuation
+in the ink. A text area asked to follow
 the theme (`SetFollowTheme(true)`) does this on every theme change; see
 `Docs/UltraCanvas/UltraCanvasTheme.md`.
 
@@ -603,7 +606,9 @@ the theme (`SetFollowTheme(true)`) does this on every theme change; see
 ```cpp
 void ApplyLightTheme();
 ```
-Applies light color scheme with syntax highlighting.
+Applies light color scheme with syntax highlighting. It sets every token
+colour the dark preset sets, so calling it after `ApplyDarkTheme` leaves no
+light grey behind.
 
 ### Scrolling
 
@@ -1306,6 +1311,7 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.24.0** (2026-12-05): `ApplyDarkTheme` sets the punctuation, assembly and register colours (they stayed black, unreadable on the dark ground); `ApplyTheme` draws punctuation in the ink; `ApplyLightTheme` puts them and the default colour back after the dark preset
 - **3.23.0** (2026-12-02): Accessibility in Markdown mode - the text as shown, mapped back to the source; headings and list items as attributes; words the spell checker flagged as `misspelled` runs; the text change told at the end of the frame
 - **3.22.0** (2026-12-02): Accessibility - role `TextArea`, named by the placeholder; `GetAccessibleTextInterface()` with the text, caret, selection, character boxes and drawn lines; the events when they change
 - **3.20.0** (2026-11-26): `MarkdownHybridStyle::styleCaretLine` and `markupColor` - the caret's line in Markdown mode is formatted like the rendered lines, its markup dimmed and a table row under its columns; a selection shows in table cells and over rules, pictures and formulas

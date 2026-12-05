@@ -1,5 +1,8 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.19.0 - 2026-12-05 - ApplyDarkTheme and ApplyTheme set the punctuation, assembly and
+//                 register colours (black, unreadable on a dark ground, until now); ApplyLightTheme
+//                 puts them and the default colour back to black after the dark preset
 // Version: 3.18.0 - accessibility: in Markdown mode the text is read as rendered (markup gone,
 //                  list markers, cells between tabs, alt text), headings and list items as
 //                  attributes; spelling errors are misspelled runs; the text change is told
@@ -3534,6 +3537,11 @@ namespace UltraCanvas {
         style.tokenStyles.preprocessorStyle.color = {0xb5, 0x89, 0xbd, 255};
         style.tokenStyles.builtinStyle.color = {0x4c, 0xbb, 0xc9, 255};
         style.tokenStyles.defaultStyle.color = {210, 210, 210, 255};
+        // Left at TokenStyle's black, these vanished on the dark ground: the
+        // ',' ';' '?' ':' of every line, and an assembly listing whole.
+        style.tokenStyles.punctuationStyle.color = {210, 210, 210, 255};
+        style.tokenStyles.assemblyStyle.color = {0x4c, 0xbb, 0xc9, 255};
+        style.tokenStyles.registerStyle.color = {0x9c, 0xdc, 0xfe, 255};
 
         SetMarkdownStyle(MarkdownHybridStyle::DarkMode());
         RequestRedraw();
@@ -3568,6 +3576,11 @@ namespace UltraCanvas {
         style.tokenStyles.constantStyle.color = {0, 0, 128, 255};
         style.tokenStyles.preprocessorStyle.color = {64, 128, 128, 255};
         style.tokenStyles.builtinStyle.color = {128, 0, 255, 255};
+        // Back from the dark preset's light greys (black, TokenStyle's own).
+        style.tokenStyles.defaultStyle.color = {0, 0, 0, 255};
+        style.tokenStyles.punctuationStyle.color = {0, 0, 0, 255};
+        style.tokenStyles.assemblyStyle.color = {0, 0, 0, 255};
+        style.tokenStyles.registerStyle.color = {0, 0, 0, 255};
 
         SetMarkdownStyle(MarkdownHybridStyle::Default());
     }
@@ -5336,6 +5349,7 @@ namespace UltraCanvas {
         style.scrollbarTrackColor = r.panel;
         style.scrollbarColor = r.lineStrong;
         style.tokenStyles.defaultStyle.color = r.ink;
+        style.tokenStyles.punctuationStyle.color = r.ink;
         RequestRedraw();
     }
 } // namespace UltraCanvas

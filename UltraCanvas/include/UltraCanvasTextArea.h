@@ -1,5 +1,8 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.24.0 - 2026-12-05 - ApplyDarkTheme and ApplyTheme colour punctuation, assembly and
+//                 registers: left at TokenStyle's black, ',' ';' '?' ':' vanished on a dark ground;
+//                 ApplyLightTheme puts them and the default colour back after the dark preset
 // Version: 3.23.0 - accessibility: a Markdown area reads as rendered, with headings, list items and
 //                  misspelled words as attributes; a text change is told at the end of the frame
 // Version: 3.22.0 - accessibility: role TextArea, named by SetAccessibleName() or the placeholder;
