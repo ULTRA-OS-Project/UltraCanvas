@@ -3,6 +3,8 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas, selection and history
 // each).
+// Version: 1.16.0 - the line width rows follow the zoom and the line colour (RefreshLineWidthPreviews);
+//                  the Crop tool hides the selection frame; a cropped picture is "1 cropped picture"
 // Version: 1.15.1 - a text typed on the page keeps its lines' baselines a line spacing apart, as the
 //                  drawing does: a line of a larger font, or of two fonts, no longer lower
 // Version: 1.15.0 - ObjectCountOf (a host asks whether a file it handed over was read)
@@ -59,7 +61,7 @@
 //                 and edit commands (was the black Texter set), and an icon on
 //                 most menu items
 // Version: 1.3.0
-// Last Modified: 2026-12-03
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -227,7 +229,14 @@ namespace {
             case VectorElementType::Path: return Tr("1 shape");
             case VectorElementType::Text: return Tr("1 text");
             case VectorElementType::Group: return Tr("1 group");
-            case VectorElementType::ClipView: return Tr("1 clip view");
+            case VectorElementType::ClipView: {
+                // The Crop tool's cropped picture: a rectangle keyhole and a picture.
+                const auto& cv = static_cast<const VectorClipView&>(e);
+                const bool cropped = cv.Keyholes == 1 && cv.Children.size() == 2 && cv.Children[0] && cv.Children[1] &&
+                                     cv.Children[0]->Type == VectorElementType::Rectangle &&
+                                     cv.Children[1]->Type == VectorElementType::Image;
+                return cropped ? Tr("1 cropped picture") : Tr("1 clip view");
+            }
             case VectorElementType::Blend: return Tr("1 blend");
             case VectorElementType::Mould: return Tr("1 mould");
             case VectorElementType::Image: return Tr("1 picture");
@@ -2742,7 +2751,7 @@ void ArtCreatorWindow::SelectTool(ArtToolId id) {
     t->Activate(toolContext);
     canvas->SetToolCursor(t->Cursor());
     canvas->SetHandleMode(VectorHandleMode::Scale);
-    canvas->SetShowSelection(id != ArtToolId::ShapeEditor);
+    canvas->SetShowSelection(id != ArtToolId::ShapeEditor && id != ArtToolId::Crop);
     if (statusHint) statusHint->SetText(t->name + ": " + t->hint);
     RebuildToolOptions();
     canvas->Refresh();

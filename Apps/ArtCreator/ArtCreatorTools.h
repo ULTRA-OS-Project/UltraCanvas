@@ -10,7 +10,7 @@
 // survives tool switches, and ArtToolContext is what the window lets a
 // tool reach.
 // Version: 1.9.0 - ArtOptionWidgets::AddLineWidthRow / RefreshLineWidthRows (a 0.25 pt field and a
-//                  preview at the zoom); ArtToolId::Spiral, Wave and Bubble, their options; AddLengthRow
+//                  preview at the zoom); ArtToolId::Spiral, Wave, Bubble and Crop, their options; AddLengthRow
 // Version: 1.8.0 - rounded corners: ArtToolOptions::roundCorners and cornerRadius for rectangles,
 //                  polygons and stars; ArtToolContext::lengthUnit
 // Version: 1.7.0 - text is typed on the page: ArtToolContext::requestText starts typing at a
@@ -45,7 +45,7 @@ namespace UltraCanvas {
 enum class ArtToolId {
     Selector = 0, ShapeEditor, Pen, Freehand, Line, Rectangle, Ellipse, QuickShape,
     Text, Fill, Transparency, Shadow, Feather, Contour, Bevel, Blend, Mould, Zoom, Push,
-    Spiral, Wave, Bubble,
+    Spiral, Wave, Bubble, Crop,
     Count
 };
 

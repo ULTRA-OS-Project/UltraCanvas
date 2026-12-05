@@ -1,12 +1,14 @@
 // Apps/ArtCreator/ArtCreatorTools.cpp
 // ArtCreator tool implementations: selector, shape editor, pen, freehand,
-// line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, text, fill, transparency, shadow,
+// line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
 // Version: 1.9.0 - the line width row (a field from 0.25 pt and a sample at the zoom); the
 //                 Spiral and Wave tools, whose options reshape the selected spirals and waves,
 //                 and a wave's grip that sets the length of a full wave; the Speech Bubble tool,
-//                 its tail's tip a grip
+//                 its tail's tip a grip; the Crop tool (a picture's crop as a ClipView keyhole,
+//                 eight handles, the whole picture faint while dragging); a double-click on a
+//                 picture with the Selector crops it
 // Version: 1.8.0 - rounded corners: Rectangle and Quick Shape share a Rounded corners section (a
 //                 switch and the radius in the page's unit) that rounds new shapes and the
 //                 selected ones, and two round grips on a shape's first corner that round
@@ -781,6 +783,14 @@ public:
             auto text = std::static_pointer_cast<VectorText>(hit->element);
             if (ctx.selectTool) ctx.selectTool(ArtToolId::Text);
             if (ctx.requestText) ctx.requestText(e.doc, text);
+            return;
+        }
+        // A picture (or a cropped one) opens for cropping, with the Crop tool.
+        if (hit->element->Type == VectorElementType::Image) {
+            const ElementPtr parent = ParentOf(hit->element);
+            const bool cropped = parent && parent->Type == VectorElementType::ClipView;
+            ctx.selection->Set(cropped ? parent : hit->element);
+            if (ctx.selectTool) ctx.selectTool(ArtToolId::Crop);
             return;
         }
         ctx.selection->Set(hit->element);
@@ -2483,6 +2493,308 @@ protected:
 };
 
 // ===========================================================================
+// CROP
+// ===========================================================================
+
+// Crops a picture without throwing any of it away: the part shown is the
+// rectangle keyhole of a ClipView around the picture, in the picture's own
+// space (a turned or skewed picture crops along its own edges), so every
+// format that keeps a ClipView keeps the crop and it can be widened again.
+// The selected picture (or cropped picture) shows its crop's frame with
+// eight handles: a corner sets the width and the height, a side one of
+// them; a drag inside the frame moves it over the picture. While a handle
+// or the frame is dragged, the whole picture shows at 30 % (70 %
+// transparent) around the part that stays. Cropped back to the whole
+// picture, it is a plain picture again.
+class CropTool : public ArtTool {
+public:
+    CropTool() : ArtTool(ArtToolId::Crop, Tr("Crop"), "crop.svg", 'X',
+                         Tr("Drag a handle of the selected picture to crop it, or inside its frame to move the crop; "
+                            "click a picture to select it")) {}
+
+    void Activate(ArtToolContext& ctx) override { if (ctx.canvas) ctx.canvas->Refresh(); }
+    void Deactivate(ArtToolContext&) override { EndGhost(); drag.reset(); }
+    void OnSelectionChanged(ArtToolContext& ctx) override { if (ctx.canvas) ctx.canvas->Refresh(); }
+
+    void OnPress(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (auto t = Current(ctx)) {
+            const int handle = HandleAt(ctx, *t, e.view);
+            const Point2Dd local = t->image->GlobalToLocal(e.doc);
+            if (handle >= 0 || Inside(t->crop, local)) {
+                drag = Drag{handle >= 0 ? handle : kMove, t->crop, local, false, t->top->Id};
+                BeginGhost(*t);
+                return;
+            }
+        }
+        // Elsewhere: select what was clicked (a picture shows its handles).
+        auto hit = ctx.canvas->HitTest(e.doc, 4.0);
+        if (hit && hit->element) ctx.selection->Set(hit->topLevel ? hit->topLevel : hit->element);
+        else ctx.selection->Clear();
+        ctx.canvas->Refresh();
+    }
+    void OnDrag(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (!drag) return;
+        auto t = Current(ctx);
+        if (!t) return;
+        const Point2Dd local = t->image->GlobalToLocal(e.doc);
+        if (!drag->moved) {
+            const Point2Dd a = ctx.canvas->DocToView(t->image->LocalToGlobal(drag->pressLocal));
+            const Point2Dd b = ctx.canvas->DocToView(e.doc);
+            if (std::hypot(a.x - b.x, a.y - b.y) < 2.0) return;
+            ctx.history->BeginEdit(Tr("Crop"));
+            drag->moved = true;
+        }
+        SetCrop(ctx, *t, NewCrop(*drag, local, t->image->Bounds));
+        if (auto now = Current(ctx); now && ctx.setStatus) ctx.setStatus(CropStatus(ctx, *now));
+        ctx.canvas->Refresh();
+    }
+    void OnRelease(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        if (!drag) return;
+        if (drag->moved) {
+            bool changed = false;
+            if (auto t = Current(ctx)) {
+                const Rect2Dd crop = NewCrop(*drag, t->image->GlobalToLocal(e.doc), t->image->Bounds);
+                changed = !Same(crop, drag->pressCrop, t->image->Bounds);
+                SetCrop(ctx, *t, crop);
+                // Back to the whole picture: a plain picture again.
+                if (auto now = Current(ctx); now && now->clip && Same(now->crop, now->image->Bounds, now->image->Bounds)) Uncrop(ctx, *now);
+            }
+            if (changed) {
+                ctx.history->EndEdit();
+            } else {
+                // Dragged and back, or against the picture's edge: no step.
+                ctx.history->CancelEdit();
+                ReselectByIds(ctx, {drag->pressId});
+            }
+        }
+        drag.reset();
+        EndGhost();
+        ctx.canvas->Refresh();
+    }
+    void OnHover(ArtToolContext& ctx, const VectorPointerEvent& e) override {
+        UCMouseCursor cursor = Cursor();
+        if (auto t = Current(ctx)) {
+            const int handle = HandleAt(ctx, *t, e.view);
+            if (handle >= 0) cursor = HandleCursor(handle);
+            else if (Inside(t->crop, t->image->GlobalToLocal(e.doc))) cursor = UCMouseCursor::SizeAll;
+        }
+        ctx.canvas->SetToolCursor(cursor);
+    }
+    UCMouseCursor Cursor() const override { return UCMouseCursor::Arrow; }
+
+    void DrawOverlay(ArtToolContext& tctx, IRenderContext* ctx, const VectorViewTransform& v) override {
+        auto t = Current(tctx);
+        if (!t) return;
+        // The whole picture, faint, while the crop is dragged.
+        if (drag && ghost && ghostRenderer) {
+            ctx->PushState();
+            ctx->Translate(v.originX, v.originY);
+            ctx->Scale(v.zoom, v.zoom);
+            ghostRenderer->RenderElement(ctx, *ghost);
+            ctx->PopState();
+            ctx->SetAlpha(1.0);
+        }
+        std::vector<Point2Dd> frame;
+        for (int i : {0, 2, 4, 6}) frame.push_back(v.DocToView(t->image->LocalToGlobal(HandleLocal(t->crop, i))));
+        ctx->SetLineDash(UCDashPattern());
+        ctx->SetStrokeWidth(1.0);
+        ctx->SetStrokePaint(Color(30, 100, 220, 255));
+        ctx->DrawLinePath(frame, true);
+        // The picture's own edge while dragging, so its limit shows.
+        if (drag) {
+            std::vector<Point2Dd> whole;
+            for (int i : {0, 2, 4, 6}) whole.push_back(v.DocToView(t->image->LocalToGlobal(HandleLocal(t->image->Bounds, i))));
+            ctx->SetStrokePaint(Color(30, 100, 220, 120));
+            ctx->SetLineDash(UCDashPattern({4.0, 3.0}, 0.0));
+            ctx->DrawLinePath(whole, true);
+            ctx->SetLineDash(UCDashPattern());
+        }
+        for (int i = 0; i < 8; ++i)
+            DrawViewSquare(ctx, v.DocToView(t->image->LocalToGlobal(HandleLocal(t->crop, i))), 7.0,
+                           Colors::White, Color(30, 100, 220, 255));
+    }
+
+    void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
+        AddCaption(panel, "ac-crop-help", Tr("Drag the handles to crop a picture"));
+        AddButtonRow(panel, "ac-crop-actions", {
+            {Tr("Show whole picture"), [this, &ctx]() {
+                auto t = Current(ctx);
+                if (!t || !t->clip) return;
+                ctx.history->Record(Tr("Crop"), [&]() { Uncrop(ctx, *t); });
+                ctx.canvas->Refresh();
+            }},
+        });
+    }
+
+private:
+    static constexpr int kMove = 8;           // the frame dragged, not a handle
+    static constexpr double kHandleReach = 6.0;   // view pixels
+
+    struct Target {
+        ElementPtr top;                          // the picture, or the clip view round it
+        std::shared_ptr<VectorImage> image;
+        std::shared_ptr<VectorClipView> clip;    // none: not cropped yet
+        std::shared_ptr<VectorRect> keyhole;
+        Rect2Dd crop;                            // the part shown, in the picture's space
+    };
+    struct Drag {
+        int handle;
+        Rect2Dd pressCrop;
+        Point2Dd pressLocal;
+        bool moved;
+        std::string pressId;     // what was selected (for a drag that changed nothing)
+    };
+
+    // A picture, or a clip view of a rectangle and a picture (a cropped
+    // picture), or the picture inside one.
+    static std::optional<Target> TargetOf(const ElementPtr& e) {
+        if (!e) return std::nullopt;
+        if (auto image = std::dynamic_pointer_cast<VectorImage>(e)) {
+            if (auto clip = std::dynamic_pointer_cast<VectorClipView>(ParentOf(e)))
+                if (auto t = TargetOf(clip)) return t;
+            if (image->Bounds.width <= 0 || image->Bounds.height <= 0) return std::nullopt;
+            return Target{e, image, nullptr, nullptr, image->Bounds};
+        }
+        auto clip = std::dynamic_pointer_cast<VectorClipView>(e);
+        if (!clip || clip->Keyholes != 1 || clip->Children.size() != 2) return std::nullopt;
+        auto keyhole = std::dynamic_pointer_cast<VectorRect>(clip->Children[0]);
+        auto image = std::dynamic_pointer_cast<VectorImage>(clip->Children[1]);
+        if (!keyhole || !image || image->Bounds.width <= 0 || image->Bounds.height <= 0) return std::nullopt;
+        // The keyhole's corners in the picture's space.
+        double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+        for (int i : {0, 2, 4, 6}) {
+            const Point2Dd p = image->GlobalToLocal(keyhole->LocalToGlobal(HandleLocal(keyhole->Bounds, i)));
+            x0 = std::min(x0, p.x); y0 = std::min(y0, p.y);
+            x1 = std::max(x1, p.x); y1 = std::max(y1, p.y);
+        }
+        return Target{clip, image, clip, keyhole, Rect2Dd(x0, y0, x1 - x0, y1 - y0)};
+    }
+
+    static std::optional<Target> Current(ArtToolContext& ctx) {
+        if (!ctx.selection || ctx.selection->Count() != 1) return std::nullopt;
+        return TargetOf(ctx.selection->First());
+    }
+
+    // The handles clockwise from the top left corner: corners even, sides odd.
+    static Point2Dd HandleLocal(const Rect2Dd& r, int i) {
+        static const double xs[8] = {0, 0.5, 1, 1, 1, 0.5, 0, 0};
+        static const double ys[8] = {0, 0, 0, 0.5, 1, 1, 1, 0.5};
+        return Point2Dd(r.x + xs[i] * r.width, r.y + ys[i] * r.height);
+    }
+    static UCMouseCursor HandleCursor(int i) {
+        switch (i) {
+            case 0: case 4: return UCMouseCursor::SizeNWSE;
+            case 2: case 6: return UCMouseCursor::SizeNESW;
+            case 1: case 5: return UCMouseCursor::SizeNS;
+            default:        return UCMouseCursor::SizeWE;
+        }
+    }
+    static bool Inside(const Rect2Dd& r, const Point2Dd& p) {
+        return p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+    }
+    // Two crops alike, to a millionth of the picture.
+    static bool Same(const Rect2Dd& a, const Rect2Dd& b, const Rect2Dd& whole) {
+        const double eps = 1e-6 * std::max(whole.width, whole.height);
+        return std::fabs(a.x - b.x) <= eps && std::fabs(a.y - b.y) <= eps &&
+               std::fabs(a.width - b.width) <= eps && std::fabs(a.height - b.height) <= eps;
+    }
+
+    int HandleAt(ArtToolContext& ctx, const Target& t, const Point2Di& view) const {
+        for (int i = 0; i < 8; ++i) {
+            const Point2Dd p = ctx.canvas->DocToView(t.image->LocalToGlobal(HandleLocal(t.crop, i)));
+            if (std::hypot(p.x - view.x, p.y - view.y) <= kHandleReach) return i;
+        }
+        return -1;
+    }
+
+    // The crop after a drag to `local`, inside the picture and never
+    // thinner than a two-hundredth of it.
+    static Rect2Dd NewCrop(const Drag& d, const Point2Dd& local, const Rect2Dd& whole) {
+        const double dx = local.x - d.pressLocal.x, dy = local.y - d.pressLocal.y;
+        const double wx0 = whole.x, wy0 = whole.y, wx1 = whole.x + whole.width, wy1 = whole.y + whole.height;
+        double x0 = d.pressCrop.x, y0 = d.pressCrop.y, x1 = x0 + d.pressCrop.width, y1 = y0 + d.pressCrop.height;
+        if (d.handle == kMove) {
+            const double mx = std::clamp(dx, wx0 - x0, wx1 - x1), my = std::clamp(dy, wy0 - y0, wy1 - y1);
+            return Rect2Dd(x0 + mx, y0 + my, x1 - x0, y1 - y0);
+        }
+        const double least = std::max(whole.width, whole.height) / 200;
+        const int h = d.handle;
+        if (h == 0 || h == 6 || h == 7) x0 = std::clamp(x0 + dx, wx0, std::max(wx0, x1 - least));
+        if (h == 2 || h == 3 || h == 4) x1 = std::clamp(x1 + dx, std::min(wx1, x0 + least), wx1);
+        if (h == 0 || h == 1 || h == 2) y0 = std::clamp(y0 + dy, wy0, std::max(wy0, y1 - least));
+        if (h == 4 || h == 5 || h == 6) y1 = std::clamp(y1 + dy, std::min(wy1, y0 + least), wy1);
+        return Rect2Dd(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    // Shows `crop` of the picture: wraps a plain picture in a clip view
+    // first (inside an open history edit).
+    static void SetCrop(ArtToolContext& ctx, Target t, const Rect2Dd& crop) {
+        if (!t.clip) {
+            auto parent = ParentOf(t.image);
+            if (!parent) return;
+            auto clip = std::make_shared<VectorClipView>();
+            clip->Id = GenerateId("crop");
+            clip->Keyholes = 1;
+            auto keyhole = std::make_shared<VectorRect>();
+            keyhole->Id = GenerateId("crop-frame");
+            keyhole->Style.Fill = Color(0, 0, 0, 255);
+            keyhole->Style.Stroke.reset();
+            WrapInContainer(clip, parent, IndexInParent(t.image), {});
+            clip->AddChild(keyhole);
+            ReparentElement(t.image, clip, 1);
+            ctx.selection->Set(clip);
+            t.clip = clip;
+            t.keyhole = keyhole;
+        }
+        // The keyhole lies in the picture's space: the same transform.
+        t.keyhole->Transform = t.image->Transform;
+        t.keyhole->Bounds = crop;
+    }
+
+    // The picture freed of its clip view, whole (inside a history edit).
+    static void Uncrop(ArtToolContext& ctx, const Target& t) {
+        if (!t.clip) return;
+        DeleteElements({t.keyhole});
+        UngroupElements({t.clip});
+        ctx.selection->Set(t.image);
+    }
+
+    // The crop's size as the page's unit shows it.
+    static std::string CropStatus(ArtToolContext& ctx, const Target& t) {
+        const Point2Dd a = t.image->LocalToGlobal(HandleLocal(t.crop, 0));
+        const Point2Dd b = t.image->LocalToGlobal(HandleLocal(t.crop, 2));
+        const Point2Dd c = t.image->LocalToGlobal(HandleLocal(t.crop, 6));
+        return TrF("Crop {0} x {1}", FormatLength(ctx, std::hypot(b.x - a.x, b.y - a.y)),
+                   FormatLength(ctx, std::hypot(c.x - a.x, c.y - a.y)));
+    }
+
+    // The faint whole picture: a copy placed in document space, drawn by a
+    // renderer of its own (which keeps the decoded picture for the drag).
+    void BeginGhost(const Target& t) {
+        auto copy = std::static_pointer_cast<VectorImage>(t.image->Clone());
+        Matrix3x3 m = ParentToDocument(t.image);
+        if (t.image->Transform) m = m * *t.image->Transform;
+        copy->Transform = m;
+        copy->Effects = VectorEffects();
+        copy->Style.Opacity = 0.3f;
+        ghost = copy;
+        ghostRenderer = std::make_unique<VectorRenderer>();
+        VectorRenderOptions opts = ghostRenderer->GetOptions();
+        opts.ClipToViewport = false;
+        opts.EnableCulling = false;
+        ghostRenderer->SetOptions(opts);
+    }
+    void EndGhost() {
+        ghost.reset();
+        ghostRenderer.reset();
+    }
+
+    std::optional<Drag> drag;
+    std::shared_ptr<VectorImage> ghost;
+    std::unique_ptr<VectorRenderer> ghostRenderer;
+};
+
+// ===========================================================================
 // TEXT
 // ===========================================================================
 
@@ -3901,6 +4213,7 @@ std::vector<std::unique_ptr<ArtTool>> CreateArtTools() {
     tools.push_back(std::make_unique<SpiralTool>());
     tools.push_back(std::make_unique<WaveTool>());
     tools.push_back(std::make_unique<BubbleTool>());
+    tools.push_back(std::make_unique<CropTool>());
     tools.push_back(std::make_unique<TextTool>());
     tools.push_back(std::make_unique<FillTool>());
     tools.push_back(std::make_unique<TransparencyTool>());
