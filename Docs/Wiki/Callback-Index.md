@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 867 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 868 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -764,6 +764,7 @@ Every callback of every element - 867 in all - A-Z by name. A callback is a publ
 | `remoteMakeDirectory` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<bool(const std::string& folderPath, const std::string& name, std::string& error)> remoteMakeDirectory` |
 | `remoteRename` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<bool(const std::string& path, const std::string& newName, std::string& error)> remoteRename` |
 | `remoteUpload` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<bool(const std::string& folderPath, const std::vector<std::string>& localFiles, std::string& error)> remoteUpload` |
+| `RepairVideoFile` | [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | `static bool RepairVideoFile(const std::string& sourcePath, const std::string& targetPath, std::string& outError, const std::function<bool(double fraction)>& progress = nullptr)` |
 | `RequestDocumentPassword` | [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | `static void RequestDocumentPassword(const std::string& filePath, UltraCanvasWindowBase* parent, std::function<void(bool proceed, const std::string& password)> onResult)` |
 | `RequestNewDocumentPassword` | [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | `static void RequestNewDocumentPassword(UltraCanvasWindowBase* parent, std::function<void(bool proceed, const std::string& password)> onResult)` |
 | `SaveFileDialog` | [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | `static void SaveFileDialog(const FileDialogOptions& opts, std::function<void(DialogResult, const std::string&)> onResult)` |

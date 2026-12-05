@@ -1,7 +1,8 @@
 // Apps/UltraFeedback/main.cpp
 // UltraFeedback: tell the ULTRA OS Project what goes wrong, what is missing,
 // what should exist and what you need programmed - and read what others said
-// (ui/FeedbackWindow.h). The service is Server/UltraFeedback; the person
+// (ui/FeedbackWindow.h). The service is the UltraStore portal's
+// (Server/UltraStorePortal, under /feedback/); the person
 // signs in with UltraAccount (Apps/UltraAccount).
 //
 //   UltraFeedback [--service URL] [--kind error|feature|proposal|inquiry]

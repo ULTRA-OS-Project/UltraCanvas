@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 // The weather's shared pieces. See the header.
+// Version: 0.2.0 - UsageGraph
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -15,8 +16,10 @@
 #include "UltraCanvasUtils.h"    // NormalizePath
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <vector>
 
 using namespace UltraCanvas;
 
@@ -152,6 +155,61 @@ std::shared_ptr<UltraCanvasContainer> BuildWeatherDays(const std::string& id, co
         list->AddChild(row);
     }
     return list;
+}
+
+UsageGraph::UsageGraph(const std::string& id, float width, float height, size_t capacity)
+    : UltraCanvasUIElement(id, 0, 0, width, height), capacity_(std::max<size_t>(2, capacity)),
+      line_(Color(64, 156, 255)) {
+    layoutItem.SetFlexShrink(0.0f);
+}
+
+void UsageGraph::Show(const std::deque<double>& values) {
+    values_ = values;
+    while (values_.size() > capacity_) values_.pop_front();
+    RequestRedraw();
+}
+
+void UsageGraph::SetLineColor(const Color& color) {
+    line_ = color;
+    RequestRedraw();
+}
+
+void UsageGraph::Render(IRenderContext* ctx, const Rect2Df& /*dirtyRect*/) {
+    const double w = GetWidth();
+    const double h = GetHeight();
+    if (w <= 0 || h <= 0) return;
+    const PanelPalette& colors = PanelColors();
+    ctx->PushState();
+    ctx->SetFillPaint(colors.inset);
+    ctx->FillRoundedRectangle(Rect2Dd(0, 0, w, h), 6);
+    ctx->SetStrokePaint(colors.edge);
+    ctx->SetStrokeWidth(1.0);
+    for (int i = 1; i < 4; ++i) {
+        const double y = std::floor(h * i / 4.0) + 0.5;
+        ctx->DrawLine(Point2Dd(0, y), Point2Dd(w, y));
+    }
+    if (!values_.empty()) {
+        // The newest at the right edge, one step per reading the graph keeps.
+        const double step = (w - 2.0) / static_cast<double>(capacity_ - 1);
+        const double top = 3.0;
+        std::vector<Point2Dd> line;
+        const size_t count = values_.size();
+        for (size_t i = 0; i < count; ++i) {
+            const double x = w - 1.0 - static_cast<double>(count - 1 - i) * step;
+            const double value = std::clamp(values_[i], 0.0, 100.0);
+            line.emplace_back(x, h - 1.0 - value / 100.0 * (h - top - 1.0));
+        }
+        if (line.size() == 1) line.insert(line.begin(), Point2Dd(line.front().x - step, line.front().y));
+        std::vector<Point2Dd> area = line;
+        area.emplace_back(line.back().x, h);
+        area.emplace_back(line.front().x, h);
+        ctx->SetFillPaint(Color(line_.r, line_.g, line_.b, 56));
+        ctx->FillLinePath(area);
+        ctx->SetStrokePaint(line_);
+        ctx->SetStrokeWidth(1.5);
+        ctx->DrawLinePath(line, false);
+    }
+    ctx->PopState();
 }
 
 void StyleWidgetInput(UltraCanvasTextInput& input) {

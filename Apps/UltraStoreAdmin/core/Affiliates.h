@@ -14,9 +14,9 @@
 // opens the store with it); a future affiliate scans
 // https://<catalog base>/join/<affiliate> and names the recruiter when they
 // are signed up. The redemption itself - the purchase, the limit on uses,
-// the payout - is the payment service's; the admin records sales by hand
-// until it exists (RecordSale), so the report and the payouts work from
-// day one.
+// the payout - is the UltraStore portal's; a sale made elsewhere is
+// recorded by hand (RecordSale), so the report and the payouts cover it.
+// Version: 0.3.0 - SyncSales removed with the payment service it read (2026-12-04): the portal keeps the sales
 // Version: 0.2.4 - DecimalCents / DecimalFromCents for Finance.h
 // Version: 0.2.3 - SyncSales takes the payment's `reference` (a renewal is a sale of its own)
 // Version: 0.2.2 - JoinPage and RetiredCodePage in the page frame (PageFrame.h), like CodeLandingPage
@@ -28,7 +28,6 @@
 
 #include "AdminDatabase.h"
 
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -46,19 +45,6 @@ Result<Credits> CreditsFor(const AdminDatabase& db, const std::string& code, con
 Result<SaleRecord> RecordSale(AdminDatabase& db, const std::string& code, const std::string& app,
                               const std::string& amount, const std::string& currency, const std::string& at = {},
                               const std::string& reference = {});
-
-// The sales the payment service reports (Server/UltraStorePay,
-// GET /v1/sales?since=), into the ledger with their credits, each once: the
-// sequence reached is kept in the setting payment.sales_seq, and a sale
-// whose order is already in the ledger is skipped. The fetch is a function
-// (the URL with the bearer token -> the body), UltraNet by default.
-using SalesFetcher = std::function<Result<std::string>(const std::string& url, const std::string& token)>;
-SalesFetcher UltraNetSalesFetcher();
-struct SyncReport {
-    size_t recorded = 0, skipped = 0;
-    uint64_t sequence = 0;        // the last sequence seen
-};
-Result<SyncReport> SyncSales(AdminDatabase& db, const std::string& paymentUrl, const std::string& token, const SalesFetcher& fetch = UltraNetSalesFetcher());
 
 // Per affiliate, what the ledger owes: the sales made with their codes and
 // their credit, the sales of their recruits and that credit, by currency.

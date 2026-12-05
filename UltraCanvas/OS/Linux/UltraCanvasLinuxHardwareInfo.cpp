@@ -3,10 +3,11 @@
 // sysfs - no daemon, no helper process, no extra library - so the probe works on
 // a minimal system and inside a container, and degrades to a warning wherever
 // the kernel keeps a value behind root (SMBIOS tables, SMART, ATA IDENTIFY).
+// Version: 0.2.0 - ReadCPUTimes: the busy and all time of /proc/stat's "cpu" line
 // Version: 0.1.1 - pci.ids / usb.ids ids parsed from a named string: the end
 //                  pointer strtoul returned read a destroyed temporary
 // Version: 0.1.0
-// Last Modified: 2026-11-07
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -1695,6 +1696,26 @@ void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::str
 }
 
 // ===== SENSOR REFRESH =====
+
+bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
+    busy = total = 0;
+    // "cpu  user nice system idle iowait irq softirq steal guest guest_nice",
+    // in clock ticks, summed over the cores. guest and guest_nice are already
+    // in user and nice; iowait is idle time with a disk request outstanding.
+    for (const auto& line : ReadLines("/proc/stat")) {
+        if (line.compare(0, 4, "cpu ") != 0) continue;
+        std::istringstream fields(line.substr(4));
+        uint64_t value[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        int read = 0;
+        while (read < 8 && (fields >> value[read])) ++read;
+        if (read < 4) return false;
+        const uint64_t idle = value[3] + value[4];
+        busy = value[0] + value[1] + value[2] + value[5] + value[6] + value[7];
+        total = busy + idle;
+        return total > 0;
+    }
+    return false;
+}
 
 void RefreshSensors(HardwareSnapshot& snapshot) {
     if (snapshot.Has(HardwareQuery::CPU)) {

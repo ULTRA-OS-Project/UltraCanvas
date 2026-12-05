@@ -200,7 +200,10 @@ the right-hand monitor the primary.
 - **Info panel**, anchored to the bottom: Email, Notifications, Upload, Download,
   Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone,
   Loudspeaker, Battery and Task Manager, then the tray icons. Each can be
-  switched off: *Hide this icon* on the info panel's right-click menu, or
+  switched off: the icon's right-click menu is titled with its name (*USB*,
+  *Wi-Fi*, *Loudspeaker*) and has an on/off switch in that title - green on,
+  red off; the menu stays open after a switch, so the icon can be switched
+  back on at once - or
   UOS-Settings > Desktop > Info bar, which *Info bar icons...* on the same
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
@@ -384,7 +387,8 @@ UOS-Settings is followed within a second.
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
   - **Categories.** *Recent* (the last applications started - from this
-    window or a taskbar pin - eight by default), then *Office*, *Internet*,
+    window or a taskbar pin - eight by default), then the *ULTRA OS app
+    suite*, then *Office*, *Internet*,
     *Graphics*, *Video*, *Audio*, *CAD*, *Games*, *Tools* and *System*;
     an empty one is left out. The category is the one the application's
     desktop entry declares (`Categories=Network;WebBrowser` is Internet). A
@@ -395,6 +399,14 @@ UOS-Settings is followed within a second.
     The names come from a catalogue of about 2,400 well-known Windows,
     macOS and Linux applications (`UltraDesktopAppCatalogue.cpp`); on macOS
     a bundle's `LSApplicationCategoryType` is read as its category.
+  - **The ULTRA OS app suite.** The suite's own applications that are
+    installed - UltraFiler, UltraOffice, UltraPaint, ArtCreator, UltraVideo,
+    UltraClipboard, UltraToDo, UltraSnip, UltraStore and UltraAI, in that
+    order - as a group of their own. An application is recognised by its
+    name ("Ultra Store" too) or its program (`ultrastore`, `UltraAIApp.exe`),
+    not by one of its actions (*Snip an area*); it stays in its own category
+    as well, as it does in Recent. Like Recent the suite is no category to
+    move an application to.
   - **Folders.** On Windows a Start-menu folder holding five or more
     applications - a maker's folder such as MAGIX, Lenovo or LAV Filters - is
     a category of its own, after the others, named after the folder; on
@@ -418,6 +430,31 @@ UOS-Settings is followed within a second.
     it on two lines (then "…"; the tooltip has the whole name). A split
     category shows each sub-category's heading over its own tiles, inside
     the card.
+  - **Three displays.** The switch at the window's top left - *Group
+    boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
+    UOS-Settings > Desktop > *Apps window*; kept as `appsDisplay` in the
+    desktop's settings, the group boxes unless chosen otherwise; a settings
+    file from before 0.18.0 whose `appsView` was the tree opens on the tree).
+    *Cards* is the card per category above. *Tree* shows the groups as a
+    tree, a split category's sub-categories under it, beside a list of the
+    chosen one's applications (icon, name, what it is for); the group
+    chosen, the rows opened and the scroll position are kept while the
+    filter is typed in. An application is dragged from the list onto a
+    category's row. *Group boxes* shows each group as a titled
+    box (`UltraCanvasGroupBox`, the caption over its tiles): *Pinned apps* -
+    the taskbar's pins, in its order, only when there are any - beside
+    *Recently used apps*, then the *ULTRA OS app suite* across the window,
+    then the categories two side by side, the two of a row as high as each
+    other. Either of the first two alone, and the last category of an odd
+    number, takes the whole row. Dragging a tile onto a category's box moves
+    the application, as on the cards; pinning or unpinning one from its menu
+    updates *Pinned apps* at once.
+  - **Names and lines.** A name too long for its tile goes on two lines
+    after a space, `-`, `.` or `_`, or where a small letter meets a capital
+    (*Ultra / Clipboard*, *SmartHome / Center*). A resize that changes how
+    many tiles a line holds lays the tiles out again, so a group that no
+    longer fits on one line - the suite's, in a narrow window - takes
+    another.
   - **Sized to its content.** The window opens centred on the screen and as
     high as its cards need, staying at least one taskbar's thickness away
     from every edge of the screen; with more applications than that holds,
@@ -449,7 +486,14 @@ UOS-Settings is followed within a second.
   wallpaper's menu): `UltraDesktopWidgetBoard` in a borderless window of its
   own over the work area, like the Sticker board - cards for the weather, a
   news feed (RSS or Atom; the headlines open in the browser), stocks (price
-  and the day's change from Yahoo Finance's chart API, delayed) and a clock.
+  and the day's change from Yahoo Finance's chart API, delayed), a clock, a
+  system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
+  rings, the processor's load over two minutes as a graph, the network's
+  rates from the desktop's traffic history; read every three seconds on a
+  worker thread through `UltraCanvasHardwareInfo` - `utilizationPercent` -
+  and `std::filesystem::space`, and updated in place) and air quality at the
+  weather's place (Open-Meteo's air quality API: the European or, with
+  imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
   **Add widget**, **Refresh** and **Close** in its bar; **Edit** and
   **Remove** on each card. All cards share one cache (`UltraDesktopWidgetHub`)
   that the desktop's timer refreshes every `refreshMinutes` on worker
@@ -646,7 +690,8 @@ search gave it and its coordinates; none until one is chosen), `units`
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
-Yahoo Finance writes them) and `clock`. Without `board` the board starts
+Yahoo Finance writes them), `clock`, `system` (the system monitor) and `air`
+(air quality at the weather's place). Without `board` the board starts
 with a clock, the weather, the BBC's world news and five stocks.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with

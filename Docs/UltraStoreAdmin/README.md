@@ -9,6 +9,16 @@ store's own verifier before anything is called published. One program,
 `ultrastoreadmin`: the window when started plainly, the commands when given
 one.
 
+> **2026-12-04: the parts that spoke to the two earlier services are
+> removed** - `sale sync` and the window's *Sync sales* (the payment
+> service, `Server/UltraStorePay`), the `market` commands, the window's
+> *Marketplace* page and the notices banner (the marketplace service,
+> `Server/UltraStoreMarket`). The UltraStore portal
+> ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md))
+> sells and keeps its own sales, and a publisher works on its pages. What
+> stays here is a store of one's own: the catalog, the keys, the packages,
+> the publish and the upload, the partners' ledger kept by hand.
+
 This page is the design and the record of the decisions behind it. The
 store itself is [`Docs/UltraStore/README.md`](../UltraStore/README.md).
 
@@ -88,9 +98,8 @@ app and every runtime or library the database has, an item marked
 | Publish | The publish folder, the key, the passphrase, whether to copy the packages and media; *Check* builds the catalog and lists the warnings; *Publish* runs `Publish()` on a worker thread and reports the sequence, the counts and the warnings. Below it the upload: the server, the user, the password or the key file, *Upload* sends what changed (the status line names each file as it goes) and reports what went and what the server still has. |
 | Keys | The keys with their public halves, *Export .pub…* and *Retire*; a new key from a name and a passphrase typed twice. |
 | Affiliates and codes | The partners with their shares, who recruited them and what the ledger owes them; add or change one, switch one off, the join QR code. The codes with what they take off, the apps and the validity; a new code, its QR code, switch off, remove. A sale recorded by hand with what it credits. |
-| Finance | The books from the ledger for a period - all time, a year, a month: the statement by currency (paid, given back by the refunds and chargebacks, the partners' credits, net to the store), net by month as a bar chart in the main currency, revenue by app, the partners with what they earned, what a reversal took back, what was paid out and what is owed, a payout recorded, the reversals; *Statement CSV* writes the period for the books; *Sync sales* pulls the sales and the reversals. The design's VAT by country and statements archive are not here: the ledger knows no buyer country, and a statement is written when it is asked for. |
+| Finance | The books from the ledger for a period - all time, a year, a month: the statement by currency (paid, given back by the refunds and chargebacks, the partners' credits, net to the store), net by month as a bar chart in the main currency, revenue by app, the partners with what they earned, what a reversal took back, what was paid out and what is owed, a payout recorded, the reversals; *Statement CSV* writes the period for the books. The design's VAT by country and statements archive are not here: the ledger knows no buyer country, and a statement is written when it is asked for. |
 | Settings | The store's settings (the URLs, the languages, the UltraAI provider) and the publishers. |
-| Marketplace | The design's `AdminMarketplace` artboard: without a merchant id, *Apply for a shop* (the name, the contact, the email, the website, a line about the publisher; signed with the key behind the passphrase) and *Check the application*, which sets `market.merchant_id` once approved; with one, the standing, *Your shop's profile* (name, contact, website, description, saved with `PUT /v1/merchants/me`), the notices with *Acknowledge*, the terms with *Accept the terms*, *Submit a release*, the submissions and the reports. |
 
 The slow operations (a key's Argon2id seal, a publish, a translation) run
 on a worker thread and report through `PostToUIThread`; the window refuses
@@ -135,7 +144,6 @@ The settings in `admin.sqlite`:
 | `texts.languages` | the languages `translate` fills, codes separated by spaces; set by `init` to the official list |
 | `ai.provider`, `ai.base_url`, `ai.model` | the UltraAI translator's provider, server and model |
 | `catalog.sequence`, `catalog.published_at` | the last publish; set by `publish`, never by hand |
-| `payment.sales_seq`, `payment.reversals_seq` | how far `sale sync` has read the payment service's sales and its reversals; set by the sync, never by hand |
 | `upload.url`, `upload.user`, `upload.key_file` | where `upload` sends the publish folder (`sftp://user@host/path`, `ftps://`, `ftp://`, `https://`), the user when the URL names none, the SSH key file; the password is never kept |
 
 ## The command line
@@ -171,57 +179,20 @@ affiliate payout <id> <amount> <currency> [--note <text>] [--at <iso8601>]   wha
 code new <CODE> [--affiliate <id>] [--percent <n> | --amount <x> --currency <ccy>] [--apps <id> ...] [--from <d>] [--until <d>]
 code list | enable <CODE> | disable <CODE> | remove <CODE> | link <CODE> | qr <CODE> <file.svg>
 sale add <CODE|-> <app-id> <amount> <currency> [--at <iso8601>] | list
-sale sync [--from <url>] [--token <t>]                   the paid orders and the subscriptions' renewals from the payment service, once each, and its refunds and chargebacks
 sale reversal <refund|chargeback> <reference|sale-no> <amount> <currency> [--at <iso8601>]   a reversal by hand, of the sale with that reference or that number in `sale list`; the partners' credits go back in proportion
 sale reversals
 finance report [<YYYY-MM>|<YYYY>]                        the statement by currency, the apps, the partners and what they are owed, the months
 finance periods | statement [<period>] [-o <file.csv>]   the months with a sale; the report as CSV, for the books
-market standing                                          where this merchant stands at the marketplace: active, paused (terms), suspended; strikes
-market submit <app-id> [--key <id>] [--passphrase <p>] [--answers <submission>]
-                                                         the app as saved here, signed, to the operator's review; its packages from
-                                                         this store's packages folder into the operator's package store, when it keeps one
-market upload <submission> <app-id>                      the app's packages into the operator's package store again (after a failed upload)
-market submissions | withdraw <submission>               every submission with its last decision; one taken back
-market notices [--all] | ack <notice>                    the operator's notices (the unacknowledged, or all); one acknowledged
-market terms [accept <version> --by <name>]              the terms in force; an acceptance
-market reports                                           the reports about this merchant, the reporter removed by the service
 ```
 
-The payment service is named in the settings: `payment.url` (its base,
-published as the catalog's `payment_url`), `payment.licence_key` (the
-public half of its licence key, `GET /v1/keys`, published as
-`licence_key`; publish warns while it is missing), `payment.token` (the
-bearer token for `sale sync`, or `ULTRASTORE_PAY_ADMIN_TOKEN`), and
-`payment.sales_seq` and `payment.reversals_seq`, which `sale sync` keeps for itself. The window's
-*Affiliates and codes* page has *Sync sales*.
-
-**The marketplace** (`Market.h`; the marketplace service, `Server/UltraStoreMarket`,
-its README) is named by `market.url` (the service's base) and
-`market.merchant_id` (the id the operator registered this backend under,
-with the public half of its key); `market.key` names the key that signs,
-the first active one when empty. A backend without a merchant id applies
-for one: `market apply <name> --contact <c>` sends the shop's name, the
-contact, an email for the operator, the website and a description with
-the key's public half, signed by that key, and keeps the application's id
-and secret (`market.application_id`, `market.application_secret`);
-`market application` asks what became of it and, once the operator
-approved, sets `market.merchant_id`. `market profile` shows the profile
-the service holds and changes it (`--name`, `--contact`, `--website`,
-`--description`; the website is the publisher's page in the catalog), and
-`--rotate-key <id>` sends another of this backend's keys as the new one,
-signed with the old, then names it in `market.key`. Every `market` request is signed with
-that key - `Authorization: Merchant <id>:<timestamp>:<signature>` over
-the method, the path, the timestamp and the body, as the service's
-`auth.py` verifies it - so the passphrase is asked for as it is for
-`publish`. A submission carries the app's component object as
-`PutComponent` reads it back, a signature over its canonical JSON (keys
-sorted, no spaces, UTF-8 as it is: `CanonicalJson`, the same bytes the
-service's `canonical()` writes), and the packages by file (the path
-under the packages server), SHA-256 and size. The window's *Marketplace*
-page does the same with a passphrase field - the standing, the notices
-with *Acknowledge*, the terms with *Accept the terms*, *Submit a release*,
-the submissions, the reports - and the operator's unacknowledged notices
-show as a banner above every page until acknowledged.
+Where the store buys is named in the settings: `payment.url` (the base,
+published as the catalog's `payment_url`) and `payment.licence_key` (the
+public half of the licence key, `GET /v1/keys`, published as
+`licence_key`; publish warns while it is missing). `market.url` is
+published as the catalog's `market_url`: where the store's app page sends
+*Report a problem* (the UltraStore portal's root). The sales themselves
+are not fetched: the portal keeps them, and a sale made elsewhere is
+recorded with `sale add`.
 
 A passphrase comes from `--passphrase`, else `ULTRASTOREADMIN_PASSPHRASE`,
 else a line on standard input; the upload's password from `--password`,
@@ -262,9 +233,9 @@ the store does, and only then records the sequence. The store fetches
 Hello.
 
 That is a store of one's own. The public UltraStore catalog is the
-marketplace's, and every merchant reaches it with `market submit` - the
-ULTRA OS Project's own apps too (decided 2026-11-18, the store's README,
-*The operator tier*). The archive for `package add` comes from
+UltraStore portal's, and every publisher reaches it on the portal's pages -
+the ULTRA OS Project's own apps too (the store's README, *The operator
+tier*). The archive for `package add` comes from
 `scripts/package-store-app.sh <App>`, cut out of the suite package (the
 store's README, *Packaging an application for the store*).
 
@@ -356,23 +327,12 @@ store's README, *Packaging an application for the store*).
    Built; superseded as the design by UltraAffiliates (the note above *The
    pieces*).
 5. **Payment**: Paysafe with Skrill Quick Checkout (the store's README,
-   *Payment*), the signed URLs for `restricted/`, `sale sync` pulling the
-   sales into the ledger, the catalog naming the service from the
-   `payment.*` settings.
-6. **The marketplace** (the store's README, *The operator tier*): the
-   `market` commands and the window's *Marketplace* page (*The command
-   line*): `market submit` sends a release to the operator's service
-   signed with this backend's key, the notices show as a banner until
-   acknowledged, the terms are read and accepted there, the standing and
-   the reports about this merchant are shown; `publish` stays for a
-   private or test catalog. Self-service (2026-11-19): `market apply`
-   asks the operator for a shop with this backend's key, `market
-   application` sets the merchant id once approved, `market profile`
-   edits the profile the catalog shows and rotates the key; the window's
-   page has the three states. The packages (2026-11-20): `market submit`
-   and the page's *Submit* send each package of the app from this store's
-   `packages/` folder into the operator's package store right after the
-   submission, when the operator keeps one (the `packages` check says
-   *waiting*); `market upload` sends them again. The operator's publish
-   then lays them out beside the public catalog, so no server of one's
-   own is needed for the marketplace. Next: the review pipeline.
+   *Payment*), the signed URLs for `restricted/`, the catalog naming the
+   service from the `payment.*` settings. `sale sync`, which pulled the
+   sales into the ledger, went with the payment service (2026-12-04).
+6. **The marketplace** (the store's README, *The operator tier*): built
+   in November 2026 as the `market` commands and the window's
+   *Marketplace* page on the marketplace service, and removed with that
+   service on 2026-12-04, unused. A publisher applies, submits and reads
+   the operator's decisions on the UltraStore portal's pages; `publish`
+   here stays for a store of one's own.

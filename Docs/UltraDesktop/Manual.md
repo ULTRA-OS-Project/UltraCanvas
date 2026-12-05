@@ -121,6 +121,17 @@ it is showing.
   tile; type in **Find an application…** to narrow the list, then click the
   tile. The window closes once the program starts; if it cannot start, the
   window stays open and says why.
+- The switch at the window's top left shows the programs three ways:
+  - **Group boxes** (the default): *Pinned apps* (your taskbar's pins, when you have any)
+    beside *Recently used apps*, the *ULTRA OS app suite* (UltraFiler,
+    UltraOffice, UltraPaint, ArtCreator, UltraVideo, UltraClipboard,
+    UltraToDo, UltraSnip, UltraStore and UltraAI - those that are installed),
+    then the categories two side by side;
+  - **Cards**: a card per category;
+  - **Tree**: the categories as a tree beside a list of the chosen one's
+    programs.
+  The window remembers the choice; UOS-Settings > Desktop > **Apps window**
+  sets it too.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
   where the Start menu would open.
@@ -462,9 +473,26 @@ button, **Close** or Escape close it. The cards:
   (it covers US shares; Yahoo still stands in for the others). The card's
   foot says which source its prices came from.
 - **Clock** - an analog clock with today's date written out.
+- **System monitor** - how busy the processor is, how much of the memory is
+  in use and how full the disk with your home folder is, as three rings that
+  turn orange above 70 % and red above 90 %; under them the processor's load
+  over the last two minutes as a graph, the memory and the disk in figures,
+  and the network's speed in each direction. It updates every three seconds.
+  The processor shows a dash for its first three seconds - it needs two
+  readings to tell how busy it was in between.
+- **Air quality** - the air at the weather's place: the air quality index
+  large, in its band's colour, with what it means (*Good*, *Fair*,
+  *Moderate*, ...); fine dust (PM2.5 and PM10), ozone and nitrogen dioxide
+  in µg/m³; the UV index; and the pollen in the air now, each kind with how
+  much there is. With °C the index is the European one (0 to 100 and more,
+  lower is better), with °F the US one (0 to 500). Pollen is forecast for
+  Europe only; elsewhere the card says so. **Place** chooses another place,
+  the same as the weather's. The figures come from Open-Meteo's air quality
+  service (Copernicus CAMS data), with no key.
 
 **Add widget** adds a card of any kind, **Remove** on a card takes it away,
-**Refresh** fetches everything again at once. **Add widget ▸ Widget
+**Refresh** fetches everything again at once (the system monitor needs no
+refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or

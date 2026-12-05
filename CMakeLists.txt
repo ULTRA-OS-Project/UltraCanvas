@@ -268,7 +268,6 @@ if(ANDROID)
     # stop this configure, and the Android store is a later milestone.
     set(BUILD_ULTRASTORE OFF CACHE BOOL "Build the UltraStore application")
     set(BUILD_ULTRASTOREADMIN OFF CACHE BOOL "Build the UltraStoreAdmin application")
-    set(BUILD_ULTRASTOREOPERATOR OFF CACHE BOOL "Build the UltraStoreOperator application")
     set(BUILD_ULTRAAISERVERADMIN OFF CACHE BOOL "Build the UltraAI ServerAdmin application")
     # AnchorPoint's GUI CMake takes Android for desktop Linux (UNIX, not
     # APPLE) and asks pkg-config for X11.
@@ -377,7 +376,6 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRACANVASSTART OFF CACHE BOOL "Build the UltraCanvasStart application")
     set(BUILD_ULTRASTORE OFF CACHE BOOL "Build the UltraStore application")
     set(BUILD_ULTRASTOREADMIN OFF CACHE BOOL "Build the UltraStoreAdmin application")
-    set(BUILD_ULTRASTOREOPERATOR OFF CACHE BOOL "Build the UltraStoreOperator application")
     set(BUILD_ULTRAAISERVERADMIN OFF CACHE BOOL "Build the UltraAI ServerAdmin application")
     set(BUILD_UOS_SETTINGS OFF CACHE BOOL "Build the UOS-Settings application")
     set(BUILD_UOS_LOCALISATION OFF CACHE BOOL "Build the UOS-Localisation application")
@@ -482,7 +480,6 @@ if(IOS)
     set(BUILD_ULTRACANVASSTART OFF CACHE BOOL "Build the UltraCanvasStart application")
     set(BUILD_ULTRASTORE OFF CACHE BOOL "Build the UltraStore application")
     set(BUILD_ULTRASTOREADMIN OFF CACHE BOOL "Build the UltraStoreAdmin application")
-    set(BUILD_ULTRASTOREOPERATOR OFF CACHE BOOL "Build the UltraStoreOperator application")
     set(BUILD_ULTRAAISERVERADMIN OFF CACHE BOOL "Build the UltraAI ServerAdmin application")
     set(BUILD_UOS_SETTINGS OFF CACHE BOOL "Build the UOS-Settings application")
     set(BUILD_UOS_LOCALISATION OFF CACHE BOOL "Build the UOS-Localisation application")
@@ -1168,7 +1165,8 @@ endif()
 # ===== ULTRAFEEDBACK =====
 # Error reports, feature wishes, proposals for apps and services and
 # programming inquiries, with the public board. A person signs in with their
-# UltraAccount, so it comes after it; the service is Server/UltraFeedback.
+# UltraAccount, so it comes after it; the service is the UltraStore portal's
+# (Server/UltraStorePortal, under /feedback/).
 option(BUILD_ULTRAFEEDBACK "Build the UltraFeedback application" ON)
 if(BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraFeedback)
@@ -1242,19 +1240,6 @@ if(BUILD_ULTRASTOREADMIN AND TARGET UltraStoreCore)
     message(STATUS "")
     message(STATUS "── Building UltraStoreAdmin ──")
     add_subdirectory(Apps/UltraStoreAdmin)
-endif()
-
-# ===== ULTRASTOREOPERATOR =====
-# The operator's window and command line on the marketplace service
-# (Server/UltraStoreMarket): the merchants, the review and the publish, the
-# reports, the notices, the terms, the audit log
-# (Docs/UltraStoreOperator/README.md). On the admin backend's core (the
-# shared HTTP call), so it is built where the admin backend is.
-option(BUILD_ULTRASTOREOPERATOR "Build the UltraStoreOperator application" ON)
-if(BUILD_ULTRASTOREOPERATOR AND TARGET UltraStoreAdminCore)
-    message(STATUS "")
-    message(STATUS "── Building UltraStoreOperator ──")
-    add_subdirectory(Apps/UltraStoreOperator)
 endif()
 
 # ===== ULTRAAI SERVERADMIN =====
@@ -2250,18 +2235,6 @@ if(ULTRACANVAS_BUILD_ULTRASTOREADMIN_TESTS AND TARGET UltraStoreAdminCore)
     message(STATUS "── UltraStoreAdmin core test suite enabled (target: UltraStoreAdminCoreTests) ──")
 endif()
 
-# ===== ULTRASTOREOPERATOR CORE TESTS =====
-# The operator's client against a fake service: the bearer header, the
-# bodies the service reads, the records parsed from its answers, the
-# settings file. Enabled on its own switch.
-option(ULTRACANVAS_BUILD_ULTRASTOREOPERATOR_TESTS "Build the UltraStoreOperator core test suite" OFF)
-if(ULTRACANVAS_BUILD_ULTRASTOREOPERATOR_TESTS AND TARGET UltraStoreOperatorCore)
-    enable_testing()
-    add_subdirectory(Tests/UltraStoreOperator)
-    message(STATUS "")
-    message(STATUS "── UltraStoreOperator core test suite enabled (target: UltraStoreOperatorCoreTests) ──")
-endif()
-
 # ===== DOCUMENTATION =====
 #find_package(Doxygen QUIET)
 #if(DOXYGEN_FOUND)
@@ -2420,6 +2393,17 @@ if (BUILD_ULTRAFILER_APP)
         message(STATUS "  UltraFiler: RAM discs enabled (VirtualFS)")
     else()
         message(STATUS "  UltraFiler: RAM discs disabled (VirtualFS not built)")
+    endif()
+
+    # The preview's Repair of a damaged MP4 / MOV and a video's Save as run on
+    # VideoFX where it is built (FFmpeg linked in, as in UltraViewer); linked
+    # before the core library for the left-to-right reason given above.
+    if(TARGET VideoFXUltraCanvasFormats)
+        target_link_libraries(UltraFiler PRIVATE VideoFXUltraCanvasFormats)
+        target_compile_definitions(UltraFiler PRIVATE ULTRAFILER_WITH_VIDEOFX=1)
+        message(STATUS "  UltraFiler: video repair and Save as enabled (VideoFX)")
+    else()
+        message(STATUS "  UltraFiler: video repair by FFmpeg disabled (VideoFX not built)")
     endif()
 
     target_link_libraries(UltraFiler PRIVATE

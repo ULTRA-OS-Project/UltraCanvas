@@ -58,6 +58,7 @@
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasUtilsUtf8.h"
+#include "UltraCanvasImage.h"
 #include <string>
 #include <vector>
 #include <functional>
@@ -557,6 +558,18 @@ namespace UltraCanvas {
         TextChanged();
     }
 
+    void UltraCanvasTextInput::SetLeadingIcon(const std::string& iconPath, int size) {
+        leadingIconPath = iconPath;
+        leadingIconSize = std::max(1, size);
+        leadingIcon = iconPath.empty() ? nullptr : UCImage::Get(iconPath);
+        InvalidateLayout();
+        RequestRedraw();
+    }
+
+    int UltraCanvasTextInput::TextLeft() const {
+        return style.paddingLeft + (leadingIcon ? leadingIconSize + 6 : 0);
+    }
+
     void UltraCanvasTextInput::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
         // Get colors based on state
         Color backgroundColor = GetBackgroundColor();
@@ -608,6 +621,17 @@ namespace UltraCanvas {
         // Draw validation feedback
         if (showValidationState && lastValidationResult.state != ValidationState::NoValidation) {
             RenderValidationFeedback(bounds, ctx);
+        }
+
+        // The leading icon (a search field's magnifier), in the placeholder
+        // colour, centred in the height
+        if (leadingIcon) {
+            const double side = leadingIconSize;
+            const Rect2Dd iconRect(style.paddingLeft, (bounds.height - side) / 2.0, side, side);
+            ctx->PushState();
+            if (IsDisabled()) ctx->SetAlpha(0.35f);
+            ctx->DrawMask(style.placeholderColor, *leadingIcon, iconRect, ImageFitMode::Contain);
+            ctx->PopState();
         }
 
         // Draw clear button
@@ -892,9 +916,9 @@ namespace UltraCanvas {
         }
 
         return Rect2Di(
-                style.paddingLeft,
+                TextLeft(),
                 style.paddingTop,
-                finalBounds.width - style.paddingLeft - rightReduction,
+                finalBounds.width - TextLeft() - rightReduction,
                 finalBounds.height - style.paddingTop - style.paddingBottom
         );
     }
@@ -1788,7 +1812,7 @@ namespace UltraCanvas {
         // caret the scroll keeps in view.
         const size_t caretOffset = GetPaintedCaretOffset();
         if (caretOffset == 0) {
-            return style.paddingLeft;
+            return static_cast<float>(TextLeft());
         }
 
         std::string displayText = GetPaintedText();
@@ -1802,7 +1826,7 @@ namespace UltraCanvas {
         ctx->SetFontStyle(style.fontStyle);
 
         float textWidth = ctx->GetTextLineWidth(textUpToCaret);
-        return style.paddingLeft + textWidth;
+        return static_cast<float>(TextLeft()) + textWidth;
     }
 
     float UltraCanvasTextInput::GetCaretYPosition() {

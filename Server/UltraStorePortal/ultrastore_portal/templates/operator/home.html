@@ -85,7 +85,7 @@
   </dl>
   {% else %}<p class="text-secondary">No catalog was published yet.</p>{% endif %}
   <p class="small text-secondary mt-3">The catalog is published by itself whenever a decision changes what is public. Publishing by hand makes a new one only if something changed.</p>
-  <form method="post" action="{% url 'operator:publish' %}">{% csrf_token %}<button class="btn btn-soft-primary">Publish the catalog now</button></form>
+  {% if may.publish %}<form method="post" action="{% url 'operator:publish' %}">{% csrf_token %}<button class="btn btn-soft-primary">Publish the catalog now</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
 
 <div class="card"><div class="card-body">

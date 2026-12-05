@@ -1,8 +1,12 @@
 """A person at the portal: the email is the sign-in name, proven by a mailed
 link before the first sign-in. A publisher's people and the operator's
 staff are the same kind of account; what one may do comes from the
-publisher memberships (store.PublisherMember) and from is_staff.
+publisher memberships (store.PublisherMember) and, for the operator's
+staff, from is_staff and the role (roles.py).
 
+Version: 0.9.0 - the operator's role; the second factor (TwoFactor,
+                 two_factor.py) and the sign-ins of the team's applications
+                 (OperatorSession, operators.py); a new password ends those too
 Version: 0.8.0 - closed, deleting and erased (closure.py)
 Version: 0.4.0 - a new password ends every grant and sign-in (save)
 Version: 0.1.0
@@ -14,6 +18,8 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.core import signing
 from django.db import models
 from django.utils import timezone
+
+from .roles import ROLES
 
 VERIFY_SALT = "ultrastore-portal.verify-email"
 VERIFY_MAX_AGE = 2 * 24 * 3600
@@ -50,6 +56,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     name = models.CharField(max_length=120, blank=True)
     email_verified = models.BooleanField(default=False)
     is_staff = models.BooleanField("operator", default=False, help_text="May open the operator's pages and the admin site.")
+    # What an operator may change (roles.py). It says
+    # nothing on an account that is not the operator's.
+    operator_role = models.CharField("operator's role", max_length=16, blank=True, choices=[(role, role) for role in ROLES],
+                                     help_text="What an operator may change: an admin everything, a reviewer the review and the publish, "
+                                               "support the reports and suspensions, an auditor nothing. Empty on an operator: admin.")
     is_active = models.BooleanField(default=True)
     date_joined = models.DateTimeField(default=timezone.now)
     # Leaving (closure.py): closed by the person and kept to be reactivated;
@@ -83,6 +94,16 @@ class User(AbstractBaseUser, PermissionsMixin):
         if changed:
             from ..identity import provider   # the identity app's models name this one
             provider.password_changed(self, keep_sid=getattr(self, "keep_sign_in", ""))
+            OperatorSession.objects.filter(user=self, ended__isnull=True).update(ended=timezone.now())
+
+    @property
+    def role(self) -> str:
+        """The operator's role, empty for everybody else. An operator with
+        no role named is an admin - what every operator was before there
+        were roles."""
+        if not (self.is_staff and self.is_active):
+            return ""
+        return self.operator_role or "admin"
 
     @property
     def state(self) -> str:
@@ -128,3 +149,42 @@ class User(AbstractBaseUser, PermissionsMixin):
             return cls.objects.get(pk=data["u"], email=data["e"])
         except (signing.BadSignature, cls.DoesNotExist, KeyError, TypeError):
             return None
+
+
+class TwoFactor(models.Model):
+    """An account's second factor (two_factor.py): the authenticator's
+    secret, on from `enabled_at`, and the recovery codes not yet used, each
+    as its hash."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="two_factor")
+    secret = models.CharField(max_length=64)
+    enabled_at = models.DateTimeField(null=True, blank=True)
+    recovery = models.JSONField(default=list, blank=True)
+    # The time step of the last code taken: a code is good once.
+    last_step = models.BigIntegerField(default=0)
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = "second factor"
+
+    def __str__(self) -> str:
+        return f"{self.user}: {'on' if self.enabled_at else 'being set up'}"
+
+
+class OperatorSession(models.Model):
+    """An operator signed in at one of the team's applications
+    (operators.py). The application holds the token; here is its hash. What
+    the operator may do is read from the account at every call, so a changed
+    role or an account that is no longer the operator's counts at once."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="operator_sessions")
+    token_hash = models.CharField(max_length=64, unique=True)
+    created = models.DateTimeField(default=timezone.now)
+    expires = models.DateTimeField()
+    ended = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self) -> str:
+        return f"{self.user} since {self.created:%Y-%m-%d %H:%M}"

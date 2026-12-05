@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.2.0 - the system monitor card (rings, a load graph, updated in place) and the air quality
+//                  card; the cards are put back on the board only when their order changed
 // Version: 0.1.1 - the stocks card names the source its prices came from (Yahoo Finance, Finnhub)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -10,6 +12,7 @@
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopWidgetHub.h"
 #include "UltraDesktopWidgetViews.h"
+#include "UltraDesktopSystemReading.h"
 
 #include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
 #include "UltraCanvasApplication.h"
@@ -22,6 +25,8 @@
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
+#include <cmath>
 #include <sstream>
 
 using namespace UltraCanvas;
@@ -42,6 +47,8 @@ std::string KindTitle(const std::string& kind) {
     if (kind == "weather") return Tr("Weather");
     if (kind == "news") return Tr("News");
     if (kind == "stocks") return Tr("Share prices");
+    if (kind == "system") return Tr("System monitor");
+    if (kind == "air") return Tr("Air quality");
     return Tr("Clock");
 }
 
@@ -67,6 +74,33 @@ std::shared_ptr<UltraCanvasContainer> Row(const std::string& id, float height) {
     row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     row->layoutItem.SetFlexShrink(0.0f);
     return row;
+}
+
+// The colour of a share in use: the accent below 70 %, orange to 90 %, red above.
+Color LoadColor(double percent) {
+    if (percent >= 90) return Color(229, 72, 77);
+    if (percent >= 70) return Color(240, 150, 40);
+    return Color(64, 156, 255);
+}
+
+// An air quality band's colour, 0 (good) to 5: green, yellow-green, yellow,
+// orange, red, purple - the colours the indexes' own charts use.
+Color AirBandColor(int band) {
+    switch (band) {
+        case 0: return Color(64, 185, 110);
+        case 1: return Color(150, 200, 60);
+        case 2: return Color(230, 190, 40);
+        case 3: return Color(240, 130, 40);
+        case 4: return Color(225, 60, 60);
+        case 5: return Color(150, 70, 170);
+        default: return PanelColors().muted;
+    }
+}
+
+// "12 µg/m³", "0.4 µg/m³", "-" when not given.
+std::string Micrograms(double value) {
+    if (value < 0) return "-";
+    return UltraLocalisation::FormatNumber(value, value < 10 ? 1 : 0) + " µg/m³";   // a unit, not words
 }
 
 // The colour of a change: green up, red down, the muted text unchanged.
@@ -120,13 +154,13 @@ void UltraDesktopWidgetBoard::BuildBar() {
     bar_->AddChild(title_);
 
     addButton_ = CreateButton(id + ".Add", 0, 0, 120, 30, Tr("Add widget"));
-    addButton_->SetTooltip(Tr("Put a weather, news, share price or clock card on the board"));
+    addButton_->SetTooltip(Tr("Put a weather, news, share price, clock, system monitor or air quality card on the board"));
     addButton_->layoutItem.SetFlexShrink(0.0f);
     addButton_->onClick = [this]() { Later([this]() { ShowAddMenu(); }); };
     bar_->AddChild(addButton_);
 
     auto refresh = CreateButton(id + ".Refresh", 0, 0, 90, 30, Tr("Refresh"));
-    refresh->SetTooltip(Tr("Read the weather, the news and the prices again now"));
+    refresh->SetTooltip(Tr("Read the weather, the air quality, the news and the prices again now"));
     refresh->layoutItem.SetFlexShrink(0.0f);
     refresh->onClick = [this]() { Later([this]() { hub_.RefreshAll(); }); };
     bar_->AddChild(refresh);
@@ -158,7 +192,7 @@ void UltraDesktopWidgetBoard::ShowAddMenu() {
     menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.AddMenu", 0, 0, 220, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
     menu_->AddItem(MenuItemData::Header(Tr("Add widget")));
-    for (const char* kind : {"weather", "news", "stocks", "clock"}) {
+    for (const char* kind : {"weather", "air", "news", "stocks", "clock", "system"}) {
         const std::string k = kind;
         menu_->AddItem(MenuItemData::Action(KindTitle(k), [this, k]() { Later([this, k]() { AddWidget(k); }); }));
     }
@@ -195,29 +229,40 @@ void UltraDesktopWidgetBoard::Sync() {
         StyleBoard();
         cards_->ClearChildren();
         views_.clear();
+        laidOut_ = false;
     }
     // The cards in the settings' order: kept where they exist, made where
-    // they do not, and the ones removed dropped.
+    // they do not, and the ones removed dropped. The board is laid out again
+    // only when that changed something - the system monitor's answers come
+    // every few seconds and change no card's size.
     std::map<std::string, CardView> kept;
-    cards_->ClearChildren();
+    std::vector<std::string> order;
+    bool changed = !laidOut_;
     for (const DesktopWidget& widget : settings_.widgets.board) {
         auto found = views_.find(widget.id);
-        CardView view = found != views_.end() && found->second.kind == widget.kind ? found->second : MakeCard(widget);
-        FillCard(widget, view, false);
-        cards_->AddChild(view.card);
+        const bool reuse = found != views_.end() && found->second.kind == widget.kind;
+        CardView view = reuse ? found->second : MakeCard(widget);
+        changed = FillCard(widget, view, false) || changed || !reuse;
+        order.push_back(widget.id);
         kept[widget.id] = std::move(view);
     }
     views_ = std::move(kept);
-    if (views_.empty()) {
-        if (!empty_) {
-            empty_ = Line(GetIdentifier() + ".Empty", Tr("The board is empty. Add widget puts a card on it."), 420,
-                          40, 11.0f, PanelColors().muted);
+    if (changed || order != order_) {
+        cards_->ClearChildren();
+        for (const std::string& id : order) cards_->AddChild(views_[id].card);
+        if (views_.empty()) {
+            if (!empty_) {
+                empty_ = Line(GetIdentifier() + ".Empty", Tr("The board is empty. Add widget puts a card on it."),
+                              420, 40, 11.0f, PanelColors().muted);
+            }
+            empty_->SetTextColor(PanelColors().muted);
+            cards_->AddChild(empty_);
         }
-        empty_->SetTextColor(PanelColors().muted);
-        cards_->AddChild(empty_);
+        order_ = std::move(order);
+        laidOut_ = true;
+        cards_->InvalidateLayout();
+        InvalidateLayout();
     }
-    cards_->InvalidateLayout();
-    InvalidateLayout();
     RequestRedraw();
 }
 
@@ -267,7 +312,7 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
         view.card->AddActionButton(id + ".Change", widget.kind == "news" ? Tr("Feed") : Tr("Symbols"),
                                    [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
     }
-    if (widget.kind == "weather") {
+    if (widget.kind == "weather" || widget.kind == "air") {
         view.card->AddActionButton(id + ".Place", Tr("Place"), [this]() {
             Later([this]() {
                 if (hooks_.choosePlace) hooks_.choosePlace();
@@ -321,7 +366,15 @@ void UltraDesktopWidgetBoard::ApplyEdit(const std::string& id) {
     hub_.Tick();
 }
 
-void UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& view, bool force) {
+bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& view, bool force) {
+    // The system monitor changes every few seconds: its parts are built once
+    // and given the new values.
+    if (widget.kind == "system") {
+        const bool build = view.gauges.empty();
+        if (build) BuildSystem(view);
+        FillSystem(view);
+        return build;
+    }
     // What the card would show, in a line: refilled only when it changed,
     // so a card the person is reading or clicking is not rebuilt under them.
     std::ostringstream signature;
@@ -344,17 +397,23 @@ void UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
             if (quote) signature << quote->ok << quote->price << quote->change << quote->error << quote->source;
             signature << ';';
         }
+    } else if (widget.kind == "air") {
+        const AirQualityReport* air = hub_.AirQuality();
+        signature << settings_.widgets.placeName << '|' << settings_.widgets.units << '|' << (air != nullptr);
+        if (air) signature << air->ok << air->time << air->error << air->europeanAqi << air->usAqi;
     } else {
         signature << TodayInWords();   // the clock's date line
     }
-    if (!force && signature.str() == view.signature) return;
+    if (!force && signature.str() == view.signature) return false;
     view.signature = signature.str();
     view.data->ClearChildren();
     if (widget.kind == "weather") FillWeather(view);
     else if (widget.kind == "news") FillNews(widget, view);
     else if (widget.kind == "stocks") FillStocks(widget, view);
+    else if (widget.kind == "air") FillAir(view);
     else FillClock(view);
     view.card->InvalidateLayout();
+    return true;
 }
 
 void UltraDesktopWidgetBoard::FillWeather(CardView& view) {
@@ -508,6 +567,199 @@ void UltraDesktopWidgetBoard::FillClock(CardView& view) {
     face->SetElementSize(Size2Df(kCardInner, 200));
     face->layoutItem.SetFlexShrink(0.0f);
     view.data->AddChild(face);
+}
+
+// ===== THE SYSTEM MONITOR =====
+
+void UltraDesktopWidgetBoard::BuildSystem(CardView& view) {
+    const PanelPalette& colors = PanelColors();
+    const std::string id = view.data->GetIdentifier();
+    // Three rings side by side: the processor, the memory, the disk.
+    auto rings = Row(id + ".Rings", 112);
+    rings->layout.SetFlexJustifyContent(CSSLayout::JustifyContent::SpaceBetween);
+    const char* names[] = {"CPU", "Memory", "Disk"};
+    const std::string titles[] = {Tr("Processor"), Tr("Memory"), Tr("Disk")};
+    for (int i = 0; i < 3; ++i) {
+        auto ring = CreateGaugeDiagramElement(id + "." + names[i], 0, 0, 100, 112);
+        ring->SetMode(GaugeMode::CircularRing);
+        ring->SetTitle(titles[i]);
+        ring->SetUnit("%");
+        ring->SetDecimalPlaces(0);
+        ring->SetMinValue(0);
+        ring->SetMaxValue(100);
+        ring->SetRingThickness(8.0f);
+        ring->SetBackgroundColor(colors.panel);
+        ring->SetTextColor(colors.text);
+        ring->SetTrackColor(colors.inset);
+        ring->SetGaugeColor(LoadColor(0));
+        ring->SetValue(0);
+        ring->SetElementSize(Size2Df(100, 112));
+        ring->layoutItem.SetFlexShrink(0.0f);
+        rings->AddChild(ring);
+        view.gauges.push_back(ring);
+    }
+    view.data->AddChild(rings);
+
+    auto caption = Line(id + ".GraphCaption", Tr("Processor load, last two minutes"), kCardInner, 14, 8.0f,
+                        colors.muted);
+    view.data->AddChild(caption);
+    view.graph = std::make_shared<UsageGraph>(id + ".Graph", kCardInner, 56, UltraDesktopWidgetHub::kCpuHistory);
+    view.data->AddChild(view.graph);
+
+    // The figures in words: memory, disk, network.
+    for (const char* line : {"MemoryLine", "DiskLine", "NetworkLine"}) {
+        auto label = Line(id + "." + line, std::string(), kCardInner, 16, 9.5f, colors.text);
+        view.data->AddChild(label);
+        view.lines.push_back(label);
+    }
+}
+
+void UltraDesktopWidgetBoard::FillSystem(CardView& view) {
+    const SystemReading* reading = hub_.System();
+    if (view.gauges.size() < 3 || view.lines.size() < 3) return;
+    // A share not known (yet) shows a dash rather than 0 %.
+    auto setRing = [](UltraCanvasGaugeDiagramElement& ring, std::optional<double> percent) {
+        const double value = percent ? std::clamp(*percent, 0.0, 100.0) : 0.0;
+        ring.SetRingCenterContent(percent ? GaugeRingCenterContent::NoContent : GaugeRingCenterContent::TextLabel);
+        ring.SetRingValueText(percent.has_value());
+        ring.SetRingCenterLabel("\xE2\x80\x93");   // –
+        ring.SetGaugeColor(LoadColor(value));
+        ring.SetValue(value);
+    };
+    if (!reading) {
+        view.card->SetSubtitle(Tr("Reading..."));
+        return;
+    }
+    if (!reading->ok) {
+        view.card->SetSubtitle(Tr("This system's figures cannot be read"));
+        return;
+    }
+    view.card->SetSubtitle(reading->logicalCores > 0 ? TrF("{0} processor threads", reading->logicalCores)
+                                                     : std::string());
+    setRing(*view.gauges[0], reading->cpuPercent);
+    setRing(*view.gauges[1], MemoryPercent(*reading));
+    setRing(*view.gauges[2], DiskUsedPercent(*reading));
+    view.gauges[0]->SetTooltip(reading->cpuPercent ? TrF("Processor: {0} busy",
+                                                         UltraLocalisation::FormatPercent(*reading->cpuPercent / 100.0, 0))
+                               : reading->cpuMeasured ? Tr("Processor: measuring...")
+                                                      : Tr("Processor: not measured on this system"));
+    view.graph->Show(hub_.CpuHistory());
+
+    view.lines[0]->SetText(reading->memoryTotal > 0
+                                   ? TrF("Memory: {0} of {1} in use",
+                                         UltraLocalisation::FormatFileSize(reading->memoryUsed),
+                                         UltraLocalisation::FormatFileSize(reading->memoryTotal))
+                                   : Tr("Memory: not known"));
+    view.lines[1]->SetText(reading->diskTotal > 0
+                                   ? TrF("Disk: {0} free of {1}", UltraLocalisation::FormatFileSize(reading->diskFree),
+                                         UltraLocalisation::FormatFileSize(reading->diskTotal))
+                                   : Tr("Disk: not known"));
+    view.lines[1]->SetTooltip(reading->diskPath.empty() ? std::string()
+                                                         : TrF("The drive that holds {0}", reading->diskPath));
+    const TrafficSample traffic = hooks_.traffic ? hooks_.traffic() : TrafficSample{};
+    view.lines[2]->SetText(TrF("Network: ↓ {0}/s   ↑ {1}/s",
+                               UltraLocalisation::FormatFileSize(static_cast<unsigned long long>(traffic.down)),
+                               UltraLocalisation::FormatFileSize(static_cast<unsigned long long>(traffic.up))));
+}
+
+// ===== AIR QUALITY =====
+
+void UltraDesktopWidgetBoard::FillAir(CardView& view) {
+    const PanelPalette& colors = PanelColors();
+    const std::string id = view.data->GetIdentifier();
+    const WidgetSettings& widgets = settings_.widgets;
+    view.card->SetSubtitle(widgets.HasPlace() ? widgets.placeName : std::string());
+    if (!widgets.HasPlace()) {
+        view.data->AddChild(Note(id + ".NoPlace", Tr("No place chosen yet: Place chooses one.")));
+        return;
+    }
+    const AirQualityReport* air = hub_.AirQuality();
+    if (!WidgetNetworkAvailable()) {
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support")));
+        return;
+    }
+    if (!air) {
+        view.data->AddChild(Note(id + ".Loading", Tr("Reading the air quality...")));
+        return;
+    }
+    if (!air->ok) {
+        view.data->AddChild(Note(id + ".Error", TrF("The air quality could not be read: {0}", air->error), true));
+        return;
+    }
+
+    // The index, large, in its band's colour, with its words.
+    std::string scale = AirQualityScale(widgets.units);
+    int index = scale == "us" ? air->usAqi : air->europeanAqi;
+    if (index < 0) {   // the other index when this one is missing
+        scale = scale == "us" ? "european" : "us";
+        index = scale == "us" ? air->usAqi : air->europeanAqi;
+    }
+    const int band = AirQualityBand(scale, index);
+    auto top = Row(id + ".Index", 56);
+    auto number = Line(id + ".Number", index >= 0 ? UltraLocalisation::FormatInteger(index) : "-", 74, 50, 30.0f,
+                       AirBandColor(band));
+    number->SetFontWeight(FontWeight::Bold);
+    top->AddChild(number);
+    auto words = CreateContainer(id + ".Words", 0, 0, 0, 0);
+    words->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    words->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    auto level = Line(id + ".Level", AirQualityWords(scale, band), 230, 22, 13.0f, colors.text);
+    level->SetFontWeight(FontWeight::Bold);
+    words->AddChild(level);
+    words->AddChild(Line(id + ".Scale",
+                         scale == "us" ? Tr("US air quality index") : Tr("European air quality index"), 230, 16,
+                         8.5f, colors.muted));
+    top->AddChild(words);
+    view.data->AddChild(top);
+
+    // The figures behind it, a row each.
+    int row = 0;
+    auto figure = [&](const std::string& name, const std::string& value, const std::string& tip,
+                      const Color& valueColor) {
+        const std::string rowId = id + ".Row" + std::to_string(row++);
+        auto line = Row(rowId, 24);
+        line->SetBackgroundColor(colors.row);
+        line->SetBorders(0, Colors::Transparent, 6);
+        line->SetPadding(2, 8);
+        auto label = Line(rowId + ".Name", name, 180, 18, 9.5f, colors.text);
+        label->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
+        line->AddChild(label);
+        auto amount = Line(rowId + ".Value", value, 120, 18, 9.5f, valueColor);
+        amount->SetAlignment(TextAlignment::Right);
+        line->AddChild(amount);
+        if (!tip.empty()) line->SetTooltip(tip);
+        view.data->AddChild(line);
+    };
+    figure(Tr("Fine dust (PM2.5)"), Micrograms(air->pm25), Tr("Particles under 2.5 micrometres"), colors.text);
+    figure(Tr("Dust (PM10)"), Micrograms(air->pm10), Tr("Particles under 10 micrometres"), colors.text);
+    figure(Tr("Ozone"), Micrograms(air->ozone), std::string(), colors.text);
+    figure(Tr("Nitrogen dioxide"), Micrograms(air->nitrogenDioxide), std::string(), colors.text);
+    if (air->uvIndex >= 0) {
+        const int uv = UvBand(air->uvIndex);
+        figure(Tr("UV index"), TrF("{0} · {1}", UltraLocalisation::FormatNumber(air->uvIndex, 1), UvWords(uv)),
+               std::string(), uv >= 2 ? AirBandColor(uv + 1) : colors.text);
+    }
+
+    // Pollen: the kinds in the air now; a word when there is none, or no forecast here.
+    view.data->AddChild(Line(id + ".PollenTitle", Tr("Pollen"), kCardInner, 18, 10.0f, colors.text));
+    bool any = false;
+    for (const PollenReading& pollen : air->pollen) {
+        const int pollenBand = PollenBand(pollen.kind, pollen.grains);
+        if (pollenBand == 0) continue;
+        any = true;
+        figure(PollenName(pollen.kind),
+               TrF("{0} · {1}", PollenWords(pollenBand),
+                   TrF("{0} grains/m³", UltraLocalisation::FormatNumber(pollen.grains, 0))),
+               std::string(), pollenBand >= 2 ? AirBandColor(pollenBand + 1) : colors.text);
+    }
+    if (!any) {
+        view.data->AddChild(Note(id + ".NoPollen", air->pollen.empty()
+                                                           ? Tr("No pollen forecast for this place (Europe only).")
+                                                           : Tr("No pollen in the air now.")));
+    }
+    auto credit = Line(id + ".Source", Tr("Air quality from Open-Meteo (Copernicus CAMS)"), kCardInner, 16, 8.0f,
+                       colors.muted);
+    view.data->AddChild(credit);
 }
 
 } // namespace UltraDesktop

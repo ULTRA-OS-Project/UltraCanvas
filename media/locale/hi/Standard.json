@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "“{0}” को रीसायकल बिन में नहीं ले जाया जा सका।",
   "\"{0}\" could not be moved to the Trash.": "“{0}” को ट्रैश में नहीं ले जाया जा सका।",
   "\"{0}\" could not be moved.": "“{0}” ले जाया नहीं जा सका।",
+  "\"{0}\" could not be repaired.": "“{0}” की मरम्मत नहीं हो सकी।",
   "\"{0}\" could not be unpacked": "“{0}” को अनपैक नहीं किया जा सका",
   "\"{0}\" holds the {1} you are using right now.": "“{0}” में वह {1} है जिसका आप अभी उपयोग कर रहे हैं।",
   "\"{0}\" in \"{1}\" could not be deleted.": "“{1}” में “{0}” हटाया नहीं जा सका।",
@@ -370,6 +371,7 @@
   "month-of|September": "सितंबर",
   "Move the heading and its text down": "शीर्षक और उसके पाठ को नीचे ले जाएँ",
   "Move the heading and its text up": "शीर्षक और उसके पाठ को ऊपर ले जाएँ",
+  "Not repaired: {0}": "मरम्मत नहीं हुई: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "डायल पर एक मान. पहली संख्या पढ़ता है; दूसरे कॉलम की पहली संख्या अधिकतम तय करती है.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "छल्ले के रूप में संपूर्ण के भाग. नाम और संख्याओं का एक कॉलम पढ़ता है.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "टुकड़ों के रूप में संपूर्ण के भाग. नाम और संख्याओं का एक कॉलम पढ़ता है.",
@@ -390,6 +392,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "बिंदु जिनका आकार तीसरा मान दिखाता है. संख्याओं के तीन कॉलम पढ़ता है: x, y और आकार.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "समय के साथ कीमतें कैंडल या बार के रूप में. तारीखें, फिर तीन या चार कॉलम पढ़ता है: (खुलना,) उच्च, निम्न और बंद.",
   "Promote the heading and its subheadings": "शीर्षक और उसके उपशीर्षकों का स्तर बढ़ाएँ",
+  "Repair": "मरम्मत करें",
+  "Repair video": "वीडियो की मरम्मत करें",
+  "Repair: write a copy of this damaged video that plays": "मरम्मत करें: इस क्षतिग्रस्त वीडियो की चलने योग्य प्रति लिखें",
+  "Repaired: {0}": "मरम्मत हो गई: {0}",
+  "Repairing…": "मरम्मत हो रही है…",
   "Search the document": "दस्तावेज़ में खोजें",
   "Put it on": "इस पर रखें",
   "Quarters": "तिमाहियाँ",
@@ -413,6 +420,8 @@
   "The pivot table could not be written.": "पिवट तालिका लिखी नहीं जा सकी।",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "पिवट तालिका एक परिकलित फ़ील्ड, समूहन या फ़िल्टर का उपयोग करती है जो यह प्रोग्राम नहीं दिखाता।",
   "The pivot table's data comes from outside the workbook.": "पिवट तालिका का डेटा कार्यपुस्तिका के बाहर से आता है।",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "मरम्मत की गई प्रति “{0}” के रूप में सहेजी गई। मूल फ़ाइल नहीं बदली।",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "मरम्मत की गई प्रति को अपना नाम चाहिए - मूल फ़ाइल जैसी है वैसी रहती है।",
   "The selection holds no numbers to make a chart of.": "चयन में चार्ट बनाने के लिए कोई संख्या नहीं है.",
   "The size of each number range": "हर संख्या श्रेणी का आकार",
   "The source needs a row of field names and at least one row of data.": "स्रोत में फ़ील्ड नामों की एक पंक्ति और कम से कम एक डेटा पंक्ति होनी चाहिए।",
@@ -574,6 +583,7 @@
   "Default": "डिफ़ॉल्ट",
   "Defaults": "डिफ़ॉल्ट",
   "Delete": "हटाएँ",
+  "Delete all from {0} ({1})": "{0} से सभी हटाएँ ({1})",
   "Delete \"{0}\"?": "“{0}” हटाएँ?",
   "Delete anyway": "फिर भी हटाएँ",
   "Delete anyway removes the protection first.": "“फिर भी हटाएँ” पहले सुरक्षा हटा देता है।",
@@ -622,6 +632,7 @@
   "Dimensions (bitmaps)": "आयाम (बिटमैप)",
   "Discard": "छोड़ें",
   "Dismiss": "खारिज करें",
+  "Dismiss all from {0} ({1})": "{0} से सभी ख़ारिज करें ({1})",
   "Display": "दृश्य",
   "Do": "कार्य",
   "Do you want to save the changes to {0}?": "क्या आप {0} में किए गए परिवर्तन सहेजना चाहते हैं?",
@@ -1639,5 +1650,15 @@
   "{n} was skipped.": {
     "one": "{n} आइटम छोड़ा गया।",
     "other": "{n} आइटम छोड़े गए।"
+  },
+  "This message has no further text.": "इस संदेश में और कोई पाठ नहीं है।",
+  "{0} cannot be opened from here.": "{0} को यहाँ से नहीं खोला जा सकता।",
+  "{n} message": {
+    "one": "{n} संदेश",
+    "other": "{n} संदेश"
+  },
+  "{n} unread": {
+    "one": "{n} अपठित",
+    "other": "{n} अपठित"
   }
 }

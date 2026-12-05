@@ -5,6 +5,10 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.22.0 - appsDisplay: the Apps window as group boxes (the default), cards or a tree
+// Version: 0.21.0 - widget kinds "system" (processor, memory, disk, network) and "air" (air quality
+//                  at the weather's place)
+// Version: 0.20.1 - InfoItemTitle: an info-bar icon's short name, the title of its menu
 // Version: 0.20.0 - widgets: stocksSource, stocksKeyStamp, the Finnhub key in a
 //                  device-key vault (LoadStocksKey / SaveStocksKey), kWidgetRefreshChoices
 // Version: 0.19.0 - widgets: the weather on the bars and the widget board
@@ -62,8 +66,9 @@ struct Sticker {
     std::string color = "#FFF59D";   // the note's paper, as CSS hex
 };
 
-// One card on the widget board. `kind` is "weather", "news", "stocks" or
-// "clock"; a news card reads `feed`, a stocks card shows `symbols`.
+// One card on the widget board. `kind` is "weather", "news", "stocks",
+// "clock", "system" (the system monitor) or "air" (air quality at the
+// weather's place); a news card reads `feed`, a stocks card shows `symbols`.
 struct DesktopWidget {
     std::string id;                    // stable across sessions; the card's element id derives from it
     std::string kind;
@@ -161,6 +166,10 @@ struct InfoItem {
 };
 // InfoItem::label in the person's language, for showing.
 std::string InfoItemLabel(const InfoItem& item);
+// The icon's short name in the person's language - "USB", "Wi-Fi",
+// "Loudspeaker" - the title of its right-click menu; empty for an id that
+// names no InfoItem.
+std::string InfoItemTitle(const std::string& id);
 
 // One arrangement of the desktop the person can choose
 // (DesktopSettings::layout), with the picture the settings show for it.
@@ -272,9 +281,13 @@ struct DesktopSettings {
     // is split into its sub-categories (0: never, else 2..50); how many of
     // the recently started ones Recent shows (1..24); and the history
     // itself: the started applications' PinKeys, the latest first, at most
-    // kRecentAppsKept. (A file from before 0.18.0 also carries "appsView",
-    // the window's view; the window has one view now and the key is not
-    // read.)
+    // kRecentAppsKept. appsDisplay is how the window shows the groups:
+    // "groups" (a group box per group: Pinned, Recent, the ULTRA OS app
+    // suite, the categories two side by side), "cards" (a card per
+    // category) or "tree" (the groups as a tree beside a list). A file from
+    // before 0.18.0 carries "appsView" instead; its "tree" is read as the
+    // tree display, anything else as the default, the group boxes.
+    std::string appsDisplay = "groups";
     int appsSplitAbove = 8;
     int recentAppsShown = 8;
     std::vector<std::string> recentApps;

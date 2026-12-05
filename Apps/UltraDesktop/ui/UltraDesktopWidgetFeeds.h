@@ -7,6 +7,9 @@
 // The sources need no account and no key:
 // - the weather: Open-Meteo (open-meteo.com) - the forecast API for a place's
 //   coordinates, its geocoding API to find a place by name;
+// - air quality: Open-Meteo's air quality API (Copernicus CAMS data) - the
+//   European and the US air quality index, fine dust, ozone, nitrogen
+//   dioxide, the UV index, and pollen where it is forecast (Europe);
 // - news: any RSS 2.0 or Atom feed, read through the HTMLReader module's
 //   tolerant parser (CDATA, entities, the HTML inside a description);
 // - share prices: Yahoo Finance's chart API - the last price, the day's
@@ -19,6 +22,7 @@
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.3.0 - air quality (AirQualityUrl, ParseAirQuality, FetchAirQuality) and its bands
 // Version: 0.2.0 - share prices from Finnhub too (FinnhubQuoteUrl, ParseFinnhubQuote,
 //                  StockSourceOptions), each source the other's fallback; StockQuote::source
 // Version: 0.1.0
@@ -89,6 +93,52 @@ std::string WeatherWords(int code);
 // A temperature as the bar shows it: rounded to a whole degree, "3°", "-2°".
 std::string FormatTemperature(double value);
 
+// ===== AIR QUALITY =====
+
+struct PollenReading {
+    std::string kind;          // "alder", "birch", "grass", "mugwort", "olive", "ragweed"
+    double grains = 0;         // grains per cubic metre
+};
+
+struct AirQualityReport {
+    bool ok = false;
+    std::string error;
+    std::string time;              // the reading's local time
+    int europeanAqi = -1;          // the European index (0 best, 100 and more very bad); -1 when not given
+    int usAqi = -1;                // the US EPA index (0 best, 301 and more hazardous); -1 when not given
+    double pm25 = -1;              // fine dust under 2.5 µm, µg/m³; -1 when not given
+    double pm10 = -1;              // dust under 10 µm, µg/m³
+    double ozone = -1;             // µg/m³
+    double nitrogenDioxide = -1;   // µg/m³
+    double uvIndex = -1;           // the UV index now; -1 when not given
+    std::vector<PollenReading> pollen;   // the kinds the service has a figure for (Europe, in season)
+};
+
+// The reading now at a place, with every figure above.
+std::string AirQualityUrl(double latitude, double longitude);
+// Reads Open-Meteo's air quality answer (its `current` block).
+AirQualityReport ParseAirQuality(const std::string& json);
+
+// The index a person reads: the US one for "imperial" units, the European
+// one otherwise. "us" | "european".
+std::string AirQualityScale(const std::string& units);
+// An index's band, 0 (good) to 5 (the worst): European 20 / 40 / 60 / 80 /
+// 100, US 50 / 100 / 150 / 200 / 300; -1 for no index.
+int AirQualityBand(const std::string& scale, int index);
+// The band's words, translated: "Good", "Fair", "Moderate", ... ("Good",
+// "Moderate", "Unhealthy for sensitive groups", ... on the US scale).
+std::string AirQualityWords(const std::string& scale, int band);
+// The UV index's band, 0 (low) to 4 (extreme): 3 / 6 / 8 / 11; and its words.
+int UvBand(double index);
+std::string UvWords(int band);
+// A pollen count's band, 0 (none) to 3 (high); trees (alder, birch, olive)
+// count as high from 100 grains/m³, the rest from 50 - a rough guide, the
+// services that warn use finer scales per plant.
+int PollenBand(const std::string& kind, double grains);
+std::string PollenWords(int band);
+// A pollen kind's name, translated: "Birch".
+std::string PollenName(const std::string& kind);
+
 // ===== NEWS =====
 
 struct NewsItem {
@@ -156,6 +206,7 @@ WeatherReport FetchWeather(double latitude, double longitude, const std::string&
 std::vector<WeatherPlace> SearchWeatherPlaces(const std::string& name, const std::string& language,
                                               std::string* error = nullptr);
 NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems = 20);
+AirQualityReport FetchAirQuality(double latitude, double longitude);
 // Asks the sources in StockSourceOrder until one answers; when none does,
 // the first one's error (with the second's when there was one).
 StockQuote FetchStockQuote(const std::string& symbol, const StockSourceOptions& options = {});

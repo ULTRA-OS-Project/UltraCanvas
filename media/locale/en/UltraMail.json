@@ -67,7 +67,9 @@
     "This cannot be undone.",
     "To",
     "Unread",
-    "Unsubscribe"
+    "Unsubscribe",
+    "{n} message",
+    "{n} unread"
   ],
   "\"Re:\" or \"Fw:\" from a sender you never wrote to": "\"Re:\" or \"Fw:\" from a sender you never wrote to",
   "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.": "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.",
@@ -798,10 +800,6 @@
     "one": "{n} download is still running — quit anyway?",
     "other": "{n} downloads are still running — quit anyway?"
   },
-  "{n} message": {
-    "one": "{n} message",
-    "other": "{n} messages"
-  },
   "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.": {
     "one": "{n} message is waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here.",
     "other": "{n} messages are waiting to be sent. UltraMail tries again by itself - sooner when the connection is back. A message the server keeps refusing can be corrected (Edit) or deleted here."
@@ -817,10 +815,6 @@
   "{n} transfer is still running — quit anyway?": {
     "one": "{n} transfer is still running — quit anyway?",
     "other": "{n} transfers are still running — quit anyway?"
-  },
-  "{n} unread": {
-    "one": "{n} unread",
-    "other": "{n} unread"
   },
   "{n} upload is still running — quit anyway?": {
     "one": "{n} upload is still running — quit anyway?",

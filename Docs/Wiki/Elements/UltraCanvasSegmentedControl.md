@@ -69,6 +69,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetSegmentEnabled` | `void SetSegmentEnabled(int index, bool enabled)` |  |
 | `SetSegmentTextColor` | `void SetSegmentTextColor(int index, const Color& color)` | A text colour for one segment while it is not selected (a warning option in red, say); selected, it takes selectedTextColor like the rest. Colors::Transparent restores the style's colours. |
 | `SetSegmentTooltip` | `void SetSegmentTooltip(int index, const std::string& text)` | A tooltip for one segment - an icon-only segment naming itself. It shows while the pointer is over that segment and changes as the pointer moves to the next; a segment without one shows the control's own (SetTooltip). "" removes it. |
+| `SetSegmentBadge` | `void SetSegmentBadge(int index, const std::string& text)` | A small chip after one segment's caption - a count, as a mail folder's tab shows its messages: a pill in the segment's text colour, faint, with the text in that colour, so it reads on the selected segment as on the others. The segment widens by it. "" removes it. |
 | `SetSegmentWidth` | `void SetSegmentWidth(int index, float width)` |  |
 | `SetSelectionMode` | `void SetSelectionMode(SegmentSelectionMode mode)` |  |
 | `SetSelectedIndex` | `void SetSelectedIndex(int index)` |  |
@@ -84,6 +85,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSegmentCount` | `int GetSegmentCount() const` |  |
 | `GetSegmentText` | `std::string GetSegmentText(int index) const` |  |
 | `GetSegmentTooltip` | `std::string GetSegmentTooltip(int index) const` |  |
+| `GetSegmentBadge` | `std::string GetSegmentBadge(int index) const` |  |
 | `IsSegmentEnabled` | `bool IsSegmentEnabled(int index) const` |  |
 | `GetSelectionMode` | `SegmentSelectionMode GetSelectionMode() const` |  |
 | `GetSelectedIndex` | `int GetSelectedIndex() const` |  |
@@ -141,6 +143,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `customWidth` | `double customWidth = 0.0f` | Used when SegmentWidthMode::Custom |
 | `textColor` | `Color textColor = Colors::Transparent` | The segment's own text colour while it is not selected; alpha 0 (the default) uses the style's normal / hover text colour. |
 | `tooltip` | `std::string tooltip` | The segment's own tooltip; "" (the default) shows the control's. |
+| `badge` | `std::string badge` | A chip after the caption ("12"); "" (the default) draws none. |
 
 Methods: `HasIcon`, `HasText`
 

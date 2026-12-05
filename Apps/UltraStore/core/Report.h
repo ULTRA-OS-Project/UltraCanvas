@@ -1,7 +1,8 @@
 // Apps/UltraStore/core/Report.h
 // Reporting a problem with an app to the marketplace service the catalog
-// names (market_url; Server/UltraStoreMarket, the store's README, *The
-// operator tier*): the store's door into the operator's reports. The
+// names (market_url; the UltraStore portal, Server/UltraStorePortal, POST
+// /v1/reports; the store's README, *The operator tier*): the store's door
+// into the operator's reports. The
 // report names its target, its kind and the text, and the licence as the
 // reporter when the app was bought here; the service answers an id and a
 // secret, with which the reporter learns the outcome in one line. The

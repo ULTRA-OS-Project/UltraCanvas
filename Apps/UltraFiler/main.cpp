@@ -4,13 +4,15 @@
 // + media preview (UltraCanvasMediaViewer) in a Windows Explorer style window.
 // One copy per user: a second start hands its folder to the running copy,
 // which opens it in a new tab, and quits (UltraCanvasSingleInstance.h).
+// Version: 0.15.0 - VideoFX registered with FileLoader where it is built: the preview's
+//                  Repair of a damaged MP4 / MOV and a video's Save as, on FFmpeg
 // Version: 0.14.0 - --ram-disc: the RAM disc is shown, or the New RAM disc
 //                  dialog when there is none - also handed to a running copy
 // Version: 0.13.0 - one UltraFiler per user: a second start's folder opens in
 //                  a new tab of the running copy; the elevated helper never
 //                  claims
 // Version: 0.12.1
-// Last Modified: 2026-10-14
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include <cstdlib>
@@ -29,6 +31,9 @@
 #include "UltraCanvasUtils.h"
 #include "UltraFilerWindow.h"
 #include "UltraFilerSettingsDialog.h"
+#ifdef ULTRAFILER_WITH_VIDEOFX
+#include "VideoFXUltraCanvasFormats.h"   // a damaged video repaired, a video saved in another type
+#endif
 
 // Every format plugin this build produced registers itself before main(),
 // because the executable links UltraCanvasAllFormats - no list here, and no
@@ -155,6 +160,12 @@ int main(int argc, char* argv[]) {
         app.SetDefaultWindowIcon(
                 NormalizePath(GetResourcesDir() + "media/appicon/UltraFiler.png"));
         UltraCanvasDialogManager::SetUseNativeDialogs(true);
+#ifdef ULTRAFILER_WITH_VIDEOFX
+        // The preview's Repair copies a damaged MP4's packets into a new file
+        // with VideoFX's FFmpeg, and Save as converts a video with it -
+        // FFmpeg linked in, no ffmpeg program on the PATH needed.
+        VideoFX::VideoFX_RegisterWithFileLoader();
+#endif
         // Round indicators only: a checkbox entry of any menu - the file
         // display's own, the folder tree's, the Extras the window adds - is
         // drawn in a circle like a radio entry, with its tick inside.

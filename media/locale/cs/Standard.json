@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "„{0}“ nelze přesunout do koše.",
   "\"{0}\" could not be moved to the Trash.": "„{0}“ nelze přesunout do koše.",
   "\"{0}\" could not be moved.": "„{0}“ nelze přesunout.",
+  "\"{0}\" could not be repaired.": "„{0}“ nelze opravit.",
   "\"{0}\" could not be unpacked": "„{0}“ nelze rozbalit",
   "\"{0}\" holds the {1} you are using right now.": "„{0}“ obsahuje program {1}, který právě používáte.",
   "\"{0}\" in \"{1}\" could not be deleted.": "„{0}“ ve složce „{1}“ nelze odstranit.",
@@ -375,6 +376,7 @@
   "month-of|September": "září",
   "Move the heading and its text down": "Přesunout nadpis a jeho text dolů",
   "Move the heading and its text up": "Přesunout nadpis a jeho text nahoru",
+  "Not repaired: {0}": "Neopraveno: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Jedna hodnota na číselníku. Čte první číslo; první číslo druhého sloupce určuje maximum.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Části celku jako prstenec. Čte názvy a sloupec čísel.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Části celku jako výseče. Čte názvy a sloupec čísel.",
@@ -395,6 +397,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "Body, jejichž velikost ukazuje třetí hodnotu. Čte tři sloupce čísel: x, y a velikost.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "Ceny v čase jako svíčky nebo pruhy. Čte data, pak tři nebo čtyři sloupce: (otevření,) maximum, minimum a uzavření.",
   "Promote the heading and its subheadings": "Zvýšit úroveň nadpisu a jeho podnadpisů",
+  "Repair": "Opravit",
+  "Repair video": "Opravit video",
+  "Repair: write a copy of this damaged video that plays": "Opravit: zapsat kopii tohoto poškozeného videa, kterou lze přehrát",
+  "Repaired: {0}": "Opraveno: {0}",
+  "Repairing…": "Opravování…",
   "Search the document": "Hledat v dokumentu",
   "Put it on": "Umístit na",
   "Quarters": "Čtvrtletí",
@@ -418,6 +425,8 @@
   "The pivot table could not be written.": "Kontingenční tabulku se nepodařilo zapsat.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "Kontingenční tabulka používá počítané pole, seskupení nebo filtr, které tento program nezobrazuje.",
   "The pivot table's data comes from outside the workbook.": "Data kontingenční tabulky pocházejí mimo sešit.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "Opravená kopie je uložena jako „{0}“. Původní soubor se nezměnil.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "Opravená kopie potřebuje vlastní název - originál zůstane beze změny.",
   "The selection holds no numbers to make a chart of.": "Výběr neobsahuje žádná čísla, ze kterých by šlo udělat graf.",
   "The size of each number range": "Velikost každého číselného rozsahu",
   "The source needs a row of field names and at least one row of data.": "Zdroj potřebuje řádek s názvy polí a alespoň jeden řádek dat.",
@@ -582,6 +591,7 @@
   "Default": "Výchozí",
   "Defaults": "Výchozí nastavení",
   "Delete": "Odstranit",
+  "Delete all from {0} ({1})": "Smazat vše od {0} ({1})",
   "Delete \"{0}\"?": "Odstranit „{0}“?",
   "Delete anyway": "Přesto odstranit",
   "Delete anyway removes the protection first.": "„Přesto odstranit“ nejprve odebere ochranu.",
@@ -632,6 +642,7 @@
   "Dimensions (bitmaps)": "Rozměry (bitmapy)",
   "Discard": "Zahodit",
   "Dismiss": "Zavřít",
+  "Dismiss all from {0} ({1})": "Zavřít vše od {0} ({1})",
   "Display": "Zobrazení",
   "Do": "Akce",
   "Do you want to save the changes to {0}?": "Chcete uložit změny v {0}?",
@@ -1679,5 +1690,17 @@
     "one": "{n} položka byla přeskočena.",
     "few": "{n} položky byly přeskočeny.",
     "other": "{n} položek bylo přeskočeno."
+  },
+  "This message has no further text.": "Tato zpráva nemá žádný další text.",
+  "{0} cannot be opened from here.": "{0} odsud nelze otevřít.",
+  "{n} message": {
+    "one": "{n} zpráva",
+    "few": "{n} zprávy",
+    "other": "{n} zpráv"
+  },
+  "{n} unread": {
+    "one": "{n} nepřečtená",
+    "few": "{n} nepřečtené",
+    "other": "{n} nepřečtených"
   }
 }

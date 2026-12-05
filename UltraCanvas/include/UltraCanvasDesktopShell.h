@@ -45,6 +45,9 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.18.0 - KillProcess: end a program by its process id (a newer copy of an
+//                  application ending an older one, UltraCanvasSingleInstance);
+//                  FindApplicationIcon: an application's icon from its id
 // Version: 1.17.0 - GetPointerPosition: where the mouse pointer is on the screen
 // Version: 1.16.0 - CanCaptureScreen; macOS captures the screen (ScreenCaptureKit, the main
 //                   display, in its pixels with 0,0 at its top-left corner)
@@ -302,6 +305,30 @@ namespace UltraCanvas {
         // administrator, a window that names no process, the desktop
         // itself).
         static bool KillWindowProcess(uint64_t id, std::string* error = nullptr);
+        // The same for a program known by its process id rather than by a
+        // window - one with no window open, as a copy running in the
+        // background. False with the reason; refused for this process
+        // itself, and where the platform ends no programs (macOS, for now).
+        static bool KillProcess(int processId, std::string* error = nullptr);
+
+        // The icon file of an application known only by its id - what a
+        // notification names its sender with: on Windows an AppUserModelID
+        // ("5319275a.WhatsAppDesktop_cv1g1gvanyjgm!App",
+        // "Telegram.TelegramDesktop"), whose icon is the one the Start menu
+        // shows; elsewhere, and when Windows lists nothing under it, an
+        // icon-theme name or desktop-entry id ("telegram"). "" when none is
+        // found. Cached for the process; the first look for an id can take
+        // a moment on Windows (the shell is asked).
+        static std::string FindApplicationIcon(const std::string& appId, int size = 48);
+        // Brings the application known only by `appId` - what a notification
+        // names its sender with - in front: a window of it that is open is
+        // activated (its AppUserModelID, WM_CLASS or name is the id), else the
+        // application is started - on Windows through the Applications
+        // folder by its AppUserModelID, as the Start menu starts it;
+        // elsewhere the entry of ListApplications whose AppUserModelID,
+        // StartupWMClass, program, icon name or name is the id. False with
+        // the reason when there is nothing to bring forward or start.
+        static bool OpenApplication(const std::string& appId, std::string* error = nullptr);
 
         // ===== VIRTUAL DESKTOPS =====
         static int  GetVirtualDesktopCount();

@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "לא ניתן היה להעביר את \"{0}\" לסל המיחזור.",
   "\"{0}\" could not be moved to the Trash.": "לא ניתן היה להעביר את \"{0}\" לאשפה.",
   "\"{0}\" could not be moved.": "לא ניתן היה להעביר את \"{0}\".",
+  "\"{0}\" could not be repaired.": "לא ניתן היה לתקן את \"{0}\".",
   "\"{0}\" could not be unpacked": "לא ניתן היה לפרוק את \"{0}\"",
   "\"{0}\" holds the {1} you are using right now.": "\"{0}\" מכיל את {1} שנמצא בשימוש כעת.",
   "\"{0}\" in \"{1}\" could not be deleted.": "לא ניתן היה למחוק את \"{0}\" שבתוך \"{1}\".",
@@ -380,6 +381,7 @@
   "month-of|September": "ספטמבר",
   "Move the heading and its text down": "הזזת הכותרת והטקסט שלה למטה",
   "Move the heading and its text up": "הזזת הכותרת והטקסט שלה למעלה",
+  "Not repaired: {0}": "לא תוקן: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "ערך אחד על חוגה. קורא את המספר הראשון; המספר הראשון של עמודה שנייה קובע את המקסימום.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "חלקים של שלם כטבעת. קורא שמות ועמודת מספרים.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "חלקים של שלם כפרוסות. קורא שמות ועמודת מספרים.",
@@ -400,6 +402,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "נקודות שגודלן מראה ערך שלישי. קורא שלוש עמודות מספרים: x,‏ y וגודל.",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "מחירים לאורך זמן כנרות או פסים. קורא תאריכים, ואז שלוש או ארבע עמודות: (פתיחה,) גבוה, נמוך וסגירה.",
   "Promote the heading and its subheadings": "העלאת רמת הכותרת ותתי-הכותרות שלה",
+  "Repair": "תיקון",
+  "Repair video": "תיקון וידאו",
+  "Repair: write a copy of this damaged video that plays": "תיקון: כתיבת עותק של הווידאו הפגום הזה שניתן להפעיל",
+  "Repaired: {0}": "תוקן: {0}",
+  "Repairing…": "בתיקון…",
   "Search the document": "חיפוש במסמך",
   "Put it on": "מיקום",
   "Quarters": "רבעונים",
@@ -423,6 +430,8 @@
   "The pivot table could not be written.": "לא ניתן היה לכתוב את טבלת הציר.",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "טבלת הציר משתמשת בשדה מחושב, בקיבוץ או במסנן שתוכנית זו אינה מציגה.",
   "The pivot table's data comes from outside the workbook.": "הנתונים של טבלת הציר מגיעים מחוץ לחוברת העבודה.",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "העותק המתוקן נשמר בשם \"{0}\". הקובץ המקורי לא השתנה.",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "העותק המתוקן צריך שם משלו - המקור נשמר כפי שהוא.",
   "The selection holds no numbers to make a chart of.": "הבחירה אינה מכילה מספרים ליצירת תרשים.",
   "The size of each number range": "הגודל של כל טווח מספרים",
   "The source needs a row of field names and at least one row of data.": "המקור צריך שורה של שמות שדות ולפחות שורת נתונים אחת.",
@@ -590,6 +599,7 @@
   "Default": "ברירת מחדל",
   "Defaults": "ברירות מחדל",
   "Delete": "מחיקה",
+  "Delete all from {0} ({1})": "מחק הכול מ־{0} ({1})",
   "Delete \"{0}\"?": "למחוק את \"{0}\"?",
   "Delete anyway": "מחיקה בכל זאת",
   "Delete anyway removes the protection first.": "\"מחיקה בכל זאת\" מסירה קודם את ההגנה.",
@@ -642,6 +652,7 @@
   "Dimensions (bitmaps)": "ממדים (מפות סיביות)",
   "Discard": "השלכה",
   "Dismiss": "ביטול",
+  "Dismiss all from {0} ({1})": "סגור הכול מ־{0} ({1})",
   "Display": "תצוגה",
   "Do": "פעולה",
   "Do you want to save the changes to {0}?": "לשמור את השינויים ב-{0}?",
@@ -1719,5 +1730,19 @@
     "two": "{n} פריטים דולגו.",
     "many": "{n} פריטים דולגו.",
     "other": "{n} פריטים דולגו."
+  },
+  "This message has no further text.": "אין בהודעה זו טקסט נוסף.",
+  "{0} cannot be opened from here.": "לא ניתן לפתוח את {0} מכאן.",
+  "{n} message": {
+    "one": "הודעה {n}",
+    "two": "{n} הודעות",
+    "many": "{n} הודעות",
+    "other": "{n} הודעות"
+  },
+  "{n} unread": {
+    "one": "{n} לא נקראה",
+    "two": "{n} לא נקראו",
+    "many": "{n} לא נקראו",
+    "other": "{n} לא נקראו"
   }
 }

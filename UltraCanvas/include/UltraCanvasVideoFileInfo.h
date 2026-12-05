@@ -16,15 +16,47 @@
 // The reader is bounded - it walks headers, never sample data - and a damaged
 // or truncated file yields whatever was readable, never an exception.
 //
+// A damaged MP4 / MOV says how it is damaged (`damage`, DescribeVideoFileDamage):
+// a file with no movie header (the moov box, its index of every frame) cannot
+// be played by any player, and a file cut short - a download or copy that
+// stopped - or a recording that was never finished are the usual reasons. A
+// file whose movie header is there but out of reach behind a box of the wrong
+// size is put right by RepairVideoFileStructure, without a decoder; one that
+// needs its packets copied into a new container is FileLoader's
+// RepairVideoFile, with the converter a module registers (VideoFX).
+//
+// Version: 1.1.0 - damage: the top-level boxes, a file cut short, a missing or unreachable
+//                  movie header; DescribeVideoFileDamage; RepairVideoFileStructure
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace UltraCanvas {
+
+// What is wrong with a file's container, as far as its headers tell. Read for
+// MP4 / MOV / 3GP only; any other file is Intact.
+enum class VideoFileDamage {
+    Intact,                 // nothing found wrong
+    NoMovieHeader,          // no moov box anywhere: nothing can play it
+    CutShort,               // a box runs past the end of the file: a download or copy stopped
+    UnfinishedRecording,    // media data running to the end and no moov: the recorder was stopped
+                            // before it wrote its index (a crash, a pulled cable, a full disc)
+    MovieHeaderUnreachable  // a moov is in the file, but a box before it has the wrong size, so
+                            // players never reach it (RepairVideoFileStructure puts it right)
+};
+
+// One top-level box of an MP4 / MOV, as its header states it.
+struct VideoFileBox {
+    std::string type;          // "ftyp", "moov", "mdat", ... ("????" for bytes that are no box)
+    uint64_t    offset = 0;    // where the box starts
+    uint64_t    size   = 0;    // what its header says, header included
+    bool        toEnd  = false; // its size field was 0: "runs to the end of the file"
+};
 
 // One file's facts. A number that the file does not state is 0, a text that
 // it does not state is empty - say nothing rather than guess.
@@ -68,12 +100,41 @@ struct VideoFileInfo {
     std::string title;
     std::string encoder;           // the writing application / library
     std::string creationTime;      // "2026-11-10 14:03:22" (UTC), empty if unset
+
+    // ----- the container's state (MP4 / MOV / 3GP) -----
+    VideoFileDamage damage = VideoFileDamage::Intact;
+    bool     hasMovieHeader = false;   // the moov box was read
+    uint64_t fileSize     = 0;         // bytes on disc
+    uint64_t missingBytes = 0;         // CutShort: how many bytes the boxes say are not there
+    uint64_t movieHeaderOffset = 0;    // where a moov was found (also one players do not reach)
+    std::vector<VideoFileBox> boxes;   // the top-level boxes, in order (at most 64 listed)
 };
 
 // Reads `utf8Path`'s headers into `out` (reset first). True when the file is
 // one of the containers above and at least its container was recognised;
 // false for any other file or one that cannot be opened.
 bool ReadVideoFileInfo(const std::string& utf8Path, VideoFileInfo& out);
+
+// What `info.damage` means for the person holding the file, in plain words,
+// with what to do about it; empty for VideoFileDamage::Intact.
+std::string DescribeVideoFileDamage(const VideoFileInfo& info);
+
+// A short label for the info bar: "cut short", "no movie header",
+// "unfinished recording", "index out of reach"; empty for Intact.
+std::string VideoFileDamageLabel(VideoFileDamage damage);
+
+// Whether RepairVideoFileStructure can put the file right: a moov that is in
+// the file but out of reach behind a box of the wrong size.
+bool CanRepairVideoFileStructure(const VideoFileInfo& info);
+
+// Writes `targetUtf8Path` as a copy of `sourceUtf8Path` with the size of the
+// box that hides the movie header corrected - the media data's, usually - so
+// every player reaches the index; not a byte of picture or sound changes.
+// False, with `error`, for a file it cannot put right this way (see
+// CanRepairVideoFileStructure) or a write that fails; a failed write leaves no
+// file behind. Plain file I/O: it needs no decoder and no FFmpeg.
+bool RepairVideoFileStructure(const std::string& sourceUtf8Path, const std::string& targetUtf8Path,
+                              std::string& error);
 
 // "Mono", "Stereo", "5.1", "7.1", otherwise "<n> channels"; empty for 0.
 std::string DescribeAudioChannels(int channels);

@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.3.0 - air quality; the system monitor every few seconds
 // Version: 0.2.0 - the stocks source and the Finnhub key
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -44,7 +45,7 @@ struct UltraDesktopWidgetHub::StocksKey {
 };
 
 UltraDesktopWidgetHub::UltraDesktopWidgetHub(const DesktopSettings& settings)
-    : settings_(settings), stocksKey_(std::make_shared<StocksKey>()) {
+    : settings_(settings), sampler_(std::make_shared<SystemSampler>()), stocksKey_(std::make_shared<StocksKey>()) {
     quoteSource_ = settings.widgets.stocksSource;
     quoteKeyStamp_ = settings.widgets.stocksKeyStamp;
 }
@@ -81,10 +82,33 @@ std::string UltraDesktopWidgetHub::WeatherKey() const {
            "," + w.units;
 }
 
+std::string UltraDesktopWidgetHub::PlaceKey() const {
+    const WidgetSettings& w = settings_.widgets;
+    if (!w.HasPlace()) return {};
+    return UltraCanvas::FormatFixedClassic(w.latitude, 4) + "," + UltraCanvas::FormatFixedClassic(w.longitude, 4);
+}
+
 void UltraDesktopWidgetHub::RefreshAll() {
     forceAll_ = true;
     nextCheck_ = {};
     Tick();
+}
+
+void UltraDesktopWidgetHub::TickSystem(std::chrono::steady_clock::time_point now) {
+    if (systemInFlight_ || now < nextSystem_) return;
+    nextSystem_ = now + std::chrono::seconds(kSystemEverySeconds);
+    systemInFlight_ = true;
+    std::shared_ptr<SystemSampler> sampler = sampler_;
+    work_.Run<SystemReading>([sampler]() { return sampler->Read(); }, [this](SystemReading reading) {
+        systemInFlight_ = false;
+        if (reading.cpuPercent) {
+            cpuHistory_.push_back(*reading.cpuPercent);
+            while (cpuHistory_.size() > kCpuHistory) cpuHistory_.pop_front();
+        }
+        system_ = std::move(reading);
+        haveSystem_ = true;
+        Notify();
+    });
 }
 
 void UltraDesktopWidgetHub::Tick() {
@@ -96,10 +120,14 @@ void UltraDesktopWidgetHub::Tick() {
     // What the settings want: the weather (the bar or a card shows it), the
     // board's feeds and shares.
     bool weatherShown = w.weatherOnBar;
+    bool airShown = false;
+    bool systemShown = false;
     std::set<std::string> feeds;
     std::set<std::string> symbols;
     for (const DesktopWidget& card : w.board) {
         if (card.kind == "weather") weatherShown = true;
+        else if (card.kind == "air") airShown = true;
+        else if (card.kind == "system") systemShown = true;
         else if (card.kind == "news" && !card.feed.empty()) feeds.insert(card.feed);
         else if (card.kind == "stocks") symbols.insert(card.symbols.begin(), card.symbols.end());
     }
@@ -124,6 +152,25 @@ void UltraDesktopWidgetHub::Tick() {
                                      });
         }
     }
+    const std::string place = PlaceKey();
+    if (airShown && !place.empty()) {
+        Slot<AirQualityReport>& slot = air_[place];
+        if (Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) {
+            slot.inFlight = true;
+            const double latitude = w.latitude, longitude = w.longitude;
+            work_.Run<AirQualityReport>([latitude, longitude]() { return FetchAirQuality(latitude, longitude); },
+                                        [this, place](AirQualityReport report) {
+                                            Slot<AirQualityReport>& done = air_[place];
+                                            done.inFlight = false;
+                                            if (report.ok || !done.data.ok) done.data = std::move(report);
+                                            else done.data.error = report.error;
+                                            done.have = true;
+                                            done.fetched = std::chrono::steady_clock::now();
+                                            Notify();
+                                        });
+        }
+    }
+    if (systemShown) TickSystem(now);
     for (const std::string& url : feeds) {
         Slot<NewsFeed>& slot = news_[url];
         if (!Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) continue;
@@ -197,6 +244,13 @@ const StockQuote* UltraDesktopWidgetHub::Quote(const std::string& symbol) const 
     const auto it = quotes_.find(symbol);
     return it != quotes_.end() && it->second.have ? &it->second.data : nullptr;
 }
+
+const AirQualityReport* UltraDesktopWidgetHub::AirQuality() const {
+    const auto it = air_.find(PlaceKey());
+    return it != air_.end() && it->second.have ? &it->second.data : nullptr;
+}
+
+const SystemReading* UltraDesktopWidgetHub::System() const { return haveSystem_ ? &system_ : nullptr; }
 
 bool UltraDesktopWidgetHub::QuoteLoading(const std::string& symbol) const {
     const auto it = quotes_.find(symbol);

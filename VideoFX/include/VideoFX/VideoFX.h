@@ -1,13 +1,14 @@
 // VideoFX/include/VideoFX/VideoFX.h
 // Public API of the VideoFX module - video probing, frame extraction, and a
 // segment timeline that is trimmed, filtered, joined and encoded to a file.
+// Version: 0.19.0 - VideoFX_Rewrap: a damaged file's readable packets copied into a new one, index afresh
 // Version: 0.18.0 - VideoFX_SetTextRenderer / VideoFX_DrawTextOverlays: text overlays drawn by the host
 // Version: 0.17.0 - VideoFXFrameRecorder: frames pushed one by one encoded to a file as they come
 // Version: 0.16.0 - VideoFX_UseProxies scales a Blur's radius to the proxy as it does a Crop
 // Version: 0.14.0 - VideoFX_GetFileFormats: what this build reads and writes;
 //                  VideoFX_SetPictureReader: picture types the host application reads
 // Version: 0.12.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -227,6 +228,20 @@ VideoFXResult VideoFX_ExtractAudio(const std::string& inputPath, const std::stri
 VideoFXResult VideoFX_TrimLossless(const std::string& inputPath, const std::string& outputPath,
                                    double start, double end,
                                    const VideoFXProgressCallback& progress = {});
+
+// Repair by copying: every packet of `inputPath` that can still be read
+// copied into `outputPath` (the container its extension names) - nothing
+// decoded, nothing encoded - and the index written afresh, at the front of an
+// MP4 / MOV. Read tolerantly: a corrupt packet is dropped, a missing
+// timestamp generated, one that would run backwards skipped, and a file that
+// ends early ends the copy there. What rescues a file whose container is
+// damaged but whose packets are readable (one cut short after its movie
+// header, a broken sample table); a file FFmpeg cannot open at all - an MP4
+// with no moov - gives OpenFailed. `droppedPackets` (may be null) is how
+// many were left out.
+VideoFXResult VideoFX_Rewrap(const std::string& inputPath, const std::string& outputPath,
+                             const VideoFXProgressCallback& progress = {},
+                             int* droppedPackets = nullptr);
 
 // A video of still images, each moving slowly ("Ken Burns"), joined by
 // transitions, with optional captions. Without a size in `settings` the

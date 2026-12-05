@@ -1978,6 +1978,12 @@ bool ListNativeApplications(int iconSize, std::vector<UCDesktopEntry>& out) {
     return true;
 }
 
+std::string AppUserModelIdIconFile(const std::string& appUserModelId, int size) {
+    if (appUserModelId.empty()) return std::string();
+    ComScope com;
+    return AppsFolderApplication(appUserModelId, size).iconFile;
+}
+
 bool LaunchPackagedApplication(const std::string& appUserModelId, std::string& error) {
     ComScope com;
     const std::wstring id = Widen(appUserModelId);

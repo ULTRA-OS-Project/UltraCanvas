@@ -11,6 +11,7 @@
 // Version: 0.7.0 - the Apps and components page: the table with its filters and search
 // Version: 0.6.0 - the Overview as the design's dashboard: the tiles, revenue by week, top apps, latest sales, the publish, the translations, the keys
 // Version: 0.5.0 - the Finance page: the statement, net by month, the apps, the partners and their payouts, the reversals
+// Version: 0.5.0 - the Marketplace page and the notices banner removed with the marketplace service (2026-12-04)
 // Version: 0.4.0 - the Marketplace page and the notices banner
 // Version: 0.3.1 - categories from the store's fixed list only (UltraStore::StoreCategories)
 // Version: 0.3.0 - the Affiliates and codes page
@@ -21,7 +22,6 @@
 
 #include "AdminDatabase.h"
 #include "Finance.h"
-#include "Market.h"
 #include "PackageStore.h"
 
 #include "UltraCanvasApplication.h"
@@ -105,18 +105,6 @@ private:
     void RefreshFinancePage();
     std::string FinancePeriod() const;          // the period the dropdown names
     std::string AppName(const std::string& id) const;
-    // The marketplace (Market.h): the standing, the notices with their
-    // acknowledgement, the terms with their acceptance, a submission, the
-    // submissions and the reports. The service is asked on a worker; the
-    // unacknowledged notices show as a banner above every page.
-    void BuildMarketPage();
-    void RefreshMarketPage();                // asks the service (a job)
-    void ShowMarketPage();                   // fills the page from what was fetched
-    void UpdateNoticesBanner();
-    Result<std::vector<uint8_t>> MarketSeed(bool needMerchant = true);   // the key opened with the page's passphrase
-    void ApplyForShop();                     // POST /v1/merchants/apply, the receipt into the settings
-    void CheckApplication();                 // what became of it; approved sets market.merchant_id
-    void SaveProfile();                      // PUT /v1/merchants/me
 
     // ----- the component form (AdminComponentPage.cpp) -----
     void BuildComponentPage();
@@ -155,23 +143,6 @@ private:
     std::vector<UltraStore::Component> components_;
     std::vector<UltraStore::Publisher> publishers_;
     std::vector<KeyRecord> keys_;
-    // ----- the marketplace page's state (fetched on a worker) -----
-    std::string marketStanding_, marketError_;
-    std::vector<Notice> notices_;
-    bool haveTerms_ = false;
-    Terms terms_;
-    std::vector<std::string> submissionLines_, reportLines_;
-    std::shared_ptr<Container> noticesBanner_;
-    std::shared_ptr<Label> bannerLabel_, marketStandingLabel_, marketTermsLabel_, marketTermsText_;
-    std::shared_ptr<Container> noticesList_, submissionsList_, reportsList_;
-    std::shared_ptr<Dropdown> submitApp_;
-    std::shared_ptr<TextInput> marketPassphrase_, marketAcceptedBy_, submitAnswers_;
-    // the application for a shop, and the profile
-    Standing marketProfile_;
-    std::shared_ptr<Container> applyBox_, profileBox_;
-    std::shared_ptr<Label> applyState_;
-    std::shared_ptr<TextInput> apName_, apContact_, apEmail_, apWebsite_, prName_, prContact_, prWebsite_;
-    std::shared_ptr<TextArea> apDescription_, prDescription_;
     std::shared_ptr<int> alive_ = std::make_shared<int>(1);
     std::thread worker_;
     std::atomic<bool> busy_{false};

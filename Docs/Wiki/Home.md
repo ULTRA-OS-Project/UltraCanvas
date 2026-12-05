@@ -10,7 +10,7 @@ video.
 
 This wiki documents all of it: what the framework is, how a program is put
 together, and a reference page for **every element** with **every callback**
-(<!-- count:callbacks -->867<!-- /count --> in all), every option, setter and query, and the option
+(<!-- count:callbacks -->868<!-- /count --> in all), every option, setter and query, and the option
 structs and enums it is configured with.
 
 ## Start here

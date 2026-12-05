@@ -10,6 +10,7 @@
   "\"{0}\" could not be moved to the Recycle Bin.": "ไม่สามารถย้าย “{0}” ไปยังถังรีไซเคิลได้",
   "\"{0}\" could not be moved to the Trash.": "ไม่สามารถย้าย “{0}” ไปยังถังขยะได้",
   "\"{0}\" could not be moved.": "ไม่สามารถย้าย “{0}” ได้",
+  "\"{0}\" could not be repaired.": "ไม่สามารถซ่อม “{0}” ได้",
   "\"{0}\" could not be unpacked": "ไม่สามารถแตกไฟล์ “{0}” ได้",
   "\"{0}\" holds the {1} you are using right now.": "“{0}” มี {1} ที่กำลังใช้งานอยู่ในขณะนี้",
   "\"{0}\" in \"{1}\" could not be deleted.": "ไม่สามารถลบ “{0}” ใน “{1}” ได้",
@@ -365,6 +366,7 @@
   "month-of|September": "กันยายน",
   "Move the heading and its text down": "ย้ายหัวเรื่องพร้อมข้อความลง",
   "Move the heading and its text up": "ย้ายหัวเรื่องพร้อมข้อความขึ้น",
+  "Not repaired: {0}": "ยังไม่ได้ซ่อม: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "ค่าเดียวบนหน้าปัด อ่านตัวเลขแรก ตัวเลขแรกของคอลัมน์ที่สองกำหนดค่าสูงสุด",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "ส่วนต่าง ๆ ของภาพรวมเป็นวงแหวน อ่านชื่อและคอลัมน์ตัวเลข",
   "Parts of a whole as slices. Reads names and one column of numbers.": "ส่วนต่าง ๆ ของภาพรวมเป็นชิ้น อ่านชื่อและคอลัมน์ตัวเลข",
@@ -385,6 +387,11 @@
   "Points whose size shows a third value. Reads three columns of numbers: x, y and size.": "จุดที่ขนาดแสดงค่าที่สาม อ่านตัวเลขสามคอลัมน์: x, y และขนาด",
   "Prices over time as candles or bars. Reads dates, then three or four columns: (open,) high, low and close.": "ราคาตามเวลาเป็นแท่งเทียนหรือแท่ง อ่านวันที่ แล้วอ่านสามหรือสี่คอลัมน์: (เปิด,) สูงสุด ต่ำสุด และปิด",
   "Promote the heading and its subheadings": "เลื่อนระดับหัวเรื่องและหัวเรื่องย่อย",
+  "Repair": "ซ่อม",
+  "Repair video": "ซ่อมวิดีโอ",
+  "Repair: write a copy of this damaged video that plays": "ซ่อม: เขียนสำเนาของวิดีโอที่เสียหายนี้ที่เล่นได้",
+  "Repaired: {0}": "ซ่อมแล้ว: {0}",
+  "Repairing…": "กำลังซ่อม…",
   "Search the document": "ค้นหาในเอกสาร",
   "Put it on": "วางที่",
   "Quarters": "ไตรมาส",
@@ -408,6 +415,8 @@
   "The pivot table could not be written.": "ไม่สามารถเขียน PivotTable ได้",
   "The pivot table uses a calculated field, a grouping or a filter this program does not show.": "PivotTable ใช้เขตข้อมูลจากการคำนวณ การจัดกลุ่ม หรือตัวกรองที่โปรแกรมนี้ไม่แสดง",
   "The pivot table's data comes from outside the workbook.": "ข้อมูลของ PivotTable มาจากนอกเวิร์กบุ๊ก",
+  "The repaired copy is saved as \"{0}\". The original file is unchanged.": "บันทึกสำเนาที่ซ่อมแล้วเป็น “{0}” ไฟล์ต้นฉบับไม่เปลี่ยนแปลง",
+  "The repaired copy needs a name of its own - the original is kept as it is.": "สำเนาที่ซ่อมแล้วต้องมีชื่อของตัวเอง - ต้นฉบับยังคงอยู่เหมือนเดิม",
   "The selection holds no numbers to make a chart of.": "ส่วนที่เลือกไม่มีตัวเลขสำหรับทำแผนภูมิ",
   "The size of each number range": "ขนาดของแต่ละช่วงตัวเลข",
   "The source needs a row of field names and at least one row of data.": "แหล่งข้อมูลต้องมีแถวชื่อเขตข้อมูลและข้อมูลอย่างน้อยหนึ่งแถว",
@@ -566,6 +575,7 @@
   "Default": "ค่าเริ่มต้น",
   "Defaults": "ค่าเริ่มต้นทั้งหมด",
   "Delete": "ลบ",
+  "Delete all from {0} ({1})": "ลบทั้งหมดจาก {0} ({1})",
   "Delete \"{0}\"?": "ลบ “{0}” หรือไม่",
   "Delete anyway": "ลบต่อไป",
   "Delete anyway removes the protection first.": "“ลบต่อไป” จะยกเลิกการป้องกันก่อน",
@@ -612,6 +622,7 @@
   "Dimensions (bitmaps)": "ขนาดภาพ (บิตแมป)",
   "Discard": "ละทิ้ง",
   "Dismiss": "ปิด",
+  "Dismiss all from {0} ({1})": "ปิดทั้งหมดจาก {0} ({1})",
   "Display": "การแสดงผล",
   "Do": "การกระทำ",
   "Do you want to save the changes to {0}?": "คุณต้องการบันทึกการเปลี่ยนแปลงใน {0} หรือไม่?",
@@ -1599,5 +1610,13 @@
   },
   "{n} was skipped.": {
     "other": "ข้าม {n} รายการ"
+  },
+  "This message has no further text.": "ข้อความนี้ไม่มีข้อความเพิ่มเติม",
+  "{0} cannot be opened from here.": "ไม่สามารถเปิด {0} จากที่นี่ได้",
+  "{n} message": {
+    "other": "{n} ข้อความ"
+  },
+  "{n} unread": {
+    "other": "ยังไม่อ่าน {n}"
   }
 }

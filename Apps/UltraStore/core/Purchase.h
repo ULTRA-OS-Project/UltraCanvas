@@ -1,6 +1,7 @@
 // Apps/UltraStore/core/Purchase.h
-// Buying an app through the payment service (Server/UltraStorePay, the
-// store's README, *Payment*): the checkout asked for, the order polled until
+// Buying an app through the payment service (the UltraStore portal,
+// Server/UltraStorePortal, *Buying*; the store's README, *Payment*): the
+// checkout asked for, the order polled until
 // Skrill's report paid it, the licence verified with the key the catalog
 // names, and the signed URL for a paid app's restricted package. The HTTP
 // call is a function the caller hands in, so the tests use a map and nothing

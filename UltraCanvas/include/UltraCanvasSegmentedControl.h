@@ -1,5 +1,7 @@
 // include/UltraCanvasSegmentedControl.h
 // Segmented control component for mutually exclusive selection between options
+// Version: 1.9.0 - SetSegmentBadge: a count chip after a segment's caption; Equal segments
+//                  measure as wide as the widest content
 // Version: 1.8.0 - Modern / Flat: the theme's accent, not the fixed blue
 // Version: 1.7.0 - a one-character caption ("<", "+") is centred on its ink
 // Version: 1.6.0 - SegmentedControlStyle::FromTheme, ApplyTheme: the control follows the theme;
@@ -57,6 +59,8 @@ namespace UltraCanvas {
         Color textColor = Colors::Transparent;
         // The segment's own tooltip; "" (the default) shows the control's.
         std::string tooltip;
+        // A chip after the caption ("12"); "" (the default) draws none.
+        std::string badge;
 
         SegmentData() = default;
         SegmentData(const std::string& txt, TextAlignment al) : text(txt), alignment(al) {}
@@ -232,6 +236,13 @@ namespace UltraCanvas {
         // control's own (SetTooltip). "" removes it.
         void SetSegmentTooltip(int index, const std::string& text);
         std::string GetSegmentTooltip(int index) const;
+        // A small chip after one segment's caption - a count, as a mail
+        // folder's tab shows its messages: a pill in the segment's text
+        // colour, faint, with the text in that colour, so it reads on the
+        // selected segment as on the others. The segment widens by it. ""
+        // removes it.
+        void SetSegmentBadge(int index, const std::string& text);
+        std::string GetSegmentBadge(int index) const;
         bool IsSegmentEnabled(int index) const;
         void SetSegmentWidth(int index, float width);
 
@@ -302,6 +313,10 @@ namespace UltraCanvas {
 
         void CalculateLayout(IRenderContext *ctx);
         int CalculateSegmentContentWidth(IRenderContext *ctx, SegmentData &segment);
+        // The chip's size (0 x 0 without one) and its drawing
+        Size2Dd BadgeSize(IRenderContext *ctx, const SegmentData &segment);
+        void DrawBadge(IRenderContext *ctx, const SegmentData &segment, double x, double centreY,
+                       const Color &textColor, bool selected);
         // Content-box preferred size (sum of segment content widths + spacing;
         // height from text/icon + vertical padding), excluding border. Used by
         // MeasureOwnContent / ComputeIntrinsicSizes.

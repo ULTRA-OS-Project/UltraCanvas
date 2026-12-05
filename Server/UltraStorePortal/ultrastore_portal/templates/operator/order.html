@@ -40,7 +40,7 @@
 <div class="card form-wide"><div class="card-body">
   <h2>Refund</h2>
   <p class="text-secondary">Through the payment provider, of the latest payment. {{ left }} {{ order.currency }} is left to give back.</p>
-  <form method="post" onsubmit="return confirm('Give the money back?')">
+  {% if may.money_manage %}<form method="post" onsubmit="return confirm('Give the money back?')">
     {% csrf_token %}
     <div class="mb-3"><label class="form-label" for="amount">Amount</label><input class="form-control" id="amount" type="text" name="amount" placeholder="The whole payment" inputmode="decimal">
       <div class="form-text">Empty refunds the whole payment.</div></div>
@@ -48,7 +48,7 @@
       <select class="form-select" id="revoke" name="revoke"><option value="">Take it back when everything paid is refunded</option><option value="yes">Take it back now</option><option value="no">Leave it</option></select></div>
     <div class="mb-3"><label class="form-label" for="note">Note</label><input class="form-control" id="note" type="text" name="note" maxlength="250"></div>
     <button class="btn btn-soft-danger">Refund</button>
-  </form>
+  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
 {% endif %}
 <div class="card"><div class="card-body">

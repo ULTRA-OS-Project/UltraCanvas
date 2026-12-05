@@ -7,6 +7,10 @@
 //
 // Builds without the UI stack (the parser, the style resolver, the model and
 // the editing core are all UI-free), so it needs no display.
+// Version: 1.7.0 - TestHeadingRegularWord: a font-weight:normal word in a heading stays regular
+// Version: 1.6.0 - TestFontSizeQuarterPoints: 9 px is 6.75 pt, not 7, and is written back as it came
+// Version: 1.5.0 - TestHeadingNotBoldTwice: a heading goes out without a <b> of its own
+// Version: 1.4.0 - TestLineHeight: a paragraph's CSS line-height is read and written back
 // Version: 1.3.1 - a right-to-left paragraph's left margin is its right indent (its indents are mirrored)
 // Version: 1.3.0 - ToHTML writes a run's font size dot-decimal under a
 //                  comma-decimal locale
@@ -20,6 +24,7 @@
 
 #include <algorithm>
 #include <clocale>
+#include <cmath>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -613,6 +618,160 @@ static void TestFontFamilyLists() {
     CHECK(firstName && firstName->fontFamily == "NoSuchFont");
 }
 
+// A pixel size is three quarters of a point: 9 px stays 6.75 pt (a half
+// point made it 7 pt, written back as 9.33 px), round trip after round trip.
+static void TestFontSizeQuarterPoints() {
+    std::cout << "\n--- font size in quarter points ---\n";
+    UCRichDocument doc = ImportHTMLToRichDocument(
+        "<p><span style=\"font-size:9px\">nine</span> <span style=\"font-size:13px\">thirteen</span> "
+        "<span style=\"font-size:10pt\">ten</span></p>");
+    CHECK_EQ(doc.blocks.size(), size_t(1));
+    if (doc.blocks.empty()) return;
+    auto size = [&](const UCRichDocument& d, const std::string& text) {
+        for (const auto& run : d.blocks.at(0).runs) if (run.text == text) return run.fontSizePt;
+        return -1.0f;
+    };
+    CHECK_EQ(size(doc, "nine"), 6.75f);
+    CHECK_EQ(size(doc, "thirteen"), 9.75f);
+    CHECK_EQ(size(doc, "ten"), 10.0f);
+    const std::string html = doc.ToHTML();
+    CHECK(Contains(html, "font-size:6.75pt;"));
+    UCRichDocument back = ImportHTMLToRichDocument(html);
+    CHECK_EQ(size(back, "nine"), 6.75f);
+    CHECK_EQ(size(back, "thirteen"), 9.75f);
+    CHECK_EQ(back.ToHTML(), html);
+}
+
+// A word in a heading set font-weight:normal stays regular: read as
+// notBold (the heading's bold would take a plain run over), written back as
+// font-weight:normal, and made bold again by the editor's bold.
+static void TestHeadingRegularWord() {
+    std::cout << "\n--- a regular word in a heading ---\n";
+    UCRichDocument doc = ImportHTMLToRichDocument(
+        "<h2>Title <span style=\"font-weight:normal\">subtitle</span></h2>"
+        "<h3 style=\"font-weight:normal\">quiet</h3>"
+        "<p>plain <span style=\"font-weight:normal\">normal</span></p>");
+    CHECK_EQ(doc.blocks.size(), size_t(3));
+    if (doc.blocks.size() != 3) return;
+    auto find = [](const RichDocBlock& block, const std::string& text) -> const RichTextRun* {
+        for (const auto& run : block.runs) if (run.text == text) return &run;
+        return nullptr;
+    };
+    const RichTextRun* title = find(doc.blocks[0], "Title ");
+    const RichTextRun* subtitle = find(doc.blocks[0], "subtitle");
+    CHECK(title && title->bold && !title->notBold);
+    CHECK(subtitle && !subtitle->bold && subtitle->notBold);
+    const RichTextRun* quiet = find(doc.blocks[1], "quiet");
+    CHECK(quiet && !quiet->bold && quiet->notBold);
+    // A paragraph is regular already: nothing to say there.
+    for (const auto& run : doc.blocks[2].runs) CHECK(!run.notBold);
+
+    const std::string html = doc.ToHTML();
+    CHECK(Contains(html, "<h2>Title <span style=\"font-weight:normal;\">subtitle</span></h2>"));
+    CHECK(Contains(html, "<h3><span style=\"font-weight:normal;\">quiet</span></h3>"));
+    CHECK(Contains(html, "<p>plain normal</p>"));
+    CHECK_EQ(ImportHTMLToRichDocument(html).ToHTML(), html);
+
+    // Bold on makes it bold again; clearing the formatting, the heading's own.
+    RichCharFormatDelta bold;
+    bold.setBold = true;
+    bold.bold = true;
+    RichTextRun made = *subtitle;
+    bold.ApplyTo(made);
+    CHECK(made.bold && !made.notBold);
+    RichTextRun cleared = *subtitle;
+    RichCharFormatDelta none;
+    none.setBold = none.setNotBold = true;
+    none.ApplyTo(cleared);
+    CHECK(!cleared.bold && !cleared.notBold);
+}
+
+// A heading is bold already: its text goes out without a <b> of its own,
+// round trip after round trip, while a bold word in a paragraph keeps one.
+static void TestHeadingNotBoldTwice() {
+    std::cout << "\n--- heading not bold twice ---\n";
+    UCRichDocument doc = ImportHTMLToRichDocument("<h2>Title <i>here</i></h2><p>a <b>bold</b> word</p>");
+    CHECK_EQ(doc.blocks.size(), size_t(2));
+    if (doc.blocks.size() != 2) return;
+    CHECK(doc.blocks[0].type == RichBlockType::Heading);
+    std::string html = doc.ToHTML();
+    CHECK(Contains(html, "<h2>Title <i>here</i></h2>"));
+    CHECK(!Contains(html, "<h2><b>"));
+    CHECK(Contains(html, "<b>bold</b>"));
+    // Written and read again, it is the same.
+    const std::string again = ImportHTMLToRichDocument(html).ToHTML();
+    CHECK_EQ(again, html);
+    // A heading style's bold (a document made in the editor) too.
+    UCRichDocument made;
+    RichDocBlock heading;
+    heading.type = RichBlockType::Heading;
+    heading.headingLevel = 1;
+    RichTextRun text;
+    text.text = "Made";
+    text.bold = true;
+    heading.runs = {text};
+    made.blocks = {heading};
+    CHECK(Contains(made.ToHTML(), "<h1>Made</h1>"));
+}
+
+// line-height on a paragraph, a heading and a list item: read as the
+// paragraph's line spacing and written back by ToHTML, so a text edited
+// as a rich document (UltraPress's text blocks) keeps its page's spacing.
+static void TestLineHeight() {
+    std::cout << "\n--- line-height ---\n";
+    UCRichDocument doc = ImportHTMLToRichDocument(
+        "<p style=\"line-height:2\">double</p>"
+        "<p style=\"line-height:1.5\">one and a half</p>"
+        "<p style=\"line-height:28px\">set</p>"
+        "<p style=\"font-size:20px;line-height:150%\">percent</p>"
+        "<p style=\"line-height:normal\">normal</p>"
+        "<p>none</p>"
+        "<h2 style=\"line-height:1.2\">heading</h2>"
+        "<ul><li style=\"line-height:2.4\">item</li></ul>"
+        "<div style=\"line-height:2\"><p>inherited</p></div>");
+    CHECK_EQ(doc.blocks.size(), size_t(9));
+    if (doc.blocks.size() != 9) return;
+    auto about = [](float a, float b) { return std::abs(a - b) < 0.005f; };
+    // A plain number: a multiple of the font size, the same multiple of
+    // CSS's normal 1.2-size line.
+    CHECK(about(doc.blocks[0].lineSpacing, 2.0f / 1.2f) && doc.blocks[0].lineHeightPt == 0.0f);
+    CHECK(about(doc.blocks[1].lineSpacing, 1.25f));
+    // A length or percentage: a set height, exactly.
+    CHECK(about(doc.blocks[2].lineHeightPt, 21.0f) && doc.blocks[2].lineSpacing == 0.0f && !doc.blocks[2].lineHeightAtLeast);
+    CHECK(about(doc.blocks[3].lineHeightPt, 22.5f));                 // 150% of 20 px = 30 px
+    // normal, or none: the font's own line.
+    for (size_t i : {size_t(4), size_t(5)}) CHECK(doc.blocks[i].lineSpacing == 0.0f && doc.blocks[i].lineHeightPt == 0.0f);
+    CHECK(doc.blocks[6].type == RichBlockType::Heading && about(doc.blocks[6].lineSpacing, 1.0f));
+    CHECK(doc.blocks[7].type == RichBlockType::ListItem && about(doc.blocks[7].lineSpacing, 2.0f));
+    CHECK(about(doc.blocks[8].lineSpacing, 2.0f / 1.2f));            // inherited from the div
+
+    // Written back as the page had it, and read back the same.
+    const std::string html = doc.ToHTML();
+    CHECK(Contains(html, "<p style=\"line-height:2;\">double</p>"));
+    CHECK(Contains(html, "<p style=\"line-height:1.5;\">one and a half</p>"));
+    CHECK(Contains(html, "<p style=\"line-height:21pt;\">set</p>"));
+    CHECK(Contains(html, "<p>normal</p>") && Contains(html, "<p>none</p>"));
+    CHECK(Contains(html, "<h2 style=\"line-height:1.2;\">"));
+    CHECK(Contains(html, "<li style=\"line-height:2.4;\">item"));
+    UCRichDocument back = ImportHTMLToRichDocument(html);
+    CHECK_EQ(back.blocks.size(), doc.blocks.size());
+    for (size_t i = 0; i < std::min(back.blocks.size(), doc.blocks.size()); ++i) {
+        CHECK(about(back.blocks[i].lineSpacing, doc.blocks[i].lineSpacing));
+        CHECK(about(back.blocks[i].lineHeightPt, doc.blocks[i].lineHeightPt));
+    }
+
+    // Word's line spacing (a multiple of the font's line) goes out as the
+    // CSS that sets it so: 1.15 lines are 1.38 font sizes.
+    UCRichDocument word;
+    RichDocBlock spaced;
+    RichTextRun words;
+    words.text = "Word";
+    spaced.runs = {words};
+    spaced.lineSpacing = 1.15f;
+    word.blocks = {spaced};
+    CHECK(Contains(word.ToHTML(), "line-height:1.38;"));
+}
+
 int main() {
     TestParagraphsAndRuns();
     TestLineBreaksAndDivs();
@@ -630,6 +789,10 @@ int main() {
     TestPreNewlines();
     TestFontSizeIgnoresLocale();
     TestFontFamilyLists();
+    TestLineHeight();
+    TestHeadingNotBoldTwice();
+    TestFontSizeQuarterPoints();
+    TestHeadingRegularWord();
 
     if (failures == 0) {
         std::cout << "ALL TESTS PASSED (" << checks << " checks)\n";

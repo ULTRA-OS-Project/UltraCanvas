@@ -35,7 +35,6 @@ add_library(UltraStoreAdminCore STATIC
     core/PageFrame.cpp
     core/WebSite.cpp
     core/WebStoreHtml.cpp
-    core/Market.cpp
     core/Finance.cpp
 )
 set_target_properties(UltraStoreAdminCore PROPERTIES

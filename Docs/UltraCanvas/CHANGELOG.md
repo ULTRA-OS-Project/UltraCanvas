@@ -1,3 +1,226 @@
+#### 2026-12-05 *0.9.654*
+- **The filer's New > and Open with > carry an icon on every entry.** New >
+  shows the folder and a line icon per document kind, picked by extension -
+  a text page, a document, a sheet, a picture, a curve, a note, a film, and a
+  plain page for an extension it does not know (new
+  `UltraCanvasFilerWidget::NewDocumentIconPath` and `NewFolderIconPath`,
+  static so a host's mirror of the submenu shows the same). In Open with >, an
+  application the system names no icon for shows a plain window and Other
+  application an app grid. Ten new icons in `media/icons/menu/`.
+
+#### 2026-12-05 *0.9.653*
+- **`UltraCanvasHardwareInfo` measures how busy the processors are.**
+  `CPUInfo::utilizationPercent` is the share of time all the cores were busy
+  between a snapshot's previous reading and this one, 0 to 100: a `Capture`
+  keeps the platform's CPU time counters (`cpuBusyTime`, `cpuTotalTime`) and
+  each `RefreshSensors` works the figure out since the reading before. The
+  counters come from a new backend call, `ReadCPUTimes` - `/proc/stat` on
+  Linux, `GetSystemTimes` on Windows, `host_statistics(HOST_CPU_LOAD_INFO)` on
+  macOS; Android and the web have none and leave the figure empty. Before,
+  Windows had no processor load at all and Linux and macOS only the 1-minute
+  load average (`loadPercent`, unchanged), which lags and can pass 100.
+  `CPUUtilization(previousBusy, previousTotal, busy, total)` is the arithmetic
+  on its own; the text report has an "Utilisation" row and the JSON a
+  `utilizationPercent` field. Tested by `Tests/HardwareInfoTest.cpp`.
+- **A word set regular in a heading came out bold.** A heading is bold
+  whatever its runs say, so a `<span style="font-weight:normal">` in an
+  `<h2>` was drawn bold by the editor and written back bold by `ToHTML`.
+  `RichTextRun::notBold` now marks such a word: the HTML importer sets it,
+  `UltraCanvasRichTextEdit` draws it regular, `ToHTML` writes it as
+  `font-weight:normal`, and bold on (or clearing the formatting) clears it
+  (`RichCharFormatDelta::setNotBold`).
+- **CI: the macOS Intel row keeps a warm cache.** Only a run on `main` saves
+  ccache, and since 2026-11-25 `main` never builds the Intel row - so there
+  was no Intel ccache at all, and the vcpkg libraries a `ci:intel` pull
+  request built were saved in that pull request's own cache scope, which no
+  other pull request can read. Every `ci:intel` run started cold: #1472 on
+  2026-12-04 spent 85 minutes building the bundled libraries from source and
+  about two hours compiling, against about 13 minutes of compiling with a
+  warm ccache. `build.yml` now has a schedule (Mondays and Thursdays, 03:17
+  UTC) whose run builds the Intel row alone on `main`'s head: it saves both
+  caches where every pull request restores them, and its restores keep them
+  from GitHub's 7-day eviction. It runs no other row, no Android check, no
+  clean-Ubuntu SDK check and reports no skipped rows; `build-result.yml`
+  leaves scheduled runs out, so an Intel-only run never sets a commit's
+  "Build result" over the push's build of it.
+- **A menu's header can carry an on/off switch.** `MenuItemData::HeaderSwitch`
+  is a header row with a switch at its right end: green with the thumb at the
+  right when on, red with the thumb at the left when off, the state's text
+  (passed in translated) inside the track. A click on the row, or Enter once
+  the arrow keys reach it, flips the switch and calls the callback; the menu
+  stays open, so the new state shows and can be set back at once. The
+  colours are `MenuStyle::switchOnColor`, `switchOffColor`,
+  `switchThumbColor` and `switchTextColor`. UltraDesktop's info-bar icons use
+  it to show or hide themselves from their own menu.
+
+#### 2026-12-05 *0.9.652*
+- **A damaged MP4 says how it is damaged, and one that can be put right is
+  repaired.** An MP4 / MOV that no player would open, such as a download that
+  stopped early, used to show "No picture track was found in the file's
+  header" and "No sound track" in the media viewer's Details. That read as if
+  the clip were empty. The real cause is nearly always a missing or unreachable
+  movie header (the `moov` box, the index of every frame).
+  - `ReadVideoFileInfo` lists an MP4's top-level boxes (`VideoFileInfo::boxes`)
+    and sets `damage` (`VideoFileDamage`): `CutShort` (a box runs past the end
+    of the file, with `missingBytes`), `UnfinishedRecording` (an mdat sized 0
+    and no moov), `NoMovieHeader`, or `MovieHeaderUnreachable`. That last one
+    is a moov behind a box of the wrong size, found by a bounded search of the
+    file's last 32 MB and first 8 MB and read, so its tracks are listed.
+    `DescribeVideoFileDamage` says what happened and what to do in plain
+    words. `RepairVideoFileStructure` corrects the hiding box's size in a copy
+    with plain file I/O, and no byte of picture or sound moves.
+  - `UltraCanvasFileLoader::RepairVideoFile` / `CanRepairVideoFile` write a
+    repaired copy beside the target, then move it in place. They first try the
+    in-place size fix. Where the moov is there but the data is cut short or
+    the sample table is broken, they fall back to the type's new
+    `MediaCodecRegistration::rewrapVideo`.
+  - VideoFX: `VideoFX_Rewrap` copies every readable packet into a new file
+    with nothing re-encoded. It drops corrupt packets, generates missing
+    timestamps, skips one that runs backwards, and writes an MP4's index at the
+    front. `VideoFX_RegisterWithFileLoader()` registers it as the rewrapper of
+    every type it writes (`VideoFX_RewrapVideoFile`).
+  - Media viewer: a damaged video shows *DAMAGED: <what>* on the info bar. The
+    Details open with a *File structure* section listing the damage, the movie
+    header's place, the missing bytes, whether Repair can help, the boxes, and
+    the explanation. A file with no moov lists no Video / Audio sections.
+    Where a repair can help, a *Repair* button appears in the info bar and the
+    toolbar (`tools.repair`). `RepairVideo()` asks for the copy's name
+    (`<name> (repaired).mp4` beside the original, which is kept) and writes it
+    on the Save as job's thread behind its progress window with Cancel.
+- **`UltraCanvasMessageCenter` 0.4.0: one sender's messages under one name,
+  Delete and a right-click menu, and the list stays where it is.** Messages
+  that follow one another from the same sender (same section, conversation
+  or application, and sender) stand under one heading: each row under it is
+  short, its text only (`IsContinuationRow`), until another sender comes.
+  Delete dismisses the selected row and selects the next; the right-click
+  menu offers *Dismiss* and *Dismiss all from <sender> (<n>)*
+  (`DismissFromSameSender`), read *Delete* with
+  `SetKeepRowsDismissedElsewhere`. Rebuilding the rows (a row read, one
+  arriving or going) no longer scrolls the list back to the top. A message
+  without an icon that names its application (`MessageCenterEntry::appId`,
+  which the chat and mail mirrors now carry) shows that application's icon
+  instead of its initial.
+- **`UltraCanvasDesktopShell::FindApplicationIcon(appId, size)`**: the icon
+  of an application known only by its id - on Windows the AppUserModelID's
+  icon through `shell:AppsFolder`, as the Start menu shows it; elsewhere
+  `FindDesktopIconFile`.
+- **`UltraCanvasMessageCenter`: the detail reads as a mail; Open always does
+  something; the real unread count; icons.** The detail pane's heading
+  (`MessageCenterEntry::heading`: a notification's summary, a mail's
+  subject, a chat's sender and conversation) wraps whole instead of being
+  cut off, and the text below it - no longer repeating the heading
+  (`DetailText`) - stands on a white page of its own: a display-only
+  `UltraCanvasTextArea`, selectable and scrolled. The meta line no longer
+  spells out an application's id. *Open* without an `onOpen` and without an
+  action brings the notification's application in front, or starts it
+  (`OpenDefault`; a Windows notification read through the listener has no
+  actions, so *Open* did nothing); `CanOpen` hides the button where nothing
+  can be opened. *Open*, *Mark read / unread*, *Dismiss* and
+  *Refresh* carry icons, and the right-click menu offers *Open* and *Mark
+  read / unread* too, each with its icon. `SetKeepRowsDismissedElsewhere`
+  labels the button *Delete* itself, from the standard set.
+- **`UltraCanvasDesktopShell::OpenApplication(appId, &error)`**: an
+  application known only by its id in front - its open window activated,
+  else started (Windows: by its AppUserModelID through `shell:AppsFolder`).
+- **`UltraCanvasMessageCenter` 0.4.1: macOS-like chrome.** The detail's
+  *Open*, *Mark read / unread* and *Delete* are icon buttons of one size
+  beside the heading (Ghost, each with its tooltip); a notification's own
+  actions stay as text buttons of one width below the text. A status bar
+  along the bottom (`GetFooter()`, where an application adds its own
+  controls) counts the messages and the unread ones, and shows the bus as a
+  green or red dot with *Connected* / *Not connected* (the details in its
+  tooltip). Each row is one column the delegate lays out across the list's
+  width - the time right-aligned on the first line - so the time is no
+  longer cut off under the scroll bar and no horizontal scroll bar appears.
+  The list's and the text's scroll bars are slim (8 px, rounded, hidden at
+  rest). The search field shows a magnifier. The section tabs carry each
+  section's message count as a chip (none on an empty section), in place of
+  the separate unread badge.
+- **`UltraCanvasTextInput` 1.16.0: `SetLeadingIcon(path, size)`** - an icon
+  inside the field before the text (a search field's magnifier), drawn in the
+  placeholder's colour; the text, caret and selection start after it.
+- **`UltraCanvasSegmentedControl` 1.9.0: `SetSegmentBadge(index, text)`** - a
+  chip after a segment's caption (a count), a faint pill in the segment's
+  text colour that reads on the selected segment as on the others; the
+  segment widens by it. In `SegmentWidthMode::Equal` the control now
+  measures as wide as its widest segment times their number, so the widest
+  caption is no longer shortened.
+- **`UltraCanvasSingleInstance`: a newer build takes over from an older copy**
+  (1.8.0). `TakeOverOlderCopies(version, endCopiesThatCannotYield)` before
+  `Claim()`: the start asks the running copy on `<appId>.yield`; one of an
+  older version answers, refuses further `show` requests and quits
+  (`RequestExit`, or `SetOnYield`), and `Claim()` answers `First` once it
+  has gone (`TookOver()`). A copy built before there was a take-over cannot
+  be asked; with the flag it is ended - the endpoint on the bus longest,
+  only when it still cannot be asked on the next try, and never while
+  another copy answered. `CompareVersions` compares two versions part by
+  part. For applications kept running in the background, whose old build
+  otherwise outlived every update.
+- **`UltraCanvasDesktopShell::KillProcess(processId, &error)`** (1.18.0):
+  "End task" for a program known by its process id rather than a window.
+
+#### 2026-12-04 *0.9.651*
+- **HTML import rounded a font size to the half point.** 9 px became 7 pt
+  instead of 6.75 pt, and `ToHTML` wrote it back as 7 pt (9.33 px), so a
+  small size crept up with every UltraPress text edit. A pixel size is now
+  kept to the hundredth of a point, as letter-spacing already was.
+- **A heading written as HTML wrapped its text in a `<b>` of its own.**
+  `UCRichDocument::ToHTML` wrote a heading's bold runs - a heading style's
+  bold, or the bold the HTML importer reads from `<hN>` itself - as
+  `<h2><b>Title</b></h2>`, and every UltraPress text edit added it to the
+  page. A heading's text now goes out without it (`<hN>` is bold already), as
+  the Markdown writer already did; a bold word in a paragraph keeps its `<b>`.
+
+#### 2026-12-04 *0.9.650*
+- **Every FastAPI service holds opentelemetry-api below 1.46**, as the
+  ChatCube relay does: UltraFeedback, UltraStorePay, UltraStoreMarket,
+  OAuthCallback and UltraAIModelServer. With FastAPI 0.165 and
+  opentelemetry-api 1.46.0 every request answered 500 (`TypeError` from
+  `get_logger` in FastAPI's telemetry), failing their tests on a fresh
+  install. Their `pyproject.toml` (and `requirements.txt` where there is
+  one) carry the pin until a FastAPI release follows the new signature.
+
+#### 2026-12-04 *0.9.649*
+- **The filer's Extras submenu carries icons.** Share, Attributes, Copy path
+  and Access in `UltraCanvasFilerWidget`'s context menu now have line icons
+  (new `share.svg`, `attributes.svg`, `copy-path.svg`, `access.svg` in
+  `media/icons/menu/`, beside eleven more for the host's tail of the
+  submenu), so the submenu lines up like every other entry of the menu.
+- **`scripts/check_menu_icons.py`**, run by the source checks: every icon a
+  `MenuIconPath("…")` call or the filer menu's `addAction(Tr("…"), "….svg")`
+  names is a file of `media/icons/menu/` - a path to no file draws nothing,
+  silently. Its tests (`scripts/tests/test_check_menu_icons.py`) also hold
+  that each Extras entry is built with an icon.
+- **CI: the ChatCube relay answered every request with a 500, failing
+  `DirectProviderTests` on Linux.** opentelemetry-api 1.46.0 (2026-12-04)
+  changed `opentelemetry._logs.get_logger`, and FastAPI 0.165's built-in
+  telemetry still calls it the old way, so a fresh install of the relay's
+  unpinned requirements raised a `TypeError` in `fastapi/telemetry/_asgi.py`
+  on every request, `/healthz` included. The relay's `requirements.txt` and
+  `pyproject.toml` hold `opentelemetry-api<1.46` until a FastAPI release
+  follows the new signature.
+
+#### 2026-12-04 *0.9.648*
+- **HTML line spacing reaches rich documents and comes back out.** The HTML
+  importer (`ImportHTMLToRichDocument`) reads `line-height` on paragraphs,
+  headings and list items. A length or percentage becomes a set line height;
+  a plain number becomes a line spacing, counted as a multiple of CSS's normal
+  line of 1.2 font sizes. `UCRichDocument::ToHTML` writes both back, so
+  `line-height:2` stays `2`. A Word document's line spacing now goes out as the
+  CSS that sets it (1.15 lines as `line-height:1.38`).
+
+#### 2026-12-04 *0.9.647*
+- **`HTML::Parser` can keep CDATA sections as text.** `ParseOptions::cdataAsText`
+  (off by default, so HTML parses as before) turns `<![CDATA[ ... ]]>` into a
+  text node holding the section's contents verbatim instead of dropping it,
+  as an XML-flavoured document such as an RSS or Atom feed needs - its titles
+  and descriptions are often wrapped in CDATA. UltraDesktop's news widget
+  reads feeds with it.
+- The head of `HTMLParser.h` now says what happens to a CDATA section: its
+  text is dropped, as a browser does in HTML, unless `cdataAsText` is set. It
+  used to list CDATA among what the parser "handles", which read as if the
+  text were kept.
+
 #### 2026-12-04 *0.9.646*
 - **`UltraCanvasListView`: a multi-selection from the keyboard, and the scroll
   position from code.** With a `UltraCanvasMultiSelection`, Shift with Up,

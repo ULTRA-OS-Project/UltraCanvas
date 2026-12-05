@@ -6,6 +6,7 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.15.0 - KillProcess by process id; FindApplicationIcon
 // Version: 1.14.0 - GetPointerPosition
 // Version: 1.13.0 - CanCaptureScreen; macOS takes its screen capture from
 //                  OS/MacOS/UltraCanvasMacOSScreenCapture.mm (ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE)
@@ -30,6 +31,7 @@
 #include "UltraCanvasDesktopShellBackend.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
+#include "UltraCanvasDesktopEntry.h"   // FindDesktopIconFile
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasHardwareInfo.h"
 #include "UltraCanvasHostedApps.h"
@@ -294,6 +296,54 @@ bool UltraCanvasDesktopShell::KillWindowProcess(uint64_t id, std::string* error)
     std::string reason;
     if (!found) reason = "The window is already gone.";
     else if (DesktopShellBackend::KillProcess(processId, reason)) return true;
+    if (error) *error = reason;
+    return false;
+}
+std::string UltraCanvasDesktopShell::FindApplicationIcon(const std::string& appId, int size) {
+    if (appId.empty()) return std::string();
+#ifdef _WIN32
+    std::string file = DesktopShellBackend::AppUserModelIdIconFile(appId, size);
+    if (!file.empty()) return file;
+#endif
+    return FindDesktopIconFile(appId, size);
+}
+
+bool UltraCanvasDesktopShell::OpenApplication(const std::string& appId, std::string* error) {
+    auto fail = [error](const std::string& why) {
+        if (error) *error = why;
+        return false;
+    };
+    if (appId.empty()) return fail("No application is named.");
+    auto lower = [](std::string text) {
+        for (char& ch : text) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        return text;
+    };
+    const std::string id = lower(appId);
+    auto is = [&](const std::string& value) { return !value.empty() && lower(value) == id; };
+    // Open already: in front, as its taskbar button would bring it.
+    for (const DesktopWindowInfo& window : ListWindows()) {
+        if (is(window.appUserModelId) || is(window.appClass) || is(window.appName))
+            if (ActivateWindow(window.id)) return true;
+    }
+#ifdef _WIN32
+    // The Applications folder starts Store and desktop applications alike
+    // by the AppUserModelID their notifications carry.
+    std::string reason;
+    if (DesktopShellBackend::LaunchPackagedApplication(appId, reason)) return true;
+#endif
+    for (const UCDesktopEntry& entry : ListApplications(32)) {
+        const std::string program = entry.program.empty() ? std::string()
+                                    : PathToUtf8(PathFromUtf8(entry.program).stem());
+        if (is(entry.appUserModelId) || is(entry.startupWMClass) || is(program) || is(entry.iconName) ||
+            is(entry.name))
+            return LaunchApplication(entry, {}, error);
+    }
+    return fail("\"" + appId + "\" is not an application this desktop can start.");
+}
+
+bool UltraCanvasDesktopShell::KillProcess(int processId, std::string* error) {
+    std::string reason;
+    if (DesktopShellBackend::KillProcess(processId, reason)) return true;
     if (error) *error = reason;
     return false;
 }

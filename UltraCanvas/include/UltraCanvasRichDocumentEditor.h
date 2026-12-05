@@ -15,6 +15,7 @@
 // to ITextLayout, so layout hit-testing maps to these offsets with no
 // translation step.
 //
+// Version: 1.9.0 - RichCharFormatDelta::setNotBold / notBold
 // Version: 1.8.0 - what the tool panels show and set: GetEffectiveParagraphFormat (RichParagraphFormatState:
 //                  each value as it applies - the paragraph's, its style's, the view's - and where the
 //                  selection's paragraphs differ); GetListMarker / SetListMarker / EndList (RichListMarker,
@@ -112,6 +113,9 @@ struct RichDocRange {
 // never disturbs the font or the colour of the runs it covers.
 struct RichCharFormatDelta {
     bool setBold = false,          bold = false;
+    // A regular word in a bold paragraph (RichTextRun::notBold); setting
+    // bold on clears it.
+    bool setNotBold = false,       notBold = false;
     bool setItalic = false,        italic = false;
     bool setUnderline = false,     underline = false;
     bool setStrikethrough = false, strikethrough = false;

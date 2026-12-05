@@ -1,3 +1,47 @@
+#### 2026-12-05 *1.107.41*
+- **The toolbar's New menu has icons**, the same as the file display's
+  New > submenu: the folder, and a picture per document kind.
+
+#### 2026-12-05 *1.107.40*
+- **A video that will not play says why, and Repair writes a copy that does.**
+  A damaged MP4 or MOV now shows *DAMAGED: cut short* (or *no movie header*,
+  *unfinished recording*, *index out of reach*) in the preview's info bar.
+  Before, it showed only "no audio". The Details pane explains what happened
+  under *File structure*: how many bytes are missing, the file's boxes, and
+  what to do, for example "a download or a copy stopped early, so download it
+  again in full".
+  - Where the damage leaves something to work from, a *Repair* button writes
+    `<name> (repaired).mp4` beside the original, which is kept. A movie
+    header hidden behind a box of the wrong size is fixed in place. A file cut
+    short after its movie header is rewrapped by FFmpeg, keeping what arrived.
+  - UltraFiler now links VideoFX, so that FFmpeg is built in: no `ffmpeg`
+    program has to be installed or on the PATH. A video also gets *Save as* in
+    every type VideoFX writes, as in UltraViewer.
+  - A file with no movie header at all gets no button. No tool can rebuild an
+    index that is not in the file, and the Details say so.
+
+#### 2026-12-04 *1.107.39*
+- **The folder tree's context menu and the Add drive menu have icons.** The
+  tree's Copy, Delete, Paste, Pin, Unpin and Refresh show the same pictures
+  as the file display's menu; Configure drive takes the settings gear, and
+  Refresh drives, Eject RAM disc and the Add drive entries (FTP / SFTP
+  server, Cloud storage, RAM disc, Connection log) got new line icons of
+  `media/icons/menu/` - a drive under a refresh arrow, an eject mark, a
+  server, a cloud, a memory module, a pulse line.
+
+#### 2026-12-04 *1.107.38*
+- **The Extras submenu has icons, like the menu it opens from.** Find text,
+  Export (and its Folder content / Folder tree content / Folder tree as CSV),
+  Open prompt, Open location, Set folder icon, Remove folder icon, Pin and
+  Unpin each carry a line icon of `media/icons/menu/` - new ones drawn in the
+  set's style (24 px, 2 px round strokes): a page under a magnifier, an
+  arrow out of a tray, a
+  terminal (a black screen with a prompt in terminal green, the same on a
+  light and a dark menu: an icon in colour is not repainted), a map pin, a folder with a picture / with
+  a cross, a pushpin and a struck-through one, a list, a folder tree, a sheet
+  of cells. The filer's own Extras entries above them (Share, Attributes,
+  Copy path, Access) got theirs in the framework.
+
 #### 2026-12-02 *1.107.37*
 - **A pinned folder looks like its own row in the folder tree.** Under
   "Pinned", every bookmark showed a plain folder unless the folder had an
