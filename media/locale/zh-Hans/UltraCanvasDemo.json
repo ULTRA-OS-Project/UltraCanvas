@@ -6582,6 +6582,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "没有页面图像渲染：文本在任何字号下都保持清晰，主题可即时重新着色。",
   "These icons provide quick access to documentation and source code.": "这些图标可让您快速访问文档和源代码。",
   "Thick sliders • hue bar • dropdown": "粗滑块 • 色相条 • 下拉列表",
+  "Save-space • ring • dropdown": "节省空间 • 色环 • 下拉列表",
   "Thin sliders • ring • tab bar • < > steppers": "细滑块 • 圆环 • 标签栏 • < > 步进器",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "高斯平滑后的细而精确的边缘（Convolution::Canny）。",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "由三部分组成的事物 - 选票、土壤、合金 - 以三角形中的点表示：每个角代表全部为某一部分，每个点的三个份额加起来为 100%",

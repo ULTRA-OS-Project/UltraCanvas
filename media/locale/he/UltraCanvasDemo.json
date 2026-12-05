@@ -6684,6 +6684,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "אין עיבוד של תמונות עמוד: הטקסט נשאר חד בכל גודל גופן, וערכות הנושא צובעות מחדש מיד.",
   "These icons provide quick access to documentation and source code.": "סמלים אלה מספקים גישה מהירה לתיעוד ולקוד המקור.",
   "Thick sliders • hue bar • dropdown": "מחוונים עבים • פס גוון • רשימה נפתחת",
+  "Save-space • ring • dropdown": "חיסכון במקום • טבעת • רשימה נפתחת",
   "Thin sliders • ring • tab bar • < > steppers": "מחוונים דקים • טבעת • פס לשוניות • מסובבים < >",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "קצוות דקים ומדויקים לאחר החלקה גאוסיאנית (Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "דברים העשויים משלושה חלקים - קולות, קרקע, סגסוגות - כנקודות במשולש: כל פינה היא כולה חלק אחד, ושלושת החלקים של כל נקודה מסתכמים ב-100%",

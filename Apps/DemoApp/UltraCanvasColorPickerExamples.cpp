@@ -1,5 +1,7 @@
 // Apps/DemoApp/UltraCanvasColorPickerExamples.cpp
 // Demonstration of the comprehensive colour picker widget.
+// Version: 1.8.0 - the variants row shows the save-space layout (SetSaveSpace) of the
+//                  colour circle
 // Version: 1.7.0 - the slider design shows its transparency bar; the comments
 //                  name the three sliders
 // Version: 1.6.0 - the shared page look (UltraCanvasDemoPageKit): cards and
@@ -8,7 +10,7 @@
 //                  palette: design selector, collapsible channels, auto height
 // Version: 1.4.0 - the full picker shows the design selector
 // Version: 1.3.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -110,6 +112,24 @@ namespace UltraCanvas {
         thick->SetWheelStyle(ColorPickerWheelStyle::Bar);
         thick->SetModeSelector(ColorPickerModeSelector::Dropdown);
         DemoKit::AddFixed(thickColumn, thick);
+
+        // --- 3: the colour circle in its save-space layout: the swatches,
+        //     the eyedropper, the HSV/HSL/RGB dropdown and the hex field rise
+        //     into the circle's free bottom corners, a margin clear of the
+        //     ring - the same picker, 25 px shorter. Sized to its own
+        //     preferred height, as the window's layout keeps the size an
+        //     element is given. ---
+        auto saveSpaceColumn = addColumn(variantsRow, "SaveSpaceVariant",
+                                         Tr("Save-space • ring • dropdown"));
+
+        auto saveSpace = CreateColorPicker("SaveSpaceRingPicker", Color(0x85, 0xFF, 0xFB, 0xFF),
+                                           0, 0, pickerW, pickerH);
+        saveSpace->SetBackgroundColor(Color(255, 0, 0, 255));
+        saveSpace->SetWheelStyle(ColorPickerWheelStyle::Ring);
+        saveSpace->SetModeSelector(ColorPickerModeSelector::Dropdown);
+        saveSpace->SetSaveSpace(true);
+        saveSpace->SetElementSize(Size2Df(pickerW, saveSpace->PreferredHeightForWidth(pickerW)));
+        DemoKit::AddFixed(saveSpaceColumn, saveSpace);
 
         // ===== Row 3: colour + intensity styles (full saturation), and the
         //       full picker at 60% =====

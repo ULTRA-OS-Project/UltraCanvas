@@ -6616,6 +6616,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "Sayfa görüntüsü işleme yoktur: metin her yazı tipi boyutunda net kalır ve temalar anında yeniden renklendirir.",
   "These icons provide quick access to documentation and source code.": "Bu simgeler belgelere ve kaynak koduna hızlı erişim sağlar.",
   "Thick sliders • hue bar • dropdown": "Kalın kaydırıcılar • ton çubuğu • açılır liste",
+  "Save-space • ring • dropdown": "Yer tasarrufu • halka • açılır liste",
   "Thin sliders • ring • tab bar • < > steppers": "İnce kaydırıcılar • halka • sekme çubuğu • < > adım düğmeleri",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "Gauss yumuşatmasından sonra ince, kesin kenarlar (Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "Üç parçadan oluşan şeyler - oylar, toprak, alaşımlar - bir üçgendeki noktalar olarak: her köşe tamamen bir parçadır ve her noktanın üç payının toplamı %100'dür",

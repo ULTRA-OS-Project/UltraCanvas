@@ -6616,6 +6616,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "Sivukuvia ei renderöidä: teksti pysyy terävänä kaikilla fonttikoilla, ja teemat värittävät uudelleen välittömästi.",
   "These icons provide quick access to documentation and source code.": "Näiden kuvakkeiden kautta pääset nopeasti dokumentaatioon ja lähdekoodiin.",
   "Thick sliders • hue bar • dropdown": "Paksut liukusäätimet • sävypalkki • pudotusvalikko",
+  "Save-space • ring • dropdown": "Tilaa säästävä • rengas • pudotusvalikko",
   "Thin sliders • ring • tab bar • < > steppers": "Ohuet liukusäätimet • rengas • välilehtipalkki • < > askeltimet",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "Ohuet, tarkat reunat Gaussin tasoituksen jälkeen (Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "Kolmesta osasta koostuvat asiat - äänet, maaperä, seokset - pisteinä kolmiossa: kukin kulma on kokonaan yhtä osaa, ja jokaisen pisteen kolme osuutta muodostavat yhteensä 100 %",

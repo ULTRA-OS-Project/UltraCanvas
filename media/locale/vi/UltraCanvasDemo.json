@@ -6582,6 +6582,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "Không có kết xuất ảnh trang: chữ luôn sắc nét ở mọi cỡ, và chủ đề đổi màu tức thì.",
   "These icons provide quick access to documentation and source code.": "Các biểu tượng này giúp truy cập nhanh tài liệu và mã nguồn.",
   "Thick sliders • hue bar • dropdown": "Thanh trượt dày • thanh sắc độ • danh sách thả xuống",
+  "Save-space • ring • dropdown": "Tiết kiệm không gian • vòng • danh sách thả xuống",
   "Thin sliders • ring • tab bar • < > steppers": "Thanh trượt mỏng • vòng • thanh thẻ • nút bước < >",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "Cạnh mảnh, chính xác sau khi làm mượt Gauss (Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "Những thứ gồm ba phần - phiếu bầu, đất, hợp kim - thành các điểm trong tam giác: mỗi góc là toàn bộ một phần, và ba tỷ lệ của mỗi điểm cộng lại bằng 100%",

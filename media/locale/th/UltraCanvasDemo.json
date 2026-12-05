@@ -6582,6 +6582,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "ไม่มีการเรนเดอร์หน้าเป็นรูปภาพ: ข้อความคมชัดทุกขนาดฟอนต์ และธีมเปลี่ยนสีได้ทันที",
   "These icons provide quick access to documentation and source code.": "ไอคอนเหล่านี้ช่วยให้เข้าถึงเอกสารประกอบและซอร์สโค้ดได้อย่างรวดเร็ว",
   "Thick sliders • hue bar • dropdown": "ตัวเลื่อนหนา • แถบเฉดสี • ดรอปดาวน์",
+  "Save-space • ring • dropdown": "ประหยัดพื้นที่ • วงแหวน • ดรอปดาวน์",
   "Thin sliders • ring • tab bar • < > steppers": "ตัวเลื่อนบาง • วงแหวน • แถบแท็บ • ตัวเพิ่มลด < >",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "ขอบบางและแม่นยำหลังการปรับเรียบแบบเกาส์เซียน (Convolution::Canny)",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "สิ่งที่ประกอบด้วยสามส่วน - คะแนนเสียง ดิน โลหะผสม - เป็นจุดในสามเหลี่ยม: แต่ละมุมคือส่วนเดียวทั้งหมด และสัดส่วนทั้งสามของทุกจุดรวมกันได้ 100%",

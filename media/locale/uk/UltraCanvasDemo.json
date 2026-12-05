@@ -6650,6 +6650,7 @@
   "There is no page-image rendering: text stays crisp at any font size, and themes recolor instantly.": "Немає рендерингу сторінок як зображень: текст лишається чітким за будь-якого розміру шрифту, а теми змінюють кольори миттєво.",
   "These icons provide quick access to documentation and source code.": "Ці значки дають швидкий доступ до документації та вихідного коду.",
   "Thick sliders • hue bar • dropdown": "Товсті повзунки • смуга відтінку • розкривний список",
+  "Save-space • ring • dropdown": "Економія місця • кільце • розкривний список",
   "Thin sliders • ring • tab bar • < > steppers": "Тонкі повзунки • кільце • панель вкладок • < > перемикачі кроку",
   "Thin, precise edges after Gaussian smoothing (Convolution::Canny).": "Тонкі точні краї після гауссового згладжування (Convolution::Canny).",
   "Things made of three parts - votes, soil, alloys - as points in a triangle: each corner is all of one part, and the three shares of every point add up to 100%": "Речі з трьох частин - голоси, ґрунт, сплави - як точки в трикутнику: кожен кут - це повністю одна частина, а три частки кожної точки в сумі дають 100%",
