@@ -757,7 +757,7 @@ const std::vector<Agency>& Agencies() {
         { "Europol", { "europol" }, { "europa.eu" } },
         { "the CIA", { "central intelligence agency" }, { "cia.gov" } },
         { "Homeland Security", { "homeland security" }, { "dhs.gov" } },
-        { "the Department of Justice", { "department of justice" },
+        { "the US Department of Justice", { "department of justice" },
           { "justice.gov", "usdoj.gov" } },
         { "the US Treasury", { "department of the treasury", "us treasury", "u.s. treasury",
                                "treasury department" }, { "treasury.gov" } },
@@ -789,7 +789,7 @@ std::string AgencyName(const Agency& agency) {
     if (name == "Europol") return TrC("agency", "Europol");
     if (name == "the CIA") return TrC("agency", "the CIA");
     if (name == "Homeland Security") return TrC("agency", "Homeland Security");
-    if (name == "the Department of Justice") return TrC("agency", "the Department of Justice");
+    if (name == "the US Department of Justice") return TrC("agency", "the US Department of Justice");
     if (name == "the US Treasury") return TrC("agency", "the US Treasury");
     if (name == "the Federal Reserve") return TrC("agency", "the Federal Reserve");
     if (name == "the Secret Service") return TrC("agency", "the Secret Service");
