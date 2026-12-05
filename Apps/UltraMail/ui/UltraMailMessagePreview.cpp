@@ -1992,8 +1992,8 @@ void MessagePreview::Show(const MessageEnvelope& env) {
         std::string tip = sender + "\n" + DisplayName(status.cls);
         if (!status.reason.empty()) tip += " \xE2\x80\x94 " + status.reason;
         if (!security.verifiedDomain.empty())
-            tip += "\n\xE2\x9C\x93 Verified sender: " + security.verifiedDomain + " (" +
-                   security.verifiedBy + ")";
+            tip += "\n" + TrF("\xE2\x9C\x93 Verified sender: {0} ({1})", security.verifiedDomain,
+                         VerifiedByName(security.verifiedBy));
         if (!security.reason.empty()) tip += "\n" + security.reason;
         from_->SetTooltip(tip);
     }

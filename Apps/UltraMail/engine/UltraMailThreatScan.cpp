@@ -1,4 +1,14 @@
 // Apps/UltraMail/engine/UltraMailThreatScan.cpp
+// Version: 0.13.5 - "Ministry of Justice" is an agency name too ("a Ministry of Justice")
+// Version: 0.13.4 - "Department of Justice" is the US one only where the letter says US;
+//                   any other is "a Department of Justice"
+// Version: 0.13.3 - the agency a letter writes in the name of ("the FBI", "the United
+//                   Nations") in the reader's language (AgencyName)
+// Version: 0.13.2 - the sender-check tooltips (DMARC, DKIM, SPF, "Not checked", S/MIME and
+//                   OpenPGP) in the reader's language: one catalogue sentence each
+// Version: 0.13.1 - nothing English is put into a translated reason: the script of a
+//                   look-alike name ("Cyrillic"), a wallet's secret ("recovery phrase") and
+//                   what joins two sentences or adds a bracket all go through Tr
 // Version: 0.13.0 - the reasons in the reader's language (Tr / TrF, lists joined through
 //                   Tr); LinkHost; PlainLinkSpans (the links of a line of plain text, to draw them)
 // Version: 0.12.1 - SenderLists: a no-reply address with a code per message
@@ -87,6 +97,37 @@ std::string JoinList(const std::vector<std::string>& parts) {
         out += parts[i];
     }
     return out;
+}
+
+// Two parts of a reason put together in the reader's language, which may
+// close a sentence with another mark than ". " or bracket with other signs.
+std::string ThenSentence(const std::string& statement, const std::string& sentence) {
+    return TrF("{0}. {1}", statement, sentence);          // "... by a bank" + "Banks do not ..."
+}
+std::string Bracketed(const std::string& text, const std::string& aside) {
+    return TrF("{0} ({1})", text, aside);
+}
+std::string QuotedAside(const std::string& text, const std::string& quoted) {
+    return TrF("{0} (\"{1}\")", text, quoted);
+}
+
+// The script of look-alike letters, as BrandImitatedByDomain names it, in the
+// reader's language.
+std::string ScriptName(const std::string& script) {
+    if (script == "Cyrillic")   return TrC("script", "Cyrillic");
+    if (script == "Greek")      return TrC("script", "Greek");
+    if (script == "accented")   return TrC("script", "accented");
+    if (script == "IPA")        return TrC("script", "IPA");
+    if (script == "full-width") return TrC("script", "full-width");
+    return script;
+}
+
+// What a wallet-secret phrase found in a letter ("12-word", "mnemonic",
+// "private keys") is, in the reader's language.
+std::string WalletSecretName(const std::string& phrase) {
+    if (phrase.find("key") != std::string::npos)  return Tr("private key");
+    if (phrase.find("seed") != std::string::npos) return Tr("seed phrase");
+    return Tr("recovery phrase");
 }
 
 // Score thresholds. A rule's weight is its confidence, not its drama: only the
@@ -684,9 +725,12 @@ std::string DescribeLookalike(const DomainLookalike& l) {
             return TrF("imitates {0}: \"{1}\" is {0}'s name misspelt", name, l.worn);
         case LookalikeKind::OwnDomain:
             return TrF("puts {0}'s own domain ({1}) in front of an unrelated one", name, l.worn);
-        case LookalikeKind::Homograph:
+        case LookalikeKind::Homograph: {
+            std::vector<std::string> scripts;
+            for (const std::string& script : l.scripts) scripts.push_back(ScriptName(script));
             return TrF("reads \"{0}\" - {1}'s name written with {2} letters that look like Latin ones",
-                       l.unicode, name, l.letters);
+                       l.unicode, name, scripts.empty() ? l.letters : JoinList(scripts));
+        }
         default:
             return TrF("wears {0}'s name (\"{1}\") padded with other words", name, l.worn);
     }
@@ -716,7 +760,9 @@ const std::vector<Agency>& Agencies() {
         { "Europol", { "europol" }, { "europa.eu" } },
         { "the CIA", { "central intelligence agency" }, { "cia.gov" } },
         { "Homeland Security", { "homeland security" }, { "dhs.gov" } },
-        { "the Department of Justice", { "department of justice" },
+        { "the US Department of Justice",
+          { "us department of justice", "u.s. department of justice",
+            "united states department of justice", "usdoj" },
           { "justice.gov", "usdoj.gov" } },
         { "the US Treasury", { "department of the treasury", "us treasury", "u.s. treasury",
                                "treasury department" }, { "treasury.gov" } },
@@ -732,8 +778,42 @@ const std::vector<Agency>& Agencies() {
           { "nationalcrimeagency.gov.uk" } },
         { "the Central Bank of Nigeria", { "central bank of nigeria" }, { "cbn.gov.ng" } },
         { "ECOWAS", { "ecowas" }, { "ecowas.int" } },
+        // Any other country's - after the US one, so that the country a letter
+        // names is the one the reason names.
+        { "a Department of Justice", { "department of justice" }, {} },
+        { "a Ministry of Justice", { "ministry of justice" }, {} },
     };
     return v;
+}
+
+// An agency's name in the reader's language, in the form that follows "in the
+// name of" - with the article where the language wants one ("the FBI").
+std::string AgencyName(const Agency& agency) {
+    const std::string name = agency.name;
+    if (name == "the FBI") return TrC("agency", "the FBI");
+    if (name == "Interpol") return TrC("agency", "Interpol");
+    if (name == "the IMF") return TrC("agency", "the IMF");
+    if (name == "the United Nations") return TrC("agency", "the United Nations");
+    if (name == "the World Bank") return TrC("agency", "the World Bank");
+    if (name == "Europol") return TrC("agency", "Europol");
+    if (name == "the CIA") return TrC("agency", "the CIA");
+    if (name == "Homeland Security") return TrC("agency", "Homeland Security");
+    if (name == "the US Department of Justice") return TrC("agency", "the US Department of Justice");
+    if (name == "the US Treasury") return TrC("agency", "the US Treasury");
+    if (name == "the Federal Reserve") return TrC("agency", "the Federal Reserve");
+    if (name == "the Secret Service") return TrC("agency", "the Secret Service");
+    if (name == "the IRS") return TrC("agency", "the IRS");
+    if (name == "the European Central Bank") return TrC("agency", "the European Central Bank");
+    if (name == "the European Commission") return TrC("agency", "the European Commission");
+    if (name == "the Bundeskriminalamt") return TrC("agency", "the Bundeskriminalamt");
+    if (name == "the Bundespolizei") return TrC("agency", "the Bundespolizei");
+    if (name == "Scotland Yard") return TrC("agency", "Scotland Yard");
+    if (name == "the National Crime Agency") return TrC("agency", "the National Crime Agency");
+    if (name == "the Central Bank of Nigeria") return TrC("agency", "the Central Bank of Nigeria");
+    if (name == "ECOWAS") return TrC("agency", "ECOWAS");
+    if (name == "a Department of Justice") return TrC("agency", "a Department of Justice");
+    if (name == "a Ministry of Justice") return TrC("agency", "a Ministry of Justice");
+    return name;
 }
 
 // A government's own domain: .gov, .mil, .int, a country's gov.xx / gob.xx /
@@ -1869,11 +1949,11 @@ ThreatReport ScanMessage(const ScanInput& input) {
                 if (deceased) extras.push_back(TrF("a dead relative, an estate or money nobody claimed (\"{0}\")", *deceased));
                 if (fee)      extras.push_back(TrF("taxes or fees to be paid first (\"{0}\")", *fee));
                 if (setting)  extras.push_back("\"" + *setting + "\"");
-                const std::string why =
+                const std::string why = TrF("{0} {1}",
                     TrF("The message promises a large sum of money (\"{0}\") and mentions {1}.", sum,
-                        JoinList(extras)) + " " +
+                        JoinList(extras)),
                     Tr("That is the pattern of an advance-fee (\"Nigeria connection\") scam: "
-                       "the money never exists, the fees you pay are the theft.");
+                       "the money never exists, the fees you pay are the theft."));
                 // Money plus one ingredient is worth a second look; money plus
                 // two (an estate *and* a fee, say) is the scam itself.
                 Add(report, parts >= 2 ? 50 : 25, "advance-fee-fraud", why);
@@ -1919,10 +1999,10 @@ ThreatReport ScanMessage(const ScanInput& input) {
                               "not sent by a bank", *offer)
                         : TrF("The message offers a loan, credit or funding (\"{0}\") and names {1}, "
                               "but it was not sent by a bank", *offer, JoinList(extras));
-                if (!from.empty()) why += freeSender ? " - " + from : " (" + from + ")";
-                why += ". " + Tr("Banks do not offer loans to strangers by email; the \"lender\" asks "
+                if (!from.empty()) why = freeSender ? TrF("{0} - {1}", why, from) : Bracketed(why, from);
+                why = ThenSentence(why, Tr("Banks do not offer loans to strangers by email; the \"lender\" asks "
                                  "for a processing fee, an insurance or a transfer charge first, and "
-                                 "the loan never comes.");
+                                 "the loan never comes."));
                 Add(report, weight, "loan-offer-fraud", why);
             }
         }
@@ -1963,8 +2043,8 @@ ThreatReport ScanMessage(const ScanInput& input) {
                         ? TrF("The message sells {0} for {1}, when a genuine one costs {2} dollars or "
                               "euros at the very least", brand->name, price, floor)
                         : TrF("The message sells {0} and calls it \"{1}\"", brand->name, *replica);
-                why += ". " + Tr("Luxury watches and bags sold at such prices are counterfeit, or "
-                                 "never arrive: the shop keeps the payment and the card details.");
+                why = ThenSentence(why, Tr("Luxury watches and bags sold at such prices are counterfeit, or "
+                                 "never arrive: the shop keeps the payment and the card details."));
                 Add(report, weight, "counterfeit-goods", why);
             }
         }
@@ -2010,9 +2090,9 @@ ThreatReport ScanMessage(const ScanInput& input) {
             if (fakeReply)
                 why += TrF(", and calls itself a reply (\"{0}\") to a message that was never sent",
                            Trim(input.subject));
-            why += ". " + Tr("Unsolicited SEO offers are sent to every address on a list; the "
+            why = ThenSentence(why, Tr("Unsolicited SEO offers are sent to every address on a list; the "
                              "\"audit\" or \"report\" is the sales pitch, and an answer only "
-                             "confirms the address for more.");
+                             "confirms the address for more."));
             Add(report, weight, "seo-solicitation", why);
         }
     }
@@ -2075,8 +2155,8 @@ ThreatReport ScanMessage(const ScanInput& input) {
             if (word.back() == '*') word.pop_back();
             why += TrF("; it is about a bill (\"{0}\")", word);
         }
-        why += ". " + Tr("A \"Re:\" or \"Fw:\" from a stranger is a common trick to look like an "
-                         "ongoing conversation. If you know the sender, add them to your contacts.");
+        why = ThenSentence(why, Tr("A \"Re:\" or \"Fw:\" from a stranger is a common trick to look like an "
+                         "ongoing conversation. If you know the sender, add them to your contacts."));
         Add(report, weight, "unsolicited-reply", why);
     }
 
@@ -2105,7 +2185,7 @@ ThreatReport ScanMessage(const ScanInput& input) {
             if (const std::string* claim = FirstWordPhraseIn(named, agency.claims)) {
                 Add(report, 45, "government-impersonation",
                     TrF("The message presents itself as {0} (\"{1}\"), but it was sent from {2}, "
-                        "which is not a government address.", agency.name, *claim, from));
+                        "which is not a government address.", AgencyName(agency), *claim, from));
                 break;
             }
             const std::string* claim = FirstWordPhraseIn(letterText, agency.claims);
@@ -2116,7 +2196,7 @@ ThreatReport ScanMessage(const ScanInput& input) {
                     TrF("The message speaks in the name of {0} about your money, a case or an "
                         "arrest (\"{1}\"), but it was sent from {2}, which is not a government "
                         "address. Agencies do not announce payments, compensation or arrests by "
-                        "email.", agency.name, *letter, from));
+                        "email.", AgencyName(agency), *letter, from));
                 break;
             }
         }
@@ -2364,18 +2444,18 @@ ThreatReport ScanMessage(const ScanInput& input) {
             std::vector<std::string> parts;
             for (std::size_t k = 0; k < kinds.size(); ++k)
                 if (!found[k].empty())
-                    parts.push_back(RomanceSignName(kinds[k].what) + " (\"" + found[k] + "\")");
+                    parts.push_back(QuotedAside(RomanceSignName(kinds[k].what), found[k]));
             std::string why = TrF("The message reads like a romance scam: {0}", JoinList(parts));
             if (!photos.empty()) {
-                std::string named = photos.front().empty() ? std::string()
-                                                           : " (\"" + photos.front() + "\")";
-                why += TrN(", with a photo attached", ", with {n} photos attached",
-                                        static_cast<long long>(photos.size())) + named;
+                const std::string attached =
+                    TrN(", with a photo attached", ", with {n} photos attached",
+                        static_cast<long long>(photos.size()));
+                why += photos.front().empty() ? attached : QuotedAside(attached, photos.front());
             }
             if (freeMailbox) why += TrF(", sent from a free mailbox ({0})", senderDomain);
-            why += ". " + Tr("Romance scammers write to strangers with a made-up profile and "
+            why = ThenSentence(why, Tr("Romance scammers write to strangers with a made-up profile and "
                              "someone else's photos, and once they are trusted they ask for money "
-                             "- a ticket, a visa, the rent, a laptop, crypto.");
+                             "- a ticket, a visa, the rent, a laptop, crypto."));
             Add(report, signs >= 5 ? 50 : signs == 4 ? 35 : 22, "romance-scam", why);
         }
     }
@@ -2395,7 +2475,7 @@ ThreatReport ScanMessage(const ScanInput& input) {
             Add(report, 50, "crypto-wallet-secret",
                 TrF("The message asks for a crypto wallet's {0}. No genuine wallet, exchange or "
                     "help desk ever asks for it: whoever has it owns the wallet and everything in "
-                    "it.", secret));
+                    "it.", WalletSecretName(secret)));
         }
         if (!verifiedBrand) {
             const std::string address =
@@ -2667,17 +2747,25 @@ std::string VerifiedSenderDomain(const AuthResults& auth, const std::string& fro
     return from;
 }
 
+// `method` is kept with the message (the store's verdict), so it stays in
+// English there; this puts it into the reader's language where it is shown.
+std::string VerifiedByName(const std::string& method) {
+    if (method == "DKIM signature and DMARC") return Tr("DKIM signature and DMARC");
+    if (method == "DKIM signature")           return Tr("DKIM signature");
+    return method;
+}
+
 namespace {
 
 std::string StateWord(const std::string& result) {
-    if (result == "pass") return "passed";
-    if (result == "fail") return "failed";
-    if (result == "softfail") return "soft fail (not authorised, but the domain does not insist)";
-    if (result == "neutral") return "neutral (the domain makes no statement)";
-    if (result == "none") return "none (the domain publishes no record)";
-    if (result == "temperror") return "temporary error (the check could not be completed)";
-    if (result == "permerror") return "error (the domain's record is broken)";
-    if (result == "policy") return "not accepted by the receiving server's policy";
+    if (result == "pass") return Tr("passed");
+    if (result == "fail") return Tr("failed");
+    if (result == "softfail") return Tr("soft fail (not authorised, but the domain does not insist)");
+    if (result == "neutral") return Tr("neutral (the domain makes no statement)");
+    if (result == "none") return Tr("none (the domain publishes no record)");
+    if (result == "temperror") return Tr("temporary error (the check could not be completed)");
+    if (result == "permerror") return Tr("error (the domain's record is broken)");
+    if (result == "policy") return Tr("not accepted by the receiving server's policy");
     return result;
 }
 
@@ -2687,35 +2775,41 @@ AuthCheckState StateOf(const std::string& result) {
     return AuthCheckState::Neutral;
 }
 
+// The first line of a check's tooltip: "DKIM: passed".
+std::string CheckVerdict(const std::string& check, const std::string& verdict) {
+    return TrF("{0}: {1}", check, verdict);
+}
+
 } // namespace
 
+// Every sentence of a tooltip is one catalogue entry with the domain in it,
+// so a language can put the domain where its grammar wants it.
 std::vector<AuthCheck> DescribeAuthentication(const AuthResults& auth,
                                               const std::string& fromDomain) {
     std::vector<AuthCheck> checks;
     const std::string from    = Lower(Trim(fromDomain));
     const std::string fromReg = RegistrableDomain(from);
-    const std::string fromName = from.empty() ? std::string("the sender's domain") : from;
+    const std::string fromName = from.empty() ? Tr("the sender's domain") : from;
     const std::string checkedBy = auth.authservId.empty()
-        ? std::string("Checked by the receiving server when the message arrived.")
-        : "Checked by " + auth.authservId + " when the message arrived.";
+        ? Tr("Checked by the receiving server when the message arrived.")
+        : TrF("Checked by {0} when the message arrived.", auth.authservId);
 
     if (!auth.dmarc.empty()) {
         AuthCheck c;
         c.label = "DMARC";
         c.state = StateOf(auth.dmarc);
         const std::string domain = auth.dmarcFrom.empty() ? fromName : auth.dmarcFrom;
-        c.tooltip = "DMARC: " + StateWord(auth.dmarc) + "\n";
+        c.tooltip = CheckVerdict("DMARC", StateWord(auth.dmarc)) + "\n";
         if (auth.dmarc == "pass")
-            c.tooltip += "The message meets " + domain + "'s own rules for mail with its "
-                         "From address: a DKIM signature or SPF check of " + domain +
-                         " passed. The From address is genuine - the strongest of the "
-                         "three checks.";
+            c.tooltip += TrF("The message meets {0}'s own rules for mail with its From address: "
+                             "a DKIM signature or SPF check of {0} passed. The From address is "
+                             "genuine - the strongest of the three checks.", domain);
         else if (auth.dmarc == "fail")
-            c.tooltip += "The message does not meet " + domain + "'s own rules for mail "
-                         "with its From address: neither a signature nor the delivering "
-                         "server belongs to " + domain + ". The From address is likely forged.";
+            c.tooltip += TrF("The message does not meet {0}'s own rules for mail with its From "
+                             "address: neither a signature nor the delivering server belongs to "
+                             "{0}. The From address is likely forged.", domain);
         else
-            c.tooltip += "No verdict on whether " + domain + " sent this message.";
+            c.tooltip += TrF("No verdict on whether {0} sent this message.", domain);
         c.tooltip += "\n" + checkedBy;
         checks.push_back(c);
     }
@@ -2731,23 +2825,27 @@ std::vector<AuthCheck> DescribeAuthentication(const AuthResults& auth,
         }
         c.state = anyPass ? AuthCheckState::Passed
                 : anyFail ? AuthCheckState::Failed : AuthCheckState::Neutral;
-        c.tooltip = std::string("DKIM: ") + (anyPass ? "passed" : anyFail ? "failed" : "no verdict");
+        c.tooltip = CheckVerdict("DKIM", anyPass ? Tr("passed") : anyFail ? Tr("failed")
+                                                                          : Tr("no verdict"));
         for (const auto& sig : auth.dkim) {
-            const std::string signer = sig.second.empty() ? std::string("an unnamed domain")
-                                                           : sig.second;
+            const std::string signer = sig.second.empty() ? Tr("an unnamed domain") : sig.second;
             const bool own = !sig.second.empty() && RegistrableDomain(sig.second) == fromReg;
-            c.tooltip += "\n- Signature of " + signer + ": " + StateWord(sig.first);
+            const std::string state = StateWord(sig.first);
+            c.tooltip += "\n";
             if (sig.first == "pass")
-                c.tooltip += own ? " - the message comes from " + signer +
-                                       " and was not changed on the way."
-                                 : " - " + signer + " (a mail service) sent it; that says "
-                                       "nothing about the From address.";
+                c.tooltip += own
+                    ? TrF("- Signature of {0}: {1} - the message comes from {0} and was not "
+                          "changed on the way.", signer, state)
+                    : TrF("- Signature of {0}: {1} - {0} (a mail service) sent it; that says "
+                          "nothing about the From address.", signer, state);
             else if (sig.first == "fail")
-                c.tooltip += " - the message was changed on the way, or the signature "
-                             "is forged.";
+                c.tooltip += TrF("- Signature of {0}: {1} - the message was changed on the way, "
+                                 "or the signature is forged.", signer, state);
+            else
+                c.tooltip += TrF("- Signature of {0}: {1}", signer, state);
         }
         if (anyPass && !ownPass)
-            c.tooltip += "\nNo signature is " + fromName + "'s own.";
+            c.tooltip += "\n" + TrF("No signature is {0}'s own.", fromName);
         c.tooltip += "\n" + checkedBy;
         checks.push_back(c);
     }
@@ -2756,32 +2854,32 @@ std::vector<AuthCheck> DescribeAuthentication(const AuthResults& auth,
         AuthCheck c;
         c.label = "SPF";
         c.state = StateOf(auth.spf);
-        const std::string domain = auth.spfDomain.empty() ? std::string("the envelope sender's domain")
+        const std::string domain = auth.spfDomain.empty() ? Tr("the envelope sender's domain")
                                                           : auth.spfDomain;
-        c.tooltip = "SPF: " + StateWord(auth.spf) + "\n";
+        c.tooltip = CheckVerdict("SPF", StateWord(auth.spf)) + "\n";
         if (auth.spf == "pass")
-            c.tooltip += "The server that delivered the message is one " + domain +
-                         " allows to send its mail.";
+            c.tooltip += TrF("The server that delivered the message is one {0} allows to send "
+                             "its mail.", domain);
         else if (auth.spf == "fail")
-            c.tooltip += "The server that delivered the message is not one " + domain +
-                         " allows to send its mail. Forwarded mail fails this check too.";
+            c.tooltip += TrF("The server that delivered the message is not one {0} allows to "
+                             "send its mail. Forwarded mail fails this check too.", domain);
         else
-            c.tooltip += "No clear answer whether " + domain + " allows the server that "
-                         "delivered the message.";
+            c.tooltip += TrF("No clear answer whether {0} allows the server that delivered the "
+                             "message.", domain);
         if (!auth.spfDomain.empty() && RegistrableDomain(auth.spfDomain) != fromReg)
-            c.tooltip += "\n(" + auth.spfDomain + " is the envelope sender, often a mail "
-                         "service - not necessarily the From address.)";
+            c.tooltip += "\n" + TrF("({0} is the envelope sender, often a mail service - not "
+                                    "necessarily the From address.)", auth.spfDomain);
         c.tooltip += "\n" + checkedBy;
         checks.push_back(c);
     }
 
     if (checks.empty()) {
         AuthCheck c;
-        c.label = "Not checked";
+        c.label = Tr("Not checked");
         c.state = AuthCheckState::Neutral;
-        c.tooltip = "The receiving server recorded no sender checks (DKIM, SPF, DMARC) for "
-                    "this message, so whether " + fromName + " really sent it cannot be "
-                    "told from here. Not a warning: many mail servers do not record them.";
+        c.tooltip = TrF("The receiving server recorded no sender checks (DKIM, SPF, DMARC) for "
+                        "this message, so whether {0} really sent it cannot be told from here. "
+                        "Not a warning: many mail servers do not record them.", fromName);
         checks.push_back(c);
     }
     return checks;
@@ -2807,12 +2905,14 @@ std::vector<AuthCheck> DescribeMessageAuthentication(const std::string& rawMessa
         AuthCheck c;
         c.label = kind;
         c.state = AuthCheckState::Neutral;
-        c.tooltip = kind + ": the author signed this message with " +
-                    (kind == "S/MIME" ? std::string("a personal certificate")
-                                      : std::string("an OpenPGP key")) +
-                    ".\nThis is what the headers say, not yet a check: until the signature is "
-                    "checked against the message (the reading pane does that when it opens "
-                    "it), it says nothing on its own - anyone can attach one.";
+        c.tooltip =
+            (kind == "S/MIME"
+                 ? Tr("S/MIME: the author signed this message with a personal certificate.")
+                 : Tr("OpenPGP: the author signed this message with an OpenPGP key.")) +
+            "\n" +
+            Tr("This is what the headers say, not yet a check: until the signature is checked "
+               "against the message (the reading pane does that when it opens it), it says "
+               "nothing on its own - anyone can attach one.");
         checks.push_back(c);
     }
     return checks;
