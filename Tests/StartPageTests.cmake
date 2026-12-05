@@ -18,6 +18,30 @@ else()
     set(_SPT_BIN_DIR "${CMAKE_BINARY_DIR}/bin")
 endif()
 
+# On Windows each test runs under scripts/run_test_with_hang_report.py: a
+# test still running after two minutes (they take well under a second) has
+# the call stacks of its threads printed by a debugger and is ended. A hang
+# on the way out of the process - StartPageTest's on PR #1480, after
+# "57 checks, 0 failures" - cannot be reported from inside it, and without
+# this cost ctest's 1500 s and said nothing about where it stood.
+if(WIN32)
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+endif()
+function(_spt_add_test name)
+    if(WIN32 AND Python3_Interpreter_FOUND)
+        add_test(NAME ${name}
+                 COMMAND ${Python3_EXECUTABLE}
+                         ${_SPT_DIR}/../scripts/run_test_with_hang_report.py 120
+                         $<TARGET_FILE:${name}>
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        # Room after the 120 s for installing a debugger and the report.
+        set_tests_properties(${name} PROPERTIES TIMEOUT 900)
+    else()
+        add_test(NAME ${name} COMMAND ${name}
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+endfunction()
+
 if(TARGET UltraCanvas)
     # UltraCanvasStartPage without a window: the parts laid out top to bottom,
     # the preferred height growing by what each takes, the recent entries as
@@ -34,8 +58,7 @@ if(TARGET UltraCanvas)
     set_target_properties(StartPageTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${_SPT_BIN_DIR}
     )
-    add_test(NAME StartPageTest COMMAND StartPageTest
-             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    _spt_add_test(StartPageTest)
     message(STATUS "    Test registered: StartPageTest")
 
     # UltraCanvasAppSettings: an application's preferences in one JSON file -
@@ -51,8 +74,7 @@ if(TARGET UltraCanvas)
     set_target_properties(AppSettingsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${_SPT_BIN_DIR}
     )
-    add_test(NAME AppSettingsTest COMMAND AppSettingsTest
-             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    _spt_add_test(AppSettingsTest)
     message(STATUS "    Test registered: AppSettingsTest")
 
     # UltraCanvasProxySettings: Proxy.conf on a temp settings folder, the
@@ -67,8 +89,7 @@ if(TARGET UltraCanvas)
     set_target_properties(ProxySettingsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${_SPT_BIN_DIR}
     )
-    add_test(NAME ProxySettingsTest COMMAND ProxySettingsTest
-             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    _spt_add_test(ProxySettingsTest)
     message(STATUS "    Test registered: ProxySettingsTest")
 else()
     message(STATUS "  StartPageTest and AppSettingsTest skipped (UltraCanvas target not present)")
