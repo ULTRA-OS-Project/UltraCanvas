@@ -1,4 +1,5 @@
 // Apps/UltraMail/engine/UltraMailThreatScan.cpp
+// Version: 0.13.5 - "Ministry of Justice" is an agency name too ("a Ministry of Justice")
 // Version: 0.13.4 - "Department of Justice" is the US one only where the letter says US;
 //                   any other is "a Department of Justice"
 // Version: 0.13.3 - the agency a letter writes in the name of ("the FBI", "the United
@@ -780,6 +781,7 @@ const std::vector<Agency>& Agencies() {
         // Any other country's - after the US one, so that the country a letter
         // names is the one the reason names.
         { "a Department of Justice", { "department of justice" }, {} },
+        { "a Ministry of Justice", { "ministry of justice" }, {} },
     };
     return v;
 }
@@ -810,6 +812,7 @@ std::string AgencyName(const Agency& agency) {
     if (name == "the Central Bank of Nigeria") return TrC("agency", "the Central Bank of Nigeria");
     if (name == "ECOWAS") return TrC("agency", "ECOWAS");
     if (name == "a Department of Justice") return TrC("agency", "a Department of Justice");
+    if (name == "a Ministry of Justice") return TrC("agency", "a Ministry of Justice");
     return name;
 }
 

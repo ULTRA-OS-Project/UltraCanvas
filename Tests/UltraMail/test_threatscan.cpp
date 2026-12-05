@@ -1440,6 +1440,23 @@ TEST(a_department_of_justice_is_the_us_one_only_when_the_letter_says_so) {
     REQUIRE(o.Summary().find("the US Department") == std::string::npos);
 }
 
+TEST(a_ministry_of_justice_from_elsewhere_is_flagged_and_from_its_own_address_is_not) {
+    ScanInput in = Letter("office@gmail.com", "Notice", "Please contact us.");
+    in.fromName = "Ministry of Justice";
+    const ThreatReport r = ScanMessage(in);
+    REQUIRE(r.Has("government-impersonation"));
+    REQUIRE(r.Summary().find("a Ministry of Justice") != std::string::npos);
+
+    // Each from a government address of its own: the US department without
+    // "US" in its name, and a ministry.
+    ScanInput usdoj = Letter("press@justice.gov", "Notice", "Please contact us.");
+    usdoj.fromName = "Department of Justice";
+    REQUIRE(!ScanMessage(usdoj).Has("government-impersonation"));
+    ScanInput moj = Letter("noreply@justice.gov.uk", "Notice", "Please contact us.");
+    moj.fromName = "Ministry of Justice";
+    REQUIRE(!ScanMessage(moj).Has("government-impersonation"));
+}
+
 TEST(a_letter_in_an_agencys_name_about_your_money_is_flagged) {
     const ThreatReport r = ScanMessage(Letter("payments.office@yahoo.com", "Your compensation",
         "We the International Monetary Fund have approved your compensation payment as a "

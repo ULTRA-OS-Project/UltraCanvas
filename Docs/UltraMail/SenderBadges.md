@@ -401,7 +401,7 @@ arrest" letters write in the name of an agency or an international
 organisation. `government-impersonation` knows about twenty of them — the
 FBI, Interpol, the IMF, the United Nations, the World Bank, Europol, the CIA,
 Homeland Security, the US Department of Justice (and any other country's,
-named as "a Department of Justice"), the US Treasury, the Federal
+named as "a Department of Justice" or "a Ministry of Justice"), the US Treasury, the Federal
 Reserve, the Secret Service, the IRS, the European Central Bank and
 Commission, the BKA, the Bundespolizei, Scotland Yard, the National Crime
 Agency, the Central Bank of Nigeria, ECOWAS — and flags a message that
