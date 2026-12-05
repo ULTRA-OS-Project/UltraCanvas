@@ -88,7 +88,7 @@ All 216 element classes, A-Z, with their group and header.
 | [`UltraCanvasERDiagram`](Elements/UltraCanvasERDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasERDiagram.h` | 9 own, 5 inherited |
 | [`UltraCanvasFileDialog`](Elements/UltraCanvasFileDialog.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasModalDialog.h` | 3 own, 4 inherited |
 | [`UltraCanvasFileDragIcon`](Elements/UltraCanvasFileDragIcon.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasFileDragIcon.h` | 5 own, 5 inherited |
-| [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasFileLoader.h` | 14 own, 0 inherited |
+| [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasFileLoader.h` | 15 own, 0 inherited |
 | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasFilerWidget.h` | 50 own, 8 inherited |
 | [`UltraCanvasFinancialChartElement`](Elements/UltraCanvasFinancialChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasFinancialChart.h` | 0 own, 6 inherited |
 | [`UltraCanvasFishboneDiagram`](Elements/UltraCanvasFishboneDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasFishboneDiagram.h` | 5 own, 6 inherited |
