@@ -536,6 +536,28 @@ if(ULTRACANVAS_HAS_NATIVE_TRASH AND UNIX AND NOT APPLE)
     message(STATUS "    Test registered: TrashTest")
 endif()
 
+# ===== USER FONTS TEST =====
+# Installing a font for the user (UltraCanvasUserFonts.h), Linux and the BSDs:
+# into a private XDG_DATA_HOME, then found and lost again by a fresh
+# fontconfig. The Windows and macOS backends would install into the build
+# machine's own font folder, so it is not built there.
+if(TARGET UltraCanvas AND ULTRACANVAS_HAS_NATIVE_USER_FONTS AND UNIX AND NOT APPLE)
+    pkg_check_modules(USER_FONTS_TEST_FONTCONFIG fontconfig)
+    if(USER_FONTS_TEST_FONTCONFIG_FOUND)
+        message(STATUS "  Building UserFontsTest...")
+        add_executable(UserFontsTest ${CMAKE_CURRENT_SOURCE_DIR}/UserFontsTest.cpp)
+        target_include_directories(UserFontsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR}
+                                   ${USER_FONTS_TEST_FONTCONFIG_INCLUDE_DIRS})
+        target_compile_features(UserFontsTest PRIVATE cxx_std_20)
+        target_compile_definitions(UserFontsTest PRIVATE
+            ULTRACANVAS_TEST_FONTS_DIR="${ULTRACANVAS_ROOT}/media/fonts")
+        target_link_libraries(UserFontsTest PRIVATE UltraCanvas ${USER_FONTS_TEST_FONTCONFIG_LIBRARIES})
+        set_target_properties(UserFontsTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        add_test(NAME UserFontsTest COMMAND UserFontsTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        message(STATUS "    Test registered: UserFontsTest")
+    endif()
+endif()
+
 # ===== FILE TIMES TEST =====
 # CopyFileTimes (UltraCanvasFileTimes.h): a copy given the original's dates, a
 # file and a folder, in a private temporary folder. Built from the core file
