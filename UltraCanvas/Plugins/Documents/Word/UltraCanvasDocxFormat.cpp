@@ -2,6 +2,7 @@
 // Word 2007+ (.docx, OOXML WordprocessingML) reader and writer for
 // UCRichDocument. DOCX is an OPC ZIP package: [Content_Types].xml, _rels
 // relationship parts, word/document.xml plus styles/numbering/media parts.
+// Version: 1.21.0 - a regular word in a heading (notBold) is written as w:b w:val="0" and read back so
 // Version: 1.20.2 - a cell shaded in a table on the view's own grid keeps its fill (w:shd)
 // Version: 1.20.1 - a picture alone in its paragraph keeps the paragraph's indents, alignment and spacing,
 //                   read and written
@@ -1213,6 +1214,9 @@ private:
         bool columnBreak = false;              // a column break (w:br w:type="column") was read
         RichTextRun pendingBreakFormat;        // the format of the run whose break is pending
         bool paragraphCaps = false;            // the paragraph's style sets its text in capitals (w:caps)
+        // A heading, bold of its own: a run that switches bold off (w:b
+        // w:val="0") is a regular word in it (RichTextRun::notBold).
+        bool boldParagraph = false;
         // Complex field (w:fldChar begin / w:instrText / separate / end): the
         // result runs of a PAGE or NUMPAGES field are marked as that field.
         std::string fieldInstruction;
@@ -2665,6 +2669,10 @@ private:
         props.linkTarget = linkTarget;
         ctx.paragraphCharacter.ApplyTo(props);
         ParseRunProperties(runElem->FirstChildElement("w:rPr"), props);
+        if (ctx.boldParagraph && !props.bold) {
+            auto* rPr = runElem->FirstChildElement("w:rPr");
+            if (rPr && rPr->FirstChildElement("w:b") && !ToggleOn(rPr, "w:b")) props.notBold = true;
+        }
         // In capitals: by the run itself, else by its paragraph's style.
         auto* ownProps = runElem->FirstChildElement("w:rPr");
         const bool capitals = ownProps && ownProps->FirstChildElement("w:caps") ? ToggleOn(ownProps, "w:caps")
@@ -2973,6 +2981,7 @@ private:
             ctx.paragraphCharacter = ParagraphStyleCharacter(p);
             ctx.paragraphCaps = ParagraphStyleCaps(p);
         }
+        ctx.boldParagraph = block.type == RichBlockType::Heading;
         block.styleId = ParagraphStyleId(p);
         if (auto* pPr = p->FirstChildElement("w:pPr"); pPr && pPr->FirstChildElement("w:bidi")) {
             block.rightToLeft = ToggleOn(pPr, "w:bidi");
@@ -3828,7 +3837,9 @@ private:
         if (!run.characterStyleId.empty() && doc_->FindStyle(run.characterStyleId)) {
             base.Overlay(doc_->ResolveStyle(run.characterStyleId).character);
         }
-        const bool boldOff = !run.bold && base.bold.value_or(false);
+        // A regular word in a heading (notBold) says so too: the heading's
+        // style is bold.
+        const bool boldOff = !run.bold && (base.bold.value_or(false) || run.notBold);
         const bool italicOff = !run.italic && base.italic.value_or(false);
         const bool strikeOff = !run.strikethrough && base.strikethrough.value_or(false);
         const bool underlineOff = !run.underline && !asHyperlink && base.underline.value_or(false);
