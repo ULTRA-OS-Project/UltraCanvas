@@ -16,9 +16,12 @@ sanitizer reports and memory blow-ups.
 | `DxfReaderFuzz.cpp` | a .dxf | the DXF reader (`UltraCanvasDXFReader.cpp`): tags, the LAYER / LTYPE / STYLE tables, block definitions and their INSERTs, arcs, bulges, splines, hatch boundaries, polyface meshes, text and MTEXT codes | `DxfReaderFuzzer` | `DxfReaderFuzzSmoke` |
 | `DwgReaderFuzz.cpp` | a .dwg | the native DWG decoder (`UltraCanvasDWGDecoder.cpp`): section locators, the R2004+ page map and LZ77 pages, the R2007 Reed-Solomon pages, the object map, classes, bit-coded objects - then the DXF reader on the drawing it wrote | `DwgReaderFuzzer` | `DwgReaderFuzzSmoke` |
 | `EmfReaderFuzz.cpp` | an .emf | the Enhanced Metafile reader (`UltraCanvasEMFReader.cpp`): record lengths, point and polygon counts, the object table, text records, and the EMF+ records inside comments (`UltraCanvasEMFPlus.cpp`) | `EmfReaderFuzzer` | `EmfReaderFuzzSmoke` |
+| `EmfPlusFuzz.cpp` | EMF+ records, as they follow "EMF+" in an .emf comment | the EMF+ player (`UltraCanvasEMFPlus.cpp`) on its own: brush, pen, path, font and format objects (also sent in parts), transforms and containers, every drawing record | `EmfPlusFuzzer` | `EmfPlusFuzzSmoke` |
 | `WmfReaderFuzz.cpp` | a .wmf, placeable or not | the Windows Metafile reader (`UltraCanvasWMFReader.cpp`): 16-bit records, polygon counts, object slots, text, an embedded EMF | `WmfReaderFuzzer` | `WmfReaderFuzzSmoke` |
 | `QoiImageFuzz.cpp` | a .qoi | the QOI decoder (`libspecific/Cairo/qoi.cpp`), as the file has it and as RGBA | `QoiImageFuzzer` | `QoiImageFuzzSmoke` |
 | `ZipPackageFuzz.cpp` | a zip package | `UCZipPackageReader` over the bundled miniz - what every .odg, .docx, .xlsx, .pptx and .epub is opened with: the central directory, then every entry listed and read | `ZipPackageFuzzer` | `ZipPackageFuzzSmoke` |
+| `ArchiveReaderFuzz.cpp` | an archive: zip, 7z, tar (plain or compressed), cpio, cab, xar, ar | VirtualFS's `VirtualFSLibArchiveProvider` over the system's libarchive: opened from memory, every entry described, the first few read, the whole tested, then unpacked - whole and one entry by name - into a folder beside which nothing may appear | `ArchiveReaderFuzzer` | `ArchiveReaderFuzzSmoke` |
+| `DecompressFuzz.cpp` | one byte choosing the method, then a compressed stream | `UltraCanvasVirtualFSBridge::Decompress` / `DecompressAuto` and `VirtualFS_DecompressBuffer`: deflate, gzip, Zstandard, LZ4 blocks and frames | `DecompressFuzzer` | `DecompressFuzzSmoke` |
 | `CdrReaderFuzz.cpp` | a .cdr or .cmx | the CorelDRAW reader: the patched libcdr in `third_party/libcdr` and the CDR plug-in's painter recording its pages (`UltraCanvasCDRPlugin::ParseCDRMemory`) | `CdrReaderFuzzer` (main build) | `CdrReaderFuzzSmoke` |
 | `OdgReaderFuzz.cpp` | an .odg / .otg package or a flat .fodg | the OpenDocument Drawing reader (`UltraCanvasODGReader.cpp`): styles and their inheritance, enhanced-geometry paths and equations, transforms, gradients, embedded pictures | `OdgReaderFuzzer` (main build) | `OdgReaderFuzzSmoke` |
 | `XarReaderFuzz.cpp` | a .xar | the Xara reader (the XAR plug-in's `XARDocument`, through `XARConverter`): tagged records, zlib-compressed sections, paths, colours and bitmaps by reference | `XarReaderFuzzer` (main build) | `XarReaderFuzzSmoke` |
@@ -53,6 +56,9 @@ it can write the format:
 | `corpus/icon` | `three-sizes.ico` (a 32-bit, a 4-bit and a PNG frame); `packed-and-png.icns` (a packed 16-pixel picture with its mask, and a PNG) |
 | `corpus/qoi` | `small.qoi`, a copy of `media/images/test_small.qoi` |
 | `corpus/zip` | `package.zip`: a stored entry, a directory, a deflated entry |
+| `corpus/emfplus` | written by hand, record by record: `shapes.bin` (rectangles, polygons, ellipses, pies, arcs, curves, Beziers), `objects.bin` (every brush, pen and path encoding, then the records that draw with them and the ones that fall back), `text.bin`, `containers.bin` (save / restore, containers, the world transforms), `continued.bin` (a path sent in two parts). `corpus/emf/emfplus-dual.emf` is `shapes.bin` inside an .emf comment, followed by its GDI copy |
+| `corpus/archive` | `plain.*`: the same four entries (two files, a folder, a symbolic link) as zip, 7z, tar, tar.gz / .bz2 / .xz / .zst / .lz4, cpio, xar, ar and a stored cab; `climbing.*`: entries named `../climb.txt` and `/abs.txt`, a link `up -> ..` with a file written through it, a link to itself |
+| `corpus/decompress` | one short text per method and envelope: raw deflate, gzip, zlib, Zstandard, an LZ4 block, an LZ4 frame, each behind its method byte |
 
 `corpus/dxf/damaged-numbers.dxf` and `corpus/ai/long-object-number.ai` hold
 what the first runs found (below), written out by hand. The other seeds
@@ -91,11 +97,17 @@ and zip targets nothing but the decoder and the bundled miniz; and the
 Illustrator, DXF, DWG, EMF and WMF targets nothing but their readers, a
 handful of files of the plug-in and the core, cairo and zlib
 (`VECTOR_READER_FUZZ_SOURCES` in `CMakeLists.txt`; without cairo and zlib
-they are left out). So `Tests/Fuzz` is also a project of its own (clang for
+they are left out). The archive and decompressor targets compile VirtualFS
+and its bridge from their sources and link the system's libarchive and zlib
+(left out without them), and Zstandard and LZ4 where they are installed -
+VirtualFS builds those two in only on request, the fuzzer always. libarchive
+itself is not instrumented: those targets are about what VirtualFS does with
+what it reports. So `Tests/Fuzz` is also a project of its own (clang for
 C as well as C++: miniz is C, and instrumented like the rest):
 
 ```sh
-# Ubuntu: apt install clang libclang-rt-dev   (drawing readers: libcairo2-dev zlib1g-dev)
+# Ubuntu: apt install clang libclang-rt-dev   (drawing readers: libcairo2-dev zlib1g-dev;
+#         archives: libarchive-dev libzstd-dev liblz4-dev)
 cmake -S Tests/Fuzz -B build-fuzz -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
       -DCMAKE_BUILD_TYPE=RelWithDebInfo -DULTRACANVAS_BUILD_FUZZERS=ON
 cmake --build build-fuzz
@@ -215,3 +227,37 @@ zip packages - found something in every one within two minutes:
   anything. Only a PNG or a JPEG 2000 is passed on now.
 - **Xara: coordinate differences overflowed `int`.** Coordinates are kept
   within 2^30 millipoints (378 m) as they are read.
+
+The third round - archives, the stream decompressors, EMF+ on its own, and
+the Xara record reader made safe by construction:
+
+- **Archives: `ReadFile` allocated what an entry's header said.** A cpio
+  header naming a size of gigabytes got them before a byte was read. The
+  buffer now grows with the bytes that arrive, up to
+  `VirtualFS_GetMaxInMemoryBytes()` (`corpus/archive/huge-entry-size.bin`).
+- **Archives: a read error without a message was a null pointer into a
+  `std::string`** (`read-error-without-message.bin`), and a date beyond the
+  calendar a null `tm`.
+- **Archives: a hard link naming itself ended the extraction.** libarchive
+  answers such a link with a warning and creates nothing; the entry's bytes
+  were then written to no file, an internal error that stopped the walk and
+  leaked the writer's tables (`hard-link-to-itself.bin`). The entry is
+  skipped and reported; the rest is unpacked.
+- **Decompressors: a Zstandard frame's content size was allocated on its
+  word** - seventeen bytes asking for exabytes (`zstd-announced-size.bin`),
+  in VirtualFS and in the bridge; an LZ4 frame's likewise. One limit now
+  serves every in-memory buffer; the targets lower it to 32 MiB so the
+  fuzzer reaches it.
+- **Nothing was written outside the destination** in any run: the unpack
+  target aborts when anything appears beside its folder.
+- **EMF+: nothing.** `EmfReaderFuzz` had reached 1.5 % of the player's lines
+  (measured with `-fprofile-instr-generate -fcoverage-mapping` over its
+  corpus): every mutation has to keep the comment record around the EMF+
+  bytes intact. `EmfPlusFuzz` reaches 98.7 % and ran two million inputs
+  clean - the player reads through a bounded `Reader` already.
+- **Xara: nothing new, by construction now.** The record readers
+  (`ReadByte` ... `ReadRelativeCoord`) indexed the record unchecked and
+  relied on each handler's own length test. They now check every read
+  against the stream or record it comes from (`XARDocument::Readable`) and
+  answer zero beyond it. None of the four sample drawings has a read
+  refused, and 110,000 fuzzed inputs neither.

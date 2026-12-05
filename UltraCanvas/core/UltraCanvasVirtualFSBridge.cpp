@@ -1,23 +1,37 @@
 // UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp
 // Implementation of VirtualFS bridge for UltraCanvas
+// Version: 1.3.1 - the decompressors grow their buffer with the data that
+//                  arrives and stop at VirtualFS_GetMaxInMemoryBytes() (a
+//                  Zstandard header naming exabytes was allocated as told);
+//                  ReadFromCHM unpacks into a private folder, not a guessable
+//                  name in /tmp
 // Version: 1.3.0 - ExtractArchive hands onExistingFile on to VirtualFS (VirtualFSExtractOptions)
 // Version: 1.2.0 - CreateArchive hands options.archive.method on as the archive's
 //                  compressionMethod (refusing a type no archive can be written in)
 // Version: 1.1.0 - CreateArchive hands options.archive on to VirtualFS
 // Version: 1.0.0
-// Last Modified: 2026-11-19
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVirtualFSBridge.h"
 
 // VirtualFS includes
 #include <VirtualFS/VirtualFS.h>
+#include <VirtualFS/VirtualFSCompression.h>
 
 // Standard library
 #include <algorithm>
 #include <cstring>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
+#include <limits>
+#include <random>
+#include <cstdlib>
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
+#include <system_error>
 #include "UltraCanvasPathUtf8.h"
 
 // Compression libraries
@@ -236,6 +250,77 @@ bool UltraCanvasVirtualFSBridge::DeflateCompress(
 #endif
 }
 
+#ifdef VIRTUALFS_HAS_ZLIB
+namespace {
+
+// inflate() of the whole input into `output`, for both envelopes (windowBits
+// -15: raw deflate; 15 + 16: gzip). The buffer starts at `expectedSize` where
+// the caller knows it - believed only as far as the input could plausibly
+// hold that much - and doubles as data arrives, up to
+// VirtualFS_GetMaxInMemoryBytes(). `error` names what stopped it.
+// `needsEnd`: a stream that stops before its end marker is an error (gzip);
+// raw deflate has always been returned as far as it went.
+bool InflateAll(const std::vector<uint8_t>& input, std::vector<uint8_t>& output,
+                int windowBits, size_t expectedSize, bool needsEnd, std::string& error) {
+    if (input.size() > std::numeric_limits<uInt>::max()) {
+        error = "input too large";
+        return false;
+    }
+    const size_t limit = static_cast<size_t>(VirtualFS::VirtualFS_GetMaxInMemoryBytes());
+    const size_t plausible = std::max<size_t>(input.size() * 64, size_t(1) << 20);
+    size_t start = expectedSize > 0 ? std::min(expectedSize, plausible) : input.size() * 4;
+    start = std::max<size_t>(std::min(start, limit), 64);
+
+    z_stream stream;
+    std::memset(&stream, 0, sizeof(stream));
+    if (inflateInit2(&stream, windowBits) != Z_OK) {
+        error = "inflateInit2 failed";
+        return false;
+    }
+    stream.next_in = const_cast<uint8_t*>(input.data());
+    stream.avail_in = static_cast<uInt>(input.size());
+    output.resize(start);
+
+    size_t written = 0;
+    int ret = Z_OK;
+    for (;;) {
+        if (written == output.size()) {
+            if (output.size() >= limit) {
+                inflateEnd(&stream);
+                output.clear();
+                error = "decompressed data exceeds the in-memory limit";
+                return false;
+            }
+            output.resize(output.size() > limit / 2 ? limit : output.size() * 2);
+        }
+        const uInt offered = static_cast<uInt>(
+                std::min<size_t>(output.size() - written, size_t(1) << 30));
+        stream.next_out = output.data() + written;
+        stream.avail_out = offered;
+        ret = inflate(&stream, Z_NO_FLUSH);
+        written += offered - stream.avail_out;
+        if (ret == Z_STREAM_END) break;
+        // Z_BUF_ERROR: no progress was possible - the output is full (grown
+        // above) or the input ran out before the end marker.
+        if (ret == Z_BUF_ERROR && stream.avail_out == 0) continue;
+        if (ret == Z_OK && (stream.avail_in > 0 || stream.avail_out == 0)) continue;
+        break;
+    }
+    inflateEnd(&stream);
+
+    const bool truncated = ret == Z_OK || ret == Z_BUF_ERROR;
+    if (ret != Z_STREAM_END && !(truncated && !needsEnd)) {
+        output.clear();
+        error = "inflate failed: " + std::to_string(ret);
+        return false;
+    }
+    output.resize(written);
+    return true;
+}
+
+}  // namespace
+#endif
+
 bool UltraCanvasVirtualFSBridge::DeflateDecompress(
     const std::vector<uint8_t>& input,
     std::vector<uint8_t>& output,
@@ -247,46 +332,12 @@ bool UltraCanvasVirtualFSBridge::DeflateDecompress(
         return true;
     }
     
-    z_stream stream;
-    std::memset(&stream, 0, sizeof(stream));
-    
     // Raw DEFLATE (negative windowBits = no header)
-    if (inflateInit2(&stream, -15) != Z_OK) {
-        SetError("inflateInit2 failed");
+    std::string error;
+    if (!InflateAll(input, output, -15, expectedSize, false, error)) {
+        SetError(error);
         return false;
     }
-    
-    stream.next_in = const_cast<uint8_t*>(input.data());
-    stream.avail_in = static_cast<uInt>(input.size());
-    
-    // Estimate output size
-    size_t outSize = expectedSize > 0 ? expectedSize : input.size() * 4;
-    output.resize(outSize);
-    
-    stream.next_out = output.data();
-    stream.avail_out = static_cast<uInt>(output.size());
-    
-    int ret;
-    while ((ret = inflate(&stream, Z_NO_FLUSH)) == Z_OK || ret == Z_BUF_ERROR) {
-        if (stream.avail_out == 0) {
-            // Need more output space
-            size_t currentSize = output.size();
-            output.resize(currentSize * 2);
-            stream.next_out = output.data() + stream.total_out;
-            stream.avail_out = static_cast<uInt>(output.size() - stream.total_out);
-        } else if (ret == Z_BUF_ERROR && stream.avail_in == 0) {
-            break;
-        }
-    }
-    
-    inflateEnd(&stream);
-    
-    if (ret != Z_STREAM_END && ret != Z_OK && ret != Z_BUF_ERROR) {
-        SetError("inflate failed: " + std::to_string(ret));
-        return false;
-    }
-    
-    output.resize(stream.total_out);
     return true;
 #else
     SetError("zlib not available");
@@ -347,40 +398,12 @@ bool UltraCanvasVirtualFSBridge::GzipDecompress(
         return true;
     }
     
-    z_stream stream;
-    std::memset(&stream, 0, sizeof(stream));
-    
     // GZIP format (windowBits + 16)
-    if (inflateInit2(&stream, 15 + 16) != Z_OK) {
-        SetError("inflateInit2 (gzip) failed");
+    std::string error;
+    if (!InflateAll(input, output, 15 + 16, 0, true, error)) {
+        SetError("gzip: " + error);
         return false;
     }
-    
-    stream.next_in = const_cast<uint8_t*>(input.data());
-    stream.avail_in = static_cast<uInt>(input.size());
-    
-    output.resize(input.size() * 4);
-    stream.next_out = output.data();
-    stream.avail_out = static_cast<uInt>(output.size());
-    
-    int ret;
-    while ((ret = inflate(&stream, Z_NO_FLUSH)) == Z_OK) {
-        if (stream.avail_out == 0) {
-            size_t currentSize = output.size();
-            output.resize(currentSize * 2);
-            stream.next_out = output.data() + stream.total_out;
-            stream.avail_out = static_cast<uInt>(output.size() - stream.total_out);
-        }
-    }
-    
-    inflateEnd(&stream);
-    
-    if (ret != Z_STREAM_END) {
-        SetError("inflate (gzip) failed: " + std::to_string(ret));
-        return false;
-    }
-    
-    output.resize(stream.total_out);
     return true;
 #else
     SetError("zlib not available");
@@ -437,31 +460,16 @@ bool UltraCanvasVirtualFSBridge::ZstdDecompress(
         return true;
     }
     
-    // Get decompressed size from frame header
-    unsigned long long decompressedSize = ZSTD_getFrameContentSize(input.data(), input.size());
-    
-    if (decompressedSize == ZSTD_CONTENTSIZE_ERROR) {
-        SetError("ZSTD: not a valid compressed frame");
+    // VirtualFS's own decompressor: it streams, so a frame that does not
+    // record its size unpacks too, and the size a frame does record is not
+    // allocated on its word.
+    const VirtualFS::VirtualFSResult result = VirtualFS::VirtualFS_DecompressBuffer(
+            input.data(), input.size(), output, VirtualFS::VirtualFSCompressionMethod::Zstd);
+    if (result != VirtualFS::VirtualFSResult::Ok) {
+        output.clear();
+        SetError("ZSTD decompress failed: " + VirtualFS::VirtualFS_GetErrorMessage(result));
         return false;
     }
-    
-    if (decompressedSize == ZSTD_CONTENTSIZE_UNKNOWN) {
-        // Size unknown, use streaming decompression
-        decompressedSize = input.size() * 4; // Initial estimate
-    }
-    
-    output.resize(static_cast<size_t>(decompressedSize));
-    
-    size_t result = ZSTD_decompress(
-        output.data(), output.size(),
-        input.data(), input.size());
-    
-    if (ZSTD_isError(result)) {
-        SetError("ZSTD decompress failed: " + std::string(ZSTD_getErrorName(result)));
-        return false;
-    }
-    
-    output.resize(result);
     return true;
 #else
     SetError("Zstandard not available");
@@ -531,6 +539,13 @@ bool UltraCanvasVirtualFSBridge::LZ4Decompress(
         SetError("LZ4 decompression requires expected size");
         return false;
     }
+    // The block API counts in int, and the buffer is allocated whole.
+    if (input.size() > static_cast<size_t>(std::numeric_limits<int>::max()) ||
+        expectedSize > static_cast<size_t>(std::numeric_limits<int>::max()) ||
+        expectedSize > VirtualFS::VirtualFS_GetMaxInMemoryBytes()) {
+        SetError("LZ4 decompression: size out of range");
+        return false;
+    }
     
     output.resize(expectedSize);
     
@@ -567,26 +582,12 @@ bool UltraCanvasVirtualFSBridge::LZXDecompress(
     uint32_t windowSize,
     uint32_t resetInterval) {
     
-#ifdef VIRTUALFS_HAS_LIBMSPACK
-    // Use libmspack for LZX decompression
-    struct mslzx_decompressor* lzxd = mspack_create_lzx_decompressor(nullptr);
-    if (!lzxd) {
-        SetError("Failed to create LZX decompressor");
-        return false;
-    }
-    
-    // Note: Full implementation requires memory-to-memory interface
-    // libmspack primarily works with file handles
-    // This is a simplified stub - real implementation needs custom I/O
-    
-    mspack_destroy_lzx_decompressor(lzxd);
-    SetError("Direct LZX decompression not yet implemented - use ReadFromCAB/ReadFromCHM");
+    // A bare LZX stream has no reader here: libmspack decodes LZX only as
+    // part of the containers it opens (its LZX decoder is not public API),
+    // and libarchive only inside a CAB.
+    (void)input; (void)output; (void)windowSize; (void)resetInterval;
+    SetError("Direct LZX decompression is not available - use ReadFromCAB() / ReadFromCHM()");
     return false;
-#else
-    // Fallback: Try via libarchive CAB support
-    SetError("LZX support requires libmspack. Use ReadFromCAB() for CAB files.");
-    return false;
-#endif
 }
 
 bool UltraCanvasVirtualFSBridge::ReadFromCAB(
@@ -621,25 +622,49 @@ bool UltraCanvasVirtualFSBridge::ReadFromCHM(
     struct mschmd_file* file = chm->files;
     while (file) {
         if (entryPath == file->filename) {
-            // Found - extract to temp file and read
-            std::string tempPath = "/tmp/chm_extract_" + 
-                std::to_string(reinterpret_cast<uintptr_t>(&output));
-            
-            if (chmd->extract(chmd, file, tempPath.c_str()) == MSPACK_ERR_OK) {
-                // Read temp file
-                std::ifstream tempFile(UltraCanvas::PathFromUtf8(tempPath), std::ios::binary | std::ios::ate);
-                if (tempFile) {
-                    size_t size = tempFile.tellg();
-                    tempFile.seekg(0);
-                    output.resize(size);
-                    tempFile.read(reinterpret_cast<char*>(output.data()), size);
-                    tempFile.close();
-                    std::remove(tempPath.c_str());
-                    
-                    chmd->close(chmd, chm);
-                    mspack_destroy_chm_decompressor(chmd);
-                    return true;
+            // libmspack unpacks to a file only. The file goes into a folder
+            // made for it alone: a name under the shared temp folder that
+            // another program could guess could be planted there as a link,
+            // and the unpacked bytes would follow it.
+            std::error_code ec;
+            const std::filesystem::path tempRoot = std::filesystem::temp_directory_path(ec);
+            std::filesystem::path workDir;
+            if (!ec) {
+#if defined(_WIN32)
+                std::random_device random;
+                for (int attempt = 0; attempt < 16 && workDir.empty(); ++attempt) {
+                    std::filesystem::path candidate = tempRoot /
+                        ("uc-chm-" + std::to_string(random()) + std::to_string(random()));
+                    // create_directory: false, and nothing made, where the name is taken.
+                    if (std::filesystem::create_directory(candidate, ec) && !ec) workDir = candidate;
                 }
+#else
+                // mkdtemp: a new folder only its owner can enter.
+                std::string pattern = UltraCanvas::PathToUtf8(tempRoot / "uc-chm-XXXXXX");
+                if (mkdtemp(pattern.data())) workDir = UltraCanvas::PathFromUtf8(pattern);
+#endif
+            }
+            if (workDir.empty()) break;
+            const std::filesystem::path tempFile = workDir / "entry";
+            const std::string tempPath = UltraCanvas::PathToUtf8(tempFile);
+            
+            bool read = false;
+            if (chmd->extract(chmd, file, tempPath.c_str()) == MSPACK_ERR_OK) {
+                std::ifstream stream(tempFile, std::ios::binary | std::ios::ate);
+                const std::streamoff size = stream ? static_cast<std::streamoff>(stream.tellg()) : -1;
+                if (size >= 0 &&
+                    static_cast<uint64_t>(size) <= VirtualFS::VirtualFS_GetMaxInMemoryBytes()) {
+                    stream.seekg(0);
+                    output.resize(static_cast<size_t>(size));
+                    stream.read(reinterpret_cast<char*>(output.data()), size);
+                    read = stream.gcount() == size;
+                }
+            }
+            std::filesystem::remove_all(workDir, ec);
+            if (read) {
+                chmd->close(chmd, chm);
+                mspack_destroy_chm_decompressor(chmd);
+                return true;
             }
             break;
         }

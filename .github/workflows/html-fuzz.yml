@@ -9,15 +9,18 @@ name: Fuzz
 #   - the Vector plug-in's Adobe Illustrator, DXF, DWG, EMF and WMF readers:
 #     a drawing somebody sent;
 #   - the QOI image decoder and the zip package reader every packaged
-#     document (.odg, .docx, .xlsx, .epub) is opened with.
+#     document (.odg, .docx, .xlsx, .epub) is opened with;
+#   - VirtualFS's archive reader (over libarchive) and the stream
+#     decompressors: an archive somebody sent, a .gz / .zst / .lz4 file.
 # None of what they read is trusted. A crash uploads the input that caused it
 # as an artifact; reproduce with
 #   build-fuzz/bin/HTMLParserFuzzer <crash-file>
 # See Tests/Fuzz/README.md.
 #
 # The standalone Tests/Fuzz project needs no dependency but clang for the
-# HTML, QOI and zip targets, and cairo and zlib for the drawing readers, so
-# this job does not build the rest of the framework. The smoke runs that need
+# HTML, QOI and zip targets, cairo and zlib for the drawing readers, and
+# libarchive, zlib, Zstandard and LZ4 for the archive targets, so this job
+# does not build the rest of the framework. The smoke runs that need
 # the full library (HTMLBuilderFuzzSmoke, PptReaderFuzzSmoke, and the
 # CorelDRAW, OpenDocument Drawing, Xara, EPS and icon readers') run in
 # build.yml's ctest instead.
@@ -55,6 +58,11 @@ on:
       - 'UltraCanvas/core/UltraCanvasZipPackage.cpp'
       - 'UltraCanvas/include/UltraCanvasZipPackage.h'
       - 'UltraCanvas/third_party/miniz/**'
+      # VirtualFS and its bridge (FUZZ_VFS_SOURCES).
+      - 'VirtualFS/**'
+      - 'UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp'
+      - 'UltraCanvas/include/UltraCanvasVirtualFSBridge.h'
+      - 'UltraCanvas/include/UltraCanvasPathUtf8.h'
       - 'media/vector/AI/mandalorian-star-wars.ai'    # seeds beside the corpus
       - 'media/vector/DWG/Audi-Q5-DWGFree.com_.dwg'
       - '.github/workflows/html-fuzz.yml'
@@ -102,6 +110,10 @@ jobs:
           - target: EmfReader
             corpus: emf
             max_len: 65536
+          # The EMF+ records of an .emf's comments, on their own.
+          - target: EmfPlus
+            corpus: emfplus
+            max_len: 16384
           - target: WmfReader
             corpus: wmf
             max_len: 65536
@@ -111,16 +123,23 @@ jobs:
           - target: ZipPackage
             corpus: zip
             max_len: 16384
+          - target: ArchiveReader
+            corpus: archive
+            max_len: 16384
+          - target: Decompress
+            corpus: decompress
+            max_len: 4096
     steps:
       - uses: actions/checkout@v5
 
-      # cairo and zlib are what the drawing readers' sources link; the HTML,
-      # QOI and zip targets need the compiler alone.
-      - name: Install clang, its libFuzzer runtime, cairo and zlib
+      # cairo and zlib are what the drawing readers' sources link; libarchive,
+      # Zstandard and LZ4 what the archive targets do; the HTML, QOI and zip
+      # targets need the compiler alone.
+      - name: Install clang, its libFuzzer runtime and the readers' libraries
         run: |
           scripts/ci-apt.sh update
           scripts/ci-apt.sh install clang libclang-rt-dev ninja-build \
-            pkg-config libcairo2-dev zlib1g-dev
+            pkg-config libcairo2-dev zlib1g-dev libarchive-dev libzstd-dev liblz4-dev
 
       - name: Build the fuzz target
         run: |

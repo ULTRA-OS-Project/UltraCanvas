@@ -1,7 +1,9 @@
 // VirtualFS/include/VirtualFS/VirtualFSCompression.h
 // Raw buffer compression/decompression API
+// Version: 1.1.0 - VirtualFS_GetMaxInMemoryBytes / VirtualFS_SetMaxInMemoryBytes: the limit of
+//                  one decompressed buffer and of one archive entry read into memory
 // Version: 1.0.0
-// Last Modified: 2026-07-07
+// Last Modified: 2026-12-05
 // Author: ULTRA OS Framework
 #pragma once
 
@@ -95,16 +97,34 @@ inline VirtualFSResult VirtualFS_CompressBuffer(
 }
 
 /**
+ * @brief The most bytes one decompressed buffer, or one archive entry read
+ *        into memory, may grow to.
+ *
+ * A compressed stream and an archive header say how large their content is,
+ * and a few kilobytes can honestly unpack to gigabytes. Buffers therefore
+ * grow with the bytes that actually arrive, never to the size announced, and
+ * stop here: VirtualFS_DecompressBuffer and a provider's ReadFile answer
+ * OutOfMemory beyond it instead of exhausting the process. Unpacking to disk
+ * (ExtractAll) is not limited by this.
+ *
+ * Default: 2 GiB (512 MiB where size_t is 32 bits). Process-wide.
+ */
+uint64_t VirtualFS_GetMaxInMemoryBytes();
+/// Sets the limit above; 0 restores the default.
+void VirtualFS_SetMaxInMemoryBytes(uint64_t bytes);
+
+/**
  * @brief Decompresses a memory buffer
  * @param data Input buffer start (compressed stream)
  * @param size Input size in bytes
  * @param output Receives the decompressed data (replaced, not appended)
  * @param method Compression method; Auto detects from magic bytes
- * @param sizeHint Expected decompressed size (0 = unknown); used to
- *                 pre-allocate when the stream does not record its size
+ * @param sizeHint Expected decompressed size (0 = unknown); the buffer
+ *                 starts at it, where the input could plausibly hold that much
  * @return Success, NotSupported if the method is not compiled in,
  *         ArchiveUnsupported if Auto detection fails,
- *         ArchiveCorrupt on a malformed stream
+ *         ArchiveCorrupt on a malformed stream,
+ *         OutOfMemory beyond VirtualFS_GetMaxInMemoryBytes()
  */
 VirtualFSResult VirtualFS_DecompressBuffer(
     const uint8_t* data, size_t size,

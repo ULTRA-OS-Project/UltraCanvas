@@ -832,12 +832,22 @@ VirtualFSResult VirtualFS_DecompressBuffer(
     // @param size - Input size in bytes
     // @param output - Receives the decompressed data (replaced)
     // @param method - Compression method; Auto detects from magic bytes
-    // @param sizeHint - Expected decompressed size (0 = unknown); used to
-    //                   pre-allocate when the stream does not record it
+    // @param sizeHint - Expected decompressed size (0 = unknown); the buffer
+    //                   starts at it, where the input could plausibly hold it
     // @return Success; NotSupported if method not compiled in;
     //         ArchiveUnsupported if Auto detection fails;
-    //         ArchiveCorrupt on a malformed stream
+    //         ArchiveCorrupt on a malformed stream;
+    //         OutOfMemory beyond VirtualFS_GetMaxInMemoryBytes()
     // Vector overload: VirtualFS_DecompressBuffer(input, output, method, sizeHint)
+
+uint64_t VirtualFS_GetMaxInMemoryBytes();
+void VirtualFS_SetMaxInMemoryBytes(uint64_t bytes);
+    // The most bytes one decompressed buffer, or one archive entry read into
+    // memory (a provider's ReadFile), may grow to. Buffers grow with the
+    // bytes that arrive, never to the size a stream or header announces, and
+    // stop here with OutOfMemory. Default 2 GiB (512 MiB where size_t is
+    // 32 bits); process-wide; 0 restores the default. ExtractAll /
+    // ExtractFile stream to disk and are not limited by it.
 ```
 
 ### **Utility Functions**

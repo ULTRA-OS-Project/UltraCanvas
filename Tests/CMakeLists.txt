@@ -4854,6 +4854,51 @@ else()
     message(STATUS "  libarchive not found - VirtualFSNestedMemoryTest disabled")
 endif()
 
+# ===== VIRTUALFS IN-MEMORY LIMIT TEST =====
+# An archive entry read into memory and a decompressed buffer grow with the
+# bytes that arrive, not to the size a header announces, and stop at
+# VirtualFS_GetMaxInMemoryBytes(). zlib, where found, adds the buffer checks.
+if(LIBARCHIVE_TEST_FOUND)
+    message(STATUS "  Building VirtualFSMemoryLimitTest...")
+
+    add_executable(VirtualFSMemoryLimitTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/VirtualFSMemoryLimitTest.cpp
+        ${ULTRACANVAS_ROOT}/VirtualFS/core/VirtualFSManager.cpp
+        ${ULTRACANVAS_ROOT}/VirtualFS/core/VirtualFSCompression.cpp
+        ${ULTRACANVAS_ROOT}/VirtualFS/providers/VirtualFSLibArchiveProvider.cpp
+    )
+    target_include_directories(VirtualFSMemoryLimitTest PRIVATE
+        ${ULTRACANVAS_ROOT}/VirtualFS/include
+        ${ULTRACANVAS_ROOT}/VirtualFS/include/VirtualFS
+        ${ULTRACANVAS_ROOT}/VirtualFS/providers
+        ${LIBARCHIVE_TEST_INCLUDE_DIRS}
+    )
+    target_compile_definitions(VirtualFSMemoryLimitTest PRIVATE
+        VIRTUALFS_HAS_LIBARCHIVE
+    )
+    target_link_libraries(VirtualFSMemoryLimitTest PRIVATE
+        ${LIBARCHIVE_TEST_LIBRARIES}
+        pthread
+    )
+    find_package(ZLIB QUIET)
+    if(ZLIB_FOUND)
+        target_compile_definitions(VirtualFSMemoryLimitTest PRIVATE VIRTUALFS_HAS_ZLIB)
+        target_link_libraries(VirtualFSMemoryLimitTest PRIVATE ZLIB::ZLIB)
+    endif()
+    target_compile_features(VirtualFSMemoryLimitTest PRIVATE cxx_std_17)
+    set_target_properties(VirtualFSMemoryLimitTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(
+        NAME VirtualFSMemoryLimitTest
+        COMMAND VirtualFSMemoryLimitTest ${CMAKE_BINARY_DIR}/vfslimit-test-out
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    message(STATUS "    Test registered: VirtualFSMemoryLimitTest")
+else()
+    message(STATUS "  libarchive not found - VirtualFSMemoryLimitTest disabled")
+endif()
+
 # ===== VIRTUALFS RAM DISC TEST =====
 # OS-visible RAM disc provisioning. Needs no libarchive - the disc is a
 # platform mount, not an archive - but does need the platform back end, so

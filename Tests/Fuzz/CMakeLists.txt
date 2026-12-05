@@ -1,7 +1,8 @@
 # Tests/Fuzz/CMakeLists.txt
 # Fuzzing the HTMLReader's parser and CSS, the drawing readers - Adobe
 # Illustrator, DXF, DWG, CorelDRAW, EMF, WMF, OpenDocument Drawing, Xara and
-# EPS - and the icon, QOI and zip package readers (Tests/Fuzz/README.md).
+# EPS - the icon, QOI and zip package readers, and VirtualFS's archive reader
+# and stream decompressors (Tests/Fuzz/README.md).
 #
 # Two ways to build it:
 #   - from Tests/CMakeLists.txt (BUILD_TESTS): the smoke runs, registered in
@@ -13,7 +14,8 @@
 #     (the CI workflow html-fuzz.yml does this). The HTML, QOI and zip
 #     targets need nothing but the compiler; AI, DXF, DWG, EMF and WMF also
 #     need cairo and zlib (libcairo2-dev, zlib1g-dev) and are left out
-#     without them. CorelDRAW, OpenDocument Drawing, Xara, EPS and the icons
+#     without them; the archive and decompressor targets need libarchive
+#     and zlib (libarchive-dev). CorelDRAW, OpenDocument Drawing, Xara, EPS and the icons
 #     are read through plug-ins and the core library, so they have no build
 #     of their own.
 # ULTRACANVAS_BUILD_FUZZERS adds the libFuzzer targets, with AddressSanitizer
@@ -22,13 +24,15 @@
 # libFuzzer binary for the targets that exist only there too; those link the
 # project's libraries, so they are as instrumented as the build is - give it
 #   -DCMAKE_C_FLAGS=... -DCMAKE_CXX_FLAGS="-fsanitize=fuzzer-no-link,address,undefined"
+# Version: 1.3.0 - archives (VirtualFS over libarchive) and the stream
+#                  decompressors; EMF+ records on their own
 # Version: 1.2.0 - EMF, WMF, QOI and zip packages (smoke runs and libFuzzer
 #                  targets); ODG, XAR, EPS and icons (smoke runs, and libFuzzer
 #                  binaries in a main build with ULTRACANVAS_BUILD_FUZZERS)
 # Version: 1.1.0 - the drawing readers: AI, DXF, DWG (smoke runs and libFuzzer
 #                  targets) and CDR (smoke run)
 # Version: 1.0.0
-# Last Modified: 2026-12-04
+# Last Modified: 2026-12-05
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)
@@ -207,6 +211,9 @@ ultracanvas_add_reader_fuzz_target(DwgReader DwgReaderFuzz.cpp dwg 1500 262144
 
 ultracanvas_add_reader_fuzz_target(EmfReader EmfReaderFuzz.cpp emf 3000 65536)
 ultracanvas_add_reader_fuzz_target(WmfReader WmfReaderFuzz.cpp wmf 3000 65536)
+# The EMF+ records an .emf carries in its comments, on their own: through
+# EmfReader the fuzzer reaches next to none of their player.
+ultracanvas_add_reader_fuzz_target(EmfPlus EmfPlusFuzz.cpp emfplus 3000 16384)
 
 # ===== READERS THAT EXIST ONLY IN THE MAIN BUILD =====
 # name source corpus runs max_len, then LIBS <targets> and SEEDS <more seeds>.
@@ -307,4 +314,69 @@ ultracanvas_add_source_fuzz_target(ZipPackage ZipPackageFuzz.cpp zip 3000 16384
 target_include_directories(ZipPackageFuzzSmoke PRIVATE ${FUZZ_REPO_ROOT}/UltraCanvas/third_party/miniz)
 if(TARGET ZipPackageFuzzer)
     target_include_directories(ZipPackageFuzzer PRIVATE ${FUZZ_REPO_ROOT}/UltraCanvas/third_party/miniz)
+endif()
+
+# ===== ARCHIVES AND COMPRESSED STREAMS =====
+# VirtualFS's archive reader and the stream decompressors of VirtualFS and its
+# UltraCanvas bridge, compiled from their sources in either build: the main
+# build's VirtualFS target would be neither instrumented nor always there.
+# They need libarchive and zlib (libarchive-dev, zlib1g-dev) and are left out
+# without them; Zstandard and LZ4 (libzstd-dev, liblz4-dev) join in where they
+# are installed - VirtualFS itself builds them in only on request, the fuzzer
+# always, so those two code paths are not left to the builds that ask.
+set(FUZZ_VFS_DIR "${FUZZ_REPO_ROOT}/VirtualFS")
+set(FUZZ_ARCHIVE_DEPS_FOUND FALSE)
+if(PkgConfig_FOUND AND UNIX)
+    pkg_check_modules(FUZZ_LIBARCHIVE QUIET libarchive)
+    pkg_check_modules(FUZZ_ZLIB QUIET zlib)
+    pkg_check_modules(FUZZ_ZSTD QUIET libzstd)
+    pkg_check_modules(FUZZ_LZ4 QUIET liblz4)
+    if(FUZZ_LIBARCHIVE_FOUND AND FUZZ_ZLIB_FOUND)
+        set(FUZZ_ARCHIVE_DEPS_FOUND TRUE)
+    endif()
+endif()
+
+function(ultracanvas_fuzz_use_virtualfs target)
+    target_include_directories(${target} PRIVATE
+        ${FUZZ_VFS_DIR}/include ${FUZZ_VFS_DIR}/include/VirtualFS ${FUZZ_VFS_DIR}/providers
+        ${FUZZ_LIBARCHIVE_INCLUDE_DIRS} ${FUZZ_ZLIB_INCLUDE_DIRS}
+        ${FUZZ_ZSTD_INCLUDE_DIRS} ${FUZZ_LZ4_INCLUDE_DIRS})
+    target_link_directories(${target} PRIVATE
+        ${FUZZ_LIBARCHIVE_LIBRARY_DIRS} ${FUZZ_ZLIB_LIBRARY_DIRS}
+        ${FUZZ_ZSTD_LIBRARY_DIRS} ${FUZZ_LZ4_LIBRARY_DIRS})
+    target_link_libraries(${target} PRIVATE ${FUZZ_LIBARCHIVE_LIBRARIES} ${FUZZ_ZLIB_LIBRARIES})
+    target_compile_definitions(${target} PRIVATE VIRTUALFS_HAS_LIBARCHIVE VIRTUALFS_HAS_ZLIB)
+    if(FUZZ_ZSTD_FOUND)
+        target_link_libraries(${target} PRIVATE ${FUZZ_ZSTD_LIBRARIES})
+        target_compile_definitions(${target} PRIVATE VIRTUALFS_HAS_ZSTD)
+    endif()
+    if(FUZZ_LZ4_FOUND)
+        target_link_libraries(${target} PRIVATE ${FUZZ_LZ4_LIBRARIES})
+        target_compile_definitions(${target} PRIVATE VIRTUALFS_HAS_LZ4)
+    endif()
+endfunction()
+
+if(FUZZ_ARCHIVE_DEPS_FOUND)
+    if(APPLE)
+        set(FUZZ_VFS_PLATFORM ${FUZZ_VFS_DIR}/OS/MacOS/VirtualFSRamDiskPlatform.cpp)
+    else()
+        set(FUZZ_VFS_PLATFORM ${FUZZ_VFS_DIR}/OS/Linux/VirtualFSRamDiskPlatform.cpp)
+    endif()
+    set(FUZZ_VFS_SOURCES
+        ${FUZZ_VFS_DIR}/core/VirtualFSManager.cpp
+        ${FUZZ_VFS_DIR}/core/VirtualFSCompression.cpp
+        ${FUZZ_VFS_DIR}/core/VirtualFSRamDisk.cpp
+        ${FUZZ_VFS_PLATFORM}
+        ${FUZZ_VFS_DIR}/providers/VirtualFSLibArchiveProvider.cpp)
+    ultracanvas_add_source_fuzz_target(ArchiveReader ArchiveReaderFuzz.cpp archive 1500 16384
+        SOURCES ${FUZZ_VFS_SOURCES})
+    ultracanvas_add_source_fuzz_target(Decompress DecompressFuzz.cpp decompress 3000 4096
+        SOURCES ${FUZZ_VFS_SOURCES} ${FUZZ_CORE_DIR}/UltraCanvasVirtualFSBridge.cpp)
+    foreach(target ArchiveReaderFuzzSmoke DecompressFuzzSmoke ArchiveReaderFuzzer DecompressFuzzer)
+        if(TARGET ${target})
+            ultracanvas_fuzz_use_virtualfs(${target})
+        endif()
+    endforeach()
+else()
+    message(STATUS "    ArchiveReader/DecompressFuzzSmoke skipped (need libarchive and zlib)")
 endif()
