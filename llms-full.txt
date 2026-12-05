@@ -126131,6 +126131,14 @@ everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
 
 ==============================================================================
+FILE: Docs/UltraPress/changelog.d/heading-bold-off.md
+==============================================================================
+
+- **Bold off works in a heading.** The Bold button shows a heading's text as
+  bold, and turning it off sets the selected words regular.
+- **A regular word in a heading stays regular in Word and ODT files.**
+
+==============================================================================
 FILE: Docs/Legal/Privacy/README.md
 ==============================================================================
 
