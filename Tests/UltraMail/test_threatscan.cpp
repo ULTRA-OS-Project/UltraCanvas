@@ -1425,6 +1425,21 @@ TEST(an_agency_in_the_senders_name_from_elsewhere_is_a_scam) {
     REQUIRE(r.Summary().find("Interpol") != std::string::npos);
 }
 
+TEST(a_department_of_justice_is_the_us_one_only_when_the_letter_says_so) {
+    ScanInput us = Letter("office@gmail.com", "Notice", "Please contact us.");
+    us.fromName = "U.S. Department of Justice";
+    const ThreatReport r = ScanMessage(us);
+    REQUIRE(r.Has("government-impersonation"));
+    REQUIRE(r.Summary().find("the US Department of Justice") != std::string::npos);
+
+    ScanInput other = Letter("office@gmail.com", "Notice", "Please contact us.");
+    other.fromName = "Department of Justice Manila";
+    const ThreatReport o = ScanMessage(other);
+    REQUIRE(o.Has("government-impersonation"));
+    REQUIRE(o.Summary().find("a Department of Justice") != std::string::npos);
+    REQUIRE(o.Summary().find("the US Department") == std::string::npos);
+}
+
 TEST(a_letter_in_an_agencys_name_about_your_money_is_flagged) {
     const ThreatReport r = ScanMessage(Letter("payments.office@yahoo.com", "Your compensation",
         "We the International Monetary Fund have approved your compensation payment as a "

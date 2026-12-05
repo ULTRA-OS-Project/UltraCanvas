@@ -46,3 +46,5 @@
   reads with each of the three secrets.
 - Impersonation warnings name the agency in the reader's language ("au nom de the FBI" is now "se fait passer pour le FBI"; "the United Nations" is "les Nations unies", "ООН", "联合国") instead of inserting the English name with its article.
 - The agency names in impersonation warnings carry no bracketed explanation any more, so the quoted words from the message are the only bracket in the sentence, and "the Department of Justice" is named as "the US Department of Justice" - the one the check knows the addresses of.
+- A letter in the name of a "Department of Justice" is called the US one only when it says US, U.S. or United States; any other country's is "a Department of Justice".
+- Catalan, Spanish, French, Italian, Portuguese, Dutch, Indonesian and Romanian name the IRS, the Bundeskriminalamt and the Bundespolizei by what they are ("le fisc américain", "la policía federal alemana") instead of the bare foreign name.

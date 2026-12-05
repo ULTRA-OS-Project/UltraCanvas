@@ -1,4 +1,6 @@
 // Apps/UltraMail/engine/UltraMailThreatScan.cpp
+// Version: 0.13.4 - "Department of Justice" is the US one only where the letter says US;
+//                   any other is "a Department of Justice"
 // Version: 0.13.3 - the agency a letter writes in the name of ("the FBI", "the United
 //                   Nations") in the reader's language (AgencyName)
 // Version: 0.13.2 - the sender-check tooltips (DMARC, DKIM, SPF, "Not checked", S/MIME and
@@ -757,7 +759,9 @@ const std::vector<Agency>& Agencies() {
         { "Europol", { "europol" }, { "europa.eu" } },
         { "the CIA", { "central intelligence agency" }, { "cia.gov" } },
         { "Homeland Security", { "homeland security" }, { "dhs.gov" } },
-        { "the US Department of Justice", { "department of justice" },
+        { "the US Department of Justice",
+          { "us department of justice", "u.s. department of justice",
+            "united states department of justice", "usdoj" },
           { "justice.gov", "usdoj.gov" } },
         { "the US Treasury", { "department of the treasury", "us treasury", "u.s. treasury",
                                "treasury department" }, { "treasury.gov" } },
@@ -773,6 +777,9 @@ const std::vector<Agency>& Agencies() {
           { "nationalcrimeagency.gov.uk" } },
         { "the Central Bank of Nigeria", { "central bank of nigeria" }, { "cbn.gov.ng" } },
         { "ECOWAS", { "ecowas" }, { "ecowas.int" } },
+        // Any other country's - after the US one, so that the country a letter
+        // names is the one the reason names.
+        { "a Department of Justice", { "department of justice" }, {} },
     };
     return v;
 }
@@ -802,6 +809,7 @@ std::string AgencyName(const Agency& agency) {
     if (name == "the National Crime Agency") return TrC("agency", "the National Crime Agency");
     if (name == "the Central Bank of Nigeria") return TrC("agency", "the Central Bank of Nigeria");
     if (name == "ECOWAS") return TrC("agency", "ECOWAS");
+    if (name == "a Department of Justice") return TrC("agency", "a Department of Justice");
     return name;
 }
 
