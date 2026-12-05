@@ -13,6 +13,8 @@
 // chosen and the share. A new document starts with the Settings window's
 // font, size and page.
 //
+// Version: 0.12.0 - Insert's Table opens a grid under its button (UltraCanvasTableSizePicker): the pointer
+//                   lights the rows and columns, a click inserts a table of that size with a header row
 // Version: 0.11.0 - the Chart panel, while a chart is selected: its type (the sheet's Insert chart kinds), its
 //                   title, its legend and Delete chart, on the Layout tab too; Insert's Chart: a column chart
 //                   of sample data, selected for the panel
@@ -44,7 +46,7 @@
 //                  cross-reference and footnote (Insert), page setup, table and picture
 //                  (Layout, a new tab), comments and tracked changes (Review, a new tab)
 // Version: 0.1.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -459,8 +461,12 @@ private:
         // Insert: table, picture, link | page break | notes, contents,
         // captions and cross-references.
         w.Tab("insert", Tr("Insert"), "office-document-insert");
-        w.Button("doc-table", "table.svg", Tr("Table"), Tr("Table: insert a table of three rows and three columns"), P::Insert,
-                 Act([](auto& e) { e.InsertTable(3, 3, true); }));
+        w.TableSize("doc-table", "table.svg", Tr("Table"), Tr("Table: insert a table, its size picked on a grid"), P::Insert,
+                    [this, edit](int rows, int columns) {
+                        edit->InsertTable(rows, columns, true);
+                        Sync();
+                        edit->SetFocus(true);
+                    });
         w.Button("doc-picture", "image.svg", Tr("Picture"), Tr("Picture: insert a picture from a file"), P::Insert,
                  [this]() { InsertPicture(); });
         w.Button("doc-chart", "chart.svg", Tr("Chart"), Tr("Chart: insert a column chart of sample data, then change it in the Chart panel"),

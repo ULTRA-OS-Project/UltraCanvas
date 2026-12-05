@@ -18,6 +18,10 @@
 //   - a value edited in a panel changes the document (a paragraph's space
 //     before, a shape's horizontal position) and follows the caret and the
 //     selection;
+//   - Insert table: the Insert panel's Table opens the size grid under it;
+//     the arrow keys light a size and Escape closes it with nothing made;
+//     the pointer lights a size, the grid grows at its last column, and a
+//     click makes the table of the size lit;
 //   - the Table context panel comes when the caret goes into a table and
 //     goes when it leaves; the Chart panel comes with a chart Insert's Chart
 //     put in, its type reaches the document, and goes when it is deleted;
@@ -59,6 +63,7 @@
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetPivot.h"
 #include "UltraCanvasSpreadsheetPivotPanel.h"
+#include "UltraCanvasTableSizePicker.h"
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasToolPanelStack.h"
 #include "UltraCanvasToolbar.h"
@@ -502,10 +507,84 @@ int main() {
         Check(false, "the Font panel's Bold");
     }
 
-    std::printf("\n=== The Table context panel ===\n");
+    std::printf("\n=== Insert table: the size grid ===\n");
     edit->GetEditor().SetCaret(RichDocPosition(1, 16));
-    edit->InsertTable(3, 3, true);
+    edit->SetFocus(true);
+    docStack->SetPanelOpen("insert", true);
     Pump(app, *window, 200);
+    {
+        ToolPanels* panels = window->GetToolPanels();
+        auto* tableButton = panels ? dynamic_cast<UltraCanvasButton*>(panels->Widget("doc-table")) : nullptr;
+        Check(tableButton != nullptr, "the Insert panel has Table");
+        auto middleOf = [](const Rect2Df& r) {
+            return Point2Di(static_cast<int>(r.x + r.width / 2), static_cast<int>(r.y + r.height / 2));
+        };
+        // The middle of the square at `row`, `column` (1-based), in the window.
+        auto square = [](UltraCanvasTableSizePicker& grid, int row, int column) {
+            const TableSizePickerStyle& st = grid.GetStyle();
+            const Rect2Df at = grid.GetBoundsInWindow();
+            const float origin = st.borderWidth + st.padding, step = st.cellSize + st.cellGap;
+            return Point2Di(static_cast<int>(at.x + origin + (column - 1) * step + st.cellSize / 2),
+                            static_cast<int>(at.y + origin + (row - 1) * step + st.cellSize / 2));
+        };
+        UltraCanvasTableSizePicker* grid = nullptr;
+        if (tableButton) {
+            h.Click(middleOf(tableButton->GetBoundsInWindow()));
+            grid = Find<UltraCanvasTableSizePicker>(window.get(), "doc-table-grid");
+        }
+        const Rect2Df buttonAt = tableButton ? tableButton->GetBoundsInWindow() : Rect2Df();
+        Check(grid && grid->IsOpen() && !grid->HasHighlight() && grid->GetGridRows() == 6 && grid->GetGridColumns() == 8,
+              "a click on Table opens the grid, 6 x 8, nothing lit");
+        Check(grid && std::fabs(grid->GetBoundsInWindow().y - (buttonAt.y + buttonAt.height)) < 1.5f &&
+                  std::fabs(grid->GetBoundsInWindow().x - buttonAt.x) < 1.5f,
+              "...under the button, at its left edge");
+        if (grid) {
+            // The keyboard: the first arrow lights 1 x 1.
+            h.Key(UCKeys::Right);
+            h.Key(UCKeys::Right);
+            h.Key(UCKeys::Right);
+            h.Key(UCKeys::Down);
+            Check(grid->GetHighlightRows() == 2 && grid->GetHighlightColumns() == 3 &&
+                      grid->GetSizeText() == TrF("{0} × {1} table", 2, 3),
+                  "the arrow keys light 2 x 3, and the label says so (" + grid->GetSizeText() + ")");
+            h.Key(UCKeys::Escape);
+            Check(!grid->IsOpen() && !edit->IsCaretInTable(), "Escape closes the grid, no table made");
+            UltraCanvasUIElement* focused = window->GetFocusedElement();
+            Check(focused && focused != grid && (focused == tableButton || focused == edit),
+                  "...and the keyboard is back with what had it before (" + std::string(focused ? focused->GetIdentifier() : "none") + ")");
+
+            // The pointer.
+            h.Click(middleOf(tableButton->GetBoundsInWindow()));
+            Check(grid->IsOpen() && !grid->HasHighlight(), "Table opens the grid again, reset");
+            const Point2Di threeByFour = square(*grid, 3, 4);
+            h.Mouse(UCEventType::MouseMove, threeByFour.x, threeByFour.y, UCMouseButton::NoneButton);
+            Pump(app, *window, 100);
+            Check(grid->GetHighlightRows() == 3 && grid->GetHighlightColumns() == 4 &&
+                      grid->GetSizeText() == TrF("{0} × {1} table", 3, 4),
+                  "the pointer on the fourth square of the third row lights 3 x 4 (" + grid->GetSizeText() + ")");
+            Shoot(*window, "document-1-table-grid");
+            const Point2Di lastColumn = square(*grid, 3, 8);
+            h.Mouse(UCEventType::MouseMove, lastColumn.x, lastColumn.y, UCMouseButton::NoneButton);
+            Pump(app, *window, 100);
+            Check(grid->GetGridColumns() == 9 && grid->GetHighlightColumns() == 8,
+                  "on the last column the grid grows by one (" + std::to_string(grid->GetGridColumns()) + " columns)");
+            const Point2Di threeByThree = square(*grid, 3, 3);
+            h.Click(threeByThree);
+            Check(!grid->IsOpen(), "a click picks the size and closes the grid");
+        }
+    }
+    Pump(app, *window, 200);
+    {
+        const RichDocPosition caret = edit->GetEditor().GetCaret();
+        const int rows = edit->GetEditor().TableRowCount(caret.blockIndex);
+        const int columns = edit->GetEditor().TableColumnCount(caret.blockIndex, 0);
+        RichTableProperties made;
+        Check(edit->IsCaretInTable() && rows == 3 && columns == 3 && edit->GetTableProperties(made) && made.headerRow,
+              "...and the table is the size picked, 3 x 3, with a header row (" + std::to_string(rows) + " x " +
+                  std::to_string(columns) + ")");
+    }
+
+    std::printf("\n=== The Table context panel ===\n");
     Check(edit->IsCaretInTable() && docStack->IsPanelShown("table") && docStack->IsPanelOpen("table"),
           "the caret in a table: the Table panel is there, open");
     Check(docStack->GetOrder().front() == "table" &&
