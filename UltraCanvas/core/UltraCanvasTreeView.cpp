@@ -15,6 +15,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasUtilsUtf8.h"
+#include "UltraCanvasTooltipManager.h"
 #include <vector>
 #include <string>
 #include <memory>
@@ -763,6 +764,43 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    void UltraCanvasTreeView::SetTextIsMarkup(bool markup) {
+        if (textIsMarkup == markup) return;
+        textIsMarkup = markup;
+        RequestRedraw();
+    }
+
+    // A row with a tooltip of its own puts it in place of the tree's while the
+    // pointer is on it - as a TooltipContent, the one form the manager shows as
+    // plain text - and the tree's own comes back on a row without one. Called
+    // on MouseEnter before the application reads the tooltip, so it shows the
+    // row's from the start; afterwards the manager is told of each change.
+    void UltraCanvasTreeView::UpdateRowTooltip(const UCEvent &event, TreeNode *node) {
+        const std::string text = node ? node->data.tooltip : std::string();
+        if (text == rowTooltipText) return;     // the common case: no row tooltips at all
+        if (rowTooltipText.empty()) ownTooltipContent = tooltipContent;
+        if (text.empty()) {
+            tooltipContent = ownTooltipContent;
+            ownTooltipContent.reset();
+        } else {
+            TooltipContent content;
+            if (textIsMarkup) content.AddText(text);
+            else content.AddPlainText(text);
+            tooltipContent = std::make_shared<TooltipContent>(content);
+        }
+        rowTooltipText = text;
+
+        UltraCanvasWindowBase *win = GetWindow();
+        if (!win || event.type == UCEventType::MouseEnter) return;   // the application shows it
+        if (event.type == UCEventType::MouseLeave || !HasTooltip()) {
+            UltraCanvasTooltipManager::HideTooltip();
+        } else if (tooltipContent && !tooltipContent->Empty()) {
+            UltraCanvasTooltipManager::UpdateAndShowTooltip(win, *tooltipContent, event.pointerWindow);
+        } else {
+            UltraCanvasTooltipManager::UpdateAndShowTooltip(win, tooltip, event.pointerWindow);
+        }
+    }
+
     // ===== MEASURING =====
 
     int UltraCanvasTreeView::GetRequiredWidth(IRenderContext *ctx) {
@@ -775,13 +813,20 @@ namespace UltraCanvas {
         int widest = 0;
         ctx->PushState();
         ctx->SetFontSize(fontSize);
+        // As RenderNodeLabel lays it out: markup measured as what it shows.
+        auto TextWidth = [&](const std::string &text) -> int {
+            if (text.empty()) return 0;
+            if (!textIsMarkup) return ctx->GetTextLineWidth(text);
+            auto layout = ctx->GetOrCreateTextLayout(text, Size2Di(0, 0), true);
+            return layout ? layout->GetLayoutSize().width : 0;
+        };
         std::function<void(TreeNode*, int)> measure = [&](TreeNode *node, int level) {
             if (!node || !node->IsShown()) return;
             int textX = GetRowOriginX(origin, level) + (showExpandButtons ? kExpanderSlot : 0)
                         + (showCheckboxes ? kCheckboxSlot : 0) + textPadding;
             if (node->data.leftIcon.visible && !node->data.leftIcon.iconPath.empty())
                 textX += node->data.leftIcon.width + iconSpacing;
-            int rowEnd = textX + (node->data.text.empty() ? 0 : ctx->GetTextLineWidth(node->data.text));
+            int rowEnd = textX + TextWidth(node->data.text);
             if (node->data.rightIcon.visible && !node->data.rightIcon.iconPath.empty())
                 rowEnd += textPadding + node->data.rightIcon.width + textPadding;
             widest = std::max(widest, rowEnd);
@@ -1022,6 +1067,13 @@ namespace UltraCanvas {
 
     bool UltraCanvasTreeView::OnEvent(const UCEvent &event) {
         if (IsDisabled() || !IsVisible()) return false;
+
+        // The row under the pointer brings its own tooltip, if it has one.
+        if (event.type == UCEventType::MouseEnter || event.type == UCEventType::MouseMove) {
+            UpdateRowTooltip(event, GetNodeAtY(event.pointer.y));
+        } else if (event.type == UCEventType::MouseLeave) {
+            UpdateRowTooltip(event, nullptr);
+        }
 
         if (verticalScrollbar->IsVisible()) {
             auto sbB = verticalScrollbar->GetBounds();
@@ -1784,7 +1836,7 @@ namespace UltraCanvas {
         ctx->SetFontSize(fontSize);
         ctx->SetTextPaint(nodeTextColor);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-        auto layout = ctx->GetOrCreateTextLayout(node->data.text, Size2Di(nodeWidth - textX, rowHeight), true);
+        auto layout = ctx->GetOrCreateTextLayout(node->data.text, Size2Di(nodeWidth - textX, rowHeight), textIsMarkup);
         if (layout) {
             ctx->DrawTextLayout(*layout, Point2Dd(textX, nodeY));
         }

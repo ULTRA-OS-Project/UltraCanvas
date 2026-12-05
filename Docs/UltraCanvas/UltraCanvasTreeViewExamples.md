@@ -173,7 +173,7 @@ data.leftIcon.drawnInTextColor = true;   // light on a dark theme, dark on a lig
 ```cpp
 struct TreeNodeData {
     std::string nodeId;                    // Unique identifier
-    std::string text;                      // Display text
+    std::string text;                      // Display text (plain unless SetTextIsMarkup(true))
     TreeNodeIcon leftIcon;                 // Left-side icon
     TreeNodeIcon rightIcon;                // Right-side icon
     bool enabled = true;                   // Interaction enabled
@@ -181,7 +181,7 @@ struct TreeNodeData {
     bool showFirstChildOnExpand = true;    // false: opt out of "jump to first entry"
     Color textColor = Colors::Black;       // Text color
     Color backgroundColor = Colors::Transparent; // Background color
-    std::string tooltip;                   // Tooltip text
+    std::string tooltip;                   // Shown while the pointer is on the row
     void* userData = nullptr;              // Custom user data
 
     // Check flag — drawn only while the tree runs with SetShowCheckboxes(true).
@@ -230,6 +230,8 @@ one of two modes, switchable at runtime with `SetDisplayMode()`:
 - **Classic** — delegates to the base single-text layout (`data.text` per row).
 
 Hierarchy and expand/collapse work in both modes.
+Cell texts and column titles are plain text, like the rows' text, unless the tree is
+set to `SetTextIsMarkup(true)` (see *Text and Markup* below).
 
 ```cpp
 enum class TreeDisplayMode {
@@ -679,6 +681,44 @@ child. Deeper levels keep the trunks of the ancestors that still have rows to
 come below. The stub ends at the child's expand button, or reaches its icon
 when the child has none. Lines are drawn over the row background, so they stay
 visible on the selected row, and take `SetLineColor` (default gray).
+
+#### Text and Markup
+```cpp
+void SetTextIsMarkup(bool markup);
+bool GetTextIsMarkup() const;
+```
+Whether the rows' text is Pango markup. Off by default: a node's text, its
+tooltip and, in `UltraCanvasColumnsTreeView`, a cell's text and a column's
+title are shown exactly as written, so names such as `std::vector<int>`,
+`Order&` or `R&D <notes>.txt` read as they should.
+
+With it on, the text is markup (`<b>`, `<i>`, `<span foreground="...">`) and
+every `<`, `>` and `&` that is not markup must be escaped as `&lt;`, `&gt;`
+and `&amp;`. A row whose markup does not parse is drawn empty. The width
+`GetRequiredWidth` measures is the width of what the markup shows.
+
+```cpp
+auto tree = std::make_shared<UltraCanvasTreeView>("typesTree");
+tree->SetRootNode(TreeNodeData("root", "Types"));
+tree->AddNode("root", TreeNodeData("vec", "std::vector<int>"));   // shown as written
+
+auto nav = std::make_shared<UltraCanvasTreeView>("navTree");
+nav->SetTextIsMarkup(true);
+nav->SetRootNode(TreeNodeData("root", "<b>Pages</b>"));
+nav->AddNode("root", TreeNodeData("qa", "Q&amp;A"));             // shows "Q&A"
+```
+
+#### Row Tooltips
+A node's `data.tooltip` is shown while the pointer is on its row, in place of
+the tree's own tooltip (`SetTooltip` / `SetTooltipContent`); a row without one
+shows the tree's own. The tooltip is plain text, or markup when
+`SetTextIsMarkup(true)`, like the row's text.
+
+```cpp
+TreeNodeData file("notes", "R&D <notes>.txt");
+file.tooltip = "/home/me/R&D <notes>.txt";
+tree->AddNode("root", file);
+```
 
 #### Expander Style
 ```cpp
@@ -1338,6 +1378,7 @@ public:
 | Text Padding | 8 pixels |
 | Selection Mode | Single |
 | Line Style | Dotted |
+| Text Is Markup | false |
 | Show Expand Buttons | true |
 | Show Root Lines | true |
 | Show Checkboxes | false |
@@ -1389,6 +1430,7 @@ The UltraCanvasTreeView integrates seamlessly with the UltraCanvas framework:
 | 1.2.1 | 2026-10-07 | Docs: columns API (`SetColumns`, `TreeViewColumn`, `data.cells`), real constructors and builder calls |
 | 1.3.0 | 2026-10-22 | `SetExpanderStyle`: the expand button as an arrow (`TreeExpanderStyle::Chevron`), `SetExpanderArrowColor` |
 | 1.4.0 | 2026-11-16 | `TreeNodeData::dimmed` and `SetDimmedTextColor`: a row drawn in the muted text colour |
+| 1.5.0 | 2026-12-05 | `SetTextIsMarkup`: rows are plain text by default (they were always markup); `TreeNodeData::tooltip` is shown on hover |
 
 ## See Also
 

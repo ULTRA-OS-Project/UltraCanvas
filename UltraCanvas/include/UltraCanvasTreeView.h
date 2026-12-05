@@ -1,5 +1,9 @@
 // include/UltraCanvasTreeView.h
 // Hierarchical tree view with icons and text for each row
+// Version: 1.21.0 - 2026-12-05 - a row's text is plain text unless SetTextIsMarkup(true): it
+//                   was always Pango markup, so a name with <, > or & in it (std::vector<int>,
+//                   Order&, R&D.txt) drew an empty row. TreeNodeData::tooltip is shown while
+//                   the pointer is on the row; it was stored and never shown
 // Version: 1.20.0 - 2026-12-02 - a finger's drag scrolls the rows (CanScrollByTouch /
 //                   ScrollByTouch); a press on the visible scrollbar is the bar's
 // Version: 1.19.0 - 2026-12-02 - SetNodeVisible: a node (and its rows) shown or hidden with the
@@ -58,7 +62,7 @@
 //                  into the removed subtree
 // Version: 1.0.0 - the tree view: rows with icons and text, expanders, check flags, lines
 //                  (the numbers before 1.6.0 were given afterwards, from the framework changelog)
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-05
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"
@@ -187,7 +191,9 @@ struct TreeNodeData {
                                         // child, so the node itself stays selected.
     Color textColor = Colors::Black;     // Text color (ARGB)
     Color backgroundColor = Colors::Transparent; // Background color (transparent by default)
-    std::string tooltip;          // Tooltip text
+    std::string tooltip;          // Shown while the pointer is on the row, in place of
+                                  // the tree's own tooltip; plain text unless
+                                  // SetTextIsMarkup(true), like the row's text
     void* userData = nullptr;     // Custom user data
 
     // ----- Optional check flag (drawn only while SetShowCheckboxes(true)) -----
@@ -316,6 +322,14 @@ private:
     bool rootVisible = true;      // false: the root's children are the top level
     TreeSelectionMode selectionMode;
     TreeLineStyle lineStyle;
+    bool textIsMarkup = false;    // SetTextIsMarkup
+
+    // The tooltip of the row under the pointer (TreeNodeData::tooltip) stands
+    // in for the tree's own while the pointer is on that row: the row's text
+    // in force ("" for none) and the tree's own tooltip content, put back after.
+    std::string rowTooltipText;
+    std::shared_ptr<TooltipContent> ownTooltipContent;
+    void UpdateRowTooltip(const UCEvent& event, TreeNode* node);
     std::vector<TreeNode*> selectedNodes;
     TreeNode* hoveredNode;
     TreeNode* focusedNode;
@@ -631,6 +645,15 @@ public:
     
     void SetLineStyle(TreeLineStyle style) { lineStyle = style; }
     TreeLineStyle GetLineStyle() const { return lineStyle; }
+
+    // Whether the rows' text is Pango markup ("<b>New</b>", "Q&amp;A"): a
+    // node's text and tooltip, and in UltraCanvasColumnsTreeView a cell's
+    // text and a column's title. Off by default - the text is shown as it is
+    // written, so a name with <, > or & in it (std::vector<int>, Order&,
+    // R&D.txt) reads as it should. With it on, escape those three (&lt; &gt;
+    // &amp;) in any text that is not meant as markup, or the row is empty.
+    void SetTextIsMarkup(bool markup);
+    bool GetTextIsMarkup() const { return textIsMarkup; }
     
     void SetShowExpandButtons(bool show) { showExpandButtons = show; RequestRedraw(); }
     bool GetShowExpandButtons() const { return showExpandButtons; }

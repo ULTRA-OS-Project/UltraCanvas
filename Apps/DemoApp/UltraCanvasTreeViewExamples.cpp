@@ -93,6 +93,10 @@ namespace UltraCanvas {
         addNode("home", "home_pictures", "Bilder", "folder-images.svg");
         addNode("home", "home_videos", Tr("Videos"), "folder-videos.svg");
         addNode("home", "home_music", Tr("Music"), "folder-music.svg");
+        // A file name with <, > and & in it reads as written (the rows are plain
+        // text), and its row shows its own tooltip.
+        if (TreeNode* notes = addNode("home", "home_notes", "R&D <notes>.txt", "document.svg"))
+            notes->data.tooltip = "~/R&D <notes>.txt";
 
         TreeNode* cloud = addNode("computer", "cloud", Tr("Cloud Storage"), "cloud.svg");
         addNode("cloud", "onedrive", "OneDrive", "cloud.svg");
@@ -273,6 +277,7 @@ namespace UltraCanvas {
         addVar("grp_fn", "v_type",   "type",   "str", "\"up\"", 90);
         addVar("grp_fn", "v_offset", "offset", "int", "13",     70);
         addVar("grp_fn", "v_border", "border", "int", "8",      80);
+        addVar("grp_fn", "v_orders", "orders", "std::vector<Order>&", "<optimized out>", 85);
 
         // Expand root + all group headers now that every child exists. Expanding
         // earlier is a no-op because a childless node is a Leaf, not Collapsed.
