@@ -51,6 +51,9 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.65.0 - New > and Open with > carry an icon on every entry: Folder and each
+//                   document kind (NewDocumentIconPath), an application without an icon of
+//                   its own a plain window, Other application an app grid
 // Version: 1.64.2 - the Extras submenu's entries carry icons (share, attributes, copy-path,
 //                   access of media/icons/menu/), like every other entry of the menu
 // Version: 1.64.1 - sizes and dates as the person's formats write them (UltraLocalisation::FormatFileSize,
@@ -10210,6 +10213,33 @@ namespace UltraCanvas {
 #endif
     }
 
+    std::string UltraCanvasFilerWidget::NewDocumentIconPath(const FilerNewDocumentType& type) {
+        std::string ext = type.extension;
+        if (!ext.empty() && ext.front() == '.') ext.erase(0, 1);
+        std::transform(ext.begin(), ext.end(), ext.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        // By the kind of file the extension makes, not by the one: a host's
+        // "Markdown" (md) is a text page as "Text" (txt) is.
+        static const std::pair<const char*, const char*> kIcons[] = {
+            {"txt", "file-text.svg"}, {"md", "file-text.svg"}, {"csv", "file-spreadsheet.svg"},
+            {"odt", "file-document.svg"}, {"docx", "file-document.svg"}, {"doc", "file-document.svg"},
+            {"rtf", "file-document.svg"}, {"html", "file-document.svg"},
+            {"ods", "file-spreadsheet.svg"}, {"xlsx", "file-spreadsheet.svg"}, {"xls", "file-spreadsheet.svg"},
+            {"png", "image.svg"}, {"jpg", "image.svg"}, {"jpeg", "image.svg"}, {"bmp", "image.svg"},
+            {"webp", "image.svg"}, {"gif", "image.svg"},
+            {"svg", "vector.svg"}, {"xar", "vector.svg"},
+            {"wav", "audio.svg"}, {"mp3", "audio.svg"}, {"ogg", "audio.svg"}, {"flac", "audio.svg"},
+            {"mp4", "video.svg"}, {"webm", "video.svg"}, {"mkv", "video.svg"}, {"mov", "video.svg"},
+        };
+        for (const auto& [e, icon] : kIcons)
+            if (ext == e) return MenuIconPath(icon);
+        return MenuIconPath("file.svg");
+    }
+
+    std::string UltraCanvasFilerWidget::NewFolderIconPath() {
+        return MenuIconPath("folder.svg");
+    }
+
     std::string UltraCanvasFilerWidget::DescribeCompressParameters(
             const std::string& extension, const FilerTarSettings& tar) {
         // ZIP and 7-Zip pack at libarchive's defaults.
@@ -17430,11 +17460,12 @@ namespace UltraCanvas {
                         if (!FileAssociations::OpenWithApplication(app, paths, error))
                             ReportError(error);
                     };
-                    if (!app.iconPath.empty()) {
-                        openItems.push_back(MenuItemData::Action(app.name, app.iconPath, cb));
-                    } else {
-                        openItems.push_back(MenuItemData::Action(app.name, cb));
-                    }
+                    // The application's own icon where the system names one,
+                    // else a plain window: every entry keeps the icon column.
+                    openItems.push_back(MenuItemData::Action(
+                            app.name,
+                            app.iconPath.empty() ? MenuIconPath("application.svg") : app.iconPath,
+                            cb));
                 }
             }
             if (!openWithApps.empty() && !openItems.empty())
@@ -17444,17 +17475,16 @@ namespace UltraCanvas {
                 auto cb = [this, onOpen]() {
                     if (onOpen) onOpen(GetSelectedEntries());
                 };
-                if (!app.iconPath.empty()) {
-                    openItems.push_back(MenuItemData::Action(app.label, app.iconPath, cb));
-                } else {
-                    openItems.push_back(MenuItemData::Action(app.label, cb));
-                }
+                openItems.push_back(MenuItemData::Action(
+                        app.label,
+                        app.iconPath.empty() ? MenuIconPath("application.svg") : app.iconPath,
+                        cb));
             }
             if (launchable) {
                 if (!openItems.empty())
                     openItems.push_back(MenuItemData::Separator());
                 openItems.push_back(MenuItemData::Action(
-                        Tr("Other application…"),
+                        Tr("Other application…"), MenuIconPath("apps-choose.svg"),
                         [this]() { OpenSelectionWithChooser(); }));
             }
             if (openItems.empty()) {
@@ -17531,12 +17561,12 @@ namespace UltraCanvas {
             // A folder first, above the document kinds and set apart from them
             // — it is the entry this submenu is opened for most often.
             newItems.push_back(MenuItemData::ActionWithShortcut(
-                    Tr("Folder"), "Ctrl+F", [this]() { CreateNewFolder(); }));
+                    Tr("Folder"), "Ctrl+F", NewFolderIconPath(), [this]() { CreateNewFolder(); }));
             newItems.push_back(MenuItemData::Separator());
             for (const FilerNewDocumentType& t : newDocumentTypes) {
                 FilerNewDocumentType copy = t;
                 newItems.push_back(MenuItemData::Action(
-                        t.label, [this, copy]() { CreateNewDocument(copy); }));
+                        t.label, NewDocumentIconPath(t), [this, copy]() { CreateNewDocument(copy); }));
             }
             menu.AddItem(MenuItemData::Submenu(Tr("New"), MenuIconPath("new.svg"), newItems));
         }

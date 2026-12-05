@@ -2535,6 +2535,23 @@ same action programmatically: it creates `New folder` (numbered `New folder (2)`
 and so on when the name is taken) in the shown folder, reports the change to
 `onFolderModified` and opens the inline rename editor on it.
 
+Every New > entry carries a line icon of `media/icons/menu/`, picked by the
+kind's extension: `NewDocumentIconPath(type)` gives a text page, a document,
+a sheet, a picture, a curve, a note or a film, and a plain page for an
+extension it does not know; `NewFolderIconPath()` the folder. Both are static,
+so a host's mirror of the submenu shows the same pictures:
+
+```cpp
+for (const FilerNewDocumentType& t : filer->GetNewDocumentTypes())
+    menu->AddItem(MenuItemData::Action(t.label,
+            UltraCanvasFilerWidget::NewDocumentIconPath(t),
+            [filer, t]() { filer->CreateNewDocument(t); }));
+```
+
+In **Open with >**, an application shows its own icon where the system names
+one and a plain window where it does not, and **Other application…** an app
+grid, so the submenu keeps one icon column.
+
 ```cpp
 filer->CreateNewFolder();   // what New > Folder and Ctrl+F do
 ```
