@@ -1,3 +1,42 @@
+#### 2026-12-05 *0.10.0*
+- **A chart in a document has its Chart panel.** A click on a chart in the
+  text selects it, and the Chart panel comes: *Chart type* (the kinds a
+  sheet's *Insert chart* offers, by the same names), *Chart title* (asked for
+  in a dialog), *Legend* on or off and *Delete chart* - each one undo step,
+  the chart drawn anew. In toolbar mode the same tools are on the Layout tab.
+- **Insert > Chart in a document**: a column chart of three categories of
+  sample data at the caret, selected, for the Chart panel to make it the
+  chart wanted.
+- **Insert table picks its size on a grid.** In a document (Insert's Table)
+  and a presentation (Insert table on the Table bar), on the toolbar and in
+  the Insert panel alike, the tool opens a grid of squares under its button:
+  moving the pointer lights the rows and columns, the label says "3 × 4
+  table", and a click inserts a table of that size - in a document with a
+  header row, on a slide in its middle. The grid grows as the pointer reaches
+  its edge, up to 15 rows and 20 columns; the arrow keys and Enter work too,
+  and Escape or a click elsewhere closes it. It replaces the document's fixed
+  three-by-three table and the slides' list of six sizes. The tool table has a
+  kind for it (`ToolKind::TableSize`).
+- **Currency and Percent style** for spreadsheets, beside the number
+  format on the Home bar and in the Number panel. Each is pressed while the
+  active cell has that format; a click on a pressed one gives the selection
+  the General format back.
+- **Insert > Chart** for presentations puts a column chart of sample figures
+  in the middle of the slide, selected, and opens its data to type over
+  (Cancel keeps the sample).
+- **Chart type** for a selected slide chart, on the Format bar and in the
+  Chart panel: columns, bars or areas, side by side or stacked, line, pie,
+  doughnut, scatter or radar. The data is kept, and the change is one undo
+  step.
+- **Cell fill** in a presentation's Table panel colours the table cell being
+  edited, or the one edited last. *No fill* takes the colour away.
+- **Border style in the document's Table panel.** A choice of Solid,
+  Dashed, Dotted and Double for the lines of the table the caret is in,
+  showing the table's style ("-" while its lines differ). On a table drawn
+  with the editor's grid a style gives it lines of the grid's width, on one
+  with no lines half-point lines; one undo step. The Table properties dialog
+  (Layout) has the same as its *Line style* row.
+
 #### 2026-12-03 *0.9.0*
 - **Report a problem** in the File menu opens UltraFeedback's error report
   with UltraOffice and its version filled in.

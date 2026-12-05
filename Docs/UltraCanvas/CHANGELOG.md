@@ -1,3 +1,59 @@
+#### 2026-12-05 *0.9.658*
+- **UltraCanvasRichTextEdit: a chart in a document can be selected and
+  changed.** `GetSelectedChartFrame` and `GetSelectedChart` say which chart is
+  selected (a click selects it as it selects a picture, with the same outline
+  and handles); `SelectChart(frameIndex)` selects one; `SetSelectedChart`
+  gives it another kind, title, legend or data in one undo step, and the
+  chart engine draws it anew; `RemoveSelectedChart` takes it out (as Delete
+  does); `InsertChart(..., select)` selects the chart it puts in. An undo or
+  redo makes the view's engine charts anew.
+- **UCRichDocumentEditor: `GetFrameIndexAt`, `FindFrame`, `GetChart`,
+  `SetChart`.** `SetChart` draws the frame's shapes again for the new chart
+  (its name and its run's alt text follow the title) and records the frame
+  in its undo step, so Undo and Redo give the chart back.
+- **Start page: a name of the application's under a recent tile.**
+  `UltraCanvasStartPage::SetRecentTiles` takes a `StartPageRecentTiles` with
+  every choice in one place: how many, how many to a row, the icon, the rows
+  seen before a scrollbar, and `nameFor`, the name under each tile. Without
+  it, a tile shows the file's name without its extension. UltraFIBU uses it
+  to tell two `buch.db` apart by their folders.
+- **A document table's lines have a line style you can set: solid, dashed,
+  dotted or double.** The model, the drawing and the DOCX, ODT and HTML
+  files already kept a style per cell side (`RichBorder::style`), but the
+  table's properties had no say in it. `RichTableProperties::borderStyle`
+  (`UltraCanvasRichDocumentEditor.h`) now carries it: `GetTableProperties`
+  reads it from the first line a cell draws, with `borderStyleMixed` set
+  when the lines are not all of it, and `SetTableProperties` gives it to
+  every line in the same undo step as the rest. Set back with the mixed flag
+  and the style as read - a header row turned on, the padding changed - each
+  line keeps its own style, so a Word table's double frame is no longer
+  flattened into one style by an unrelated change; a style given to a table
+  on the view's own grid changes nothing.
+- **The Table properties dialog has a Line style row** beside the line width
+  and colour (Solid, Dashed, Dotted, Double; *As they are* for a table whose
+  lines differ, which leaves each line its own).
+- **A web page's double cell border is kept.** The HTML reader's
+  `BorderLineStyle` has `Double` (border-style `double` read as solid
+  before; the element builder still draws it solid), and the rich document
+  importer (`ImportHTMLToRichDocument`, which a paste goes through) gives a
+  cell's border its dashed, dotted or double style instead of solid - the
+  HTML a document writes reads back with its lines' style.
+- **UltraCanvasTableSizePicker: a new table's size picked on a grid.** The
+  "Insert table" grid of a word processor as an element: the pointer lights
+  the rows and columns from the top-left square to the one under it, a label
+  under the grid says "3 × 4 table", and a click picks that size
+  (`onPick(rows, columns)`). The grid starts at 6 × 8 and grows by a row or a
+  column when the pointer or the keyboard reaches its last one, up to
+  `SetMaximumSize` (15 × 20) and what the window has room for. The arrow keys
+  move the lit corner, Enter picks, Escape cancels (`onCancel`). It opens as a
+  popup under a button (`OpenBelow`, `Toggle`, or `AttachTo(button)` in one
+  call), above it where there is no room below, takes the keyboard while it
+  is up and gives it back after. It follows the theme
+  (`TableSizePickerStyle::FromTheme`), and to assistive technology it is a
+  group whose value is the size lit. Doc:
+  `Docs/UltraCanvas/UltraCanvasTableSizePicker.md`; test:
+  `TableSizePickerTest` (among the framework window tests in CI).
+
 #### 2026-12-05 *0.9.657*
 - **Bold off in a heading left the text bold.** A heading is bold whatever
   its runs say, so `UCRichDocumentEditor` read text that only the heading made
