@@ -1,7 +1,9 @@
 // VirtualFS/include/VirtualFS/VirtualFSCompression.h
 // Raw buffer compression/decompression API
+// Version: 1.1.0 - the in-memory limit: VirtualFS_SetMaxDecompressedSize /
+//                  VirtualFS_GetMaxDecompressedSize (2 GiB unless set), TooLarge
 // Version: 1.0.0
-// Last Modified: 2026-07-07
+// Last Modified: 2026-12-05
 // Author: ULTRA OS Framework
 #pragma once
 
@@ -94,6 +96,29 @@ inline VirtualFSResult VirtualFS_CompressBuffer(
     return VirtualFS_CompressBuffer(input.data(), input.size(), output, method, level);
 }
 
+/// The in-memory limit unless one is set: 2 GiB.
+constexpr size_t kVirtualFSDefaultMaxDecompressedSize = size_t(1) << 31;
+
+/**
+ * @brief Sets the in-memory limit: the most bytes a decompression held in
+ *        memory may produce
+ * @param bytes The limit; 0 restores the default (2 GiB)
+ *
+ * A few kilobytes of crafted Deflate, Zstd, LZ4 or Brotli - or a frame
+ * header, or an archive entry, that claims a huge size - would otherwise
+ * make a reader allocate until the process dies. VirtualFS_DecompressBuffer
+ * and the archive provider's ReadFile stop at this limit with
+ * VirtualFSResult::TooLarge, and so does every other in-memory decoder of
+ * the framework that asks for it (UltraCanvasFileLoader passes it on). A
+ * program that opens files from strangers - a viewer, a mail client's
+ * attachment preview - can set a lower one at start-up. Process-wide and
+ * safe to call from any thread.
+ */
+void VirtualFS_SetMaxDecompressedSize(size_t bytes);
+
+/// The in-memory limit now in force (VirtualFS_SetMaxDecompressedSize).
+size_t VirtualFS_GetMaxDecompressedSize();
+
 /**
  * @brief Decompresses a memory buffer
  * @param data Input buffer start (compressed stream)
@@ -104,7 +129,8 @@ inline VirtualFSResult VirtualFS_CompressBuffer(
  *                 pre-allocate when the stream does not record its size
  * @return Success, NotSupported if the method is not compiled in,
  *         ArchiveUnsupported if Auto detection fails,
- *         ArchiveCorrupt on a malformed stream
+ *         ArchiveCorrupt on a malformed stream, TooLarge when the result
+ *         would pass the in-memory limit (VirtualFS_SetMaxDecompressedSize)
  */
 VirtualFSResult VirtualFS_DecompressBuffer(
     const uint8_t* data, size_t size,

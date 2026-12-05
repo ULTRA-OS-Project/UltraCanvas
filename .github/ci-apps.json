@@ -1,0 +1,9 @@
+{
+  "about": "Apps the Build workflow builds only when asked for. Each is left out of the standard build (every pull request, every push to main) and built on a pull request labelled ci:<name> (any letter case) or a dispatch whose `apps` input names it. `cmake` lists the options that build the app and its tests: the gate passes them ON when the app is built and OFF when not. To take another app out of the standard build, add it here. See AGENTS.md, Building and testing.",
+  "apps": [
+    {
+      "name": "UltraFIBU",
+      "cmake": ["BUILD_ULTRAFIBU", "ULTRACANVAS_BUILD_ULTRAFIBU_TESTS"]
+    }
+  ]
+}

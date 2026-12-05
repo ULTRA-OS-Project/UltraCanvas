@@ -1,5 +1,7 @@
 // VirtualFS/include/VirtualFSTypes.h
 // Core types, enumerations, and structures for VirtualFS
+// Version: 1.4.0 - VirtualFSResult::TooLarge: data over the in-memory limit
+//                  (VirtualFS_SetMaxDecompressedSize)
 // Version: 1.3.0 - VirtualFSExtractOptions::onExistingFile: ExtractAll asks what to do with an
 //                  entry whose file exists already (overwrite, skip, or write under another name)
 // Version: 1.2.0 - compressionMethod (ZIP / 7-Zip method; refused when it cannot
@@ -11,7 +13,7 @@
 //                  compressor level, threads, zstd long mode, TAR header
 //                  format, what of a file is kept, symlinks, exclusions
 // Version: 1.0.0
-// Last Modified: 2026-11-19
+// Last Modified: 2026-12-05
 // Author: ULTRA OS Framework
 #pragma once
 
@@ -68,6 +70,7 @@ enum class VirtualFSResult {
     // Resource errors (300-399)
     OutOfMemory = 300,      // Memory allocation failed
     TooManyOpenFiles = 301, // File handle limit reached
+    TooLarge = 302,         // Over the in-memory limit (VirtualFS_SetMaxDecompressedSize)
     
     // Provider errors (400-499)
     ProviderNotFound = 400, // No provider for format
@@ -621,6 +624,7 @@ inline std::string VirtualFSResultToString(VirtualFSResult result) {
         case VirtualFSResult::FileInUse: return "File is in use";
         case VirtualFSResult::OutOfMemory: return "Out of memory";
         case VirtualFSResult::TooManyOpenFiles: return "Too many open files";
+        case VirtualFSResult::TooLarge: return "Larger than the in-memory limit";
         case VirtualFSResult::ProviderNotFound: return "No provider for format";
         case VirtualFSResult::ProviderError: return "Provider error";
         case VirtualFSResult::LibraryMissing: return "Required library missing";

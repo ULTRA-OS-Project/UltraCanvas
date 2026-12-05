@@ -5894,6 +5894,28 @@ add_test(NAME FileLoaderOfficeKindTest COMMAND FileLoaderOfficeKindTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: FileLoaderOfficeKindTest")
 
+# ===== DECOMPRESS LIMIT TEST =====
+# The in-memory limit: a small stream that inflates past it is refused
+# (TooLarge) by VirtualFS's buffer codecs, its archive reads and the file
+# loader's transparent decompression, and the loader and VirtualFS share one
+# limit. No window.
+if(TARGET VirtualFS)
+    message(STATUS "  Building DecompressLimitTest...")
+    add_executable(DecompressLimitTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/DecompressLimitTest.cpp
+    )
+    target_include_directories(DecompressLimitTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(DecompressLimitTest PRIVATE cxx_std_20)
+    target_link_libraries(DecompressLimitTest PRIVATE UltraCanvas)
+    set_target_properties(DecompressLimitTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME DecompressLimitTest
+             COMMAND DecompressLimitTest ${CMAKE_BINARY_DIR}/decompress-limit-out
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: DecompressLimitTest")
+endif()
+
 # ===== OFFICE TEMPLATES TEST =====
 # The templates UltraOffice ships (media/templates/office/) are made by this
 # test's --write mode with the framework's writers; the test checks that each

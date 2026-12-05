@@ -57,6 +57,14 @@ third makes that file open three times as fast.
    samples compared with the cache off); the parse of `detailed.cdr` went
    from 2.3 s to 0.7 s in a debug build.
 
+4. **A bitmap whose data cannot cover its size** (`CDRStylesCollector::collectBmp`).
+   The conversion loops over every pixel the header claims, whether the
+   file holds data for it or not, so an 840-byte file claiming a huge bitmap
+   took a second to read (over ten under the sanitizers;
+   `Tests/Fuzz/CDRReaderFuzz.cpp` found it). A bitmap whose data is smaller
+   than one bit a pixel is now skipped; no colour model stores less, so a
+   real file never is. Not yet in `upstream/`.
+
 ## Offering the patches upstream
 
 `upstream/` holds the fixes as `git format-patch` files against the base

@@ -15,8 +15,10 @@
 // diagnostics: eofill/eoclip paint with the nonzero rule, embedded Type 1
 // fonts (eexec) are skipped in favour of the mapped system font, and
 // save/restore only restore graphics state, not VM.
+// Version: 1.0.1 - an arc's sweep is folded with fmod: a huge angle looped for ever
+//                  adding 2 pi (found by EPSReaderFuzzer)
 // Version: 1.0.0
-// Last Modified: 2026-08-26
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEPSPlugin.h"
@@ -834,7 +836,12 @@ namespace {   // ===== INTERPRETER (internal) =====
         void UserArc(double cx, double cy, double r, double a1, double a2, bool ccw) {
             const double kMaxSeg = M_PI / 2.0;
             double sweep = ccw ? a2 - a1 : a1 - a2;
-            while (sweep < 0) sweep += 2 * M_PI;
+            if (!std::isfinite(sweep) || !std::isfinite(a1) || !std::isfinite(r)) return;
+            // Folded with fmod, not by adding 2 pi until it is positive: an
+            // angle of -1e300 would loop for ever. A sweep past a full turn
+            // keeps one turn and the rest, so the arc still ends at a2.
+            if (sweep < 0) sweep = std::fmod(sweep, 2 * M_PI) + 2 * M_PI;
+            if (sweep > 2 * M_PI) sweep = 2 * M_PI + std::fmod(sweep, 2 * M_PI);
             if (sweep == 0 && std::fabs(a2 - a1) > 1e-12) sweep = 2 * M_PI;
             int nseg = std::max(1, static_cast<int>(std::ceil(sweep / kMaxSeg)));
             double step = sweep / nseg * (ccw ? 1.0 : -1.0);
