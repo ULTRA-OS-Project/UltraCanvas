@@ -91,6 +91,29 @@ option is enabled; query with `VirtualFS_IsCompressionMethodAvailable()`.
 `VirtualFS_DetectCompressionMethod()` identifies a stream by its magic
 bytes (Brotli excepted — it has none).
 
+**What a stream says about its size is not believed.** A compressed stream
+(and an archive entry's header) announces how large its content is, and a few
+bytes can announce exabytes - or honestly unpack to gigabytes. So the output
+buffer of `VirtualFS_DecompressBuffer`, of the bridge's `Decompress*`
+functions and of a provider's `ReadFile` grows with the bytes that actually
+arrive, and stops at a process-wide limit:
+
+```cpp
+uint64_t limit = VirtualFS_GetMaxInMemoryBytes();   // 2 GiB (512 MiB on 32-bit)
+VirtualFS_SetMaxInMemoryBytes(256u << 20);          // 0 restores the default
+
+// One call with a limit of its own (it can lower the process limit, not raise it):
+VirtualFS_DecompressBuffer(compressed, restored, VirtualFSCompressionMethod::Auto, 0, 64u << 20);
+```
+
+Beyond it `VirtualFS_DecompressBuffer` and `ReadFile` answer
+`VirtualFSResult::OutOfMemory` (the bridge returns `false`) and leave the
+output empty. Unpacking to disk (`ExtractAll`, `ExtractFile`) streams and is
+not limited by it. A caller that reads files it did not make - a viewer, a
+mail client - can lower the limit to what it is prepared to hold;
+`UltraCanvasFileLoader::SetMaxDecompressedBytes` does that for `LoadFile`'s
+transparent decompression alone.
+
 Note on the UltraCanvas bridge: `UCVFSBridge::LZ4Compress` (in
 `UltraCanvasVirtualFSBridge`) predates this API and emits the LZ4
 *block* format, which has no header and is **not** readable by frame
@@ -477,7 +500,7 @@ direct zlib calls throughout the codebase.
 | **zlib** | Deflate/GZIP compression | Yes¹ |
 | **libzstd** | Zstandard compression | Recommended — `-DVIRTUALFS_USE_ZSTD=ON` (default OFF) |
 | **liblz4** | LZ4 fast compression | Optional — `-DVIRTUALFS_USE_LZ4=ON` (default OFF) |
-| **libmspack** | CHM, LIT, CAB (extended) | Planned — CHM provider not yet wired |
+| **libmspack** | CHM (`UCVFSBridge::ReadFromCHM`) | Optional — `-DVIRTUALFS_USE_LIBMSPACK=ON` (default OFF); a CHM provider, LIT and extended CAB are planned |
 | **wimlib** | WIM format | Planned — WIM provider not yet wired |
 | **libbrotli** | Brotli compression | Planned — detected by CMake, not yet used |
 

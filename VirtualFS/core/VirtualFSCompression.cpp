@@ -2,7 +2,8 @@
 // Raw buffer compression/decompression implementation
 // Version: 1.1.0 - a decompressed buffer grows with the bytes that arrive, not
 //                  to the size the stream announces, and stops at
-//                  VirtualFS_GetMaxInMemoryBytes() (OutOfMemory)
+//                  VirtualFS_GetMaxInMemoryBytes() (OutOfMemory), or at the limit
+//                  the call names (maxBytes)
 // Version: 1.0.0
 // Last Modified: 2026-12-05
 // Author: ULTRA OS Framework
@@ -51,8 +52,14 @@ constexpr uint64_t kDefaultMaxInMemory =
         sizeof(size_t) > 4 ? (uint64_t(2) << 30) : (uint64_t(512) << 20);
 std::atomic<uint64_t> g_maxInMemory{kDefaultMaxInMemory};
 
+// The limit one VirtualFS_DecompressBuffer call brought along (0: none), for
+// the decompressors it calls on this thread.
+thread_local uint64_t t_callLimit = 0;
+
 size_t MaxOutput() {
-    return static_cast<size_t>(g_maxInMemory.load(std::memory_order_relaxed));
+    uint64_t limit = g_maxInMemory.load(std::memory_order_relaxed);
+    if (t_callLimit > 0) limit = std::min(limit, t_callLimit);
+    return static_cast<size_t>(limit);
 }
 
 // The size a decompressor's buffer starts at. `announced` is what the caller
@@ -568,11 +575,17 @@ VirtualFSResult VirtualFS_DecompressBuffer(
     const uint8_t* data, size_t size,
     std::vector<uint8_t>& output,
     VirtualFSCompressionMethod method,
-    size_t sizeHint) {
+    size_t sizeHint,
+    uint64_t maxBytes) {
     output.clear();
     if (!data || size == 0) {
         return VirtualFSResult::InvalidArgument;
     }
+    struct CallLimit {
+        uint64_t previous;
+        explicit CallLimit(uint64_t bytes) : previous(t_callLimit) { t_callLimit = bytes; }
+        ~CallLimit() { t_callLimit = previous; }
+    } callLimit(maxBytes);
 
     if (method == VirtualFSCompressionMethod::Auto) {
         method = VirtualFS_DetectCompressionMethod(data, size);
@@ -583,6 +596,7 @@ VirtualFSResult VirtualFS_DecompressBuffer(
 
     switch (method) {
         case VirtualFSCompressionMethod::Store:
+            if (size > MaxOutput()) return VirtualFSResult::OutOfMemory;
             output.assign(data, data + size);
             return VirtualFSResult::Ok;
 #ifdef VIRTUALFS_HAS_ZLIB

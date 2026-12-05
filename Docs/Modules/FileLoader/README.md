@@ -362,6 +362,17 @@ Archive containers (ZIP, 7z, TAR, ...) are not unpacked here — browse
 those as folders through VirtualFS. Content that only looks compressed
 but fails to decode is returned unmodified.
 
+A compressed file of a few kilobytes can honestly hold gigabytes, and
+`LoadFile` holds what it unpacks in memory. A program that opens files it did
+not make sets, at start-up, how much one file may unpack to:
+
+```cpp
+UltraCanvasFileLoader::SetMaxDecompressedBytes(256u << 20);   // 256 MiB; 0: VirtualFS's limit (2 GiB)
+```
+
+A file that unpacks beyond the limit is not loaded - `success` is false and
+`error` says why; it is not handed over still compressed.
+
 ### Runtime Format Inventory
 Format availability varies by build: image codecs come from libvips, PDF from
 MuPDF, audio/video from the platform backend, and vector/3D formats from

@@ -132,22 +132,36 @@ Sundays, and uploads any crashing input as an artifact.
 CorelDRAW, OpenDocument Drawing, Xara, EPS and the icons are read by plug-ins
 and the core library, which the standalone project does not build. Their
 libFuzzer binaries come from the main build with
-`-DULTRACANVAS_BUILD_FUZZERS=ON`, linked against the project's own libraries
-- so they see what the build was compiled with. For coverage and the
-sanitizers, give the whole build the flags:
+`-DULTRACANVAS_BUILD_FUZZERS=ON`. In each, the reader's own sources are
+compiled a second time under AddressSanitizer and UndefinedBehaviorSanitizer
+and with coverage (`ultracanvas_fuzz_instrumented` in `CMakeLists.txt`: the
+patched libcdr and the CDR plug-in; the ODG reader, its converter and the zip
+package reader; the Xar plug-in and its converter; the EPS plug-in; the icon
+decoder) and linked in front of the project's libraries, which stay as the
+build compiled them. `MainBuildFuzz.cmake` is a configuration of the main
+build with just what these need - the core library, VirtualFS and the vector
+plug-ins, no application:
 
 ```sh
-SAN="-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=undefined"
-cmake -S . -B build-san -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-      -DBUILD_TESTS=ON -DULTRACANVAS_BUILD_FUZZERS=ON -DCMAKE_C_FLAGS="$SAN" -DCMAKE_CXX_FLAGS="$SAN"
-cmake --build build-san --target XarReaderFuzzer
+cmake -S . -B build-fuzz-main -G Ninja -C Tests/Fuzz/MainBuildFuzz.cmake
+cmake --build build-fuzz-main --target XarReaderFuzzer
 mkdir -p work-xar && cp Tests/Fuzz/corpus/xar/* media/vector/XAR/Apple5.xar work-xar/
-build-san/bin/XarReaderFuzzer work-xar -dict=Tests/Fuzz/xar.dict -max_len=131072 -max_total_time=600
+ASAN_OPTIONS=detect_container_overflow=0:detect_leaks=0 \
+build-fuzz-main/bin/XarReaderFuzzer work-xar -dict=Tests/Fuzz/xar.dict -max_len=131072 -max_total_time=600
 ```
 
-That is the whole library under the sanitizers, and a long build. No workflow
-runs these five yet: CI has their smoke runs, which are neither guided by
-coverage nor built with a sanitizer.
+The two `ASAN_OPTIONS` are needed because only the reader is instrumented: a
+`std::vector` filled on one side of that line and grown on the other trips
+AddressSanitizer's container annotations, and the start-up allocations of
+GLib, fontconfig and Pango are reported as leaks. What is not seen this way
+is a fault inside the uninstrumented rest (the vector storage a reader fills,
+cairo); for that, give the whole build the flags
+(`-DCMAKE_C_FLAGS=... -DCMAKE_CXX_FLAGS="-fsanitize=fuzzer-no-link,address,undefined"`),
+which works and is a much longer build.
+
+The workflow's `fuzz-main-build` job builds that configuration once and runs
+the five one after another - three minutes each when a reader changes,
+twenty-five on Sundays.
 
 ## When a crash turns up
 

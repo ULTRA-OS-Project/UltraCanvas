@@ -1,5 +1,7 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.cpp
 // Xara XAR vector graphics format plugin implementation for UltraCanvas
+// Version: 2.7.3 - a compressed section inflates no further than the in-memory limit
+//          (MaxInflatedSection: VirtualFS's where that module is built)
 // Version: 2.7.2 - the binary readers (ReadByte ... ReadRelativeCoord, the strings) check
 //          every read against the stream or the record it is taken from (Readable): a
 //          handler that misjudges a record's length reads zeros, not past the buffer
@@ -31,12 +33,16 @@
 #include <cmath>
 #include <algorithm>
 #include <functional>
+#include <limits>
 #include <iostream>
 #include <zlib.h>
 #include <map>
 #include <string>
 #include "UltraCanvasPathUtf8.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"   // VectorMould: the mould warp
+#ifdef ULTRACANVAS_HAS_VIRTUALFS
+#include <VirtualFS/VirtualFSCompression.h>   // VirtualFS_GetMaxInMemoryBytes
+#endif
 
 namespace UltraCanvas {
 
@@ -1901,33 +1907,58 @@ namespace UltraCanvas {
         return true;
     }
 
+    // The most a compressed section may inflate to. Deflate makes at most
+    // 1032 bytes of one, so a file sets its own bound - but a hundred
+    // megabytes of file bound nothing. With VirtualFS in the build it is that
+    // module's limit for any buffer unpacked into memory, so an application
+    // that lowers it lowers this too; without it, the same default.
+    static size_t MaxInflatedSection() {
+#ifdef ULTRACANVAS_HAS_VIRTUALFS
+        return static_cast<size_t>(VirtualFS::VirtualFS_GetMaxInMemoryBytes());
+#else
+        return sizeof(size_t) > 4 ? (size_t(2) << 30) : (size_t(512) << 20);
+#endif
+    }
+
     bool XARDocument::DecompressZlib(const uint8_t* compressedData, size_t compressedSize,
                                      std::vector<uint8_t>& decompressedData,
                                      size_t& consumedCompressedBytes) {
-        decompressedData.resize(std::max<size_t>(compressedSize * 4, 65536));
+        const size_t limit = MaxInflatedSection();
+        if (compressedSize > std::numeric_limits<uInt>::max()) return false;
+        decompressedData.resize(std::min(std::max<size_t>(compressedSize * 4, 65536), limit));
         z_stream stream;
         std::memset(&stream, 0, sizeof(stream));
         stream.next_in = const_cast<uint8_t*>(compressedData);
         stream.avail_in = static_cast<uInt>(compressedSize);
-        stream.next_out = decompressedData.data();
-        stream.avail_out = static_cast<uInt>(decompressedData.size());
 
         // Xar uses raw deflate (no zlib 2-byte header / Adler32 trailer).
         // -15 = MAX_WBITS with sign flipped to request raw deflate mode.
         if (inflateInit2(&stream, -15) != Z_OK) return false;
+        size_t written = 0;
         int result;
         while (true) {
+            if (written == decompressedData.size()) {
+                if (decompressedData.size() >= limit) {
+                    Warn("Compressed section inflates beyond the in-memory limit");
+                    inflateEnd(&stream);
+                    return false;
+                }
+                decompressedData.resize(decompressedData.size() > limit / 2
+                                            ? limit : decompressedData.size() * 2);
+            }
+            // Offered in pieces a uInt holds, whatever the buffer's size.
+            const uInt offered = static_cast<uInt>(
+                    std::min<size_t>(decompressedData.size() - written, size_t(1) << 30));
+            stream.next_out = decompressedData.data() + written;
+            stream.avail_out = offered;
             result = inflate(&stream, Z_NO_FLUSH);
+            written += offered - stream.avail_out;
             if (result == Z_STREAM_END) break;
             if (result == Z_BUF_ERROR || result == Z_OK) {
-                if (stream.avail_out == 0) {
-                    size_t used = stream.total_out;
-                    decompressedData.resize(decompressedData.size() * 2);
-                    stream.next_out = decompressedData.data() + used;
-                    stream.avail_out = static_cast<uInt>(decompressedData.size() - used);
-                }
-                if (stream.avail_in == 0 && result == Z_OK) {
-                    // Need more input but none available
+                // Out of room: grown above. Out of input before the end
+                // marker: the section is cut short.
+                if (stream.avail_out == 0) continue;
+                if (stream.avail_in == 0) {
                     inflateEnd(&stream);
                     return false;
                 }
@@ -1936,7 +1967,7 @@ namespace UltraCanvas {
             inflateEnd(&stream);
             return false;
         }
-        decompressedData.resize(stream.total_out);
+        decompressedData.resize(written);
         consumedCompressedBytes = stream.total_in;
         inflateEnd(&stream);
         return true;

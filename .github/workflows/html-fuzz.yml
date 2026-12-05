@@ -24,6 +24,13 @@ name: Fuzz
 # the full library (HTMLBuilderFuzzSmoke, PptReaderFuzzSmoke, and the
 # CorelDRAW, OpenDocument Drawing, Xara, EPS and icon readers') run in
 # build.yml's ctest instead.
+#
+# The CorelDRAW, OpenDocument Drawing, Xara, EPS and icon readers live in the
+# plug-ins and the core library, so their libFuzzer binaries come from the
+# main build: the `fuzz-main-build` job configures a small one
+# (Tests/Fuzz/MainBuildFuzz.cmake: the core library and the vector plug-ins,
+# no application) in which each reader's own sources are compiled under the
+# sanitizers, builds it once and runs the five one after another.
 
 # Trigger policy matches build.yml / source-checks.yml: `pull_request` covers
 # feature branches, so listing them under `push` too would run this twice
@@ -63,6 +70,15 @@ on:
       - 'UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp'
       - 'UltraCanvas/include/UltraCanvasVirtualFSBridge.h'
       - 'UltraCanvas/include/UltraCanvasPathUtf8.h'
+      # The readers of the main build (the fuzz-main-build job).
+      - 'UltraCanvas/Plugins/Vector/CDR/**'
+      - 'UltraCanvas/third_party/libcdr/**'
+      - 'UltraCanvas/Plugins/Vector/XAR/**'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.*'
+      - 'UltraCanvas/Plugins/Vector/EPS/**'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasODG*'
+      - 'UltraCanvas/core/UltraCanvasIconResource.cpp'
+      - 'UltraCanvas/include/UltraCanvasIconResource.h'
       - 'media/vector/AI/mandalorian-star-wars.ai'    # seeds beside the corpus
       - 'media/vector/DWG/Audi-Q5-DWGFree.com_.dwg'
       - '.github/workflows/html-fuzz.yml'
@@ -173,5 +189,80 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}-fuzz-artifacts
+          path: artifacts/
+          if-no-files-found: ignore
+
+  # The five readers that exist only in the main build. One job, one build:
+  # a matrix would build the library five times.
+  fuzz-main-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      # The readers' sources are instrumented, the rest of the library is not:
+      # AddressSanitizer's container annotations do not hold across that line,
+      # and GLib's and Pango's start-up allocations would be reported as leaks.
+      ASAN_OPTIONS: detect_container_overflow=0:detect_leaks=0
+    steps:
+      - uses: actions/checkout@v5
+
+      # What the core library and the vector plug-ins need to configure with
+      # MainBuildFuzz.cmake - build.yml's Linux list less everything an
+      # application or an optional module asks for.
+      - name: Install clang, its libFuzzer runtime and the library's dependencies
+        timeout-minutes: 45
+        run: |
+          scripts/ci-apt.sh update
+          scripts/ci-apt.sh install clang libclang-rt-dev ninja-build cmake pkg-config
+          scripts/ci-apt.sh install libcairo2-dev libpango1.0-dev libharfbuzz-dev \
+            libfontconfig1-dev libfreetype6-dev libglib2.0-dev libvips-dev \
+            libtinyxml2-dev libfmt-dev
+          scripts/ci-apt.sh install libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            libxext-dev libgl1-mesa-dev libgtk-3-dev
+          # The patched libcdr, and VirtualFS.
+          scripts/ci-apt.sh install librevenge-dev zlib1g-dev libboost-dev liblcms2-dev \
+            libicu-dev libarchive-dev libsodium-dev libssl-dev
+
+      - name: Build the five fuzz targets
+        run: |
+          cmake -S . -B build-fuzz-main -G Ninja -C Tests/Fuzz/MainBuildFuzz.cmake
+          cmake --build build-fuzz-main --target CdrReaderFuzzer OdgReaderFuzzer \
+            XarReaderFuzzer EpsReaderFuzzer IconReaderFuzzer
+
+      - name: Fuzz
+        run: |
+          SECONDS_TO_RUN=180
+          if [ "${{ github.event_name }}" = "schedule" ]; then SECONDS_TO_RUN=1500; fi
+          failed=""
+          # target:corpus:max_len:a seed beside the corpus
+          for row in \
+              CdrReader:cdr:131072:media/vector/CDR/dubai-atlantis.cdr \
+              OdgReader:odg:65536:media/vector/ODG/gradients.odg \
+              XarReader:xar:131072:media/vector/XAR/Apple5.xar \
+              EpsReader:eps:16384:media/vector/EPS/demo.eps \
+              IconReader:icon:16384:media/images/dice.ico; do
+            IFS=: read -r target corpus max_len sample <<< "$row"
+            echo "::group::$target"
+            mkdir -p "work/$target" artifacts
+            cp Tests/Fuzz/corpus/$corpus/* "work/$target/"
+            if [ -f "$sample" ]; then cp "$sample" "work/$target/"; fi
+            if ! build-fuzz-main/bin/${target}Fuzzer "work/$target" \
+                -dict=Tests/Fuzz/$corpus.dict \
+                -max_len=$max_len -timeout=20 -rss_limit_mb=4096 \
+                -max_total_time=$SECONDS_TO_RUN -print_final_stats=1 \
+                -artifact_prefix=artifacts/$target-; then
+              failed="$failed $target"
+            fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::findings in:$failed (the inputs are in the artifact)"
+            exit 1
+          fi
+
+      - name: Upload the crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: main-build-fuzz-artifacts
           path: artifacts/
           if-no-files-found: ignore

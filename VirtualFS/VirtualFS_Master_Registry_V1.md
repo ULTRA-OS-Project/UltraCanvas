@@ -826,7 +826,8 @@ VirtualFSResult VirtualFS_DecompressBuffer(
     const uint8_t* data, size_t size,
     std::vector<uint8_t>& output,
     VirtualFSCompressionMethod method = VirtualFSCompressionMethod::Auto,
-    size_t sizeHint = 0);
+    size_t sizeHint = 0,
+    uint64_t maxBytes = 0);
     // Decompresses a memory buffer
     // @param data - Input buffer start (compressed stream)
     // @param size - Input size in bytes
@@ -834,11 +835,14 @@ VirtualFSResult VirtualFS_DecompressBuffer(
     // @param method - Compression method; Auto detects from magic bytes
     // @param sizeHint - Expected decompressed size (0 = unknown); the buffer
     //                   starts at it, where the input could plausibly hold it
+    // @param maxBytes - This call's own ceiling for the output (0 = none);
+    //                   it lowers VirtualFS_GetMaxInMemoryBytes(), never raises it
     // @return Success; NotSupported if method not compiled in;
     //         ArchiveUnsupported if Auto detection fails;
     //         ArchiveCorrupt on a malformed stream;
-    //         OutOfMemory beyond VirtualFS_GetMaxInMemoryBytes()
-    // Vector overload: VirtualFS_DecompressBuffer(input, output, method, sizeHint)
+    //         OutOfMemory beyond the lower of maxBytes and
+    //         VirtualFS_GetMaxInMemoryBytes()
+    // Vector overload: VirtualFS_DecompressBuffer(input, output, method, sizeHint, maxBytes)
 
 uint64_t VirtualFS_GetMaxInMemoryBytes();
 void VirtualFS_SetMaxInMemoryBytes(uint64_t bytes);

@@ -4,6 +4,7 @@
 // UltraCanvasNativeDialogs. NotifyRecentFile is implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.23.0 - SetMaxDecompressedBytes: a ceiling for what LoadFile unpacks a compressed file to
 // Version: 1.22.0 - AddPresentationLoadTypes: the Open dialog's types for a deck (what LoadPresentation reads)
 // Version: 1.21.0 - LoadPresentation: a deck of any kind read into the deck model - .pptx and kin,
 //                  .odp and kin, and PowerPoint 97-2003 .ppt / .pps / .pot (UltraCanvasPresentationPpt.h);
@@ -38,7 +39,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -181,6 +182,18 @@ namespace UltraCanvas {
         // without it the raw bytes are returned.
         static FileBytesResult LoadFile(const std::string& pathOrUrl,
                                         bool autoDecompress = true);
+
+        // The most bytes LoadFile's transparent decompression may unpack one
+        // file to. A compressed file a few kilobytes long can honestly hold
+        // gigabytes, and LoadFile holds the result in memory: a program that
+        // opens files it did not make (a viewer, a mail client) sets this at
+        // start-up to what it is prepared to hold. A file that unpacks
+        // beyond it is not loaded: success is false and error says so (it is
+        // not handed over still compressed). 0, the default, leaves it at
+        // VirtualFS's own limit (VirtualFS_GetMaxInMemoryBytes, 2 GiB), which
+        // a value here can lower but not raise. Process-wide.
+        static void SetMaxDecompressedBytes(uint64_t bytes);
+        static uint64_t GetMaxDecompressedBytes();
 
         // Writes `bytes` to a local path as they are - the counterpart of
         // LoadFile for content no format writer stands for (a database blob,

@@ -1,7 +1,9 @@
 # VirtualFS/CMakeLists.txt
 # Build configuration for VirtualFS module
+# Version: 1.1.0 - VIRTUALFS_USE_LIBMSPACK: finds libmspack and defines VIRTUALFS_HAS_LIBMSPACK,
+#                  which nothing ever did
 # Version: 1.0.0
-# Last Modified: 2026-01-10
+# Last Modified: 2026-12-05
 # Author: ULTRA OS Framework
 
 cmake_minimum_required(VERSION 3.16)
@@ -26,6 +28,7 @@ option(VIRTUALFS_USE_ZLIB "Use zlib for basic compression" ON)
 option(VIRTUALFS_USE_ZSTD "Use Zstandard compression" OFF)
 option(VIRTUALFS_USE_LZ4 "Use LZ4 compression" OFF)
 option(VIRTUALFS_USE_BROTLI "Use Brotli compression" OFF)
+option(VIRTUALFS_USE_LIBMSPACK "Use libmspack (CHM: the bridge's ReadFromCHM)" OFF)
 
 # ============================================================================
 # C++ STANDARD
@@ -119,6 +122,31 @@ if(VIRTUALFS_USE_BROTLI)
     if(BROTLI_FOUND)
         message(STATUS "Found Brotli: ${BROTLI_LIBRARIES}")
         list(APPEND VIRTUALFS_DEFINITIONS VIRTUALFS_HAS_BROTLI)
+    endif()
+endif()
+
+# libmspack: Microsoft's compiled HTML help (.chm), which libarchive does not
+# read. Off unless asked for, like the three above: it is one more library an
+# installed program then needs. With it UltraCanvasVirtualFSBridge::ReadFromCHM
+# reads an entry; without it that function says the library is missing.
+if(VIRTUALFS_USE_LIBMSPACK)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(LIBMSPACK libmspack)
+    endif()
+
+    if(NOT LIBMSPACK_FOUND)
+        find_path(LIBMSPACK_INCLUDE_DIRS mspack.h)
+        find_library(LIBMSPACK_LIBRARIES mspack)
+        if(LIBMSPACK_INCLUDE_DIRS AND LIBMSPACK_LIBRARIES)
+            set(LIBMSPACK_FOUND TRUE)
+        endif()
+    endif()
+
+    if(LIBMSPACK_FOUND)
+        message(STATUS "Found libmspack: ${LIBMSPACK_LIBRARIES}")
+        list(APPEND VIRTUALFS_DEFINITIONS VIRTUALFS_HAS_LIBMSPACK)
+    else()
+        message(WARNING "VIRTUALFS_USE_LIBMSPACK is on, but libmspack was not found - CHM support disabled")
     endif()
 endif()
 
@@ -258,6 +286,14 @@ endif()
 
 if(BROTLI_FOUND)
     target_include_directories(VirtualFS PRIVATE ${BROTLI_INCLUDE_DIRS})
+endif()
+
+# PUBLIC, include path and library both: it is the UltraCanvas bridge that
+# includes mspack.h and calls it, as a consumer of this target.
+if(LIBMSPACK_FOUND)
+    target_include_directories(VirtualFS PUBLIC "$<BUILD_INTERFACE:${LIBMSPACK_INCLUDE_DIRS}>")
+    target_link_directories(VirtualFS PUBLIC "$<BUILD_INTERFACE:${LIBMSPACK_LIBRARY_DIRS}>")
+    target_link_libraries(VirtualFS PUBLIC ${LIBMSPACK_LIBRARIES})
 endif()
 
 # ============================================================================

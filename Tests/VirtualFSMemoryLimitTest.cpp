@@ -113,6 +113,22 @@ int main(int argc, char** argv) {
               "buffer above the limit answers OutOfMemory");
         CHECK(got.empty(), "and leaves nothing in the output");
         VirtualFS_SetMaxInMemoryBytes(0);
+
+        // --- 4. One call's own limit -----------------------------------------
+        CHECK(VirtualFS_DecompressBuffer(packed.data(), packed.size(), got,
+                                         VirtualFSCompressionMethod::Deflate, 0,
+                                         64 * 1024) == VirtualFSResult::OutOfMemory &&
+              got.empty(), "a call's maxBytes below the content answers OutOfMemory");
+        CHECK(VirtualFS_DecompressBuffer(packed, got) == VirtualFSResult::Ok && got == large,
+              "and does not outlive the call");
+        CHECK(VirtualFS_DecompressBuffer(packed, got, VirtualFSCompressionMethod::Deflate, 0,
+                                         large.size()) == VirtualFSResult::Ok && got == large,
+              "a call's maxBytes of exactly the content is enough");
+        VirtualFS_SetMaxInMemoryBytes(64 * 1024);
+        CHECK(VirtualFS_DecompressBuffer(packed, got, VirtualFSCompressionMethod::Deflate, 0,
+                                         uint64_t(1) << 30) == VirtualFSResult::OutOfMemory,
+              "a call's maxBytes lowers the process limit, never raises it");
+        VirtualFS_SetMaxInMemoryBytes(0);
     } else {
         std::printf("  SKIP  deflate not built in - buffer checks skipped\n");
     }

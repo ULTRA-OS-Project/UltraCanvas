@@ -5833,6 +5833,30 @@ add_test(NAME FileLoaderOfficeKindTest COMMAND FileLoaderOfficeKindTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: FileLoaderOfficeKindTest")
 
+# ===== FILELOADER DECOMPRESSION LIMIT TEST =====
+# UltraCanvasFileLoader::SetMaxDecompressedBytes: a .gz that unpacks beyond
+# the limit is refused by LoadFile. Needs zlib to make the .gz; skips itself
+# in a build without VirtualFS (LoadFile does not unpack there). No window.
+find_package(ZLIB QUIET)
+if(ZLIB_FOUND)
+    message(STATUS "  Building FileLoaderDecompressLimitTest...")
+    add_executable(FileLoaderDecompressLimitTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/FileLoaderDecompressLimitTest.cpp
+    )
+    target_include_directories(FileLoaderDecompressLimitTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(FileLoaderDecompressLimitTest PRIVATE cxx_std_20)
+    target_link_libraries(FileLoaderDecompressLimitTest PRIVATE UltraCanvas ZLIB::ZLIB)
+    set_target_properties(FileLoaderDecompressLimitTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME FileLoaderDecompressLimitTest
+             COMMAND FileLoaderDecompressLimitTest ${CMAKE_BINARY_DIR}/fileloader-limit-out
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: FileLoaderDecompressLimitTest")
+else()
+    message(STATUS "  zlib not found - FileLoaderDecompressLimitTest disabled")
+endif()
+
 # ===== OFFICE TEMPLATES TEST =====
 # The templates UltraOffice ships (media/templates/office/) are made by this
 # test's --write mode with the framework's writers; the test checks that each
@@ -6227,6 +6251,33 @@ if(TARGET UltraCanvasXARPlugin AND TARGET UltraCanvasVectorPlugin)
     message(STATUS "    Test registered: XARWriterTest")
 else()
     message(STATUS "  XARWriterTest skipped (needs UltraCanvasXARPlugin and UltraCanvasVectorPlugin)")
+endif()
+
+# ===== XAR INFLATE LIMIT TEST =====
+# A Xar compressed section that inflates beyond the in-memory limit is
+# refused, not grown into. Lowers the limit through VirtualFS where that
+# module is in the build; without it only the default is exercised.
+if(TARGET UltraCanvasXARPlugin AND TARGET UltraCanvasVectorPlugin)
+    find_package(ZLIB QUIET)
+endif()
+if(TARGET UltraCanvasXARPlugin AND TARGET UltraCanvasVectorPlugin AND ZLIB_FOUND)
+    message(STATUS "  Building XARInflateLimitTest...")
+    add_executable(XARInflateLimitTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/XARInflateLimitTest.cpp
+    )
+    target_include_directories(XARInflateLimitTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR} ${ULTRACANVAS_ROOT}/UltraCanvas/Plugins)
+    target_compile_features(XARInflateLimitTest PRIVATE cxx_std_20)
+    target_link_libraries(XARInflateLimitTest PRIVATE
+        UltraCanvasVectorPlugin UltraCanvasXARPlugin UltraCanvas ZLIB::ZLIB)
+    set_target_properties(XARInflateLimitTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME XARInflateLimitTest COMMAND XARInflateLimitTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: XARInflateLimitTest")
+else()
+    message(STATUS "  XARInflateLimitTest skipped (needs the Xar and vector plug-ins and zlib)")
 endif()
 
 # Example:

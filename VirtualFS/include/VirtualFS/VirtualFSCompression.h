@@ -1,7 +1,8 @@
 // VirtualFS/include/VirtualFS/VirtualFSCompression.h
 // Raw buffer compression/decompression API
 // Version: 1.1.0 - VirtualFS_GetMaxInMemoryBytes / VirtualFS_SetMaxInMemoryBytes: the limit of
-//                  one decompressed buffer and of one archive entry read into memory
+//                  one decompressed buffer and of one archive entry read into memory;
+//                  VirtualFS_DecompressBuffer takes a limit of its own (maxBytes)
 // Version: 1.0.0
 // Last Modified: 2026-12-05
 // Author: ULTRA OS Framework
@@ -121,24 +122,29 @@ void VirtualFS_SetMaxInMemoryBytes(uint64_t bytes);
  * @param method Compression method; Auto detects from magic bytes
  * @param sizeHint Expected decompressed size (0 = unknown); the buffer
  *                 starts at it, where the input could plausibly hold that much
+ * @param maxBytes The most this one call may unpack (0: the process limit,
+ *                 VirtualFS_GetMaxInMemoryBytes()); it can only lower that
+ *                 limit, never raise it
  * @return Success, NotSupported if the method is not compiled in,
  *         ArchiveUnsupported if Auto detection fails,
  *         ArchiveCorrupt on a malformed stream,
- *         OutOfMemory beyond VirtualFS_GetMaxInMemoryBytes()
+ *         OutOfMemory beyond the limit
  */
 VirtualFSResult VirtualFS_DecompressBuffer(
     const uint8_t* data, size_t size,
     std::vector<uint8_t>& output,
     VirtualFSCompressionMethod method = VirtualFSCompressionMethod::Auto,
-    size_t sizeHint = 0);
+    size_t sizeHint = 0,
+    uint64_t maxBytes = 0);
 
 /// Vector overload of VirtualFS_DecompressBuffer
 inline VirtualFSResult VirtualFS_DecompressBuffer(
     const std::vector<uint8_t>& input,
     std::vector<uint8_t>& output,
     VirtualFSCompressionMethod method = VirtualFSCompressionMethod::Auto,
-    size_t sizeHint = 0) {
-    return VirtualFS_DecompressBuffer(input.data(), input.size(), output, method, sizeHint);
+    size_t sizeHint = 0,
+    uint64_t maxBytes = 0) {
+    return VirtualFS_DecompressBuffer(input.data(), input.size(), output, method, sizeHint, maxBytes);
 }
 
 } // namespace VirtualFS

@@ -1,6 +1,8 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
+// Version: 1.16.1 - SetMaxDecompressedBytes / GetMaxDecompressedBytes; a file that unpacks beyond the
+//          in-memory limit is an error, not handed over still compressed
 // Version: 1.16.0 - AddPresentationLoadTypes
 // Version: 1.15.1 - LoadVectorDocument / CanLoadVectorDocument / GetVectorLoadExtensions: the formats
 //                  opened for editing only (ImportableVectorExtensions - PDF) as well
@@ -28,7 +30,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -87,6 +89,9 @@ namespace UltraCanvas {
             return true;
         }
 
+        // SetMaxDecompressedBytes; 0: VirtualFS's limit alone.
+        std::atomic<uint64_t> g_maxDecompressedBytes{0};
+
         // Transparent decompression: apps get the plain payload regardless of
         // whether the source was gzip/zlib/Zstd/LZ4 compressed. Detection is
         // by magic bytes; content that only looks compressed (the zlib header
@@ -100,9 +105,19 @@ namespace UltraCanvas {
             if (method == VirtualFS::VirtualFSCompressionMethod::Auto) return;
 
             std::vector<uint8_t> plain;
-            if (VirtualFS::VirtualFS_DecompressBuffer(out.bytes.data(), out.bytes.size(),
-                                                      plain, method)
-                    == VirtualFS::VirtualFSResult::Ok) {
+            const VirtualFS::VirtualFSResult unpacked = VirtualFS::VirtualFS_DecompressBuffer(
+                    out.bytes.data(), out.bytes.size(), plain, method, 0,
+                    g_maxDecompressedBytes.load(std::memory_order_relaxed));
+            if (unpacked == VirtualFS::VirtualFSResult::OutOfMemory) {
+                // It did decode - for as long as it was let. Handing the
+                // compressed bytes over as the content would be wrong, and so
+                // would holding what it unpacks to.
+                out.success = false;
+                out.error = "the file unpacks to more than may be held in memory";
+                out.bytes.clear();
+                return;
+            }
+            if (unpacked == VirtualFS::VirtualFSResult::Ok) {
                 // gzip and zlib both decode through Deflate; report gzip by
                 // its distinct magic so callers see the on-disk format
                 if (method == VirtualFS::VirtualFSCompressionMethod::Deflate &&
@@ -127,6 +142,14 @@ namespace UltraCanvas {
                StartsWithCaseInsensitive(s, "ftp://")   ||
                StartsWithCaseInsensitive(s, "ftps://")  ||
                StartsWithCaseInsensitive(s, "sftp://");
+    }
+
+    void UltraCanvasFileLoader::SetMaxDecompressedBytes(uint64_t bytes) {
+        g_maxDecompressedBytes.store(bytes, std::memory_order_relaxed);
+    }
+
+    uint64_t UltraCanvasFileLoader::GetMaxDecompressedBytes() {
+        return g_maxDecompressedBytes.load(std::memory_order_relaxed);
     }
 
     FileBytesResult UltraCanvasFileLoader::LoadFile(const std::string& pathOrUrl,
