@@ -4193,134 +4193,11 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         ShowSearchBar(SearchBarMode::Find);
     }
 
-//    void UltraCanvasTextEditor::OnEditSearch() {
-//        auto doc = GetActiveDocument();
-//        if (!doc || !doc->textArea) return;
-//
-//        // Create find dialog if not exists
-//        if (!findDialog) {
-//            findDialog = CreateFindDialog();
-//
-//            // Wire up callbacks
-//            findDialog->SetSearchHistory(searchHistory);
-//
-//            // In the onResult callback, save history back before destroying:
-//            findDialog->onResult = [this](DialogResult res) {
-//                if (findDialog) {
-//                    searchHistory = findDialog->GetSearchHistory();
-//                    configFile.SaveSearchHistory(searchHistory, replaceHistory);
-//                }
-//                findDialog.reset();
-//            };
-//
-//            findDialog->onFindNext = [this](const std::string& searchText, bool caseSensitive, bool wholeWord) {
-//                auto doc = GetActiveDocument();
-//                if (doc && doc->textArea) {
-//                    doc->textArea->SetTextToFind(searchText, caseSensitive);
-//                    doc->textArea->FindNext();
-//
-//                    // Update status in the dialog
-//                    int total = doc->textArea->CountMatches(searchText, caseSensitive);
-//                    int current = doc->textArea->GetCurrentMatchIndex(searchText, caseSensitive);
-//                    findDialog->UpdateStatus(current, total);
-//                }
-//            };
-//
-//            findDialog->onFindPrevious = [this](const std::string& searchText, bool caseSensitive, bool wholeWord) {
-//                auto doc = GetActiveDocument();
-//                if (doc && doc->textArea) {
-//                    doc->textArea->SetTextToFind(searchText, caseSensitive);
-//                    doc->textArea->FindPrevious();
-//
-//                    int total = doc->textArea->CountMatches(searchText, caseSensitive);
-//                    int current = doc->textArea->GetCurrentMatchIndex(searchText, caseSensitive);
-//                    findDialog->UpdateStatus(current, total);
-//                }
-//            };
-//        }
-//
-//        // Show dialog
-//        findDialog->ShowModal();
-//    }
-
     void UltraCanvasTextEditor::OnEditReplace() {
         auto doc = GetActiveDocument();
         if (!doc || !doc->textArea) return;
         ShowSearchBar(SearchBarMode::Replace);
     }
-
-//    void UltraCanvasTextEditor::OnEditReplace() {
-//        auto doc = GetActiveDocument();
-//        if (!doc || !doc->textArea) return;
-//
-//        // Create replace dialog if not exists
-//        if (!replaceDialog) {
-//            replaceDialog = CreateReplaceDialog();
-//
-//            // Wire up callbacks
-//            replaceDialog->SetFindHistory(searchHistory);
-//            replaceDialog->SetReplaceHistory(replaceHistory);
-//
-//            // In the onResult callback:
-//            replaceDialog->onResult = [this](DialogResult res) {
-//                if (replaceDialog) {
-//                    searchHistory = replaceDialog->GetFindHistory();
-//                    replaceHistory = replaceDialog->GetReplaceHistory();
-//                    configFile.SaveSearchHistory(searchHistory, replaceHistory);
-//                }
-//                replaceDialog.reset();
-//            };
-//            replaceDialog->onFindNext = [this](const std::string& findText, bool caseSensitive, bool wholeWord) {
-//                auto doc = GetActiveDocument();
-//                if (doc && doc->textArea) {
-//                    doc->textArea->SetTextToFind(findText, caseSensitive);
-//                    doc->textArea->FindNext();
-//
-//                    int total = doc->textArea->CountMatches(findText, caseSensitive);
-//                    int current = doc->textArea->GetCurrentMatchIndex(findText, caseSensitive);
-//                    replaceDialog->UpdateStatus(current, total);
-//                }
-//            };
-//
-//            replaceDialog->onReplace = [this](const std::string& findText, const std::string& replaceText,
-//                                              bool caseSensitive, bool wholeWord) {
-//                auto doc = GetActiveDocument();
-//                if (doc && doc->textArea) {
-//                    // Find current occurrence
-//                    doc->textArea->SetTextToFind(findText, caseSensitive);
-//                    // Replace single occurrence
-//                    doc->textArea->ReplaceText(findText, replaceText, false);
-//
-//                    // After replace, update counts (total may have decreased by 1)
-//                    int total = doc->textArea->CountMatches(findText, caseSensitive);
-//                    int current = doc->textArea->GetCurrentMatchIndex(findText, caseSensitive);
-//                    replaceDialog->UpdateStatus(current, total);
-//                }
-//            };
-//
-//            replaceDialog->onReplaceAll = [this](const std::string& findText, const std::string& replaceText,
-//                                                 bool caseSensitive, bool wholeWord) {
-//                auto doc = GetActiveDocument();
-//                if (doc && doc->textArea) {
-//                    // Replace all occurrences
-//                    doc->textArea->ReplaceText(findText, replaceText, true);
-//
-//                    // After replace all, show "0 found" (all replaced)
-//                    int total = doc->textArea->CountMatches(findText, caseSensitive);
-//                    if (total == 0) {
-//                        replaceDialog->UpdateStatus(0, 0);
-//                        // Optionally show a more descriptive message:
-//                        // replaceDialog->SetStatusText("All replaced");
-//                    } else {
-//                        replaceDialog->UpdateStatus(0, total);
-//                    }
-//                }
-//            };
-//        }
-//
-//        // Show dialog
-//        replaceDialog->ShowModal();
-//    }
 
     void UltraCanvasTextEditor::OnEditGoToLine() {
         auto doc = GetActiveDocument();
@@ -4553,9 +4430,28 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         descLabel->SetTextColor(Color(60, 60, 60));
         descLabel->SetAlignment(TextAlignment::Left);
         descLabel->SetWrap(TextWrap::WrapWord);
-        descLabel->SetMargin(0, 20, 8, 20);
-        aboutDialog->AddChild(descLabel);
-        descLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        descLabel->SetMargin(0, 20, 0, 20);
+        // As tall as its text at the dialog's width, in a box that takes the
+        // dialog's spare height and scrolls (vertically) what does not fit:
+        // a translation runs longer than the English ("Automatisches
+        // Speichern und Wiederherstellung nach Absturz" wraps), and a fixed
+        // height cut off the list's end.
+        descLabel->size.height = CSSLayout::Dimension::Auto();
+        auto descBox = std::make_shared<UltraCanvasContainer>("AboutDescBox", 0, 0, 350, 120);
+        {
+            ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
+            cs.autoShowScrollbars = true;
+            cs.autoShowHorizontalScrollbar = false;
+            descBox->SetContainerStyle(cs);
+        }
+        descBox->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        descBox->AddChild(descLabel);
+        descLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch).SetFlexShrink(0);
+        aboutDialog->AddChild(descBox);
+        descBox->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch)
+                           .SetFlexGrow(1).SetFlexShrink(1);
+        descBox->size.height = CSSLayout::Dimension::Px(60);   // basis; it grows
+        descBox->SetMargin(0, 0, 8, 0);
 
         aboutDialog->AddSpacer(10);
 
@@ -4580,9 +4476,6 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         urlLabel->SetMargin(0, 0, 10, 20);
         aboutDialog->AddChild(urlLabel);
         urlLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch).SetAlignSelf(CSSLayout::AlignSelf::Center);
-
-        // Push OK button to the bottom
-        aboutDialog->AddStretchSpacer(1);
 
         // OK button
         auto okButton = std::make_shared<UltraCanvasButton>("AboutOK",  80, 28);
