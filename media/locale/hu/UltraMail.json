@@ -314,6 +314,14 @@
   "Mail security…": "Levelezésbiztonság…",
   "Mail server connection": "Kapcsolat a levelezési kiszolgálóval",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Az máshol már elolvasott levelek és az új fiók első letöltése nem váltanak ki értesítést.",
+  "mail|{n} message": {
+    "one": "{n} üzenet",
+    "other": "{n} üzenet"
+  },
+  "mail|{n} unread": {
+    "one": "{n} olvasatlan",
+    "other": "{n} olvasatlan"
+  },
   "Mark as Unread": "Megjelölés olvasatlanként",
   "Message sent to {0}.": "Üzenet elküldve ide: {0}.",
   "Message source": "Az üzenet forrása",

@@ -38,6 +38,7 @@
 //   std::string progress = UltraCanvas::TrF("Deleted {0} of {1}", done, count);      // "1 von 3 gelöscht"
 //   std::string language = UltraCanvas::UltraLocalisation::CurrentLanguage();        // "de"
 //
+// Version: 1.3.0 - TrNC: a plural text with a context
 // Version: 1.2.0 - LocaleFormats from the operating system (Windows, macOS, POSIX, the browser) or CLDR's
 //                  for the language (FormatSource, Language.conf's formats=); FormatInteger, FormatPercent,
 //                  FormatFileSize, FormatDate, FormatTime, FormatDateTime, FormatDatePattern
@@ -74,6 +75,11 @@ namespace UltraCanvas {
     // under the CLDR category names. Untranslated, the English singular for
     // 1 and the plural otherwise.
     std::string TrN(std::string_view singular, std::string_view plural, long long count);
+
+    // TrN, disambiguated like TrC: the entry is keyed on "context|singular",
+    // so mail's "{n} message" and a chat's are two entries.
+    std::string TrNC(std::string_view context, std::string_view singular, std::string_view plural,
+                     long long count);
 
     namespace LocalisationDetail {
         std::string Substitute(std::string_view text, const std::vector<std::string>& args);

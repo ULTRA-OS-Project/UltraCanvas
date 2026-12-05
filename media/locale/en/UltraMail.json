@@ -67,9 +67,7 @@
     "This cannot be undone.",
     "To",
     "Unread",
-    "Unsubscribe",
-    "{n} message",
-    "{n} unread"
+    "Unsubscribe"
   ],
   "\"Re:\" or \"Fw:\" from a sender you never wrote to": "\"Re:\" or \"Fw:\" from a sender you never wrote to",
   "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.": "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.",
@@ -384,6 +382,14 @@
   "Mail security…": "Mail security…",
   "Mail server connection": "Mail server connection",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Mail you have already read elsewhere, and the first download of a new account, raise no notification.",
+  "mail|{n} message": {
+    "one": "{n} message",
+    "other": "{n} messages"
+  },
+  "mail|{n} unread": {
+    "one": "{n} unread",
+    "other": "{n} unread"
+  },
   "Mark as Unread": "Mark as Unread",
   "Message sent to {0}.": "Message sent to {0}.",
   "Message source": "Message source",

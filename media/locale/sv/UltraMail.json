@@ -314,6 +314,14 @@
   "Mail security…": "E-postsäkerhet …",
   "Mail server connection": "Anslutning till e-postservern",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Mejl du redan läst någon annanstans, och den första nedladdningen av ett nytt konto, ger ingen avisering.",
+  "mail|{n} message": {
+    "one": "{n} meddelande",
+    "other": "{n} meddelanden"
+  },
+  "mail|{n} unread": {
+    "one": "{n} oläst",
+    "other": "{n} olästa"
+  },
   "Mark as Unread": "Markera som oläst",
   "Message sent to {0}.": "Meddelande skickat till {0}.",
   "Message source": "Meddelandekälla",

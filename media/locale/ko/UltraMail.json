@@ -308,6 +308,12 @@
   "Mail security…": "메일 보안…",
   "Mail server connection": "메일 서버 연결",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "다른 곳에서 이미 읽은 메일과 새 계정의 첫 다운로드는 알림을 표시하지 않습니다.",
+  "mail|{n} message": {
+    "other": "메시지 {n}개"
+  },
+  "mail|{n} unread": {
+    "other": "읽지 않음 {n}개"
+  },
   "Mark as Unread": "읽지 않음으로 표시",
   "Message sent to {0}.": "{0}에게 메시지를 보냈습니다.",
   "Message source": "메시지 소스",

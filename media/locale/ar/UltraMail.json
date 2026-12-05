@@ -338,6 +338,22 @@
   "Mail security…": "أمان البريد…",
   "Mail server connection": "الاتصال بخادم البريد",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "لا يُظهر البريد الذي قرأته في مكان آخر، ولا التنزيل الأول لحساب جديد، أي إشعار.",
+  "mail|{n} message": {
+    "zero": "{n} رسالة",
+    "one": "{n} رسالة",
+    "two": "{n} رسالتان",
+    "few": "{n} رسائل",
+    "many": "{n} رسالة",
+    "other": "{n} رسالة"
+  },
+  "mail|{n} unread": {
+    "zero": "{n} غير مقروءة",
+    "one": "{n} غير مقروءة",
+    "two": "{n} غير مقروءتين",
+    "few": "{n} غير مقروءة",
+    "many": "{n} غير مقروءة",
+    "other": "{n} غير مقروءة"
+  },
   "Mark as Unread": "وضع علامة كغير مقروءة",
   "Message sent to {0}.": "تم إرسال الرسالة إلى {0}.",
   "Message source": "مصدر الرسالة",

@@ -1013,7 +1013,7 @@ and never introduce a new literal copy of one:
    `NOTIFICATION_ACTIVATORS` in `scripts/make_msix_layout.py`, which declares
    the activator in the MSIX package's manifest — run
    `python3 scripts/check_notification_activators.py`; CI runs that too. Writing text a person reads in a window? Through `Tr`
-   (`UltraLocalisation/UltraLocalisation.h`: `Tr("Save")`, `TrC`, `TrN`,
+   (`UltraLocalisation/UltraLocalisation.h`: `Tr("Save")`, `TrC`, `TrN`, `TrNC`,
    `TrF`), never a bare literal in a label, a menu or a dialog — then run
    `python3 scripts/extract_ui_strings.py` so the English catalogues under
    `media/locale/en/` carry the key, and `python3

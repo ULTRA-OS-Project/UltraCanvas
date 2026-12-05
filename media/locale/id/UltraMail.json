@@ -308,6 +308,12 @@
   "Mail security…": "Keamanan email…",
   "Mail server connection": "Koneksi server email",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Email yang sudah Anda baca di tempat lain, dan unduhan pertama akun baru, tidak memunculkan notifikasi.",
+  "mail|{n} message": {
+    "other": "{n} pesan"
+  },
+  "mail|{n} unread": {
+    "other": "{n} belum dibaca"
+  },
   "Mark as Unread": "Tandai belum dibaca",
   "Message sent to {0}.": "Pesan terkirim ke {0}.",
   "Message source": "Sumber pesan",
