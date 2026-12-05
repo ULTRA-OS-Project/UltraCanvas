@@ -159,7 +159,7 @@ python3 -m fontmirror verify --out /srv/fonts --public-key <hex>
 `verify` checks the signature and every file's hash.
 
 `build` refuses to run without a signing key (`FONTMIRROR_SIGNING_SEED`,
-or `--seed-file`). `--unsigned` builds a test mirror, which FontFinder will
+or `--seed-file`). `--unsigned` builds a test mirror, which FontFinder does
 not accept. Further options:
 
 - `--family playfairdisplay` (repeatable) builds only the folders named.
@@ -195,9 +195,12 @@ reason it exists. The traffic is small. A family is 0.1 to 5 MB (a few CJK
 families are more), so 10,000 installs a month come to about 20 GB, and the
 catalogue for the whole collection is a few megabytes before compression.
 
-Where the mirror is hosted, and its address, are not decided yet.
-FontFinder will take the address, and the public keys it trusts, the way
-UltraStore takes its own (`Apps/UltraStore/keys/`).
+Where the mirror is hosted is not decided yet. FontFinder
+(`Docs/FontFinder/README.md`) takes the address from the build
+(`FONTFINDER_SERVERS`, default `https://fonts.ultraos.eu/v1`) and the
+public keys it trusts from `Apps/FontFinder/keys/*.pub`, compiled in. Until
+the production key is committed there, a test mirror is opened with
+`FontFinder --mirror <folder or URL> --trust-key <hex>`.
 
 ## Tests
 

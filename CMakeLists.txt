@@ -389,6 +389,7 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRANOTIFICATIONS OFF CACHE BOOL "Build the UltraNotifications application")
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
+    set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -492,6 +493,7 @@ if(IOS)
     set(BUILD_ULTRANOTIFICATIONS OFF CACHE BOOL "Build the UltraNotifications application")
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
+    set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -1055,6 +1057,15 @@ endif()
 option(BUILD_ULTRATODO "Build the UltraToDo application" ON)
 if(BUILD_ULTRATODO)
     add_subdirectory(Apps/UltraToDo)
+endif()
+
+# ===== FONTFINDER =====
+# Openly licensed fonts not yet on this computer, from our own signed font
+# mirror (Server/FontMirror): previewed, and installed for the user without
+# administrator rights (UltraCanvasUserFonts).
+option(BUILD_FONTFINDER "Build the FontFinder application" ON)
+if(BUILD_FONTFINDER)
+    add_subdirectory(Apps/FontFinder)
 endif()
 
 # ===== ULTRASNIP =====
@@ -3099,6 +3110,22 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # FontFinder's core: the catalogue's checks, its signature, a mirror in a
+    # folder (downloads checked against their hashes, a damaged one refused),
+    # the filters, and - on Linux, in a font folder of its own - a family
+    # installed and taken away again. Headless.
+    if(TARGET FontFinderCore)
+        add_executable(FontFinderTests Tests/FontFinderTests.cpp)
+        target_link_libraries(FontFinderTests PRIVATE FontFinderCore)
+        target_compile_definitions(FontFinderTests PRIVATE
+            ULTRACANVAS_TEST_FONTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media/fonts")
+        set_target_properties(FontFinderTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME FontFinderTests COMMAND FontFinderTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Authenticator vault: confidentiality on disk, wrong-password refusal,
     # tamper detection over the whole container, and durability of each
     # mutation. Links only UltraCrypt, so it runs headless.
@@ -3449,7 +3476,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin)
+            UltraDBAdmin FontFinder)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
         endif()
