@@ -103,7 +103,11 @@ columns; the Table panel's merge (the selected cells, or a cell with the one
 at its right), merge down, split, header row, borders and **cell shading**
 (No shading takes it away); the Picture panel's width, height and *Keep
 proportions*. A presentation's Slide panel has the slide's **background**
-colour.
+colour, and its Table panel the **cell fill** of the cell being edited (else
+the one edited last; *No fill* takes it away). A spreadsheet's Number panel
+has *Currency* and *Percent style* beside the number format, as its Home bar
+does; a slide's Chart panel the selected chart's **type**, as its Format bar
+does.
 
 The Start tab says once where the tools went - in the panels at the left -
 with *Settings*, where *Tools: Toolbar at the top* brings the toolbar back,
@@ -225,7 +229,9 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   The lists follow the document as it is edited, read again once the typing
   pauses.
 - **Spreadsheets** - *Home*: cut, copy, paste, bold, italic, alignment,
-  wrap, number format, decimals. *Insert*: *Chart* opens the chart gallery
+  wrap, number format, *Currency* and *Percent style* (pressed while the
+  active cell is one; clicked again, the selection is General), decimals.
+  *Insert*: *Chart* opens the chart gallery
   over the selected cells - every chart of the framework, 52 types in nine
   categories (column and bar, line and area, pie and circular, scatter and
   bubble, statistical, financial, flow and hierarchy, matrix and maps,
@@ -287,11 +293,14 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
 - **Presentations** - *Home*: new slide (Ctrl+M) or one from the deck's
   layouts, duplicate, delete and hide a slide, present. *Insert*: text box,
   drawn shape (rectangle, rounded rectangle, ellipse, triangle, arrow, star),
-  picture. *Arrange*: group and ungroup (Ctrl+G, Ctrl+Shift+G); align the
+  picture, chart (a column chart of sample figures in the middle of the
+  slide, selected, its data open to type over). *Arrange*: group and ungroup (Ctrl+G, Ctrl+Shift+G); align the
   left edges, centres, right edges, tops, middles or bottoms (to each other,
   or to the slide when one shape is selected), distribute across or down;
   bring to front, forward, backward, to back; duplicate and delete shapes.
-  *Format*: crop a picture with its handles, reset the crop; a chart's data.
+  *Format*: crop a picture with its handles, reset the crop; a chart's type
+  (columns, bars or areas, side by side or stacked, line, pie, doughnut,
+  scatter, radar - its data kept, one undo step) and its data.
   *Text*: bold, italic, underline, strikethrough, font,
   size, larger and smaller, colour, alignment, bullets, numbering, list
   level - on the text being edited, or all the text of the selected shapes.
