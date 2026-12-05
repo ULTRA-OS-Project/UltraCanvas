@@ -44,3 +44,4 @@
   sentence they are put into (Finnish, Romanian, Portuguese, Dutch,
   Hungarian). The German sentence about a wallet's secret is reworded so it
   reads with each of the three secrets.
+- Impersonation warnings name the agency in the reader's language ("au nom de the FBI" is now "se fait passer pour le FBI"; "the United Nations" is "les Nations unies", "ООН", "联合国") instead of inserting the English name with its article.
