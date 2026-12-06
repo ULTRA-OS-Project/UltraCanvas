@@ -4,7 +4,7 @@ Title, description, chapters and tags for the YouTube upload of the episode
 "Complex UI Elements" (narration:
 [`Docs/VideoScripts/UltraCanvas-ComplexUIElements-VideoScript.md`](../VideoScripts/UltraCanvas-ComplexUIElements-VideoScript.md)).
 Everything between the `---` lines of "Description" is pasted into the
-YouTube description box as it is (about 2,800 characters; YouTube allows
+YouTube description box as it is (about 3,800 characters; YouTube allows
 5,000).
 
 The chapter times are **estimates** from the narration (about 140 words a
@@ -31,9 +31,29 @@ spreadsheet and a model-view list — four complex UI components of
 UltraCanvas, the cross-platform C++20 GUI framework, shown live in the
 UltraCanvas Demo application.
 
-UltraCanvas runs the same C++ code natively on Windows, Linux, macOS,
-WebAssembly and ULTRA OS. Every element is built in plain C++ — no markup
-language, no code generator — and wired up with simple callbacks.
+🔹 ABOUT ULTRACANVAS
+
+UltraCanvas is a modern, modular UI and rendering framework for C++20 and
+the graphical foundation of ULTRA OS. Its idea is simple: one codebase, one
+API — running natively on Windows, Linux, macOS, BSD, WebAssembly and
+ULTRA OS.
+
+• One unified API for windows, rendering and events. The platform code —
+X11 and Cairo on Linux, Direct2D on Windows, Core Graphics on macOS — is
+kept apart behind it, so your application never touches it.
+• A complete UI toolkit: from buttons, labels and text fields to layout
+containers, charts, diagrams, document viewers and full editing engines.
+• Plain C++ all the way: every element is created in code, arranged with
+layout containers and wired up with simple callbacks — no separate markup
+language, no code generator.
+• Many file formats built in: bitmap and vector images, office documents,
+PDF and more, loaded and saved through one file loader.
+• Open source under the MIT licence.
+
+The best way to explore it is the UltraCanvas Demo application: every
+component in a tree on the left — and that tree is itself an UltraCanvas
+element. Each page links straight to its source code and its documentation,
+so everything you see, you can read as code.
 
 🔹 IN THIS EPISODE
 
@@ -64,7 +84,7 @@ multi-selection, a styled list with alternating rows and hover, and a list
 with icons.
 
 ⏱ CHAPTERS
-0:00 Introduction — the UltraCanvas idea
+0:00 Introduction — what is UltraCanvas?
 1:20 The "Complex UI Elements" section
 2:06 Advanced Text Area — code editor with syntax highlighting
 3:39 Tree View — file explorer, multi-selection, debugger variables
