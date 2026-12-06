@@ -1,5 +1,9 @@
 // VirtualFS/providers/VirtualFSLibArchiveProvider.cpp
 // libarchive-based provider implementation
+// Version: 1.9.2 - Test answers ArchiveCorrupt for an entry whose data does not read
+//                  (it answered Ok), and ExtractAll ReadError; both stop there instead of
+//                  asking libarchive for the next entry, which crashed in its CAB reader
+//                  (found by ArchiveReaderFuzzer in CI)
 // Version: 1.9.1 - a failure libarchive has no message for, and a date the
 //                  calendar cannot hold, no longer dereference null; ExtractAll /
 //                  ExtractFile no longer leak libarchive's owner-name caches when
@@ -1323,13 +1327,22 @@ VirtualFSResult VirtualFSLibArchiveProvider::ExtractAll(
             size_t size;
             la_int64_t offset;
             
-            while (archive_read_data_block(a, &buff, &size, &offset) == ARCHIVE_OK) {
+            int got;
+            while ((got = archive_read_data_block(a, &buff, &size, &offset)) == ARCHIVE_OK) {
                 if (archive_write_data_block(ext, buff, size, offset) != ARCHIVE_OK) {
                     pImpl->lastError = ErrorText(ext);
                     result = VirtualFSResult::WriteError;
                     break;
                 }
                 progress.totalBytes += size;
+            }
+            // An entry whose data cannot be read ends the walk: the file
+            // written so far is not the entry, and libarchive's readers are
+            // not safe to ask for the next entry after a failed one (the CAB
+            // reader of 3.7.2 dereferences null).
+            if (result == VirtualFSResult::Ok && got != ARCHIVE_EOF) {
+                pImpl->lastError = ErrorText(a);
+                result = VirtualFSResult::ReadError;
             }
         }
         
@@ -2105,8 +2118,16 @@ VirtualFSResult VirtualFSLibArchiveProvider::Test(VirtualFSProgressCallback prog
         size_t size;
         la_int64_t offset;
         
-        while (archive_read_data_block(a, &buff, &size, &offset) == ARCHIVE_OK) {
+        int got;
+        while ((got = archive_read_data_block(a, &buff, &size, &offset)) == ARCHIVE_OK) {
             progress.totalBytes += size;
+        }
+        // The test's whole point: an entry that does not read is a damaged
+        // archive. It also ends the walk - see ExtractAll.
+        if (got != ARCHIVE_EOF) {
+            pImpl->lastError = ErrorText(a);
+            result = VirtualFSResult::ArchiveCorrupt;
+            break;
         }
     }
     

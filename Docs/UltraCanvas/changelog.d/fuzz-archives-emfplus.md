@@ -12,6 +12,10 @@
     listed among those that failed, and the rest is unpacked. Each failed
     extraction also leaked libarchive's owner-name caches; they are no longer
     set up (owners were never restored).
+  - `Test` answered `Ok` for an archive with an entry whose data does not
+    read; it answers `ArchiveCorrupt`. It and `ExtractAll` (which answers
+    `ReadError`) stop at such an entry: going on to the next one crashed
+    inside libarchive 3.7.2's cabinet reader.
   - `UltraCanvasVirtualFSBridge::ZstdDecompress` allocated the size a frame
     announces - seventeen bytes could ask for exabytes - and failed on a
     frame that records none; it goes through `VirtualFS_DecompressBuffer`
