@@ -194,10 +194,11 @@ and the video is published:
    included"** — confirm the exact offer and its conditions (does it also
    cover private use by pupils and students at home?).
 2. **"No account needed just to start learning"** — confirm.
-3. **CoderBox features** — the script names Run, breakpoints and stepping
-   line by line. Confirm these are in the shipped CoderBox, and which
-   programming languages it teaches; name them in Scene 3 if they are a
-   selling point (e.g. "in C++, Python and more").
+3. **CoderBox features** — checked against the CoderBox source, see
+   [CoderBox/README.md](../CoderBox/README.md): Build & Run, one-click
+   breakpoints and stepping line by line are there. It teaches **C, C++ and
+   Pascal** today; Python and the other languages are written but not built,
+   so do not name them. Scene 3 may add "in C, C++ or Pascal".
 4. **Third-party applications** — LibreOffice, GIMP, Krita, Inkscape,
    Kdenlive, Shotcut, Audacity and LMMS are free and open source. Confirm
    which of them are preinstalled or one click away in ULTRA OS, and drop
