@@ -292,11 +292,11 @@ void TestLoadPicture() {
     } else {
         Check(LoadPrintablePicture(image.string(), picture, error) && picture.IsValid(),
               "a JPEG reads (" + error + ")");
-        PrintablePicture small;
-        Check(LoadPrintablePicture(image.string(), small, error, 64) &&
-              std::max(small.width, small.height) == 64,
+        PrintablePicture shrunk;
+        Check(LoadPrintablePicture(image.string(), shrunk, error, 64) &&
+              std::max(shrunk.width, shrunk.height) == 64,
               "... and shrinks to the limit on its long side");
-        Check(std::abs(static_cast<double>(small.width) / small.height -
+        Check(std::abs(static_cast<double>(shrunk.width) / shrunk.height -
                        static_cast<double>(picture.width) / picture.height) < 0.05,
               "... keeping its proportions");
     }

@@ -139,11 +139,11 @@ void TestCarryOver() {
     std::cout << "\nThumbnails carried to a copy, a move and a folder copy:\n";
     const fs::path original = g_root / "carry-original.jpg";
     WriteFile(original, "the bytes of a photograph");
-    auto small = RequestFor(original, 96, 96);
+    auto tile96 = RequestFor(original, 96, 96);
     auto odd = RequestFor(original, 200, 150);
     odd.scale = 1.15f;   // a scale that does not survive a float round trip exactly
     const std::vector<uint8_t> blobSmall = Blob(512, 0x11), blobOdd = Blob(700, 0x22);
-    Check(StoreMadeNow(small, blobSmall) && StoreMadeNow(odd, blobOdd), "the original's thumbnails are stored");
+    Check(StoreMadeNow(tile96, blobSmall) && StoreMadeNow(odd, blobOdd), "the original's thumbnails are stored");
 
     std::error_code ec;
     const fs::path copy = g_root / "carry-copy.jpg";
@@ -151,12 +151,12 @@ void TestCarryOver() {
     fs::last_write_time(copy, fs::last_write_time(original, ec), ec);
     Check(ThumbnailDiskCache::CarryOver(original.string(), copy.string(), false) >= 2,
           "a copy takes both along");
-    auto copySmall = small, copyOdd = odd;
+    auto copySmall = tile96, copyOdd = odd;
     copySmall.sourcePath = copy.string();
     copyOdd.sourcePath = copy.string();
     Check(ThumbnailDiskCache::Load(copySmall) == blobSmall && ThumbnailDiskCache::Load(copyOdd) == blobOdd,
           "... and the copy is served them, at each size");
-    Check(ThumbnailDiskCache::Load(small) == blobSmall, "... while the original keeps its own");
+    Check(ThumbnailDiskCache::Load(tile96) == blobSmall, "... while the original keeps its own");
 
     const fs::path other = g_root / "carry-other.jpg";
     WriteFile(other, "a different, longer file of other bytes");
@@ -167,7 +167,7 @@ void TestCarryOver() {
     fs::rename(copy, moved, ec);
     Check(ThumbnailDiskCache::CarryOver(copy.string(), moved.string(), true) >= 2,
           "a move takes them along");
-    auto movedSmall = small;
+    auto movedSmall = tile96;
     movedSmall.sourcePath = moved.string();
     Check(ThumbnailDiskCache::Load(movedSmall) == blobSmall, "... and the moved file is served them");
 
