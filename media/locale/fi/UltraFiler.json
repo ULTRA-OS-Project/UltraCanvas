@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "”Näytä se esikatselussa” pitää tiedoston UltraFilerissa aina, kun se pystyy näyttämään sen – kuvat, asiakirjat, laskentataulukot, 3D-mallit, e-kirjat, fontit, videot, äänet ja tekstit – mikä on nopeampaa kuin ohjelman käynnistäminen pelkkää tiedoston vilkaisua varten.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "”Käynnistä rekisteröity ohjelma” tekee saman kuin kaksoisnapsautus Explorerissa ja Finderissa: tiedosto avautuu ohjelmassa, johon sen tyyppi on liitetty, ja UltraFiler pysyy ennallaan.",
+  "\"{0}\" could not be downloaded to {1}.": "Kohdetta ”{0}” ei voitu ladata kansioon {1}.",
   "\"{0}\" could not be fetched from the drive.": "Kohdetta ”{0}” ei voitu noutaa asemalta.",
+  "\"{0}\" could not be uploaded to {1}.": "Kohdetta ”{0}” ei voitu lähettää kansioon {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "”{0}” on ohjelma, komentosarja tai käynnistin. UltraFiler ei käynnistä sellaista suoraan asemalta: kopioi se ensin tälle tietokoneelle ja käynnistä se täältä, jos luotat siihen.",
   "\"{0}\" is being downloaded from {1}.": "”{0}” ladataan kohteesta {1}.",
   "\"{0}\" is being uploaded to {1}.": "”{0}” lähetetään kohteeseen {1}.",
   "\"{0}\" is no longer connected": "”{0}” ei ole enää yhdistettynä",
   "\"{0}\" is no longer on the drive.": "Kohde ”{0}” ei ole enää asemalla.",
   "\"{0}\" is still being fetched from the drive": "Kohdetta ”{0}” noudetaan vielä asemalta",
+  "\"{0}\" was not copied: {1}": "Kohdetta ”{0}” ei kopioitu: {1}",
   "(stopped at {0})": "(pysäytettiin {0} tuloksen kohdalla)",
   "5 s clip": "5 s:n leike",
   "A download is still running — quit anyway?": "Lataus on yhä käynnissä — lopetetaanko silti?",
@@ -123,6 +126,7 @@
   "Display mode": "Näyttötila",
   "Display options": "Näyttöasetukset",
   "Double-click (or Enter) on a file - what it does:": "Kaksoisnapsautus (tai Enter) tiedostossa – mitä se tekee:",
+  "Download failed": "Lataus epäonnistui",
   "Downloading {0}": "Ladataan {0}",
   "Downloading {0} to {1}...": "Ladataan {0} kohteeseen {1}...",
   "Drag & Drop": "Vedä ja pudota",
@@ -263,6 +267,7 @@
   "Media player": "Mediasoitin",
   "Medium icons": "Keskikokoiset kuvakkeet",
   "Merge into the existing folder": "Yhdistä olemassa olevaan kansioon",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Yhdistä siirtää sen tiedostot aseman kansioon ja korvaa samannimiset tiedostot. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Kansion yhdistäminen siirtää sen kohteet jo olemassa olevaan kansioon ja kysyy jokaisesta nimestä, joka on siellä jo käytössä; Korvaa poistaa ensin olemassa olevan kansion. Kunnes edistymisikkuna avautuu, osoitin näyttää, että työ on käynnissä.",
   "Message log": "Viestiloki",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Moderni – jokainen välilehti on rivillä kelluva kapseli: avoin valkoinen ja sinireunainen, muut pelkkää tekstiä, kunnes osoitin on niiden päällä",
@@ -298,6 +303,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Kun UltraFiler ei ole saanut näppäinpainallusta, napsautusta tai hiiren liikettä näin pitkään aikaan, salasanat unohdetaan ja lukitsemattomana näytetty tiedosto palaa Avaa lukitus -toiminnon taakse. Näytön lukitseminen tekee saman heti tästä asetuksesta riippumatta; Ei koskaan jättää vain sen.",
   "Only in the Home folder": "Vain kotikansiossa",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Vain ”+” noudattaa tätä. Nimettyyn kansioon avattu välilehti – hakutuloksen sisältävä kansio, Historia- tai Suosikit-näkymän kohde – avautuu edelleen siihen kansioon.",
+  "Only the first {0} files are uploaded.": "Vain ensimmäiset {0} tiedostoa lähetetään.",
   "Open a file from a drive": "Avaa tiedosto asemalta",
   "Open a section on the left and choose the page to set:": "Avaa osio vasemmalta ja valitse asetettava sivu:",
   "Open folder": "Avaa kansio",
@@ -461,7 +467,9 @@
   "UltraViewer could not be started: {0}": "UltraVieweria ei voitu käynnistää: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer näyttää kuvan, äänitiedoston tai videon täysikokoisena, ja muu kansio on näppäinpainalluksen päässä. Kun UltraVieweria ei ole asennettu tai tämä on poistettu käytöstä, tällainen tiedosto käsitellään kuten mikä tahansa muu, alla olevan valinnan mukaan.",
   "Unlock the phone and allow file transfer": "Avaa puhelimen lukitus ja salli tiedostonsiirto",
+  "Upload failed": "Lähetys epäonnistui",
   "Upload: the name is already taken": "Lähetys palvelimeen: nimi on jo käytössä",
+  "Uploaded: a folder": "Lähetetty palvelimeen: kansio",
   "Uploaded: {0}": "Lähetetty palvelimeen: {0}",
   "Uploading {0}": "Lähetetään {0} palvelimeen",
   "Uploading {0} to {1}...": "Lähetetään {0} kohteeseen {1}...",
@@ -596,5 +604,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} lähetys palvelimeen odottaa yhä — lopetetaanko silti?",
     "other": "{n} lähetystä palvelimeen odottaa yhä — lopetetaanko silti?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "{n} odottava siirto hylättiin.",
+    "other": "{n} odottavaa siirtoa hylättiin."
   }
 }

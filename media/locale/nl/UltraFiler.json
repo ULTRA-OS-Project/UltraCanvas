@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "'In het voorbeeld tonen' houdt het bestand in UltraFiler wanneer het dat kan tonen – afbeeldingen, documenten, spreadsheets, 3D-modellen, e-books, lettertypen, video, audio en tekst – wat sneller is dan een programma starten om een bestand te bekijken.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "'Het geregistreerde programma starten' is wat een dubbelklik doet in Explorer en de Finder: het bestand wordt geopend in het programma waaraan het type is toegewezen, en UltraFiler blijft zoals het is.",
+  "\"{0}\" could not be downloaded to {1}.": "\"{0}\" kon niet worden gedownload naar {1}.",
   "\"{0}\" could not be fetched from the drive.": "'{0}' kon niet van het station worden opgehaald.",
+  "\"{0}\" could not be uploaded to {1}.": "\"{0}\" kon niet worden geüpload naar {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "'{0}' is een programma, een script of een starter. UltraFiler start zoiets niet rechtstreeks vanaf een station: kopieer het eerst naar deze computer en start het daar als u het vertrouwt.",
   "\"{0}\" is being downloaded from {1}.": "'{0}' wordt gedownload van {1}.",
   "\"{0}\" is being uploaded to {1}.": "'{0}' wordt geüpload naar {1}.",
   "\"{0}\" is no longer connected": "'{0}' is niet meer verbonden",
   "\"{0}\" is no longer on the drive.": "'{0}' staat niet meer op het station.",
   "\"{0}\" is still being fetched from the drive": "'{0}' wordt nog van het station opgehaald",
+  "\"{0}\" was not copied: {1}": "\"{0}\" is niet gekopieerd: {1}",
   "(stopped at {0})": "(gestopt bij {0})",
   "5 s clip": "Clip van 5 s",
   "A download is still running — quit anyway?": "Een download is nog bezig — toch afsluiten?",
@@ -123,6 +126,7 @@
   "Display mode": "Weergavemodus",
   "Display options": "Weergaveopties",
   "Double-click (or Enter) on a file - what it does:": "Dubbelklik (of Enter) op een bestand - wat dat doet:",
+  "Download failed": "Downloaden mislukt",
   "Downloading {0}": "{0} downloaden",
   "Downloading {0} to {1}...": "{0} downloaden naar {1}…",
   "Drag & Drop": "Slepen en neerzetten",
@@ -263,6 +267,7 @@
   "Media player": "Mediaspeler",
   "Medium icons": "Middelgrote pictogrammen",
   "Merge into the existing folder": "Samenvoegen in de bestaande map",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Samenvoegen zet de bestanden in de map op de schijf en vervangt bestanden met dezelfde naam. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Bij het samenvoegen van een map komen de items in de map die er al is, en wordt bij elke naam die daarin al in gebruik is gevraagd wat er moet gebeuren; Vervangen verwijdert eerst de bestaande map. Tot het voortgangsvenster opent, toont de aanwijzer dat het werk bezig is.",
   "Message log": "Berichtenlogboek",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Modern - elk tabblad een capsule die in de strook zweeft: het geopende wit met een blauwe rand, de andere gewone tekst tot de aanwijzer erboven staat",
@@ -298,6 +303,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Zodra UltraFiler zo lang geen toetsaanslag, klik of muisbeweging heeft gehad, worden de wachtwoorden vergeten en gaat een ontgrendeld getoond bestand terug achter Ontgrendelen. Het scherm vergrendelen doet meteen hetzelfde, wat hier ook is ingesteld; Nooit laat alleen dat over.",
   "Only in the Home folder": "Alleen in de persoonlijke map",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Alleen de '+' volgt dit. Een tabblad dat op een bepaalde map wordt geopend – de bovenliggende map van een zoekresultaat, een item in de geschiedenis- of favorietenweergave – opent nog steeds op die map.",
+  "Only the first {0} files are uploaded.": "Alleen de eerste {0} bestanden worden geüpload.",
   "Open a file from a drive": "Een bestand van een station openen",
   "Open a section on the left and choose the page to set:": "Open links een sectie en kies de pagina die u wilt instellen:",
   "Open folder": "Map openen",
@@ -461,7 +467,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer kon niet worden gestart: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer toont de afbeelding, het audiobestand of de video op volledige grootte, met de rest van de map een toetsaanslag verderop. Als UltraViewer niet is geïnstalleerd of dit is uitgeschakeld, wordt zo'n bestand behandeld als elk ander, volgens de keuze eronder.",
   "Unlock the phone and allow file transfer": "Ontgrendel de telefoon en sta bestandsoverdracht toe",
+  "Upload failed": "Uploaden mislukt",
   "Upload: the name is already taken": "Uploaden: de naam is al in gebruik",
+  "Uploaded: a folder": "Geüpload: een map",
   "Uploaded: {0}": "Geüpload: {0}",
   "Uploading {0}": "{0} uploaden",
   "Uploading {0} to {1}...": "{0} uploaden naar {1}…",
@@ -596,5 +604,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} upload wacht nog — toch afsluiten?",
     "other": "{n} uploads wachten nog — toch afsluiten?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "{n} wachtende overdracht is geschrapt.",
+    "other": "{n} wachtende overdrachten zijn geschrapt."
   }
 }

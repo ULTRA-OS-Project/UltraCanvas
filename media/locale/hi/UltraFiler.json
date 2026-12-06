@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“इसे पूर्वावलोकन में दिखाएँ” फ़ाइल को जब भी संभव हो UltraFiler के भीतर ही रखता है - चित्र, दस्तावेज़, स्प्रेडशीट, 3D मॉडल, ई-बुक, फ़ॉन्ट, वीडियो, ऑडियो और टेक्स्ट - जो किसी फ़ाइल पर एक नज़र डालने के लिए प्रोग्राम शुरू करने से तेज़ है।",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“पंजीकृत प्रोग्राम शुरू करें” वही करता है जो Explorer और Finder में डबल-क्लिक करता है: फ़ाइल उस प्रोग्राम में खुलती है जिसे उसका प्रकार सौंपा गया है, और UltraFiler जैसा है वैसा ही रहता है।",
+  "\"{0}\" could not be downloaded to {1}.": "\"{0}\" को {1} में डाउनलोड नहीं किया जा सका।",
   "\"{0}\" could not be fetched from the drive.": "“{0}” ड्राइव से प्राप्त नहीं किया जा सका।",
+  "\"{0}\" could not be uploaded to {1}.": "\"{0}\" को {1} पर अपलोड नहीं किया जा सका।",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "“{0}” एक प्रोग्राम, स्क्रिप्ट या लॉन्चर है। UltraFiler इसे सीधे ड्राइव से शुरू नहीं करता: पहले इसे इस कंप्यूटर पर कॉपी करें, और भरोसा हो तो वहीं से शुरू करें।",
   "\"{0}\" is being downloaded from {1}.": "“{0}” {1} से डाउनलोड किया जा रहा है।",
   "\"{0}\" is being uploaded to {1}.": "“{0}” {1} पर अपलोड किया जा रहा है।",
   "\"{0}\" is no longer connected": "“{0}” अब कनेक्ट नहीं है",
   "\"{0}\" is no longer on the drive.": "“{0}” अब ड्राइव पर नहीं है",
   "\"{0}\" is still being fetched from the drive": "“{0}” अभी ड्राइव से प्राप्त किया जा रहा है",
+  "\"{0}\" was not copied: {1}": "\"{0}\" कॉपी नहीं हुआ: {1}",
   "(stopped at {0})": "({0} पर रुका)",
   "5 s clip": "5 सेकंड की क्लिप",
   "A download is still running — quit anyway?": "एक डाउनलोड अभी भी चल रहा है — फिर भी बाहर निकलें?",
@@ -123,6 +126,7 @@
   "Display mode": "डिस्प्ले मोड",
   "Display options": "डिस्प्ले विकल्प",
   "Double-click (or Enter) on a file - what it does:": "किसी फ़ाइल पर डबल-क्लिक (या Enter) - यह क्या करता है:",
+  "Download failed": "डाउनलोड विफल रहा",
   "Downloading {0}": "डाउनलोड हो रहा है: {0}",
   "Downloading {0} to {1}...": "{0} को {1} में डाउनलोड किया जा रहा है...",
   "Drag & Drop": "ड्रैग और ड्रॉप",
@@ -263,6 +267,7 @@
   "Media player": "मीडिया प्लेयर",
   "Medium icons": "मध्यम आइकन",
   "Merge into the existing folder": "मौजूदा फ़ोल्डर में मर्ज करें",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "मर्ज करें इसकी फ़ाइलों को ड्राइव के फ़ोल्डर में रखता है और उसी नाम की फ़ाइलों को बदल देता है। ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "फ़ोल्डर मर्ज करने से उसकी प्रविष्टियाँ वहाँ मौजूद फ़ोल्डर में चली जाती हैं और उसके भीतर पहले से लिए गए किसी भी नाम के बारे में पूछा जाता है; बदलें पहले मौजूदा फ़ोल्डर को हटा देता है। प्रगति विंडो खुलने तक, पॉइंटर दिखाता है कि काम चल रहा है।",
   "Message log": "संदेश लॉग",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "आधुनिक - हर टैब पट्टी में तैरता एक कैप्सूल: खुला टैब नीली रूपरेखा के साथ सफ़ेद, बाकी सादा टेक्स्ट जब तक पॉइंटर उन पर न हो",
@@ -298,6 +303,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "जब UltraFiler पर इतनी देर तक कोई कुंजी दबाई न जाए, क्लिक न हो या माउस न हिले, तो पासवर्ड भुला दिए जाते हैं और अनलॉक करके दिखाई गई फ़ाइल फिर से अनलॉक करें के पीछे चली जाती है। स्क्रीन लॉक करना यहाँ जो भी सेट हो, तुरंत यही करता है; कभी नहीं केवल वही छोड़ता है।",
   "Only in the Home folder": "केवल होम फ़ोल्डर में",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "केवल “+” इसका पालन करता है। किसी नामित फ़ोल्डर पर खोला गया टैब - खोज परिणाम वाला फ़ोल्डर, इतिहास या पसंदीदा दृश्य की कोई प्रविष्टि - फिर भी उसी फ़ोल्डर पर खुलता है।",
+  "Only the first {0} files are uploaded.": "केवल पहली {0} फ़ाइलें अपलोड की जाती हैं।",
   "Open a file from a drive": "ड्राइव से फ़ाइल खोलें",
   "Open a section on the left and choose the page to set:": "बाईं ओर कोई अनुभाग खोलें और सेट करने के लिए पेज चुनें:",
   "Open folder": "फ़ोल्डर खोलें",
@@ -461,7 +467,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer शुरू नहीं किया जा सका: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer चित्र, ऑडियो फ़ाइल या वीडियो को पूरे आकार में दिखाता है, और उसके फ़ोल्डर की बाकी फ़ाइलें बस एक कुंजी दबाने की दूरी पर होती हैं। जब UltraViewer इंस्टॉल न हो, या यह बंद हो, तो ऐसी फ़ाइल को किसी अन्य फ़ाइल की तरह, उसके नीचे के विकल्प के अनुसार संभाला जाता है।",
   "Unlock the phone and allow file transfer": "फ़ोन अनलॉक करें और फ़ाइल स्थानांतरण की अनुमति दें",
+  "Upload failed": "अपलोड विफल रहा",
   "Upload: the name is already taken": "अपलोड करें: नाम पहले से लिया हुआ है",
+  "Uploaded: a folder": "अपलोड की जा रही: एक फ़ोल्डर",
   "Uploaded: {0}": "अपलोड की जा रही: {0}",
   "Uploading {0}": "अपलोड हो रहा है: {0}",
   "Uploading {0} to {1}...": "{0} को {1} पर अपलोड किया जा रहा है...",
@@ -596,5 +604,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} अपलोड अभी भी प्रतीक्षा में है — फिर भी बाहर निकलें?",
     "other": "{n} अपलोड अभी भी प्रतीक्षा में हैं — फिर भी बाहर निकलें?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "{n} प्रतीक्षारत स्थानांतरण हटा दिया गया।",
+    "other": "{n} प्रतीक्षारत स्थानांतरण हटा दिए गए।"
   }
 }

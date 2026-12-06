@@ -1122,6 +1122,20 @@ the same code (`UltraCanvasDiskCache.h`), that expires the "Open with" handler
 icons — two caches orphaned by the same kinds of event should not expire on
 two different rules.
 
+**A copy, a move or a rename takes the thumbnails along.** When the widget
+pastes (copy or cut) or renames an entry, it calls
+`ThumbnailDiskCache::CarryOver(from, to, moved)` once the file is in place.
+The cache writes what it holds for the old path again under the new one, so
+the copy shows at once instead of being decoded a second time. A folder
+carries every file in it, at most 5000. The entries carried are those of the
+sizes thumbnails were asked for at in this run (an entry is found by its path
+and its size). Only an entry drawn from the bytes that went is carried: for a
+copy, the source must be unchanged since the entry was made and the same size
+as the copy; for a move, the entry must be the size of the moved file, and
+the old entries go. The copy keeps its own modification time in its entry, so
+it stays valid as long as the file is not changed. A host with its own copy
+code (an archive extraction, a download) can call it the same way.
+
 | Call | Does |
 |---|---|
 | `SetThumbnailDiskCacheEnabled(bool)` | On by default. Off stops reading and writing; what is on disk is left to expire on its own, so switching back on costs nothing |
@@ -1536,10 +1550,13 @@ filer->remoteDownload = [drives](const std::string& folderPath,
 - **Each entry carries its own `isDirectory`**, which is what lets a backend
   pick the right call (FTP's `DELE` against `RMD`) without a probe per entry.
 - `remoteRename` takes a **bare name**: a rename in place, never a move.
-- A remote **new folder** cannot go straight into rename mode the way a local
-  one does — the entry does not exist until the server has answered and the
-  refresh has landed. The widget names it from the listing on screen
-  (`UniqueRemoteChildName`) and the user renames it afterwards.
+- A remote **new folder** goes into rename mode once it is on screen. The
+  entry does not exist until the server has answered and the refresh has
+  landed, so the widget names it from the listing on screen
+  (`UniqueRemoteChildName`), remembers that name, and starts the rename when
+  a listing of the same folder shows it — within 30 seconds, while the view
+  is still on that folder and no other rename is open. A drive that answers
+  later than that leaves the folder under its first name.
 - **Left unset, the matching command refuses** rather than reaching
   `std::filesystem` with a path that resolves to nothing, which would fail
   with an error about a missing file instead of an answer about where it was
@@ -1558,7 +1575,12 @@ filer->remoteDownload = [drives](const std::string& folderPath,
   skip every path `isRemotePath` claims: no decoder can open
   `ultracloud://...`, and a video grab would wait out its timeout before
   giving up. A thumbnail the host supplies as a local file
-  (`FilerEntry::thumbnailPath`) is still shown.
+  (`FilerEntry::thumbnailPath`) is still shown, and it is drawn - and cached
+  between runs - exactly as that local file is, so a host that names the file
+  an upload came from shows the picture already in the cache, without a
+  transfer. UltraFiler does that for every file it uploads
+  (`Apps/UltraFiler/UltraFilerRemoteThumbnails.h`) and for a file whose
+  preview copy was fetched before.
 
 UltraFiler's remote drives are built on these two hooks; see
 `Apps/UltraFiler/UltraFilerRemoteDrives.h`.

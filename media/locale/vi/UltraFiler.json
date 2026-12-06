@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“Hiển thị trong bản xem trước” giữ tệp bên trong UltraFiler bất cứ khi nào có thể hiển thị - ảnh, tài liệu, bảng tính, mô hình 3D, sách điện tử, phông chữ, video, âm thanh và văn bản - nhanh hơn so với việc khởi động một chương trình chỉ để xem qua tệp.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“Khởi động chương trình đã đăng ký” là điều mà nhấp đúp thực hiện trong Explorer và Finder: tệp được mở bằng chương trình được gán cho loại của nó, và UltraFiler vẫn giữ nguyên.",
+  "\"{0}\" could not be downloaded to {1}.": "Không thể tải \"{0}\" xuống {1}.",
   "\"{0}\" could not be fetched from the drive.": "Không thể tải “{0}” từ ổ đĩa.",
+  "\"{0}\" could not be uploaded to {1}.": "Không thể tải \"{0}\" lên {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "“{0}” là một chương trình, tập lệnh hoặc trình khởi chạy. UltraFiler không chạy trực tiếp từ ổ đĩa: hãy sao chép vào máy tính này trước, rồi chạy ở đó nếu bạn tin tưởng.",
   "\"{0}\" is being downloaded from {1}.": "“{0}” đang được tải xuống từ {1}.",
   "\"{0}\" is being uploaded to {1}.": "“{0}” đang được tải lên {1}.",
   "\"{0}\" is no longer connected": "“{0}” không còn được kết nối",
   "\"{0}\" is no longer on the drive.": "“{0}” không còn trên ổ đĩa.",
   "\"{0}\" is still being fetched from the drive": "“{0}” vẫn đang được tải từ ổ đĩa",
+  "\"{0}\" was not copied: {1}": "\"{0}\" chưa được sao chép: {1}",
   "(stopped at {0})": "(dừng ở {0})",
   "5 s clip": "Đoạn 5 giây",
   "A download is still running — quit anyway?": "Một lượt tải xuống vẫn đang chạy — vẫn thoát?",
@@ -119,6 +122,7 @@
   "Display mode": "Chế độ hiển thị",
   "Display options": "Tùy chọn hiển thị",
   "Double-click (or Enter) on a file - what it does:": "Nhấp đúp (hoặc Enter) vào tệp - tác dụng:",
+  "Download failed": "Tải xuống thất bại",
   "Downloading {0}": "Đang tải xuống {0}",
   "Downloading {0} to {1}...": "Đang tải xuống {0} vào {1}...",
   "Drag & Drop": "Kéo và thả",
@@ -259,6 +263,7 @@
   "Media player": "Trình phát đa phương tiện",
   "Medium icons": "Biểu tượng vừa",
   "Merge into the existing folder": "Hợp nhất vào thư mục hiện có",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Hợp nhất đặt các tệp của nó vào thư mục trên ổ, thay thế các tệp cùng tên. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Hợp nhất thư mục sẽ đưa các mục của nó vào thư mục đang có và hỏi về mọi tên đã được sử dụng bên trong; Thay thế sẽ xóa thư mục hiện có trước. Cho đến khi cửa sổ tiến trình mở ra, con trỏ cho thấy công việc đang được thực hiện.",
   "Message log": "Nhật ký thông báo",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Hiện đại - mỗi tab là một viên nang nổi trong dải: tab đang mở màu trắng với viền xanh lam, các tab khác chỉ là chữ thường cho đến khi con trỏ di lên",
@@ -294,6 +299,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Khi UltraFiler không có lần nhấn phím, nhấp chuột hay di chuyển chuột nào trong khoảng thời gian này, các mật khẩu sẽ bị quên và tệp đang hiện ở trạng thái mở khóa sẽ trở lại sau Mở khóa. Khóa màn hình cũng làm điều tương tự ngay lập tức, bất kể thiết lập ở đây; Không bao giờ chỉ giữ lại cách đó.",
   "Only in the Home folder": "Chỉ trong Thư mục chính",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Chỉ nút “+” tuân theo thiết lập này. Tab được mở trên một thư mục cụ thể - thư mục chứa kết quả tìm kiếm, một mục của dạng xem Lịch sử hoặc Mục ưa thích - vẫn mở trên thư mục đó.",
+  "Only the first {0} files are uploaded.": "Chỉ {0} tệp đầu tiên được tải lên.",
   "Open a file from a drive": "Mở tệp từ ổ đĩa",
   "Open a section on the left and choose the page to set:": "Mở một mục ở bên trái và chọn trang cần thiết lập:",
   "Open folder": "Mở thư mục",
@@ -456,7 +462,9 @@
   "UltraViewer could not be started: {0}": "Không thể khởi động UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer hiển thị ảnh, tệp âm thanh hoặc video ở kích thước đầy đủ, với phần còn lại của thư mục chỉ cách một lần nhấn phím. Khi UltraViewer chưa được cài, hoặc tùy chọn này bị tắt, tệp như vậy được xử lý như mọi tệp khác, theo lựa chọn bên dưới.",
   "Unlock the phone and allow file transfer": "Hãy mở khóa điện thoại và cho phép truyền tệp",
+  "Upload failed": "Tải lên thất bại",
   "Upload: the name is already taken": "Tải lên: tên đã được sử dụng",
+  "Uploaded: a folder": "Tệp tải lên: một thư mục",
   "Uploaded: {0}": "Tệp tải lên: {0}",
   "Uploading {0}": "Đang tải lên {0}",
   "Uploading {0} to {1}...": "Đang tải lên {0} vào {1}...",
@@ -567,5 +575,8 @@
   },
   "{n} upload is still waiting — quit anyway?": {
     "other": "{n} lượt tải lên vẫn đang chờ — vẫn thoát?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "other": "Đã hủy {n} lượt truyền đang chờ."
   }
 }

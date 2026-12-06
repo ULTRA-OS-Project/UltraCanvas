@@ -51,6 +51,9 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.66.0 - New Folder on a remote drive goes into rename once the server has made it
+//                  and it is listed; a pasted, moved or renamed entry takes its thumbnails along
+//                  (ThumbnailDiskCache::CarryOver) instead of having them decoded again
 // Version: 1.65.0 - New > and Open with > carry an icon on every entry: Folder and each
 //                   document kind (NewDocumentIconPath), an application without an icon of
 //                   its own a plain window, Other application an app grid
@@ -4194,6 +4197,25 @@ namespace UltraCanvas {
         // The listing itself changed (entries added / removed / renamed) —
         // hosts use this to refresh what they show about the folder.
         if (onFolderRefreshed) onFolderRefreshed();
+
+        // A folder New Folder asked a drive for: once the server has made it
+        // and it is listed, its name is put up for editing, as a local new
+        // folder's is at once. Only in the folder it was made in, and not
+        // after the user has had time to move on to other things.
+        if (!renameWhenListedName.empty()) {
+            const bool expired = std::chrono::steady_clock::now() - renameWhenListedSince >
+                                 kRenameWhenListedFor;
+            if (expired || currentPath != renameWhenListedFolder || fileListMode) {
+                renameWhenListedName.clear();
+            } else {
+                for (size_t i = 0; i < entries.size(); ++i) {
+                    if (!entries[i].isDirectory || entries[i].name != renameWhenListedName) continue;
+                    renameWhenListedName.clear();
+                    if (renamingIndex < 0) StartRename(i);
+                    break;
+                }
+            }
+        }
     }
 
     void UltraCanvasFilerWidget::SortEntries() {
@@ -7395,6 +7417,9 @@ namespace UltraCanvas {
             const std::string vacated = PathToUtf8(from.parent_path());
             if (!vacated.empty()) pp.vacatedFolders.push_back(vacated);
         }
+        // The copy shows the thumbnails the original already had, rather
+        // than having them decoded over again.
+        ThumbnailDiskCache::CarryOver(src, dest, pp.cut);
         pp.changed = true;
         return true;
     }
@@ -9136,6 +9161,7 @@ namespace UltraCanvas {
             // selection back on it rather than leaving the user with none.
             if (wasOnlySelection) selectAfterScanPath = oldPath;
         } else {
+            ThumbnailDiskCache::CarryOver(oldPath, targetPath, /*moved=*/true);
             if (wasOnlySelection) selectAfterScanPath = targetPath;
             // The rescan restores the selection by path, and the renamed
             // entry's old path is gone — without this substitution it drops
@@ -11316,7 +11342,7 @@ namespace UltraCanvas {
         // picked from the listing on screen rather than by asking a
         // filesystem, and the entry cannot be put straight into rename mode
         // the way the local one is: it does not exist until the server has
-        // answered and the refresh has landed. Renaming it afterwards works.
+        // answered and the refresh has landed. It goes into rename mode then.
         if (ShowingRemoteFolder()) {
             if (!remoteMakeDirectory) {
                 ReportError(Tr("Cannot create a folder on this drive."));
@@ -11327,7 +11353,12 @@ namespace UltraCanvas {
             if (!remoteMakeDirectory(currentPath, name, error)) {
                 ReportError(error.empty() ? Tr("Cannot create a folder on this drive.")
                                           : error);
+                return;
             }
+            // Put up for renaming as soon as the listing shows it (ScanFolder).
+            renameWhenListedFolder = currentPath;
+            renameWhenListedName = name;
+            renameWhenListedSince = std::chrono::steady_clock::now();
             return;
         }
         if (RefuseWriteHere(Tr("Cannot create a folder on a drive: there is no single server operation for it."))) return;
@@ -12981,7 +13012,17 @@ namespace UltraCanvas {
         // "ultracloud://...", and a video grab waits out its timeout before
         // it gives up - on a background worker that a closing tab has to join.
         // Only a local copy the host supplied is read.
-        if (IsRemoteEntryPath(e.path)) return e.thumbnailPath;
+        // That copy - the local file a remote one was uploaded from, or a
+        // preview copy fetched before - is then treated as the file itself:
+        // what it would show here is what the remote file shows, by the same
+        // rules (Display > Thumbnails included), without a byte from the drive.
+        if (IsRemoteEntryPath(e.path)) {
+            if (e.thumbnailPath.empty() || IsRemoteEntryPath(e.thumbnailPath)) return {};
+            FilerEntry local = e;
+            local.path = e.thumbnailPath;
+            local.thumbnailPath.clear();
+            return ThumbSourceFor(local);
+        }
         if ((!e.isDirectory || e.isBundle) && e.thumbnailPath.empty() &&
             NativeFileIconAvailable(e.path))
             return e.path;

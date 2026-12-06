@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“แสดงในการแสดงตัวอย่าง” จะเก็บไฟล์ไว้ภายใน UltraFiler ทุกครั้งที่แสดงได้ - รูปภาพ เอกสาร สเปรดชีต โมเดล 3 มิติ อีบุ๊ก แบบอักษร วิดีโอ เสียง และข้อความ - ซึ่งเร็วกว่าการเริ่มโปรแกรมเพียงเพื่อดูไฟล์",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“เริ่มโปรแกรมที่ลงทะเบียนไว้” คือสิ่งที่การดับเบิลคลิกทำใน Explorer และ Finder: ไฟล์จะเปิดในโปรแกรมที่กำหนดไว้สำหรับประเภทของไฟล์ และ UltraFiler ยังคงอยู่อย่างเดิม",
+  "\"{0}\" could not be downloaded to {1}.": "ไม่สามารถดาวน์โหลด \"{0}\" ไปยัง {1} ได้",
   "\"{0}\" could not be fetched from the drive.": "ดึง “{0}” จากไดรฟ์ไม่ได้",
+  "\"{0}\" could not be uploaded to {1}.": "ไม่สามารถอัปโหลด \"{0}\" ไปยัง {1} ได้",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "“{0}” เป็นโปรแกรม สคริปต์ หรือตัวเรียกใช้ UltraFiler จะไม่เริ่มโปรแกรมโดยตรงจากไดรฟ์ โปรดคัดลอกมาที่คอมพิวเตอร์เครื่องนี้ก่อน แล้วค่อยเริ่มที่นั่นหากคุณเชื่อถือ",
   "\"{0}\" is being downloaded from {1}.": "กำลังดาวน์โหลด “{0}” จาก {1}",
   "\"{0}\" is being uploaded to {1}.": "กำลังอัปโหลด “{0}” ไปยัง {1}",
   "\"{0}\" is no longer connected": "“{0}” ไม่ได้เชื่อมต่ออีกต่อไป",
   "\"{0}\" is no longer on the drive.": "“{0}” ไม่อยู่บนไดรฟ์แล้ว",
   "\"{0}\" is still being fetched from the drive": "กำลังดึง “{0}” จากไดรฟ์อยู่",
+  "\"{0}\" was not copied: {1}": "ไม่ได้คัดลอก \"{0}\": {1}",
   "(stopped at {0})": "(หยุดที่ {0})",
   "5 s clip": "คลิป 5 วินาที",
   "A download is still running — quit anyway?": "การดาวน์โหลดหนึ่งรายการยังทำงานอยู่ — ออกต่อไปหรือไม่",
@@ -119,6 +122,7 @@
   "Display mode": "โหมดการแสดงผล",
   "Display options": "ตัวเลือกการแสดงผล",
   "Double-click (or Enter) on a file - what it does:": "ดับเบิลคลิก (หรือ Enter) ที่ไฟล์ - สิ่งที่จะเกิดขึ้น:",
+  "Download failed": "ดาวน์โหลดไม่สำเร็จ",
   "Downloading {0}": "กำลังดาวน์โหลด {0}",
   "Downloading {0} to {1}...": "กำลังดาวน์โหลด {0} ไปยัง {1}...",
   "Drag & Drop": "ลากและวาง",
@@ -259,6 +263,7 @@
   "Media player": "เครื่องเล่นสื่อ",
   "Medium icons": "ไอคอนขนาดกลาง",
   "Merge into the existing folder": "ผสานลงในโฟลเดอร์ที่มีอยู่",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "ผสานจะใส่ไฟล์ของโฟลเดอร์นี้ลงในโฟลเดอร์บนไดรฟ์ และแทนที่ไฟล์ที่มีชื่อเดียวกัน ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "การผสานโฟลเดอร์จะนำรายการในโฟลเดอร์ไปใส่ในโฟลเดอร์ที่มีอยู่ และจะถามเมื่อพบชื่อที่ถูกใช้แล้วภายในนั้น “แทนที่” จะลบโฟลเดอร์ที่มีอยู่ก่อน จนกว่าหน้าต่างความคืบหน้าจะเปิดขึ้น ตัวชี้จะแสดงว่างานกำลังดำเนินอยู่",
   "Message log": "บันทึกข้อความ",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "โมเดิร์น - แต่ละแท็บเป็นแคปซูลลอยอยู่ในแถบ: แท็บที่เปิดอยู่เป็นสีขาวมีเส้นขอบสีน้ำเงิน แท็บอื่นเป็นข้อความธรรมดาจนกว่าตัวชี้จะอยู่เหนือแท็บนั้น",
@@ -294,6 +299,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "เมื่อ UltraFiler ไม่มีการกดแป้น การคลิก หรือการเลื่อนเมาส์นานเท่านี้ รหัสผ่านจะถูกลืม และไฟล์ที่แสดงแบบปลดล็อกจะกลับไปอยู่หลังปลดล็อกอีกครั้ง การล็อกหน้าจอจะทำเช่นเดียวกันทันที ไม่ว่าจะตั้งค่าไว้อย่างไร “ไม่เลย” จะเหลือไว้เพียงวิธีนั้น",
   "Only in the Home folder": "เฉพาะในโฟลเดอร์หลัก",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "เฉพาะ “+” ที่ทำตามการตั้งค่านี้ แท็บที่เปิดบนโฟลเดอร์ที่ระบุ - โฟลเดอร์ที่มีผลการค้นหา รายการในมุมมองประวัติหรือรายการโปรด - จะยังคงเปิดบนโฟลเดอร์นั้น",
+  "Only the first {0} files are uploaded.": "อัปโหลดเฉพาะ {0} ไฟล์แรกเท่านั้น",
   "Open a file from a drive": "เปิดไฟล์จากไดรฟ์",
   "Open a section on the left and choose the page to set:": "เปิดส่วนทางด้านซ้ายและเลือกหน้าที่จะตั้งค่า:",
   "Open folder": "เปิดโฟลเดอร์",
@@ -456,7 +462,9 @@
   "UltraViewer could not be started: {0}": "ไม่สามารถเริ่ม UltraViewer ได้: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer แสดงรูปภาพ ไฟล์เสียง หรือวิดีโอแบบเต็มขนาด โดยไฟล์อื่นในโฟลเดอร์อยู่ห่างไปเพียงการกดแป้นครั้งเดียว เมื่อไม่ได้ติดตั้ง UltraViewer หรือปิดตัวเลือกนี้ ไฟล์ดังกล่าวจะได้รับการจัดการเหมือนไฟล์อื่นๆ ตามตัวเลือกด้านล่าง",
   "Unlock the phone and allow file transfer": "ปลดล็อกโทรศัพท์และอนุญาตการโอนไฟล์",
+  "Upload failed": "อัปโหลดไม่สำเร็จ",
   "Upload: the name is already taken": "อัปโหลด: ชื่อนี้ถูกใช้แล้ว",
+  "Uploaded: a folder": "ที่อัปโหลด: โฟลเดอร์",
   "Uploaded: {0}": "ที่อัปโหลด: {0}",
   "Uploading {0}": "กำลังอัปโหลด {0}",
   "Uploading {0} to {1}...": "กำลังอัปโหลด {0} ไปยัง {1}...",
@@ -567,5 +575,8 @@
   },
   "{n} upload is still waiting — quit anyway?": {
     "other": "การอัปโหลด {n} รายการยังรออยู่ — ออกต่อไปหรือไม่"
+  },
+  "{n} waiting transfer was dropped.": {
+    "other": "ยกเลิกการถ่ายโอนที่รออยู่ {n} รายการแล้ว"
   }
 }

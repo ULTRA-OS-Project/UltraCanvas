@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "”Visa den i förhandsgranskningen” behåller filen i UltraFiler när den kan visa den – bilder, dokument, kalkylblad, 3D-modeller, e-böcker, teckensnitt, video, ljud och text – vilket går snabbare än att starta ett program för att titta på en fil.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "”Starta det registrerade programmet” är vad ett dubbelklick gör i Utforskaren och Finder: filen öppnas i det program som dess typ är kopplad till, och UltraFiler förblir som det är.",
+  "\"{0}\" could not be downloaded to {1}.": "\"{0}\" kunde inte laddas ned till {1}.",
   "\"{0}\" could not be fetched from the drive.": "”{0}” kunde inte hämtas från enheten.",
+  "\"{0}\" could not be uploaded to {1}.": "\"{0}\" kunde inte laddas upp till {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "”{0}” är ett program, ett skript eller en startare. UltraFiler startar inte sådant direkt från en enhet: kopiera det till den här datorn först och starta det där om du litar på det.",
   "\"{0}\" is being downloaded from {1}.": "”{0}” laddas ned från {1}.",
   "\"{0}\" is being uploaded to {1}.": "”{0}” laddas upp till {1}.",
   "\"{0}\" is no longer connected": "”{0}” är inte längre ansluten",
   "\"{0}\" is no longer on the drive.": "”{0}” finns inte längre på enheten.",
   "\"{0}\" is still being fetched from the drive": "”{0}” hämtas fortfarande från enheten",
+  "\"{0}\" was not copied: {1}": "\"{0}\" kopierades inte: {1}",
   "(stopped at {0})": "(stoppade vid {0})",
   "5 s clip": "5 s klipp",
   "A download is still running — quit anyway?": "En nedladdning pågår fortfarande — avsluta ändå?",
@@ -123,6 +126,7 @@
   "Display mode": "Visningsläge",
   "Display options": "Visningsalternativ",
   "Double-click (or Enter) on a file - what it does:": "Dubbelklick (eller Enter) på en fil - vad det gör:",
+  "Download failed": "Nedladdningen misslyckades",
   "Downloading {0}": "Laddar ned {0}",
   "Downloading {0} to {1}...": "Laddar ned {0} till {1}...",
   "Drag & Drop": "Dra och släpp",
@@ -263,6 +267,7 @@
   "Media player": "Mediaspelare",
   "Medium icons": "Medelstora ikoner",
   "Merge into the existing folder": "Sammanfoga med den befintliga mappen",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Sammanfoga lägger dess filer i mappen på enheten och ersätter filer med samma namn. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Att sammanfoga en mapp lägger dess poster i den mapp som finns där och frågar om varje namn som redan används i den; Ersätt tar först bort den befintliga mappen. Tills förloppsfönstret öppnas visar pekaren att arbetet pågår.",
   "Message log": "Meddelandelogg",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Modern - varje flik en kapsel som svävar i fältet: den öppna vit med blå kant, de andra vanlig text tills pekaren är över dem",
@@ -298,6 +303,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "När UltraFiler inte har fått någon tangenttryckning, något klick eller någon musrörelse på så här länge glöms lösenorden och en fil som visas upplåst hamnar bakom Lås upp igen. Att låsa skärmen gör samma sak direkt, oavsett vad som är inställt här; Aldrig lämnar bara det.",
   "Only in the Home folder": "Endast i hemmappen",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Endast ”+” följer detta. En flik som öppnas på en namngiven mapp – den överordnade mappen för ett sökresultat, en post i historik- eller favoritvyn – öppnas fortfarande på den mappen.",
+  "Only the first {0} files are uploaded.": "Bara de första {0} filerna laddas upp.",
   "Open a file from a drive": "Öppna en fil från en enhet",
   "Open a section on the left and choose the page to set:": "Öppna ett avsnitt till vänster och välj sidan att ställa in:",
   "Open folder": "Öppna mapp",
@@ -461,7 +467,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer kunde inte startas: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer visar bilden, ljudfilen eller videon i full storlek, med resten av dess mapp en tangenttryckning bort. När UltraViewer inte är installerat, eller detta är avstängt, hanteras en sådan fil som alla andra, enligt valet nedanför.",
   "Unlock the phone and allow file transfer": "Lås upp telefonen och tillåt filöverföring",
+  "Upload failed": "Uppladdningen misslyckades",
   "Upload: the name is already taken": "Ladda upp: namnet används redan",
+  "Uploaded: a folder": "Uppladdad: en mapp",
   "Uploaded: {0}": "Uppladdad: {0}",
   "Uploading {0}": "Laddar upp {0}",
   "Uploading {0} to {1}...": "Laddar upp {0} till {1}...",
@@ -596,5 +604,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} uppladdning väntar fortfarande — avsluta ändå?",
     "other": "{n} uppladdningar väntar fortfarande — avsluta ändå?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "{n} väntande överföring togs bort.",
+    "other": "{n} väntande överföringar togs bort."
   }
 }

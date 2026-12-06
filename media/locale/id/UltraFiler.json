@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "\"Tampilkan di pratinjau\" menjaga file tetap di dalam UltraFiler setiap kali file dapat ditampilkan - gambar, dokumen, spreadsheet, model 3D, e-book, font, video, audio, dan teks - yang lebih cepat daripada memulai program hanya untuk melihat file.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "\"Jalankan program terdaftar\" adalah yang dilakukan klik ganda di Explorer dan Finder: file terbuka di program yang ditetapkan untuk jenisnya, dan UltraFiler tetap seperti apa adanya.",
+  "\"{0}\" could not be downloaded to {1}.": "\"{0}\" tidak dapat diunduh ke {1}.",
   "\"{0}\" could not be fetched from the drive.": "\"{0}\" tidak dapat diambil dari drive.",
+  "\"{0}\" could not be uploaded to {1}.": "\"{0}\" tidak dapat diunggah ke {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "\"{0}\" adalah program, skrip, atau peluncur. UltraFiler tidak menjalankannya langsung dari drive: salin dulu ke komputer ini, lalu jalankan di sana jika Anda memercayainya.",
   "\"{0}\" is being downloaded from {1}.": "\"{0}\" sedang diunduh dari {1}.",
   "\"{0}\" is being uploaded to {1}.": "\"{0}\" sedang diunggah ke {1}.",
   "\"{0}\" is no longer connected": "\"{0}\" tidak lagi tersambung",
   "\"{0}\" is no longer on the drive.": "\"{0}\" tidak lagi ada di drive.",
   "\"{0}\" is still being fetched from the drive": "\"{0}\" masih diambil dari drive",
+  "\"{0}\" was not copied: {1}": "\"{0}\" tidak disalin: {1}",
   "(stopped at {0})": "(berhenti di {0})",
   "5 s clip": "Klip 5 dtk",
   "A download is still running — quit anyway?": "Sebuah unduhan masih berjalan — tetap keluar?",
@@ -119,6 +122,7 @@
   "Display mode": "Mode tampilan",
   "Display options": "Opsi tampilan",
   "Double-click (or Enter) on a file - what it does:": "Klik ganda (atau Enter) pada file - apa yang dilakukannya:",
+  "Download failed": "Unduhan gagal",
   "Downloading {0}": "Mengunduh {0}",
   "Downloading {0} to {1}...": "Mengunduh {0} ke {1}...",
   "Drag & Drop": "Seret & Lepas",
@@ -259,6 +263,7 @@
   "Media player": "Pemutar media",
   "Medium icons": "Ikon sedang",
   "Merge into the existing folder": "Gabungkan ke folder yang sudah ada",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Gabungkan menaruh berkasnya ke folder di drive, menggantikan berkas dengan nama yang sama. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Menggabungkan folder memasukkan entrinya ke folder yang sudah ada dan menanyakan setiap nama yang sudah dipakai di dalamnya; Ganti menghapus folder yang sudah ada terlebih dahulu. Sampai jendela kemajuan terbuka, penunjuk menunjukkan bahwa pekerjaan sedang berlangsung.",
   "Message log": "Log pesan",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Modern - setiap tab berupa kapsul yang melayang di strip: tab yang terbuka berwarna putih dengan garis tepi biru, yang lain hanya teks biasa sampai penunjuk berada di atasnya",
@@ -294,6 +299,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Setelah UltraFiler tidak menerima tekanan tombol, klik, atau gerakan mouse selama waktu ini, kata sandi dilupakan dan file yang ditampilkan dalam keadaan terbuka kembali berada di balik Buka kunci. Mengunci layar melakukan hal yang sama seketika, apa pun yang diatur di sini; Tidak pernah hanya menyisakan itu.",
   "Only in the Home folder": "Hanya di folder Beranda",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Hanya \"+\" yang mengikuti ini. Tab yang dibuka pada folder tertentu - folder yang berisi hasil pencarian, entri tampilan Riwayat atau Favorit - tetap terbuka di folder tersebut.",
+  "Only the first {0} files are uploaded.": "Hanya {0} berkas pertama yang diunggah.",
   "Open a file from a drive": "Buka file dari drive",
   "Open a section on the left and choose the page to set:": "Buka bagian di sebelah kiri dan pilih halaman yang akan diatur:",
   "Open folder": "Buka folder",
@@ -456,7 +462,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer tidak dapat dijalankan: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer menampilkan gambar, file audio, atau video dalam ukuran penuh, dengan sisa foldernya hanya sejauh satu tekanan tombol. Jika UltraViewer tidak terpasang, atau opsi ini dimatikan, file seperti itu ditangani seperti file lainnya, sesuai pilihan di bawahnya.",
   "Unlock the phone and allow file transfer": "Buka kunci ponsel dan izinkan transfer file",
+  "Upload failed": "Unggahan gagal",
   "Upload: the name is already taken": "Unggah: nama sudah dipakai",
+  "Uploaded: a folder": "Diunggah: sebuah folder",
   "Uploaded: {0}": "Diunggah: {0}",
   "Uploading {0}": "Mengunggah {0}",
   "Uploading {0} to {1}...": "Mengunggah {0} ke {1}...",
@@ -567,5 +575,8 @@
   },
   "{n} upload is still waiting — quit anyway?": {
     "other": "{n} unggahan masih menunggu — tetap keluar?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "other": "{n} transfer yang menunggu dibatalkan."
   }
 }

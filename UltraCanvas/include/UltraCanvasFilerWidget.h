@@ -104,6 +104,9 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.65.0 - New Folder on a remote drive puts the folder up for renaming once the server
+//                  has made it; a paste, a move and a rename carry the thumbnails along
+//                  (ThumbnailDiskCache::CarryOver)
 // Version: 1.64.0 - NewDocumentIconPath, NewFolderIconPath: the menu icons of New's entries;
 //                  New > and Open with > carry an icon on every entry
 // Version: 1.63.0 - onClipboardSet: entries went to the clipboard (Copy / Cut), for a confirmation
@@ -2380,6 +2383,13 @@ namespace UltraCanvas {
         // (now gone) old selection — one selection change, none of it empty.
         bool selectNextAfterDelete = false;
         std::string selectAfterScanPath;
+        // A folder New Folder asked a drive for (CreateNewFolder): put up for
+        // renaming by the first ScanFolder of `renameWhenListedFolder` that
+        // lists it, within kRenameWhenListedFor of the request.
+        std::string renameWhenListedFolder;
+        std::string renameWhenListedName;
+        std::chrono::steady_clock::time_point renameWhenListedSince{};
+        static constexpr std::chrono::seconds kRenameWhenListedFor{30};
         // A committed rename, so the rescan can follow the entry from its old
         // path to its new one: the selection is restored by path, and without
         // this the renamed entry would drop out of it (leaving nothing

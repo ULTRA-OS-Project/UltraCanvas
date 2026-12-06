@@ -65,6 +65,8 @@
 // from a fresh listing (Revalidate) that goes ahead of the queue, and is
 // fetched beside an upload or download in progress on a thread of its own
 // rather than after it.
+// Version: 1.16.0 - onTransferFailed: an upload or download that failed, for the window's Retry /
+//                  Skip question; DropQueuedTransfers
 // Version: 1.15.0 - a listing fetched more than kRemoteListingFreshFor ago is
 //                   shown and fetched again when its folder is listed;
 //                   OpenCopyDirectory, onOperationFinished says what kind
@@ -225,6 +227,18 @@ enum class RemoteFailure {
 };
 
 class UltraFilerRemoteDrives;
+
+// An upload or a download that failed, as onTransferFailed hands it over:
+// enough to queue it again as it was (Upload / Download).
+struct RemoteFailedTransfer {
+    bool upload = true;          // false: a download
+    std::string remoteFolder;    // an upload: the folder it was going into
+    std::string remoteFile;      // a download: the file it was fetching
+    std::string localFile;       // an upload: the file sent; a download: where it was going
+    std::string remoteName;      // an upload: its name on the drive, when not the local one
+    std::string message;         // why it failed
+    RemoteFailure failure = RemoteFailure::NoFailure;
+};
 
 // An upload or a download the drives were asked for and have not finished:
 // the one under way, or one waiting its turn behind it (PendingTransfers).
@@ -482,6 +496,18 @@ public:
     // handler that refreshes has to ask which kind of path it was given.
     std::function<void(const std::string& folderPath, const std::string& message,
                        RemoteFailure failure)> onOperationFinished;
+
+    // Fires on the UI THREAD for an upload or a download the user asked for
+    // that failed (not a preview copy), just before onOperationFinished for
+    // it. True when the window takes the failure on - it asks whether to try
+    // again - and onOperationFinished then gets no message for it, so the
+    // same failure is not said twice.
+    std::function<bool(const RemoteFailedTransfer&)> onTransferFailed;
+
+    // Drops the uploads and downloads still waiting their turn - not the one
+    // under way, which ends on its own. The Stop of the Retry / Skip
+    // question. How many were dropped.
+    std::size_t DropQueuedTransfers();
 
     // ---- The connection log ------------------------------------------------
     // Every job the worker has run in this session, with its steps and its

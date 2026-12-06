@@ -6423,6 +6423,7 @@ add_executable(FilerRemoteCacheTest
 )
 target_include_directories(FilerRemoteCacheTest PRIVATE
     ${ULTRACANVAS_ROOT}/Apps/UltraFiler
+    ${ULTRACANVAS_ROOT}/UltraCanvas/include   # UltraCanvasPathUtf8.h, header-only
 )
 target_compile_features(FilerRemoteCacheTest PRIVATE cxx_std_20)
 set_target_properties(FilerRemoteCacheTest PROPERTIES

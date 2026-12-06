@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "「プレビューで表示」を選ぶと、UltraFiler で表示できるファイル (画像、ドキュメント、スプレッドシート、3D モデル、電子書籍、フォント、ビデオ、オーディオ、テキスト) は UltraFiler の中で表示されます。ファイルを見るだけのためにプログラムを起動するより高速です。",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "「登録済みのプログラムを起動」は、Explorer や Finder でダブルクリックしたときと同じ動作です。ファイルはその種類に割り当てられたプログラムで開かれ、UltraFiler はそのままです。",
+  "\"{0}\" could not be downloaded to {1}.": "「{0}」を {1} にダウンロードできませんでした。",
   "\"{0}\" could not be fetched from the drive.": "「{0}」をドライブから取得できませんでした。",
+  "\"{0}\" could not be uploaded to {1}.": "「{0}」を {1} にアップロードできませんでした。",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "「{0}」はプログラム、スクリプト、またはランチャーです。UltraFiler はドライブから直接起動しません。まずこのコンピューターにコピーし、信頼できる場合のみそちらで起動してください。",
   "\"{0}\" is being downloaded from {1}.": "「{0}」を {1} からダウンロード中です。",
   "\"{0}\" is being uploaded to {1}.": "「{0}」を {1} にアップロード中です。",
   "\"{0}\" is no longer connected": "「{0}」は接続されていません",
   "\"{0}\" is no longer on the drive.": "「{0}」はドライブ上にありません。",
   "\"{0}\" is still being fetched from the drive": "「{0}」をドライブから取得中です",
+  "\"{0}\" was not copied: {1}": "「{0}」はコピーされませんでした: {1}",
   "(stopped at {0})": "({0} 件で打ち切り)",
   "5 s clip": "5 秒クリップ",
   "A download is still running — quit anyway?": "ダウンロード 1 件がまだ実行中です。それでも終了しますか？",
@@ -119,6 +122,7 @@
   "Display mode": "表示モード",
   "Display options": "表示オプション",
   "Double-click (or Enter) on a file - what it does:": "ファイルをダブルクリック (または Enter) したときの動作:",
+  "Download failed": "ダウンロードに失敗しました",
   "Downloading {0}": "{0} をダウンロード中",
   "Downloading {0} to {1}...": "{0} を {1} にダウンロード中…",
   "Drag & Drop": "ドラッグ & ドロップ",
@@ -259,6 +263,7 @@
   "Media player": "メディアプレーヤー",
   "Medium icons": "中アイコン",
   "Merge into the existing folder": "既存のフォルダーに結合",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "結合すると、そのファイルがドライブ上のフォルダーに入り、同じ名前のファイルは置き換えられます。",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "フォルダーを結合すると、その中の項目が既存のフォルダーに入れられ、その中で使用済みの名前があれば確認します。「置換」では先に既存のフォルダーが削除されます。進行状況ウィンドウが開くまでは、処理中であることがポインターで示されます。",
   "Message log": "メッセージログ",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "モダン - 各タブがバー内に浮かぶカプセル型: 開いているタブは青い枠線付きの白、ほかのタブはポインターを合わせるまでプレーンテキスト",
@@ -294,6 +299,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "キー入力、クリック、マウス移動がこの時間 UltraFiler に対してなかった場合、パスワードは忘れられ、ロック解除して表示していたファイルは再び「ロック解除」が必要になります。画面をロックすると、ここでの設定に関係なくすぐに同じことが行われます。「しない」を選ぶと、画面のロック時のみになります。",
   "Only in the Home folder": "ホームフォルダーのみ",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "これに従うのは「+」だけです。名前の付いたフォルダー (検索結果を含むフォルダー、履歴ビューやお気に入りビューの項目) で開いたタブは、引き続きそのフォルダーで開きます。",
+  "Only the first {0} files are uploaded.": "最初の {0} 個のファイルだけがアップロードされます。",
   "Open a file from a drive": "ドライブからファイルを開く",
   "Open a section on the left and choose the page to set:": "左側のセクションを開き、設定するページを選択してください:",
   "Open folder": "フォルダーを開く",
@@ -456,7 +462,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer を起動できませんでした: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer では、画像、オーディオファイル、ビデオがフルサイズで表示され、キーを押すだけで同じフォルダーのほかのファイルに移動できます。UltraViewer がインストールされていない場合、またはこの設定がオフの場合、そのようなファイルはほかのファイルと同様に、下の選択に従って処理されます。",
   "Unlock the phone and allow file transfer": "電話のロックを解除して、ファイル転送を許可してください",
+  "Upload failed": "アップロードに失敗しました",
   "Upload: the name is already taken": "アップロード: 名前はすでに使われています",
+  "Uploaded: a folder": "アップロードするファイル: フォルダー",
   "Uploaded: {0}": "アップロードするファイル: {0}",
   "Uploading {0}": "{0} をアップロード中",
   "Uploading {0} to {1}...": "{0} を {1} にアップロード中…",
@@ -567,5 +575,8 @@
   },
   "{n} upload is still waiting — quit anyway?": {
     "other": "{n} 件のアップロードがまだ待機中です。それでも終了しますか？"
+  },
+  "{n} waiting transfer was dropped.": {
+    "other": "待機中の転送 {n} 件を取り消しました。"
   }
 }

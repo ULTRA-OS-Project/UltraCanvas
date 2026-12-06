@@ -1,0 +1,25 @@
+- **A file uploaded to a drive shows its thumbnail without a download.**
+  UltraFiler remembers, for every upload to an FTP, SFTP, WebDAV or cloud
+  drive, the local file it came from and its size, and the drive's listing
+  draws that file's thumbnail - usually already in the thumbnail cache - for
+  as long as the local file is there at the same size. A file whose preview
+  was fetched before shows that copy. A rename on the drive keeps the link.
+  The record survives a restart (`remote-thumbnails/sources.txt` in the cache
+  folder, at most 4096 uploads, the oldest dropped first).
+- **A folder can be pasted or dropped onto a drive.** Paste into a drive
+  folder used to say it was not a writable folder, and a dropped folder was
+  left out. The folder is now made on the drive and its files uploaded into
+  it, subfolders included, at most 10000 files per folder; a symbolic link to
+  a folder is not followed. When a folder of that name is already there, the
+  conflict question offers *Merge* (its files go into the folder on the drive,
+  replacing files of the same name) besides *Keep both*; *Replace* for a
+  folder merges as well.
+- **A new folder on a drive is ready to be named.** *New folder* on a drive
+  goes into rename mode as soon as the drive has made it and the listing
+  shows it, as it does on this computer.
+- **A failed upload or download asks what to do.** Instead of a line in the
+  status bar, a dialog names the file and the folder and offers *Retry*,
+  *Skip*, *Skip All* (the rest of this copy reports its failures in the status
+  bar only) and *Stop* (the transfers still waiting are dropped, and the
+  status bar says how many). A file being fetched to be opened still reports
+  as before.

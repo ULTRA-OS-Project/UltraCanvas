@@ -65,6 +65,10 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.59.0 - FTP and the other drives: a pasted or dropped folder uploads as a tree; a
+//                  failed upload or download asks Retry / Skip / Skip all / Stop; a file
+//                  uploaded shows the thumbnail of the file it came from (or of a preview copy)
+//                  without anything being fetched; New Folder on a drive goes into rename
 // Version: 1.58.0 - Print asks for a password-protected PDF's password and prints its unlocked
 //                  pages (PrintProtectedFiles, PrintFileAskingForPassword), instead of sending
 //                  the user to UltraViewer
@@ -4171,7 +4175,9 @@ void UltraFilerWindow::WireRemoteDriveHooks(UltraCanvasFilerWidget* widget) {
     widget->remoteListing = [this](const std::string& path,
                                    std::vector<FilerEntry>& out,
                                    std::string& error) {
-        return remoteDrives->List(path, out, error);
+        if (!remoteDrives->List(path, out, error)) return false;
+        AttachRemoteThumbnails(out);
+        return true;
     };
     // What that fetch is waiting for - queued behind other requests, or on
     // the server - while the display slides its bar along the foot. A tab's
@@ -4220,8 +4226,13 @@ void UltraFilerWindow::WireRemoteDriveHooks(UltraCanvasFilerWidget* widget) {
                                   const std::string& newName,
                                   std::string& error) {
         // The entry's own kind does not matter to a rename; false is fine.
-        return remoteDrives->Submit(RemoteOperation::Rename, path, newName,
-                                    false, error);
+        if (!remoteDrives->Submit(RemoteOperation::Rename, path, newName, false, error))
+            return false;
+        // Its thumbnail source goes with it (a failed rename leaves the file
+        // without one until it is uploaded again - nothing worse).
+        if (remoteThumbnails.Rename(path, RemoteFilerChild(RemoteFilerParent(path), newName)))
+            SaveRemoteThumbnailSources();
+        return true;
     };
     widget->remoteMakeDirectory = [this](const std::string& folderPath,
                                          const std::string& name,
@@ -5191,6 +5202,14 @@ void UltraFilerWindow::BuildFolderTree() {
         alert.parent = window.get();
         UltraCanvasAlert::Show(alert);
     };
+    // A failed upload or download asks whether to try it again.
+    remoteDrives->onTransferFailed = [this](const RemoteFailedTransfer& failed) {
+        return AskAboutFailedTransfer(failed);
+    };
+    // The drives' thumbnails: which local file each upload came from, as
+    // recorded in earlier runs, and where the preview copies are.
+    remoteThumbnails.Load(RemoteThumbnailSourcesFile());
+    remotePreviewDirectory = UltraFilerRemoteDrives::PreviewCacheDirectory();
     if (std::string driveError; !remoteDrives->Reload(driveError)) {
         debugOutput << "UltraFiler: remote drives unavailable: "
                     << driveError << std::endl;
@@ -5327,8 +5346,8 @@ bool UltraFilerWindow::DropFilesOnTreeNode(TreeNode* target,
     // A remote drive's row: the files are uploaded into that folder, one
     // request each, and the drive's own reply (a refresh of the folder, or
     // the server's refusal) comes back through onOperationFinished. Local
-    // files only, and files only: a folder is not one transfer, and a
-    // remote entry has no local file to send.
+    // entries only - a remote entry has no local file to send; a folder goes
+    // up as a tree (QueueRemoteFolderUpload).
     if (IsRemoteFilerPath(dest)) {
         if (!remoteDrives) return false;
         std::string why;
@@ -5462,19 +5481,23 @@ int UltraFilerWindow::PlanRemoteUploads(const std::string& folder,
     };
 
     std::vector<std::pair<std::string, std::string>> now;
+    std::set<std::string> merge;   // folders uploaded into the folder of their name there
     std::error_code ec;
     for (const std::string& f : files) {
         const std::string name = PathToUtf8(PathFromUtf8(f).filename());
         const FilerEntry* existing = findThere(name);
-        // Nothing in the way - or nothing that is an upload at all (a folder,
-        // a remote path), which the drives refuse with their own reason.
-        if (!existing || IsRemoteFilerPath(f) || fs::is_directory(PathFromUtf8(f), ec)) {
+        // Nothing in the way - or nothing that is an upload at all (a remote
+        // path), which the drives refuse with their own reason.
+        if (!existing || IsRemoteFilerPath(f)) {
             now.emplace_back(f, std::string());
             continue;
         }
+        const bool localFolder = fs::is_directory(PathFromUtf8(f), ec);
         FilerConflictPolicy policy = settings.conflictPolicy;
-        // A file cannot replace a folder: beside it, then.
-        if (existing->isDirectory && policy == FilerConflictPolicy::Replace)
+        // A file cannot replace a folder, nor a folder a file: beside it,
+        // then. A folder onto a folder is merged into it ("Replace" of the
+        // files in it of the same name).
+        if (existing->isDirectory != localFolder && policy == FilerConflictPolicy::Replace)
             policy = FilerConflictPolicy::KeepBoth;
         switch (policy) {
             case FilerConflictPolicy::KeepBoth: {
@@ -5485,6 +5508,7 @@ int UltraFilerWindow::PlanRemoteUploads(const std::string& folder,
                 break;
             }
             case FilerConflictPolicy::Replace:
+                if (localFolder) merge.insert(name);
                 now.emplace_back(f, std::string());
                 break;
             case FilerConflictPolicy::Skip:
@@ -5494,7 +5518,7 @@ int UltraFilerWindow::PlanRemoteUploads(const std::string& folder,
                 break;
         }
     }
-    const int queued = now.empty() ? 0 : QueueRemoteUploads(folder, now, firstRefusal);
+    const int queued = now.empty() ? 0 : QueueRemoteUploads(folder, now, firstRefusal, merge);
     if (!run->files.empty()) AskRemoteUploadConflict(run);
     return queued + static_cast<int>(run->files.size());
 }
@@ -5511,7 +5535,11 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
             run->taken.insert(free);
             QueueRemoteUploads(run->folder, {{f, free}}, why);
         } else if (answer == Replace) {
-            QueueRemoteUploads(run->folder, {{f, std::string()}}, why);
+            // A folder onto a folder: merged into it.
+            std::error_code ec;
+            std::set<std::string> merge;
+            if (fs::is_directory(PathFromUtf8(f), ec)) merge.insert(name);
+            QueueRemoteUploads(run->folder, {{f, std::string()}}, why, merge);
         }
     };
 
@@ -5521,8 +5549,12 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
         const FilerEntry* existing = nullptr;
         for (const FilerEntry& e : run->there)
             if (e.name == name) { existing = &e; break; }
-        // "Apply to all" - except Replace onto a folder, which cannot be.
-        if (run->applyToAll && !(run->applied == Replace && existing && existing->isDirectory)) {
+        std::error_code fec;
+        const bool localIsFolder = fs::is_directory(PathFromUtf8(f), fec);
+        // Replace - a merge, for two folders - needs two of a kind.
+        const bool canReplace = existing && existing->isDirectory == localIsFolder;
+        // "Apply to all" - except a Replace this one cannot take.
+        if (run->applyToAll && !(run->applied == Replace && !canReplace)) {
             ++run->next;
             apply(run->applied, f);
             continue;
@@ -5551,9 +5583,14 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
         details += isFolder ? Tr("Existing: a folder") + "\n"
                             : TrF("Existing: {0}", DescribeForConflict(existing ? existing->size : 0,
                                                                         existing ? existing->modifiedTime : 0)) + "\n";
-        details += TrF("Uploaded: {0}", DescribeForConflict(ec ? 0 : localSize, localModified)) + "\n\n";
-        details += isFolder ? Tr("A file cannot replace a folder. ")
-                            : Tr("Replace overwrites the file on the drive. ");
+        details += localIsFolder
+                ? Tr("Uploaded: a folder") + "\n\n"
+                : TrF("Uploaded: {0}", DescribeForConflict(ec ? 0 : localSize, localModified)) + "\n\n";
+        details += localIsFolder && isFolder
+                ? Tr("Merge puts its files into the folder on the drive, replacing files of the same name. ")
+                : isFolder ? Tr("A file cannot replace a folder. ")
+                           : localIsFolder ? std::string()
+                                           : Tr("Replace overwrites the file on the drive. ");
         details += "Keep both uploads this one as \"" + keepBothName + "\".";
 
         DialogConfig cfg;
@@ -5592,9 +5629,9 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
         auto chosen = std::make_shared<std::optional<std::size_t>>();
         dialog->AddCustomButton(Tr("Keep both"), DialogResult::Yes, DialogButtonRole::Default,
                                 [chosen]() { *chosen = KeepBoth; });
-        if (!isFolder)
-            dialog->AddCustomButton(Tr("Replace"), DialogResult::Yes, DialogButtonRole::Normal,
-                                    [chosen]() { *chosen = Replace; });
+        if (canReplace)
+            dialog->AddCustomButton(localIsFolder ? Tr("Merge") : Tr("Replace"), DialogResult::Yes,
+                                    DialogButtonRole::Normal, [chosen]() { *chosen = Replace; });
         dialog->AddCustomButton(Tr("Skip"), DialogResult::Yes, DialogButtonRole::Normal,
                                 [chosen]() { *chosen = Skip; });
         dialog->AddCustomButton(Tr("Stop"), DialogResult::Cancel, DialogButtonRole::Cancel,
@@ -5618,15 +5655,34 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
 
 int UltraFilerWindow::QueueRemoteUploads(
         const std::string& folder, const std::vector<std::pair<std::string, std::string>>& items,
-        std::string& firstRefusal) {
+        std::string& firstRefusal, const std::set<std::string>& mergeInto) {
     firstRefusal.clear();
     if (!remoteDrives || items.empty()) return 0;
+    skipTransferFailures = false;   // a new transfer: its failures are asked about again
     int queued = 0, skipped = 0;
+    std::size_t budget = kMaxFolderUploadFiles;
     for (const auto& [f, remoteName] : items) {
         std::string why;
-        if (remoteDrives->Upload(folder, f, why, remoteName)) ++queued;
-        else { ++skipped; if (firstRefusal.empty()) firstRefusal = why; }
+        std::error_code ec;
+        if (!IsRemoteFilerPath(f) && fs::is_directory(fs::symlink_status(PathFromUtf8(f), ec))) {
+            // A folder: made on the drive, then filled.
+            const std::string name =
+                    remoteName.empty() ? PathToUtf8(PathFromUtf8(f).filename()) : remoteName;
+            const int files = QueueRemoteFolderUpload(folder, f, name, mergeInto.count(name) > 0,
+                                                      why, budget);
+            queued += files;
+            if (!why.empty()) { ++skipped; if (firstRefusal.empty()) firstRefusal = why; }
+            continue;
+        }
+        if (remoteDrives->Upload(folder, f, why, remoteName)) {
+            ++queued;
+            RecordRemoteUpload(folder, f, remoteName);
+        } else {
+            ++skipped;
+            if (firstRefusal.empty()) firstRefusal = why;
+        }
     }
+    SaveRemoteThumbnailSources();
     if (statusLabel) {
         // Where they are going, as the user knows it: the drive's name, and
         // the folder on it when it is not the drive's root.
@@ -5654,11 +5710,217 @@ int UltraFilerWindow::QueueRemoteUploads(
     return queued;
 }
 
+int UltraFilerWindow::QueueRemoteFolderUpload(const std::string& parent, const std::string& localDir,
+                                              const std::string& name, bool merge,
+                                              std::string& firstRefusal, std::size_t& budget) {
+    if (!remoteDrives || name.empty()) return 0;
+    // The folder first: the drive runs its queue in order, so the files
+    // queued after it go into a folder that is there by then.
+    std::string why;
+    if (!merge && !remoteDrives->Submit(RemoteOperation::MakeDirectory, parent, name, true, why)) {
+        if (firstRefusal.empty()) firstRefusal = why;
+        return 0;
+    }
+    const std::string remoteDir = RemoteFilerChild(parent, name);
+    // Merged into a folder that is there: its subfolders known from the
+    // cache are not made a second time (the server would refuse it).
+    std::set<std::string> subfoldersThere;
+    if (merge) {
+        std::vector<FilerEntry> there;
+        if (remoteDrives->CachedListing(remoteDir, there))
+            for (const FilerEntry& e : there)
+                if (e.isDirectory) subfoldersThere.insert(e.name);
+    }
+    // Files, then subfolders, each by name: the order they show in.
+    std::vector<fs::path> files, folders;
+    std::error_code ec;
+    for (fs::directory_iterator it(PathFromUtf8(localDir), fs::directory_options::skip_permission_denied, ec), end;
+         it != end && !ec; it.increment(ec)) {
+        std::error_code tec;
+        const fs::file_status st = it->symlink_status(tec);
+        if (tec) continue;
+        if (fs::is_directory(st)) folders.push_back(it->path());   // a link to one is not followed
+        else if (fs::is_regular_file(it->status(tec)) && !tec) files.push_back(it->path());
+    }
+    std::sort(files.begin(), files.end());
+    std::sort(folders.begin(), folders.end());
+    int queued = 0;
+    for (const fs::path& file : files) {
+        if (budget == 0) {
+            if (firstRefusal.empty())
+                firstRefusal = TrF("Only the first {0} files are uploaded.", kMaxFolderUploadFiles);
+            return queued;
+        }
+        const std::string local = PathToUtf8(file);
+        if (remoteDrives->Upload(remoteDir, local, why)) {
+            --budget;
+            ++queued;
+            RecordRemoteUpload(remoteDir, local, std::string());
+        } else if (firstRefusal.empty()) {
+            firstRefusal = why;
+        }
+    }
+    for (const fs::path& folder : folders) {
+        const std::string sub = PathToUtf8(folder.filename());
+        queued += QueueRemoteFolderUpload(remoteDir, PathToUtf8(folder), sub,
+                                          subfoldersThere.count(sub) > 0, firstRefusal, budget);
+    }
+    return queued;
+}
+
+std::string UltraFilerWindow::RemoteThumbnailSourcesFile() {
+    const std::string directory = DiskCache::Directory("remote-thumbnails");
+    return directory.empty() ? std::string() : directory + "/sources.txt";
+}
+
+void UltraFilerWindow::RecordRemoteUpload(const std::string& folder, const std::string& localFile,
+                                          const std::string& remoteName) {
+    std::error_code ec;
+    const auto size = fs::file_size(PathFromUtf8(localFile), ec);
+    if (ec) return;
+    const std::string name =
+            remoteName.empty() ? PathToUtf8(PathFromUtf8(localFile).filename()) : remoteName;
+    remoteThumbnails.Record(RemoteFilerChild(folder, name), localFile, static_cast<uint64_t>(size));
+}
+
+void UltraFilerWindow::SaveRemoteThumbnailSources() {
+    const std::string file = RemoteThumbnailSourcesFile();
+    if (!file.empty()) remoteThumbnails.Save(file);
+}
+
+void UltraFilerWindow::AttachRemoteThumbnails(std::vector<FilerEntry>& entries) const {
+    for (FilerEntry& e : entries) {
+        if (e.isDirectory || !e.thumbnailPath.empty()) continue;
+        // The file it was uploaded from, while that is still the same size;
+        // else a preview copy fetched for the preview pane before.
+        std::string local = remoteThumbnails.Find(e.path, e.size);
+        if (local.empty())
+            local = RemotePreviewCopyPath(remotePreviewDirectory, e.path,
+                                          e.name.empty() ? RemoteFilerName(e.path) : e.name,
+                                          e.size, e.modifiedTime);
+        e.thumbnailPath = std::move(local);
+    }
+}
+
+bool UltraFilerWindow::AskAboutFailedTransfer(const RemoteFailedTransfer& failed) {
+    // A file fetched to be opened (OpenRemoteFile) says why on its own.
+    if (!failed.upload) {
+        const std::string landing = PathToUtf8(PathFromUtf8(failed.localFile).parent_path());
+        if (remoteOpensWaiting.count(landing)) return false;
+    }
+    const std::string name = failed.upload
+            ? (failed.remoteName.empty() ? PathToUtf8(PathFromUtf8(failed.localFile).filename())
+                                         : failed.remoteName)
+            : RemoteFilerName(failed.remoteFile);
+    if (skipTransferFailures) {
+        // Skip all: said on the status line, not asked.
+        if (statusLabel) statusLabel->SetText(TrF("\"{0}\" was not copied: {1}", name, failed.message));
+        return true;
+    }
+    transferFailures.push_back(failed);
+    if (!askingAboutTransferFailure) ShowNextTransferFailure();
+    return true;
+}
+
+void UltraFilerWindow::ShowNextTransferFailure() {
+    if (transferFailures.empty()) { askingAboutTransferFailure = false; return; }
+    askingAboutTransferFailure = true;
+    const RemoteFailedTransfer failed = transferFailures.front();
+    const std::string name = failed.upload
+            ? (failed.remoteName.empty() ? PathToUtf8(PathFromUtf8(failed.localFile).filename())
+                                         : failed.remoteName)
+            : RemoteFilerName(failed.remoteFile);
+    std::string where;
+    if (failed.upload) {
+        RemoteDrive drive;
+        where = remoteDrives && remoteDrives->Find(RemoteFilerAccountId(failed.remoteFolder), drive)
+                ? drive.displayName : std::string();
+        const std::string sub = RemoteFilerName(failed.remoteFolder);
+        if (!sub.empty()) where += (where.empty() ? "" : " / ") + sub;
+    } else {
+        where = PathToUtf8(PathFromUtf8(failed.localFile).parent_path().filename());
+    }
+
+    enum Answer : int { Retry = 0, Skip = 1, SkipAll = 2, Stop = 3 };
+    DialogConfig cfg;
+    cfg.title = failed.upload ? Tr("Upload failed") : Tr("Download failed");
+    cfg.dialogType = DialogType::Warning;
+    cfg.message = failed.upload ? TrF("\"{0}\" could not be uploaded to {1}.", name, where)
+                                : TrF("\"{0}\" could not be downloaded to {1}.", name, where);
+    cfg.details = failed.message;
+    cfg.buttons = DialogButtons::NoButtons;
+    cfg.width = 520;
+    cfg.height = 220;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
+    if (!dialog) {   // no dialogs: said where the other errors go
+        transferFailures.pop_front();
+        askingAboutTransferFailure = false;
+        if (statusLabel) statusLabel->SetText(TrF("\"{0}\" was not copied: {1}", name, failed.message));
+        return;
+    }
+    // The buttons record the answer; it is carried out once the dialog has
+    // closed, so the next question never stacks on this one.
+    auto chosen = std::make_shared<int>(Stop);
+    dialog->AddCustomButton(Tr("Retry"), DialogResult::Yes, DialogButtonRole::Default,
+                            [chosen]() { *chosen = Retry; });
+    dialog->AddCustomButton(Tr("Skip"), DialogResult::Yes, DialogButtonRole::Normal,
+                            [chosen]() { *chosen = Skip; });
+    dialog->AddCustomButton(Tr("Skip All"), DialogResult::Yes, DialogButtonRole::Normal,
+                            [chosen]() { *chosen = SkipAll; });
+    dialog->AddCustomButton(Tr("Stop"), DialogResult::Cancel, DialogButtonRole::Cancel,
+                            [chosen]() { *chosen = Stop; });
+    dialog->onResult = [this, chosen, failed](DialogResult) {
+        // Escape and the close box are Stop.
+        if (!transferFailures.empty()) transferFailures.pop_front();
+        std::string why;
+        switch (*chosen) {
+            case Retry:
+                if (failed.upload) {
+                    if (remoteDrives &&
+                        remoteDrives->Upload(failed.remoteFolder, failed.localFile, why, failed.remoteName)) {
+                        RecordRemoteUpload(failed.remoteFolder, failed.localFile, failed.remoteName);
+                        SaveRemoteThumbnailSources();
+                    }
+                } else if (remoteDrives) {
+                    std::string savedAs;
+                    remoteDrives->Download(failed.remoteFile,
+                                           PathToUtf8(PathFromUtf8(failed.localFile).parent_path()),
+                                           savedAs, why);
+                }
+                if (!why.empty() && statusLabel) statusLabel->SetText(why);
+                break;
+            case Skip:
+                break;
+            case SkipAll:
+                // This batch's other failures, those already in and those to
+                // come, go by without a question.
+                skipTransferFailures = true;
+                transferFailures.clear();
+                break;
+            case Stop:
+            default: {
+                transferFailures.clear();
+                const std::size_t dropped = remoteDrives ? remoteDrives->DropQueuedTransfers() : 0;
+                if (dropped > 0 && statusLabel)
+                    statusLabel->SetText(TrN("{n} waiting transfer was dropped.",
+                                             "{n} waiting transfers were dropped.",
+                                             static_cast<long long>(dropped)));
+                break;
+            }
+        }
+        auto next = [this]() { ShowNextTransferFailure(); };
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(next);
+        else next();
+    };
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window.get());
+}
+
 int UltraFilerWindow::DownloadToLocalFolder(const std::string& folder,
                                             const std::vector<std::string>& files,
                                             std::string& firstRefusal) {
     firstRefusal.clear();
     if (!remoteDrives || files.empty()) return 0;
+    skipTransferFailures = false;   // a new transfer: its failures are asked about again
     int queued = 0, skipped = 0;
     // The name a collision forced, worth saying only when there is one file
     // to say it about: "Downloading 5 files ... as something else" answers
@@ -6980,6 +7242,27 @@ void UltraFilerWindow::PasteIntoFolder(const std::string& folder) {
     bool cut = false;
     if (UltraCanvasClipboard* cb = GetClipboard()) cb->GetFiles(paths, cut);
     if (paths.empty()) return;
+
+    // A drive's folder takes them as an upload - folders as trees - the way
+    // a paste into it shown in the display does; the local paste below would
+    // only say it is not a folder of this computer.
+    if (IsRemoteFilerPath(folder)) {
+        std::string why;
+        for (const std::string& p : paths) {
+            if (IsRemoteFilerPath(p)) {
+                why = Tr("Moving or copying within a drive is not supported "
+                         "yet - copy the files to this computer first.");
+                break;
+            }
+        }
+        if (why.empty() && remoteDrives && remoteDrives->CanUpload(folder)) {
+            UploadToRemoteFolder(folder, paths, why);
+        } else if (why.empty()) {
+            why = Tr("Cannot upload to this drive.");
+        }
+        if (!why.empty() && statusLabel) statusLabel->SetText(why);
+        return;
+    }
 
     if (!filer) return;
     // The filer widget runs the paste, so name conflicts go through its

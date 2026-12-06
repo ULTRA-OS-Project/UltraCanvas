@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“Önizlemede göster”, dosyayı gösterebildiği her durumda UltraFiler içinde tutar - resimler, belgeler, elektronik tablolar, 3B modeller, e-kitaplar, yazı tipleri, video, ses ve metin -; bu, bir dosyaya göz atmak için program başlatmaktan daha hızlıdır.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“Kayıtlı programı başlat”, Explorer ve Finder'da çift tıklamanın yaptığı şeydir: dosya, türünün atandığı programda açılır ve UltraFiler olduğu gibi kalır.",
+  "\"{0}\" could not be downloaded to {1}.": "\"{0}\", {1} konumuna indirilemedi.",
   "\"{0}\" could not be fetched from the drive.": "“{0}” sürücüden getirilemedi.",
+  "\"{0}\" could not be uploaded to {1}.": "\"{0}\", {1} konumuna yüklenemedi.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "“{0}” bir program, betik veya başlatıcıdır. UltraFiler bunu doğrudan bir sürücüden başlatmaz: önce bu bilgisayara kopyalayın ve güveniyorsanız orada başlatın.",
   "\"{0}\" is being downloaded from {1}.": "“{0}”, {1} konumundan indiriliyor.",
   "\"{0}\" is being uploaded to {1}.": "“{0}”, {1} konumuna yükleniyor.",
   "\"{0}\" is no longer connected": "“{0}” artık bağlı değil",
   "\"{0}\" is no longer on the drive.": "“{0}” artık sürücüde değil.",
   "\"{0}\" is still being fetched from the drive": "“{0}” hâlâ sürücüden getiriliyor",
+  "\"{0}\" was not copied: {1}": "\"{0}\" kopyalanmadı: {1}",
   "(stopped at {0})": "({0} sonuçta durduruldu)",
   "5 s clip": "5 sn klip",
   "A download is still running — quit anyway?": "Bir indirme işlemi hâlâ sürüyor — yine de çıkılsın mı?",
@@ -123,6 +126,7 @@
   "Display mode": "Görünüm modu",
   "Display options": "Görüntüleme seçenekleri",
   "Double-click (or Enter) on a file - what it does:": "Bir dosyaya çift tıklama (veya Enter) - ne yapar:",
+  "Download failed": "İndirme başarısız oldu",
   "Downloading {0}": "{0} indiriliyor",
   "Downloading {0} to {1}...": "{0}, {1} konumuna indiriliyor...",
   "Drag & Drop": "Sürükle ve Bırak",
@@ -263,6 +267,7 @@
   "Media player": "Medya oynatıcı",
   "Medium icons": "Orta simgeler",
   "Merge into the existing folder": "Mevcut klasörle birleştir",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Birleştir, dosyalarını sürücüdeki klasöre koyar ve aynı adlı dosyaları değiştirir. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Bir klasörü birleştirmek, girdilerini orada bulunan klasöre koyar ve içinde zaten kullanılan her ad için sorar; Değiştir ise önce mevcut klasörü siler. İlerleme penceresi açılana kadar işaretçi, işin sürdüğünü gösterir.",
   "Message log": "İleti günlüğü",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Modern - her sekme şeritte yüzen bir kapsül: açık olan mavi çerçeveli beyaz, diğerleri işaretçi üzerlerine gelene kadar düz metin",
@@ -298,6 +303,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "UltraFiler bu süre boyunca hiçbir tuş basışı, tıklama veya fare hareketi almadığında parolalar unutulur ve kilidi açık gösterilen bir dosya yeniden Kilidi aç'ın arkasına döner. Ekranı kilitlemek, burada ne ayarlanmış olursa olsun aynısını hemen yapar; Asla yalnızca bunu bırakır.",
   "Only in the Home folder": "Yalnızca Kişisel klasörde",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Bunu yalnızca “+” izler. Belirli bir klasörde açılan bir sekme - bir arama sonucunun bulunduğu klasör, Geçmiş veya Sık Kullanılanlar görünümünün bir girdisi - yine o klasörde açılır.",
+  "Only the first {0} files are uploaded.": "Yalnızca ilk {0} dosya yüklenir.",
   "Open a file from a drive": "Bir sürücüden dosya aç",
   "Open a section on the left and choose the page to set:": "Soldan bir bölüm açın ve ayarlanacak sayfayı seçin:",
   "Open folder": "Klasörü aç",
@@ -461,7 +467,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer başlatılamadı: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer resmi, ses dosyasını veya videoyu tam boyutta gösterir; klasörün geri kalanı bir tuş uzaklıktadır. UltraViewer yüklü değilse veya bu seçenek kapalıysa, böyle bir dosya altındaki seçime göre diğer dosyalar gibi işlenir.",
   "Unlock the phone and allow file transfer": "Telefonun kilidini açın ve dosya aktarımına izin verin",
+  "Upload failed": "Yükleme başarısız oldu",
   "Upload: the name is already taken": "Karşıya yükleme: ad zaten kullanılıyor",
+  "Uploaded: a folder": "Yüklenen: bir klasör",
   "Uploaded: {0}": "Yüklenen: {0}",
   "Uploading {0}": "{0} karşıya yükleniyor",
   "Uploading {0} to {1}...": "{0}, {1} konumuna yükleniyor...",
@@ -596,5 +604,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} yükleme işlemi hâlâ bekliyor — yine de çıkılsın mı?",
     "other": "{n} yükleme işlemi hâlâ bekliyor — yine de çıkılsın mı?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "Bekleyen {n} aktarım iptal edildi.",
+    "other": "Bekleyen {n} aktarım iptal edildi."
   }
 }

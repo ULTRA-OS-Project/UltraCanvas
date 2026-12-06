@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "„In der Vorschau anzeigen“ behält die Datei in UltraFiler, wann immer es sie anzeigen kann – Bilder, Dokumente, Tabellen, 3D-Modelle, E-Books, Schriften, Video, Audio und Text –, was schneller ist, als für einen Blick auf eine Datei ein Programm zu starten.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "„Registriertes Programm starten“ ist das, was ein Doppelklick im Explorer und im Finder tut: Die Datei wird in dem Programm geöffnet, dem ihr Typ zugeordnet ist, und UltraFiler bleibt, wie es ist.",
+  "\"{0}\" could not be downloaded to {1}.": "„{0}“ konnte nicht nach {1} heruntergeladen werden.",
   "\"{0}\" could not be fetched from the drive.": "„{0}“ konnte nicht vom Laufwerk abgerufen werden.",
+  "\"{0}\" could not be uploaded to {1}.": "„{0}“ konnte nicht nach {1} hochgeladen werden.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "„{0}“ ist ein Programm, ein Skript oder ein Starter. UltraFiler startet so etwas nicht direkt von einem Laufwerk: Kopieren Sie es zuerst auf diesen Computer und starten Sie es dort, wenn Sie ihm vertrauen.",
   "\"{0}\" is being downloaded from {1}.": "„{0}“ wird von {1} heruntergeladen.",
   "\"{0}\" is being uploaded to {1}.": "„{0}“ wird nach {1} hochgeladen.",
   "\"{0}\" is no longer connected": "„{0}“ ist nicht mehr verbunden",
   "\"{0}\" is no longer on the drive.": "„{0}“ ist nicht mehr auf dem Laufwerk.",
   "\"{0}\" is still being fetched from the drive": "„{0}“ wird noch vom Laufwerk abgerufen",
+  "\"{0}\" was not copied: {1}": "„{0}“ wurde nicht kopiert: {1}",
   "(stopped at {0})": "(bei {0} angehalten)",
   "5 s clip": "5-Sekunden-Clip",
   "A download is still running — quit anyway?": "Ein Download läuft noch – trotzdem beenden?",
@@ -123,6 +126,7 @@
   "Display mode": "Anzeigemodus",
   "Display options": "Anzeigeoptionen",
   "Double-click (or Enter) on a file - what it does:": "Doppelklick (oder Eingabe) auf eine Datei – was er bewirkt:",
+  "Download failed": "Download fehlgeschlagen",
   "Downloading {0}": "{0} wird heruntergeladen",
   "Downloading {0} to {1}...": "{0} wird nach {1} heruntergeladen …",
   "Drag & Drop": "Drag & Drop",
@@ -263,6 +267,7 @@
   "Media player": "Mediaplayer",
   "Medium icons": "Mittelgroße Symbole",
   "Merge into the existing folder": "In den vorhandenen Ordner zusammenführen",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Zusammenführen legt seine Dateien in den Ordner auf dem Laufwerk und ersetzt Dateien gleichen Namens. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Beim Zusammenführen eines Ordners kommen seine Einträge in den dort vorhandenen Ordner, und bei jedem darin bereits vergebenen Namen wird nachgefragt; „Ersetzen“ löscht zuerst den vorhandenen Ordner. Bis sich das Fortschrittsfenster öffnet, zeigt der Mauszeiger, dass die Arbeit läuft.",
   "Message log": "Meldungsprotokoll",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Modern – jeder Reiter eine in der Leiste schwebende Kapsel: der geöffnete weiß mit blauem Rand, die anderen schlichter Text, bis der Mauszeiger darüber steht",
@@ -298,6 +303,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Sobald UltraFiler so lange keinen Tastendruck, Klick oder keine Mausbewegung erhalten hat, werden die Passwörter vergessen, und eine entsperrt angezeigte Datei kehrt hinter „Entsperren“ zurück. Das Sperren des Bildschirms tut dasselbe sofort, unabhängig von dieser Einstellung; „Nie“ lässt nur das übrig.",
   "Only in the Home folder": "Nur im Home-Ordner",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Nur das „+“ folgt dieser Einstellung. Ein Reiter, der auf einem bestimmten Ordner geöffnet wird – dem enthaltenden Ordner eines Suchergebnisses, einem Eintrag der Verlaufs- oder Favoritenansicht –, öffnet sich weiterhin auf diesem Ordner.",
+  "Only the first {0} files are uploaded.": "Nur die ersten {0} Dateien werden hochgeladen.",
   "Open a file from a drive": "Datei von einem Laufwerk öffnen",
   "Open a section on the left and choose the page to set:": "Öffnen Sie links einen Abschnitt und wählen Sie die Seite, die Sie einstellen möchten:",
   "Open folder": "Ordner öffnen",
@@ -461,7 +467,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer konnte nicht gestartet werden: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer zeigt das Bild, die Audiodatei oder das Video in voller Größe, der Rest seines Ordners nur einen Tastendruck entfernt. Wenn UltraViewer nicht installiert ist oder dies ausgeschaltet ist, wird eine solche Datei wie jede andere behandelt, nach der Auswahl darunter.",
   "Unlock the phone and allow file transfer": "Entsperren Sie das Telefon und erlauben Sie die Dateiübertragung",
+  "Upload failed": "Upload fehlgeschlagen",
   "Upload: the name is already taken": "Hochladen: der Name ist bereits vergeben",
+  "Uploaded: a folder": "Hochgeladen: ein Ordner",
   "Uploaded: {0}": "Hochgeladen: {0}",
   "Uploading {0}": "{0} wird hochgeladen",
   "Uploading {0} to {1}...": "{0} wird nach {1} hochgeladen …",
@@ -596,5 +604,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} Upload wartet noch – trotzdem beenden?",
     "other": "{n} Uploads warten noch – trotzdem beenden?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "{n} wartende Übertragung wurde verworfen.",
+    "other": "{n} wartende Übertragungen wurden verworfen."
   }
 }

@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "«Mostra-ho a la previsualització» manté el fitxer dins d'UltraFiler sempre que el pot mostrar - imatges, documents, fulls de càlcul, models 3D, llibres electrònics, lletres, vídeo, àudio i text -, cosa que és més ràpida que iniciar un programa per fer una ullada a un fitxer.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "«Inicia el programa associat» és el que fa un doble clic a l'Explorer i al Finder: el fitxer s'obre amb el programa al qual està assignat el seu tipus, i UltraFiler es queda com està.",
+  "\"{0}\" could not be downloaded to {1}.": "No s'ha pogut baixar \"{0}\" a {1}.",
   "\"{0}\" could not be fetched from the drive.": "No s'ha pogut obtenir «{0}» de la unitat.",
+  "\"{0}\" could not be uploaded to {1}.": "No s'ha pogut pujar \"{0}\" a {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "«{0}» és un programa, un script o un llançador. UltraFiler no n'inicia cap directament des d'una unitat: copieu-lo primer a aquest ordinador i inicieu-lo allà si us en refieu.",
   "\"{0}\" is being downloaded from {1}.": "S'està baixant «{0}» de {1}.",
   "\"{0}\" is being uploaded to {1}.": "S'està pujant «{0}» a {1}.",
   "\"{0}\" is no longer connected": "«{0}» ja no està connectat",
   "\"{0}\" is no longer on the drive.": "«{0}» ja no és a la unitat.",
   "\"{0}\" is still being fetched from the drive": "«{0}» encara s'està obtenint de la unitat",
+  "\"{0}\" was not copied: {1}": "\"{0}\" no s'ha copiat: {1}",
   "(stopped at {0})": "(aturada a {0})",
   "5 s clip": "Clip de 5 s",
   "A download is still running — quit anyway?": "Una baixada encara està en curs — voleu sortir igualment?",
@@ -123,6 +126,7 @@
   "Display mode": "Mode de visualització",
   "Display options": "Opcions de visualització",
   "Double-click (or Enter) on a file - what it does:": "Doble clic (o Retorn) en un fitxer - què fa:",
+  "Download failed": "La baixada ha fallat",
   "Downloading {0}": "S'està baixant {0}",
   "Downloading {0} to {1}...": "S'està baixant {0} a {1}…",
   "Drag & Drop": "Arrossega i deixa anar",
@@ -263,6 +267,7 @@
   "Media player": "Reproductor multimèdia",
   "Medium icons": "Icones mitjanes",
   "Merge into the existing folder": "Combina amb la carpeta existent",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Combina posa els seus fitxers a la carpeta de la unitat i substitueix els fitxers amb el mateix nom. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Combinar una carpeta posa les seves entrades a la carpeta que ja hi ha i pregunta per cada nom que ja s'hi estigui utilitzant; «Substitueix» primer suprimeix la carpeta existent. Fins que s'obre la finestra de progrés, el punter indica que la feina està en curs.",
   "Message log": "Registre de missatges",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Modern - cada pestanya és una càpsula que sura a la barra: l'oberta blanca amb un contorn blau, les altres text pla fins que el punter hi passa per sobre",
@@ -298,6 +303,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Quan UltraFiler no ha rebut cap pulsació de tecla, clic ni moviment del ratolí durant aquest temps, les contrasenyes s'obliden i un fitxer mostrat desbloquejat torna darrere de Desbloqueja. Bloquejar la pantalla fa el mateix immediatament, sigui quin sigui el valor d'aquí; Mai només deixa això.",
   "Only in the Home folder": "Només a la carpeta personal",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Només el «+» segueix aquesta opció. Una pestanya oberta en una carpeta concreta - la carpeta que conté un resultat de cerca, una entrada de la vista Historial o Preferits - s'obre igualment en aquesta carpeta.",
+  "Only the first {0} files are uploaded.": "Només es pugen els primers {0} fitxers.",
   "Open a file from a drive": "Obre un fitxer d'una unitat",
   "Open a section on the left and choose the page to set:": "Obriu una secció a l'esquerra i trieu la pàgina que voleu configurar:",
   "Open folder": "Obre la carpeta",
@@ -461,7 +467,9 @@
   "UltraViewer could not be started: {0}": "No s'ha pogut iniciar UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer mostra la imatge, el fitxer d'àudio o el vídeo a mida completa, amb la resta de la seva carpeta a una tecla de distància. Quan UltraViewer no està instal·lat, o aquesta opció està desactivada, aquest fitxer es tracta com qualsevol altre, segons l'opció de sota.",
   "Unlock the phone and allow file transfer": "Desbloquegeu el telèfon i permeteu la transferència de fitxers",
+  "Upload failed": "La pujada ha fallat",
   "Upload: the name is already taken": "Pujada: el nom ja està en ús",
+  "Uploaded: a folder": "Pujat: una carpeta",
   "Uploaded: {0}": "Pujat: {0}",
   "Uploading {0}": "S'està pujant {0}",
   "Uploading {0} to {1}...": "S'està pujant {0} a {1}…",
@@ -596,5 +604,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} pujada encara està en espera — voleu sortir igualment?",
     "other": "{n} pujades encara estan en espera — voleu sortir igualment?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "S'ha descartat {n} transferència en espera.",
+    "other": "S'han descartat {n} transferències en espera."
   }
 }

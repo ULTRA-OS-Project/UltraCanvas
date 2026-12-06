@@ -1,4 +1,5 @@
 // Apps/UltraFiler/UltraFilerRemoteDrives.cpp
+// Version: 1.16.0 - onTransferFailed (a failed upload or download, to try again); DropQueuedTransfers
 // Version: 1.15.1 - builds where the core has no UltraNet (Android: MobilePC): the
 //                  per-thread network hooks go through Net* helpers that are no-ops there
 // Version: 1.15.0 - RemoveDrive, InvalidateDrive, RefreshFolder; a failed
@@ -1753,6 +1754,25 @@ bool UltraFilerRemoteDrives::DescribeTransferLocked(const Job& job, RemoteTransf
     return true;
 }
 
+std::size_t UltraFilerRemoteDrives::DropQueuedTransfers() {
+    std::size_t dropped = 0;
+    {
+        std::lock_guard<std::mutex> lk(mutex_);
+        for (auto it = queue_.begin(); it != queue_.end();) {
+            const bool transfer = !it->isListing && !it->isPreview &&
+                                  (it->operation == RemoteOperation::Upload ||
+                                   it->operation == RemoteOperation::Download);
+            if (!transfer) { ++it; continue; }
+            // A download's local name is free again: no job will write it.
+            if (it->operation == RemoteOperation::Download) promisedDownloads_.erase(it->argument);
+            it = queue_.erase(it);
+            ++dropped;
+        }
+    }
+    if (dropped > 0) cond_.notify_all();
+    return dropped;
+}
+
 std::vector<RemoteTransfer> UltraFilerRemoteDrives::PendingTransfers() const {
     std::lock_guard<std::mutex> lk(mutex_);
     std::vector<RemoteTransfer> out;
@@ -2276,17 +2296,36 @@ void UltraFilerRemoteDrives::WorkerMain() {
         // screen, and telling the window would have the tree take the empty
         // answer for a folder with nothing in it.
         if (job.isListing && !notifyListing) continue;
+        // A transfer the user asked for that failed: enough of it to try it
+        // again, should the window ask (onTransferFailed).
+        std::shared_ptr<RemoteFailedTransfer> failedTransfer;
+        if (!job.isListing && !job.isPreview && !operationError.empty() &&
+            (job.operation == RemoteOperation::Upload || job.operation == RemoteOperation::Download)) {
+            failedTransfer = std::make_shared<RemoteFailedTransfer>();
+            failedTransfer->upload = job.operation == RemoteOperation::Upload;
+            if (failedTransfer->upload) failedTransfer->remoteFolder = job.path;
+            else failedTransfer->remoteFile = job.path;
+            failedTransfer->localFile = job.argument;
+            failedTransfer->remoteName = job.remoteName;
+            failedTransfer->message = operationError;
+            failedTransfer->failure = operationFailure;
+        }
         if (UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent()) {
             auto alive = alive_;
             const bool listing = job.isListing;
             const std::string path = job.path;
             app->PostToUIThread([this, alive, listing, path, changedFolder,
-                                 operationError, operationFailure]() {
+                                 operationError, operationFailure, failedTransfer]() {
                 if (!alive->load()) return;   // owner destroyed meanwhile
                 if (listing) {
                     if (onListingArrived) onListingArrived(path);
-                } else if (onOperationFinished) {
-                    onOperationFinished(changedFolder, operationError, operationFailure);
+                    return;
+                }
+                const bool taken = failedTransfer && onTransferFailed &&
+                                   onTransferFailed(*failedTransfer);
+                if (onOperationFinished) {
+                    onOperationFinished(changedFolder, taken ? std::string() : operationError,
+                                        taken ? RemoteFailure::NoFailure : operationFailure);
                 }
             });
         }

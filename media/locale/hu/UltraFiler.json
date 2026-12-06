@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "A „Megjelenítés az előnézetben” beállítás az UltraFileren belül tartja a fájlt, valahányszor meg tudja jeleníteni – képek, dokumentumok, táblázatok, 3D-modellek, e-könyvek, betűtípusok, videó, hang és szöveg –, ami gyorsabb, mint elindítani egy programot csak azért, hogy belenézzünk egy fájlba.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "Az „A regisztrált program indítása” beállítás azt teszi, amit a dupla kattintás az Explorerben és a Finderben: a fájl abban a programban nyílik meg, amelyhez a típusa hozzá van rendelve, az UltraFiler pedig változatlan marad.",
+  "\"{0}\" could not be downloaded to {1}.": "„{0}” nem tölthető le ide: {1}.",
   "\"{0}\" could not be fetched from the drive.": "„{0}” nem tölthető le a meghajtóról.",
+  "\"{0}\" could not be uploaded to {1}.": "„{0}” nem tölthető fel ide: {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "A(z) „{0}” program, szkript vagy indító. Az UltraFiler nem indít ilyet közvetlenül meghajtóról: másolja át erre a számítógépre, és ott indítsa el, ha megbízik benne.",
   "\"{0}\" is being downloaded from {1}.": "„{0}” letöltése folyamatban innen: {1}.",
   "\"{0}\" is being uploaded to {1}.": "„{0}” feltöltése folyamatban ide: {1}.",
   "\"{0}\" is no longer connected": "„{0}” már nincs csatlakoztatva",
   "\"{0}\" is no longer on the drive.": "A(z) „{0}” már nincs a meghajtón.",
   "\"{0}\" is still being fetched from the drive": "A(z) „{0}” letöltése a meghajtóról még folyamatban van",
+  "\"{0}\" was not copied: {1}": "„{0}” nem lett átmásolva: {1}",
   "(stopped at {0})": "({0} találatnál leállt)",
   "5 s clip": "5 mp-es klip",
   "A download is still running — quit anyway?": "Egy letöltés még folyamatban van — mégis kilép?",
@@ -123,6 +126,7 @@
   "Display mode": "Megjelenítési mód",
   "Display options": "Megjelenítési beállítások",
   "Double-click (or Enter) on a file - what it does:": "Dupla kattintás (vagy Enter) egy fájlon – mit tesz:",
+  "Download failed": "A letöltés sikertelen",
   "Downloading {0}": "Letöltés: {0}",
   "Downloading {0} to {1}...": "{0} letöltése ide: {1}...",
   "Drag & Drop": "Húzás és ejtés",
@@ -263,6 +267,7 @@
   "Media player": "Médialejátszó",
   "Medium icons": "Közepes ikonok",
   "Merge into the existing folder": "Egyesítés a meglévő mappával",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Az egyesítés a fájljait a meghajtón lévő mappába teszi, és lecseréli az azonos nevű fájlokat. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "A mappa egyesítése a bejegyzéseit a már ott lévő mappába helyezi, és rákérdez minden olyan névre, amely azon belül foglalt; a Csere előbb törli a meglévő mappát. Amíg a folyamatablak meg nem nyílik, az egérmutató jelzi, hogy a munka folyamatban van.",
   "Message log": "Üzenetnapló",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Modern – minden lap egy kapszula, amely a sávban lebeg: a megnyitott fehér, kék körvonallal, a többi egyszerű szöveg, amíg a mutató nincs fölöttük",
@@ -298,6 +303,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Ha az UltraFiler ennyi ideig nem kap billentyűleütést, kattintást vagy egérmozgást, a jelszavak feledésbe merülnek, és a feloldva megjelenített fájl ismét a Feloldás mögé kerül. A képernyő zárolása azonnal ugyanezt teszi, bármi is van itt beállítva; a Soha csak ezt hagyja meg.",
   "Only in the Home folder": "Csak a Kezdőmappában",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Csak a „+” követi ezt. Egy megnevezett mappán megnyitott lap – egy keresési találat tartalmazó mappája, az Előzmények vagy a Kedvencek nézet egy bejegyzése – továbbra is azon a mappán nyílik meg.",
+  "Only the first {0} files are uploaded.": "Csak az első {0} fájl kerül feltöltésre.",
   "Open a file from a drive": "Fájl megnyitása meghajtóról",
   "Open a section on the left and choose the page to set:": "Nyisson meg egy szakaszt a bal oldalon, és válassza ki a beállítandó oldalt:",
   "Open folder": "Mappa megnyitása",
@@ -461,7 +467,9 @@
   "UltraViewer could not be started: {0}": "Az UltraViewer nem indítható el: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "Az UltraViewer teljes méretben mutatja a képet, a hangfájlt vagy a videót, a mappája többi része pedig egy billentyűnyomásnyira van. Ha az UltraViewer nincs telepítve, vagy ez ki van kapcsolva, az ilyen fájlt a program úgy kezeli, mint bármely mást, az alatta lévő választás szerint.",
   "Unlock the phone and allow file transfer": "Oldja fel a telefon zárolását, és engedélyezze a fájlátvitelt",
+  "Upload failed": "A feltöltés sikertelen",
   "Upload: the name is already taken": "Feltöltés: a név már foglalt",
+  "Uploaded: a folder": "Feltöltött: egy mappa",
   "Uploaded: {0}": "Feltöltött: {0}",
   "Uploading {0}": "Feltöltés: {0}",
   "Uploading {0} to {1}...": "{0} feltöltése ide: {1}...",
@@ -596,5 +604,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} feltöltés még várakozik — mégis kilép?",
     "other": "{n} feltöltés még várakozik — mégis kilép?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "{n} várakozó átvitel elvetve.",
+    "other": "{n} várakozó átvitel elvetve."
   }
 }

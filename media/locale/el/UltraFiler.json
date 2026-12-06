@@ -3,13 +3,16 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "Η «Εμφάνιση στην προεπισκόπηση» κρατά το αρχείο μέσα στο UltraFiler όποτε μπορεί να το εμφανίσει - εικόνες, έγγραφα, υπολογιστικά φύλλα, τρισδιάστατα μοντέλα, ηλεκτρονικά βιβλία, γραμματοσειρές, βίντεο, ήχο και κείμενο -, κάτι που είναι ταχύτερο από την εκκίνηση ενός προγράμματος μόνο για μια ματιά σε ένα αρχείο.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "Η «Εκκίνηση του καταχωρημένου προγράμματος» είναι ό,τι κάνει ένα διπλό κλικ στο Explorer και στο Finder: το αρχείο ανοίγει στο πρόγραμμα στο οποίο έχει αντιστοιχιστεί ο τύπος του, και το UltraFiler μένει όπως είναι.",
+  "\"{0}\" could not be downloaded to {1}.": "Δεν ήταν δυνατή η λήψη του «{0}» στο {1}.",
   "\"{0}\" could not be fetched from the drive.": "Δεν ήταν δυνατή η ανάκτηση του «{0}» από τη μονάδα δίσκου.",
+  "\"{0}\" could not be uploaded to {1}.": "Δεν ήταν δυνατή η μεταφόρτωση του «{0}» στο {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "Το «{0}» είναι πρόγραμμα, σενάριο ή εκκινητής. Το UltraFiler δεν εκκινεί τέτοιο αρχείο απευθείας από μονάδα δίσκου: αντιγράψτε το πρώτα σε αυτόν τον υπολογιστή και εκκινήστε το εκεί αν το εμπιστεύεστε.",
   "\"{0}\" is being downloaded from {1}.": "Γίνεται λήψη του «{0}» από {1}.",
   "\"{0}\" is being uploaded to {1}.": "Γίνεται μεταφόρτωση του «{0}» σε {1}.",
   "\"{0}\" is no longer connected": "Το «{0}» δεν είναι πλέον συνδεδεμένο",
   "\"{0}\" is no longer on the drive.": "Το «{0}» δεν βρίσκεται πια στη μονάδα δίσκου.",
   "\"{0}\" is still being fetched from the drive": "Το «{0}» ανακτάται ακόμη από τη μονάδα δίσκου",
+  "\"{0}\" was not copied: {1}": "Το «{0}» δεν αντιγράφηκε: {1}",
   "(stopped at {0})": "(διακόπηκε στα {0})",
   "5 s clip": "Απόσπασμα 5 s",
   "A download is still running — quit anyway?": "Μια λήψη εκτελείται ακόμη — έξοδος ούτως ή άλλως;",
@@ -123,6 +126,7 @@
   "Display mode": "Λειτουργία προβολής",
   "Display options": "Επιλογές εμφάνισης",
   "Double-click (or Enter) on a file - what it does:": "Διπλό κλικ (ή Enter) σε αρχείο - τι κάνει:",
+  "Download failed": "Η λήψη απέτυχε",
   "Downloading {0}": "Λήψη {0}",
   "Downloading {0} to {1}...": "Λήψη {0} προς {1}...",
   "Drag & Drop": "Μεταφορά και απόθεση",
@@ -263,6 +267,7 @@
   "Media player": "Συσκευή αναπαραγωγής πολυμέσων",
   "Medium icons": "Μεσαία εικονίδια",
   "Merge into the existing folder": "Συγχώνευση στον υπάρχοντα φάκελο",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Η συγχώνευση βάζει τα αρχεία του στον φάκελο της μονάδας, αντικαθιστώντας τα αρχεία με το ίδιο όνομα. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Η συγχώνευση ενός φακέλου βάζει τις καταχωρίσεις του στον υπάρχοντα φάκελο και ρωτά για κάθε όνομα που χρησιμοποιείται ήδη μέσα σε αυτόν· η Αντικατάσταση διαγράφει πρώτα τον υπάρχοντα φάκελο. Μέχρι να ανοίξει το παράθυρο προόδου, ο δείκτης δείχνει ότι η εργασία είναι σε εξέλιξη.",
   "Message log": "Αρχείο καταγραφής μηνυμάτων",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Μοντέρνο - κάθε καρτέλα μια κάψουλα που αιωρείται στη λωρίδα: η ανοιχτή λευκή με μπλε περίγραμμα, οι άλλες απλό κείμενο μέχρι να βρεθεί ο δείκτης πάνω τους",
@@ -298,6 +303,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Όταν το UltraFiler δεν έχει δεχτεί πάτημα πλήκτρου, κλικ ή κίνηση του ποντικιού για τόσο χρόνο, οι κωδικοί πρόσβασης ξεχνιούνται και ένα αρχείο που εμφανίζεται ξεκλείδωτο επιστρέφει πίσω από το Ξεκλείδωμα. Το κλείδωμα της οθόνης κάνει το ίδιο αμέσως, ό,τι κι αν έχει οριστεί εδώ· το Ποτέ αφήνει μόνο αυτό.",
   "Only in the Home folder": "Μόνο στον Προσωπικό φάκελο",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Μόνο το «+» ακολουθεί αυτή τη ρύθμιση. Μια καρτέλα που ανοίγει σε συγκεκριμένο φάκελο - τον φάκελο που περιέχει ένα αποτέλεσμα αναζήτησης, μια καταχώριση της προβολής Ιστορικό ή Αγαπημένα - εξακολουθεί να ανοίγει σε εκείνον τον φάκελο.",
+  "Only the first {0} files are uploaded.": "Μεταφορτώνονται μόνο τα πρώτα {0} αρχεία.",
   "Open a file from a drive": "Άνοιγμα αρχείου από μονάδα δίσκου",
   "Open a section on the left and choose the page to set:": "Ανοίξτε μια ενότητα στα αριστερά και επιλέξτε τη σελίδα που θα ρυθμίσετε:",
   "Open folder": "Άνοιγμα φακέλου",
@@ -461,7 +467,9 @@
   "UltraViewer could not be started: {0}": "Δεν ήταν δυνατή η εκκίνηση του UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "Το UltraViewer δείχνει την εικόνα, το αρχείο ήχου ή το βίντεο σε πλήρες μέγεθος, με τον υπόλοιπο φάκελο ένα πάτημα πλήκτρου μακριά. Όταν το UltraViewer δεν είναι εγκατεστημένο ή αυτή η επιλογή είναι απενεργοποιημένη, ένα τέτοιο αρχείο αντιμετωπίζεται όπως κάθε άλλο, με την επιλογή που ακολουθεί.",
   "Unlock the phone and allow file transfer": "Ξεκλειδώστε το τηλέφωνο και επιτρέψτε τη μεταφορά αρχείων",
+  "Upload failed": "Η μεταφόρτωση απέτυχε",
   "Upload: the name is already taken": "Μεταφόρτωση: το όνομα χρησιμοποιείται ήδη",
+  "Uploaded: a folder": "Μεταφορτωμένο: ένας φάκελος",
   "Uploaded: {0}": "Μεταφορτωμένο: {0}",
   "Uploading {0}": "Μεταφόρτωση {0}",
   "Uploading {0} to {1}...": "Μεταφόρτωση {0} προς {1}...",
@@ -596,5 +604,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} μεταφόρτωση περιμένει ακόμη — έξοδος ούτως ή άλλως;",
     "other": "{n} μεταφορτώσεις περιμένουν ακόμη — έξοδος ούτως ή άλλως;"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "Απορρίφθηκε {n} μεταφορά σε αναμονή.",
+    "other": "Απορρίφθηκαν {n} μεταφορές σε αναμονή."
   }
 }

@@ -81,6 +81,10 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.47.0 - a folder uploads as a tree (QueueRemoteFolderUpload); a failed transfer asks
+//                  Retry / Skip / Skip all / Stop (AskAboutFailedTransfer); the drives' files
+//                  take their thumbnails from the files they were uploaded from
+//                  (remoteThumbnails, AttachRemoteThumbnails)
 // Version: 1.46.0 - PrintProtectedFiles: Print asks for a protected PDF's password
 // Version: 1.45.0 - EntryCountOf: what a tab lists for a folder (MobilePC's emulator test)
 // Version: 1.44.0 - RecordHistoryStep, GoToHistoryStep: the Computer page is a step of Back / Forward
@@ -158,6 +162,7 @@
 #include "UltraFilerFolderViews.h"
 #include "UltraFilerHistory.h"
 #include "UltraFilerRemoteDrives.h"
+#include "UltraFilerRemoteThumbnails.h"
 #include "UltraFilerRamDisks.h"
 
 #include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"   // the transfer bar
@@ -1008,9 +1013,39 @@ private:
     // Queues (local file, name on the drive - empty for its own) pairs and
     // puts on the status bar how many are on their way where, and why any
     // were left out.
+    // A local folder among them goes up as a tree (QueueRemoteFolderUpload);
+    // one whose name is in `mergeInto` - a folder already there - is merged
+    // into it rather than made.
     int QueueRemoteUploads(const std::string& folder,
                            const std::vector<std::pair<std::string, std::string>>& items,
-                           std::string& firstRefusal);
+                           std::string& firstRefusal,
+                           const std::set<std::string>& mergeInto = {});
+    // The local folder `localDir` uploaded into the remote folder `parent` as
+    // `name`: the folder made there (MakeDirectory, unless `merge`: it is
+    // there already), then its files uploaded into it and its subfolders the
+    // same way, in the order the drive's queue runs them. At most `budget`
+    // files, counted down; links to folders are not followed. Returns how
+    // many files were queued.
+    int QueueRemoteFolderUpload(const std::string& parent, const std::string& localDir,
+                                const std::string& name, bool merge,
+                                std::string& firstRefusal, std::size_t& budget);
+    static constexpr std::size_t kMaxFolderUploadFiles = 10000;
+    // An upload's thumbnail source (remoteThumbnails): the local file it
+    // sends, under the remote path it gets.
+    void RecordRemoteUpload(const std::string& folder, const std::string& localFile,
+                            const std::string& remoteName);
+    void SaveRemoteThumbnailSources();
+    static std::string RemoteThumbnailSourcesFile();
+    // Each remote file of a listing that has a local file to draw its
+    // thumbnail from - the one it was uploaded from, or a preview copy
+    // fetched before - is given it (FilerEntry::thumbnailPath).
+    void AttachRemoteThumbnails(std::vector<FilerEntry>& entries) const;
+    // A failed upload or download (onTransferFailed): asked about - Retry,
+    // Skip, Skip all, Stop - one at a time, in the order they failed. False
+    // for a failure that is not asked about (a file fetched to be opened,
+    // which says why on its own).
+    bool AskAboutFailedTransfer(const RemoteFailedTransfer& failed);
+    void ShowNextTransferFailure();
     // The mirror of it: queues the download of the remote `files` into the
     // local folder `folder`, one request per file, and puts what happened on
     // the status bar. Returns the number queued, with the first reason for
@@ -1436,6 +1471,16 @@ private:
         std::vector<std::string> files;
     };
     std::vector<UploadsAwaitingListing> uploadsAwaitingListing;
+    // Which local file each upload came from, kept between runs: the drives'
+    // thumbnails (UltraFilerRemoteThumbnails.h). And the preview copies'
+    // folder, looked up once.
+    RemoteThumbnailSources remoteThumbnails;
+    std::string remotePreviewDirectory;
+    // The failed transfers waiting to be asked about, the one being asked
+    // about first; and Skip all, which holds until the next drop or paste.
+    std::deque<RemoteFailedTransfer> transferFailures;
+    bool askingAboutTransferFailure = false;
+    bool skipTransferFailures = false;
     // What the drives last said they were doing. Idle most of the time; the
     // status line and the bar are drawn from it.
     RemoteActivity remoteActivity;
