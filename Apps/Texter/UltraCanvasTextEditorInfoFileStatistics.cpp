@@ -1,11 +1,14 @@
 // Apps/Texter/UltraCanvasTextEditorInfoFileStatistics.cpp
 // File statistics dialog for the text editor.
+// Version: 1.4.0 - sizes, counts, and the created and modified times, in the person's formats;
+//                  the status column fits "Saved" / "Unsaved" in the person's language;
+//                  as many rows as fit the monitor (at most 16); more files than fit scroll: the rows sit in a scrolling body under a fixed header
 // Version: 1.3.2 - Android (MobilePC) builds: no statx there, the creation time is "Not available"
 // Version: 1.3.2 - the status and the totals go through Tr / TrN
 // Version: 1.3.1 - a column is as wide as its translated header; the cells fill their columns
 // Version: 1.3.0 - the dialog's texts go through Tr / TrF / TrN
 // Version: 1.2.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 // V1.2.0: Migrated from the removed legacy layout-manager API (CreateVBoxLayout /
 //   CreateGridLayout / GridRowColumnDefinition) to the CSS layout API — the dialog
@@ -19,7 +22,6 @@
 #include <filesystem>
 #include <chrono>
 #include <ctime>
-#include <iomanip>
 #include <sstream>
 #include <algorithm>
 #include "UltraCanvasTextEditor.h"
@@ -31,39 +33,28 @@
 #endif
 
 namespace UltraCanvas {
-// Helper: format file size into human-readable string
-std::string UltraCanvasTextEditor::FormatFileSize(uintmax_t bytes) {
-    if (bytes == 0) return "0 B";
-
-    const char *units[] = {"B", "KB", "MB", "GB", "TB"};
-    int unitIndex = 0;
-    double size = static_cast<double>(bytes);
-
-    while (size >= 1024.0 && unitIndex < 4) {
-        size /= 1024.0;
-        unitIndex++;
-    }
-
-    std::ostringstream oss;
-    if (unitIndex == 0) {
-        oss << bytes << " B";
-    } else {
-        oss << std::fixed << std::setprecision(1) << size << " " << units[unitIndex];
-    }
-    return oss.str();
+// Helper: a file time as a date and time in the person's formats
+// (UltraLocalisation: the regional settings, or the interface language's),
+// with seconds - "04.12.2026 07:39:40", "12/4/2026 7:39:40 AM".
+static std::string FormatLocalDateTime(std::time_t when) {
+    return UltraLocalisation::FormatDateTime(when, UltraLocalisation::DateStyle::Short,
+                                             UltraLocalisation::TimeStyle::Medium);
 }
 
-// Helper: format time_point to readable string
 static std::string FormatFileTime(const std::filesystem::file_time_type &ftime) {
     auto sctp = std::chrono::time_point_cast<std::chrono::system_clock::duration>(
             ftime - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now()
     );
-    std::time_t tt = std::chrono::system_clock::to_time_t(sctp);
-    std::tm *tm = std::localtime(&tt);
+    return FormatLocalDateTime(std::chrono::system_clock::to_time_t(sctp));
+}
 
-    std::ostringstream oss;
-    oss << std::put_time(tm, "%Y-%m-%d  %H:%M:%S");
-    return oss.str();
+// Helper: TrN's text with its count grouped as the person's formats group
+// ("53.521 Wörter"): TrN writes the bare digits.
+static std::string GroupedCount(std::string text, long long count) {
+    const std::string digits = std::to_string(count);
+    const size_t at = text.find(digits);
+    if (at != std::string::npos) text.replace(at, digits.size(), UltraLocalisation::FormatInteger(count));
+    return text;
 }
 
 // Helper: count UTF-8 characters and whitespace-delimited words in text.
@@ -103,38 +94,24 @@ static std::string GetFileCreatedTimeString(const std::string &filePath) {
     struct statx stx;
     if (statx(AT_FDCWD, filePath.c_str(), 0, STATX_BTIME, &stx) == 0 &&
         (stx.stx_mask & STATX_BTIME)) {
-        std::time_t btime = stx.stx_btime.tv_sec;
-        std::tm *tm = std::localtime(&btime);
-        std::ostringstream oss;
-        oss << std::put_time(tm, "%Y-%m-%d  %H:%M:%S");
-        return oss.str();
+        return FormatLocalDateTime(static_cast<std::time_t>(stx.stx_btime.tv_sec));
     }
     return Tr("Not available");
 #elif defined(_WIN32)
     WIN32_FILE_ATTRIBUTE_DATA fad;
-    std::wstring wpath(filePath.begin(), filePath.end());
-    if (GetFileAttributesExW(wpath.c_str(), GetFileExInfoStandard, &fad)) {
-        FILETIME ft = fad.ftCreationTime;
-        SYSTEMTIME st;
-        FileTimeToSystemTime(&ft, &st);
-        std::ostringstream oss;
-        oss << st.wYear << "-"
-            << std::setw(2) << std::setfill('0') << st.wMonth << "-"
-            << std::setw(2) << std::setfill('0') << st.wDay << "  "
-            << std::setw(2) << std::setfill('0') << st.wHour << ":"
-            << std::setw(2) << std::setfill('0') << st.wMinute << ":"
-            << std::setw(2) << std::setfill('0') << st.wSecond;
-        return oss.str();
+    if (GetFileAttributesExW(PathFromUtf8(filePath).c_str(), GetFileExInfoStandard, &fad)) {
+        // 100 ns ticks since 1601-01-01 (UTC) to seconds since 1970.
+        ULARGE_INTEGER ticks;
+        ticks.LowPart = fad.ftCreationTime.dwLowDateTime;
+        ticks.HighPart = fad.ftCreationTime.dwHighDateTime;
+        const unsigned long long sinceEpoch = ticks.QuadPart - 116444736000000000ULL;
+        return FormatLocalDateTime(static_cast<std::time_t>(sinceEpoch / 10000000ULL));
     }
     return Tr("Not available");
 #elif defined(__APPLE__)
     struct stat st;
     if (stat(filePath.c_str(), &st) == 0) {
-        std::time_t btime = st.st_birthtime;
-        std::tm* tm = std::localtime(&btime);
-        std::ostringstream oss;
-        oss << std::put_time(tm, "%Y-%m-%d  %H:%M:%S");
-        return oss.str();
+        return FormatLocalDateTime(st.st_birthtime);
     }
     return Tr("Not available");
 #else
@@ -171,7 +148,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
 
     for (const auto &doc : documents) {
         FileStatRow row;
-        row.fileName = doc->fileName.empty() ? "(Untitled)" : doc->fileName;
+        row.fileName = doc->fileName.empty() ? Tr("(Untitled)") : doc->fileName;
         row.filePath = doc->filePath;
         row.isActive = (doc.get() == activeDoc);
         row.isModified = doc->isModified;
@@ -180,7 +157,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
         row.sizeStr = "—";
         row.createdStr = "—";
         row.modifiedStr = "—";
-        row.location = "(not saved)";
+        row.location = Tr("(not saved)");
 
         if (!doc->filePath.empty() && std::filesystem::exists(UltraCanvas::PathFromUtf8(doc->filePath))) {
             std::filesystem::path p(UltraCanvas::PathFromUtf8(doc->filePath));
@@ -190,7 +167,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
             uintmax_t fileSize = std::filesystem::file_size(UltraCanvas::PathFromUtf8(doc->filePath), ec);
             if (!ec) {
                 row.sizeBytes = fileSize;
-                row.sizeStr = FormatFileSize(fileSize);
+                row.sizeStr = UltraLocalisation::FormatFileSize(fileSize);
                 totalBytes += fileSize;
             }
 
@@ -249,27 +226,69 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     // Column widths: marker, name, size, charset, words, chars, modified, status
     const int colMarker   = 26;
     const int colName     = fitHeader(240, Tr("File Name"));
-    const int colSize     = fitHeader(90, Tr("Size"));
+    // The size, count and date columns also fit their values, whose length
+    // the person's formats decide ("1.600.023", a 12-hour clock's " AM");
+    // the cells' font is a label's at 11 pt, with 6 px padding on each side.
+    FontStyle cellFont = headerFont;
+    cellFont.fontWeight = FontWeight::Normal;
+    auto fitCells = [this, &cellFont, &stats](int width, auto textOf) {
+        IRenderContext* rc = GetRenderContext();
+        if (!rc) return width;
+        rc->PushState();
+        rc->SetFontStyle(cellFont);
+        for (const FileStatRow& row : stats) {
+            width = std::max(width, rc->GetTextLineWidth(textOf(row)) + 2 * 6 + 2);
+        }
+        rc->PopState();
+        return width;
+    };
+    const int colSize     = fitCells(fitHeader(90, Tr("Size")),
+                                     [](const FileStatRow& r) { return r.sizeStr; });
     const int colCharset  = fitHeader(70, Tr("Charset"));
-    const int colWords    = fitHeader(65, Tr("Words"));
-    const int colChars    = fitHeader(70, Tr("Chars"));
-    const int colModified = fitHeader(150, Tr("Modified"));
-    const int colStatus   = fitHeader(90, Tr("Status"));
+    const int colWords    = fitCells(fitHeader(65, Tr("Words")), [](const FileStatRow& r) {
+                                return UltraLocalisation::FormatInteger(r.wordCount); });
+    const int colChars    = fitCells(fitHeader(70, Tr("Chars")), [](const FileStatRow& r) {
+                                return UltraLocalisation::FormatInteger(r.charCount); });
+    const int colModified = fitCells(fitHeader(150, Tr("Modified")),
+                                     [](const FileStatRow& r) { return r.modifiedStr; });
+    // The status column also fits its values, which are bold too and can be
+    // longer than the header (German "Nicht gespeichert"); a cell has 6 px
+    // padding on each side, less than a header's 8, so this errs wide.
+    const int colStatus   = fitHeader(fitHeader(fitHeader(90, Tr("Status")), Tr("Saved")), Tr("Unsaved"));
     const int gridWidth   = colMarker + colName + colSize + colCharset +
                             colWords + colChars + colModified + colStatus;
 
-    const int dialogWidth = gridWidth + dialogPadding * 2;
-
-    // Clamp dialog height to a reasonable max (window is non-scrollable for now).
-    const int maxVisibleRows = 16;
+    // At most this many rows show; more scroll in the table's body, whose
+    // vertical scrollbar takes a track's width out of it - the dialog is that
+    // much wider, so the columns keep their widths. 16 rows, or fewer where the
+    // dialog would be taller than 85% of the monitor (the cap the framework's
+    // own dialogs use), but never fewer than 3.
+    const int fixedHeight = dialogPadding * 2
+                            + titleHeight + spacing
+                            + headerHeight + 2 + spacing
+                            + summaryHeight + spacing
+                            + buttonHeight + spacing;
+    int maxVisibleRows = 16;
+    if (UltraCanvasWindowBase* win = GetWindow()) {
+        int screenX = 0, screenY = 0, screenW = 0, screenH = 0;
+        win->GetScreenBounds(screenX, screenY, screenW, screenH);
+        if (screenH > 0) {
+            const int fitRows = (static_cast<int>(screenH * 0.85f) - fixedHeight) / (rowHeight + 1);
+            maxVisibleRows = std::clamp(fitRows, 3, maxVisibleRows);
+        }
+    }
     const int visibleRows = std::min(std::max(rowCount, 1), maxVisibleRows);
+    const bool bodyScrolls = rowCount > maxVisibleRows;
+    ContainerStyle bodyStyle = ContainerStyle::FromTheme();   // the theme's scrollbars
+    bodyStyle.autoShowScrollbars = true;
+    bodyStyle.autoShowHorizontalScrollbar = false;
+    const int scrollbarWidth = bodyScrolls ? bodyStyle.scrollbarStyle.trackSize : 0;
+    const int tableWidth = gridWidth + scrollbarWidth;
+
+    const int dialogWidth = tableWidth + dialogPadding * 2;
     const int gridHeight = headerHeight + 2 + visibleRows * (rowHeight + 1);
 
-    int dialogHeight = dialogPadding * 2
-                       + titleHeight + spacing
-                       + gridHeight + spacing
-                       + summaryHeight + spacing
-                       + buttonHeight + spacing;
+    const int dialogHeight = fixedHeight - (headerHeight + 2) + gridHeight;
 
     // ===== BUILD DIALOG =====
     DialogConfig dlgConfig;
@@ -288,7 +307,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     // ===== TITLE =====
     std::string titleText = TrN("File Statistics  —  {n} file open", "File Statistics  —  {n} files open", rowCount);
     auto titleLabel = std::make_shared<UltraCanvasLabel>(
-            "StatsTitle", 0, 0, gridWidth, titleHeight);
+            "StatsTitle", 0, 0, tableWidth, titleHeight);
     titleLabel->SetText(titleText);
     titleLabel->SetFontSize(15);
     titleLabel->SetFontWeight(FontWeight::Bold);
@@ -298,10 +317,24 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     titleLabel->size.height = CSSLayout::Dimension::Px(titleHeight);
 
     // ===== TABLE =====
+    // A bordered column: the header grid, then the rows' grid, which scrolls.
+    // The 1 px gaps let the table's colour through as grid lines.
+    auto tableBox = std::make_shared<UltraCanvasContainer>(
+            "StatsTable", 0, 0, tableWidth, gridHeight);
+    tableBox->SetBackgroundColor(Color(220, 220, 224));
+    tableBox->SetBorders(1, Color(180, 180, 188));
+    tableBox->layout.SetFlexColumn().SetFlexGap(1)
+                    .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+
+    auto headerGrid = std::make_shared<UltraCanvasContainer>(
+            "StatsHeaderGrid", 0, 0, tableWidth, headerHeight);
+    headerGrid->SetBackgroundColor(Color(220, 220, 224));
+
     auto gridContainer = std::make_shared<UltraCanvasContainer>(
-            "StatsGridContainer", 0, 0, gridWidth, gridHeight);
+            "StatsGridContainer", 0, 0, tableWidth, gridHeight - headerHeight - 3);
+    // Opaque: a scroll repaints only this container.
     gridContainer->SetBackgroundColor(Color(220, 220, 224));
-    gridContainer->SetBorders(1, Color(180, 180, 188));
+    gridContainer->SetContainerStyle(bodyStyle);
 
     using CSSLayout::GridTrackSize;
     using CSSLayout::GridTrackSizeKind;
@@ -318,9 +351,21 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
             {GridTrackSizeKind::Fixed, Dimension::Px(colModified)},
             {GridTrackSizeKind::Fixed, Dimension::Px(colStatus)},
     };
-    // Row 0 = header; rows 1..N = one per document.
+    // The header has a column over the body's scrollbar, so its columns stand
+    // over the body's (one pixel less: that column brings a gap of its own).
+    std::vector<GridTrackSize> headerCols = cols;
+    if (scrollbarWidth > 0) {
+        headerCols.push_back({GridTrackSizeKind::Fixed, Dimension::Px(scrollbarWidth - 1)});
+    }
+    headerGrid->layout.SetGrid()
+                      .SetGridColumns(headerCols)
+                      .SetGridRows({{GridTrackSizeKind::Fixed, Dimension::Px(headerHeight)}})
+                      .SetGridGap(1)
+                      .SetGridJustifyItems(CSSLayout::JustifyItems::Stretch)
+                      .SetGridAlignItems(CSSLayout::AlignItems::Stretch);
+
+    // Body rows 1..N, one per document (row 1 is the grid's first row).
     std::vector<GridTrackSize> rows;
-    rows.push_back({GridTrackSizeKind::Fixed, Dimension::Px(headerHeight)});
     for (int r = 1; r < gridRowCount; ++r) {
         rows.push_back({GridTrackSizeKind::Fixed, Dimension::Px(rowHeight)});
     }
@@ -346,7 +391,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
         // As wide as its column (the grid stretches it): the 80 px it is
         // made with would otherwise cut a longer header in a wider column.
         label->size.width = Dimension::Auto();
-        gridContainer->AddChild(label);
+        headerGrid->AddChild(label);
         label->layoutItem.SetGridRowColSimplified(0, col);
         label->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     };
@@ -359,6 +404,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     addHeaderCell(5, Tr("Chars"),    TextAlignment::Right);
     addHeaderCell(6, Tr("Modified"), TextAlignment::Center);
     addHeaderCell(7, Tr("Status"),   TextAlignment::Center);
+    if (scrollbarWidth > 0) addHeaderCell(8, "", TextAlignment::Center);
 
     // ----- Data rows -----
     if (rowCount == 0) {
@@ -370,12 +416,13 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
         empty->SetBackgroundColor(Colors::White);
         empty->SetAlignment(TextAlignment::Center, VerticalAlignment::Middle);
         gridContainer->AddChild(empty);
-        empty->layoutItem.SetGridRowColSimplified(1, 0, 1, 8);  // span all 8 columns
+        empty->layoutItem.SetGridRowColSimplified(0, 0, 1, 8);  // span all 8 columns
         empty->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     } else {
         for (int i = 0; i < rowCount; i++) {
             const FileStatRow &s = stats[i];
-            const int rowIdx = i + 1;
+            const int rowIdx = i + 1;      // the cells' ids count from 1
+            const int gridRow = i;         // the body grid's rows from 0
             const bool altRow = (i % 2 == 1);
 
             Color rowBgColor = s.isActive
@@ -398,7 +445,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
                 if (!tooltip.empty()) label->SetTooltip(tooltip);
                 label->size.width = Dimension::Auto();   // fills its column, as the header does
                 gridContainer->AddChild(label);
-                label->layoutItem.SetGridRowColSimplified(rowIdx, col);
+                label->layoutItem.SetGridRowColSimplified(gridRow, col);
                 label->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
             };
 
@@ -407,21 +454,21 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
 
             std::string nameTooltip;
             if (s.filePath.empty()) {
-                nameTooltip = "(not saved)";
+                nameTooltip = Tr("(not saved)");
             } else {
                 nameTooltip = s.filePath;
                 if (!s.createdStr.empty() && s.createdStr != "—") {
-                    nameTooltip += "\nCreated: " + s.createdStr;
+                    nameTooltip += "\n" + TrF("Created: {0}", s.createdStr);
                 }
             }
             addCell(1, s.fileName, TextAlignment::Left,
                     Color(30, 30, 30), s.isActive, nameTooltip);
 
             addCell(2, s.sizeStr,                  TextAlignment::Right,  Color(30, 30, 30), false,
-                    s.sizeBytes > 0 ? TrF("{0} bytes", s.sizeBytes) : std::string());
+                    s.sizeBytes > 0 ? TrF("{0} bytes", UltraLocalisation::FormatInteger(static_cast<long long>(s.sizeBytes))) : std::string());
             addCell(3, s.charset,                  TextAlignment::Center);
-            addCell(4, std::to_string(s.wordCount), TextAlignment::Right);
-            addCell(5, std::to_string(s.charCount), TextAlignment::Right);
+            addCell(4, UltraLocalisation::FormatInteger(s.wordCount), TextAlignment::Right);
+            addCell(5, UltraLocalisation::FormatInteger(s.charCount), TextAlignment::Right);
             addCell(6, s.modifiedStr,              TextAlignment::Center);
 
             Color statusColor = s.isModified ? Color(200, 120, 0) : Color(40, 130, 60);
@@ -429,19 +476,26 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
         }
     }
 
-    fileStatsDialog->AddChild(gridContainer);
-    gridContainer->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    gridContainer->size.height = CSSLayout::Dimension::Px(gridHeight);
+    tableBox->AddChild(headerGrid);
+    headerGrid->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    headerGrid->size.height = CSSLayout::Dimension::Px(headerHeight);
+    tableBox->AddChild(gridContainer);
+    gridContainer->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch)
+                             .SetFlexGrow(1);
+
+    fileStatsDialog->AddChild(tableBox);
+    tableBox->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    tableBox->size.height = CSSLayout::Dimension::Px(gridHeight);
 
     // ===== SUMMARY FOOTER =====
     std::ostringstream summary;
     summary << TrF("Total: {0}", TrN("{n} file", "{n} files", rowCount))
-            << "   •   " << FormatFileSize(totalBytes)
-            << "   •   " << TrN("{n} word", "{n} words", static_cast<long long>(totalWords))
-            << "   •   " << TrN("{n} character", "{n} characters", static_cast<long long>(totalChars));
+            << "   •   " << UltraLocalisation::FormatFileSize(totalBytes)
+            << "   •   " << GroupedCount(TrN("{n} word", "{n} words", totalWords), totalWords)
+            << "   •   " << GroupedCount(TrN("{n} character", "{n} characters", totalChars), totalChars);
 
     auto summaryLabel = std::make_shared<UltraCanvasLabel>(
-            "StatsSummary", 0, 0, gridWidth, summaryHeight);
+            "StatsSummary", 0, 0, tableWidth, summaryHeight);
     summaryLabel->SetText(summary.str());
     summaryLabel->SetFontSize(11);
     summaryLabel->SetFontWeight(FontWeight::Bold);
@@ -453,7 +507,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
 
     // ===== OK BUTTON =====
     auto okButton = std::make_shared<UltraCanvasButton>("StatsOK", 0, 0, 80, buttonHeight);
-    okButton->SetText("OK");
+    okButton->SetText(Tr("OK"));
     okButton->onClick = [this]() {
         fileStatsDialog->CloseDialog(DialogResult::OK);
     };

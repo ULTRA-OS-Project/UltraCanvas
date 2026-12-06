@@ -268,7 +268,6 @@ if(ANDROID)
     # stop this configure, and the Android store is a later milestone.
     set(BUILD_ULTRASTORE OFF CACHE BOOL "Build the UltraStore application")
     set(BUILD_ULTRASTOREADMIN OFF CACHE BOOL "Build the UltraStoreAdmin application")
-    set(BUILD_ULTRASTOREOPERATOR OFF CACHE BOOL "Build the UltraStoreOperator application")
     set(BUILD_ULTRAAISERVERADMIN OFF CACHE BOOL "Build the UltraAI ServerAdmin application")
     # AnchorPoint's GUI CMake takes Android for desktop Linux (UNIX, not
     # APPLE) and asks pkg-config for X11.
@@ -377,7 +376,6 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRACANVASSTART OFF CACHE BOOL "Build the UltraCanvasStart application")
     set(BUILD_ULTRASTORE OFF CACHE BOOL "Build the UltraStore application")
     set(BUILD_ULTRASTOREADMIN OFF CACHE BOOL "Build the UltraStoreAdmin application")
-    set(BUILD_ULTRASTOREOPERATOR OFF CACHE BOOL "Build the UltraStoreOperator application")
     set(BUILD_ULTRAAISERVERADMIN OFF CACHE BOOL "Build the UltraAI ServerAdmin application")
     set(BUILD_UOS_SETTINGS OFF CACHE BOOL "Build the UOS-Settings application")
     set(BUILD_UOS_LOCALISATION OFF CACHE BOOL "Build the UOS-Localisation application")
@@ -391,6 +389,7 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRANOTIFICATIONS OFF CACHE BOOL "Build the UltraNotifications application")
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
+    set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -482,7 +481,6 @@ if(IOS)
     set(BUILD_ULTRACANVASSTART OFF CACHE BOOL "Build the UltraCanvasStart application")
     set(BUILD_ULTRASTORE OFF CACHE BOOL "Build the UltraStore application")
     set(BUILD_ULTRASTOREADMIN OFF CACHE BOOL "Build the UltraStoreAdmin application")
-    set(BUILD_ULTRASTOREOPERATOR OFF CACHE BOOL "Build the UltraStoreOperator application")
     set(BUILD_ULTRAAISERVERADMIN OFF CACHE BOOL "Build the UltraAI ServerAdmin application")
     set(BUILD_UOS_SETTINGS OFF CACHE BOOL "Build the UOS-Settings application")
     set(BUILD_UOS_LOCALISATION OFF CACHE BOOL "Build the UOS-Localisation application")
@@ -495,6 +493,7 @@ if(IOS)
     set(BUILD_ULTRANOTIFICATIONS OFF CACHE BOOL "Build the UltraNotifications application")
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
+    set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -675,6 +674,14 @@ endif()
 # core file compiles a fallback: LaunchAtLoginAvailable() is false.
 if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
     set(ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN ON)
+endif()
+
+# And for installing a font for the user (UltraCanvasUserFonts: the
+# XDG fonts folder and its fontconfig cache / the per-user Windows fonts
+# folder and its HKCU value / ~/Library/Fonts). Without the define the core
+# file compiles a fallback: UserFontInstallAvailable() is false.
+if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
+    set(ULTRACANVAS_HAS_NATIVE_USER_FONTS ON)
 endif()
 
 # Which platforms can give a copy its original's dates (UltraCanvasFileTimes:
@@ -1052,6 +1059,15 @@ if(BUILD_ULTRATODO)
     add_subdirectory(Apps/UltraToDo)
 endif()
 
+# ===== FONTFINDER =====
+# Openly licensed fonts not yet on this computer, from our own signed font
+# mirror (Server/FontMirror): previewed, and installed for the user without
+# administrator rights (UltraCanvasUserFonts).
+option(BUILD_FONTFINDER "Build the FontFinder application" ON)
+if(BUILD_FONTFINDER)
+    add_subdirectory(Apps/FontFinder)
+endif()
+
 # ===== ULTRASNIP =====
 # The screenshot and screen-recording tool of ULTRA OS: a rectangle, a window
 # or the whole screen as a picture (clipboard, Pictures/Screenshots) or as a
@@ -1168,7 +1184,8 @@ endif()
 # ===== ULTRAFEEDBACK =====
 # Error reports, feature wishes, proposals for apps and services and
 # programming inquiries, with the public board. A person signs in with their
-# UltraAccount, so it comes after it; the service is Server/UltraFeedback.
+# UltraAccount, so it comes after it; the service is the UltraStore portal's
+# (Server/UltraStorePortal, under /feedback/).
 option(BUILD_ULTRAFEEDBACK "Build the UltraFeedback application" ON)
 if(BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraFeedback)
@@ -1242,19 +1259,6 @@ if(BUILD_ULTRASTOREADMIN AND TARGET UltraStoreCore)
     message(STATUS "")
     message(STATUS "── Building UltraStoreAdmin ──")
     add_subdirectory(Apps/UltraStoreAdmin)
-endif()
-
-# ===== ULTRASTOREOPERATOR =====
-# The operator's window and command line on the marketplace service
-# (Server/UltraStoreMarket): the merchants, the review and the publish, the
-# reports, the notices, the terms, the audit log
-# (Docs/UltraStoreOperator/README.md). On the admin backend's core (the
-# shared HTTP call), so it is built where the admin backend is.
-option(BUILD_ULTRASTOREOPERATOR "Build the UltraStoreOperator application" ON)
-if(BUILD_ULTRASTOREOPERATOR AND TARGET UltraStoreAdminCore)
-    message(STATUS "")
-    message(STATUS "── Building UltraStoreOperator ──")
-    add_subdirectory(Apps/UltraStoreOperator)
 endif()
 
 # ===== ULTRAAI SERVERADMIN =====
@@ -2250,18 +2254,6 @@ if(ULTRACANVAS_BUILD_ULTRASTOREADMIN_TESTS AND TARGET UltraStoreAdminCore)
     message(STATUS "── UltraStoreAdmin core test suite enabled (target: UltraStoreAdminCoreTests) ──")
 endif()
 
-# ===== ULTRASTOREOPERATOR CORE TESTS =====
-# The operator's client against a fake service: the bearer header, the
-# bodies the service reads, the records parsed from its answers, the
-# settings file. Enabled on its own switch.
-option(ULTRACANVAS_BUILD_ULTRASTOREOPERATOR_TESTS "Build the UltraStoreOperator core test suite" OFF)
-if(ULTRACANVAS_BUILD_ULTRASTOREOPERATOR_TESTS AND TARGET UltraStoreOperatorCore)
-    enable_testing()
-    add_subdirectory(Tests/UltraStoreOperator)
-    message(STATUS "")
-    message(STATUS "── UltraStoreOperator core test suite enabled (target: UltraStoreOperatorCoreTests) ──")
-endif()
-
 # ===== DOCUMENTATION =====
 #find_package(Doxygen QUIET)
 #if(DOXYGEN_FOUND)
@@ -2420,6 +2412,17 @@ if (BUILD_ULTRAFILER_APP)
         message(STATUS "  UltraFiler: RAM discs enabled (VirtualFS)")
     else()
         message(STATUS "  UltraFiler: RAM discs disabled (VirtualFS not built)")
+    endif()
+
+    # The preview's Repair of a damaged MP4 / MOV and a video's Save as run on
+    # VideoFX where it is built (FFmpeg linked in, as in UltraViewer); linked
+    # before the core library for the left-to-right reason given above.
+    if(TARGET VideoFXUltraCanvasFormats)
+        target_link_libraries(UltraFiler PRIVATE VideoFXUltraCanvasFormats)
+        target_compile_definitions(UltraFiler PRIVATE ULTRAFILER_WITH_VIDEOFX=1)
+        message(STATUS "  UltraFiler: video repair and Save as enabled (VideoFX)")
+    else()
+        message(STATUS "  UltraFiler: video repair by FFmpeg disabled (VideoFX not built)")
     endif()
 
     target_link_libraries(UltraFiler PRIVATE
@@ -3107,6 +3110,22 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # FontFinder's core: the catalogue's checks, its signature, a mirror in a
+    # folder (downloads checked against their hashes, a damaged one refused),
+    # the filters, and - on Linux, in a font folder of its own - a family
+    # installed and taken away again. Headless.
+    if(TARGET FontFinderCore)
+        add_executable(FontFinderTests Tests/FontFinderTests.cpp)
+        target_link_libraries(FontFinderTests PRIVATE FontFinderCore)
+        target_compile_definitions(FontFinderTests PRIVATE
+            ULTRACANVAS_TEST_FONTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media/fonts")
+        set_target_properties(FontFinderTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME FontFinderTests COMMAND FontFinderTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Authenticator vault: confidentiality on disk, wrong-password refusal,
     # tamper detection over the whole container, and durability of each
     # mutation. Links only UltraCrypt, so it runs headless.
@@ -3457,7 +3476,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin)
+            UltraDBAdmin FontFinder)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
         endif()
@@ -3550,6 +3569,13 @@ endif()
 # --installer, the installer from the same folder
 # (Windows/Installer/UltraCanvasSetup.nsi, scripts/build-windows-installer.sh).
 # Linux: package-linux.sh and appimage/. macOS: package-macos.sh.
+
+# ===== FILE READER FUZZING =====
+# CDR, XAR, ODG, EPS and icon readers: smoke runs with BUILD_TESTS, libFuzzer
+# binaries under the sanitizers with ULTRACANVAS_BUILD_FUZZERS (clang); see
+# Tests/Fuzz/README.md. The HTMLReader's own targets are in Tests/Fuzz.
+option(ULTRACANVAS_BUILD_FUZZERS "Build the libFuzzer targets with the sanitizers (clang)" OFF)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fuzz/ReaderFuzzers.cmake)
 
 # ===== FINAL CONFIGURATION SUMMARY =====
 message(STATUS "")

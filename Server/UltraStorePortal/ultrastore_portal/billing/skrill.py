@@ -22,8 +22,8 @@ through query.pl. The answers are XML. The transport is a function the
 caller hands in, so the tests use a fake and nothing here touches the
 network in a test.
 
-Carried over from Server/UltraStorePay (skrill.py 0.2.0); like there, it is
-written to Skrill's guides and first meets Skrill itself in a sandbox run.
+Carried over from the earlier payment service (Server/UltraStorePay,
+skrill.py 0.2.0; removed 2026-12-04); like there, it is written to Skrill's guides and first meets Skrill itself in a sandbox run.
 
 Version: 0.2.0 - send money (the affiliates' payouts through Skrill)
 Version: 0.1.0

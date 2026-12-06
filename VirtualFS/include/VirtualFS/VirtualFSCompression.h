@@ -1,8 +1,7 @@
 // VirtualFS/include/VirtualFS/VirtualFSCompression.h
 // Raw buffer compression/decompression API
-// Version: 1.1.0 - VirtualFS_GetMaxInMemoryBytes / VirtualFS_SetMaxInMemoryBytes: the limit of
-//                  one decompressed buffer and of one archive entry read into memory;
-//                  VirtualFS_DecompressBuffer takes a limit of its own (maxBytes)
+// Version: 1.1.0 - the in-memory limit: VirtualFS_SetMaxDecompressedSize /
+//                  VirtualFS_GetMaxDecompressedSize (2 GiB unless set), TooLarge
 // Version: 1.0.0
 // Last Modified: 2026-12-05
 // Author: ULTRA OS Framework
@@ -97,22 +96,28 @@ inline VirtualFSResult VirtualFS_CompressBuffer(
     return VirtualFS_CompressBuffer(input.data(), input.size(), output, method, level);
 }
 
+/// The in-memory limit unless one is set: 2 GiB.
+constexpr size_t kVirtualFSDefaultMaxDecompressedSize = size_t(1) << 31;
+
 /**
- * @brief The most bytes one decompressed buffer, or one archive entry read
- *        into memory, may grow to.
+ * @brief Sets the in-memory limit: the most bytes a decompression held in
+ *        memory may produce
+ * @param bytes The limit; 0 restores the default (2 GiB)
  *
- * A compressed stream and an archive header say how large their content is,
- * and a few kilobytes can honestly unpack to gigabytes. Buffers therefore
- * grow with the bytes that actually arrive, never to the size announced, and
- * stop here: VirtualFS_DecompressBuffer and a provider's ReadFile answer
- * OutOfMemory beyond it instead of exhausting the process. Unpacking to disk
- * (ExtractAll) is not limited by this.
- *
- * Default: 2 GiB (512 MiB where size_t is 32 bits). Process-wide.
+ * A few kilobytes of crafted Deflate, Zstd, LZ4 or Brotli - or a frame
+ * header, or an archive entry, that claims a huge size - would otherwise
+ * make a reader allocate until the process dies. VirtualFS_DecompressBuffer
+ * and the archive provider's ReadFile stop at this limit with
+ * VirtualFSResult::TooLarge, and so does every other in-memory decoder of
+ * the framework that asks for it (UltraCanvasFileLoader passes it on). A
+ * program that opens files from strangers - a viewer, a mail client's
+ * attachment preview - can set a lower one at start-up. Process-wide and
+ * safe to call from any thread.
  */
-uint64_t VirtualFS_GetMaxInMemoryBytes();
-/// Sets the limit above; 0 restores the default.
-void VirtualFS_SetMaxInMemoryBytes(uint64_t bytes);
+void VirtualFS_SetMaxDecompressedSize(size_t bytes);
+
+/// The in-memory limit now in force (VirtualFS_SetMaxDecompressedSize).
+size_t VirtualFS_GetMaxDecompressedSize();
 
 /**
  * @brief Decompresses a memory buffer
@@ -120,31 +125,26 @@ void VirtualFS_SetMaxInMemoryBytes(uint64_t bytes);
  * @param size Input size in bytes
  * @param output Receives the decompressed data (replaced, not appended)
  * @param method Compression method; Auto detects from magic bytes
- * @param sizeHint Expected decompressed size (0 = unknown); the buffer
- *                 starts at it, where the input could plausibly hold that much
- * @param maxBytes The most this one call may unpack (0: the process limit,
- *                 VirtualFS_GetMaxInMemoryBytes()); it can only lower that
- *                 limit, never raise it
+ * @param sizeHint Expected decompressed size (0 = unknown); used to
+ *                 pre-allocate when the stream does not record its size
  * @return Success, NotSupported if the method is not compiled in,
  *         ArchiveUnsupported if Auto detection fails,
- *         ArchiveCorrupt on a malformed stream,
- *         OutOfMemory beyond the limit
+ *         ArchiveCorrupt on a malformed stream, TooLarge when the result
+ *         would pass the in-memory limit (VirtualFS_SetMaxDecompressedSize)
  */
 VirtualFSResult VirtualFS_DecompressBuffer(
     const uint8_t* data, size_t size,
     std::vector<uint8_t>& output,
     VirtualFSCompressionMethod method = VirtualFSCompressionMethod::Auto,
-    size_t sizeHint = 0,
-    uint64_t maxBytes = 0);
+    size_t sizeHint = 0);
 
 /// Vector overload of VirtualFS_DecompressBuffer
 inline VirtualFSResult VirtualFS_DecompressBuffer(
     const std::vector<uint8_t>& input,
     std::vector<uint8_t>& output,
     VirtualFSCompressionMethod method = VirtualFSCompressionMethod::Auto,
-    size_t sizeHint = 0,
-    uint64_t maxBytes = 0) {
-    return VirtualFS_DecompressBuffer(input.data(), input.size(), output, method, sizeHint, maxBytes);
+    size_t sizeHint = 0) {
+    return VirtualFS_DecompressBuffer(input.data(), input.size(), output, method, sizeHint);
 }
 
 } // namespace VirtualFS

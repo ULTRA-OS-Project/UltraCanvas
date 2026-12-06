@@ -1,6 +1,7 @@
 """The portal's forms: what a person types, checked before it reaches the
 models.
 
+Version: 0.4.0 - the second factor's code (CodeForm); the password given again (PasswordForm)
 Version: 0.3.0 - fields that show only while another field calls for them
                  (DependentFieldsMixin); the icon is a form of its own,
                  uploaded where it is chosen; a package's fields edited
@@ -126,6 +127,32 @@ class SignInForm(AuthenticationForm):
         super().confirm_login_allowed(user)
         if not user.email_verified:
             raise ValidationError(self.error_messages["unverified"], code="unverified")
+
+
+class CodeForm(forms.Form):
+    """The second factor: the authenticator's six digits, or a recovery code."""
+
+    code = forms.CharField(label="Code", max_length=32, widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "text", "autofocus": True}),
+                           help_text="The six digits your authenticator app shows now, or one of your recovery codes.")
+
+    def clean_code(self):
+        return "".join(self.cleaned_data["code"].split())
+
+
+class PasswordForm(forms.Form):
+    """Something done to the account with its password given again: a
+    signed-in browser somebody walked away from must not be enough."""
+
+    password = forms.CharField(label="Your password", widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean_password(self):
+        if not self.user.check_password(self.cleaned_data["password"]):
+            raise ValidationError("That is not the password.")
+        return self.cleaned_data["password"]
 
 
 class LeaveForm(forms.Form):

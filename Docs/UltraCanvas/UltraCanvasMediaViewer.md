@@ -251,6 +251,8 @@ if (tools.colour) { /* the adjustments panel and Curves apply */ }
 
 *Unlock* (`tools.unlock`) is there only while the shown file is
 password-protected and not unlocked yet - see *Password-protected files*.
+*Repair* (`tools.repair`) is there only while the shown video is damaged in a
+way a repair can put right - see *A damaged video*.
 Separators follow the groups, so none is left standing alone. Text,
 spreadsheet, font, 3D, video and audio views carry their own controls (the
 players' transport bar, the model's orbit and dolly), so the toolbar is down to
@@ -597,6 +599,15 @@ with subtitles, a *Tracks* section. For a container the reader does not know
 (WMV, MPEG-TS) the size, frame rate and length come from the playback
 backend's `VideoStreamInfo` once it has opened the file.
 
+A **damaged** MP4 / MOV (`VideoFileInfo::damage`) says so on the info bar -
+`clip.mp4 · VIDEO · DAMAGED: cut short · 91.3 MB` - and the Details panel
+opens with a *File structure* section: the damage, where the movie header is
+(or that it is missing), how many bytes are missing, whether *Repair* can
+help, each top-level box with its offset and size, and what happened in plain
+words (`DescribeVideoFileDamage`). A file with no movie header lists no
+*Video* and *Audio* sections, which would only say "no picture track" and "no
+sound track" of a file whose tracks are simply not known.
+
 A **sound** is read through `ReadAudioFileInfo` (`UltraCanvasAudioFileInfo.h`,
 see `UltraCanvasAudio.md`): its headers and tags once per file, the same on
 every platform. The info bar names who and what, then the sound and its
@@ -935,6 +946,23 @@ its caption (`Gamma  1.37`), so an edit can be read off and repeated. The
 panel ends in two icon buttons: *Auto-optimise* (the `wand`), a toggle whose
 pressed look says whether it is on, and *Reset* (the `reload` arrow). *Reset*
 puts the controls and the values back in one pass — curves included.
+
+### A damaged video
+
+A video whose movie header (an MP4's `moov` box) is out of reach behind a box
+of the wrong size, or one that is there in a file cut short or with a broken
+sample table, gets a *Repair* button in the info bar and the toolbar
+(`tools.repair`, `CanRepairShownVideo`). `RepairVideo()` asks where to write
+the repaired copy - `<name> (repaired).<type>` beside the original, which is
+kept - and writes it with `UltraCanvasFileLoader::RepairVideoFile` on the
+Save as job's thread, behind the same progress window with *Cancel*. The
+first repair corrects the box size in place and works in every build; the
+second copies every readable packet into a new file with the rewrapper
+VideoFX registers (`VideoFX_RegisterWithFileLoader()`, FFmpeg linked in - no
+`ffmpeg` program needed). Done, a message names the copy; failed, it says
+why. A file with no movie header at all - a download that stopped before it,
+a recording never finished - gets no button: no repair can rebuild an index
+that is not there, and the Details say what to do instead.
 
 ### Curves (highlights, midtones, shadows)
 

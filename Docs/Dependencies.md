@@ -629,9 +629,8 @@ configure time naming what is missing.
 > The build degrades gracefully: configure succeeds without libarchive or
 > zlib, the affected features are just compiled out with a warning. Zstandard
 > and LZ4 are opt-in via `-DVIRTUALFS_USE_ZSTD=ON` / `-DVIRTUALFS_USE_LZ4=ON`
-> (both default OFF). libmspack is found with `-DVIRTUALFS_USE_LIBMSPACK=ON`
-> (default OFF) and gives the bridge's `ReadFromCHM`; the CHM/LIT provider it
-> is also meant for, and wimlib's WIM provider, are planned and not wired yet.
+> (both default OFF). libmspack, wimlib, and libbrotli belong to the planned
+> CHM/LIT, WIM, and Brotli providers and are not detected by the build yet.
 
 ### WasmHost module
 

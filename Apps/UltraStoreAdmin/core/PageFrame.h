@@ -1,7 +1,7 @@
 // Apps/UltraStoreAdmin/core/PageFrame.h
 // The look of the pages the publish folder carries for a browser (the
-// partner landing pages under go/): the same frame as the payment
-// service's pages (Server/UltraStorePay/ultrastore_pay/pages.py) - the
+// partner landing pages under go/): the frame the earlier payment
+// service's pages had (Server/UltraStorePay, removed 2026-12-04) - the
 // ULTRA OS mark and the name at the top, the content on a card in the
 // store's colours, a dark look where the browser asks for one, no script
 // or font from anywhere else - so what a buyer reads in a browser looks

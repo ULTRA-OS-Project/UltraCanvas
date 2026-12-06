@@ -88,8 +88,8 @@ groups:
    set a folder), **UltraFiler**, and the programs you pin yourself (section
    4.1).
 
-**The right bar** has the clock at the top, then the virtual desktops and
-the tools, and the info panel at the bottom.
+**The right bar** has the clock at the top with the weather under it, then
+the virtual desktops and the tools, and the info panel at the bottom.
 
 Maximised windows stop beside the bars instead of covering them.
 
@@ -121,6 +121,17 @@ it is showing.
   tile; type in **Find an application…** to narrow the list, then click the
   tile. The window closes once the program starts; if it cannot start, the
   window stays open and says why.
+- The switch at the window's top left shows the programs three ways:
+  - **Group boxes** (the default): *Pinned apps* (your taskbar's pins, when you have any)
+    beside *Recently used apps*, the *ULTRA OS app suite* (UltraFiler,
+    UltraOffice, UltraPaint, ArtCreator, UltraVideo, UltraClipboard,
+    UltraToDo, UltraSnip, UltraStore and UltraAI - those that are installed),
+    then the categories two side by side;
+  - **Cards**: a card per category;
+  - **Tree**: the categories as a tree beside a list of the chosen one's
+    programs.
+  The window remembers the choice; UOS-Settings > Desktop > **Apps window**
+  sets it too.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
   where the Start menu would open.
@@ -403,6 +414,8 @@ Right-click the **wallpaper** for the desktop's menu:
 - **Arrange icons** (with **Drop on desktop**) puts the icons back on the
   grid, in name order.
 - **Notes on the wallpaper** shows or hides the notes.
+- **Widget board** shows or hides the widget board, and **Weather beside the
+  clock** the weather on the bar (section 4.14).
 - **Display settings...** opens the system's own display settings - the
   resolution, how the monitors are arranged, which one is the main one.
   On Linux it is your desktop's display tool (GNOME's or Plasma's settings,
@@ -414,6 +427,77 @@ Right-click the **taskbar or the right bar** where a button has no menu of
 its own - between the buttons, on the Applications button, a virtual
 desktop or a service icon - to move the taskbar to another edge or change
 the theme. The ⚙ button's menu has **Taskbar position** and **Theme** too.
+
+### 4.14 The weather and the widget board
+
+**The weather on the bar.** Next to the clock - under it on the right bar,
+before it on the top strip and in the panel - a small picture and the
+temperature show the weather where you are. Rest the pointer on it for the
+place and the words ("Berlin: Overcast"). Click it for the **weather panel**:
+
+- the place, and **Change** to choose another: type a town's name, press
+  **Enter** or **Search**, then click the right match in the list;
+- the weather now - the picture, the temperature large, what it is like, and
+  how it feels, the wind and the humidity;
+- the next seven days, each with its picture, the chance of rain or snow and
+  the day's high and low;
+- **°C / °F** to switch the units, **On the bar** to show or hide the item
+  next to the clock, and **Widget board** to open the board.
+
+Right-click the item for the same choices. To bring the item back once it is
+hidden, right-click the wallpaper and tick **Weather beside the clock**, or
+open the weather card's place on the widget board. Until you choose a place,
+the item shows a question mark and the panel asks you to choose one.
+
+The weather comes from [Open-Meteo](https://open-meteo.com), which needs no
+account or key. It is fetched every 30 minutes; when the network is down, the
+last reading stays and the desktop tries again two minutes later.
+
+**The widget board** is a page of cards over the wallpaper. Open it with the
+widgets button (four tiles) in the desktop organiser, beside the Sticker
+board's pinboard, or with **Widget board** in the wallpaper's menu; the same
+button, **Close** or Escape close it. The cards:
+
+- **Weather** - the place's weather now and the week ahead, as on the panel.
+  **Place** chooses another.
+- **News** - the latest headlines of a news feed, the BBC's world news at
+  first. Click a headline to read the article in your browser. **Edit**, then
+  paste the address of any RSS or Atom feed and **Apply**.
+- **Stocks** - each share or index with its price and the day's change, green
+  when it rose and red when it fell. **Edit** takes the symbols as Yahoo
+  Finance writes them, separated by commas or spaces: `AAPL, SAP.DE, ^GSPC`.
+  Prices are delayed. They come from Yahoo Finance, which needs no key but
+  does not promise its service to other programs: it may stop answering. For
+  a source that does, get a free key at [finnhub.io](https://finnhub.io),
+  paste it on the **Widgets** page of the settings and choose **Finnhub**
+  (it covers US shares; Yahoo still stands in for the others). The card's
+  foot says which source its prices came from.
+- **Clock** - an analog clock with today's date written out.
+- **System monitor** - how busy the processor is, how much of the memory is
+  in use and how full the disk with your home folder is, as three rings that
+  turn orange above 70 % and red above 90 %; under them the processor's load
+  over the last two minutes as a graph, the memory and the disk in figures,
+  and the network's speed in each direction. It updates every three seconds.
+  The processor shows a dash for its first three seconds - it needs two
+  readings to tell how busy it was in between.
+- **Air quality** - the air at the weather's place: the air quality index
+  large, in its band's colour, with what it means (*Good*, *Fair*,
+  *Moderate*, ...); fine dust (PM2.5 and PM10), ozone and nitrogen dioxide
+  in µg/m³; the UV index; and the pollen in the air now, each kind with how
+  much there is. With °C the index is the European one (0 to 100 and more,
+  lower is better), with °F the US one (0 to 500). Pollen is forecast for
+  Europe only; elsewhere the card says so. **Place** chooses another place,
+  the same as the weather's. The figures come from Open-Meteo's air quality
+  service (Copernicus CAMS data), with no key.
+
+**Add widget** adds a card of any kind, **Remove** on a card takes it away,
+**Refresh** fetches everything again at once (the system monitor needs no
+refreshing). **Add widget ▸ Widget
+settings...** (also on the weather's right-click menu) opens the **Widgets**
+page of the settings: the place, the units, how often everything is read
+again, and where share prices come from. You can have several news or
+stocks cards, each with its own feed or symbols. The board and its cards are
+kept, and if the board was open when you signed out it opens again.
 
 ## 5. Settings
 
@@ -696,7 +780,8 @@ anywhere.
 
 | What | Linux | Windows |
 |---|---|---|
-| Settings, notes, Sticker board | `~/.config/ultraos/desktop.json` | `%APPDATA%\ultraos\desktop.json` |
+| Settings, notes, Sticker board, widgets | `~/.config/ultraos/desktop.json` | `%APPDATA%\ultraos\desktop.json` |
+| The Finnhub key (encrypted) | `~/.config/ultraos/Widgets/` | `%APPDATA%\ultraos\Widgets\` |
 | Clipboard history (encrypted) | `~/.local/share/ultraos/clipboard/` | `%LOCALAPPDATA%\ultraos\clipboard\` |
 | Screenshots | `~/Pictures/Screenshots/` | `Pictures\Screenshots\` in your user folder |
 | The guard's log | — | `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log` |

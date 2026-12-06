@@ -33,6 +33,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `OpenImage()` | `static void OpenImage(const FileDialogOptions& opts, std::function<void(const FileLoadResult&, std::shared_ptr<UCImage>)> onResult)` | Takes a callback. |
 | `OpenAudio()` | `static void OpenAudio(const FileDialogOptions& opts, std::function<void(const FileLoadResult&, std::shared_ptr<UCAudio>)> onResult)` | Opens the native file dialog and decodes the chosen file into a UCAudio PCM buffer (WAV/MP3/FLAC/Vorbis, via the active audio backend). If the caller supplies no filters, a sensible set of audio filters is added. On cancel, onResult fires with dialogResult == Cancel and a null audio; on decode failure, loadError is … |
 | `ConvertVideoFile()` | `static bool ConvertVideoFile(const std::string& sourcePath, const std::string& targetPath, std::string& outError, const std::function<bool(double fraction)>& progress = nullptr)` | Slow - seconds to minutes for a film - so call it off the UI thread and show `progress`: it is called on the calling thread with 0..1, and returning false stops the conversion. The file is written beside `targetPath` and moved there when complete, so a failed or stopped conversion leaves no half a file, and keeps the … |
+| `RepairVideoFile()` | `static bool RepairVideoFile(const std::string& sourcePath, const std::string& targetPath, std::string& outError, const std::function<bool(double fraction)>& progress = nullptr)` | Slow for a large file: call it off the UI thread. `progress` (0..1) is called on the calling thread and returning false stops it (`outError` "Stopped"). Written beside `targetPath` and moved there when complete, so a failed repair leaves no half a file. The target must not be the source. |
 | `OpenTextDocument()` | `static void OpenTextDocument(const FileDialogOptions& opts, std::function<void(const FileLoadResult&, std::shared_ptr<UCRichDocument>)> onResult)` | Opens the native file dialog and parses the chosen word-processing document into a UCRichDocument (see Plugins/Documents/Word). Formats: .odt and .docx are fully parsed, and a legacy Word 97-2003 .doc is read by the DOC reader (read-only: it is saved as .docx or .odt); detection is signature-based, so renamed files … |
 | `RequestDocumentPassword()` | `static void RequestDocumentPassword(const std::string& filePath, UltraCanvasWindowBase* parent, std::function<void(bool proceed, const std::string& password)> onResult)` | Asks for the password of a password-protected Office file - an .xlsx, .docx or .pptx saved with "Encrypt with Password" (UltraCanvasOfficeEncryption.h) - and checks it before calling back, asking again with "The password is not correct" after a wrong one. onResult(true, password) once it is right, then load with it … |
 | `RequestNewDocumentPassword()` | `static void RequestNewDocumentPassword(UltraCanvasWindowBase* parent, std::function<void(bool proceed, const std::string& password)> onResult)` | Asks for a new password to save a file with: typed twice, and asked again when the two differ. onResult(true, password) once they match; onResult(false, "") on cancel. An empty password is asked again too - leave the file unprotected by not calling this. Pass the password to the writer: SaveTextDocument, … |
@@ -46,6 +47,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `SetMaxDecompressedSize` | `static void SetMaxDecompressedSize(size_t bytes)` |  |
 | `AddVideoSaveTypes` | `static void AddVideoSaveTypes(FileDialogOptions& opts)` | The Save dialog's file types for a video: every type ConvertVideoFile writes, each under its name, the one the proposed name ends in first. Nothing when no converter is registered. (Not AddSaveTypes(opts, Video): that lists every container this build writes, a camera recording's too, which need not be one a file can … |
 | `AddTextDocumentLoadTypes` | `static void AddTextDocumentLoadTypes(FileDialogOptions& opts)` | The Open dialog's file types for a text document: one "Documents" filter with every type LoadTextDocument reads (ODT, DOCX, DOC, LaTeX, Markdown, plain text), then each under its name. OpenTextDocument offers these when it is given no filters. |
 | `AddTextDocumentSaveTypes` | `static void AddTextDocumentSaveTypes(FileDialogOptions& opts)` | The Save dialog's file types for SaveTextDocument, each under its name, ODT first. The templates (.ott, .dotx, .potx, .otp) are left to AddOfficeTemplateSaveTypes. |
@@ -67,9 +69,11 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `GetMaxDecompressedSize` | `static size_t GetMaxDecompressedSize()` |  |
 | `IsUrl` | `static bool IsUrl(const std::string& s)` | True if `s` starts with a recognised URL scheme (http/https/ftp/ftps/sftp). |
 | `CanConvertVideoTo` | `static bool CanConvertVideoTo(const std::string& extensionOrPath)` | Whether ConvertVideoFile writes this type from another video (`extensionOrPath`: "webm", ".MKV" or a whole path): a video registration carries a converter for it. |
 | `GetVideoSaveExtensions` | `static std::vector<std::string> GetVideoSaveExtensions()` | Every type it writes so (lowercase, undotted, aliases too); empty when no converter is registered - a video then has no Save as. |
+| `CanRepairVideoFile` | `static bool CanRepairVideoFile(const std::string& path)` | Whether RepairVideoFile has anything to work from for this file: its movie header is out of reach, or it is there and this build registers a rewrapper for the type. Reads the file's headers. |
 | `IsOfficeTemplate` | `static bool IsOfficeTemplate(const std::string& filePath)` | True for a template: by its extension, or, for a file without a known office extension, by its package (an OpenDocument "...-template" mimetype, an Office Open XML template content type). |
 | `IsOfficeTemplateExtension` | `static bool IsOfficeTemplateExtension(const std::string& extensionOrPath)` | True for a template's extension (or a path's), any case; reads nothing. |
 | `GetVectorLoadExtensions` | `static std::vector<std::string> GetVectorLoadExtensions()` | Lowercase, undotted, sorted: ready for FileDialogOptions::AddFilter. |
@@ -116,6 +120,14 @@ Everything that configures the element: appearance, behaviour and content.
 | `WhyNoTextExtraction` | `static std::string WhyNoTextExtraction(const std::string& filePath)` | Why CanExtractText is false, in a sentence for the user ("Speech to text is not available ..."); "" when it is true. |
 | `RegisterSaveFormat` | `static void RegisterSaveFormat(const FileSaveFormat& format)` | The formats: the bitmap formats the image writer takes options for are built in; a plugin or an application adds its own (or replaces a built-in one: same first extension) with RegisterSaveFormat. |
 | `ResetSaveSettings` | `static bool ResetSaveSettings(const std::string& extensionOrPath)` | Forgets what the user set for the format: back to its defaults. |
+
+## Public fields
+
+Fields set directly (often the element's style or state struct).
+
+| Member | Signature | Notes |
+|---|---|---|
+| `DefaultMaxDecompressedSize` | `static constexpr size_t DefaultMaxDecompressedSize = size_t(1) << 31` | The most bytes a decompression held in memory may produce: what LoadFile decompresses, VirtualFS's buffer decoders and archive reads, the entries of a ZIP package (.odg, .docx, ...), and the format readers that inflate data of their own (the XAR reader). 2 GiB unless set; 0 restores that. A program that opens files … |
 
 ## Option types in this header
 

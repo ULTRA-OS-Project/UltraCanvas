@@ -1,5 +1,6 @@
 // UltraCanvas/core/UltraCanvasStartPage.cpp
 // See include/UltraCanvasStartPage.h.
+// Version: 1.4.0 - SetRecentTiles with StartPageRecentTiles (nameFor)
 // Version: 1.3.0 - AddActionBeside; recent tiles in a scrolled box past visibleRows
 // Version: 1.2.0 - the title and hint in a column at the left; SetRecentTiles (pictures drawn one per tick), AddTiles
 // Version: 1.1.1 - a recent entry too long for its button loses its middle, not its end
@@ -223,6 +224,21 @@ void ClickAsCard(const std::shared_ptr<UltraCanvasUIElement>& part, const std::s
 void UltraCanvasStartPage::SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
                                           std::function<void(const std::string&)> onPick, int shown, int perRow,
                                           std::function<std::string(const std::string&)> iconFor, float visibleRows) {
+    StartPageRecentTiles options;
+    options.shown = shown;
+    options.perRow = perRow;
+    options.iconFor = std::move(iconFor);
+    options.visibleRows = visibleRows;
+    SetRecentTiles(heading, entries, std::move(onPick), options);
+}
+
+void UltraCanvasStartPage::SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
+                                          std::function<void(const std::string&)> onPick,
+                                          const StartPageRecentTiles& options) {
+    int perRow = options.perRow;
+    const int shown = options.shown;
+    const float visibleRows = options.visibleRows;
+    const auto& iconFor = options.iconFor;
     const int count = static_cast<int>(std::min<size_t>(entries.size(), static_cast<size_t>(std::max(shown, 0))));
     if (count == 0) return;
     section_.reset();   // a section is the last part only until the next
@@ -281,7 +297,8 @@ void UltraCanvasStartPage::SetRecentTiles(const std::string& heading, const std:
         }
         card->AddContent(picture);
         ClickAsCard(picture, card);
-        auto label = TileText(id + ".name", stem.empty() ? name : stem, tileWidth - static_cast<int>(2 * padding), kTileNameHeight, 12, false);
+        const std::string shownName = options.nameFor ? options.nameFor(entry) : (stem.empty() ? name : stem);
+        auto label = TileText(id + ".name", shownName, tileWidth - static_cast<int>(2 * padding), kTileNameHeight, 12, false);
         card->AddContent(label);
         ClickAsCard(label, card);
         grid->AddChild(card);

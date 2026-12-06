@@ -4,6 +4,8 @@
 // payments and invoices. The list computes each message's facts from what it
 // already holds (flags, the needs-answer list, the sender badge, the brand
 // registry); this decides which messages a filter keeps. Headless.
+// Version: 0.3.0 - MessageCriteria: the filter panel's conditions (an address, the
+//                  subject, a span of days), which narrow the list together
 // Version: 0.2.0 - NewToday (the account bar's first counter, clicked);
 //                  MessageFacts::today; MessageFilter ==
 // Version: 0.1.0
@@ -13,6 +15,8 @@
 #include "UltraMailSenderBrands.h"
 #include "UltraMailTypes.h"
 
+#include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -63,5 +67,42 @@ bool LooksLikePaymentSubject(const std::string& subject);
 
 // The filter in words, for the list title: "Unread", "From anna@x.example", ...
 std::string Describe(const MessageFilter& filter);
+
+// The filter panel above the list (the funnel beside the search field): the
+// conditions a message must meet, all of those that are set. They narrow the
+// list together with the "Show emails" kind and the search field.
+struct MessageCriteria {
+    // Every word occurs in an address of the message - the sender's (or
+    // their name) or a recipient's: "anna", "@example.com".
+    std::string address;
+    // Every word occurs in the subject.
+    std::string subject;
+    // Dated at or after `dateFrom` and before `dateUntil` (epoch seconds;
+    // 0: open at that end). The panel gives the start of its first day and
+    // the start of the day after its last, in local time.
+    int64_t dateFrom = 0;
+    int64_t dateUntil = 0;
+
+    bool Active() const {
+        return !address.empty() || !subject.empty() || dateFrom > 0 || dateUntil > 0;
+    }
+    // How many of the conditions are set (the dates count as one).
+    int Count() const {
+        return (address.empty() ? 0 : 1) + (subject.empty() ? 0 : 1) +
+               (dateFrom > 0 || dateUntil > 0 ? 1 : 0);
+    }
+    bool operator==(const MessageCriteria&) const = default;
+};
+
+// Whether `text` holds `word`, ignoring case. The engine's own compares ASCII
+// letters; the list hands in the Unicode one, so "ü" finds "Ü".
+using TextContains = std::function<bool(const std::string& text, const std::string& word)>;
+
+// Whether a message meets every condition set. `shownSender` and
+// `shownSubject` are the sender's name and the subject as the row shows them
+// (decoded); the envelope gives the addresses and the date.
+bool CriteriaMatch(const MessageCriteria& criteria, const MessageEnvelope& message,
+                   const std::string& shownSender, const std::string& shownSubject,
+                   const TextContains& contains = {});
 
 } // namespace UltraMail

@@ -764,6 +764,24 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
   General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+- **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
+  for the user, without an administrator, and taking it away again:
+  `InstallUserFontFile(source, options, result, error)` (`fileName` to install
+  under, `replaceExisting`, `makeAvailableHere` - registered in this program
+  too), `UninstallUserFontFile(path, error)` (only a file in the user's font
+  folder, never one reached through a link or `..`), `IsUserFontFile(path)`,
+  `GetUserFontFiles()`, `GetUserFontDirectory()`,
+  `UserFontInstallAvailable()`. Only TrueType and OpenType files FreeType
+  reads are installed (`.ttf`, `.otf`, `.ttc`, `.otc`). Backends:
+  `OS/Linux/UltraCanvasLinuxUserFonts.cpp` (`$XDG_DATA_HOME/fonts`, its
+  fontconfig cache rebuilt), `OS/MSWindows/UltraCanvasWindowsUserFonts.cpp`
+  (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, the HKCU `Fonts` value,
+  `AddFontResourceEx`, `WM_FONTCHANGE`; Windows 10 1809 and later) and
+  `OS/MacOS/UltraCanvasMacOSUserFonts.cpp` (`~/Library/Fonts`). Not available
+  in a Flatpak, a Snap, an MSIX package or an App Sandbox; Android, iOS and
+  WebAssembly get the fallback in `core/UltraCanvasUserFonts.cpp`
+  (`ULTRACANVAS_HAS_NATIVE_USER_FONTS` unset). For FontFinder. See
+  `Docs/UltraCanvas/UltraCanvasUserFonts.md`.
 - **UltraCanvasFileTimes** (`UltraCanvasFileTimes.h`) — a file's dates read,
   set, and carried to a copy. `FileTimes` (created / modified / accessed,
   nanoseconds since 1970, 0 = unknown), `GetFileTimes(path, out)`,
@@ -831,7 +849,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`cmake/UltraCanvasSingleInstance.cmake`) compiles
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
-  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
+  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
@@ -1669,6 +1687,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
 
+- **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
+  line at a width in screen pixels, for a line width field: the width at the
+  view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
+  `SetFieldColors`, `CreateStrokePreview`. See
+  `Docs/UltraCanvas/UltraCanvasStrokePreview.md`.
+
 - **UltraCanvasToolbar item badges, reordering and scrolling**
   (`UltraCanvasToolbar.h`, 1.6.0) — `SetItemBadge` / `SetItemBadgeCount` /
   `SetItemBadgeDot` / `ClearItemBadge` / `GetItemBadge` anchor an
@@ -1691,6 +1715,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `SetSlotShowsLastPicked` (adaptive: the tool last picked; static: always
   the first). `UltraCanvasToolbar::AddToolGroup` adds one with the toolbar's
   button look. See `Docs/UltraCanvas/UltraCanvasToolGroupButton.md`.
+
+- **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
+  size of a new table picked on a grid: the pointer lights rows × columns
+  from the top-left square, a label says "3 × 4 table", a click picks
+  (`onPick(rows, columns)`, else `onCancel`); the arrow keys, Enter and
+  Escape too. Starts 6 × 8 and grows at its last row or column up to
+  `SetMaximumSize` (15 × 20) and the window (`SetStartSize`, `SetHighlight`,
+  `Reset`, `Pick`). Shown as a popup under a button: `OpenBelow`, `Toggle`,
+  `Close`, `AttachTo(button)`. Themed (`TableSizePickerStyle::FromTheme`).
+  Core in `core/UltraCanvasTableSizePicker.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasTableSizePicker.md`.
 
 - **UltraCanvasVolumeMonitor** (`UltraCanvasVolumeMonitor.h`) — the mounted
   volumes of the machine, and a notification when that set changes: a USB
@@ -6589,7 +6624,6 @@ first lines as of 2026-10-18.
 | [UltraDesktop](#ultradesktop) | The ULTRA OS desktop | 0.4.1 | DesktopShell, ClipboardHistory, UltraMessage |
 | [UltraStore](#ultrastore) | The app store: the window, a signed catalog, per-user installs, updates | 0.1.2 | UltraNet, UltraCrypt, UltraDatabase |
 | [UltraStoreAdmin](#ultrastoreadmin) | The store's admin backend: apps and settings, packages, the signing key, translations, the signed catalog | 0.1.0 | UltraStore core, UltraDatabase, UltraCrypt, UltraAI |
-| [UltraStoreOperator](#ultrastoreoperator) | The marketplace operator's window and command line: merchants, the app review and the catalog publish, reports, notices, terms, the audit log | 0.1.0 | UltraStoreAdmin core, UltraNet |
 | [UOS-Settings](#uos-settings) | System settings | 0.5.0 | core |
 | [UOS-Localisation](#uos-localisation) | The translation editor: every set of an application's texts in one grid | 0.1.0 | core, UltraLocalisation |
 | [UltraClipboard](#ultraclipboard) | Clipboard history | 0.1.5 | ClipboardHistory |
@@ -7113,37 +7147,10 @@ the commands when given one.
   make and a recruit share one level down, discount codes, QR codes and
   links, the sales ledger and the report. Design:
   `Docs/UltraStoreAdmin/README.md`.
-- The payment service (`Server/UltraStorePay`): Skrill Quick Checkout, the
-  status report verified, the licence and the receipt, the signed download
-  URLs, the sales for the ledger.
-
-### UltraStoreOperator
-
-**Purpose:** the operator's side of the UltraStore marketplace, the
-program the ULTRA OS Project runs to operate a store in which other
-publishers open shops: a client of the marketplace service
-(`Server/UltraStoreMarket`). One program, `ultrastoreop`: the window when
-started plainly, the commands when given one.
-
-**Capabilities (0.1.0):**
-- The Dashboard: the merchants, the review queue with the oldest's wait,
-  the open reports with the urgent ones, the merchants not on the terms,
-  the catalog sequence, the compliance lines, the latest operator actions.
-- Merchants: every merchant with its standing and strikes, a merchant's
-  file with its submissions, acceptances and suspensions; a notice or a
-  warning sent, a suspension and a reinstatement; a merchant registered
-  with the public half of its key.
-- App review: the submissions by state, one with its automatic checks,
-  the card as the store will show it, the packages and the decisions;
-  the decision with a message to the merchant; the publish that signs
-  the catalog from the released submissions.
-- Reports: the reporter the operator alone sees, the assignment, the
-  findings and the outcome line that closes a report, a report opened
-  from mail.
-- Terms and notices: the versions and who accepted, a new version, the
-  enforcement policy, a notice to any or every merchant.
-- The audit log with its hash chain verified. Settings: the service, the
-  token, the operator's name. Design: `Docs/UltraStoreOperator/README.md`.
+- The payment service it reported sales from (`Server/UltraStorePay`) was
+  removed 2026-12-04: the UltraStore portal (`Server/UltraStorePortal`)
+  sells - Skrill Quick Checkout, the status report verified, the licence
+  and the receipt, the signed download URLs - and keeps its own sales.
 
 ### UltraDesktop
 
@@ -20010,7 +20017,8 @@ mark or the dot in the accent (the element roles `checkbox.mark` and
 font at the body size and the focus ring from `LabeledToggleVisualStyle::FromTheme`.
 Under the theme policy a new control follows the theme by itself; a
 `SetVisualStyle` by hand stops that, `SetFollowTheme(true)` after it keeps
-both.
+both. A checkbox's `SetFont` and `SetFontSize` do not stop it: a theme change
+brings the new colours and keeps the family and size set.
 
 ```cpp
 auto agree = std::make_shared<UltraCanvasCheckbox>("agree", "I agree");
@@ -23227,6 +23235,7 @@ FILE: Docs/UltraCanvas/UltraCanvasColorPicker.md
   - [Light and dark styles](#light-and-dark-styles)
   - [Compact (sliders-only) variant](#compact-sliders-only-variant)
 - [Colour Space Helpers](#colour-space-helpers)
+- [Save-space layout (colour circle)](#save-space-layout-colour-circle)
 - [Foreground-only picker](#foreground-only-picker)
 - [Previewing a colour from elsewhere](#previewing-a-colour-from-elsewhere)
 - [Interaction Summary](#interaction-summary)
@@ -23426,6 +23435,8 @@ namespace UltraCanvas {
         // false: foreground only - one swatch, no swap arrow, the right
         // button edits the same colour (a palette entry's editor)
         void SetShowBackgroundColor(bool show);
+        // Ring design: swatches in the circle's corner, hex row under them
+        void SetSaveSpace(bool on);
 
         // Foreground = current swatch, Background = previous swatch.
         Color GetForegroundColor() const;
@@ -23584,6 +23595,26 @@ void  RGBToHSV(const Color& c, float& h, float& s, float& v);
 void  RGBToHSL(const Color& c, float& h, float& s, float& l);
 Color HSLToRGB(float h, float s, float l, uint8_t a = 255);
 // HSV -> RGB is provided by the existing global Color HSV(h, s, v, a) helper.
+```
+
+## Save-space layout (colour circle)
+
+`SetSaveSpace(true)` tightens the colour circle (`ColorPickerWheelStyle::Ring`)
+design. The block under the circle - the swatches and the eyedropper at the
+left; at the right the hex field on the block's bottom line and, in Dropdown
+mode, the HSV/HSL/RGB dropdown above it - rises into the circle's free bottom
+corners until the ring is a row gap (6 px) from the nearest part of it. With
+the tab bar the hex field shares the swatches' lower row instead of their
+upper one. The other designs ignore the flag.
+
+At the default sizes (a 290 px wide picker, 36 px swatches) it saves 30 px
+with the tab bar (494 -> 464) and 25 px in Dropdown mode (464 -> 439).
+
+```cpp
+auto picker = CreateColorPicker("fill", Color(32, 128, 192, 255), 0, 0, 290, 480);
+picker->SetWheelStyle(ColorPickerWheelStyle::Ring);
+picker->SetSaveSpace(true);
+picker->SetAutoHeight(true);   // the height follows the new arrangement
 ```
 
 ## Foreground-only picker
@@ -28193,6 +28224,7 @@ panel never disagree about an interface.
 | `MoveWindow(id, x, y)` | Its top-left corner there, its size kept (X11: `_NET_MOVERESIZE_WINDOW` through the manager; Windows: `SetWindowPos`, the restored place of a minimized window, a maximized one left alone). |
 | `BringWindowOnScreen(id)` | A window whose title bar is on no screen - so it cannot be taken and moved back - is centred on the screen it is mostly over, else the primary one; a window on a screen is left where it is. |
 | `KillWindowProcess(id, &error)` | End the window's program at once, as a task manager's "End task" - unsaved work is lost (Linux: `SIGTERM`, then `SIGKILL` after two seconds; Windows: `TerminateProcess`). Refused for a window that names no process, the desktop's own process, and a program of another user or run as administrator, with the reason. |
+| `KillProcess(processId, &error)` | The same for a program known by its process id instead of a window - one running in the background with no window open. Refused for this process itself; macOS ends no programs from here yet. |
 
 ### Virtual desktops
 
@@ -28273,6 +28305,8 @@ second or two is fine.
 | `LaunchApplication(entry, files, &error)` | Start it detached through `DesktopEntryCommand`; a `Terminal=true` entry is wrapped in the terminal the machine has. An entry with a `shortcutPath` is opened the way Explorer opens the shortcut — files, if any, go to its `program`. While no Explorer taskbar runs (the desktop is the shell), a shortcut to a bare `explorer.exe` — the Start menu's *File Explorer* — opens *This PC*: started with nothing to open, Explorer would take over as the session's desktop. An entry with an `appUserModelId` is started through `IApplicationActivationManager`, as the Start menu starts it (`shell:AppsFolder\<id>` when that is not there); it takes no files and refuses them with a reason. On macOS an application bundle is started through `NSWorkspace openApplicationAtURL` and brought to the front, as Finder starts it; a failure macOS reports later is logged. |
 | `LaunchProgram(name, args, &error)` / `FindProgram(name)` | A program by name — `"UltraFiler"` — looked for next to this executable first (a build tree, a bundle), then on `PATH`. On macOS, where each application is a bundle of its own, `<name>.app` beside this application's bundle and in `~/Applications` and `/Applications` comes before `PATH`. An application hosted in this program that stands in for the name ([UltraCanvasHostedApps](UltraCanvasHostedApps.md#standing-in-for-a-program), MobilePC's UltraFiler) is started instead, with the arguments; `FindProgram` does not report it. |
 | `MatchApplication(window, applications)` | The desktop entry a window (`DesktopWindowInfo`) belongs to, among `ListApplications()`: on Windows first the entry whose `appUserModelId` is the window's (a Store application: Calculator's window is Calculator's entry), then the entry whose `StartupWMClass` is the window's `WM_CLASS`, else whose program, icon name or name the class or instance spells, case aside (`Gimp-2.10` is `gimp-2.10`'s). `nullptr` when none matches. UltraDesktop's clipboard panel uses it to know what the window being pasted into takes. |
+| `FindApplicationIcon(appId, size)` | The icon file of an application known only by its id - the `appId` a notification or a message names: on Windows the AppUserModelID's icon through `shell:AppsFolder`, as the Start menu shows it (also for a Store application with no desktop entry); elsewhere, or when Windows has none, `FindDesktopIconFile(appId, size)` (an icon-theme name or the desktop entry's). Empty when none is found. |
+| `OpenApplication(appId, &error)` | Brings an application known only by its id in front - what a notification's *Open* does when it offers nothing itself: a window whose AppUserModelID, WM_CLASS or name is the id is activated; else the application is started - on Windows through `shell:AppsFolder` by its AppUserModelID (Store and desktop applications alike), elsewhere the `ListApplications` entry whose AppUserModelID, `StartupWMClass`, program, icon name or name is the id. False with the reason. |
 
 ### In place of the system's desktop
 
@@ -30333,6 +30367,18 @@ void SetAcceptsFocus(bool accept);  // false: out of the Tab order, mouse only
 ```cpp
 void SetStyle(const DropdownStyle& newStyle);
 const DropdownStyle& GetStyle() const;
+// The text's size (button and open list), kept when the theme changes
+void SetFontSize(float size);
+```
+
+`SetFontSize` is the way to give a dropdown that follows the theme a size of
+its own - to match the 11 pt labels of a tool panel, say. Unlike a
+`SetStyle`, it does not stop the following: a theme change brings the new
+colours and keeps the size.
+
+```cpp
+auto kind = CreateDropdown("kind", 0, 0, 120, 24);
+kind->SetFontSize(11.0f);
 ```
 
 ### Width from the Items
@@ -37189,6 +37235,23 @@ apart from them by a separator — bound to **Ctrl+F**. `CreateNewFolder()` is t
 same action programmatically: it creates `New folder` (numbered `New folder (2)`
 and so on when the name is taken) in the shown folder, reports the change to
 `onFolderModified` and opens the inline rename editor on it.
+
+Every New > entry carries a line icon of `media/icons/menu/`, picked by the
+kind's extension: `NewDocumentIconPath(type)` gives a text page, a document,
+a sheet, a picture, a curve, a note or a film, and a plain page for an
+extension it does not know; `NewFolderIconPath()` the folder. Both are static,
+so a host's mirror of the submenu shows the same pictures:
+
+```cpp
+for (const FilerNewDocumentType& t : filer->GetNewDocumentTypes())
+    menu->AddItem(MenuItemData::Action(t.label,
+            UltraCanvasFilerWidget::NewDocumentIconPath(t),
+            [filer, t]() { filer->CreateNewDocument(t); }));
+```
+
+In **Open with >**, an application shows its own icon where the system names
+one and a plain window where it does not, and **Other application…** an app
+grid, so the submenu keeps one icon column.
 
 ```cpp
 filer->CreateNewFolder();   // what New > Folder and Ctrl+F do
@@ -44069,6 +44132,18 @@ second newline is a blank line. It never fails; `Errors()` lists what it had to
 repair. The result is an `HTML::Document` whose `root` is always an `<html>`
 with a body, even for a fragment, so `Body()` is always there.
 
+A CDATA section is dropped, as a browser drops it in HTML content. XML that
+wraps its text in CDATA - an RSS or Atom feed's titles and descriptions - is
+read with `ParseOptions::cdataAsText`, which keeps each section as the text
+of its element, its characters as written:
+
+```cpp
+HTML::ParseOptions options;
+options.cdataAsText = true;
+HTML::Document feed = HTML::Parser().Parse("<item><title><![CDATA[A & B]]></title></item>", options);
+// feed.root->FindFirst("title")->TextContent() == "A & B"
+```
+
 ```cpp
 HTML::Parser parser;
 HTML::Document doc = parser.Parse(html);
@@ -44851,6 +44926,32 @@ clocks, utilisation, free memory and link state into an existing snapshot
 without walking the device trees again, and it never adds or removes a device —
 indices into `storage`, `network` and `usbDevices` stay valid across it.
 
+**How busy the processors are** is `cpu.utilizationPercent`: the share of time
+all the cores were busy between a snapshot's previous reading and this one,
+0 to 100. The snapshot keeps the platform's CPU time counters
+(`cpuBusyTime`, `cpuTotalTime` - `/proc/stat` on Linux, `GetSystemTimes` on
+Windows, `host_statistics` on macOS); a `Capture` reads them, and each
+`RefreshSensors` works the figure out since the reading before and keeps the
+new counters. So a capture alone has no figure - one reading has nothing to
+compare with - and the first `RefreshSensors` after it does. Each snapshot
+keeps its own counters, so two monitors refreshing at their own pace do not
+disturb each other. Where the platform has no counters (Android, the web)
+`utilizationPercent` stays empty. `loadPercent` is something else: the
+1-minute load average per core on Linux and macOS, which lags and can pass
+100 when processes wait for a core.
+
+```cpp
+HardwareSnapshot cpu = UltraCanvasHardwareInfo::Capture(HardwareQuery::CPU | HardwareQuery::Sensors, true);
+// ... a few seconds later, on a timer:
+UltraCanvasHardwareInfo::RefreshSensors(cpu);
+if (cpu.cpu.utilizationPercent)
+    std::printf("CPU busy: %.0f %%\n", *cpu.cpu.utilizationPercent);
+```
+
+`UltraCanvasHardwareInfo::CPUUtilization(previousBusy, previousTotal, busy,
+total)` is the arithmetic on its own: nothing when there is no earlier
+reading, no time passed or the counters went back.
+
 Snapshots are cached for `HardwareInfoOptions::cacheLifetimeMs` (2 s by
 default), so several widgets asking at once cost one probe. `forceRefresh`
 bypasses that.
@@ -44880,7 +44981,7 @@ deliberate call, and it clears the snapshot cache so nothing masked is reused.
 | Struct | Notable fields |
 |---|---|
 | `SystemInfo` | host name, OS and kernel, vendor/model, mainboard, firmware, chassis, uptime |
-| `CPUInfo` | vendor, model, architecture, packages/cores/threads, base/max/current clock, `caches`, `coreGroups` (hybrid P/E tiers), `instructionSets`, `x86MicroarchitectureLevel`, `emulation`, `temperatureC`, `loadPercent` |
+| `CPUInfo` | vendor, model, architecture, packages/cores/threads, base/max/current clock, `caches`, `coreGroups` (hybrid P/E tiers), `instructionSets`, `x86MicroarchitectureLevel`, `emulation`, `temperatureC`, `loadPercent`, `utilizationPercent` (with the counters `cpuBusyTime`, `cpuTotalTime`) |
 | `CPUCacheInfo` | level, type, size, line size, associativity, `instanceCount`, `sharedByLogicalCores`, `Describe()` |
 | `GPUInfo` | vendor, model, driver, PCI ids, `kind` (integrated/discrete/virtual/software), VRAM, compute units, clock, temperature, utilisation |
 | `NPUInfo` | vendor, model, driver, `runtime` (OpenVINO / DirectML / Core ML / RKNN …), integrated flag |
@@ -51141,6 +51242,19 @@ remembers the row and reveals it once the view has its size, so a list filled
 and selected while its window is still being built opens with that row in view.
 
 ```cpp
+int  GetVerticalScrollOffset() const;
+void SetVerticalScrollOffset(int offset);
+```
+
+The pixels the rows are scrolled by, from the top of the first row, and the
+same set from code (clamped to what there is to scroll). For a host that
+changes rows above the ones on screen and wants the reader to go on looking
+at the same rows: an inserted or removed row leaves the offset alone, so the
+rows below it slide under the view - read which row is at the top before the
+change, and put that row back there after it. UltraMail's message list does
+this on every mail check.
+
+```cpp
 void ScrollToColumn(int column);
 void EnsureColumnVisible(int column);
 int  GetHorizontalScrollOffset() const;
@@ -51408,10 +51522,23 @@ public:
 };
 
 class UltraCanvasSingleSelection : public IListSelection { /* ... */ };
-class UltraCanvasMultiSelection  : public IListSelection { /* ... */ };
+class UltraCanvasMultiSelection  : public IListSelection {
+public:
+    int GetAnchorRow() const;   // where a Shift range starts; -1: none
+    /* ... */
+};
 ```
 
 If `SetSelection()` is never called, the view installs a single-selection by default.
+
+With a `UltraCanvasMultiSelection` the view takes several rows from the mouse
+and from the keyboard: Ctrl+click adds a row or takes it out, Shift+click
+selects from the anchor - the last row clicked on its own - to the row
+clicked, and a second Shift+click moves that end while the anchor stays.
+Shift with Up, Down, Page Up, Page Down, Home or End extends the range the
+same way, and Ctrl+A (Cmd+A) selects every row. A navigation key without
+Shift goes back to one row. `onSelectionChanged` reports the rows each time;
+`GetAnchorRow` is the row the next range starts from.
 
 The selection follows the items, not the row numbers: when the model inserts
 or removes rows (`InsertItem`, `RemoveItem`), the view moves the selection,
@@ -53929,6 +54056,8 @@ if (tools.colour) { /* the adjustments panel and Curves apply */ }
 
 *Unlock* (`tools.unlock`) is there only while the shown file is
 password-protected and not unlocked yet - see *Password-protected files*.
+*Repair* (`tools.repair`) is there only while the shown video is damaged in a
+way a repair can put right - see *A damaged video*.
 Separators follow the groups, so none is left standing alone. Text,
 spreadsheet, font, 3D, video and audio views carry their own controls (the
 players' transport bar, the model's orbit and dolly), so the toolbar is down to
@@ -54275,6 +54404,15 @@ with subtitles, a *Tracks* section. For a container the reader does not know
 (WMV, MPEG-TS) the size, frame rate and length come from the playback
 backend's `VideoStreamInfo` once it has opened the file.
 
+A **damaged** MP4 / MOV (`VideoFileInfo::damage`) says so on the info bar -
+`clip.mp4 · VIDEO · DAMAGED: cut short · 91.3 MB` - and the Details panel
+opens with a *File structure* section: the damage, where the movie header is
+(or that it is missing), how many bytes are missing, whether *Repair* can
+help, each top-level box with its offset and size, and what happened in plain
+words (`DescribeVideoFileDamage`). A file with no movie header lists no
+*Video* and *Audio* sections, which would only say "no picture track" and "no
+sound track" of a file whose tracks are simply not known.
+
 A **sound** is read through `ReadAudioFileInfo` (`UltraCanvasAudioFileInfo.h`,
 see `UltraCanvasAudio.md`): its headers and tags once per file, the same on
 every platform. The info bar names who and what, then the sound and its
@@ -54613,6 +54751,23 @@ its caption (`Gamma  1.37`), so an edit can be read off and repeated. The
 panel ends in two icon buttons: *Auto-optimise* (the `wand`), a toggle whose
 pressed look says whether it is on, and *Reset* (the `reload` arrow). *Reset*
 puts the controls and the values back in one pass — curves included.
+
+### A damaged video
+
+A video whose movie header (an MP4's `moov` box) is out of reach behind a box
+of the wrong size, or one that is there in a file cut short or with a broken
+sample table, gets a *Repair* button in the info bar and the toolbar
+(`tools.repair`, `CanRepairShownVideo`). `RepairVideo()` asks where to write
+the repaired copy - `<name> (repaired).<type>` beside the original, which is
+kept - and writes it with `UltraCanvasFileLoader::RepairVideoFile` on the
+Save as job's thread, behind the same progress window with *Cancel*. The
+first repair corrects the box size in place and works in every build; the
+second copies every readable packet into a new file with the rewrapper
+VideoFX registers (`VideoFX_RegisterWithFileLoader()`, FFmpeg linked in - no
+`ffmpeg` program needed). Done, a message names the copy; failed, it says
+why. A file with no movie header at all - a download that stopped before it,
+a recording never finished - gets no button: no repair can rebuild an index
+that is not there, and the Details say what to do instead.
 
 ### Curves (highlights, midtones, shadows)
 
@@ -55010,7 +55165,7 @@ enum class MenuItemType {
     Submenu,        // Item with cascading submenu
     Input,          // Reserved: no text-input item is implemented, and there is no factory for one
     Custom,         // Reserved: drawn like a plain item
-    Header          // Non-clickable section title
+    Header          // Section title; with HeaderSwitch, an on/off switch at its right end
 };
 ```
 
@@ -55081,6 +55236,11 @@ struct MenuItemData {
     // Create a non-clickable section title
     static MenuItemData Header(const std::string& label);
 
+    // Create a section title with an on/off switch at its right end: the
+    // callback receives the new state; the menu stays open
+    static MenuItemData HeaderSwitch(const std::string& label, bool on, std::function<void(bool)> callback,
+                                     const std::string& onText = "", const std::string& offText = "");
+
     // Create checkbox: the callback receives the new checked state
     static MenuItemData Checkbox(const std::string& label, bool checked, std::function<void(bool)> callback);
 
@@ -55104,6 +55264,22 @@ list as always, activating the entry runs `onClick` and closes the menu.
 ```cpp
 MenuItemData openWith = MenuItemData::Submenu("Open with", appItems);
 openWith.onClick = [] { OpenWithDefaultApplication(); };
+```
+
+A menu about one thing can carry that thing's on/off state in its title:
+`HeaderSwitch` draws a switch at the right end of the header row - green
+(`MenuStyle::switchOnColor`) with the thumb at the right when on, red
+(`switchOffColor`) with the thumb at the left when off, the state's text
+inside the track. A click on the row, or Enter once the arrow keys reach it,
+flips it and calls the callback; the menu stays open, so the new state
+shows and can be set back. The texts come translated from the caller.
+(UltraDesktop's info-bar icons title their menu this way: "USB" with a
+switch that hides or shows the icon.)
+
+```cpp
+bool usbShown = true;
+MenuItemData title = MenuItemData::HeaderSwitch("USB", usbShown,
+        [&usbShown](bool on) { usbShown = on; }, "On", "Off");
 ```
 
 There is no text-input menu item: `MenuItemType::Input` is reserved, and
@@ -55130,6 +55306,10 @@ struct MenuStyle {
     Color disabledTextColor;  // Disabled item text
     Color headerTextColor;    // Header item text (dark grey by default)
     Color headerBackgroundColor;   // Header item band, darker than the panel; Transparent for none
+    Color switchOnColor;      // A HeaderSwitch's track when on (green)
+    Color switchOffColor;     // ... and when off (red)
+    Color switchThumbColor;   // Its thumb (white)
+    Color switchTextColor;    // The state's text inside the track (white)
 
     // Typography
     FontStyle font;           // Font family, size and weight
@@ -55807,9 +55987,10 @@ FILE: Docs/UltraCanvas/UltraCanvasMessageCenter.md
 # UltraCanvasMessageCenter — The Desktop Message Centre
 
 **Status:** Phase 2 of UltraMessage (first UI consumer of the feed)
-**Version:** 0.3.0 - the application's icon on each row; the sources tree shows the chosen section only and groups the chats by messenger; `SetKeepRowsDismissedElsewhere`
+**Version:** 0.4.1 - macOS-like chrome: icon buttons of one size beside the heading, a status bar (`GetFooter`), one full-width column per row (the time no longer cut off), slim scroll bars, a magnifier in the search field, each section's count as a chip in its tab
+**Earlier:** 0.4.0 - a run of one sender's messages under one name; Delete and a right-click menu (*Delete all from …*); the list keeps its place when rows change; the application's icon found from its id
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-12-02
+**Last Modified:** 2026-12-04
 
 `UltraCanvasMessageCenter` is the desktop message centre as one composite
 element: every chat message, mail and system notification on the UltraMessage
@@ -55842,33 +56023,32 @@ modules › Ultra Message)
 ## 1. What it shows
 
 ```
-┌ All | Chats | Mail | System ──── (3) ──────── [Search messages] [Refresh] ┐
-│ [Unread] [telegram] [mail] [org.ultraos.filer]                              │
-├───────────────┬──────────────────────────────────┬─────────────────────────┤
-│ Sources       │ ● [T] Ada Lovelace        09:12  │ Ada Lovelace            │
-│  All messages │       engine review at 9?        │ Ada Lovelace · telegram │
-│  Chats (2)    │ ● [M] Konrad Zuse         Mon    │   · 09:12 · via Demo    │
-│   Telegram (2)│       Z3 relay order             │                         │
-│    Ada (1)    │   [D] Downloads           21.09. │ Are we still on for the │
-│    Engine (1) │       Download finished — arch…  │ engine review at 9?     │
-│  Mail (1)     │                                  │                         │
-│   erika@…     │                                  │ [Open] [Mark unread]    │
-│  System       │                                  │ [Dismiss]               │
-│   Downloads   │                                  │                         │
-└───────────────┴──────────────────────────────────┴─────────────────────────┘
- Connected to /run/user/1000/ultramessage/bus.sock
+┌ All (4) | Chats (2) | Mail (1) | System (1) ──── [🔍 Search messages] [Refresh] ┐
+│ [Unread] [telegram] [mail] [org.ultraos.filer]                                  │
+├───────────────┬──────────────────────────────────┬─────────────────────────────┤
+│ Sources       │ ● [T] Ada Lovelace        09:12  │ Ada Lovelace — Engine [↗][✓][🗑] │
+│  All messages │       engine review at 9?        │ telegram · 09:12 · via Demo │
+│  Chats (2)    │ ● [M] Konrad Zuse         Mon    │ ┌─────────────────────────┐ │
+│   Telegram (2)│       Z3 relay order             │ │ Are we still on for the │ │
+│    Ada (1)    │   [D] Downloads           21.09. │ │ engine review at 9?     │ │
+│  Mail (1)     │       Download finished — arch…  │ │                         │ │
+│   erika@…     │                                  │ └─────────────────────────┘ │
+│  System       │                                  │ [Action] [Action]           │
+│   Downloads   │                                  │                             │
+├───────────────┴──────────────────────────────────┴─────────────────────────────┤
+│ 4 messages · 2 unread                                   ● Connected  [host's]  │
+└────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 | Part | Element | What it does |
 |---|---|---|
-| Sections | `UltraCanvasSegmentedControl` | *All / Chats / Mail / System*: the three feed topics, or all of them |
-| Unread count | `UltraCanvasBadge` | every unread row, whatever the filters |
-| Search | `UltraCanvasTextInput` | matches sender, title, snippet, body and source, case-insensitively |
+| Sections | `UltraCanvasSegmentedControl` | *All / Chats / Mail / System*: the three feed topics, or all of them; each tab carries its message count as a chip (`SetSegmentBadge`; none on an empty section), and the control is as wide as its captions and chips need |
+| Search | `UltraCanvasTextInput` | a magnifier inside the field (`SetLeadingIcon`); matches sender, title, snippet, body and source, case-insensitively |
 | Filters | `UltraCanvasChip` | *Unread*, and one chip per service seen (`telegram`, `mail`, an application id) |
 | Sources | `UltraCanvasTreeView` | under *All*: *All messages*, then each section with its sources; under *Chats*, *Mail* or *System* only that section. The chats grouped by messenger (*WhatsApp*, *LINE*, *Telegram*), then their conversations; mail accounts; applications - each with its unread count. Rebuilt in place (the scroll position stays), with the list's thin, rounded scrollbar |
-| Rows | `UltraCanvasListView` | newest first; unread mark (red when urgent), the application's icon, who, what, time — the row delegate paints them |
-| Detail | `UltraCanvasLabel` ×3 + `UltraCanvasButton` | title, source · service · time · via, the text; *Open*, *Mark read / unread*, *Dismiss*, and one button per notification action |
-| Status | `UltraCanvasLabel` | the bus it is on, or why it is not |
+| Rows | `UltraCanvasListView` | newest first; one column the row delegate lays out across the list's width: the unread mark (red when urgent; gone once read, as in a mail client), the application's icon, who (bold while unread) with the time right-aligned beside it, what below. Slim scroll bars (`ScrollbarStyle::Minimal`, hidden at rest); no horizontal one. Delete removes the selected row; a right-click offers *Dismiss* and *Dismiss all from …* |
+| Detail | `UltraCanvasLabel` ×2 + `UltraCanvasTextArea` + `UltraCanvasButton` | read as a mail: the heading (`MessageCenterEntry::heading` - a notification's summary, a mail's subject, a chat's sender and conversation) wrapped whole, with *Open*, *Mark read / unread* and *Dismiss* beside it as icon buttons of one size (Ghost, each named by its tooltip; *Open* only where `CanOpen`); source · time · via; then the text on a white page of its own (a display-only text area: selectable, scrolled, *This message has no further text.* when there is none). A notification's own actions are text buttons of one width below it |
+| Status bar | `UltraCanvasContainer` (`GetFooter()`) + `UltraCanvasLabel` ×2 | along the bottom: *n messages · m unread* (a passing note in red in its place), then the bus as a green or red dot with *Connected* / *Not connected*, its address in the tooltip. A host adds its own controls at the right end (UltraNotifications its *Quit*) |
 
 A row is one of:
 
@@ -55882,8 +56062,29 @@ The icon is `MessageCenterEntry::icon`: the `icon` of the message's body
 (a notification's own, or the one an adapter copied into its mirror) - an
 image file, a `file://` URI or an icon-theme name (`FindDesktopIconFile`).
 Windows' notification listener gives each notification its application's
-logo, the one the Start menu and the taskbar show. A row without one shows
-the application's initial on a disc.
+logo, the one the Start menu and the taskbar show. A message without one
+that names its application (`MessageCenterEntry::appId`: a notification's
+`appId`, or the one an adapter copied into its mirror) shows that
+application's icon, found by `UltraCanvasDesktopShell::FindApplicationIcon`
+(on Windows by its AppUserModelID, as the Start menu does; elsewhere its
+desktop entry's). Only a row with neither shows the application's initial on
+a disc.
+
+Messages that follow one another from the same sender - the same section,
+conversation (or mail account, or application) and sender - stand under one
+name: the first, newest row of the run is drawn in full, each row under it
+(`IsContinuationRow`) short, with its text only, until another sender's row
+comes. A notification that repeats ("You may have new messages" from one
+messenger) is one heading with its lines under it.
+
+The list keeps its place when its rows are rebuilt - a row read, one more
+arriving, one dismissed - so a click on an unread row far down does not scroll
+it back to the top. Delete dismisses the selected row and selects the one that
+takes its place. The right-click menu on a row offers *Open*, *Mark read /
+unread*, then *Dismiss* (Del) and *Dismiss all from <sender> (<n>)*
+(`DismissFromSameSender`), each with its icon; with
+`SetKeepRowsDismissedElsewhere`, where a row goes only when the user deletes
+it, they read *Delete* and *Delete all from …*.
 
 A chat or mail row an adapter *mirrored* from a notification (its body has
 `mirrorOf`) replaces the notification's own row, so a Telegram toast is listed
@@ -55934,10 +56135,14 @@ a demo or a test is `DefaultConnectOptions()` with `busPath` and
 | `GetUnreadCount()`, `GetVisibleCount()`, `GetEntries()`, `GetSelectedEntry()` | state |
 | `Ingest(message)`, `RemoveEntry(id)`, `Clear()` | rows without a bus (a host feeding its own, tests) |
 | `MarkRead(id, read)`, `Dismiss(id)`, `InvokeAction(id, actionId)`, `Open(id)` | what the buttons do |
+| `DismissFromSameSender(id)` | every row from the sender of `id` at once (the right-click menu's last entry) |
+| `OpenDefault(entry)`, `CanOpen(entry)` | what *Open* does without an `onOpen` - the notification's first action, else its application in front (`UltraCanvasDesktopShell::OpenApplication`: its window, or started) - for a host whose `onOpen` handles some rows itself; whether *Open* does anything for a row (the button and the menu entry show only then) |
+| `DetailText(entry)` | the detail pane's text: the body without the heading it starts with |
+| `IsContinuationRow(row)` | whether the shown row continues the run of the row above it (same sender), and is drawn short |
 | `onOpen`, `onSelectionChanged`, `onUnreadCountChanged`, `onError` | callbacks |
 | `SetStyle(MessageCenterStyle)` | colours, sizes, and `showSources` / `showDetail` / `showSearch` / `showFilters` for a compact embedding; a style set here stops the element following the theme |
 | `MessageCenterStyle::FromTheme(theme, base)`, `ApplyTheme(theme)` | the theme's roles over a style's sizes and flags (below) |
-| `GetListView()`, `GetSourcesTree()`, `GetSectionControl()`, `GetSearchInput()`, `GetDetailPane()`, `GetStatusLabel()`, `GetDismissButton()` | the parts, for a host that restyles or renames them |
+| `GetListView()`, `GetSourcesTree()`, `GetSectionControl()`, `GetSearchInput()`, `GetDetailPane()`, `GetStatusLabel()`, `GetDismissButton()`, `GetFooter()` | the parts, for a host that restyles or renames them; the status bar for a host's own controls |
 | `BuildEntry(message, out)`, `SectionForTopic(topic)`, `FormatTime(ms, nowMs)` | the translation, static, for tests |
 
 Under the theme policy the element follows the framework theme
@@ -55960,7 +56165,8 @@ center->SetFollowTheme(true);   // the theme's colours over the compact shape, o
 ```
 
 Its own texts - the sections, *Search messages*, *Unread*, *Refresh*, the
-detail pane's buttons and notes, the status line - are in the person's
+detail pane's tooltips and notes, the status bar's counts (plural forms,
+`TrN`) and connection - are in the person's
 language (`Tr`, the standard set).
 
 What the element posts back, so sources and other feeds stay in step:
@@ -55971,7 +56177,7 @@ What the element posts back, so sources and other feeds stay in step:
 | marks it unread | `UltraMsg_MarkUnread` | — |
 | dismisses a row | `UltraMsg_Dismiss` | `feed.dismissed {messageId}`; for a notification (or a mirror of one) also `system.notification.dismissed {notificationId}`, which the adapter turns into `NotificationClosed` |
 | presses a notification's button | marks read | `system.notification.action {notificationId, actionId}` |
-| opens a row | marks read | `onOpen`, else the notification's first action |
+| opens a row | marks read | `onOpen`, else the notification's first action, else its application in front (a Windows notification read through the listener has no actions: its application is brought forward or started by its AppUserModelID) |
 
 Selecting a row marks it read, as a mail client does; *Mark unread* undoes it.
 
@@ -70718,6 +70924,8 @@ if (editor->GetTableProperties(table)) {         // the caret's table
     table.headerRow = true;
     table.borderWidthPt = 0.5f;                  // < 0: the editor's own grid; 0: no lines
     table.borderColor = "#808080";
+    table.borderStyle = RichBorderStyle::Dashed; // Solid, Dashed, Dotted or Double
+    table.borderStyleMixed = false;              // every line takes it
     table.cellPaddingPt = 4.0f;                  // < 0: the view's default
     editor->SetTableProperties(table);           // one undo step
 }
@@ -70730,6 +70938,18 @@ header row, and what every cell has in common - its lines, padding and
 vertical alignment. A border of the document's own (`borderWidthPt >= 0`) sets
 `tableBordersFromDocument`, so the cells' lines are drawn instead of the
 editor's grid.
+
+The lines' style - `borderStyle`, a `RichBorderStyle`: `Solid` (the default),
+`Dashed`, `Dotted` or `Double` - is read from the first line a cell draws, and
+`borderStyleMixed` says the cells' lines are not all of it (a Word table with
+a double frame and single lines inside). Set back with the mixed flag still
+on and the style as read - a header row turned on, the padding changed - each
+line keeps its own style; with the flag off every line takes `borderStyle`.
+On the view's own grid (`borderWidthPt < 0`) there are no lines to have a
+style, and a style given with it changes nothing. The view draws a dashed or
+dotted line with a dash pattern and a double one as two thin lines, and the
+DOCX (`w:tcBorders` `w:val`), ODT (`fo:border`) and HTML (`border-*`) writers
+and readers keep it.
 
 `GetEffectiveTableProperties` gives the same as the table is drawn: where
 the document states no lines, the width of the view's grid line (0.75 pt),
@@ -71108,8 +71328,9 @@ same charts an application uses as elements
 | `Stock` | `UltraCanvasEngineFinancialChart`: series in the order high, low, close - bars - or open, high, low, close - candles |
 
 The chart is laid out for the frame's own size and scaled into its place, so
-it prints and exports as vectors and keeps its proportions under zoom. It is
-shown, not edited: there is no dialog for its data yet.
+it prints and exports as vectors and keeps its proportions under zoom. There
+is no dialog for its data yet; its kind, title and legend are changed through
+the selection below.
 
 ```cpp
 #include "UltraCanvasRichDocumentChart.h"
@@ -71129,6 +71350,51 @@ charts) and the writer writes one back. So the chart is still a chart in
 Word and in Writer, and through a conversion between the two formats. The
 frame also holds the chart as drawn shapes (`RichTextFrame::shapes`, made by
 `UCRichDocument::ChartAsShapes`): what a consumer without the UI stack has.
+
+#### Selecting and changing a chart
+
+A chart is **selected like a picture**: a click on it selects it, the
+outline and handles are drawn round it, `HasSelectedImage` is true and its
+size and wrapping are set as a picture's are. What a host's Chart panel asks
+and changes:
+
+| Call | |
+|---|---|
+| `GetSelectedChartFrame()` | the selected chart's frame index; -1 when no chart is selected (nothing, a picture, a text frame or a drawing) |
+| `GetSelectedChart()` | its `RichChart`; null when none is selected |
+| `SelectChart(frameIndex)` | selects the chart of that frame where a run of the body stands for it |
+| `SetSelectedChart(chart)` | gives it another kind, title, legend or data: one undo step; the chart engine draws it anew and it stays selected. False when nothing changes |
+| `RemoveSelectedChart()` | takes it out of its line, one undo step - as Delete does |
+| `InsertChart(chart, widthPt, heightPt, select)` | `select`: the new chart is selected (the caret otherwise stands after it) |
+
+The editing core does the same by the frame's index: `GetFrameIndexAt(position)`
+(the frame a placeholder stands for), `FindFrame(frameIndex, position)`,
+`GetChart(frameIndex)` and `SetChart(frameIndex, chart)`, which draws the
+frame's shapes again for the new chart (its name and the run's alt text
+follow the title) and records the frame in its undo step, so Undo and Redo
+give the chart back as it was.
+
+```cpp
+// A chart of three categories, selected for a Chart panel.
+RichChart chart;
+chart.kind = RichChart::Kind::Column;
+chart.title = "Sales";
+chart.categories = {"North", "South", "West"};
+RichChartSeries sales;
+sales.name = "2026";
+sales.values = {4.0, 7.0, 5.0};
+chart.series.push_back(sales);
+editor->InsertChart(chart, /*widthPt*/ 360, /*heightPt*/ 216, /*select*/ true);
+
+// The panel's type list and legend toggle: each one undo step.
+if (const RichChart* selected = editor->GetSelectedChart()) {
+    RichChart changed = *selected;
+    changed.kind = RichChart::Kind::Bar;
+    changed.legend = true;
+    editor->SetSelectedChart(changed);
+}
+if (editor->GetSelectedChartFrame() >= 0) editor->RemoveSelectedChart();
+```
 
 ### Structure
 
@@ -74787,6 +75053,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSegmentedControlExamples.md
   - [Disabled Segments](#disabled-segments)
   - [A Segment in Its Own Colour](#a-segment-in-its-own-colour)
   - [A Tooltip for Each Segment](#a-tooltip-for-each-segment)
+  - [A Count in Each Segment](#a-count-in-each-segment)
   - [One Character per Segment (a Pager)](#one-character-per-segment-a-pager)
   - [Variable-Length Segments with a Custom Theme](#variable-length-segments-with-a-custom-theme)
 - [Keyboard Navigation](#keyboard-navigation)
@@ -74869,7 +75136,16 @@ void SetSegmentTextColor(int index, const Color& color);
 // to the next; a segment without one shows the control's (SetTooltip).
 void        SetSegmentTooltip(int index, const std::string& text);
 std::string GetSegmentTooltip(int index) const;
+// A chip after one segment's caption - a count. A faint pill in the
+// segment's text colour, so it reads on the selected segment as on the
+// others; the segment widens by it. "" removes it.
+void        SetSegmentBadge(int index, const std::string& text);
+std::string GetSegmentBadge(int index) const;
 ```
+
+In `SegmentWidthMode::Equal` (the default) the control measures as wide as
+its widest segment times the number of segments, so a control made without
+a width (`-1`) leaves room for its longest caption.
 
 ### Selection — Single Mode
 
@@ -75197,6 +75473,24 @@ shape->AddSegment("", "media/icons/snip-screen.svg");
 shape->SetSegmentTooltip(0, "Rectangle: an area you drag out");
 shape->SetSegmentTooltip(1, "Window: the window you click");
 shape->SetSegmentTooltip(2, "Full screen: the whole screen");
+```
+
+### A Count in Each Segment
+
+A mail folder's tabs show how many messages each holds. The chip follows
+the caption and takes the segment's text colour (white on the selected
+accent segment, ink on the others), faint behind and full in its digits.
+A width of `-1` lets the control measure itself, chips included:
+
+```cpp
+auto folders = CreateSegmentedControl("folders", 50, 860, -1, 28);
+folders->AddSegment("All");
+folders->AddSegment("Chats");
+folders->AddSegment("Mail");
+folders->SetSegmentBadge(0, "40");
+folders->SetSegmentBadge(1, "12");
+folders->SetSegmentBadge(2, "");     // an empty folder: no chip
+folders->SetSelectedIndex(0);
 ```
 
 ### One Character per Segment (a Pager)
@@ -76186,7 +76480,46 @@ being built when `Listen` is called.
 |---|---|
 | `First` | This process holds the lock: carry on. Also the answer when the lock cannot be taken for any other reason (an unwritable folder, a platform without locks) — better two copies than none. |
 | `HandedOff` | Another copy runs and took the request: quit. |
+| `First` after a take-over | With `TakeOverOlderCopies`: the running copy was an older build and gave way (or was ended); `TookOver()` is true. |
 | `AlreadyRunning` | Another copy held the lock for the whole fifteen seconds without answering (busy, or a build without UltraMessage): say so with `RunAlreadyRunningAlert`, then quit. |
+
+## A newer build takes over
+
+An application that runs for a long time in the background - started with the
+desktop, closed only to the tray, as UltraNotifications - would otherwise keep
+the old build running after an update: starting the new one brought the old
+window forward, and the update showed only after the old copy was quit by
+hand. Such an application opts in before `Claim()`:
+
+```cpp
+int TakeOverMain(const std::string& version) {
+    UltraCanvasSingleInstance instance("org.ultraos.ultranotifications", "UltraNotifications");
+    instance.TakeOverOlderCopies(version, true);   // the application's own version, from its changelog
+    const auto start = instance.Claim();
+    if (start == UltraCanvasSingleInstance::Start::HandedOff) return 0;   // the same or a newer copy runs
+    // First: nothing ran, or an older copy gave way (instance.TookOver())
+    return 0;
+}
+```
+
+The start first asks the running copy on `<appId>.yield`, with its version.
+A copy that also opted in compares (`CompareVersions`): when the start is
+newer it answers *yes*, refuses any further `show` request, and quits on its
+UI thread - `UltraCanvasApplicationBase::RequestExit()`, or what
+`SetOnYield` gave. The start then waits for the lock, as for a copy still
+ending, and runs. A running copy of the same or a newer version answers *no*
+and is brought forward as before.
+
+A copy built before there was a take-over has no `<appId>.yield`
+subscription, and the bus says so (`NotHandled`). With
+`endCopiesThatCannotYield` the start ends it
+(`UltraCanvasDesktopShell::KillProcess`, Linux and Windows) - it is the
+endpoint on the bus longest, and is ended only when it still cannot be asked
+on the next try, so a copy that has only just joined is never taken for one.
+When another copy did answer, the one that cannot is a start still waiting
+and nothing is ended. Without the flag, or where the copy cannot be ended,
+such a copy is brought forward as before. Ending loses whatever the copy has
+not saved, so the flag is for an application that holds nothing of its own.
 
 ## API
 
@@ -76199,6 +76532,10 @@ being built when `Listen` is called.
 | `ListenOpen(openPaths)` | For an application that opens files: a later start's files arrive in `openPaths(const std::vector<std::string>&)` — absolute, UTF-8 — and the application opens them the way it opens a file while running (a new window, a tab, an import), then raises what shows them. A later start without files gets `BringToFront()`. |
 | `MakeOpenRequest(paths)` | The `Claim()` request carrying this start's files, `{"paths": [...]}`. Each path is made absolute against this process's working folder — the running copy was started somewhere else — and an argument containing `://` (a URL) passes through unchanged. |
 | `RequestPaths(request)` | The paths of such a request, for an application that uses `Listen` with a handler of its own. |
+| `TakeOverOlderCopies(version, endCopiesThatCannotYield = false)` | Before `Claim()`: this build is `version`, and a running copy of an older one gives way to it (see *A newer build takes over*). Also makes this copy give way to a newer start once it listens. |
+| `SetOnYield(onYield)` | What this copy does on its UI thread when a newer start takes over; by default `RequestExit()`. It must end the process: the newer start waits fifteen seconds for the lock. |
+| `TookOver()` | True when `Claim()` answered `First` because an older copy gave way or was ended. |
+| `CompareVersions(a, b)` | Negative when `a` is older than `b`, 0 when the same, positive when newer - part by part as numbers (`"0.1.10"` after `"0.1.9"`; a missing part is 0, letters after a part's digits are ignored). |
 | `Close()` | Stops listening. The lock stays until the object goes, so no second copy slips in while this one shuts down. |
 | `BringToFront()` | Restores and raises the first window that is not a dialog, or the open dialog, which keeps what is typed in it. A window on another virtual desktop (workspace) is brought to the one in view, where the start that asked for it was made - with its window, when a dialog is what comes forward (`UltraCanvasWindowBase::MoveToCurrentDesktop`, which `RaiseAndFocus` calls; X11 - elsewhere the system decides whether the window comes over or the desktop changes). |
 | `RunAlreadyRunningAlert(app, displayName)` | *"<displayName> is already running."*, then runs the event loop until it is dismissed. Returns `EXIT_SUCCESS`. When this process's `Claim()` answered `AlreadyRunning`, the alert also says why the running copy's window did not come by itself: the bus's own reason when the bus could not be joined ("It could not be asked to come forward: ..." - a bus folder that is not this user's alone, a path too long for a socket), or "It did not answer when asked to come forward." when the copy is on the bus and silent. All of it in the application's language (`Tr`, the standard set): `Claim()` loads the language before it asks the bus, since the bus words its reason when it refuses. |
@@ -76219,7 +76556,9 @@ UltraMail (lock in its data folder: one copy per mailbox), UltraClipboard
 (hands over the search and the entry to edit), DeviceExplorer, UOS-Settings,
 UltraNetMonitor, UltraPassword, UltraAuthenticator, UltraCleaner,
 EmailCleaner, UltraClaude, the UltraAI dashboard, UltraSocial, UltraFIBU and
-UltraWin Manager raise their window. The document applications - Texter,
+UltraWin Manager raise their window. UltraNotifications, started with the
+desktop and kept in the background, also lets a newer build take over
+(`TakeOverOlderCopies`). The document applications - Texter,
 UltraFiler, UltraViewer, UltraPaint, ArtCreator, UltraVideo and AnchorPoint -
 use `ListenOpen`: a file opened from the file manager while one of them runs
 opens in the running copy. Command-line tools (`ultramsg`, `anchorpoint-cli`,
@@ -79287,6 +79626,15 @@ count->SetStyle(SpinnerVisualStyle::FromTheme(UltraCanvasTheme::Current(), wide)
 count->SetFollowTheme(true);
 ```
 
+For only a different text size, `SetFontSize` keeps the following: a theme
+change brings the new colours and keeps the size. (A size written into
+`GetStyle()` lasts only until the next theme change.)
+
+```cpp
+auto radius = std::make_shared<UltraCanvasSpinner>("radius", 90, 24);
+radius->SetFontSize(11.0f);
+```
+
 ## Notes
 
 - In **List** mode `GetValue()` returns the selected index as a `double`; use
@@ -82105,7 +82453,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.3.0
+**Version**: 1.4.0
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 
@@ -82127,6 +82475,8 @@ page with their own words and their own "new" fields.
 - ✅ **More recent files in a scrolled box**: `SetRecentTiles`' `visibleRows`
   puts more rows than that in a box with a scrollbar (2.5: two rows and half
   of the third, which says there is more)
+- ✅ **A name of the application's under a tile** (`StartPageRecentTiles::nameFor`):
+  UltraFIBU tells two `buch.db` apart by their folders
 - ✅ **A second button beside the action** (`AddActionBeside`): "Show more
   recent files" at the right of "Open a file...", the action narrowed to
   make room
@@ -82158,6 +82508,9 @@ void SetRecentTiles(const std::string& heading, const std::vector<std::string>& 
                     std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6,
                     std::function<std::string(const std::string&)> iconFor = nullptr,
                     float visibleRows = 0.0f);              // more rows: a box that tall, scrolled
+void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
+                    std::function<void(const std::string&)> onPick,
+                    const StartPageRecentTiles& options);   // shown, perRow, iconFor, nameFor, visibleRows
 std::shared_ptr<UltraCanvasContainer> AddTiles(const std::string& heading, const std::vector<StartPageTile>& tiles,
                                                int perRow = 3);     // StartPageTile: text, icon, tooltip, onClick
 int TileWidth(int perRow) const;
@@ -82239,6 +82592,18 @@ std::vector<std::string> fifty;   // the application's recent list
 wide->SetRecentTiles("Recent", fifty, [](const std::string& path) { OpenSite(path); }, 50, 6, nullptr, 2.5f);
 wide->AddAction("Open a file...", []() { PickFolder(); });
 wide->AddActionBeside("Show fewer recent files", []() { /* build the page again with one row */ });
+```
+
+With every choice in one place - a name of the application's under each tile:
+
+```cpp
+UltraCanvas::StartPageRecentTiles tiles;
+tiles.shown = 5;
+tiles.perRow = 5;
+tiles.iconFor = [](const std::string&) { return std::string("media/appicon/UltraFIBU.svg"); };
+tiles.nameFor = [](const std::string& path) { return path; };   // e.g. the file's name and its folder's
+wide->SetRecentTiles("Zuletzt geöffnet", {"/home/erika/Kunden 2026/buch.db"},
+                     [](const std::string& path) { OpenSite(path); }, tiles);
 ```
 
 Why something could not be done goes on the status line:
@@ -82438,6 +82803,57 @@ wizard->SetFollowTheme(true);
   completed state is derived from the index, so you don't track it separately.
 - With marker-only mode (`SetShowLabels(false)`) plus `Dot` markers you get a
   compact progress indicator.
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasStrokePreview.md
+==============================================================================
+
+# UltraCanvasStrokePreview
+
+A sample of a line as it will be drawn: a stroke of a given width in screen
+pixels across a small field, in the line's colour. A drawing program puts one
+beside its line width field and hands it the width at the view's zoom, so the
+person sees how thick the line really is on screen - 0.25 pt at 400 % is one
+pixel, 8 pt at 25 % two.
+
+**Header:** `UltraCanvasStrokePreview.h` · **Base:** `UltraCanvasUIElement`
+
+<!-- doc-check: std::shared_ptr<UltraCanvasContainer> row; double zoom; Color lineColour; float widthPt; -->
+```cpp
+#include "UltraCanvasStrokePreview.h"
+
+auto preview = CreateStrokePreview("LineWidthPreview", 60, 24);
+preview->SetStrokeWidth(widthPt * static_cast<float>(zoom));   // document points at the view's zoom
+preview->SetStrokeColor(lineColour);
+row->AddChild(preview);
+```
+
+## What it shows
+
+- The line runs across the field, a few pixels in from either end, centred
+  vertically, as wide as `SetStrokeWidth` says. A width below one pixel is
+  drawn as thin as it is, antialiased, as the drawing shows it.
+- A width wider than the field is drawn as wide as the field, with a small
+  "+" at its right end that says the line is wider than shown.
+- The field is the page's white with a light grey frame by default;
+  `SetFieldColors(field, frame)` changes them (a transparent frame draws
+  none).
+
+It takes no events and no focus. Give it a size (or a flex basis) like any
+other element; it has no intrinsic size of its own.
+
+## API
+
+| Call | What it does |
+|---|---|
+| `UltraCanvasStrokePreview(identifier, x, y, w, h)` | The element. |
+| `CreateStrokePreview(identifier, w, h)` | The same at 0, 0. |
+| `SetStrokeWidth(float px)` / `GetStrokeWidth()` | The line's width in screen pixels (at least 0). |
+| `SetStrokeColor(const Color&)` / `GetStrokeColor()` | The line's colour. |
+| `SetFieldColors(field, frame)` | The colours behind the line and of the frame. |
+
+ArtCreator shows one beside every line width field (its shape tools and its
+Line card), updated when the width, the zoom or the line colour changes.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasSunburstChartExamples.md
@@ -84082,6 +84498,169 @@ The UltraCanvasTabbedContainer is **not** thread-safe. All operations should be 
 - **Linux:** Full support
 - **macOS:** Full support
 - **UltraOS:** Full support
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasTableSizePicker.md
+==============================================================================
+
+# UltraCanvas Table Size Picker
+
+## Contents
+
+- [Overview](#overview)
+- [Use](#use)
+- [Example](#example)
+- [Key API](#key-api)
+- [Following the theme](#following-the-theme)
+- [Notes](#notes)
+
+## Overview
+
+**UltraCanvasTableSizePicker** is the grid a new table's size is picked on -
+the *Insert table* grid of a word processor. Moving the pointer over its small
+squares lights the rows and columns from the top-left corner to the square
+under the pointer, a label under the grid says the size ("3 × 4 table", rows
+× columns), and a click picks it.
+
+The grid starts at 6 rows of 8 columns and grows by a row or a column
+whenever the pointer - or the keyboard - reaches its last one, up to 15 × 20
+and to what the window has room for. It is usually shown as a popup under a
+button, which is what `AttachTo` sets up in one call.
+
+**File Location**: `include/UltraCanvasTableSizePicker.h`
+**Version**: 1.0.0
+**Author**: UltraCanvas Framework
+
+## Use
+
+- The pointer over the grid lights a size; the gap after a square and the
+  padding round the grid count as that square, the label line as none.
+- A press and its release on the grid pick the size lit (`onPick`). A quick
+  second press counts as a press too.
+- The arrow keys move the lit corner - the first one lights 1 × 1 - and grow
+  the grid at its edge; Home lights 1 × 1; Enter or the keypad's Enter picks;
+  Escape cancels.
+- As a popup (`OpenBelow`, `Toggle`, `AttachTo`) it opens under its button,
+  at the button's left edge, and above it where the window has no room below;
+  it is reset each time (start size, nothing lit). It takes the keyboard while
+  it is up and gives it back to what had it when it goes. A pick closes it and
+  then fires `onPick`; Escape, a click outside it, the button clicked again
+  and `Close` close it and fire `onCancel`.
+- In a layout like any element: given no size it is as large as its grid
+  (`GetPreferredSize`) and follows it as the grid grows; given one, it keeps
+  it.
+
+## Example
+
+```cpp
+#include "UltraCanvasTableSizePicker.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasToolbar.h"
+using namespace UltraCanvas;
+
+// An "Insert table" tool: a click opens the grid under the button, and the
+// size picked there goes to the document.
+void AddInsertTable(UltraCanvasToolbar& bar, std::function<void(int rows, int columns)> insertTable) {
+    auto button = bar.AddButton("insert-table", "Table", "", nullptr);
+    button->SetAcceptsFocus(false);   // the document keeps the keyboard
+    auto picker = CreateTableSizePicker("insert-table-grid");
+    picker->onPick = [insertTable](int rows, int columns) { insertTable(rows, columns); };
+    picker->AttachTo(*button);        // the button keeps the picker
+}
+```
+
+Opened by hand, under any element, with a larger grid:
+
+```cpp
+#include "UltraCanvasTableSizePicker.h"
+using namespace UltraCanvas;
+
+std::shared_ptr<UltraCanvasTableSizePicker> MakeBigGrid() {
+    auto picker = CreateTableSizePicker("grid");
+    picker->SetMaximumSize(30, 30);
+    picker->SetStartSize(10, 10);
+    picker->onCancel = []() { /* nothing inserted */ };
+    return picker;
+}
+
+void ShowGrid(UltraCanvasTableSizePicker& picker, UltraCanvasUIElement& anchor) {
+    picker.OpenBelow(anchor);
+}
+```
+
+## Key API
+
+```cpp
+struct TableSizePickerStyle {
+    Color background, border, cellFill, cellBorder, litFill, litBorder, text;
+    FontStyle font;           // the label's
+    float cellSize = 18, cellGap = 2, padding = 6, labelHeight = 22;
+    float borderWidth = 1, cornerRadius = 6;
+    static TableSizePickerStyle FromTheme(const UltraCanvasTheme& theme, const TableSizePickerStyle& base);
+};
+
+class UltraCanvasTableSizePicker : public UltraCanvasUIElement {
+    // the grid
+    void SetStartSize(int rows, int columns);     // 6 x 8
+    void SetMaximumSize(int rows, int columns);   // 15 x 20
+    int GetGridRows() const;
+    int GetGridColumns() const;
+    void Reset();                                  // start size, nothing lit
+    // the size
+    void SetHighlight(int rows, int columns);     // 0, 0: none; grows the grid to hold it
+    int GetHighlightRows() const;
+    int GetHighlightColumns() const;
+    bool HasHighlight() const;
+    std::string GetSizeText() const;               // "3 × 4 table" / "Insert table"
+    bool Pick();                                   // as a click: closes, fires onPick
+    // as a popup
+    void OpenBelow(UltraCanvasUIElement& anchor);
+    void Close();
+    bool IsOpen() const;
+    void Toggle(UltraCanvasUIElement& anchor);
+    void AttachTo(UltraCanvasButton& button);      // the button's onClick toggles it
+    Size2Df GetPreferredSize() const;
+    // callbacks
+    std::function<void(int rows, int columns)> onPick;
+    std::function<void()> onCancel;
+    std::function<void(int rows, int columns)> onHighlightChanged;
+};
+
+std::shared_ptr<UltraCanvasTableSizePicker> CreateTableSizePicker(const std::string& identifier);
+```
+
+## Following the theme
+
+`TableSizePickerStyle::FromTheme` puts the theme's roles
+(`UltraCanvasTheme.md`) over a base style's metrics: a raised surface with
+the control border, the squares in the well with the control border, the lit
+ones in the accent's tint ringed by the accent, the label in ink in the
+theme's body font. Under the theme policy a new picker follows the theme by
+itself (`ApplyTheme`); a `SetStyle` by hand stops that, and
+`SetFollowTheme(true)` after it keeps both.
+
+```cpp
+auto picker = CreateTableSizePicker("grid");
+TableSizePickerStyle large = picker->GetStyle();
+large.cellSize = 24;
+picker->SetStyle(TableSizePickerStyle::FromTheme(UltraCanvasTheme::Current(), large));
+picker->SetFollowTheme(true);
+```
+
+## Notes
+
+- To assistive technology it is a group named "Insert table" (or its
+  `SetAccessibleName`), whose value is the size lit ("3 rows, 4 columns"); its
+  action picks that size.
+- `AttachTo` stores the picker in the button's `onClick`; the picker holds
+  the button by a weak reference only (the popup's owner), so there is no
+  ownership cycle. The picker must be owned by a `std::shared_ptr`
+  (`CreateTableSizePicker`).
+- The grid never shrinks while it is shown; the popup keeps the side of its
+  button it opened on as it grows.
+- UltraOffice's *Insert table* (a document's Insert, a deck's Table bar, and
+  the Insert panel of both) is the reference user
+  (`Apps/UltraOffice/UltraOfficeTools.h`, `ToolKind::TableSize`).
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTernaryChart.md
@@ -86113,6 +86692,22 @@ const std::string& GetPlaceholder() const;
 // Keep showing the placeholder while the empty field has focus
 void SetShowPlaceholderAlways(bool show);
 bool IsShowPlaceholderAlways() const;
+```
+
+An icon inside the field before the text - a search field's magnifier -
+drawn in the placeholder's colour (faded when the field is disabled); the
+text, the caret and the selection start after it:
+
+```cpp
+// The icon's file and its side in pixels; "" removes it
+void SetLeadingIcon(const std::string& iconPath, int size = 14);
+const std::string& GetLeadingIcon() const;
+```
+
+```cpp
+auto search = CreateTextInput("search", 0, 0, 220, 28);
+search->SetPlaceholder("Search messages");
+search->SetLeadingIcon(GetResourcesDir() + "media/icons/menu/search.svg", 14);
 ```
 
 ### Text Properties
@@ -93607,6 +94202,7 @@ from an external "Show password" checkbox. See
 | Pick one (or several) of a row of chips - categories, filters, tags ([doc](UltraCanvasChipGroup.md)) | `UltraCanvasChipGroup` | `UltraCanvasChipGroup.h` |
 | A value on a range | `UltraCanvasSlider` | `UltraCanvasSlider.h` |
 | Which point of a box stays put - a 3 x 3 grid of corners, edge midpoints and centre, for a transform bar's scale / rotate / move ([doc](UltraCanvasReferencePointPicker.md)) | `UltraCanvasReferencePointPicker` | `UltraCanvasReferencePointPicker.h` |
+| The size of a new table - a grid of squares lit from the top-left to the pointer, "3 × 4 table" under it, a click picks; grows at its edge; a popup under its button (`AttachTo`) ([doc](UltraCanvasTableSizePicker.md)) | `UltraCanvasTableSizePicker` | `UltraCanvasTableSizePicker.h` |
 | A tone / mapping curve (Curves) | `UltraCanvasCurveEditor` | `UltraCanvasCurveEditor.h` |
 | The stops of a gradient (a colour ramp) | `UltraCanvasGradientEditor` | `UltraCanvasGradientEditor.h` |
 | A score out of N | `UltraCanvasRating` | `UltraCanvasRating.h` |
@@ -93666,6 +94262,7 @@ formats, and does not re-decode on every frame the way an ad-hoc
 | Several tools sharing one slot of a palette or toolbar - the slot shows one, a bar of the whole group folds out while the pointer rests on it, the slot then shows the tool last picked (or always the main one) ([doc](UltraCanvasToolGroupButton.md)) | `UltraCanvasToolGroupButton` (`UltraCanvasToolbar::AddToolGroup`) | `UltraCanvasToolGroupButton.h` |
 | A rule or a gap | `UltraCanvasSeparator`, `UltraCanvasSpacer` | matching `*.h` |
 | The S-curve between two groups on one bar (a taskbar's system group flowing into its running apps) — one group's colour up to the curve, the next group's after it ([doc](UltraCanvasWaveSeparator.md)) | `UltraCanvasWaveSeparator` | `UltraCanvasWaveSeparator.h` |
+| A sample of a line at a width in screen pixels, beside a line width field: the width at the view's zoom, in the line's colour ([doc](UltraCanvasStrokePreview.md)) | `UltraCanvasStrokePreview` | `UltraCanvasStrokePreview.h` |
 
 Positioning inside a container is the CSS layout engine's job (`layout` /
 `layoutItem` — see [CSSLayout.md](../CSSLayout.md)), not manual arithmetic on
@@ -94335,6 +94932,113 @@ QMP client. The header has nothing of the framework in it, so the modules
 that do not link the core can include it.
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasUserFonts.md
+==============================================================================
+
+# UltraCanvasUserFonts
+
+Installing a font for the person signed in - what a font manager's *Install*
+does - and taking it away again, on Linux and the BSDs, Windows and macOS. No
+administrator is asked: the font goes into the user's own font folder, where
+every program the user starts afterwards finds it, and is made available in
+the calling program straight away.
+
+```cpp
+#include "UltraCanvasUserFonts.h"
+
+// A download the program saved under its hash, installed under a real name.
+std::string downloadedPath = "/home/me/.cache/FontFinder/3f1c9a.ttf";
+
+UserFontInstallOptions options;
+options.fileName = "PlayfairDisplay-Regular.ttf";
+
+UserFontInstallResult installed;
+std::string error;
+if (!InstallUserFontFile(downloadedPath, options, installed, error)) {
+    // error: a short, user-readable reason; nothing was left half installed
+}
+// installed.installedPath - where it is now, for UninstallUserFontFile
+// installed.families      - {"Playfair Display"}
+
+if (!UninstallUserFontFile(installed.installedPath, error)) {
+    // error: not one of the user's fonts, or (Windows) a program holds it open
+}
+```
+
+FontFinder, the font browser, is the first user.
+
+## Calls
+
+| Call | Meaning |
+|---|---|
+| `UserFontInstallAvailable()` | Whether this platform, and this kind of install, can install fonts for the user. False on Android, iOS and WebAssembly, in a Flatpak or a Snap, in an MSIX package, in a macOS App Sandbox, and on Windows before 10 version 1809 - leave *Install* out, or show it disabled with a word on why. |
+| `GetUserFontDirectory()` | The user's font folder (UTF-8), whether or not it exists yet; empty where nothing is available. |
+| `InstallUserFontFile(source, options, result, error)` | Copies the file into the font folder and tells the system. False with a reason in `error` when it could not; a file the system refused is deleted again. |
+| `UninstallUserFontFile(path, error)` | Tells the system and deletes the file. Only a file in the user's font folder is ever taken away - not a system font, not a file elsewhere, not one reached through a link or a `..` out of the folder. False with a reason in `error`; the font is then still installed. |
+| `IsUserFontFile(path)` | Whether `path` is a font file in the user's font folder - one `UninstallUserFontFile` would take away. |
+| `GetUserFontFiles()` | Every font file in the user's font folder, subfolders included, sorted. |
+
+`UserFontInstallOptions`:
+
+| Field | Meaning |
+|---|---|
+| `fileName` | The file's name in the font folder, without a folder. Empty: the source's own name. One name in one folder on every platform: no `/`, `\`, `:` or other character Windows reserves, not starting with a dot, ending in `.ttf`, `.otf`, `.ttc` or `.otc`. |
+| `replaceExisting` | A different file of that name already installed is replaced; false (the default) refuses to. The same bytes already there are never an error. |
+| `makeAvailableHere` | The font is also registered in this program (`RegisterFontFile`, `UltraCanvasApplication.h`), where an application is running; true by default. |
+
+`UserFontInstallResult`:
+
+| Field | Meaning |
+|---|---|
+| `installedPath` | Where the font is now (UTF-8). |
+| `families` | The families the file brings, each once, from its name records. |
+| `alreadyInstalled` | The same file was installed already: nothing was copied, and the install only made sure the system and this program have it. |
+| `replaced` | A different file of that name was replaced. |
+
+## What is installed
+
+Only a font file every platform's font system takes: FreeType must read it
+(`ReadFontFileInfo`, `UltraCanvasFontFile.h`), and it must be TrueType or
+OpenType outlines - a single font (`.ttf`, `.otf`) or a collection (`.ttc`,
+`.otc`). What the file is decides, not its name: a page of HTML that a failed
+download saved as `.ttf` is refused, and so are a web font (WOFF, WOFF2), a
+Type 1 font and a bitmap font, so a font installed here is a font on every
+platform. The file is copied under a hidden temporary name in the font folder
+and renamed into place, so a program scanning the folder meanwhile never
+sees half a font.
+
+## Backends
+
+| Platform | Where the font goes |
+|---|---|
+| Linux, BSD | `$XDG_DATA_HOME/fonts` (`~/.local/share/fonts`), the folder fontconfig's standard configuration reads for the user. Nothing is registered - the font is installed by being there - and the folder's fontconfig cache is rebuilt after an install and an uninstall, so the next program finds the font from the cache. Not available in a Flatpak or a Snap, whose data folder is their own. |
+| Windows | `%LOCALAPPDATA%\Microsoft\Windows\Fonts` and a value naming the file under `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts` ("Playfair Display Regular (TrueType)"), the per-user install Explorer's *Install* performs and Windows loads at sign-in; then `AddFontResourceEx` for the running session and a posted `WM_FONTCHANGE`. Not available before Windows 10 version 1809 (build 17763), which reads no per-user fonts, nor in an MSIX package, whose writes to `HKCU` and `%LOCALAPPDATA%` stay inside the package. |
+| macOS | `~/Library/Fonts`, which the system's font service watches: a file put there is a font of every program, as with a font dragged in in the Finder. Not available in an App Sandbox. |
+| Android, iOS, WebAssembly | None: `UserFontInstallAvailable()` is false and the calls fail (the fallback in `core/UltraCanvasUserFonts.cpp`, `ULTRACANVAS_HAS_NATIVE_USER_FONTS` unset). |
+
+## Things to know
+
+- **Call from the UI thread.** Making the font available in this program
+  changes the text stack's global state, as `RegisterFontFile` does. The
+  files are small; a download belongs on a worker, the install does not
+  need one. A program that installs from a worker passes
+  `makeAvailableHere = false` and calls `RegisterFontFile` on the UI thread
+  itself.
+- **An uninstalled font lingers where it is in use.** A running text stack
+  cannot drop one file's faces, so this program - and on Linux and macOS any
+  program that has the font open - keeps drawing it until it is restarted;
+  `GetInstalledFontCatalogue()` keeps listing it here until then. A font
+  manager that shows what is installed keeps its own record of what it
+  installed and uninstalled.
+- **Windows: a font in use cannot be deleted.** When another program holds
+  the file open, `UninstallUserFontFile` puts the font's registration back
+  and answers that it is in use; it is still installed.
+- **The same font twice.** Two files of the same family under two names are
+  two installs; the system picks one. Install a family's files under stable
+  names (the font's own file names) and replace them with
+  `replaceExisting` rather than adding new ones beside them.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasVectorCanvas.md
 ==============================================================================
 
@@ -94501,7 +95205,7 @@ DeleteElements(els);
 auto copies = DuplicateElements(els, 10, 10); // above the originals, fresh Ids
 AlignElements(els, AlignMode::Left);          // to the selection, or a reference rect (the page)
 DistributeElements(els, DistributeMode::HorizontalCenters);
-auto path = ConvertToPath(el);                // rect / circle / ellipse / line / polygon → path, in place
+auto path = ConvertToPath(el);                // rect / circle / ellipse / line / polygon → path, in place, keeping style and effects
 auto made = CombineShapes(selection.Elements(), CombineOp::Subtract); // Xara's Combine Shapes: the front shape
                                               // cuts the others (Add / Intersect: one shape, the back one's style)
 ```
@@ -94718,11 +95422,11 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 |---|---|---|---|---|
 | SVG | `SVGConverter` | ✓ | ✓ | Lossless both ways — the storage model is SVG-shaped. Gradients keep all stops, `gradientTransform` and `spreadMethod`, transforms stay attributes, `fill-rule` is kept per shape (see *Fill rule* below), text keeps spans. Reading also takes `<clipPath>` / `clip-path` (as `VectorClipPath` definitions) and `<image>`s that are themselves SVG (`data:image/svg+xml`), which become editable groups rather than pixels. `<pattern>` fills are read (tile, `patternUnits`, `viewBox`, `patternTransform`, content, the `href` chain) and written, so a bitmap fill - `<pattern><image/></pattern>` - goes both ways; see *Bitmap fills* below. |
 | XAR | `XARConverter` | ✓ (XAR plugin) | ✓ | Spec-correct record grammar; native shape records when axis-aligned, paths otherwise; linear / radial / conical gradients with every stop (multistage records), flat and gradient transparency with Xara's mixes, line transparency, shadows (`TAG_SHADOWCONTROLLER`), feathers (`TAG_FEATHER`), dash patterns, text stories (a turned, scaled or skewed one as `TAG_TEXT_STORY_COMPLEX`, its matrix first with the story's start in e,f, read back as the text's `Transform`); clip views, contours, blends, moulds and bevels as Xara's own controller records (`TAG_CLIPVIEWCONTROLLER`, `TAG_CONTOURCONTROLLER`, `TAG_BLEND` with its blenders, `TAG_MOULD_ENVELOPE` / `_PERSPECTIVE` with the shape and sources, `TAG_BEVEL`) read back as the model's containers and effects; Xara's stock arrowheads as `TAG_ARROWHEAD` (start) / `TAG_ARROWTAIL` (end) line attributes with their reference and FIXED16 size, as Xara writes them, every other arrowhead, width profiles and brushes baked into plain shapes under a group carrying a `TAG_USERVALUE` marker (`UltraCanvas.LineGallery`) the reader rebuilds the stroke from. Reading is the XAR plugin's `XARDocument` (compressed files too) translated into the model — with `ULTRACANVAS_PLUGIN_XAR` off the converter only writes and `CanImport()` is false. Pictures go both ways as `TAG_DEFINEBITMAP_JPEG` / `_PNG` with `TAG_NODE_BITMAP` (a turned or skewed one keeps its turn as the image's `Transform`; a contone one is tinted), and bitmap and contone fills as `TAG_BITMAPFILL` - bitmap fills in the model, on the fill's parallelogram. Xara stores a PNG's transparency where PNG keeps opacity; the reader turns it round and the writer stores it Xara's way. Diamond fills read as diamond fills (`MakeDiamondFill`); three- and four-colour fills read as their first colour. Live effects, Xara brushes and pages are read as their contents or dropped, and reported; `TAG_DEFINEARROW` is a tag Xara never writes, and a reference to one reads as the straight arrow. |
-| EPS | `EPSConverter` | – | ✓ | PostScript program restricted to operators the EPS plugin's interpreter knows. Opacity flattens toward white; gradients blend end stops. Reading via the EPS plugin. |
+| EPS | `EPSConverter` | – | ✓ | PostScript program restricted to operators the EPS plugin's interpreter knows. Opacity flattens toward white; gradients blend end stops. Pictures are level-2 `image` dictionaries in ASCII85, their transparency flattened toward white; a crop is a `clip` to its keyholes inside `gsave` / `grestore`. Reading via the EPS plugin. |
 | CDR | `CDRConverter` | ✓ (CDR plugin) | ✓ | Writing: version-7 RIFF targeting libcdr's parser layouts (no public spec exists). Solid fills, outline state, fill opacity; text/bitmaps skipped. Reading: the CDR plugin's libcdr parse, turned into SVG by librevenge's generator and read by `SVGConverter`, first page only. libcdr is the patched copy in `third_party/libcdr` (see its README): it keeps bitmap transparency masks (drop shadows, cut-out overlays) and draws PowerClip contents clipped to their frames — both lost by upstream libcdr 0.1.7 and by LibreOffice. With only a system libcdr available the plugin links that instead; the converter then restores the masks itself from the file's raw bitmap records, and PowerClip contents stay missing. Built on Linux, macOS and Windows (MSYS2 CLANG64/CLANGARM64: librevenge, lcms2, ICU and Boost from MSYS2 packages). Without `ULTRACANVAS_PLUGIN_CDR`, or when librevenge is missing, `CanImport()` is false. |
-| PDF | `PDFVectorConverter` | ✓ ‡ | ✓ | Hand-assembled PDF 1.4: base-14 fonts, ExtGState opacity, dashes, verified xref. Reading (‡ only with MuPDF, `ULTRACANVAS_PDF_MUPDF`) goes through the PDF plugin: `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`) runs the first page through a MuPDF device that builds the document - the page format (crop box, `/Rotate`, `/UserUnit`) as `Size` and `ViewBox`, paths with fill and stroke merged, text as lines of positioned words (outlines when a font has no character codes), JPEG/PNG streams embedded unchanged and every other picture as PNG, clip paths and clipping text, transparency groups, tiling patterns repeated over their area; shadings as pictures, soft masks reported and dropped. Opened for editing only: `pdf` is the provider's `ImportExtensions`, not a previewed or graphics-registry format, so viewers keep their own PDF view. |
-| EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
-| WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
+| PDF | `PDFVectorConverter` | ✓ ‡ | ✓ | Hand-assembled PDF 1.4: base-14 fonts, ExtGState opacity, dashes, verified xref. Pictures are image XObjects, each stored once however often it is placed: a JPEG passed through as it is (`DCTDecode`), anything else as Flate RGB with its transparency as a soft mask (`/SMask`). A crop (`VectorClipView`) clips its contents to its keyholes' outlines (`W n`). Reading (‡ only with MuPDF, `ULTRACANVAS_PDF_MUPDF`) goes through the PDF plugin: `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`) runs the first page through a MuPDF device that builds the document - the page format (crop box, `/Rotate`, `/UserUnit`) as `Size` and `ViewBox`, paths with fill and stroke merged, text as lines of positioned words (outlines when a font has no character codes), JPEG/PNG streams embedded unchanged and every other picture as PNG, clip paths and clipping text, transparency groups, tiling patterns repeated over their area; shadings as pictures, soft masks reported and dropped. Opened for editing only: `pdf` is the provider's `ImportExtensions`, not a previewed or graphics-registry format, so viewers keep their own PDF view. |
+| EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. Pictures are the exception: an opaque one is `STRETCHDIBITS`, one with transparency or opacity `ALPHABLEND` (32-bit premultiplied, as GDI takes it; LibreOffice reads the pixels as straight colour, so a half-clear one shows darker there), a turned or sheared one resampled into the upright box around it with clear corners (LibreOffice stretches a bitmap upright whatever the world transform says). A crop selects its keyholes' outlines as the clip path (`SELECTCLIPPATH`, non-zero) inside `SAVEDC` / `RESTOREDC`. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
+| WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. Pictures are `STRETCHDIB` (24-bit). One with clear pixels is the classic pair GDI drew transparent bitmaps with: a mask ANDed onto the page (`SRCAND`), then the picture, black where clear, ORed over it (`SRCPAINT`), so the page shows through; LibreOffice joins the pair back into one masked picture. A pixel at least half opaque shows, its colour flattened toward white (reported). WMF has no world transform, so a turned picture is resampled into the upright box around it with clear corners. A crop clips to the rectangle around its keyholes (`INTERSECTCLIPRECT`, exact for an upright rectangle; any other keyhole is reported). The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
 | AI | `AIConverter` | ✓ | ✓ | Writing: modern `.ai` is PDF-based, so the output is the PDF writer's under the `.ai` extension — valid for Illustrator and every PDF consumer. Reading (`UltraCanvasAIReader.cpp`): a `.ai` saved *without* "Create PDF Compatible File" has an empty PDF page and keeps all of its artwork in the private `/AIPrivateData` streams, so a PDF engine renders it blank. The reader decodes those streams (ASCIIHex / ASCII85 / Flate) and interprets Illustrator's art language — path construction, painting with closepath on the lowercase operators, clipping (`W`), compound paths (`*u`/`*U`), groups, named layers, the graphics state, the grey/CMYK/RGB/spot colour operators and the AI9 transparency operator `Xy`. Legacy (v8 and earlier) EPS-based `.ai` files carry the same language in the open and read through the same parser; Illustrator's y-down ruler space and PostScript's y-up space both map onto the document page. Gradients and text are reported, not imported. A PDF-compatible `.ai` has no private data and is declined, so the caller falls back to the PDF plugin. **Render trap:** Ghostscript, poppler, ImageMagick and every PDF viewer show such a file as a blank page, correctly — never use them as the reference for a private-data `.ai`; see [UltraCanvasAIExamples](UltraCanvasAIExamples.md#render-trap-do-not-check-an-ai-against-a-pdf-renderer). |
 | DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. |
 | DWG | `DWGConverter` | ✓ | ✓* | Reading is native: `UltraCanvasDWGDecoder` decodes the R13–R2018 drawing database (AC1012–AC1032: bit-coded objects, the R2004+ encrypted header and LZ77-compressed pages, the R2007 Reed-Solomon pages, object map, CLASSES, block definitions) and renders it as DXF for the DXF reader — LINE/POINT/CIRCLE/ARC/ELLIPSE/LWPOLYLINE/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/TRACE/3DFACE/TEXT/ATTRIB/MTEXT/LEADER/INSERT+MINSERT/DIMENSION with the LAYER/LTYPE/STYLE tables, true colours, lineweights and visibility; 3D solids, images, proxies, tables and multileaders are reported and skipped. `DWGConverter::DecodeToDxf()` exposes the conversion. Writing delegates to GNU LibreDWG's `dxf2dwg` (`ULTRACANVAS_DXF2DWG` or PATH) — DWG has no public specification and the only open implementation is GPL, so it stays an optional external process; without it the export warns and declines (use DXF, AutoCAD's own exchange format). `dwg2dxf` is only a fallback for files the native decoder declines (pre-R13 drawings). The reader answers for the whole drawing family, not just `.dwg` — see [The DWG family](#the-dwg-family). |
@@ -95824,6 +96528,50 @@ The formatting helpers beside it - `FormatBitRate` (`"1.68 Mb/s"`),
 dot-decimal whatever the locale. `UltraCanvasMediaViewer` uses it for a
 video's Details panel and status bar, falling back on the player's
 `VideoStreamInfo` for a container it does not read (WMV, MPEG-TS).
+
+#### A damaged MP4
+
+An MP4 / MOV that no player opens is nearly always one whose movie header -
+the `moov` box, the index of every frame and sound - is missing or out of
+reach. `VideoFileInfo::damage` says which (`VideoFileDamage`):
+
+| Value | What happened | Repairable |
+|---|---|---|
+| `Intact` | nothing found wrong | - |
+| `CutShort` | a box runs past the end of the file (`missingBytes`): a download or a copy stopped | only with `hasMovieHeader`: what arrived is rewrapped (VideoFX) |
+| `UnfinishedRecording` | an mdat sized 0 ("to the end") and no moov: the recorder was stopped before it wrote its index | no |
+| `NoMovieHeader` | no moov anywhere | no |
+| `MovieHeaderUnreachable` | a moov is in the file, but a box before it has the wrong size, so players never reach it | yes, in place: `RepairVideoFileStructure` |
+
+`boxes` lists the top-level boxes as their headers lay them out (`type`,
+`offset`, `size`, `toEnd`), `hasMovieHeader` says whether a moov was read,
+and `DescribeVideoFileDamage(info)` says what is wrong in plain words with
+what to do about it - the media viewer's Details show it under *File
+structure*. A movie header out of reach is found by a bounded search of the
+last 32 MB and the first 8 MB, and read, so its tracks are listed too.
+
+`RepairVideoFileStructure(source, target, error)` writes a copy with the
+size of the box that hides the moov corrected - plain file I/O, no decoder:
+not a byte of picture or sound moves, since a sample's place is its absolute
+offset. A file whose moov is there but whose data is cut short, or whose
+sample table is damaged, needs its packets copied into a new file instead:
+that is `UltraCanvasFileLoader::RepairVideoFile`, which tries both
+([FileLoader](../Modules/FileLoader/README.md#a-damaged-video-repaired)).
+FFmpeg cannot rebuild a moov that is not in the file at all - neither can
+anything else without a good recording made the same way to model it on.
+
+```cpp
+#include "UltraCanvasVideoFileInfo.h"
+using namespace UltraCanvas;
+
+VideoFileInfo info;
+if (ReadVideoFileInfo("recording.mp4", info) && info.damage != VideoFileDamage::Intact) {
+    std::string why = DescribeVideoFileDamage(info);
+    std::string error;
+    if (CanRepairVideoFileStructure(info))
+        RepairVideoFileStructure("recording.mp4", "recording (repaired).mp4", error);
+}
+```
 
 ### Thumbnails / poster frames — `UltraCanvasVideoThumbnail.h`
 
@@ -102035,6 +102783,7 @@ FILE: Docs/Modules/FileLoader/README.md
   - [Save Settings](#save-settings)
   - [A Drawing Saved as a Bitmap](#a-drawing-saved-as-a-bitmap)
   - [A Video Saved in Another Type](#a-video-saved-in-another-type)
+  - [A Damaged Video Repaired](#a-damaged-video-repaired)
   - [Transparent Decompression](#transparent-decompression)
   - [Runtime Format Inventory](#runtime-format-inventory)
   - [A Dialog's File Types](#a-dialogs-file-types)
@@ -102362,6 +103111,48 @@ if (!UltraCanvasFileLoader::ConvertVideoFile("holiday.mp4", "holiday.webm", erro
 
 The media viewer's *Save as* for a video is this call - see
 [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md#saving-a-drawing-a-recording-or-a-video).
+
+### A Damaged Video Repaired
+
+`RepairVideoFile(source, target, error, progress)` writes a copy of a damaged
+MP4 / MOV that plays, in the same type, and keeps the original. It tries two
+repairs, neither of which decodes or encodes a frame:
+
+1. A movie header (the `moov` box) that is in the file but out of reach
+   behind a box of the wrong size - typically an mdat a recorder never went
+   back to size - is reached by correcting that size
+   (`RepairVideoFileStructure`, in every build).
+2. Otherwise, where the file still has its movie header - one cut short
+   after it, a damaged sample table - every packet that can be read is copied
+   into a new file and the index written afresh, by the rewrapper the type's
+   codec registration carries (`MediaCodecRegistration::rewrapVideo`).
+   `VideoFX_RegisterWithFileLoader()` registers VideoFX's (`VideoFX_Rewrap`,
+   on FFmpeg - linked in, so no `ffmpeg` program needs to be installed).
+
+A file with no movie header at all cannot be repaired either way, and
+`error` then says why (`DescribeVideoFileDamage`: a download that stopped, a
+recording never finished). `CanRepairVideoFile(path)` says beforehand whether
+there is anything to work from. Like a conversion it runs off the UI thread,
+`progress` returning false stops it, and it is written beside the target and
+moved there when complete.
+
+<!-- doc-check: void ShowProgress(double fraction); bool StopRequested(); void ShowError(const std::string& message); -->
+```cpp
+#include "VideoFXUltraCanvasFormats.h"   // link VideoFXUltraCanvasFormats
+
+VideoFX::VideoFX_RegisterWithFileLoader();   // once, at start-up
+
+if (UltraCanvasFileLoader::CanRepairVideoFile("meeting.mp4")) {
+    // On a worker thread (the media viewer runs it behind a progress window):
+    std::string error;
+    if (!UltraCanvasFileLoader::RepairVideoFile("meeting.mp4", "meeting (repaired).mp4", error,
+            [](double fraction) { ShowProgress(fraction); return !StopRequested(); }))
+        ShowError(error);
+}
+```
+
+The media viewer's *Repair* is this call - see
+[UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md#a-damaged-video).
 
 ### Transparent Decompression
 Apps never need to care about what compression format they are dealing
@@ -112281,6 +113072,7 @@ built, and the element keeps the string it is given.
 std::string save = Tr("Save");                                    // "Speichern" on a German desktop
 std::string open = TrC("button", "Open");                         // the "button|Open" entry: "Öffnen"
 std::string files = TrN("{n} file", "{n} files", count);          // "3 Dateien": the language's plural rule
+std::string mails = TrNC("mail", "{n} message", "{n} messages", count);   // the "mail|{n} message" entry: a plural with a context
 std::string progress = TrF("Deleted {0} of {1}", done, count);    // "1 von 3 gelöscht"
 ```
 
@@ -117604,6 +118396,7 @@ And one that is not:
 | Call | Does |
 |---|---|
 | `VideoFX_TrimLossless(in, out, start, end)` | Cut by copying the compressed streams: no quality loss and very fast, but the cut starts at the keyframe at or before `start` (often a few seconds earlier) |
+| `VideoFX_Rewrap(in, out, progress, &dropped)` | Repair by copying: every packet that can still be read copied into a new file - nothing decoded or encoded - with the index written afresh (at the front of an MP4 / MOV). Read tolerantly: corrupt packets dropped, missing timestamps generated, a file that ends early ends the copy there. Rescues a file cut short after its movie header or with a broken sample table; an MP4 with no moov cannot be opened, and gives `OpenFailed`. FileLoader's `RepairVideoFile` calls it through `VideoFX_RegisterWithFileLoader()` |
 
 ---
 
@@ -117951,6 +118744,20 @@ Supported methods: `Store`, `Deflate` (zlib/gzip), `Zstd`, `LZ4`
 option is enabled; query with `VirtualFS_IsCompressionMethodAvailable()`.
 `VirtualFS_DetectCompressionMethod()` identifies a stream by its magic
 bytes (Brotli excepted — it has none).
+
+Decompression held in memory stops at one process-wide limit, 2 GiB unless
+set: `VirtualFS_DecompressBuffer` and an archive entry read with `ReadFile`
+return `VirtualFSResult::TooLarge` past it, so a few kilobytes of crafted
+stream - or an entry that claims gigabytes - cannot make a reader allocate
+until the process dies. A program that opens files from strangers sets a
+lower one at start-up:
+
+```cpp
+VirtualFS_SetMaxDecompressedSize(size_t(256) << 20);   // 0 restores 2 GiB
+```
+
+In an UltraCanvas program call `UltraCanvasFileLoader::SetMaxDecompressedSize`
+instead: it sets this limit and the ZIP package reader's (`.odg`, `.docx`).
 
 Note on the UltraCanvas bridge: `UCVFSBridge::LZ4Compress` (in
 `UltraCanvasVirtualFSBridge`) predates this API and emits the LZ4
@@ -119447,7 +120254,9 @@ client of the feedback service.
 
 - Version: its own, from the first line of
   [`Docs/UltraFeedback/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
-- Service: [`Server/UltraFeedback`](../../Server/UltraFeedback/README.md).
+- Service: the UltraStore portal
+  ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md),
+  *Feedback*), which answers it under `/feedback/` of the store's address.
   `--service URL` (or the environment variable `ULTRAFEEDBACK_SERVICE`)
   uses another; the default is `https://store.ultraos.eu/feedback`.
 - Account: the board and the roadmap are read without signing in. Sending,
@@ -119475,7 +120284,7 @@ Every item names what it is about, picked from one list:
   FileLoader, UltraAI, UltraNet, UltraCrypt and the others;
 - **Other** - with a field for what it is.
 
-The list is `Server/UltraFeedback/ultrafeedback/products.json`: the service
+The list is `Server/UltraStorePortal/ultrastore_portal/feedback/products.json`: the service
 serves it, the app has it compiled in for the first start and keeps the
 service's latest copy in its data folder, so a new app appears in the picker
 without a new build.
@@ -119529,6 +120338,14 @@ id from the list (`app.<name>`, `lib.<name>`) or `other`.
 UltraOffice and UltraClipboard does exactly that, with the
 application and its version filled in.
 
+Those applications start `UltraFeedback` by name: beside their own executable
+first, then on the `PATH` (`UltraCanvasDesktopShell::LaunchProgram`). A
+package that carries one of them therefore carries UltraFeedback in the same
+folder, or the entry answers *UltraFeedback could not be started*.
+`package-linux.sh` refuses to make a package where a program started by name
+was built and left out; `package-win.sh` and `package-macos.sh` take it with
+the other applications.
+
 ## Hearing of an answer
 
 - **In the app**: the count beside *My items*, and the badge on each item.
@@ -119564,8 +120381,9 @@ feedback form does not offer it.
 
 - Version: its own, from the first line of
   [`Docs/UltraFeedbackAdmin/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
-- Service: [`Server/UltraFeedback`](../../Server/UltraFeedback/README.md),
-  its `/v1/admin` calls. `--service URL` or `ULTRAFEEDBACK_ADMIN_URL` names
+- Service: the UltraStore portal
+  ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md),
+  *Feedback*), the `/v1/admin` calls under its `/feedback/`. `--service URL` or `ULTRAFEEDBACK_ADMIN_URL` names
   another; the default is `https://store.ultraos.eu/feedback`.
 - Files: `settings.json` in the application's data folder
   (`UltraFeedbackAdmin` under the platform's application data root), written
@@ -119574,15 +120392,19 @@ feedback form does not offer it.
 
 ## Signing in
 
-With an **operator account** - the one UltraStore Operator signs in with,
-kept by the marketplace service (`Server/UltraStoreMarket`,
-`--signin-service URL` or `ULTRAFEEDBACK_ADMIN_SIGNIN_URL`; the default is
-`https://store.ultraos.eu/market`). An account with two-factor sign-in is
-asked for its code. The feedback service accepts the session when it shares
-the operator-session secret with the marketplace service
-(`ULTRAFEEDBACK_OPERATOR_SESSION_SECRET`).
+With an **operator's account at the UltraStore portal** - the account a
+person signs in with everywhere, made an operator there with a role (the
+portal's README, *The operator's staff*). The window sends the email and the
+password to the portal (`POST /v1/operators/signin`; `--signin-service URL`
+or `ULTRAFEEDBACK_ADMIN_SIGNIN_URL` names the portal's root, the default is
+`https://store.ultraos.eu`) and keeps the session it answers. An account
+with two-factor sign-in is asked for its code - the six digits of the
+authenticator app, or a recovery code; the second factor is set up on the
+account's own page in a browser. An account that is not an operator's is
+refused.
 
-The account's role decides what the window allows:
+The account's role decides what the window allows, and the service reads
+it from the account at every call, so a changed role counts at once:
 
 | Role | May |
 |---|---|
@@ -119590,12 +120412,21 @@ The account's role decides what the window allows:
 | auditor | read everything; the controls are shown and switched off |
 
 Instead of an account, the service's **staff token**
-(`ULTRAFEEDBACK_STAFF_TOKEN`) signs in as "The ULTRA OS team" with the admin
-role - for the first set-up, or where no marketplace service runs.
-`ULTRAFEEDBACK_ADMIN_TOKEN` hands either in from the environment.
+(`ULTRASTORE_PORTAL_FEEDBACK_STAFF_TOKEN`, when the portal has one set)
+signs in as "The ULTRA OS team" with the admin role - for a script, not for
+a person. `ULTRAFEEDBACK_ADMIN_TOKEN` hands either in from the environment.
 
-A session lasts the hours the marketplace service gives it; when it is over
-the window says so and asks for the sign-in again.
+A session lasts the hours the portal gives it (twelve), and ends before
+that when the password changes or the account stops being an operator's;
+when it is over the window says so and asks for the sign-in again.
+
+**Sign out** (the account's button in the bar) ends the session at the
+portal too (`POST /v1/operators/signout`), so the token is good on no
+machine afterwards - not only forgotten here. The window is signed out at
+once whatever the portal answers; when the portal cannot be reached it
+says that the session lasts there until its hours are over. A window
+signed in with the staff token has no session to end: the token is
+forgotten on this machine and stays good for the service.
 
 ## The window
 
@@ -119695,8 +120526,8 @@ note for the team is never mailed.
 to a colleague outside the feedback team: an address and a line for them.
 The sender's address is the mail's Reply-To, so the colleague's answer goes
 to the sender; the item becomes *Forwarded to email* and a note in its
-thread says where it went. Both need a mail server set up for the service
-(`ULTRAFEEDBACK_SMTP_URL`); without one the window says so.
+thread says where it went. Both need a mail server set up for the portal
+(`ULTRASTORE_PORTAL_SMTP_URL`); without one the window says so.
 
 ### Apps and libraries
 
@@ -120076,11 +120907,14 @@ count for the desktop and what *Open* does.
 | Sources (left) | the chosen section (all three under *All*): the chats under their messenger (WhatsApp, LINE, ...), each mail account and application, with its unread count |
 | Search | narrows the list |
 | The list | newest first, each with its application's icon; unread ones marked, urgent ones in red |
-| The detail (right) | the whole text; *Open*, *Mark read / unread*, *Delete message*, and the notification's own buttons |
+| The detail (right) | read as a mail: the heading, who and when, then the text on a white page; *Open*, *Mark read / unread*, *Delete*, and the notification's own buttons |
 
 Selecting a row marks it read. *Open* (or a double-click) opens a mail in
 UltraMail, a ChatCube chat in ChatCube, and does a notification's first
-action. *Delete message* removes the row and, for a notification, closes
+action; a notification without one - every one Windows' notification
+listener reads - brings its application forward, or starts it. *Delete*
+(the Delete key, or the right-click menu, which also deletes everything
+from one sender) removes the row and, for a notification, closes
 its pop-up too. Nothing else removes a row while UltraNotifications runs: a
 notification Windows (or the application) takes off the screen or out of
 the notification list stays here until it is deleted.
@@ -120097,7 +120931,12 @@ UltraDesktop starts it so when *Start with the desktop* names it - the
 settings button's right-click menu, or UOS-Settings > Desktop - which it
 does by default. One copy runs
 per user (UltraCanvasSingleInstance): a second start brings the running one
-forward, and a second background start changes nothing.
+forward, and a second background start changes nothing - unless the second
+start is a newer build. Then it takes over: the older copy quits and the new
+one runs, so an update is in use as soon as it is started, without first
+quitting the old copy that the desktop started at sign-in. A copy from
+before 0.2 cannot be asked to quit and is ended instead (as its *Quit*
+would, nothing is lost: the messages are in the UltraMessage journal).
 
 ## The bell on the desktop
 
@@ -120267,6 +121106,206 @@ change is kept in the settings folder and shows at the next start.
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
+
+==============================================================================
+FILE: Docs/FontFinder/README.md
+==============================================================================
+
+# FontFinder
+
+FontFinder offers openly licensed fonts that are not installed on this
+computer yet. You can try each one with your own words and install it for
+yourself with one click. The fonts come from the ULTRA OS font mirror
+(`Server/FontMirror`), a copy of the Google Fonts collection on our own
+server. Only fonts under the SIL Open Font License, the Apache License 2.0
+or the Ubuntu Font Licence are on it. The font list is signed, and
+FontFinder checks every file it downloads against the list.
+
+## Contents
+
+- [Using it](#using-it)
+- [Trying a font](#trying-a-font)
+- [Goes well with](#goes-well-with)
+- [Side by side](#side-by-side)
+- [Installing and removing](#installing-and-removing)
+- [The font list](#the-font-list)
+- [Where things are kept](#where-things-are-kept)
+- [Command line](#command-line)
+- [Building](#building)
+
+## Using it
+
+| Part | What it does |
+|---|---|
+| *All fonts* (left) | every family on the list |
+| *Categories* | serif, sans serif, display, handwriting or monospace families only |
+| *Installed* | the families on this computer, with their count; the ones FontFinder installed can be removed here |
+| *Script* | families that cover one writing system (Latin, Cyrillic, Greek, Arabic and so on), the most common first |
+| *Order* | by name, or the newest families first |
+| *Variable* | only variable fonts: one file covers every weight |
+| *Hide installed* | leaves out the families already on this computer |
+| The search field (top right) | finds families by name or designer |
+| The sample field | your own text, shown in every font that can be drawn here; empty, each family shows its own name |
+| The slider | the sample's size, 12 to 96 px |
+
+Each family is a card. It has the name, the category, the number of styles
+(or *Variable*), the sample, an *Installed* mark when the family is on this
+computer, and an *Install* or *Remove* button. The cards share the window's
+width in columns of at least 280 px. The first 60 are shown; *Show 60 more*
+under them adds the next.
+
+A family that cannot be drawn here yet shows its name as a picture, drawn
+by the mirror (its *preview*) and tinted to the theme's text colour.
+
+## Trying a font
+
+A click on a card opens the family's page on the right. FontFinder
+downloads the regular style into its cache and draws your sample text in
+it, in the weights the family has (light, regular, bold, extra bold, and
+italic when there is one), and the alphabet. Nothing is installed: the font
+is only known to FontFinder while it runs. The page also gives the
+designers, the download size, the licence, the scripts and the family's
+description. *Read the licence* shows the licence text from the mirror.
+
+## Goes well with
+
+Under the samples, a family's page suggests up to four families to set
+beside it, each as a card with a sample in that family. Each card says
+what the partner is for:
+
+| Label | When |
+|---|---|
+| *For body text* | the family is a display or handwriting face; the partner is a serif or sans serif to set the text in |
+| *For headings* | the family is a text face; the partner is a display face for the headlines (one at most) |
+| *A contrasting companion* | a sans serif beside a serif, or the other way round; a text face beside a monospace one |
+
+and, when there is one, why it comes first: *Its sister family* (the same
+design in the other category, such as Liberation Sans for Liberation
+Serif, or Noto Sans JP for Noto Serif JP) or *By the same designer*. After
+those, text faces with italics, a regular and a bold, and several weights
+come first; two families with the same score go by name. A partner always
+covers the family's writing systems, so a Cyrillic or Japanese family is
+only paired with one that can set the same text. The suggestions come
+from the font list alone (`Apps/FontFinder/core/FontPairing.cpp`), so
+they work offline.
+
+A click on a card opens the partner's page; its *Compare* button puts the
+two families side by side.
+
+## Side by side
+
+*Compare* on a family's page adds the family to a comparison, up to four
+families; the button then reads *Comparing*, and a second click takes the
+family out again. A bar above the cards names the compared families:
+*Show side by side* replaces the cards with one column per family, *Back
+to all fonts* returns to them, and *Clear* empties the comparison.
+
+Each column shows your sample text (or a pangram in your language when the
+sample field is empty) in every weight of the family, its italic, and the
+alphabet, at the slider's size. A family that cannot be drawn yet shows
+its preview while FontFinder downloads it, as on its page. The columns
+share the window's width, at least 240 px each; *Open its page* opens the
+family's page beside them, and the ✕ on a column takes that family out.
+
+## Installing and removing
+
+*Install* downloads every file of the family, checks each against the
+signed list, and installs it for you alone, with
+`UltraCanvasUserFonts` (`Docs/UltraCanvas/UltraCanvasUserFonts.md`). No
+administrator password is needed. Other programs see the font when they
+next read the font list; most do so at their next start.
+
+| Platform | Where the font goes |
+|---|---|
+| Linux, BSD | `~/.local/share/fonts` (`$XDG_DATA_HOME/fonts`) |
+| Windows 10 1809 and later | `%LOCALAPPDATA%\Microsoft\Windows\Fonts`, registered for the user |
+| macOS | `~/Library/Fonts` |
+
+If a file fails, the files of that family already installed are taken out
+again, so a family is installed whole or not at all. When the list has a
+newer version of a family FontFinder installed, *Update* replaces it.
+
+*Remove* asks first, then uninstalls the files FontFinder installed. It
+never touches a font that something else installed: those show *Installed*
+without a button. FontFinder keeps its own record of what it installed
+(`installed.json`, below). A file deleted by hand is dropped from that
+record at the next start.
+
+Installing is not available where the platform has no per-user font folder
+the program can write: in a Flatpak or a Snap, in an MSIX package, in the
+macOS App Sandbox, or on Windows before 1809. FontFinder then says so on
+the family's page, and trying a font still works.
+
+## The font list
+
+The list (`catalog.json`) and its signature (`catalog.json.sig`, Ed25519)
+come from the mirror. FontFinder accepts the list only when one of the
+public keys it trusts signed it. Those keys are compiled in from
+`Apps/FontFinder/keys/*.pub` (see the README there). A list signed by no
+trusted key is refused with a message, and so is a list made for a newer
+FontFinder. A family on the list with a broken entry is left out; the rest
+are shown.
+
+At start FontFinder shows the list it downloaded last time, at once, and
+asks the server for a newer one in the background (with an ETag, so an
+unchanged list costs a few hundred bytes). Without the network the last
+list stays, with a notice that says from which day it is, and *Try again*.
+
+Several servers can be named (the build's `FONTFINDER_SERVERS`, the
+settings file's `sources`, `--mirror`): FontFinder takes the first that
+answers. A server can be a folder too, or a `file://` address: a mirror the
+builder wrote on this computer.
+
+## Where things are kept
+
+| What | Where |
+|---|---|
+| The settings: sample text, size, order, script, the two switches, extra `sources` | `settings.json` in FontFinder's data folder (`UltraCanvasDataFolder("FontFinder")`) |
+| What FontFinder installed: each family's id, version and files with their SHA-256 | `installed.json` in the same folder |
+| The list, its signature and when it was fetched; the previews, licences and tried fonts | FontFinder's cache folder (`DiskCache::Directory("FontFinder")`), `mirror/` under it; with `--mirror`, a `command-line` folder of its own |
+
+The cache can be deleted at any time; FontFinder downloads what it needs
+again.
+
+## Command line
+
+```bash
+FontFinder --mirror ~/fontmirror-test --trust-key 889feda6d71c44e0d9c0e0957d7e482b2aedd6105247e409ac287dfb038ae3cd
+```
+
+| Option | Meaning |
+|---|---|
+| `--mirror <URL or folder>` | try this mirror before the built-in servers (repeatable) |
+| `--trust-key <hex>` | also accept a list signed with this public key, 64 hex digits (repeatable) |
+| `-h`, `--help` | the options |
+| `-v`, `--version` | the version |
+
+One copy runs per user: a second start brings the running window forward.
+
+A test mirror for the command above:
+
+```bash
+cd Server/FontMirror && python3 -m fontmirror keygen > key.txt
+```
+
+```bash
+FONTMIRROR_SIGNING_SEED=… python3 -m fontmirror build --source ~/google-fonts --family manrope --out ~/fontmirror-test
+```
+
+## Building
+
+`BUILD_FONTFINDER`, on by default for the desktop platforms. It needs
+UltraCrypt with libsodium (the signature) and UltraNet (the downloads);
+without them the application is skipped with a message. The CMake cache
+variable `FONTFINDER_SERVERS` holds the built-in servers, separated by
+semicolons; the default is `https://fonts.ultraos.eu/v1`.
+
+The parts without a window are the library `FontFinderCore`
+(`Apps/FontFinder/core`): the list and its checks, the mirror client, the
+installer, the filters and the settings. `Tests/FontFinderTests.cpp` (with
+`BUILD_TESTS`) checks them against a small signed mirror built in the test.
+It covers the refused lists, a folder mirror and an HTTP one with its 304,
+and installing and removing on Linux into a temporary `XDG_DATA_HOME`.
 
 ==============================================================================
 FILE: Docs/UltraToDo/README.md
@@ -120880,8 +121919,8 @@ groups:
    set a folder), **UltraFiler**, and the programs you pin yourself (section
    4.1).
 
-**The right bar** has the clock at the top, then the virtual desktops and
-the tools, and the info panel at the bottom.
+**The right bar** has the clock at the top with the weather under it, then
+the virtual desktops and the tools, and the info panel at the bottom.
 
 Maximised windows stop beside the bars instead of covering them.
 
@@ -120913,6 +121952,17 @@ it is showing.
   tile; type in **Find an application…** to narrow the list, then click the
   tile. The window closes once the program starts; if it cannot start, the
   window stays open and says why.
+- The switch at the window's top left shows the programs three ways:
+  - **Group boxes** (the default): *Pinned apps* (your taskbar's pins, when you have any)
+    beside *Recently used apps*, the *ULTRA OS app suite* (UltraFiler,
+    UltraOffice, UltraPaint, ArtCreator, UltraVideo, UltraClipboard,
+    UltraToDo, UltraSnip, UltraStore and UltraAI - those that are installed),
+    then the categories two side by side;
+  - **Cards**: a card per category;
+  - **Tree**: the categories as a tree beside a list of the chosen one's
+    programs.
+  The window remembers the choice; UOS-Settings > Desktop > **Apps window**
+  sets it too.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
   where the Start menu would open.
@@ -121195,6 +122245,8 @@ Right-click the **wallpaper** for the desktop's menu:
 - **Arrange icons** (with **Drop on desktop**) puts the icons back on the
   grid, in name order.
 - **Notes on the wallpaper** shows or hides the notes.
+- **Widget board** shows or hides the widget board, and **Weather beside the
+  clock** the weather on the bar (section 4.14).
 - **Display settings...** opens the system's own display settings - the
   resolution, how the monitors are arranged, which one is the main one.
   On Linux it is your desktop's display tool (GNOME's or Plasma's settings,
@@ -121206,6 +122258,77 @@ Right-click the **taskbar or the right bar** where a button has no menu of
 its own - between the buttons, on the Applications button, a virtual
 desktop or a service icon - to move the taskbar to another edge or change
 the theme. The ⚙ button's menu has **Taskbar position** and **Theme** too.
+
+### 4.14 The weather and the widget board
+
+**The weather on the bar.** Next to the clock - under it on the right bar,
+before it on the top strip and in the panel - a small picture and the
+temperature show the weather where you are. Rest the pointer on it for the
+place and the words ("Berlin: Overcast"). Click it for the **weather panel**:
+
+- the place, and **Change** to choose another: type a town's name, press
+  **Enter** or **Search**, then click the right match in the list;
+- the weather now - the picture, the temperature large, what it is like, and
+  how it feels, the wind and the humidity;
+- the next seven days, each with its picture, the chance of rain or snow and
+  the day's high and low;
+- **°C / °F** to switch the units, **On the bar** to show or hide the item
+  next to the clock, and **Widget board** to open the board.
+
+Right-click the item for the same choices. To bring the item back once it is
+hidden, right-click the wallpaper and tick **Weather beside the clock**, or
+open the weather card's place on the widget board. Until you choose a place,
+the item shows a question mark and the panel asks you to choose one.
+
+The weather comes from [Open-Meteo](https://open-meteo.com), which needs no
+account or key. It is fetched every 30 minutes; when the network is down, the
+last reading stays and the desktop tries again two minutes later.
+
+**The widget board** is a page of cards over the wallpaper. Open it with the
+widgets button (four tiles) in the desktop organiser, beside the Sticker
+board's pinboard, or with **Widget board** in the wallpaper's menu; the same
+button, **Close** or Escape close it. The cards:
+
+- **Weather** - the place's weather now and the week ahead, as on the panel.
+  **Place** chooses another.
+- **News** - the latest headlines of a news feed, the BBC's world news at
+  first. Click a headline to read the article in your browser. **Edit**, then
+  paste the address of any RSS or Atom feed and **Apply**.
+- **Stocks** - each share or index with its price and the day's change, green
+  when it rose and red when it fell. **Edit** takes the symbols as Yahoo
+  Finance writes them, separated by commas or spaces: `AAPL, SAP.DE, ^GSPC`.
+  Prices are delayed. They come from Yahoo Finance, which needs no key but
+  does not promise its service to other programs: it may stop answering. For
+  a source that does, get a free key at [finnhub.io](https://finnhub.io),
+  paste it on the **Widgets** page of the settings and choose **Finnhub**
+  (it covers US shares; Yahoo still stands in for the others). The card's
+  foot says which source its prices came from.
+- **Clock** - an analog clock with today's date written out.
+- **System monitor** - how busy the processor is, how much of the memory is
+  in use and how full the disk with your home folder is, as three rings that
+  turn orange above 70 % and red above 90 %; under them the processor's load
+  over the last two minutes as a graph, the memory and the disk in figures,
+  and the network's speed in each direction. It updates every three seconds.
+  The processor shows a dash for its first three seconds - it needs two
+  readings to tell how busy it was in between.
+- **Air quality** - the air at the weather's place: the air quality index
+  large, in its band's colour, with what it means (*Good*, *Fair*,
+  *Moderate*, ...); fine dust (PM2.5 and PM10), ozone and nitrogen dioxide
+  in µg/m³; the UV index; and the pollen in the air now, each kind with how
+  much there is. With °C the index is the European one (0 to 100 and more,
+  lower is better), with °F the US one (0 to 500). Pollen is forecast for
+  Europe only; elsewhere the card says so. **Place** chooses another place,
+  the same as the weather's. The figures come from Open-Meteo's air quality
+  service (Copernicus CAMS data), with no key.
+
+**Add widget** adds a card of any kind, **Remove** on a card takes it away,
+**Refresh** fetches everything again at once (the system monitor needs no
+refreshing). **Add widget ▸ Widget
+settings...** (also on the weather's right-click menu) opens the **Widgets**
+page of the settings: the place, the units, how often everything is read
+again, and where share prices come from. You can have several news or
+stocks cards, each with its own feed or symbols. The board and its cards are
+kept, and if the board was open when you signed out it opens again.
 
 ## 5. Settings
 
@@ -121488,7 +122611,8 @@ anywhere.
 
 | What | Linux | Windows |
 |---|---|---|
-| Settings, notes, Sticker board | `~/.config/ultraos/desktop.json` | `%APPDATA%\ultraos\desktop.json` |
+| Settings, notes, Sticker board, widgets | `~/.config/ultraos/desktop.json` | `%APPDATA%\ultraos\desktop.json` |
+| The Finnhub key (encrypted) | `~/.config/ultraos/Widgets/` | `%APPDATA%\ultraos\Widgets\` |
 | Clipboard history (encrypted) | `~/.local/share/ultraos/clipboard/` | `%LOCALAPPDATA%\ultraos\clipboard\` |
 | Screenshots | `~/Pictures/Screenshots/` | `Pictures\Screenshots\` in your user folder |
 | The guard's log | — | `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log` |
@@ -121646,13 +122770,24 @@ the right-hand monitor the primary.
   bar: the time large as an analog face and in figures (the gauge's digital
   clock), today in words, and the month on the calendar view with today
   marked.
+- **Weather**, under the clock: the picture for the weather now
+  (`media/icons/weather/*.svg`, from the WMO code Open-Meteo answers) over
+  the temperature; the tooltip names the place and the weather. A click
+  opens the weather panel (`UltraDesktopWeatherPanel`): the place with
+  **Change** (Open-Meteo's geocoding, in the desktop's language), the reading
+  now, seven days, °C / °F, **On the bar** and **Widget board**; a right
+  click offers the units, the panel, the board and hiding it. In the dock
+  layout it sits before the clock on the top strip, in the panel layout
+  before the clock in the panel's head. `widgets.weatherOnBar` in the
+  settings, *Weather beside the clock* on the wallpaper's menu.
 - **Desktop organiser**: the virtual desktops as numbered toggles — the
   settings' count, or more where the window manager has more (read at
   start-up and followed when it changes); choosing a count in the settings
   asks the window manager for that many, and a button past the manager's
   count asks for it when clicked. Desktop 1 is the wallpaper's: a click on
   it while on it minimises its windows. Then the tool group: the
-  *Sticker board* (the pinboard) and the *notes* toggles, the *clipboard*,
+  *Sticker board* (the pinboard), the *widget board* (four tiles) and the
+  *notes* toggles, the *clipboard*,
   *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)).
   The windows of UltraClipboard, UltraSnip and UltraToDo stay off the
   taskbar's running applications, since their buttons are here, unless
@@ -121692,7 +122827,10 @@ the right-hand monitor the primary.
 - **Info panel**, anchored to the bottom: Email, Notifications, Upload, Download,
   Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone,
   Loudspeaker, Battery and Task Manager, then the tray icons. Each can be
-  switched off: *Hide this icon* on the info panel's right-click menu, or
+  switched off: the icon's right-click menu is titled with its name (*USB*,
+  *Wi-Fi*, *Loudspeaker*) and has an on/off switch in that title - green on,
+  red off; the menu stays open after a switch, so the icon can be switched
+  back on at once - or
   UOS-Settings > Desktop > Info bar, which *Info bar icons...* on the same
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
@@ -121876,7 +123014,8 @@ UOS-Settings is followed within a second.
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
   - **Categories.** *Recent* (the last applications started - from this
-    window or a taskbar pin - eight by default), then *Office*, *Internet*,
+    window or a taskbar pin - eight by default), then the *ULTRA OS app
+    suite*, then *Office*, *Internet*,
     *Graphics*, *Video*, *Audio*, *CAD*, *Games*, *Tools* and *System*;
     an empty one is left out. The category is the one the application's
     desktop entry declares (`Categories=Network;WebBrowser` is Internet). A
@@ -121887,6 +123026,14 @@ UOS-Settings is followed within a second.
     The names come from a catalogue of about 2,400 well-known Windows,
     macOS and Linux applications (`UltraDesktopAppCatalogue.cpp`); on macOS
     a bundle's `LSApplicationCategoryType` is read as its category.
+  - **The ULTRA OS app suite.** The suite's own applications that are
+    installed - UltraFiler, UltraOffice, UltraPaint, ArtCreator, UltraVideo,
+    UltraClipboard, UltraToDo, UltraSnip, UltraStore and UltraAI, in that
+    order - as a group of their own. An application is recognised by its
+    name ("Ultra Store" too) or its program (`ultrastore`, `UltraAIApp.exe`),
+    not by one of its actions (*Snip an area*); it stays in its own category
+    as well, as it does in Recent. Like Recent the suite is no category to
+    move an application to.
   - **Folders.** On Windows a Start-menu folder holding five or more
     applications - a maker's folder such as MAGIX, Lenovo or LAV Filters - is
     a category of its own, after the others, named after the folder; on
@@ -121910,6 +123057,31 @@ UOS-Settings is followed within a second.
     it on two lines (then "…"; the tooltip has the whole name). A split
     category shows each sub-category's heading over its own tiles, inside
     the card.
+  - **Three displays.** The switch at the window's top left - *Group
+    boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
+    UOS-Settings > Desktop > *Apps window*; kept as `appsDisplay` in the
+    desktop's settings, the group boxes unless chosen otherwise; a settings
+    file from before 0.18.0 whose `appsView` was the tree opens on the tree).
+    *Cards* is the card per category above. *Tree* shows the groups as a
+    tree, a split category's sub-categories under it, beside a list of the
+    chosen one's applications (icon, name, what it is for); the group
+    chosen, the rows opened and the scroll position are kept while the
+    filter is typed in. An application is dragged from the list onto a
+    category's row. *Group boxes* shows each group as a titled
+    box (`UltraCanvasGroupBox`, the caption over its tiles): *Pinned apps* -
+    the taskbar's pins, in its order, only when there are any - beside
+    *Recently used apps*, then the *ULTRA OS app suite* across the window,
+    then the categories two side by side, the two of a row as high as each
+    other. Either of the first two alone, and the last category of an odd
+    number, takes the whole row. Dragging a tile onto a category's box moves
+    the application, as on the cards; pinning or unpinning one from its menu
+    updates *Pinned apps* at once.
+  - **Names and lines.** A name too long for its tile goes on two lines
+    after a space, `-`, `.` or `_`, or where a small letter meets a capital
+    (*Ultra / Clipboard*, *SmartHome / Center*). A resize that changes how
+    many tiles a line holds lays the tiles out again, so a group that no
+    longer fits on one line - the suite's, in a narrow window - takes
+    another.
   - **Sized to its content.** The window opens centred on the screen and as
     high as its cards need, staying at least one taskbar's thickness away
     from every edge of the screen; with more applications than that holds,
@@ -121937,6 +123109,28 @@ UOS-Settings is followed within a second.
   desktops - are the *Desktop* page of UOS-Settings. They live in the
   desktop's settings file; the desktop checks it once a second and rebuilds
   the bars in place when UOS-Settings changed one of them.
+- **Widget board** (the four-tile button, or *Widget board* on the
+  wallpaper's menu): `UltraDesktopWidgetBoard` in a borderless window of its
+  own over the work area, like the Sticker board - cards for the weather, a
+  news feed (RSS or Atom; the headlines open in the browser), stocks (price
+  and the day's change from Yahoo Finance's chart API, delayed), a clock, a
+  system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
+  rings, the processor's load over two minutes as a graph, the network's
+  rates from the desktop's traffic history; read every three seconds on a
+  worker thread through `UltraCanvasHardwareInfo` - `utilizationPercent` -
+  and `std::filesystem::space`, and updated in place) and air quality at the
+  weather's place (Open-Meteo's air quality API: the European or, with
+  imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
+  **Add widget**, **Refresh** and **Close** in its bar; **Edit** and
+  **Remove** on each card. All cards share one cache (`UltraDesktopWidgetHub`)
+  that the desktop's timer refreshes every `refreshMinutes` on worker
+  threads, so the board, the weather panel and the bar item never fetch the
+  same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
+  Finance's chart API (no key, undocumented, so it may change or refuse) or
+  Finnhub's quote API (documented, with a free key kept in a vault), each
+  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); the card's
+  foot names the source. *Widget settings...* under **Add widget** opens
+  UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
   categories on a Kanban board that fills the whole space between the bars.
   It shows only when the pinboard button is clicked, and then just below the
@@ -122080,6 +123274,12 @@ earlier versions kept under `~/.config` is moved on the first start):
   "categoryBoard": { "visible": false, "design": "stickynotes", "display": "thumbnail", "hoverPreview": "medium",
                      "x": 320, "y": 60, "width": 780, "height": 460,
                      "board": { "type": "kanban-board", "version": 1, "columns": [ … ], "cards": [ … ] } },
+  "widgets": { "weatherOnBar": true, "placeName": "Berlin, Germany", "latitude": 52.52, "longitude": 13.41,
+               "units": "metric", "refreshMinutes": 30, "boardVisible": false,
+               "stocksSource": "yahoo", "stocksKeyStamp": 0,
+               "board": [ { "id": "w1", "kind": "clock" }, { "id": "w2", "kind": "weather" },
+                          { "id": "w3", "kind": "news", "feed": "https://feeds.bbci.co.uk/news/world/rss.xml" },
+                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -122111,6 +123311,22 @@ itself is Appearance.conf's, and `lookMigrated` says the desktop's earlier
 choice was handed to it; `clockStyle` one of
 `analog-date` (the default), `analog`, `digital-date`, `digital` and
 `digital-seconds`.
+`widgets` is the weather and the widget board: the place (its name as the
+search gave it and its coordinates; none until one is chosen), `units`
+`metric` or `imperial`, how often each reading is fetched again
+(`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
+whether the board was open; `board` lists its cards in order, each `kind`
+one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
+Yahoo Finance writes them), `clock`, `system` (the system monitor) and `air`
+(air quality at the weather's place). Without `board` the board starts
+with a clock, the weather, the BBC's world news and five stocks.
+`stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
+is asked from first, the other standing in when it fails - Finnhub only with
+a key. The key is not in this file: it is kept in an encrypted
+`UltraVault::DeviceKeyVault` in `Widgets/` beside it (`LoadStocksKey`,
+`SaveStocksKey`), and `stocksKeyStamp` is raised each time UOS-Settings
+stores or removes it, so the running desktop reads it again. UOS-Settings'
+*Desktop > Widgets* page writes these and the place, units and refresh.
 `startWithDesktop` names the programs started with the desktop - `ChatCube`
 and `UltraMail` are the ones it offers; empty (the default), none.
 
@@ -124237,7 +125453,8 @@ The "compensation for scam victims", "your ATM card" and "warrant for your
 arrest" letters write in the name of an agency or an international
 organisation. `government-impersonation` knows about twenty of them — the
 FBI, Interpol, the IMF, the United Nations, the World Bank, Europol, the CIA,
-Homeland Security, the Department of Justice, the US Treasury, the Federal
+Homeland Security, the US Department of Justice (and any other country's,
+named as "a Department of Justice" or "a Ministry of Justice"), the US Treasury, the Federal
 Reserve, the Secret Service, the IRS, the European Central Bank and
 Commission, the BKA, the Bundespolizei, Scotland Yard, the National Crime
 Agency, the Central Bank of Nigeria, ECOWAS — and flags a message that

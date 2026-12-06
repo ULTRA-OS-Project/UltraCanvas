@@ -20,18 +20,18 @@
 <div class="card form-wide"><div class="card-body">
   <h2>Pay through Skrill</h2>
   <p class="text-secondary">Sends {{ payout.gross }} {{ payout.currency }} from the store's Skrill account to {{ payout.skrill_email }} and marks the payout paid with Skrill's transaction id. Skrill is given the payout's number as the reference, so a second try pays nothing twice.</p>
-  <form method="post" onsubmit="return confirm('Pay {{ payout.gross }} {{ payout.currency }} through Skrill now?')">{% csrf_token %}<input type="hidden" name="action" value="skrill"><button class="btn btn-primary">Pay through Skrill</button></form>
+  {% if may.money_manage %}<form method="post" onsubmit="return confirm('Pay {{ payout.gross }} {{ payout.currency }} through Skrill now?')">{% csrf_token %}<input type="hidden" name="action" value="skrill"><button class="btn btn-primary">Pay through Skrill</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
 {% endif %}
 <div class="card form-wide"><div class="card-body">
   <h2>Mark as paid</h2>
   <p class="text-secondary">After the transfer is made, at the bank or the payment provider.{% if not skrill %} The portal moves no money by itself; a payout to a Skrill address can be paid from here when the store's Skrill API is configured.{% endif %}</p>
-  <form method="post" onsubmit="return confirm('The transfer is made?')">
+  {% if may.money_manage %}<form method="post" onsubmit="return confirm('The transfer is made?')">
     {% csrf_token %}
     <div class="mb-3"><label class="form-label" for="reference">The transfer's reference</label><input class="form-control" id="reference" type="text" name="reference" maxlength="120" required></div>
     <div class="mb-3"><label class="form-label" for="note">Note</label><input class="form-control" id="note" type="text" name="note" maxlength="300"></div>
     <button class="btn btn-primary">Mark as paid</button>
-  </form>
+  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
 {% endif %}
 </div>

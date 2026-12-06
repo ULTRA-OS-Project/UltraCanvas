@@ -191,7 +191,7 @@ def wrap_text(text: str) -> str:
     for line in lines:
         stripped = line.lstrip()
         if (stripped.startswith(("#", "//", "*")) or "debugOutput" in line or "std::cerr" in line or "std::cout" in line
-                or "<<" in line or "Tr(" in line or "TrC(" in line or "TrF(" in line or "TrN(" in line):
+                or "<<" in line or "Tr(" in line or "TrC(" in line or "TrF(" in line or "TrN(" in line or "TrNC(" in line):
             out_lines.append(line)
             continue
         out_lines.append(wrap_line_assignments(line))

@@ -1,5 +1,6 @@
 """Small things the pages share.
 
+Version: 0.2.0 - the operator's pages hold to the role (operator_required(to=...), may, refuse_role)
 Version: 0.1.0
 """
 
@@ -7,11 +8,15 @@ from __future__ import annotations
 
 from functools import wraps
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 
+from ..accounts.roles import allowed
 from ..store import services
 from ..store.models import PublisherMember
 
@@ -62,12 +67,33 @@ def publisher_required(view=None, *, approved: bool = True, roles: tuple | None 
     return decorate(view) if view else decorate
 
 
-def operator_required(view):
-    """The operator's pages: staff only."""
-    @wraps(view)
-    @login_required
-    def wrapper(request, *args, **kwargs):
-        if not request.user.is_staff:
-            raise PermissionDenied
-        return view(request, *args, **kwargs)
-    return wrapper
+def operator_required(view=None, *, to: str = ""):
+    """The operator's pages: staff only, and every operator reads them all.
+    A page that changes something names what (`to`, a permission of
+    accounts/roles.py): anything but reading it is refused to a role
+    without - an auditor's, most of all - with a line saying so."""
+    def decorate(inner):
+        @wraps(inner)
+        @login_required
+        def wrapper(request, *args, **kwargs):
+            if not request.user.is_staff:
+                raise PermissionDenied
+            if to and request.method not in ("GET", "HEAD", "OPTIONS") and not may(request, to):
+                return refuse_role(request)
+            return inner(request, *args, **kwargs)
+        return wrapper
+    return decorate(view) if view else decorate
+
+
+def may(request, permission: str) -> bool:
+    return allowed(request.user.role, permission)
+
+
+def refuse_role(request):
+    """What an operator is told whose role does not carry what they tried,
+    back on the page they tried it from."""
+    messages.error(request, f"Your role, {request.user.role}, reads this and does not change it.")
+    back = request.META.get("HTTP_REFERER", "")
+    if not url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        back = reverse("operator:home")
+    return redirect(back)

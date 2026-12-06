@@ -4,6 +4,7 @@
 // table (GetSystemFirmwareTable), the processor topology API, storage IOCTLs,
 // IP Helper, WLAN, SetupAPI and the Bluetooth API. Anything a header may be too
 // old to declare is guarded with __has_include and degrades to a warning.
+// Version: 0.2.0 - ReadCPUTimes: GetSystemTimes (the kernel time includes the idle time)
 // Version: 0.1.2 - USB: a device property is read only as far as SetupAPI filled
 //                  it (a string filling the buffer has no terminator), long ones
 //                  read at their size, non-string ones as none
@@ -1312,6 +1313,21 @@ void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::str
 }
 
 // ===== SENSOR REFRESH =====
+
+bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
+    busy = total = 0;
+    FILETIME idleTime{}, kernelTime{}, userTime{};
+    if (!::GetSystemTimes(&idleTime, &kernelTime, &userTime)) return false;
+    auto ticks = [](const FILETIME& time) {
+        return (static_cast<uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime;
+    };
+    // In 100 ns units, summed over the processors; the kernel's share counts
+    // the idle time too.
+    const uint64_t idle = ticks(idleTime);
+    total = ticks(kernelTime) + ticks(userTime);
+    busy = total >= idle ? total - idle : 0;
+    return total > 0;
+}
 
 void RefreshSensors(HardwareSnapshot& snapshot) {
     if (snapshot.Has(HardwareQuery::CPU)) {

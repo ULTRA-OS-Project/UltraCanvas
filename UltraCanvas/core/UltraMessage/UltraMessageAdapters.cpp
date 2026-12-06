@@ -491,6 +491,9 @@ std::string PublishMirror(IAdapterHost& host, const std::string& adapterName,
         // The application's icon, for the feed's row (the notification
         // itself is superseded by this mirror there).
         if (!n.icon.empty()) body.Set("icon", n.icon);
+        // The application itself, as written (an AppUserModelID keeps its
+        // case): the feed finds its icon by it when the notification had none.
+        if (!n.appId.empty()) body.Set("appId", n.appId);
         return host.Publish(adapterName, UltraMsgTopics::MessagingMessage, body, options);
     }
     if (StartsWith(n.category, "email")) {
@@ -504,6 +507,7 @@ std::string PublishMirror(IAdapterHost& host, const std::string& adapterName,
         JSONValue body = MakeMailMessage(m);
         body.Set("mirrorOf", notificationId);
         if (!n.icon.empty()) body.Set("icon", n.icon);
+        if (!n.appId.empty()) body.Set("appId", n.appId);
         return host.Publish(adapterName, UltraMsgTopics::MailMessage, body);
     }
     return "";

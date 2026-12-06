@@ -8,7 +8,7 @@
 //     view's, a heading its style's, a table on the view's grid its line;
 //     "-" only for a selection of paragraphs that differ;
 //   - the list style, the page's orientation, size, margins and columns,
-//     the table's merge, split and cell shading and a slide's background
+//     the table's border style, merge, split and cell shading and a slide's background
 //     each set from their panel and read back;
 //   - F6 on the tab strip draws its focus ring;
 //   - the one top row holds File, Undo, Redo and Save, and the view group
@@ -18,8 +18,14 @@
 //   - a value edited in a panel changes the document (a paragraph's space
 //     before, a shape's horizontal position) and follows the caret and the
 //     selection;
+//   - Insert table: the Insert panel's Table opens the size grid under it;
+//     the arrow keys light a size and Escape closes it with nothing made;
+//     the pointer lights a size, the grid grows at its last column, and a
+//     click makes the table of the size lit;
 //   - the Table context panel comes when the caret goes into a table and
-//     goes when it leaves; the Pivot table panel holds the pivot field list;
+//     goes when it leaves; the Chart panel comes with a chart Insert's Chart
+//     put in, its type reaches the document, and goes when it is deleted;
+//     the Pivot table panel holds the pivot field list;
 //   - a panel dragged by its header to another place is saved, with the
 //     open panels, and both are back after the window is opened again;
 //   - Settings, Tools: toolbar at the top gives the command tabs and their
@@ -57,6 +63,7 @@
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetPivot.h"
 #include "UltraCanvasSpreadsheetPivotPanel.h"
+#include "UltraCanvasTableSizePicker.h"
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasToolPanelStack.h"
 #include "UltraCanvasToolbar.h"
@@ -500,10 +507,84 @@ int main() {
         Check(false, "the Font panel's Bold");
     }
 
-    std::printf("\n=== The Table context panel ===\n");
+    std::printf("\n=== Insert table: the size grid ===\n");
     edit->GetEditor().SetCaret(RichDocPosition(1, 16));
-    edit->InsertTable(3, 3, true);
+    edit->SetFocus(true);
+    docStack->SetPanelOpen("insert", true);
     Pump(app, *window, 200);
+    {
+        ToolPanels* panels = window->GetToolPanels();
+        auto* tableButton = panels ? dynamic_cast<UltraCanvasButton*>(panels->Widget("doc-table")) : nullptr;
+        Check(tableButton != nullptr, "the Insert panel has Table");
+        auto middleOf = [](const Rect2Df& r) {
+            return Point2Di(static_cast<int>(r.x + r.width / 2), static_cast<int>(r.y + r.height / 2));
+        };
+        // The middle of the square at `row`, `column` (1-based), in the window.
+        auto square = [](UltraCanvasTableSizePicker& grid, int row, int column) {
+            const TableSizePickerStyle& st = grid.GetStyle();
+            const Rect2Df at = grid.GetBoundsInWindow();
+            const float origin = st.borderWidth + st.padding, step = st.cellSize + st.cellGap;
+            return Point2Di(static_cast<int>(at.x + origin + (column - 1) * step + st.cellSize / 2),
+                            static_cast<int>(at.y + origin + (row - 1) * step + st.cellSize / 2));
+        };
+        UltraCanvasTableSizePicker* grid = nullptr;
+        if (tableButton) {
+            h.Click(middleOf(tableButton->GetBoundsInWindow()));
+            grid = Find<UltraCanvasTableSizePicker>(window.get(), "doc-table-grid");
+        }
+        const Rect2Df buttonAt = tableButton ? tableButton->GetBoundsInWindow() : Rect2Df();
+        Check(grid && grid->IsOpen() && !grid->HasHighlight() && grid->GetGridRows() == 6 && grid->GetGridColumns() == 8,
+              "a click on Table opens the grid, 6 x 8, nothing lit");
+        Check(grid && std::fabs(grid->GetBoundsInWindow().y - (buttonAt.y + buttonAt.height)) < 1.5f &&
+                  std::fabs(grid->GetBoundsInWindow().x - buttonAt.x) < 1.5f,
+              "...under the button, at its left edge");
+        if (grid) {
+            // The keyboard: the first arrow lights 1 x 1.
+            h.Key(UCKeys::Right);
+            h.Key(UCKeys::Right);
+            h.Key(UCKeys::Right);
+            h.Key(UCKeys::Down);
+            Check(grid->GetHighlightRows() == 2 && grid->GetHighlightColumns() == 3 &&
+                      grid->GetSizeText() == TrF("{0} × {1} table", 2, 3),
+                  "the arrow keys light 2 x 3, and the label says so (" + grid->GetSizeText() + ")");
+            h.Key(UCKeys::Escape);
+            Check(!grid->IsOpen() && !edit->IsCaretInTable(), "Escape closes the grid, no table made");
+            UltraCanvasUIElement* focused = window->GetFocusedElement();
+            Check(focused && focused != grid && (focused == tableButton || focused == edit),
+                  "...and the keyboard is back with what had it before (" + std::string(focused ? focused->GetIdentifier() : "none") + ")");
+
+            // The pointer.
+            h.Click(middleOf(tableButton->GetBoundsInWindow()));
+            Check(grid->IsOpen() && !grid->HasHighlight(), "Table opens the grid again, reset");
+            const Point2Di threeByFour = square(*grid, 3, 4);
+            h.Mouse(UCEventType::MouseMove, threeByFour.x, threeByFour.y, UCMouseButton::NoneButton);
+            Pump(app, *window, 100);
+            Check(grid->GetHighlightRows() == 3 && grid->GetHighlightColumns() == 4 &&
+                      grid->GetSizeText() == TrF("{0} × {1} table", 3, 4),
+                  "the pointer on the fourth square of the third row lights 3 x 4 (" + grid->GetSizeText() + ")");
+            Shoot(*window, "document-1-table-grid");
+            const Point2Di lastColumn = square(*grid, 3, 8);
+            h.Mouse(UCEventType::MouseMove, lastColumn.x, lastColumn.y, UCMouseButton::NoneButton);
+            Pump(app, *window, 100);
+            Check(grid->GetGridColumns() == 9 && grid->GetHighlightColumns() == 8,
+                  "on the last column the grid grows by one (" + std::to_string(grid->GetGridColumns()) + " columns)");
+            const Point2Di threeByThree = square(*grid, 3, 3);
+            h.Click(threeByThree);
+            Check(!grid->IsOpen(), "a click picks the size and closes the grid");
+        }
+    }
+    Pump(app, *window, 200);
+    {
+        const RichDocPosition caret = edit->GetEditor().GetCaret();
+        const int rows = edit->GetEditor().TableRowCount(caret.blockIndex);
+        const int columns = edit->GetEditor().TableColumnCount(caret.blockIndex, 0);
+        RichTableProperties made;
+        Check(edit->IsCaretInTable() && rows == 3 && columns == 3 && edit->GetTableProperties(made) && made.headerRow,
+              "...and the table is the size picked, 3 x 3, with a header row (" + std::to_string(rows) + " x " +
+                  std::to_string(columns) + ")");
+    }
+
+    std::printf("\n=== The Table context panel ===\n");
     Check(edit->IsCaretInTable() && docStack->IsPanelShown("table") && docStack->IsPanelOpen("table"),
           "the caret in a table: the Table panel is there, open");
     Check(docStack->GetOrder().front() == "table" &&
@@ -518,6 +599,21 @@ int main() {
         Check(border && shows(border) && edit->GetTableProperties(own) && own.borderWidthPt < 0.0f &&
                   std::fabs(border->GetValue() - 0.75) < 0.01,
               "a table on the view's grid: Borders shows its line, 0.75 pt (" + (border ? border->GetDisplayText() : "") + ")");
+        // Border style: solid on the grid; Dotted chosen in the list, the
+        // table's lines are dotted ones of the grid's width; undone, solid again.
+        auto* lineStyle = dynamic_cast<UltraCanvasDropdown*>(panels->Widget("doc-table-borderstyle"));
+        Check(lineStyle && lineStyle->GetSelectedIndex() == 0, "Border style reads Solid on the view's grid");
+        if (lineStyle) {
+            lineStyle->SetSelectedIndex(2, true);
+            Pump(app, *window, 150);
+            Check(edit->GetTableProperties(own) && own.borderStyle == RichBorderStyle::Dotted &&
+                      std::fabs(own.borderWidthPt - 0.75f) < 0.01f && lineStyle->GetSelectedIndex() == 2,
+                  "Border style Dotted: the table's lines are dotted, 0.75 pt, and the list says so");
+            edit->Undo();
+            caretTo(edit->GetEditor().GetCaret());
+            Check(edit->GetTableProperties(own) && own.borderWidthPt < 0.0f && lineStyle->GetSelectedIndex() == 0,
+                  "...undone: the view's grid, Solid");
+        }
         // Cell shading, both ways.
         auto* shading = dynamic_cast<UltraCanvasColorSwatchBar*>(panels->Widget("doc-cell-shading"));
         std::string fill;
@@ -552,6 +648,35 @@ int main() {
     if (edit->onSelectionChanged) edit->onSelectionChanged();
     Pump(app, *window, 200);
     Check(!edit->IsCaretInTable() && !docStack->IsPanelShown("table"), "the caret out of it: the Table panel goes");
+
+    std::printf("\n=== The Chart context panel ===\n");
+    Check(!docStack->IsPanelShown("chart"), "no chart selected: no Chart panel");
+    if (ToolPanels* panels = window->GetToolPanels()) {
+        // Insert's Chart: a sample column chart at the caret, selected.
+        auto* insertChart = dynamic_cast<UltraCanvasButton*>(panels->Widget("doc-chart"));
+        Check(insertChart != nullptr, "the Insert panel has Chart");
+        if (insertChart && insertChart->onClick) insertChart->onClick();
+        Pump(app, *window, 200);
+        const int chartFrame = edit->GetSelectedChartFrame();
+        Check(chartFrame >= 0 && docStack->IsPanelShown("chart") && docStack->IsPanelOpen("chart"),
+              "a chart selected: the Chart panel is there, open");
+        Shoot(*window, "document-1-context-chart");
+        auto* chartType = dynamic_cast<UltraCanvasDropdown*>(panels->Widget("doc-chart-type"));
+        Check(chartType && chartType->GetSelectedIndex() == 0, "Chart type reads Columns");
+        if (chartType) {
+            chartType->SetSelectedIndex(4, true);   // Line
+            Pump(app, *window, 150);
+        }
+        const RichChart* chart = edit->GetEditor().GetChart(chartFrame);
+        Check(chart && chart->kind == RichChart::Kind::Line && chartType && chartType->GetSelectedIndex() == 4 &&
+                  edit->GetSelectedChartFrame() == chartFrame,
+              "Chart type Line: the document's chart is a line chart, still selected, and the list says so");
+        auto* remove = dynamic_cast<UltraCanvasButton*>(panels->Widget("doc-chart-delete"));
+        if (remove && remove->onClick) remove->onClick();
+        Pump(app, *window, 200);
+        Check(edit->GetSelectedChartFrame() < 0 && !edit->SelectChart(chartFrame) && !docStack->IsPanelShown("chart"),
+              "Delete chart: the chart is gone, and the Chart panel with it");
+    }
 
     std::printf("\n=== The Lists and Page panels ===\n");
     if (ToolPanels* panels = window->GetToolPanels()) {

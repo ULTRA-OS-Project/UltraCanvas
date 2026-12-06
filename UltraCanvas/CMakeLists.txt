@@ -767,6 +767,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPagination.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRating.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasReferencePointPicker.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTableSizePicker.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasStepper.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasChip.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasChipGroup.cpp
@@ -777,6 +778,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSidebarNavigation.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBadge.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasWaveSeparator.cpp
+        # A sample of a line at a width in screen pixels (a line width field's preview)
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasStrokePreview.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDesktopShell.cpp
         # A window manager inside the program, for a backend that draws one
         # output for many windows (Android's desktop mode, MobilePC), and the
@@ -927,6 +930,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # lives in OS/<Platform>/UltraCanvas*LaunchAtLogin.* and is picked up
         # by the platform glob.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLaunchAtLogin.cpp
+        # Installing a font for the user (a font manager's "Install"). The
+        # platform backend lives in OS/<Platform>/UltraCanvas*UserFonts.* and
+        # is picked up by the platform glob.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasUserFonts.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoader.cpp
         # ExtractText: the words in a file (documents, PDF, spreadsheets,
         # pictures through text recognition, recordings through speech to text).
@@ -2884,6 +2891,12 @@ endif()
 # rest), so it stays PRIVATE.
 if(ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN)
     target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN)
+endif()
+# Installing fonts for the user: the same arrangement for
+# UltraCanvasUserFonts. Only its core file reads the define
+# (UserFontInstallAvailable() answers the rest), so it stays PRIVATE.
+if(ULTRACANVAS_HAS_NATIVE_USER_FONTS)
+    target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_NATIVE_USER_FONTS)
 endif()
 # Copied dates: the same arrangement for UltraCanvasFileTimes. Only its core
 # file reads the define, so it stays PRIVATE.

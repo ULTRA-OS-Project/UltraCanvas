@@ -1,13 +1,13 @@
 // VirtualFS/providers/VirtualFSLibArchiveProvider.cpp
 // libarchive-based provider implementation
-// Version: 1.8.1 - ReadFile grows its buffer with the bytes read instead of
-//                  allocating the size the header names, and stops at
-//                  VirtualFS_GetMaxInMemoryBytes(); a failure libarchive has no
-//                  message for, and a date the calendar cannot hold, no longer
-//                  dereference null; ExtractAll / ExtractFile no longer leak
-//                  libarchive's owner-name caches when an extraction fails;
-//                  ExtractAll skips a hard link that could not be made instead
-//                  of ending the extraction on it
+// Version: 1.9.1 - a failure libarchive has no message for, and a date the
+//                  calendar cannot hold, no longer dereference null; ExtractAll /
+//                  ExtractFile no longer leak libarchive's owner-name caches when
+//                  an extraction fails; ExtractAll skips a hard link that could not
+//                  be made instead of ending the extraction on it
+// Version: 1.9.0 - ReadFile reads an entry in pieces up to the in-memory limit
+//                  (TooLarge past it), not into the size its header claims - which
+//                  was -1 for a format that records none - in one call
 // Version: 1.8.0 - ExtractAll asks VirtualFSExtractOptions::onExistingFile about each regular file
 //                  that exists already: write over it, skip the entry, or write it under another name
 // Version: 1.7.0 - an extracted file keeps its dates: ExtractFile writes through
@@ -30,7 +30,7 @@
 //                  file's own time / permissions / owner, symbolic links stored
 //                  as links, exclusions; files are streamed instead of read whole
 // Version: 1.3.1
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-06
 // Author: ULTRA OS Framework
 
 #include "VirtualFSLibArchiveProvider.h"
@@ -38,7 +38,7 @@
 // build VirtualFS sources into their own executables).
 #include "../../UltraCanvas/include/UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 #include "VirtualFSManager.h"
-#include "VirtualFSCompression.h"
+#include "VirtualFSCompression.h"   // VirtualFS_GetMaxDecompressedSize
 
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
@@ -969,29 +969,52 @@ VirtualFSResult VirtualFSLibArchiveProvider::ReadFile(
         std::string entryPath = NormalizeInternalPath(EntryPathUtf8(a, entry));
         
         if (entryPath == normalizedPath) {
-            // The size in the header is the archive's claim (and absent in
-            // some formats): the buffer grows with the bytes that actually
-            // arrive, so a header naming exabytes costs nothing, and an
-            // entry larger than memory may hold is refused, not attempted.
+            // The entry is read in pieces up to the in-memory limit
+            // (VirtualFS_SetMaxDecompressedSize): its header's size is a
+            // claim - -1 when the format records none, and from a crafted
+            // archive anything at all - so it only sizes the first piece,
+            // and an entry that grows past the limit is refused rather
+            // than allocated.
+            const size_t limit = VirtualFS_GetMaxDecompressedSize();
+            const int64_t entrySize = archive_entry_size_is_set(entry) ? archive_entry_size(entry) : -1;
             outData.clear();
+            if (entrySize > 0 && static_cast<uint64_t>(entrySize) > limit) {
+                pImpl->lastError = "Entry larger than the in-memory limit: " + virtualPath;
+                result = VirtualFSResult::TooLarge;
+                break;
+            }
+            outData.resize(entrySize > 0 ? static_cast<size_t>(entrySize)
+                                         : std::min<size_t>(limit, 64 * 1024));
+            size_t got = 0;
             result = VirtualFSResult::Ok;
-            std::vector<uint8_t> chunk(64 * 1024);
             for (;;) {
-                const la_ssize_t bytesRead = archive_read_data(a, chunk.data(), chunk.size());
-                if (bytesRead == 0) break;
-                if (bytesRead < 0) {
+                if (got == outData.size()) {
+                    if (outData.size() >= limit) {
+                        // Full at the limit: anything more is over it.
+                        char probe;
+                        const la_ssize_t more = archive_read_data(a, &probe, 1);
+                        if (more > 0) {
+                            pImpl->lastError = "Entry larger than the in-memory limit: " + virtualPath;
+                            result = VirtualFSResult::TooLarge;
+                        } else if (more < 0) {
+                            pImpl->lastError = ErrorText(a);
+                            result = VirtualFSResult::ReadError;
+                        }
+                        break;
+                    }
+                    outData.resize(outData.size() > limit / 2 ? limit : outData.size() * 2);
+                }
+                const la_ssize_t n = archive_read_data(a, outData.data() + got, outData.size() - got);
+                if (n < 0) {
                     pImpl->lastError = ErrorText(a);
                     result = VirtualFSResult::ReadError;
                     break;
                 }
-                if (outData.size() + static_cast<size_t>(bytesRead) > VirtualFS_GetMaxInMemoryBytes()) {
-                    pImpl->lastError = "Entry too large to read into memory: " + virtualPath;
-                    result = VirtualFSResult::OutOfMemory;
-                    break;
-                }
-                outData.insert(outData.end(), chunk.data(), chunk.data() + bytesRead);
+                if (n == 0) break;
+                got += static_cast<size_t>(n);
             }
-            if (result != VirtualFSResult::Ok) outData.clear();
+            if (result == VirtualFSResult::Ok) outData.resize(got);
+            else outData.clear();
             break;
         }
         

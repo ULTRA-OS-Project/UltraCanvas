@@ -115,9 +115,11 @@ def run(run_id, attempt=1, status="queued", conclusion=None):
             "html_url": f"https://github.com/{REPO}/actions/runs/{run_id}"}
 
 
-def listed(r):
-    """A run as the listing shows it (the listing may be older than the run)."""
-    return {k: r[k] for k in ("id", "run_attempt", "status", "conclusion")}
+def listed(r, event="push"):
+    """A run as the listing shows it (the listing may be older than the run),
+    with the event that started it - "schedule" for build.yml's Intel cache
+    warm-up."""
+    return dict({k: r[k] for k in ("id", "run_attempt", "status", "conclusion")}, event=event)
 
 
 def job(job_id, conclusion, ran=True):
@@ -251,6 +253,27 @@ class BuildResult(unittest.TestCase):
         w.listing.append(listed(w.runs["503"]))
         w.event("completed", 503, conclusion="success")
         self.assertEqual(w.statuses(), [("pending", "503"), ("success", "503")])
+
+    # ----- the Intel cache warm-up -----
+
+    def test_a_scheduled_intel_run_never_stands_in_for_the_push_build(self):
+        # build.yml's schedule builds the macOS Intel row alone on main's
+        # head. Newer than the push's run of that commit, it must not set
+        # the commit's result: a green Intel row over a failed push build.
+        w = self.world
+        w.runs["1601"] = run(1601, status="completed", conclusion="failure")
+        w.jobs["1601/1"] = [job(16011, "failure")]
+        w.runs["1602"] = run(1602, status="completed", conclusion="success")
+        w.jobs["1602/1"] = [job(16021, "success")]
+        w.listing = [listed(w.runs["1601"]), listed(w.runs["1602"], event="schedule")]
+        w.event("completed", 1601, conclusion="failure")
+        self.assertEqual([state for state, _ in w.statuses()], ["failure"])
+        self.assertEqual({url for _, url in w.statuses()}, {"1601"})
+
+    def test_the_job_does_not_run_for_a_scheduled_run(self):
+        # The warm-up's own events are left out before any step runs.
+        condition = yaml.safe_load(WORKFLOW.read_text())["jobs"]["status"]["if"]
+        self.assertIn("github.event.workflow_run.event != 'schedule'", condition)
 
     # ----- events late or lost -----
 

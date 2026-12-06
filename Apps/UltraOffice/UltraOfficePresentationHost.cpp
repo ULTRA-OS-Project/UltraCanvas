@@ -10,6 +10,12 @@
 // toolbar's right end the view group: normal, the slide sorter, the notes,
 // the fitted slide and the zoom.
 //
+// Version: 0.14.0 - Insert table is a button opening a grid under it (UltraCanvasTableSizePicker): the pointer
+//                   lights the rows and columns, a click puts a table of that size in the middle of the slide;
+//                   the list of six fixed sizes is gone
+// Version: 0.13.0 - Insert > Chart (a column chart of sample figures, its data open to type over); the
+//                   selected chart's type (the Chart panel, the Format bar); the Table panel's cell fill
+//                   and No fill
 // Version: 0.12.0 - the Slide panel's background colour (the slide's own, else the white it is drawn on)
 // Version: 0.11.0 - the tools are one table (UltraOfficeTools.h) the command tabs and the view group are
 //                   built from, with no change to what they show; the panels' own tools in it too: the
@@ -36,7 +42,7 @@
 //                  columns)
 // Version: 0.2.0 - editing: UltraCanvasSlideEdit, text in place, the show, PDF and print
 // Version: 0.1.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -59,6 +65,7 @@
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasSplitPane.h"
 #include "UltraCanvasSpreadsheet.h"
+#include "UltraCanvasSpreadsheetChart.h"   // the chart kinds, a new chart's sample data
 #include "UltraCanvasTextUtils.h"
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -489,7 +496,7 @@ private:
         w.Button("slides-present", "play.svg", Tr("Present"), Tr("Show the slides full screen, from the first"), P::Show,
                  [this]() { Present(0); }).labelOnBar = true;
 
-        // Insert: a text box, a drawn shape, a picture.
+        // Insert: a text box, a drawn shape, a picture, a chart.
         w.Tab("insert", Tr("Insert"), "office-slides-insert");
         w.Button("slides-textbox", "", Tr("Text box"), Tr("A text box in the middle of the slide"), P::Insert, [this]() {
             CloseText(true);
@@ -513,6 +520,8 @@ private:
         }
         w.Button("slides-picture", "image.svg", Tr("Picture"), Tr("Insert a picture from a file"), P::Insert,
                  [this]() { InsertPicture(); }).labelOnBar = true;
+        w.Button("slides-chart", "chart.svg", Tr("Chart"), Tr("A chart in the middle of the slide, its data to type in"), P::Insert,
+                 [this]() { InsertChart(); }).labelOnBar = true;
 
         // Text: B I U S | font, size, larger and smaller, colour | alignment |
         // lists and levels. Each acts on the text being edited in place, else
@@ -630,26 +639,15 @@ private:
 
         // Table: a new table | rows and columns in | rows and columns out.
         w.Tab("table", Tr("Table"), "office-slides-table");
-        {
-            ToolEntry& insert = w.List("slides-table", Tr("Insert table"), Tr("A table in the middle of the slide"), P::Insert);
-            insert.list.placeholder = Tr("Insert table");
-            insert.list.keepsChoice = false;
-            insert.list.items = [] {
-                std::vector<std::string> names;
-                for (const auto& size : TableSizes()) names.push_back(TrF("{0} rows, {1} columns", size.first, size.second));
-                return names;
-            };
-            insert.list.choose = [this](int index) {
-                const auto sizes = TableSizes();
-                if (index >= static_cast<int>(sizes.size())) return;
-                CloseText(true);
-                const int rows = sizes[static_cast<size_t>(index)].first, cols = sizes[static_cast<size_t>(index)].second;
-                const int64_t width = Editor().SlideWidth() * 7 / 10, height = rows * (kInch * 2 / 5);
-                Editor().InsertTable(SlideBox{(Editor().SlideWidth() - width) / 2, (Editor().SlideHeight() - height) / 2, width, height},
-                                     rows, cols);
-                edit_->SetFocus(true);
-            };
-        }
+        w.TableSize("slides-table", "table.svg", Tr("Insert table"), Tr("A table in the middle of the slide, its size picked on a grid"),
+                    P::Insert, [this](int rows, int cols) {
+                        CloseText(true);
+                        const int64_t width = Editor().SlideWidth() * 7 / 10, height = rows * (kInch * 2 / 5);
+                        Editor().InsertTable(SlideBox{(Editor().SlideWidth() - width) / 2, (Editor().SlideHeight() - height) / 2,
+                                                      width, height},
+                                             rows, cols);
+                        edit_->SetFocus(true);
+                    }).labelOnBar = true;
         w.NextGroup();
         auto table = [](ToolEntry& entry) {
             entry.labelOnBar = true;
@@ -706,7 +704,7 @@ private:
         ordered(w.Button("slides-shape-delete", "", Tr("Delete"), Tr("Delete the selected shapes (Delete)"), P::Arrange,
                          Act([](UCSlideDeckEditor& e) { e.DeleteSelection(); })));
 
-        // Format: pictures and charts - the crop | a chart's data.
+        // Format: pictures and charts - the crop | a chart's type and data.
         w.Tab("format", Tr("Format"), "office-slides-format");
         {
             ToolEntry& crop = w.Toggle("slides-crop", "ultrapaint/crop.svg", Tr("Crop"),
@@ -736,6 +734,26 @@ private:
             reset.context = ToolContext::PictureSelected;
         }
         w.NextGroup();
+        {
+            // The kinds the spreadsheet's Insert chart offers, by name; the
+            // selected chart's shown (none for a kind not listed).
+            ToolEntry& type = w.List("slides-chart-type", Tr("Chart type"), Tr("The selected chart's type: columns, bars, lines, a pie ..."),
+                                     P::Chart);
+            type.context = ToolContext::ChartSelected;
+            type.barWidth = 150;
+            type.list.placeholder = Tr("Chart type");
+            type.list.items = [] {
+                std::vector<std::string> names;
+                for (size_t i = 0; i < SpreadsheetChartChoices().size(); ++i) names.push_back(SpreadsheetChartChoiceName(i));
+                return names;
+            };
+            type.list.choose = [this](int index) { SetChartType(index); };
+            type.list.selected = [this]() {
+                const int shape = SelectedChart();
+                return shape >= 0 ? SpreadsheetChartChoiceOf(Editor().CurrentSlide()->shapes[static_cast<size_t>(shape)].chart) : -1;
+            };
+            type.isEnabled = [this]() { return SelectedChart() >= 0; };
+        }
         {
             ToolEntry& data = w.Button("slides-chart-data", "chart.svg", Tr("Chart data"), Tr("Edit the selected chart's data"), P::Chart,
                                        [this]() {
@@ -831,7 +849,7 @@ private:
         w.Button("slides-zoomin", "menu/zoom-in.svg", Tr("Zoom in"), Tr("Zoom in (Ctrl++)"), P::ViewGroup, [this]() { ZoomIn(); });
 
         // The panels' own: the selected shapes' place, size, turn, fill and
-        // outline; how long this slide's transition takes.
+        // outline; how long this slide's transition takes; a table cell's fill.
         w.PanelsOnly();
         struct Side { const char* id; std::string label; int64_t SlideBox::*field; double minimum; };
         const Side sides[] = {
@@ -900,6 +918,94 @@ private:
                      if (!Editor().CurrentSlide()) return;
                      Editor().ChangeSlide("Transition", [seconds](PptxSlide& s) { s.transition.durationSec = seconds; });
                  });
+        // The fill of the table's cell being edited (else the one edited
+        // last); "No fill" takes it away.
+        w.Colour("slides-cell-fill", Tr("Cell fill"), P::Table,
+                 [this]() -> std::optional<Color> {
+                     int shape = -1, row = -1, col = -1;
+                     if (!TableCell(shape, row, col)) return std::nullopt;
+                     const PptxShape& table = Editor().CurrentSlide()->shapes[static_cast<size_t>(shape)];
+                     if (row >= static_cast<int>(table.cellStyles.size()) ||
+                         col >= static_cast<int>(table.cellStyles[static_cast<size_t>(row)].size()))
+                         return std::nullopt;
+                     const std::string& hex = table.cellStyles[static_cast<size_t>(row)][static_cast<size_t>(col)].fill;
+                     if (hex.size() != 6) return std::nullopt;   // no fill
+                     return ParseColor("#" + hex);
+                 },
+                 [this](const Color& colour) { SetCellFill(colour.ToHexString().substr(1)); })
+            .context = ToolContext::TableSelected;
+        w.Button("slides-cell-nofill", "", Tr("No fill"), Tr("Take the fill away from this cell"), P::Table,
+                 [this]() { SetCellFill(std::string()); })
+            .context = ToolContext::TableSelected;
+    }
+
+    // ===== CHARTS =====
+
+    // The selected chart: the first chart among the selected shapes; -1 for none.
+    int SelectedChart() const {
+        const PptxSlide* slide = edit_->Editor().CurrentSlide();
+        if (!slide) return -1;
+        for (int i : edit_->Editor().GetSelection())
+            if (i >= 0 && i < static_cast<int>(slide->shapes.size()) && slide->shapes[static_cast<size_t>(i)].kind == PptxShapeKind::Chart)
+                return i;
+        return -1;
+    }
+
+    // A column chart of sample figures in the middle of the slide, selected,
+    // and its data open to type over (Cancel keeps the sample).
+    void InsertChart() {
+        CloseText(true);
+        CommitNotes();
+        if (!Editor().CurrentSlide()) return;
+        RichChart chart = SampleSpreadsheetChartData(RichChart::Kind::Column);
+        chart.legend = true;
+        const int64_t width = Editor().SlideWidth() * 6 / 10, height = Editor().SlideHeight() * 6 / 10;
+        const int shape = Editor().InsertChart(
+            SlideBox{(Editor().SlideWidth() - width) / 2, (Editor().SlideHeight() - height) / 2, width, height}, chart);
+        edit_->SetFocus(true);
+        if (shape >= 0) EditChartData(shape);
+    }
+
+    // The selected chart made choice `index` of SpreadsheetChartChoices: its
+    // kind and stacking, its data and look kept (one step).
+    void SetChartType(int index) {
+        const int shape = SelectedChart();
+        const auto& choices = SpreadsheetChartChoices();
+        if (shape < 0 || index < 0 || index >= static_cast<int>(choices.size())) return;
+        CloseText(true);
+        RichChart chart = Editor().CurrentSlide()->shapes[static_cast<size_t>(shape)].chart;
+        const SpreadsheetChartChoice& choice = choices[static_cast<size_t>(index)];
+        if (chart.kind == choice.kind && chart.stacked == choice.stacked) return;
+        chart.kind = choice.kind;
+        chart.stacked = choice.stacked;
+        if (!choice.stacked) chart.percent = false;
+        Editor().SetShapeChart(shape, chart);
+        Editor().Select({shape});
+        edit_->SetFocus(true);
+    }
+
+    // ===== TABLE CELLS =====
+
+    // The fill of the table's cell being edited (else the one edited last):
+    // `hex` "RRGGBB", empty for none. One step; the table stays selected.
+    void SetCellFill(const std::string& hex) {
+        int shape = -1, row = -1, col = -1;
+        if (!TableCell(shape, row, col)) return;
+        CloseText(true);
+        const std::vector<int> after = {shape};
+        Editor().ChangeSlide("Cell fill", [shape, row, col, &hex](PptxSlide& s) {
+            if (shape >= static_cast<int>(s.shapes.size())) return;
+            PptxShape& table = s.shapes[static_cast<size_t>(shape)];
+            if (row >= static_cast<int>(table.rows.size()) || col >= static_cast<int>(table.rows[static_cast<size_t>(row)].size()))
+                return;
+            // A table read with no looks of its cells: one per cell.
+            table.cellStyles.resize(table.rows.size());
+            for (size_t r = 0; r < table.rows.size(); ++r) table.cellStyles[r].resize(table.rows[r].size());
+            table.cellStyles[static_cast<size_t>(row)][static_cast<size_t>(col)].fill = hex;
+        }, &after);
+        lastCellRow_ = row;   // the fill follows this cell until another is edited
+        lastCellCol_ = col;
+        edit_->SetFocus(true);
     }
 
     static constexpr double kEmuPerCm = 360000.0;
@@ -910,8 +1016,6 @@ private:
         return {{Tr("Black"), "000000"}, {Tr("Dark grey"), "404040"}, {Tr("White"), "FFFFFF"}, {Tr("Red"), "C00000"},
                 {Tr("Orange"), "ED7D31"}, {Tr("Green"), "70AD47"}, {Tr("Blue"), "4472C4"}, {Tr("Purple"), "7030A0"}};
     }
-    // The tables Insert table offers: rows, columns.
-    static std::vector<std::pair<int, int>> TableSizes() { return {{2, 2}, {3, 3}, {4, 4}, {3, 5}, {5, 3}, {6, 4}}; }
 
     // Whether a selected shape passes `test`.
     bool SelectedShape(const std::function<bool(const PptxShape&)>& test) const {

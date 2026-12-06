@@ -4,6 +4,7 @@
 // gates CMake sets — and whatever an application or plugin registers on top of
 // it, and answers the "is this that kind of file" / "can we decode it"
 // questions from that one place.
+// Version: 0.3.0 - rewrapVideo (merged like convertVideo; it claims nothing about encoding)
 // Version: 0.2.0 - convertVideo (merged like the audio callbacks; it makes the entry canEncode)
 // Version: 0.1.0
 // Last Modified: 2026-11-15
@@ -74,6 +75,7 @@ void MergeInto(MediaCodecRegistration& target, const MediaCodecRegistration& inc
     if (incoming.decodeAudio)          target.decodeAudio = incoming.decodeAudio;
     if (incoming.encodeAudio)          target.encodeAudio = incoming.encodeAudio;
     if (incoming.convertVideo)         target.convertVideo = incoming.convertVideo;
+    if (incoming.rewrapVideo)          target.rewrapVideo = incoming.rewrapVideo;
     if (incoming.probeFile)            target.probeFile = incoming.probeFile;
     for (const std::string& alias : incoming.aliases) {
         const std::string a = NormalizeExtension(alias);

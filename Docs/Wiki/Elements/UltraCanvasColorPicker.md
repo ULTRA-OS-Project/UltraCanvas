@@ -87,6 +87,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetShowColorWheel` | `void SetShowColorWheel(bool show)` | Compact mode hides the colour wheel and preview swatches, leaving only the channel sliders (useful as an inline editor inside a toolbar/panel). |
 | `SetShowAlpha` | `void SetShowAlpha(bool show)` |  |
 | `SetShowBackgroundColor` | `void SetShowBackgroundColor(bool show)` | Foreground only (false): one colour is edited - a palette entry, a single fill. The background swatch and the swap arrow are not drawn, and the right button and the eyedropper's right click work on the foreground as the left ones do. On by default. |
+| `SetSaveSpace` | `void SetSaveSpace(bool on)` | Save-space layout, colour circle (Ring) design only: the block under the circle - the swatches and eyedropper at the left, the hex field (bottom line) and in Dropdown mode the HSV/HSL/RGB dropdown (above it) at the right - rises into the circle's free bottom corners as far as keeps the ring a row gap clear of each … |
 | `SetSurfacePreview` | `void SetSurfacePreview(const Color& c)` | A colour the pointer is over somewhere else - a palette swatch under the picker - floods the picker's surface, as hovering its own foreground or background swatch does, until ClearSurfacePreview. Hovering one of the picker's own swatches still shows that one. |
 | `ClearSurfacePreview` | `void ClearSurfacePreview()` |  |
 | `SetAutoHeight` | `void SetAutoHeight(bool on)` |  |
@@ -117,6 +118,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetShowColorWheel` | `bool GetShowColorWheel() const` |  |
 | `GetShowAlpha` | `bool GetShowAlpha() const` |  |
 | `GetShowBackgroundColor` | `bool GetShowBackgroundColor() const` |  |
+| `GetSaveSpace` | `bool GetSaveSpace() const` |  |
 | `HasSurfacePreview` | `bool HasSurfacePreview() const` |  |
 | `GetAutoHeight` | `bool GetAutoHeight() const` | The widget sets its own height to what its content needs at its width, and keeps it so as the content changes: the channel section opened or closed, another design chosen, the alpha row, the UI scale. In a flex column - a toolbox panel - what is below the picker moves up and down with it, so a collapsed picker takes … |
 | `GetStyle` | `const ColorPickerStyle& GetStyle() const` |  |

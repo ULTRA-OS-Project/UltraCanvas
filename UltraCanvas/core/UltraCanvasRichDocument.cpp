@@ -2,6 +2,10 @@
 // UCRichDocument serializers: Markdown (editable round-trip), HTML
 // (read-only rich view), plain text — plus media helpers shared by the
 // ODT/DOCX readers and writers.
+// Version: 1.13.0 - ToHTML writes a notBold run (a regular word in a heading) as font-weight:normal
+// Version: 1.12.1 - ToHTML writes a heading's text without a <b> of its own: <hN> is bold already
+// Version: 1.12.0 - ToHTML writes a paragraph's, heading's and list item's line spacing as CSS
+//                  line-height: a set height in pt, a multiple of the font's line as a plain number
 // Version: 1.11.0 - ParagraphStyleOf
 // Version: 1.10.0 - ApplyPreset: connectors (bent, curved), double and notched arrows, stars of 6 to 32 points,
 //                   hepta-, deca- and dodecagons, snipped and rounded rectangles, callouts, more flowchart shapes
@@ -22,7 +26,7 @@
 //                  (ImportHTMLToRichDocument); its own tokenizer, entity table
 //                  and CSS reader are gone
 // Version: 1.2.0
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichDocument.h"
@@ -2166,6 +2170,8 @@ std::string RunsToHtml(const std::vector<RichTextRun>& runs,
         // "24,500000pt" on a comma-decimal one, which no CSS reader takes.
         if (run.fontSizePt > 0) style += "font-size:" + FormatFloatClassic(run.fontSizePt) + "pt;";
         if (run.letterSpacingPt) style += "letter-spacing:" + FormatFloatClassic(*run.letterSpacingPt) + "pt;";
+        // A regular word in a heading, which is bold of its own.
+        if (run.notBold && !run.bold) style += "font-weight:normal;";
         if (!style.empty()) body = "<span style=\"" + style + "\">" + body + "</span>";
         if (!run.linkTarget.empty()) {
             body = "<a href=\"" + EscapeHtml(run.linkTarget) + "\">" + body + "</a>";
@@ -2204,6 +2210,19 @@ const char* AlignCss(RichTextAlign align) {
         case RichTextAlign::Justify: return "justify";
         default: return nullptr;
     }
+}
+
+// A paragraph's line spacing as CSS line-height (with its ';'), or nothing.
+// A set height ("exactly", or "at least", which CSS has no word for) in
+// points; a multiple of the font's own line as a plain number, a multiple
+// of the font size - the same multiple of CSS's normal line (1.2 sizes), as
+// the HTML importer reads it back.
+std::string LineHeightCss(const RichDocBlock& block) {
+    if (block.lineHeightPt > 0.0f)
+        return "line-height:" + FormatFloatClassic(std::round(block.lineHeightPt * 100.0) / 100.0) + "pt;";
+    if (block.lineSpacing > 0.0f)
+        return "line-height:" + FormatFloatClassic(std::round(block.lineSpacing * 1.2 * 1000.0) / 1000.0) + ";";
+    return std::string();
 }
 
 } // namespace
@@ -2259,8 +2278,18 @@ std::string UCRichDocument::ToHTML(const RichDocumentHTMLOptions& options) const
                     const std::string id = options.headingId(level, ConcatenateRunText(block.runs));
                     if (!id.empty()) html << " id=\"" << EscapeHtml(id) << "\"";
                 }
-                if (const char* alignCss = AlignCss(block.align)) html << " style=\"text-align:" << alignCss << "\"";
-                html << ">" << runsHtml(block.runs) << "</h" << level << ">\n";
+                {
+                    std::string css;
+                    if (const char* alignCss = AlignCss(block.align)) css += std::string("text-align:") + alignCss + ";";
+                    css += LineHeightCss(block);
+                    if (!css.empty()) html << " style=\"" << EscapeHtml(css) << "\"";
+                }
+                // A heading is bold already: its runs' bold (a heading style's,
+                // or the one HTML import reads from <hN> itself) would
+                // otherwise come out as <hN><b>Title</b></hN>.
+                std::vector<RichTextRun> runs = block.runs;
+                for (RichTextRun& run : runs) run.bold = false;
+                html << ">" << runsHtml(runs) << "</h" << level << ">\n";
                 break;
             }
             case RichBlockType::ListItem: {
@@ -2300,10 +2329,12 @@ std::string UCRichDocument::ToHTML(const RichDocumentHTMLOptions& options) const
                 }
                 // <li value> carries a number the item holds itself, which
                 // also keeps a list running on after an interruption.
-                if (block.orderedList && block.listStartNumber > 0) {
-                    html << "<li value=\"" << block.listStartNumber << "\">";
-                } else {
-                    html << "<li>";
+                {
+                    const std::string css = LineHeightCss(block);
+                    html << "<li";
+                    if (block.orderedList && block.listStartNumber > 0) html << " value=\"" << block.listStartNumber << "\"";
+                    if (!css.empty()) html << " style=\"" << EscapeHtml(css) << "\"";
+                    html << ">";
                 }
                 if (block.checkbox) {
                     html << (block.checked ? "<input type=\"checkbox\" disabled checked> "
@@ -2372,6 +2403,7 @@ std::string UCRichDocument::ToHTML(const RichDocumentHTMLOptions& options) const
             default: {
                 std::string css;
                 if (const char* alignCss = AlignCss(block.align)) css += std::string("text-align:") + alignCss + ";";
+                css += LineHeightCss(block);
                 if (block.HasParagraphFrame()) {
                     // Same declarations as a cell frame.
                     RichTableCell frame;

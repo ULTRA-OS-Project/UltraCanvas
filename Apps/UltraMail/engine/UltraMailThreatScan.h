@@ -309,6 +309,9 @@ AuthResults ParseAuthenticationResults(const std::string& headerValue);
 // "DKIM signature and DMARC".
 std::string VerifiedSenderDomain(const AuthResults& auth, const std::string& fromDomain,
                                  std::string* method = nullptr);
+// `method` as VerifiedSenderDomain gave it (and as a message's stored verdict
+// keeps it, in English), in the reader's language.
+std::string VerifiedByName(const std::string& method);
 
 // The first (topmost) value of header `name` in a raw message's header block,
 // folded lines joined; "" when it has none.

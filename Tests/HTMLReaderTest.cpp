@@ -1171,6 +1171,9 @@ static void TestBorderSides() {
     CHECK(st.borderBottom.Width() == 1.f && st.borderLeft.Width() == 2.f);
     CHECK(st.borderRight.style == BorderLineStyle::Dotted && st.borderBottom.style == BorderLineStyle::Solid);
     CHECK(st.borderLeft.color.r == 0 && st.borderLeft.color.g > 0 && st.borderTop.color.r == 0xff);
+    st = styleOf("border:3px double #000000;border-left:2px groove #000000");
+    CHECK(st.borderTop.style == BorderLineStyle::Double && st.borderTop.Width() == 3.f);
+    CHECK(st.borderLeft.style == BorderLineStyle::Solid);
     st = styleOf("border-top-width:5px;border-top-style:solid;border-top-color:#ff0000");
     CHECK(st.borderTop.Width() == 5.f && st.borderTop.color.r == 0xff && st.borderBottom.Width() == 0.f);
     st = styleOf("border:1px #cccccc");                     // no style: no border

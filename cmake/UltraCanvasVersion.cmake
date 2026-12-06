@@ -26,7 +26,6 @@
 #   ULTRACANVASSTART_VERSION    e.g. "0.1.0"   (Docs/UltraCanvasStart/CHANGELOG.md)
 #   ULTRASTORE_VERSION          e.g. "0.1.0"   (Docs/UltraStore/CHANGELOG.md)
 #   ULTRASTOREADMIN_VERSION     e.g. "0.1.0"   (Docs/UltraStoreAdmin/CHANGELOG.md)
-#   ULTRASTOREOPERATOR_VERSION  e.g. "0.1.0"   (Docs/UltraStoreOperator/CHANGELOG.md)
 #
 # and one <APP>_VERSION triple per application that keeps its own changelog:
 #
@@ -130,7 +129,6 @@ _ultracanvas_declare_product(ULTRACLEANER        "Docs/UltraCleaner/CHANGELOG.md
 _ultracanvas_declare_product(ULTRACANVASSTART    "Docs/UltraCanvasStart/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRASTORE          "Docs/UltraStore/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRASTOREADMIN     "Docs/UltraStoreAdmin/CHANGELOG.md")
-_ultracanvas_declare_product(ULTRASTOREOPERATOR  "Docs/UltraStoreOperator/CHANGELOG.md")
 _ultracanvas_declare_product(UOSSETTINGS         "Docs/UOSSettings/CHANGELOG.md")
 _ultracanvas_declare_product(UOSLOCALISATION     "Docs/UOSLocalisation/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAOFFICE         "Docs/UltraOffice/CHANGELOG.md")
@@ -146,6 +144,7 @@ _ultracanvas_declare_product(ULTRACLIPBOARD      "Docs/UltraClipboard/CHANGELOG.
 _ultracanvas_declare_product(ULTRANOTIFICATIONS  "Docs/UltraNotifications/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRASNIP           "Docs/UltraSnip/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRATODO           "Docs/UltraToDo/CHANGELOG.md")
+_ultracanvas_declare_product(FONTFINDER         "Docs/FontFinder/CHANGELOG.md")
 _ultracanvas_declare_product(ANCHORPOINT         "Docs/AnchorPoint/CHANGELOG.md")
 _ultracanvas_declare_product(EMAILCLEANER        "Docs/EmailCleaner/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAAI             "Docs/UltraAI/CHANGELOG.md")

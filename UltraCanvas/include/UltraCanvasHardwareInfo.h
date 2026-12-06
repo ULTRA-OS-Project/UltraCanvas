@@ -2,8 +2,10 @@
 // Read-only hardware inventory and sensor readings: CPU (caches, temperature),
 // GPU, NPU, memory, storage (temperature, connector), network (Ethernet/Wi-Fi),
 // USB controllers and attached devices, Bluetooth adapters and connections.
+// Version: 0.2.0 - CPUInfo::utilizationPercent: the share of time the processors were busy between
+//                  two readings (a snapshot and its RefreshSensors), from the platform's CPU time counters
 // Version: 0.1.0
-// Last Modified: 2026-08-29
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFO_H
@@ -134,7 +136,17 @@ struct CPUInfo {
     // Sensors (present only when the platform exposes them to an unprivileged
     // process; see HardwareSnapshot::warnings when they are missing).
     std::optional<double> temperatureC;
-    std::optional<double> loadPercent;
+    std::optional<double> loadPercent;   // the 1-minute load average per logical core (Linux, macOS)
+    // The share of time all the processors were busy between this snapshot's
+    // previous reading and this one, 0..100: set by RefreshSensors from the
+    // platform's CPU time counters (/proc/stat, GetSystemTimes,
+    // host_statistics), absent after a Capture - one reading has nothing to
+    // compare with - and where the platform has no counters.
+    std::optional<double> utilizationPercent;
+    // The counters it is worked out from, as the platform keeps them (busy
+    // and all time, in its own unit); 0 when not read.
+    uint64_t cpuBusyTime  = 0;
+    uint64_t cpuTotalTime = 0;
 
     // Total size of every cache at `level` in the package (sizeBytes * instanceCount).
     uint64_t TotalCacheSize(int level) const;
@@ -433,6 +445,12 @@ public:
     // state) into an existing snapshot, leaving the inventory alone. This is the
     // call a monitor loop makes; it does not walk the device trees.
     static void RefreshSensors(HardwareSnapshot& snapshot);
+
+    // The busy share between two readings of the CPU time counters, 0..100;
+    // nothing when there is no earlier reading or no time passed between
+    // them (or the counters went back: a reset).
+    static std::optional<double> CPUUtilization(uint64_t previousBusy, uint64_t previousTotal,
+                                                uint64_t busy, uint64_t total);
 
     // ----- Single-category convenience -----
     static CPUInfo                           GetCPU();

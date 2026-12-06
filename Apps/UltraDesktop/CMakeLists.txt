@@ -6,6 +6,7 @@
 # One target, the desktop application; the headless modes (--windows, --apps,
 # --devices, --screenshot) come from the module and need nothing this file adds.
 #
+# Version: 0.4.0 - UltraNet for the widgets (ULTRADESKTOP_HAVE_NET)
 # Version: 0.3.0 - the sources from UltraDesktopSources.cmake, which MobilePC shares
 # Version: 0.2.0 - the clock, popup and volume panels
 # Version: 0.1.0
@@ -49,6 +50,12 @@ target_link_libraries(UltraDesktop PRIVATE Threads::Threads)
 if(TARGET UltraMessageCenter)
     target_link_libraries(UltraDesktop PRIVATE UltraMessageCenter UltraMessage)
     target_compile_definitions(UltraDesktop PRIVATE ULTRADESKTOP_HAVE_NOTIFICATIONS=1)
+endif()
+# The widgets fetch the weather, news and share prices through UltraNet,
+# where the build has it (not WebAssembly, nor iOS without its net feature).
+if(TARGET UltraNet)
+    target_link_libraries(UltraDesktop PRIVATE UltraNet)
+    target_compile_definitions(UltraDesktop PRIVATE ULTRADESKTOP_HAVE_NET=1)
 endif()
 target_compile_features(UltraDesktop PRIVATE cxx_std_20)
 

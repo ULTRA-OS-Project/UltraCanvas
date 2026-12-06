@@ -15,7 +15,7 @@ namespace UltraStoreAdmin {
 
 namespace fs = std::filesystem;
 
-// Shared with Server/UltraStorePay/ultrastore_pay/pages.py (STYLESHEET).
+// Was shared with the earlier payment service's pages (Server/UltraStorePay, removed 2026-12-04).
 const char* const kPageStylesheet = R"css(:root{--bg:#f5f6f8;--surface:#fff;--border:#e2e5ea;--text:#181c23;--muted:#68707d;--accent:#2563eb;--accent-hover:#1d4ed8;--ok:#16a34a}
 @media (prefers-color-scheme:dark){:root{--bg:#111418;--surface:#1a1f27;--border:#2a303a;--text:#e6e8ec;--muted:#9aa3b2;--accent:#3b82f6;--accent-hover:#60a5fa}}
 *{box-sizing:border-box}

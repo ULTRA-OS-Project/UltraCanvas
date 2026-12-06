@@ -16,7 +16,7 @@
 // Built as a deterministic smoke test (FuzzSmokeMain.cpp) and as a libFuzzer
 // binary, in the main build and on its own; see Tests/Fuzz/README.md.
 // Version: 1.0.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "VirtualFSLibArchiveProvider.h"
@@ -72,7 +72,7 @@ const fs::path& Sandbox() {
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     // Small enough that the fuzzer reaches the limit and sees it refuse.
-    VirtualFS::VirtualFS_SetMaxInMemoryBytes(32u << 20);
+    VirtualFS::VirtualFS_SetMaxDecompressedSize(32u << 20);
     auto bytes = std::make_shared<const std::vector<uint8_t>>(data, data + size);
     VirtualFSLibArchiveProvider archive;
     if (archive.OpenFromMemory(bytes, "fuzz.archive") != VirtualFSResult::Ok) return 0;

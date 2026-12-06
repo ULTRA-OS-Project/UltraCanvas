@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailApp.cpp
+// Version: 0.12.0 - several messages selected in the list deleted, moved, marked as spam or
+//                   as read together (RunMessagesAction): one connection, one refresh
 // Version: 0.11.2 - the quit-during-transfers dialog in whole translated sentences
 // Version: 0.11.1 - "Always from this sender" (pictures) keeps a no-reply address with a
 //                   code per message as one sender (SenderLists::Normalize)
@@ -845,6 +847,16 @@ std::shared_ptr<UltraCanvasContainer> UltraMailApp::BuildAccountView(float width
     mailView_.onUnsubscribe = [this](const MessageEnvelope& e) { HandleUnsubscribe(e); };
     mailView_.onMoveTo     = [this](const MessageEnvelope& e, const std::string& folder) {
         HandleMoveMessage(e, folder);
+    };
+    // Several messages selected in the list, acted on together.
+    mailView_.onDeleteMany  = [this](const std::vector<MessageEnvelope>& mail) { HandleDeleteMessages(mail); };
+    mailView_.onJunkMany    = [this](const std::vector<MessageEnvelope>& mail) { HandleJunkMessages(mail); };
+    mailView_.onNotJunkMany = [this](const std::vector<MessageEnvelope>& mail) { HandleNotJunkMessages(mail); };
+    mailView_.onMarkMany    = [this](const std::vector<MessageEnvelope>& mail, bool read) {
+        HandleMarkMessages(mail, read);
+    };
+    mailView_.onMoveManyTo  = [this](const std::vector<MessageEnvelope>& mail, const std::string& folder) {
+        HandleMoveMessages(mail, folder);
     };
     mailView_.onAddFolder = [this](const std::string& accountId, const std::string& parent) {
         HandleAddFolder(accountId, parent);
@@ -1902,6 +1914,102 @@ void UltraMailApp::HandleMoveMessage(const MessageEnvelope& env, const std::stri
             return engine.MoveMessage(env.accountId, env.folder, env.uid, folder, url, opts);
         },
         "Move to " + FolderLabel(env.accountId, folder));
+}
+
+void UltraMailApp::RunMessagesAction(
+    const std::vector<MessageEnvelope>& mail,
+    std::function<SyncOutcome(SyncEngine&, const MessageEnvelope&, const std::string&,
+                              const UltraNetMailOptions&)> each,
+    const std::string& actionName) {
+    if (mail.empty()) return;
+    RunMailboxAction(mail.front().accountId,
+        [mail, each](SyncEngine& engine, const std::string& url,
+                     const UltraNetMailOptions& opts) -> SyncOutcome {
+            // In turn; what was done before a failure stays done, and the
+            // refresh that follows shows what is left.
+            for (const MessageEnvelope& env : mail) {
+                SyncOutcome outcome = each(engine, env, url, opts);
+                if (!outcome) return outcome;
+            }
+            return SyncOutcome{};
+        },
+        actionName);
+}
+
+void UltraMailApp::HandleDeleteMessages(const std::vector<MessageEnvelope>& mail) {
+    if (mail.empty()) return;
+    if (mail.size() == 1) { HandleDeleteMessage(mail.front()); return; }
+    const std::string trash = FolderWithRole(mail.front().accountId, FolderRole::Trash);
+    const bool toTrash = !trash.empty() && trash != mail.front().folder;
+    auto run = [this, mail, trash, toTrash]() {
+        RunMessagesAction(mail,
+            [trash, toTrash](SyncEngine& engine, const MessageEnvelope& env, const std::string& url,
+                             const UltraNetMailOptions& opts) -> SyncOutcome {
+                if (toTrash)
+                    return engine.MoveMessage(env.accountId, env.folder, env.uid, trash, url, opts);
+                // No Trash mailbox (or already in it): as HandleDeleteMessage.
+                SyncOutcome o = engine.SetFlag(env.accountId, env.folder, env.uid,
+                                               Flag_Deleted, true, url, opts);
+                if (o) engine.ForgetMessage(env.accountId, env.folder, env.uid);
+                return o;
+            },
+            "Delete");
+    };
+    // To the trash they can be taken back from; without one they are gone.
+    if (toTrash) { run(); return; }
+    UltraCanvasAlert::Confirm(
+        TrN("Delete {n} message for good?", "Delete {n} messages for good?",
+            static_cast<long long>(mail.size())) + "\n\n" + Tr("This cannot be undone."),
+        Tr("Delete"),
+        [run](bool yes) { if (yes) run(); },
+        window_ ? window_.get() : nullptr);
+}
+
+void UltraMailApp::HandleJunkMessages(const std::vector<MessageEnvelope>& mail) {
+    if (mail.empty()) return;
+    if (mail.size() == 1) { HandleJunkMessage(mail.front()); return; }
+    const std::string junk = FolderWithRole(mail.front().accountId, FolderRole::Junk);
+    if (junk.empty()) {
+        AlertWarning(window_ ? window_.get() : nullptr,
+                     Tr("This account has no Junk (Spam) folder."),
+                     Tr("UltraMail could not find a mailbox marked as Junk on this "
+                     "account, so the messages were not moved."));
+        return;
+    }
+    HandleMoveMessages(mail, junk);
+}
+
+void UltraMailApp::HandleNotJunkMessages(const std::vector<MessageEnvelope>& mail) {
+    if (mail.empty()) return;
+    std::string inbox = FolderWithRole(mail.front().accountId, FolderRole::Inbox);
+    if (inbox.empty()) inbox = "INBOX";
+    HandleMoveMessages(mail, inbox);
+}
+
+void UltraMailApp::HandleMoveMessages(const std::vector<MessageEnvelope>& mail,
+                                      const std::string& folder) {
+    if (mail.empty() || folder.empty() || folder == mail.front().folder) return;
+    if (mail.size() == 1) { HandleMoveMessage(mail.front(), folder); return; }
+    RunMessagesAction(mail,
+        [folder](SyncEngine& engine, const MessageEnvelope& env, const std::string& url,
+                 const UltraNetMailOptions& opts) {
+            return engine.MoveMessage(env.accountId, env.folder, env.uid, folder, url, opts);
+        },
+        "Move to " + FolderLabel(mail.front().accountId, folder));
+}
+
+void UltraMailApp::HandleMarkMessages(const std::vector<MessageEnvelope>& mail, bool read) {
+    // Only the ones it changes anything for.
+    std::vector<MessageEnvelope> change;
+    for (const MessageEnvelope& env : mail)
+        if (((env.flags & Flag_Seen) != 0) != read) change.push_back(env);
+    if (change.empty()) return;
+    RunMessagesAction(change,
+        [read](SyncEngine& engine, const MessageEnvelope& env, const std::string& url,
+               const UltraNetMailOptions& opts) {
+            return engine.SetFlag(env.accountId, env.folder, env.uid, Flag_Seen, read, url, opts);
+        },
+        read ? "Mark as read" : "Mark as unread");
 }
 
 void UltraMailApp::HandleAddFolder(const std::string& accountId, const std::string& parent,
@@ -3391,7 +3499,7 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
             vaultLockReported_ = true;
             AlertWarning(parent, Tr("New mail is not being fetched yet."),
                          Tr("Your mail account passwords are locked. Enter your "
-                         "master password — sending a message or adding an "
+                         "Primary Password — sending a message or adding an "
                          "account will ask for it — and syncing resumes."));
         }
         return;

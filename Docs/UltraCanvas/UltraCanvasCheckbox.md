@@ -215,7 +215,8 @@ mark or the dot in the accent (the element roles `checkbox.mark` and
 font at the body size and the focus ring from `LabeledToggleVisualStyle::FromTheme`.
 Under the theme policy a new control follows the theme by itself; a
 `SetVisualStyle` by hand stops that, `SetFollowTheme(true)` after it keeps
-both.
+both. A checkbox's `SetFont` and `SetFontSize` do not stop it: a theme change
+brings the new colours and keeps the family and size set.
 
 ```cpp
 auto agree = std::make_shared<UltraCanvasCheckbox>("agree", "I agree");

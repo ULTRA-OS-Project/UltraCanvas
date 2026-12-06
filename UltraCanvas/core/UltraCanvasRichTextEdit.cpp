@@ -7,6 +7,10 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.28.0 - a selected chart: GetSelectedChartFrame, GetSelectedChart, SelectChart, SetSelectedChart (its
+//                   engine chart made again), RemoveSelectedChart; InsertChart selects the new chart on request;
+//                   an undo or redo makes the charts anew (a chart's data may have changed)
+// Version: 1.27.0 - a notBold run (a regular word in a heading) is drawn regular
 // Version: 1.26.1 - a space hidden at a line's end is out of the line's set height: a line of "exactly" or
 //                   "at least" no longer grows by it, nor jumps as the caret comes to its end or leaves it
 // Version: 1.26.0 - a paragraph marked right-to-left is laid out right to left whatever its first letter (its
@@ -2751,6 +2755,8 @@ void UltraCanvasRichTextEdit::ApplyRunAttributes(ITextLayout* layout, const Rich
         }
 
         if (run.bold)          add(TextAttributeFactory::CreateFontWeight(FontWeight::Bold));
+        // A regular word in a heading, which is set bold as a whole.
+        else if (run.notBold)  add(TextAttributeFactory::CreateFontWeight(FontWeight::Normal));
         if (run.italic)        add(TextAttributeFactory::CreateFontStyle(FontSlant::Italic));
         if (run.underline)     add(TextAttributeFactory::CreateUnderline(UCUnderlineType::UnderlineSingle));
         if (run.strikethrough) add(TextAttributeFactory::CreateStrikethrough(true));
@@ -4546,6 +4552,47 @@ bool UltraCanvasRichTextEdit::SetSelectedImageAltText(const std::string& altText
     return true;
 }
 
+// ===== CHARTS =====
+
+int UltraCanvasRichTextEdit::GetSelectedChartFrame() const {
+    // (A frame's words being edited: the selection is in them, no chart.)
+    if (furnitureEdit || !HasSelectedImage()) return -1;
+    const int frame = editor.GetFrameIndexAt(selectedImage);
+    return editor.GetChart(frame) ? frame : -1;
+}
+
+const RichChart* UltraCanvasRichTextEdit::GetSelectedChart() const {
+    const int frame = GetSelectedChartFrame();
+    return frame >= 0 ? editor.GetChart(frame) : nullptr;
+}
+
+bool UltraCanvasRichTextEdit::SelectChart(int frameIndex) {
+    if (furnitureEdit || !editor.GetChart(frameIndex)) return false;
+    RichDocPosition at;
+    return editor.FindFrame(frameIndex, at) && SelectImage(at);
+}
+
+bool UltraCanvasRichTextEdit::SetSelectedChart(const RichChart& chart) {
+    if (readOnly) return false;
+    const int frame = GetSelectedChartFrame();
+    if (frame < 0) return false;
+    const RichDocPosition at = selectedImage;
+    if (!editor.SetChart(frame, chart)) return false;
+    // The engine's chart was made from the old data: made again at the next paint.
+    chartCache.erase(frame);
+    AfterEdit();
+    SelectImage(at);
+    return true;
+}
+
+bool UltraCanvasRichTextEdit::RemoveSelectedChart() {
+    if (readOnly || GetSelectedChartFrame() < 0) return false;
+    editor.DeleteSelection();
+    imageSelected = false;
+    AfterEdit();
+    return true;
+}
+
 void UltraCanvasRichTextEdit::DrawImageSelection(IRenderContext* ctx) {
     if (!HasSelectedImage() || printing) return;
     Rect2Df rect;
@@ -6202,6 +6249,8 @@ bool UltraCanvasRichTextEdit::Undo() {
     const RichPageSetup page = editor.GetDocument()->page;
     bool done = editor.Undo();
     if (done) {
+        // A chart's data may be what changed back: its engine chart is made anew.
+        chartCache.clear();
         // A page setup undone: another page, so every block is laid out again.
         if (!(editor.GetDocument()->page == page)) {
             visibleAreaDirty = true;
@@ -6217,6 +6266,8 @@ bool UltraCanvasRichTextEdit::Redo() {
     const RichPageSetup page = editor.GetDocument()->page;
     bool done = editor.Redo();
     if (done) {
+        // A chart's data may be what changed back: its engine chart is made anew.
+        chartCache.clear();
         if (!(editor.GetDocument()->page == page)) {
             visibleAreaDirty = true;
             InvalidateDocument();
@@ -6639,7 +6690,7 @@ void UltraCanvasRichTextEdit::InsertInlineImageFromMemory(const std::string& nam
     AfterEdit();
 }
 
-bool UltraCanvasRichTextEdit::InsertChart(const RichChart& chart, float widthPt, float heightPt) {
+bool UltraCanvasRichTextEdit::InsertChart(const RichChart& chart, float widthPt, float heightPt, bool select) {
     if (readOnly) return false;
     // No wider than the text: a chart copied from a wide sheet is scaled down.
     const RichPageSetup& page = editor.GetDocument()->page;
@@ -6648,8 +6699,10 @@ bool UltraCanvasRichTextEdit::InsertChart(const RichChart& chart, float widthPt,
         heightPt *= column / widthPt;
         widthPt = column;
     }
-    if (editor.InsertChart(chart, widthPt, heightPt) < 0) return false;
+    const int frame = editor.InsertChart(chart, widthPt, heightPt);
+    if (frame < 0) return false;
     AfterEdit();
+    if (select) SelectChart(frame);
     return true;
 }
 

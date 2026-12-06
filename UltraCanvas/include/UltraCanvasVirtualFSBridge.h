@@ -1,7 +1,8 @@
 // UltraCanvas/include/UltraCanvasVirtualFSBridge.h
 // Bridge module connecting UltraCanvas to VirtualFS for compression and archive operations
-// Version: 1.3.2 - IsCABSupported, IsCHMSupported; IsLZXSupported is true only where one of them is
-// Version: 1.3.1 - ReadFromCHM: the path is UTF-8, the entry is unpacked into memory
+// Version: 1.4.0 - ReadFromCHM removed: it needed libmspack, which no build detects, so it
+//                  only ever reported an error; IsLZXSupported and LZXDecompress say what is
+//                  there (LZX inside a CAB, through libarchive)
 // Version: 1.3.0 - ExtractArchive's onExistingFile: what to do with an entry whose file exists
 //                  already (overwrite, skip, or write it under another name)
 // Version: 1.2.0 - UCVFSArchiveWriteOptions::method: what CreateArchive compresses
@@ -62,7 +63,7 @@ enum class UCVFSCompressionType {
     LZ4 = 21,           // LZ4 (fastest)
     Brotli = 22,        // Brotli (web-optimized)
     
-    // Microsoft compression (via libmspack/wimlib)
+    // Microsoft compression: read inside a CAB (libarchive), nowhere else
     LZX = 30,           // LZX (CAB, CHM, WIM, LIT)
     MSZip = 31,         // MS-ZIP (CAB variant)
     Quantum = 32        // Quantum (older CAB)
@@ -448,20 +449,17 @@ public:
     // =========================================================================
     
     /**
-     * @brief Decompresses LZX data (used in CAB, CHM, WIM formats)
+     * @brief Raw LZX data: not supported - always false, with the error set
      * @param input Compressed data
      * @param output Output data
      * @param windowSize LZX window size (32KB to 2MB, power of 2)
      * @param resetInterval Reset interval for streaming (0 = no reset)
-     * @return true on success
+     * @return false
      * 
-     * LZX is Microsoft's proprietary compression used in:
-     * - CAB files (cabinet archives)
-     * - CHM files (compiled HTML help)
-     * - WIM files (Windows imaging format)
-     * - LIT files (Microsoft Reader eBooks)
-     * 
-     * Note: LZX compression (not just decompression) requires libmspack
+     * LZX is Microsoft's compression in CAB, CHM, WIM and LIT files. The one
+     * place it is read is inside a CAB, by libarchive: use ReadFromCAB. A
+     * bare LZX stream, and CHM / LIT files, would need libmspack, which no
+     * build detects (the planned CHM provider, Docs/Modules/VirtualFS).
      */
     static bool LZXDecompress(
         const std::vector<uint8_t>& input,
@@ -484,46 +482,11 @@ public:
         std::vector<uint8_t>& output);
     
     /**
-     * @brief Reads file from CHM archive
-     * @param chmPath Path to CHM file, UTF-8 (opened by its wide name on
-     *        Windows, so a folder or a name outside the code page is found)
-     * @param entryPath Path inside CHM (e.g., "/topic.htm")
-     * @param output Output data; empty on failure
-     * @return true on success
-     * 
-     * CHM (Compiled HTML Help) files use LZX compression
-     * Requires libmspack (-DVIRTUALFS_USE_LIBMSPACK=ON). The entry is
-     * unpacked into memory - nothing is written to disk on the way - and one
-     * larger than VirtualFS_GetMaxInMemoryBytes() is refused.
-     */
-    static bool ReadFromCHM(
-        const std::string& chmPath,
-        const std::string& entryPath,
-        std::vector<uint8_t>& output);
-    
-    /**
-     * @brief Whether this build opens an LZX-compressed container at all
-     * @return IsCABSupported() || IsCHMSupported()
-     *
-     * LZX is read inside the containers that hold it. A bare LZX stream
-     * (LZXDecompress) is read by no build, whatever this answers. Ask
-     * IsCABSupported / IsCHMSupported for the one you are about to open.
+     * @brief Whether LZX is read anywhere
+     * @return true: LZX inside a CAB, through libarchive (ReadFromCAB) - not
+     *         a bare stream (LZXDecompress) nor a CHM file
      */
     static bool IsLZXSupported();
-
-    /**
-     * @brief Whether ReadFromCAB can open a cabinet
-     * @return true where VirtualFS is built with libarchive
-     */
-    static bool IsCABSupported();
-
-    /**
-     * @brief Whether ReadFromCHM can open a compiled help file
-     * @return true where VirtualFS is built with libmspack
-     *         (-DVIRTUALFS_USE_LIBMSPACK=ON); ReadFromCHM fails with
-     *         "requires libmspack" otherwise
-     */
-    static bool IsCHMSupported();
     
     // =========================================================================
     // ARCHIVE OPERATIONS (via VirtualFS)

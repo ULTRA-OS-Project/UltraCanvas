@@ -2,6 +2,11 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.22.0 - appsDisplay ("groups", "cards" or "tree"; an old appsView "tree" is the tree)
+// Version: 0.21.0 - two more widget kinds: "system" (the system monitor) and "air" (air quality)
+// Version: 0.20.1 - InfoItemTitle
+// Version: 0.20.0 - widgets.stocksSource and stocksKeyStamp; the Finnhub key in a vault
+// Version: 0.19.0 - widgets (the weather on the bars, the widget board)
 // Version: 0.18.0 - appsView neither written nor read
 // Version: 0.16.0 - trafficMinutes
 // Version: 0.15.0 - layout, Layouts
@@ -35,6 +40,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSettingsFolder.h"   // UltraCanvasDesktopSettingsFolder
 #include "UltraLocalisation/UltraLocalisation.h"
+#include "UltraVault/UltraVaultDeviceKeyVault.h"   // the Finnhub key
 
 #include <algorithm>
 #include <cctype>
@@ -180,6 +186,31 @@ std::string DesktopSettings::ToJson() const {
         if (parsed.success && kanban.IsObject()) board.Set("board", std::move(kanban));
     }
     root.Set("categoryBoard", std::move(board));
+    JSONValue widgetsJson = JSONValue::MakeObject();
+    widgetsJson.Set("weatherOnBar", widgets.weatherOnBar);
+    widgetsJson.Set("placeName", widgets.placeName);
+    widgetsJson.Set("latitude", widgets.latitude);
+    widgetsJson.Set("longitude", widgets.longitude);
+    widgetsJson.Set("units", widgets.units);
+    widgetsJson.Set("refreshMinutes", widgets.refreshMinutes);
+    widgetsJson.Set("boardVisible", widgets.boardVisible);
+    widgetsJson.Set("stocksSource", widgets.stocksSource);
+    if (widgets.stocksKeyStamp != 0) widgetsJson.Set("stocksKeyStamp", widgets.stocksKeyStamp);
+    JSONValue cards = JSONValue::MakeArray();
+    for (const DesktopWidget& w : widgets.board) {
+        JSONValue card = JSONValue::MakeObject();
+        card.Set("id", w.id);
+        card.Set("kind", w.kind);
+        if (!w.feed.empty()) card.Set("feed", w.feed);
+        if (!w.symbols.empty()) {
+            JSONValue symbols = JSONValue::MakeArray();
+            for (const std::string& symbol : w.symbols) symbols.Append(JSONValue(symbol));
+            card.Set("symbols", std::move(symbols));
+        }
+        cards.Append(std::move(card));
+    }
+    widgetsJson.Set("board", std::move(cards));
+    root.Set("widgets", std::move(widgetsJson));
     JSONValue pinned = JSONValue::MakeArray();
     for (const std::string& key : pinnedApps) pinned.Append(JSONValue(key));
     root.Set("pinnedApps", std::move(pinned));
@@ -187,6 +218,7 @@ std::string DesktopSettings::ToJson() const {
     for (const std::string& program : startWithDesktop) startup.Append(JSONValue(program));
     root.Set("startWithDesktop", std::move(startup));
     root.Set("startupDefaults", startupDefaults);
+    root.Set("appsDisplay", appsDisplay);
     root.Set("appsSplitAbove", appsSplitAbove);
     root.Set("recentAppsShown", recentAppsShown);
     JSONValue recent = JSONValue::MakeArray();
@@ -284,6 +316,44 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
         const JSONValue& kanban = board.Get("board");
         if (kanban.IsObject()) cb.board = JSON::Serialize(kanban);
     }
+    const JSONValue& widgetsJson = root.Get("widgets");
+    if (widgetsJson.IsObject()) {
+        WidgetSettings& ws = loaded.widgets;
+        ws.weatherOnBar = widgetsJson.Get("weatherOnBar").GetBoolean(ws.weatherOnBar);
+        ws.placeName = widgetsJson.Get("placeName").GetString();
+        const double latitude = widgetsJson.Get("latitude").GetNumber(0);
+        const double longitude = widgetsJson.Get("longitude").GetNumber(0);
+        if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) ws.placeName.clear();
+        else {
+            ws.latitude = latitude;
+            ws.longitude = longitude;
+        }
+        const std::string units = widgetsJson.Get("units").GetString(ws.units);
+        if (units == "metric" || units == "imperial") ws.units = units;
+        const int refresh = static_cast<int>(widgetsJson.Get("refreshMinutes").GetInteger(ws.refreshMinutes));
+        ws.refreshMinutes = std::clamp(refresh, 10, 240);
+        ws.boardVisible = widgetsJson.Get("boardVisible").GetBoolean(false);
+        const std::string source = widgetsJson.Get("stocksSource").GetString(ws.stocksSource);
+        if (WidgetSettings::IsStocksSource(source)) ws.stocksSource = source;
+        ws.stocksKeyStamp = static_cast<int>(widgetsJson.Get("stocksKeyStamp").GetInteger(0));
+        const JSONValue& cards = widgetsJson.Get("board");
+        if (cards.IsArray()) {
+            // The file's cards, not the defaults: an empty board stays empty.
+            ws.board.clear();
+            for (const JSONValue& card : cards.GetElements()) {
+                const std::string kind = card.Get("kind").GetString();
+                if (!WidgetSettings::IsWidgetKind(kind)) continue;   // a newer desktop's kind
+                DesktopWidget& w = ws.AddWidget(kind);
+                const std::string id = card.Get("id").GetString();
+                if (!id.empty() && !ws.FindWidget(id)) w.id = id;
+                w.feed = card.Get("feed").GetString();
+                for (const JSONValue& symbol : card.Get("symbols").GetElements()) {
+                    const std::string text = symbol.GetString();
+                    if (!text.empty()) w.symbols.push_back(text);
+                }
+            }
+        }
+    }
     const JSONValue& startup = root.Get("startWithDesktop");
     if (startup.IsArray()) {
         // The file's list, not the defaults: an empty one means none.
@@ -303,6 +373,11 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
             if (!key.empty()) loaded.SetPinned(key, true);
         }
     }
+    // A file from before 0.18.0 has the window's view then as "appsView":
+    // its tree is the tree display now.
+    if (!root.Contains("appsDisplay") && root.Get("appsView").GetString("") == "tree") loaded.appsDisplay = "tree";
+    const std::string display = root.Get("appsDisplay").GetString(loaded.appsDisplay);
+    if (display == "cards" || display == "groups" || display == "tree") loaded.appsDisplay = display;
     const int split = static_cast<int>(root.Get("appsSplitAbove").GetInteger(loaded.appsSplitAbove));
     loaded.appsSplitAbove = split <= 0 ? 0 : std::clamp(split, 2, 50);
     const int shown = static_cast<int>(root.Get("recentAppsShown").GetInteger(loaded.recentAppsShown));
@@ -446,6 +521,26 @@ std::string InfoItemLabel(const InfoItem& item) {
     return item.label;
 }
 
+std::string InfoItemTitle(const std::string& id) {
+    if (id == "mail") return Tr("Email");
+    if (id == "notifications") return Tr("Notifications");
+    if (id == "upload") return Tr("Upload");
+    if (id == "download") return Tr("Download");
+    if (id == "lan") return Tr("Internet / LAN");
+    if (id == "vpn") return Tr("VPN");
+    if (id == "bluetooth") return Tr("Bluetooth");
+    if (id == "wifi") return Tr("Wi-Fi");
+    if (id == "usb") return Tr("USB");
+    if (id == "keyboard") return Tr("Keyboard");
+    if (id == "webcam") return Tr("Webcam");
+    if (id == "mic") return Tr("Microphone");
+    if (id == "speaker") return Tr("Loudspeaker");
+    if (id == "battery") return Tr("Battery");
+    if (id == "tasks") return Tr("Task Manager");
+    if (id == "tray") return Tr("Other programs' tray icons");
+    return std::string();
+}
+
 bool DesktopSettings::StartsWithDesktop(const std::string& program) const {
     return std::find(startWithDesktop.begin(), startWithDesktop.end(), program) != startWithDesktop.end();
 }
@@ -531,6 +626,102 @@ std::string DesktopSettings::NewStickerId() const {
         if (!taken) return candidate;
         ++next;
     }
+}
+
+// ===== THE WIDGETS =====
+
+bool WidgetSettings::IsWidgetKind(const std::string& kind) {
+    return kind == "weather" || kind == "news" || kind == "stocks" || kind == "clock" || kind == "system" ||
+           kind == "air";
+}
+
+bool WidgetSettings::IsStocksSource(const std::string& source) {
+    return source == "yahoo" || source == "finnhub";
+}
+
+namespace {
+
+constexpr const char* kStocksKeyAccount = "finnhub";
+
+// <the desktop's settings folder>/Widgets: the vault file and its device key.
+UltraVault::DeviceKeyVault WidgetVault() {
+    const fs::path folder = UltraCanvas::UltraCanvasDesktopSettingsFolder();
+    if (folder.empty()) return {};
+    return UltraVault::DeviceKeyVault(PathToUtf8(folder / "Widgets"),
+                                      UltraVault::DeviceKeyVaultProfile{"widgets.vault", "ultraos.desktop.widgets."});
+}
+
+std::string VaultError(const UltraVault::DeviceKeyVault& vault) {
+    return TrF("The key vault could not be opened: {0}",
+               UltraVault::DeviceKeyVault::DescribeUnlockStatus(vault.GetLastUnlockStatus()));
+}
+
+} // namespace
+
+bool LoadStocksKey(std::string& key, std::string* error) {
+    key.clear();
+    UltraVault::DeviceKeyVault vault = WidgetVault();
+    // No vault yet: no key, and nothing to create just to say so.
+    if (vault.GetDirectory().empty() || !vault.Exists()) return true;
+    bool found = false;
+    if (!vault.Use([&](UltraVault::DeviceKeyVault& v) { found = v.Retrieve(kStocksKeyAccount, key); })) {
+        if (error) *error = VaultError(vault);
+        return false;
+    }
+    if (!found) key.clear();
+    return true;
+}
+
+bool SaveStocksKey(const std::string& key, std::string* error) {
+    UltraVault::DeviceKeyVault vault = WidgetVault();
+    if (vault.GetDirectory().empty()) {
+        if (error) *error = Tr("There is no settings folder to keep the key in.");
+        return false;
+    }
+    if (key.empty() && !vault.Exists()) return true;   // nothing stored, nothing to remove
+    bool stored = true;
+    if (!vault.Use([&](UltraVault::DeviceKeyVault& v) {
+            if (key.empty()) v.Remove(kStocksKeyAccount);
+            else stored = v.Store(kStocksKeyAccount, key);
+        })) {
+        if (error) *error = VaultError(vault);
+        return false;
+    }
+    if (!stored && error) *error = Tr("The key could not be written to the vault.");
+    return stored;
+}
+
+std::vector<DesktopWidget> WidgetSettings::DefaultBoard() {
+    // A first board to show what there is: the clock, the weather, the
+    // world news and a handful of the largest companies.
+    std::vector<DesktopWidget> board;
+    board.push_back({"widget1", "clock", "", {}});
+    board.push_back({"widget2", "weather", "", {}});
+    board.push_back({"widget3", "news", "https://feeds.bbci.co.uk/news/world/rss.xml", {}});
+    board.push_back({"widget4", "stocks", "", {"AAPL", "MSFT", "NVDA", "SAP.DE", "^GSPC"}});
+    return board;
+}
+
+DesktopWidget* WidgetSettings::FindWidget(const std::string& id) {
+    for (DesktopWidget& w : board) {
+        if (w.id == id) return &w;
+    }
+    return nullptr;
+}
+
+DesktopWidget& WidgetSettings::AddWidget(const std::string& kind) {
+    int n = static_cast<int>(board.size()) + 1;
+    while (FindWidget("widget" + std::to_string(n))) ++n;
+    DesktopWidget w;
+    w.id = "widget" + std::to_string(n);
+    w.kind = kind;
+    board.push_back(std::move(w));
+    return board.back();
+}
+
+void WidgetSettings::RemoveWidget(const std::string& id) {
+    board.erase(std::remove_if(board.begin(), board.end(), [&](const DesktopWidget& w) { return w.id == id; }),
+                board.end());
 }
 
 } // namespace UltraDesktop

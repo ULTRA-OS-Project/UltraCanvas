@@ -592,6 +592,8 @@ if (editor->GetTableProperties(table)) {         // the caret's table
     table.headerRow = true;
     table.borderWidthPt = 0.5f;                  // < 0: the editor's own grid; 0: no lines
     table.borderColor = "#808080";
+    table.borderStyle = RichBorderStyle::Dashed; // Solid, Dashed, Dotted or Double
+    table.borderStyleMixed = false;              // every line takes it
     table.cellPaddingPt = 4.0f;                  // < 0: the view's default
     editor->SetTableProperties(table);           // one undo step
 }
@@ -604,6 +606,18 @@ header row, and what every cell has in common - its lines, padding and
 vertical alignment. A border of the document's own (`borderWidthPt >= 0`) sets
 `tableBordersFromDocument`, so the cells' lines are drawn instead of the
 editor's grid.
+
+The lines' style - `borderStyle`, a `RichBorderStyle`: `Solid` (the default),
+`Dashed`, `Dotted` or `Double` - is read from the first line a cell draws, and
+`borderStyleMixed` says the cells' lines are not all of it (a Word table with
+a double frame and single lines inside). Set back with the mixed flag still
+on and the style as read - a header row turned on, the padding changed - each
+line keeps its own style; with the flag off every line takes `borderStyle`.
+On the view's own grid (`borderWidthPt < 0`) there are no lines to have a
+style, and a style given with it changes nothing. The view draws a dashed or
+dotted line with a dash pattern and a double one as two thin lines, and the
+DOCX (`w:tcBorders` `w:val`), ODT (`fo:border`) and HTML (`border-*`) writers
+and readers keep it.
 
 `GetEffectiveTableProperties` gives the same as the table is drawn: where
 the document states no lines, the width of the view's grid line (0.75 pt),
@@ -982,8 +996,9 @@ same charts an application uses as elements
 | `Stock` | `UltraCanvasEngineFinancialChart`: series in the order high, low, close - bars - or open, high, low, close - candles |
 
 The chart is laid out for the frame's own size and scaled into its place, so
-it prints and exports as vectors and keeps its proportions under zoom. It is
-shown, not edited: there is no dialog for its data yet.
+it prints and exports as vectors and keeps its proportions under zoom. There
+is no dialog for its data yet; its kind, title and legend are changed through
+the selection below.
 
 ```cpp
 #include "UltraCanvasRichDocumentChart.h"
@@ -1003,6 +1018,51 @@ charts) and the writer writes one back. So the chart is still a chart in
 Word and in Writer, and through a conversion between the two formats. The
 frame also holds the chart as drawn shapes (`RichTextFrame::shapes`, made by
 `UCRichDocument::ChartAsShapes`): what a consumer without the UI stack has.
+
+#### Selecting and changing a chart
+
+A chart is **selected like a picture**: a click on it selects it, the
+outline and handles are drawn round it, `HasSelectedImage` is true and its
+size and wrapping are set as a picture's are. What a host's Chart panel asks
+and changes:
+
+| Call | |
+|---|---|
+| `GetSelectedChartFrame()` | the selected chart's frame index; -1 when no chart is selected (nothing, a picture, a text frame or a drawing) |
+| `GetSelectedChart()` | its `RichChart`; null when none is selected |
+| `SelectChart(frameIndex)` | selects the chart of that frame where a run of the body stands for it |
+| `SetSelectedChart(chart)` | gives it another kind, title, legend or data: one undo step; the chart engine draws it anew and it stays selected. False when nothing changes |
+| `RemoveSelectedChart()` | takes it out of its line, one undo step - as Delete does |
+| `InsertChart(chart, widthPt, heightPt, select)` | `select`: the new chart is selected (the caret otherwise stands after it) |
+
+The editing core does the same by the frame's index: `GetFrameIndexAt(position)`
+(the frame a placeholder stands for), `FindFrame(frameIndex, position)`,
+`GetChart(frameIndex)` and `SetChart(frameIndex, chart)`, which draws the
+frame's shapes again for the new chart (its name and the run's alt text
+follow the title) and records the frame in its undo step, so Undo and Redo
+give the chart back as it was.
+
+```cpp
+// A chart of three categories, selected for a Chart panel.
+RichChart chart;
+chart.kind = RichChart::Kind::Column;
+chart.title = "Sales";
+chart.categories = {"North", "South", "West"};
+RichChartSeries sales;
+sales.name = "2026";
+sales.values = {4.0, 7.0, 5.0};
+chart.series.push_back(sales);
+editor->InsertChart(chart, /*widthPt*/ 360, /*heightPt*/ 216, /*select*/ true);
+
+// The panel's type list and legend toggle: each one undo step.
+if (const RichChart* selected = editor->GetSelectedChart()) {
+    RichChart changed = *selected;
+    changed.kind = RichChart::Kind::Bar;
+    changed.legend = true;
+    editor->SetSelectedChart(changed);
+}
+if (editor->GetSelectedChartFrame() >= 0) editor->RemoveSelectedChart();
+```
 
 ### Structure
 

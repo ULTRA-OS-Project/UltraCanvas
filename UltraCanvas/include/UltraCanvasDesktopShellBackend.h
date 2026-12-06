@@ -144,6 +144,12 @@ namespace DesktopShellBackend {
     // Start a Microsoft Store application by its AppUserModelID (an entry
     // with appUserModelId set). False with the reason where there are none.
     bool LaunchPackagedApplication(const std::string& appUserModelId, std::string& error);
+#ifdef _WIN32
+    // The icon the Start menu shows for an AppUserModelID - a Store
+    // application's tile, a desktop program's shortcut icon - as a cached
+    // PNG file; "" when the shell lists no application under it.
+    std::string AppUserModelIdIconFile(const std::string& appUserModelId, int size);
+#endif
 
     // In place of the system's desktop (UltraCanvasDesktopShell.h). The core
     // has checked that `program` is an existing absolute path, and that `how`

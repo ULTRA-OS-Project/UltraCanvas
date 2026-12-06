@@ -1,9 +1,8 @@
 // VirtualFS/core/VirtualFSCompression.cpp
 // Raw buffer compression/decompression implementation
-// Version: 1.1.0 - a decompressed buffer grows with the bytes that arrive, not
-//                  to the size the stream announces, and stops at
-//                  VirtualFS_GetMaxInMemoryBytes() (OutOfMemory), or at the limit
-//                  the call names (maxBytes)
+// Version: 1.1.0 - every decoder stops at the in-memory limit (TooLarge): the
+//                  buffers grow to it and no further, and a size a Zstd or LZ4
+//                  header claims is not allocated when it is over it
 // Version: 1.0.0
 // Last Modified: 2026-12-05
 // Author: ULTRA OS Framework
@@ -36,6 +35,23 @@ namespace VirtualFS {
 
 namespace {
 
+std::atomic<size_t> maxDecompressedSize{kVirtualFSDefaultMaxDecompressedSize};
+
+// The first size of a decoder's output buffer: the hint, or a guess from
+// the input, never over the limit.
+size_t FirstSize(size_t hint, size_t inputSize, size_t limit) {
+    const size_t guess = hint > 0 ? hint
+                       : (inputSize > (SIZE_MAX - 64) / 4 ? SIZE_MAX : inputSize * 4 + 64);
+    return std::min(guess, limit);
+}
+
+// Doubles a full output buffer, up to the limit; false when it is there.
+bool Grow(std::vector<uint8_t>& output, size_t limit) {
+    if (output.size() >= limit) return false;
+    output.resize(output.size() > limit / 2 ? limit : std::min(limit, std::max<size_t>(output.size() * 2, 64)));
+    return true;
+}
+
 // ============================================================================
 // MAGIC BYTES
 // ============================================================================
@@ -43,44 +59,6 @@ namespace {
 constexpr uint8_t LZ4_MAGIC[4]  = {0x04, 0x22, 0x4D, 0x18};
 constexpr uint8_t ZSTD_MAGIC[4] = {0x28, 0xB5, 0x2F, 0xFD};
 constexpr uint8_t GZIP_MAGIC[2] = {0x1F, 0x8B};
-
-// ============================================================================
-// OUTPUT BUFFER
-// ============================================================================
-
-constexpr uint64_t kDefaultMaxInMemory =
-        sizeof(size_t) > 4 ? (uint64_t(2) << 30) : (uint64_t(512) << 20);
-std::atomic<uint64_t> g_maxInMemory{kDefaultMaxInMemory};
-
-// The limit one VirtualFS_DecompressBuffer call brought along (0: none), for
-// the decompressors it calls on this thread.
-thread_local uint64_t t_callLimit = 0;
-
-size_t MaxOutput() {
-    uint64_t limit = g_maxInMemory.load(std::memory_order_relaxed);
-    if (t_callLimit > 0) limit = std::min(limit, t_callLimit);
-    return static_cast<size_t>(limit);
-}
-
-// The size a decompressor's buffer starts at. `announced` is what the caller
-// or the stream's header says (0: nothing) - believed only as far as the
-// input could plausibly unpack to it, since the header of a twenty-byte
-// stream may say sixteen exabytes. Past that the buffer doubles as data comes.
-size_t InitialOutputSize(size_t inputSize, uint64_t announced) {
-    const uint64_t modest = uint64_t(inputSize) * 4 + 64;
-    const uint64_t plausible = std::max<uint64_t>(uint64_t(inputSize) * 64, 1 << 20);
-    uint64_t start = announced > 0 ? std::min(announced, plausible) : modest;
-    start = std::min<uint64_t>(start, MaxOutput());
-    return static_cast<size_t>(std::max<uint64_t>(start, 64));
-}
-
-// Doubles a full buffer, up to the limit. False at the limit.
-bool GrowOutput(std::vector<uint8_t>& output) {
-    const size_t limit = MaxOutput();
-    if (output.size() >= limit) return false;
-    output.resize(output.size() > limit / 2 ? limit : output.size() * 2);
-    return true;
-}
 
 bool IsZlibHeader(const uint8_t* data, size_t size) {
     // zlib stream: CMF/FLG pair where (CMF*256 + FLG) % 31 == 0 and
@@ -137,8 +115,9 @@ VirtualFSResult DeflateDecompress(const uint8_t* data, size_t size,
         return VirtualFSResult::Error;
     }
 
+    const size_t limit = VirtualFS_GetMaxDecompressedSize();
     output.clear();
-    output.resize(InitialOutputSize(size, sizeHint));
+    output.resize(FirstSize(sizeHint, size, limit));
 
     stream.next_in = const_cast<Bytef*>(data);
     stream.avail_in = static_cast<uInt>(size);
@@ -146,18 +125,16 @@ VirtualFSResult DeflateDecompress(const uint8_t* data, size_t size,
     size_t written = 0;
     int rc = Z_OK;
     while (rc != Z_STREAM_END) {
-        if (written == output.size() && !GrowOutput(output)) {
+        if (written == output.size() && !Grow(output, limit)) {
             inflateEnd(&stream);
             output.clear();
-            return VirtualFSResult::OutOfMemory;
+            return VirtualFSResult::TooLarge;
         }
         stream.next_out = output.data() + written;
-        stream.avail_out = static_cast<uInt>(
-                std::min<size_t>(output.size() - written, 1u << 30));
+        stream.avail_out = static_cast<uInt>(output.size() - written);
 
-        const uInt offered = stream.avail_out;
         rc = inflate(&stream, Z_NO_FLUSH);
-        written += offered - stream.avail_out;
+        written = output.size() - stream.avail_out;
 
         if (rc != Z_OK && rc != Z_STREAM_END) {
             inflateEnd(&stream);
@@ -216,24 +193,34 @@ VirtualFSResult ZstdDecompress(const uint8_t* data, size_t size,
         return VirtualFSResult::ArchiveCorrupt;
     }
 
-    // One loop for both cases. A recorded content size only sizes the first
-    // buffer (see InitialOutputSize); the decoder itself checks that the
-    // frame holds exactly that much.
+    const size_t limit = VirtualFS_GetMaxDecompressedSize();
+    if (contentSize != ZSTD_CONTENTSIZE_UNKNOWN) {
+        // The size the header claims is allocated only when it is allowed.
+        if (contentSize > limit) return VirtualFSResult::TooLarge;
+        output.resize(static_cast<size_t>(contentSize));
+        size_t written = ZSTD_decompress(output.data(), output.size(), data, size);
+        if (ZSTD_isError(written) || written != output.size()) {
+            output.clear();
+            return VirtualFSResult::ArchiveCorrupt;
+        }
+        return VirtualFSResult::Ok;
+    }
+
+    // Content size not recorded: streaming decompression with a growing buffer
     ZSTD_DStream* stream = ZSTD_createDStream();
     if (!stream) return VirtualFSResult::Error;
 
     output.clear();
-    output.resize(InitialOutputSize(
-            size, contentSize != ZSTD_CONTENTSIZE_UNKNOWN ? contentSize : sizeHint));
+    output.resize(FirstSize(sizeHint, size, limit));
 
     ZSTD_inBuffer input = {data, size, 0};
     size_t written = 0;
     size_t rc = 1;
     while (rc != 0) {
-        if (written == output.size() && !GrowOutput(output)) {
+        if (written == output.size() && !Grow(output, limit)) {
             ZSTD_freeDStream(stream);
             output.clear();
-            return VirtualFSResult::OutOfMemory;
+            return VirtualFSResult::TooLarge;
         }
         ZSTD_outBuffer out = {output.data() + written, output.size() - written, 0};
         rc = ZSTD_decompressStream(stream, &out, &input);
@@ -310,7 +297,9 @@ VirtualFSResult LZ4Decompress(const uint8_t* data, size_t size,
         return VirtualFSResult::Error;
     }
 
-    // Use the recorded content size to pre-allocate when present
+    // Use the recorded content size to pre-allocate when present - unless
+    // it is over the limit, which no allocation is made for.
+    const size_t limit = VirtualFS_GetMaxDecompressedSize();
     size_t initialSize = sizeHint;
     {
         LZ4F_frameInfo_t frameInfo;
@@ -322,24 +311,28 @@ VirtualFSResult LZ4Decompress(const uint8_t* data, size_t size,
             LZ4F_freeDecompressionContext(dctx);
             return VirtualFSResult::ArchiveCorrupt;
         }
-        uint64_t announced = sizeHint;
-        if (frameInfo.contentSize > 0) announced = frameInfo.contentSize;
-        initialSize = InitialOutputSize(size, announced);
+        if (frameInfo.contentSize > limit) {
+            LZ4F_freeDecompressionContext(dctx);
+            return VirtualFSResult::TooLarge;
+        }
+        if (frameInfo.contentSize > 0) {
+            initialSize = static_cast<size_t>(frameInfo.contentSize);
+        }
         data += peekSize;
         size -= peekSize;
     }
 
     output.clear();
-    output.resize(initialSize);
+    output.resize(FirstSize(initialSize, size, limit));
 
     size_t consumed = 0;
     size_t written = 0;
     size_t rc = 1;
     while (rc != 0) {
-        if (written == output.size() && !GrowOutput(output)) {
+        if (written == output.size() && !Grow(output, limit)) {
             LZ4F_freeDecompressionContext(dctx);
             output.clear();
-            return VirtualFSResult::OutOfMemory;
+            return VirtualFSResult::TooLarge;
         }
         size_t dstSize = output.size() - written;
         size_t srcSize = size - consumed;
@@ -414,8 +407,9 @@ VirtualFSResult BrotliDecompress(const uint8_t* data, size_t size,
         BrotliDecoderCreateInstance(nullptr, nullptr, nullptr);
     if (!state) return VirtualFSResult::Error;
 
+    const size_t limit = VirtualFS_GetMaxDecompressedSize();
     output.clear();
-    output.resize(InitialOutputSize(size, sizeHint));
+    output.resize(FirstSize(sizeHint, size, limit));
 
     const uint8_t* nextIn = data;
     size_t availIn = size;
@@ -423,10 +417,10 @@ VirtualFSResult BrotliDecompress(const uint8_t* data, size_t size,
 
     BrotliDecoderResult rc = BROTLI_DECODER_RESULT_NEEDS_MORE_OUTPUT;
     while (rc != BROTLI_DECODER_RESULT_SUCCESS) {
-        if (written == output.size() && !GrowOutput(output)) {
+        if (written == output.size() && !Grow(output, limit)) {
             BrotliDecoderDestroyInstance(state);
             output.clear();
-            return VirtualFSResult::OutOfMemory;
+            return VirtualFSResult::TooLarge;
         }
         uint8_t* nextOut = output.data() + written;
         size_t availOut = output.size() - written;
@@ -503,17 +497,6 @@ bool VirtualFS_IsCompressionMethodAvailable(VirtualFSCompressionMethod method) {
     }
 }
 
-uint64_t VirtualFS_GetMaxInMemoryBytes() {
-    return g_maxInMemory.load(std::memory_order_relaxed);
-}
-
-void VirtualFS_SetMaxInMemoryBytes(uint64_t bytes) {
-    // A size_t holds it: the buffers are std::vector.
-    const uint64_t most = static_cast<uint64_t>(SIZE_MAX / 2);
-    g_maxInMemory.store(bytes == 0 ? kDefaultMaxInMemory : std::min(bytes, most),
-                        std::memory_order_relaxed);
-}
-
 VirtualFSCompressionMethod VirtualFS_DetectCompressionMethod(
     const uint8_t* data, size_t size) {
     if (!data || size < 2) {
@@ -571,21 +554,24 @@ VirtualFSResult VirtualFS_CompressBuffer(
     }
 }
 
+void VirtualFS_SetMaxDecompressedSize(size_t bytes) {
+    maxDecompressedSize.store(bytes > 0 ? bytes : kVirtualFSDefaultMaxDecompressedSize,
+                              std::memory_order_relaxed);
+}
+
+size_t VirtualFS_GetMaxDecompressedSize() {
+    return maxDecompressedSize.load(std::memory_order_relaxed);
+}
+
 VirtualFSResult VirtualFS_DecompressBuffer(
     const uint8_t* data, size_t size,
     std::vector<uint8_t>& output,
     VirtualFSCompressionMethod method,
-    size_t sizeHint,
-    uint64_t maxBytes) {
+    size_t sizeHint) {
     output.clear();
     if (!data || size == 0) {
         return VirtualFSResult::InvalidArgument;
     }
-    struct CallLimit {
-        uint64_t previous;
-        explicit CallLimit(uint64_t bytes) : previous(t_callLimit) { t_callLimit = bytes; }
-        ~CallLimit() { t_callLimit = previous; }
-    } callLimit(maxBytes);
 
     if (method == VirtualFSCompressionMethod::Auto) {
         method = VirtualFS_DetectCompressionMethod(data, size);
@@ -596,7 +582,7 @@ VirtualFSResult VirtualFS_DecompressBuffer(
 
     switch (method) {
         case VirtualFSCompressionMethod::Store:
-            if (size > MaxOutput()) return VirtualFSResult::OutOfMemory;
+            if (size > VirtualFS_GetMaxDecompressedSize()) return VirtualFSResult::TooLarge;
             output.assign(data, data + size);
             return VirtualFSResult::Ok;
 #ifdef VIRTUALFS_HAS_ZLIB

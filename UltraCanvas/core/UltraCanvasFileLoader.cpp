@@ -1,8 +1,10 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
-// Version: 1.16.1 - SetMaxDecompressedBytes / GetMaxDecompressedBytes; a file that unpacks beyond the
-//          in-memory limit is an error, not handed over still compressed
+// Version: 1.18.0 - Set/GetMaxDecompressedSize (VirtualFS's in-memory limit, or one of its own
+//                  without VirtualFS); LoadFile fails a file that decompresses past it
+// Version: 1.17.0 - RepairVideoFile / CanRepairVideoFile: a movie header out of reach corrected in
+//                  place, else the packets rewrapped by the type's registered rewrapper (VideoFX)
 // Version: 1.16.0 - AddPresentationLoadTypes
 // Version: 1.15.1 - LoadVectorDocument / CanLoadVectorDocument / GetVectorLoadExtensions: the formats
 //                  opened for editing only (ImportableVectorExtensions - PDF) as well
@@ -38,6 +40,7 @@
 #include "UltraCanvasImage.h"
 #include "UltraCanvasAudio.h"
 #include "UltraCanvasMediaCodecRegistry.h"   // SaveAudio's encoders, ConvertVideoFile's converters
+#include "UltraCanvasVideoFileInfo.h"         // RepairVideoFile: what is wrong with the file
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasConfig.h"   // GetResourcesDir: the prompt's lock icon
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
@@ -89,9 +92,6 @@ namespace UltraCanvas {
             return true;
         }
 
-        // SetMaxDecompressedBytes; 0: VirtualFS's limit alone.
-        std::atomic<uint64_t> g_maxDecompressedBytes{0};
-
         // Transparent decompression: apps get the plain payload regardless of
         // whether the source was gzip/zlib/Zstd/LZ4 compressed. Detection is
         // by magic bytes; content that only looks compressed (the zlib header
@@ -105,19 +105,19 @@ namespace UltraCanvas {
             if (method == VirtualFS::VirtualFSCompressionMethod::Auto) return;
 
             std::vector<uint8_t> plain;
-            const VirtualFS::VirtualFSResult unpacked = VirtualFS::VirtualFS_DecompressBuffer(
-                    out.bytes.data(), out.bytes.size(), plain, method, 0,
-                    g_maxDecompressedBytes.load(std::memory_order_relaxed));
-            if (unpacked == VirtualFS::VirtualFSResult::OutOfMemory) {
-                // It did decode - for as long as it was let. Handing the
-                // compressed bytes over as the content would be wrong, and so
-                // would holding what it unpacks to.
+            const auto decoded = VirtualFS::VirtualFS_DecompressBuffer(out.bytes.data(), out.bytes.size(),
+                                                                       plain, method);
+            if (decoded == VirtualFS::VirtualFSResult::TooLarge) {
+                // Not handed on compressed either: the caller asked for the
+                // payload, and this one is over the limit.
                 out.success = false;
-                out.error = "the file unpacks to more than may be held in memory";
+                out.error = "the file decompresses to more than the in-memory limit (" +
+                            std::to_string(VirtualFS::VirtualFS_GetMaxDecompressedSize() >> 20) + " MiB): " +
+                            out.sourceUri;
                 out.bytes.clear();
                 return;
             }
-            if (unpacked == VirtualFS::VirtualFSResult::Ok) {
+            if (decoded == VirtualFS::VirtualFSResult::Ok) {
                 // gzip and zlib both decode through Deflate; report gzip by
                 // its distinct magic so callers see the on-disk format
                 if (method == VirtualFS::VirtualFSCompressionMethod::Deflate &&
@@ -136,20 +136,41 @@ namespace UltraCanvas {
         }
     }
 
+#ifdef ULTRACANVAS_HAS_VIRTUALFS
+    static_assert(UltraCanvasFileLoader::DefaultMaxDecompressedSize ==
+                  VirtualFS::kVirtualFSDefaultMaxDecompressedSize,
+                  "the file loader's in-memory limit is VirtualFS's");
+#else
+    namespace {
+        std::atomic<size_t> maxDecompressedSize{UltraCanvasFileLoader::DefaultMaxDecompressedSize};
+    }
+#endif
+
+    void UltraCanvasFileLoader::SetMaxDecompressedSize(size_t bytes) {
+        // The package reader the office and drawing formats open (.odg,
+        // .docx, ...) keeps its own copy: it is compiled without the loader.
+        UCZipPackageReader::SetMaxEntrySize(bytes);
+#ifdef ULTRACANVAS_HAS_VIRTUALFS
+        VirtualFS::VirtualFS_SetMaxDecompressedSize(bytes);
+#else
+        maxDecompressedSize.store(bytes > 0 ? bytes : DefaultMaxDecompressedSize);
+#endif
+    }
+
+    size_t UltraCanvasFileLoader::GetMaxDecompressedSize() {
+#ifdef ULTRACANVAS_HAS_VIRTUALFS
+        return VirtualFS::VirtualFS_GetMaxDecompressedSize();
+#else
+        return maxDecompressedSize.load();
+#endif
+    }
+
     bool UltraCanvasFileLoader::IsUrl(const std::string& s) {
         return StartsWithCaseInsensitive(s, "http://")  ||
                StartsWithCaseInsensitive(s, "https://") ||
                StartsWithCaseInsensitive(s, "ftp://")   ||
                StartsWithCaseInsensitive(s, "ftps://")  ||
                StartsWithCaseInsensitive(s, "sftp://");
-    }
-
-    void UltraCanvasFileLoader::SetMaxDecompressedBytes(uint64_t bytes) {
-        g_maxDecompressedBytes.store(bytes, std::memory_order_relaxed);
-    }
-
-    uint64_t UltraCanvasFileLoader::GetMaxDecompressedBytes() {
-        return g_maxDecompressedBytes.load(std::memory_order_relaxed);
     }
 
     FileBytesResult UltraCanvasFileLoader::LoadFile(const std::string& pathOrUrl,
@@ -912,6 +933,107 @@ namespace UltraCanvas {
             opts.AddFilter(codec.description.empty() ? codec.extension : codec.description, extensions);
         }
         PutDefaultTypeFirst(opts);
+    }
+
+    // ===== A DAMAGED VIDEO REPAIRED =====
+
+    namespace {
+        // The video registration whose rewrapper writes `ext`, or null.
+        std::shared_ptr<const MediaCodecRegistration> VideoRewrapperFor(const std::string& ext) {
+            if (ext.empty()) return nullptr;
+            auto codec = FindMediaCodecByExtension(MediaCodecKind::Video, ext);
+            return codec && codec->rewrapVideo ? codec : nullptr;
+        }
+    } // namespace
+
+    bool UltraCanvasFileLoader::CanRepairVideoFile(const std::string& path) {
+        VideoFileInfo info;
+        if (path.empty() || IsUrl(path) || !ReadVideoFileInfo(path, info)) return false;
+        if (CanRepairVideoFileStructure(info)) return true;
+        return info.hasMovieHeader && VideoRewrapperFor(LowerExtensionOf(path)) != nullptr;
+    }
+
+    bool UltraCanvasFileLoader::RepairVideoFile(const std::string& sourcePath, const std::string& targetPath,
+                                                std::string& outError,
+                                                const std::function<bool(double fraction)>& progress) {
+        namespace fs = std::filesystem;
+        outError.clear();
+        if (sourcePath.empty() || targetPath.empty()) { outError = "No file to repair"; return false; }
+        if (IsUrl(sourcePath) || IsUrl(targetPath)) { outError = "a URL cannot be repaired"; return false; }
+        const fs::path source = PathFromUtf8(sourcePath);
+        const fs::path target = PathFromUtf8(targetPath);
+        std::error_code ec;
+        if (!fs::is_regular_file(source, ec)) { outError = "Cannot read " + sourcePath; return false; }
+        if (fs::equivalent(source, target, ec)) {
+            outError = "The repaired copy needs a name of its own - the original is kept";
+            return false;
+        }
+        VideoFileInfo info;
+        if (!ReadVideoFileInfo(sourcePath, info)) {
+            outError = "Only MP4, MOV and 3GP files can be repaired";
+            return false;
+        }
+        if (progress && !progress(0.0)) { outError = "Stopped"; return false; }
+
+        // 1. The index is in the file, out of reach: one size corrected.
+        if (CanRepairVideoFileStructure(info)) {
+            const fs::path partial = PartialVideoPath(target);
+            if (!RepairVideoFileStructure(sourcePath, PathToUtf8(partial), outError)) {
+                std::error_code ignored;
+                fs::remove(partial, ignored);
+                return false;
+            }
+            if (progress) progress(1.0);
+            return PutVideoInPlace(partial, target, outError);
+        }
+
+        // 2. No index at all: nothing can rebuild it from this file alone.
+        if (!info.hasMovieHeader) {
+            outError = DescribeVideoFileDamage(info);
+            if (outError.empty()) outError = "The file has no movie header to repair from";
+            return false;
+        }
+
+        // 3. The index is there: every packet that reads copied into a new
+        //    file, by the type's rewrapper.
+        const std::string ext = LowerExtensionOf(targetPath);
+        const auto codec = VideoRewrapperFor(ext);
+        if (!codec) {
+            outError = "This build has no video repair for ." + ext + " files (it comes with VideoFX, on FFmpeg)";
+            return false;
+        }
+        bool stopped = false;
+        MediaProgressFn report;
+        if (progress) {
+            report = [&progress, &stopped](double fraction) {
+                if (stopped) return false;
+                if (!progress(fraction)) stopped = true;
+                return !stopped;
+            };
+        }
+        const fs::path partial = PartialVideoPath(target);
+        std::string error;
+        bool ok = false;
+        try {
+            ok = codec->rewrapVideo(sourcePath, PathToUtf8(partial), report, error);
+        } catch (const std::exception& e) {
+            ok = false;
+            error = e.what();
+        } catch (...) {
+            ok = false;                  // a throwing rewrapper must not take the program down
+            error = "the repair failed";
+        }
+        if (ok && !stopped && !fs::is_regular_file(partial, ec)) {
+            ok = false;
+            error = "the repair wrote no file";
+        }
+        if (!ok || stopped) {
+            std::error_code ignored;
+            fs::remove(partial, ignored);
+            outError = stopped ? std::string("Stopped") : error.empty() ? std::string("The repair failed") : error;
+            return false;
+        }
+        return PutVideoInPlace(partial, target, outError);
     }
 
     std::shared_ptr<UCRichDocument> UltraCanvasFileLoader::LoadTextDocument(

@@ -54,6 +54,8 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # UltraNotifications keeps the notifications after their toast has gone and
 # counts the unread for UltraDesktop's bell.
 # UltraToDo is the task list, with reminders and alarms.
+# FontFinder offers openly licensed fonts from the ULTRA OS font mirror and
+# installs them for the user; built only with UltraCrypt (libsodium) and UltraNet.
 # UltraAccount is the ULTRA OS account: sign-up, email and phone, subscription.
 # UltraWeb carries its WebAssembly engine (wasmtime) linked in statically.
 # UltraCanvasStart, the setup application, is in the bundle like every app;
@@ -65,7 +67,7 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 APPS=(UltraCanvasDemo Texter UltraFiler UltraMail UltraAIApp UltraViewer UltraPaint ArtCreator
       UltraNetMonitor DeviceExplorer ultramsg UOS-Settings UOS-Localisation UltraClaude
       UltraAuthenticator UltraAccount UltraPassword UltraClipboard UltraNotifications UltraToDo UltraWeb UltraCanvasStart UltraPress
-      SmartHomeCenter UltraDBAdmin)
+      SmartHomeCenter UltraDBAdmin FontFinder)
 
 # AnchorPoint is peer-to-peer file sharing: the window, and `anchorpoint-cli`,
 # the same transfers from a terminal. Both output to bin/.
@@ -74,6 +76,21 @@ APPS+=(AnchorPoint anchorpoint-cli)
 # ChatCube, the messenger; its networks are the UltraIM provider modules
 # copied to bin/Plugins/UltraIM below.
 APPS+=(ChatCube)
+
+# UltraFeedback is the report window behind "Report a problem" in Texter,
+# ArtCreator, UltraPaint, UltraClipboard and UltraOffice: they start it by
+# name from their own folder (bin/ here), so it travels with them. Outputs
+# to bin/.
+APPS+=(UltraFeedback)
+
+# Programs an app starts by name that this package leaves out on purpose,
+# each with its reason; the check after the executables are copied refuses
+# every other one that was built and is not in the package.
+#   UltraDesktop  the desktop is not part of the portable package; the name
+#                 is looked up by UltraDesktop itself and by UOS-Settings,
+#                 where it becomes the system's desktop
+#   UltraSnip     started by UltraDesktop's screenshot button only
+STARTED_BUT_NOT_PACKAGED=(UltraDesktop UltraSnip)
 
 # Shared libraries that must come from the host, NOT be bundled: the glibc/loader
 # core, and the GPU/GL/driver + display stack that has to match the running system.
@@ -158,6 +175,33 @@ for app in "${APPS[@]}"; do
 done
 if [ "${#FOUND_APPS[@]}" -eq 0 ]; then
     echo "Error: no executables found in $BUILDDIR" >&2
+    exit 1
+fi
+
+# A program one app starts by name has to be in the package with it:
+# UltraCanvasDesktopShell::LaunchProgram looks beside the running executable
+# (bin/ here) and then on the PATH. Being built is not enough - UltraFeedback
+# was built by every CI run and was in no Linux archive, because APPS did not
+# name it and the "skip" line above is all that said so; "Report a problem"
+# then answered "UltraFeedback could not be started" in each of them. So every
+# name the sources start that this build produced is in bin/ by now, or is
+# listed in STARTED_BUT_NOT_PACKAGED with its reason.
+MISSING_COMPANIONS=()
+while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    [ -e "$PKG/bin/$name" ] && continue
+    # Not something this build made (cmake, sudo, pkg-config ...): the
+    # system's own program, nothing to package.
+    [ -f "$BUILDDIR/$name" ] || [ -f "$BUILDDIR/bin/$name" ] || continue
+    case " ${STARTED_BUT_NOT_PACKAGED[*]} " in *" $name "*) continue ;; esac
+    MISSING_COMPANIONS+=("$name")
+done < <(grep -rhoE '(LaunchProgram|FindProgram)\("[A-Za-z0-9_.-]+"' \
+             --include='*.cpp' --include='*.h' --include='*.mm' \
+             "$PROJECTDIR/Apps" "$PROJECTDIR/UltraCanvas" \
+         | sed -E 's/.*\("([^"]+)"/\1/' | sort -u)
+if [ "${#MISSING_COMPANIONS[@]}" -gt 0 ]; then
+    echo "Error: built, started by name from another app, and not in the package: ${MISSING_COMPANIONS[*]}" >&2
+    echo "       Add each to APPS in package-linux.sh, or to STARTED_BUT_NOT_PACKAGED with the reason." >&2
     exit 1
 fi
 

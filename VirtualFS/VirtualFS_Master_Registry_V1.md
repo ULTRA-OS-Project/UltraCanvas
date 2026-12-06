@@ -170,6 +170,7 @@ enum class VirtualFSResult {
     // Resource errors (300-399)
     OutOfMemory = 300,      // Memory allocation failed
     TooManyOpenFiles = 301, // File handle limit reached
+    TooLarge = 302,         // Larger than the in-memory limit
     
     // Provider errors (400-499)
     ProviderNotFound = 400, // No provider for format
@@ -826,32 +827,26 @@ VirtualFSResult VirtualFS_DecompressBuffer(
     const uint8_t* data, size_t size,
     std::vector<uint8_t>& output,
     VirtualFSCompressionMethod method = VirtualFSCompressionMethod::Auto,
-    size_t sizeHint = 0,
-    uint64_t maxBytes = 0);
+    size_t sizeHint = 0);
     // Decompresses a memory buffer
     // @param data - Input buffer start (compressed stream)
     // @param size - Input size in bytes
     // @param output - Receives the decompressed data (replaced)
     // @param method - Compression method; Auto detects from magic bytes
-    // @param sizeHint - Expected decompressed size (0 = unknown); the buffer
-    //                   starts at it, where the input could plausibly hold it
-    // @param maxBytes - This call's own ceiling for the output (0 = none);
-    //                   it lowers VirtualFS_GetMaxInMemoryBytes(), never raises it
+    // @param sizeHint - Expected decompressed size (0 = unknown); used to
+    //                   pre-allocate when the stream does not record it
     // @return Success; NotSupported if method not compiled in;
     //         ArchiveUnsupported if Auto detection fails;
     //         ArchiveCorrupt on a malformed stream;
-    //         OutOfMemory beyond the lower of maxBytes and
-    //         VirtualFS_GetMaxInMemoryBytes()
-    // Vector overload: VirtualFS_DecompressBuffer(input, output, method, sizeHint, maxBytes)
+    //         TooLarge past the in-memory limit
+    // Vector overload: VirtualFS_DecompressBuffer(input, output, method, sizeHint)
 
-uint64_t VirtualFS_GetMaxInMemoryBytes();
-void VirtualFS_SetMaxInMemoryBytes(uint64_t bytes);
-    // The most bytes one decompressed buffer, or one archive entry read into
-    // memory (a provider's ReadFile), may grow to. Buffers grow with the
-    // bytes that arrive, never to the size a stream or header announces, and
-    // stop here with OutOfMemory. Default 2 GiB (512 MiB where size_t is
-    // 32 bits); process-wide; 0 restores the default. ExtractAll /
-    // ExtractFile stream to disk and are not limited by it.
+void VirtualFS_SetMaxDecompressedSize(size_t bytes);
+    // The in-memory limit: the most bytes a decompression held in memory
+    // may produce (DecompressBuffer, the archive provider's ReadFile).
+    // 0 restores the default, kVirtualFSDefaultMaxDecompressedSize (2 GiB).
+    // Process-wide, safe from any thread.
+size_t VirtualFS_GetMaxDecompressedSize();
 ```
 
 ### **Utility Functions**

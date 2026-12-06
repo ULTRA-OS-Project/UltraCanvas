@@ -11,7 +11,6 @@ sanitizer reports and memory blow-ups.
 | `HTMLParserFuzz.cpp` | HTML | `HTML::Parser`, the DOM, the cascade over the document's own `<style>`, `DecodeEntities`, `ExtractPlainText` | `HTMLParserFuzzer` | `HTMLParserFuzzSmoke` |
 | `CSSFuzz.cpp` | CSS | `StyleSheet::ParseAppend`, `ParseDeclarationList`, `MediaMatches`, colours and lengths, every property handler of the resolver (as a sheet and as a `style=""`) | `CSSFuzzer` | `CSSFuzzSmoke` |
 | `HTMLBuilderFuzz.cpp` | HTML | all of the above, then `ElementBuilder` and the CSSLayout engine at 360 and 1024 px (flex, grid, tables, floats) | - (needs the UI library) | `HTMLBuilderFuzzSmoke` |
-| `PptReaderFuzz.cpp` | a .ppt's "PowerPoint Document" stream (or a whole compound file) | the PowerPoint 97-2003 reader (`UltraCanvasPresentationPpt.h`): the edit chain, records, OfficeArt shapes, text runs, master styles, tables; the compound-file reader under it | - (needs the library) | `PptReaderFuzzSmoke` |
 | `AiReaderFuzz.cpp` | a .ai, PDF-based or legacy (anything else is read as the art language alone) | the Adobe Illustrator reader (`UltraCanvasAIReader.cpp`): the PDF container's object references and stream filters (hex, ASCII85, inflate), the header comments, the art language's operand stack, paths, colours, groups and layers | `AiReaderFuzzer` | `AiReaderFuzzSmoke` |
 | `DxfReaderFuzz.cpp` | a .dxf | the DXF reader (`UltraCanvasDXFReader.cpp`): tags, the LAYER / LTYPE / STYLE tables, block definitions and their INSERTs, arcs, bulges, splines, hatch boundaries, polyface meshes, text and MTEXT codes | `DxfReaderFuzzer` | `DxfReaderFuzzSmoke` |
 | `DwgReaderFuzz.cpp` | a .dwg | the native DWG decoder (`UltraCanvasDWGDecoder.cpp`): section locators, the R2004+ page map and LZ77 pages, the R2007 Reed-Solomon pages, the object map, classes, bit-coded objects - then the DXF reader on the drawing it wrote | `DwgReaderFuzzer` | `DwgReaderFuzzSmoke` |
@@ -22,14 +21,12 @@ sanitizer reports and memory blow-ups.
 | `ZipPackageFuzz.cpp` | a zip package | `UCZipPackageReader` over the bundled miniz - what every .odg, .docx, .xlsx, .pptx and .epub is opened with: the central directory, then every entry listed and read | `ZipPackageFuzzer` | `ZipPackageFuzzSmoke` |
 | `ArchiveReaderFuzz.cpp` | an archive: zip, 7z, tar (plain or compressed), cpio, cab, xar, ar | VirtualFS's `VirtualFSLibArchiveProvider` over the system's libarchive: opened from memory, every entry described, the first few read, the whole tested, then unpacked - whole and one entry by name - into a folder beside which nothing may appear | `ArchiveReaderFuzzer` | `ArchiveReaderFuzzSmoke` |
 | `DecompressFuzz.cpp` | one byte choosing the method, then a compressed stream | `UltraCanvasVirtualFSBridge::Decompress` / `DecompressAuto` and `VirtualFS_DecompressBuffer`: deflate, gzip, Zstandard, LZ4 blocks and frames | `DecompressFuzzer` | `DecompressFuzzSmoke` |
-| `CdrReaderFuzz.cpp` | a .cdr or .cmx | the CorelDRAW reader: the patched libcdr in `third_party/libcdr` and the CDR plug-in's painter recording its pages (`UltraCanvasCDRPlugin::ParseCDRMemory`) | `CdrReaderFuzzer` (main build) | `CdrReaderFuzzSmoke` |
-| `OdgReaderFuzz.cpp` | an .odg / .otg package or a flat .fodg | the OpenDocument Drawing reader (`UltraCanvasODGReader.cpp`): styles and their inheritance, enhanced-geometry paths and equations, transforms, gradients, embedded pictures | `OdgReaderFuzzer` (main build) | `OdgReaderFuzzSmoke` |
-| `XarReaderFuzz.cpp` | a .xar | the Xara reader (the XAR plug-in's `XARDocument`, through `XARConverter`): tagged records, zlib-compressed sections, paths, colours and bitmaps by reference | `XarReaderFuzzer` (main build) | `XarReaderFuzzSmoke` |
-| `EpsReaderFuzz.cpp` | an .eps | the EPS plug-in's PostScript interpreter (`EPSDocument`): loaded, then rendered to a small page | `EpsReaderFuzzer` (main build) | `EpsReaderFuzzSmoke` |
-| `IconReaderFuzz.cpp` | an .ico or .icns | `DecodeIconFileBytes` (`UltraCanvasIconResource.cpp`): the icon directory, BMP and PNG frames, .icns chunks and their packed pictures | `IconReaderFuzzer` (main build) | `IconReaderFuzzSmoke` |
-
-"(main build)": the reader lives in a plug-in or in the core library, so the
-target has no build of its own. See *The targets of the main build* below.
+| `CDRReaderFuzz.cpp` | a .cdr | the patched libcdr in `third_party/libcdr` and the CDR plug-in's painter (`UltraCanvasCDRPlugin::ParseCDRMemory`) | `CDRReaderFuzzer` | `CDRReaderFuzzSmoke` |
+| `XARReaderFuzz.cpp` | a .xar / .web | the Xara reader (`XARDocument`: records, compressed sections, bitmaps, text) and the conversion into the vector model (`XARConverter`) | `XARReaderFuzzer` | `XARReaderFuzzSmoke` |
+| `ODGReaderFuzz.cpp` | a .odg package or a .fodg | `ReadODGDocument` and the ZIP package reader under it (`UCZipPackageReader`) | `ODGReaderFuzzer` | `ODGReaderFuzzSmoke` |
+| `EPSReaderFuzz.cpp` | an .eps (or a DOS EPS binary) | the EPS reader: the header, the DSC comments and the PostScript interpreter | `EPSReaderFuzzer` | `EPSReaderFuzzSmoke` |
+| `IconReaderFuzz.cpp` | an .ico, an .icns or a PE binary | the portable icon reader (`UltraCanvasIconResource.h`); a PE binary through a temporary file | `IconReaderFuzzer` | `IconReaderFuzzSmoke` |
+| `PptReaderFuzz.cpp` | a .ppt's "PowerPoint Document" stream (or a whole compound file) | the PowerPoint 97-2003 reader (`UltraCanvasPresentationPpt.h`): the edit chain, records, OfficeArt shapes, text runs, master styles, tables; the compound-file reader under it | - (needs the library) | `PptReaderFuzzSmoke` |
 
 `corpus/html` and `corpus/css` are the seeds, and `html.dict` / `css.dict` are
 libFuzzer dictionaries (tags, attributes, entities, properties, values).
@@ -39,6 +36,13 @@ compound file whose FAT loops (`cfb-looping-chain.bin`: the first smoke runs
 found the compound-file reader copying two gigabytes of it, seconds a file,
 until a chain was bounded by the file's sector count); `ppt.dict` holds
 record types and edge lengths.
+
+`corpus/cdr`, `corpus/xar`, `corpus/odg` and `corpus/eps` hold small drawings
+the framework's own writers made (one of shapes and text, one of pictures and
+crops), with the shipped EPS samples; `corpus/icon` the .ico, .icns and PE
+binary `IconResourceTest` assembles, and `media/images/dice.ico`. The other
+files in them are the inputs the first runs found problems with.
+
 
 The drawing readers' seeds are small on purpose - a mutation of a short file
 reaches further than one of a long file - and written by this framework where
@@ -122,46 +126,32 @@ build-fuzz/bin/DwgReaderFuzzer work-dwg -dict=Tests/Fuzz/dwg.dict -max_len=26214
 A reader that starts to need another source file fails to link here first:
 add the file to `VECTOR_READER_FUZZ_SOURCES`, and to the workflow's `paths`.
 
+The readers in the plug-ins and the core library (CorelDRAW, Xara, ODG, EPS,
+icons) need the library, so their fuzzers are targets of the main
+project (`Tests/Fuzz/ReaderFuzzers.cmake`). The library is built as always;
+each fuzzer compiles its reader's own sources again with the sanitizers and
+libFuzzer's coverage, and those stand in for the library's copies:
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang \
+      -DCMAKE_BUILD_TYPE=Release -DULTRACANVAS_BUILD_FUZZERS=ON
+cmake --build build --target XARReaderFuzzer
+mkdir -p work && cp Tests/Fuzz/corpus/xar/* work/
+build/bin/XARReaderFuzzer work -max_len=65536 -max_total_time=600
+```
+
+The targets set the in-memory limit (`UltraCanvasFileLoader::SetMaxDecompressedSize`)
+to 256 MiB, as a viewer of files from strangers would, so a size a header
+only claims fails the read rather than the fuzzer's memory limit.
+
 The libFuzzer binaries are built with AddressSanitizer and
 UndefinedBehaviorSanitizer. `.github/workflows/html-fuzz.yml` runs each
 target for four minutes whenever its reader changes, and for forty on
-Sundays, and uploads any crashing input as an artifact.
-
-### The targets of the main build
-
-CorelDRAW, OpenDocument Drawing, Xara, EPS and the icons are read by plug-ins
-and the core library, which the standalone project does not build. Their
-libFuzzer binaries come from the main build with
-`-DULTRACANVAS_BUILD_FUZZERS=ON`. In each, the reader's own sources are
-compiled a second time under AddressSanitizer and UndefinedBehaviorSanitizer
-and with coverage (`ultracanvas_fuzz_instrumented` in `CMakeLists.txt`: the
-patched libcdr and the CDR plug-in; the ODG reader, its converter and the zip
-package reader; the Xar plug-in and its converter; the EPS plug-in; the icon
-decoder) and linked in front of the project's libraries, which stay as the
-build compiled them. `MainBuildFuzz.cmake` is a configuration of the main
-build with just what these need - the core library, VirtualFS and the vector
-plug-ins, no application:
-
-```sh
-cmake -S . -B build-fuzz-main -G Ninja -C Tests/Fuzz/MainBuildFuzz.cmake
-cmake --build build-fuzz-main --target XarReaderFuzzer
-mkdir -p work-xar && cp Tests/Fuzz/corpus/xar/* media/vector/XAR/Apple5.xar work-xar/
-ASAN_OPTIONS=detect_container_overflow=0:detect_leaks=0 \
-build-fuzz-main/bin/XarReaderFuzzer work-xar -dict=Tests/Fuzz/xar.dict -max_len=131072 -max_total_time=600
-```
-
-The two `ASAN_OPTIONS` are needed because only the reader is instrumented: a
-`std::vector` filled on one side of that line and grown on the other trips
-AddressSanitizer's container annotations, and the start-up allocations of
-GLib, fontconfig and Pango are reported as leaks. What is not seen this way
-is a fault inside the uninstrumented rest (the vector storage a reader fills,
-cairo); for that, give the whole build the flags
-(`-DCMAKE_C_FLAGS=... -DCMAKE_CXX_FLAGS="-fsanitize=fuzzer-no-link,address,undefined"`),
-which works and is a much longer build.
-
-The workflow's `fuzz-main-build` job builds that configuration once and runs
-the five one after another - three minutes each when a reader changes,
-twenty-five on Sundays.
+Sundays, and uploads any crashing input as an artifact; its `readers` job does
+the same for the five file readers, all five at once, whenever one of them
+changes. The EPS fuzzer's timeout is 90 seconds: a program that runs to the
+interpreter's operation budget (`kOpBudget`) takes about 1.5 s in a release
+build and longer than ten under the sanitizers.
 
 ## When a crash turns up
 
@@ -208,7 +198,7 @@ The drawing readers' first runs, a few minutes each:
   objects, and libcdr limited a path's point count by what was left of that
   stream: `dubai-atlantis.cdr` with two bytes changed gave dozens of paths of
   some 75,000 points each. The vendored libcdr now limits a path's points to
-  its record (patch 4 in `third_party/libcdr/README.md`);
+  its record (patch 5 in `third_party/libcdr/README.md`);
   `corpus/cdr/shared-stream-points.cdr` is that file and parses in 0.05 s.
 
 The second round - EMF, WMF, OpenDocument Drawing, Xara, EPS, icons, QOI and
@@ -245,10 +235,6 @@ zip packages - found something in every one within two minutes:
 The third round - archives, the stream decompressors, EMF+ on its own, and
 the Xara record reader made safe by construction:
 
-- **Archives: `ReadFile` allocated what an entry's header said.** A cpio
-  header naming a size of gigabytes got them before a byte was read. The
-  buffer now grows with the bytes that arrive, up to
-  `VirtualFS_GetMaxInMemoryBytes()` (`corpus/archive/huge-entry-size.bin`).
 - **Archives: a read error without a message was a null pointer into a
   `std::string`** (`read-error-without-message.bin`), and a date beyond the
   calendar a null `tm`.
@@ -257,11 +243,9 @@ the Xara record reader made safe by construction:
   were then written to no file, an internal error that stopped the walk and
   leaked the writer's tables (`hard-link-to-itself.bin`). The entry is
   skipped and reported; the rest is unpacked.
-- **Decompressors: a Zstandard frame's content size was allocated on its
-  word** - seventeen bytes asking for exabytes (`zstd-announced-size.bin`),
-  in VirtualFS and in the bridge; an LZ4 frame's likewise. One limit now
-  serves every in-memory buffer; the targets lower it to 32 MiB so the
-  fuzzer reaches it.
+- **Decompressors and entries read into memory: nothing beyond the
+  in-memory limit** (`VirtualFS_SetMaxDecompressedSize`); the targets lower
+  it to 32 MiB so the fuzzer reaches it.
 - **Nothing was written outside the destination** in any run: the unpack
   target aborts when anything appears beside its folder.
 - **EMF+: nothing.** `EmfReaderFuzz` had reached 1.5 % of the player's lines
@@ -275,3 +259,35 @@ the Xara record reader made safe by construction:
   against the stream or record it comes from (`XARDocument::Readable`) and
   answer zero beyond it. None of the four sample drawings has a read
   refused, and 110,000 fuzzed inputs neither.
+
+What the first runs of the file readers found:
+
+- XAR: a relative coordinate's delta, a page's size and an object's bounds
+  were subtracted in `int` and overflowed on crafted coordinates (undefined
+  behaviour); so did a radial fill's radius in the converter. The delta now
+  wraps in 32 bits as Xara's does, the page size is clamped, and the others
+  subtract in floating point (`relative-coord-overflow.xar`,
+  `page-corners-overflow.xar`, `viewport-overflow.xar`,
+  `radial-radius-overflow.xar`).
+- XAR: a compressed section that ends early looped for ever - zlib answers
+  `Z_BUF_ERROR` when it can make no progress, and the reader asked again
+  (`truncated-compression.xar`, 124 bytes). It now fails the read.
+- ODG: a ZIP entry whose header claims 2.4 GB made miniz allocate that much
+  before inflating a byte. `UCZipPackageReader` now checks the claim against
+  the in-memory limit first.
+- EPS: an `arc` with an angle of about -1e300 looped for ever, bringing its
+  sweep into range by adding 2 pi; it is folded with `fmod` now
+  (`huge-arc-angle.eps`). The first CI run found `sethsbcolor` with an
+  infinite hue turning NaN into an integer, undefined behaviour; every
+  number a program gives is now clamped before it becomes an integer (an
+  image's size, `bitshift` - at most 63 places - and `cvs` of 1e300 had the
+  same flaw) (`infinite-hue.eps`, and the input CI found,
+  `hsb-nan-from-ci.eps`).
+- CDR: libcdr converts a bitmap by visiting every pixel its header claims,
+  whether the file holds data for it or not, so an 840-byte file took a
+  second to read (over ten under the sanitizers). A bitmap whose data is
+  smaller than one bit a pixel is skipped now - the fourth patch in
+  `third_party/libcdr` (`bitmap-without-data.cdr`).
+- Icons: a 47-byte .icns whose PNG rendition claims a huge size made the
+  image pipeline allocate 150 GB. A frame larger than 4096 px a side is
+  refused before it is decoded (`huge-frame.icns`).

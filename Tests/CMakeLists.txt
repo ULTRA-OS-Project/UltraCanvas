@@ -536,6 +536,28 @@ if(ULTRACANVAS_HAS_NATIVE_TRASH AND UNIX AND NOT APPLE)
     message(STATUS "    Test registered: TrashTest")
 endif()
 
+# ===== USER FONTS TEST =====
+# Installing a font for the user (UltraCanvasUserFonts.h), Linux and the BSDs:
+# into a private XDG_DATA_HOME, then found and lost again by a fresh
+# fontconfig. The Windows and macOS backends would install into the build
+# machine's own font folder, so it is not built there.
+if(TARGET UltraCanvas AND ULTRACANVAS_HAS_NATIVE_USER_FONTS AND UNIX AND NOT APPLE)
+    pkg_check_modules(USER_FONTS_TEST_FONTCONFIG fontconfig)
+    if(USER_FONTS_TEST_FONTCONFIG_FOUND)
+        message(STATUS "  Building UserFontsTest...")
+        add_executable(UserFontsTest ${CMAKE_CURRENT_SOURCE_DIR}/UserFontsTest.cpp)
+        target_include_directories(UserFontsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR}
+                                   ${USER_FONTS_TEST_FONTCONFIG_INCLUDE_DIRS})
+        target_compile_features(UserFontsTest PRIVATE cxx_std_20)
+        target_compile_definitions(UserFontsTest PRIVATE
+            ULTRACANVAS_TEST_FONTS_DIR="${ULTRACANVAS_ROOT}/media/fonts")
+        target_link_libraries(UserFontsTest PRIVATE UltraCanvas ${USER_FONTS_TEST_FONTCONFIG_LIBRARIES})
+        set_target_properties(UserFontsTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        add_test(NAME UserFontsTest COMMAND UserFontsTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        message(STATUS "    Test registered: UserFontsTest")
+    endif()
+endif()
+
 # ===== FILE TIMES TEST =====
 # CopyFileTimes (UltraCanvasFileTimes.h): a copy given the original's dates, a
 # file and a folder, in a private temporary folder. Built from the core file
@@ -1330,6 +1352,35 @@ else()
     message(STATUS "  UltraDesktopAppCategoriesTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== ULTRADESKTOP WIDGET FEEDS TEST =====
+# What the desktop's widgets read, with no network: Open-Meteo's forecast and
+# place search, RSS 2.0 / RSS 1.0 / Atom feeds through the HTMLReader parser,
+# Yahoo Finance's chart answer and the symbols a person types; the request
+# addresses in a comma-decimal locale; the widget settings across a save;
+# Open-Meteo's air quality answer and the system monitor's readings.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraDesktopWidgetFeedsTest...")
+    add_executable(UltraDesktopWidgetFeedsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopWidgetFeedsTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
+    )
+    target_include_directories(UltraDesktopWidgetFeedsTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopWidgetFeedsTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopWidgetFeedsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopWidgetFeedsTest COMMAND UltraDesktopWidgetFeedsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopWidgetFeedsTest")
+else()
+    message(STATUS "  UltraDesktopWidgetFeedsTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== ULTRADESKTOP APPS WINDOW TEST =====
 # The Apps window keeps the user's place when its page is built again - on
 # every keystroke in the filter box, every new list of applications, every
@@ -1753,6 +1804,28 @@ else()
     message(STATUS "  ColorPickerTransparentTileTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== COLOUR PICKER SAVE-SPACE TEST =====
+# SetSaveSpace on the Ring design: swatches beside the circle, the circle
+# clear of them, the hex row under it. Opens a window, so it skips itself
+# without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ColorPickerSaveSpaceTest...")
+    add_executable(ColorPickerSaveSpaceTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ColorPickerSaveSpaceTest.cpp
+    )
+    target_include_directories(ColorPickerSaveSpaceTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ColorPickerSaveSpaceTest PRIVATE cxx_std_20)
+    target_link_libraries(ColorPickerSaveSpaceTest PRIVATE UltraCanvas)
+    set_target_properties(ColorPickerSaveSpaceTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ColorPickerSaveSpaceTest COMMAND ColorPickerSaveSpaceTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ColorPickerSaveSpaceTest")
+else()
+    message(STATUS "  ColorPickerSaveSpaceTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== PROFILE PICTURE TEST =====
 # The profile picture without a display: initials and their colour, the
 # frame's square, CropProfilePicture as JPEG and PNG, the cropper's drag,
@@ -1920,6 +1993,61 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: ArtCreatorSettingsTest")
 else()
     message(STATUS "  ArtCreatorSettingsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ARTCREATOR CORNERS TEST =====
+# Rounded rectangles, polygons and stars: a rounded polygon's path reads
+# back as its corners and its radius, so it stays editable after a save.
+# The geometry is header-only (Apps/ArtCreator/ArtCreatorCorners.h). Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ArtCreatorCornersTest...")
+    add_executable(ArtCreatorCornersTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorCornersTest.cpp
+    )
+    target_include_directories(ArtCreatorCornersTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator
+    )
+    target_compile_features(ArtCreatorCornersTest PRIVATE cxx_std_20)
+    target_link_libraries(ArtCreatorCornersTest PRIVATE UltraCanvas)
+    set_target_properties(ArtCreatorCornersTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ArtCreatorCornersTest COMMAND ArtCreatorCornersTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ArtCreatorCornersTest")
+else()
+    message(STATUS "  ArtCreatorCornersTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ARTCREATOR SHAPES TEST =====
+# ArtCreator's spiral and wave (Apps/ArtCreator/ArtCreatorShapes.h): a spiral
+# runs from its centre out to its outer end through its turns; a wave starts
+# on its axis at the box's left edge, ends at its right edge, stays inside the
+# box, and its grip's length is the length of a full wave; an oscillating
+# wave's crests fall to the lowest height and rise again; a speech bubble is
+# one closed outline with its tail out to the tip from the side the tip lies
+# beyond; a path is known as the spiral, wave or bubble it was made from, and
+# an edited one is not. Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ArtCreatorShapesTest...")
+    add_executable(ArtCreatorShapesTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorShapesTest.cpp
+    )
+    target_include_directories(ArtCreatorShapesTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator
+    )
+    target_compile_features(ArtCreatorShapesTest PRIVATE cxx_std_20)
+    target_link_libraries(ArtCreatorShapesTest PRIVATE UltraCanvas)
+    set_target_properties(ArtCreatorShapesTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ArtCreatorShapesTest COMMAND ArtCreatorShapesTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ArtCreatorShapesTest")
+else()
+    message(STATUS "  ArtCreatorShapesTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== DROPDOWN KEYBOARD TEST =====
@@ -4694,60 +4822,6 @@ if(LIBARCHIVE_TEST_FOUND)
     )
     message(STATUS "    Test registered: VirtualFSBridgeArchiveTest")
 
-    # ===== VIRTUALFS BRIDGE CHM TEST =====
-    # UCVFSBridge::ReadFromCHM on a compiled help file (fixtures/chm). With
-    # libmspack, where pkg-config finds it, the entries are read; without, the
-    # test checks the "not available" answer and says it skipped the rest.
-    message(STATUS "  Building VirtualFSBridgeChmTest...")
-    add_executable(VirtualFSBridgeChmTest
-        ${CMAKE_CURRENT_SOURCE_DIR}/VirtualFSBridgeChmTest.cpp
-        ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp
-        ${ULTRACANVAS_ROOT}/VirtualFS/core/VirtualFSManager.cpp
-        ${ULTRACANVAS_ROOT}/VirtualFS/core/VirtualFSCompression.cpp
-        ${ULTRACANVAS_ROOT}/VirtualFS/providers/VirtualFSLibArchiveProvider.cpp
-        ${ULTRACANVAS_ROOT}/UltraCanvas/third_party/miniz/miniz.c
-    )
-    target_include_directories(VirtualFSBridgeChmTest PRIVATE
-        ${ULTRACANVAS_ROOT}/UltraCanvas/include
-        ${ULTRACANVAS_ROOT}/VirtualFS/include
-        ${ULTRACANVAS_ROOT}/VirtualFS/include/VirtualFS
-        ${ULTRACANVAS_ROOT}/VirtualFS/providers
-        ${ULTRACANVAS_ROOT}/UltraCanvas/third_party/miniz
-        ${LIBARCHIVE_TEST_INCLUDE_DIRS}
-    )
-    target_compile_definitions(VirtualFSBridgeChmTest PRIVATE
-        VIRTUALFS_HAS_LIBARCHIVE
-        VIRTUALFS_HAS_MINIZ
-    )
-    target_link_libraries(VirtualFSBridgeChmTest PRIVATE
-        ${LIBARCHIVE_TEST_LIBRARIES}
-        pthread
-    )
-    find_package(PkgConfig QUIET)
-    if(PkgConfig_FOUND)
-        pkg_check_modules(LIBMSPACK_TEST QUIET libmspack)
-    endif()
-    if(LIBMSPACK_TEST_FOUND)
-        target_compile_definitions(VirtualFSBridgeChmTest PRIVATE VIRTUALFS_HAS_LIBMSPACK)
-        target_include_directories(VirtualFSBridgeChmTest PRIVATE ${LIBMSPACK_TEST_INCLUDE_DIRS})
-        target_link_directories(VirtualFSBridgeChmTest PRIVATE ${LIBMSPACK_TEST_LIBRARY_DIRS})
-        target_link_libraries(VirtualFSBridgeChmTest PRIVATE ${LIBMSPACK_TEST_LIBRARIES})
-        message(STATUS "    libmspack found: the CHM fixture is read")
-    else()
-        message(STATUS "    libmspack not found: VirtualFSBridgeChmTest checks the refusal only")
-    endif()
-    target_compile_features(VirtualFSBridgeChmTest PRIVATE cxx_std_17)
-    set_target_properties(VirtualFSBridgeChmTest PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-    )
-    add_test(
-        NAME VirtualFSBridgeChmTest
-        COMMAND VirtualFSBridgeChmTest ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/chm/sample.chm
-                ${CMAKE_BINARY_DIR}/vfs-bridge-chm-test-out
-        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-    )
-    message(STATUS "    Test registered: VirtualFSBridgeChmTest")
-
     # ===== VIRTUALFS NAME ENCODING TEST =====
     # ZIP entry names in the DOS code page (no UTF-8 flag, as Windows writes
     # "Namensänderung") list and extract as UTF-8; Thai / Russian / Chinese
@@ -4906,51 +4980,6 @@ if(LIBARCHIVE_TEST_FOUND)
     message(STATUS "    Test registered: VirtualFSNestedMemoryTest")
 else()
     message(STATUS "  libarchive not found - VirtualFSNestedMemoryTest disabled")
-endif()
-
-# ===== VIRTUALFS IN-MEMORY LIMIT TEST =====
-# An archive entry read into memory and a decompressed buffer grow with the
-# bytes that arrive, not to the size a header announces, and stop at
-# VirtualFS_GetMaxInMemoryBytes(). zlib, where found, adds the buffer checks.
-if(LIBARCHIVE_TEST_FOUND)
-    message(STATUS "  Building VirtualFSMemoryLimitTest...")
-
-    add_executable(VirtualFSMemoryLimitTest
-        ${CMAKE_CURRENT_SOURCE_DIR}/VirtualFSMemoryLimitTest.cpp
-        ${ULTRACANVAS_ROOT}/VirtualFS/core/VirtualFSManager.cpp
-        ${ULTRACANVAS_ROOT}/VirtualFS/core/VirtualFSCompression.cpp
-        ${ULTRACANVAS_ROOT}/VirtualFS/providers/VirtualFSLibArchiveProvider.cpp
-    )
-    target_include_directories(VirtualFSMemoryLimitTest PRIVATE
-        ${ULTRACANVAS_ROOT}/VirtualFS/include
-        ${ULTRACANVAS_ROOT}/VirtualFS/include/VirtualFS
-        ${ULTRACANVAS_ROOT}/VirtualFS/providers
-        ${LIBARCHIVE_TEST_INCLUDE_DIRS}
-    )
-    target_compile_definitions(VirtualFSMemoryLimitTest PRIVATE
-        VIRTUALFS_HAS_LIBARCHIVE
-    )
-    target_link_libraries(VirtualFSMemoryLimitTest PRIVATE
-        ${LIBARCHIVE_TEST_LIBRARIES}
-        pthread
-    )
-    find_package(ZLIB QUIET)
-    if(ZLIB_FOUND)
-        target_compile_definitions(VirtualFSMemoryLimitTest PRIVATE VIRTUALFS_HAS_ZLIB)
-        target_link_libraries(VirtualFSMemoryLimitTest PRIVATE ZLIB::ZLIB)
-    endif()
-    target_compile_features(VirtualFSMemoryLimitTest PRIVATE cxx_std_17)
-    set_target_properties(VirtualFSMemoryLimitTest PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-    )
-    add_test(
-        NAME VirtualFSMemoryLimitTest
-        COMMAND VirtualFSMemoryLimitTest ${CMAKE_BINARY_DIR}/vfslimit-test-out
-        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-    )
-    message(STATUS "    Test registered: VirtualFSMemoryLimitTest")
-else()
-    message(STATUS "  libarchive not found - VirtualFSMemoryLimitTest disabled")
 endif()
 
 # ===== VIRTUALFS RAM DISC TEST =====
@@ -5552,6 +5581,26 @@ add_test(NAME ReferencePointPickerTest COMMAND ReferencePointPickerTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: ReferencePointPickerTest")
 
+# ===== TABLE SIZE PICKER TEST =====
+# UltraCanvasTableSizePicker: the grid a new table's size is picked on -
+# without a window (the size lit, the growing grid, the keys) and as a popup
+# under its button in a window (the pointer, a click, Escape, a click
+# outside). The window half skips without a display (fails with
+# ULTRACANVAS_TEST_DISPLAY_REQUIRED).
+message(STATUS "  Building TableSizePickerTest...")
+add_executable(TableSizePickerTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/TableSizePickerTest.cpp
+)
+target_include_directories(TableSizePickerTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(TableSizePickerTest PRIVATE cxx_std_20)
+target_link_libraries(TableSizePickerTest PRIVATE UltraCanvas)
+set_target_properties(TableSizePickerTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME TableSizePickerTest COMMAND TableSizePickerTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: TableSizePickerTest")
+
 # VectorEdit::SnapToPixels: shapes onto the pixel grid of an icon's size -
 # whole-pixel line widths, odd widths on pixel centres, even widths and
 # fills on pixel edges, paths made absolute with their control points
@@ -5887,28 +5936,26 @@ add_test(NAME FileLoaderOfficeKindTest COMMAND FileLoaderOfficeKindTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: FileLoaderOfficeKindTest")
 
-# ===== FILELOADER DECOMPRESSION LIMIT TEST =====
-# UltraCanvasFileLoader::SetMaxDecompressedBytes: a .gz that unpacks beyond
-# the limit is refused by LoadFile. Needs zlib to make the .gz; skips itself
-# in a build without VirtualFS (LoadFile does not unpack there). No window.
-find_package(ZLIB QUIET)
-if(ZLIB_FOUND)
-    message(STATUS "  Building FileLoaderDecompressLimitTest...")
-    add_executable(FileLoaderDecompressLimitTest
-        ${CMAKE_CURRENT_SOURCE_DIR}/FileLoaderDecompressLimitTest.cpp
+# ===== DECOMPRESS LIMIT TEST =====
+# The in-memory limit: a small stream that inflates past it is refused
+# (TooLarge) by VirtualFS's buffer codecs, its archive reads and the file
+# loader's transparent decompression, and the loader and VirtualFS share one
+# limit. No window.
+if(TARGET VirtualFS)
+    message(STATUS "  Building DecompressLimitTest...")
+    add_executable(DecompressLimitTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/DecompressLimitTest.cpp
     )
-    target_include_directories(FileLoaderDecompressLimitTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
-    target_compile_features(FileLoaderDecompressLimitTest PRIVATE cxx_std_20)
-    target_link_libraries(FileLoaderDecompressLimitTest PRIVATE UltraCanvas ZLIB::ZLIB)
-    set_target_properties(FileLoaderDecompressLimitTest PROPERTIES
+    target_include_directories(DecompressLimitTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(DecompressLimitTest PRIVATE cxx_std_20)
+    target_link_libraries(DecompressLimitTest PRIVATE UltraCanvas)
+    set_target_properties(DecompressLimitTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
-    add_test(NAME FileLoaderDecompressLimitTest
-             COMMAND FileLoaderDecompressLimitTest ${CMAKE_BINARY_DIR}/fileloader-limit-out
+    add_test(NAME DecompressLimitTest
+             COMMAND DecompressLimitTest ${CMAKE_BINARY_DIR}/decompress-limit-out
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-    message(STATUS "    Test registered: FileLoaderDecompressLimitTest")
-else()
-    message(STATUS "  zlib not found - FileLoaderDecompressLimitTest disabled")
+    message(STATUS "    Test registered: DecompressLimitTest")
 endif()
 
 # ===== OFFICE TEMPLATES TEST =====
@@ -6305,33 +6352,6 @@ if(TARGET UltraCanvasXARPlugin AND TARGET UltraCanvasVectorPlugin)
     message(STATUS "    Test registered: XARWriterTest")
 else()
     message(STATUS "  XARWriterTest skipped (needs UltraCanvasXARPlugin and UltraCanvasVectorPlugin)")
-endif()
-
-# ===== XAR INFLATE LIMIT TEST =====
-# A Xar compressed section that inflates beyond the in-memory limit is
-# refused, not grown into. Lowers the limit through VirtualFS where that
-# module is in the build; without it only the default is exercised.
-if(TARGET UltraCanvasXARPlugin AND TARGET UltraCanvasVectorPlugin)
-    find_package(ZLIB QUIET)
-endif()
-if(TARGET UltraCanvasXARPlugin AND TARGET UltraCanvasVectorPlugin AND ZLIB_FOUND)
-    message(STATUS "  Building XARInflateLimitTest...")
-    add_executable(XARInflateLimitTest
-        ${CMAKE_CURRENT_SOURCE_DIR}/XARInflateLimitTest.cpp
-    )
-    target_include_directories(XARInflateLimitTest PRIVATE
-        ${ULTRACANVAS_INCLUDE_DIR} ${ULTRACANVAS_ROOT}/UltraCanvas/Plugins)
-    target_compile_features(XARInflateLimitTest PRIVATE cxx_std_20)
-    target_link_libraries(XARInflateLimitTest PRIVATE
-        UltraCanvasVectorPlugin UltraCanvasXARPlugin UltraCanvas ZLIB::ZLIB)
-    set_target_properties(XARInflateLimitTest PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-    )
-    add_test(NAME XARInflateLimitTest COMMAND XARInflateLimitTest
-             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-    message(STATUS "    Test registered: XARInflateLimitTest")
-else()
-    message(STATUS "  XARInflateLimitTest skipped (needs the Xar and vector plug-ins and zlib)")
 endif()
 
 # Example:
@@ -9678,6 +9698,31 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TreeViewFilterTest")
 else()
     message(STATUS "  TreeViewFilterTest skipped (UltraCanvas target not present)")
+endif()
+
+# UltraCanvasSingleInstance::TakeOverOlderCopies: a newer build takes over
+# from an older running copy (it gives way, or - built before there was a
+# take-over - is ended), while a copy of the same or a newer version is
+# brought forward. The running copies are the test program itself, started
+# on a private bus and lock folder. Headless; the processes part on POSIX.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SingleInstanceTakeOverTest...")
+    add_executable(SingleInstanceTakeOverTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SingleInstanceTakeOverTest.cpp
+    )
+    ultracanvas_single_instance(SingleInstanceTakeOverTest)
+    target_include_directories(SingleInstanceTakeOverTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SingleInstanceTakeOverTest PRIVATE cxx_std_20)
+    target_link_libraries(SingleInstanceTakeOverTest PRIVATE UltraCanvas)
+    set_target_properties(SingleInstanceTakeOverTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SingleInstanceTakeOverTest COMMAND SingleInstanceTakeOverTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(SingleInstanceTakeOverTest PROPERTIES TIMEOUT 120)
+    message(STATUS "    Test registered: SingleInstanceTakeOverTest")
+else()
+    message(STATUS "  SingleInstanceTakeOverTest skipped (UltraCanvas target not present)")
 endif()
 
 # StartPageTest and AppSettingsTest: defined in StartPageTests.cmake, which

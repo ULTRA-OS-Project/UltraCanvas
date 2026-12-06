@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppCategories.cpp
 // Where an application goes in the Apps window. See the header.
+// Version: 0.2.0 - the Pinned and ULTRA OS app suite groups
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -332,9 +333,76 @@ std::string AppCategoryDisplayName(AppCategory category) {
         case AppCategory::Games: return Tr("Games");
         case AppCategory::Tools: return Tr("Tools");
         case AppCategory::System: return Tr("System");
+        case AppCategory::Pinned: return Tr("Pinned apps");
+        case AppCategory::Suite: return Tr("ULTRA OS app suite");
         case AppCategory::Folder: break;
     }
     return "";
+}
+
+bool IsCategoryGroup(AppCategory category) {
+    return category != AppCategory::Recent && category != AppCategory::Pinned && category != AppCategory::Suite;
+}
+
+const std::vector<std::string>& UltraOSSuite() {
+    static const std::vector<std::string> suite = {
+        "UltraFiler", "UltraOffice", "UltraPaint", "ArtCreator", "UltraVideo",
+        "UltraClipboard", "UltraToDo", "UltraSnip", "UltraStore", "UltraAI",
+    };
+    return suite;
+}
+
+namespace {
+
+// "Ultra ToDo", "ultra-todo" -> "ultratodo": the form names are compared in.
+std::string SuiteKey(const std::string& text) {
+    std::string key;
+    for (unsigned char c : text) {
+        if (std::isalnum(c)) key += static_cast<char>(std::tolower(c));
+    }
+    return key;
+}
+
+// The program's file name without its folder and its extension
+// ("C:\Apps\UltraFiler.exe", "/Applications/UltraFiler.app" -> "UltraFiler"),
+// else the first word of Exec=.
+std::string ProgramStem(const UCDesktopEntry& entry) {
+    std::string program = entry.program;
+    if (program.empty()) {
+        const size_t end = entry.exec.find(' ');
+        program = entry.exec.substr(0, end);
+    }
+    const size_t slash = program.find_last_of("/\\");
+    if (slash != std::string::npos) program = program.substr(slash + 1);
+    const size_t dot = program.find_last_of('.');
+    if (dot != std::string::npos && dot > 0) {
+        const std::string extension = Lower(program.substr(dot));
+        if (extension == ".exe" || extension == ".app" || extension == ".appimage") program.resize(dot);
+    }
+    return program;
+}
+
+// Where `key` (SuiteKey form) stands in the suite, -1 none. UltraAI's
+// program is UltraAIApp.
+int SuiteIndexOfKey(const std::string& key) {
+    if (key.empty()) return -1;
+    const std::vector<std::string>& suite = UltraOSSuite();
+    for (size_t i = 0; i < suite.size(); ++i) {
+        if (SuiteKey(suite[i]) == key) return static_cast<int>(i);
+    }
+    if (key == "ultraaiapp") return SuiteIndexOfKey("ultraai");
+    return -1;
+}
+
+} // namespace
+
+int UltraOSSuiteIndex(const UCDesktopEntry& entry) {
+    const int byName = SuiteIndexOfKey(SuiteKey(entry.name));
+    if (byName >= 0) return byName;
+    // Another name for the program (a translated one) - but not one of its
+    // actions, whose Exec= runs the same program with arguments.
+    if (entry.exec.find(" --") != std::string::npos) return -1;
+    return SuiteIndexOfKey(SuiteKey(ProgramStem(entry)));
 }
 
 // The table and the headings stay English (keys, sorting, tests); the
@@ -496,7 +564,7 @@ std::vector<AppGroup> GroupApplications(const std::vector<UCDesktopEntry>& apps,
                                             std::max<size_t>(1, options.folderGroupAt)
                                       : false;
                 for (const AppCategoryInfo& info : AppCategories()) {
-                    if (to == info.key && info.category != AppCategory::Recent) known = true;
+                    if (to == info.key && IsCategoryGroup(info.category)) known = true;
                 }
                 if (known) {
                     group = to;
@@ -542,6 +610,51 @@ std::vector<AppGroup> GroupApplications(const std::vector<UCDesktopEntry>& apps,
     };
 
     std::vector<AppGroup> groups;
+    // The taskbar's pins, in the taskbar's order: first.
+    if (!options.pinned.empty() && options.keyOf) {
+        AppGroup group;
+        group.category = AppCategory::Pinned;
+        group.key = "pinned";
+        group.title = "Pinned apps";
+        group.icon = "recent.svg";
+        AppSection section;
+        for (const std::string& key : options.pinned) {
+            for (size_t i = 0; i < apps.size(); ++i) {
+                if (options.keyOf(apps[i]) != key || !MatchesAppFilter(apps[i], options.filter)) continue;
+                if (std::find(section.apps.begin(), section.apps.end(), i) == section.apps.end()) {
+                    section.apps.push_back(i);
+                }
+                break;
+            }
+        }
+        group.count = section.apps.size();
+        if (group.count > 0) {
+            group.sections.push_back(std::move(section));
+            groups.push_back(std::move(group));
+        }
+    }
+    // The suite's applications that are installed, in the suite's order:
+    // one entry each, the first one found.
+    auto suiteGroup = [&]() {
+        AppGroup group;
+        group.category = AppCategory::Suite;
+        group.key = "suite";
+        group.title = "ULTRA OS app suite";
+        group.icon = "folder.svg";
+        std::vector<long> found(UltraOSSuite().size(), -1);
+        for (size_t i = 0; i < apps.size(); ++i) {
+            const int at = UltraOSSuiteIndex(apps[i]);
+            if (at < 0 || found[static_cast<size_t>(at)] >= 0 || !MatchesAppFilter(apps[i], options.filter)) continue;
+            found[static_cast<size_t>(at)] = static_cast<long>(i);
+        }
+        AppSection section;
+        for (long index : found) {
+            if (index >= 0) section.apps.push_back(static_cast<size_t>(index));
+        }
+        group.count = section.apps.size();
+        if (group.count > 0) group.sections.push_back(std::move(section));
+        return group;
+    };
     for (const AppCategoryInfo& info : AppCategories()) {
         AppGroup group;
         group.category = info.category;
@@ -566,6 +679,10 @@ std::vector<AppGroup> GroupApplications(const std::vector<UCDesktopEntry>& apps,
             if (group.count > 0) {
                 group.sections.push_back(std::move(section));
                 groups.push_back(std::move(group));
+            }
+            if (options.suite) {
+                AppGroup suite = suiteGroup();
+                if (suite.count > 0) groups.push_back(std::move(suite));
             }
             continue;
         }

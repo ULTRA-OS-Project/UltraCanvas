@@ -3376,6 +3376,62 @@ int main() {
         auto smoothed = std::dynamic_pointer_cast<UltraCanvasEngineScatterChart>(chartEdit->GetChartElementForTest(0));
         TEST("A smoothed scatter series is drawn as a curve through its points", smoothed && smoothed->GroupLineRuns(0).size() == 1
              && smoothed->GroupLineRuns(0)[0].knots.size() == 3 && smoothed->GroupLineRuns(0)[0].points.size() > 20);
+
+        // A chart selected, as a host's Chart panel asks for it and changes it.
+        chartEdit->SetDocument(std::make_shared<UCRichDocument>());
+        TEST("Nothing selected: no chart", chartEdit->GetSelectedChartFrame() < 0 && chartEdit->GetSelectedChart() == nullptr);
+        TEST("InsertChart(..., select) puts the chart in and selects it", chartEdit->InsertChart(chart, 300.0f, 150.0f, true));
+        const int chartFrame = chartEdit->GetSelectedChartFrame();
+        TEST("...its frame is the selected chart, selected like a picture",
+             chartFrame >= 0 && chartEdit->HasSelectedImage() && chartEdit->GetSelectedChart()
+             && chartEdit->GetSelectedChart()->kind == RichChart::Kind::Column);
+        window->UpdateAndRender();
+        TEST("...drawn with the engine's bar chart",
+             std::dynamic_pointer_cast<UltraCanvasEngineBarChart>(chartEdit->GetChartElementForTest(chartFrame)) != nullptr);
+        // A click beside it takes the selection away; a click on it selects it again.
+        chartEdit->GetEditor().SetCaret(chartEdit->GetEditor().DocumentEnd());
+        TEST("The caret moved: no chart selected", chartEdit->GetSelectedChartFrame() < 0);
+        chartEdit->OnEvent(MouseEvent(UCEventType::MouseDown, 120, 60));
+        chartEdit->OnEvent(MouseEvent(UCEventType::MouseUp, 120, 60));
+        TEST("A click on the chart selects it", chartEdit->GetSelectedChartFrame() == chartFrame);
+        // A picture is no chart.
+        {
+            auto withPicture = std::make_shared<UCRichDocument>();
+            RichDocBlock pictureBlock;
+            pictureBlock.type = RichBlockType::Image;
+            pictureBlock.mediaIndex = withPicture->AddMedia("dot.png", "image/png", kDotPng);
+            withPicture->blocks = {pictureBlock, RichDocBlock()};
+            auto pictureEdit = std::make_shared<UltraCanvasRichTextEdit>("PictureNoChart", 0, 0, 300, 200);
+            pictureEdit->SetDocument(withPicture);
+            TEST("A selected picture is no chart", pictureEdit->SelectImage(RichDocPosition(0, 0))
+                 && pictureEdit->GetSelectedChartFrame() < 0 && !pictureEdit->SelectChart(0));
+        }
+        // Another kind: one undo step, the engine's chart made anew, still selected.
+        RichChart lineChart = *chartEdit->GetSelectedChart();
+        lineChart.kind = RichChart::Kind::Line;
+        lineChart.title = "Over time";
+        TEST("SetSelectedChart changes the chart", chartEdit->SetSelectedChart(lineChart));
+        TEST("...which stays selected, of the new kind", chartEdit->GetSelectedChartFrame() == chartFrame
+             && chartEdit->GetSelectedChart()->kind == RichChart::Kind::Line && chartEdit->GetSelectedChart()->title == "Over time");
+        TEST("...its old engine chart dropped", chartEdit->GetChartElementForTest(chartFrame) == nullptr);
+        window->UpdateAndRender();
+        TEST("...and drawn as the engine's line chart",
+             std::dynamic_pointer_cast<UltraCanvasEngineLineChart>(chartEdit->GetChartElementForTest(chartFrame)) != nullptr);
+        TEST("Nothing changed: refused", !chartEdit->SetSelectedChart(lineChart));
+        TEST("Undo takes the kind back", chartEdit->Undo() && chartEdit->GetEditor().GetChart(chartFrame)
+             && chartEdit->GetEditor().GetChart(chartFrame)->kind == RichChart::Kind::Column);
+        window->UpdateAndRender();
+        TEST("...and the view draws columns again",
+             std::dynamic_pointer_cast<UltraCanvasEngineBarChart>(chartEdit->GetChartElementForTest(chartFrame)) != nullptr);
+        // Removed by the call, and by Delete.
+        TEST("SelectChart selects it by its frame", chartEdit->SelectChart(chartFrame) && chartEdit->GetSelectedChartFrame() == chartFrame);
+        TEST("RemoveSelectedChart takes it out", chartEdit->RemoveSelectedChart() && chartEdit->GetSelectedChartFrame() < 0
+             && !chartEdit->SelectChart(chartFrame));
+        TEST("...one undo step", chartEdit->Undo() && chartEdit->SelectChart(chartFrame));
+        chartEdit->SetFocus(true);
+        chartEdit->OnEvent(KeyEvent(UCKeys::Delete));
+        TEST("Delete removes a selected chart", chartEdit->GetSelectedChartFrame() < 0 && !chartEdit->SelectChart(chartFrame));
+        TEST("Nothing selected: nothing to remove or set", !chartEdit->RemoveSelectedChart() && !chartEdit->SetSelectedChart(lineChart));
         window->RemoveChild(chartEdit);
     }
 
@@ -3676,6 +3732,42 @@ int main() {
         TEST("A line of exactly 40 px ending in a space is 40 px, as without it: the line below "
              + std::to_string(spaced - plain) + " px lower", std::abs(spaced - plain) < 0.5f);
         window->RemoveChild(lines);
+    }
+
+    // ===== A REGULAR WORD IN A HEADING =====
+    // A heading is drawn bold whatever its runs say; a word set regular in
+    // it (notBold, font-weight:normal in HTML) is drawn regular - narrower
+    // than the same word bold.
+    std::cerr << "\n--- A regular word in a heading ---" << std::endl;
+    {
+        auto heading = std::make_shared<UltraCanvasRichTextEdit>("RegularInHeading", 0, 0, 600, 300);
+        window->AddChild(heading);
+        // Narrow letters: a bold one is clearly wider (bold and regular M
+        // differ by under a pixel in some faces).
+        auto wordEnd = [&](bool bold, bool notBold) {
+            auto doc = std::make_shared<UCRichDocument>();
+            RichDocBlock block;
+            block.type = RichBlockType::Heading;
+            block.headingLevel = 2;
+            RichTextRun word;
+            word.text = "iiiiiiiiiiiiiiiiiiii";
+            word.bold = bold;
+            word.notBold = notBold;
+            block.runs = {word};
+            doc->blocks = {block};
+            heading->SetDocument(doc);
+            heading->GetEditor().SetCaret(RichDocPosition(0, static_cast<int>(word.text.size())));
+            window->UpdateAndRender();
+            window->UpdateAndRender();
+            return heading->GetCaretRectForTest().x;
+        };
+        const float bold = wordEnd(true, false);
+        const float plain = wordEnd(false, false);
+        const float regular = wordEnd(false, true);
+        TEST("A heading's plain run is bold, as the heading", std::abs(plain - bold) < 0.5f);
+        TEST("A regular word in a heading is drawn regular: " + std::to_string(regular) + " px against "
+             + std::to_string(bold) + " px bold", regular < bold - 2.0f);
+        window->RemoveChild(heading);
     }
 
     std::cerr << "\n========================================" << std::endl;

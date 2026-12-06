@@ -30,6 +30,7 @@
   - [Disabled Segments](#disabled-segments)
   - [A Segment in Its Own Colour](#a-segment-in-its-own-colour)
   - [A Tooltip for Each Segment](#a-tooltip-for-each-segment)
+  - [A Count in Each Segment](#a-count-in-each-segment)
   - [One Character per Segment (a Pager)](#one-character-per-segment-a-pager)
   - [Variable-Length Segments with a Custom Theme](#variable-length-segments-with-a-custom-theme)
 - [Keyboard Navigation](#keyboard-navigation)
@@ -112,7 +113,16 @@ void SetSegmentTextColor(int index, const Color& color);
 // to the next; a segment without one shows the control's (SetTooltip).
 void        SetSegmentTooltip(int index, const std::string& text);
 std::string GetSegmentTooltip(int index) const;
+// A chip after one segment's caption - a count. A faint pill in the
+// segment's text colour, so it reads on the selected segment as on the
+// others; the segment widens by it. "" removes it.
+void        SetSegmentBadge(int index, const std::string& text);
+std::string GetSegmentBadge(int index) const;
 ```
+
+In `SegmentWidthMode::Equal` (the default) the control measures as wide as
+its widest segment times the number of segments, so a control made without
+a width (`-1`) leaves room for its longest caption.
 
 ### Selection — Single Mode
 
@@ -440,6 +450,24 @@ shape->AddSegment("", "media/icons/snip-screen.svg");
 shape->SetSegmentTooltip(0, "Rectangle: an area you drag out");
 shape->SetSegmentTooltip(1, "Window: the window you click");
 shape->SetSegmentTooltip(2, "Full screen: the whole screen");
+```
+
+### A Count in Each Segment
+
+A mail folder's tabs show how many messages each holds. The chip follows
+the caption and takes the segment's text colour (white on the selected
+accent segment, ink on the others), faint behind and full in its digits.
+A width of `-1` lets the control measure itself, chips included:
+
+```cpp
+auto folders = CreateSegmentedControl("folders", 50, 860, -1, 28);
+folders->AddSegment("All");
+folders->AddSegment("Chats");
+folders->AddSegment("Mail");
+folders->SetSegmentBadge(0, "40");
+folders->SetSegmentBadge(1, "12");
+folders->SetSegmentBadge(2, "");     // an empty folder: no chip
+folders->SetSelectedIndex(0);
 ```
 
 ### One Character per Segment (a Pager)

@@ -6,11 +6,11 @@
 <div class="card form-wide"><div class="card-body">
   <h2>Make the payouts</h2>
   <p class="text-secondary">For every publisher and currency: the shares of the sales paid at least {{ hold_days }} days before the day below, less everything given back up to it. A sum under {{ minimum }} is carried to the next time. The portal moves no money: a payout says what to pay and where; you pay it and mark it paid.</p>
-  <form method="post">
+  {% if may.money_manage %}<form method="post">
     {% csrf_token %}
     <div class="mb-3"><label class="form-label" for="until">Everything due on</label><input class="form-control" id="until" type="date" name="until" value="{{ until|date:'Y-m-d' }}" required></div>
     <button class="btn btn-primary">Make the payouts</button>
-  </form>
+  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
 <div class="card"><div class="card-body">
   <nav class="nav nav-pills gap-1 mb-3" aria-label="Payouts by state">

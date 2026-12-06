@@ -5,10 +5,10 @@
   libFuzzer targets under AddressSanitizer and UndefinedBehaviorSanitizer,
   built from the readers' sources alone (cairo and zlib are all they need),
   and `html-fuzz.yml` - now named *Fuzz* - runs each for four minutes
-  whenever its reader changes and for forty on Sundays. `CdrReaderFuzz` goes
-  through libcdr and the CDR plug-in. Every `BUILD_TESTS` build runs all four
-  as deterministic ctests (`AiReaderFuzzSmoke`, `DxfReaderFuzzSmoke`,
-  `DwgReaderFuzzSmoke`, `CdrReaderFuzzSmoke`). Each has a seed corpus and a
+  whenever its reader changes and for forty on Sundays. CorelDRAW is fuzzed by
+  `CDRReaderFuzzer` (`Tests/Fuzz/ReaderFuzzers.cmake`). Every `BUILD_TESTS`
+  build runs the three as deterministic ctests (`AiReaderFuzzSmoke`,
+  `DxfReaderFuzzSmoke`, `DwgReaderFuzzSmoke`). Each has a seed corpus and a
   dictionary. The first minutes of fuzzing found what follows.
 - **DXF: a damaged or hostile drawing could read past memory, never finish
   opening, or take all the memory there is.**

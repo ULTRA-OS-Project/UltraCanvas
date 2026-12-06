@@ -134,6 +134,50 @@ dot-decimal whatever the locale. `UltraCanvasMediaViewer` uses it for a
 video's Details panel and status bar, falling back on the player's
 `VideoStreamInfo` for a container it does not read (WMV, MPEG-TS).
 
+#### A damaged MP4
+
+An MP4 / MOV that no player opens is nearly always one whose movie header -
+the `moov` box, the index of every frame and sound - is missing or out of
+reach. `VideoFileInfo::damage` says which (`VideoFileDamage`):
+
+| Value | What happened | Repairable |
+|---|---|---|
+| `Intact` | nothing found wrong | - |
+| `CutShort` | a box runs past the end of the file (`missingBytes`): a download or a copy stopped | only with `hasMovieHeader`: what arrived is rewrapped (VideoFX) |
+| `UnfinishedRecording` | an mdat sized 0 ("to the end") and no moov: the recorder was stopped before it wrote its index | no |
+| `NoMovieHeader` | no moov anywhere | no |
+| `MovieHeaderUnreachable` | a moov is in the file, but a box before it has the wrong size, so players never reach it | yes, in place: `RepairVideoFileStructure` |
+
+`boxes` lists the top-level boxes as their headers lay them out (`type`,
+`offset`, `size`, `toEnd`), `hasMovieHeader` says whether a moov was read,
+and `DescribeVideoFileDamage(info)` says what is wrong in plain words with
+what to do about it - the media viewer's Details show it under *File
+structure*. A movie header out of reach is found by a bounded search of the
+last 32 MB and the first 8 MB, and read, so its tracks are listed too.
+
+`RepairVideoFileStructure(source, target, error)` writes a copy with the
+size of the box that hides the moov corrected - plain file I/O, no decoder:
+not a byte of picture or sound moves, since a sample's place is its absolute
+offset. A file whose moov is there but whose data is cut short, or whose
+sample table is damaged, needs its packets copied into a new file instead:
+that is `UltraCanvasFileLoader::RepairVideoFile`, which tries both
+([FileLoader](../Modules/FileLoader/README.md#a-damaged-video-repaired)).
+FFmpeg cannot rebuild a moov that is not in the file at all - neither can
+anything else without a good recording made the same way to model it on.
+
+```cpp
+#include "UltraCanvasVideoFileInfo.h"
+using namespace UltraCanvas;
+
+VideoFileInfo info;
+if (ReadVideoFileInfo("recording.mp4", info) && info.damage != VideoFileDamage::Intact) {
+    std::string why = DescribeVideoFileDamage(info);
+    std::string error;
+    if (CanRepairVideoFileStructure(info))
+        RepairVideoFileStructure("recording.mp4", "recording (repaired).mp4", error);
+}
+```
+
 ### Thumbnails / poster frames — `UltraCanvasVideoThumbnail.h`
 
 One-call extraction of a single representative frame from a video file or URL —

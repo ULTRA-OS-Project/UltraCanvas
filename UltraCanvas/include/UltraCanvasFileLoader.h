@@ -4,7 +4,10 @@
 // UltraCanvasNativeDialogs. NotifyRecentFile is implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
-// Version: 1.23.0 - SetMaxDecompressedBytes: a ceiling for what LoadFile unpacks a compressed file to
+// Version: 1.24.0 - SetMaxDecompressedSize / GetMaxDecompressedSize: the in-memory limit for
+//                  what LoadFile decompresses (and every in-memory decoder that asks), 2 GiB
+//                  unless set; a file over it fails to load instead of arriving compressed
+// Version: 1.23.0 - RepairVideoFile, CanRepairVideoFile: a damaged MP4 / MOV written again so it plays
 // Version: 1.22.0 - AddPresentationLoadTypes: the Open dialog's types for a deck (what LoadPresentation reads)
 // Version: 1.21.0 - LoadPresentation: a deck of any kind read into the deck model - .pptx and kin,
 //                  .odp and kin, and PowerPoint 97-2003 .ppt / .pps / .pot (UltraCanvasPresentationPpt.h);
@@ -179,21 +182,28 @@ namespace UltraCanvas {
         // but fails to decode is returned unmodified. Archive containers
         // (ZIP, 7z, TAR, ...) are not unpacked here - navigate those with
         // VirtualFS. Requires ULTRACANVAS_USE_VIRTUALFS (default ON);
-        // without it the raw bytes are returned.
+        // without it the raw bytes are returned. A file that would
+        // decompress past the in-memory limit (SetMaxDecompressedSize) fails
+        // to load, with `error` saying so - a few kilobytes can claim
+        // gigabytes.
         static FileBytesResult LoadFile(const std::string& pathOrUrl,
                                         bool autoDecompress = true);
 
-        // The most bytes LoadFile's transparent decompression may unpack one
-        // file to. A compressed file a few kilobytes long can honestly hold
-        // gigabytes, and LoadFile holds the result in memory: a program that
-        // opens files it did not make (a viewer, a mail client) sets this at
-        // start-up to what it is prepared to hold. A file that unpacks
-        // beyond it is not loaded: success is false and error says so (it is
-        // not handed over still compressed). 0, the default, leaves it at
-        // VirtualFS's own limit (VirtualFS_GetMaxInMemoryBytes, 2 GiB), which
-        // a value here can lower but not raise. Process-wide.
-        static void SetMaxDecompressedBytes(uint64_t bytes);
-        static uint64_t GetMaxDecompressedBytes();
+        // ===== THE IN-MEMORY LIMIT =====
+        // The most bytes a decompression held in memory may produce: what
+        // LoadFile decompresses, VirtualFS's buffer decoders and archive
+        // reads, the entries of a ZIP package (.odg, .docx, ...), and the
+        // format readers that inflate data of their own (the XAR reader).
+        // 2 GiB unless set; 0 restores that. A program that opens files
+        // from strangers - a viewer, a mail attachment preview - sets a
+        // lower one at start-up, before it loads anything:
+        //     UltraCanvasFileLoader::SetMaxDecompressedSize(256u << 20);
+        // Process-wide (VirtualFS_SetMaxDecompressedSize when VirtualFS is
+        // built, and UCZipPackageReader::SetMaxEntrySize for the ZIP
+        // packages of the office and drawing formats), safe from any thread.
+        static constexpr size_t DefaultMaxDecompressedSize = size_t(1) << 31;
+        static void SetMaxDecompressedSize(size_t bytes);
+        static size_t GetMaxDecompressedSize();
 
         // Writes `bytes` to a local path as they are - the counterpart of
         // LoadFile for content no format writer stands for (a database blob,
@@ -297,6 +307,33 @@ namespace UltraCanvas {
         // writes, a camera recording's too, which need not be one a file can
         // be converted to.)
         static void AddVideoSaveTypes(FileDialogOptions& opts);
+
+        // ----- a damaged video repaired -----
+        // A copy of `sourcePath` written to `targetPath` that plays where the
+        // original does not, in the same type. Two repairs, the first that
+        // applies: a movie header (an MP4's moov) that is in the file but out
+        // of reach behind a box of the wrong size is reached by correcting
+        // that size (RepairVideoFileStructure - plain file I/O, any build);
+        // otherwise, where the file still has its movie header, every packet
+        // that can be read is copied into a new file and the index written
+        // afresh, by the rewrapper the type's video registration carries
+        // (MediaCodecRegistration::rewrapVideo - VideoFX's, on FFmpeg; it
+        // keeps what arrived of a file cut short). Neither decodes or encodes
+        // a frame. A file with no movie header at all cannot be repaired
+        // either way: `outError` then says why (DescribeVideoFileDamage).
+        //
+        // Slow for a large file: call it off the UI thread. `progress` (0..1)
+        // is called on the calling thread and returning false stops it
+        // (`outError` "Stopped"). Written beside `targetPath` and moved there
+        // when complete, so a failed repair leaves no half a file. The target
+        // must not be the source.
+        static bool RepairVideoFile(const std::string& sourcePath, const std::string& targetPath,
+                                    std::string& outError,
+                                    const std::function<bool(double fraction)>& progress = nullptr);
+        // Whether RepairVideoFile has anything to work from for this file:
+        // its movie header is out of reach, or it is there and this build
+        // registers a rewrapper for the type. Reads the file's headers.
+        static bool CanRepairVideoFile(const std::string& path);
 
         // Opens the native file dialog and parses the chosen word-processing
         // document into a UCRichDocument (see Plugins/Documents/Word). Formats:

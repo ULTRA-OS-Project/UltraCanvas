@@ -1,6 +1,10 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.36.0 - a damaged MP4 / MOV: what is wrong in the Details (File structure: the boxes,
+//                   the damage in plain words) and on the info bar; Repair (info bar, toolbar)
+//                   writes a copy that plays through FileLoader's RepairVideoFile, on the Save
+//                   as job's thread behind its progress window (RepairVideo)
 // Version: 1.35.0 - audio: ReadAudioFileInfo (ShownAudioInfo) - length, sample rate, channels, bit
 //                   depth, bit rate, encoder and the tags (title, artist, album, track, cover ...) in
 //                   the Details panel; artist, title, codec and length on the info bar
@@ -86,7 +90,7 @@
 // Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
 //                  encryption line names the key source the spec defines
 // Version: 1.9.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-04
 // V1.9.0: Save image as offers FileLoader's types - every bitmap type this
 //   build writes - instead of six of its own; and another size in a bitmap
 //   type's Settings - the
@@ -1985,6 +1989,9 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     IconOnly(toolbar->AddButton("mv_unlock", "", ViewerIconPath("unlock.svg"),
                                  [this] { Unlock(); }),
              "Unlock: show this password-protected file (Enter)");
+    IconOnly(toolbar->AddButton("mv_repair", "", ViewerIconPath("repair.svg"),
+                                 [this] { RepairVideo(); }),
+             "Repair: write a copy of this damaged video that plays");
     AddChild(toolbar);
 
     // ----- ADJUSTMENTS PANEL (hidden until "Adjust" is toggled) -----
@@ -2361,6 +2368,20 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     unlockButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     unlockButton->SetVisible(false);
     bottomBar->AddChild(unlockButton);
+
+    // Up only while the shown video is damaged in a way Repair can put right:
+    // in the info bar too, for the same reason as Unlock.
+    repairButton = std::make_shared<UltraCanvasButton>("MV_Repair", 0, 0, 78, 20, Tr("Repair"));
+    repairButton->SetIcon(ViewerIconPath("repair.svg"));
+    repairButton->SetIconSize(14, 14);
+    repairButton->SetIconPosition(ButtonIconPosition::Left);
+    repairButton->SetUseIconAsMask(true);
+    repairButton->SetFontSize(11);
+    repairButton->SetTooltip(Tr("Repair: write a copy of this damaged video that plays"));
+    repairButton->onClick = [this] { RepairVideo(); };
+    repairButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    repairButton->SetVisible(false);
+    bottomBar->AddChild(repairButton);
 
     auto detailsBtn = std::make_shared<UltraCanvasButton>("MV_Details", 0, 0, 28, 20, "");
     detailsBtn->SetIcon(ViewerIconPath("file-info.svg"));
@@ -3385,6 +3406,7 @@ void UltraCanvasMediaViewer::ShowAudioSaveDialog() {
 struct UltraCanvasMediaViewer::VideoSaveJob {
     std::string source;
     std::string target;
+    bool repair = false;   // RepairVideoFile, not ConvertVideoFile
     std::thread worker;
     std::atomic<double> progress{0.0};
     std::atomic<bool> cancelRequested{false};
@@ -3425,19 +3447,21 @@ void UltraCanvasMediaViewer::ShowVideoSaveDialog() {
     });
 }
 
-void UltraCanvasMediaViewer::StartVideoSave(const std::string& source, const std::string& target) {
+void UltraCanvasMediaViewer::StartVideoSave(const std::string& source, const std::string& target, bool repair) {
     if (videoSaveJob) return;   // one at a time
     auto job = std::make_shared<VideoSaveJob>();
     job->source = source;
     job->target = target;
+    job->repair = repair;
     // Cancel asks the conversion to stop; the poll then reports it. Without
     // a window (dialogs off, headless) the save still runs, unannounced.
     std::weak_ptr<VideoSaveJob> weak = job;
+    const std::string doing = repair ? Tr("Repairing\xE2\x80\xA6") : Tr("Saving\xE2\x80\xA6");
     job->dialog = UltraCanvasProgressDialog::Show(
-            GetWindow(), Tr("Save as"), Tr("Saving\xE2\x80\xA6"),
+            GetWindow(), repair ? Tr("Repair video") : Tr("Save as"), doing,
             [weak]() { if (auto j = weak.lock()) j->cancelRequested.store(true); });
     if (job->dialog) job->dialog->SetDetail(BaseName(target));
-    if (infoLabel) infoLabel->SetText(Tr("Saving\xE2\x80\xA6") + " " + BaseName(target));
+    if (infoLabel) infoLabel->SetText(doing + " " + BaseName(target));
 
     // The worker reaches the job by a plain pointer: the viewer keeps the job
     // and joins the thread before it lets go of it (FinishVideoSave,
@@ -3447,11 +3471,13 @@ void UltraCanvasMediaViewer::StartVideoSave(const std::string& source, const std
         std::string error;
         bool ok = false;
         try {
-            ok = UltraCanvasFileLoader::ConvertVideoFile(
-                    running->source, running->target, error, [running](double fraction) {
-                        running->progress.store(fraction);
-                        return !running->cancelRequested.load();
-                    });
+            auto report = [running](double fraction) {
+                running->progress.store(fraction);
+                return !running->cancelRequested.load();
+            };
+            ok = running->repair
+                    ? UltraCanvasFileLoader::RepairVideoFile(running->source, running->target, error, report)
+                    : UltraCanvasFileLoader::ConvertVideoFile(running->source, running->target, error, report);
         } catch (const std::exception& e) {
             ok = false;   // a throwing converter must not take the program down
             error = e.what();
@@ -3489,7 +3515,70 @@ void UltraCanvasMediaViewer::FinishVideoSave() {
         if (infoLabel) infoLabel->SetText(TrF("Not saved: {0}", BaseName(job->target)));
         return;
     }
+    if (job->repair) {
+        // A repair is worth a word either way: the copy is a new file the
+        // person has to go and find, and a failure says what is wrong.
+        if (job->ok) {
+            if (infoLabel) infoLabel->SetText(TrF("Repaired: {0}", BaseName(job->target)));
+            UltraCanvasDialogManager::ShowInformation(
+                    TrF("The repaired copy is saved as \"{0}\". The original file is unchanged.",
+                        BaseName(job->target)),
+                    Tr("Repair video"), nullptr, GetWindow());
+        } else {
+            if (infoLabel) infoLabel->SetText(TrF("Not repaired: {0}", BaseName(job->source)));
+            UltraCanvasDialogManager::ShowError(
+                    TrF("\"{0}\" could not be repaired.", BaseName(job->source)) + "\n\n" + job->error,
+                    Tr("Repair video"), nullptr, GetWindow());
+        }
+        return;
+    }
     ReportSave(infoLabel.get(), GetWindow(), job->target, job->ok, job->error, Tr("Save"));
+}
+
+// ----- a damaged video repaired -----
+// Offered only where the damage leaves something to work from: a movie header
+// out of reach (put right in place, any build), or one that is there with a
+// rewrapper registered (VideoFX's FFmpeg). A file with no movie header at all
+// gets no button - the Details say why nothing repairs it.
+
+bool UltraCanvasMediaViewer::CanRepairShownVideo() {
+    if (activeKind != MediaKind::Video) return false;
+    const std::string path = GetCurrentPath();
+    if (path.empty()) return false;
+    const VideoFileInfo& vi = ShownVideoInfo(path);
+    if (vi.damage == VideoFileDamage::Intact || !vi.hasMovieHeader) return false;
+    if (CanRepairVideoFileStructure(vi)) return true;   // no need to read the file again
+    return UltraCanvasFileLoader::CanRepairVideoFile(path);
+}
+
+void UltraCanvasMediaViewer::RepairVideo() {
+    const std::string source = GetCurrentPath();
+    if (videoSaveJob || !CanRepairShownVideo()) return;
+    // Beside the original, under a name of its own: the original is kept.
+    const std::string ext = LowerExt(source);
+    const fs::path sourcePath = PathFromUtf8(source);
+    const std::string stem = PathToUtf8(sourcePath.stem());
+    std::string upper = ext;
+    std::transform(upper.begin(), upper.end(), upper.begin(),
+                   [](unsigned char c) { return (char)std::toupper(c); });
+    FileDialogOptions opts;
+    opts.SetTitle(Tr("Repair video"))
+        .SetInitialDirectory(PathToUtf8(sourcePath.parent_path()))
+        .SetDefaultFileName(stem + " (repaired)." + ext)
+        .SetDefaultExtension(ext)
+        .SetParentWindow(GetWindow());
+    opts.saveSettingsButton = false;   // a repair takes no save settings
+    opts.AddFilter(TrF("{0} Video", upper), std::vector<std::string>{ext});
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, source](DialogResult r, const std::string& chosen) {
+        if (r != DialogResult::OK || chosen.empty()) return;
+        if (chosen == source) {
+            UltraCanvasDialogManager::ShowError(
+                    Tr("The repaired copy needs a name of its own - the original is kept as it is."),
+                    Tr("Repair video"), nullptr, GetWindow());
+            return;
+        }
+        StartVideoSave(source, chosen, true);
+    });
 }
 
 void UltraCanvasMediaViewer::StopVideoSave() {
@@ -4224,6 +4313,8 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
             // track, and only where a converter is registered (VideoFX's):
             // without one, nothing.
             t.save = videoOpened && CanSaveVideoFile(path) && ShownVideoHasTracks(path);
+            // A damaged MP4 / MOV that a repair can put right.
+            t.repair = CanRepairShownVideo();
             break;
         default:
             // Text, spreadsheet, font, 3D model: their views carry their own
@@ -4248,16 +4339,19 @@ void UltraCanvasMediaViewer::ApplyToolAvailability() {
         show("mv_curves", tools.colour);
         show("mv_save",   tools.save);
         show("mv_unlock", tools.unlock);
+        show("mv_repair", tools.repair);
         // A separator only between two groups that are both up: the
         // navigation / slideshow group is always there, the view and edit
-        // groups (Unlock among the latter) only for a file that takes them.
-        const bool edit = tools.colour || tools.save || tools.unlock;
+        // groups (Unlock and Repair among the latter) only for a file that
+        // takes them.
+        const bool edit = tools.colour || tools.save || tools.unlock || tools.repair;
         show("mv_sep2", tools.zoom || tools.transform || edit);
         show("mv_sep3", tools.zoom && tools.transform);
         show("mv_sep4", (tools.zoom || tools.transform) && edit);
     }
     if (adjustPanel) adjustPanel->SetVisible(adjustPanelOpen && tools.colour && topBarsVisible);
     if (unlockButton) unlockButton->SetVisible(tools.unlock);
+    if (repairButton) repairButton->SetVisible(tools.repair);
     RequestRedraw();
 }
 
@@ -5191,9 +5285,13 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
             const std::string channels = DescribeAudioChannels(vi.channels);
             if (!channels.empty()) audio += " " + channels;
             os << sep << audio;
-        } else if (!vi.container.empty()) {
+        } else if (!vi.container.empty() && vi.hasMovieHeader) {
             os << sep << "no audio";   // the header was read and has no sound track
         }
+        // A damaged file says so first thing: without it a clip that will
+        // not play looks merely silent.
+        if (vi.damage != VideoFileDamage::Intact)
+            os << sep << "DAMAGED: " << VideoFileDamageLabel(vi.damage);
         if (vi.duration > 0) os << sep << FormatMediaDuration(vi.duration);
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
@@ -5509,7 +5607,8 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
 #endif
 
     if (activeKind == MediaKind::Video) {
-        const VideoFileInfo& vi = ShownVideoInfo(path);
+        // A copy: CanRepairShownVideo, below, reads the shown info again.
+        const VideoFileInfo vi = ShownVideoInfo(path);
         std::ostringstream vos;
         vos << "Video information\n\n";
         vos << "File: " << BaseName(path) << "\n";
@@ -5532,9 +5631,43 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
         if (!vi.encoder.empty()) vos << "Encoder: " << vi.encoder << "\n";
         if (!vi.creationTime.empty()) vos << "Created: " << vi.creationTime << " UTC\n";
 
+        // A damaged MP4 / MOV says what is wrong before anything else: the
+        // damage in plain words, whether Repair can help, and the boxes as
+        // the file lays them out.
+        if (vi.damage != VideoFileDamage::Intact) {
+            vos << "\n## File structure\n";
+            vos << "State: damaged - " << VideoFileDamageLabel(vi.damage) << "\n";
+            vos << "Movie header: " << (vi.hasMovieHeader ? "found at byte " + std::to_string(vi.movieHeaderOffset)
+                                                         : std::string("missing")) << "\n";
+            if (vi.missingBytes > 0)
+                vos << "Missing: " << HumanSize(vi.missingBytes) << " of "
+                    << HumanSize(vi.fileSize + vi.missingBytes) << "\n";
+            vos << "Repair: "
+                << (CanRepairShownVideo() ? "possible - Repair, in the bar below, writes a copy that plays"
+                                          : vi.hasMovieHeader ? "not in this build (it needs VideoFX, on FFmpeg)"
+                                                              : "not possible from this file alone")
+                << "\n";
+            for (size_t i = 0; i < vi.boxes.size(); ++i) {
+                const VideoFileBox& b = vi.boxes[i];
+                vos << "Box " << (i + 1) << ": ";
+                if (b.type == "????") {
+                    vos << "unreadable bytes from " << b.offset << " to the end";
+                } else {
+                    vos << b.type << " at " << b.offset << ", "
+                        << (b.toEnd ? std::string("size 0 (to the end of the file)") : HumanSize(b.size));
+                    if (b.offset + b.size > vi.fileSize)
+                        vos << " - " << HumanSize(b.offset + b.size - vi.fileSize) << " past the end";
+                }
+                vos << "\n";
+            }
+            vos << "\n" << DescribeVideoFileDamage(vi) << "\n";
+        }
+
         // A file whose header was not read (no container known) gets no
-        // Video / Audio sections rather than two that say "not known".
-        const bool headerRead = !vi.container.empty() || vi.hasVideo || vi.width > 0 || vi.hasAudio;
+        // Video / Audio sections rather than two that say "not known" - nor
+        // does one without a movie header, which lists no tracks to read.
+        const bool headerRead = (!vi.container.empty() || vi.hasVideo || vi.width > 0 || vi.hasAudio) &&
+                                !(vi.damage != VideoFileDamage::Intact && !vi.hasMovieHeader);
         if (headerRead) {
             vos << "\n## Video\n";
             if (!vi.hasVideo && vi.width <= 0) {

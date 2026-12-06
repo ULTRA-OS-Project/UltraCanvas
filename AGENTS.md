@@ -467,7 +467,11 @@ either, only when asked for: a pull request labelled `ci:intel`, or a Build disp
 with its `intel` input (a release dispatch with it set is the only release
 that carries x86_64 macOS archives). Its runner is five to ten times slower
 than the rest and held the scarce macOS runners for up to three hours a
-run. The `ci:distro` label asks for Linux arm64 and Windows ARM on a pull
+run. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
+that row alone to keep its ccache and vcpkg libraries warm - a pull request
+restores only main's caches, and without it every `ci:intel` run started
+cold, about three and a half hours; build-result.yml leaves those runs out
+of a commit's "Build result". The `ci:distro` label asks for Linux arm64 and Windows ARM on a pull
 request (the distribution build); adding either label starts a run with its
 rows. Ask
 for `ci:distro` when a change touches what only those rows would catch - a
@@ -487,6 +491,19 @@ so it is seen running on a device before it merges rather than after;
 adding the label starts a run with those jobs. Without it they are left out
 under the names *android emulator (${{ matrix.label }})* and *android
 emulator (MobilePC, second display)*, reported **skipped**.
+**Apps outside the standard build.** Every app built makes every row
+longer, so an app whose code few pull requests touch can be taken out of the
+standard build: it is listed in `.github/ci-apps.json` with the CMake options
+that build it and its tests (UltraFIBU, since 2026-12-05). The Build gate
+passes those options OFF - on pull requests and on main alike - unless a pull
+request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`) or a
+Build dispatch names the app in its `apps` input; then they are ON and the
+app's tests run on every row built. Adding the label starts a run. Label a
+pull request `ci:<app>` whenever it changes that app, or code the app
+compiles directly from the framework (UltraFIBU compiles the PDF writer and
+VectorStorage itself) - nothing else builds it. To take another app out,
+add it to the file; a step that runs its tests or checks them by name asks
+`contains(fromJSON(needs.gate.outputs.apps), '<app>')`.
 There is no nightly run (switched off on 2026-11-25; `build.yml`'s `on:`
 says how to turn it back on). A change in a runner image or in the
 libraries the runners install fresh (MSYS2, Homebrew, apt) therefore shows
@@ -785,6 +802,7 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 | `Docs/UltraClipboard/CHANGELOG.md` | UltraClipboard — the clipboard history |
 | `Docs/UltraNotifications/CHANGELOG.md` | UltraNotifications — the notifications after their pop-up |
 | `Docs/UltraSnip/CHANGELOG.md` | UltraSnip — screenshots and screen recordings |
+| `Docs/FontFinder/CHANGELOG.md` | FontFinder — openly licensed fonts, tried and installed from the ULTRA OS font mirror |
 | `Docs/UltraToDo/CHANGELOG.md` | UltraToDo — the task list, with reminders and alarms |
 | `Docs/UOSSettings/CHANGELOG.md` | UOS-Settings — the ULTRA OS settings |
 | `Docs/UOSLocalisation/CHANGELOG.md` | UOS-Localisation — the ULTRA OS translation editor |
@@ -796,7 +814,6 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 | `Docs/UltraPassword/CHANGELOG.md` | UltraPassword — the password vault |
 | `Docs/UltraStore/CHANGELOG.md` | UltraStore — the app store |
 | `Docs/UltraStoreAdmin/CHANGELOG.md` | UltraStoreAdmin — the store's admin backend |
-| `Docs/UltraStoreOperator/CHANGELOG.md` | UltraStoreOperator — the marketplace operator's window and command line |
 | `Docs/UltraPaint/CHANGELOG.md` | UltraPaint |
 | `Docs/UltraSocial/CHANGELOG.md` | UltraSocial |
 | `Docs/UltraViewer/CHANGELOG.md` | UltraViewer |
@@ -1009,7 +1026,7 @@ and never introduce a new literal copy of one:
    `NOTIFICATION_ACTIVATORS` in `scripts/make_msix_layout.py`, which declares
    the activator in the MSIX package's manifest — run
    `python3 scripts/check_notification_activators.py`; CI runs that too. Writing text a person reads in a window? Through `Tr`
-   (`UltraLocalisation/UltraLocalisation.h`: `Tr("Save")`, `TrC`, `TrN`,
+   (`UltraLocalisation/UltraLocalisation.h`: `Tr("Save")`, `TrC`, `TrN`, `TrNC`,
    `TrF`), never a bare literal in a label, a menu or a dialog — then run
    `python3 scripts/extract_ui_strings.py` so the English catalogues under
    `media/locale/en/` carry the key, and `python3

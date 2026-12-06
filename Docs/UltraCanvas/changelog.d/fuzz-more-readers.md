@@ -35,13 +35,13 @@
 - **Fuzzing for eight more readers** (`Tests/Fuzz`, see its README): EMF,
   WMF, OpenDocument Drawing, Xara, EPS, icon files (.ico, .icns), QOI images
   and the zip package reader every .odg, .docx, .xlsx, .pptx and .epub is
-  opened with. All eight run as deterministic ctests in every `BUILD_TESTS`
-  build (`EmfReaderFuzzSmoke` ... `ZipPackageFuzzSmoke`), and
-  `CdrReaderFuzzSmoke` again mutates a real zipped CorelDRAW sample. EMF,
-  WMF, QOI and zip are libFuzzer targets of the standalone project too, and
-  the *Fuzz* workflow runs them like the others. The readers that live in
-  plug-ins and the core library (CorelDRAW, ODG, Xara, EPS, icons) get a
-  libFuzzer binary from a main build with `-DULTRACANVAS_BUILD_FUZZERS=ON`.
+  opened with. EMF, WMF, QOI and zip are libFuzzer targets of the standalone
+  project and deterministic ctests in every `BUILD_TESTS` build
+  (`EmfReaderFuzzSmoke`, `WmfReaderFuzzSmoke`, `QoiImageFuzzSmoke`,
+  `ZipPackageFuzzSmoke`), and the *Fuzz* workflow runs them like the others.
+  The readers that live in plug-ins and the core library (CorelDRAW, ODG,
+  Xara, EPS, icons) are fuzzed by `Tests/Fuzz/ReaderFuzzers.cmake`'s targets;
+  this adds seeds and dictionaries for them.
   The standalone fuzz project now needs clang for C as well
   (`-DCMAKE_C_COMPILER=clang`): the bundled miniz is instrumented too.
   Every one of the eight had something to find:

@@ -35,6 +35,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 |---|---|---|
 | `SetRecent()` | `void SetRecent(const std::string& heading, const std::vector<std::string>& entries, std::function<void(const std::string&)> onPick, int shown = 5)` | The entries opened last, the first one first, each a button that shows its last path part and the whole entry (shortened in the middle where it does not fit, so the drive and the last part stay; the whole entry as the tooltip) and calls `onPick` with the entry. At most `shown` of them; nothing is added for an empty … |
 | `SetRecentTiles()` | `void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries, std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6, std::function<std::string(const std::string&)> iconFor = nullptr, float visibleRows = 0.0f)` | The same entries as tiles, `perRow` to a row: a picture of each file (the file preview providers' thumbnail, drawn one per tick after the page is shown; `iconFor`'s icon until then, or for good where none can be drawn) above its name without the extension, the whole entry as the tooltip. At most `shown` of them; … |
+| `SetRecentTiles()` | `void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries, std::function<void(const std::string&)> onPick, const StartPageRecentTiles& options)` | The same with every choice in one place, a name of the caller's under each tile among them. |
 | `AddActionBeside()` | `std::shared_ptr<UltraCanvasButton> AddActionBeside(const std::string& text, std::function<void()> onClick, int width = 0)` | A second button on the row of the action added last, at its right (`width` wide; 0: a third of the column), the action narrowed to make room: "Show more recent files" beside "Open a file...". Styled as the secondary action; null when the part added last is not an action. |
 | `AddAction()` | `std::shared_ptr<UltraCanvasButton> AddAction(const std::string& text, std::function<void()> onClick, const std::string& note = std::string(), bool primary = true)` | The action that opens an existing thing: the primary button, as wide as the column, and a muted note under it when `note` is given. Returns the button. |
 | `AddButton()` | `std::shared_ptr<UltraCanvasButton> AddButton(const std::string& text, std::function<void()> onClick, int width = 0)` | A button in the current section, `width` wide (0: the column), styled as the secondary action. Returns the button. |
@@ -86,6 +87,18 @@ One tile of AddTiles: an icon above its text, the whole tile a button.
 | `icon` | `std::string icon` | an SVG or image path; empty: the text alone |
 | `tooltip` | `std::string tooltip` |  |
 | `onClick` | `std::function<void()> onClick` |  |
+
+### struct `StartPageRecentTiles`
+
+How SetRecentTiles shows the entries: how many, how many to a row, the icon until a picture is drawn, the name under each, and the rows seen before a scrollbar.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `shown` | `int shown = 6` |  |
+| `perRow` | `int perRow = 6` |  |
+| `iconFor` | `std::function<std::string(const std::string& entry)> iconFor` |  |
+| `nameFor` | `std::function<std::string(const std::string& entry)> nameFor` | The name under the picture; absent: the last path part without its extension. |
+| `visibleRows` | `float visibleRows = 0.0f` |  |
 
 ---
 

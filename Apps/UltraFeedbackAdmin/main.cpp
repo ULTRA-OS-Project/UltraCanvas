@@ -4,7 +4,7 @@
 // libraries the form offers. The window is ui/AdminWindow.h; the client of
 // the feedback service is UltraFeedbackCore (Apps/UltraFeedback/core).
 //
-// An operator signs in with the account UltraStore Operator uses; the
+// An operator signs in with their account at the UltraStore portal; the
 // session is kept in this application's data folder, the user's alone.
 //
 // Version: 0.1.0

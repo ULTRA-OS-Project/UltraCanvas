@@ -1,3 +1,6 @@
+#### 2026-12-05 *0.1.23*
+- **The payment service and the marketplace service are removed from the repository** (`Server/UltraStorePay`, `Server/UltraStoreMarket`, 2026-12-04): the UltraStore portal sells and keeps its own sales, and a publisher works in its developer console. The parts of this program that spoke to them are removed too: `sale sync` and the window's two *Sync sales* buttons, the `market` commands (`apply`, `application`, `profile`, `standing`, `submit`, `upload`, `submissions`, `withdraw`, `notices`, `ack`, `terms`, `reports`), the window's *Marketplace* page and the notices banner, and the settings `payment.token`, `market.merchant_id`, `market.key` and `market.application_id` (a value left in `admin.sqlite` is ignored). `market.url` stays: it is published as the catalog's `market_url`, where the store's app page reports a problem. A store of one's own - the catalog, the keys, the packages, the publish, the upload, the partners' ledger by hand - works as before.
+
 #### 2026-11-29 *0.1.22*
 - **`web.navigation`.** `swap` gives the HTML web store the swap
   navigation: in Firefox and Safari a click swaps the next page in place

@@ -25,8 +25,8 @@ The full diff against the base commit is `ultracanvas.patch`; every changed
 place is marked `UltraCanvas:` in the source. The first two fixes were found
 on `media/vector/CDR/detailed.cdr`, where CorelDRAW's own preview shows four
 business cards and libcdr (and LibreOffice) showed an empty white sheet; the
-third makes that file open three times as fast. The fourth was found by
-the fuzzer (`Tests/Fuzz/CdrReaderFuzz.cpp`).
+third makes that file open three times as fast. The fourth and the fifth
+were found by the fuzzer (`Tests/Fuzz/CDRReaderFuzz.cpp`).
 
 1. **Bitmap transparency** (`CDRParser::readBmp`,
    `CDRStylesCollector::collectBmpAlpha`, `CDRContentCollector::_bitmapMimeType`).
@@ -57,7 +57,14 @@ the fuzzer (`Tests/Fuzz/CdrReaderFuzz.cpp`).
    The output is byte for byte the same (the SVG export of all three
    samples compared with the cache off); the parse of `detailed.cdr` went
    from 2.3 s to 0.7 s in a debug build.
-4. **A path's points bounded by its record** (`CDRParser::readLoda`,
+4. **A bitmap whose data cannot cover its size** (`CDRStylesCollector::collectBmp`).
+   The conversion loops over every pixel the header claims, whether the
+   file holds data for it or not, so an 840-byte file claiming a huge bitmap
+   took a second to read (over ten under the sanitizers;
+   `Tests/Fuzz/CDRReaderFuzz.cpp` found it). A bitmap whose data is smaller
+   than one bit a pixel is now skipped; no colour model stores less, so a
+   real file never is. Not yet in `upstream/`.
+5. **A path's points bounded by its record** (`CDRParser::readLoda`,
    `_remainingInRecord`, `m_recordEnd`; used by `readLineAndCurve`,
    `readPath`, `readBitmap` and `readPolygonCoords`). A point count was
    limited by what was left of the whole stream. From X6 on an object record

@@ -56,11 +56,16 @@
 //    whatever font the window's context was left in: after a colour picker
 //    had laid itself out in its smaller font, "File" was drawn as "...".
 //    Every item is measured in its own font now.
+//  - MenuItemData::HeaderSwitch: a header with an on/off switch, green when
+//    on and red when off. Enter on it (the arrow keys reach it; a plain
+//    header they still pass) flips it and calls back with the new state, and
+//    the menu stays open, so it can be flipped back.
 //
 // Runs headless: popups open in a window stand-in with no native side, and
 // the menu is drawn into an offscreen surface read back pixel by pixel. The
 // fade is read off a second stand-in whose "screen" is an offscreen surface,
 // so UpdateAndRender() composites onto it exactly as onto a real window.
+// Version: 1.9.0 - a header's on/off switch (HeaderSwitch)
 // Version: 1.8.0 - a context menu with no room on either side of its point moves up to fit whole
 // Version: 1.7.0 - one Escape (press and release) closes one popup: the submenu, then the menu
 // Version: 1.6.0 - menu bar items measured in their own font
@@ -69,7 +74,7 @@
 // Version: 1.3.0 - popups blend over the window; the menu's rounded, shadowed panel
 // Version: 1.2.0 - the whole popup fades, composited by the window at its opacity
 // Version: 1.1.0 - activating an item with no application
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMenu.h"
@@ -343,6 +348,86 @@ void MenuChecks(HeadlessWindow& win) {
     picker->OnEvent(key);
     TEST("Return on an item runs it without an application", ran);
     if (picker->IsVisible()) picker->CloseMenu();
+}
+
+// ---- A header's on/off switch ----
+// Counts the pixels of the switch's track: green when on, red when off.
+void CountSwitchColours(Canvas& canvas, int& green, int& red) {
+    cairo_surface_t* s = cairo_get_target(canvas.cr);
+    cairo_surface_flush(s);
+    const unsigned char* data = cairo_image_surface_get_data(s);
+    const int stride = cairo_image_surface_get_stride(s);
+    green = red = 0;
+    for (int y = 0; y < canvas.height; ++y) {
+        for (int x = 0; x < canvas.width; ++x) {
+            const auto px = *reinterpret_cast<const uint32_t*>(data + y * stride + x * 4);
+            const int r = static_cast<int>((px >> 16) & 0xFF), g = static_cast<int>((px >> 8) & 0xFF),
+                      b = static_cast<int>(px & 0xFF);
+            if (g > 130 && r < 90 && b < 110) ++green;
+            if (r > 180 && g < 90 && b < 90) ++red;
+        }
+    }
+}
+
+void HeaderSwitchChecks(HeadlessWindow& win) {
+    std::vector<bool> heard;
+    auto menu = std::make_shared<UltraCanvasMenu>("header-switch", 220, 0);
+    menu->SetMenuType(MenuType::PopupMenu);
+    MenuStyle style = MenuStyle::Default();
+    style.enableAnimations = false;
+    menu->SetStyle(style);
+    menu->AddItem(MenuItemData::HeaderSwitch("USB", true, [&heard](bool on) { heard.push_back(on); }, "On", "Off"));
+    bool ran = false;
+    menu->AddItem(MenuItemData::Action("Settings", [&ran] { ran = true; }));
+    menu->OpenMenu(Point2Di(0, 0), win, PopupElementSettings());
+    CSSLayout::LayoutContext lctx;
+    menu->Arrange(Rect2Df(0, 0, 220, 80), lctx);
+
+    Canvas canvas(220, 80);
+    if (!canvas.cr) {
+        TEST("an offscreen surface to draw the switch into", false);
+        return;
+    }
+    auto draw = [&] {
+        canvas.Clear();
+        menu->Render(canvas.ctx.get(), Rect2Df(0, 0, 220, 80));
+        int green = 0, red = 0;
+        CountSwitchColours(canvas, green, red);
+        return std::make_pair(green, red);
+    };
+    const auto onColours = draw();
+    TEST("a switch that is on is drawn green", onColours.first > 100 && onColours.second == 0);
+
+    UCEvent key;
+    key.type = UCEventType::KeyDown;
+    key.virtualKey = UCKeys::Down;
+    menu->OnEvent(key);
+    key.virtualKey = UCKeys::Return;
+    menu->OnEvent(key);
+    TEST("Down reaches the header's switch and Enter flips it off",
+         heard.size() == 1 && !heard[0] && !ran);
+    TEST("the menu stays open after the switch", menu->IsVisible());
+    const auto offColours = draw();
+    TEST("a switch that is off is drawn red", offColours.second > 100 && offColours.first == 0);
+
+    menu->OnEvent(key);
+    TEST("Enter again flips it back on, the menu still open",
+         heard.size() == 2 && heard[1] && menu->IsVisible());
+    if (menu->IsVisible()) menu->CloseMenu();
+
+    // A plain header is still passed over by the arrow keys.
+    bool plainRan = false;
+    auto plain = std::make_shared<UltraCanvasMenu>("header-plain", 220, 0);
+    plain->SetMenuType(MenuType::PopupMenu);
+    plain->AddItem(MenuItemData::Header("Info bar"));
+    plain->AddItem(MenuItemData::Action("Settings", [&plainRan] { plainRan = true; }));
+    plain->OpenMenu(Point2Di(0, 0), win, PopupElementSettings());
+    key.virtualKey = UCKeys::Down;
+    plain->OnEvent(key);
+    key.virtualKey = UCKeys::Return;
+    plain->OnEvent(key);
+    TEST("Down passes a header without a switch", plainRan);
+    if (plain->IsVisible()) plain->CloseMenu();
 }
 
 // ---- One Escape, one popup ----
@@ -1104,6 +1189,7 @@ int main() {
     auto win = std::make_shared<HeadlessWindow>();
     MenuChecks(*win);
     EscapeOneLevelChecks(*win);
+    HeaderSwitchChecks(*win);
     PopupOpacityChecks();
     MenuPanelChecks();
     AnchoredMenuChecks();

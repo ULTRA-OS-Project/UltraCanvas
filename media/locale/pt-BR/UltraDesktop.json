@@ -128,7 +128,6 @@
   "Graphics": "Gráficos",
   "Hardware": "Hardware",
   "Hide the Sticker board (the pinboard icon shows it again)": "Ocultar o quadro de adesivos (o ícone do quadro de avisos o mostra novamente)",
-  "Hide this icon": "Ocultar este ícone",
   "Home automation": "Automação residencial",
   "Info bar": "Barra de informações",
   "Info bar icons...": "Ícones da barra de informações...",
@@ -367,6 +366,7 @@
   "up to {0} x {1}": "até {0} x {1}",
   "Upload - the traffic going out": "Upload - o tráfego de saída",
   "Upload: {0}/s": "Upload: {0}/s",
+  "USB": "USB",
   "USB - the devices attached": "USB - os dispositivos conectados",
   "USB device {0}": "Dispositivo USB {0}",
   "USB: {n} device": {

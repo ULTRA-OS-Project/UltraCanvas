@@ -20,22 +20,19 @@
 #     of their own.
 # ULTRACANVAS_BUILD_FUZZERS adds the libFuzzer targets, with AddressSanitizer
 # and UndefinedBehaviorSanitizer, compiled from the sources again so the
-# reader itself is instrumented for coverage. In the main build it adds a
-# libFuzzer binary for the targets that exist only there too: the reader's
-# sources instrumented, in front of the project's libraries as they are
-# (ultracanvas_fuzz_instrumented below; MainBuildFuzz.cmake is a small
-# configuration of the main build for just these).
-# Version: 1.4.0 - the main build's libFuzzer binaries compile their reader's
-#                  sources instrumented (ultracanvas_fuzz_instrumented)
+# reader itself is instrumented for coverage. The targets of the readers in
+# the plug-ins and the core library are in ReaderFuzzers.cmake.
+# Version: 1.4.0 - the CorelDRAW, OpenDocument Drawing, Xara, EPS and icon
+#                  targets are ReaderFuzzers.cmake's (they were registered
+#                  here too)
 # Version: 1.3.0 - archives (VirtualFS over libarchive) and the stream
 #                  decompressors; EMF+ records on their own
 # Version: 1.2.0 - EMF, WMF, QOI and zip packages (smoke runs and libFuzzer
-#                  targets); ODG, XAR, EPS and icons (smoke runs, and libFuzzer
-#                  binaries in a main build with ULTRACANVAS_BUILD_FUZZERS)
+#                  targets)
 # Version: 1.1.0 - the drawing readers: AI, DXF, DWG (smoke runs and libFuzzer
-#                  targets) and CDR (smoke run)
+#                  targets)
 # Version: 1.0.0
-# Last Modified: 2026-12-05
+# Last Modified: 2026-12-06
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)
@@ -117,6 +114,10 @@ set(VECTOR_READER_FUZZ_SOURCES
     ${FUZZ_VECTOR_DIR}/UltraCanvasAIReader.cpp
     ${FUZZ_VECTOR_DIR}/UltraCanvasAIConverter.cpp
     ${FUZZ_VECTOR_DIR}/UltraCanvasPDFVectorConverter.cpp
+    # The PDF writer's pictures; nothing here decodes one (the readers are
+    # what is fuzzed), so the stand-in without the image pipeline will do.
+    ${FUZZ_VECTOR_DIR}/UltraCanvasVectorPictures.cpp
+    ${FUZZ_VECTOR_DIR}/UltraCanvasVectorPictureDecodeNone.cpp
     ${FUZZ_VECTOR_DIR}/UltraCanvasDXFReader.cpp
     ${FUZZ_VECTOR_DIR}/UltraCanvasDXFConverter.cpp
     ${FUZZ_VECTOR_DIR}/UltraCanvasDWGDecoder.cpp
@@ -219,140 +220,10 @@ ultracanvas_add_reader_fuzz_target(WmfReader WmfReaderFuzz.cpp wmf 3000 65536)
 ultracanvas_add_reader_fuzz_target(EmfPlus EmfPlusFuzz.cpp emfplus 3000 16384)
 
 # ===== READERS THAT EXIST ONLY IN THE MAIN BUILD =====
-# These are read by plug-ins and the core library, so their targets link the
-# project's libraries. The smoke run always. With ULTRACANVAS_BUILD_FUZZERS a
-# libFuzzer binary too, in which the reader's own sources are compiled a
-# second time under AddressSanitizer and UndefinedBehaviorSanitizer and with
-# coverage (ultracanvas_fuzz_instrumented) and stand in front of the copies
-# in the libraries: the reader is instrumented, the rest of the library is
-# the ordinary build. Putting the whole library under the sanitizers
-# (-DCMAKE_CXX_FLAGS=...) works as well and takes an hour longer.
-#
-# The rest being uninstrumented, AddressSanitizer's container annotations do
-# not hold across the boundary (a std::vector filled by one side and grown by
-# the other): run these binaries with
-#   ASAN_OPTIONS=detect_container_overflow=0:detect_leaks=0
-# (leaks: the uninstrumented start-up of GLib and Pango is reported otherwise).
-set(FUZZ_SANITIZER_COMPILE_OPTIONS
-    -g -O1 -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undefined
-    -fno-sanitize-recover=undefined)
-
-# name: an object library of SOURCES, compiled as FROM compiles them (its
-# include directories, definitions, options and C++ standard) plus the
-# sanitizers. Nothing without ULTRACANVAS_BUILD_FUZZERS or without FROM.
-function(ultracanvas_fuzz_instrumented name)
-    cmake_parse_arguments(FUZZ "" "FROM" "SOURCES" ${ARGN})
-    if(NOT ULTRACANVAS_BUILD_FUZZERS OR NOT TARGET ${FUZZ_FROM})
-        return()
-    endif()
-    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-        message(FATAL_ERROR "ULTRACANVAS_BUILD_FUZZERS needs clang (libFuzzer)")
-    endif()
-    add_library(${name} OBJECT ${FUZZ_SOURCES})
-    target_include_directories(${name} PRIVATE $<TARGET_PROPERTY:${FUZZ_FROM},INCLUDE_DIRECTORIES>)
-    target_compile_definitions(${name} PRIVATE $<TARGET_PROPERTY:${FUZZ_FROM},COMPILE_DEFINITIONS>)
-    target_compile_options(${name} PRIVATE
-        $<TARGET_PROPERTY:${FUZZ_FROM},COMPILE_OPTIONS> ${FUZZ_SANITIZER_COMPILE_OPTIONS})
-    get_target_property(standard ${FUZZ_FROM} CXX_STANDARD)
-    if(NOT standard)
-        set(standard 20)
-    endif()
-    set_target_properties(${name} PROPERTIES CXX_STANDARD ${standard} CXX_STANDARD_REQUIRED ON)
-endfunction()
-
-# name source corpus runs max_len, then LIBS <targets>, SEEDS <more seeds> and
-# INSTRUMENTED <object libraries from ultracanvas_fuzz_instrumented>.
-# Skipped, with a line saying so, where one of the libraries is not built.
-function(ultracanvas_add_plugin_fuzz_target name source corpus runs max_len)
-    cmake_parse_arguments(FUZZ "" "" "LIBS;SEEDS;INSTRUMENTED" ${ARGN})
-    foreach(library ${FUZZ_LIBS})
-        if(NOT TARGET ${library})
-            message(STATUS "    ${name}FuzzSmoke skipped (needs ${library})")
-            return()
-        endif()
-    endforeach()
-    add_executable(${name}FuzzSmoke ${FUZZ_DIR}/${source} ${FUZZ_DIR}/FuzzSmokeMain.cpp)
-    target_include_directories(${name}FuzzSmoke PRIVATE ${FUZZ_INCLUDE_DIR})
-    target_link_libraries(${name}FuzzSmoke PRIVATE ${FUZZ_LIBS})
-    target_compile_features(${name}FuzzSmoke PRIVATE cxx_std_20)
-    set_target_properties(${name}FuzzSmoke PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-    add_test(NAME ${name}FuzzSmoke
-             COMMAND ${name}FuzzSmoke -runs=${runs} -seed=7 -max_len=${max_len}
-                     -dict=${FUZZ_DIR}/${corpus}.dict ${FUZZ_DIR}/corpus/${corpus} ${FUZZ_SEEDS}
-             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-    set_tests_properties(${name}FuzzSmoke PROPERTIES TIMEOUT 600)
-    message(STATUS "    Test registered: ${name}FuzzSmoke")
-
-    if(ULTRACANVAS_BUILD_FUZZERS)
-        if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-            message(FATAL_ERROR "ULTRACANVAS_BUILD_FUZZERS needs clang (libFuzzer)")
-        endif()
-        add_executable(${name}Fuzzer ${FUZZ_DIR}/${source})
-        target_include_directories(${name}Fuzzer PRIVATE ${FUZZ_INCLUDE_DIR})
-        target_compile_features(${name}Fuzzer PRIVATE cxx_std_20)
-        target_compile_options(${name}Fuzzer PRIVATE ${FUZZ_SANITIZER_COMPILE_OPTIONS})
-        # The instrumented objects first: the linker takes a reader from them
-        # and leaves the library's own copy of that file in its archive.
-        foreach(objects ${FUZZ_INSTRUMENTED})
-            if(TARGET ${objects})
-                target_sources(${name}Fuzzer PRIVATE $<TARGET_OBJECTS:${objects}>)
-            endif()
-        endforeach()
-        target_link_libraries(${name}Fuzzer PRIVATE ${FUZZ_LIBS})
-        target_link_options(${name}Fuzzer PRIVATE -fsanitize=fuzzer,address,undefined)
-        set_target_properties(${name}Fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-    endif()
-endfunction()
-
-if(TARGET UltraCanvas)
-    set(FUZZ_PLUGIN_DIR "${FUZZ_REPO_ROOT}/UltraCanvas/Plugins/Vector")
-    # The patched libcdr, whole, and the plug-in's painter.
-    if(TARGET ultracanvas_libcdr)
-        get_target_property(FUZZ_LIBCDR_SOURCES ultracanvas_libcdr SOURCES)
-        ultracanvas_fuzz_instrumented(FuzzInstrumentedLibcdr FROM ultracanvas_libcdr
-            SOURCES ${FUZZ_LIBCDR_SOURCES})
-    endif()
-    ultracanvas_fuzz_instrumented(FuzzInstrumentedCdr FROM UltraCanvasCDRPlugin
-        SOURCES ${FUZZ_PLUGIN_DIR}/CDR/UltraCanvasCDRPlugin.cpp)
-    ultracanvas_fuzz_instrumented(FuzzInstrumentedOdg FROM UltraCanvasVectorPlugin
-        SOURCES ${FUZZ_PLUGIN_DIR}/UltraCanvasODGReader.cpp
-                ${FUZZ_PLUGIN_DIR}/UltraCanvasODGConverter.cpp)
-    ultracanvas_fuzz_instrumented(FuzzInstrumentedZip FROM UltraCanvas
-        SOURCES ${FUZZ_CORE_DIR}/UltraCanvasZipPackage.cpp)
-    ultracanvas_fuzz_instrumented(FuzzInstrumentedXar FROM UltraCanvasXARPlugin
-        SOURCES ${FUZZ_PLUGIN_DIR}/XAR/UltraCanvasXARPlugin.cpp)
-    ultracanvas_fuzz_instrumented(FuzzInstrumentedXarConverter FROM UltraCanvasVectorPlugin
-        SOURCES ${FUZZ_PLUGIN_DIR}/UltraCanvasXARConverter.cpp)
-    ultracanvas_fuzz_instrumented(FuzzInstrumentedEps FROM UltraCanvasEPSPlugin
-        SOURCES ${FUZZ_PLUGIN_DIR}/EPS/UltraCanvasEPSPlugin.cpp)
-    ultracanvas_fuzz_instrumented(FuzzInstrumentedIcon FROM UltraCanvas
-        SOURCES ${FUZZ_CORE_DIR}/UltraCanvasIconResource.cpp)
-
-    # CorelDRAW: libcdr and the CDR plug-in's painter. The second seed is a
-    # sample as CorelDRAW X4 and later write it - a zip of streams.
-    ultracanvas_add_plugin_fuzz_target(CdrReader CdrReaderFuzz.cpp cdr 1500 131072
-        LIBS UltraCanvasCDRPlugin UltraCanvas
-        SEEDS ${FUZZ_SAMPLES_DIR}/CDR/dubai-atlantis.cdr
-        INSTRUMENTED FuzzInstrumentedLibcdr FuzzInstrumentedCdr)
-    ultracanvas_add_plugin_fuzz_target(OdgReader OdgReaderFuzz.cpp odg 1500 65536
-        LIBS UltraCanvasVectorPlugin UltraCanvas
-        SEEDS ${FUZZ_SAMPLES_DIR}/ODG/gradients.odg
-        INSTRUMENTED FuzzInstrumentedOdg FuzzInstrumentedZip)
-    ultracanvas_add_plugin_fuzz_target(XarReader XarReaderFuzz.cpp xar 1500 131072
-        LIBS UltraCanvasVectorPlugin UltraCanvasXARPlugin UltraCanvas
-        SEEDS ${FUZZ_SAMPLES_DIR}/XAR/Apple5.xar
-        INSTRUMENTED FuzzInstrumentedXar FuzzInstrumentedXarConverter)
-    ultracanvas_add_plugin_fuzz_target(EpsReader EpsReaderFuzz.cpp eps 3000 16384
-        LIBS UltraCanvasEPSPlugin UltraCanvas
-        SEEDS ${FUZZ_SAMPLES_DIR}/EPS/demo.eps ${FUZZ_SAMPLES_DIR}/EPS/gears.eps
-        INSTRUMENTED FuzzInstrumentedEps)
-    ultracanvas_add_plugin_fuzz_target(IconReader IconReaderFuzz.cpp icon 3000 16384
-        LIBS UltraCanvas
-        SEEDS ${FUZZ_REPO_ROOT}/media/images/dice.ico
-        INSTRUMENTED FuzzInstrumentedIcon)
-else()
-    message(STATUS "    Cdr/Odg/Xar/Eps/IconReaderFuzzSmoke skipped (need the main build)")
-endif()
+# CorelDRAW, OpenDocument Drawing, Xara, EPS and the icons are read by
+# plug-ins and the core library: their targets (CDRReaderFuzzSmoke ...,
+# CDRReaderFuzzer ...) are in ReaderFuzzers.cmake, which the top-level
+# CMakeLists.txt includes once the plug-ins are defined.
 
 # ===== READERS THAT ARE A FILE OR TWO =====
 # name source corpus runs max_len, then SOURCES <the reader> and SEEDS <more

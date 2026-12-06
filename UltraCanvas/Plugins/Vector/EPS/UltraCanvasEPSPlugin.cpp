@@ -15,17 +15,23 @@
 // diagnostics: eofill/eoclip paint with the nonzero rule, embedded Type 1
 // fonts (eexec) are skipped in favour of the mapped system font, and
 // save/restore only restore graphics state, not VM.
-// Version: 1.0.1 - `exit` outside a loop and `stop` outside `stopped` end the program,
-//          not the application; `copy` checks its operands' types; an arc's sweep is
-//          computed, not counted; the execution budget is 10 million operators
+// Version: 1.0.3 - `exit` outside a loop and `stop` outside `stopped` end the program, not
+//                  the application; `copy` checks its operands' types; the execution
+//                  budget is 10 million operators
+// Version: 1.0.2 - numbers a program gives are clamped before they become integers (ClampInt,
+//                  ClampLong): an infinite hue (sethsbcolor), a huge image size or shift,
+//                  or cvs of 1e300 was undefined behaviour; bitshift shifts by at most 63
+// Version: 1.0.1 - an arc's sweep is folded with fmod: a huge angle looped for ever
+//                  adding 2 pi (found by EPSReaderFuzzer)
 // Version: 1.0.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEPSPlugin.h"
 #include "UltraCanvasTextUtils.h"   // ParseFloatClassic - dot-decimal, from_chars parity
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -54,6 +60,21 @@ namespace {   // ===== INTERPRETER (internal) =====
     };
 
 // ----- object model -----
+
+    // A number a program gave, as an integer: NaN as 0, beyond the type's
+    // range at its ends - casting either is undefined behaviour.
+    inline int ClampInt(double v) {
+        if (std::isnan(v)) return 0;
+        if (v >= static_cast<double>(INT_MAX)) return INT_MAX;
+        if (v <= static_cast<double>(INT_MIN)) return INT_MIN;
+        return static_cast<int>(v);
+    }
+    inline long long ClampLong(double v) {
+        if (std::isnan(v)) return 0;
+        if (v >= 9.2233720368547748e18) return LLONG_MAX;
+        if (v <= -9.2233720368547758e18) return LLONG_MIN;
+        return static_cast<long long>(v);
+    }
 
     enum class PSType {
         Null, Mark, Boolean, Number, Name, LitName, Operator,
@@ -94,7 +115,7 @@ namespace {   // ===== INTERPRETER (internal) =====
         }
 
         bool IsNumber() const { return type == PSType::Number; }
-        int AsInt() const { return static_cast<int>(std::lround(num)); }
+        int AsInt() const { return ClampInt(std::round(num)); }
     };
 
 // ----- matrices (PostScript order: [a b c d tx ty]) -----
@@ -466,7 +487,7 @@ namespace {   // ===== INTERPRETER (internal) =====
             if (!o.IsNumber()) throw PSError("typecheck: number expected");
             return o.num;
         }
-        int PopInt() { return static_cast<int>(std::lround(PopNum())); }
+        int PopInt() { return ClampInt(std::round(PopNum())); }
         void Push(PSObject o) {
             if (opStack.size() > 100000) throw PSError("stackoverflow");
             opStack.push_back(std::move(o));
@@ -849,12 +870,12 @@ namespace {   // ===== INTERPRETER (internal) =====
         void UserArc(double cx, double cy, double r, double a1, double a2, bool ccw) {
             const double kMaxSeg = M_PI / 2.0;
             double sweep = ccw ? a2 - a1 : a1 - a2;
-            // Computed, not counted: `while (sweep < 0) sweep += 2 pi` took as
-            // many steps as the program's angle was large, and a sweep of
-            // 1e30 the other way became that many segments.
-            if (!std::isfinite(sweep)) return;
-            sweep = std::fmod(sweep, 2 * M_PI);
-            if (sweep < 0) sweep += 2 * M_PI;
+            if (!std::isfinite(sweep) || !std::isfinite(a1) || !std::isfinite(r)) return;
+            // Folded with fmod, not by adding 2 pi until it is positive: an
+            // angle of -1e300 would loop for ever. A sweep past a full turn
+            // keeps one turn and the rest, so the arc still ends at a2.
+            if (sweep < 0) sweep = std::fmod(sweep, 2 * M_PI) + 2 * M_PI;
+            if (sweep > 2 * M_PI) sweep = 2 * M_PI + std::fmod(sweep, 2 * M_PI);
             if (sweep == 0 && std::fabs(a2 - a1) > 1e-12) sweep = 2 * M_PI;
             int nseg = std::max(1, static_cast<int>(std::ceil(sweep / kMaxSeg)));
             double step = sweep / nseg * (ccw ? 1.0 : -1.0);
@@ -897,8 +918,8 @@ namespace {   // ===== INTERPRETER (internal) =====
         void SetHSB(double h, double s, double v) {
             double r = v, g = v, b = v;
             if (s > 0) {
-                h = std::fmod(std::max(0.0, h), 1.0) * 6.0;
-                int i = static_cast<int>(h);
+                h = std::isfinite(h) ? std::fmod(std::max(0.0, h), 1.0) * 6.0 : 0.0;
+                int i = ClampInt(h);
                 double f = h - i;
                 double p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
                 switch (i % 6) {
@@ -1011,7 +1032,7 @@ namespace {   // ===== INTERPRETER (internal) =====
 
         // Serve `count` bytes from a filtered file object.
         std::string ReadFiltered(const PSObject& file, size_t count) {
-            int mode = static_cast<int>(file.num);
+            int mode = ClampInt(file.num);
             if (mode == kFileRaw || mode == kFileHex) return ReadRawHex(count);
             if (!fileBufActive) {
                 std::string a85 = DecodeA85Block();
@@ -1080,9 +1101,9 @@ namespace {   // ===== INTERPRETER (internal) =====
                     auto it = d.find(k);
                     return it != d.end() && it->second.IsNumber() ? it->second.num : def;
                 };
-                w = static_cast<int>(num("Width", 0));
-                h = static_cast<int>(num("Height", 0));
-                bits = static_cast<int>(num("BitsPerComponent", 8));
+                w = ClampInt(num("Width", 0));
+                h = ClampInt(num("Height", 0));
+                bits = ClampInt(num("BitsPerComponent", 8));
                 auto im = d.find("ImageMatrix");
                 if (im != d.end()) imgMat = MatrixFrom(im->second);
                 auto ds = d.find("DataSource");
@@ -1303,8 +1324,11 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         op("srand", [](I& i) { i.randState = static_cast<unsigned>(i.PopInt()); });
         op("rrand", [](I& i) { i.Push(PSObject::Number(static_cast<double>(i.randState))); });
         op("bitshift", [](I& i) {
-            int s = i.PopInt(); long v = static_cast<long>(i.PopNum());
-            i.Push(PSObject::Number(static_cast<double>(s >= 0 ? (v << s) : (v >> -s))));
+            // On the bits of a 64-bit integer; a shift of 64 or more empties it.
+            const int s = std::clamp(i.PopInt(), -64, 64);
+            const uint64_t v = static_cast<uint64_t>(ClampLong(i.PopNum()));
+            const uint64_t r = s >= 64 || s <= -64 ? 0 : (s >= 0 ? (v << s) : (v >> -s));
+            i.Push(PSObject::Number(static_cast<double>(static_cast<int64_t>(r))));
         });
 
         // ----- comparison / boolean -----
@@ -1414,7 +1438,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             std::ostringstream ss;
             switch (o.type) {
                 case PSType::Number:
-                    if (o.num == std::floor(o.num)) ss << static_cast<long>(o.num);
+                    if (o.num == std::floor(o.num) && std::fabs(o.num) < 9.0e18) ss << static_cast<long long>(o.num);
                     else ss << o.num;
                     break;
                 case PSType::Boolean: ss << (o.bval ? "true" : "false"); break;
@@ -2334,7 +2358,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             PSObject f = i.Pop();
             std::string n = KeyOf(name);
             if (f.type != PSType::File) { i.Push(f); return; }
-            int mode = static_cast<int>(f.num);
+            int mode = ClampInt(f.num);
             if (n == "ASCIIHexDecode") f.num = kFileHex;
             else if (n == "ASCII85Decode") f.num = kFileA85;
             else if (n == "FlateDecode" && mode == kFileA85) f.num = kFileA85Flate;
@@ -2611,8 +2635,8 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         GraphicsFileInfo info(filePath);
         EPSDocument doc;
         if (doc.LoadFromFile(filePath)) {
-            info.width = static_cast<int>(doc.GetWidth());
-            info.height = static_cast<int>(doc.GetHeight());
+            info.width = ClampInt(doc.GetWidth());
+            info.height = ClampInt(doc.GetHeight());
         }
         info.formatType = GraphicsFormatType::Vector;
         info.supportedManipulations = GetSupportedManipulations();

@@ -1,8 +1,8 @@
 // Apps/UltraStoreAdmin/core/Finance.h
 // The merchant's books, from the ledger: what came in, what went back, what
 // the partners earned and were paid, what is left - by month, by app, by
-// partner, for a period. The reversals (the payment service's refunds and
-// chargebacks) and the payouts to the partners are recorded here too, so the
+// partner, for a period. The reversals (refunds and chargebacks) and the
+// payouts to the partners are recorded here too, so the
 // report is complete; the sales themselves are Affiliates.h's.
 //
 // Every figure is a decimal string in its currency, to the cent, the way the
@@ -13,6 +13,7 @@
 //
 // The window's Finance page and `ultrastoreadmin finance` are both views of
 // BuildFinanceReport, so they never disagree.
+// Version: 0.3.0 - SyncReversals removed with the payment service it read (2026-12-04)
 // Version: 0.2.0 - a period as a date range (from..to), the weeks for the dashboard, DaysAgoIso
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -43,12 +44,6 @@ std::string SubtractDecimals(const std::string& a, const std::string& b);       
 Result<ReversalRecord> RecordReversal(AdminDatabase& db, const std::string& kind, const std::string& reverses,
                                       const std::string& app, const std::string& amount, const std::string& currency,
                                       const std::string& at = {}, const std::string& reference = {}, bool revoked = false);
-
-// The refunds and chargebacks the payment service reports
-// (GET /v1/reversals?since=), into the ledger once each: the sequence reached
-// is kept in the setting payment.reversals_seq, and a reversal whose
-// reference is already there is skipped. The fetch is SyncSales's.
-Result<SyncReport> SyncReversals(AdminDatabase& db, const std::string& paymentUrl, const std::string& token, const SalesFetcher& fetch = UltraNetSalesFetcher());
 
 // Money paid out to a partner.
 Result<PayoutRecord> RecordPayout(AdminDatabase& db, const std::string& affiliate, const std::string& amount, const std::string& currency,
