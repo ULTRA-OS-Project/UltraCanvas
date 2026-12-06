@@ -1,3 +1,202 @@
+#### 2026-12-06 *0.9.661*
+- **VirtualFS: the archive provider and the decompressors are fuzzed.** Two
+  new fuzz targets - `ArchiveReaderFuzz` (the libarchive
+  provider: list, read, test, unpack) and `DecompressFuzz` (the buffer
+  decompressors of VirtualFS and of `UltraCanvasVirtualFSBridge`) - run
+  against the in-memory limit (`VirtualFS_SetMaxDecompressedSize`) and found:
+  - `ReadFile` crashed on a read error libarchive has no message for (a null
+    pointer into a `std::string`), and an entry dated beyond what the
+    calendar holds was formatted from a null `tm`.
+  - `ExtractAll` ended the whole extraction on a hard link that could not be
+    made (one that names itself, in a damaged archive): the entry's bytes
+    were written to a file that was never created. Such an entry is now
+    listed among those that failed, and the rest is unpacked. Each failed
+    extraction also leaked libarchive's owner-name caches; they are no longer
+    set up (owners were never restored).
+  - `Test` answered `Ok` for an archive with an entry whose data does not
+    read; it answers `ArchiveCorrupt`. It and `ExtractAll` (which answers
+    `ReadError`) stop at such an entry: going on to the next one crashed
+    inside libarchive 3.7.2's cabinet reader.
+  - `UltraCanvasVirtualFSBridge::ZstdDecompress` allocated the size a frame
+    announces - seventeen bytes could ask for exabytes - and failed on a
+    frame that records none; it goes through `VirtualFS_DecompressBuffer`
+    now, and so stops at the in-memory limit. `LZ4Decompress` refuses an
+    expected size over that limit.
+  - The unpack target also checks that nothing is ever written beside the
+    destination folder.
+- **Xara: the record reader is bounds-checked as a whole.** `ReadByte`,
+  `ReadUInt16` ... `ReadRelativeCoord` and the string readers indexed the
+  record with no check of their own - safe only as long as every one of some
+  sixty record handlers checked its record's length first. Each now checks
+  the read against the stream or the record it is taken from and answers
+  zero beyond it, so a handler that misjudges a length reads zeros instead of
+  the heap. The four sample drawings read without one refused read.
+- **EMF+: fuzzed on its own.** Measured with coverage, `EmfReaderFuzz`
+  reached 1.5 % of the EMF+ player's lines (12 of 787): the fuzzer has to
+  keep an EMF comment intact around every EMF+ byte it changes. The new
+  `EmfPlusFuzz` feeds the records directly, with seeds for every object and
+  drawing record, and reaches 98.7 %; two million inputs found nothing. An
+  `.emf` with EMF+ records in a comment is a seed of `EmfReaderFuzz` too
+  (61 % of the player from the seeds alone).
+- The *Fuzz* workflow runs the three new targets (`ArchiveReader`,
+  `Decompress`, `EmfPlus`): twelve in all.
+- **Fuzzing for the drawing readers: Adobe Illustrator, DXF, DWG and
+  CorelDRAW** (`Tests/Fuzz`, see its README). A drawing is somebody else's
+  file as much as a mail is, and three of these four readers are code of the
+  framework's own. `AiReaderFuzz`, `DxfReaderFuzz` and `DwgReaderFuzz` are
+  libFuzzer targets under AddressSanitizer and UndefinedBehaviorSanitizer,
+  built from the readers' sources alone (cairo and zlib are all they need),
+  and `html-fuzz.yml` - now named *Fuzz* - runs each for four minutes
+  whenever its reader changes and for forty on Sundays. CorelDRAW is fuzzed by
+  `CDRReaderFuzzer` (`Tests/Fuzz/ReaderFuzzers.cmake`). Every `BUILD_TESTS`
+  build runs the three as deterministic ctests (`AiReaderFuzzSmoke`,
+  `DxfReaderFuzzSmoke`, `DwgReaderFuzzSmoke`). Each has a seed corpus and a
+  dictionary. The first minutes of fuzzing found what follows.
+- **DXF: a damaged or hostile drawing could read past memory, never finish
+  opening, or take all the memory there is.**
+  - A spline of a higher degree than its control points can carry - as an
+    entity or as a hatch's edge - was evaluated anyway and read past the end
+    of them. It is now drawn as its control polygon.
+  - An arc, an ellipse or a hatch's arc edge between far-apart angles hung
+    the import: the end angle was brought past the start angle one turn at a
+    time, which is millions of steps for an angle of 1e9 and no end at all
+    for 1e300. The angle is computed, and an arc of many turns is drawn as
+    its first turn and the rest.
+  - A DIMENSION inside the block it is drawn through expanded that block
+    inside itself, seventeen levels deep: a 4 KB file asked for more than
+    2 GB. It is refused, as an INSERT of its own block already was, and the
+    import reports `DIMENSION(recursive)`. Block references as a whole now
+    have a budget of 250,000 records - some 20 times what the building
+    plan under `media/vector/DWG` needs - past which they draw nothing and
+    the import reports `INSERT(drawing too large)`.
+  - A `$INSUNITS` that is no unit code (9e71) is no unit, where it was
+    converted to an integer that cannot hold it.
+- **DWG: a count the object cannot hold is damage, where it was a number of
+  times to read.** A lightweight polyline's vertex-id count had no limit, so
+  one damaged object could be read four thousand million times; points,
+  knots, reactors and owned handles were read up to their caps past the end
+  of every damaged object. Intact drawings decode as before.
+- **Adobe Illustrator: a private data index or object number of more digits
+  than an integer holds no longer overflows it.**
+- **DXF: a layer colour or a polyface vertex index of -2147483648 is no
+  longer negated**, which no `int` can hold.
+- **DWG: every read checks its position without overflowing it.** A string
+  stream that a short object places before its own start put the read
+  position near the top of the integer's range; the bounds check then
+  wrapped and the read ran wild.
+- **DXF: a hatch's counts are limited to what its record holds.** A boundary
+  that claimed 65536 vertices, or a spline edge that many control points,
+  got them - all zeros - whether the record had the tags or not, and a block
+  drawn many times multiplied that into seconds and gigabytes. A long record
+  inside a block also spends more of the block-reference budget.
+- **A damaged CorelDRAW file could take a minute and a half to open.** In a
+  file from CorelDRAW X6 on, an object's record is a reference into one
+  stream shared by all objects, and libcdr limited a path's point count by
+  what was left of that whole stream - so in a damaged file one path took
+  everything up to the stream's end as its points, and so did each record
+  after it: a 98 KB sample with two bytes changed produced dozens of paths
+  of some 75,000 points each. The vendored libcdr now limits a path's points
+  to its own record (patch 4, `third_party/libcdr/README.md`, with an
+  upstream-style patch beside the other three). That file opens in 0.05 s;
+  the three samples under `media/vector/CDR` export byte for byte the SVG
+  they did.
+- **DWG: LibreDWG's converters are run without a shell, on files nobody else
+  can reach - and a damaged drawing is no longer handed to one by default.**
+  - `dxf2dwg` (DWG export) and `dwg2dxf` (the import fallback) were started
+    through `std::system` with a command pasted together from paths, and
+    their files were `/tmp/uc_dwg_<number>.dwg` / `.dxf`, the number an
+    address mixed with a size. Another user of the machine could predict the
+    name and plant it first - as a link, so the drawing was written over a
+    file of the victim's, or as the "converted" drawing that was then read
+    back. A converter under a path with a space in it (`Program Files`) did
+    not run at all.
+  - Both are now started directly with their arguments as a list
+    (`RunProcessCaptured`), on two files in a directory made for the one
+    call (`mkdtemp`: an unguessable name, the user's alone) and removed with
+    it. They are found by looking along `PATH`, not by asking a shell; an
+    empty `PATH` entry - the current directory - is not searched.
+  - The import fallback had every drawing the native decoder declined go to
+    whatever `dwg2dxf` was on `PATH`. A drawing older than the decoder reads
+    (pre-R13) still does. One of a version the decoder does read and has
+    just refused is a damaged file, and goes to `dwg2dxf` only when
+    `ULTRACANVAS_DWG2DXF` names the program; the import's warning says so.
+- **DXF: a whole number too long for an `int` is read as the largest one.**
+  Group values, layer colours and flags were read with `atoi` / `atol`, whose
+  result is undefined when the digits do not fit.
+- **Fuzzing for eight more readers** (`Tests/Fuzz`, see its README): EMF,
+  WMF, OpenDocument Drawing, Xara, EPS, icon files (.ico, .icns), QOI images
+  and the zip package reader every .odg, .docx, .xlsx, .pptx and .epub is
+  opened with. EMF, WMF, QOI and zip are libFuzzer targets of the standalone
+  project and deterministic ctests in every `BUILD_TESTS` build
+  (`EmfReaderFuzzSmoke`, `WmfReaderFuzzSmoke`, `QoiImageFuzzSmoke`,
+  `ZipPackageFuzzSmoke`), and the *Fuzz* workflow runs them like the others.
+  The readers that live in plug-ins and the core library (CorelDRAW, ODG,
+  Xara, EPS, icons) are fuzzed by `Tests/Fuzz/ReaderFuzzers.cmake`'s targets;
+  this adds seeds and dictionaries for them.
+  The standalone fuzz project now needs clang for C as well
+  (`-DCMAKE_C_COMPILER=clang`): the bundled miniz is instrumented too.
+  Every one of the eight had something to find:
+  - **EMF and WMF read past the end of the file.** A record names its own
+    length, and the counts and offsets inside it are the file's word too: a
+    polygon of 65535 points in a record of ten bytes was read out all the
+    same. Both readers now read a field only inside the record it belongs
+    to, and a point count is no more than the record holds. EMF also
+    subtracted the header's frame edges as `int`s, which overflowed.
+  - **QOI: a file of 22 bytes could ask for 1.6 GB** and the seconds it takes
+    to fill them - the decoder believed the header's width and height up to
+    400 million pixels. An image that claims more pixels than its data could
+    encode (62 a byte) is refused before anything is allocated. `qoi.h`
+    itself is unchanged.
+  - **Zip packages: an entry's size was believed.** A package of a few
+    hundred bytes could name an entry of four gigabytes and have a document
+    reader allocate them. `UCZipPackageReader::ReadEntry` refuses an entry
+    that claims more than deflate could make of its compressed bytes, or
+    more compressed bytes than the archive is long.
+  - **EPS: a file could end the application.** `exit` outside a loop and
+    `stop` outside `stopped` threw past the interpreter; both now end the
+    program, as in PostScript. `copy` between a dictionary and a string
+    dereferenced a null pointer. An arc between far-apart angles took a step
+    per turn. The execution budget was forty million operators - nine
+    seconds for a 1.5 KB file that only loops - and is ten million; a
+    program cut short is reported as before.
+  - **OpenDocument Drawing: an ellipse section with an end angle of -1e300
+    never finished opening**, and a modifier reference of `$1e308` was
+    converted to an index.
+  - **Icons: an `.icns` element of noise could take gigabytes.** Elements
+    went to the image pipeline to be recognised, and its loaders of last
+    resort recognise anything - here as a Targa picture of the size the
+    first bytes spelled. Only a PNG or a JPEG 2000 is passed on.
+  - **Xara: coordinate arithmetic overflowed** on a damaged file's values;
+    coordinates are kept within 2^30 millipoints (378 m) as they are read.
+- **Zip packages opened from memory read through the framework's own
+  callback.** miniz's added an offset taken from a damaged directory to the
+  buffer before checking it (undefined, though nothing was then copied).
+- **`check_pr_overlap.py --paths`: who else is working in these files, asked
+  when a task starts.** The script compared a finished branch with the other
+  open pull requests, which is the end of a task; two sessions built the same
+  decompression limit and fuzz targets for a day before one asked. `--paths
+  <file or folder> ...` lists the open pull requests, and the branches of the
+  last days that have none yet, that change those files - on a branch with no
+  change of its own. A new hook (`.claude/hooks/check-overlap.sh`) asks it the
+  first time a session edits each file and tells the assistant, without
+  blocking. The script also lists the open pull requests through the REST API
+  where `gh pr list` is refused, instead of falling back to guessing from
+  recent branches.
+- **A build without charts or without audio builds and passes its tests.**
+  `ChartElementBehaviourTest`, `RichTextEditElementTest`, `KanbanFileDropTest`
+  and `ElementPressTakenTest` use chart elements and failed to link with
+  `-DULTRACANVAS_ENABLE_CHARTS=OFF`; they are now left out there, as the other
+  chart tests are. `FileLoaderExtractTextTest` skips its recording checks in
+  a build whose format inventory has no audio
+  (`-DULTRACANVAS_ENABLE_AUDIO=OFF`), where a `.wav` is not a recording.
+
+#### 2026-12-06 *0.9.660*
+- **CI: the macOS Intel row may run for 360 minutes**, up from 300. That is
+  the most a job may run on a GitHub-hosted runner. The Intel runner is
+  about five times slower than the ARM one: when it has to build the
+  bundled libraries from source, it needs about 320 minutes, and it was
+  cut off in its last packaging step.
+
 #### 2026-12-06 *0.9.659*
 - **CI builds an app outside the standard build only when asked.** Each app
   takes longer to build, so `.github/ci-apps.json` now lists the apps that

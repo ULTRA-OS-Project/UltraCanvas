@@ -42,6 +42,11 @@ Quick pointers:
   3. **a pull request?** — its number and state, or the words "no pull
      request". Pushed is not in review, and the reader cannot tell the
      difference unless it is said.
+- When a task starts, as soon as you know where it will work, run
+  `python3 scripts/check_pr_overlap.py --paths <file or folder> ...`: it names
+  the open pull requests and recent branches already changing those files, so
+  the same work is not done twice (a hook asks again at the first edit of
+  each file) - see rule 4 of *Branch and pull-request rules* in `AGENTS.md`
 - Before opening a pull request and before every push to one, run
   `python3 scripts/check_pr_overlap.py` (or with `--branches` and the open
   PRs' heads from the GitHub tools): it predicts conflicts with the other open

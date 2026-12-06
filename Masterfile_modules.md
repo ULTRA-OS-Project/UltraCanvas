@@ -2611,7 +2611,10 @@ bundler and FileLoader: `VirtualFS_CompressBuffer`,
 `VirtualFS_DecompressBuffer`, `VirtualFS_DetectCompressionMethod`,
 `VirtualFS_IsCompressionMethodAvailable`. Methods: `Store`, `Deflate`,
 `Zstd`, `LZ4` (frame format), `Brotli`, each subject to its
-`VIRTUALFS_USE_*` build option.
+`VIRTUALFS_USE_*` build option. A decompressed buffer, and an archive
+entry read into memory, grows with the bytes that arrive - not to the size
+its header announces - and stops at `VirtualFS_GetMaxDecompressedSize()`
+(`VirtualFS_SetMaxDecompressedSize`; 2 GiB by default) with `TooLarge`.
 
 **RAM discs** (`VirtualFSRamDisk.h`) — OS-visible scratch volumes, backed by
 each platform's own facility (`/dev/shm` tmpfs on Linux, `hdiutil

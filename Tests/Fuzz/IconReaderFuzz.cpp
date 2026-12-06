@@ -15,8 +15,9 @@
 // (FuzzSmokeMain.cpp) in the main build, and with ULTRACANVAS_BUILD_FUZZERS a
 // libFuzzer binary whose reader sources are compiled again with the
 // sanitizers; see Tests/Fuzz/README.md.
+// Version: 1.0.1 - libvips runs with one worker (VIPS_CONCURRENCY)
 // Version: 1.0.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasIconResource.h"
@@ -54,6 +55,15 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     // (UltraCanvasFileLoader::SetMaxDecompressedSize) than the 2 GiB default,
     // so a size a header merely claims fails the read instead of the fuzzer.
     static const bool ready = [] {
+        // One libvips worker: a fuzzer has to be deterministic, and with
+        // several, a frame that fails to decode can stop the pool while
+        // another worker is starting, which libvips answers with an
+        // assertion (seen once in CI; the saved input replays clean).
+#ifdef _WIN32
+        _putenv_s("VIPS_CONCURRENCY", "1");
+#else
+        setenv("VIPS_CONCURRENCY", "1", 1);
+#endif
         UltraCanvasFileLoader::SetMaxDecompressedSize(size_t(256) << 20);
         return UCImage::InitializeImageSubsysterm("IconReaderFuzz");
     }();

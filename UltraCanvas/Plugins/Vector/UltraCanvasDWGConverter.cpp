@@ -6,7 +6,8 @@
 // Solomon R2007 pages) and renders it as tagged DXF, which the DXF reader
 // turns into the document - so a .dwg previews and opens without any
 // external program. GNU LibreDWG's dwg2dxf, when installed, is only tried
-// for files the native decoder declines (pre-R13 drawings, damaged files).
+// for drawings older than the decoder reads (pre-R13); a damaged file goes
+// to it only when ULTRACANVAS_DWG2DXF names it.
 //
 // A drawing is not always named .dwg: AutoCAD writes the same database to
 // .dwt (template), .dws (drawing standards) and .sv$ (automatic save), and
@@ -21,9 +22,13 @@
 // implementation stays an optional external process. Without the tool the
 // export warns with that guidance and fails cleanly; the DXF the export is
 // built on is AutoCAD's own exchange format and opens everywhere DWG does.
+// Version: 1.4.0 - the LibreDWG converters are started without a shell, on files in a
+//          directory of the call's own (was /tmp/uc_dwg_<number>); found on PATH by
+//          looking, not through "command -v"; a damaged drawing is handed to dwg2dxf
+//          only when ULTRACANVAS_DWG2DXF names it
 // Version: 1.3.1 - ULTRACANVAS_DXF2DWG / ULTRACANVAS_DWG2DXF read as UTF-8 and checked as paths
 // Version: 1.3.0
-// Last Modified: 2026-09-16
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCADConverters.h"
@@ -35,8 +40,15 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <sstream>
+#include <system_error>
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasUtils.h"   // RunProcessCaptured: a program and its arguments, no shell
+#if !defined(_WIN32) && !defined(_WIN64)
+#include <stdlib.h>   // mkdtemp
+#include <unistd.h>   // mkdtemp on macOS
+#endif
 
 namespace UltraCanvas {
 namespace VectorConverter {
@@ -56,17 +68,122 @@ static std::string ConverterFromEnv(const char* variable) {
     return {};
 }
 
+// `program` as the system would find it on PATH, or "". Looked up here, in
+// the directories PATH names, rather than by asking a shell ("command -v"):
+// the answer is a file that exists, on every platform, and no shell runs.
+static std::string ConverterOnPath(const std::string& program) {
+#if defined(_WIN32) || defined(_WIN64)
+    const char separator = ';';
+    const std::string name = program + ".exe";
+#else
+    const char separator = ':';
+    const std::string& name = program;
+#endif
+    const std::string path = UltraCanvas::GetEnvUtf8("PATH");
+    size_t start = 0;
+    while (start <= path.size()) {
+        size_t end = path.find(separator, start);
+        if (end == std::string::npos) end = path.size();
+        // An empty entry means the current directory, which is not somewhere
+        // to pick a converter up from.
+        if (end > start) {
+            const std::filesystem::path candidate =
+                    UltraCanvas::PathFromUtf8(path.substr(start, end - start)) / UltraCanvas::PathFromUtf8(name);
+            std::error_code ec;
+            if (candidate.is_absolute() && std::filesystem::is_regular_file(candidate, ec)) {
+                return UltraCanvas::PathToUtf8(candidate);
+            }
+        }
+        start = end + 1;
+    }
+    return {};
+}
+
 std::string DWGConverter::FindDxf2Dwg() {
     if (std::string env = ConverterFromEnv("ULTRACANVAS_DXF2DWG"); !env.empty()) return env;
-    if (std::system("command -v dxf2dwg >/dev/null 2>&1") == 0) return "dxf2dwg";
-    return {};
+    return ConverterOnPath("dxf2dwg");
 }
 
 std::string DWGConverter::FindDwg2Dxf() {
     if (std::string env = ConverterFromEnv("ULTRACANVAS_DWG2DXF"); !env.empty()) return env;
-    if (std::system("command -v dwg2dxf >/dev/null 2>&1") == 0) return "dwg2dxf";
-    return {};
+    return ConverterOnPath("dwg2dxf");
 }
+
+// A directory of this call's own for the two files a converter works on,
+// removed with everything in it when the call is over. The files used to be
+// /tmp/uc_dwg_<number>.dwg and .dxf, the number an address mixed with a
+// size: a name another user of the machine can predict and plant first - as
+// a link, so that the drawing is written over a file of the victim's, or as
+// the "converted" drawing that is then read back. mkdtemp makes a directory
+// with an unguessable name that only this user can enter; on Windows the
+// temporary directory is already the user's own.
+namespace {
+class ConverterWorkDir {
+public:
+    ConverterWorkDir() {
+        std::error_code ec;
+        const std::filesystem::path root = std::filesystem::temp_directory_path(ec);
+        if (ec) return;
+#if defined(_WIN32) || defined(_WIN64)
+        std::random_device random;
+        for (int attempt = 0; attempt < 16 && dir.empty(); ++attempt) {
+            const std::filesystem::path candidate = root / UltraCanvas::PathFromUtf8(
+                    "uc-dwg-" + std::to_string(random()) + "-" + std::to_string(random()));
+            // False, without an error, when the name is taken: never reuse one.
+            if (std::filesystem::create_directory(candidate, ec) && !ec) dir = candidate;
+        }
+#else
+        std::string pattern = UltraCanvas::PathToUtf8(root / "uc-dwg-XXXXXX");
+        if (mkdtemp(pattern.data())) dir = UltraCanvas::PathFromUtf8(pattern);
+#endif
+    }
+    ~ConverterWorkDir() {
+        std::error_code ec;
+        if (!dir.empty()) std::filesystem::remove_all(dir, ec);
+    }
+    ConverterWorkDir(const ConverterWorkDir&) = delete;
+    ConverterWorkDir& operator=(const ConverterWorkDir&) = delete;
+
+    bool Ok() const { return !dir.empty(); }
+    std::filesystem::path File(const char* name) const { return dir / name; }
+
+private:
+    std::filesystem::path dir;
+};
+
+bool WriteWholeFile(const std::filesystem::path& path, const std::string& data) {
+    std::ofstream f(path, std::ios::binary);
+    if (!f.is_open()) return false;
+    f.write(data.data(), static_cast<std::streamsize>(data.size()));
+    return f.good();
+}
+
+std::string ReadWholeFile(const std::filesystem::path& path) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f.is_open()) return {};
+    std::ostringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+// Runs a LibreDWG converter on `input` and returns what it wrote, "" when it
+// failed. The program is started directly with its arguments as a list
+// (RunProcessCaptured) - the command used to be pasted together and given to
+// a shell, where a converter path with a space in it, as under "Program
+// Files", was split in two, and anything else in that string was syntax.
+std::string RunConverter(const std::string& tool, const std::string& input,
+                         const char* inputName, const char* outputName) {
+    ConverterWorkDir work;
+    if (!work.Ok()) return {};
+    const std::filesystem::path inputPath = work.File(inputName);
+    const std::filesystem::path outputPath = work.File(outputName);
+    if (!WriteWholeFile(inputPath, input)) return {};
+    const ProcessOutput run = RunProcessCaptured(
+            {tool, "-y", "-o", UltraCanvas::PathToUtf8(outputPath), UltraCanvas::PathToUtf8(inputPath)}, {});
+    if (!run.Succeeded()) return {};
+    return ReadWholeFile(outputPath);
+}
+}   // namespace
 
 std::string DWGConverter::DecodeToDxf(const std::string& data,
                                       const ConversionOptions& options) {
@@ -90,7 +207,8 @@ std::shared_ptr<VectorStorage::VectorDocument> DWGConverter::ImportFromString(
     }
 
     // Native decoder first.
-    if (DWGDecoderSupportsVersion(data)) {
+    const bool decodedHere = DWGDecoderSupportsVersion(data);
+    if (decodedHere) {
         std::string dxf = DecodeToDxf(data, options);
         if (!dxf.empty()) {
             auto doc = DXFConverter().ImportFromString(dxf, options);
@@ -101,42 +219,27 @@ std::shared_ptr<VectorStorage::VectorDocument> DWGConverter::ImportFromString(
                                 " (pre-R13) drawings are not decoded natively");
     }
 
-    // Fallback: LibreDWG's dwg2dxf when it is installed.
-    std::string tool = FindDwg2Dxf();
+    // Fallback: LibreDWG's dwg2dxf. A drawing older than the decoder reads
+    // goes to whichever dwg2dxf is installed. One the decoder does read and
+    // has just refused is a damaged file - the kind somebody builds on
+    // purpose - and a parser written in C is not where to send it because a
+    // program of that name happens to be on PATH: that takes
+    // ULTRACANVAS_DWG2DXF, which is somebody saying so.
+    std::string tool = decodedHere ? ConverterFromEnv("ULTRACANVAS_DWG2DXF") : FindDwg2Dxf();
     if (tool.empty()) {
         if (options.WarningCallback) {
-            options.WarningCallback(
-                    "DWG import failed; LibreDWG's dwg2dxf (ULTRACANVAS_DWG2DXF "
-                    "or PATH) would be tried as a fallback when installed");
+            options.WarningCallback(decodedHere
+                    ? "DWG import failed: the drawing is damaged. Setting "
+                      "ULTRACANVAS_DWG2DXF to LibreDWG's dwg2dxf has that "
+                      "program try it instead"
+                    : "DWG import failed; LibreDWG's dwg2dxf (ULTRACANVAS_DWG2DXF "
+                      "or PATH) would be tried as a fallback when installed");
         }
         return nullptr;
     }
 
-    // dwg2dxf works on files; stage through temporaries.
-    std::string base = std::string("/tmp/uc_dwg_in_") + std::to_string(
-            reinterpret_cast<uintptr_t>(&data) ^
-            static_cast<uintptr_t>(data.size()));
-    std::string dwgPath = base + ".dwg";
-    std::string dxfPath = base + ".dxf";
-    {
-        std::ofstream f(UltraCanvas::PathFromUtf8(dwgPath), std::ios::binary);
-        if (!f.is_open()) return nullptr;
-        f.write(data.data(), static_cast<std::streamsize>(data.size()));
-    }
-    std::string cmd = tool + " -y -o " + dxfPath + " " + dwgPath + " >/dev/null 2>&1";
-    int rc = std::system(cmd.c_str());
-    std::remove(dwgPath.c_str());
-    std::string dxfData;
-    {
-        std::ifstream f(UltraCanvas::PathFromUtf8(dxfPath), std::ios::binary);
-        if (f.is_open()) {
-            std::ostringstream ss;
-            ss << f.rdbuf();
-            dxfData = ss.str();
-        }
-    }
-    std::remove(dxfPath.c_str());
-    if (rc != 0 || dxfData.empty()) {
+    const std::string dxfData = RunConverter(tool, data, "drawing.dwg", "drawing.dxf");
+    if (dxfData.empty()) {
         if (options.WarningCallback) {
             options.WarningCallback("dwg2dxf failed to convert the drawing");
         }
@@ -164,31 +267,8 @@ std::string DWGConverter::ExportToString(
     std::string dxfData = dxf.ExportToString(document, options);
     if (dxfData.empty()) return {};
 
-    // dxf2dwg works on files; stage through temporaries.
-    std::string base = std::string("/tmp/uc_dwg_") + std::to_string(
-            reinterpret_cast<uintptr_t>(&document) ^
-            static_cast<uintptr_t>(dxfData.size()));
-    std::string dxfPath = base + ".dxf";
-    std::string dwgPath = base + ".dwg";
-    {
-        std::ofstream f(UltraCanvas::PathFromUtf8(dxfPath), std::ios::binary);
-        if (!f.is_open()) return {};
-        f.write(dxfData.data(), static_cast<std::streamsize>(dxfData.size()));
-    }
-    std::string cmd = tool + " -y -o " + dwgPath + " " + dxfPath + " >/dev/null 2>&1";
-    int rc = std::system(cmd.c_str());
-    std::remove(dxfPath.c_str());
-    std::string result;
-    {
-        std::ifstream f(UltraCanvas::PathFromUtf8(dwgPath), std::ios::binary);
-        if (f.is_open()) {
-            std::ostringstream ss;
-            ss << f.rdbuf();
-            result = ss.str();
-        }
-    }
-    std::remove(dwgPath.c_str());
-    if (rc != 0 || result.empty() || !ValidateData(result)) {
+    const std::string result = RunConverter(tool, dxfData, "drawing.dxf", "drawing.dwg");
+    if (result.empty() || !ValidateData(result)) {
         if (options.WarningCallback) {
             options.WarningCallback("dxf2dwg failed to convert the drawing");
         }

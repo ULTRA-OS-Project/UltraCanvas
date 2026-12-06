@@ -1,5 +1,14 @@
 // VirtualFS/providers/VirtualFSLibArchiveProvider.cpp
 // libarchive-based provider implementation
+// Version: 1.9.2 - Test answers ArchiveCorrupt for an entry whose data does not read
+//                  (it answered Ok), and ExtractAll ReadError; both stop there instead of
+//                  asking libarchive for the next entry, which crashed in its CAB reader
+//                  (found by ArchiveReaderFuzzer in CI)
+// Version: 1.9.1 - a failure libarchive has no message for, and a date the
+//                  calendar cannot hold, no longer dereference null; ExtractAll /
+//                  ExtractFile no longer leak libarchive's owner-name caches when
+//                  an extraction fails; ExtractAll skips a hard link that could not
+//                  be made instead of ending the extraction on it
 // Version: 1.9.0 - ReadFile reads an entry in pieces up to the in-memory limit
 //                  (TooLarge past it), not into the size its header claims - which
 //                  was -1 for a format that records none - in one call
@@ -25,7 +34,7 @@
 //                  file's own time / permissions / owner, symbolic links stored
 //                  as links, exclusions; files are streamed instead of read whole
 // Version: 1.3.1
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-06
 // Author: ULTRA OS Framework
 
 #include "VirtualFSLibArchiveProvider.h"
@@ -285,6 +294,14 @@ EntryPathVerdict SanitizeEntryPath(const std::string& path, std::string& out) {
         out += part;
     }
     return out.empty() ? EntryPathVerdict::Empty : EntryPathVerdict::Safe;
+}
+
+// libarchive's message for the last failure on `a`. It has none for some of
+// them (a truncated entry read as far as it went): never a null pointer into
+// a std::string.
+std::string ErrorText(struct archive* a, const char* otherwise = "The archive could not be read") {
+    const char* text = a ? archive_error_string(a) : nullptr;
+    return text && *text ? text : otherwise;
 }
 
 // ARCHIVE_WARN from archive_read_next_header still delivers the entry (it
@@ -755,10 +772,13 @@ VirtualFSEntry VirtualFSLibArchiveProvider::ConvertArchiveEntry(void* archiveEnt
     vfsEntry.permissions = archive_entry_perm(entry);
     
     if (archive_entry_mtime_is_set(entry)) {
+        // A date the calendar cannot hold (the archive may say any 64-bit
+        // second) converts to nothing: the entry then has no date.
         time_t mtime = archive_entry_mtime(entry);
         char buf[32];
-        std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", std::gmtime(&mtime));
-        vfsEntry.modifiedTime = buf;
+        const std::tm* utc = std::gmtime(&mtime);
+        if (utc && std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", utc) > 0)
+            vfsEntry.modifiedTime = buf;
     }
     
     vfsEntry.uid = archive_entry_uid(entry);
@@ -981,7 +1001,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::ReadFile(
                             pImpl->lastError = "Entry larger than the in-memory limit: " + virtualPath;
                             result = VirtualFSResult::TooLarge;
                         } else if (more < 0) {
-                            pImpl->lastError = archive_error_string(a);
+                            pImpl->lastError = ErrorText(a);
                             result = VirtualFSResult::ReadError;
                         }
                         break;
@@ -990,7 +1010,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::ReadFile(
                 }
                 const la_ssize_t n = archive_read_data(a, outData.data() + got, outData.size() - got);
                 if (n < 0) {
-                    pImpl->lastError = archive_error_string(a);
+                    pImpl->lastError = ErrorText(a);
                     result = VirtualFSResult::ReadError;
                     break;
                 }
@@ -1085,7 +1105,10 @@ VirtualFSResult VirtualFSLibArchiveProvider::ExtractFile(
     if (options.preservePermissions) flags |= ARCHIVE_EXTRACT_PERM;
     if (options.overwriteExisting) flags |= ARCHIVE_EXTRACT_UNLINK;
     archive_write_disk_set_options(ext, flags);
-    archive_write_disk_set_standard_lookup(ext);
+    // No archive_write_disk_set_standard_lookup: owners are not restored
+    // (no ARCHIVE_EXTRACT_OWNER), and its name caches are not freed by
+    // archive_write_free once the writer has failed fatally (libarchive
+    // 3.7) - every extraction a damaged archive stopped leaked them.
 
     struct archive_entry* entry;
     VirtualFSResult result = VirtualFSResult::NotFound;
@@ -1182,7 +1205,10 @@ VirtualFSResult VirtualFSLibArchiveProvider::ExtractAll(
     if (options.overwriteExisting) flags |= ARCHIVE_EXTRACT_UNLINK;
     
     archive_write_disk_set_options(ext, flags);
-    archive_write_disk_set_standard_lookup(ext);
+    // No archive_write_disk_set_standard_lookup: owners are not restored
+    // (no ARCHIVE_EXTRACT_OWNER), and its name caches are not freed by
+    // archive_write_free once the writer has failed fatally (libarchive
+    // 3.7) - every extraction a damaged archive stopped leaked them.
     
     VirtualFSProgress progress;
     progress.totalFiles = pImpl->entryCache.size();
@@ -1285,19 +1311,38 @@ VirtualFSResult VirtualFSLibArchiveProvider::ExtractAll(
             result = VirtualFSResult::WriteError;
             break;
         }
+        // A hard link that could not be made (its target is missing, or is
+        // the entry itself) comes back as a warning with nothing created -
+        // and nothing to pour the entry's bytes into: writing them anyway is
+        // an error that ends the whole extraction. The entry is one that
+        // failed; the walk goes on.
+        if (r != ARCHIVE_OK && !linkTarget.empty()) {
+            failed.push_back(currentPath + ": " + ErrorText(ext, "the hard link could not be made"));
+            archive_read_data_skip(a);
+            continue;
+        }
         
         if (archive_entry_size(entry) > 0) {
             const void* buff;
             size_t size;
             la_int64_t offset;
             
-            while (archive_read_data_block(a, &buff, &size, &offset) == ARCHIVE_OK) {
+            int got;
+            while ((got = archive_read_data_block(a, &buff, &size, &offset)) == ARCHIVE_OK) {
                 if (archive_write_data_block(ext, buff, size, offset) != ARCHIVE_OK) {
-                    pImpl->lastError = archive_error_string(ext);
+                    pImpl->lastError = ErrorText(ext);
                     result = VirtualFSResult::WriteError;
                     break;
                 }
                 progress.totalBytes += size;
+            }
+            // An entry whose data cannot be read ends the walk: the file
+            // written so far is not the entry, and libarchive's readers are
+            // not safe to ask for the next entry after a failed one (the CAB
+            // reader of 3.7.2 dereferences null).
+            if (result == VirtualFSResult::Ok && got != ARCHIVE_EOF) {
+                pImpl->lastError = ErrorText(a);
+                result = VirtualFSResult::ReadError;
             }
         }
         
@@ -1377,7 +1422,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::CreateArchive(
     }
     
     if (archive_write_open_filename(pImpl->writeArchive, archivePath.c_str()) != ARCHIVE_OK) {
-        pImpl->lastError = archive_error_string(pImpl->writeArchive);
+        pImpl->lastError = ErrorText(pImpl->writeArchive);
         archive_write_free(pImpl->writeArchive);
         pImpl->writeArchive = nullptr;
         return VirtualFSResult::WriteError;
@@ -1488,7 +1533,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::WriteDiskEntry(
     }
 
     if (archive_write_header(pImpl->writeArchive, entry) < ARCHIVE_WARN) {
-        pImpl->lastError = archive_error_string(pImpl->writeArchive);
+        pImpl->lastError = ErrorText(pImpl->writeArchive);
         archive_entry_free(entry);
         return VirtualFSResult::WriteError;
     }
@@ -1508,7 +1553,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::WriteDiskEntry(
         if (got <= 0) break;
         if (archive_write_data(pImpl->writeArchive, buffer.data(),
                                static_cast<size_t>(got)) < 0) {
-            pImpl->lastError = archive_error_string(pImpl->writeArchive);
+            pImpl->lastError = ErrorText(pImpl->writeArchive);
             return VirtualFSResult::WriteError;
         }
     }
@@ -1535,14 +1580,14 @@ VirtualFSResult VirtualFSLibArchiveProvider::AddFromMemory(
     archive_entry_set_mtime(entry, time(nullptr), 0);
     
     if (archive_write_header(pImpl->writeArchive, entry) != ARCHIVE_OK) {
-        pImpl->lastError = archive_error_string(pImpl->writeArchive);
+        pImpl->lastError = ErrorText(pImpl->writeArchive);
         archive_entry_free(entry);
         return VirtualFSResult::WriteError;
     }
     
     if (!data.empty()) {
         if (archive_write_data(pImpl->writeArchive, data.data(), data.size()) < 0) {
-            pImpl->lastError = archive_error_string(pImpl->writeArchive);
+            pImpl->lastError = ErrorText(pImpl->writeArchive);
             archive_entry_free(entry);
             return VirtualFSResult::WriteError;
         }
@@ -1927,7 +1972,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::DeleteEntriesGeneric(
     }
 
     if (archive_write_open_filename(out, tempPath.c_str()) != ARCHIVE_OK) {
-        pImpl->lastError = archive_error_string(out);
+        pImpl->lastError = ErrorText(out);
         archive_read_free(in);
         archive_write_free(out);
         return VirtualFSResult::WriteError;
@@ -1959,7 +2004,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::DeleteEntriesGeneric(
         }
 
         if (archive_write_header(out, entry) != ARCHIVE_OK) {
-            pImpl->lastError = archive_error_string(out);
+            pImpl->lastError = ErrorText(out);
             result = VirtualFSResult::WriteError;
             break;
         }
@@ -1980,7 +2025,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::DeleteEntriesGeneric(
                     size_t chunk = static_cast<size_t>(
                         std::min<la_int64_t>(gap, sizeof(zeros)));
                     if (archive_write_data(out, zeros, chunk) < 0) {
-                        pImpl->lastError = archive_error_string(out);
+                        pImpl->lastError = ErrorText(out);
                         result = VirtualFSResult::WriteError;
                         break;
                     }
@@ -1990,7 +2035,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::DeleteEntriesGeneric(
                 written = offset;
             }
             if (size > 0 && archive_write_data(out, buff, size) < 0) {
-                pImpl->lastError = archive_error_string(out);
+                pImpl->lastError = ErrorText(out);
                 result = VirtualFSResult::WriteError;
                 break;
             }
@@ -1999,14 +2044,14 @@ VirtualFSResult VirtualFSLibArchiveProvider::DeleteEntriesGeneric(
         }
 
         if (result == VirtualFSResult::Ok && r != ARCHIVE_EOF && r != ARCHIVE_OK) {
-            pImpl->lastError = archive_error_string(in);
+            pImpl->lastError = ErrorText(in);
             result = VirtualFSResult::ReadError;
         }
         if (result != VirtualFSResult::Ok) break;
     }
 
     if (archive_write_close(out) != ARCHIVE_OK && result == VirtualFSResult::Ok) {
-        pImpl->lastError = archive_error_string(out);
+        pImpl->lastError = ErrorText(out);
         result = VirtualFSResult::WriteError;
     }
     archive_write_free(out);
@@ -2073,8 +2118,16 @@ VirtualFSResult VirtualFSLibArchiveProvider::Test(VirtualFSProgressCallback prog
         size_t size;
         la_int64_t offset;
         
-        while (archive_read_data_block(a, &buff, &size, &offset) == ARCHIVE_OK) {
+        int got;
+        while ((got = archive_read_data_block(a, &buff, &size, &offset)) == ARCHIVE_OK) {
             progress.totalBytes += size;
+        }
+        // The test's whole point: an entry that does not read is a damaged
+        // archive. It also ends the walk - see ExtractAll.
+        if (got != ARCHIVE_EOF) {
+            pImpl->lastError = ErrorText(a);
+            result = VirtualFSResult::ArchiveCorrupt;
+            break;
         }
     }
     
