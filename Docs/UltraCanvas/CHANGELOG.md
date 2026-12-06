@@ -1,3 +1,69 @@
+#### 2026-12-06 *0.9.659*
+- **CI builds an app outside the standard build only when asked.** Each app
+  takes longer to build, so `.github/ci-apps.json` now lists the apps that
+  `build.yml` leaves out unless a pull request carries the label
+  `ci:<app>` (any case), or a manual run names it in its `apps` input. The
+  list holds UltraFIBU, which is no longer built or tested on every row:
+  label a pull request that changes it `ci:UltraFIBU`. Adding another app
+  is one entry (its name and the CMake options that build it).
+- **CI: the macOS disk image upload is retried once**. If the first upload
+  fails, a second step uploads the image again and overwrites what the
+  failed attempt left. A network timeout to the artifact service no longer
+  fails a macOS row that took up to five hours to build. A second failure
+  still fails the row.
+- **One in-memory limit for everything that inflates a file.** A few
+  kilobytes of crafted Deflate, Zstandard, LZ4 or Brotli - or a header that
+  only claims a size - used to make a reader allocate until the process
+  died. Everything below now stops at one process-wide limit, 2 GiB unless
+  set.
+  - **The limit**: `UltraCanvasFileLoader::SetMaxDecompressedSize` /
+    `GetMaxDecompressedSize` (and `VirtualFS_SetMaxDecompressedSize`
+    underneath). A program that opens files from strangers - a viewer, a
+    mail attachment preview - sets a lower one at start-up.
+  - **VirtualFS**: its buffer decoders (`VirtualFS_DecompressBuffer`) and an
+    archive entry read into memory (the libarchive provider's `ReadFile`, now
+    read in pieces rather than into the size the entry claims) stop with the
+    new `VirtualFSResult::TooLarge`.
+  - **`UltraCanvasFileLoader::LoadFile`**: a `.gz`, `.zst` or `.lz4` that
+    decompresses past the limit fails to load, with an error that names the
+    limit, rather than handing back the compressed bytes.
+  - **ZIP packages** (`UCZipPackageReader`: .odg, .docx and the other office
+    formats): an entry whose header claims more than the limit is refused
+    before miniz allocates for it (`SetMaxEntrySize`, which the file loader
+    sets).
+  - **The XAR reader**: a compressed section inflates to at most the limit.
+  - `DecompressLimitTest` covers the codecs, an archive entry and the file
+    loader.
+- **The file readers are fuzzed under the sanitizers.** CorelDRAW (the
+  patched libcdr and the CDR plug-in), Xara, OpenDocument Drawing (with the
+  ZIP package reader), EPS (the PostScript interpreter) and icons (.ico,
+  .icns, PE resources) each have a fuzz target (`Tests/Fuzz/*ReaderFuzz.cpp`,
+  `Tests/Fuzz/ReaderFuzzers.cmake`). Each target runs as a ctest smoke run
+  with `BUILD_TESTS`, and as a libFuzzer binary under AddressSanitizer and
+  UndefinedBehaviorSanitizer with `ULTRACANVAS_BUILD_FUZZERS`. The
+  `html-fuzz.yml` workflow's new `readers` job runs all five for four
+  minutes whenever one of the readers changes, and for forty on Sundays.
+  The first runs found:
+  - **XAR**: crafted coordinates overflowed `int` (undefined behaviour) in
+    a relative coordinate's delta, a page's size, the viewport, an object's
+    bounds and a radial fill's radius.
+  - **XAR**: a compressed section that ended early made the reader loop for
+    ever (124 bytes were enough).
+  - **ODG**: a ZIP entry whose header claimed 2.4 GB was allocated in full.
+  - **EPS**: an `arc` with a huge angle looped for ever, and an infinite
+    hue in `sethsbcolor` became an integer through NaN; every number a
+    program gives is now clamped before it becomes an integer.
+  - **CDR**: libcdr visited every pixel a bitmap's header claimed, data or
+    no data - an 840-byte file took a second to read. Patched in
+    `third_party/libcdr` (its README's fourth patch).
+  - **Icons**: a 47-byte .icns whose picture claimed a huge size made the
+    image pipeline allocate 150 GB.
+  - All of these are fixed, and their inputs are in the seed corpora.
+- **`ReadFromCHM` is gone from the VirtualFS bridge.** Nothing ever
+  defined `VIRTUALFS_HAS_LIBMSPACK`, so it was dead code on every build.
+  `LZXDecompress` now says so plainly: it returns false and points to
+  `ReadFromCAB`, which reads a cabinet's LZX through libarchive.
+
 #### 2026-12-05 *0.9.658*
 - **UltraCanvasRichTextEdit: a chart in a document can be selected and
   changed.** `GetSelectedChartFrame` and `GetSelectedChart` say which chart is
