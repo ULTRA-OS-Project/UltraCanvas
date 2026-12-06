@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "\"Mostrar na pré-visualização\" mantém o ficheiro dentro do UltraFiler sempre que o consegue mostrar (imagens, documentos, folhas de cálculo, modelos 3D, livros eletrónicos, tipos de letra, vídeo, áudio e texto), o que é mais rápido do que iniciar um programa só para espreitar um ficheiro.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "\"Iniciar o programa registado\" é o que um duplo clique faz no Explorador e no Finder: o ficheiro abre no programa a que o seu tipo está atribuído, e o UltraFiler fica como está.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" já existe em \"{1}\" em {2}.",
   "\"{0}\" could not be downloaded to {1}.": "Não foi possível transferir \"{0}\" para {1}.",
   "\"{0}\" could not be fetched from the drive.": "Não foi possível obter \"{0}\" da unidade.",
   "\"{0}\" could not be uploaded to {1}.": "Não foi possível carregar \"{0}\" para {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Um ficheiro apenas aberto noutro local (o que, neste tipo de sistema, não bloqueia nada) é marcado com O e não leva cadeado.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Um ficheiro que o sistema não considera oculto (Sti_Trace.log, Thumbs.db, desktop.ini) não é abrangido por este interruptor. É Visualização > Ficheiros ignorados que os deixa de fora.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Um ficheiro para o qual este sistema não tem nenhum programa é mostrado na pré-visualização de qualquer forma, por isso isto nunca faz com que um duplo clique não faça nada. Seja qual for a escolha, \"Abrir com\" no menu de contexto continua a iniciar um programa, e um ficheiro que não pode ser pré-visualizado (um programa, um instalador, um tipo de ficheiro que o UltraFiler não lê) vai sempre para o sistema.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Já existe uma pasta \"{0}\" em \"{1}\" em {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Um ficheiro retido leva um cadeado no ícone e um X entre os atributos, e a barra de informações indica-o: é essa a resposta a uma cópia, mudança de nome ou eliminação que falha com \"o ficheiro está aberto noutro programa\". A caixa de diálogo Atributos indica o nome desse programa.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Um tipo desligado (ou um formato desmarcado dentro dele) mantém o glifo do seu tipo e não é lido de todo. Formatos a cinzento: nada nesta compilação os apresenta.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Um tipo desligado (ou um formato desmarcado dentro dele) deixa toda a largura à vista de ficheiros. Formatos a cinzento: esta compilação não tem nenhuma vista para eles.",
@@ -243,6 +245,7 @@
   "Its modification time (else the time it was packed)": "A sua data de modificação (caso contrário, a hora a que foi compactado)",
   "Its owner and group (else 0, without names)": "O seu proprietário e grupo (caso contrário, 0, sem nomes)",
   "Its permissions (else 0644, folders 0755)": "As suas permissões (caso contrário, 0644; pastas, 0755)",
+  "Keep both uploads this one as \"{0}\".": "Manter ambos carrega este como \"{0}\".",
   "Keep thumbnails on disk between runs": "Manter as miniaturas no disco entre execuções",
   "Keep UltraFiler open": "Manter o UltraFiler aberto",
   "Large icons": "Ícones grandes",
@@ -548,6 +551,10 @@
   "{n} icon": {
     "one": "{n} ícone",
     "other": "{n} ícones"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} item não carregado:",
+    "other": "{n} itens não carregados:"
   },
   "{n} item that does not print was skipped.": {
     "one": "Foi ignorado {n} item que não se imprime.",

@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "「在預覽中顯示」會盡可能讓檔案留在 UltraFiler 內顯示（圖片、文件、試算表、3D 模型、電子書、字型、影片、音訊和文字），比起為了看一眼檔案而啟動程式更快。",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "「啟動已註冊的程式」就是在 Explorer 和 Finder 中按兩下的效果：檔案會以其類型所指派的程式開啟，UltraFiler 則保持原樣。",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "「{0}」已存在於 {2} 上的「{1}」中。",
   "\"{0}\" could not be downloaded to {1}.": "無法將「{0}」下載到 {1}。",
   "\"{0}\" could not be fetched from the drive.": "無法從磁碟機擷取「{0}」。",
   "\"{0}\" could not be uploaded to {1}.": "無法將「{0}」上傳到 {1}。",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "僅在其他地方開啟的檔案（在這類系統上不會鎖住任何東西）則標示為 O，且不顯示鎖頭。",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "系統不視為隱藏的檔案（Sti_Trace.log、Thumbs.db、desktop.ini）不受此開關影響。要排除這些檔案，請使用 顯示 > 忽略的檔案。",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "此系統沒有對應程式的檔案無論如何都會在預覽中顯示，因此按兩下絕不會毫無反應。無論選擇哪一項，右鍵選單中的「開啟檔案的應用程式」仍會啟動程式，而無法預覽的檔案（程式、安裝程式、UltraFiler 無法讀取的檔案類型）一律交由系統處理。",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "資料夾「{0}」已存在於 {2} 上的「{1}」中。",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "被佔用的檔案會在圖示上顯示鎖頭、在屬性中顯示 X，資訊列也會說明；這正是複製、重新命名或刪除失敗並顯示「檔案正在另一個程式中開啟」時的原因。「屬性」對話方塊會列出該程式。",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "關閉的類別（或其下取消勾選的單一格式）會保留其類型圖示，完全不會被讀取。灰色的格式：此版本中沒有任何元件能轉譯它們。",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "關閉的類別（或其下取消勾選的單一格式）會將整個寬度留給檔案顯示區。灰色的格式：此版本沒有對應的檢視。",
@@ -239,6 +241,7 @@
   "Its modification time (else the time it was packed)": "修改時間（否則為打包時間）",
   "Its owner and group (else 0, without names)": "擁有者和群組（否則為 0，不含名稱）",
   "Its permissions (else 0644, folders 0755)": "權限（否則為 0644，資料夾為 0755）",
+  "Keep both uploads this one as \"{0}\".": "「保留兩者」會將此項上傳為「{0}」。",
   "Keep thumbnails on disk between runs": "在每次執行之間將縮圖保存在磁碟上",
   "Keep UltraFiler open": "讓 UltraFiler 保持開啟",
   "Large icons": "大圖示",
@@ -533,6 +536,9 @@
   },
   "{n} icon": {
     "other": "{n} 個圖示"
+  },
+  "{n} item not uploaded:": {
+    "other": "{n} 個項目未上傳："
   },
   "{n} item that does not print was skipped.": {
     "other": "已略過 {n} 個無法列印的項目。"

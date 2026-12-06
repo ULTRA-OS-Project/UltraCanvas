@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“Önizlemede göster”, dosyayı gösterebildiği her durumda UltraFiler içinde tutar - resimler, belgeler, elektronik tablolar, 3B modeller, e-kitaplar, yazı tipleri, video, ses ve metin -; bu, bir dosyaya göz atmak için program başlatmaktan daha hızlıdır.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“Kayıtlı programı başlat”, Explorer ve Finder'da çift tıklamanın yaptığı şeydir: dosya, türünün atandığı programda açılır ve UltraFiler olduğu gibi kalır.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\", {2} üzerinde \"{1}\" içinde zaten var.",
   "\"{0}\" could not be downloaded to {1}.": "\"{0}\", {1} konumuna indirilemedi.",
   "\"{0}\" could not be fetched from the drive.": "“{0}” sürücüden getirilemedi.",
   "\"{0}\" could not be uploaded to {1}.": "\"{0}\", {1} konumuna yüklenemedi.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Yalnızca başka bir yerde açık olan bir dosya - bu tür bir sistemde bu hiçbir şeyi engellemez - bunun yerine O ile işaretlenir ve asma kilit taşımaz.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Sistemin gizli saymadığı bir dosya - Sti_Trace.log, Thumbs.db, desktop.ini - bu anahtarın kapsamında değildir. Bunları dışarıda bırakan Görünüm > Yok sayılan dosyalar sayfasıdır.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Bu sistemde programı olmayan bir dosya her durumda önizlemede gösterilir, bu nedenle çift tıklama asla hiçbir şey yapmamaya dönüşmez. Hangisi seçilirse seçilsin, bağlam menüsündeki “Birlikte aç” yine bir program başlatır ve önizlenemeyen bir dosya - bir program, bir yükleyici, UltraFiler'ın okumadığı bir dosya türü - her zaman sisteme gider.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" klasörü, {2} üzerinde \"{1}\" içinde zaten var.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Tutulan bir dosyanın simgesinde bir asma kilit ve öznitelikleri arasında bir X bulunur, bilgi çubuğu da bunu belirtir - “dosya başka bir programda açık” hatasıyla başarısız olan bir kopyalama, yeniden adlandırma veya silmenin yanıtı budur. Öznitelikler iletişim kutusu o programın adını verir.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Kapatılan bir tür - veya altında işareti kaldırılan bir biçim - tür simgesini korur ve hiç okunmaz. Soluk biçimler: bu derlemede onları işleyen hiçbir şey yok.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Kapatılan bir tür - veya altında işareti kaldırılan bir biçim - tüm genişliği dosya paneline bırakır. Soluk biçimler: bu derlemede onlar için bir görünüm yok.",
@@ -243,6 +245,7 @@
   "Its modification time (else the time it was packed)": "Değiştirilme zamanı (yoksa paketlendiği zaman)",
   "Its owner and group (else 0, without names)": "Sahibi ve grubu (yoksa adsız olarak 0)",
   "Its permissions (else 0644, folders 0755)": "İzinleri (yoksa 0644, klasörler için 0755)",
+  "Keep both uploads this one as \"{0}\".": "İkisini de koru, bunu \"{0}\" adıyla yükler.",
   "Keep thumbnails on disk between runs": "Küçük resimleri çalıştırmalar arasında diskte tut",
   "Keep UltraFiler open": "UltraFiler açık kalsın",
   "Large icons": "Büyük simgeler",
@@ -548,6 +551,10 @@
   "{n} icon": {
     "one": "{n} simge",
     "other": "{n} simge"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} öğe yüklenmedi:",
+    "other": "{n} öğe yüklenmedi:"
   },
   "{n} item that does not print was skipped.": {
     "one": "Yazdırılamayan {n} öğe atlandı.",

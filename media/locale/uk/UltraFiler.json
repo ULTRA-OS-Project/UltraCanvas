@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "«Показати в попередньому перегляді» залишає файл в UltraFiler, якщо його можна показати: зображення, документи, електронні таблиці, 3D-моделі, електронні книги, шрифти, відео, аудіо й текст. Це швидше, ніж запускати програму, щоб глянути на файл.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "«Запустити зареєстровану програму» — це те, що робить подвійне клацання в Explorer і Finder: файл відкривається в програмі, якій призначено його тип, а UltraFiler залишається як є.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "«{0}» уже є в «{1}» на {2}.",
   "\"{0}\" could not be downloaded to {1}.": "Не вдалося завантажити «{0}» до {1}.",
   "\"{0}\" could not be fetched from the drive.": "Не вдалося отримати «{0}» з диска.",
   "\"{0}\" could not be uploaded to {1}.": "Не вдалося вивантажити «{0}» до {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Файл, просто відкритий в іншій програмі, — а в такій системі це нічого не блокує — позначається літерою O і не отримує замка.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Цей перемикач не стосується файлів, які система не вважає прихованими, — Sti_Trace.log, Thumbs.db, desktop.ini. Їх приховує «Відображення > Ігноровані файли».",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Файл, для якого в цій системі немає програми, у будь-якому разі показується в попередньому перегляді, тож подвійне клацання ніколи не залишається без результату. Що б не було вибрано, команда «Відкрити за допомогою» контекстного меню й надалі запускає програму, а файл, який не можна переглянути, — програма, інсталятор, тип файлу, який UltraFiler не читає, — завжди передається системі.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Тека «{0}» уже є в «{1}» на {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Утримуваний файл отримує замок на значку та X серед атрибутів, а інформаційна панель повідомляє про це — це і є відповідь на копіювання, перейменування чи видалення, що завершується помилкою «файл відкрито в іншій програмі». Діалог «Атрибути» називає цю програму.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Вимкнений вид файлів — або окремий формат, з якого знято позначку, — зберігає значок свого типу й узагалі не читається. Сірі формати: у цій збірці їх нічим відобразити.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Вимкнений вид файлів — або окремий формат, з якого знято позначку, — залишає всю ширину області файлів. Сірі формати: у цій збірці для них немає засобу перегляду.",
@@ -247,6 +249,7 @@
   "Its modification time (else the time it was packed)": "Час зміни (інакше — час пакування)",
   "Its owner and group (else 0, without names)": "Власник і група (інакше 0, без імен)",
   "Its permissions (else 0644, folders 0755)": "Права доступу (інакше 0644, для папок 0755)",
+  "Keep both uploads this one as \"{0}\".": "«Залишити обидва» вивантажить це як «{0}».",
   "Keep thumbnails on disk between runs": "Зберігати мініатюри на диску між запусками",
   "Keep UltraFiler open": "Не закривати UltraFiler",
   "Large icons": "Великі значки",
@@ -563,6 +566,11 @@
     "one": "{n} значок",
     "few": "{n} значки",
     "many": "{n} значків"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} елемент не вивантажено:",
+    "few": "{n} елементи не вивантажено:",
+    "many": "{n} елементів не вивантажено:"
   },
   "{n} item that does not print was skipped.": {
     "one": "Пропущено {n} елемент, який не друкується.",

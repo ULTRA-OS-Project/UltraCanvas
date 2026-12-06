@@ -79,6 +79,7 @@
   ],
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" already exists in \"{1}\" on {2}.",
   "\"{0}\" copied to the clipboard": "\"{0}\" copied to the clipboard",
   "\"{0}\" could not be downloaded to {1}.": "\"{0}\" could not be downloaded to {1}.",
   "\"{0}\" could not be fetched from the drive.": "\"{0}\" could not be fetched from the drive.",
@@ -100,6 +101,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "A folder \"{0}\" already exists in \"{1}\" on {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.",
@@ -321,6 +323,7 @@
   "Its modification time (else the time it was packed)": "Its modification time (else the time it was packed)",
   "Its owner and group (else 0, without names)": "Its owner and group (else 0, without names)",
   "Its permissions (else 0644, folders 0755)": "Its permissions (else 0644, folders 0755)",
+  "Keep both uploads this one as \"{0}\".": "Keep both uploads this one as \"{0}\".",
   "Keep thumbnails on disk between runs": "Keep thumbnails on disk between runs",
   "Keep UltraFiler open": "Keep UltraFiler open",
   "Large icons": "Large icons",
@@ -634,6 +637,10 @@
   "{n} item cut - paste them where they should go": {
     "one": "{n} item cut - paste them where they should go",
     "other": "{n} items cut - paste them where they should go"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} item not uploaded:",
+    "other": "{n} items not uploaded:"
   },
   "{n} item that does not print was skipped.": {
     "one": "{n} item that does not print was skipped.",

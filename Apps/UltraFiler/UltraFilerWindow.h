@@ -81,7 +81,8 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
-// Version: 1.47.0 - a folder uploads as a tree (QueueRemoteFolderUpload); a failed transfer asks
+// Version: 1.47.0 - a folder uploads as a tree (QueueRemoteFolderUpload; merged into a folder on
+//                  the drive, a subfolder is made only when the drive does not list it); a failed transfer asks
 //                  Retry / Skip / Skip all / Stop (AskAboutFailedTransfer); the drives' files
 //                  take their thumbnails from the files they were uploaded from
 //                  (remoteThumbnails, AttachRemoteThumbnails)
@@ -1020,14 +1021,20 @@ private:
                            const std::vector<std::pair<std::string, std::string>>& items,
                            std::string& firstRefusal,
                            const std::set<std::string>& mergeInto = {});
+    // Whether the folder an upload goes into is on the drive already.
+    enum class RemoteFolderThere {
+        No,        // made (MakeDirectory)
+        Yes,       // merged into: not made
+        Maybe      // a subfolder of one merged into: made only if the drive's
+                   // listing does not show it (Submit's mayExist)
+    };
     // The local folder `localDir` uploaded into the remote folder `parent` as
-    // `name`: the folder made there (MakeDirectory, unless `merge`: it is
-    // there already), then its files uploaded into it and its subfolders the
-    // same way, in the order the drive's queue runs them. At most `budget`
-    // files, counted down; links to folders are not followed. Returns how
-    // many files were queued.
+    // `name`: the folder made there as `there` says, then its files uploaded
+    // into it and its subfolders the same way, in the order the drive's queue
+    // runs them. At most `budget` files, counted down; links to folders are
+    // not followed. Returns how many files were queued.
     int QueueRemoteFolderUpload(const std::string& parent, const std::string& localDir,
-                                const std::string& name, bool merge,
+                                const std::string& name, RemoteFolderThere there,
                                 std::string& firstRefusal, std::size_t& budget);
     static constexpr std::size_t kMaxFolderUploadFiles = 10000;
     // An upload's thumbnail source (remoteThumbnails): the local file it

@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "„Zobrazit v náhledu“ ponechá soubor uvnitř UltraFileru, kdykoli ho dokáže zobrazit – obrázky, dokumenty, tabulky, 3D modely, e-knihy, písma, video, zvuk a text –, což je rychlejší než spouštět program jen kvůli pohledu na soubor.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "„Spustit registrovaný program“ dělá totéž co dvojklik v Exploreru a ve Finderu: soubor se otevře v programu, ke kterému je přiřazen jeho typ, a UltraFiler zůstane, jak je.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "„{0}“ již existuje v „{1}“ na {2}.",
   "\"{0}\" could not be downloaded to {1}.": "„{0}“ se nepodařilo stáhnout do {1}.",
   "\"{0}\" could not be fetched from the drive.": "„{0}“ se nepodařilo stáhnout z jednotky.",
   "\"{0}\" could not be uploaded to {1}.": "„{0}“ se nepodařilo nahrát do {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Soubor, který je jinde jen otevřený – což v tomto druhu systému nic neblokuje –, je místo toho označen O a visací zámek nemá.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Na soubor, který systém nepovažuje za skrytý – Sti_Trace.log, Thumbs.db, desktop.ini –, se tento přepínač nevztahuje. Ty vynechává Zobrazení > Ignorované soubory.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Soubor, pro který tento systém nemá žádný program, se v každém případě zobrazí v náhledu, takže dvojklik nikdy nevede k tomu, že se nic nestane. Ať je zvoleno cokoli, „Otevřít pomocí“ v místní nabídce stále spouští program a soubor, který nelze zobrazit v náhledu – program, instalátor, typ souboru, který UltraFiler nečte –, se vždy předá systému.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Složka „{0}“ již existuje v „{1}“ na {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Držený soubor má na ikoně visací zámek a mezi atributy X a informační lišta to uvádí – to je odpověď na kopírování, přejmenování nebo odstranění, které selže s hlášením „soubor je otevřen v jiném programu“. Dialog Atributy uvádí název tohoto programu.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Vypnutý druh – nebo jeden formát pod ním, který je odškrtnutý – si ponechá symbol svého typu a vůbec se nečte. Šedé formáty: nic v tomto sestavení je nevykresluje.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Vypnutý druh – nebo jeden formát pod ním, který je odškrtnutý – ponechá celou šířku zobrazení souborů. Šedé formáty: toto sestavení pro ně nemá žádné zobrazení.",
@@ -247,6 +249,7 @@
   "Its modification time (else the time it was packed)": "Čas jeho změny (jinak čas zabalení)",
   "Its owner and group (else 0, without names)": "Jeho vlastník a skupina (jinak 0, bez jmen)",
   "Its permissions (else 0644, folders 0755)": "Jeho oprávnění (jinak 0644, složky 0755)",
+  "Keep both uploads this one as \"{0}\".": "Ponechat oba ji nahraje jako „{0}“.",
   "Keep thumbnails on disk between runs": "Uchovávat miniatury na disku mezi spuštěními",
   "Keep UltraFiler open": "Nechat UltraFiler otevřený",
   "Large icons": "Velké ikony",
@@ -563,6 +566,11 @@
     "one": "{n} ikona",
     "few": "{n} ikony",
     "other": "{n} ikon"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} položka nenahrána:",
+    "few": "{n} položky nenahrány:",
+    "other": "{n} položek nenahráno:"
   },
   "{n} item that does not print was skipped.": {
     "one": "{n} položka, kterou nelze vytisknout, byla přeskočena.",

@@ -140,6 +140,7 @@
   "Its modification time (else the time it was packed)": "A data de modificação (senão, a hora em que foi empacotado)",
   "Its owner and group (else 0, without names)": "O proprietário e o grupo (senão, 0, sem nomes)",
   "Its permissions (else 0644, folders 0755)": "As permissões (senão, 0644; pastas, 0755)",
+  "Keep both uploads this one as \"{0}\".": "Manter ambos envia este como \"{0}\".",
   "Last used": "Último uso",
   "Launching {0} — first launch prepares its Windows environment, this can take a minute…": "Iniciando {0} — a primeira inicialização prepara o ambiente Windows dele, isso pode levar um minuto…",
   "Launching {0}…": "Iniciando {0}…",
@@ -325,6 +326,10 @@
   "{n} folder scanned": {
     "one": "{n} pasta verificada",
     "other": "{n} pastas verificadas"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} item não enviado:",
+    "other": "{n} itens não enviados:"
   },
   "{n} shared folder": {
     "one": "{n} pasta compartilhada",

@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "'In het voorbeeld tonen' houdt het bestand in UltraFiler wanneer het dat kan tonen – afbeeldingen, documenten, spreadsheets, 3D-modellen, e-books, lettertypen, video, audio en tekst – wat sneller is dan een programma starten om een bestand te bekijken.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "'Het geregistreerde programma starten' is wat een dubbelklik doet in Explorer en de Finder: het bestand wordt geopend in het programma waaraan het type is toegewezen, en UltraFiler blijft zoals het is.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" bestaat al in \"{1}\" op {2}.",
   "\"{0}\" could not be downloaded to {1}.": "\"{0}\" kon niet worden gedownload naar {1}.",
   "\"{0}\" could not be fetched from the drive.": "'{0}' kon niet van het station worden opgehaald.",
   "\"{0}\" could not be uploaded to {1}.": "\"{0}\" kon niet worden geüpload naar {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Een bestand dat elders alleen geopend is – wat op dit soort systeem niets blokkeert – wordt in plaats daarvan met O gemarkeerd en krijgt geen hangslot.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Een bestand dat het systeem niet verborgen noemt – Sti_Trace.log, Thumbs.db, desktop.ini – valt niet onder deze schakelaar. Weergave > Genegeerde bestanden is wat die weglaat.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Een bestand waarvoor dit systeem geen programma heeft, wordt hoe dan ook in het voorbeeld getoond, zodat een dubbelklik nooit zonder resultaat blijft. Wat er ook gekozen is, 'Openen met' in het contextmenu start nog steeds een programma, en een bestand waarvan geen voorbeeld kan worden getoond – een programma, een installatieprogramma, een bestandstype dat UltraFiler niet leest – gaat altijd naar het systeem.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Er bestaat al een map \"{0}\" in \"{1}\" op {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Een vastgehouden bestand krijgt een hangslot op het pictogram en een X bij de kenmerken, en de infobalk meldt het – dat is het antwoord op kopiëren, een naam wijzigen of verwijderen dat mislukt met 'het bestand is geopend in een ander programma'. Het dialoogvenster Kenmerken noemt dat programma.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Een uitgeschakelde soort – of een daaronder uitgevinkte indeling – behoudt het typesymbool en wordt helemaal niet gelezen. Grijze indelingen: deze build kan ze niet weergeven.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Een uitgeschakelde soort – of een daaronder uitgevinkte indeling – laat de hele breedte aan de bestandsweergave. Grijze indelingen: deze build heeft er geen weergave voor.",
@@ -243,6 +245,7 @@
   "Its modification time (else the time it was packed)": "De wijzigingstijd (anders het tijdstip van inpakken)",
   "Its owner and group (else 0, without names)": "De eigenaar en groep (anders 0, zonder namen)",
   "Its permissions (else 0644, folders 0755)": "De machtigingen (anders 0644, mappen 0755)",
+  "Keep both uploads this one as \"{0}\".": "Beide behouden uploadt deze als \"{0}\".",
   "Keep thumbnails on disk between runs": "Miniaturen tussen sessies op schijf bewaren",
   "Keep UltraFiler open": "UltraFiler open houden",
   "Large icons": "Grote pictogrammen",
@@ -548,6 +551,10 @@
   "{n} icon": {
     "one": "{n} pictogram",
     "other": "{n} pictogrammen"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} item niet geüpload:",
+    "other": "{n} items niet geüpload:"
   },
   "{n} item that does not print was skipped.": {
     "one": "{n} item dat niet afdrukt, is overgeslagen.",

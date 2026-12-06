@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "«Mostra-ho a la previsualització» manté el fitxer dins d'UltraFiler sempre que el pot mostrar - imatges, documents, fulls de càlcul, models 3D, llibres electrònics, lletres, vídeo, àudio i text -, cosa que és més ràpida que iniciar un programa per fer una ullada a un fitxer.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "«Inicia el programa associat» és el que fa un doble clic a l'Explorer i al Finder: el fitxer s'obre amb el programa al qual està assignat el seu tipus, i UltraFiler es queda com està.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" ja existeix a \"{1}\" a {2}.",
   "\"{0}\" could not be downloaded to {1}.": "No s'ha pogut baixar \"{0}\" a {1}.",
   "\"{0}\" could not be fetched from the drive.": "No s'ha pogut obtenir «{0}» de la unitat.",
   "\"{0}\" could not be uploaded to {1}.": "No s'ha pogut pujar \"{0}\" a {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Un fitxer simplement obert en un altre lloc - cosa que en aquest tipus de sistema no bloqueja res - es marca amb una O i no porta cadenat.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Un fitxer que el sistema no considera ocult - Sti_Trace.log, Thumbs.db, desktop.ini - no queda cobert per aquest interruptor. És Visualització > Fitxers ignorats el que els deixa fora.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Un fitxer per al qual aquest sistema no té cap programa es mostra a la previsualització igualment, de manera que un doble clic mai no queda sense efecte. Sigui quina sigui l'opció triada, «Obre amb» del menú contextual sempre inicia un programa, i un fitxer que no es pot previsualitzar - un programa, un instal·lador, un tipus de fitxer que UltraFiler no llegeix - sempre es passa al sistema.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Ja existeix una carpeta \"{0}\" a \"{1}\" a {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Un fitxer retingut porta un cadenat a la icona i una X entre els atributs, i la barra d'informació ho indica - aquesta és la resposta a una còpia, un canvi de nom o una supressió que falla amb «el fitxer està obert en un altre programa». El diàleg Atributs indica quin és aquest programa.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Un tipus desactivat - o un format desmarcat a sota - conserva la icona del seu tipus i no es llegeix gens. Formats en gris: res d'aquesta compilació no els mostra.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Un tipus desactivat - o un format desmarcat a sota - deixa tota l'amplada a la vista de fitxers. Formats en gris: aquesta compilació no té cap vista per a ells.",
@@ -243,6 +245,7 @@
   "Its modification time (else the time it was packed)": "La seva hora de modificació (si no, l'hora en què es va empaquetar)",
   "Its owner and group (else 0, without names)": "El seu propietari i grup (si no, 0, sense noms)",
   "Its permissions (else 0644, folders 0755)": "Els seus permisos (si no, 0644, carpetes 0755)",
+  "Keep both uploads this one as \"{0}\".": "Conserva'ls tots dos el puja com a \"{0}\".",
   "Keep thumbnails on disk between runs": "Conserva les miniatures al disc entre execucions",
   "Keep UltraFiler open": "Mantén UltraFiler obert",
   "Large icons": "Icones grans",
@@ -548,6 +551,10 @@
   "{n} icon": {
     "one": "{n} icona",
     "other": "{n} icones"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} element no pujat:",
+    "other": "{n} elements no pujats:"
   },
   "{n} item that does not print was skipped.": {
     "one": "S'ha omès {n} element que no s'imprimeix.",

@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "”Visa den i förhandsgranskningen” behåller filen i UltraFiler när den kan visa den – bilder, dokument, kalkylblad, 3D-modeller, e-böcker, teckensnitt, video, ljud och text – vilket går snabbare än att starta ett program för att titta på en fil.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "”Starta det registrerade programmet” är vad ett dubbelklick gör i Utforskaren och Finder: filen öppnas i det program som dess typ är kopplad till, och UltraFiler förblir som det är.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" finns redan i \"{1}\" på {2}.",
   "\"{0}\" could not be downloaded to {1}.": "\"{0}\" kunde inte laddas ned till {1}.",
   "\"{0}\" could not be fetched from the drive.": "”{0}” kunde inte hämtas från enheten.",
   "\"{0}\" could not be uploaded to {1}.": "\"{0}\" kunde inte laddas upp till {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "En fil som bara är öppen någon annanstans – vilket inte blockerar något på den här typen av system – markeras i stället med O och får inget hänglås.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "En fil som systemet inte kallar dold – Sti_Trace.log, Thumbs.db, desktop.ini – omfattas inte av den här brytaren. Det är Visning > Ignorerade filer som utelämnar dem.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "En fil som det här systemet inte har något program för visas i förhandsgranskningen i vilket fall som helst, så ett dubbelklick blir aldrig verkningslöst. Oavsett vad som väljs startar ”Öppna med” i snabbmenyn fortfarande ett program, och en fil som inte kan förhandsgranskas – ett program, ett installationsprogram, en filtyp som UltraFiler inte läser – går alltid till systemet.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "En mapp \"{0}\" finns redan i \"{1}\" på {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "En låst fil får ett hänglås på sin ikon och ett X bland sina attribut, och infofältet säger det – det är svaret på en kopiering, ett namnbyte eller en borttagning som misslyckas med ”filen är öppen i ett annat program”. Dialogrutan Attribut namnger det programmet.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "En avstängd typ – eller ett format som avmarkerats under den – behåller sin typsymbol och läses inte alls. Gråade format: inget i den här versionen kan återge dem.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "En avstängd typ – eller ett format som avmarkerats under den – lämnar hela bredden åt filvyn. Gråade format: den här versionen har ingen vy för dem.",
@@ -243,6 +245,7 @@
   "Its modification time (else the time it was packed)": "Dess ändringstid (annars tiden då den packades)",
   "Its owner and group (else 0, without names)": "Dess ägare och grupp (annars 0, utan namn)",
   "Its permissions (else 0644, folders 0755)": "Dess behörigheter (annars 0644, mappar 0755)",
+  "Keep both uploads this one as \"{0}\".": "Behåll båda laddar upp den här som \"{0}\".",
   "Keep thumbnails on disk between runs": "Behåll miniatyrer på disk mellan körningar",
   "Keep UltraFiler open": "Låt UltraFiler vara öppet",
   "Large icons": "Stora ikoner",
@@ -548,6 +551,10 @@
   "{n} icon": {
     "one": "{n} ikon",
     "other": "{n} ikoner"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} objekt laddades inte upp:",
+    "other": "{n} objekt laddades inte upp:"
   },
   "{n} item that does not print was skipped.": {
     "one": "{n} objekt som inte kan skrivas ut hoppades över.",

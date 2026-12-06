@@ -13,7 +13,13 @@
   a folder is not followed. When a folder of that name is already there, the
   conflict question offers *Merge* (its files go into the folder on the drive,
   replacing files of the same name) besides *Keep both*; *Replace* for a
-  folder merges as well.
+  folder merges as well. Merged, each subfolder is looked for on the drive
+  when its turn comes and made only when it is not there, so a subfolder the
+  drive already has is filled rather than reported as a failure.
+- **The upload conflict question is in the reader's language.** The line
+  naming the taken name and where it is, what *Keep both* would call the file,
+  and the status bar's count of items not uploaded were English in every
+  language.
 - **A new folder on a drive is ready to be named.** *New folder* on a drive
   goes into rename mode as soon as the drive has made it and the listing
   shows it, as it does on this computer.

@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“แสดงในการแสดงตัวอย่าง” จะเก็บไฟล์ไว้ภายใน UltraFiler ทุกครั้งที่แสดงได้ - รูปภาพ เอกสาร สเปรดชีต โมเดล 3 มิติ อีบุ๊ก แบบอักษร วิดีโอ เสียง และข้อความ - ซึ่งเร็วกว่าการเริ่มโปรแกรมเพียงเพื่อดูไฟล์",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“เริ่มโปรแกรมที่ลงทะเบียนไว้” คือสิ่งที่การดับเบิลคลิกทำใน Explorer และ Finder: ไฟล์จะเปิดในโปรแกรมที่กำหนดไว้สำหรับประเภทของไฟล์ และ UltraFiler ยังคงอยู่อย่างเดิม",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "มี \"{0}\" อยู่แล้วใน \"{1}\" บน {2}",
   "\"{0}\" could not be downloaded to {1}.": "ไม่สามารถดาวน์โหลด \"{0}\" ไปยัง {1} ได้",
   "\"{0}\" could not be fetched from the drive.": "ดึง “{0}” จากไดรฟ์ไม่ได้",
   "\"{0}\" could not be uploaded to {1}.": "ไม่สามารถอัปโหลด \"{0}\" ไปยัง {1} ได้",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "ไฟล์ที่เพียงแค่เปิดอยู่ที่อื่น - ซึ่งบนระบบประเภทนี้ไม่ได้ปิดกั้นสิ่งใด - จะถูกทำเครื่องหมาย O แทน และไม่มีรูปกุญแจ",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "ไฟล์ที่ระบบไม่ได้ถือว่าซ่อนอยู่ - Sti_Trace.log, Thumbs.db, desktop.ini - ไม่อยู่ในขอบเขตของสวิตช์นี้ สิ่งที่ซ่อนไฟล์เหล่านั้นคือ การแสดงผล > ไฟล์ที่ถูกละเว้น",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "ไฟล์ที่ระบบนี้ไม่มีโปรแกรมรองรับจะแสดงในการแสดงตัวอย่างไม่ว่าในกรณีใด ดังนั้นการตั้งค่านี้จะไม่ทำให้การดับเบิลคลิกไม่เกิดผลใดๆ ไม่ว่าจะเลือกแบบใด “เปิดด้วย” ในเมนูบริบทยังคงเริ่มโปรแกรม และไฟล์ที่แสดงตัวอย่างไม่ได้ - โปรแกรม ตัวติดตั้ง ประเภทไฟล์ที่ UltraFiler อ่านไม่ได้ - จะส่งต่อให้ระบบเสมอ",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "มีโฟลเดอร์ \"{0}\" อยู่แล้วใน \"{1}\" บน {2}",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "ไฟล์ที่ถูกยึดไว้จะมีรูปกุญแจบนไอคอนและ X ในแอตทริบิวต์ และแถบข้อมูลก็จะบอกเช่นนั้น - ซึ่งเป็นคำตอบของการคัดลอก การเปลี่ยนชื่อ หรือการลบที่ล้มเหลวด้วยข้อความ “ไฟล์เปิดอยู่ในโปรแกรมอื่น” กล่องโต้ตอบแอตทริบิวต์จะระบุชื่อโปรแกรมนั้น",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "ประเภทที่ปิดไว้ - หรือรูปแบบหนึ่งที่ยกเลิกเครื่องหมายไว้ใต้ประเภทนั้น - จะคงสัญลักษณ์ประเภทไว้และจะไม่ถูกอ่านเลย รูปแบบที่เป็นสีเทา: ไม่มีสิ่งใดในบิลด์นี้ที่แสดงผลรูปแบบเหล่านั้นได้",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "ประเภทที่ปิดไว้ - หรือรูปแบบหนึ่งที่ยกเลิกเครื่องหมายไว้ใต้ประเภทนั้น - จะยกความกว้างทั้งหมดให้กับส่วนแสดงไฟล์ รูปแบบที่เป็นสีเทา: บิลด์นี้ไม่มีตัวแสดงสำหรับรูปแบบเหล่านั้น",
@@ -239,6 +241,7 @@
   "Its modification time (else the time it was packed)": "เวลาที่แก้ไขของไฟล์ (หากไม่เลือก ใช้เวลาที่บีบอัด)",
   "Its owner and group (else 0, without names)": "เจ้าของและกลุ่มของไฟล์ (หากไม่เลือก ใช้ 0 โดยไม่มีชื่อ)",
   "Its permissions (else 0644, folders 0755)": "สิทธิ์ของไฟล์ (หากไม่เลือก ใช้ 0644, โฟลเดอร์ 0755)",
+  "Keep both uploads this one as \"{0}\".": "เก็บทั้งสองจะอัปโหลดรายการนี้เป็น \"{0}\"",
   "Keep thumbnails on disk between runs": "เก็บรูปขนาดย่อไว้ในดิสก์ระหว่างการใช้งานแต่ละครั้ง",
   "Keep UltraFiler open": "เปิด UltraFiler ไว้ต่อ",
   "Large icons": "ไอคอนใหญ่",
@@ -533,6 +536,9 @@
   },
   "{n} icon": {
     "other": "{n} ไอคอน"
+  },
+  "{n} item not uploaded:": {
+    "other": "{n} รายการไม่ได้อัปโหลด:"
   },
   "{n} item that does not print was skipped.": {
     "other": "ข้าม {n} รายการที่พิมพ์ไม่ได้"

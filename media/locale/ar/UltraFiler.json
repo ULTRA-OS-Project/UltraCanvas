@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "يُبقي «إظهاره في المعاينة» الملف داخل UltraFiler كلما أمكن عرضه - الصور والمستندات وجداول البيانات والنماذج ثلاثية الأبعاد والكتب الإلكترونية والخطوط والفيديو والصوت والنص - وهذا أسرع من تشغيل برنامج لإلقاء نظرة على ملف.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "«تشغيل البرنامج المسجَّل» هو ما يفعله النقر المزدوج في Explorer وFinder: يُفتح الملف في البرنامج المعيَّن لنوعه، ويبقى UltraFiler كما هو.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" موجود بالفعل في \"{1}\" على {2}.",
   "\"{0}\" could not be downloaded to {1}.": "تعذّر تنزيل \"{0}\" إلى {1}.",
   "\"{0}\" could not be fetched from the drive.": "تعذّر جلب «{0}» من المحرك.",
   "\"{0}\" could not be uploaded to {1}.": "تعذّر رفع \"{0}\" إلى {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "أما الملف المفتوح في مكان آخر فحسب - وهو أمر لا يمنع شيئًا على هذا النوع من الأنظمة - فيُعلَّم بالحرف O بدلاً من ذلك، ولا يحمل قفلاً.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "الملف الذي لا يعدّه النظام مخفيًا - Sti_Trace.log وThumbs.db وdesktop.ini - لا يشمله هذا المفتاح. العرض > الملفات المتجاهَلة هو ما يستبعد هذه الملفات.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "الملف الذي ليس له برنامج على هذا النظام يُعرض في المعاينة في كل الأحوال، لذا لا يتحول النقر المزدوج أبدًا إلى لا شيء. وأيًّا كان الخيار، يظل «فتح باستخدام» في قائمة السياق يشغّل برنامجًا، أما الملف الذي لا يمكن معاينته - برنامج أو مثبِّت أو نوع ملف لا يقرؤه UltraFiler - فيُسلَّم دائمًا إلى النظام.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "يوجد مجلد \"{0}\" بالفعل في \"{1}\" على {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "الملف المحجوز يحمل قفلاً على أيقونته وحرف X بين سماته، ويذكر ذلك شريط المعلومات - وهذا هو تفسير فشل النسخ أو إعادة التسمية أو الحذف برسالة «الملف مفتوح في برنامج آخر». ويذكر مربع حوار السمات اسم ذلك البرنامج.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "النوع المُطفأ - أو تنسيق واحد أُلغي تحديده تحته - يحتفظ برمز نوعه ولا يُقرأ إطلاقًا. التنسيقات الرمادية: لا شيء في هذا الإصدار يعرضها.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "النوع المُطفأ - أو تنسيق واحد أُلغي تحديده تحته - يترك العرض كاملاً لعرض الملفات. التنسيقات الرمادية: ليس لها عرض في هذا الإصدار.",
@@ -259,6 +261,7 @@
   "Its modification time (else the time it was packed)": "وقت تعديله (وإلا فوقت ضغطه)",
   "Its owner and group (else 0, without names)": "مالكه ومجموعته (وإلا 0، دون أسماء)",
   "Its permissions (else 0644, folders 0755)": "أذوناته (وإلا 0644، والمجلدات 0755)",
+  "Keep both uploads this one as \"{0}\".": "«الاحتفاظ بكليهما» يرفع هذا باسم \"{0}\".",
   "Keep thumbnails on disk between runs": "الاحتفاظ بالصور المصغرة على القرص بين مرات التشغيل",
   "Keep UltraFiler open": "إبقاء UltraFiler مفتوحًا",
   "Large icons": "أيقونات كبيرة",
@@ -608,6 +611,14 @@
     "few": "{n} أيقونات",
     "many": "{n} أيقونة",
     "other": "{n} أيقونة"
+  },
+  "{n} item not uploaded:": {
+    "zero": "لم يُرفع {n} عنصر:",
+    "one": "لم يُرفع {n} عنصر:",
+    "two": "لم يُرفع {n} عنصران:",
+    "few": "لم تُرفع {n} عناصر:",
+    "many": "لم يُرفع {n} عنصرًا:",
+    "other": "لم يُرفع {n} عنصر:"
   },
   "{n} item that does not print was skipped.": {
     "zero": "تُخطّي {n} عنصر غير قابل للطباعة.",

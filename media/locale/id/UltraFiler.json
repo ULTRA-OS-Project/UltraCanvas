@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "\"Tampilkan di pratinjau\" menjaga file tetap di dalam UltraFiler setiap kali file dapat ditampilkan - gambar, dokumen, spreadsheet, model 3D, e-book, font, video, audio, dan teks - yang lebih cepat daripada memulai program hanya untuk melihat file.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "\"Jalankan program terdaftar\" adalah yang dilakukan klik ganda di Explorer dan Finder: file terbuka di program yang ditetapkan untuk jenisnya, dan UltraFiler tetap seperti apa adanya.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" sudah ada di \"{1}\" pada {2}.",
   "\"{0}\" could not be downloaded to {1}.": "\"{0}\" tidak dapat diunduh ke {1}.",
   "\"{0}\" could not be fetched from the drive.": "\"{0}\" tidak dapat diambil dari drive.",
   "\"{0}\" could not be uploaded to {1}.": "\"{0}\" tidak dapat diunggah ke {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "File yang hanya terbuka di tempat lain - yang pada sistem jenis ini tidak memblokir apa pun - ditandai O sebagai gantinya, dan tidak diberi gembok.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "File yang tidak disebut tersembunyi oleh sistem - Sti_Trace.log, Thumbs.db, desktop.ini - tidak tercakup oleh sakelar ini. Yang menyisihkannya adalah Tampilan > File yang diabaikan.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "File yang tidak memiliki program di sistem ini tetap ditampilkan di pratinjau, jadi pengaturan ini tidak pernah membuat klik ganda tidak berbuat apa-apa. Apa pun pilihannya, \"Buka dengan\" di menu konteks tetap menjalankan program, dan file yang tidak dapat dipratinjau - program, penginstal, jenis file yang tidak dibaca UltraFiler - selalu diserahkan ke sistem.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Folder \"{0}\" sudah ada di \"{1}\" pada {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "File yang ditahan diberi gembok pada ikonnya dan X di antara atributnya, dan bilah info menyebutkannya - itulah jawaban untuk penyalinan, penggantian nama, atau penghapusan yang gagal dengan \"file sedang dibuka di program lain\". Dialog Atribut menyebutkan nama program tersebut.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Jenis yang dimatikan - atau satu format yang tidak dicentang di bawahnya - tetap memakai glif jenisnya dan sama sekali tidak dibaca. Format berwarna abu-abu: tidak ada yang dapat merendernya di build ini.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Jenis yang dimatikan - atau satu format yang tidak dicentang di bawahnya - menyerahkan seluruh lebar kepada tampilan file. Format berwarna abu-abu: build ini tidak memiliki penampil untuknya.",
@@ -239,6 +241,7 @@
   "Its modification time (else the time it was packed)": "Waktu modifikasinya (jika tidak, waktu saat dikemas)",
   "Its owner and group (else 0, without names)": "Pemilik dan grupnya (jika tidak, 0, tanpa nama)",
   "Its permissions (else 0644, folders 0755)": "Izinnya (jika tidak, 0644, folder 0755)",
+  "Keep both uploads this one as \"{0}\".": "Simpan keduanya mengunggah yang ini sebagai \"{0}\".",
   "Keep thumbnails on disk between runs": "Simpan gambar mini di disk antar-sesi",
   "Keep UltraFiler open": "Biarkan UltraFiler terbuka",
   "Large icons": "Ikon besar",
@@ -533,6 +536,9 @@
   },
   "{n} icon": {
     "other": "{n} ikon"
+  },
+  "{n} item not uploaded:": {
+    "other": "{n} item tidak diunggah:"
   },
   "{n} item that does not print was skipped.": {
     "other": "{n} item yang tidak dapat dicetak dilewati."

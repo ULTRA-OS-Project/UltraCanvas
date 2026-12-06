@@ -1,5 +1,6 @@
 // Apps/UltraFiler/UltraFilerRemoteDrives.cpp
-// Version: 1.16.0 - onTransferFailed (a failed upload or download, to try again); DropQueuedTransfers
+// Version: 1.16.0 - onTransferFailed (a failed upload or download, to try again); DropQueuedTransfers;
+//                  a MakeDirectory that may exist looks at the drive first
 // Version: 1.15.1 - builds where the core has no UltraNet (Android: MobilePC): the
 //                  per-thread network hooks go through Net* helpers that are no-ops there
 // Version: 1.15.0 - RemoveDrive, InvalidateDrive, RefreshFolder; a failed
@@ -870,7 +871,7 @@ bool UltraFilerRemoteDrives::Submit(RemoteOperation operation,
                                     const std::string& path,
                                     const std::string& argument,
                                     bool isDirectory,
-                                    std::string& error) {
+                                    std::string& error, bool mayExist) {
     std::string accountId, remotePath;
     if (!SplitRemoteFilerPath(path, accountId, remotePath)) {
         error = "not a remote drive: " + path;
@@ -965,6 +966,7 @@ bool UltraFilerRemoteDrives::Submit(RemoteOperation operation,
         job.operation = operation;
         job.argument = argument;
         job.isDirectory = isDirectory;
+        job.mayExist = mayExist && operation == RemoteOperation::MakeDirectory;
         queue_.push_back(std::move(job));
         CancelActivePreviewLocked(PreviewYield);   // the user's request first
         EnsureWorker();
@@ -1370,6 +1372,18 @@ void UltraFilerRemoteDrives::RunOperation(const Job& job, JobOutcome& outcome) {
             // name is appended to the folder it goes in.
             const std::string parent = remotePath == "/" ? std::string()
                                                          : remotePath;
+            if (job.mayExist) {
+                // Merging into a folder: a subfolder of the same name that
+                // is there already is used, not made again. A listing that
+                // fails leaves it to the server to answer the make.
+                std::vector<UltraCloud::Entry> there;
+                if (impl_->ServiceFor(accountId)->List(accountId, remotePath, there).IsOk()) {
+                    bool found = false;
+                    for (const UltraCloud::Entry& e : there)
+                        if (e.isDirectory && e.name == job.argument) { found = true; break; }
+                    if (found) break;   // r stays Ok: the folder is there
+                }
+            }
             r = impl_->ServiceFor(accountId)->MakeDirectory(accountId, parent + "/" + job.argument);
             break;
         }

@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "Η «Εμφάνιση στην προεπισκόπηση» κρατά το αρχείο μέσα στο UltraFiler όποτε μπορεί να το εμφανίσει - εικόνες, έγγραφα, υπολογιστικά φύλλα, τρισδιάστατα μοντέλα, ηλεκτρονικά βιβλία, γραμματοσειρές, βίντεο, ήχο και κείμενο -, κάτι που είναι ταχύτερο από την εκκίνηση ενός προγράμματος μόνο για μια ματιά σε ένα αρχείο.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "Η «Εκκίνηση του καταχωρημένου προγράμματος» είναι ό,τι κάνει ένα διπλό κλικ στο Explorer και στο Finder: το αρχείο ανοίγει στο πρόγραμμα στο οποίο έχει αντιστοιχιστεί ο τύπος του, και το UltraFiler μένει όπως είναι.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "Το «{0}» υπάρχει ήδη στο «{1}» στο {2}.",
   "\"{0}\" could not be downloaded to {1}.": "Δεν ήταν δυνατή η λήψη του «{0}» στο {1}.",
   "\"{0}\" could not be fetched from the drive.": "Δεν ήταν δυνατή η ανάκτηση του «{0}» από τη μονάδα δίσκου.",
   "\"{0}\" could not be uploaded to {1}.": "Δεν ήταν δυνατή η μεταφόρτωση του «{0}» στο {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Ένα αρχείο που είναι απλώς ανοιχτό αλλού - κάτι που σε αυτό το είδος συστήματος δεν μπλοκάρει τίποτα - επισημαίνεται αντί γι' αυτό με O και δεν φέρει λουκέτο.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Ένα αρχείο που το σύστημα δεν θεωρεί κρυφό - Sti_Trace.log, Thumbs.db, desktop.ini - δεν καλύπτεται από αυτόν τον διακόπτη. Αυτά τα αφήνει έξω η σελίδα Προβολή > Αγνοημένα αρχεία.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Ένα αρχείο για το οποίο αυτό το σύστημα δεν έχει πρόγραμμα εμφανίζεται έτσι κι αλλιώς στην προεπισκόπηση, οπότε ένα διπλό κλικ δεν μένει ποτέ χωρίς αποτέλεσμα. Ό,τι κι αν επιλεγεί, το «Άνοιγμα με» του μενού περιβάλλοντος εξακολουθεί να εκκινεί ένα πρόγραμμα, και ένα αρχείο που δεν μπορεί να προβληθεί σε προεπισκόπηση - ένα πρόγραμμα, ένα πρόγραμμα εγκατάστασης, ένας τύπος αρχείου που δεν διαβάζει το UltraFiler - πηγαίνει πάντα στο σύστημα.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Ένας φάκελος «{0}» υπάρχει ήδη στο «{1}» στο {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Ένα δεσμευμένο αρχείο φέρει λουκέτο στο εικονίδιό του και ένα X στα χαρακτηριστικά του, και η γραμμή πληροφοριών το αναφέρει - αυτή είναι η απάντηση σε μια αντιγραφή, μετονομασία ή διαγραφή που αποτυγχάνει με το μήνυμα «το αρχείο είναι ανοιχτό σε άλλο πρόγραμμα». Το παράθυρο διαλόγου Χαρακτηριστικά κατονομάζει αυτό το πρόγραμμα.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Ένα είδος που είναι απενεργοποιημένο - ή μια μορφή του που δεν είναι επιλεγμένη - διατηρεί το σύμβολο του τύπου του και δεν διαβάζεται καθόλου. Γκριζαρισμένες μορφές: τίποτα σε αυτή την έκδοση δεν τις αποδίδει.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Ένα είδος που είναι απενεργοποιημένο - ή μια μορφή του που δεν είναι επιλεγμένη - αφήνει όλο το πλάτος στο πλαίσιο αρχείων. Γκριζαρισμένες μορφές: αυτή η έκδοση δεν έχει προβολή για αυτές.",
@@ -243,6 +245,7 @@
   "Its modification time (else the time it was packed)": "Η ώρα τροποποίησής του (αλλιώς η ώρα πακεταρίσματος)",
   "Its owner and group (else 0, without names)": "Ο κάτοχος και η ομάδα του (αλλιώς 0, χωρίς ονόματα)",
   "Its permissions (else 0644, folders 0755)": "Τα δικαιώματά του (αλλιώς 0644, φάκελοι 0755)",
+  "Keep both uploads this one as \"{0}\".": "Η «Διατήρηση και των δύο» το μεταφορτώνει ως «{0}».",
   "Keep thumbnails on disk between runs": "Διατήρηση μικρογραφιών στον δίσκο μεταξύ εκτελέσεων",
   "Keep UltraFiler open": "Να μείνει ανοιχτό το UltraFiler",
   "Large icons": "Μεγάλα εικονίδια",
@@ -548,6 +551,10 @@
   "{n} icon": {
     "one": "{n} εικονίδιο",
     "other": "{n} εικονίδια"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} στοιχείο δεν μεταφορτώθηκε:",
+    "other": "{n} στοιχεία δεν μεταφορτώθηκαν:"
   },
   "{n} item that does not print was skipped.": {
     "one": "Παραλείφθηκε {n} στοιχείο που δεν εκτυπώνεται.",

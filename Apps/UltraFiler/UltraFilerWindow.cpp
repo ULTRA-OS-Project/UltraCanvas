@@ -5458,7 +5458,7 @@ int UltraFilerWindow::UploadToRemoteFolder(const std::string& folder,
     if (statusLabel) {
         RemoteDrive drive;
         std::string where = remoteDrives->Find(RemoteFilerAccountId(folder), drive)
-                                    ? drive.displayName : std::string("the drive");
+                                    ? drive.displayName : Tr("the drive");
         const std::string sub = RemoteFilerName(folder);
         if (!sub.empty()) where += " / " + sub;
         statusLabel->SetText(TrF("Looking in {0} for names already taken...", where));
@@ -5564,7 +5564,7 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
         RemoteDrive drive;
         const std::string driveName =
                 remoteDrives && remoteDrives->Find(RemoteFilerAccountId(run->folder), drive)
-                        ? drive.displayName : std::string("the drive");
+                        ? drive.displayName : Tr("the drive");
         std::string folderName = RemoteFilerName(run->folder);
         if (folderName.empty()) folderName = driveName;
         const bool isFolder = existing && existing->isDirectory;
@@ -5591,15 +5591,14 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
                 : isFolder ? Tr("A file cannot replace a folder. ")
                            : localIsFolder ? std::string()
                                            : Tr("Replace overwrites the file on the drive. ");
-        details += "Keep both uploads this one as \"" + keepBothName + "\".";
+        details += TrF("Keep both uploads this one as \"{0}\".", keepBothName);
 
         DialogConfig cfg;
         cfg.title = Tr("Upload: the name is already taken");
         cfg.dialogType = DialogType::Question;
-        cfg.message = isFolder ? "A folder \"" + name + "\" already exists in \"" + folderName +
-                                         "\" on " + driveName + "."
-                               : "\"" + name + "\" already exists in \"" + folderName +
-                                         "\" on " + driveName + ".";
+        cfg.message = isFolder
+                ? TrF("A folder \"{0}\" already exists in \"{1}\" on {2}.", name, folderName, driveName)
+                : TrF("\"{0}\" already exists in \"{1}\" on {2}.", name, folderName, driveName);
         cfg.details = details;
         cfg.buttons = DialogButtons::NoButtons;   // the answers are added below
         cfg.width = 560;
@@ -5668,8 +5667,10 @@ int UltraFilerWindow::QueueRemoteUploads(
             // A folder: made on the drive, then filled.
             const std::string name =
                     remoteName.empty() ? PathToUtf8(PathFromUtf8(f).filename()) : remoteName;
-            const int files = QueueRemoteFolderUpload(folder, f, name, mergeInto.count(name) > 0,
-                                                      why, budget);
+            const int files = QueueRemoteFolderUpload(
+                    folder, f, name,
+                    mergeInto.count(name) > 0 ? RemoteFolderThere::Yes : RemoteFolderThere::No, why,
+                    budget);
             queued += files;
             if (!why.empty()) { ++skipped; if (firstRefusal.empty()) firstRefusal = why; }
             continue;
@@ -5690,15 +5691,15 @@ int UltraFilerWindow::QueueRemoteUploads(
         RemoteDrive drive;
         if (remoteDrives->Find(RemoteFilerAccountId(folder), drive))
             where = drive.displayName;
-        if (where.empty()) where = "the drive";
+        if (where.empty()) where = Tr("the drive");
         const std::string sub = RemoteFilerName(folder);
         if (!sub.empty()) where += " / " + sub;
         std::string line;
         if (queued > 0)
             line = TrF("Uploading {0} to {1}...", TrN("{n} file", "{n} files", queued), where);
         if (skipped > 0)
-            line += (line.empty() ? "" : "  ") + std::to_string(skipped) +
-                    (skipped == 1 ? " item not uploaded: " : " items not uploaded: ") +
+            line += (line.empty() ? "" : "  ") +
+                    TrN("{n} item not uploaded:", "{n} items not uploaded:", skipped) + " " +
                     firstRefusal;
         statusLabel->SetText(line);
         // Kept, because the activity line takes the status strip over as
@@ -5711,26 +5712,28 @@ int UltraFilerWindow::QueueRemoteUploads(
 }
 
 int UltraFilerWindow::QueueRemoteFolderUpload(const std::string& parent, const std::string& localDir,
-                                              const std::string& name, bool merge,
+                                              const std::string& name, RemoteFolderThere there,
                                               std::string& firstRefusal, std::size_t& budget) {
     if (!remoteDrives || name.empty()) return 0;
     // The folder first: the drive runs its queue in order, so the files
-    // queued after it go into a folder that is there by then.
+    // queued after it go into a folder that is there by then. One that may
+    // be there already is looked for on the drive by the worker, when its
+    // turn comes, and made only if it is missing: the cache can be out of
+    // date or never have seen the folder, and the server refuses to make a
+    // folder twice.
     std::string why;
-    if (!merge && !remoteDrives->Submit(RemoteOperation::MakeDirectory, parent, name, true, why)) {
+    if (there != RemoteFolderThere::Yes &&
+        !remoteDrives->Submit(RemoteOperation::MakeDirectory, parent, name, true, why,
+                              there == RemoteFolderThere::Maybe)) {
         if (firstRefusal.empty()) firstRefusal = why;
         return 0;
     }
     const std::string remoteDir = RemoteFilerChild(parent, name);
-    // Merged into a folder that is there: its subfolders known from the
-    // cache are not made a second time (the server would refuse it).
-    std::set<std::string> subfoldersThere;
-    if (merge) {
-        std::vector<FilerEntry> there;
-        if (remoteDrives->CachedListing(remoteDir, there))
-            for (const FilerEntry& e : there)
-                if (e.isDirectory) subfoldersThere.insert(e.name);
-    }
+    // Its subfolders: in a new folder none is there; in one that is (or may
+    // be), any may be - asked of the drive, not of the cache, which can miss
+    // a folder or still show one deleted since.
+    const RemoteFolderThere subThere =
+            there == RemoteFolderThere::No ? RemoteFolderThere::No : RemoteFolderThere::Maybe;
     // Files, then subfolders, each by name: the order they show in.
     std::vector<fs::path> files, folders;
     std::error_code ec;
@@ -5762,8 +5765,8 @@ int UltraFilerWindow::QueueRemoteFolderUpload(const std::string& parent, const s
     }
     for (const fs::path& folder : folders) {
         const std::string sub = PathToUtf8(folder.filename());
-        queued += QueueRemoteFolderUpload(remoteDir, PathToUtf8(folder), sub,
-                                          subfoldersThere.count(sub) > 0, firstRefusal, budget);
+        queued += QueueRemoteFolderUpload(remoteDir, PathToUtf8(folder), sub, subThere,
+                                          firstRefusal, budget);
     }
     return queued;
 }

@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "「プレビューで表示」を選ぶと、UltraFiler で表示できるファイル (画像、ドキュメント、スプレッドシート、3D モデル、電子書籍、フォント、ビデオ、オーディオ、テキスト) は UltraFiler の中で表示されます。ファイルを見るだけのためにプログラムを起動するより高速です。",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "「登録済みのプログラムを起動」は、Explorer や Finder でダブルクリックしたときと同じ動作です。ファイルはその種類に割り当てられたプログラムで開かれ、UltraFiler はそのままです。",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "「{0}」は {2} の「{1}」に既にあります。",
   "\"{0}\" could not be downloaded to {1}.": "「{0}」を {1} にダウンロードできませんでした。",
   "\"{0}\" could not be fetched from the drive.": "「{0}」をドライブから取得できませんでした。",
   "\"{0}\" could not be uploaded to {1}.": "「{0}」を {1} にアップロードできませんでした。",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "他の場所で開かれているだけのファイル (この種のシステムでは何もブロックされません) には代わりに O が付き、南京錠は表示されません。",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "システムが隠しファイルとして扱わないファイル (Sti_Trace.log、Thumbs.db、desktop.ini) は、このスイッチの対象外です。それらを除外するのは「表示 > 無視するファイル」です。",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "このシステムに対応するプログラムがないファイルはどちらの場合もプレビューに表示されるため、ダブルクリックしても何も起こらないということはありません。どちらを選んでも、コンテキストメニューの「アプリケーションで開く」ではプログラムが起動し、プレビューできないファイル (プログラム、インストーラー、UltraFiler が読み込めない種類のファイル) は常にシステムに渡されます。",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "フォルダー「{0}」は {2} の「{1}」に既にあります。",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "使用中のファイルはアイコンに南京錠が付き、属性に X が表示され、情報バーにもその旨が表示されます。コピー、名前の変更、削除が「ファイルは別のプログラムで開かれています」で失敗する理由はこれです。「属性」ダイアログにそのプログラムの名前が表示されます。",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "オフにした種類 (またはその下でチェックを外した形式) は種類のグリフのままで、まったく読み込まれません。灰色の形式: このビルドにはそれを描画する機能がありません。",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "オフにした種類 (またはその下でチェックを外した形式) では、幅全体がファイル一覧に使われます。灰色の形式: このビルドにはそれを表示するビューがありません。",
@@ -239,6 +241,7 @@
   "Its modification time (else the time it was packed)": "更新日時 (オフの場合は圧縮した時刻)",
   "Its owner and group (else 0, without names)": "所有者とグループ (オフの場合は 0、名前なし)",
   "Its permissions (else 0644, folders 0755)": "アクセス権 (オフの場合は 0644、フォルダーは 0755)",
+  "Keep both uploads this one as \"{0}\".": "「両方を保持」では、これを「{0}」としてアップロードします。",
   "Keep thumbnails on disk between runs": "実行と実行の間もサムネイルをディスクに保持",
   "Keep UltraFiler open": "UltraFiler を開いたままにする",
   "Large icons": "大アイコン",
@@ -533,6 +536,9 @@
   },
   "{n} icon": {
     "other": "アイコン {n} 個"
+  },
+  "{n} item not uploaded:": {
+    "other": "アップロードされなかった項目 {n} 件:"
   },
   "{n} item that does not print was skipped.": {
     "other": "印刷できない {n} 個の項目をスキップしました。"

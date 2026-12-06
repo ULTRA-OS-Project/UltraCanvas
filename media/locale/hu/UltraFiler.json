@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "A „Megjelenítés az előnézetben” beállítás az UltraFileren belül tartja a fájlt, valahányszor meg tudja jeleníteni – képek, dokumentumok, táblázatok, 3D-modellek, e-könyvek, betűtípusok, videó, hang és szöveg –, ami gyorsabb, mint elindítani egy programot csak azért, hogy belenézzünk egy fájlba.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "Az „A regisztrált program indítása” beállítás azt teszi, amit a dupla kattintás az Explorerben és a Finderben: a fájl abban a programban nyílik meg, amelyhez a típusa hozzá van rendelve, az UltraFiler pedig változatlan marad.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "„{0}” már létezik itt: „{1}” ({2}).",
   "\"{0}\" could not be downloaded to {1}.": "„{0}” nem tölthető le ide: {1}.",
   "\"{0}\" could not be fetched from the drive.": "„{0}” nem tölthető le a meghajtóról.",
   "\"{0}\" could not be uploaded to {1}.": "„{0}” nem tölthető fel ide: {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "A máshol csupán megnyitott fájl – ami ezen a fajta rendszeren semmit sem zárol – ehelyett O jelölést kap, és nincs rajta lakat.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Azokra a fájlokra, amelyeket a rendszer nem tekint rejtettnek – Sti_Trace.log, Thumbs.db, desktop.ini –, ez a kapcsoló nem vonatkozik. Ezeket a Megjelenítés > Mellőzött fájlok hagyja ki.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Az a fájl, amelyhez ebben a rendszerben nincs program, mindenképp az előnézetben jelenik meg, így a dupla kattintás sosem végződik azzal, hogy semmi sem történik. Bármelyik van kiválasztva, a helyi menü „Megnyitás ezzel” pontja továbbra is programot indít, és az előnézetben meg nem jeleníthető fájl – program, telepítő, az UltraFiler által nem olvasott fájltípus – mindig a rendszerhez kerül.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Már létezik „{0}” mappa itt: „{1}” ({2}).",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "A zárolt fájl ikonján lakat, attribútumai között X látható, és az információs sáv is jelzi – ez a magyarázat arra, ha egy másolás, átnevezés vagy törlés „a fájl meg van nyitva egy másik programban” hibával meghiúsul. Az Attribútumok párbeszédablak megnevezi azt a programot.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "A kikapcsolt fajta – vagy alatta egy kijelöletlen formátum – megtartja a típusjelét, és egyáltalán nem kerül beolvasásra. Szürke formátumok: ebben a kiadásban semmi sem jeleníti meg őket.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "A kikapcsolt fajta – vagy alatta egy kijelöletlen formátum – a teljes szélességet a fájlnézetnek hagyja. Szürke formátumok: ebben a kiadásban nincs hozzájuk nézet.",
@@ -243,6 +245,7 @@
   "Its modification time (else the time it was packed)": "A módosítási ideje (különben a becsomagolás ideje)",
   "Its owner and group (else 0, without names)": "A tulajdonosa és csoportja (különben 0, nevek nélkül)",
   "Its permissions (else 0644, folders 0755)": "Az engedélyei (különben 0644, mappák esetén 0755)",
+  "Keep both uploads this one as \"{0}\".": "A Mindkettő megtartása „{0}” néven tölti fel.",
   "Keep thumbnails on disk between runs": "Miniatűrök megőrzése a lemezen a futtatások között",
   "Keep UltraFiler open": "Az UltraFiler nyitva tartása",
   "Large icons": "Nagy ikonok",
@@ -548,6 +551,10 @@
   "{n} icon": {
     "one": "{n} ikon",
     "other": "{n} ikon"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} elem nem lett feltöltve:",
+    "other": "{n} elem nem lett feltöltve:"
   },
   "{n} item that does not print was skipped.": {
     "one": "{n} nem nyomtatható elem kimaradt.",

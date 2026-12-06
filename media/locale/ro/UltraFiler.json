@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "„Afișare în previzualizare” păstrează fișierul în UltraFiler ori de câte ori îl poate afișa - imagini, documente, foi de calcul, modele 3D, cărți electronice, fonturi, video, audio și text -, ceea ce este mai rapid decât pornirea unui program doar pentru a arunca o privire la un fișier.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "„Pornire program înregistrat” este ceea ce face un dublu clic în Explorer și în Finder: fișierul se deschide în programul căruia îi este atribuit tipul său, iar UltraFiler rămâne așa cum este.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "„{0}” există deja în „{1}” pe {2}.",
   "\"{0}\" could not be downloaded to {1}.": "„{0}” nu a putut fi descărcat în {1}.",
   "\"{0}\" could not be fetched from the drive.": "„{0}” nu a putut fi preluat de pe unitate.",
   "\"{0}\" could not be uploaded to {1}.": "„{0}” nu a putut fi încărcat în {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Un fișier doar deschis în altă parte - ceea ce pe acest tip de sistem nu blochează nimic - este marcat în schimb cu O și nu poartă lacăt.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Un fișier pe care sistemul nu îl consideră ascuns - Sti_Trace.log, Thumbs.db, desktop.ini - nu este acoperit de acest comutator. Afișare > Fișiere ignorate este cel care le omite.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Un fișier pentru care acest sistem nu are niciun program este afișat oricum în previzualizare, așa că un dublu clic nu rămâne niciodată fără efect. Indiferent de alegere, „Deschidere cu” din meniul contextual pornește în continuare un program, iar un fișier care nu poate fi previzualizat - un program, un program de instalare, un tip de fișier pe care UltraFiler nu îl citește - ajunge întotdeauna la sistem.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Un dosar „{0}” există deja în „{1}” pe {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Un fișier ținut deschis poartă un lacăt pe pictogramă și un X printre atribute, iar bara de informații o spune - acesta este răspunsul pentru o copiere, o redenumire sau o ștergere care eșuează cu „fișierul este deschis în alt program”. Dialogul Atribute numește acel program.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Un tip dezactivat - sau un format debifat sub el - își păstrează glifa de tip și nu este citit deloc. Formate estompate: nimic din această versiune nu le redă.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Un tip dezactivat - sau un format debifat sub el - lasă toată lățimea panoului de fișiere. Formate estompate: această versiune nu are o vizualizare pentru ele.",
@@ -247,6 +249,7 @@
   "Its modification time (else the time it was packed)": "Ora modificării (altfel ora împachetării)",
   "Its owner and group (else 0, without names)": "Proprietarul și grupul (altfel 0, fără nume)",
   "Its permissions (else 0644, folders 0755)": "Permisiunile (altfel 0644, dosarele 0755)",
+  "Keep both uploads this one as \"{0}\".": "Păstrați ambele îl încarcă drept „{0}”.",
   "Keep thumbnails on disk between runs": "Păstrare miniaturi pe disc între rulări",
   "Keep UltraFiler open": "Păstrați UltraFiler deschis",
   "Large icons": "Pictograme mari",
@@ -563,6 +566,11 @@
     "one": "{n} pictogramă",
     "few": "{n} pictograme",
     "other": "{n} de pictograme"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} element neîncărcat:",
+    "few": "{n} elemente neîncărcate:",
+    "other": "{n} de elemente neîncărcate:"
   },
   "{n} item that does not print was skipped.": {
     "one": "{n} element care nu se imprimă a fost omis.",

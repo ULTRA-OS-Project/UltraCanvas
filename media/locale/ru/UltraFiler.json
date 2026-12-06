@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "«Показать в области предварительного просмотра» оставляет файл в UltraFiler, если его можно показать: изображения, документы, электронные таблицы, 3D-модели, электронные книги, шрифты, видео, аудио и текст. Это быстрее, чем запускать программу, чтобы взглянуть на файл.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "«Запустить зарегистрированную программу» — это то, что делает двойной щелчок в Explorer и Finder: файл открывается в программе, которой назначен его тип, а UltraFiler остаётся как есть.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "«{0}» уже есть в «{1}» на {2}.",
   "\"{0}\" could not be downloaded to {1}.": "Не удалось скачать «{0}» в {1}.",
   "\"{0}\" could not be fetched from the drive.": "Не удалось получить «{0}» с диска.",
   "\"{0}\" could not be uploaded to {1}.": "Не удалось отправить «{0}» в {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Файл, просто открытый в другой программе, — а в такой системе это ничего не блокирует — помечается буквой O и не получает замка.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Этот переключатель не затрагивает файлы, которые система не считает скрытыми, — Sti_Trace.log, Thumbs.db, desktop.ini. Их скрывает «Отображение > Игнорируемые файлы».",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Файл, для которого в этой системе нет программы, в любом случае показывается в области предварительного просмотра, так что двойной щелчок никогда не остаётся без результата. Что бы ни было выбрано, команда «Открыть с помощью» контекстного меню по-прежнему запускает программу, а файл, который нельзя просмотреть, — программа, установщик, тип файла, который UltraFiler не читает, — всегда передаётся системе.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Папка «{0}» уже есть в «{1}» на {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Удерживаемый файл получает замок на значке и X среди атрибутов, а информационная панель сообщает об этом — это и есть ответ на копирование, переименование или удаление, которое завершается ошибкой «файл открыт в другой программе». Диалог «Атрибуты» называет эту программу.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Отключённый вид файлов — или отдельный формат, с которого снят флажок, — сохраняет значок своего типа и вообще не читается. Серые форматы: в этой сборке их нечем отобразить.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Отключённый вид файлов — или отдельный формат, с которого снят флажок, — оставляет всю ширину области файлов. Серые форматы: в этой сборке для них нет средства просмотра.",
@@ -247,6 +249,7 @@
   "Its modification time (else the time it was packed)": "Время изменения (иначе — время упаковки)",
   "Its owner and group (else 0, without names)": "Владелец и группа (иначе 0, без имён)",
   "Its permissions (else 0644, folders 0755)": "Права доступа (иначе 0644, для папок 0755)",
+  "Keep both uploads this one as \"{0}\".": "«Оставить оба» отправит этот файл как «{0}».",
   "Keep thumbnails on disk between runs": "Хранить эскизы на диске между запусками",
   "Keep UltraFiler open": "Не закрывать UltraFiler",
   "Large icons": "Крупные значки",
@@ -563,6 +566,11 @@
     "one": "{n} значок",
     "few": "{n} значка",
     "many": "{n} значков"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} элемент не отправлен:",
+    "few": "{n} элемента не отправлены:",
+    "many": "{n} элементов не отправлено:"
   },
   "{n} item that does not print was skipped.": {
     "one": "Пропущен {n} элемент, который не печатается.",

@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "”Näytä se esikatselussa” pitää tiedoston UltraFilerissa aina, kun se pystyy näyttämään sen – kuvat, asiakirjat, laskentataulukot, 3D-mallit, e-kirjat, fontit, videot, äänet ja tekstit – mikä on nopeampaa kuin ohjelman käynnistäminen pelkkää tiedoston vilkaisua varten.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "”Käynnistä rekisteröity ohjelma” tekee saman kuin kaksoisnapsautus Explorerissa ja Finderissa: tiedosto avautuu ohjelmassa, johon sen tyyppi on liitetty, ja UltraFiler pysyy ennallaan.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "”{0}” on jo kansiossa ”{1}” kohteessa {2}.",
   "\"{0}\" could not be downloaded to {1}.": "Kohdetta ”{0}” ei voitu ladata kansioon {1}.",
   "\"{0}\" could not be fetched from the drive.": "Kohdetta ”{0}” ei voitu noutaa asemalta.",
   "\"{0}\" could not be uploaded to {1}.": "Kohdetta ”{0}” ei voitu lähettää kansioon {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Tiedosto, joka on vain auki muualla – mikä ei tällaisessa järjestelmässä estä mitään – merkitään sen sijaan O:lla eikä saa riippulukkoa.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Tiedosto, jota järjestelmä ei pidä piilotettuna – Sti_Trace.log, Thumbs.db, desktop.ini – ei kuulu tämän kytkimen piiriin. Ne jättää pois Näkymä > Ohitettavat tiedostot.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Tiedosto, jolle tässä järjestelmässä ei ole ohjelmaa, näytetään joka tapauksessa esikatselussa, joten kaksoisnapsautus ei koskaan jää tekemättä mitään. Valinnasta riippumatta pikavalikon ”Avaa sovelluksella” käynnistää edelleen ohjelman, ja tiedosto, jota ei voi esikatsella – ohjelma, asennusohjelma tai tiedostotyyppi, jota UltraFiler ei lue – menee aina järjestelmälle.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Kansio ”{0}” on jo kansiossa ”{1}” kohteessa {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Varatun tiedoston kuvakkeessa on riippulukko ja sen määritteissä X, ja tietopalkki kertoo sen – mikä on vastaus kopiointiin, uudelleennimeämiseen tai poistoon, joka epäonnistuu ilmoituksella ”tiedosto on auki toisessa ohjelmassa”. Määritteet-valintaikkuna kertoo ohjelman nimen.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Pois käytöstä otettu tyyppi – tai sen alta poistettu yksittäinen muoto – säilyttää tyyppisymbolinsa eikä sitä lueta lainkaan. Harmaana näkyvät muodot: mikään tässä versiossa ei pysty piirtämään niitä.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Pois käytöstä otettu tyyppi – tai sen alta poistettu yksittäinen muoto – jättää koko leveyden tiedostonäkymälle. Harmaana näkyvät muodot: tässä versiossa ei ole niille näkymää.",
@@ -243,6 +245,7 @@
   "Its modification time (else the time it was packed)": "Sen muokkausaika (muuten pakkausaika)",
   "Its owner and group (else 0, without names)": "Sen omistaja ja ryhmä (muuten 0, ilman nimiä)",
   "Its permissions (else 0644, folders 0755)": "Sen käyttöoikeudet (muuten 0644, kansiot 0755)",
+  "Keep both uploads this one as \"{0}\".": "Säilytä molemmat lähettää tämän nimellä ”{0}”.",
   "Keep thumbnails on disk between runs": "Säilytä pikkukuvat levyllä käyttökertojen välillä",
   "Keep UltraFiler open": "Pidä UltraFiler auki",
   "Large icons": "Suuret kuvakkeet",
@@ -548,6 +551,10 @@
   "{n} icon": {
     "one": "{n} kuvake",
     "other": "{n} kuvaketta"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} kohde jäi lähettämättä:",
+    "other": "{n} kohdetta jäi lähettämättä:"
   },
   "{n} item that does not print was skipped.": {
     "one": "{n} kohde, joka ei tulostu, ohitettiin.",

@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“Hiển thị trong bản xem trước” giữ tệp bên trong UltraFiler bất cứ khi nào có thể hiển thị - ảnh, tài liệu, bảng tính, mô hình 3D, sách điện tử, phông chữ, video, âm thanh và văn bản - nhanh hơn so với việc khởi động một chương trình chỉ để xem qua tệp.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“Khởi động chương trình đã đăng ký” là điều mà nhấp đúp thực hiện trong Explorer và Finder: tệp được mở bằng chương trình được gán cho loại của nó, và UltraFiler vẫn giữ nguyên.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" đã có trong \"{1}\" trên {2}.",
   "\"{0}\" could not be downloaded to {1}.": "Không thể tải \"{0}\" xuống {1}.",
   "\"{0}\" could not be fetched from the drive.": "Không thể tải “{0}” từ ổ đĩa.",
   "\"{0}\" could not be uploaded to {1}.": "Không thể tải \"{0}\" lên {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Tệp chỉ đơn thuần đang mở ở nơi khác - điều mà trên loại hệ thống này không chặn gì cả - được đánh dấu O thay vào đó, và không có biểu tượng ổ khóa.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Tệp mà hệ thống không coi là ẩn - Sti_Trace.log, Thumbs.db, desktop.ini - không thuộc phạm vi của công tắc này. Hiển thị > Tệp bị bỏ qua mới là nơi loại chúng ra.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Tệp mà hệ thống này không có chương trình để mở vẫn được hiển thị trong bản xem trước, nên tùy chọn này không bao giờ khiến nhấp đúp không có tác dụng gì. Dù chọn cách nào, “Mở bằng” trong menu ngữ cảnh vẫn khởi động chương trình, và tệp không thể xem trước - chương trình, trình cài đặt, loại tệp UltraFiler không đọc được - luôn được giao cho hệ thống.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Thư mục \"{0}\" đã có trong \"{1}\" trên {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Tệp bị giữ có hình ổ khóa trên biểu tượng và chữ X trong các đặc tính, và thanh thông tin cũng cho biết điều đó - đây là câu trả lời cho thao tác sao chép, đổi tên hoặc xóa thất bại với thông báo “tệp đang được mở trong chương trình khác”. Hộp thoại Đặc tính cho biết tên chương trình đó.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Loại bị tắt - hoặc một định dạng bị bỏ đánh dấu bên dưới nó - giữ ký hiệu loại tệp và hoàn toàn không được đọc. Định dạng bị làm mờ: bản dựng này không có gì để kết xuất chúng.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Loại bị tắt - hoặc một định dạng bị bỏ đánh dấu bên dưới nó - nhường toàn bộ chiều rộng cho vùng hiển thị tệp. Định dạng bị làm mờ: bản dựng này không có trình xem cho chúng.",
@@ -239,6 +241,7 @@
   "Its modification time (else the time it was packed)": "Thời gian sửa đổi của nó (nếu không, thời điểm đóng gói)",
   "Its owner and group (else 0, without names)": "Chủ sở hữu và nhóm của nó (nếu không, 0, không có tên)",
   "Its permissions (else 0644, folders 0755)": "Quyền của nó (nếu không, 0644, thư mục 0755)",
+  "Keep both uploads this one as \"{0}\".": "Giữ cả hai sẽ tải mục này lên với tên \"{0}\".",
   "Keep thumbnails on disk between runs": "Giữ hình thu nhỏ trên đĩa giữa các lần chạy",
   "Keep UltraFiler open": "Giữ UltraFiler mở",
   "Large icons": "Biểu tượng lớn",
@@ -533,6 +536,9 @@
   },
   "{n} icon": {
     "other": "{n} biểu tượng"
+  },
+  "{n} item not uploaded:": {
+    "other": "{n} mục chưa được tải lên:"
   },
   "{n} item that does not print was skipped.": {
     "other": "Đã bỏ qua {n} mục không in được."

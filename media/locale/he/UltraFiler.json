@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "\"הצגה בתצוגה המקדימה\" משאירה את הקובץ בתוך UltraFiler בכל פעם שאפשר להציג אותו - תמונות, מסמכים, גיליונות אלקטרוניים, מודלים תלת־ממדיים, ספרים אלקטרוניים, גופנים, וידאו, שמע וטקסט - וזה מהיר יותר מהפעלת תוכנית רק כדי להעיף מבט בקובץ.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "\"הפעלת התוכנית הרשומה\" היא מה שלחיצה כפולה עושה ב-Explorer וב-Finder: הקובץ נפתח בתוכנית שסוג הקובץ משויך אליה, ו-UltraFiler נשאר כפי שהוא.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" כבר קיים ב-\"{1}\" ב-{2}.",
   "\"{0}\" could not be downloaded to {1}.": "לא ניתן היה להוריד את \"{0}\" אל {1}.",
   "\"{0}\" could not be fetched from the drive.": "לא ניתן היה להביא את \"{0}\" מהכונן.",
   "\"{0}\" could not be uploaded to {1}.": "לא ניתן היה להעלות את \"{0}\" אל {1}.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "קובץ שרק פתוח במקום אחר - דבר שבמערכת מסוג זה אינו חוסם דבר - מסומן במקום זאת ב-O, ואין עליו מנעול.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "קובץ שהמערכת אינה מגדירה כמוסתר - Sti_Trace.log, Thumbs.db, desktop.ini - אינו מושפע ממתג זה. תצוגה > קבצים מוחרגים הוא מה שמשמיט אותם.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "קובץ שאין לו תוכנית במערכת זו מוצג בתצוגה המקדימה בכל מקרה, כך שלחיצה כפולה לעולם אינה מסתיימת בכך שלא קורה דבר. מה שלא ייבחר, \"פתיחה באמצעות\" בתפריט ההקשר עדיין מפעילה תוכנית, וקובץ שאי אפשר להציג בתצוגה מקדימה - תוכנית, תוכנית התקנה, סוג קובץ ש-UltraFiler אינו קורא - מועבר תמיד למערכת.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "תיקייה \"{0}\" כבר קיימת ב-\"{1}\" ב-{2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "קובץ מוחזק מקבל מנעול על הסמל שלו ו-X בין התכונות שלו, ופס המידע מציין זאת - וזו התשובה להעתקה, לשינוי שם או למחיקה שנכשלים עם \"הקובץ פתוח בתוכנית אחרת\". תיבת הדו-שיח \"תכונות\" מציינת את שם התוכנית.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "סוג שכובה - או פורמט אחד תחתיו שהסימון שלו הוסר - שומר על סמל הסוג שלו ואינו נקרא כלל. פורמטים באפור: דבר בגרסה זו אינו מציג אותם.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "סוג שכובה - או פורמט אחד תחתיו שהסימון שלו הוסר - משאיר את כל הרוחב לתצוגת הקבצים. פורמטים באפור: לגרסה זו אין תצוגה עבורם.",
@@ -251,6 +253,7 @@
   "Its modification time (else the time it was packed)": "זמן השינוי שלו (אחרת הזמן שבו נארז)",
   "Its owner and group (else 0, without names)": "הבעלים והקבוצה שלו (אחרת 0, ללא שמות)",
   "Its permissions (else 0644, folders 0755)": "ההרשאות שלו (אחרת 0644, תיקיות 0755)",
+  "Keep both uploads this one as \"{0}\".": "שמירת שניהם מעלה את זה בשם \"{0}\".",
   "Keep thumbnails on disk between runs": "שמירת תמונות ממוזערות בדיסק בין הפעלות",
   "Keep UltraFiler open": "להשאיר את UltraFiler פתוח",
   "Large icons": "סמלים גדולים",
@@ -578,6 +581,12 @@
     "two": "{n} סמלים",
     "many": "{n} סמלים",
     "other": "{n} סמלים"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} פריט לא הועלה:",
+    "two": "{n} פריטים לא הועלו:",
+    "many": "{n} פריטים לא הועלו:",
+    "other": "{n} פריטים לא הועלו:"
   },
   "{n} item that does not print was skipped.": {
     "one": "{n} פריט שאינו ניתן להדפסה דולג.",

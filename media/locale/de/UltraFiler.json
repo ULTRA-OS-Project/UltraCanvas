@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "„In der Vorschau anzeigen“ behält die Datei in UltraFiler, wann immer es sie anzeigen kann – Bilder, Dokumente, Tabellen, 3D-Modelle, E-Books, Schriften, Video, Audio und Text –, was schneller ist, als für einen Blick auf eine Datei ein Programm zu starten.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "„Registriertes Programm starten“ ist das, was ein Doppelklick im Explorer und im Finder tut: Die Datei wird in dem Programm geöffnet, dem ihr Typ zugeordnet ist, und UltraFiler bleibt, wie es ist.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "„{0}“ ist in „{1}“ auf {2} bereits vorhanden.",
   "\"{0}\" could not be downloaded to {1}.": "„{0}“ konnte nicht nach {1} heruntergeladen werden.",
   "\"{0}\" could not be fetched from the drive.": "„{0}“ konnte nicht vom Laufwerk abgerufen werden.",
   "\"{0}\" could not be uploaded to {1}.": "„{0}“ konnte nicht nach {1} hochgeladen werden.",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Eine Datei, die anderswo lediglich geöffnet ist – was auf dieser Art von System nichts blockiert –, wird stattdessen mit O markiert und trägt kein Vorhängeschloss.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Eine Datei, die das System nicht als versteckt bezeichnet – Sti_Trace.log, Thumbs.db, desktop.ini –, ist von diesem Schalter nicht betroffen. Anzeige > Ignorierte Dateien lässt diese weg.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Eine Datei, für die dieses System kein Programm hat, wird so oder so in der Vorschau angezeigt, ein Doppelklick bleibt also nie ohne Wirkung. Was auch gewählt ist: „Öffnen mit“ im Kontextmenü startet weiterhin ein Programm, und eine Datei, die sich nicht in der Vorschau anzeigen lässt – ein Programm, ein Installationsprogramm, ein Dateityp, den UltraFiler nicht liest –, geht immer an das System.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Ein Ordner „{0}“ ist in „{1}“ auf {2} bereits vorhanden.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Eine gesperrte Datei trägt ein Vorhängeschloss auf ihrem Symbol und ein X unter ihren Attributen, und die Infoleiste sagt es – das ist die Antwort auf ein Kopieren, Umbenennen oder Löschen, das mit „Die Datei ist in einem anderen Programm geöffnet“ scheitert. Der Dialog „Attribute“ nennt dieses Programm.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Eine ausgeschaltete Art – oder ein darunter abgewähltes Format – behält ihr Typsymbol und wird gar nicht gelesen. Ausgegraute Formate: Dieser Build kann sie nicht darstellen.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Eine ausgeschaltete Art – oder ein darunter abgewähltes Format – überlässt der Dateiansicht die ganze Breite. Ausgegraute Formate: Dieser Build hat keine Ansicht dafür.",
@@ -243,6 +245,7 @@
   "Its modification time (else the time it was packed)": "Seine Änderungszeit (sonst die Zeit des Packens)",
   "Its owner and group (else 0, without names)": "Sein Besitzer und seine Gruppe (sonst 0, ohne Namen)",
   "Its permissions (else 0644, folders 0755)": "Seine Berechtigungen (sonst 0644, Ordner 0755)",
+  "Keep both uploads this one as \"{0}\".": "„Beide behalten“ lädt diese als „{0}“ hoch.",
   "Keep thumbnails on disk between runs": "Miniaturansichten zwischen Programmläufen auf dem Datenträger behalten",
   "Keep UltraFiler open": "UltraFiler geöffnet lassen",
   "Large icons": "Große Symbole",
@@ -548,6 +551,10 @@
   "{n} icon": {
     "one": "{n} Symbol",
     "other": "{n} Symbole"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} Element nicht hochgeladen:",
+    "other": "{n} Elemente nicht hochgeladen:"
   },
   "{n} item that does not print was skipped.": {
     "one": "{n} nicht druckbares Element wurde übersprungen.",

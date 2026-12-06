@@ -66,7 +66,8 @@
 // fetched beside an upload or download in progress on a thread of its own
 // rather than after it.
 // Version: 1.16.0 - onTransferFailed: an upload or download that failed, for the window's Retry /
-//                  Skip question; DropQueuedTransfers
+//                  Skip question; DropQueuedTransfers; Submit's mayExist (a folder made only
+//                  when the drive does not list it)
 // Version: 1.15.0 - a listing fetched more than kRemoteListingFreshFor ago is
 //                   shown and fetched again when its folder is listed;
 //                   OpenCopyDirectory, onOperationFinished says what kind
@@ -474,9 +475,15 @@ public:
     // first copy is fetched.
     static void SweepOpenCopies();
 
+    //
+    // `mayExist` is for MakeDirectory only: the folder may be there already
+    // (a subfolder of one being merged into), so the worker first asks the
+    // drive for the folder it goes in and makes it only when no folder of
+    // that name is listed. A folder that is there counts as made - no error,
+    // where the server would have refused to make it a second time.
     bool Submit(RemoteOperation operation, const std::string& path,
                 const std::string& argument, bool isDirectory,
-                std::string& error);
+                std::string& error, bool mayExist = false);
 
     // Fires on the UI THREAD whenever what the drives are doing changes: a job
     // starting, a transfer moving, the queue draining to Idle. Reported rather
@@ -632,6 +639,8 @@ private:
         std::string previewTarget;
         // An Upload under a name other than the local file's (Keep both).
         std::string remoteName;
+        // A MakeDirectory of a folder that may be there already (Submit).
+        bool mayExist = false;
     };
 
     // How one job ended, for the connection log: the message the window is

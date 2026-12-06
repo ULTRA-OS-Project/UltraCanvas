@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“इसे पूर्वावलोकन में दिखाएँ” फ़ाइल को जब भी संभव हो UltraFiler के भीतर ही रखता है - चित्र, दस्तावेज़, स्प्रेडशीट, 3D मॉडल, ई-बुक, फ़ॉन्ट, वीडियो, ऑडियो और टेक्स्ट - जो किसी फ़ाइल पर एक नज़र डालने के लिए प्रोग्राम शुरू करने से तेज़ है।",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“पंजीकृत प्रोग्राम शुरू करें” वही करता है जो Explorer और Finder में डबल-क्लिक करता है: फ़ाइल उस प्रोग्राम में खुलती है जिसे उसका प्रकार सौंपा गया है, और UltraFiler जैसा है वैसा ही रहता है।",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" पहले से {2} पर \"{1}\" में मौजूद है।",
   "\"{0}\" could not be downloaded to {1}.": "\"{0}\" को {1} में डाउनलोड नहीं किया जा सका।",
   "\"{0}\" could not be fetched from the drive.": "“{0}” ड्राइव से प्राप्त नहीं किया जा सका।",
   "\"{0}\" could not be uploaded to {1}.": "\"{0}\" को {1} पर अपलोड नहीं किया जा सका।",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "जो फ़ाइल केवल कहीं और खुली है - जो इस तरह के सिस्टम पर कुछ भी नहीं रोकती - उसे इसके बजाय O से चिह्नित किया जाता है, और उस पर ताला नहीं लगता।",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "जिस फ़ाइल को सिस्टम छिपा हुआ नहीं मानता - Sti_Trace.log, Thumbs.db, desktop.ini - वह इस स्विच के दायरे में नहीं आती। उन्हें दृश्य > अनदेखी फ़ाइलें छोड़ता है।",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "जिस फ़ाइल के लिए इस सिस्टम में कोई प्रोग्राम नहीं है, वह हर हाल में पूर्वावलोकन में दिखाई जाती है, इसलिए डबल-क्लिक कभी बेअसर नहीं होता। जो भी चुना जाए, संदर्भ मेनू का “इसके साथ खोलें” फिर भी प्रोग्राम शुरू करता है, और जिस फ़ाइल का पूर्वावलोकन नहीं हो सकता - कोई प्रोग्राम, इंस्टॉलर, या ऐसा फ़ाइल प्रकार जिसे UltraFiler नहीं पढ़ता - वह हमेशा सिस्टम को जाती है।",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "फ़ोल्डर \"{0}\" पहले से {2} पर \"{1}\" में मौजूद है।",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "रोकी गई फ़ाइल के आइकन पर ताला और उसकी विशेषताओं में X होता है, और जानकारी बार भी यह बताता है - यही उस कॉपी, नाम बदलने या हटाने का जवाब है जो “फ़ाइल किसी अन्य प्रोग्राम में खुली है” के साथ विफल होता है। विशेषताएँ संवाद उस प्रोग्राम का नाम बताता है।",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "बंद किया गया प्रकार - या उसके नीचे अनचेक किया गया कोई एक फ़ॉर्मेट - अपना प्रकार चिह्न रखता है और बिल्कुल नहीं पढ़ा जाता। धूसर फ़ॉर्मेट: इस बिल्ड में कुछ भी उन्हें रेंडर नहीं करता।",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "बंद किया गया प्रकार - या उसके नीचे अनचेक किया गया कोई एक फ़ॉर्मेट - पूरी चौड़ाई फ़ाइल डिस्प्ले के लिए छोड़ देता है। धूसर फ़ॉर्मेट: इस बिल्ड में उनके लिए कोई दृश्य नहीं है।",
@@ -243,6 +245,7 @@
   "Its modification time (else the time it was packed)": "इसका संशोधन समय (वरना पैक करने का समय)",
   "Its owner and group (else 0, without names)": "इसका स्वामी और समूह (वरना 0, बिना नामों के)",
   "Its permissions (else 0644, folders 0755)": "इसकी अनुमतियाँ (वरना 0644, फ़ोल्डर 0755)",
+  "Keep both uploads this one as \"{0}\".": "दोनों रखें इसे \"{0}\" नाम से अपलोड करता है।",
   "Keep thumbnails on disk between runs": "रन के बीच थंबनेल डिस्क पर रखें",
   "Keep UltraFiler open": "UltraFiler खुला रखें",
   "Large icons": "बड़े आइकन",
@@ -548,6 +551,10 @@
   "{n} icon": {
     "one": "{n} आइकन",
     "other": "{n} आइकन"
+  },
+  "{n} item not uploaded:": {
+    "one": "{n} आइटम अपलोड नहीं हुआ:",
+    "other": "{n} आइटम अपलोड नहीं हुए:"
   },
   "{n} item that does not print was skipped.": {
     "one": "प्रिंट न होने वाला {n} आइटम छोड़ दिया गया।",

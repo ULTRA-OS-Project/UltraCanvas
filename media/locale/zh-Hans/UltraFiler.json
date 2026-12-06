@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "选择“在预览中显示”时，只要 UltraFiler 能够显示该文件（图片、文档、电子表格、3D 模型、电子书、字体、视频、音频和文本），就会在 UltraFiler 内显示，这比为了看一眼文件而启动程序更快。",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“启动已注册的程序”就是在 Explorer 和 Finder 中双击时的行为：文件在其类型所关联的程序中打开，UltraFiler 保持不变。",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "“{0}”已存在于 {2} 上的“{1}”中。",
   "\"{0}\" could not be downloaded to {1}.": "无法将“{0}”下载到 {1}。",
   "\"{0}\" could not be fetched from the drive.": "无法从驱动器获取“{0}”。",
   "\"{0}\" could not be uploaded to {1}.": "无法将“{0}”上传到 {1}。",
@@ -22,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "仅在别处打开的文件（在此类系统上不会阻止任何操作）改为标记 O，不显示挂锁。",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "系统不视为隐藏的文件（Sti_Trace.log、Thumbs.db、desktop.ini）不受此开关影响。将它们排除在外的是“显示 > 忽略的文件”。",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "此系统没有对应程序的文件无论如何都会在预览中显示，因此双击绝不会毫无反应。无论选择哪一项，上下文菜单中的“打开方式”仍会启动程序，而无法预览的文件（程序、安装程序、UltraFiler 无法读取的文件类型）始终交给系统处理。",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "文件夹“{0}”已存在于 {2} 上的“{1}”中。",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "被占用的文件会在图标上显示挂锁，在属性中显示 X，信息栏也会说明这一点——这正是复制、重命名或删除因“文件已在另一个程序中打开”而失败的原因。“属性”对话框会显示该程序的名称。",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "关闭的类型（或在其下取消勾选的格式）保留其类型图标，完全不读取。灰色格式：此版本中没有能渲染它们的组件。",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "关闭的类型（或在其下取消勾选的格式）会把整个宽度留给文件列表。灰色格式：此版本没有用于它们的视图。",
@@ -239,6 +241,7 @@
   "Its modification time (else the time it was packed)": "其修改时间（否则为打包时间）",
   "Its owner and group (else 0, without names)": "其所有者和组（否则为 0，不含名称）",
   "Its permissions (else 0644, folders 0755)": "其权限（否则为 0644，文件夹为 0755）",
+  "Keep both uploads this one as \"{0}\".": "“保留两者”会将此项上传为“{0}”。",
   "Keep thumbnails on disk between runs": "在两次运行之间将缩略图保存在磁盘上",
   "Keep UltraFiler open": "保持 UltraFiler 打开",
   "Large icons": "大图标",
@@ -533,6 +536,9 @@
   },
   "{n} icon": {
     "other": "{n} 个图标"
+  },
+  "{n} item not uploaded:": {
+    "other": "{n} 个项目未上传："
   },
   "{n} item that does not print was skipped.": {
     "other": "已跳过 {n} 个无法打印的项目。"
