@@ -1,5 +1,10 @@
 // UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp
 // Implementation of VirtualFS bridge for UltraCanvas
+// Version: 1.4.1 - ZstdDecompress goes through VirtualFS_DecompressBuffer, so a
+//                  frame's announced size is not allocated on its word and a
+//                  frame that records none unpacks too; LZ4Decompress refuses
+//                  an expected size over the in-memory limit or an int
+//                  (both found by DecompressFuzzer)
 // Version: 1.4.0 - ReadFromCHM and the libmspack code removed: nothing defined
 //                  VIRTUALFS_HAS_LIBMSPACK, so it was never compiled in
 // Version: 1.3.0 - ExtractArchive hands onExistingFile on to VirtualFS (VirtualFSExtractOptions)
@@ -7,19 +12,21 @@
 //                  compressionMethod (refusing a type no archive can be written in)
 // Version: 1.1.0 - CreateArchive hands options.archive on to VirtualFS
 // Version: 1.0.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVirtualFSBridge.h"
 
 // VirtualFS includes
 #include <VirtualFS/VirtualFS.h>
+#include <VirtualFS/VirtualFSCompression.h>   // VirtualFS_DecompressBuffer, the in-memory limit
 
 // Standard library
 #include <algorithm>
 #include <cstring>
 #include <cstdio>
 #include <fstream>
+#include <limits>
 #include "UltraCanvasPathUtf8.h"
 
 // Compression libraries
@@ -434,31 +441,16 @@ bool UltraCanvasVirtualFSBridge::ZstdDecompress(
         return true;
     }
     
-    // Get decompressed size from frame header
-    unsigned long long decompressedSize = ZSTD_getFrameContentSize(input.data(), input.size());
-    
-    if (decompressedSize == ZSTD_CONTENTSIZE_ERROR) {
-        SetError("ZSTD: not a valid compressed frame");
+    // VirtualFS's own decompressor: it streams, so a frame that does not
+    // record its size unpacks too, and the size a frame does record is not
+    // allocated on its word.
+    const VirtualFS::VirtualFSResult result = VirtualFS::VirtualFS_DecompressBuffer(
+            input.data(), input.size(), output, VirtualFS::VirtualFSCompressionMethod::Zstd);
+    if (result != VirtualFS::VirtualFSResult::Ok) {
+        output.clear();
+        SetError("ZSTD decompress failed: " + VirtualFS::VirtualFS_GetErrorMessage(result));
         return false;
     }
-    
-    if (decompressedSize == ZSTD_CONTENTSIZE_UNKNOWN) {
-        // Size unknown, use streaming decompression
-        decompressedSize = input.size() * 4; // Initial estimate
-    }
-    
-    output.resize(static_cast<size_t>(decompressedSize));
-    
-    size_t result = ZSTD_decompress(
-        output.data(), output.size(),
-        input.data(), input.size());
-    
-    if (ZSTD_isError(result)) {
-        SetError("ZSTD decompress failed: " + std::string(ZSTD_getErrorName(result)));
-        return false;
-    }
-    
-    output.resize(result);
     return true;
 #else
     SetError("Zstandard not available");
@@ -526,6 +518,13 @@ bool UltraCanvasVirtualFSBridge::LZ4Decompress(
     
     if (expectedSize == 0) {
         SetError("LZ4 decompression requires expected size");
+        return false;
+    }
+    // The block API counts in int, and the buffer is allocated whole.
+    if (input.size() > static_cast<size_t>(std::numeric_limits<int>::max()) ||
+        expectedSize > static_cast<size_t>(std::numeric_limits<int>::max()) ||
+        expectedSize > VirtualFS::VirtualFS_GetMaxDecompressedSize()) {
+        SetError("LZ4 decompression: size out of range");
         return false;
     }
     

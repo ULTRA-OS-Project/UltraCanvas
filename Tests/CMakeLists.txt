@@ -749,7 +749,7 @@ endif()
 # click-to-caret hit testing, drag selection, visual-line motion and typed
 # input through real events. Needs the framework and a display; skips itself
 # without one (runs headless under Xvfb).
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building RichTextEditElementTest...")
     add_executable(RichTextEditElementTest
         ${CMAKE_CURRENT_SOURCE_DIR}/RichTextEditElementTest.cpp
@@ -769,7 +769,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: RichTextEditElementTest")
 else()
-    message(STATUS "  RichTextEditElementTest skipped (UltraCanvas target not present)")
+    message(STATUS "  RichTextEditElementTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== DOCUMENT RENDER PROBE =====
@@ -984,7 +984,7 @@ endif()
 # ===== CHART ELEMENT BEHAVIOUR TEST =====
 # The basic chart elements: point radius, zoom and pan, the plot area after a
 # resize, CSV headers, the bar baseline, the waterfall chart's loaders.
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building ChartElementBehaviourTest...")
     add_executable(ChartElementBehaviourTest
         ${CMAKE_CURRENT_SOURCE_DIR}/ChartElementBehaviourTest.cpp
@@ -999,7 +999,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: ChartElementBehaviourTest")
 else()
-    message(STATUS "  ChartElementBehaviourTest skipped (UltraCanvas target not present)")
+    message(STATUS "  ChartElementBehaviourTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== ONE CHARACTER CENTRING TEST =====
@@ -1257,7 +1257,7 @@ endif()
 # Files dropped onto UltraCanvasKanbanBoardElement reach onFilesDropped with
 # the column under the pointer (and pass on without it), BeginColumnRename,
 # and UltraDesktop's settings keeping its Sticker board. Offscreen, headless.
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building KanbanFileDropTest...")
     add_executable(KanbanFileDropTest
         ${CMAKE_CURRENT_SOURCE_DIR}/KanbanFileDropTest.cpp
@@ -1275,7 +1275,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: KanbanFileDropTest")
 else()
-    message(STATUS "  KanbanFileDropTest skipped (UltraCanvas target not present)")
+    message(STATUS "  KanbanFileDropTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== EMBEDDED WINDOW MANAGER TEST =====
@@ -1300,6 +1300,47 @@ if(TARGET UltraCanvas)
 else()
     message(STATUS "  EmbeddedWindowManagerTest skipped (UltraCanvas target not present)")
 endif()
+
+# ===== EMBEDDED WINDOW FRAME TEST =====
+# The embedded window manager's title bar (UltraCanvasEmbeddedWindowFrame):
+# its minimize, maximize and close buttons click - every press on one was
+# taken for a press on the title, so MobilePC's windows moved instead of
+# closing - and only the title moves the window or maximizes it on a double
+# click. Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building EmbeddedWindowFrameTest...")
+    add_executable(EmbeddedWindowFrameTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/EmbeddedWindowFrameTest.cpp
+    )
+    target_include_directories(EmbeddedWindowFrameTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(EmbeddedWindowFrameTest PRIVATE cxx_std_20)
+    target_link_libraries(EmbeddedWindowFrameTest PRIVATE UltraCanvas)
+    set_target_properties(EmbeddedWindowFrameTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME EmbeddedWindowFrameTest COMMAND EmbeddedWindowFrameTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: EmbeddedWindowFrameTest")
+else()
+    message(STATUS "  EmbeddedWindowFrameTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SCREEN WINDOW STACK TEST =====
+# UltraCanvasScreenWindowStack (header-only): which of a phone's windows has
+# the screen and the input - the stack the Android and iOS backends keep.
+# Needs no display and no library.
+message(STATUS "  Building ScreenWindowStackTest...")
+add_executable(ScreenWindowStackTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/ScreenWindowStackTest.cpp
+)
+target_include_directories(ScreenWindowStackTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(ScreenWindowStackTest PRIVATE cxx_std_20)
+set_target_properties(ScreenWindowStackTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME ScreenWindowStackTest COMMAND ScreenWindowStackTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: ScreenWindowStackTest")
 
 # ===== HOSTED APPS TEST =====
 # Applications hosted inside their program (UltraCanvasHostedApps): the
@@ -1670,7 +1711,7 @@ endif()
 # hit-tests in local space; a movable toolbar drags by its own surface, in
 # window coordinates, captured. Opens a window, so it skips itself without a
 # DISPLAY.
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building ElementPressTakenTest...")
     add_executable(ElementPressTakenTest
         ${CMAKE_CURRENT_SOURCE_DIR}/ElementPressTakenTest.cpp
@@ -1685,7 +1726,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: ElementPressTakenTest")
 else()
-    message(STATUS "  ElementPressTakenTest skipped (UltraCanvas target not present)")
+    message(STATUS "  ElementPressTakenTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== TOUCH SCROLL TEST =====

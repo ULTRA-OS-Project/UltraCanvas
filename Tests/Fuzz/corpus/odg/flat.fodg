@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.graphics">
+ <office:styles>
+  <draw:gradient draw:name="G1" draw:style="linear" draw:start-color="#ff0000" draw:end-color="#0000ff" draw:angle="30deg" draw:border="10%"/>
+  <style:style style:name="base" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.05cm" svg:stroke-color="#000000" draw:fill="solid" draw:fill-color="#cccccc"/></style:style>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="PM0"><style:page-layout-properties fo:page-width="10cm" fo:page-height="8cm"/></style:page-layout>
+  <style:style style:name="gr1" style:family="graphic" style:parent-style-name="base"><style:graphic-properties draw:fill="gradient" draw:fill-gradient-name="G1" draw:opacity="60%"/></style:style>
+  <style:style style:name="gr2" style:family="graphic" style:parent-style-name="gr1"><style:graphic-properties draw:stroke="dash" draw:fill="none"/></style:style>
+ </office:automatic-styles>
+ <office:master-styles><style:master-page style:name="Default" style:page-layout-name="PM0"/></office:master-styles>
+ <office:body><office:drawing><draw:page draw:name="page1" draw:master-page-name="Default">
+  <draw:rect draw:style-name="gr1" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm" draw:corner-radius="0.2cm"/>
+  <draw:ellipse draw:style-name="gr2" svg:x="5cm" svg:y="1cm" svg:width="3cm" svg:height="2cm" draw:kind="section" draw:start-angle="30" draw:end-angle="250"/>
+  <draw:path draw:style-name="gr1" svg:viewBox="0 0 100 100" svg:x="1cm" svg:y="4cm" svg:width="2cm" svg:height="2cm" svg:d="M0 0 L100 0 C100 50 50 100 0 100 Z"/>
+  <draw:polygon draw:style-name="gr1" svg:viewBox="0 0 10 10" svg:x="4cm" svg:y="4cm" svg:width="1cm" svg:height="1cm" draw:points="0,0 10,0 5,10" draw:transform="rotate (0.5) translate (1cm 0.5cm) skewX (0.1)"/>
+  <draw:custom-shape draw:style-name="gr1" svg:x="6cm" svg:y="4cm" svg:width="2cm" svg:height="2cm"><text:p>T</text:p>
+   <draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="star5" draw:modifiers="7200 5400" draw:enhanced-path="M ?f0 ?f1 L 21600 ?f2 X 10800 21600 Y 0 ?f2 Z N U 10800 10800 $0 $1 0 360 F S">
+    <draw:equation draw:name="f0" draw:formula="$0 *cos(36*(pi/180))"/>
+    <draw:equation draw:name="f1" draw:formula="if(?f0 ,top,bottom/2)"/>
+    <draw:equation draw:name="f2" draw:formula="sqrt(?f1 *?f1 +?f0 )"/>
+   </draw:enhanced-geometry></draw:custom-shape>
+  <draw:g><draw:line draw:style-name="gr2" svg:x1="1cm" svg:y1="7cm" svg:x2="9cm" svg:y2="7.5cm"/>
+   <draw:frame svg:x="8cm" svg:y="5cm" svg:width="1cm" svg:height="1cm"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==</office:binary-data></draw:image></draw:frame></draw:g>
+ </draw:page></office:drawing></office:body>
+</office:document>

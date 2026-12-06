@@ -1,5 +1,8 @@
 // OS/iOS/UltraCanvasiOSApplication.mm
 // iOS platform implementation for UltraCanvas Framework.
+// Version: 1.8.0 - the windows are a stack (UltraCanvasScreenWindowStack): the top one presents and takes
+//                  the fingers, the pointer and the keys; a press stays with the window it began in; the
+//                  view's size and the background reach every window; the destructor destroys the windows
 // Version: 1.7.0 - the text input and text area have an IAccessibleText now: the 1.5.0 stand-ins
 //                  for the keyboard's context are gone, and their caret rect is the caret's own
 // Version: 1.6.0 - a finger's mouse events are marked fromTouch, so its drag over a scroll view scrolls it
@@ -9,7 +12,7 @@
 // Version: 1.2.0 - composition: marked text as TextComposition, the caret rect for the IME
 // Version: 1.1.0 - the software and hardware keyboards, host appearance
 // Version: 1.0.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -44,15 +47,78 @@ namespace UltraCanvas {
 
     UltraCanvasiOSApplication::UltraCanvasiOSApplication() {
         instance = this;
+        screenWindows.onScreenChanged =
+                [this](UltraCanvasiOSWindow* top) { OnScreenChanged(top); };
     }
 
     UltraCanvasiOSApplication::~UltraCanvasiOSApplication() {
+        // The windows first, while this application is still whole: each one
+        // takes itself out of the stack as it goes (ScreenWindowDestroyed),
+        // which ~UltraCanvasApplicationBase would otherwise reach after the
+        // stack itself was destroyed.
+        DestroyWindows();
         if (instance == this) instance = nullptr;
     }
 
     UltraCanvasiOSWindow* UltraCanvasiOSApplication::GetPrimaryWindow() {
-        if (windows.empty()) return nullptr;
-        return static_cast<UltraCanvasiOSWindow*>(windows.front().get());
+        // The window that has the screen. With none visible - the
+        // application is in the background and they wait to come back, or
+        // none was shown yet - the topmost of those that wait, else the last
+        // made.
+        return screenWindows.InputWindow(
+                [](const UltraCanvasiOSWindow* win) { return win->WaitsForForeground(); });
+    }
+
+    // ===== THE WINDOWS ON THE VIEW =====
+
+    void UltraCanvasiOSApplication::ScreenWindowCreated(UltraCanvasiOSWindow* window) {
+        screenWindows.Add(window);   // takes the screen once it is shown
+    }
+
+    void UltraCanvasiOSApplication::ScreenWindowDestroyed(UltraCanvasiOSWindow* window) {
+        // The rest of a press made in it is nobody's.
+        if (gestureWindow == window) gestureWindow = nullptr;
+        if (pointerWindow == window) pointerWindow = nullptr;
+        screenWindows.Remove(window);
+    }
+
+    void UltraCanvasiOSApplication::ScreenWindowRaised(UltraCanvasiOSWindow* window) {
+        screenWindows.Raise(window);
+    }
+
+    void UltraCanvasiOSApplication::ScreenWindowHidden(UltraCanvasiOSWindow* window) {
+        (void)window;   // it stays where it is in the stack; the top visible one may be another now
+        screenWindows.Refresh();
+    }
+
+    bool UltraCanvasiOSApplication::HasScreen(const UltraCanvasiOSWindow* window) const {
+        return screenWindows.HasScreen(window);
+    }
+
+    bool UltraCanvasiOSApplication::AnyWindowOnScreen() const {
+        return screenWindows.TopVisible() != nullptr;
+    }
+
+    void UltraCanvasiOSApplication::OnScreenChanged(UltraCanvasiOSWindow* top) {
+        // What it drew while another window covered it never reached the
+        // layer: the whole of it goes there again.
+        top->AddDirtyRectangle(Rect2Di(0, 0, top->GetConfig().width, top->GetConfig().height));
+        top->RequestWindowComposition();
+        // And it is the focused window: keys go to its focused element, and
+        // that element's caret shows again. Not while the application is
+        // inactive: becoming active focuses the window that has the screen
+        // then (HandleDidBecomeActive).
+        if ([UIApplication sharedApplication].applicationState == UIApplicationStateActive) {
+            PushWindowEventTo(top, UCEventType::WindowFocus);
+        }
+        // The keyboard's copy of the text is the other window's.
+        textContextDirty = true;
+    }
+
+    void UltraCanvasiOSApplication::HandleViewResized(int widthPoints, int heightPoints) {
+        screenWindows.ForEach([widthPoints, heightPoints](UltraCanvasiOSWindow* win) {
+            win->HandleViewResized(widthPoints, heightPoints);
+        });
     }
 
     // ===== INITIALIZATION =====
@@ -194,7 +260,10 @@ namespace UltraCanvas {
     // ===== LIFECYCLE =====
 
     void UltraCanvasiOSApplication::PushWindowEvent(UCEventType type) {
-        auto* win = GetPrimaryWindow();
+        PushWindowEventTo(GetPrimaryWindow(), type);
+    }
+
+    void UltraCanvasiOSApplication::PushWindowEventTo(UltraCanvasiOSWindow* win, UCEventType type) {
         if (!win) return;
         UCEvent event;
         event.type = type;
@@ -204,14 +273,21 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasiOSApplication::HandleDidEnterBackground() {
-        if (auto* win = GetPrimaryWindow()) win->HandleEnteredBackground();
+        // Every window, not only the one on screen: a covered one would go
+        // on drawing, and iOS ends an app that does in the background.
+        screenWindows.ForEach([](UltraCanvasiOSWindow* win) { win->HandleEnteredBackground(); });
         // A gesture the system took over can end without its last touch.
         multiTouchGesture = false;
         touchesDown = 0;
+        gestureWindow = nullptr;
+        pointerWindow = nullptr;
+        pointerButton = UCMouseButton::NoneButton;
     }
 
     void UltraCanvasiOSApplication::HandleWillEnterForeground() {
-        if (auto* win = GetPrimaryWindow()) win->HandleEnteredForeground();
+        // Bottom first: each window that was hidden on the way out is shown
+        // again, which puts it on top - so they keep their order.
+        screenWindows.ForEach([](UltraCanvasiOSWindow* win) { win->HandleEnteredForeground(); });
     }
 
     void UltraCanvasiOSApplication::HandleDidBecomeActive() {
@@ -251,11 +327,19 @@ namespace UltraCanvas {
     void UltraCanvasiOSApplication::HandleTouch(int phase, int fingerId, float x, float y,
                                                 float pressure, int fingersDown, double timestamp) {
         textContextDirty = true;   // a tap can move the caret
-        auto* win = GetPrimaryWindow();
-        if (!win) return;
+        // A gesture begins with the first finger down, in the window that
+        // has the screen then, and stays in it until the last finger lifts.
+        if (phase == 0 && (touchesDown == 0 || fingersDown <= 1)) gestureWindow = GetPrimaryWindow();
+        UltraCanvasiOSWindow* win = gestureWindow;
+        touchesDown = fingersDown;
+        if (!win) {
+            // No window, or the gesture's own closed under the fingers: the
+            // rest of it is nobody's.
+            if ((phase == 2 || phase == 3) && fingersDown == 0) multiTouchGesture = false;
+            return;
+        }
         const int px = static_cast<int>(std::lround(x));
         const int py = static_cast<int>(std::lround(y));
-        touchesDown = fingersDown;
 
         // ---- Every finger, as touch events ----
         const UCEventType touchType = phase == 0 ? UCEventType::TouchStart
@@ -336,8 +420,15 @@ namespace UltraCanvas {
                                                         int clicks, bool shift, bool ctrl,
                                                         bool alt, bool meta) {
         textContextDirty = true;   // a click can move the caret
-        auto* win = GetPrimaryWindow();
-        if (!win) return;
+        // A press belongs to the window that has the screen when it is made;
+        // its drag and its release go there too.
+        if (phase == 0) pointerWindow = GetPrimaryWindow();
+        UltraCanvasiOSWindow* win = pointerWindow;
+        if (!win) {
+            // No window, or the press's own closed under it.
+            if (phase >= 2) pointerButton = UCMouseButton::NoneButton;
+            return;
+        }
         pointerX = static_cast<int>(std::lround(x));
         pointerY = static_cast<int>(std::lround(y));
         switch (phase) {
@@ -361,6 +452,7 @@ namespace UltraCanvas {
                 PushMouseEvent(win, UCEventType::MouseUp, pointerX, pointerY, pointerButton, 0,
                                shift, ctrl, alt, meta);
                 pointerButton = UCMouseButton::NoneButton;
+                pointerWindow = nullptr;
                 break;
         }
     }

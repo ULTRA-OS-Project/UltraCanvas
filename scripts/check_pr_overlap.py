@@ -10,6 +10,7 @@ choosing the same version for one application. This predicts them.
     python3 scripts/check_pr_overlap.py                       # open PRs via gh, else recent branches
     python3 scripts/check_pr_overlap.py --branches claude/a claude/b
     python3 scripts/check_pr_overlap.py --days 7              # fallback window
+    python3 scripts/check_pr_overlap.py --paths <file|dir> ...  # who else is in these files?
 
 For every other branch it simulates the order GitHub will see: that branch
 merged into the base first, then this branch merged on top (git merge-tree, so
@@ -45,6 +46,18 @@ branches with --branches. Failing both, unmerged remote branches active in
 the last --days days stand in (default 3) - a superset, since a branch whose
 pull request was squash-merged or closed still looks unmerged to git.
 
+--paths asks the earlier question, the one for the START of a task: which
+open pull requests, and which branches pushed to in the last --days days
+that have none yet, already change these files or anything under these
+folders? Nothing of this branch is compared - it may
+have no change yet - so there is no conflict to predict, only other work to
+know about before doing it a second time: two sessions once built the same
+decompression limit and the same five fuzz targets for a day, and learned of
+each other when the second asked for its pull request (#1492). It lists each
+such branch with the files it changes among those named, and exits 0; with
+--strict, 1 when there is one. .claude/hooks/check-overlap.sh runs it for
+every file a session edits for the first time.
+
 It fetches the base and the compared branches first; --no-fetch skips that.
 Standard library only.
 """
@@ -52,6 +65,7 @@ Standard library only.
 import argparse
 import datetime
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -88,19 +102,109 @@ def ref_exists(ref):
     return git("rev-parse", "--verify", "--quiet", ref + "^{commit}", check=False).returncode == 0
 
 
-def open_pr_heads(base):
-    """Head branches of the open pull requests against `base`, or None."""
+def repo_slug(remote):
+    """owner/name of `remote` on GitHub, or None."""
+    url = git("remote", "get-url", remote, check=False).stdout.strip()
+    m = re.search(r"github\.com[:/]+([^/]+)/([^/]+?)(?:\.git)?/?$", url)
+    return f"{m.group(1)}/{m.group(2)}" if m else None
+
+
+def open_pr_heads(base, remote="origin"):
+    """(head branch, number) of the open pull requests against `base`, or
+    None when GitHub cannot be asked. `gh pr list` first; where that is
+    refused (a session whose gh is allowed the REST API only), the REST list.
+    Pull requests from forks are left out: their head is not on the remote."""
     if not shutil.which("gh"):
         return None
     r = subprocess.run(["gh", "pr", "list", "--state", "open", "--base", base,
                         "--limit", "200", "--json", "number,headRefName"],
                        capture_output=True, text=True)
-    if r.returncode != 0:
+    if r.returncode == 0:
+        try:
+            return [(item["headRefName"], item["number"]) for item in json.loads(r.stdout)]
+        except (ValueError, KeyError, TypeError):
+            pass
+    slug = repo_slug(remote)
+    if not slug:
         return None
-    try:
-        return [(item["headRefName"], item["number"]) for item in json.loads(r.stdout)]
-    except (ValueError, KeyError):
-        return None
+    heads = []
+    for page in range(1, 4):
+        r = subprocess.run(["gh", "api", "-X", "GET", f"repos/{slug}/pulls", "-f", "state=open",
+                            "-f", f"base={base}", "-f", "per_page=100", "-f", f"page={page}"],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            return None
+        try:
+            items = json.loads(r.stdout)
+            heads += pr_heads_from_rest(items, slug)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return None
+        if len(items) < 100:
+            break
+    return heads
+
+
+def pr_heads_from_rest(items, slug):
+    """(head branch, number) from the REST API's pull request list, without
+    the pull requests whose head is in another repository (a fork)."""
+    heads = []
+    for item in items:
+        head_repo = ((item.get("head") or {}).get("repo") or {}).get("full_name", "")
+        if head_repo.lower() != slug.lower():
+            continue
+        heads.append((item["head"]["ref"], item["number"]))
+    return heads
+
+
+def touched_among(paths, theirs):
+    """The files of `theirs` (what another branch changes) that are one of
+    `paths` or lie under one of them. Paths are repository-relative, with
+    forward slashes; "." or "" is the whole tree."""
+    wanted = [p.strip("/") for p in paths]
+    hits = []
+    for path in sorted(theirs):
+        for want in wanted:
+            if want in ("", ".") or path == want or path.startswith(want + "/"):
+                hits.append(path)
+                break
+    return hits
+
+
+def normalise_paths(paths):
+    """`paths` as given on the command line (relative to the current folder,
+    or absolute) as repository-relative paths; those outside it are dropped."""
+    top = git("rev-parse", "--show-toplevel").stdout.strip()
+    out = []
+    for path in paths:
+        full = os.path.normpath(os.path.join(os.getcwd(), path))
+        rel = os.path.relpath(full, top).replace(os.sep, "/")
+        if rel == "..":
+            continue
+        if rel.startswith("../"):
+            continue
+        out.append(rel)
+    return out
+
+
+def report_paths(paths, others, base_ref, remote):
+    """--paths: the branches among `others` that change one of `paths`.
+    Prints them; returns how many there are."""
+    found = 0
+    for name, number in others:
+        ref = f"{remote}/{name}"
+        if not ref_exists(ref):
+            continue
+        theirs = changed_files(base_ref, ref)
+        if not theirs:
+            continue
+        hits = touched_among(paths, theirs)
+        if not hits:
+            continue
+        found += 1
+        label = (f"PR #{number} ({name})" if number else name)
+        shown = ", ".join(hits[:8]) + (f" and {len(hits) - 8} more" if len(hits) > 8 else "")
+        print(f"  {label} changes {shown}")
+    return found
 
 
 def recent_branches(remote, base_ref, days, current):
@@ -158,6 +262,11 @@ def main():
     ap.add_argument("--days", type=int, default=3,
                     help="fallback: unmerged remote branches active in the last N days")
     ap.add_argument("--no-fetch", action="store_true")
+    ap.add_argument("--paths", nargs="+", metavar="PATH",
+                    help="instead of comparing this branch: list the other branches that "
+                         "change these files or anything under these folders")
+    ap.add_argument("--strict", action="store_true",
+                    help="with --paths: exit 1 when another branch changes one of them")
     args = ap.parse_args()
 
     current = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
@@ -167,13 +276,23 @@ def main():
         others = [(b, None) for b in args.branches if b != current]
         source = "the branches given"
     else:
-        heads = open_pr_heads(args.base)
+        heads = open_pr_heads(args.base, args.remote)
         if heads is not None:
             others = [(b, n) for b, n in heads if b != current]
             source = "the open pull requests (gh)"
         else:
             others = None
             source = f"unmerged remote branches active in the last {args.days} days"
+
+    # --paths looks at work that has no pull request yet as well - which is
+    # what most work is while it is being done: the recent branches, with
+    # the pull request's number on those that have one.
+    numbers = {}
+    if args.paths and not args.branches:
+        numbers = dict(others or [])
+        others = None
+        source = (f"the open pull requests and the unmerged branches active in the last "
+                  f"{args.days} days")
 
     if not args.no_fetch:
         refspecs = [f"+refs/heads/{args.base}:refs/remotes/{args.remote}/{args.base}"]
@@ -187,9 +306,28 @@ def main():
 
     if others is None:
         others = recent_branches(args.remote, base_ref, args.days, current)
+        if numbers:
+            recent = {name for name, _ in others}
+            others = [(name, numbers.get(name)) for name, _ in others]
+            others += [(name, number) for name, number in numbers.items() if name not in recent]
     if not ref_exists(base_ref):
         print(f"check_pr_overlap: {base_ref} not found")
         return 2
+
+    if args.paths:
+        paths = normalise_paths(args.paths)
+        if not paths:
+            print("check_pr_overlap: none of the paths given is in this repository")
+            return 2
+        shown = ", ".join(paths[:4]) + (f" and {len(paths) - 4} more" if len(paths) > 4 else "")
+        print(f"check_pr_overlap: who else changes {shown} - {source}: {len(others)} branch(es)")
+        found = report_paths(paths, others, base_ref, args.remote)
+        if not found:
+            print("  nobody else")
+            return 0
+        print("\nRead what that work does before starting on the same thing: build on it, "
+              "wait for it, or agree who does what - and say which in your reply.")
+        return 1 if args.strict else 0
 
     mine = changed_files(base_ref, "HEAD")
     if mine is None:

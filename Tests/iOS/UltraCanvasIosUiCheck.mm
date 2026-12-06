@@ -8,6 +8,11 @@
 //   - A tap (HandleTouch, what touchesBegan/Ended call) clicks a button and
 //     gives a text field the focus, which makes the root view the first
 //     responder - the software keyboard's owner - with the field's traits.
+//   - A second window, modal over the first as a dialog is, takes the screen
+//     and the taps - also where a button of the first window lies under its
+//     own - and closing it gives both back to the first. (Until 2026-12-06
+//     every tap went to the first window made, and the core discarded it as
+//     not aimed at the modal one: a dialog could be seen and not pressed.)
 //   - Typing goes through the root view's UITextInput methods exactly as the
 //     iOS keyboard sends it: insertText:, an autocorrection's
 //     replaceRange:withText:, a composition (setMarkedText: / unmarkText) and
@@ -28,10 +33,11 @@
 // iOS's own and are not exercised here. A docked software keyboard appears
 // only where the simulator has no hardware keyboard connected; the check of
 // the window above it is a skip otherwise.
+// Version: 0.3.0 - a second window takes the screen and the taps, and gives them back when it closes
 // Version: 0.2.1 - the drag waits for the trackpad's scroll to end, and must move the list as far as the finger
 // Version: 0.2.0 - a finger's drag scrolls the list
 // Version: 0.1.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -212,6 +218,46 @@ void RunUiChecks(const CheckFn& check, const SkipFn& skip) {
         Tap(app, button.get());
         check(clicked, "UI: a tap clicks a button", clicked ? "" : "onClick did not fire");
         button->SetOnClick(nullptr);   // `clicked` ends here
+    }
+
+    // ===== A second window takes the screen and the taps =====
+    {
+        int beneath = 0;   // clicks of the first window's button
+        int onTop = 0;     // clicks of the dialog's, which lies over it
+        button->SetOnClick([&beneath] { ++beneath; });
+
+        WindowConfig dialogConfig;
+        dialogConfig.title = "UltraCanvasIosCheck dialog";
+        dialogConfig.modal = true;
+        auto dialog = CreateWindow(dialogConfig);
+        if (dialog) {
+            auto ok = std::make_shared<UltraCanvasButton>("dialog-ok", 16, 16, 160, 44, "OK");
+            ok->SetOnClick([&onTop] { ++onTop; });
+            dialog->AddChild(ok);
+            dialog->Show();
+            Pump(app, 0.5);
+            check(app.HasScreen(dialog.get()) && !app.HasScreen(window.get()),
+                  "UI: a window shown over another has the screen",
+                  app.HasScreen(window.get()) ? "the first window still has it" : "");
+
+            Tap(app, ok.get());
+            check(onTop == 1 && beneath == 0, "UI: a tap goes to the window on top",
+                  "its button " + std::to_string(onTop) + " click(s), the one beneath " +
+                      std::to_string(beneath));
+
+            ok->SetOnClick(nullptr);   // `onTop` ends here
+            dialog->Close();
+            Pump(app, 0.5);
+            check(app.HasScreen(window.get()), "UI: closing it gives the screen back",
+                  app.HasScreen(window.get()) ? "" : "the first window does not have it");
+
+            Tap(app, button.get());
+            check(beneath == 1, "UI: and the taps",
+                  "the first window's button " + std::to_string(beneath) + " click(s)");
+        } else {
+            check(false, "UI: a second window", "could not be created");
+        }
+        button->SetOnClick(nullptr);   // `beneath` ends here
     }
 
     // ===== A tap on a field raises the keyboard =====

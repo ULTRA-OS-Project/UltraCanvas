@@ -1,7 +1,8 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasEMFPlus.cpp
 // EMF+ playback for the EMF reader - see the header.
+// Version: 1.0.1 - a record's size is compared against what is left, not added to the offset
 // Version: 1.0.0
-// Last Modified: 2026-11-20
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEMFPlus.h"
@@ -543,7 +544,7 @@ void EmfPlusPlayer::Play(const uint8_t* data, size_t size) {
         std::memcpy(&flags, data + at + 2, 2);
         std::memcpy(&recSize, data + at + 4, 4);
         std::memcpy(&dataSize, data + at + 8, 4);
-        if (recSize < 12 || at + recSize > size) break;
+        if (recSize < 12 || recSize > size - at) break;
         Record(type, flags, data + at + 12, std::min<size_t>(dataSize, recSize - 12));
         at += recSize;
     }

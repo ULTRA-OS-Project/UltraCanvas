@@ -1,0 +1,16 @@
+# libFuzzer dictionary for QoiImageFuzz: the magic, header sizes at the
+# limits the decoder checks, the two 8-bit opcodes, the end marker.
+"qoif"
+"\x00\x00\x00\x01"
+"\x00\x00\x4E\x20"
+"\x17\xD7\x84\x00"
+"\xFF\xFF\xFF\xFF"
+"\x03\x00"
+"\x04\x01"
+"\xFE"
+"\xFF"
+"\xFD"
+"\xC0"
+"\x80"
+"\x40"
+"\x00\x00\x00\x00\x00\x00\x00\x01"
