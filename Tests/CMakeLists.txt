@@ -1301,6 +1301,30 @@ else()
     message(STATUS "  EmbeddedWindowManagerTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== EMBEDDED WINDOW FRAME TEST =====
+# The embedded window manager's title bar (UltraCanvasEmbeddedWindowFrame):
+# its minimize, maximize and close buttons click - every press on one was
+# taken for a press on the title, so MobilePC's windows moved instead of
+# closing - and only the title moves the window or maximizes it on a double
+# click. Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building EmbeddedWindowFrameTest...")
+    add_executable(EmbeddedWindowFrameTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/EmbeddedWindowFrameTest.cpp
+    )
+    target_include_directories(EmbeddedWindowFrameTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(EmbeddedWindowFrameTest PRIVATE cxx_std_20)
+    target_link_libraries(EmbeddedWindowFrameTest PRIVATE UltraCanvas)
+    set_target_properties(EmbeddedWindowFrameTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME EmbeddedWindowFrameTest COMMAND EmbeddedWindowFrameTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: EmbeddedWindowFrameTest")
+else()
+    message(STATUS "  EmbeddedWindowFrameTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== HOSTED APPS TEST =====
 # Applications hosted inside their program (UltraCanvasHostedApps): the
 # registry, the shortcut paths, and LaunchProgram starting the application that

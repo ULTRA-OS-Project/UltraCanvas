@@ -3,9 +3,10 @@
 // Runs inside android_native_app_glue's android_main thread: the framework's
 // blocking Run() loop is hosted there and CollectAndProcessNativeEvents pumps
 // the glue's ALooper (activity commands + input queue).
+// Version: 1.1.0 - the phone's windows are a stack: the top one has the screen, the finger and the keys
 // Version: 1.0.1 - firstTapLogged
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -20,6 +21,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -58,6 +60,7 @@ namespace UltraCanvas {
 
     public:
         UltraCanvasAndroidApplication();
+        ~UltraCanvasAndroidApplication() override;
 
         static UltraCanvasAndroidApplication* GetInstance() {
             return UltraCanvasAndroidApplication::instance;
@@ -73,6 +76,24 @@ namespace UltraCanvas {
 
         void SetDoubleClickTime(unsigned int milliseconds) { doubleClickTimeMs = milliseconds; }
         void SetDoubleClickDistance(int pixels) { doubleClickDistance = pixels; }
+
+        // ===== THE PHONE'S WINDOWS (called by UltraCanvasAndroidWindow) =====
+        // The activity has one surface, and every window that is not one of
+        // the desktop's covers it whole. They are kept in a stack, bottom
+        // first, and the topmost visible one has the screen: it alone
+        // presents its frames, and the finger, the keys, the IME's text and
+        // the back button are its. Showing a window or RaiseAndFocus() puts
+        // it on top; hiding or closing it gives the screen to the window
+        // beneath, which is drawn again. Before this every one of them
+        // presented onto the surface while all input went to the first
+        // window made - a dialog opened over the main window could be seen
+        // and not pressed (the demo's About window and its OK button).
+        void PhoneWindowCreated(UltraCanvasAndroidWindow* window);
+        void PhoneWindowDestroyed(UltraCanvasAndroidWindow* window);
+        void PhoneWindowRaised(UltraCanvasAndroidWindow* window);
+        void PhoneWindowHidden(UltraCanvasAndroidWindow* window);
+        // Whether this window is the one that presents onto the surface.
+        bool HasPhoneScreen(const UltraCanvasAndroidWindow* window) const;
 
         // Run a nested pump until `isResolved()` returns true, for a modal
         // Java dialog whose answer arrives on the Java UI thread. Returns
@@ -136,10 +157,33 @@ namespace UltraCanvas {
         bool RegisterFontFileNative(const std::string& fontFilePath) override;
 
     private:
-        // The single top-level window the activity surface backs (the first
-        // registered window; in desktop mode the phone's own window, or
-        // none); popups/dialogs render in-process on top of it.
+        // The window the activity's surface shows and its input goes to:
+        // the top of the phone's stack (in desktop mode the phone's own
+        // window, or none). A window's popups render in-process on top of it.
         UltraCanvasAndroidWindow* GetPrimaryWindow();
+
+        // Every window on the phone's surface, bottom first.
+        std::vector<UltraCanvasAndroidWindow*> phoneWindows;
+        // The topmost visible one, or null.
+        UltraCanvasAndroidWindow* TopVisiblePhoneWindow() const;
+        // The window that had the screen when PhoneScreenMayHaveChanged last
+        // looked; compared, never dereferenced.
+        UltraCanvasAndroidWindow* phoneScreenWindow = nullptr;
+        // While the surface comes back every window is shown again in turn:
+        // the screen's new owner is looked at once, afterwards.
+        int phoneScreenHold = 0;
+        // The window that newly has the screen is drawn again and, while the
+        // activity has the input focus, becomes the focused window.
+        void PhoneScreenMayHaveChanged();
+        // APP_CMD_GAINED_FOCUS / LOST_FOCUS.
+        bool activityHasFocus = false;
+
+        // The window a finger went down in keeps that gesture - its moves and
+        // its release - though another window takes the screen meanwhile (a
+        // press that opens a dialog); a gesture whose window closed is
+        // dropped, so the window beneath never sees a release without a press.
+        UltraCanvasAndroidWindow* gestureWindow = nullptr;
+        UltraCanvasAndroidWindow* WindowForMotion(int32_t maskedAction);
         // Where keys and the IME's text go: the desktop's focused window in
         // desktop mode, else the primary window.
         UltraCanvasAndroidWindow* GetKeyboardWindow();
@@ -163,7 +207,12 @@ namespace UltraCanvas {
         // Cleared when the last finger lifts.
         bool multiTouchGesture = false;
 
+        // A window event (focus, blur, a close request) for the window that
+        // has the screen, or for a given one.
         void PushWindowEvent(UCEventType type);
+        void PushWindowEventTo(UltraCanvasAndroidWindow* win, UCEventType type);
+        // The surface came, went or changed size: every window on it is told.
+        void ForEachPhoneWindow(const std::function<void(UltraCanvasAndroidWindow*)>& visit);
 
         UCKeys ConvertAndroidKeyToUCKey(int32_t keyCode);
         // US-layout printable-ASCII fallback, used only when the JNI
