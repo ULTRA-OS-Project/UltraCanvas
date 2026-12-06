@@ -26,7 +26,8 @@
 //     that colour - the path every GL surface takes to the screen.
 //   - The UI (Tests/iOS/UltraCanvasIosUiCheck.mm): a window of widgets
 //     driven through the backend's touch, trackpad and keyboard entry points
-//     - a tap clicks, a field raises the keyboard with its traits, typing,
+//     - a tap clicks, a second window takes the screen and the taps and
+//     gives them back, a field raises the keyboard with its traits, typing,
 //     an autocorrection, a composition and Backspace reach the field, a
 //     trackpad scroll moves a list - and the document picker presented and
 //     cancelled, for opening and for saving.

@@ -1,7 +1,7 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
-// Version: 1.5.0 - the phone's windows are a stack: the top one presents and takes the finger, the keys and
-//                 the back button; a gesture stays with the window it began in
+// Version: 1.5.0 - the phone's windows are a stack (UltraCanvasScreenWindowStack): the top one presents and
+//                 takes the finger, the keys and the back button; a gesture stays with the window it began in
 // Version: 1.4.0 - a finger's mouse events are marked fromTouch, so its drag over a scroll view scrolls it
 // Version: 1.3.0 - desktop mode: input, the keyboard's window and the composite (UltraCanvasAndroidDesktop)
 // Version: 1.2.0 - the first tap is logged with the element it landed on
@@ -168,6 +168,8 @@ namespace UltraCanvas {
 
     UltraCanvasAndroidApplication::UltraCanvasAndroidApplication() {
         instance = this;
+        phoneWindows.onScreenChanged =
+                [this](UltraCanvasAndroidWindow* top) { OnPhoneScreenChanged(top); };
     }
 
     UltraCanvasAndroidApplication::~UltraCanvasAndroidApplication() {
@@ -188,65 +190,42 @@ namespace UltraCanvas {
         // window, if the application made one; the rest are the desktop's.
         UltraCanvasAndroidDesktop& desktop = UltraCanvasAndroidDesktop::Get();
         if (desktop.IsEnabled()) return desktop.GetPhoneWindow();
-        if (UltraCanvasAndroidWindow* top = TopVisiblePhoneWindow()) return top;
-        // None is visible: the surface is gone and they wait for it, or none
-        // was shown yet. The topmost of those that wait, else the last made.
-        for (auto it = phoneWindows.rbegin(); it != phoneWindows.rend(); ++it) {
-            if ((*it)->WaitsForSurface()) return *it;
-        }
-        return phoneWindows.empty() ? nullptr : phoneWindows.back();
+        // The window that has the screen. With none visible - the surface is
+        // gone and they wait for it, or none was shown yet - the topmost of
+        // those that wait, else the last made.
+        return phoneWindows.InputWindow(
+                [](const UltraCanvasAndroidWindow* win) { return win->WaitsForSurface(); });
     }
 
     // ===== THE PHONE'S WINDOWS =====
 
-    UltraCanvasAndroidWindow* UltraCanvasAndroidApplication::TopVisiblePhoneWindow() const {
-        for (auto it = phoneWindows.rbegin(); it != phoneWindows.rend(); ++it) {
-            if ((*it)->IsWindowVisible()) return *it;
-        }
-        return nullptr;
-    }
-
     void UltraCanvasAndroidApplication::PhoneWindowCreated(UltraCanvasAndroidWindow* window) {
-        if (!window) return;
-        if (std::find(phoneWindows.begin(), phoneWindows.end(), window) != phoneWindows.end()) return;
-        phoneWindows.push_back(window);   // takes the screen once it is shown
+        phoneWindows.Add(window);   // takes the screen once it is shown
     }
 
     void UltraCanvasAndroidApplication::PhoneWindowDestroyed(UltraCanvasAndroidWindow* window) {
-        auto it = std::find(phoneWindows.begin(), phoneWindows.end(), window);
-        if (it == phoneWindows.end()) return;
-        phoneWindows.erase(it);
-        if (phoneScreenWindow == window) phoneScreenWindow = nullptr;
         if (gestureWindow == window) gestureWindow = nullptr;   // the rest of its gesture is nobody's
-        PhoneScreenMayHaveChanged();
+        phoneWindows.Remove(window);
     }
 
     void UltraCanvasAndroidApplication::PhoneWindowRaised(UltraCanvasAndroidWindow* window) {
-        auto it = std::find(phoneWindows.begin(), phoneWindows.end(), window);
-        if (it == phoneWindows.end()) return;
-        std::rotate(it, it + 1, phoneWindows.end());   // to the top, the rest in their order
-        PhoneScreenMayHaveChanged();
+        phoneWindows.Raise(window);
     }
 
     void UltraCanvasAndroidApplication::PhoneWindowHidden(UltraCanvasAndroidWindow* window) {
         (void)window;   // it stays where it is in the stack; the top visible one may be another now
-        PhoneScreenMayHaveChanged();
+        phoneWindows.Refresh();
     }
 
     bool UltraCanvasAndroidApplication::HasPhoneScreen(const UltraCanvasAndroidWindow* window) const {
         // In desktop mode the phone has one window of its own, which knows
         // when the desktop is on its screen instead (PresentSurface).
         if (UltraCanvasAndroidDesktop::Get().IsEnabled()) return true;
-        return window && TopVisiblePhoneWindow() == window;
+        return phoneWindows.HasScreen(window);
     }
 
-    void UltraCanvasAndroidApplication::PhoneScreenMayHaveChanged() {
-        if (phoneScreenHold > 0) return;
+    void UltraCanvasAndroidApplication::OnPhoneScreenChanged(UltraCanvasAndroidWindow* top) {
         if (UltraCanvasAndroidDesktop::Get().IsEnabled()) return;
-        UltraCanvasAndroidWindow* top = TopVisiblePhoneWindow();
-        if (top == phoneScreenWindow) return;
-        phoneScreenWindow = top;
-        if (!top) return;
 
         // Straight to logcat, like the first-frame line: the emulator test
         // closes the demo's About window and waits for the main window here.
@@ -505,21 +484,6 @@ namespace UltraCanvas {
         PushEvent(event);
     }
 
-    void UltraCanvasAndroidApplication::ForEachPhoneWindow(
-            const std::function<void(UltraCanvasAndroidWindow*)>& visit) {
-        // A copy, bottom first: a window shown again goes to the top of the
-        // stack, and a callback of the application's may close one. The
-        // screen's new owner is looked at once, when all have been visited.
-        const std::vector<UltraCanvasAndroidWindow*> stack = phoneWindows;
-        ++phoneScreenHold;
-        for (UltraCanvasAndroidWindow* win : stack) {
-            if (std::find(phoneWindows.begin(), phoneWindows.end(), win) == phoneWindows.end()) continue;
-            visit(win);
-        }
-        --phoneScreenHold;
-        PhoneScreenMayHaveChanged();
-    }
-
     void UltraCanvasAndroidApplication::HandleAppCmd(int32_t cmd) {
         switch (cmd) {
             case APP_CMD_INIT_WINDOW: {
@@ -529,7 +493,7 @@ namespace UltraCanvas {
                 // only the one on top: each adopts it, bottom first, so the
                 // ones shown again keep their order in the stack.
                 if (ANativeWindow* surface = androidApp->window) {
-                    ForEachPhoneWindow([surface](UltraCanvasAndroidWindow* win) {
+                    phoneWindows.ForEach([surface](UltraCanvasAndroidWindow* win) {
                         win->HandleNativeSurfaceCreated(surface);
                     });
                 }
@@ -539,7 +503,7 @@ namespace UltraCanvas {
             case APP_CMD_TERM_WINDOW: {
                 // Each of them holds the surface that is going: none may keep
                 // it, covered or not.
-                ForEachPhoneWindow([](UltraCanvasAndroidWindow* win) {
+                phoneWindows.ForEach([](UltraCanvasAndroidWindow* win) {
                     win->HandleNativeSurfaceDestroyed();
                 });
                 UltraCanvasAndroidDesktop::Get().PhoneSurfaceChanged(nullptr);
@@ -558,7 +522,7 @@ namespace UltraCanvas {
                 AndroidPermissions::DisplayRotationDegrees();
                 // The covered windows too: the one beneath is the next to be
                 // seen, and at the surface's new size.
-                ForEachPhoneWindow([](UltraCanvasAndroidWindow* win) {
+                phoneWindows.ForEach([](UltraCanvasAndroidWindow* win) {
                     win->HandleNativeSurfaceResized();
                 });
                 UltraCanvasAndroidDesktop::Get().PhoneSurfaceChanged(androidApp->window);

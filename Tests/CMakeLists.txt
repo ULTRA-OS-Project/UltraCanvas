@@ -1325,6 +1325,23 @@ else()
     message(STATUS "  EmbeddedWindowFrameTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== SCREEN WINDOW STACK TEST =====
+# UltraCanvasScreenWindowStack (header-only): which of a phone's windows has
+# the screen and the input - the stack the Android and iOS backends keep.
+# Needs no display and no library.
+message(STATUS "  Building ScreenWindowStackTest...")
+add_executable(ScreenWindowStackTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/ScreenWindowStackTest.cpp
+)
+target_include_directories(ScreenWindowStackTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(ScreenWindowStackTest PRIVATE cxx_std_20)
+set_target_properties(ScreenWindowStackTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME ScreenWindowStackTest COMMAND ScreenWindowStackTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: ScreenWindowStackTest")
+
 # ===== HOSTED APPS TEST =====
 # Applications hosted inside their program (UltraCanvasHostedApps): the
 # registry, the shortcut paths, and LaunchProgram starting the application that

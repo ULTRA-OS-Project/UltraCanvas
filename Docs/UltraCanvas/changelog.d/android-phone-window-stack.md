@@ -4,7 +4,10 @@
   over it. With a modal window on top the core then discarded each tap as not
   aimed at the modal window: UltraCanvas Demo drew its About window at start
   and the OK button could not be pressed, nor could anything else.
-  - `UltraCanvasAndroidApplication` now keeps the phone windows as a stack.
+  - `UltraCanvasAndroidApplication` now keeps the phone windows as a stack
+    (`UltraCanvasScreenWindowStack`, a header in `UltraCanvas/include/` the
+    iOS backend shares; `Tests/ScreenWindowStackTest` checks its order on any
+    platform).
     The topmost visible one is the screen: it alone presents, and
     `GetPrimaryWindow()` returns it, so touches, keys, the IME's text and the
     back button go to it. `Show()` and `RaiseAndFocus()` put a window on top;

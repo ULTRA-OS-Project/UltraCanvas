@@ -3,7 +3,8 @@
 // Runs inside android_native_app_glue's android_main thread: the framework's
 // blocking Run() loop is hosted there and CollectAndProcessNativeEvents pumps
 // the glue's ALooper (activity commands + input queue).
-// Version: 1.1.0 - the phone's windows are a stack: the top one has the screen, the finger and the keys
+// Version: 1.1.0 - the phone's windows are a stack (UltraCanvasScreenWindowStack): the top one has the
+//                 screen, the finger and the keys
 // Version: 1.0.1 - firstTapLogged
 // Version: 1.0.0
 // Last Modified: 2026-12-06
@@ -18,6 +19,7 @@
 #include "../../include/UltraCanvasWindow.h"
 #include "../../include/UltraCanvasEvent.h"
 #include "../../include/UltraCanvasCommonTypes.h"
+#include "../../include/UltraCanvasScreenWindowStack.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -162,19 +164,12 @@ namespace UltraCanvas {
         // window, or none). A window's popups render in-process on top of it.
         UltraCanvasAndroidWindow* GetPrimaryWindow();
 
-        // Every window on the phone's surface, bottom first.
-        std::vector<UltraCanvasAndroidWindow*> phoneWindows;
-        // The topmost visible one, or null.
-        UltraCanvasAndroidWindow* TopVisiblePhoneWindow() const;
-        // The window that had the screen when PhoneScreenMayHaveChanged last
-        // looked; compared, never dereferenced.
-        UltraCanvasAndroidWindow* phoneScreenWindow = nullptr;
-        // While the surface comes back every window is shown again in turn:
-        // the screen's new owner is looked at once, afterwards.
-        int phoneScreenHold = 0;
+        // Every window on the phone's surface (the stack iOS keeps too:
+        // include/UltraCanvasScreenWindowStack.h).
+        UltraCanvasScreenWindowStack<UltraCanvasAndroidWindow> phoneWindows;
         // The window that newly has the screen is drawn again and, while the
         // activity has the input focus, becomes the focused window.
-        void PhoneScreenMayHaveChanged();
+        void OnPhoneScreenChanged(UltraCanvasAndroidWindow* top);
         // APP_CMD_GAINED_FOCUS / LOST_FOCUS.
         bool activityHasFocus = false;
 
@@ -211,8 +206,6 @@ namespace UltraCanvas {
         // has the screen, or for a given one.
         void PushWindowEvent(UCEventType type);
         void PushWindowEventTo(UltraCanvasAndroidWindow* win, UCEventType type);
-        // The surface came, went or changed size: every window on it is told.
-        void ForEachPhoneWindow(const std::function<void(UltraCanvasAndroidWindow*)>& visit);
 
         UCKeys ConvertAndroidKeyToUCKey(int32_t keyCode);
         // US-layout printable-ASCII fallback, used only when the JNI

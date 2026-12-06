@@ -135,7 +135,9 @@ An activity has one surface, and every phone window fills it. An application
 that opens a second window - a dialog, the demo's About window over its main
 window - therefore has several windows the size of the screen, and exactly
 one of them can be seen. `UltraCanvasAndroidApplication` keeps them as a
-stack (`phoneWindows`, bottom first):
+stack (`phoneWindows`, an `UltraCanvasScreenWindowStack` from
+`UltraCanvas/include/` - the class the iOS backend keeps its windows in too,
+tested without a device by `Tests/ScreenWindowStackTest.cpp`):
 
 - **The topmost visible window is the screen.** It alone presents
   (`PresentSurface` returns early for every other one, so a window beneath
