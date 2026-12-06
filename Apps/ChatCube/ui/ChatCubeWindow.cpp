@@ -2,7 +2,8 @@
 // The ChatCube window: sign-in page, conversations, messages
 // Version: 0.3.13 - a chat scrolled up is not pulled down by a message received or sent; a round
 //                   Down button over the messages' bottom right corner goes back to the newest, and
-//                   blinks while messages came below (FollowNewMessage, OnMessagesScrolled, UpdateJumpDown)
+//                   blinks while messages came below (FollowNewMessage, OnMessagesScrolled, UpdateJumpDown);
+//                   those stay unread until scrolled down to (SeeMessagesBelow)
 // Version: 0.3.12 - the search and the kinds in one row: the kinds a segmented control (All, then
 //                   pictures, videos, audio, files and links as icons with tooltips), the field narrower
 // Version: 0.3.11 - the feature icons (ApplyFeatureIcons): the + menu, smileys & stickers with
@@ -3253,7 +3254,7 @@ void ChatCubeWindow::UpdateHeader() {
 
 void ChatCubeWindow::ScrollToEnd() {
     followEnd_ = true;
-    unseenBelow_ = 0;
+    SeeMessagesBelow();
     messageList_->ScrollToEnd();
     UpdateJumpDown();
 }
@@ -3271,8 +3272,18 @@ void ChatCubeWindow::FollowNewMessage(bool added) {
 void ChatCubeWindow::OnMessagesScrolled(bool atEnd) {
     if (atEnd == followEnd_ && !(atEnd && unseenBelow_ > 0)) return;
     followEnd_ = atEnd;
-    if (atEnd) unseenBelow_ = 0;      // scrolled down to them: seen
+    if (atEnd) SeeMessagesBelow();     // scrolled down to them
     UpdateJumpDown();
+}
+
+// The messages that came while the chat was scrolled up are in sight now:
+// the chat is read, as it would have been had they come with the reader at
+// the end. (A chat just opened or closed has none: its rows were cleared.)
+void ChatCubeWindow::SeeMessagesBelow() {
+    const bool unseen = unseenBelow_ > 0;
+    unseenBelow_ = 0;
+    if (unseen && messages_->GetRowCount() > 0 && !activeConversation_.empty() && (!compact_ || compactShowsChat_))
+        MarkConversationRead(activeConversation_);
 }
 
 void ChatCubeWindow::UpdateJumpDown() {
@@ -5128,8 +5139,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 EnsureVideoPreview(e.message);
                 FollowNewMessage(messages_->GetRowCount() > rowsBefore);
                 // Read only when it is in sight: not while a compact window
-                // shows the list (opening it again marks it read).
-                if (!compact_ || compactShowsChat_) UltraIM_MarkRead(e.providerId, activeConversation_);
+                // shows the list (opening it again marks it read), nor while
+                // the chat is scrolled up (scrolling down to it marks it read).
+                if ((!compact_ || compactShowsChat_) && followEnd_) UltraIM_MarkRead(e.providerId, activeConversation_);
                 UpdateHeader();
             }
             break;
@@ -5147,7 +5159,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
         case UltraIMEventType::ConversationUpdate: {
             fillingList_ = true;
             UltraIMConversation c = e.conversation;
-            if (c.conversationId == activeConversation_) c.unreadCount = 0;   // open: read as it arrives
+            // Open and at its newest message: read as it arrives. Scrolled
+            // up, what came meanwhile stays unread until scrolled down to.
+            if (c.conversationId == activeConversation_ && followEnd_) c.unreadCount = 0;
             conversations_->Upsert(c);
             const int row = conversations_->FindRow(activeConversation_);
             if (row >= 0) conversationList_->GetSelection()->Select(row);

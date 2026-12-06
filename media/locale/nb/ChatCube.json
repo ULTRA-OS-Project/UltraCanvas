@@ -180,6 +180,7 @@
   "Food & drink": "Mat og drikke",
   "Getting this ID back": "Få tilbake denne ID-en",
   "Give the group a name.": "Gi gruppen et navn.",
+  "Go to the newest message": "Gå til den nyeste meldingen",
   "Group - ChatCube": "Gruppe - ChatCube",
   "Group name": "Gruppenavn",
   "Group settings…": "Gruppeinnstillinger…",
@@ -560,5 +561,9 @@
   "{n} member": {
     "one": "{n} medlem",
     "other": "{n} medlemmer"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} ny melding - gå til den",
+    "other": "{n} nye meldinger - gå til dem"
   }
 }

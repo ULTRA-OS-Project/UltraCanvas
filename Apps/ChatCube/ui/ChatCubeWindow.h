@@ -84,7 +84,8 @@
 //
 // Version: 0.3.19 - a chat scrolled up stays where it is when a message comes or is sent; a round
 //                  Down button over the messages' corner goes back to the newest, and blinks while
-//                  messages arrived below (followEnd_, unseenBelow_, jumpDown_)
+//                  messages arrived below (followEnd_, unseenBelow_, jumpDown_); those stay unread
+//                  until scrolled down to
 // Version: 0.3.18 - the search's kinds a segmented control in the search row (filterControl_); no filter row
 // Version: 0.3.17 - a location shows as a map card (its click opens openstreetmap.org); My position
 //                   in the location window
@@ -478,6 +479,8 @@ private:
     void FollowNewMessage(bool added);
     // The reader scrolled the messages (MessageListView::onScrolled).
     void OnMessagesScrolled(bool atEnd);
+    // Messages that came while scrolled up are in sight: the chat marked read.
+    void SeeMessagesBelow();
     // The Down button shown while the chat is scrolled away from its end,
     // blinking while there are messages below that came meanwhile.
     void UpdateJumpDown();

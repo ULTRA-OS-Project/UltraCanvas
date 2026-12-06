@@ -180,6 +180,7 @@
   "Food & drink": "Ruoka ja juoma",
   "Getting this ID back": "Tämän ID:n palauttaminen",
   "Give the group a name.": "Anna ryhmälle nimi.",
+  "Go to the newest message": "Siirry uusimpaan viestiin",
   "Group - ChatCube": "Ryhmä - ChatCube",
   "Group name": "Ryhmän nimi",
   "Group settings…": "Ryhmän asetukset…",
@@ -560,5 +561,9 @@
   "{n} member": {
     "one": "{n} jäsen",
     "other": "{n} jäsentä"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} uusi viesti - siirry siihen",
+    "other": "{n} uutta viestiä - siirry niihin"
   }
 }
