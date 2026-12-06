@@ -322,8 +322,9 @@
   "Portable device": "Taşınabilir aygıt",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Önceden tanımlı klasörler: Masaüstü, Belgeler, İndirilenler, Müzik, Resimler, Videolar - platform üzerinden çözümlenir, böylece yeniden yönlendirilmiş veya yerelleştirilmiş bir klasör de sayılır.",
   "Print: \"{0}\" is too large ({1}).": "Yazdır: “{0}” çok büyük ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Yazdır: “{0}” yazdırılmadı: {1}",
   "Print: cannot read \"{0}\".": "Yazdır: “{0}” okunamıyor.",
-  "Print: no text files selected - only text files can be printed yet.": "Yazdır: hiçbir metin dosyası seçilmedi - şimdilik yalnızca metin dosyaları yazdırılabilir.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Yazdır: yazdırılabilir bir şey seçilmedi - metinler, resimler, çizimler, PDF'ler, belgeler ve sunular yazdırılabilir.",
   "Progress window - shown once the operation has been running for:": "İlerleme penceresi - işlem şu süre boyunca çalıştıktan sonra gösterilir:",
   "Projects": "Projeler",
   "Protected files": "Korumalı dosyalar",
@@ -539,6 +540,10 @@
   "{n} icon": {
     "one": "{n} simge",
     "other": "{n} simge"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "Yazdırılamayan {n} öğe atlandı.",
+    "other": "Yazdırılamayan {n} öğe atlandı."
   },
   "{n} result": {
     "one": "{n} sonuç",

@@ -318,8 +318,9 @@
   "Portable device": "Thiết bị di động",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Thư mục định sẵn: Màn hình nền, Tài liệu, Tệp đã tải xuống, Nhạc, Ảnh, Video - được xác định thông qua nền tảng, nên thư mục được chuyển hướng hoặc bản địa hóa vẫn được tính.",
   "Print: \"{0}\" is too large ({1}).": "In: “{0}” quá lớn ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "In: không in được “{0}”: {1}",
   "Print: cannot read \"{0}\".": "In: không thể đọc “{0}”.",
-  "Print: no text files selected - only text files can be printed yet.": "In: chưa chọn tệp văn bản nào - hiện chỉ có thể in tệp văn bản.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "In: chưa chọn mục nào in được - có thể in văn bản, hình ảnh, bản vẽ, PDF, tài liệu và bản trình chiếu.",
   "Progress window - shown once the operation has been running for:": "Cửa sổ tiến trình - hiện khi thao tác đã chạy được:",
   "Projects": "Dự án",
   "Protected files": "Tệp được bảo vệ",
@@ -524,6 +525,9 @@
   },
   "{n} icon": {
     "other": "{n} biểu tượng"
+  },
+  "{n} item that does not print was skipped.": {
+    "other": "Đã bỏ qua {n} mục không in được."
   },
   "{n} result": {
     "other": "{n} kết quả"

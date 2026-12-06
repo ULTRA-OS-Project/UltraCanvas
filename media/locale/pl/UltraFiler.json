@@ -326,8 +326,9 @@
   "Portable device": "Urządzenie przenośne",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Foldery predefiniowane: Pulpit, Dokumenty, Pobrane, Muzyka, Obrazy, Wideo – ustalane przez platformę, więc przekierowany lub zlokalizowany folder też się liczy.",
   "Print: \"{0}\" is too large ({1}).": "Drukowanie: „{0}” jest za duży ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Drukowanie: „{0}” nie został wydrukowany: {1}",
   "Print: cannot read \"{0}\".": "Drukowanie: nie można odczytać „{0}”.",
-  "Print: no text files selected - only text files can be printed yet.": "Drukowanie: nie zaznaczono plików tekstowych – na razie można drukować tylko pliki tekstowe.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Drukowanie: nie zaznaczono niczego, co można wydrukować – drukują się teksty, obrazy, rysunki, pliki PDF, dokumenty i prezentacje.",
   "Progress window - shown once the operation has been running for:": "Okno postępu – pokazywane, gdy operacja trwa dłużej niż:",
   "Projects": "Projekty",
   "Protected files": "Pliki chronione",
@@ -554,6 +555,11 @@
     "one": "{n} ikona",
     "few": "{n} ikony",
     "many": "{n} ikon"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "Pominięto {n} element, którego nie można wydrukować.",
+    "few": "Pominięto {n} elementy, których nie można wydrukować.",
+    "many": "Pominięto {n} elementów, których nie można wydrukować."
   },
   "{n} result": {
     "one": "{n} wynik",

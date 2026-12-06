@@ -255,8 +255,8 @@ password-protected and not unlocked yet - see *Password-protected files*.
 *Repair* (`tools.repair`) is there only while the shown video is damaged in a
 way a repair can put right - see *A damaged video*.
 *Print* (`tools.print`) is the one tool that is greyed rather than hidden:
-it stays next to *Open*, enabled for a bitmap image, a drawing, a PDF and a
-word-processing document - see [Printing](#printing).
+it stays next to *Open*, enabled for a bitmap image, a drawing, a PDF, a
+word-processing document and a presentation - see [Printing](#printing).
 Separators follow the groups, so none is left standing alone. Text,
 spreadsheet, font, 3D, video and audio views carry their own controls (the
 players' transport bar, the model's orbit and dolly), so the toolbar is down to
@@ -293,23 +293,33 @@ Mac) shows the OS print dialog and prints to the printer it names:
 | Bitmap image | the picture as it is shown - its adjustments, curves, turn and mirror applied, as *Save as* writes it |
 | Drawing (an SVG on the image surface, a drawing in the vector view) | the drawing, as vectors - turned or mirrored, the picture as shown |
 | PDF | the file as it is |
+| PDF opened with its password | its pages as the viewer draws them, unlocked (see below) |
 | Word-processing document (odt, docx, doc) | the pages the document view shows |
-| Video, audio, 3D model, presentation, e-book, spreadsheet, text, font, `*.ucd`, a PDF opened with a password, nothing loaded | nothing: *Print* is greyed |
+| Presentation (pptx, odp, ppt and kin) | one slide per page, as `PresentationPrintPages` lays it out - hidden slides left out |
+| Video, audio, 3D model, e-book, spreadsheet, text, font, `*.ucd`, a file still locked, nothing loaded | nothing: *Print* is greyed |
 
 A picture or a drawing goes on the page that fits it: the paper chosen in the
 dialog, turned so its long side lies along the picture's - a landscape photo
 prints across the sheet, never at half size - with the picture as large as
 the margins allow (the page setup's, else 10 mm), centred. Which way round the
 page is follows the picture, so the dialog's orientation does not apply to
-it. A PDF opened with a password is greyed because a printer would be handed
-its encrypted bytes.
+it.
+
+A PDF opened with its password cannot be handed to a printer as it is: its
+bytes stay encrypted, and the printer has no password. So, once it is
+unlocked, its pages are drawn at 300 dpi into a new PDF that carries no
+password (`MakeDrawnPagesPdf`), and that PDF goes to the printer, with the
+same pages to draw. Sending the drawn pages alone would not do: the CUPS /
+native path takes only documents, and it refuses a job that holds nothing
+but pages to draw. The printed text is a picture of the text, so it is
+as sharp as 300 dpi allows; it is not selectable in the printer's copy.
 
 Every job carries a PDF - the file, the document's pages, or one made of the
 picture - and the same document as pages to draw, for the printers that
 cannot read a PDF (the Windows GDI renderer, GutenPrint, an IPP printer
 without PDF). The pieces are the framework's, for any host to use:
-`MakePicturePrintPdf`, `CreatePicturePrintPages` and `CreatePdfPrintPages`
-(`UltraCanvasMediaPrint.h`), sent with `PrintDocumentWithSettings` /
+`MakePicturePrintPdf`, `CreatePicturePrintPages`, `CreatePdfPrintPages` and
+`MakeDrawnPagesPdf` (`UltraCanvasMediaPrint.h`), sent with `PrintDocumentWithSettings` /
 `PrintDocumentWithDialog`
 (`IODeviceManager/UltraCanvasIODevicePrintDialog.h`).
 
@@ -318,6 +328,21 @@ A host prints the same way from a menu of its own:
 <!-- doc-check: std::shared_ptr<UltraCanvasMediaViewer> viewer; -->
 ```cpp
 if (viewer->GetAvailableTools().print) viewer->Print();
+```
+
+A host that has a file and no viewer prints it the same way, by its type -
+UltraFiler's *Print* does (`ClassifyPrintableFile`, `PrintFileWithDialog`).
+A password-protected file is refused there with a note to unlock it in a
+viewer first:
+
+<!-- doc-check: std::string path; UltraCanvasWindowBase* window = nullptr; -->
+```cpp
+if (ClassifyPrintableFile(path) != PrintableFileKind::NotPrintable) {
+    IODeviceResult result = PrintFileWithDialog(path, window);
+    if (!result.success && result.code != IODeviceResultCode::Cancelled) {
+        // result.message says why
+    }
+}
 ```
 
 Sent, the info bar says so; a failure says why in a message and on the info

@@ -318,8 +318,9 @@
   "Portable device": "휴대용 장치",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "미리 정의된 폴더: 바탕 화면, 문서, 다운로드, 음악, 사진, 동영상 - 플랫폼을 통해 확인하므로 리디렉션되거나 지역화된 폴더도 포함됩니다.",
   "Print: \"{0}\" is too large ({1}).": "인쇄: \"{0}\"이(가) 너무 큽니다({1}).",
+  "Print: \"{0}\" was not printed: {1}": "인쇄: \"{0}\"을(를) 인쇄하지 못했습니다: {1}",
   "Print: cannot read \"{0}\".": "인쇄: \"{0}\"을(를) 읽을 수 없습니다.",
-  "Print: no text files selected - only text files can be printed yet.": "인쇄: 선택한 텍스트 파일이 없습니다. 현재는 텍스트 파일만 인쇄할 수 있습니다.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "인쇄: 인쇄할 수 있는 항목이 선택되지 않았습니다. 텍스트, 그림, 도면, PDF, 문서, 프레젠테이션을 인쇄할 수 있습니다.",
   "Progress window - shown once the operation has been running for:": "진행률 창 - 작업이 다음 시간 동안 진행되면 표시:",
   "Projects": "프로젝트",
   "Protected files": "보호된 파일",
@@ -524,6 +525,9 @@
   },
   "{n} icon": {
     "other": "아이콘 {n}개"
+  },
+  "{n} item that does not print was skipped.": {
+    "other": "인쇄할 수 없는 항목 {n}개를 건너뛰었습니다."
   },
   "{n} result": {
     "other": "결과 {n}개"

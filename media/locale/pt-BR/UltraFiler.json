@@ -184,7 +184,6 @@
   "Point at an entry of the Compress menu to see the command line it packs with. The defaults are the compressors' own levels - gzip 6, bzip2 9, xz 6, Zstandard 3 - on every core.": "Aponte para uma entrada do menu Compactar para ver a linha de comando com que ela empacota. Os padrões são os níveis próprios dos compressores - gzip 6, bzip2 9, xz 6, Zstandard 3 - em todos os núcleos.",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Pastas predefinidas: Área de trabalho, Documentos, Downloads, Música, Imagens, Vídeos - resolvidas pela plataforma, então uma pasta redirecionada ou localizada também conta.",
   "Print: \"{0}\" is too large ({1}).": "Imprimir: \"{0}\" é grande demais ({1}).",
-  "Print: no text files selected - only text files can be printed yet.": "Imprimir: nenhum arquivo de texto selecionado - por enquanto, só é possível imprimir arquivos de texto.",
   "Progress window - shown once the operation has been running for:": "Janela de progresso - exibida quando a operação já está em andamento há:",
   "Protected files": "Arquivos protegidos",
   "Quitting drops them before they start.": "Ao sair, eles são descartados antes de começar.",

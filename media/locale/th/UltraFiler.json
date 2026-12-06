@@ -318,8 +318,9 @@
   "Portable device": "อุปกรณ์พกพา",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "โฟลเดอร์ที่กำหนดไว้ล่วงหน้า: เดสก์ท็อป เอกสาร ดาวน์โหลด เพลง รูปภาพ วิดีโอ - ระบุผ่านแพลตฟอร์ม ดังนั้นโฟลเดอร์ที่ถูกเปลี่ยนเส้นทางหรือแปลเป็นภาษาท้องถิ่นก็นับรวมด้วย",
   "Print: \"{0}\" is too large ({1}).": "พิมพ์: “{0}” ใหญ่เกินไป ({1})",
+  "Print: \"{0}\" was not printed: {1}": "พิมพ์: ไม่ได้พิมพ์ “{0}”: {1}",
   "Print: cannot read \"{0}\".": "พิมพ์: ไม่สามารถอ่าน “{0}”",
-  "Print: no text files selected - only text files can be printed yet.": "พิมพ์: ไม่ได้เลือกไฟล์ข้อความ - ขณะนี้พิมพ์ได้เฉพาะไฟล์ข้อความเท่านั้น",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "พิมพ์: ไม่ได้เลือกสิ่งที่พิมพ์ได้ - พิมพ์ได้ทั้งข้อความ รูปภาพ ภาพวาด PDF เอกสาร และงานนำเสนอ",
   "Progress window - shown once the operation has been running for:": "หน้าต่างความคืบหน้า - แสดงเมื่อการดำเนินการทำงานมาแล้วเป็นเวลา:",
   "Projects": "โปรเจกต์",
   "Protected files": "ไฟล์ที่ป้องกันไว้",
@@ -524,6 +525,9 @@
   },
   "{n} icon": {
     "other": "{n} ไอคอน"
+  },
+  "{n} item that does not print was skipped.": {
+    "other": "ข้าม {n} รายการที่พิมพ์ไม่ได้"
   },
   "{n} result": {
     "other": "{n} ผลลัพธ์"

@@ -322,8 +322,9 @@
   "Portable device": "Appareil portable",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Dossiers prédéfinis : Bureau, Documents, Téléchargements, Musique, Images, Vidéos - résolus via la plateforme, de sorte qu'un dossier redirigé ou localisé compte aussi.",
   "Print: \"{0}\" is too large ({1}).": "Impression : « {0} » est trop volumineux ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Impression : « {0} » n'a pas été imprimé : {1}",
   "Print: cannot read \"{0}\".": "Impression : impossible de lire « {0} ».",
-  "Print: no text files selected - only text files can be printed yet.": "Impression : aucun fichier texte sélectionné - seuls les fichiers texte peuvent être imprimés pour l'instant.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Impression : rien d'imprimable n'est sélectionné - textes, images, dessins, PDF, documents et présentations s'impriment.",
   "Progress window - shown once the operation has been running for:": "Fenêtre de progression - affichée une fois que l'opération dure depuis :",
   "Projects": "Projets",
   "Protected files": "Fichiers protégés",
@@ -539,6 +540,10 @@
   "{n} icon": {
     "one": "{n} icône",
     "other": "{n} icônes"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "{n} élément non imprimable a été ignoré.",
+    "other": "{n} éléments non imprimables ont été ignorés."
   },
   "{n} result": {
     "one": "{n} résultat",

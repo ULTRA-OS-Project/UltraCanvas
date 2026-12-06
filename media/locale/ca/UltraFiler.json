@@ -322,8 +322,9 @@
   "Portable device": "Dispositiu portàtil",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Carpetes predefinides: Escriptori, Documents, Baixades, Música, Imatges, Vídeos - resoltes a través de la plataforma, de manera que també compta una carpeta redirigida o localitzada.",
   "Print: \"{0}\" is too large ({1}).": "Imprimeix: «{0}» és massa gran ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Imprimeix: «{0}» no s'ha imprès: {1}",
   "Print: cannot read \"{0}\".": "Imprimeix: no es pot llegir «{0}».",
-  "Print: no text files selected - only text files can be printed yet.": "Imprimeix: no hi ha cap fitxer de text seleccionat - de moment només es poden imprimir fitxers de text.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Imprimeix: no hi ha res imprimible seleccionat - s'imprimeixen textos, imatges, dibuixos, PDF, documents i presentacions.",
   "Progress window - shown once the operation has been running for:": "Finestra de progrés - es mostra quan l'operació fa aquest temps que s'executa:",
   "Projects": "Projectes",
   "Protected files": "Fitxers protegits",
@@ -539,6 +540,10 @@
   "{n} icon": {
     "one": "{n} icona",
     "other": "{n} icones"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "S'ha omès {n} element que no s'imprimeix.",
+    "other": "S'han omès {n} elements que no s'imprimeixen."
   },
   "{n} result": {
     "one": "{n} resultat",

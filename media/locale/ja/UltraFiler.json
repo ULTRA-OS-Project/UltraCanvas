@@ -318,8 +318,9 @@
   "Portable device": "ポータブルデバイス",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "定義済みフォルダー: デスクトップ、ドキュメント、ダウンロード、ミュージック、ピクチャ、ビデオ。プラットフォームを通じて解決されるため、リダイレクトされたフォルダーやローカライズされたフォルダーも含まれます。",
   "Print: \"{0}\" is too large ({1}).": "印刷: 「{0}」は大きすぎます ({1})。",
+  "Print: \"{0}\" was not printed: {1}": "印刷: 「{0}」は印刷されませんでした: {1}",
   "Print: cannot read \"{0}\".": "印刷: 「{0}」を読み込めません。",
-  "Print: no text files selected - only text files can be printed yet.": "印刷: テキストファイルが選択されていません。現在印刷できるのはテキストファイルのみです。",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "印刷: 印刷できるものが選択されていません。テキスト、画像、図面、PDF、文書、プレゼンテーションを印刷できます。",
   "Progress window - shown once the operation has been running for:": "進行状況ウィンドウ - 操作がこの時間続いたら表示:",
   "Projects": "プロジェクト",
   "Protected files": "保護されたファイル",
@@ -524,6 +525,9 @@
   },
   "{n} icon": {
     "other": "アイコン {n} 個"
+  },
+  "{n} item that does not print was skipped.": {
+    "other": "印刷できない {n} 個の項目をスキップしました。"
   },
   "{n} result": {
     "other": "{n} 件の結果"

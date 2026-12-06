@@ -37,6 +37,10 @@
 //                                   CreatePicturePrintPages(picture));
 //     }
 //
+// Version: 1.1.0 - PrintFileWithDialog / ClassifyPrintableFile: a file printed by its type
+//                  (a picture, a drawing, a PDF, a word-processing document, a deck);
+//                  PrintPictureWithDialog; LoadPrintablePicture; MakeDrawnPagesPdf, for a
+//                  PDF a printer cannot read as it is (one opened with its password)
 // Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
@@ -52,6 +56,8 @@
 namespace UltraCanvas {
 
 namespace VectorStorage { class VectorDocument; }
+class IPDFDocument;            // Plugins/Documents/UltraCanvasPDF.h
+class UltraCanvasWindowBase;
 
 // ===== A PICTURE OR A DRAWING =====
 // One of the two: pixels, or a drawing. A drawing prints as vectors in the
@@ -106,5 +112,44 @@ IPrintPageSourcePtr CreatePicturePrintPages(const PrintablePicture& picture);
 // Null, with `error`, when the PDF does not open or this build has no PDF
 // engine (ULTRACANVAS_PLUGIN_PDF).
 IPrintPageSourcePtr CreatePdfPrintPages(const std::vector<uint8_t>& pdf, std::string& error);
+
+// A document's pages drawn - at `dpi`, on white - each onto a page of its own
+// size in a new PDF. For a PDF a printer cannot be handed as it is: one opened
+// with its password, whose bytes stay encrypted, prints from the pages the
+// user unlocked. The new PDF carries no password. Any IPDFDocument will do -
+// the one a PDF view holds open. False, with `error`, when a page does not draw.
+bool MakeDrawnPagesPdf(IPDFDocument& document, std::vector<uint8_t>& pdf, std::string& error,
+                       int dpi = 300);
+
+// ===== PRINTING =====
+// The print dialog, then the picture on the page that fits it: what the
+// usage example above does, in one call. A cancelled dialog comes back as
+// IODeviceResultCode::Cancelled.
+IODeviceResult PrintPictureWithDialog(const PrintablePicture& picture, const std::string& documentName,
+                                      UltraCanvasWindowBase* parent = nullptr);
+
+// A picture file read for printing - pixels shrunk to `maxEdge` on the long
+// side when larger (6000 holds A3 at 300 dpi). False, with `error`, when the
+// image pipeline cannot read it.
+bool LoadPrintablePicture(const std::string& path, PrintablePicture& picture, std::string& error,
+                          int maxEdge = 6000);
+
+// ===== A FILE, BY ITS TYPE =====
+// What PrintFileWithDialog makes of a file, from its name: a PDF, a
+// word-processing document (odt, docx, doc and their templates), a deck
+// (pptx, odp, ppt and kin), a drawing FileLoader reads (svg, dxf, emf, ...),
+// a picture the image pipeline reads - or nothing it prints. Plain text is
+// not here: PrintTextWithDialog prints it.
+enum class PrintableFileKind { NotPrintable, Picture, Drawing, Pdf, WordDocument, Presentation };
+PrintableFileKind ClassifyPrintableFile(const std::string& path);
+
+// Prints a file as the Media Viewer prints it shown: the print dialog, then
+// a PDF and its pages to draw - the PDF as it is, a document's or a deck's
+// pages as they lay out, a picture or a drawing on the page that fits it.
+// Read through UltraCanvasFileLoader. A password-protected file is refused
+// with a message saying so (open it in a viewer to unlock it first); a file
+// of no printable kind is refused as NotSupported; a cancelled dialog comes
+// back as Cancelled.
+IODeviceResult PrintFileWithDialog(const std::string& path, UltraCanvasWindowBase* parent = nullptr);
 
 } // namespace UltraCanvas

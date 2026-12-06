@@ -326,8 +326,9 @@
   "Portable device": "Портативний пристрій",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Стандартні папки: Робочий стіл, Документи, Завантаження, Музика, Зображення, Відео — визначаються через платформу, тож переспрямована чи локалізована папка теж ураховується.",
   "Print: \"{0}\" is too large ({1}).": "Друк: «{0}» завеликий ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Друк: «{0}» не надруковано: {1}",
   "Print: cannot read \"{0}\".": "Друк: не вдається прочитати «{0}».",
-  "Print: no text files selected - only text files can be printed yet.": "Друк: не вибрано текстових файлів — поки що друкувати можна лише текстові файли.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Друк: не вибрано нічого, що можна надрукувати, — друкуються тексти, зображення, малюнки, PDF, документи й презентації.",
   "Progress window - shown once the operation has been running for:": "Вікно перебігу виконання — показується, коли операція триває довше, ніж:",
   "Projects": "Проєкти",
   "Protected files": "Захищені файли",
@@ -554,6 +555,11 @@
     "one": "{n} значок",
     "few": "{n} значки",
     "many": "{n} значків"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "Пропущено {n} елемент, який не друкується.",
+    "few": "Пропущено {n} елементи, які не друкуються.",
+    "many": "Пропущено {n} елементів, які не друкуються."
   },
   "{n} result": {
     "one": "{n} результат",

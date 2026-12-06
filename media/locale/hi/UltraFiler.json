@@ -322,8 +322,9 @@
   "Portable device": "पोर्टेबल डिवाइस",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "पूर्वनिर्धारित फ़ोल्डर: डेस्कटॉप, दस्तावेज़, डाउनलोड, संगीत, चित्र, वीडियो - प्लेटफ़ॉर्म के माध्यम से हल किए जाते हैं, इसलिए पुनर्निर्देशित या स्थानीयकृत फ़ोल्डर भी गिना जाता है।",
   "Print: \"{0}\" is too large ({1}).": "प्रिंट करें: “{0}” बहुत बड़ी है ({1})।",
+  "Print: \"{0}\" was not printed: {1}": "प्रिंट करें: “{0}” प्रिंट नहीं हुई: {1}",
   "Print: cannot read \"{0}\".": "प्रिंट करें: “{0}” पढ़ी नहीं जा सकती।",
-  "Print: no text files selected - only text files can be printed yet.": "प्रिंट करें: कोई टेक्स्ट फ़ाइल नहीं चुनी गई - अभी केवल टेक्स्ट फ़ाइलें प्रिंट की जा सकती हैं।",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "प्रिंट करें: प्रिंट करने योग्य कुछ नहीं चुना गया - टेक्स्ट, चित्र, ड्रॉइंग, PDF, दस्तावेज़ और प्रस्तुतियाँ प्रिंट होती हैं।",
   "Progress window - shown once the operation has been running for:": "प्रगति विंडो - ऑपरेशन के इतनी देर चलने के बाद दिखाई जाती है:",
   "Projects": "प्रोजेक्ट",
   "Protected files": "सुरक्षित फ़ाइलें",
@@ -539,6 +540,10 @@
   "{n} icon": {
     "one": "{n} आइकन",
     "other": "{n} आइकन"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "प्रिंट न होने वाला {n} आइटम छोड़ दिया गया।",
+    "other": "प्रिंट न होने वाले {n} आइटम छोड़ दिए गए।"
   },
   "{n} result": {
     "one": "{n} परिणाम",

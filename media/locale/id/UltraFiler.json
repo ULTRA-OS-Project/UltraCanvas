@@ -318,8 +318,9 @@
   "Portable device": "Perangkat portabel",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Folder bawaan: Desktop, Dokumen, Unduhan, Musik, Gambar, Video - ditentukan melalui platform, sehingga folder yang dialihkan atau dilokalkan tetap terhitung.",
   "Print: \"{0}\" is too large ({1}).": "Cetak: \"{0}\" terlalu besar ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Cetak: \"{0}\" tidak dicetak: {1}",
   "Print: cannot read \"{0}\".": "Cetak: tidak dapat membaca \"{0}\".",
-  "Print: no text files selected - only text files can be printed yet.": "Cetak: tidak ada file teks yang dipilih - untuk saat ini hanya file teks yang dapat dicetak.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Cetak: tidak ada yang dapat dicetak yang dipilih - teks, gambar, gambar vektor, PDF, dokumen, dan presentasi dapat dicetak.",
   "Progress window - shown once the operation has been running for:": "Jendela kemajuan - ditampilkan setelah operasi berjalan selama:",
   "Projects": "Proyek",
   "Protected files": "File yang dilindungi",
@@ -524,6 +525,9 @@
   },
   "{n} icon": {
     "other": "{n} ikon"
+  },
+  "{n} item that does not print was skipped.": {
+    "other": "{n} item yang tidak dapat dicetak dilewati."
   },
   "{n} result": {
     "other": "{n} hasil"

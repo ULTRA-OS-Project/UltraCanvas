@@ -1955,7 +1955,13 @@ engine; these classes hold the pixels being edited and hand them to it.
   `PrepareOptionsForPicture`); `CreatePicturePrintPages(picture)` and
   `CreatePdfPrintPages(pdf, error)` are the same as pages to draw for the
   printers that cannot read a PDF (turned a quarter where they fit larger,
-  up to 300 dpi). Tested by `MediaPrintTest`.
+  up to 300 dpi); `MakeDrawnPagesPdf(document, pdf, error)` draws an open
+  `IPDFDocument`'s pages into a new PDF with no password - a PDF opened with
+  its password prints that way. `PrintPictureWithDialog` /
+  `LoadPrintablePicture` print a picture in one call, and
+  `ClassifyPrintableFile` / `PrintFileWithDialog(path, parent)` print a file
+  by its type (picture, drawing, PDF, word-processing document, deck) -
+  UltraFiler's *Print* uses them. Tested by `MediaPrintTest`.
 - **RichDocumentPrintPages** / `CreateRichDocumentPrintPages(editor)`
   (`UltraCanvasRichTextPrint.h`) — a word-processing document's pages as an
   `IPrintPageSource`, the pages `ExportToPdf` writes, laid out by a hidden

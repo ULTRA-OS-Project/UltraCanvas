@@ -322,8 +322,9 @@
   "Portable device": "Bærbar enhet",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Forhåndsdefinerte mapper: Skrivebord, Dokumenter, Nedlastinger, Musikk, Bilder, Videoer – funnet via plattformen, så en omdirigert eller lokalisert mappe teller med.",
   "Print: \"{0}\" is too large ({1}).": "Skriv ut: «{0}» er for stor ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Skriv ut: «{0}» ble ikke skrevet ut: {1}",
   "Print: cannot read \"{0}\".": "Skriv ut: kan ikke lese «{0}».",
-  "Print: no text files selected - only text files can be printed yet.": "Skriv ut: ingen tekstfiler er merket – foreløpig kan bare tekstfiler skrives ut.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Skriv ut: ingenting som kan skrives ut, er merket – tekst, bilder, tegninger, PDF-er, dokumenter og presentasjoner kan skrives ut.",
   "Progress window - shown once the operation has been running for:": "Fremdriftsvindu – vises når operasjonen har pågått i:",
   "Projects": "Prosjekter",
   "Protected files": "Beskyttede filer",
@@ -539,6 +540,10 @@
   "{n} icon": {
     "one": "{n} ikon",
     "other": "{n} ikoner"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "{n} element som ikke kan skrives ut, ble hoppet over.",
+    "other": "{n} elementer som ikke kan skrives ut, ble hoppet over."
   },
   "{n} result": {
     "one": "{n} resultat",

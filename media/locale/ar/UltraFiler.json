@@ -338,8 +338,9 @@
   "Portable device": "جهاز محمول",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "المجلدات المحددة مسبقًا: سطح المكتب، والمستندات، والتنزيلات، والموسيقى، والصور، ومقاطع الفيديو - تُحدَّد عبر المنصة، لذا يُحتسب المجلد المعاد توجيهه أو المترجم.",
   "Print: \"{0}\" is too large ({1}).": "طباعة: «{0}» كبير جدًا ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "طباعة: لم تُطبع «{0}»: {1}",
   "Print: cannot read \"{0}\".": "طباعة: تتعذّر قراءة «{0}».",
-  "Print: no text files selected - only text files can be printed yet.": "طباعة: لم تُحدَّد ملفات نصية - لا يمكن طباعة سوى الملفات النصية حاليًا.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "طباعة: لم يُحدَّد شيء قابل للطباعة - تُطبع النصوص والصور والرسومات وملفات PDF والمستندات والعروض التقديمية.",
   "Progress window - shown once the operation has been running for:": "نافذة التقدم - تظهر بعد أن تستمر العملية لمدة:",
   "Projects": "المشاريع",
   "Protected files": "الملفات المحمية",
@@ -599,6 +600,14 @@
     "few": "{n} أيقونات",
     "many": "{n} أيقونة",
     "other": "{n} أيقونة"
+  },
+  "{n} item that does not print was skipped.": {
+    "zero": "تُخطّي {n} عنصر غير قابل للطباعة.",
+    "one": "تُخطّي {n} عنصر غير قابل للطباعة.",
+    "two": "تُخطّي {n} عنصران غير قابلين للطباعة.",
+    "few": "تُخطّيت {n} عناصر غير قابلة للطباعة.",
+    "many": "تُخطّي {n} عنصرًا غير قابل للطباعة.",
+    "other": "تُخطّي {n} عنصر غير قابل للطباعة."
   },
   "{n} result": {
     "zero": "{n} نتيجة",

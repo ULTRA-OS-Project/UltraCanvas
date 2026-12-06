@@ -330,8 +330,9 @@
   "Portable device": "התקן נייד",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "תיקיות מוגדרות מראש: שולחן העבודה, מסמכים, הורדות, מוזיקה, תמונות, סרטונים - מזוהות דרך הפלטפורמה, כך שגם תיקייה שהופנתה מחדש או שתורגמה נחשבת.",
   "Print: \"{0}\" is too large ({1}).": "הדפסה: \"{0}\" גדול מדי ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "הדפסה: \"{0}\" לא הודפס: {1}",
   "Print: cannot read \"{0}\".": "הדפסה: לא ניתן לקרוא את \"{0}\".",
-  "Print: no text files selected - only text files can be printed yet.": "הדפסה: לא נבחרו קובצי טקסט - בינתיים אפשר להדפיס רק קובצי טקסט.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "הדפסה: לא נבחר דבר שאפשר להדפיס - אפשר להדפיס טקסט, תמונות, שרטוטים, קובצי PDF, מסמכים ומצגות.",
   "Progress window - shown once the operation has been running for:": "חלון התקדמות - מוצג לאחר שהפעולה רצה במשך:",
   "Projects": "פרויקטים",
   "Protected files": "קבצים מוגנים",
@@ -569,6 +570,12 @@
     "two": "{n} סמלים",
     "many": "{n} סמלים",
     "other": "{n} סמלים"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "{n} פריט שאינו ניתן להדפסה דולג.",
+    "two": "{n} פריטים שאינם ניתנים להדפסה דולגו.",
+    "many": "{n} פריטים שאינם ניתנים להדפסה דולגו.",
+    "other": "{n} פריטים שאינם ניתנים להדפסה דולגו."
   },
   "{n} result": {
     "one": "{n} תוצאה",

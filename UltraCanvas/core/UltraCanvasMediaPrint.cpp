@@ -1,9 +1,24 @@
 // core/UltraCanvasMediaPrint.cpp
 // A picture or a drawing on one page, and a PDF's pages, for printing.
+// Version: 1.1.0 - a file printed by its type; MakeDrawnPagesPdf; PrintPictureWithDialog
 // Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaPrint.h"
+
+#include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"
+#include "Plugins/Documents/UltraCanvasPDF.h"   // IPDFDocument (the engine only with ULTRACANVAS_PLUGIN_PDF)
+#include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"   // WordDocumentFormatFromExtension
+#include "UltraCanvasFileLoader.h"
+#include "UltraCanvasNativeDialogs.h"
+#include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasPresentationOdp.h"
+#include "UltraCanvasPresentationPpt.h"
+#include "UltraCanvasPresentationPptx.h"
+#include "UltraCanvasPresentationPrint.h"
+#include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasRichTextPrint.h"
+#include "UltraCanvasSupportedFormats.h"
 
 #include "DataFormats/UltraCanvasVectorRenderer.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"
@@ -12,11 +27,8 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasVectorPreview.h"   // RenderVectorDocumentPixmap
 
-#ifdef ULTRACANVAS_PLUGIN_PDF
-#include "Plugins/Documents/UltraCanvasPDF.h"
-#endif
-
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <utility>
 
@@ -24,6 +36,8 @@ namespace UltraCanvas {
 
 namespace {
 
+// What CreatePdfPrintPages says of a PDF that needs its password to open.
+constexpr const char* kPdfNeedsPassword = "The PDF is password-protected";
 constexpr double kPointsPerHundredthMM = 72.0 / 2540.0;
 // Where the page setup gives no margins: enough for any printer's
 // unprintable edge, little enough that the picture still fills the sheet.
@@ -104,6 +118,30 @@ std::vector<uint8_t> PixmapToRgba(UCPixmap& pixmap) {
         out[i * 4 + 3] = 255;
     }
     return out;
+}
+
+// Page `pageNumber` (1-based) of `document` drawn at `dpi` as packed RGBA on
+// white: a page's unpainted paper comes back transparent.
+bool RenderPageOnWhite(IPDFDocument& document, int pageNumber, float dpi,
+                       std::vector<uint8_t>& pixels, int& width, int& height) {
+    PDFRenderSettings settings;
+    settings.dpi = dpi;
+    settings.colorMode = PDFColorMode::RGBA;
+    const PDFRenderedPage rendered = document.RenderPage(pageNumber, settings);
+    if (!rendered.IsValid() || rendered.stride < rendered.width * 4) return false;
+    width = rendered.width;
+    height = rendered.height;
+    pixels.assign(static_cast<size_t>(width) * height * 4, 0);
+    for (int y = 0; y < height; ++y) {
+        const uint8_t* src = rendered.pixels.data() + static_cast<size_t>(y) * rendered.stride;
+        uint8_t* dst = pixels.data() + static_cast<size_t>(y) * width * 4;
+        for (int x = 0; x < width; ++x, src += 4, dst += 4) {
+            const unsigned a = src[3];
+            for (int c = 0; c < 3; ++c) dst[c] = static_cast<uint8_t>((src[c] * a + 255 * (255 - a) + 127) / 255);
+            dst[3] = 255;
+        }
+    }
+    return true;
 }
 
 // Draws the drawing fitted into `box` of `ctx`, keeping its aspect ratio.
@@ -222,25 +260,12 @@ public:
         // covers on the device (capped).
         double bw = 0.0, bh = 0.0;
         FitBox(w, h, turn ? area.height : area.width, turn ? area.width : area.height, bw, bh);
-        PDFRenderSettings settings;
-        settings.dpi = static_cast<float>(72.0 * bw * RasterScale(metrics) / w);
-        settings.colorMode = PDFColorMode::RGBA;
-        PDFRenderedPage rendered = document->RenderPage(pageIndex + 1, settings);
-        if (!rendered.IsValid()) {
+        std::vector<uint8_t> pixels;
+        int pw = 0, ph = 0;
+        if (!RenderPageOnWhite(*document, pageIndex + 1, static_cast<float>(72.0 * bw * RasterScale(metrics) / w),
+                               pixels, pw, ph)) {
             return IODeviceResult::Error(IODeviceResultCode::MediaError,
                                          "Page " + std::to_string(pageIndex + 1) + " could not be drawn");
-        }
-        // Packed RGBA on white: a page's unpainted paper is transparent.
-        const int pw = rendered.width, ph = rendered.height;
-        std::vector<uint8_t> pixels(static_cast<size_t>(pw) * ph * 4);
-        for (int y = 0; y < ph; ++y) {
-            const uint8_t* src = rendered.pixels.data() + static_cast<size_t>(y) * rendered.stride;
-            uint8_t* dst = pixels.data() + static_cast<size_t>(y) * pw * 4;
-            for (int x = 0; x < pw; ++x, src += 4, dst += 4) {
-                const unsigned a = src[3];
-                for (int c = 0; c < 3; ++c) dst[c] = static_cast<uint8_t>((src[c] * a + 255 * (255 - a) + 127) / 255);
-                dst[3] = 255;
-            }
         }
         if (turn) pixels = RotateQuarter(pixels, pw, ph);
         ImagePageSource page(pixels.data(), turn ? ph : pw, turn ? pw : ph);
@@ -355,7 +380,9 @@ IPrintPageSourcePtr CreatePdfPrintPages(const std::vector<uint8_t>& pdf, std::st
         return nullptr;
     }
     if (pdf.empty() || !document->OpenFromBytes(pdf)) {
-        error = "The PDF would not open";
+        error = document->GetLastOpenError() == PDFOpenError::NeedsPassword
+                ? kPdfNeedsPassword
+                : "The PDF would not open";
         return nullptr;
     }
     return std::make_shared<PdfPrintPages>(std::move(document));
@@ -364,6 +391,189 @@ IPrintPageSourcePtr CreatePdfPrintPages(const std::vector<uint8_t>& pdf, std::st
     error = "This build has no PDF engine";
     return nullptr;
 #endif
+}
+
+bool MakeDrawnPagesPdf(IPDFDocument& document, std::vector<uint8_t>& pdf, std::string& error, int dpi) {
+    const int count = document.GetPageCount();
+    if (count <= 0) {
+        error = "The document has no pages to print";
+        return false;
+    }
+    dpi = std::clamp(dpi, 72, 600);
+    std::unique_ptr<UltraCanvasPdfSurface> surface;
+    for (int page = 1; page <= count; ++page) {
+        std::vector<uint8_t> pixels;
+        int pw = 0, ph = 0;
+        if (!RenderPageOnWhite(document, page, static_cast<float>(dpi), pixels, pw, ph)) {
+            error = "Page " + std::to_string(page) + " could not be drawn";
+            return false;
+        }
+        // The page's own size, turned as it shows: what was drawn, in points.
+        const double w = pw * 72.0 / dpi;
+        const double h = ph * 72.0 / dpi;
+        if (!surface) {
+            surface = UltraCanvasPdfSurface::CreateInMemory(w, h, error);
+            if (!surface) return false;
+        } else {
+            surface->NextPage(w, h);
+        }
+        IRenderContext* ctx = surface->GetContext();
+        auto image = UCImageRaster::FromRgba(pixels.data(), pw, ph);
+        auto pixmap = image ? image->GetPixmap(0, 0, ImageFitMode::NoScale, 1.0f) : nullptr;
+        if (!ctx || !pixmap) {
+            error = "Page " + std::to_string(page) + " could not be put in the PDF";
+            return false;
+        }
+        ctx->DrawPixmap(*pixmap, Rect2Dd(0, 0, w, h), ImageFitMode::Fill);
+    }
+    if (!surface->Finish(error)) return false;
+    pdf = surface->GetBytes();
+    if (pdf.empty()) {
+        error = "The PDF came out empty";
+        return false;
+    }
+    return true;
+}
+
+IODeviceResult PrintPictureWithDialog(const PrintablePicture& picture, const std::string& documentName,
+                                      UltraCanvasWindowBase* parent) {
+    if (!picture.IsValid()) {
+        return IODeviceResult::Error(IODeviceResultCode::InvalidArgument, "There is no picture to print");
+    }
+    // The PDF is made at the paper chosen, so the dialog comes first.
+    NativePrintResult chosen = UltraCanvasNativeDialogs::RequestPrintSettings(documentName, parent);
+    if (!chosen.IsOK()) {
+        return IODeviceResult::Error(IODeviceResultCode::Cancelled, "The print dialog was cancelled");
+    }
+    std::vector<uint8_t> pdf;
+    std::string error;
+    if (!MakePicturePrintPdf(picture, chosen.options.page, pdf, error)) {
+        return IODeviceResult::Error(IODeviceResultCode::MediaError, error);
+    }
+    PrepareOptionsForPicture(chosen.options);
+    return PrintDocumentWithSettings(chosen, documentName, pdf, "application/pdf",
+                                     CreatePicturePrintPages(picture));
+}
+
+bool LoadPrintablePicture(const std::string& path, PrintablePicture& picture, std::string& error, int maxEdge) {
+    auto image = UCImageRaster::Get(path);
+    if (!image || !image->IsValid() || image->GetWidth() <= 0 || image->GetHeight() <= 0) {
+        error = "The picture could not be read";
+        return false;
+    }
+    int w = image->GetWidth();
+    int h = image->GetHeight();
+    const int longEdge = std::max(w, h);
+    std::shared_ptr<UCPixmap> pixmap;
+    if (maxEdge > 0 && longEdge > maxEdge) {
+        w = std::max(1, static_cast<int>(std::lround(static_cast<double>(w) * maxEdge / longEdge)));
+        h = std::max(1, static_cast<int>(std::lround(static_cast<double>(h) * maxEdge / longEdge)));
+        pixmap = image->GetPixmap(w, h, ImageFitMode::Fill, 1.0f);
+    } else {
+        pixmap = image->GetPixmap(0, 0, ImageFitMode::NoScale, 1.0f);
+    }
+    if (!pixmap || !pixmap->IsValid()) {
+        error = "The picture could not be decoded";
+        return false;
+    }
+    picture.rgba = PixmapToRgba(*pixmap);
+    picture.width = pixmap->GetRawWidth();
+    picture.height = pixmap->GetRawHeight();
+    picture.drawing.reset();
+    if (!picture.IsValid()) {
+        error = "The picture could not be decoded";
+        return false;
+    }
+    return true;
+}
+
+PrintableFileKind ClassifyPrintableFile(const std::string& path) {
+    std::string ext = PathToUtf8(PathFromUtf8(path).extension());
+    if (!ext.empty() && ext[0] == '.') ext.erase(0, 1);
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (ext.empty()) return PrintableFileKind::NotPrintable;
+    if (ext == "pdf") return PrintableFileKind::Pdf;
+    if (IsPptxExtension(ext) || IsOdpExtension(ext) || IsPptExtension(ext)) return PrintableFileKind::Presentation;
+    switch (WordDocumentFormatFromExtension(ext)) {
+        case WordDocumentFormat::Odt:
+        case WordDocumentFormat::Docx:
+        case WordDocumentFormat::LegacyDoc:
+            return PrintableFileKind::WordDocument;
+        default:
+            break;
+    }
+    // A drawing prints as vectors; SVG among them, though the image
+    // pipeline reads it too.
+    if (UltraCanvasFileLoader::CanLoadVectorDocument(ext)) return PrintableFileKind::Drawing;
+    for (const std::string& bitmap : UltraCanvasFileLoader::GetSupportedLoadExtensions(MediaFormatCategory::Bitmap)) {
+        if (bitmap == ext) return PrintableFileKind::Picture;
+    }
+    return PrintableFileKind::NotPrintable;
+}
+
+namespace {
+IODeviceResult Refused(const std::string& why) {
+    return IODeviceResult::Error(IODeviceResultCode::MediaError, why);
+}
+}
+
+IODeviceResult PrintFileWithDialog(const std::string& path, UltraCanvasWindowBase* parent) {
+    const std::string name = PathToUtf8(PathFromUtf8(path).filename());
+    std::string error;
+    switch (ClassifyPrintableFile(path)) {
+        case PrintableFileKind::Pdf: {
+            FileBytesResult read = UltraCanvasFileLoader::LoadFile(path);
+            if (!read.success || read.bytes.empty()) return Refused(read.error.empty() ? "It could not be read" : read.error);
+            // Pages for the printers that cannot read a PDF; without a PDF
+            // engine there are none, and those printers say so by name.
+            IPrintPageSourcePtr pages = CreatePdfPrintPages(read.bytes, error);
+            if (!pages && error == kPdfNeedsPassword) {
+                return Refused("It is password-protected: open it in UltraViewer, unlock it, and print it there");
+            }
+            return PrintDocumentWithDialog(name, read.bytes, "application/pdf", parent, pages);
+        }
+        case PrintableFileKind::WordDocument: {
+            auto document = UltraCanvasFileLoader::LoadTextDocument(path, error);
+            if (!document) return Refused(error.empty() ? "It could not be read" : error);
+            // Laid out as print lays it out, by an element of its own that is
+            // never shown.
+            auto layout = std::make_shared<UltraCanvasRichTextEdit>("PrintFileLayout", 0, 0, 1, 1);
+            layout->SetShowFontNotice(false);
+            layout->SetDocument(document);
+            std::vector<uint8_t> pdf;
+            if (!layout->ExportToPdf(pdf, error)) return Refused(error);
+            return PrintDocumentWithDialog(name, pdf, "application/pdf", parent, CreateRichDocumentPrintPages(*layout));
+        }
+        case PrintableFileKind::Presentation: {
+            PptxPresentation deck;
+            if (!UltraCanvasFileLoader::LoadPresentation(path, deck, error, std::string(), true)) {
+                return Refused(error.empty() ? "It could not be read" : error);
+            }
+            auto pages = std::make_shared<PresentationPrintPages>(deck);
+            std::vector<uint8_t> pdf;
+            if (!pages->ExportPdf(pdf, error)) return Refused(error);
+            return PrintDocumentWithDialog(name, pdf, "application/pdf", parent, pages);
+        }
+        case PrintableFileKind::Drawing: {
+            PrintablePicture picture;
+            picture.drawing = UltraCanvasFileLoader::LoadVectorDocument(path, error);
+            if (!picture.drawing) {
+                // A drawing no reader takes may still be a picture the image
+                // pipeline draws (an SVG without the vector plugin).
+                if (!LoadPrintablePicture(path, picture, error)) return Refused(error);
+            }
+            return PrintPictureWithDialog(picture, name, parent);
+        }
+        case PrintableFileKind::Picture: {
+            PrintablePicture picture;
+            if (!LoadPrintablePicture(path, picture, error)) return Refused(error);
+            return PrintPictureWithDialog(picture, name, parent);
+        }
+        case PrintableFileKind::NotPrintable:
+            break;
+    }
+    return IODeviceResult::Error(IODeviceResultCode::NotSupported, "Files of this type do not print");
 }
 
 } // namespace UltraCanvas

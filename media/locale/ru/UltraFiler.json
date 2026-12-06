@@ -326,8 +326,9 @@
   "Portable device": "Портативное устройство",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Стандартные папки: Рабочий стол, Документы, Загрузки, Музыка, Изображения, Видео — определяются через платформу, поэтому перенаправленная или локализованная папка тоже учитывается.",
   "Print: \"{0}\" is too large ({1}).": "Печать: «{0}» слишком велик ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Печать: «{0}» не напечатан: {1}",
   "Print: cannot read \"{0}\".": "Печать: не удаётся прочитать «{0}».",
-  "Print: no text files selected - only text files can be printed yet.": "Печать: не выбраны текстовые файлы — пока можно печатать только текстовые файлы.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Печать: не выбрано ничего, что можно напечатать, — печатаются тексты, изображения, рисунки, PDF, документы и презентации.",
   "Progress window - shown once the operation has been running for:": "Окно хода выполнения — показывается, когда операция выполняется дольше, чем:",
   "Projects": "Проекты",
   "Protected files": "Защищённые файлы",
@@ -554,6 +555,11 @@
     "one": "{n} значок",
     "few": "{n} значка",
     "many": "{n} значков"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "Пропущен {n} элемент, который не печатается.",
+    "few": "Пропущено {n} элемента, которые не печатаются.",
+    "many": "Пропущено {n} элементов, которые не печатаются."
   },
   "{n} result": {
     "one": "{n} результат",

@@ -322,8 +322,9 @@
   "Portable device": "Φορητή συσκευή",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Προκαθορισμένοι φάκελοι: Επιφάνεια εργασίας, Έγγραφα, Λήψεις, Μουσική, Εικόνες, Βίντεο - εντοπίζονται μέσω της πλατφόρμας, ώστε να μετράει και ένας ανακατευθυνόμενος ή τοπικοποιημένος φάκελος.",
   "Print: \"{0}\" is too large ({1}).": "Εκτύπωση: το «{0}» είναι πολύ μεγάλο ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Εκτύπωση: το «{0}» δεν εκτυπώθηκε: {1}",
   "Print: cannot read \"{0}\".": "Εκτύπωση: δεν είναι δυνατή η ανάγνωση του «{0}».",
-  "Print: no text files selected - only text files can be printed yet.": "Εκτύπωση: δεν επιλέχθηκαν αρχεία κειμένου - προς το παρόν μπορούν να εκτυπωθούν μόνο αρχεία κειμένου.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Εκτύπωση: δεν επιλέχθηκε τίποτα εκτυπώσιμο - εκτυπώνονται κείμενα, εικόνες, σχέδια, PDF, έγγραφα και παρουσιάσεις.",
   "Progress window - shown once the operation has been running for:": "Παράθυρο προόδου - εμφανίζεται όταν η λειτουργία εκτελείται ήδη για:",
   "Projects": "Έργα",
   "Protected files": "Προστατευμένα αρχεία",
@@ -539,6 +540,10 @@
   "{n} icon": {
     "one": "{n} εικονίδιο",
     "other": "{n} εικονίδια"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "Παραλείφθηκε {n} στοιχείο που δεν εκτυπώνεται.",
+    "other": "Παραλείφθηκαν {n} στοιχεία που δεν εκτυπώνονται."
   },
   "{n} result": {
     "one": "{n} αποτέλεσμα",

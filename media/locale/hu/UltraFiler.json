@@ -322,8 +322,9 @@
   "Portable device": "Hordozható eszköz",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Előre meghatározott mappák: Asztal, Dokumentumok, Letöltések, Zene, Képek, Videók – a platformon keresztül feloldva, így az átirányított vagy honosított mappa is számít.",
   "Print: \"{0}\" is too large ({1}).": "Nyomtatás: „{0}” túl nagy ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Nyomtatás: „{0}” nem lett kinyomtatva: {1}",
   "Print: cannot read \"{0}\".": "Nyomtatás: „{0}” nem olvasható.",
-  "Print: no text files selected - only text files can be printed yet.": "Nyomtatás: nincs kijelölve szövegfájl – egyelőre csak szövegfájlok nyomtathatók.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Nyomtatás: nincs kijelölve semmi nyomtatható – szövegek, képek, rajzok, PDF-ek, dokumentumok és bemutatók nyomtathatók.",
   "Progress window - shown once the operation has been running for:": "Folyamatablak – akkor jelenik meg, ha a művelet már ennyi ideje fut:",
   "Projects": "Projektek",
   "Protected files": "Védett fájlok",
@@ -539,6 +540,10 @@
   "{n} icon": {
     "one": "{n} ikon",
     "other": "{n} ikon"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "{n} nem nyomtatható elem kimaradt.",
+    "other": "{n} nem nyomtatható elem kimaradt."
   },
   "{n} result": {
     "one": "{n} találat",

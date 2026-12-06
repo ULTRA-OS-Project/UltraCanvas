@@ -326,8 +326,9 @@
   "Portable device": "Dispozitiv portabil",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Dosare predefinite: Desktop, Documente, Descărcări, Muzică, Imagini, Videoclipuri - determinate prin platformă, astfel încât un dosar redirecționat sau localizat este luat în considerare.",
   "Print: \"{0}\" is too large ({1}).": "Imprimare: „{0}” este prea mare ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Imprimare: „{0}” nu a fost imprimat: {1}",
   "Print: cannot read \"{0}\".": "Imprimare: „{0}” nu poate fi citit.",
-  "Print: no text files selected - only text files can be printed yet.": "Imprimare: niciun fișier text selectat - deocamdată pot fi imprimate doar fișiere text.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Imprimare: nu este selectat nimic imprimabil - se imprimă texte, imagini, desene, PDF-uri, documente și prezentări.",
   "Progress window - shown once the operation has been running for:": "Fereastră de progres - afișată după ce operația rulează de:",
   "Projects": "Proiecte",
   "Protected files": "Fișiere protejate",
@@ -554,6 +555,11 @@
     "one": "{n} pictogramă",
     "few": "{n} pictograme",
     "other": "{n} de pictograme"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "{n} element care nu se imprimă a fost omis.",
+    "few": "{n} elemente care nu se imprimă au fost omise.",
+    "other": "{n} de elemente care nu se imprimă au fost omise."
   },
   "{n} result": {
     "one": "{n} rezultat",

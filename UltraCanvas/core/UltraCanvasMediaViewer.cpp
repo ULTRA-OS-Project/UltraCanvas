@@ -122,7 +122,7 @@
 #include "UltraCanvasElementPlugins.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 #include "UltraCanvasMediaPrint.h"  // Print: a picture on its page, a PDF's pages
-#include "UltraCanvasNativeDialogs.h"   // the print dialog
+#include "UltraCanvasPresentationPrint.h"   // a deck's slides for the printer
 #include "UltraCanvasRasterLayer.h"     // the picture as shown, as RGBA, for Print
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"   // PrintDocumentWith...
 #include "UltraCanvasFontViewer.h"
@@ -3738,6 +3738,40 @@ void UltraCanvasMediaViewer::Print() {
     };
 
     std::string error;
+#ifdef ULTRACANVAS_PLUGIN_PDF
+    IPDFDocument* shown = (activeKind == MediaKind::Document && pdfView)
+            ? static_cast<UltraCanvasPDFView*>(pdfView.get())->GetDocument() : nullptr;
+    if (shown && IsPresentationFile(path)) {
+        // A deck as its slides, drawn as the show draws them - into the PDF
+        // and, for the printers that draw, onto their pages.
+        auto* deck = dynamic_cast<UltraCanvasPresentationPages*>(shown);
+        if (!deck) {
+            fail(Tr("The file could not be read."));
+            return;
+        }
+        auto pages = std::make_shared<PresentationPrintPages>(deck->GetPresentation());
+        std::vector<uint8_t> pdf;
+        if (!pages->ExportPdf(pdf, error)) {
+            fail(error);
+            return;
+        }
+        report(PrintDocumentWithDialog(name, pdf, "application/pdf", parent, pages));
+        return;
+    }
+    if (shown && unlocked && !IsWordProcessingFile(path)) {
+        // A PDF opened with its password: its bytes stay encrypted, so the
+        // printer gets the pages it was unlocked to show, drawn into a PDF
+        // of their own - which carries no password - and as pages to draw.
+        std::vector<uint8_t> pdf;
+        if (!MakeDrawnPagesPdf(*shown, pdf, error)) {
+            fail(error);
+            return;
+        }
+        IPrintPageSourcePtr pages = CreatePdfPrintPages(pdf, error);
+        report(PrintDocumentWithDialog(name, pdf, "application/pdf", parent, pages));
+        return;
+    }
+#endif
     if (activeKind == MediaKind::Document) {
         // A PDF as it is, a word-processing document as the PDF it is shown
         // as; and the same as pages to draw, for the printers that cannot
@@ -3762,15 +3796,7 @@ void UltraCanvasMediaViewer::Print() {
         fail(error);   // GetProcessedPixels says why
         return;
     }
-    NativePrintResult chosen = UltraCanvasNativeDialogs::RequestPrintSettings(name, parent);
-    if (!chosen.IsOK()) return;
-    std::vector<uint8_t> pdf;
-    if (!MakePicturePrintPdf(picture, chosen.options.page, pdf, error)) {
-        fail(error);
-        return;
-    }
-    PrepareOptionsForPicture(chosen.options);
-    report(PrintDocumentWithSettings(chosen, name, pdf, "application/pdf", CreatePicturePrintPages(picture)));
+    report(PrintPictureWithDialog(picture, name, parent));
 }
 
 void UltraCanvasMediaViewer::Next() {
@@ -4433,11 +4459,11 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
         }
         case MediaKind::Document:   // PDF page zoom
             t.zoom = true;
-            // A PDF prints as it is - but not one opened with a password,
-            // whose bytes a printer cannot read - and a word-processing
-            // document as the pages it is shown as. A deck not yet.
+            // A PDF prints as it is (one opened with its password as the
+            // pages it shows), a word-processing document and a deck as the
+            // pages they are shown as. Nothing while it waits for Unlock.
             if (IsWordProcessingFile(path)) t.print = !shownDocumentPdf.empty() && !IsLocked();
-            else if (!IsPresentationFile(path)) t.print = !IsLocked() && !unlocked && DocumentViewIsOpen(pdfView);
+            else t.print = !IsLocked() && DocumentViewIsOpen(pdfView);
             break;
         case MediaKind::Book:       // reading text scale
             t.zoom = true;

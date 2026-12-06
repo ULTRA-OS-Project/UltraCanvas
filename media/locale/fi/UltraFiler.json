@@ -322,8 +322,9 @@
   "Portable device": "Kannettava laite",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Ennalta määritetyt kansiot: Työpöytä, Asiakirjat, Lataukset, Musiikki, Kuvat, Videot – selvitetään alustan kautta, joten uudelleenohjattu tai lokalisoitu kansio lasketaan mukaan.",
   "Print: \"{0}\" is too large ({1}).": "Tulostus: ”{0}” on liian suuri ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Tulostus: ”{0}” ei tulostunut: {1}",
   "Print: cannot read \"{0}\".": "Tulostus: kohdetta ”{0}” ei voi lukea.",
-  "Print: no text files selected - only text files can be printed yet.": "Tulostus: tekstitiedostoja ei ole valittu – toistaiseksi vain tekstitiedostoja voi tulostaa.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Tulostus: mitään tulostettavaa ei ole valittu – tekstit, kuvat, piirrokset, PDF:t, asiakirjat ja esitykset tulostuvat.",
   "Progress window - shown once the operation has been running for:": "Edistymisikkuna – näytetään, kun toiminto on ollut käynnissä:",
   "Projects": "Projektit",
   "Protected files": "Suojatut tiedostot",
@@ -539,6 +540,10 @@
   "{n} icon": {
     "one": "{n} kuvake",
     "other": "{n} kuvaketta"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "{n} kohde, joka ei tulostu, ohitettiin.",
+    "other": "{n} kohdetta, jotka eivät tulostu, ohitettiin."
   },
   "{n} result": {
     "one": "{n} tulos",

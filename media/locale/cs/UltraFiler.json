@@ -326,8 +326,9 @@
   "Portable device": "Přenosné zařízení",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Předdefinované složky: Plocha, Dokumenty, Stažené soubory, Hudba, Obrázky, Videa – zjišťované přes platformu, takže se počítá i přesměrovaná nebo lokalizovaná složka.",
   "Print: \"{0}\" is too large ({1}).": "Tisk: „{0}“ je příliš velký ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Tisk: „{0}“ nebyl vytištěn: {1}",
   "Print: cannot read \"{0}\".": "Tisk: „{0}“ nelze přečíst.",
-  "Print: no text files selected - only text files can be printed yet.": "Tisk: nejsou vybrány žádné textové soubory – zatím lze tisknout jen textové soubory.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Tisk: není vybráno nic, co lze vytisknout – tisknou se texty, obrázky, kresby, PDF, dokumenty a prezentace.",
   "Progress window - shown once the operation has been running for:": "Okno průběhu – zobrazí se, jakmile operace běží déle než:",
   "Projects": "Projekty",
   "Protected files": "Chráněné soubory",
@@ -554,6 +555,11 @@
     "one": "{n} ikona",
     "few": "{n} ikony",
     "other": "{n} ikon"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "{n} položka, kterou nelze vytisknout, byla přeskočena.",
+    "few": "{n} položky, které nelze vytisknout, byly přeskočeny.",
+    "other": "{n} položek, které nelze vytisknout, bylo přeskočeno."
   },
   "{n} result": {
     "one": "{n} výsledek",

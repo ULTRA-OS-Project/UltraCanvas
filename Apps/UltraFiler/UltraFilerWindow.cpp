@@ -65,6 +65,9 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.57.0 - Print prints pictures, drawings, PDFs, word-processing documents and decks
+//                  too, as the Media Viewer prints them (PrintFileWithDialog,
+//                  UltraCanvasMediaPrint.h); plain text as before
 // Version: 1.56.5 - the toolbar's New menu carries the filer's New > icons (NewFolderIconPath,
 //                  NewDocumentIconPath)
 // Version: 1.56.4 - the folder tree's context menu and the Add drive menu carry icons
@@ -205,6 +208,7 @@
 #include "UltraCanvasMacBundle.h"      // a pinned application bundle, by path
 #include "UltraCanvasFontFile.h"        // IsFontFileExtension, for the double-click rule
 #include "UltraCanvasNativeDialogs.h"
+#include "UltraCanvasMediaPrint.h"      // Print: a picture, a drawing, a PDF, a document, a deck
 #include "UltraCanvasSupportedFormats.h"  // its image formats
 #include "UltraCanvasTooltipManager.h"  // the promote button's tooltip outlives it
 #include "UltraCanvasUtils.h"
@@ -1933,28 +1937,47 @@ void UltraFilerWindow::OpenFolders(const std::vector<std::string>& paths) {
 // ===== EXTRAS (context menu: Print / Share / Attributes / Access) =====
 
 void UltraFilerWindow::HandlePrint(const std::vector<FilerEntry>& targets) {
-    // Plain text goes through the OS print dialog; other file kinds have no
-    // renderer yet and are skipped with a note.
-    constexpr uint64_t kMaxPrintBytes = 4ull * 1024 * 1024;
+    // Pictures, drawings, PDFs, word-processing documents and decks print as
+    // the Media Viewer prints them (PrintFileWithDialog); plain text goes
+    // through the OS print dialog as text. Anything else is skipped with a
+    // note.
+    constexpr uint64_t kMaxPrintBytes = 4ull * 1024 * 1024;   // plain text
     constexpr size_t   kMaxPrintJobs  = 5;   // one dialog per file
 
     std::vector<FilerEntry> printable;
     size_t skipped = 0;
     for (const FilerEntry& e : targets) {
         if (e.isDirectory) continue;
-        if (e.category == FilerFileCategory::Text) printable.push_back(e);
-        else ++skipped;
+        if (ClassifyPrintableFile(e.path) != PrintableFileKind::NotPrintable ||
+            e.category == FilerFileCategory::Text)
+            printable.push_back(e);
+        else
+            ++skipped;
     }
     if (printable.empty()) {
         if (statusLabel)
-            statusLabel->SetText(Tr("Print: no text files selected - only text "
-                                    "files can be printed yet."));
+            statusLabel->SetText(Tr("Print: nothing printable is selected - text, pictures, drawings, "
+                                    "PDFs, documents and presentations print."));
         return;
     }
 
     size_t printed = 0;
-    for (size_t i = 0; i < printable.size() && i < kMaxPrintJobs; ++i) {
+    std::string printedName;   // the one sent, when one was
+    bool cancelled = false;
+    for (size_t i = 0; i < printable.size() && i < kMaxPrintJobs && !cancelled; ++i) {
         const FilerEntry& e = printable[i];
+        if (ClassifyPrintableFile(e.path) != PrintableFileKind::NotPrintable) {
+            const IODeviceResult result = PrintFileWithDialog(e.path, window.get());
+            if (result.success) {
+                ++printed;
+                printedName = e.name;
+            } else if (result.code == IODeviceResultCode::Cancelled) {
+                cancelled = true;   // a cancelled dialog cancels the remaining queue too
+            } else if (statusLabel) {
+                statusLabel->SetText(TrF("Print: \"{0}\" was not printed: {1}", e.name, result.message));
+            }
+            continue;
+        }
         if (e.size > kMaxPrintBytes) {
             if (statusLabel)
                 statusLabel->SetText(TrF("Print: \"{0}\" is too large ({1}).", e.name, FormatFileSize(e.size)));
@@ -1968,21 +1991,24 @@ void UltraFilerWindow::HandlePrint(const std::vector<FilerEntry>& targets) {
         }
         std::ostringstream buffer;
         buffer << in.rdbuf();
-        // A cancelled dialog cancels the remaining queue too.
         if (!UltraCanvasNativeDialogs::ShowPrintDialog(e.name, buffer.str(),
                                                        window.get()))
-            break;
-        ++printed;
+            cancelled = true;
+        else {
+            ++printed;
+            printedName = e.name;
+        }
     }
 
     if (printed > 0 && statusLabel) {
         std::string text = printed == 1
-                ? TrF("Sent \"{0}\" to the printer.", printable.front().name)
+                ? TrF("Sent \"{0}\" to the printer.", printedName)
                 : TrF("Sent {0} files to the printer.", printed);
         if (printable.size() > kMaxPrintJobs)
             text += " " + TrF("First {0} of {1} only.", kMaxPrintJobs, printable.size());
         if (skipped > 0)
-            text += " " + std::to_string(skipped) + " non-text item(s) skipped.";
+            text += " " + TrN("{n} item that does not print was skipped.",
+                              "{n} items that do not print were skipped.", static_cast<long long>(skipped));
         statusLabel->SetText(text);
     }
 }

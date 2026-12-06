@@ -322,8 +322,9 @@
   "Portable device": "Draagbaar apparaat",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Vooraf gedefinieerde mappen: Bureaublad, Documenten, Downloads, Muziek, Afbeeldingen, Video's – bepaald via het platform, zodat ook een omgeleide of gelokaliseerde map meetelt.",
   "Print: \"{0}\" is too large ({1}).": "Afdrukken: '{0}' is te groot ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Afdrukken: '{0}' is niet afgedrukt: {1}",
   "Print: cannot read \"{0}\".": "Afdrukken: kan '{0}' niet lezen.",
-  "Print: no text files selected - only text files can be printed yet.": "Afdrukken: geen tekstbestanden geselecteerd - alleen tekstbestanden kunnen nog worden afgedrukt.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Afdrukken: niets afdrukbaars geselecteerd - tekst, afbeeldingen, tekeningen, pdf's, documenten en presentaties worden afgedrukt.",
   "Progress window - shown once the operation has been running for:": "Voortgangsvenster - getoond zodra de bewerking zo lang loopt:",
   "Projects": "Projecten",
   "Protected files": "Beveiligde bestanden",
@@ -539,6 +540,10 @@
   "{n} icon": {
     "one": "{n} pictogram",
     "other": "{n} pictogrammen"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "{n} item dat niet afdrukt, is overgeslagen.",
+    "other": "{n} items die niet afdrukken, zijn overgeslagen."
   },
   "{n} result": {
     "one": "{n} resultaat",

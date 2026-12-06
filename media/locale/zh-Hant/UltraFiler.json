@@ -318,8 +318,9 @@
   "Portable device": "可攜式裝置",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "預先定義的資料夾：桌面、文件、下載、音樂、圖片、影片，透過平台解析，因此重新導向或本地化的資料夾也算在內。",
   "Print: \"{0}\" is too large ({1}).": "列印：「{0}」太大（{1}）。",
+  "Print: \"{0}\" was not printed: {1}": "列印：「{0}」未列印：{1}",
   "Print: cannot read \"{0}\".": "列印：無法讀取「{0}」。",
-  "Print: no text files selected - only text files can be printed yet.": "列印：未選取文字檔案 - 目前只能列印文字檔案。",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "列印：未選取可列印的項目 - 可以列印文字、圖片、繪圖、PDF、文件和簡報。",
   "Progress window - shown once the operation has been running for:": "進度視窗 - 作業執行超過以下時間後顯示：",
   "Projects": "專案",
   "Protected files": "受保護的檔案",
@@ -524,6 +525,9 @@
   },
   "{n} icon": {
     "other": "{n} 個圖示"
+  },
+  "{n} item that does not print was skipped.": {
+    "other": "已略過 {n} 個無法列印的項目。"
   },
   "{n} result": {
     "other": "{n} 個結果"

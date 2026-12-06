@@ -395,8 +395,9 @@
   "Portable device": "Portable device",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.",
   "Print: \"{0}\" is too large ({1}).": "Print: \"{0}\" is too large ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Print: \"{0}\" was not printed: {1}",
   "Print: cannot read \"{0}\".": "Print: cannot read \"{0}\".",
-  "Print: no text files selected - only text files can be printed yet.": "Print: no text files selected - only text files can be printed yet.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.",
   "Progress window - shown once the operation has been running for:": "Progress window - shown once the operation has been running for:",
   "Projects": "Projects",
   "Protected files": "Protected files",
@@ -620,6 +621,10 @@
   "{n} item cut - paste them where they should go": {
     "one": "{n} item cut - paste them where they should go",
     "other": "{n} items cut - paste them where they should go"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "{n} item that does not print was skipped.",
+    "other": "{n} items that do not print were skipped."
   },
   "{n} result": {
     "one": "{n} result",

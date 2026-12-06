@@ -318,8 +318,9 @@
   "Portable device": "便携式设备",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "预定义文件夹：桌面、文档、下载、音乐、图片、视频——通过平台解析，因此重定向或本地化的文件夹也算在内。",
   "Print: \"{0}\" is too large ({1}).": "打印：“{0}”太大（{1}）。",
+  "Print: \"{0}\" was not printed: {1}": "打印：“{0}”未打印：{1}",
   "Print: cannot read \"{0}\".": "打印：无法读取“{0}”。",
-  "Print: no text files selected - only text files can be printed yet.": "打印：未选择文本文件——目前只能打印文本文件。",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "打印：未选择可打印的项目——可以打印文本、图片、绘图、PDF、文档和演示文稿。",
   "Progress window - shown once the operation has been running for:": "进度窗口 - 在操作运行以下时间后显示：",
   "Projects": "项目",
   "Protected files": "受保护的文件",
@@ -524,6 +525,9 @@
   },
   "{n} icon": {
     "other": "{n} 个图标"
+  },
+  "{n} item that does not print was skipped.": {
+    "other": "已跳过 {n} 个无法打印的项目。"
   },
   "{n} result": {
     "other": "{n} 个结果"

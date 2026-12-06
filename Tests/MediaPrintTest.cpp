@@ -3,13 +3,22 @@
 // printer: where a picture lands on its page, the PDF made of it, the picture
 // as a page to draw for a printer that cannot read the PDF, and a PDF's pages
 // drawn for such a printer.
+// Version: 1.1.0 - a PDF's pages drawn into a new one (MakeDrawnPagesPdf), a file's
+//                  printable kind (ClassifyPrintableFile), a picture file read for
+//                  printing, shrunk to its limit (LoadPrintablePicture)
 // Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaPrint.h"
 #include "UltraCanvasImage.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"
+#ifdef ULTRACANVAS_PLUGIN_PDF
+#include "Plugins/Documents/UltraCanvasPDF.h"
+#endif
 
+#include <filesystem>
+
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -212,6 +221,88 @@ void TestPdfPages(const std::vector<uint8_t>& pdf) {
     Check(CreatePdfPrintPages(junk, junkError) == nullptr && !junkError.empty(), "bytes that are no PDF are refused");
 }
 
+void TestDrawnPagesPdf(const std::vector<uint8_t>& pdf) {
+    std::cout << "A PDF's pages drawn into a new PDF\n";
+#ifdef ULTRACANVAS_PLUGIN_PDF
+    auto source = PDFEngineFactory::Create();
+    if (!source || !source->OpenFromBytes(pdf)) {
+        std::cout << "  [SKIP] no PDF engine in this build\n";
+        return;
+    }
+    std::vector<uint8_t> drawn;
+    std::string error;
+    Check(MakeDrawnPagesPdf(*source, drawn, error, 72), "the open document's pages make a PDF (" + error + ")");
+    auto reopened = PDFEngineFactory::Create();
+    Check(reopened && reopened->OpenFromBytes(drawn), "... that opens, without a password");
+    if (!reopened || !reopened->IsOpen()) return;
+    Check(reopened->GetPageCount() == 1, "... with the one page");
+    const PDFPageInfo info = reopened->GetPageInfo(1);
+    Check(Near(info.widthPt, kA4H, 1.5) && Near(info.heightPt, kA4W, 1.5),
+          "... at the page's own size (A4, on its side)");
+
+    auto pages = CreatePdfPrintPages(drawn, error);
+    RecordingTarget target(1100, 800, 100);
+    Check(pages && pages->Prepare(target).success && pages->DrawPage(0, target).success,
+          "its page draws for a printer that cannot read PDF");
+    Check(target.redPixels > static_cast<long>(target.lastWidth) * target.lastHeight / 2,
+          "... and the picture is on it");
+
+    auto unopened = PDFEngineFactory::Create();
+    std::vector<uint8_t> none;
+    std::string noneError;
+    Check(unopened && !MakeDrawnPagesPdf(*unopened, none, noneError) && !noneError.empty(),
+          "a document with no pages makes no PDF, and says why");
+#else
+    (void)pdf;
+    std::cout << "  [SKIP] no PDF engine in this build\n";
+#endif
+}
+
+void TestClassify() {
+    std::cout << "A file's printable kind\n";
+    Check(ClassifyPrintableFile("report.pdf") == PrintableFileKind::Pdf, "a PDF");
+    Check(ClassifyPrintableFile("/home/me/Letter.DOCX") == PrintableFileKind::WordDocument,
+          "a Word document, whatever the case of its extension");
+    Check(ClassifyPrintableFile("notes.odt") == PrintableFileKind::WordDocument, "an OpenDocument text");
+    Check(ClassifyPrintableFile("deck.pptx") == PrintableFileKind::Presentation &&
+          ClassifyPrintableFile("deck.odp") == PrintableFileKind::Presentation,
+          "a deck");
+    Check(ClassifyPrintableFile("photo.png") == PrintableFileKind::Picture &&
+          ClassifyPrintableFile("photo.jpg") == PrintableFileKind::Picture,
+          "a picture");
+    Check(ClassifyPrintableFile("clip.mp4") == PrintableFileKind::NotPrintable &&
+          ClassifyPrintableFile("song.mp3") == PrintableFileKind::NotPrintable &&
+          ClassifyPrintableFile("README") == PrintableFileKind::NotPrintable,
+          "a video, a sound and a file with no extension are not");
+    Check(ClassifyPrintableFile("notes.txt") == PrintableFileKind::NotPrintable,
+          "plain text is left to the text printer");
+}
+
+void TestLoadPicture() {
+    std::cout << "A picture file read for printing\n";
+    const std::filesystem::path image =
+            std::filesystem::path(__FILE__).parent_path().parent_path() / "media" / "images" / "artist.jpg";
+    PrintablePicture picture;
+    std::string error;
+    if (!std::filesystem::exists(image)) {
+        std::cout << "  [SKIP] " << image.string() << " is not here\n";
+    } else {
+        Check(LoadPrintablePicture(image.string(), picture, error) && picture.IsValid(),
+              "a JPEG reads (" + error + ")");
+        PrintablePicture small;
+        Check(LoadPrintablePicture(image.string(), small, error, 64) &&
+              std::max(small.width, small.height) == 64,
+              "... and shrinks to the limit on its long side");
+        Check(std::abs(static_cast<double>(small.width) / small.height -
+                       static_cast<double>(picture.width) / picture.height) < 0.05,
+              "... keeping its proportions");
+    }
+    PrintablePicture none;
+    std::string noneError;
+    Check(!LoadPrintablePicture("/no/such/picture.png", none, noneError) && !noneError.empty(),
+          "a file that is not there is refused, and why");
+}
+
 } // namespace
 
 int main() {
@@ -220,6 +311,9 @@ int main() {
     const std::vector<uint8_t> pdf = TestPdf();
     TestPicturePages();
     TestPdfPages(pdf);
+    TestDrawnPagesPdf(pdf);
+    TestClassify();
+    TestLoadPicture();
     std::cout << (g_failures == 0 ? "All media print checks passed\n" : "Media print checks FAILED\n");
     return g_failures == 0 ? 0 : 1;
 }
