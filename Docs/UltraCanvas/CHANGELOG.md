@@ -1,3 +1,68 @@
+#### 2026-12-06 *0.9.662*
+- **Android: a second window can be used - the demo's About window closes.**
+  An activity has one surface and every phone window fills it, but the first
+  window made received every touch, key and back press, whatever was shown
+  over it. With a modal window on top the core then discarded each tap as not
+  aimed at the modal window: UltraCanvas Demo drew its About window at start
+  and the OK button could not be pressed, nor could anything else.
+  - `UltraCanvasAndroidApplication` now keeps the phone windows as a stack
+    (`UltraCanvasScreenWindowStack`, a header in `UltraCanvas/include/` the
+    iOS backend shares; `Tests/ScreenWindowStackTest` checks its order on any
+    platform).
+    The topmost visible one is the screen: it alone presents, and
+    `GetPrimaryWindow()` returns it, so touches, keys, the IME's text and the
+    back button go to it. `Show()` and `RaiseAndFocus()` put a window on top;
+    hiding or closing it uncovers the one beneath, which is repainted and
+    given the focus. The back button so closes a dialog before the
+    application.
+  - A gesture stays with the window its press went to, and the surface's
+    lifecycle (created, destroyed, resized, rotated) reaches every phone
+    window, so one that was beneath has the right size when it is uncovered.
+  - The application's destructor destroys its windows before its own members
+    go, as the base class asks of every platform.
+  - `scripts/android-emulator-smoke.sh` had always started the demo with
+    `--no-about`, which is why this was not seen. Its last step now starts it
+    without, taps the OK button (the demo logs where it is) and requires the
+    tap to land on it and the main window to come back with a frame.
+  - Checked with the NDK's compiler and a dry run of the script against a
+    stand-in `adb`; not yet run on a device or an emulator. See *Phone mode:
+    one surface, a stack of windows* in `UltraCanvas/OS/Android/README.md`.
+- **The embedded window manager's title-bar buttons click.**
+  `UltraCanvasEmbeddedWindowFrame` tells a press on minimize, maximize or
+  close from a press on the title by the element under the pointer, and
+  looked that up at the event's `pointer` - which, by the time a window's
+  event filter runs, is local to the element the press is handed to. A press
+  on a button was looked up near the bar's top-left corner, found the title,
+  began a window move and was consumed: the button never saw it. It is looked
+  up at `pointerWindow` now. This is what kept MobilePC's windows on Android
+  from being closed, minimized or maximized. `Tests/EmbeddedWindowFrameTest`
+  sends presses through the application's dispatch and fails on the old code.
+- **iOS: a second window can be used.** The iOS backend had the fault found
+  on Android in UltraCanvas Demo's About window: the root view has one layer
+  and every window fills it, but the first window made received every touch,
+  key and pointer press, whatever was shown over it - and every window put
+  its frames into the layer, so one beneath could replace the one on top.
+  With a modal window on top the core discarded each tap as not aimed at it.
+  - `UltraCanvasiOSApplication` keeps its windows in the stack the Android
+    backend uses (`UltraCanvasScreenWindowStack`). The topmost visible one is
+    the screen: it alone presents, and `GetPrimaryWindow()` returns it, so
+    fingers, the pointer, keys and the keyboard's text go to it. `Show()` and
+    `RaiseAndFocus()` (a no-op before) put a window on top; hiding or closing
+    it uncovers the one beneath, which is repainted and given the focus.
+  - A finger's gesture and a trackpad's press stay with the window they began
+    in. The view's size changes and the background reach every window, not
+    only the one on screen. The margins' colour follows the window on screen.
+  - A window going away clears the layer only when no window is left to draw
+    into it, and the application's destructor destroys its windows before
+    its own members go, as the base class asks of every platform.
+  - `Tests/iOS/UltraCanvasIosUiCheck.mm` opens a modal window over the first
+    and requires the screen and the taps to follow it, and to come back when
+    it closes.
+  - Checked by compiling the two changed sources against stand-in UIKit
+    headers on Linux; not yet built with Xcode or run on a simulator (the iOS
+    workflow runs on `main` and by hand). See *One view, a stack of windows*
+    in `UltraCanvas/OS/iOS/README.md`.
+
 #### 2026-12-06 *0.9.661*
 - **VirtualFS: the archive provider and the decompressors are fuzzed.** Two
   new fuzz targets - `ArchiveReaderFuzz` (the libarchive
