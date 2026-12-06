@@ -8,15 +8,20 @@
 // holds names a server chose - so a name with a tab or a newline in it must
 // come back as itself, and a damaged file must cost the listing it damaged,
 // never the start-up.
+// Version: 1.3.0 - the drives' thumbnails: which local file an upload came from
+//                  (UltraFilerRemoteThumbnails.h), kept between runs; a preview copy found
 // Version: 1.2.0 - when a listing is asked for again (RemoteListingOutdated)
 // Version: 1.1.0 - which partial preview copies the cache's sweep removes
 // Version: 1.0.0
 // Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #include "UltraFilerRemoteCache.h"
+#include "UltraFilerRemoteThumbnails.h"
 
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -237,6 +242,68 @@ int main() {
         Check(!RemoteListingOutdated(never, now),
               "one with no fetch time (from the disk cache) is left to its own rule");
         Check(kRemoteListingFreshFor == seconds(120), "two minutes");
+    }
+
+    std::printf("\nThumbnails from the file an upload came from\n");
+    {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const fs::path dir = fs::temp_directory_path(ec) / "UltraFilerRemoteThumbnailsTest";
+        fs::remove_all(dir, ec);
+        fs::create_directories(dir, ec);
+        const fs::path local = dir / "photo.jpg";
+        { std::ofstream(local, std::ios::binary) << "0123456789"; }   // 10 bytes
+        const std::string remote = RemoteFilerChild(pub, "photo.jpg");
+
+        RemoteThumbnailSources sources;
+        sources.Record(remote, local.string(), 10);
+        Check(sources.Find(remote, 10) == local.string(), "the uploaded file is found by its remote path");
+        Check(sources.Find(remote, 11).empty(), "not when the drive's file is another size");
+        Check(sources.Find(RemoteFilerChild(pub, "other.jpg"), 10).empty(), "nor for another file");
+
+        const std::string renamed = RemoteFilerChild(pub, "holiday.jpg");
+        Check(sources.Rename(remote, renamed) && sources.Find(renamed, 10) == local.string() &&
+              sources.Find(remote, 10).empty(),
+              "a rename on the drive takes it along");
+        Check(!sources.Rename(remote, renamed), "a rename of a file not recorded changes nothing");
+
+        const std::string tabbed = RemoteFilerChild(pub, "tab\there.jpg");
+        sources.Record(tabbed, local.string(), 10);
+        const std::string file = (dir / "sources.txt").string();
+        Check(sources.Save(file), "the record is saved");
+        RemoteThumbnailSources again;
+        Check(again.Load(file) && again.Size() == 2 && again.Find(tabbed, 10) == local.string(),
+              "and read back, a name with a tab in it as itself");
+
+        { std::ofstream(local, std::ios::binary) << "changed"; }
+        Check(again.Find(renamed, 10).empty(), "a local file that changed size since is not used");
+
+        RemoteThumbnailSources many;
+        for (std::size_t i = 0; i < kRemoteThumbnailSourcesMax + 5; ++i)
+            many.Record(RemoteFilerChild(pub, "f" + std::to_string(i)), local.string(), 7);
+        Check(many.Size() == kRemoteThumbnailSourcesMax &&
+              many.Find(RemoteFilerChild(pub, "f0"), 7).empty() &&
+              !many.Find(RemoteFilerChild(pub, "f" + std::to_string(kRemoteThumbnailSourcesMax + 4)), 7).empty(),
+              "the oldest are dropped past the limit");
+
+        { std::ofstream(file, std::ios::binary) << "Something else 1\n7\tx\ty\n"; }
+        RemoteThumbnailSources foreign;
+        Check(!foreign.Load(file) && foreign.Size() == 0, "a file of another format is not read");
+
+        // A preview copy where RequestPreviewCopy puts it.
+        const std::string previewDir = (dir / "previews").string();
+        const std::string picture = RemoteFilerChild(pub, "scan.png");
+        Check(RemotePreviewCopyPath(previewDir, picture, "scan.png", 42, 1700000000).empty(),
+              "no preview copy, no thumbnail source");
+        const fs::path copy = fs::path(previewDir) / RemotePreviewCacheKey(picture, 42, 1700000000) /
+                              RemotePreviewLocalName("scan.png");
+        fs::create_directories(copy.parent_path(), ec);
+        { std::ofstream(copy, std::ios::binary) << "png"; }
+        Check(RemotePreviewCopyPath(previewDir, picture, "scan.png", 42, 1700000000) == copy.string(),
+              "a preview copy fetched before is found");
+        Check(RemotePreviewCopyPath(previewDir, picture, "scan.png", 43, 1700000000).empty(),
+              "not for the file changed on the server since");
+        fs::remove_all(dir, ec);
     }
 
     std::printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "PASSED", failures,

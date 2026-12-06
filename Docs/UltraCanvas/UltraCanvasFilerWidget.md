@@ -1122,6 +1122,20 @@ the same code (`UltraCanvasDiskCache.h`), that expires the "Open with" handler
 icons — two caches orphaned by the same kinds of event should not expire on
 two different rules.
 
+**A copy, a move or a rename takes the thumbnails along.** When the widget
+pastes (copy or cut) or renames an entry, it calls
+`ThumbnailDiskCache::CarryOver(from, to, moved)` once the file is in place.
+The cache writes what it holds for the old path again under the new one, so
+the copy shows at once instead of being decoded a second time. A folder
+carries every file in it, at most 5000. The entries carried are those of the
+sizes thumbnails were asked for at in this run (an entry is found by its path
+and its size). Only an entry drawn from the bytes that went is carried: for a
+copy, the source must be unchanged since the entry was made and the same size
+as the copy; for a move, the entry must be the size of the moved file, and
+the old entries go. The copy keeps its own modification time in its entry, so
+it stays valid as long as the file is not changed. A host with its own copy
+code (an archive extraction, a download) can call it the same way.
+
 | Call | Does |
 |---|---|
 | `SetThumbnailDiskCacheEnabled(bool)` | On by default. Off stops reading and writing; what is on disk is left to expire on its own, so switching back on costs nothing |
@@ -1536,10 +1550,13 @@ filer->remoteDownload = [drives](const std::string& folderPath,
 - **Each entry carries its own `isDirectory`**, which is what lets a backend
   pick the right call (FTP's `DELE` against `RMD`) without a probe per entry.
 - `remoteRename` takes a **bare name**: a rename in place, never a move.
-- A remote **new folder** cannot go straight into rename mode the way a local
-  one does — the entry does not exist until the server has answered and the
-  refresh has landed. The widget names it from the listing on screen
-  (`UniqueRemoteChildName`) and the user renames it afterwards.
+- A remote **new folder** goes into rename mode once it is on screen. The
+  entry does not exist until the server has answered and the refresh has
+  landed, so the widget names it from the listing on screen
+  (`UniqueRemoteChildName`), remembers that name, and starts the rename when
+  a listing of the same folder shows it — within 30 seconds, while the view
+  is still on that folder and no other rename is open. A drive that answers
+  later than that leaves the folder under its first name.
 - **Left unset, the matching command refuses** rather than reaching
   `std::filesystem` with a path that resolves to nothing, which would fail
   with an error about a missing file instead of an answer about where it was
@@ -1558,7 +1575,30 @@ filer->remoteDownload = [drives](const std::string& folderPath,
   skip every path `isRemotePath` claims: no decoder can open
   `ultracloud://...`, and a video grab would wait out its timeout before
   giving up. A thumbnail the host supplies as a local file
-  (`FilerEntry::thumbnailPath`) is still shown.
+  (`FilerEntry::thumbnailPath`) is still shown, and it is drawn - and cached
+  between runs - exactly as that local file is, so a host that names the file
+  an upload came from shows the picture already in the cache, without a
+  transfer. UltraFiler does that for every file it uploads
+  (`Apps/UltraFiler/UltraFilerRemoteThumbnails.h`) and for a file whose
+  preview copy was fetched before.
+
+- **Following files as they arrive.** A host that adds files to the folder
+  on screen one at a time - uploads to a drive landing, one every few
+  seconds - can have the display scroll to each:
+  `RevealWhenListed(path)` scrolls the entry into view once the next scan
+  lists it (the selection stays as it is), and `IsEntryOnScreen(path)` says
+  whether an entry is in the visible part of the view now, measured against
+  where a scroll glide in flight is heading. UltraFiler reveals each upload
+  that lands while the one it revealed before is still on screen, so a person
+  who scrolls elsewhere is left there:
+
+  ```cpp
+  if (followed.empty() || filer->IsEntryOnScreen(followed)) {
+      filer->RevealWhenListed(newFile);
+      followed = newFile;
+  }
+  filer->Refresh();   // the listing now holds newFile
+  ```
 
 UltraFiler's remote drives are built on these two hooks; see
 `Apps/UltraFiler/UltraFilerRemoteDrives.h`.
@@ -2195,6 +2235,8 @@ filer->DuplicateSelection();  // copy alongside with " (2)" style names
 filer->StartRename(entryIndex);  // inline rename editor (Enter commits, Esc cancels);
                                  // a taken name asks Replace (red) / Cancel with the
                                  // two entries side by side
+filer->IsRenaming();             // the editor is open
+filer->FinishRename(true);       // ends it as Enter does (false: as Esc)
 filer->CompressSelection();          // .zip alongside (default)
 filer->CompressSelection("tar.gz");  // pick the format via extension
 filer->ExtractSelection();           // into sibling folders; a taken folder
@@ -3164,6 +3206,18 @@ keeps the selection on the files that are still there — it is remembered by
 path, not by row index. Files that vanished drop out of it, which is reported
 through `onSelectionChanged`; every rescan also fires `onFolderRefreshed` so a
 host can refresh what it shows about the folder (item counts, status bar).
+
+**A name being typed is not thrown away.** While the inline rename editor is
+open, `Refresh()` is held: rescanning would rebuild the entries under the
+editor and close it, and the name typed so far went with it - every few
+seconds while uploads to a drive landed, each refreshing the folder, or
+whenever the folder watch noticed a change. The held refresh runs once the
+rename ends, whether it is committed (before the rename itself is carried
+out) or cancelled, and several held ones run as one. Opening the editor on
+another entry keeps it held; navigating to another folder or showing a file
+list rescans anyway, so nothing more is run. `IsRenaming()` tells a host the
+editor is open - UltraFiler does not follow uploads in such a display until
+the rename ends.
 
 ## Folder modifications
 
