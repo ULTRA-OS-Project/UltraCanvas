@@ -11,3 +11,8 @@
 - **A remote entry's `thumbnailPath` draws like that local file.** The
   thumbnail is looked up and cached under the local file, so a host that
   names the file an upload came from shows the thumbnail already cached for it.
+- **A display can follow files as a host adds them.**
+  `UltraCanvasFilerWidget::RevealWhenListed` scrolls an entry into view once
+  the next scan lists it, and `IsEntryOnScreen` says whether an entry is in
+  view. UltraFiler uses them to follow uploads to a drive as they land
+  (`Tests/FilerFollowsUploadsTest.cpp`).

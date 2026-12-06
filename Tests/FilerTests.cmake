@@ -2,7 +2,7 @@
 # FilerFolderPreviewTest, FilerTextPreviewTest, FilerNameEncodingTest,
 # FilerRetireTest,
 # FilerHostIconsTest, FilerShortcutEntryTest, FilerHistoryTest, FilerFavoriteHighlightTest,
-# FilerPaneDragTest, FilerRescanKeepsThumbnailsTest, FileRemovalTest, ElevatedFileOperationsTest and
+# FilerPaneDragTest, FilerRescanKeepsThumbnailsTest, FilerFollowsUploadsTest, FileRemovalTest, ElevatedFileOperationsTest and
 # FilerVanishedFolderTest. Included by
 # Tests/CMakeLists.txt under BUILD_TESTS, and by the top-level CMakeLists.txt
 # on its own under ULTRACANVAS_BUILD_FILER_TESTS - so the Windows CI row,
@@ -318,6 +318,26 @@ if(TARGET UltraCanvas)
     add_test(NAME FilerRescanKeepsThumbnailsTest COMMAND FilerRescanKeepsThumbnailsTest
              WORKING_DIRECTORY ${_FT_BIN_DIR})
     message(STATUS "    Test registered: FilerRescanKeepsThumbnailsTest")
+endif()
+
+# FilerFollowsUploadsTest - a display follows files a host adds one at a time
+# (uploads to a drive landing: RevealWhenListed, IsEntryOnScreen) and stops
+# once scrolled away. Opens a window, so it runs under Xvfb and skips without
+# a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FilerFollowsUploadsTest...")
+    add_executable(FilerFollowsUploadsTest
+        ${_FT_DIR}/FilerFollowsUploadsTest.cpp
+    )
+    target_include_directories(FilerFollowsUploadsTest PRIVATE ${_FT_INCLUDE_DIR})
+    target_compile_features(FilerFollowsUploadsTest PRIVATE cxx_std_20)
+    target_link_libraries(FilerFollowsUploadsTest PRIVATE UltraCanvas)
+    set_target_properties(FilerFollowsUploadsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_FT_BIN_DIR}
+    )
+    add_test(NAME FilerFollowsUploadsTest COMMAND FilerFollowsUploadsTest
+             WORKING_DIRECTORY ${_FT_BIN_DIR})
+    message(STATUS "    Test registered: FilerFollowsUploadsTest")
 endif()
 
 # ===== FILE REMOVAL TEST =====

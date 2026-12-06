@@ -1,6 +1,8 @@
 // Apps/UltraFiler/UltraFilerRemoteDrives.cpp
 // Version: 1.16.0 - onTransferFailed (a failed upload or download, to try again); DropQueuedTransfers;
-//                  a MakeDirectory that may exist looks at the drive first
+//                  a MakeDirectory that may exist looks at the drive first; an upload that went
+//                  through goes into its folder's listing at once (onUploadLanded), and the
+//                  folder is listed again after the last upload into it, not after each
 // Version: 1.15.1 - builds where the core has no UltraNet (Android: MobilePC): the
 //                  per-thread network hooks go through Net* helpers that are no-ops there
 // Version: 1.15.0 - RemoveDrive, InvalidateDrive, RefreshFolder; a failed
@@ -44,6 +46,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <utility>
 #include <fstream>
 #include <sstream>
@@ -717,6 +720,30 @@ void UltraFilerRemoteDrives::Revalidate(const std::string& path) {
     cond_.notify_one();
 }
 
+namespace {
+// The entry a file uploaded from `localFile` into the folder `folder` (the
+// path on the drive of account `accountId`) under `name` is: the local
+// file's size and modification time, which the upload keeps.
+FilerEntry UploadedFileEntry(const std::string& accountId, const std::string& folder,
+                             const std::string& name, const std::string& localFile) {
+    FilerEntry f;
+    f.name = name;
+    f.path = MakeRemoteFilerPath(accountId, (folder == "/" ? std::string() : folder) + "/" + name);
+    f.isHidden = IsHiddenRemoteFilerName(name);
+    std::error_code ec;
+    const fs::path file = UltraCanvas::PathFromUtf8(localFile);
+    const std::uintmax_t size = fs::file_size(file, ec);
+    f.size = ec ? 0 : static_cast<uint64_t>(size);
+    const fs::file_time_type t = fs::last_write_time(file, ec);
+    if (!ec) {
+        using namespace std::chrono;
+        f.modifiedTime = system_clock::to_time_t(time_point_cast<system_clock::duration>(
+                t - fs::file_time_type::clock::now() + system_clock::now()));
+    }
+    return f;
+}
+} // namespace
+
 void UltraFilerRemoteDrives::AddUploadsUnderWay(const std::string& path,
                                                 std::vector<FilerEntry>& entries) const {
     std::string accountId, folder;
@@ -743,21 +770,7 @@ void UltraFilerRemoteDrives::AddUploadsUnderWay(const std::string& path,
         const bool listed = std::any_of(entries.begin(), entries.end(),
                                         [&name](const FilerEntry& e) { return e.name == name; });
         if (listed) continue;
-        FilerEntry f;
-        f.name = name;
-        f.path = MakeRemoteFilerPath(accountId, (folder == "/" ? std::string() : folder) + "/" + name);
-        f.isHidden = IsHiddenRemoteFilerName(name);
-        std::error_code ec;
-        const fs::path file = UltraCanvas::PathFromUtf8(local);
-        const std::uintmax_t size = fs::file_size(file, ec);
-        f.size = ec ? 0 : static_cast<uint64_t>(size);
-        const fs::file_time_type t = fs::last_write_time(file, ec);
-        if (!ec) {
-            using namespace std::chrono;
-            f.modifiedTime = system_clock::to_time_t(time_point_cast<system_clock::duration>(
-                    t - fs::file_time_type::clock::now() + system_clock::now()));
-        }
-        entries.push_back(std::move(f));
+        entries.push_back(UploadedFileEntry(accountId, folder, name, local));
     }
 }
 
@@ -2243,6 +2256,18 @@ void UltraFilerRemoteDrives::WorkerMain() {
         // the cache still holds. Done even on failure: a half-applied change
         // is exactly when the cached listing is least trustworthy.
         std::string changedFolder;
+        // An upload that went through, as the entry it now is on the drive:
+        // put into the folder's listing at once (below), so the display shows
+        // each file as it lands instead of asking the server for the whole
+        // folder again after every one - a listing an FTP server takes as
+        // long to give as a small file takes to send.
+        std::optional<FilerEntry> landed;
+        if (!job.isListing && job.operation == RemoteOperation::Upload && operationError.empty()) {
+            std::string accountId, folder;
+            if (SplitRemoteFilerPath(job.path, accountId, folder))
+                landed = UploadedFileEntry(accountId, folder, UploadedName(job.argument, job.remoteName),
+                                           job.argument);
+        }
         if (!job.isListing) {
             if (job.operation == RemoteOperation::Download) {
                 // A download changes nothing on the drive - the folder that
@@ -2267,7 +2292,37 @@ void UltraFilerRemoteDrives::WorkerMain() {
             // transfers still waiting, rather than blanking a folder of files
             // for as long as that takes. A failure is forgotten, so the folder
             // is asked afresh; a fetch already queued runs after this change.
-            if (auto it = cache_.find(changedFolder); it != cache_.end()) {
+            if (landed && !lastOperationError_.empty()) landed.reset();   // it did not go through
+            auto it = cache_.find(changedFolder);
+            const bool listed = it != cache_.end() && (it->second.state == CacheState::Ready ||
+                                                       it->second.state == CacheState::Stale);
+            if (landed && listed) {
+                // The file goes into the listing kept for the folder, in place
+                // of one of the same name it replaced.
+                bool canModify = false;
+                DrivePrefetchesLocked(RemoteFilerAccountId(changedFolder), &canModify);
+                landed->isReadOnly = !canModify;
+                auto& entries = it->second.entries;
+                auto same = std::find_if(entries.begin(), entries.end(),
+                                         [&](const FilerEntry& e) { return e.name == landed->name; });
+                if (same != entries.end()) *same = *landed;
+                else entries.push_back(*landed);
+                // More uploads into this folder waiting: the listing stands as
+                // it is until the last of them is in - a listing asked for now
+                // would be out of date again in a moment. After the last, the
+                // server is asked once (Stale), for what it really holds.
+                const bool moreComing = std::any_of(queue_.begin(), queue_.end(), [&](const Job& j) {
+                    return !j.isListing && !j.isPreview && j.operation == RemoteOperation::Upload &&
+                           j.path == changedFolder;
+                });
+                if (!moreComing) {
+                    it->second.state = CacheState::Stale;
+                    it->second.revalidating = false;
+                } else if (!it->second.revalidating) {
+                    it->second.state = CacheState::Ready;
+                    it->second.fetchedAt = std::chrono::steady_clock::now();
+                }
+            } else if (it != cache_.end()) {
                 if (it->second.state == CacheState::Ready) {
                     it->second.state = CacheState::Stale;
                     it->second.revalidating = false;
@@ -2328,13 +2383,15 @@ void UltraFilerRemoteDrives::WorkerMain() {
             auto alive = alive_;
             const bool listing = job.isListing;
             const std::string path = job.path;
-            app->PostToUIThread([this, alive, listing, path, changedFolder,
+            const std::string landedPath = landed ? landed->path : std::string();
+            app->PostToUIThread([this, alive, listing, path, changedFolder, landedPath,
                                  operationError, operationFailure, failedTransfer]() {
                 if (!alive->load()) return;   // owner destroyed meanwhile
                 if (listing) {
                     if (onListingArrived) onListingArrived(path);
                     return;
                 }
+                if (!landedPath.empty() && onUploadLanded) onUploadLanded(changedFolder, landedPath);
                 const bool taken = failedTransfer && onTransferFailed &&
                                    onTransferFailed(*failedTransfer);
                 if (onOperationFinished) {

@@ -53,7 +53,8 @@
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
 // Version: 1.66.0 - New Folder on a remote drive goes into rename once the server has made it
 //                  and it is listed; a pasted, moved or renamed entry takes its thumbnails along
-//                  (ThumbnailDiskCache::CarryOver) instead of having them decoded again
+//                  (ThumbnailDiskCache::CarryOver) instead of having them decoded again;
+//                  RevealWhenListed / IsEntryOnScreen, for a host following files as they land
 // Version: 1.65.0 - New > and Open with > carry an icon on every entry: Folder and each
 //                   document kind (NewDocumentIconPath), an application without an icon of
 //                   its own a plain window, Other application an app grid
@@ -4216,6 +4217,45 @@ namespace UltraCanvas {
                 }
             }
         }
+
+        // A file the host asked to see as soon as it is listed: scrolled to
+        // once the layout of this listing is built (EnsureLayout).
+        if (!revealWhenListedPath.empty()) {
+            const std::string wanted = std::move(revealWhenListedPath);
+            revealWhenListedPath.clear();
+            for (size_t i = 0; i < entries.size(); ++i) {
+                if (entries[i].path != wanted) continue;
+                pendingRevealEntry = static_cast<int>(i);
+                break;
+            }
+        }
+    }
+
+    void UltraCanvasFilerWidget::RevealWhenListed(const std::string& path) {
+        revealWhenListedPath = path;
+    }
+
+    bool UltraCanvasFilerWidget::IsEntryOnScreen(const std::string& path) {
+        if (path.empty()) return false;
+        EnsureLayout();   // the items below are of the entries as listed now
+        auto b = GetLocalBounds();
+        const bool horizontal = IsHorizontal();
+        // The band a file can be seen in, as CaptureScrollAnchor measures it.
+        const int viewLead = (!horizontal && viewType == FilerViewType::Details)
+                                ? detailsHeaderHeight : 0;
+        const int viewEnd  = horizontal ? static_cast<int>(b.width)
+                                        : static_cast<int>(b.height) - InfoBarHeight();
+        // Where a glide in flight is heading, as ScrollEntryIntoView measures:
+        // an entry just revealed counts as on screen before it has arrived.
+        const int scroll = static_cast<int>(std::lround(
+                horizontal ? scrollAnimX.PendingValue() : scrollAnimY.PendingValue()));
+        for (const ItemLayout& it : items) {
+            if (it.entryIndex >= entries.size() || entries[it.entryIndex].path != path) continue;
+            const int lead = (horizontal ? it.rect.x : it.rect.y) - scroll;
+            const int size = horizontal ? it.rect.width : it.rect.height;
+            return lead + size > viewLead && lead < viewEnd;
+        }
+        return false;
     }
 
     void UltraCanvasFilerWidget::SortEntries() {

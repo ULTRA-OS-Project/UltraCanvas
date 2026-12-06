@@ -1582,6 +1582,24 @@ filer->remoteDownload = [drives](const std::string& folderPath,
   (`Apps/UltraFiler/UltraFilerRemoteThumbnails.h`) and for a file whose
   preview copy was fetched before.
 
+- **Following files as they arrive.** A host that adds files to the folder
+  on screen one at a time - uploads to a drive landing, one every few
+  seconds - can have the display scroll to each:
+  `RevealWhenListed(path)` scrolls the entry into view once the next scan
+  lists it (the selection stays as it is), and `IsEntryOnScreen(path)` says
+  whether an entry is in the visible part of the view now, measured against
+  where a scroll glide in flight is heading. UltraFiler reveals each upload
+  that lands while the one it revealed before is still on screen, so a person
+  who scrolls elsewhere is left there:
+
+  ```cpp
+  if (followed.empty() || filer->IsEntryOnScreen(followed)) {
+      filer->RevealWhenListed(newFile);
+      followed = newFile;
+  }
+  filer->Refresh();   // the listing now holds newFile
+  ```
+
 UltraFiler's remote drives are built on these two hooks; see
 `Apps/UltraFiler/UltraFilerRemoteDrives.h`.
 

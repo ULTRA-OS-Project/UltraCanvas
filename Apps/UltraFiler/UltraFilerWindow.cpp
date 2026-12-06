@@ -68,7 +68,8 @@
 // Version: 1.59.0 - FTP and the other drives: a pasted or dropped folder uploads as a tree; a
 //                  failed upload or download asks Retry / Skip / Skip all / Stop; a file
 //                  uploaded shows the thumbnail of the file it came from (or of a preview copy)
-//                  without anything being fetched; New Folder on a drive goes into rename
+//                  without anything being fetched; New Folder on a drive goes into rename;
+//                  each upload shows in the display as it lands, which scrolls to follow it
 // Version: 1.58.0 - Print asks for a password-protected PDF's password and prints its unlocked
 //                  pages (PrintProtectedFiles, PrintFileAskingForPassword), instead of sending
 //                  the user to UltraViewer
@@ -5202,6 +5203,23 @@ void UltraFilerWindow::BuildFolderTree() {
         alert.parent = window.get();
         UltraCanvasAlert::Show(alert);
     };
+    // An upload went through: the displays showing its folder follow it -
+    // the refresh onOperationFinished does next shows the file, and scrolls
+    // to it - for as long as the file they scrolled to before is still on
+    // screen. Scrolled away from it, the person is looking at something else,
+    // and the display is left where they put it until the next upload.
+    remoteDrives->onUploadLanded = [this](const std::string& folder, const std::string& file) {
+        for (FilerTabState* tab : FolderDisplayStates()) {
+            UltraCanvasFilerWidget* display = tab->filer.get();
+            if (!display || display->IsShowingFileList() || display->GetPath() != folder) continue;
+            std::string& followed = uploadsFollowed[display];
+            if (followed.empty() || RemoteFilerParent(followed) != folder ||
+                display->IsEntryOnScreen(followed)) {
+                display->RevealWhenListed(file);
+                followed = file;
+            }
+        }
+    };
     // A failed upload or download asks whether to try it again.
     remoteDrives->onTransferFailed = [this](const RemoteFailedTransfer& failed) {
         return AskAboutFailedTransfer(failed);
@@ -5658,6 +5676,7 @@ int UltraFilerWindow::QueueRemoteUploads(
     firstRefusal.clear();
     if (!remoteDrives || items.empty()) return 0;
     skipTransferFailures = false;   // a new transfer: its failures are asked about again
+    uploadsFollowed.clear();        // ... and the displays follow its files from the first
     int queued = 0, skipped = 0;
     std::size_t budget = kMaxFolderUploadFiles;
     for (const auto& [f, remoteName] : items) {
@@ -5924,6 +5943,7 @@ int UltraFilerWindow::DownloadToLocalFolder(const std::string& folder,
     firstRefusal.clear();
     if (!remoteDrives || files.empty()) return 0;
     skipTransferFailures = false;   // a new transfer: its failures are asked about again
+    uploadsFollowed.clear();        // ... and the displays follow its files from the first
     int queued = 0, skipped = 0;
     // The name a collision forced, worth saying only when there is one file
     // to say it about: "Downloading 5 files ... as something else" answers

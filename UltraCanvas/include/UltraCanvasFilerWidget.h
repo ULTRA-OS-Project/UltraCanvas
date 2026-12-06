@@ -106,7 +106,7 @@
 // (GetListingPendingStatus, onListingPendingChanged).
 // Version: 1.65.0 - New Folder on a remote drive puts the folder up for renaming once the server
 //                  has made it; a paste, a move and a rename carry the thumbnails along
-//                  (ThumbnailDiskCache::CarryOver)
+//                  (ThumbnailDiskCache::CarryOver); RevealWhenListed, IsEntryOnScreen
 // Version: 1.64.0 - NewDocumentIconPath, NewFolderIconPath: the menu icons of New's entries;
 //                  New > and Open with > carry an icon on every entry
 // Version: 1.63.0 - onClipboardSet: entries went to the clipboard (Copy / Cut), for a confirmation
@@ -1881,6 +1881,14 @@ namespace UltraCanvas {
                                         FilerDeleteMode preferred) const;
         void DuplicateSelection(); // copy alongside with a unique name
         void StartRename(size_t entryIndex);   // inline rename editor
+        // Scrolls the entry `path` into view once the next scan of the folder
+        // on screen lists it - a file the host has just added there, such as
+        // an upload to a drive that has landed. Dropped when that scan does
+        // not list it. The selection is left as it is.
+        void RevealWhenListed(const std::string& path);
+        // Whether some of the entry `path` is in the visible part of the view
+        // now. False when it is not listed or is scrolled out of sight.
+        bool IsEntryOnScreen(const std::string& path);
         // What a delete that wipes out the whole selection leaves selected.
         // Off (default): nothing — the selection is simply gone. On: the entry
         // that took the deleted one's place becomes the selection (the next
@@ -2390,6 +2398,8 @@ namespace UltraCanvas {
         std::string renameWhenListedName;
         std::chrono::steady_clock::time_point renameWhenListedSince{};
         static constexpr std::chrono::seconds kRenameWhenListedFor{30};
+        // RevealWhenListed: the entry the next ScanFolder scrolls into view.
+        std::string revealWhenListedPath;
         // A committed rename, so the rescan can follow the entry from its old
         // path to its new one: the selection is restored by path, and without
         // this the renamed entry would drop out of it (leaving nothing

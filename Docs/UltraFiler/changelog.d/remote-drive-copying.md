@@ -29,3 +29,12 @@
   bar only) and *Stop* (the transfers still waiting are dropped, and the
   status bar says how many). A file being fetched to be opened still reports
   as before.
+- **Each upload shows in the folder as soon as it is on the drive.** The
+  folder display used to ask the server for the whole folder again after
+  every file, and the next upload went first, so the display caught up only
+  every other file or so - and each of those listings, slow on FTP, held the
+  uploads up. A file that went through is now put into the folder's listing
+  at once, from the local file's name, size and date, and the server is asked
+  for the folder once, after the last upload into it. The display scrolls to
+  each new file as it lands, as long as the one before is still on screen:
+  scrolled elsewhere, it stays where it was put.

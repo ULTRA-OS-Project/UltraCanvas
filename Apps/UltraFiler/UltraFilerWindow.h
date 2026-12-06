@@ -85,7 +85,8 @@
 //                  the drive, a subfolder is made only when the drive does not list it); a failed transfer asks
 //                  Retry / Skip / Skip all / Stop (AskAboutFailedTransfer); the drives' files
 //                  take their thumbnails from the files they were uploaded from
-//                  (remoteThumbnails, AttachRemoteThumbnails)
+//                  (remoteThumbnails, AttachRemoteThumbnails); a display showing the folder
+//                  follows the uploads into it as they land (uploadsFollowed)
 // Version: 1.46.0 - PrintProtectedFiles: Print asks for a protected PDF's password
 // Version: 1.45.0 - EntryCountOf: what a tab lists for a folder (MobilePC's emulator test)
 // Version: 1.44.0 - RecordHistoryStep, GoToHistoryStep: the Computer page is a step of Back / Forward
@@ -1488,6 +1489,10 @@ private:
     std::deque<RemoteFailedTransfer> transferFailures;
     bool askingAboutTransferFailure = false;
     bool skipTransferFailures = false;
+    // The upload each folder display scrolled to last (onUploadLanded), so
+    // it follows the next one only while that one is still on screen.
+    // Cleared when a new batch of uploads starts.
+    std::map<const UltraCanvasFilerWidget*, std::string> uploadsFollowed;
     // What the drives last said they were doing. Idle most of the time; the
     // status line and the bar are drawn from it.
     RemoteActivity remoteActivity;

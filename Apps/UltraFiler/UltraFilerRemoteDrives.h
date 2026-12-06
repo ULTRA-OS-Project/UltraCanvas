@@ -67,7 +67,9 @@
 // rather than after it.
 // Version: 1.16.0 - onTransferFailed: an upload or download that failed, for the window's Retry /
 //                  Skip question; DropQueuedTransfers; Submit's mayExist (a folder made only
-//                  when the drive does not list it)
+//                  when the drive does not list it); an upload that went through is put into
+//                  its folder's listing at once, the folder listed again only after the last
+//                  upload into it (onUploadLanded)
 // Version: 1.15.0 - a listing fetched more than kRemoteListingFreshFor ago is
 //                   shown and fetched again when its folder is listed;
 //                   OpenCopyDirectory, onOperationFinished says what kind
@@ -368,6 +370,14 @@ public:
     // Fires on the UI THREAD when a queued listing has arrived (or failed),
     // naming the path that changed. The window refreshes the display from it.
     std::function<void(const std::string& path)> onListingArrived;
+
+    // Fires on the UI THREAD when an upload has gone through, just before
+    // onOperationFinished for it: `folder` is the drive folder it went into,
+    // `file` the entry it is there (FilerEntry::path). The file is in that
+    // folder's listing already - put there from the local file, not asked of
+    // the server - so a display refreshed now shows it. The server is asked
+    // for the folder once, after the last upload into it of those queued.
+    std::function<void(const std::string& folder, const std::string& file)> onUploadLanded;
 
     // ---- Changing what is on a drive --------------------------------------
     // Queues one change and answers at once: the work happens on the worker,
