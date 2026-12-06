@@ -70,6 +70,7 @@ add_library(FontFinderCore STATIC
     core/MirrorClient.cpp
     core/FontInstaller.cpp
     core/FontQuery.cpp
+    core/FontPairing.cpp
     core/FontFinderSettings.cpp
 )
 target_include_directories(FontFinderCore PUBLIC

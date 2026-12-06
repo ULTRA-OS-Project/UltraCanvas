@@ -23,6 +23,7 @@
 #include "FontCatalog.h"
 #include "FontFinderSettings.h"
 #include "FontInstaller.h"
+#include "FontPairing.h"
 #include "FontQuery.h"
 #include "FontVerify.h"
 #include "MirrorClient.h"
@@ -32,6 +33,7 @@
 #include "UltraCanvasUserFonts.h"
 #include "UltraCrypt/UltraCryptCore.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -581,6 +583,115 @@ static void TestInstall(const fs::path& root, const fs::path& mirror, const Sign
 }
 #endif
 
+// ----- Pairings: a catalogue made by hand, with the answers known -----
+static FontFamilyEntry PairingFamily(const std::string& name, const std::string& category,
+                                     std::vector<std::string> subsets, std::vector<int> weights, bool italic,
+                                     const std::string& designer) {
+    FontFamilyEntry family;
+    family.id = LowerAscii(name);
+    family.id.erase(std::remove(family.id.begin(), family.id.end(), ' '), family.id.end());
+    family.name = name;
+    family.categories = {category};
+    family.subsets = std::move(subsets);
+    family.designers = {designer};
+    for (int weight : weights) {
+        FontFileEntry file;
+        file.weight = weight;
+        file.style = "normal";
+        family.files.push_back(file);
+        if (italic) {
+            file.style = "italic";
+            family.files.push_back(file);
+        }
+    }
+    return family;
+}
+
+static std::vector<std::string> PairingNames(const std::vector<FontPairing>& pairings) {
+    std::vector<std::string> names;
+    for (const FontPairing& p : pairings) names.push_back(p.family->name);
+    return names;
+}
+
+static bool Contains(const std::vector<std::string>& names, const std::string& name) {
+    return std::find(names.begin(), names.end(), name) != names.end();
+}
+
+static void TestPairings() {
+    CHECK(SuperfamilyStem("Merriweather Sans") == "merriweather");
+    CHECK(SuperfamilyStem("Noto Serif JP") == "noto jp");
+    CHECK(SuperfamilyStem("Source Serif 4") == "source");
+    CHECK(SuperfamilyStem("Roboto Slab") == "roboto");
+    CHECK(SuperfamilyStem("Sans") == "");
+
+    const std::vector<int> four = {300, 400, 700, 900};
+    FontCatalog catalog;
+    catalog.families = {
+        PairingFamily("Merriweather", "serif", {"latin", "cyrillic"}, four, true, "Sorkin Type"),
+        PairingFamily("Merriweather Sans", "sans-serif", {"latin", "cyrillic"}, four, true, "Sorkin Type"),
+        PairingFamily("Open Sans", "sans-serif", {"latin", "cyrillic", "greek"}, four, true, "Steve Matteson"),
+        PairingFamily("Lato", "sans-serif", {"latin", "latin-ext"}, four, true, "Lukasz Dziedzic"),
+        PairingFamily("Lobster", "display", {"latin", "cyrillic"}, {400}, false, "Pablo Impallari"),
+        PairingFamily("Abril Fatface", "display", {"latin"}, {400}, false, "TypeTogether"),
+        PairingFamily("Pacifico", "handwriting", {"latin", "cyrillic"}, {400}, false, "Vernon Adams"),
+        PairingFamily("Noto Serif JP", "serif", {"latin", "japanese"}, {400, 700}, false, "Google"),
+        PairingFamily("Noto Sans JP", "sans-serif", {"latin", "japanese"}, {400, 700}, false, "Google"),
+        PairingFamily("Noto Sans", "sans-serif", {"latin", "cyrillic", "greek"}, four, true, "Google"),
+        PairingFamily("Fira Code", "monospace", {"latin", "cyrillic"}, {400, 700}, false, "Nikita Prokopov"),
+    };
+    auto find = [&catalog](const std::string& id) { return *catalog.Find(id); };
+
+    // A serif: its own sans first, never another serif, nothing without
+    // Cyrillic, one display face at most, for the headings.
+    auto serif = SuggestPairings(catalog, find("merriweather"), 4);
+    CHECK(!serif.empty() && serif[0].family->name == "Merriweather Sans");
+    CHECK(!serif.empty() && serif[0].reason == PairingReason::Superfamily);
+    CHECK(!serif.empty() && serif[0].role == PairingRole::Companion);
+    const auto serifNames = PairingNames(serif);
+    CHECK(serif.size() == 4);
+    CHECK(!Contains(serifNames, "Lato") && !Contains(serifNames, "Abril Fatface"));
+    CHECK(!Contains(serifNames, "Noto Serif JP") && !Contains(serifNames, "Merriweather"));
+    CHECK(Contains(serifNames, "Lobster"));
+    int headings = 0;
+    for (const FontPairing& p : serif) headings += p.role == PairingRole::Headings;
+    CHECK(headings == 1);
+
+    // A display face: text faces for the body, never another display or a
+    // handwriting face.
+    auto display = SuggestPairings(catalog, find("lobster"), 10);
+    const auto displayNames = PairingNames(display);
+    CHECK(!display.empty());
+    for (const FontPairing& p : display) CHECK(p.role == PairingRole::BodyText);
+    CHECK(!Contains(displayNames, "Pacifico") && !Contains(displayNames, "Abril Fatface"));
+    CHECK(!Contains(displayNames, "Lato") && !Contains(displayNames, "Fira Code"));
+    CHECK(Contains(displayNames, "Open Sans") && Contains(displayNames, "Merriweather"));
+
+    // Japanese: only what sets Japanese, its superfamily first.
+    auto japanese = SuggestPairings(catalog, find("notoserifjp"), 4);
+    CHECK(japanese.size() == 1 && japanese[0].family->name == "Noto Sans JP");
+
+    // A monospace face gets text faces, sans serif or serif.
+    auto mono = SuggestPairings(catalog, find("firacode"), 10);
+    for (const FontPairing& p : mono) CHECK(p.family->categories[0] == "serif" || p.family->categories[0] == "sans-serif");
+    CHECK(Contains(PairingNames(mono), "Noto Sans"));
+
+    // The same designer, when there is no superfamily.
+    catalog.families.push_back(
+        PairingFamily("Pacifico Sans", "sans-serif", {"latin", "cyrillic"}, {400}, false, "Somebody Else"));
+    catalog.families.push_back(
+        PairingFamily("Vernon Text", "serif", {"latin", "cyrillic"}, {400}, false, "Vernon Adams"));
+    auto hand = SuggestPairings(catalog, find("pacifico"), 4);
+    CHECK(hand.size() >= 2);
+    CHECK(hand.size() >= 2 && hand[0].family->name == "Pacifico Sans" && hand[0].reason == PairingReason::Superfamily);
+    CHECK(hand.size() >= 2 && hand[1].family->name == "Vernon Text" && hand[1].reason == PairingReason::SameDesigner);
+
+    // The same answer every time, and the count kept.
+    CHECK(PairingNames(SuggestPairings(catalog, find("lato"), 3)) == PairingNames(SuggestPairings(catalog, find("lato"), 3)));
+    CHECK(SuggestPairings(catalog, find("lato"), 2).size() == 2);
+    CHECK(SuggestPairings(catalog, find("lato"), 0).empty());
+    CHECK(!PairingRoleLabel(PairingRole::BodyText).empty() && PairingReasonLabel(PairingReason::Contrast).empty());
+}
+
 int main() {
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     const fs::path root = fs::temp_directory_path() / PathFromUtf8("FontFinderTests-" + std::to_string(stamp) +
@@ -604,6 +715,7 @@ int main() {
     TestMirrorHttp(root, mirror, signer);
     TestFilters(bytes);
     TestSettings(root);
+    TestPairings();
 #if defined(__linux__)
     TestInstall(root, mirror, signer);
 #endif

@@ -12,6 +12,8 @@ FontFinder checks every file it downloads against the list.
 
 - [Using it](#using-it)
 - [Trying a font](#trying-a-font)
+- [Goes well with](#goes-well-with)
+- [Side by side](#side-by-side)
 - [Installing and removing](#installing-and-removing)
 - [The font list](#the-font-list)
 - [Where things are kept](#where-things-are-kept)
@@ -51,6 +53,46 @@ italic when there is one), and the alphabet. Nothing is installed: the font
 is only known to FontFinder while it runs. The page also gives the
 designers, the download size, the licence, the scripts and the family's
 description. *Read the licence* shows the licence text from the mirror.
+
+## Goes well with
+
+Under the samples, a family's page suggests up to four families to set
+beside it, each as a card with a sample in that family. Each card says
+what the partner is for:
+
+| Label | When |
+|---|---|
+| *For body text* | the family is a display or handwriting face; the partner is a serif or sans serif to set the text in |
+| *For headings* | the family is a text face; the partner is a display face for the headlines (one at most) |
+| *A contrasting companion* | a sans serif beside a serif, or the other way round; a text face beside a monospace one |
+
+and, when there is one, why it comes first: *Its sister family* (the same
+design in the other category, such as Liberation Sans for Liberation
+Serif, or Noto Sans JP for Noto Serif JP) or *By the same designer*. After
+those, text faces with italics, a regular and a bold, and several weights
+come first; two families with the same score go by name. A partner always
+covers the family's writing systems, so a Cyrillic or Japanese family is
+only paired with one that can set the same text. The suggestions come
+from the font list alone (`Apps/FontFinder/core/FontPairing.cpp`), so
+they work offline.
+
+A click on a card opens the partner's page; its *Compare* button puts the
+two families side by side.
+
+## Side by side
+
+*Compare* on a family's page adds the family to a comparison, up to four
+families; the button then reads *Comparing*, and a second click takes the
+family out again. A bar above the cards names the compared families:
+*Show side by side* replaces the cards with one column per family, *Back
+to all fonts* returns to them, and *Clear* empties the comparison.
+
+Each column shows your sample text (or a pangram in your language when the
+sample field is empty) in every weight of the family, its italic, and the
+alphabet, at the slider's size. A family that cannot be drawn yet shows
+its preview while FontFinder downloads it, as on its page. The columns
+share the window's width, at least 240 px each; *Open its page* opens the
+family's page beside them, and the ✕ on a column takes that family out.
 
 ## Installing and removing
 
