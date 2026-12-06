@@ -749,7 +749,7 @@ endif()
 # click-to-caret hit testing, drag selection, visual-line motion and typed
 # input through real events. Needs the framework and a display; skips itself
 # without one (runs headless under Xvfb).
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building RichTextEditElementTest...")
     add_executable(RichTextEditElementTest
         ${CMAKE_CURRENT_SOURCE_DIR}/RichTextEditElementTest.cpp
@@ -769,7 +769,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: RichTextEditElementTest")
 else()
-    message(STATUS "  RichTextEditElementTest skipped (UltraCanvas target not present)")
+    message(STATUS "  RichTextEditElementTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== DOCUMENT RENDER PROBE =====
@@ -984,7 +984,7 @@ endif()
 # ===== CHART ELEMENT BEHAVIOUR TEST =====
 # The basic chart elements: point radius, zoom and pan, the plot area after a
 # resize, CSV headers, the bar baseline, the waterfall chart's loaders.
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building ChartElementBehaviourTest...")
     add_executable(ChartElementBehaviourTest
         ${CMAKE_CURRENT_SOURCE_DIR}/ChartElementBehaviourTest.cpp
@@ -999,7 +999,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: ChartElementBehaviourTest")
 else()
-    message(STATUS "  ChartElementBehaviourTest skipped (UltraCanvas target not present)")
+    message(STATUS "  ChartElementBehaviourTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== ONE CHARACTER CENTRING TEST =====
@@ -1257,7 +1257,7 @@ endif()
 # Files dropped onto UltraCanvasKanbanBoardElement reach onFilesDropped with
 # the column under the pointer (and pass on without it), BeginColumnRename,
 # and UltraDesktop's settings keeping its Sticker board. Offscreen, headless.
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building KanbanFileDropTest...")
     add_executable(KanbanFileDropTest
         ${CMAKE_CURRENT_SOURCE_DIR}/KanbanFileDropTest.cpp
@@ -1275,7 +1275,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: KanbanFileDropTest")
 else()
-    message(STATUS "  KanbanFileDropTest skipped (UltraCanvas target not present)")
+    message(STATUS "  KanbanFileDropTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== EMBEDDED WINDOW MANAGER TEST =====
@@ -1670,7 +1670,7 @@ endif()
 # hit-tests in local space; a movable toolbar drags by its own surface, in
 # window coordinates, captured. Opens a window, so it skips itself without a
 # DISPLAY.
-if(TARGET UltraCanvas)
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "  Building ElementPressTakenTest...")
     add_executable(ElementPressTakenTest
         ${CMAKE_CURRENT_SOURCE_DIR}/ElementPressTakenTest.cpp
@@ -1685,7 +1685,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: ElementPressTakenTest")
 else()
-    message(STATUS "  ElementPressTakenTest skipped (UltraCanvas target not present)")
+    message(STATUS "  ElementPressTakenTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== TOUCH SCROLL TEST =====

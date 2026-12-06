@@ -1,0 +1,48 @@
+%!PS-Adobe-3.0
+%%Creator: UltraCanvas test
+%%Title: (Legacy art)
+%%BoundingBox: 0 0 200 100
+%AI5_ArtSize: 200 100
+%%EndSetup
+1 1 1 1 0 0 -1 0 0 0 Lb
+(Artwork) Ln
+u
+1 0 0 Xa
+10 10 m
+50 10 L
+50 50 L
+10 50 L
+f
+0.5 G
+4 w
+1 J
+2 j
+[3 2 ]0 d
+60 10 m
+100 90 L
+S
+0 1 1 0 k
+*u
+110 10 m
+150 10 L
+150 50 L
+110 50 L
+f
+120 20 m
+140 20 L
+140 40 L
+120 40 L
+f
+*U
+0 0 1 XA
+1 w
+[]0 d
+10 60 m
+20 90 40 90 50 60 C
+60 30 80 30 v
+90 60 100 90 y
+S
+U
+LB
+%%Trailer
+%%EOF

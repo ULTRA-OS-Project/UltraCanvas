@@ -25,7 +25,8 @@ The full diff against the base commit is `ultracanvas.patch`; every changed
 place is marked `UltraCanvas:` in the source. The first two fixes were found
 on `media/vector/CDR/detailed.cdr`, where CorelDRAW's own preview shows four
 business cards and libcdr (and LibreOffice) showed an empty white sheet; the
-third makes that file open three times as fast.
+third makes that file open three times as fast. The fourth and the fifth
+were found by the fuzzer (`Tests/Fuzz/CDRReaderFuzz.cpp`).
 
 1. **Bitmap transparency** (`CDRParser::readBmp`,
    `CDRStylesCollector::collectBmpAlpha`, `CDRContentCollector::_bitmapMimeType`).
@@ -56,7 +57,6 @@ third makes that file open three times as fast.
    The output is byte for byte the same (the SVG export of all three
    samples compared with the cache off); the parse of `detailed.cdr` went
    from 2.3 s to 0.7 s in a debug build.
-
 4. **A bitmap whose data cannot cover its size** (`CDRStylesCollector::collectBmp`).
    The conversion loops over every pixel the header claims, whether the
    file holds data for it or not, so an 840-byte file claiming a huge bitmap
@@ -64,6 +64,20 @@ third makes that file open three times as fast.
    `Tests/Fuzz/CDRReaderFuzz.cpp` found it). A bitmap whose data is smaller
    than one bit a pixel is now skipped; no colour model stores less, so a
    real file never is. Not yet in `upstream/`.
+5. **A path's points bounded by its record** (`CDRParser::readLoda`,
+   `_remainingInRecord`, `m_recordEnd`; used by `readLineAndCurve`,
+   `readPath`, `readBitmap` and `readPolygonCoords`). A point count was
+   limited by what was left of the whole stream. From X6 on an object record
+   is a 16-byte reference into one stream shared by all objects, so in a
+   damaged file a path took everything up to the end of that stream as its
+   points, and so did every record after it: `dubai-atlantis.cdr` (98 KB)
+   with two bytes changed gave dozens of paths of some 75,000 points each
+   and took a minute and a half, nearly all of it writing those paths out.
+   `readLoda` knows where its record ends and now keeps that while the
+   record's arguments are read; the point counts are limited to it. The
+   damaged file parses in 0.05 s, and the SVG export of all three samples is
+   byte for byte what it was. Readers called from outside `readLoda` (the
+   WLD path) keep the stream as their limit.
 
 ## Offering the patches upstream
 
@@ -78,6 +92,9 @@ with upstream-style commit messages and without the `UltraCanvas:` markers:
 - `0003-cache-the-colour-conversion-of-bitmap-pixels.patch`: the colour
   cache. It builds on 0002 (it touches the same header) but does not depend
   on it otherwise.
+- `0004-limit-a-path-s-point-count-by-its-loda-record.patch`: the point
+  bound. It builds on 0003 (the same files) but does not depend on it
+  otherwise.
 
 They apply in order with `git am` on commit `4401de4`, and each step
 compiles on its own. They are authored as "Claude"; the person submitting takes authorship.
