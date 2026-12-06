@@ -38,3 +38,7 @@
   than an integer holds no longer overflows it.**
 - **DXF: a layer colour or a polyface vertex index of -2147483648 is no
   longer negated**, which no `int` can hold.
+- **DWG: every read checks its position without overflowing it.** A string
+  stream that a short object places before its own start put the read
+  position near the top of the integer's range; the bounds check then
+  wrapped and the read ran wild.
