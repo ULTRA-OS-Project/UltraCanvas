@@ -88,6 +88,12 @@ on:
         description: "Build the Windows ARM row too (always on with release)"
         type: boolean
         default: false
+      # The apps of .github/ci-apps.json to build as well - those the
+      # standard build leaves out (the gate's `apps` step).
+      apps:
+        description: "Apps outside the standard build to build too, comma-separated (see .github/ci-apps.json)"
+        type: string
+        default: ""
 
 # Supersede in-flight runs for the same branch when newer commits arrive, so a
 # rapid series of pushes to an open PR costs one build rather than one each.
@@ -125,6 +131,8 @@ jobs:
       include: ${{ steps.matrix.outputs.include }}
       skipped: ${{ steps.matrix.outputs.skipped }}
       sdk_linux: ${{ steps.matrix.outputs.sdk_linux }}
+      app_cmake: ${{ steps.apps.outputs.cmake }}
+      apps: ${{ steps.apps.outputs.apps }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -272,6 +280,40 @@ jobs:
           linux = [{"arch": "x86_64", "runner": "ubuntu-22.04"},
                    {"arch": "arm64", "runner": "ubuntu-22.04-arm"}]
           print("sdk_linux=" + json.dumps([l for l in linux if l["runner"] in [r["os"] for r in rows]]))
+          PY
+
+      # The apps outside the standard build (.github/ci-apps.json): each
+      # one's CMake options ON when it is asked for - a pull request
+      # labelled ci:<name>, in any letter case, or a dispatch whose `apps`
+      # input names it - and OFF otherwise, on main as well. Every app built
+      # makes every row longer, so an app whose code few pull requests touch
+      # is built where it is changed rather than everywhere. `cmake` goes on
+      # the configure lines; `apps` (the names built) is what a step that
+      # runs one of these apps' tests checks.
+      - id: apps
+        shell: bash
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          ASKED: ${{ inputs.apps }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
+          table = json.load(open(".github/ci-apps.json"))["apps"]
+          labels = {l.lower() for l in json.loads(os.environ.get("LABELS") or "[]") or []}
+          asked = {a.strip().lower() for a in (os.environ.get("ASKED") or "").split(",") if a.strip()}
+          built, flags = [], []
+          for app in table:
+              name = app["name"]
+              on = "ci:" + name.lower() in labels or name.lower() in asked
+              if on:
+                  built.append(name)
+              flags += ["-D%s=%s" % (option, "ON" if on else "OFF") for option in app["cmake"]]
+          unknown = asked - {a["name"].lower() for a in table}
+          if unknown:
+              raise SystemExit("apps input names no app of .github/ci-apps.json: " + ", ".join(sorted(unknown)))
+          print("cmake=" + " ".join(flags))
+          print("apps=" + json.dumps(built))
+          print("apps outside the standard build, built here: " + (", ".join(built) or "none"), file=sys.stderr)
           PY
 
   # A row a pull request leaves out (see the gate's `matrix` step) still
@@ -1465,7 +1507,6 @@ jobs:
             -DULTRACANVAS_BUILD_EMAILCLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAAI_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAMAIL_TESTS=ON \
-            -DULTRACANVAS_BUILD_ULTRAFIBU_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRADBADMIN_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAPRESS_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASITE_TESTS=ON \
@@ -1487,7 +1528,8 @@ jobs:
             -DULTRACANVAS_BUILD_VAULT_TESTS=ON \
             -DULTRACANVAS_BUILD_CRYPT_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
-            -DULTRACANVAS_BUILD_DATABASE_TESTS=ON 2>&1 | tee configure.log
+            -DULTRACANVAS_BUILD_DATABASE_TESTS=ON \
+            ${{ needs.gate.outputs.app_cmake }} 2>&1 | tee configure.log
 
       - name: Configure CMake (macOS/Linux)
         if: runner.os != 'Windows'
@@ -1509,7 +1551,6 @@ jobs:
             -DULTRACANVAS_BUILD_EMAILCLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAAI_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAMAIL_TESTS=ON \
-            -DULTRACANVAS_BUILD_ULTRAFIBU_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRADBADMIN_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAPRESS_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASITE_TESTS=ON \
@@ -1527,7 +1568,8 @@ jobs:
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
-            -DBUILD_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }} 2>&1 | tee configure.log
+            -DBUILD_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }} \
+            ${{ needs.gate.outputs.app_cmake }} 2>&1 | tee configure.log
 
       # Fail loudly if the OpenGL surface backend was silently disabled
       # (e.g. a missing GLEW on Windows) so a green build can't hide it.
@@ -1555,8 +1597,9 @@ jobs:
       # reasonable for a contributor and neither is acceptable here, because a
       # skipped module takes its tests with it - which is how the multi-user
       # bug below could have shipped. So configure has to say it got both.
-      # SQLite on every row: the UltraFIBU engine suite runs on all three
-      # below, and a row without the library would drop it without a word.
+      # SQLite on every row: the database tests run on all three (and the
+      # UltraFIBU engine suite, when a pull request asks for UltraFIBU), and
+      # a row without the library would drop them without a word.
       - name: Verify UltraDatabase built with SQLite
         shell: bash
         run: |
@@ -2196,7 +2239,9 @@ jobs:
       # Linux runs them in the full pass below; here they run on the other
       # two, so a path or locale difference is caught where it lives. Every
       # one is headless. The multi-user UltraFIBU tests stay on Linux, where
-      # the PostgreSQL server is.
+      # the PostgreSQL server is. UltraFIBU's run only where it is built
+      # (.github/ci-apps.json); the other names keep the step from finding
+      # no test at all.
       - name: Run UltraSite, UltraPress, UltraFIBU and start page tests (macOS/Windows)
         if: runner.os != 'Linux'
         working-directory: build
@@ -2726,7 +2771,8 @@ jobs:
       # already covers "it ran". What it cannot cover is the test not existing
       # at all, which is what happens when libpq is missing at configure time.
       - name: Verify the multi-user test was registered (Linux)
-        if: runner.os == 'Linux'
+        # UltraFIBU is outside the standard build (.github/ci-apps.json).
+        if: runner.os == 'Linux' && contains(fromJSON(needs.gate.outputs.apps), 'UltraFIBU')
         working-directory: build
         shell: bash
         run: |
@@ -3244,8 +3290,15 @@ jobs:
       # the name says so: a pull request's image used to carry the release's
       # exact name, so UCDemo-MacOS-0.9.147-arm64 was both a notarized build
       # and one macOS calls "damaged".
+      # The disk image goes up once more if the first upload fails: a
+      # network timeout to the artifact service at the end of a macOS row
+      # (four to five hours on Intel) must not throw the row away. The retry
+      # overwrites whatever the failed attempt left; a second failure fails
+      # the row.
       - name: Upload build artifacts (macOS)
+        id: upload-macos
         if: runner.os == 'macOS'
+        continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
           name: UCDemo-MacOS-${{ env.VERSION }}-${{ matrix.arch_label }}${{ env.RELEASE_BUILD != 'true' && '-unsigned' || '' }}
@@ -3253,6 +3306,17 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+      - name: Upload build artifacts (macOS, retry)
+        if: runner.os == 'macOS' && steps.upload-macos.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UCDemo-MacOS-${{ env.VERSION }}-${{ matrix.arch_label }}${{ env.RELEASE_BUILD != 'true' && '-unsigned' || '' }}
+          path: dist-macos/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
 
       - name: Upload build artifacts (Linux)
         if: runner.os == 'Linux'

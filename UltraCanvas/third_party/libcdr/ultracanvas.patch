@@ -364,7 +364,21 @@ diff -ru a/CDRStylesCollector.cpp b/CDRStylesCollector.cpp
  #include "CDRInternalStream.h"
  #include "libcdr_utils.h"
  
-@@ -160,6 +162,93 @@
+@@ -38,6 +40,13 @@
+   if (tmpPixelSize < (unsigned)height) // overflow
+     return;
+ 
++  // UltraCanvas: the loops below visit every pixel the header claims, data
++  // or no data, so an 840-byte file claiming a huge bitmap took a second to
++  // read (found by CDRReaderFuzzer). No colour model stores less than a bit
++  // a pixel: data that cannot cover the claim is not this image.
++  if ((unsigned long long)width * height > (unsigned long long)bitmap.size() * 8)
++    return;
++
+   unsigned tmpDIBImageSize = tmpPixelSize * 4;
+   if (tmpPixelSize > tmpDIBImageSize) // overflow !!!
+     return;
+@@ -160,6 +169,93 @@
    }
  }
  

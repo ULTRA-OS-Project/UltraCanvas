@@ -1,11 +1,13 @@
 // UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp
 // Implementation of VirtualFS bridge for UltraCanvas
+// Version: 1.4.0 - ReadFromCHM and the libmspack code removed: nothing defined
+//                  VIRTUALFS_HAS_LIBMSPACK, so it was never compiled in
 // Version: 1.3.0 - ExtractArchive hands onExistingFile on to VirtualFS (VirtualFSExtractOptions)
 // Version: 1.2.0 - CreateArchive hands options.archive.method on as the archive's
 //                  compressionMethod (refusing a type no archive can be written in)
 // Version: 1.1.0 - CreateArchive hands options.archive on to VirtualFS
 // Version: 1.0.0
-// Last Modified: 2026-11-19
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVirtualFSBridge.h"
@@ -32,11 +34,6 @@
 #ifdef VIRTUALFS_HAS_LZ4
 #include <lz4.h>
 #include <lz4hc.h>
-#endif
-
-// LZX support via libmspack (optional)
-#ifdef VIRTUALFS_HAS_LIBMSPACK
-#include <mspack.h>
 #endif
 
 namespace UltraCanvas {
@@ -562,31 +559,14 @@ bool UltraCanvasVirtualFSBridge::LZ4Decompress(
 // ============================================================================
 
 bool UltraCanvasVirtualFSBridge::LZXDecompress(
-    const std::vector<uint8_t>& input,
-    std::vector<uint8_t>& output,
-    uint32_t windowSize,
-    uint32_t resetInterval) {
-    
-#ifdef VIRTUALFS_HAS_LIBMSPACK
-    // Use libmspack for LZX decompression
-    struct mslzx_decompressor* lzxd = mspack_create_lzx_decompressor(nullptr);
-    if (!lzxd) {
-        SetError("Failed to create LZX decompressor");
-        return false;
-    }
-    
-    // Note: Full implementation requires memory-to-memory interface
-    // libmspack primarily works with file handles
-    // This is a simplified stub - real implementation needs custom I/O
-    
-    mspack_destroy_lzx_decompressor(lzxd);
-    SetError("Direct LZX decompression not yet implemented - use ReadFromCAB/ReadFromCHM");
+    const std::vector<uint8_t>& /*input*/,
+    std::vector<uint8_t>& /*output*/,
+    uint32_t /*windowSize*/,
+    uint32_t /*resetInterval*/) {
+    // A bare LZX stream would need libmspack, which no build detects. LZX
+    // inside a CAB is read by libarchive (ReadFromCAB).
+    SetError("LZX streams are not supported. Use ReadFromCAB() for CAB files.");
     return false;
-#else
-    // Fallback: Try via libarchive CAB support
-    SetError("LZX support requires libmspack. Use ReadFromCAB() for CAB files.");
-    return false;
-#endif
 }
 
 bool UltraCanvasVirtualFSBridge::ReadFromCAB(
@@ -598,71 +578,8 @@ bool UltraCanvasVirtualFSBridge::ReadFromCAB(
     return ReadFileFromArchive(cabPath, entryName, output);
 }
 
-bool UltraCanvasVirtualFSBridge::ReadFromCHM(
-    const std::string& chmPath,
-    const std::string& entryPath,
-    std::vector<uint8_t>& output) {
-    
-#ifdef VIRTUALFS_HAS_LIBMSPACK
-    struct mschm_decompressor* chmd = mspack_create_chm_decompressor(nullptr);
-    if (!chmd) {
-        SetError("Failed to create CHM decompressor");
-        return false;
-    }
-    
-    struct mschmd_header* chm = chmd->open(chmd, chmPath.c_str());
-    if (!chm) {
-        SetError("Failed to open CHM file: " + chmPath);
-        mspack_destroy_chm_decompressor(chmd);
-        return false;
-    }
-    
-    // Find the requested file
-    struct mschmd_file* file = chm->files;
-    while (file) {
-        if (entryPath == file->filename) {
-            // Found - extract to temp file and read
-            std::string tempPath = "/tmp/chm_extract_" + 
-                std::to_string(reinterpret_cast<uintptr_t>(&output));
-            
-            if (chmd->extract(chmd, file, tempPath.c_str()) == MSPACK_ERR_OK) {
-                // Read temp file
-                std::ifstream tempFile(UltraCanvas::PathFromUtf8(tempPath), std::ios::binary | std::ios::ate);
-                if (tempFile) {
-                    size_t size = tempFile.tellg();
-                    tempFile.seekg(0);
-                    output.resize(size);
-                    tempFile.read(reinterpret_cast<char*>(output.data()), size);
-                    tempFile.close();
-                    std::remove(tempPath.c_str());
-                    
-                    chmd->close(chmd, chm);
-                    mspack_destroy_chm_decompressor(chmd);
-                    return true;
-                }
-            }
-            break;
-        }
-        file = file->next;
-    }
-    
-    chmd->close(chmd, chm);
-    mspack_destroy_chm_decompressor(chmd);
-    SetError("File not found in CHM: " + entryPath);
-    return false;
-#else
-    SetError("CHM support requires libmspack library");
-    return false;
-#endif
-}
-
 bool UltraCanvasVirtualFSBridge::IsLZXSupported() {
-#ifdef VIRTUALFS_HAS_LIBMSPACK
-    return true;
-#else
-    // Basic LZX (CAB) support via libarchive
-    return true; // CAB files work, CHM requires libmspack
-#endif
+    return true;   // inside a CAB, through libarchive
 }
 
 bool UltraCanvasVirtualFSBridge::ReadFileFromArchive(
@@ -835,7 +752,7 @@ bool UltraCanvasVirtualFSBridge::CreateArchive(
             case UCVFSCompressionType::LZX:
             case UCVFSCompressionType::MSZip:
             case UCVFSCompressionType::Quantum:
-                // Cabinet codecs: read through libmspack, written by nothing.
+                // Cabinet codecs: read inside a CAB (libarchive), written by nothing.
                 SetError("No archive can be written with a cabinet (LZX / MS-ZIP / "
                          "Quantum) method");
                 return false;

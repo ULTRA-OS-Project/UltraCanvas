@@ -3,6 +3,8 @@
 // line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
+// Version: 1.9.1 - the Speech Bubble's Tail option adds Swept and Flush (the flush tail's first tip
+//                 straight down from the body's left side; no bend grip)
 // Version: 1.9.0 - option dropdowns, checkboxes and length fields in the labels' 11 pt (SetFontSize, kept
 //                 through a theme change); the line width row (a field from 0.25 pt and a sample at the zoom); the
 //                 Spiral and Wave tools, whose options reshape the selected spirals and waves,
@@ -2432,8 +2434,9 @@ protected:
 // A speech bubble: the rectangle dragged is its body (a rounded rectangle,
 // an oval or a cloud), its tail pointing down and to the left at first. A selected
 // bubble shows a round grip at its tail's tip; dragging it points the tail
-// (into the body, no tail). A curved tail, or a thought bubble's row of
-// dots, has a second, hollow grip at its middle that bends it.
+// (into the body, no tail). A curved or swept tail, or a thought bubble's
+// row of dots, has a second, hollow grip at its middle that bends it; a
+// flush tail starts straight down from the body's left side.
 class BubbleTool : public PresetPathTool<ArtShapes::BubbleSpec> {
 public:
     BubbleTool() : PresetPathTool(ArtToolId::Bubble, Tr("Speech Bubble"), "bubble.svg", 'U',
@@ -2463,9 +2466,17 @@ protected:
         b.dots = std::clamp(o.bubbleDots, 1, ArtShapes::MostBubbleDots);
         b.radius = o.bubbleRadius;
         b.tailWidth = o.bubbleTailWidth;
-        b.tip = Point2Dd(b.box.x + b.box.width * 0.25, b.box.y + b.box.height * 1.5);
         b.tail = TailKind(o.bubbleTail);
-        if (b.tail != ArtShapes::BubbleTail::Straight) b.bend = ArtShapes::DefaultBubbleBend(b);
+        // A flush tail straight down from a rounded body's left side, a
+        // quarter of its height; out of an oval or a cloud, down from near
+        // its left.
+        if (b.tail != ArtShapes::BubbleTail::Flush)
+            b.tip = Point2Dd(b.box.x + b.box.width * 0.25, b.box.y + b.box.height * 1.5);
+        else if (b.body == ArtShapes::BubbleBody::Rounded)
+            b.tip = Point2Dd(b.box.x, b.box.y + b.box.height * 1.25);
+        else
+            b.tip = Point2Dd(b.box.x + b.box.width * 0.15, b.box.y + b.box.height * 1.3);
+        if (ArtShapes::BubbleTailBends(b.tail)) b.bend = ArtShapes::DefaultBubbleBend(b);
         return b;
     }
     static ArtShapes::BubbleBody BodyKind(int i) {
@@ -2486,13 +2497,18 @@ protected:
                         o.bubbleBody = i;
                         ApplyToSelection(ctx, [i](ArtShapes::BubbleSpec& b) { b.body = BodyKind(i); });
                     });
-        AddDropdown(panel, "ac-bubble-tail-kind", Tr("Tail"), {Tr("Straight"), Tr("Curved"), Tr("Thought dots")},
+        AddDropdown(panel, "ac-bubble-tail-kind", Tr("Tail"),
+                    {Tr("Straight"), Tr("Curved"), Tr("Thought dots"), Tr("Swept"), Tr("Flush")},
                     o.bubbleTail, [this, &ctx, &o](int i) {
                         o.bubbleTail = i;
                         ApplyToSelection(ctx, [i](ArtShapes::BubbleSpec& b) {
+                            const bool wasSwept = b.tail == ArtShapes::BubbleTail::Swept;
                             b.tail = TailKind(i);
-                            // A tail that was straight gets a bend to drag.
-                            if (b.tail != ArtShapes::BubbleTail::Straight && std::hypot(b.bend.x, b.bend.y) < 1e-9)
+                            // A tail that had no bend gets one to drag; into or
+                            // out of swept, whose bend is much smaller, a new one.
+                            const bool swept = b.tail == ArtShapes::BubbleTail::Swept;
+                            if (ArtShapes::BubbleTailBends(b.tail) &&
+                                (std::hypot(b.bend.x, b.bend.y) < 1e-9 || wasSwept != swept))
                                 b.bend = ArtShapes::DefaultBubbleBend(b);
                         });
                     });
@@ -2523,7 +2539,7 @@ protected:
     // The tip, then (a curved tail or dots that show) the bend at the middle.
     std::vector<Point2Dd> GripsOf(const ArtShapes::BubbleSpec& b) const override {
         std::vector<Point2Dd> grips{b.tip};
-        if (b.tail != ArtShapes::BubbleTail::Straight) {
+        if (ArtShapes::BubbleTailBends(b.tail)) {
             const auto tail = ArtShapes::BubbleTailOf(b);
             if (tail.any) grips.push_back(ArtShapes::BubbleBendHandle(b, tail));
         }

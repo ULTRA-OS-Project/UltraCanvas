@@ -491,6 +491,19 @@ so it is seen running on a device before it merges rather than after;
 adding the label starts a run with those jobs. Without it they are left out
 under the names *android emulator (${{ matrix.label }})* and *android
 emulator (MobilePC, second display)*, reported **skipped**.
+**Apps outside the standard build.** Every app built makes every row
+longer, so an app whose code few pull requests touch can be taken out of the
+standard build: it is listed in `.github/ci-apps.json` with the CMake options
+that build it and its tests (UltraFIBU, since 2026-12-05). The Build gate
+passes those options OFF - on pull requests and on main alike - unless a pull
+request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`) or a
+Build dispatch names the app in its `apps` input; then they are ON and the
+app's tests run on every row built. Adding the label starts a run. Label a
+pull request `ci:<app>` whenever it changes that app, or code the app
+compiles directly from the framework (UltraFIBU compiles the PDF writer and
+VectorStorage itself) - nothing else builds it. To take another app out,
+add it to the file; a step that runs its tests or checks them by name asks
+`contains(fromJSON(needs.gate.outputs.apps), '<app>')`.
 There is no nightly run (switched off on 2026-11-25; `build.yml`'s `on:`
 says how to turn it back on). A change in a runner image or in the
 libraries the runners install fresh (MSYS2, Homebrew, apt) therefore shows

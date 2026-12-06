@@ -4,6 +4,9 @@
 // UltraCanvasNativeDialogs. NotifyRecentFile is implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.24.0 - SetMaxDecompressedSize / GetMaxDecompressedSize: the in-memory limit for
+//                  what LoadFile decompresses (and every in-memory decoder that asks), 2 GiB
+//                  unless set; a file over it fails to load instead of arriving compressed
 // Version: 1.23.0 - RepairVideoFile, CanRepairVideoFile: a damaged MP4 / MOV written again so it plays
 // Version: 1.22.0 - AddPresentationLoadTypes: the Open dialog's types for a deck (what LoadPresentation reads)
 // Version: 1.21.0 - LoadPresentation: a deck of any kind read into the deck model - .pptx and kin,
@@ -39,7 +42,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -179,9 +182,28 @@ namespace UltraCanvas {
         // but fails to decode is returned unmodified. Archive containers
         // (ZIP, 7z, TAR, ...) are not unpacked here - navigate those with
         // VirtualFS. Requires ULTRACANVAS_USE_VIRTUALFS (default ON);
-        // without it the raw bytes are returned.
+        // without it the raw bytes are returned. A file that would
+        // decompress past the in-memory limit (SetMaxDecompressedSize) fails
+        // to load, with `error` saying so - a few kilobytes can claim
+        // gigabytes.
         static FileBytesResult LoadFile(const std::string& pathOrUrl,
                                         bool autoDecompress = true);
+
+        // ===== THE IN-MEMORY LIMIT =====
+        // The most bytes a decompression held in memory may produce: what
+        // LoadFile decompresses, VirtualFS's buffer decoders and archive
+        // reads, the entries of a ZIP package (.odg, .docx, ...), and the
+        // format readers that inflate data of their own (the XAR reader).
+        // 2 GiB unless set; 0 restores that. A program that opens files
+        // from strangers - a viewer, a mail attachment preview - sets a
+        // lower one at start-up, before it loads anything:
+        //     UltraCanvasFileLoader::SetMaxDecompressedSize(256u << 20);
+        // Process-wide (VirtualFS_SetMaxDecompressedSize when VirtualFS is
+        // built, and UCZipPackageReader::SetMaxEntrySize for the ZIP
+        // packages of the office and drawing formats), safe from any thread.
+        static constexpr size_t DefaultMaxDecompressedSize = size_t(1) << 31;
+        static void SetMaxDecompressedSize(size_t bytes);
+        static size_t GetMaxDecompressedSize();
 
         // Writes `bytes` to a local path as they are - the counterpart of
         // LoadFile for content no format writer stands for (a database blob,

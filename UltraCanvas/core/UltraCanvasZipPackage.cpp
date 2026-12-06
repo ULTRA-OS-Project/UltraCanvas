@@ -6,9 +6,11 @@
 // flag — the ODF package readers in LibreOffice/OpenOffice reject archives
 // whose "mimetype" entry uses a data descriptor (general-purpose bit 3).
 // Both ends open their file through OpenFileUtf8, never miniz's own fopen.
+// Version: 1.4.0 - ReadEntry checks an entry's declared size against the in-memory limit
+//                  (SetMaxEntrySize) before miniz allocates it (found by ODGReaderFuzzer)
 // Version: 1.3.0 - UCZipInflateRaw
 // Version: 1.2.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasZipPackage.h"
@@ -16,6 +18,7 @@
 #include "miniz.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -105,6 +108,19 @@ bool UCZipPackageReader::HasEntry(const std::string& entryName) const {
     return mz_zip_reader_locate_file(&impl_->zip, entryName.c_str(), nullptr, 0) >= 0;
 }
 
+namespace {
+    constexpr size_t kDefaultMaxEntrySize = size_t(1) << 31;
+    std::atomic<size_t> maxEntrySize{kDefaultMaxEntrySize};
+}
+
+void UCZipPackageReader::SetMaxEntrySize(size_t bytes) {
+    maxEntrySize.store(bytes ? bytes : kDefaultMaxEntrySize, std::memory_order_relaxed);
+}
+
+size_t UCZipPackageReader::GetMaxEntrySize() {
+    return maxEntrySize.load(std::memory_order_relaxed);
+}
+
 bool UCZipPackageReader::ReadEntry(const std::string& entryName, std::vector<uint8_t>& out) const {
     out.clear();
     lastError_.clear();
@@ -115,6 +131,18 @@ bool UCZipPackageReader::ReadEntry(const std::string& entryName, std::vector<uin
     int index = mz_zip_reader_locate_file(&impl_->zip, entryName.c_str(), nullptr, 0);
     if (index < 0) {
         lastError_ = "Entry not found in ZIP package: " + entryName;
+        return false;
+    }
+    // miniz allocates the size the entry's header claims before inflating
+    // a byte of it: check that claim against the limit first.
+    mz_zip_archive_file_stat stat;
+    if (!mz_zip_reader_file_stat(&impl_->zip, static_cast<mz_uint>(index), &stat)) {
+        lastError_ = "Failed to read ZIP entry header (corrupt archive?): " + entryName;
+        return false;
+    }
+    if (stat.m_uncomp_size > GetMaxEntrySize()) {
+        lastError_ = "ZIP entry larger than the in-memory limit (" +
+                     std::to_string(GetMaxEntrySize() >> 20) + " MiB): " + entryName;
         return false;
     }
     size_t size = 0;
