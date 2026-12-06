@@ -3,13 +3,17 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "«Показать в области предварительного просмотра» оставляет файл в UltraFiler, если его можно показать: изображения, документы, электронные таблицы, 3D-модели, электронные книги, шрифты, видео, аудио и текст. Это быстрее, чем запускать программу, чтобы взглянуть на файл.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "«Запустить зарегистрированную программу» — это то, что делает двойной щелчок в Explorer и Finder: файл открывается в программе, которой назначен его тип, а UltraFiler остаётся как есть.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "«{0}» уже есть в «{1}» на {2}.",
+  "\"{0}\" could not be downloaded to {1}.": "Не удалось скачать «{0}» в {1}.",
   "\"{0}\" could not be fetched from the drive.": "Не удалось получить «{0}» с диска.",
+  "\"{0}\" could not be uploaded to {1}.": "Не удалось отправить «{0}» в {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "«{0}» — это программа, сценарий или ярлык запуска. UltraFiler не запускает такое прямо с диска: сначала скопируйте файл на этот компьютер и запустите его там, если доверяете ему.",
   "\"{0}\" is being downloaded from {1}.": "«{0}» скачивается с {1}.",
   "\"{0}\" is being uploaded to {1}.": "«{0}» отправляется на {1}.",
   "\"{0}\" is no longer connected": "«{0}» больше не подключён",
   "\"{0}\" is no longer on the drive.": "«{0}» больше нет на диске.",
   "\"{0}\" is still being fetched from the drive": "«{0}» всё ещё загружается с диска",
+  "\"{0}\" was not copied: {1}": "«{0}» не скопирован: {1}",
   "(stopped at {0})": "(остановлено на {0})",
   "5 s clip": "Клип 5 с",
   "A download is still running — quit anyway?": "Скачивание ещё выполняется — всё равно выйти?",
@@ -19,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Файл, просто открытый в другой программе, — а в такой системе это ничего не блокирует — помечается буквой O и не получает замка.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Этот переключатель не затрагивает файлы, которые система не считает скрытыми, — Sti_Trace.log, Thumbs.db, desktop.ini. Их скрывает «Отображение > Игнорируемые файлы».",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Файл, для которого в этой системе нет программы, в любом случае показывается в области предварительного просмотра, так что двойной щелчок никогда не остаётся без результата. Что бы ни было выбрано, команда «Открыть с помощью» контекстного меню по-прежнему запускает программу, а файл, который нельзя просмотреть, — программа, установщик, тип файла, который UltraFiler не читает, — всегда передаётся системе.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Папка «{0}» уже есть в «{1}» на {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Удерживаемый файл получает замок на значке и X среди атрибутов, а информационная панель сообщает об этом — это и есть ответ на копирование, переименование или удаление, которое завершается ошибкой «файл открыт в другой программе». Диалог «Атрибуты» называет эту программу.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Отключённый вид файлов — или отдельный формат, с которого снят флажок, — сохраняет значок своего типа и вообще не читается. Серые форматы: в этой сборке их нечем отобразить.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Отключённый вид файлов — или отдельный формат, с которого снят флажок, — оставляет всю ширину области файлов. Серые форматы: в этой сборке для них нет средства просмотра.",
@@ -127,6 +132,7 @@
   "Display mode": "Режим отображения",
   "Display options": "Параметры отображения",
   "Double-click (or Enter) on a file - what it does:": "Двойной щелчок (или Enter) по файлу — что он делает:",
+  "Download failed": "Ошибка скачивания",
   "Downloading {0}": "Скачивание {0}",
   "Downloading {0} to {1}...": "Скачивание {0} в {1}...",
   "Drag & Drop": "Перетаскивание",
@@ -243,6 +249,7 @@
   "Its modification time (else the time it was packed)": "Время изменения (иначе — время упаковки)",
   "Its owner and group (else 0, without names)": "Владелец и группа (иначе 0, без имён)",
   "Its permissions (else 0644, folders 0755)": "Права доступа (иначе 0644, для папок 0755)",
+  "Keep both uploads this one as \"{0}\".": "«Оставить оба» отправит этот файл как «{0}».",
   "Keep thumbnails on disk between runs": "Хранить эскизы на диске между запусками",
   "Keep UltraFiler open": "Не закрывать UltraFiler",
   "Large icons": "Крупные значки",
@@ -267,6 +274,7 @@
   "Media player": "Медиаплеер",
   "Medium icons": "Средние значки",
   "Merge into the existing folder": "Объединить с существующей папкой",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "«Объединить» помещает его файлы в папку на диске, заменяя файлы с тем же именем. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "При объединении папки её элементы помещаются в существующую папку, а о каждом имени, которое в ней уже занято, задаётся вопрос; «Заменить» сначала удаляет существующую папку. Пока не откроется окно хода выполнения, указатель показывает, что работа идёт.",
   "Message log": "Журнал сообщений",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Современный — каждая вкладка капсулой парит в полосе: открытая белая с синим контуром, остальные простым текстом, пока на них не наведён указатель",
@@ -302,6 +310,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Если UltraFiler столько времени не получал нажатий клавиш, щелчков или движений мыши, пароли забываются, и показанный разблокированным файл снова скрывается за «Разблокировать». Блокировка экрана делает то же самое сразу, независимо от этой настройки; «Никогда» оставляет только её.",
   "Only in the Home folder": "Только в домашней папке",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Этому следует только «+». Вкладка, открытая для конкретной папки — папки, содержащей результат поиска, элемента вида «Журнал» или «Избранное», — по-прежнему открывается в этой папке.",
+  "Only the first {0} files are uploaded.": "Отправляются только первые {0} файлов.",
   "Open a file from a drive": "Открыть файл с диска",
   "Open a section on the left and choose the page to set:": "Откройте раздел слева и выберите страницу для настройки:",
   "Open folder": "Открыть папку",
@@ -326,8 +335,9 @@
   "Portable device": "Портативное устройство",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Стандартные папки: Рабочий стол, Документы, Загрузки, Музыка, Изображения, Видео — определяются через платформу, поэтому перенаправленная или локализованная папка тоже учитывается.",
   "Print: \"{0}\" is too large ({1}).": "Печать: «{0}» слишком велик ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Печать: «{0}» не напечатан: {1}",
   "Print: cannot read \"{0}\".": "Печать: не удаётся прочитать «{0}».",
-  "Print: no text files selected - only text files can be printed yet.": "Печать: не выбраны текстовые файлы — пока можно печатать только текстовые файлы.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Печать: не выбрано ничего, что можно напечатать, — печатаются тексты, изображения, рисунки, PDF, документы и презентации.",
   "Progress window - shown once the operation has been running for:": "Окно хода выполнения — показывается, когда операция выполняется дольше, чем:",
   "Projects": "Проекты",
   "Protected files": "Защищённые файлы",
@@ -465,7 +475,9 @@
   "UltraViewer could not be started: {0}": "Не удалось запустить UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer показывает изображение, аудиофайл или видео в полном размере, а остальное содержимое папки — на расстоянии одного нажатия клавиши. Если UltraViewer не установлен или этот параметр выключен, такой файл обрабатывается как любой другой — согласно выбору ниже.",
   "Unlock the phone and allow file transfer": "Разблокируйте телефон и разрешите передачу файлов",
+  "Upload failed": "Ошибка отправки",
   "Upload: the name is already taken": "Отправка на сервер: это имя уже занято",
+  "Uploaded: a folder": "Отправляемый: папка",
   "Uploaded: {0}": "Отправляемый: {0}",
   "Uploading {0}": "Отправка {0} на сервер",
   "Uploading {0} to {1}...": "Отправка {0} на {1}...",
@@ -555,6 +567,16 @@
     "few": "{n} значка",
     "many": "{n} значков"
   },
+  "{n} item not uploaded:": {
+    "one": "{n} элемент не отправлен:",
+    "few": "{n} элемента не отправлены:",
+    "many": "{n} элементов не отправлено:"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "Пропущен {n} элемент, который не печатается.",
+    "few": "Пропущено {n} элемента, которые не печатаются.",
+    "many": "Пропущено {n} элементов, которые не печатаются."
+  },
   "{n} result": {
     "one": "{n} результат",
     "few": "{n} результата",
@@ -619,5 +641,10 @@
     "one": "{n} отправка на сервер ещё ожидает в очереди — всё равно выйти?",
     "few": "{n} отправки на сервер ещё ожидают в очереди — всё равно выйти?",
     "many": "{n} отправок на сервер ещё ожидают в очереди — всё равно выйти?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "Отменена {n} ожидающая передача.",
+    "few": "Отменены {n} ожидающие передачи.",
+    "many": "Отменено {n} ожидающих передач."
   }
 }

@@ -121,6 +121,10 @@
 #include "UltraCanvasMediaViewer.h"
 #include "UltraCanvasElementPlugins.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
+#include "UltraCanvasMediaPrint.h"  // Print: a picture on its page, a PDF's pages
+#include "UltraCanvasPresentationPrint.h"   // a deck's slides for the printer
+#include "UltraCanvasRasterLayer.h"     // the picture as shown, as RGBA, for Print
+#include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"   // PrintDocumentWith...
 #include "UltraCanvasFontViewer.h"
 #include "UltraCanvasToolbar.h"
 #include "UltraCanvasBreadcrumb.h"
@@ -1755,6 +1759,47 @@ bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, const FileS
 #endif
 }
 
+bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height,
+                                                 std::string& error, int maxEdge) const {
+    if (!image || !image->IsValid()) { error = "No image to print"; return false; }
+#ifdef HAS_LIBVIPS
+    try {
+        // What SaveProcessed writes at the picture's own size: the colour
+        // adjustments, then the turn, then the mirror.
+        PixelFX::PFXImage p(image->GetVImage());
+        p = ApplyColourAdjustments(p, adjust);
+        const int q = ((rotationQuarters % 4) + 4) % 4;
+        if      (q == 1) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D90);
+        else if (q == 2) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D180);
+        else if (q == 3) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D270);
+        if (flipH) p = PixelFX::Resample::FlipHorizontal(p);
+        if (flipV) p = PixelFX::Resample::FlipVertical(p);
+        const int longEdge = std::max(p.Width(), p.Height());
+        if (maxEdge > 0 && longEdge > maxEdge)
+            p = PixelFX::Resample::Resize(p, static_cast<double>(maxEdge) / longEdge);
+        UCRasterLayer layer;
+        if (!layer.FromPixelFX(p) || !layer.IsValid()) {
+            error = "The picture could not be read for printing";
+            return false;
+        }
+        width = layer.GetWidth();
+        height = layer.GetHeight();
+        rgba.assign(layer.Data(), layer.Data() + static_cast<size_t>(width) * height * 4);
+        return true;
+    } catch (const std::exception& e) {
+        error = e.what();
+        return false;
+    } catch (...) {
+        error = "Unknown error while preparing the picture";
+        return false;
+    }
+#else
+    (void)rgba; (void)width; (void)height; (void)maxEdge;
+    error = "Printing a picture requires libvips support";
+    return false;
+#endif
+}
+
 // ===========================================================================
 // MEDIA VIEWER
 // ===========================================================================
@@ -1902,6 +1947,11 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     IconOnly(toolbar->AddButton("mv_open", "", ViewerIconPath("folder-open.svg"),
                                 [this] { ShowOpenDialog(); }),
              "Open a file or folder");
+    // Always on the row, greyed where the file on show does not print
+    // (ApplyToolAvailability).
+    IconOnly(toolbar->AddButton("mv_print", "", ViewerIconPath("print.svg"),
+                                [this] { Print(); }),
+             Tr("Print") + " (Ctrl+P)");
     toolbar->AddSeparator("mv_sep0");
     IconOnly(toolbar->AddButton("mv_prev", "", ViewerIconPath("angle-left.svg"),
                                 [this] { Previous(); }),
@@ -2580,7 +2630,8 @@ namespace {
     enum class WordPagesResult { Opened, NeedsPassword, WrongPassword, Failed };
 
     WordPagesResult OpenWordDocumentPages(const std::string& path, const std::string& password,
-                                          std::unique_ptr<IPDFDocument>& out, std::string& error) {
+                                          std::unique_ptr<IPDFDocument>& out, std::vector<uint8_t>& pdf,
+                                          std::string& error) {
         auto document = std::make_shared<UCRichDocument>();
         if (!UCWordDocumentIO::Load(path, *document, error, password)) {
             // A protected .docx or .odt says so, so the viewer asks for
@@ -2605,6 +2656,7 @@ namespace {
             return WordPagesResult::Failed;
         }
         out = std::move(pages);
+        pdf = std::move(bytes);   // what Print sends
         return WordPagesResult::Opened;
     }
 }
@@ -3645,6 +3697,108 @@ void UltraCanvasMediaViewer::ShowImageSaveDialog() {
             });
 }
 
+// ===== PRINTING =====
+
+// The whole of a file, or nothing.
+static bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& bytes) {
+    std::FILE* file = OpenFileUtf8(path, "rb");
+    if (!file) return false;
+    bytes.clear();
+    uint8_t buffer[64 * 1024];
+    size_t got = 0;
+    while ((got = std::fread(buffer, 1, sizeof(buffer), file)) > 0) bytes.insert(bytes.end(), buffer, buffer + got);
+    const bool ok = !std::ferror(file);
+    std::fclose(file);
+    return ok && !bytes.empty();
+}
+
+// A photo's long side on paper: A3 at 300 dpi is 4961 pixels. A 50-megapixel
+// picture handed over whole is 200 MB of pixels and a PDF to match, for
+// detail no printer puts on the sheet.
+static constexpr int kMaxPrintEdge = 6000;
+
+void UltraCanvasMediaViewer::Print() {
+    if (!tools.print) return;
+    const std::string path = GetCurrentPath();
+    const std::string name = BaseName(path);
+    UltraCanvasWindowBase* parent = GetWindow();
+    // A failure says so in a message, not only in the info bar, which is
+    // easily missed; a cancelled dialog is the user's answer and says nothing.
+    auto fail = [this, name, parent](const std::string& why) {
+        if (infoLabel) infoLabel->SetText(TrF("Not printed: {0}", why));
+        UltraCanvasDialogManager::ShowError(TrF("Not printed: {0}", name) + "\n" + why,
+                                            Tr("Print"), nullptr, parent);
+    };
+    auto report = [this, name, fail](const IODeviceResult& printed) {
+        if (printed.success) {
+            if (infoLabel) infoLabel->SetText(TrF("Sent to the printer: {0}", name));
+        } else if (printed.code != IODeviceResultCode::Cancelled) {
+            fail(printed.message);
+        }
+    };
+
+    std::string error;
+#ifdef ULTRACANVAS_PLUGIN_PDF
+    IPDFDocument* shown = (activeKind == MediaKind::Document && pdfView)
+            ? static_cast<UltraCanvasPDFView*>(pdfView.get())->GetDocument() : nullptr;
+    if (shown && IsPresentationFile(path)) {
+        // A deck as its slides, drawn as the show draws them - into the PDF
+        // and, for the printers that draw, onto their pages.
+        auto* deck = dynamic_cast<UltraCanvasPresentationPages*>(shown);
+        if (!deck) {
+            fail(Tr("The file could not be read."));
+            return;
+        }
+        auto pages = std::make_shared<PresentationPrintPages>(deck->GetPresentation());
+        std::vector<uint8_t> pdf;
+        if (!pages->ExportPdf(pdf, error)) {
+            fail(error);
+            return;
+        }
+        report(PrintDocumentWithDialog(name, pdf, "application/pdf", parent, pages));
+        return;
+    }
+    if (shown && unlocked && !IsWordProcessingFile(path)) {
+        // A PDF opened with its password: its bytes stay encrypted, so the
+        // printer gets the pages it was unlocked to show, drawn into a PDF
+        // of their own - which carries no password - and as pages to draw.
+        std::vector<uint8_t> pdf;
+        if (!MakeDrawnPagesPdf(*shown, pdf, error)) {
+            fail(error);
+            return;
+        }
+        IPrintPageSourcePtr pages = CreatePdfPrintPages(pdf, error);
+        report(PrintDocumentWithDialog(name, pdf, "application/pdf", parent, pages));
+        return;
+    }
+#endif
+    if (activeKind == MediaKind::Document) {
+        // A PDF as it is, a word-processing document as the PDF it is shown
+        // as; and the same as pages to draw, for the printers that cannot
+        // read one (without them those printers only refuse the job).
+        std::vector<uint8_t> pdf = shownDocumentPdf;
+        if (pdf.empty() && !ReadWholeFile(path, pdf)) {
+            fail(Tr("The file could not be read."));
+            return;
+        }
+        IPrintPageSourcePtr pages = CreatePdfPrintPages(pdf, error);
+        report(PrintDocumentWithDialog(name, pdf, "application/pdf", parent, pages));
+        return;
+    }
+
+    // A picture as it is shown, or a drawing as vectors, on the page that
+    // fits it - which is made at the paper the dialog chose, so it asks first.
+    PrintablePicture picture;
+    if (auto drawing = DrawingToSave()) {
+        picture.drawing = drawing;
+    } else if (!surface || !surface->GetProcessedPixels(picture.rgba, picture.width, picture.height, error,
+                                                        kMaxPrintEdge)) {
+        fail(error);   // GetProcessedPixels says why
+        return;
+    }
+    report(PrintPictureWithDialog(picture, name, parent));
+}
+
 void UltraCanvasMediaViewer::Next() {
     if (playlist.empty()) return;
     currentIndex = (currentIndex + 1) % playlist.size();
@@ -3835,6 +3989,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         ShowView(MediaKind::Image);
         surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
         ucdDetails.clear();
+        shownDocumentPdf.clear();
         locked = MediaLock::NotLocked;
         unlocked = false;
         UpdateTransparencyPalette();   // nothing shown - the strip goes away
@@ -3852,6 +4007,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
     (void)kind;
     bool handled = false;
     ucdDetails.clear();   // only set while a *.ucd container is showing
+    shownDocumentPdf.clear();   // only set while a word-processing document is showing
     locked = MediaLock::NotLocked;
     unlocked = false;
 
@@ -3886,7 +4042,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         auto* pv = static_cast<UltraCanvasPDFView*>(pdfView.get());
         std::unique_ptr<IPDFDocument> pages;
         std::string error;
-        switch (OpenWordDocumentPages(path, std::string(), pages, error)) {
+        switch (OpenWordDocumentPages(path, std::string(), pages, shownDocumentPdf, error)) {
             case WordPagesResult::Opened:
                 pv->SetDocument(std::move(pages));
                 pv->SetZoomMode(UltraCanvasPDFView::ZoomMode::FitWidth);
@@ -4271,6 +4427,16 @@ MediaAdjustments UltraCanvasMediaViewer::SurfaceAdjustmentsFor(const std::string
     return TakesColourAdjustments(path) ? adjustments : MediaAdjustments();
 }
 
+// Whether the document view holds an open document.
+static bool DocumentViewIsOpen(const std::shared_ptr<UltraCanvasUIElement>& view) {
+#ifdef ULTRACANVAS_PLUGIN_PDF
+    return view && static_cast<UltraCanvasPDFView*>(view.get())->GetDocument() != nullptr;
+#else
+    (void)view;
+    return false;
+#endif
+}
+
 void UltraCanvasMediaViewer::UpdateToolAvailability() {
     MediaViewerTools t;
     const std::string path = GetCurrentPath();
@@ -4287,10 +4453,18 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
             if (ClassifyFile(path) == MediaKind::UCDoc) break;
             t.transform = true;
             t.save = true;
+            t.print = true;
             t.colour = TakesColourAdjustments(path);
             break;
         }
         case MediaKind::Document:   // PDF page zoom
+            t.zoom = true;
+            // A PDF prints as it is (one opened with its password as the
+            // pages it shows), a word-processing document and a deck as the
+            // pages they are shown as. Nothing while it waits for Unlock.
+            if (IsWordProcessingFile(path)) t.print = !shownDocumentPdf.empty() && !IsLocked();
+            else t.print = !IsLocked() && DocumentViewIsOpen(pdfView);
+            break;
         case MediaKind::Book:       // reading text scale
             t.zoom = true;
             break;
@@ -4300,6 +4474,7 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
             // hosted as it is and brings whatever controls it has.
             t.zoom = !pluginView && vectorView != nullptr;
             t.save = t.zoom && static_cast<UltraCanvasVectorElement*>(vectorView.get())->GetDocument() != nullptr;
+            t.print = t.save;
             break;
         case MediaKind::Audio:
             // The player brings its transport; Save as writes the recording
@@ -4340,6 +4515,7 @@ void UltraCanvasMediaViewer::ApplyToolAvailability() {
         show("mv_save",   tools.save);
         show("mv_unlock", tools.unlock);
         show("mv_repair", tools.repair);
+        if (auto item = toolbar->GetWidget("mv_print")) item->SetDisabled(!tools.print);
         // A separator only between two groups that are both up: the
         // navigation / slideshow group is always there, the view and edit
         // groups (Unlock and Repair among the latter) only for a file that
@@ -4493,7 +4669,7 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
     else if (locked == MediaLock::WordDocument && pdfView) {
         auto* pv = static_cast<UltraCanvasPDFView*>(pdfView.get());
         std::unique_ptr<IPDFDocument> pages;
-        switch (OpenWordDocumentPages(path, password, pages, error)) {
+        switch (OpenWordDocumentPages(path, password, pages, shownDocumentPdf, error)) {
             case WordPagesResult::Opened: break;
             case WordPagesResult::NeedsPassword:
             case WordPagesResult::WrongPassword:
@@ -6587,6 +6763,13 @@ bool UltraCanvasMediaViewer::HandleViewerKey(const UCEvent& event) {
         return true;
     }
 #endif
+    // Ctrl+P (Cmd+P): Print - while the viewer shows its own toolbar; a host
+    // that hides it (a preview pane) keeps the key for its own Print.
+    if (event.virtualKey == UCKeys::P && (event.ctrl || event.meta) && !event.alt && !event.shift &&
+        topBarsVisible) {
+        Print();
+        return true;
+    }
     // O: a deck as its outline, or as its slides.
     if (event.virtualKey == UCKeys::O && !event.ctrl && !event.alt && !event.meta && !event.shift &&
         IsPresentationFile(GetCurrentPath()) && locked == MediaLock::NotLocked) {

@@ -3,13 +3,17 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "「プレビューで表示」を選ぶと、UltraFiler で表示できるファイル (画像、ドキュメント、スプレッドシート、3D モデル、電子書籍、フォント、ビデオ、オーディオ、テキスト) は UltraFiler の中で表示されます。ファイルを見るだけのためにプログラムを起動するより高速です。",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "「登録済みのプログラムを起動」は、Explorer や Finder でダブルクリックしたときと同じ動作です。ファイルはその種類に割り当てられたプログラムで開かれ、UltraFiler はそのままです。",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "「{0}」は {2} の「{1}」に既にあります。",
+  "\"{0}\" could not be downloaded to {1}.": "「{0}」を {1} にダウンロードできませんでした。",
   "\"{0}\" could not be fetched from the drive.": "「{0}」をドライブから取得できませんでした。",
+  "\"{0}\" could not be uploaded to {1}.": "「{0}」を {1} にアップロードできませんでした。",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "「{0}」はプログラム、スクリプト、またはランチャーです。UltraFiler はドライブから直接起動しません。まずこのコンピューターにコピーし、信頼できる場合のみそちらで起動してください。",
   "\"{0}\" is being downloaded from {1}.": "「{0}」を {1} からダウンロード中です。",
   "\"{0}\" is being uploaded to {1}.": "「{0}」を {1} にアップロード中です。",
   "\"{0}\" is no longer connected": "「{0}」は接続されていません",
   "\"{0}\" is no longer on the drive.": "「{0}」はドライブ上にありません。",
   "\"{0}\" is still being fetched from the drive": "「{0}」をドライブから取得中です",
+  "\"{0}\" was not copied: {1}": "「{0}」はコピーされませんでした: {1}",
   "(stopped at {0})": "({0} 件で打ち切り)",
   "5 s clip": "5 秒クリップ",
   "A download is still running — quit anyway?": "ダウンロード 1 件がまだ実行中です。それでも終了しますか？",
@@ -19,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "他の場所で開かれているだけのファイル (この種のシステムでは何もブロックされません) には代わりに O が付き、南京錠は表示されません。",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "システムが隠しファイルとして扱わないファイル (Sti_Trace.log、Thumbs.db、desktop.ini) は、このスイッチの対象外です。それらを除外するのは「表示 > 無視するファイル」です。",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "このシステムに対応するプログラムがないファイルはどちらの場合もプレビューに表示されるため、ダブルクリックしても何も起こらないということはありません。どちらを選んでも、コンテキストメニューの「アプリケーションで開く」ではプログラムが起動し、プレビューできないファイル (プログラム、インストーラー、UltraFiler が読み込めない種類のファイル) は常にシステムに渡されます。",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "フォルダー「{0}」は {2} の「{1}」に既にあります。",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "使用中のファイルはアイコンに南京錠が付き、属性に X が表示され、情報バーにもその旨が表示されます。コピー、名前の変更、削除が「ファイルは別のプログラムで開かれています」で失敗する理由はこれです。「属性」ダイアログにそのプログラムの名前が表示されます。",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "オフにした種類 (またはその下でチェックを外した形式) は種類のグリフのままで、まったく読み込まれません。灰色の形式: このビルドにはそれを描画する機能がありません。",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "オフにした種類 (またはその下でチェックを外した形式) では、幅全体がファイル一覧に使われます。灰色の形式: このビルドにはそれを表示するビューがありません。",
@@ -119,6 +124,7 @@
   "Display mode": "表示モード",
   "Display options": "表示オプション",
   "Double-click (or Enter) on a file - what it does:": "ファイルをダブルクリック (または Enter) したときの動作:",
+  "Download failed": "ダウンロードに失敗しました",
   "Downloading {0}": "{0} をダウンロード中",
   "Downloading {0} to {1}...": "{0} を {1} にダウンロード中…",
   "Drag & Drop": "ドラッグ & ドロップ",
@@ -235,6 +241,7 @@
   "Its modification time (else the time it was packed)": "更新日時 (オフの場合は圧縮した時刻)",
   "Its owner and group (else 0, without names)": "所有者とグループ (オフの場合は 0、名前なし)",
   "Its permissions (else 0644, folders 0755)": "アクセス権 (オフの場合は 0644、フォルダーは 0755)",
+  "Keep both uploads this one as \"{0}\".": "「両方を保持」では、これを「{0}」としてアップロードします。",
   "Keep thumbnails on disk between runs": "実行と実行の間もサムネイルをディスクに保持",
   "Keep UltraFiler open": "UltraFiler を開いたままにする",
   "Large icons": "大アイコン",
@@ -259,6 +266,7 @@
   "Media player": "メディアプレーヤー",
   "Medium icons": "中アイコン",
   "Merge into the existing folder": "既存のフォルダーに結合",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "結合すると、そのファイルがドライブ上のフォルダーに入り、同じ名前のファイルは置き換えられます。",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "フォルダーを結合すると、その中の項目が既存のフォルダーに入れられ、その中で使用済みの名前があれば確認します。「置換」では先に既存のフォルダーが削除されます。進行状況ウィンドウが開くまでは、処理中であることがポインターで示されます。",
   "Message log": "メッセージログ",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "モダン - 各タブがバー内に浮かぶカプセル型: 開いているタブは青い枠線付きの白、ほかのタブはポインターを合わせるまでプレーンテキスト",
@@ -294,6 +302,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "キー入力、クリック、マウス移動がこの時間 UltraFiler に対してなかった場合、パスワードは忘れられ、ロック解除して表示していたファイルは再び「ロック解除」が必要になります。画面をロックすると、ここでの設定に関係なくすぐに同じことが行われます。「しない」を選ぶと、画面のロック時のみになります。",
   "Only in the Home folder": "ホームフォルダーのみ",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "これに従うのは「+」だけです。名前の付いたフォルダー (検索結果を含むフォルダー、履歴ビューやお気に入りビューの項目) で開いたタブは、引き続きそのフォルダーで開きます。",
+  "Only the first {0} files are uploaded.": "最初の {0} 個のファイルだけがアップロードされます。",
   "Open a file from a drive": "ドライブからファイルを開く",
   "Open a section on the left and choose the page to set:": "左側のセクションを開き、設定するページを選択してください:",
   "Open folder": "フォルダーを開く",
@@ -318,8 +327,9 @@
   "Portable device": "ポータブルデバイス",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "定義済みフォルダー: デスクトップ、ドキュメント、ダウンロード、ミュージック、ピクチャ、ビデオ。プラットフォームを通じて解決されるため、リダイレクトされたフォルダーやローカライズされたフォルダーも含まれます。",
   "Print: \"{0}\" is too large ({1}).": "印刷: 「{0}」は大きすぎます ({1})。",
+  "Print: \"{0}\" was not printed: {1}": "印刷: 「{0}」は印刷されませんでした: {1}",
   "Print: cannot read \"{0}\".": "印刷: 「{0}」を読み込めません。",
-  "Print: no text files selected - only text files can be printed yet.": "印刷: テキストファイルが選択されていません。現在印刷できるのはテキストファイルのみです。",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "印刷: 印刷できるものが選択されていません。テキスト、画像、図面、PDF、文書、プレゼンテーションを印刷できます。",
   "Progress window - shown once the operation has been running for:": "進行状況ウィンドウ - 操作がこの時間続いたら表示:",
   "Projects": "プロジェクト",
   "Protected files": "保護されたファイル",
@@ -455,7 +465,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer を起動できませんでした: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer では、画像、オーディオファイル、ビデオがフルサイズで表示され、キーを押すだけで同じフォルダーのほかのファイルに移動できます。UltraViewer がインストールされていない場合、またはこの設定がオフの場合、そのようなファイルはほかのファイルと同様に、下の選択に従って処理されます。",
   "Unlock the phone and allow file transfer": "電話のロックを解除して、ファイル転送を許可してください",
+  "Upload failed": "アップロードに失敗しました",
   "Upload: the name is already taken": "アップロード: 名前はすでに使われています",
+  "Uploaded: a folder": "アップロードするファイル: フォルダー",
   "Uploaded: {0}": "アップロードするファイル: {0}",
   "Uploading {0}": "{0} をアップロード中",
   "Uploading {0} to {1}...": "{0} を {1} にアップロード中…",
@@ -525,6 +537,12 @@
   "{n} icon": {
     "other": "アイコン {n} 個"
   },
+  "{n} item not uploaded:": {
+    "other": "アップロードされなかった項目 {n} 件:"
+  },
+  "{n} item that does not print was skipped.": {
+    "other": "印刷できない {n} 個の項目をスキップしました。"
+  },
   "{n} result": {
     "other": "{n} 件の結果"
   },
@@ -563,5 +581,8 @@
   },
   "{n} upload is still waiting — quit anyway?": {
     "other": "{n} 件のアップロードがまだ待機中です。それでも終了しますか？"
+  },
+  "{n} waiting transfer was dropped.": {
+    "other": "待機中の転送 {n} 件を取り消しました。"
   }
 }

@@ -6464,6 +6464,7 @@ add_executable(FilerRemoteCacheTest
 )
 target_include_directories(FilerRemoteCacheTest PRIVATE
     ${ULTRACANVAS_ROOT}/Apps/UltraFiler
+    ${ULTRACANVAS_ROOT}/UltraCanvas/include   # UltraCanvasPathUtf8.h, header-only
 )
 target_compile_features(FilerRemoteCacheTest PRIVATE cxx_std_20)
 set_target_properties(FilerRemoteCacheTest PROPERTIES
@@ -8276,6 +8277,31 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: RichTextPrintTest")
 else()
     message(STATUS "  RichTextPrintTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== MEDIA PRINT TEST =====
+# Printing what the Media Viewer shows (UltraCanvasMediaPrint.h): where a
+# picture lands on its page, the PDF made of it, the picture and a PDF's pages
+# drawn for a printer that cannot read a PDF - all without a printer.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building MediaPrintTest...")
+    add_executable(MediaPrintTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaPrintTest.cpp
+    )
+    target_include_directories(MediaPrintTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaPrintTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaPrintTest PRIVATE UltraCanvas)
+    # pdf-aes256-locked.pdf: a protected PDF printed with its password.
+    target_compile_definitions(MediaPrintTest PRIVATE
+        MEDIAPRINT_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    set_target_properties(MediaPrintTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaPrintTest COMMAND MediaPrintTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaPrintTest")
+else()
+    message(STATUS "  MediaPrintTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== RICH TEXT DIALOGS TEST =====
