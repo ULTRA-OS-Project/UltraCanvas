@@ -24,7 +24,7 @@
     inside itself, seventeen levels deep: a 4 KB file asked for more than
     2 GB. It is refused, as an INSERT of its own block already was, and the
     import reports `DIMENSION(recursive)`. Block references as a whole now
-    have a budget of two million records - some 170 times what the building
+    have a budget of 250,000 records - some 20 times what the building
     plan under `media/vector/DWG` needs - past which they draw nothing and
     the import reports `INSERT(drawing too large)`.
   - A `$INSUNITS` that is no unit code (9e71) is no unit, where it was
@@ -42,3 +42,8 @@
   stream that a short object places before its own start put the read
   position near the top of the integer's range; the bounds check then
   wrapped and the read ran wild.
+- **DXF: a hatch's counts are limited to what its record holds.** A boundary
+  that claimed 65536 vertices, or a spline edge that many control points,
+  got them - all zeros - whether the record had the tags or not, and a block
+  drawn many times multiplied that into seconds and gigabytes. A long record
+  inside a block also spends more of the block-reference budget.

@@ -28,6 +28,11 @@
 // are off or frozen, invisible entities and paper-space entities (when the
 // model space has content) are not imported; unsupported entity types are
 // counted and reported, never dropped silently.
+// Version: 1.2.4 - the budget of block references is 250,000 records, not two million
+//                  (a 1.3 KB file reached two gigabytes), and a long record spends
+//                  more of it; a hatch's path, edge, vertex, knot and control-point
+//                  counts are limited to the tags its record holds (found by
+//                  DxfReaderFuzzer in CI)
 // Version: 1.2.3 - a colour or vertex index of the most negative int is no longer
 //                  negated (found by DxfReaderFuzzer in CI)
 // Version: 1.2.2 - a whole number too long for an int is read as the largest one
@@ -376,8 +381,10 @@ private:
     // of ten inserts of a block of ten, sixteen deep, or a 64 x 64 array of
     // such - and the depth limit alone does not stop that. Past the budget
     // the rest of the references draw nothing and the import says so. The
-    // budget is some 170 times what media/vector/DWG's building plan needs.
-    static constexpr size_t kMaxExpandedRecords = 2000000;
+    // budget is some 20 times what media/vector/DWG's building plan needs; a
+    // record costs about a kilobyte of drawing, so it is also what keeps a
+    // file of one kilobyte from asking for more than a few hundred megabytes.
+    static constexpr size_t kMaxExpandedRecords = 250000;
     size_t expandedRecords = 0;
 
     // True while block references may still draw; counts `records` more.
@@ -1034,10 +1041,12 @@ private:
         size_t i = start;
         while (i < end) {
             if (tags[i].code != 0) { ++i; continue; }
-            if (ctx.depth > 0 && !SpendExpansion(1)) return;
             std::string type = tags[i].value;
             size_t recEnd = i + 1;
             while (recEnd < end && tags[recEnd].code != 0) ++recEnd;
+            // A long record (a hatch, a polyline of many vertices) costs
+            // what several short ones do.
+            if (ctx.depth > 0 && !SpendExpansion(1 + (recEnd - i) / 16)) return;
 
             // Legacy POLYLINE owns its VERTEX/SEQEND records.
             if (type == "POLYLINE") {
@@ -1493,8 +1502,14 @@ private:
             while (i < e.size() && e[i].code != code) ++i;
             return i < e.size() ? &e[i++] : nullptr;
         };
+        // A count is the file's word; what it counts takes at least a tag
+        // each, so none is larger than what is left of the record.
+        auto held = [&](int count) {
+            return static_cast<int>(std::min<size_t>(
+                    static_cast<size_t>(std::max(count, 0)), e.size() - std::min(i, e.size())));
+        };
         const Tag* npaths = next(91);
-        int pathCount = npaths ? npaths->I() : 0;
+        int pathCount = held(npaths ? npaths->I() : 0);
         bool emitted = false;
         for (int p = 0; p < pathCount; ++p) {
             const Tag* flagsTag = next(92);
@@ -1509,7 +1524,7 @@ private:
                     if (e[j].code == 72) hasBulge = e[j].I();
                     else if (e[j].code == 73) closed = e[j].I();
                 }
-                if (const Tag* t = next(93)) count = t->I();
+                if (const Tag* t = next(93)) count = held(t->I());
                 std::vector<PolyVertex> verts;
                 for (int vtx = 0; vtx < count; ++vtx) {
                     double vx = 0, vy = 0, b = 0;
@@ -1537,7 +1552,7 @@ private:
                 continue;
             }
             const Tag* nedges = next(93);
-            int edgeCount = nedges ? nedges->I() : 0;
+            int edgeCount = held(nedges ? nedges->I() : 0);
             bool started = false;
             for (int edge = 0; edge < edgeCount; ++edge) {
                 const Tag* typeTag = next(72);
@@ -1591,6 +1606,8 @@ private:
                     if (const Tag* t = next(94)) degree = t->I();
                     if (const Tag* t = next(95)) nk = t->I();
                     if (const Tag* t = next(96)) nc = t->I();
+                    nk = held(nk);
+                    nc = held(nc);
                     std::vector<double> knots;
                     std::vector<Point2Dd> ctrl;
                     for (int k = 0; k < nk; ++k) {
