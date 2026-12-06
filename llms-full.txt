@@ -1716,6 +1716,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   the first). `UltraCanvasToolbar::AddToolGroup` adds one with the toolbar's
   button look. See `Docs/UltraCanvas/UltraCanvasToolGroupButton.md`.
 
+- **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
+  size of a new table picked on a grid: the pointer lights rows × columns
+  from the top-left square, a label says "3 × 4 table", a click picks
+  (`onPick(rows, columns)`, else `onCancel`); the arrow keys, Enter and
+  Escape too. Starts 6 × 8 and grows at its last row or column up to
+  `SetMaximumSize` (15 × 20) and the window (`SetStartSize`, `SetHighlight`,
+  `Reset`, `Pick`). Shown as a popup under a button: `OpenBelow`, `Toggle`,
+  `Close`, `AttachTo(button)`. Themed (`TableSizePickerStyle::FromTheme`).
+  Core in `core/UltraCanvasTableSizePicker.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasTableSizePicker.md`.
+
 - **UltraCanvasVolumeMonitor** (`UltraCanvasVolumeMonitor.h`) — the mounted
   volumes of the machine, and a notification when that set changes: a USB
   stick, card, optical disc, network share or disk image connected or removed.
@@ -70913,6 +70924,8 @@ if (editor->GetTableProperties(table)) {         // the caret's table
     table.headerRow = true;
     table.borderWidthPt = 0.5f;                  // < 0: the editor's own grid; 0: no lines
     table.borderColor = "#808080";
+    table.borderStyle = RichBorderStyle::Dashed; // Solid, Dashed, Dotted or Double
+    table.borderStyleMixed = false;              // every line takes it
     table.cellPaddingPt = 4.0f;                  // < 0: the view's default
     editor->SetTableProperties(table);           // one undo step
 }
@@ -70925,6 +70938,18 @@ header row, and what every cell has in common - its lines, padding and
 vertical alignment. A border of the document's own (`borderWidthPt >= 0`) sets
 `tableBordersFromDocument`, so the cells' lines are drawn instead of the
 editor's grid.
+
+The lines' style - `borderStyle`, a `RichBorderStyle`: `Solid` (the default),
+`Dashed`, `Dotted` or `Double` - is read from the first line a cell draws, and
+`borderStyleMixed` says the cells' lines are not all of it (a Word table with
+a double frame and single lines inside). Set back with the mixed flag still
+on and the style as read - a header row turned on, the padding changed - each
+line keeps its own style; with the flag off every line takes `borderStyle`.
+On the view's own grid (`borderWidthPt < 0`) there are no lines to have a
+style, and a style given with it changes nothing. The view draws a dashed or
+dotted line with a dash pattern and a double one as two thin lines, and the
+DOCX (`w:tcBorders` `w:val`), ODT (`fo:border`) and HTML (`border-*`) writers
+and readers keep it.
 
 `GetEffectiveTableProperties` gives the same as the table is drawn: where
 the document states no lines, the width of the view's grid line (0.75 pt),
@@ -71303,8 +71328,9 @@ same charts an application uses as elements
 | `Stock` | `UltraCanvasEngineFinancialChart`: series in the order high, low, close - bars - or open, high, low, close - candles |
 
 The chart is laid out for the frame's own size and scaled into its place, so
-it prints and exports as vectors and keeps its proportions under zoom. It is
-shown, not edited: there is no dialog for its data yet.
+it prints and exports as vectors and keeps its proportions under zoom. There
+is no dialog for its data yet; its kind, title and legend are changed through
+the selection below.
 
 ```cpp
 #include "UltraCanvasRichDocumentChart.h"
@@ -71324,6 +71350,51 @@ charts) and the writer writes one back. So the chart is still a chart in
 Word and in Writer, and through a conversion between the two formats. The
 frame also holds the chart as drawn shapes (`RichTextFrame::shapes`, made by
 `UCRichDocument::ChartAsShapes`): what a consumer without the UI stack has.
+
+#### Selecting and changing a chart
+
+A chart is **selected like a picture**: a click on it selects it, the
+outline and handles are drawn round it, `HasSelectedImage` is true and its
+size and wrapping are set as a picture's are. What a host's Chart panel asks
+and changes:
+
+| Call | |
+|---|---|
+| `GetSelectedChartFrame()` | the selected chart's frame index; -1 when no chart is selected (nothing, a picture, a text frame or a drawing) |
+| `GetSelectedChart()` | its `RichChart`; null when none is selected |
+| `SelectChart(frameIndex)` | selects the chart of that frame where a run of the body stands for it |
+| `SetSelectedChart(chart)` | gives it another kind, title, legend or data: one undo step; the chart engine draws it anew and it stays selected. False when nothing changes |
+| `RemoveSelectedChart()` | takes it out of its line, one undo step - as Delete does |
+| `InsertChart(chart, widthPt, heightPt, select)` | `select`: the new chart is selected (the caret otherwise stands after it) |
+
+The editing core does the same by the frame's index: `GetFrameIndexAt(position)`
+(the frame a placeholder stands for), `FindFrame(frameIndex, position)`,
+`GetChart(frameIndex)` and `SetChart(frameIndex, chart)`, which draws the
+frame's shapes again for the new chart (its name and the run's alt text
+follow the title) and records the frame in its undo step, so Undo and Redo
+give the chart back as it was.
+
+```cpp
+// A chart of three categories, selected for a Chart panel.
+RichChart chart;
+chart.kind = RichChart::Kind::Column;
+chart.title = "Sales";
+chart.categories = {"North", "South", "West"};
+RichChartSeries sales;
+sales.name = "2026";
+sales.values = {4.0, 7.0, 5.0};
+chart.series.push_back(sales);
+editor->InsertChart(chart, /*widthPt*/ 360, /*heightPt*/ 216, /*select*/ true);
+
+// The panel's type list and legend toggle: each one undo step.
+if (const RichChart* selected = editor->GetSelectedChart()) {
+    RichChart changed = *selected;
+    changed.kind = RichChart::Kind::Bar;
+    changed.legend = true;
+    editor->SetSelectedChart(changed);
+}
+if (editor->GetSelectedChartFrame() >= 0) editor->RemoveSelectedChart();
+```
 
 ### Structure
 
@@ -82382,7 +82453,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.3.0
+**Version**: 1.4.0
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 
@@ -82404,6 +82475,8 @@ page with their own words and their own "new" fields.
 - ✅ **More recent files in a scrolled box**: `SetRecentTiles`' `visibleRows`
   puts more rows than that in a box with a scrollbar (2.5: two rows and half
   of the third, which says there is more)
+- ✅ **A name of the application's under a tile** (`StartPageRecentTiles::nameFor`):
+  UltraFIBU tells two `buch.db` apart by their folders
 - ✅ **A second button beside the action** (`AddActionBeside`): "Show more
   recent files" at the right of "Open a file...", the action narrowed to
   make room
@@ -82435,6 +82508,9 @@ void SetRecentTiles(const std::string& heading, const std::vector<std::string>& 
                     std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6,
                     std::function<std::string(const std::string&)> iconFor = nullptr,
                     float visibleRows = 0.0f);              // more rows: a box that tall, scrolled
+void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
+                    std::function<void(const std::string&)> onPick,
+                    const StartPageRecentTiles& options);   // shown, perRow, iconFor, nameFor, visibleRows
 std::shared_ptr<UltraCanvasContainer> AddTiles(const std::string& heading, const std::vector<StartPageTile>& tiles,
                                                int perRow = 3);     // StartPageTile: text, icon, tooltip, onClick
 int TileWidth(int perRow) const;
@@ -82516,6 +82592,18 @@ std::vector<std::string> fifty;   // the application's recent list
 wide->SetRecentTiles("Recent", fifty, [](const std::string& path) { OpenSite(path); }, 50, 6, nullptr, 2.5f);
 wide->AddAction("Open a file...", []() { PickFolder(); });
 wide->AddActionBeside("Show fewer recent files", []() { /* build the page again with one row */ });
+```
+
+With every choice in one place - a name of the application's under each tile:
+
+```cpp
+UltraCanvas::StartPageRecentTiles tiles;
+tiles.shown = 5;
+tiles.perRow = 5;
+tiles.iconFor = [](const std::string&) { return std::string("media/appicon/UltraFIBU.svg"); };
+tiles.nameFor = [](const std::string& path) { return path; };   // e.g. the file's name and its folder's
+wide->SetRecentTiles("Zuletzt geöffnet", {"/home/erika/Kunden 2026/buch.db"},
+                     [](const std::string& path) { OpenSite(path); }, tiles);
 ```
 
 Why something could not be done goes on the status line:
@@ -84410,6 +84498,169 @@ The UltraCanvasTabbedContainer is **not** thread-safe. All operations should be 
 - **Linux:** Full support
 - **macOS:** Full support
 - **UltraOS:** Full support
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasTableSizePicker.md
+==============================================================================
+
+# UltraCanvas Table Size Picker
+
+## Contents
+
+- [Overview](#overview)
+- [Use](#use)
+- [Example](#example)
+- [Key API](#key-api)
+- [Following the theme](#following-the-theme)
+- [Notes](#notes)
+
+## Overview
+
+**UltraCanvasTableSizePicker** is the grid a new table's size is picked on -
+the *Insert table* grid of a word processor. Moving the pointer over its small
+squares lights the rows and columns from the top-left corner to the square
+under the pointer, a label under the grid says the size ("3 × 4 table", rows
+× columns), and a click picks it.
+
+The grid starts at 6 rows of 8 columns and grows by a row or a column
+whenever the pointer - or the keyboard - reaches its last one, up to 15 × 20
+and to what the window has room for. It is usually shown as a popup under a
+button, which is what `AttachTo` sets up in one call.
+
+**File Location**: `include/UltraCanvasTableSizePicker.h`
+**Version**: 1.0.0
+**Author**: UltraCanvas Framework
+
+## Use
+
+- The pointer over the grid lights a size; the gap after a square and the
+  padding round the grid count as that square, the label line as none.
+- A press and its release on the grid pick the size lit (`onPick`). A quick
+  second press counts as a press too.
+- The arrow keys move the lit corner - the first one lights 1 × 1 - and grow
+  the grid at its edge; Home lights 1 × 1; Enter or the keypad's Enter picks;
+  Escape cancels.
+- As a popup (`OpenBelow`, `Toggle`, `AttachTo`) it opens under its button,
+  at the button's left edge, and above it where the window has no room below;
+  it is reset each time (start size, nothing lit). It takes the keyboard while
+  it is up and gives it back to what had it when it goes. A pick closes it and
+  then fires `onPick`; Escape, a click outside it, the button clicked again
+  and `Close` close it and fire `onCancel`.
+- In a layout like any element: given no size it is as large as its grid
+  (`GetPreferredSize`) and follows it as the grid grows; given one, it keeps
+  it.
+
+## Example
+
+```cpp
+#include "UltraCanvasTableSizePicker.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasToolbar.h"
+using namespace UltraCanvas;
+
+// An "Insert table" tool: a click opens the grid under the button, and the
+// size picked there goes to the document.
+void AddInsertTable(UltraCanvasToolbar& bar, std::function<void(int rows, int columns)> insertTable) {
+    auto button = bar.AddButton("insert-table", "Table", "", nullptr);
+    button->SetAcceptsFocus(false);   // the document keeps the keyboard
+    auto picker = CreateTableSizePicker("insert-table-grid");
+    picker->onPick = [insertTable](int rows, int columns) { insertTable(rows, columns); };
+    picker->AttachTo(*button);        // the button keeps the picker
+}
+```
+
+Opened by hand, under any element, with a larger grid:
+
+```cpp
+#include "UltraCanvasTableSizePicker.h"
+using namespace UltraCanvas;
+
+std::shared_ptr<UltraCanvasTableSizePicker> MakeBigGrid() {
+    auto picker = CreateTableSizePicker("grid");
+    picker->SetMaximumSize(30, 30);
+    picker->SetStartSize(10, 10);
+    picker->onCancel = []() { /* nothing inserted */ };
+    return picker;
+}
+
+void ShowGrid(UltraCanvasTableSizePicker& picker, UltraCanvasUIElement& anchor) {
+    picker.OpenBelow(anchor);
+}
+```
+
+## Key API
+
+```cpp
+struct TableSizePickerStyle {
+    Color background, border, cellFill, cellBorder, litFill, litBorder, text;
+    FontStyle font;           // the label's
+    float cellSize = 18, cellGap = 2, padding = 6, labelHeight = 22;
+    float borderWidth = 1, cornerRadius = 6;
+    static TableSizePickerStyle FromTheme(const UltraCanvasTheme& theme, const TableSizePickerStyle& base);
+};
+
+class UltraCanvasTableSizePicker : public UltraCanvasUIElement {
+    // the grid
+    void SetStartSize(int rows, int columns);     // 6 x 8
+    void SetMaximumSize(int rows, int columns);   // 15 x 20
+    int GetGridRows() const;
+    int GetGridColumns() const;
+    void Reset();                                  // start size, nothing lit
+    // the size
+    void SetHighlight(int rows, int columns);     // 0, 0: none; grows the grid to hold it
+    int GetHighlightRows() const;
+    int GetHighlightColumns() const;
+    bool HasHighlight() const;
+    std::string GetSizeText() const;               // "3 × 4 table" / "Insert table"
+    bool Pick();                                   // as a click: closes, fires onPick
+    // as a popup
+    void OpenBelow(UltraCanvasUIElement& anchor);
+    void Close();
+    bool IsOpen() const;
+    void Toggle(UltraCanvasUIElement& anchor);
+    void AttachTo(UltraCanvasButton& button);      // the button's onClick toggles it
+    Size2Df GetPreferredSize() const;
+    // callbacks
+    std::function<void(int rows, int columns)> onPick;
+    std::function<void()> onCancel;
+    std::function<void(int rows, int columns)> onHighlightChanged;
+};
+
+std::shared_ptr<UltraCanvasTableSizePicker> CreateTableSizePicker(const std::string& identifier);
+```
+
+## Following the theme
+
+`TableSizePickerStyle::FromTheme` puts the theme's roles
+(`UltraCanvasTheme.md`) over a base style's metrics: a raised surface with
+the control border, the squares in the well with the control border, the lit
+ones in the accent's tint ringed by the accent, the label in ink in the
+theme's body font. Under the theme policy a new picker follows the theme by
+itself (`ApplyTheme`); a `SetStyle` by hand stops that, and
+`SetFollowTheme(true)` after it keeps both.
+
+```cpp
+auto picker = CreateTableSizePicker("grid");
+TableSizePickerStyle large = picker->GetStyle();
+large.cellSize = 24;
+picker->SetStyle(TableSizePickerStyle::FromTheme(UltraCanvasTheme::Current(), large));
+picker->SetFollowTheme(true);
+```
+
+## Notes
+
+- To assistive technology it is a group named "Insert table" (or its
+  `SetAccessibleName`), whose value is the size lit ("3 rows, 4 columns"); its
+  action picks that size.
+- `AttachTo` stores the picker in the button's `onClick`; the picker holds
+  the button by a weak reference only (the popup's owner), so there is no
+  ownership cycle. The picker must be owned by a `std::shared_ptr`
+  (`CreateTableSizePicker`).
+- The grid never shrinks while it is shown; the popup keeps the side of its
+  button it opened on as it grows.
+- UltraOffice's *Insert table* (a document's Insert, a deck's Table bar, and
+  the Insert panel of both) is the reference user
+  (`Apps/UltraOffice/UltraOfficeTools.h`, `ToolKind::TableSize`).
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTernaryChart.md
@@ -93951,6 +94202,7 @@ from an external "Show password" checkbox. See
 | Pick one (or several) of a row of chips - categories, filters, tags ([doc](UltraCanvasChipGroup.md)) | `UltraCanvasChipGroup` | `UltraCanvasChipGroup.h` |
 | A value on a range | `UltraCanvasSlider` | `UltraCanvasSlider.h` |
 | Which point of a box stays put - a 3 x 3 grid of corners, edge midpoints and centre, for a transform bar's scale / rotate / move ([doc](UltraCanvasReferencePointPicker.md)) | `UltraCanvasReferencePointPicker` | `UltraCanvasReferencePointPicker.h` |
+| The size of a new table - a grid of squares lit from the top-left to the pointer, "3 × 4 table" under it, a click picks; grows at its edge; a popup under its button (`AttachTo`) ([doc](UltraCanvasTableSizePicker.md)) | `UltraCanvasTableSizePicker` | `UltraCanvasTableSizePicker.h` |
 | A tone / mapping curve (Curves) | `UltraCanvasCurveEditor` | `UltraCanvasCurveEditor.h` |
 | The stops of a gradient (a colour ramp) | `UltraCanvasGradientEditor` | `UltraCanvasGradientEditor.h` |
 | A score out of N | `UltraCanvasRating` | `UltraCanvasRating.h` |
@@ -112820,6 +113072,7 @@ built, and the element keeps the string it is given.
 std::string save = Tr("Save");                                    // "Speichern" on a German desktop
 std::string open = TrC("button", "Open");                         // the "button|Open" entry: "Öffnen"
 std::string files = TrN("{n} file", "{n} files", count);          // "3 Dateien": the language's plural rule
+std::string mails = TrNC("mail", "{n} message", "{n} messages", count);   // the "mail|{n} message" entry: a plural with a context
 std::string progress = TrF("Deleted {0} of {1}", done, count);    // "1 von 3 gelöscht"
 ```
 
@@ -118492,6 +118745,20 @@ option is enabled; query with `VirtualFS_IsCompressionMethodAvailable()`.
 `VirtualFS_DetectCompressionMethod()` identifies a stream by its magic
 bytes (Brotli excepted — it has none).
 
+Decompression held in memory stops at one process-wide limit, 2 GiB unless
+set: `VirtualFS_DecompressBuffer` and an archive entry read with `ReadFile`
+return `VirtualFSResult::TooLarge` past it, so a few kilobytes of crafted
+stream - or an entry that claims gigabytes - cannot make a reader allocate
+until the process dies. A program that opens files from strangers sets a
+lower one at start-up:
+
+```cpp
+VirtualFS_SetMaxDecompressedSize(size_t(256) << 20);   // 0 restores 2 GiB
+```
+
+In an UltraCanvas program call `UltraCanvasFileLoader::SetMaxDecompressedSize`
+instead: it sets this limit and the ZIP package reader's (`.odg`, `.docx`).
+
 Note on the UltraCanvas bridge: `UCVFSBridge::LZ4Compress` (in
 `UltraCanvasVirtualFSBridge`) predates this API and emits the LZ4
 *block* format, which has no header and is **not** readable by frame
@@ -120858,6 +121125,8 @@ FontFinder checks every file it downloads against the list.
 
 - [Using it](#using-it)
 - [Trying a font](#trying-a-font)
+- [Goes well with](#goes-well-with)
+- [Side by side](#side-by-side)
 - [Installing and removing](#installing-and-removing)
 - [The font list](#the-font-list)
 - [Where things are kept](#where-things-are-kept)
@@ -120897,6 +121166,46 @@ italic when there is one), and the alphabet. Nothing is installed: the font
 is only known to FontFinder while it runs. The page also gives the
 designers, the download size, the licence, the scripts and the family's
 description. *Read the licence* shows the licence text from the mirror.
+
+## Goes well with
+
+Under the samples, a family's page suggests up to four families to set
+beside it, each as a card with a sample in that family. Each card says
+what the partner is for:
+
+| Label | When |
+|---|---|
+| *For body text* | the family is a display or handwriting face; the partner is a serif or sans serif to set the text in |
+| *For headings* | the family is a text face; the partner is a display face for the headlines (one at most) |
+| *A contrasting companion* | a sans serif beside a serif, or the other way round; a text face beside a monospace one |
+
+and, when there is one, why it comes first: *Its sister family* (the same
+design in the other category, such as Liberation Sans for Liberation
+Serif, or Noto Sans JP for Noto Serif JP) or *By the same designer*. After
+those, text faces with italics, a regular and a bold, and several weights
+come first; two families with the same score go by name. A partner always
+covers the family's writing systems, so a Cyrillic or Japanese family is
+only paired with one that can set the same text. The suggestions come
+from the font list alone (`Apps/FontFinder/core/FontPairing.cpp`), so
+they work offline.
+
+A click on a card opens the partner's page; its *Compare* button puts the
+two families side by side.
+
+## Side by side
+
+*Compare* on a family's page adds the family to a comparison, up to four
+families; the button then reads *Comparing*, and a second click takes the
+family out again. A bar above the cards names the compared families:
+*Show side by side* replaces the cards with one column per family, *Back
+to all fonts* returns to them, and *Clear* empties the comparison.
+
+Each column shows your sample text (or a pangram in your language when the
+sample field is empty) in every weight of the family, its italic, and the
+alphabet, at the slider's size. A family that cannot be drawn yet shows
+its preview while FontFinder downloads it, as on its page. The columns
+share the window's width, at least 240 px each; *Open its page* opens the
+family's page beside them, and the ✕ on a column takes that family out.
 
 ## Installing and removing
 

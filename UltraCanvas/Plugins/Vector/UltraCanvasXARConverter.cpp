@@ -1274,7 +1274,8 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                             RadialGradientData g;
                             g.Units = GradientUnits::UserSpaceOnUse;
                             g.Center = g.FocalPoint = Pt(f.startPoint);
-                            g.Radius = static_cast<float>(std::hypot(Len(f.endPoint.x - f.startPoint.x), Len(f.endPoint.y - f.startPoint.y)));
+                            g.Radius = static_cast<float>(std::hypot((static_cast<double>(f.endPoint.x) - f.startPoint.x) / 1000.0,
+                                                                     (static_cast<double>(f.endPoint.y) - f.startPoint.y) / 1000.0));
                             g.Stops = StopsFrom(f);
                             if (f.type == XARFillType::EllipticalGradient) Skip("elliptical fill (read as circular)");
                             return GradientData{g};
@@ -1283,8 +1284,8 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                             ConicalGradientData g;
                             g.Units = GradientUnits::UserSpaceOnUse;
                             g.Center = Pt(f.startPoint);
-                            const double a = std::atan2(-static_cast<double>(f.endPoint.y - f.startPoint.y),
-                                                        static_cast<double>(f.endPoint.x - f.startPoint.x));
+                            const double a = std::atan2(-(static_cast<double>(f.endPoint.y) - static_cast<double>(f.startPoint.y)),
+                                                        (static_cast<double>(f.endPoint.x) - static_cast<double>(f.startPoint.x)));
                             g.StartAngle = static_cast<float>(a * 180.0 / M_PI);
                             g.EndAngle = g.StartAngle + 360.0f;
                             g.Stops = StopsFrom(f);

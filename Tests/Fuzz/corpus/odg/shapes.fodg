@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.graphics">
+<office:meta><meta:generator>UltraCanvas</meta:generator><dc:title>Seed</dc:title></office:meta>
+<office:font-face-decls></office:font-face-decls>
+<office:styles>
+<style:default-style style:family="graphic"><style:graphic-properties svg:stroke-color="#000000" draw:fill-color="#ffffff"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="18pt"/></style:default-style>
+</office:styles>
+<office:automatic-styles>
+<style:page-layout style:name="PM1"><style:page-layout-properties fo:margin-top="0cm" fo:margin-bottom="0cm" fo:margin-left="0cm" fo:margin-right="0cm" fo:page-width="7.0556cm" fo:page-height="4.2333cm" style:print-orientation="landscape"/></style:page-layout><style:style style:name="Mdp1" style:family="drawing-page"><style:drawing-page-properties draw:background-size="full" draw:fill="none"/></style:style>
+<style:style style:name="gr1" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="solid" draw:fill-color="#c81e1e" draw:shadow="hidden" draw:textarea-horizontal-align="center" draw:textarea-vertical-align="middle"/></style:style>
+<style:style style:name="gr2" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="solid" draw:fill-color="#1e1ec8" draw:shadow="hidden" draw:textarea-horizontal-align="center" draw:textarea-vertical-align="middle"/></style:style>
+<style:style style:name="gr3" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="solid" draw:fill-color="#14a03c" draw:shadow="hidden" draw:textarea-horizontal-align="center" draw:textarea-vertical-align="middle"/></style:style>
+<style:style style:name="gr4" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="none" draw:shadow="hidden" draw:auto-grow-width="true" draw:auto-grow-height="true" fo:wrap-option="no-wrap" fo:min-height="0cm" fo:min-width="0cm" fo:padding-top="0cm" fo:padding-bottom="0cm" fo:padding-left="0cm" fo:padding-right="0cm" draw:textarea-vertical-align="top" draw:textarea-horizontal-align="left"/></style:style>
+<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties fo:text-align="start"/></style:style>
+<style:style style:name="T1" style:family="text"><style:text-properties fo:font-size="12pt" fo:font-weight="normal" fo:font-style="normal" fo:color="#000000"/></style:style>
+<style:style style:name="dp1" style:family="drawing-page"><style:drawing-page-properties draw:background-size="full" draw:fill="none"/></style:style>
+</office:automatic-styles>
+<office:master-styles><draw:layer-set><draw:layer draw:name="layout"/><draw:layer draw:name="background"/><draw:layer draw:name="backgroundobjects"/><draw:layer draw:name="controls"/><draw:layer draw:name="measurelines"/><draw:layer draw:name="Shapes"/></draw:layer-set><style:master-page style:name="Default" style:page-layout-name="PM1" draw:style-name="Mdp1"/></office:master-styles>
+<office:body><office:drawing><draw:page draw:name="page1" draw:style-name="dp1" draw:master-page-name="Default">
+<draw:rect draw:style-name="gr1" draw:layer="Shapes" svg:x="0.3528cm" svg:y="0.3528cm" svg:width="2.1167cm" svg:height="1.4111cm"/>
+<draw:ellipse draw:style-name="gr2" draw:layer="Shapes" svg:x="2.9986cm" svg:y="0.5292cm" svg:width="1.7639cm" svg:height="1.7639cm"/>
+<draw:path draw:style-name="gr3" draw:layer="Shapes" svg:x="0.3528cm" svg:y="3.1204cm" svg:width="4.9389cm" svg:height="0.8147cm" svg:viewBox="352.78 3120.43 4938.89 814.71" svg:d="M352.78 3527.78 C1411.11 2116.67 2822.22 4938.89 4233.33 3527.78 L5291.67 3880.56 Z"/>
+<draw:frame draw:style-name="gr4" draw:layer="Shapes" svg:x="4.9389cm" svg:y="0.6752cm" svg:width="0.8805cm" svg:height="0.4868cm"><draw:text-box><text:p text:style-name="P1"><text:span text:style-name="T1">Seed</text:span></text:p></draw:text-box></draw:frame>
+</draw:page></office:drawing></office:body>
+</office:document>

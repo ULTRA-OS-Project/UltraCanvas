@@ -5,6 +5,7 @@
 // a first of a month are in, and the page's height. Built where the UI
 // library is (unlike the engine suite), so it runs on the Linux CI build
 // and on a developer's machine, with no display.
+// Version: 1.1.0 - the files opened last as tiles; two of one name told apart by their folders
 // Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUStart.h"
@@ -12,6 +13,7 @@
 #include "UltraFIBUEinrichtung.h"
 
 #include "UltraCanvasButton.h"
+#include "UltraCanvasCard.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasPathUtf8.h"
 
@@ -83,12 +85,13 @@ int main() {
     start.onDateiVergessen = [&vergessen](const std::string& pfad) { vergessen.push_back(pfad); };
     const std::string hinweis = "Es ist noch keine Buchhaltung geöffnet.";
     auto seite = start.SeiteBauen(hinweis, "", {buch, weg});
-    Check(seite != nullptr && seite->Width() == 560, "the page is built, 560 wide");
+    Check(seite != nullptr && seite->Width() == 980 && seite->SideWidth() == 220,
+          "the page is built, 980 wide, the title in a column at the left");
     Check(seite != nullptr && seite->PreferredHeight() > 400 && seite->PreferredHeight() < 800,
           "and about a window tall: " + std::to_string(seite ? seite->PreferredHeight() : 0));
     bool titel = false, hint = false, zuletzt = false, neu = false;
     for (const auto& label : ChildrenOf<UltraCanvas::UltraCanvasLabel>(seite)) {
-        if (label->GetText() == "UltraFIBU - Buchhaltung") titel = true;
+        if (label->GetText() == "UltraFIBU") titel = true;
         if (label->GetText() == hinweis) hint = true;
         if (label->GetText() == "Zuletzt geöffnet") zuletzt = true;
         if (label->GetText() == "Neue Buchhaltung anlegen") neu = true;
@@ -97,10 +100,12 @@ int main() {
     Check(ButtonWith(seite, "Bestehende Buchhaltung öffnen") != nullptr, "and the open button");
 
     std::printf("The files opened last\n");
-    auto gut = ButtonWith(seite, "buch.db");
-    auto fort = ButtonWith(seite, "weg.db");
-    Check(gut != nullptr && fort != nullptr && gut->GetTooltip() == buch && fort->GetTooltip() == weg,
-          "both entries are buttons, the whole path as tooltip");
+    auto* gut = dynamic_cast<UltraCanvas::UltraCanvasCard*>(seite->FindChildById("start.recent0"));
+    auto* fort = dynamic_cast<UltraCanvas::UltraCanvasCard*>(seite->FindChildById("start.recent1"));
+    auto* gutName = dynamic_cast<UltraCanvas::UltraCanvasLabel*>(seite->FindChildById("start.recent0.name"));
+    Check(gut != nullptr && fort != nullptr && gut->GetTooltip() == buch && fort->GetTooltip() == weg &&
+              gutName != nullptr && gutName->GetText() == "buch",
+          "both entries are tiles, the name under each, the whole path as tooltip");
     if (gut && gut->onClick) gut->onClick();
     Check(uebergeben == std::vector<std::string>{buch} && vergessen.empty(), "the one that exists is handed over");
     if (fort && fort->onClick) fort->onClick();
@@ -128,10 +133,24 @@ int main() {
     Check(start.Daten().firma == "Erika Muster e.K." && start.Daten().gjBeginn == Date(2026, 1, 1) && start.Daten().skr == "SKR03",
           "and the data is what was typed, SKR03 by default");
 
+    std::printf("Two files of one name\n");
+    {
+        StartFenster zwei;
+        const std::string a = UltraCanvas::PathToUtf8(dir / "Kunden 2026" / "buch.db");
+        const std::string b = UltraCanvas::PathToUtf8(dir / "Kunden 2027" / "buch.db");
+        auto zweiSeite = zwei.SeiteBauen("x", "", {a, b, weg});
+        auto* n0 = dynamic_cast<UltraCanvas::UltraCanvasLabel*>(zweiSeite->FindChildById("start.recent0.name"));
+        auto* n1 = dynamic_cast<UltraCanvas::UltraCanvasLabel*>(zweiSeite->FindChildById("start.recent1.name"));
+        auto* n2 = dynamic_cast<UltraCanvas::UltraCanvasLabel*>(zweiSeite->FindChildById("start.recent2.name"));
+        Check(n0 && n1 && n2 && n0->GetText() == "buch\nKunden 2026" && n1->GetText() == "buch\nKunden 2027" &&
+                  n2->GetText() == "weg",
+              "the folder's name under a name two files share, and only there");
+    }
+
     std::printf("A page with nothing opened yet\n");
     StartFenster leer;
     auto leereSeite = leer.SeiteBauen("Die Datei \"x.db\" gibt es nicht.", "x.db");
-    Check(leereSeite != nullptr && ButtonWith(leereSeite, "x.db") == nullptr &&
+    Check(leereSeite != nullptr && leereSeite->FindChildById("start.recent0") == nullptr &&
               leereSeite->PreferredHeight() < seite->PreferredHeight(),
           "no recent list, and the page is shorter for it");
 

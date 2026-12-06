@@ -1,5 +1,10 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.cpp
 // Xara XAR vector graphics format plugin implementation for UltraCanvas
+// Version: 2.7.1 - a compressed section inflates to at most the in-memory limit
+//                  (UltraCanvasFileLoader::GetMaxDecompressedSize) instead of without a ceiling;
+//                  a relative coordinate's delta wraps in 32 bits, and a page's size is
+//                  clamped, instead of overflowing an int; a truncated compressed section
+//                  fails instead of looping for ever (all found by XARReaderFuzzer)
 // Version: 2.7.0 - a text's tab ruler (TAG_TEXT_RULER), its story-level left indent and the
 //                  tabs before each span (TAG_TEXT_TAB) read; a list line drawn on its tab
 //                  stops (XARLayoutTabbedLine, shared with the converter) instead of the fixed
@@ -15,14 +20,16 @@
 //                  position in the parent a second time, so a drawing anywhere but
 //                  the parent's top-left corner sat that far down and right, cut off
 // Version: 2.3.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasXARPlugin.h"
 #include "UltraCanvasFileError.h"
+#include "UltraCanvasFileLoader.h"   // GetMaxDecompressedSize: the inflate ceiling
 #include "UltraCanvasClipboardDib.h"   // EncodePng: XARBitmapToPng
 #include <fstream>
 #include <cstring>
+#include <cstdint>
 #include <cmath>
 #include <algorithm>
 #include <iostream>
@@ -1895,7 +1902,12 @@ namespace UltraCanvas {
     bool XARDocument::DecompressZlib(const uint8_t* compressedData, size_t compressedSize,
                                      std::vector<uint8_t>& decompressedData,
                                      size_t& consumedCompressedBytes) {
-        decompressedData.resize(std::max<size_t>(compressedSize * 4, 65536));
+        // At most the in-memory limit (UltraCanvasFileLoader::
+        // SetMaxDecompressedSize, VirtualFS's): a few kilobytes of crafted
+        // deflate in a .xar would otherwise grow this buffer until the
+        // process dies.
+        const size_t limit = UltraCanvasFileLoader::GetMaxDecompressedSize();
+        decompressedData.resize(std::min(limit, std::max<size_t>(compressedSize * 4, 65536)));
         z_stream stream;
         std::memset(&stream, 0, sizeof(stream));
         stream.next_in = const_cast<uint8_t*>(compressedData);
@@ -1913,12 +1925,21 @@ namespace UltraCanvas {
             if (result == Z_BUF_ERROR || result == Z_OK) {
                 if (stream.avail_out == 0) {
                     size_t used = stream.total_out;
-                    decompressedData.resize(decompressedData.size() * 2);
+                    if (decompressedData.size() >= limit) {
+                        inflateEnd(&stream);
+                        Warn("A compressed section inflates to more than the in-memory limit (" +
+                             std::to_string(limit >> 20) + " MiB)");
+                        return false;
+                    }
+                    decompressedData.resize(decompressedData.size() > limit / 2 ? limit
+                                                                                : decompressedData.size() * 2);
                     stream.next_out = decompressedData.data() + used;
                     stream.avail_out = static_cast<uInt>(decompressedData.size() - used);
                 }
-                if (stream.avail_in == 0 && result == Z_OK) {
-                    // Need more input but none available
+                if (stream.avail_in == 0 && stream.avail_out != 0) {
+                    // The stream wants more input and there is none: a
+                    // truncated section. (Z_BUF_ERROR here too - zlib can
+                    // make no progress, and asking again never ends.)
                     inflateEnd(&stream);
                     return false;
                 }
@@ -2617,8 +2638,14 @@ namespace UltraCanvas {
         }
         // If we don't have spread info yet, derive size from page coords
         if (!haveSpreadInfo) {
-            spreadWidthMP = page->topRight.x - page->bottomLeft.x;
-            spreadHeightMP = page->topRight.y - page->bottomLeft.y;
+            // In 64 bits and clamped: a crafted page's corners can lie
+            // further apart than an int32 holds.
+            auto span = [](int32_t from, int32_t to) {
+                const int64_t d = int64_t(to) - int64_t(from);
+                return static_cast<int32_t>(std::clamp<int64_t>(d, INT32_MIN, INT32_MAX));
+            };
+            spreadWidthMP = span(page->bottomLeft.x, page->topRight.x);
+            spreadHeightMP = span(page->bottomLeft.y, page->topRight.y);
             haveSpreadInfo = true;
             if (auto sp = std::dynamic_pointer_cast<XARSpreadNode>(CurrentNode())) {
                 sp->width = spreadWidthMP;
@@ -2636,8 +2663,8 @@ namespace UltraCanvas {
         Point2Di tr = ReadCoord(d, off);
         viewport.x = static_cast<float>(bl.x) * XARConstants::MILLIPOINTS_TO_PIXELS;
         viewport.y = static_cast<float>(bl.y) * XARConstants::MILLIPOINTS_TO_PIXELS;
-        viewport.width = static_cast<float>(tr.x - bl.x) * XARConstants::MILLIPOINTS_TO_PIXELS;
-        viewport.height = static_cast<float>(tr.y - bl.y) * XARConstants::MILLIPOINTS_TO_PIXELS;
+        viewport.width = (static_cast<float>(tr.x) - static_cast<float>(bl.x)) * XARConstants::MILLIPOINTS_TO_PIXELS;
+        viewport.height = (static_cast<float>(tr.y) - static_cast<float>(bl.y)) * XARConstants::MILLIPOINTS_TO_PIXELS;
         haveViewport = true;
     }
 
@@ -3923,8 +3950,8 @@ namespace UltraCanvas {
         pendingObjectBounds = Rect2Dd(
             static_cast<float>(bl.x) * XARConstants::MILLIPOINTS_TO_PIXELS,
             static_cast<float>(bl.y) * XARConstants::MILLIPOINTS_TO_PIXELS,
-            static_cast<float>(tr.x - bl.x) * XARConstants::MILLIPOINTS_TO_PIXELS,
-            static_cast<float>(tr.y - bl.y) * XARConstants::MILLIPOINTS_TO_PIXELS);
+            (static_cast<float>(tr.x) - static_cast<float>(bl.x)) * XARConstants::MILLIPOINTS_TO_PIXELS,
+            (static_cast<float>(tr.y) - static_cast<float>(bl.y)) * XARConstants::MILLIPOINTS_TO_PIXELS);
         havePendingBounds = true;
     }
 
@@ -4116,8 +4143,11 @@ namespace UltraCanvas {
                       | (uint32_t(b[5]) << 8)  | uint32_t(b[7]);
         int32_t vx = static_cast<int32_t>(xRaw);
         int32_t vy = static_cast<int32_t>(yRaw);
+        // The delta is 32-bit arithmetic that wraps, as Xara's own reader
+        // does it; in signed int a crafted delta would overflow.
         Point2Di abs = firstCoord ? Point2Di(vx, vy)
-                                  : Point2Di(last.x - vx, last.y - vy);
+                                  : Point2Di(static_cast<int32_t>(static_cast<uint32_t>(last.x) - xRaw),
+                                             static_cast<int32_t>(static_cast<uint32_t>(last.y) - yRaw));
         last = abs;
         return abs;
     }

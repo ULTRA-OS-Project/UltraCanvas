@@ -26,6 +26,10 @@
 // style into the cache at once and draws the sample text in it, in the
 // weights the family has, before anything is installed.
 //
+// "Goes well with" on a family's page suggests partners (FontPairing.h);
+// Compare puts up to four families side by side in the grid's place, each
+// column the sample in its weights, the families downloaded to draw them.
+//
 // Everything that waits for the network or the disk runs on worker threads
 // (FontJobs.h) and reports back on the UI thread (PostToUIThread); the
 // window's parts are only touched there.
@@ -90,10 +94,24 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildFilters();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildNotice();
     std::shared_ptr<UltraCanvas::UltraCanvasCard> BuildCard(const FontFamilyEntry& family);
+    // `size` 0: the sample size of the settings.
     std::shared_ptr<UltraCanvas::UltraCanvasUIElement> BuildSample(const FontFamilyEntry& family, const std::string& id,
-                                                                   float width);
+                                                                   float width, float size = 0.0f);
     void BuildDetail();
+    // "Goes well with" on a family's page (FontPairing.h).
+    void BuildPairings(const FontFamilyEntry& family, float width);
     void FillScripts();
+
+    // ----- Side by side: up to kMaxCompare families, in columns -----
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildCompareBar();
+    void ToggleCompare(const std::string& id);
+    void CompareWith(const std::string& a, const std::string& b);   // just these two, shown at once
+    void ShowComparison(bool show);
+    void BuildCompare();
+    void UpdateCompareBar();
+    // The sample labels registered under an id that starts with `prefix`
+    // are forgotten (their elements are about to go).
+    void DropSampleLabels(const std::string& prefix);
 
     // ----- What is shown -----
     void ApplyFilter();             // the results again, the first page of cards
@@ -194,6 +212,14 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> detail_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> detailStatus_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> detailAction_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> detailCompare_;
+
+    std::vector<std::string> compare_;         // the families side by side, in the order added
+    bool comparing_ = false;                   // the comparison is shown in the grid's place
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> compareBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> compareText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> compareShow_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> compareView_;
 
     int themeHandler_ = 0;
     std::shared_ptr<int> alive_ = std::make_shared<int>(0);

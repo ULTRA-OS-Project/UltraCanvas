@@ -3570,6 +3570,13 @@ endif()
 # (Windows/Installer/UltraCanvasSetup.nsi, scripts/build-windows-installer.sh).
 # Linux: package-linux.sh and appimage/. macOS: package-macos.sh.
 
+# ===== FILE READER FUZZING =====
+# CDR, XAR, ODG, EPS and icon readers: smoke runs with BUILD_TESTS, libFuzzer
+# binaries under the sanitizers with ULTRACANVAS_BUILD_FUZZERS (clang); see
+# Tests/Fuzz/README.md. The HTMLReader's own targets are in Tests/Fuzz.
+option(ULTRACANVAS_BUILD_FUZZERS "Build the libFuzzer targets with the sanitizers (clang)" OFF)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fuzz/ReaderFuzzers.cmake)
+
 # ===== FINAL CONFIGURATION SUMMARY =====
 message(STATUS "")
 message(STATUS "                 Configuration Summary")

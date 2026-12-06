@@ -2,7 +2,7 @@
 """Rewrite the English source catalogues from the Tr() sites in the sources.
 
 Docs/UltraCanvas/UltraCanvasLocalisationProposal.md §8. Every call of
-Tr("..."), TrC("ctx", "..."), TrN("one", "many", n) and TrF("...", ...)
+Tr("..."), TrC("ctx", "..."), TrN("one", "many", n), TrNC("ctx", "one", "many", n) and TrF("...", ...)
 with a literal is a key:
 
 - the framework's (UltraCanvas/{include,core,libspecific,OS,Plugins}),
@@ -51,7 +51,7 @@ FRAMEWORK_DIRS = ["UltraCanvas/include", "UltraCanvas/core", "UltraCanvas/libspe
                   "UltraCanvas/Plugins", "UltraCloud/ui"]
 SKIP_APPS = {"CSSLayoutTests"}
 LIT = r'"((?:[^"\\\n]|\\.)*)"'
-SITE = re.compile(r"(?<![A-Za-z0-9_:])(Tr|TrC|TrN|TrF)\s*\(")
+SITE = re.compile(r"(?<![A-Za-z0-9_:])(Tr|TrC|TrNC|TrN|TrF)\s*\(")
 SOURCE_SUFFIXES = (".cpp", ".h", ".mm", ".hpp")
 
 
@@ -184,6 +184,8 @@ def sites_in(path: Path):
             found.append(("context", args[0] + "|" + args[1], args[1]))
         elif name == "TrN" and len(args) >= 2:
             found.append(("plural", args[0], args[1]))
+        elif name == "TrNC" and len(args) >= 3:
+            found.append(("context-plural", args[0] + "|" + args[1], (args[1], args[2])))
     return found
 
 
@@ -202,6 +204,8 @@ def collect(folders):
                     entries.setdefault(key, key)
                 elif kind == "context":
                     entries.setdefault(key, plural)        # "button|Open": "Open" - the text without its context
+                elif kind == "context-plural":
+                    plurals.setdefault(key, {"one": plural[0], "other": plural[1]})   # the forms without their context
                 else:
                     plurals.setdefault(key, {"one": key, "other": plural})
     return entries, plurals

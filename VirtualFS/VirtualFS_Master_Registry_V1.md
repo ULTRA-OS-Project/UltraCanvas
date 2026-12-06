@@ -170,6 +170,7 @@ enum class VirtualFSResult {
     // Resource errors (300-399)
     OutOfMemory = 300,      // Memory allocation failed
     TooManyOpenFiles = 301, // File handle limit reached
+    TooLarge = 302,         // Larger than the in-memory limit
     
     // Provider errors (400-499)
     ProviderNotFound = 400, // No provider for format
@@ -836,8 +837,16 @@ VirtualFSResult VirtualFS_DecompressBuffer(
     //                   pre-allocate when the stream does not record it
     // @return Success; NotSupported if method not compiled in;
     //         ArchiveUnsupported if Auto detection fails;
-    //         ArchiveCorrupt on a malformed stream
+    //         ArchiveCorrupt on a malformed stream;
+    //         TooLarge past the in-memory limit
     // Vector overload: VirtualFS_DecompressBuffer(input, output, method, sizeHint)
+
+void VirtualFS_SetMaxDecompressedSize(size_t bytes);
+    // The in-memory limit: the most bytes a decompression held in memory
+    // may produce (DecompressBuffer, the archive provider's ReadFile).
+    // 0 restores the default, kVirtualFSDefaultMaxDecompressedSize (2 GiB).
+    // Process-wide, safe from any thread.
+size_t VirtualFS_GetMaxDecompressedSize();
 ```
 
 ### **Utility Functions**

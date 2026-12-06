@@ -5581,6 +5581,26 @@ add_test(NAME ReferencePointPickerTest COMMAND ReferencePointPickerTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: ReferencePointPickerTest")
 
+# ===== TABLE SIZE PICKER TEST =====
+# UltraCanvasTableSizePicker: the grid a new table's size is picked on -
+# without a window (the size lit, the growing grid, the keys) and as a popup
+# under its button in a window (the pointer, a click, Escape, a click
+# outside). The window half skips without a display (fails with
+# ULTRACANVAS_TEST_DISPLAY_REQUIRED).
+message(STATUS "  Building TableSizePickerTest...")
+add_executable(TableSizePickerTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/TableSizePickerTest.cpp
+)
+target_include_directories(TableSizePickerTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(TableSizePickerTest PRIVATE cxx_std_20)
+target_link_libraries(TableSizePickerTest PRIVATE UltraCanvas)
+set_target_properties(TableSizePickerTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME TableSizePickerTest COMMAND TableSizePickerTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: TableSizePickerTest")
+
 # VectorEdit::SnapToPixels: shapes onto the pixel grid of an icon's size -
 # whole-pixel line widths, odd widths on pixel centres, even widths and
 # fills on pixel edges, paths made absolute with their control points
@@ -5915,6 +5935,28 @@ set_target_properties(FileLoaderOfficeKindTest PROPERTIES
 add_test(NAME FileLoaderOfficeKindTest COMMAND FileLoaderOfficeKindTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: FileLoaderOfficeKindTest")
+
+# ===== DECOMPRESS LIMIT TEST =====
+# The in-memory limit: a small stream that inflates past it is refused
+# (TooLarge) by VirtualFS's buffer codecs, its archive reads and the file
+# loader's transparent decompression, and the loader and VirtualFS share one
+# limit. No window.
+if(TARGET VirtualFS)
+    message(STATUS "  Building DecompressLimitTest...")
+    add_executable(DecompressLimitTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/DecompressLimitTest.cpp
+    )
+    target_include_directories(DecompressLimitTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(DecompressLimitTest PRIVATE cxx_std_20)
+    target_link_libraries(DecompressLimitTest PRIVATE UltraCanvas)
+    set_target_properties(DecompressLimitTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME DecompressLimitTest
+             COMMAND DecompressLimitTest ${CMAKE_BINARY_DIR}/decompress-limit-out
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: DecompressLimitTest")
+endif()
 
 # ===== OFFICE TEMPLATES TEST =====
 # The templates UltraOffice ships (media/templates/office/) are made by this

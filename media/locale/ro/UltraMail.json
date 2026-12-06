@@ -320,6 +320,16 @@
   "Mail security…": "Securitatea poștei…",
   "Mail server connection": "Conexiune la serverul de e-mail",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Poșta pe care ați citit-o deja în altă parte și prima descărcare a unui cont nou nu declanșează nicio notificare.",
+  "mail|{n} message": {
+    "one": "{n} mesaj",
+    "few": "{n} mesaje",
+    "other": "{n} de mesaje"
+  },
+  "mail|{n} unread": {
+    "one": "{n} necitit",
+    "few": "{n} necitite",
+    "other": "{n} necitite"
+  },
   "Mark as Unread": "Marchează ca necitit",
   "Message sent to {0}.": "Mesaj trimis către {0}.",
   "Message source": "Sursa mesajului",

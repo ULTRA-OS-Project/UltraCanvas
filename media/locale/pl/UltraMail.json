@@ -320,6 +320,16 @@
   "Mail security…": "Bezpieczeństwo poczty…",
   "Mail server connection": "Połączenie z serwerem poczty",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Poczta już przeczytana gdzie indziej oraz pierwsze pobranie nowego konta nie wywołują powiadomienia.",
+  "mail|{n} message": {
+    "one": "{n} wiadomość",
+    "few": "{n} wiadomości",
+    "many": "{n} wiadomości"
+  },
+  "mail|{n} unread": {
+    "one": "{n} nieprzeczytana",
+    "few": "{n} nieprzeczytane",
+    "many": "{n} nieprzeczytanych"
+  },
   "Mark as Unread": "Oznacz jako nieprzeczytaną",
   "Message sent to {0}.": "Wiadomość wysłana do {0}.",
   "Message source": "Źródło wiadomości",

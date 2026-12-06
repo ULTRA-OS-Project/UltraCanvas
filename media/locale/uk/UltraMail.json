@@ -320,6 +320,16 @@
   "Mail security…": "Безпека пошти…",
   "Mail server connection": "З’єднання з поштовим сервером",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Пошта, яку ви вже прочитали деінде, і перше завантаження нового облікового запису не викликають сповіщення.",
+  "mail|{n} message": {
+    "one": "{n} повідомлення",
+    "few": "{n} повідомлення",
+    "many": "{n} повідомлень"
+  },
+  "mail|{n} unread": {
+    "one": "{n} непрочитане",
+    "few": "{n} непрочитані",
+    "many": "{n} непрочитаних"
+  },
   "Mark as Unread": "Позначити як непрочитане",
   "Message sent to {0}.": "Повідомлення надіслано: {0}.",
   "Message source": "Вихідний код повідомлення",

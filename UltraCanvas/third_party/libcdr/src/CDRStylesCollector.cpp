@@ -40,6 +40,13 @@ void libcdr::CDRStylesCollector::collectBmp(unsigned imageId, unsigned colorMode
   if (tmpPixelSize < (unsigned)height) // overflow
     return;
 
+  // UltraCanvas: the loops below visit every pixel the header claims, data
+  // or no data, so an 840-byte file claiming a huge bitmap took a second to
+  // read (found by CDRReaderFuzzer). No colour model stores less than a bit
+  // a pixel: data that cannot cover the claim is not this image.
+  if ((unsigned long long)width * height > (unsigned long long)bitmap.size() * 8)
+    return;
+
   unsigned tmpDIBImageSize = tmpPixelSize * 4;
   if (tmpPixelSize > tmpDIBImageSize) // overflow !!!
     return;

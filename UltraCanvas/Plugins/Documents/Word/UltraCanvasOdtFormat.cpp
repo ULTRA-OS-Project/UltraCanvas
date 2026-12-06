@@ -5,6 +5,7 @@
 // tinyxml2 with the conventional ODF namespace prefixes (office:, text:,
 // style:, fo:, draw:, table:, xlink:) — the same approach as the existing
 // ODS spreadsheet loader.
+// Version: 1.17.0 - a regular word in a heading (notBold) is written as fo:font-weight="normal" and read back so
 // Version: 1.16.1 - a cell shaded in a table on the view's own grid keeps its fill (fo:background-color)
 // Version: 1.16.0 - an OpenDocument text template (.ott) is written as one: its template media type
 // Version: 1.15.1 - chart objects written and read by UltraCanvasOdfChart (core, shared with the .odp writer)
@@ -1307,6 +1308,9 @@ private:
     struct InlineContext {
         std::vector<RichTextRun> runs;
         std::vector<RichDocBlock> trailingImages;   // images found inside the paragraph
+        // A heading, bold of its own: text set fo:font-weight="normal" is a
+        // regular word in it (RichTextRun::notBold).
+        bool boldParagraph = false;
         // draw:text-box contents anchored in the paragraph; their block
         // content is emitted right after the paragraph itself.
         std::vector<tinyxml2::XMLElement*> textBoxes;
@@ -1368,6 +1372,7 @@ private:
         run.text = text;
         run.linkTarget = linkTarget;
         ApplyPropsToRun(run, props);
+        if (ctx.boldParagraph && props.bold == 0) run.notBold = true;
         run.lineBreakBefore = ctx.pendingLineBreak;
         ctx.pendingLineBreak = false;
         run.commentIds = ActiveCommentIds();
@@ -2370,6 +2375,7 @@ private:
 
         InlineContext ctx;
         ctx.framesAsRuns = true;
+        ctx.boldParagraph = block.type == RichBlockType::Heading;
         ParseInlineNodes(elem, runBase, "", ctx);
         block.runs = std::move(ctx.runs);
         if (inMainFlow_ && frameDepth_ == 0 && !pendingPageFrames_.empty()) {
@@ -4717,6 +4723,7 @@ private:
             }
             xml << "><style:text-properties";
             if (t.bold) xml << " fo:font-weight=\"bold\"";
+            else if (t.notBold) xml << " fo:font-weight=\"normal\"";   // a regular word in a heading
             if (t.italic) xml << " fo:font-style=\"italic\"";
             if (t.underline) xml << " style:text-underline-style=\"solid\"";
             if (t.strikethrough) xml << " style:text-line-through-style=\"solid\"";

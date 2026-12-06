@@ -1,6 +1,8 @@
 // Apps/UltraFIBU/ui/UltraFIBUStart.cpp
 // The start window. See the header for why it asks so little.
 //
+// Version: 0.4.0 - the title and the hint in a column at the left; the files opened last as tiles, the name
+//                  under each (its folder's under it where two have the same name); the title "UltraFIBU"
 // Version: 0.3.2 - the form's rows laid out by the page (AddField, AddNote, AddButton)
 // Version: 0.3.1 - SeiteBauen builds the page without a window
 // Version: 0.3.0 - on the framework's UltraCanvasStartPage
@@ -15,7 +17,11 @@
 #include "UltraFIBUStore.h"   // DateiExistiert
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 
+#include "UltraCanvasConfig.h"   // GetResourcesDir: UltraFIBU's sign on a file's tile
+#include "UltraCanvasUtils.h"    // NormalizePath
+
 #include <algorithm>
+#include <filesystem>
 
 // ULTRAFIBU_VERSION comes from the build alone: CMake reads the first line of
 // Docs/UltraFIBU/CHANGELOG.md (cmake/UltraCanvasVersion.cmake) and passes it as a
@@ -31,7 +37,11 @@ namespace UltraFIBU {
 
 namespace {
 
-constexpr int   kBreite = 560;
+// The title and the hint in a column at the left, the files opened last as
+// tiles beside them (five to a row) and the setup form under them.
+constexpr int   kBreite = 980;
+constexpr int   kSeite  = 220;   // the title's column: room for five tiles a folder name fits under
+constexpr int   kZuletzt = 5;
 // Tall enough that the calendar under the date field opens downward and
 // leaves the rest of the form visible.
 constexpr int   kHoehe  = 640;
@@ -43,6 +53,20 @@ std::vector<FileFilter> BuchhaltungsFilter() {
     // a braced {"db"} matches both constructors.
     return { FileFilter("UltraFIBU-Buchhaltung", std::vector<std::string>{ "db" }),
              FileFilter("Alle Dateien", "*") };
+}
+
+// The name under a file's tile: the file's name without ".db", and its
+// folder's on a second line where another file in the list has the same
+// name - "buch", then "Kunden 2026".
+std::string KachelName(const std::string& pfad, const std::vector<std::string>& alle) {
+    const std::filesystem::path p = PathFromUtf8(pfad);
+    const std::string name = PathToUtf8(p.stem());
+    int gleich = 0;
+    for (const std::string& andere : alle)
+        if (PathToUtf8(PathFromUtf8(andere).stem()) == name) ++gleich;
+    if (gleich <= 1) return name;
+    const std::string ordner = PathToUtf8(p.parent_path().filename());
+    return ordner.empty() ? name : name + "\n" + ordner;
 }
 
 } // namespace
@@ -71,10 +95,19 @@ std::shared_ptr<UltraCanvasStartPage> StartFenster::SeiteBauen(const std::string
     // The framework's start page, with UltraFIBU's words: the title, why
     // this window, the files opened last, the open button, then the setup
     // form in a section of its own.
-    seite_ = std::make_shared<UltraCanvasStartPage>("start", kBreite);
-    seite_->SetTitle("UltraFIBU - Buchhaltung");
+    seite_ = std::make_shared<UltraCanvasStartPage>("start", kBreite, kSeite);
+    // The program's name alone fits the title's column; the hint says what
+    // it is for.
+    seite_->SetTitle("UltraFIBU");
     seite_->SetHint(hinweis);
-    seite_->SetRecent("Zuletzt geöffnet", zuletzt, [this](const std::string& pfad) {
+    // The files opened last as tiles: UltraFIBU's sign (a bookkeeping has no
+    // picture of its own), the name under it, the whole path as the tooltip.
+    StartPageRecentTiles kacheln;
+    kacheln.shown = kZuletzt;
+    kacheln.perRow = kZuletzt;
+    kacheln.iconFor = [](const std::string&) { return NormalizePath(GetResourcesDir() + "media/appicon/UltraFIBU.svg"); };
+    kacheln.nameFor = [zuletzt](const std::string& pfad) { return KachelName(pfad, zuletzt); };
+    seite_->SetRecentTiles("Zuletzt geöffnet", zuletzt, [this](const std::string& pfad) {
         if (DateiExistiert(pfad) && EnthaeltBuchhaltung(pfad)) {
             Uebergeben(pfad);
             return;
@@ -82,7 +115,7 @@ std::shared_ptr<UltraCanvasStartPage> StartFenster::SeiteBauen(const std::string
         // Gone since, or emptied: said here, and dropped from the list.
         Melden("\"" + pfad + "\" gibt es nicht mehr, oder es ist keine Buchhaltung mehr darin.", true);
         if (onDateiVergessen) onDateiVergessen(pfad);
-    });
+    }, kacheln);
     seite_->AddAction("Bestehende Buchhaltung öffnen ...", [this]() { Oeffnen(); });
 
     // ---- set up a new one: the page lays the rows out ----

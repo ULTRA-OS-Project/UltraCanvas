@@ -314,6 +314,14 @@
   "Mail security…": "Posta güvenliği…",
   "Mail server connection": "Posta sunucusu bağlantısı",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "Başka yerde zaten okuduğunuz posta ve yeni bir hesabın ilk indirmesi bildirim oluşturmaz.",
+  "mail|{n} message": {
+    "one": "{n} ileti",
+    "other": "{n} ileti"
+  },
+  "mail|{n} unread": {
+    "one": "{n} okunmamış",
+    "other": "{n} okunmamış"
+  },
   "Mark as Unread": "Okunmadı olarak işaretle",
   "Message sent to {0}.": "İleti {0} adresine gönderildi.",
   "Message source": "İleti kaynağı",

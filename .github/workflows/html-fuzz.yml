@@ -13,6 +13,16 @@ name: HTML fuzz
 # job does not build the rest of the framework. The builder-and-layout smoke
 # run (HTMLBuilderFuzzSmoke) needs the full library and runs in build.yml's
 # ctest instead.
+#
+# The `readers` job fuzzes the file readers that are the framework's own
+# code the same way: CorelDRAW (the patched libcdr and the CDR plug-in), Xara,
+# OpenDocument Drawing (with the ZIP package reader), EPS (the PostScript
+# interpreter) and icons (.ico, .icns, PE resources) -
+# Tests/Fuzz/ReaderFuzzers.cmake. They need the library: it is built with
+# every app and module off but the vector plug-ins, as in
+# vector-libreoffice.yml, and without the sanitizers; each fuzzer compiles its
+# reader's own sources again with them. Reproduce a crash with
+#   build/bin/XARReaderFuzzer <crash-file>
 
 # Trigger policy matches build.yml / source-checks.yml: `pull_request` covers
 # feature branches, so listing them under `push` too would run this twice
@@ -26,6 +36,15 @@ on:
       - 'UltraCanvas/core/UltraCanvasTextUtils.cpp'
       - 'Tests/Fuzz/**'
       - 'Tests/HTMLReaderCoreSources.cmake'
+      - 'UltraCanvas/Plugins/Vector/CDR/**'
+      - 'UltraCanvas/Plugins/Vector/XAR/**'
+      - 'UltraCanvas/Plugins/Vector/EPS/**'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasODG*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.*'
+      - 'UltraCanvas/third_party/libcdr/**'
+      - 'UltraCanvas/core/UltraCanvasZipPackage.cpp'
+      - 'UltraCanvas/core/UltraCanvasIconResource.cpp'
+      - 'scripts/ci-apt.sh'
       - '.github/workflows/html-fuzz.yml'
   pull_request:
     # `branches` filters the BASE branch -- the branch the pull request
@@ -92,5 +111,87 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}-fuzz-artifacts
+          path: artifacts/
+          if-no-files-found: ignore
+
+  readers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install clang, its libFuzzer runtime and the core's dependencies
+        run: |
+          scripts/ci-apt.sh update
+          # The core's (as in vector-libreoffice.yml), and the vendored
+          # libcdr's: librevenge, lcms2, ICU and the Boost headers.
+          scripts/ci-apt.sh install --no-install-recommends \
+            cmake ninja-build clang libclang-rt-dev pkg-config build-essential \
+            libcairo2-dev libpango1.0-dev libharfbuzz-dev libvips-dev \
+            libglib2.0-dev libfreetype-dev libtinyxml2-dev libfmt-dev zlib1g-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxfixes-dev \
+            libgl1-mesa-dev libgtk-3-dev \
+            librevenge-dev liblcms2-dev libicu-dev libboost-dev
+
+      # Every BUILD_* option and every ULTRACANVAS_{PLUGIN,USE,ENABLE}_*
+      # option off, read from the CMake files so a new app or module is off
+      # here too, then the four plug-ins that hold the readers on.
+      - name: Configure the core and the vector plug-ins
+        run: |
+          off=$(grep -h -oE '^option\((BUILD_[A-Z_]+|ULTRACANVAS_(PLUGIN|USE|ENABLE)_[A-Z_]+)' \
+                  CMakeLists.txt UltraCanvas/CMakeLists.txt |
+                sed 's/^option(/-D/; s/$/=OFF/' | sort -u)
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ $off \
+                -DULTRACANVAS_PLUGIN_VECTOR=ON -DULTRACANVAS_PLUGIN_CDR=ON \
+                -DULTRACANVAS_PLUGIN_XAR=ON -DULTRACANVAS_PLUGIN_EPS=ON \
+                -DULTRACANVAS_BUILD_FUZZERS=ON
+
+      - name: Build the reader fuzzers
+        run: |
+          cmake --build build --target CDRReaderFuzzer XARReaderFuzzer \
+                ODGReaderFuzzer EPSReaderFuzzer IconReaderFuzzer
+
+      # All five at once, one per core (the fifth shares), each on a copy of
+      # its seeds. The EPS reader runs a PostScript program up to its
+      # operation budget, which under the sanitizers takes longer than ten
+      # seconds; its timeout is longer so only a real hang trips it.
+      - name: Fuzz
+        run: |
+          SECONDS_TO_RUN=240
+          if [ "${{ github.event_name }}" = "schedule" ]; then SECONDS_TO_RUN=2400; fi
+          mkdir -p artifacts
+          pids=""
+          for target in CDR XAR ODG EPS Icon; do
+            corpus=$(echo "$target" | tr '[:upper:]' '[:lower:]')
+            timeout=10
+            if [ "$target" = EPS ]; then timeout=90; fi
+            mkdir -p "work/$corpus" "artifacts/$target"
+            cp Tests/Fuzz/corpus/$corpus/* "work/$corpus/"
+            build/bin/${target}ReaderFuzzer "work/$corpus" \
+              -max_len=65536 -timeout=$timeout -rss_limit_mb=2048 \
+              -max_total_time=$SECONDS_TO_RUN -print_final_stats=1 \
+              -artifact_prefix="artifacts/$target/" > "artifacts/$target.log" 2>&1 &
+            pids="$pids $target:$!"
+          done
+          failed=""
+          for entry in $pids; do
+            if ! wait "${entry#*:}"; then failed="$failed ${entry%%:*}"; fi
+          done
+          for target in CDR XAR ODG EPS Icon; do
+            echo "::group::$target"
+            grep -E 'ERROR|SUMMARY|runtime error|stat::|DONE' "artifacts/$target.log" | tail -20
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Fuzzing found a problem in:$failed (inputs and logs in the artifact)"
+            exit 1
+          fi
+
+      - name: Upload the crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-fuzz-artifacts
           path: artifacts/
           if-no-files-found: ignore

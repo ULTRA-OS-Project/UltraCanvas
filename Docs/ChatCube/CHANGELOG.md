@@ -1,3 +1,10 @@
+#### 2026-12-05 *0.1.40*
+- **The app icon is all vector.** The camera and the speech bubble on the
+  cube's sides were small pictures inside `media/appicon/ChatCube.svg` and
+  went soft at large sizes; they are now the original vector drawings, laid
+  onto the cube's faces where the pictures were, so the icon stays sharp at
+  any size. `ChatCube.png` is rendered again from it.
+
 #### 2026-12-02 *0.1.39*
 - **A new app icon.** ChatCube's icon is now a cube with a speech bubble, a
   camera and message lines on its faces (`media/appicon/ChatCube.svg`, with
