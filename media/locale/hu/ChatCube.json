@@ -180,6 +180,7 @@
   "Food & drink": "Ételek és italok",
   "Getting this ID back": "Az azonosító visszaszerzése",
   "Give the group a name.": "Adjon nevet a csoportnak.",
+  "Go to the newest message": "Ugrás a legújabb üzenethez",
   "Group - ChatCube": "Csoport - ChatCube",
   "Group name": "Csoport neve",
   "Group settings…": "Csoportbeállítások…",
@@ -560,5 +561,9 @@
   "{n} member": {
     "one": "{n} tag",
     "other": "{n} tag"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} új üzenet - ugrás hozzá",
+    "other": "{n} új üzenet - ugrás hozzájuk"
   }
 }

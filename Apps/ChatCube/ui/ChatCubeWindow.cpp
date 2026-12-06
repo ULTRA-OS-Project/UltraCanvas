@@ -1,5 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.13 - a chat scrolled up is not pulled down by a message received or sent; a round
+//                   Down button over the messages' bottom right corner goes back to the newest, and
+//                   blinks while messages came below (FollowNewMessage, OnMessagesScrolled, UpdateJumpDown);
+//                   those stay unread until scrolled down to (SeeMessagesBelow)
 // Version: 0.3.12 - the search and the kinds in one row: the kinds a segmented control (All, then
 //                   pictures, videos, audio, files and links as icons with tooltips), the field narrower
 // Version: 0.3.11 - the feature icons (ApplyFeatureIcons): the + menu, smileys & stickers with
@@ -48,7 +52,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -126,6 +130,8 @@ constexpr size_t  kMenuMembers = 40;     // members listed in a group's menu bef
 constexpr int64_t kTypingShownMs = 5000;
 constexpr int64_t kTypingResendMs = 3000;
 constexpr unsigned kScreenshotSettleMs = 350;   // the hidden window has left the screen by then
+constexpr int   kJumpDownInset = 16;          // the Down button off the messages' bottom right corner
+constexpr unsigned kJumpDownBlinkMs = 600;    // each half of its blink
 
 int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -295,6 +301,7 @@ ChatCubeWindow::~ChatCubeWindow() {
         if (searchTimer_) app->StopTimer(searchTimer_);
         if (publicTimer_) app->StopTimer(publicTimer_);
         if (screenshotTimer_) app->StopTimer(screenshotTimer_);
+        if (blinkTimer_) app->StopTimer(blinkTimer_);
     }
     if (mapTilesListener_) MapTiles::RemoveListener(mapTilesListener_);
     // A recording under way goes with the window, nothing sent.
@@ -1055,12 +1062,15 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
                 relayoutPending_ = false;
                 if (messageList_) {
                     messageList_->InvalidateRowHeights();
+                    // The newest message measured taller than guessed: still
+                    // shown to its foot while the reader follows the end.
+                    if (followEnd_) messageList_->ScrollToEnd();
                     messageList_->RequestRedraw();
                 }
             });
         }
     };
-    messageList_ = std::make_shared<UltraCanvasListView>("cc-messages", 0, 0, 500, 400);
+    messageList_ = std::make_shared<MessageListView>("cc-messages", 0, 0, 500, 400);
     messageList_->SetModel(messages_);
     messageList_->SetDelegate(bubbles_);
     messageList_->SetVariableRowHeights(true);
@@ -1074,7 +1084,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         list.SetBorders(0, Colors::Transparent);
     });
     messageList_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    messageList_->SetVisible(false);
+    messageList_->onScrolled = [this](bool atEnd) { OnMessagesScrolled(atEnd); };
     // A click on a picture, or on a file's bubble, opens it.
     messageList_->onCellClicked = [this](int row, int, const Point2Di& posInCell) {
         Rect2Di media;
@@ -1104,10 +1114,29 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
         ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y);
     };
-    pane->AddChild(messageList_);
+    // The list, and over its bottom right corner the Down button: shown while
+    // the chat is scrolled up, blinking when messages came below meanwhile.
+    messagesBox_ = std::make_shared<UltraCanvasContainer>("cc-messages-box");
+    messagesBox_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    messagesBox_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    messagesBox_->AddChild(messageList_);
+    jumpDown_ = MakeIconButton("cc-jump-down", "chevron-down", "", kIconButton, false, false);
+    jumpDown_->SetIconSize(20, 20);
+    if (!jumpDown_->layoutItem.position) jumpDown_->layoutItem.position = CSSLayout::Position();
+    jumpDown_->layoutItem.position->right = CSSLayout::Dimension::Px(kJumpDownInset);
+    jumpDown_->layoutItem.position->bottom = CSSLayout::Dimension::Px(kJumpDownInset);
+    jumpDown_->layoutItem.SetPositionType(CSSLayout::PositionType::Absolute);
+    jumpDown_->SetShadow(true, Color(0, 0, 0, 48), Point2Di(0, 2));
+    OnLook(jumpDown_, [this](UltraCanvasButton&) { ColourJumpDown(); });
+    jumpDown_->SetTooltip(Tr("Go to the newest message"));
+    jumpDown_->SetOnClick([this]() { ScrollToEnd(); });
+    jumpDown_->SetVisible(false);
+    messagesBox_->AddChild(jumpDown_);
+    messagesBox_->SetVisible(false);
+    pane->AddChild(messagesBox_);
     // A location's map card draws again as its tiles come in
     mapTilesListener_ = MapTiles::AddListener([this]() {
-        if (messageList_ && messageList_->IsVisible()) messageList_->RequestRedraw();
+        if (messageList_ && messagesBox_->IsVisible()) messageList_->RequestRedraw();
     });
 
     // ----- a video played in the chat: a player over the field, and a x -----
@@ -2344,7 +2373,8 @@ void ChatCubeWindow::CloseConversationView() {
     searchRow_->SetVisible(false);
     activeConversation_.clear();
     messages_->Clear();
-    messageList_->SetVisible(false);
+    ScrollToEnd();      // no Down button, no blink, for the next chat
+    messagesBox_->SetVisible(false);
     emptyHint_->SetVisible(true);
     UpdateHeader();
 }
@@ -3133,8 +3163,9 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
     c = conversations_->Find(conversationId);
     messages_->SetGroup(c && c->isGroup);
     messages_->Clear();
+    ScrollToEnd();      // a chat opens at its newest message, following it
     emptyHint_->SetVisible(false);
-    messageList_->SetVisible(true);
+    messagesBox_->SetVisible(true);
     searchRow_->SetVisible(true);
     fillingList_ = true;
     const int row = conversations_->FindRow(conversationId);
@@ -3222,7 +3253,81 @@ void ChatCubeWindow::UpdateHeader() {
 }
 
 void ChatCubeWindow::ScrollToEnd() {
-    if (messages_->GetRowCount() > 0) messageList_->EnsureRowVisible(messages_->GetRowCount() - 1);
+    followEnd_ = true;
+    SeeMessagesBelow();
+    messageList_->ScrollToEnd();
+    UpdateJumpDown();
+}
+
+void ChatCubeWindow::FollowNewMessage(bool added) {
+    if (followEnd_) {
+        messageList_->ScrollToEnd();
+        return;
+    }
+    // Scrolled up, reading something older: the chat stays where it is.
+    if (added) ++unseenBelow_;
+    UpdateJumpDown();
+}
+
+void ChatCubeWindow::OnMessagesScrolled(bool atEnd) {
+    if (atEnd == followEnd_ && !(atEnd && unseenBelow_ > 0)) return;
+    followEnd_ = atEnd;
+    if (atEnd) SeeMessagesBelow();     // scrolled down to them
+    UpdateJumpDown();
+}
+
+// The messages that came while the chat was scrolled up are in sight now:
+// the chat is read, as it would have been had they come with the reader at
+// the end. (A chat just opened or closed has none: its rows were cleared.)
+void ChatCubeWindow::SeeMessagesBelow() {
+    const bool unseen = unseenBelow_ > 0;
+    unseenBelow_ = 0;
+    if (unseen && messages_->GetRowCount() > 0 && !activeConversation_.empty() && (!compact_ || compactShowsChat_))
+        MarkConversationRead(activeConversation_);
+}
+
+void ChatCubeWindow::UpdateJumpDown() {
+    if (!jumpDown_) return;
+    const bool show = !followEnd_ && messages_->GetRowCount() > 0;
+    const bool blink = show && unseenBelow_ > 0;
+    jumpDown_->SetTooltip(unseenBelow_ > 0 ? TrN("{n} new message - go to it", "{n} new messages - go to them",
+                                                 unseenBelow_)
+                                           : Tr("Go to the newest message"));
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (blink && !blinkTimer_ && app) {
+        blinkOn_ = true;
+        blinkTimer_ = app->StartTimer(kJumpDownBlinkMs, true, [this](TimerId) {
+            blinkOn_ = !blinkOn_;
+            ColourJumpDown();
+        });
+    } else if (!blink && blinkTimer_) {
+        if (app) app->StopTimer(blinkTimer_);
+        blinkTimer_ = 0;
+        blinkOn_ = false;
+    }
+    ColourJumpDown();
+    if (jumpDown_->IsVisible() != show) {
+        jumpDown_->SetVisible(show);
+        if (messagesBox_) messagesBox_->InvalidateLayout();
+    }
+    if (window_) window_->RequestRedraw();
+}
+
+// At rest the panel's colour with a hairline, like the other buttons; the
+// lit half of a blink the accent, so a new message below catches the eye.
+void ChatCubeWindow::ColourJumpDown() {
+    if (!jumpDown_) return;
+    ButtonStyle st = jumpDown_->GetStyle();
+    st.borderWidth = blinkOn_ ? 0.0f : 1.0f;
+    st.borderColor = L().line;
+    st.normalColor = blinkOn_ ? L().accent : L().panel;
+    st.hoverColor = blinkOn_ ? L().accentHover : L().hover;
+    st.pressedColor = L().pressed;
+    st.normalTextColor = blinkOn_ ? L().onAccent : L().ink;
+    st.hoverTextColor = blinkOn_ ? L().onAccent : L().ink;
+    st.pressedTextColor = L().ink;
+    jumpDown_->SetStyle(st);
+    jumpDown_->RequestRedraw();
 }
 
 bool ChatCubeWindow::AttachmentsPossible() const {
@@ -3291,8 +3396,9 @@ void ChatCubeWindow::SendText(const std::string& text, const std::string& replyT
     message.timestampMs = NowMs();
     message.isOwn = true;
     message.deliveryStatus = UltraIMDeliveryStatus::Sending;
+    const int rowsBefore = messages_->GetRowCount();
     messages_->Upsert(message);
-    ScrollToEnd();
+    FollowNewMessage(messages_->GetRowCount() > rowsBefore);
     input_->SetText("");
     lastTypingSentMs_ = 0;
     UltraIM_SetTyping(activeProvider_, activeConversation_, false);
@@ -3842,11 +3948,12 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
     message.timestampMs = NowMs();
     message.isOwn = true;
     message.deliveryStatus = UltraIMDeliveryStatus::Sending;
+    const int rowsBefore = messages_->GetRowCount();
     messages_->Upsert(message);
     // A file of some size shows its bar from the start.
     if (message.attachment.fileSizeBytes > 256 * 1024)
         messages_->SetTransfer(message.clientMessageId, {0, message.attachment.fileSizeBytes, true});
-    ScrollToEnd();
+    FollowNewMessage(messages_->GetRowCount() > rowsBefore);
 
     UltraIMSendOptions options;
     options.clientMessageId = message.clientMessageId;
@@ -5025,14 +5132,16 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 UltraIMMessageSearch shown;
                 shown.text = searchText_;
                 shown.kind = shownKind_;
+                const int rowsBefore = messages_->GetRowCount();
                 if ((searchText_.empty() && shownKind_ == UltraIMSearchKind::AnyKind) ||
                     UltraIM_MessageMatchesSearch(e.message, shown))
                     messages_->Upsert(e.message);
                 EnsureVideoPreview(e.message);
-                ScrollToEnd();
+                FollowNewMessage(messages_->GetRowCount() > rowsBefore);
                 // Read only when it is in sight: not while a compact window
-                // shows the list (opening it again marks it read).
-                if (!compact_ || compactShowsChat_) UltraIM_MarkRead(e.providerId, activeConversation_);
+                // shows the list (opening it again marks it read), nor while
+                // the chat is scrolled up (scrolling down to it marks it read).
+                if ((!compact_ || compactShowsChat_) && followEnd_) UltraIM_MarkRead(e.providerId, activeConversation_);
                 UpdateHeader();
             }
             break;
@@ -5050,7 +5159,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
         case UltraIMEventType::ConversationUpdate: {
             fillingList_ = true;
             UltraIMConversation c = e.conversation;
-            if (c.conversationId == activeConversation_) c.unreadCount = 0;   // open: read as it arrives
+            // Open and at its newest message: read as it arrives. Scrolled
+            // up, what came meanwhile stays unread until scrolled down to.
+            if (c.conversationId == activeConversation_ && followEnd_) c.unreadCount = 0;
             conversations_->Upsert(c);
             const int row = conversations_->FindRow(activeConversation_);
             if (row >= 0) conversationList_->GetSelection()->Select(row);

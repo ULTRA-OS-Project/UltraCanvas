@@ -179,6 +179,7 @@
   "Food & drink": "음식 및 음료",
   "Getting this ID back": "이 ID 되찾기",
   "Give the group a name.": "그룹 이름을 입력하십시오.",
+  "Go to the newest message": "최신 메시지로 이동",
   "Group - ChatCube": "그룹 - ChatCube",
   "Group name": "그룹 이름",
   "Group settings…": "그룹 설정…",
@@ -555,5 +556,8 @@
   },
   "{n} member": {
     "other": "구성원 {n}명"
+  },
+  "{n} new message - go to it": {
+    "other": "새 메시지 {n}개 - 이동"
   }
 }
