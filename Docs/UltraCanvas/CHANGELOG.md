@@ -1,3 +1,56 @@
+#### 2026-12-06 *0.9.663*
+- **The Media Viewer prints.** A *Print* button next to *Open* on its
+  toolbar, and **Ctrl+P** (Cmd+P) while it shows its toolbar, open the OS
+  print dialog. A picture prints as it is shown, with its adjustments, curves,
+  turn and mirror applied. A drawing prints as vectors, a PDF as it is, and a
+  word-processing document as the pages the viewer shows. A deck prints
+  through `PresentationPrintPages` (one slide per page, hidden slides left
+  out). A PDF opened with its password prints from its unlocked pages, drawn
+  into a new PDF without a password (see `MakeDrawnPagesPdf` below). A picture
+  goes on the page that fits it: the paper chosen, turned so its long side
+  lies along the picture's, and as large as the margins allow. The button is
+  greyed for a video, a sound, a 3D model and every other kind it cannot
+  print yet (`MediaViewerTools::print`, `UltraCanvasMediaViewer::Print`).
+- **`UltraCanvasMediaPrint.h`: a picture or a PDF for any printer.**
+  `MakePicturePrintPdf` puts a picture or a drawing on that page as a PDF.
+  `CreatePicturePrintPages` and `CreatePdfPrintPages` give the same thing as
+  pages to draw, for printers that cannot read a PDF (the Windows GDI
+  renderer, GutenPrint, an IPP printer without PDF). They draw at up to
+  300 dpi and turn a quarter where the page fits larger that way.
+  `MakeDrawnPagesPdf` draws an open `IPDFDocument`'s pages into a new PDF
+  that has no password. The CUPS / native path refuses a job that holds only
+  pages to draw, so the unlocked pages travel as such a PDF.
+  `PrintPictureWithDialog` and `LoadPrintablePicture` print a picture in one
+  call. `ClassifyPrintableFile` and `PrintFileWithDialog` print a file by its
+  type, as the viewer would show it. A protected PDF takes its password there
+  too (`PrintFileWithDialog(path, parent, password)`, `PrintNeedsPassword`),
+  and `PrintFileAskingForPassword` asks for it in the Unlock dialog, again
+  while it is wrong. UltraFiler's *Print* uses them. Tested by
+  `MediaPrintTest`.
+- **A copied, moved or renamed file keeps its thumbnail.** The filer widget's
+  paste (copy and cut) and rename now take the file's thumbnails along in the
+  disk cache (`ThumbnailDiskCache::CarryOver`), so the copy shows at once
+  instead of being decoded again; a folder carries the files in it (at most
+  5000). Only an entry drawn from the same bytes is carried - an unchanged
+  source of the same size for a copy, the same size for a move - and a move
+  removes the old entries. A host's own copy code can call it too.
+- **A remote new folder goes into rename mode.** The filer widget starts the
+  rename of a folder made with `remoteMakeDirectory` once a listing of that
+  folder shows it (within 30 seconds), as a local new folder does.
+- **A remote entry's `thumbnailPath` draws like that local file.** The
+  thumbnail is looked up and cached under the local file, so a host that
+  names the file an upload came from shows the thumbnail already cached for it.
+- **A display can follow files as a host adds them.**
+  `UltraCanvasFilerWidget::RevealWhenListed` scrolls an entry into view once
+  the next scan lists it, and `IsEntryOnScreen` says whether an entry is in
+  view. UltraFiler uses them to follow uploads to a drive as they land
+  (`Tests/FilerFollowsUploadsTest.cpp`).
+- **A refresh no longer closes the rename editor.** `Refresh()` while a name
+  is being typed is held and runs once the rename is committed or cancelled,
+  so a host refreshing on its own schedule - uploads landing, the folder
+  watch, a copy finishing - no longer throws the typed name away.
+  `IsRenaming()` and `FinishRename(commit)` are public.
+
 #### 2026-12-06 *0.9.662*
 - **Android: a second window can be used - the demo's About window closes.**
   An activity has one surface and every phone window fills it, but the first
