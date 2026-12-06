@@ -106,7 +106,8 @@
 // (GetListingPendingStatus, onListingPendingChanged).
 // Version: 1.65.0 - New Folder on a remote drive puts the folder up for renaming once the server
 //                  has made it; a paste, a move and a rename carry the thumbnails along
-//                  (ThumbnailDiskCache::CarryOver); RevealWhenListed, IsEntryOnScreen
+//                  (ThumbnailDiskCache::CarryOver); RevealWhenListed, IsEntryOnScreen; Refresh
+//                  waits for a rename being typed (IsRenaming, FinishRename)
 // Version: 1.64.0 - NewDocumentIconPath, NewFolderIconPath: the menu icons of New's entries;
 //                  New > and Open with > carry an icon on every entry
 // Version: 1.63.0 - onClipboardSet: entries went to the clipboard (Copy / Cut), for a confirmation
@@ -984,7 +985,17 @@ namespace UltraCanvas {
         // onPathChanged reports it). A folder whose volume went with it (a
         // USB stick pulled out, a share dropped) is waited for instead: the
         // display stays on it and re-lists itself when the volume returns.
+        // While a name is being typed in the inline rename editor the rescan
+        // is held, and runs once the rename ends - committed or cancelled -
+        // so a host that refreshes on its own schedule (uploads to a drive
+        // landing, a folder watch, a copy finishing) does not throw the name
+        // away. Several held refreshes run as one.
         void Refresh();
+        // True while the inline rename editor is open.
+        bool IsRenaming() const { return renamingIndex >= 0; }
+        // Ends the inline rename as Enter (`commit`) or Escape does; nothing
+        // when no rename is open.
+        void FinishRename(bool commit);
 
         // ===== FILE LIST (SEARCH RESULTS) =====
         // Display an explicit list of paths (e.g. search results) instead of
@@ -3841,6 +3852,14 @@ namespace UltraCanvas {
         // path must not steal the focus back from whatever just took it.
         void CommitRename(bool restoreFocus = true);
         void CancelRename(bool restoreFocus = true);
+        // CancelRename without running a refresh held for the rename: for a
+        // caller that rescans next anyway (SetPath) or opens another editor
+        // on an entry index it holds (StartRename).
+        void CloseRenameEditor(bool restoreFocus = true);
+        // A Refresh() asked for while the rename editor was open, run now
+        // that it is closed.
+        void RunRefreshHeldForRename();
+        bool refreshHeldForRename = false;
         // The name-field rectangle the rename editor covers (content space).
         Rect2Di RenameFieldRect(const ItemLayout& item) const;
         // Moves the rename editor onto the renamed item (widget-local, scroll

@@ -12,9 +12,13 @@
 //     once the folder is far longer than the view;
 //   * scrolled back to the top, the last file is no longer on screen, the
 //     host stops following, and the next refresh leaves the view where it
-//     is.
+//     is;
+//   * while a name is being typed (the inline rename editor), files landing
+//     do not close the editor: the refresh is held, and runs once when the
+//     rename is cancelled or committed (UltraCanvasFilerWidget::Refresh).
 //
 // Runs on a display (Xvfb in CI); skips without one.
+// Version: 1.1.0 - a rename being typed holds the refresh
 // Version: 1.0.0
 // Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
@@ -91,6 +95,8 @@ int main() {
         if (path == kFolder) out = listing;
         return true;
     };
+    // A drive that can rename: the rename editor opens only then.
+    filer->remoteRename = [](const std::string&, const std::string&, std::string&) { return true; };
     window->AddChild(filer);
     filer->SetPath(kFolder);
     window->UpdateAndRender();
@@ -104,7 +110,9 @@ int main() {
         e.path = FilePath(i);
         e.size = 1000 + static_cast<uint64_t>(i);
         listing.push_back(e);
-        if (followed.empty() || filer->IsEntryOnScreen(followed)) {
+        if (filer->IsRenaming()) {
+            // UltraFiler's onUploadLanded stands back too: no reveal.
+        } else if (followed.empty() || filer->IsEntryOnScreen(followed)) {
             filer->RevealWhenListed(e.path);
             followed = e.path;
         }
@@ -144,6 +152,35 @@ int main() {
     window->UpdateAndRender();
     Check(filer->IsEntryOnScreen(FilePath(0)), "a file the scan does not list moves nothing");
     Check(!filer->IsEntryOnScreen(kFolder + "/never-there.txt"), "and is not on screen");
+
+    std::cout << "\nA name being typed\n";
+    const size_t before = filer->GetEntries().size();
+    filer->StartRename(0);
+    window->UpdateAndRender();
+    Check(filer->IsRenaming(), "the rename editor is open");
+    land(count + 1);
+    land(count + 2);
+    Check(filer->IsRenaming(), "two files landing leave it open (was: closed, the name typed lost)");
+    Check(filer->GetEntries().size() == before, "their refresh is held meanwhile");
+    filer->FinishRename(false);
+    Check(!filer->IsRenaming(), "Escape closes it");
+    Check(filer->GetEntries().size() == before + 2, "and the held refresh lists both files then");
+
+    filer->StartRename(0);
+    land(count + 3);
+    Check(filer->IsRenaming() && filer->GetEntries().size() == before + 2,
+          "the same while the next name is typed");
+    filer->FinishRename(true);   // the name unchanged: no rename, the editor closes
+    Check(!filer->IsRenaming() && filer->GetEntries().size() == before + 3,
+          "Enter closes it and the held refresh runs as well");
+
+    filer->StartRename(0);
+    land(count + 4);
+    filer->StartRename(1);   // another entry: one editor at a time
+    Check(filer->IsRenaming() && filer->GetEntries().size() == before + 3,
+          "opening the editor on another entry keeps the refresh held");
+    filer->FinishRename(false);
+    Check(filer->GetEntries().size() == before + 4, "until that rename ends");
 
     window->Close();
     std::cout << (g_failures ? "\nFAILED: " + std::to_string(g_failures) + "\n" : "\nAll passed\n");

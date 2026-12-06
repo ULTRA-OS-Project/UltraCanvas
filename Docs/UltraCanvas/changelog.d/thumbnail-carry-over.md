@@ -16,3 +16,8 @@
   the next scan lists it, and `IsEntryOnScreen` says whether an entry is in
   view. UltraFiler uses them to follow uploads to a drive as they land
   (`Tests/FilerFollowsUploadsTest.cpp`).
+- **A refresh no longer closes the rename editor.** `Refresh()` while a name
+  is being typed is held and runs once the rename is committed or cancelled,
+  so a host refreshing on its own schedule - uploads landing, the folder
+  watch, a copy finishing - no longer throws the typed name away.
+  `IsRenaming()` and `FinishRename(commit)` are public.

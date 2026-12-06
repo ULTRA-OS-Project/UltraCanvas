@@ -38,3 +38,8 @@
   for the folder once, after the last upload into it. The display scrolls to
   each new file as it lands, as long as the one before is still on screen:
   scrolled elsewhere, it stays where it was put.
+- **Uploads landing no longer interrupt a rename.** Each upload refreshed the
+  folder display, which closed a name being typed in it - the new folder made
+  on the drive while files went up, say - and lost what was typed. The
+  display now waits for the rename to end, then shows what arrived meanwhile.
+  The same holds for any other refresh while a name is typed.

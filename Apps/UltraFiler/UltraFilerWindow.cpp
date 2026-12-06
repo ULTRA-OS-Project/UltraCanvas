@@ -70,6 +70,7 @@
 //                  uploaded shows the thumbnail of the file it came from (or of a preview copy)
 //                  without anything being fetched; New Folder on a drive goes into rename;
 //                  each upload shows in the display as it lands, which scrolls to follow it
+//                  (not while a name is being typed in it: that refresh waits for the rename)
 // Version: 1.58.0 - Print asks for a password-protected PDF's password and prints its unlocked
 //                  pages (PrintProtectedFiles, PrintFileAskingForPassword), instead of sending
 //                  the user to UltraViewer
@@ -5212,6 +5213,10 @@ void UltraFilerWindow::BuildFolderTree() {
         for (FilerTabState* tab : FolderDisplayStates()) {
             UltraCanvasFilerWidget* display = tab->filer.get();
             if (!display || display->IsShowingFileList() || display->GetPath() != folder) continue;
+            // A name being typed there: its refresh waits for the rename
+            // (UltraCanvasFilerWidget::Refresh), and so does following - the
+            // file it would scroll to is not listed until then.
+            if (display->IsRenaming()) continue;
             std::string& followed = uploadsFollowed[display];
             if (followed.empty() || RemoteFilerParent(followed) != folder ||
                 display->IsEntryOnScreen(followed)) {

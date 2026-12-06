@@ -54,7 +54,8 @@
 // Version: 1.66.0 - New Folder on a remote drive goes into rename once the server has made it
 //                  and it is listed; a pasted, moved or renamed entry takes its thumbnails along
 //                  (ThumbnailDiskCache::CarryOver) instead of having them decoded again;
-//                  RevealWhenListed / IsEntryOnScreen, for a host following files as they land
+//                  RevealWhenListed / IsEntryOnScreen, for a host following files as they land;
+//                  a Refresh while a name is being typed waits for the rename to end
 // Version: 1.65.0 - New > and Open with > carry an icon on every entry: Folder and each
 //                   document kind (NewDocumentIconPath), an application without an icon of
 //                   its own a plain window, Other application an app grid
@@ -2637,7 +2638,7 @@ namespace UltraCanvas {
         filterAllEntries.clear();
         CancelScrollAnimations();   // the new folder starts at the top, at once
         scrollOffsetX = scrollOffsetY = 0;
-        CancelRename();
+        CloseRenameEditor();   // a refresh held for it is the scan below
         CancelPendingRename();
         ClearSelection();
         // A navigation may serve the listing straight from the prefetch cache.
@@ -2657,7 +2658,7 @@ namespace UltraCanvas {
         fileListEmptyMessage.clear();
         CancelScrollAnimations();
         scrollOffsetX = scrollOffsetY = 0;
-        CancelRename();
+        CloseRenameEditor();   // a refresh held for it is the scan below
         CancelPendingRename();
         ClearSelection();
         ScanFolder();
@@ -2736,6 +2737,13 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasFilerWidget::Refresh() {
+        // A name being typed: the rescan would rebuild the entries under the
+        // editor and close it, losing what was typed. Held until the rename
+        // ends (RunRefreshHeldForRename).
+        if (renamingIndex >= 0) {
+            refreshHeldForRename = true;
+            return;
+        }
         CancelRename();
         CancelPendingRename();
         // The folder itself may be what changed: deleted from the other pane
@@ -2919,7 +2927,9 @@ namespace UltraCanvas {
         for (size_t idx : selection)
             if (idx < entries.size()) selectedPaths.insert(entries[idx].path);
 
-        CancelRename();
+        // A refresh held for the rename runs at the end, on the filtered
+        // listing: run here it would rebuild what this is swapping.
+        CloseRenameEditor();
         CancelPendingRename();
         hoveredIndex = -1;
         lastClickedIndex = -1;
@@ -2953,6 +2963,7 @@ namespace UltraCanvas {
         // What is listed changed — hosts refresh their folder description
         // (item counts, status bar) from it, like after a rescan.
         if (onFolderRefreshed) onFolderRefreshed();
+        RunRefreshHeldForRename();
     }
 
     void UltraCanvasFilerWidget::SetFilterEmptyAction(const std::string& label,
@@ -3781,6 +3792,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasFilerWidget::ScanFolder(bool usePrefetched) {
+        refreshHeldForRename = false;   // this is the rescan it was waiting for
         // `selection` indexes `entries`, which is rebuilt below — remember what
         // is selected by path so a rescan (Refresh after a file operation, a
         // drop, ...) keeps the same files selected instead of whatever ends up
@@ -9056,7 +9068,9 @@ namespace UltraCanvas {
         }
         if (entryIndex >= entries.size()) return;
         CancelPendingRename();   // the editor opens now; drop any armed click
-        if (renamingIndex >= 0) CancelRename();   // only one editor at a time
+        // Only one editor at a time. A refresh held for the one open stays
+        // held for this one: run now, it would move `entryIndex`.
+        if (renamingIndex >= 0) CloseRenameEditor();
         renamingIndex = static_cast<int>(entryIndex);
         EnsureVisible(entryIndex);
 
@@ -9123,6 +9137,7 @@ namespace UltraCanvas {
         if (renamingIndex < 0 || renamingIndex >= (int)entries.size()) {
             renamingIndex = -1;
             DestroyRenameInput(restoreFocus);
+            RunRefreshHeldForRename();
             return;
         }
         // Copies: Refresh() below rebuilds `entries`.
@@ -9131,6 +9146,10 @@ namespace UltraCanvas {
         std::string newName = renameInput ? renameInput->GetText() : std::string();
         renamingIndex = -1;
         DestroyRenameInput(restoreFocus);
+        // What changed in the folder while the name was typed is listed now,
+        // before the rename itself: everything below works from the copies
+        // above, and the entry renamed is still there by its old path.
+        RunRefreshHeldForRename();
         // The field opened on the decoded spelling of a legacy-encoded name
         // (StartRename): committing that unedited is no rename either.
         if (newName.empty() || newName == oldName ||
@@ -9290,9 +9309,27 @@ namespace UltraCanvas {
 
     void UltraCanvasFilerWidget::CancelRename(bool restoreFocus) {
         if (renamingIndex == -1 && !renameInput) return;
+        CloseRenameEditor(restoreFocus);
+        RunRefreshHeldForRename();
+    }
+
+    void UltraCanvasFilerWidget::CloseRenameEditor(bool restoreFocus) {
+        if (renamingIndex == -1 && !renameInput) return;
         renamingIndex = -1;
         DestroyRenameInput(restoreFocus);
         RequestRedraw();
+    }
+
+    void UltraCanvasFilerWidget::RunRefreshHeldForRename() {
+        if (!refreshHeldForRename || renamingIndex >= 0) return;
+        refreshHeldForRename = false;
+        Refresh();
+    }
+
+    void UltraCanvasFilerWidget::FinishRename(bool commit) {
+        if (renamingIndex < 0) return;
+        if (commit) CommitRename();
+        else CancelRename();
     }
 
     void UltraCanvasFilerWidget::DestroyRenameInput(bool restoreFocus) {
