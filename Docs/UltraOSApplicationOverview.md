@@ -58,6 +58,7 @@ first lines as of 2026-10-18.
 | **Developer** | | | |
 | [UltraCanvasStart](#ultracanvasstart) | Sets a computer up for UltraCanvas development | 0.4.3 | core |
 | [DemoApp](#demoapp) | Showcase of every element, chart and format | 0.9.337 (framework) | everything |
+| [CoderBox](#coderbox) | Programming environment: C, C++ and Pascal, build, run and debug (own repository) | 0.0.2 | core, GDB |
 | [CSSLayoutTests](#csslayouttests) | Tests for the CSS layout engine | no changelog | CSSLayout |
 
 ---
@@ -836,6 +837,27 @@ chart, diagram, module and file format, one page at a time.
 
 **Built on:** the whole framework and every plugin.
 **Version:** the framework version, 0.9.337 (2026-10-18).
+
+### CoderBox
+
+**Purpose:** the programming environment of ULTRA OS. It lives in its own
+repository, [ULTRA-OS-Project/CoderBox](https://github.com/ULTRA-OS-Project/CoderBox),
+not under `Apps/`.
+
+**Capabilities:**
+- A tabbed code editor with syntax highlighting, find and replace, and a
+  project tree; opens a folder and builds a CMake project in it.
+- Build, rebuild, clean, Build & Run, with Build / Errors / Warnings /
+  Application output tabs.
+- C, C++ and Pascal (the GCC and FreePascal plugins). Plugins for seven more
+  languages are in the source but not built.
+- GDB debugging: breakpoints in the gutter, stepping, the call stack and the
+  variables of each frame.
+
+**Built on:** UltraCanvas (a submodule), GDB, CMake.
+**Version:** 0.0.2 (2026-07-15).
+**Docs:** [CoderBox/README.md](CoderBox/README.md), which also lists what is
+not there yet.
 
 ### CSSLayoutTests
 
