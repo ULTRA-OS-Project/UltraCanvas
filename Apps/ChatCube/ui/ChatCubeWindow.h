@@ -82,6 +82,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.19 - a chat scrolled up stays where it is when a message comes or is sent; a round
+//                  Down button over the messages' corner goes back to the newest, and blinks while
+//                  messages arrived below (followEnd_, unseenBelow_, jumpDown_)
 // Version: 0.3.18 - the search's kinds a segmented control in the search row (filterControl_); no filter row
 // Version: 0.3.17 - a location shows as a map card (its click opens openstreetmap.org); My position
 //                   in the location window
@@ -142,7 +145,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -466,7 +469,19 @@ private:
     bool LoadNetwork(const std::string& providerId, UltraIMProviderInfo& info);
     void SetSignInStatus(const std::string& text);
     void RefreshConversations();
+    // The chat to its newest message, and following it again (a conversation
+    // opened, its messages loaded, a search's matches shown, the Down button).
     void ScrollToEnd();
+    // A message joined the open chat (`added`: a new row, not one changed in
+    // place): the chat follows it when the reader is at the end; scrolled
+    // up, it stays where it is and the Down button blinks.
+    void FollowNewMessage(bool added);
+    // The reader scrolled the messages (MessageListView::onScrolled).
+    void OnMessagesScrolled(bool atEnd);
+    // The Down button shown while the chat is scrolled away from its end,
+    // blinking while there are messages below that came meanwhile.
+    void UpdateJumpDown();
+    void ColourJumpDown();
 
     // ---- the chat list's menu --------------------------------------------------
     // A right-click on a conversation (it does not open it): what can be done
@@ -653,7 +668,15 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    voiceCall_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    videoCall_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> emptyHint_;   // the logo and the words before a conversation is open
-    std::shared_ptr<UltraCanvas::UltraCanvasListView>  messageList_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> messagesBox_;   // the list, and the Down button over it
+    std::shared_ptr<MessageListView>                   messageList_;
+    // Over the messages' bottom right corner while the chat is scrolled up:
+    //                                               (v)    back to the newest
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    jumpDown_;
+    bool        followEnd_ = true;     // the reader is at the newest message: new ones scroll in
+    int         unseenBelow_ = 0;      // messages come while scrolled up, not yet seen
+    uint64_t    blinkTimer_ = 0;       // the Down button's blink (0: none)
+    bool        blinkOn_ = false;      // its blink's lit half
     std::shared_ptr<MessageListModel>                  messages_;
     std::shared_ptr<MessageBubbleDelegate>             bubbles_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea>  input_;

@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.13 - MessageListView: says when it was scrolled (after the paint, posted) and whether
+//                   the last row's foot is in sight; ScrollToEnd reaches the foot of a row taller than the view
 // Version: 0.2.12 - a location (an openstreetmap.org link with a marker) as a map card: the map
 //                   with its pin (UltraCanvas DrawMap), the place's name under it
 // Version: 0.2.11 - a wrapped message drawn whole: its text no longer cut to one line with an ellipsis
@@ -23,13 +25,14 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-11-21
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
 #include "ChatCubeTheme.h"
 #include "ChatCubeLocationWindow.h"
 
+#include "UltraCanvasApplication.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasMapView.h"
 #include "UltraCanvasRenderContext.h"
@@ -39,6 +42,7 @@
 #include <cctype>
 #include <cstdio>
 #include <ctime>
+#include <limits>
 
 using namespace UltraCanvas;
 
@@ -854,6 +858,45 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     if (ticks)
         PaintTicks(ctx, Rect2Dd(bubble.x, y + (kMetaHeight - kTickHeight) / 2.0, bubble.width - kBubblePadH, kTickHeight),
                    ticks, tickColor);
+}
+
+// ============================================================================
+// THE MESSAGES' LIST VIEW
+// ============================================================================
+
+bool MessageListView::IsAtEnd() const {
+    const ScrollMetrics m = GetScrollMetrics();
+    return m.scrollOffset >= m.maxScroll - kEndSlack;
+}
+
+void MessageListView::ScrollToEnd() {
+    const int rows = GetModel() ? GetModel()->GetRowCount() : 0;
+    if (rows <= 0) return;
+    // Not laid out yet: the list view keeps the last row to show once it has
+    // its size.
+    EnsureRowVisible(rows - 1);
+    // Laid out: the very foot, which EnsureRowVisible does not reach when the
+    // last row is taller than the view (it shows such a row's top).
+    if (GetScrollMetrics().viewportHeight > 0) SetVerticalScrollOffset(std::numeric_limits<int>::max());
+    RequestRedraw();
+}
+
+void MessageListView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
+    UltraCanvasListView::Render(ctx, dirtyRect);
+    const int offset = GetVerticalScrollOffset();
+    if (offset == reportedOffset_ || !onScrolled) return;
+    reportedOffset_ = offset;
+    // Told after the paint, not inside it: the handler shows and hides
+    // elements. Asked again then, so a relayout that came in between counts.
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) return;
+    std::weak_ptr<UltraCanvasUIElement> self = weak_from_this();
+    app->PostToUIThread([self]() {
+        const std::shared_ptr<UltraCanvasUIElement> element = self.lock();
+        if (!element) return;
+        auto* list = static_cast<MessageListView*>(element.get());
+        if (list->onScrolled) list->onScrolled(list->IsAtEnd());
+    });
 }
 
 // ============================================================================
