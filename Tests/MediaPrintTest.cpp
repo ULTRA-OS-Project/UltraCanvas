@@ -152,6 +152,7 @@ std::vector<uint8_t> TestPdf() {
     document->Size = Size2Dd(300, 100);
     drawing.drawing = document;
     std::vector<uint8_t> drawingPdf;
+    error.clear();
     Check(MakePicturePrintPdf(drawing, a4, drawingPdf, error) && drawingPdf.size() > 4,
           "a drawing makes a PDF too (" + error + ")");
     return pdf;

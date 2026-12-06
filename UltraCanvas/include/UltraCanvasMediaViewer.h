@@ -362,9 +362,11 @@ public:
     bool SaveProcessed(const std::string& path, const FileSaveImageSize& size, std::string& error);
     bool SaveProcessed(const std::string& path, std::string& error);
     // The same picture in memory - what Print puts on paper: 8-bit RGBA, not
-    // premultiplied, top-down, width * 4 bytes per row. False, with `error`,
-    // without an image (or without libvips).
-    bool GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height, std::string& error) const;
+    // premultiplied, top-down, width * 4 bytes per row; shrunk to `maxEdge`
+    // pixels on its long side when that is given and it is larger. False,
+    // with `error`, without an image (or without libvips).
+    bool GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height, std::string& error,
+                            int maxEdge = 0) const;
 
     void SetCanvasColor(const Color& c) { canvasColor = c; RequestRedraw(); }
 

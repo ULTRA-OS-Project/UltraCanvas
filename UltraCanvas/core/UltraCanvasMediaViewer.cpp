@@ -1760,7 +1760,7 @@ bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, const FileS
 }
 
 bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height,
-                                                 std::string& error) const {
+                                                 std::string& error, int maxEdge) const {
     if (!image || !image->IsValid()) { error = "No image to print"; return false; }
 #ifdef HAS_LIBVIPS
     try {
@@ -1774,6 +1774,9 @@ bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int
         else if (q == 3) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D270);
         if (flipH) p = PixelFX::Resample::FlipHorizontal(p);
         if (flipV) p = PixelFX::Resample::FlipVertical(p);
+        const int longEdge = std::max(p.Width(), p.Height());
+        if (maxEdge > 0 && longEdge > maxEdge)
+            p = PixelFX::Resample::Resize(p, static_cast<double>(maxEdge) / longEdge);
         UCRasterLayer layer;
         if (!layer.FromPixelFX(p) || !layer.IsValid()) {
             error = "The picture could not be read for printing";
@@ -1791,7 +1794,7 @@ bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int
         return false;
     }
 #else
-    (void)rgba; (void)width; (void)height;
+    (void)rgba; (void)width; (void)height; (void)maxEdge;
     error = "Printing a picture requires libvips support";
     return false;
 #endif
@@ -3709,6 +3712,11 @@ static bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& bytes) 
     return ok && !bytes.empty();
 }
 
+// A photo's long side on paper: A3 at 300 dpi is 4961 pixels. A 50-megapixel
+// picture handed over whole is 200 MB of pixels and a PDF to match, for
+// detail no printer puts on the sheet.
+static constexpr int kMaxPrintEdge = 6000;
+
 void UltraCanvasMediaViewer::Print() {
     if (!tools.print) return;
     const std::string path = GetCurrentPath();
@@ -3749,7 +3757,8 @@ void UltraCanvasMediaViewer::Print() {
     PrintablePicture picture;
     if (auto drawing = DrawingToSave()) {
         picture.drawing = drawing;
-    } else if (!surface || !surface->GetProcessedPixels(picture.rgba, picture.width, picture.height, error)) {
+    } else if (!surface || !surface->GetProcessedPixels(picture.rgba, picture.width, picture.height, error,
+                                                        kMaxPrintEdge)) {
         fail(error);   // GetProcessedPixels says why
         return;
     }
