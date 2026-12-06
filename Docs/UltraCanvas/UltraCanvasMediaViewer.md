@@ -332,18 +332,27 @@ if (viewer->GetAvailableTools().print) viewer->Print();
 
 A host that has a file and no viewer prints it the same way, by its type -
 UltraFiler's *Print* does (`ClassifyPrintableFile`, `PrintFileWithDialog`).
-A password-protected file is refused there with a note to unlock it in a
-viewer first:
+A password-protected PDF takes its password there too, and prints as its
+unlocked pages, drawn as above. Without the password, or with the wrong one,
+`PrintFileWithDialog` refuses it before the print dialog shows and
+`PrintNeedsPassword(result)` is true. `PrintFileAskingForPassword` asks for
+it (the Unlock dialog, again while it is not right) and then prints; its
+answer comes later, from the dialog:
 
 <!-- doc-check: std::string path; UltraCanvasWindowBase* window = nullptr; -->
 ```cpp
 if (ClassifyPrintableFile(path) != PrintableFileKind::NotPrintable) {
-    IODeviceResult result = PrintFileWithDialog(path, window);
-    if (!result.success && result.code != IODeviceResultCode::Cancelled) {
-        // result.message says why
-    }
+    PrintFileAskingForPassword(path, window, [](const IODeviceResult& result) {
+        if (!result.success && result.code != IODeviceResultCode::Cancelled) {
+            // result.message says why
+        }
+    });
 }
 ```
+
+The password is used for that one print and dropped; it is not kept with
+the viewer's Unlock passwords. A deck or a document that is
+password-protected is still refused from a file.
 
 Sent, the info bar says so; a failure says why in a message and on the info
 bar; a cancelled dialog says nothing. Ctrl+P is the viewer's only while it

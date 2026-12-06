@@ -1,5 +1,7 @@
 // core/UltraCanvasMediaPrint.cpp
 // A picture or a drawing on one page, and a PDF's pages, for printing.
+// Version: 1.2.0 - a protected PDF prints from a file with its password (the unlocked pages
+//                  drawn, after the print dialog); PrintFileAskingForPassword, PrintNeedsPassword
 // Version: 1.1.0 - a file printed by its type; MakeDrawnPagesPdf; PrintPictureWithDialog
 // Version: 1.0.0
 // Author: UltraCanvas Framework
@@ -9,7 +11,12 @@
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"
 #include "Plugins/Documents/UltraCanvasPDF.h"   // IPDFDocument (the engine only with ULTRACANVAS_PLUGIN_PDF)
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"   // WordDocumentFormatFromExtension
+#include "UltraCanvasApplication.h"   // PostToUIThread: print once the password dialog has closed
+#include "UltraCanvasConfig.h"        // GetResourcesDir, for the Unlock dialog's lock
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasModalDialog.h"   // the password dialog
+#include "UltraCanvasUtils.h"         // NormalizePath
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasNativeDialogs.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasPresentationOdp.h"
@@ -518,7 +525,23 @@ IODeviceResult Refused(const std::string& why) {
 }
 }
 
-IODeviceResult PrintFileWithDialog(const std::string& path, UltraCanvasWindowBase* parent) {
+namespace {
+// What a protected PDF is refused with, without its password and with the wrong one.
+const char* const kNeedsPassword = "It is password-protected";
+const char* const kWrongPassword = "That password is not right";
+
+IODeviceResult PasswordRefusal(const char* why) {
+    return IODeviceResult::Error(IODeviceResultCode::AccessDenied, why);
+}
+}
+
+bool PrintNeedsPassword(const IODeviceResult& result) {
+    return !result.success && result.code == IODeviceResultCode::AccessDenied &&
+           (result.message == kNeedsPassword || result.message == kWrongPassword);
+}
+
+IODeviceResult PrintFileWithDialog(const std::string& path, UltraCanvasWindowBase* parent,
+                                   const std::string& password) {
     const std::string name = PathToUtf8(PathFromUtf8(path).filename());
     std::string error;
     switch (ClassifyPrintableFile(path)) {
@@ -529,7 +552,30 @@ IODeviceResult PrintFileWithDialog(const std::string& path, UltraCanvasWindowBas
             // engine there are none, and those printers say so by name.
             IPrintPageSourcePtr pages = CreatePdfPrintPages(read.bytes, error);
             if (!pages && error == kPdfNeedsPassword) {
-                return Refused("It is password-protected: open it in UltraViewer, unlock it, and print it there");
+#ifdef ULTRACANVAS_PLUGIN_PDF
+                if (password.empty()) return PasswordRefusal(kNeedsPassword);
+                auto document = PDFEngineFactory::Create();
+                if (!document) return Refused("No PDF engine is available");
+                if (!document->OpenFromBytes(read.bytes, password)) {
+                    const PDFOpenError why = document->GetLastOpenError();
+                    if (why == PDFOpenError::WrongPassword || why == PDFOpenError::NeedsPassword) {
+                        return PasswordRefusal(kWrongPassword);
+                    }
+                    return Refused("It would not open");
+                }
+                // Asked first: the pages are drawn only for a print that goes ahead.
+                NativePrintResult chosen = UltraCanvasNativeDialogs::RequestPrintSettings(name, parent);
+                if (!chosen.IsOK()) {
+                    return IODeviceResult::Error(IODeviceResultCode::Cancelled, "Printing was cancelled");
+                }
+                std::vector<uint8_t> drawn;
+                if (!MakeDrawnPagesPdf(*document, drawn, error)) return Refused(error);
+                document->Close();
+                return PrintDocumentWithSettings(chosen, name, drawn, "application/pdf",
+                                                 CreatePdfPrintPages(drawn, error));
+#else
+                return Refused("It is password-protected, and this build has no PDF engine to open it");
+#endif
             }
             return PrintDocumentWithDialog(name, read.bytes, "application/pdf", parent, pages);
         }
@@ -574,6 +620,53 @@ IODeviceResult PrintFileWithDialog(const std::string& path, UltraCanvasWindowBas
             break;
     }
     return IODeviceResult::Error(IODeviceResultCode::NotSupported, "Files of this type do not print");
+}
+
+namespace {
+// The Unlock dialog, then the print: again, saying so, while the password is
+// not right.
+void AskPasswordThenPrint(const std::string& path, UltraCanvasWindowBase* parent,
+                          std::function<void(const IODeviceResult&)> done, const std::string& note) {
+    const std::string name = PathToUtf8(PathFromUtf8(path).filename());
+    InputDialogConfig ask;
+    ask.title = Tr("Print");
+    ask.inputLabel = (note.empty() ? std::string() : note + "\n") + TrF("Password for {0}:", name);
+    ask.inputType = InputType::Password;
+    ask.iconAboveInput = NormalizePath(GetResourcesDir() + "media/icons/unlock.svg");
+    UltraCanvasDialogManager::ShowInputDialog(ask,
+        [path, parent, done](DialogResult answer, const std::string& typed) {
+            if (answer != DialogResult::OK) {
+                if (done) done(IODeviceResult::Error(IODeviceResultCode::Cancelled, "Printing was cancelled"));
+                return;
+            }
+            // Printed on the next turn of the loop, once this dialog has
+            // closed, so the print dialog does not open on top of it.
+            auto print = [path, parent, done, password = typed]() mutable {
+                IODeviceResult result = PrintFileWithDialog(path, parent, password);
+                std::fill(password.begin(), password.end(), '\0');
+                if (PrintNeedsPassword(result)) {
+                    AskPasswordThenPrint(path, parent, done, Tr("That password is not right."));
+                    return;
+                }
+                if (done) done(result);
+            };
+            if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
+                app->PostToUIThread(std::move(print));
+            } else {
+                print();
+            }
+        }, parent);
+}
+}
+
+void PrintFileAskingForPassword(const std::string& path, UltraCanvasWindowBase* parent,
+                                std::function<void(const IODeviceResult&)> done) {
+    const IODeviceResult result = PrintFileWithDialog(path, parent);
+    if (PrintNeedsPassword(result)) {
+        AskPasswordThenPrint(path, parent, std::move(done), std::string());
+        return;
+    }
+    if (done) done(result);
 }
 
 } // namespace UltraCanvas

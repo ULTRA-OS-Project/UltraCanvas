@@ -21,5 +21,8 @@
   pages to draw, so the unlocked pages travel as such a PDF.
   `PrintPictureWithDialog` and `LoadPrintablePicture` print a picture in one
   call. `ClassifyPrintableFile` and `PrintFileWithDialog` print a file by its
-  type, as the viewer would show it; UltraFiler's *Print* uses them. Tested by
+  type, as the viewer would show it. A protected PDF takes its password there
+  too (`PrintFileWithDialog(path, parent, password)`, `PrintNeedsPassword`),
+  and `PrintFileAskingForPassword` asks for it in the Unlock dialog, again
+  while it is wrong. UltraFiler's *Print* uses them. Tested by
   `MediaPrintTest`.

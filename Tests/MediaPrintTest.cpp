@@ -3,6 +3,8 @@
 // printer: where a picture lands on its page, the PDF made of it, the picture
 // as a page to draw for a printer that cannot read the PDF, and a PDF's pages
 // drawn for such a printer.
+// Version: 1.2.0 - a password-protected PDF printed from its file: refused for want of the
+//                  password (PrintNeedsPassword), and with it its pages drawn without one
 // Version: 1.1.0 - a PDF's pages drawn into a new one (MakeDrawnPagesPdf), a file's
 //                  printable kind (ClassifyPrintableFile), a picture file read for
 //                  printing, shrunk to its limit (LoadPrintablePicture)
@@ -12,6 +14,7 @@
 #include "UltraCanvasMediaPrint.h"
 #include "UltraCanvasImage.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"
+#include "UltraCanvasFileLoader.h"
 #ifdef ULTRACANVAS_PLUGIN_PDF
 #include "Plugins/Documents/UltraCanvasPDF.h"
 #endif
@@ -303,6 +306,47 @@ void TestLoadPicture() {
           "a file that is not there is refused, and why");
 }
 
+void TestProtectedPdf() {
+    std::cout << "A password-protected PDF, printed from its file\n";
+    const std::string locked = std::string(MEDIAPRINT_FIXTURE_DIR) + "/pdf-aes256-locked.pdf";
+    // Neither call gets as far as the print dialog: no display is needed.
+    const IODeviceResult none = PrintFileWithDialog(locked, nullptr);
+    const IODeviceResult wrong = PrintFileWithDialog(locked, nullptr, "daffodil");
+#ifdef ULTRACANVAS_PLUGIN_PDF
+    Check(PrintNeedsPassword(none), "without its password it is refused, asking for one (" + none.message + ")");
+    Check(PrintNeedsPassword(wrong) && wrong.message != none.message,
+          "with the wrong one too, saying it is not right (" + wrong.message + ")");
+
+    // With its password: what PrintFileWithDialog draws once the print
+    // dialog has answered - the unlocked page, in a PDF that needs none.
+    std::vector<uint8_t> bytes;
+    {
+        FileBytesResult read = UltraCanvasFileLoader::LoadFile(locked);
+        bytes = read.bytes;
+    }
+    auto document = PDFEngineFactory::Create();
+    Check(document && document->OpenFromBytes(bytes, "tulip"), "its password opens it");
+    if (!document || !document->IsOpen()) return;
+    std::vector<uint8_t> drawn;
+    std::string error;
+    Check(MakeDrawnPagesPdf(*document, drawn, error, 72), "its pages are drawn into a new PDF (" + error + ")");
+    auto reopened = PDFEngineFactory::Create();
+    Check(reopened && reopened->OpenFromBytes(drawn), "... which opens without a password");
+    if (reopened && reopened->IsOpen()) {
+        const PDFPageInfo info = reopened->GetPageInfo(1);
+        Check(Near(info.widthPt, 200, 1) && Near(info.heightPt, 200, 1), "... its page the size it was");
+    }
+#else
+    Check(!none.success && !wrong.success, "without a PDF engine it is refused");
+#endif
+    Check(!PrintNeedsPassword(IODeviceResult::Error(IODeviceResultCode::Cancelled, "Printing was cancelled")) &&
+          !PrintNeedsPassword(IODeviceResult::Error(IODeviceResultCode::AccessDenied, "The printer said no")),
+          "a cancelled print, or a printer that refuses, is no call for a password");
+    const IODeviceResult video = PrintFileWithDialog("clip.mp4", nullptr);
+    Check(!video.success && video.code == IODeviceResultCode::NotSupported && !PrintNeedsPassword(video),
+          "a video is refused as not printable");
+}
+
 } // namespace
 
 int main() {
@@ -314,6 +358,7 @@ int main() {
     TestDrawnPagesPdf(pdf);
     TestClassify();
     TestLoadPicture();
+    TestProtectedPdf();
     std::cout << (g_failures == 0 ? "All media print checks passed\n" : "Media print checks FAILED\n");
     return g_failures == 0 ? 0 : 1;
 }

@@ -65,6 +65,9 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.58.0 - Print asks for a password-protected PDF's password and prints its unlocked
+//                  pages (PrintProtectedFiles, PrintFileAskingForPassword), instead of sending
+//                  the user to UltraViewer
 // Version: 1.57.0 - Print prints pictures, drawings, PDFs, word-processing documents and decks
 //                  too, as the Media Viewer prints them (PrintFileWithDialog,
 //                  UltraCanvasMediaPrint.h); plain text as before
@@ -1963,6 +1966,7 @@ void UltraFilerWindow::HandlePrint(const std::vector<FilerEntry>& targets) {
 
     size_t printed = 0;
     std::string printedName;   // the one sent, when one was
+    std::vector<FilerEntry> locked;   // protected PDFs: asked for once the rest are sent
     bool cancelled = false;
     for (size_t i = 0; i < printable.size() && i < kMaxPrintJobs && !cancelled; ++i) {
         const FilerEntry& e = printable[i];
@@ -1971,6 +1975,8 @@ void UltraFilerWindow::HandlePrint(const std::vector<FilerEntry>& targets) {
             if (result.success) {
                 ++printed;
                 printedName = e.name;
+            } else if (PrintNeedsPassword(result)) {
+                locked.push_back(e);
             } else if (result.code == IODeviceResultCode::Cancelled) {
                 cancelled = true;   // a cancelled dialog cancels the remaining queue too
             } else if (statusLabel) {
@@ -2011,6 +2017,25 @@ void UltraFilerWindow::HandlePrint(const std::vector<FilerEntry>& targets) {
                               "{n} items that do not print were skipped.", static_cast<long long>(skipped));
         statusLabel->SetText(text);
     }
+    if (!cancelled) PrintProtectedFiles(std::move(locked));
+}
+
+void UltraFilerWindow::PrintProtectedFiles(std::vector<FilerEntry> queue) {
+    if (queue.empty()) return;
+    const FilerEntry e = queue.front();
+    queue.erase(queue.begin());
+    // The password dialog answers later; the dialogs belong to this window,
+    // so `this` outlives them.
+    PrintFileAskingForPassword(e.path, window.get(),
+        [this, e, queue = std::move(queue)](const IODeviceResult& result) mutable {
+            if (result.code == IODeviceResultCode::Cancelled) return;   // and the rest with it
+            if (statusLabel) {
+                statusLabel->SetText(result.success
+                        ? TrF("Sent \"{0}\" to the printer.", e.name)
+                        : TrF("Print: \"{0}\" was not printed: {1}", e.name, result.message));
+            }
+            PrintProtectedFiles(std::move(queue));
+        });
 }
 
 void UltraFilerWindow::HandleShare(const std::vector<FilerEntry>& targets) {

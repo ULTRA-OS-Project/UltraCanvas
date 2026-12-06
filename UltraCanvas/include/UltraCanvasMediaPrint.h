@@ -37,6 +37,9 @@
 //                                   CreatePicturePrintPages(picture));
 //     }
 //
+// Version: 1.2.0 - a password-protected PDF prints from a file too: PrintFileWithDialog takes its
+//                  password and prints the unlocked pages drawn (MakeDrawnPagesPdf);
+//                  PrintFileAskingForPassword asks for it; PrintNeedsPassword
 // Version: 1.1.0 - PrintFileWithDialog / ClassifyPrintableFile: a file printed by its type
 //                  (a picture, a drawing, a PDF, a word-processing document, a deck);
 //                  PrintPictureWithDialog; LoadPrintablePicture; MakeDrawnPagesPdf, for a
@@ -49,6 +52,7 @@
 #include "IODeviceManager/UltraCanvasIODevicePrinterTypes.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -146,10 +150,31 @@ PrintableFileKind ClassifyPrintableFile(const std::string& path);
 // Prints a file as the Media Viewer prints it shown: the print dialog, then
 // a PDF and its pages to draw - the PDF as it is, a document's or a deck's
 // pages as they lay out, a picture or a drawing on the page that fits it.
-// Read through UltraCanvasFileLoader. A password-protected file is refused
-// with a message saying so (open it in a viewer to unlock it first); a file
-// of no printable kind is refused as NotSupported; a cancelled dialog comes
-// back as Cancelled.
-IODeviceResult PrintFileWithDialog(const std::string& path, UltraCanvasWindowBase* parent = nullptr);
+// Read through UltraCanvasFileLoader. A file of no printable kind is refused
+// as NotSupported; a cancelled dialog comes back as Cancelled.
+//
+// A password-protected PDF opens with `password` and prints as its unlocked
+// pages, drawn into a PDF without a password (MakeDrawnPagesPdf): its own
+// bytes stay encrypted, and a printer has no password to read them with.
+// Without its password, or with the wrong one, it is refused before the print
+// dialog shows - PrintNeedsPassword(result) is true - so the caller can ask
+// and call again; PrintFileAskingForPassword does that. `password` is not
+// used for a file that opens without one. Other password-protected files (a
+// deck, a document) are refused with a message saying so.
+IODeviceResult PrintFileWithDialog(const std::string& path, UltraCanvasWindowBase* parent = nullptr,
+                                   const std::string& password = std::string());
+
+// Whether PrintFileWithDialog refused a file for want of its password (none
+// was given, or not the right one).
+bool PrintNeedsPassword(const IODeviceResult& result);
+
+// PrintFileWithDialog, asking for a protected PDF's password in a dialog over
+// `parent` first - again, saying so, while it is not right. Every other file
+// goes straight to the print dialog. `done` gets the outcome: Cancelled when
+// either dialog is cancelled. It may run after this returns (from the
+// password dialog's answer), so whatever it captures must outlive the dialog.
+// The password is used for this one print and then dropped.
+void PrintFileAskingForPassword(const std::string& path, UltraCanvasWindowBase* parent,
+                                std::function<void(const IODeviceResult&)> done);
 
 } // namespace UltraCanvas

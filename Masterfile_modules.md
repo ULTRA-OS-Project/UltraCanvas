@@ -1960,7 +1960,10 @@ engine; these classes hold the pixels being edited and hand them to it.
   its password prints that way. `PrintPictureWithDialog` /
   `LoadPrintablePicture` print a picture in one call, and
   `ClassifyPrintableFile` / `PrintFileWithDialog(path, parent)` print a file
-  by its type (picture, drawing, PDF, word-processing document, deck) -
+  by its type (picture, drawing, PDF, word-processing document, deck);
+  `PrintFileWithDialog(path, parent, password)` prints a protected PDF's
+  unlocked pages, `PrintNeedsPassword(result)` says one was refused for want
+  of it, and `PrintFileAskingForPassword(path, parent, done)` asks for it -
   UltraFiler's *Print* uses them. Tested by `MediaPrintTest`.
 - **RichDocumentPrintPages** / `CreateRichDocumentPrintPages(editor)`
   (`UltraCanvasRichTextPrint.h`) — a word-processing document's pages as an

@@ -8249,6 +8249,9 @@ if(TARGET UltraCanvas)
     target_include_directories(MediaPrintTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(MediaPrintTest PRIVATE cxx_std_20)
     target_link_libraries(MediaPrintTest PRIVATE UltraCanvas)
+    # pdf-aes256-locked.pdf: a protected PDF printed with its password.
+    target_compile_definitions(MediaPrintTest PRIVATE
+        MEDIAPRINT_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
     set_target_properties(MediaPrintTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )

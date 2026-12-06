@@ -81,6 +81,7 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.46.0 - PrintProtectedFiles: Print asks for a protected PDF's password
 // Version: 1.45.0 - EntryCountOf: what a tab lists for a folder (MobilePC's emulator test)
 // Version: 1.44.0 - RecordHistoryStep, GoToHistoryStep: the Computer page is a step of Back / Forward
 // Version: 1.43.0 - ClipboardNote: the status line after Copy / Cut
@@ -1174,8 +1175,13 @@ private:
     void ApplyPreviewSelectionPolicy();
 
     // ===== EXTRAS (context menu: Print / Share / Attributes / Access) =====
-    // Prints the text files among `targets` through the OS print dialog.
+    // Prints the printable files among `targets` - text, pictures, drawings,
+    // PDFs, documents, decks - each through the OS print dialog.
     void HandlePrint(const std::vector<FilerEntry>& targets);
+    // The password-protected PDFs Print met, one after another once the rest
+    // are sent: each asks for its password, then prints its unlocked pages
+    // (PrintFileAskingForPassword). A cancelled dialog leaves the rest.
+    void PrintProtectedFiles(std::vector<FilerEntry> queue);
     // Hands the files among `targets` to the platform's e-mail composer as
     // attachments (UltraFilerShare).
     void HandleShare(const std::vector<FilerEntry>& targets);
