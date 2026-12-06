@@ -118745,6 +118745,20 @@ option is enabled; query with `VirtualFS_IsCompressionMethodAvailable()`.
 `VirtualFS_DetectCompressionMethod()` identifies a stream by its magic
 bytes (Brotli excepted — it has none).
 
+Decompression held in memory stops at one process-wide limit, 2 GiB unless
+set: `VirtualFS_DecompressBuffer` and an archive entry read with `ReadFile`
+return `VirtualFSResult::TooLarge` past it, so a few kilobytes of crafted
+stream - or an entry that claims gigabytes - cannot make a reader allocate
+until the process dies. A program that opens files from strangers sets a
+lower one at start-up:
+
+```cpp
+VirtualFS_SetMaxDecompressedSize(size_t(256) << 20);   // 0 restores 2 GiB
+```
+
+In an UltraCanvas program call `UltraCanvasFileLoader::SetMaxDecompressedSize`
+instead: it sets this limit and the ZIP package reader's (`.odg`, `.docx`).
+
 Note on the UltraCanvas bridge: `UCVFSBridge::LZ4Compress` (in
 `UltraCanvasVirtualFSBridge`) predates this API and emits the LZ4
 *block* format, which has no header and is **not** readable by frame
@@ -121527,6 +121541,20 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/bubble-swept-flush.md
+==============================================================================
+
+- **Swept and flush bubble tails**: the Speech Bubble's Tail option adds
+  Swept and Flush. A swept tail curves along its outer edge and runs nearly
+  straight along the other, so the two meet in a sharp point; it starts
+  bent a little, sweeping out under the body, and its hollow grip bends it.
+  A flush tail runs straight on from the body. On a rounded body it leaves
+  from a corner, which is made sharp, and continues that side out to the
+  tip; it starts straight down from the left side, a quarter of the body's
+  height. On an oval, one edge follows the line that touches the oval. A
+  cloud's flush tail is a straight one.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
