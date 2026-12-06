@@ -378,6 +378,8 @@
   "Move the heading and its text down": "ย้ายหัวเรื่องพร้อมข้อความลง",
   "Move the heading and its text up": "ย้ายหัวเรื่องพร้อมข้อความขึ้น",
   "Not repaired: {0}": "ยังไม่ได้ซ่อม: {0}",
+  "Not printed: {0}": "ยังไม่ได้พิมพ์: {0}",
+  "Sent to the printer: {0}": "ส่งไปยังเครื่องพิมพ์แล้ว: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "ค่าเดียวบนหน้าปัด อ่านตัวเลขแรก ตัวเลขแรกของคอลัมน์ที่สองกำหนดค่าสูงสุด",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "ส่วนต่าง ๆ ของภาพรวมเป็นวงแหวน อ่านชื่อและคอลัมน์ตัวเลข",
   "Parts of a whole as slices. Reads names and one column of numbers.": "ส่วนต่าง ๆ ของภาพรวมเป็นชิ้น อ่านชื่อและคอลัมน์ตัวเลข",

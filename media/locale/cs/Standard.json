@@ -388,6 +388,8 @@
   "Move the heading and its text down": "Přesunout nadpis a jeho text dolů",
   "Move the heading and its text up": "Přesunout nadpis a jeho text nahoru",
   "Not repaired: {0}": "Neopraveno: {0}",
+  "Not printed: {0}": "Nevytištěno: {0}",
+  "Sent to the printer: {0}": "Odesláno na tiskárnu: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Jedna hodnota na číselníku. Čte první číslo; první číslo druhého sloupce určuje maximum.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Části celku jako prstenec. Čte názvy a sloupec čísel.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Části celku jako výseče. Čte názvy a sloupec čísel.",

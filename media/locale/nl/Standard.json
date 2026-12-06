@@ -383,6 +383,8 @@
   "Move the heading and its text down": "Kop met tekst omlaag verplaatsen",
   "Move the heading and its text up": "Kop met tekst omhoog verplaatsen",
   "Not repaired: {0}": "Niet gerepareerd: {0}",
+  "Not printed: {0}": "Niet afgedrukt: {0}",
+  "Sent to the printer: {0}": "Naar de printer gestuurd: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Eén waarde op een wijzerplaat. Leest het eerste getal; het eerste getal van een tweede kolom bepaalt het maximum.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Delen van een geheel als ring. Leest namen en een kolom getallen.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Delen van een geheel als taartpunten. Leest namen en een kolom getallen.",

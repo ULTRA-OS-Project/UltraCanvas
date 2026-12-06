@@ -383,6 +383,8 @@
   "Move the heading and its text down": "Flytt overskriften og teksten ned",
   "Move the heading and its text up": "Flytt overskriften og teksten opp",
   "Not repaired: {0}": "Ikke reparert: {0}",
+  "Not printed: {0}": "Ikke skrevet ut: {0}",
+  "Sent to the printer: {0}": "Sendt til skriveren: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Én verdi på en skive. Leser det første tallet; det første tallet i en annen kolonne setter maksimum.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Deler av en helhet som en ring. Leser navn og en kolonne med tall.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Deler av en helhet som sektorer. Leser navn og en kolonne med tall.",

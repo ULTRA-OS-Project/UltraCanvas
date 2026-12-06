@@ -58,6 +58,11 @@ the front; a start without arguments just brings it forward
   slides; **F5** starts the slide show from the first slide (**Shift+F5** from the one shown) - full screen, the
   arrows, Space and Page Up / Down to move, **Escape** to leave. **O** shows
   the outline of the slides instead.
+- **Printing:** the printer button next to Open, or **Ctrl+P**, prints the
+  picture as it is shown (adjustments, turn and mirror applied), a drawing,
+  a PDF or a Word / OpenDocument text document. A picture fills the page,
+  turned to suit it; the button is greyed for videos, sounds, 3D models and
+  the other kinds that do not print yet.
 - **Password-protected files:** a protected PDF, UltraCanvas image or
   presentation (.pptx, .odp) shows
   an **Unlock** button (Enter does the same); its password is kept while

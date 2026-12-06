@@ -383,6 +383,8 @@
   "Move the heading and its text down": "Başlığı metniyle birlikte aşağı taşı",
   "Move the heading and its text up": "Başlığı metniyle birlikte yukarı taşı",
   "Not repaired: {0}": "Onarılmadı: {0}",
+  "Not printed: {0}": "Yazdırılmadı: {0}",
+  "Sent to the printer: {0}": "Yazıcıya gönderildi: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Kadranda tek bir değer. İlk sayıyı okur; ikinci bir sütunun ilk sayısı en büyük değeri belirler.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Bir bütünün parçaları halka olarak. Adları ve bir sayı sütununu okur.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Bir bütünün parçaları dilimler olarak. Adları ve bir sayı sütununu okur.",

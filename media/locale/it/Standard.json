@@ -383,6 +383,8 @@
   "Move the heading and its text down": "Sposta in basso il titolo e il suo testo",
   "Move the heading and its text up": "Sposta in alto il titolo e il suo testo",
   "Not repaired: {0}": "Non riparato: {0}",
+  "Not printed: {0}": "Non stampato: {0}",
+  "Sent to the printer: {0}": "Inviato alla stampante: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Un valore su un quadrante. Legge il primo numero; il primo numero di una seconda colonna fissa il massimo.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Parti di un intero come anello. Legge nomi e una colonna di numeri.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Parti di un intero come spicchi. Legge nomi e una colonna di numeri.",

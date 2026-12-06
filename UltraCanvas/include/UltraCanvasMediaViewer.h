@@ -137,6 +137,10 @@
 //                   now too); the zoom box shows the zoom; a drawing in the info bar
 // Version: 1.17.0 - SetSettingsAction: a host's settings, behind a gear at the right
 //                   end of the info bar
+// Version: 1.17.0 - Print... (Ctrl+P) on the toolbar: a picture as shown, a drawing, a PDF or a
+//                   word-processing document through the print dialog
+//                   (MediaViewerTools::print, Print, UltraCanvasMediaPrint.h); greyed for
+//                   anything else - video, audio, 3D models among them
 // Version: 1.16.0 - Unlock's passwords are forgotten - and an unlocked file shown locked
 //                   again - when the desktop session locks or the window has had no
 //                   input for a while (SetForgetPasswordsAfterIdle); IsUnlocked, and
@@ -280,6 +284,10 @@ struct MediaAdjustments {
 //                         (UltraCanvasFileLoader::CanRepairVideoFile)
 //   everything else       nothing: text, spreadsheet, font and 3D model
 //                         views bring their own controls
+// Print is the one tool that stays on the toolbar for every file, greyed
+// where it does not apply: a bitmap or a drawing (print), a PDF that opened
+// without a password and a word-processing document (print) - not a video,
+// a sound, a 3D model, or anything else yet.
 struct MediaViewerTools {
     bool zoom      = false;   // zoom out / zoom level / zoom in / fit
     bool transform = false;   // rotate left / right, mirror horizontally / vertically
@@ -287,6 +295,7 @@ struct MediaViewerTools {
     bool save      = false;   // Save as... (a picture with its edits, a drawing, a recording, a video)
     bool unlock    = false;   // Unlock... (a password-protected file not unlocked yet)
     bool repair    = false;   // Repair... (a damaged video whose damage leaves something to repair)
+    bool print     = false;   // Print... (a picture as shown, a drawing, a PDF, a word-processing document)
 };
 
 // What UltraCanvasMediaViewer::UnlockWithPassword made of a password.
@@ -352,6 +361,10 @@ public:
     // on failure.
     bool SaveProcessed(const std::string& path, const FileSaveImageSize& size, std::string& error);
     bool SaveProcessed(const std::string& path, std::string& error);
+    // The same picture in memory - what Print puts on paper: 8-bit RGBA, not
+    // premultiplied, top-down, width * 4 bytes per row. False, with `error`,
+    // without an image (or without libvips).
+    bool GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height, std::string& error) const;
 
     void SetCanvasColor(const Color& c) { canvasColor = c; RequestRedraw(); }
 
@@ -751,6 +764,19 @@ public:
     void RepairVideo();
     // Whether the shown file is a video Repair can work on.
     bool CanRepairShownVideo();
+
+    // ===== PRINTING =====
+    // Print... on the toolbar (Ctrl+P while the viewer shows its toolbar):
+    // the OS print dialog, then the printer it names. A picture prints as it
+    // is shown - its adjustments, turn and mirror applied, as Save writes it -
+    // and a drawing as vectors, each on the page that fits it: the paper
+    // chosen, turned to the picture, the picture as large as the margins
+    // allow (UltraCanvasMediaPrint.h). A PDF prints as it is, a
+    // word-processing document as the pages the viewer shows. Each also goes
+    // as pages to draw, for the printers that cannot read a PDF. Does nothing
+    // where GetAvailableTools().print is false; a failure says why in a
+    // message and on the info bar, a cancelled dialog says nothing.
+    void Print();
     // Asks for the password in a dialog over the viewer's window - again
     // when it is not right - and shows the file whole once it is.
     void Unlock();
@@ -951,6 +977,9 @@ private:
     // writes - SaveVectorDocument) or a recording (every audio type it
     // encodes - ConvertAudioFile).
     void ShowSaveDialog();
+    // The PDF of the word-processing document on show - the pages the
+    // document view shows, kept for Print; empty for anything else.
+    std::vector<uint8_t> shownDocumentPdf;
     void ShowImageSaveDialog();
     void ShowDrawingSaveDialog(std::shared_ptr<VectorStorage::VectorDocument> drawing);
     void ShowAudioSaveDialog();

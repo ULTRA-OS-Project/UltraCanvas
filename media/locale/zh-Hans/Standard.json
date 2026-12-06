@@ -378,6 +378,8 @@
   "Move the heading and its text down": "将标题及其正文下移",
   "Move the heading and its text up": "将标题及其正文上移",
   "Not repaired: {0}": "未修复：{0}",
+  "Not printed: {0}": "未打印：{0}",
+  "Sent to the printer: {0}": "已发送到打印机：{0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "表盘上的一个值。读取第一个数字;第二列的第一个数字设定最大值。",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "以环形显示整体的各部分。读取名称和一列数字。",
   "Parts of a whole as slices. Reads names and one column of numbers.": "以扇区显示整体的各部分。读取名称和一列数字。",

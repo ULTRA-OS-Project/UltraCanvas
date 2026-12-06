@@ -4,7 +4,7 @@ A comprehensive, self-contained media viewer widget
 (`include/UltraCanvasMediaViewer.h`, `core/UltraCanvasMediaViewer.cpp`).
 One widget displays every media kind the framework knows, chooses the right
 display view automatically from the file kind, and brings its own chrome: a
-folder breadcrumb, one compact toolbar (open / navigation / slideshow /
+folder breadcrumb, one compact toolbar (open / print / navigation / slideshow /
 transitions, then zoom / rotate / mirror / adjust / curves / save), an image
 adjustments panel and a bottom info bar with a Details panel.
 
@@ -18,6 +18,7 @@ caption, with the key where there is one:
 | Group | Icon | Tooltip |
 |---|---|---|
 | Browse | `folder-open` | Open a file or folder |
+| Browse | `print` | Print (Ctrl+P) - greyed where the file on show does not print, see [Printing](#printing) |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
 | Browse | `slideshow` (toggle) | Slideshow (Space) |
 | Browse | `repeat` (toggle) | Auto-replay: play every entry, then start the list again |
@@ -30,7 +31,7 @@ caption, with the key where there is one:
 | Edit | `curves` | Curves |
 | Edit | `save` | Save as… |
 
-The browse group is always there; the view and edit groups only as far as the
+The browse group is always there (Print greyed where it does not apply); the view and edit groups only as far as the
 file on show takes them - see
 [Tools per kind of file](#tools-per-kind-of-file). *Details* is not on the
 toolbar: its button sits at the right end of the info bar.
@@ -253,6 +254,9 @@ if (tools.colour) { /* the adjustments panel and Curves apply */ }
 password-protected and not unlocked yet - see *Password-protected files*.
 *Repair* (`tools.repair`) is there only while the shown video is damaged in a
 way a repair can put right - see *A damaged video*.
+*Print* (`tools.print`) is the one tool that is greyed rather than hidden:
+it stays next to *Open*, enabled for a bitmap image, a drawing, a PDF and a
+word-processing document - see [Printing](#printing).
 Separators follow the groups, so none is left standing alone. Text,
 spreadsheet, font, 3D, video and audio views carry their own controls (the
 players' transport bar, the model's orbit and dolly), so the toolbar is down to
@@ -278,6 +282,48 @@ A drawing in the vector view or in a plugin's own element (CorelDRAW through
 libcdr) has no bitmap on the image surface; the info bar labels it
 `DRAWING (<EXT>)` with its file size and, in the vector view, its document size
 and zoom, and the Details panel calls it a *Vector drawing*.
+
+## Printing
+
+*Print* (the `print` icon next to *Open*, or **Ctrl+P** - **Cmd+P** on a
+Mac) shows the OS print dialog and prints to the printer it names:
+
+| Shown | Prints |
+|---|---|
+| Bitmap image | the picture as it is shown - its adjustments, curves, turn and mirror applied, as *Save as* writes it |
+| Drawing (an SVG on the image surface, a drawing in the vector view) | the drawing, as vectors - turned or mirrored, the picture as shown |
+| PDF | the file as it is |
+| Word-processing document (odt, docx, doc) | the pages the document view shows |
+| Video, audio, 3D model, presentation, e-book, spreadsheet, text, font, `*.ucd`, a PDF opened with a password, nothing loaded | nothing: *Print* is greyed |
+
+A picture or a drawing goes on the page that fits it: the paper chosen in the
+dialog, turned so its long side lies along the picture's - a landscape photo
+prints across the sheet, never at half size - with the picture as large as
+the margins allow (the page setup's, else 10 mm), centred. Which way round the
+page is follows the picture, so the dialog's orientation does not apply to
+it. A PDF opened with a password is greyed because a printer would be handed
+its encrypted bytes.
+
+Every job carries a PDF - the file, the document's pages, or one made of the
+picture - and the same document as pages to draw, for the printers that
+cannot read a PDF (the Windows GDI renderer, GutenPrint, an IPP printer
+without PDF). The pieces are the framework's, for any host to use:
+`MakePicturePrintPdf`, `CreatePicturePrintPages` and `CreatePdfPrintPages`
+(`UltraCanvasMediaPrint.h`), sent with `PrintDocumentWithSettings` /
+`PrintDocumentWithDialog`
+(`IODeviceManager/UltraCanvasIODevicePrintDialog.h`).
+
+A host prints the same way from a menu of its own:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasMediaViewer> viewer; -->
+```cpp
+if (viewer->GetAvailableTools().print) viewer->Print();
+```
+
+Sent, the info bar says so; a failure says why in a message and on the info
+bar; a cancelled dialog says nothing. Ctrl+P is the viewer's only while it
+shows its toolbar: a host that hides it (`SetTopBarsVisible(false)`, a preview
+pane) keeps the key for its own Print.
 
 ## Zooming the shown page
 

@@ -378,6 +378,8 @@
   "Move the heading and its text down": "見出しとその本文を下へ移動",
   "Move the heading and its text up": "見出しとその本文を上へ移動",
   "Not repaired: {0}": "未修復: {0}",
+  "Not printed: {0}": "未印刷: {0}",
+  "Sent to the printer: {0}": "プリンターに送信しました: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "1 つの値を目盛り盤に表示します。最初の数値を読み取ります。2 列目の最初の数値が最大値になります。",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "全体の構成をリングで表示します。名前と数値の列を読み取ります。",
   "Parts of a whole as slices. Reads names and one column of numbers.": "全体の構成を扇形で表示します。名前と数値の列を読み取ります。",

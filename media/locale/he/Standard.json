@@ -393,6 +393,8 @@
   "Move the heading and its text down": "הזזת הכותרת והטקסט שלה למטה",
   "Move the heading and its text up": "הזזת הכותרת והטקסט שלה למעלה",
   "Not repaired: {0}": "לא תוקן: {0}",
+  "Not printed: {0}": "לא הודפס: {0}",
+  "Sent to the printer: {0}": "נשלח למדפסת: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "ערך אחד על חוגה. קורא את המספר הראשון; המספר הראשון של עמודה שנייה קובע את המקסימום.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "חלקים של שלם כטבעת. קורא שמות ועמודת מספרים.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "חלקים של שלם כפרוסות. קורא שמות ועמודת מספרים.",

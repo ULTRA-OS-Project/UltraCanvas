@@ -8237,6 +8237,28 @@ else()
     message(STATUS "  RichTextPrintTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== MEDIA PRINT TEST =====
+# Printing what the Media Viewer shows (UltraCanvasMediaPrint.h): where a
+# picture lands on its page, the PDF made of it, the picture and a PDF's pages
+# drawn for a printer that cannot read a PDF - all without a printer.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building MediaPrintTest...")
+    add_executable(MediaPrintTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaPrintTest.cpp
+    )
+    target_include_directories(MediaPrintTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaPrintTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaPrintTest PRIVATE UltraCanvas)
+    set_target_properties(MediaPrintTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaPrintTest COMMAND MediaPrintTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaPrintTest")
+else()
+    message(STATUS "  MediaPrintTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== RICH TEXT DIALOGS TEST =====
 # What the document dialogs of UltraCanvasRichTextEdit apply (page setup,
 # paragraph, styles, table, picture, contents, caption, cross-reference,

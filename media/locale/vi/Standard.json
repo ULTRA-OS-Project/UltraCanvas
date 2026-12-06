@@ -378,6 +378,8 @@
   "Move the heading and its text down": "Di chuyển tiêu đề cùng văn bản xuống",
   "Move the heading and its text up": "Di chuyển tiêu đề cùng văn bản lên",
   "Not repaired: {0}": "Chưa sửa: {0}",
+  "Not printed: {0}": "Chưa in: {0}",
+  "Sent to the printer: {0}": "Đã gửi đến máy in: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Một giá trị trên mặt đồng hồ. Đọc số đầu tiên; số đầu tiên của cột thứ hai đặt mức tối đa.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Các phần của một tổng thể dạng vòng. Đọc tên và một cột số.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Các phần của một tổng thể dạng lát. Đọc tên và một cột số.",
