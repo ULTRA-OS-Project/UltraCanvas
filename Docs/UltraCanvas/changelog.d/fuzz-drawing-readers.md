@@ -36,3 +36,5 @@
   of every damaged object. Intact drawings decode as before.
 - **Adobe Illustrator: a private data index or object number of more digits
   than an integer holds no longer overflows it.**
+- **DXF: a layer colour or a polyface vertex index of -2147483648 is no
+  longer negated**, which no `int` can hold.

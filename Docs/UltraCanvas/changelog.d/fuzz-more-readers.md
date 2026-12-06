@@ -77,3 +77,6 @@
     first bytes spelled. Only a PNG or a JPEG 2000 is passed on.
   - **Xara: coordinate arithmetic overflowed** on a damaged file's values;
     coordinates are kept within 2^30 millipoints (378 m) as they are read.
+- **Zip packages opened from memory read through the framework's own
+  callback.** miniz's added an offset taken from a damaged directory to the
+  buffer before checking it (undefined, though nothing was then copied).

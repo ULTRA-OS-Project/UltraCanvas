@@ -28,6 +28,8 @@
 // are off or frozen, invisible entities and paper-space entities (when the
 // model space has content) are not imported; unsupported entity types are
 // counted and reported, never dropped silently.
+// Version: 1.2.3 - a colour or vertex index of the most negative int is no longer
+//                  negated (found by DxfReaderFuzzer in CI)
 // Version: 1.2.2 - a whole number too long for an int is read as the largest one
 //          (ParseInt / ParseLong) where atoi left the result undefined
 // Version: 1.2.1 - a damaged file's numbers: a spline whose degree its control points
@@ -35,7 +37,7 @@
 //                  took a step per turn (or never ended)
 // Version: 1.2.0 - a hatch is filled even-odd (odd parity), as CAD programs fill it
 // Version: 1.1.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCADConverters.h"
@@ -70,6 +72,13 @@ constexpr double kPi = 3.14159265358979323846;
 // number at all).
 long ParseLong(const std::string& text) {
     return std::strtol(text.c_str(), nullptr, 10);
+}
+
+// |value|, where the file's most negative int has none (std::abs of it is
+// undefined): that one becomes the largest.
+int Magnitude(int value) {
+    if (value == std::numeric_limits<int>::min()) return std::numeric_limits<int>::max();
+    return value < 0 ? -value : value;
 }
 
 int ParseInt(const std::string& text) {
@@ -498,7 +507,7 @@ private:
                 if (const std::string* c = field(62)) {
                     int aci = ParseInt(*c);
                     def.visible = aci >= 0;   // negative = layer off
-                    def.color = AciPaletteColor(std::abs(aci));
+                    def.color = AciPaletteColor(Magnitude(aci));
                 }
                 if (const std::string* tc = field(420)) {
                     long rgb = ParseLong(*tc);
@@ -771,7 +780,7 @@ private:
                 int aci = t.I();
                 if (aci == 0) return ctx.byBlock ? *ctx.byBlock : layer.color;
                 if (aci == 256) break;   // ByLayer
-                return AciPaletteColor(std::abs(aci));
+                return AciPaletteColor(Magnitude(aci));
             }
         }
         return layer.color;
@@ -1320,7 +1329,7 @@ private:
         for (const auto& f : faces) {
             std::vector<Point2Dd> pts;
             for (int idx : f) {
-                int k = std::abs(idx);
+                int k = Magnitude(idx);
                 if (k >= 1 && static_cast<size_t>(k) <= verts.size()) pts.push_back(verts[k - 1]);
             }
             if (pts.size() >= 3 && std::fabs(pts.back().x - pts[pts.size() - 2].x) < 1e-9 &&

@@ -6,6 +6,9 @@
 // flag — the ODF package readers in LibreOffice/OpenOffice reject archives
 // whose "mimetype" entry uses a data descriptor (general-purpose bit 3).
 // Both ends open their file through OpenFileUtf8, never miniz's own fopen.
+// Version: 1.4.2 - OpenFromMemory reads through a callback of its own: miniz's adds an
+//                  offset from a damaged directory to the buffer unchecked (found by
+//                  ZipPackageFuzzer in CI)
 // Version: 1.4.1 - ReadEntry refuses an entry that claims more than its compressed bytes can hold
 // Version: 1.4.0 - ReadEntry checks an entry's declared size against the in-memory limit
 //                  (SetMaxEntrySize) before miniz allocates it (found by ODGReaderFuzzer)
@@ -37,6 +40,23 @@ struct UCZipPackageReader::Impl {
     std::vector<uint8_t> memory;
     bool open = false;
 };
+
+namespace {
+
+// miniz's read callback over OpenFromMemory's bytes. Its own
+// (mz_zip_reader_init_mem) adds the offset to the buffer before it looks
+// whether the offset lies inside - undefined for the offset a damaged
+// directory names, though it then copies nothing.
+size_t ReadPackageMemory(void* opaque, mz_uint64 offset, void* buffer, size_t count) {
+    const auto* memory = static_cast<const std::vector<uint8_t>*>(opaque);
+    if (offset >= memory->size()) return 0;
+    const size_t n = static_cast<size_t>(
+            std::min<mz_uint64>(memory->size() - offset, count));
+    std::memcpy(buffer, memory->data() + static_cast<size_t>(offset), n);
+    return n;
+}
+
+}  // namespace
 
 UCZipPackageReader::UCZipPackageReader() : impl_(std::make_unique<Impl>()) {}
 
@@ -76,8 +96,10 @@ bool UCZipPackageReader::OpenFromMemory(std::vector<uint8_t> data) {
     lastError_.clear();
     std::memset(&impl_->zip, 0, sizeof(impl_->zip));
     impl_->memory = std::move(data);
+    impl_->zip.m_pRead = ReadPackageMemory;
+    impl_->zip.m_pIO_opaque = &impl_->memory;
     if (impl_->memory.empty() ||
-        !mz_zip_reader_init_mem(&impl_->zip, impl_->memory.data(), impl_->memory.size(), 0)) {
+        !mz_zip_reader_init(&impl_->zip, impl_->memory.size(), 0)) {
         impl_->memory.clear();
         lastError_ = "Not a valid ZIP archive";
         return false;
