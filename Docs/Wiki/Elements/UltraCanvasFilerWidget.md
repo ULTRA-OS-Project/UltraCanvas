@@ -194,6 +194,7 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `GetPath` | `const std::string& GetPath() const` |  |
 | `GetListingPendingStatus` | `const std::string& GetListingPendingStatus() const` | What the remote folder shown is waiting for (remoteListingStatus): empty when nothing is being fetched for it. |
+| `IsRenaming` | `bool IsRenaming() const` | True while the inline rename editor is open. |
 | `IsShowingFileList` | `bool IsShowingFileList() const` |  |
 | `IsFileListOrderPreserved` | `bool IsFileListOrderPreserved() const` |  |
 | `GetNameFilter` | `const std::string& GetNameFilter() const` |  |
@@ -270,6 +271,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSelectionIndices` | `const std::vector<size_t>& GetSelectionIndices() const` | The selected indices into GetEntries(), copy-free. Prefer this over GetSelectedEntries() for per-event or per-frame inspection — the latter copies every selected FilerEntry (eight strings each), which for a Select All in a large folder is the whole listing. |
 | `IsDragInProgress` | `bool IsDragInProgress() const` | True while the pointer is dragging in the widget: a selection rectangle being drawn, or entries being dragged. While a rectangle is drawn, onSelectionChanged fires on every file it takes in or lets go; a host that follows the selection with something that opens, closes or reflows (a preview pane) waits until this is … |
 | `CanMoveToTrash` | `bool CanMoveToTrash(const std::vector<FilerEntry>& victims) const` | Whether the trash can take every one of `victims`: this platform has one (TrashAvailable) and each entry is a real file here - not inside an archive, not on a remote drive. |
+| `IsEntryOnScreen` | `bool IsEntryOnScreen(const std::string& path)` | Whether some of the entry `path` is in the visible part of the view now. False when it is not listed or is scrolled out of sight. |
 | `IsSelectNextAfterDelete` | `bool IsSelectNextAfterDelete() const` |  |
 | `GetNewDocumentTypes` | `const std::vector<FilerNewDocumentType>& GetNewDocumentTypes() const` |  |
 | `CanExtractAndRun` | `bool CanExtractAndRun(const FilerEntry& e) const` | Whether `e` is a program inside an archive that this system can run once it is unpacked (a .exe on Windows, an executable entry on Linux and macOS). False without the VirtualFS module. |
@@ -282,6 +284,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `RequestBackgroundStop` | `void RequestBackgroundStop()` | The destructor waits for every background worker - thumbnails, previews, media probes, folder statistics, prefetch, the folder watch, a running file operation or archive job - and one busy with a slow file holds the thread that destroys the widget for as long. A host that drops a display while the UI runs (a closed … |
 | `BackgroundStopped` | `bool BackgroundStopped() const` | True once every worker thread the widget started has returned. |
 | `Refresh` | `void Refresh()` | Rescans the current folder. When the folder shown is gone - deleted or renamed by another display or another program - it moves up to the nearest folder above it that is still there (SetPath, so onPathChanged reports it). A folder whose volume went with it (a USB stick pulled out, a share dropped) is waited for … |
+| `FinishRename` | `void FinishRename(bool commit)` | Ends the inline rename as Enter (`commit`) or Escape does; nothing when no rename is open. |
 | `AppendToFileList` | `void AppendToFileList(const std::vector<std::string>& paths)` | Adds paths to the file list already on display, stat-ing only the new ones and leaving the scroll position and the selection alone — for a list that is still being produced (UltraFiler's sub-folder search shows its matches while the walk continues). Handing the whole grown list to ShowFileList() instead would re-stat … |
 | `EntryPassesFileTypeFilter` | `bool EntryPassesFileTypeFilter(const FilerEntry& e) const` | Whether `e` is one of the files the filter asks for (true for every folder, and for everything while no filter is set). A dialog's OK button asks this about the selection; a dimmed entry answers false. |
 | `SelectNextEntryStartingWith` | `bool SelectNextEntryStartingWith(char ch)` | Selects the next entry — after the current selection, wrapping around — whose name starts with `ch` (case-insensitive); when the current selection does not start with `ch`, the first such entry. This is what a printable key pressed in the widget does, so pressing "a" repeatedly walks through every entry starting with … |
@@ -323,6 +326,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `TrashDeleteNeedsNoQuestion` | `bool TrashDeleteNeedsNoQuestion(const std::vector<FilerEntry>& victims, FilerDeleteMode preferred) const` | A delete to the trash goes without a question when the host turned that question off (SetConfirmTrashDelete(false)) and the trash can take the entries. |
 | `DuplicateSelection` | `void DuplicateSelection()` | copy alongside with a unique name |
 | `StartRename` | `void StartRename(size_t entryIndex)` | inline rename editor |
+| `RevealWhenListed` | `void RevealWhenListed(const std::string& path)` | Scrolls the entry `path` into view once the next scan of the folder on screen lists it - a file the host has just added there, such as an upload to a drive that has landed. Dropped when that scan does not list it. The selection is left as it is. |
 | `CompressSelection` | `void CompressSelection(const std::string& extension = "zip")` | Pack the selection into an archive alongside it. The extension picks the format (e.g. "zip", "7z", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.zst"); defaults to a .zip archive. |
 | `ExtractSelection` | `void ExtractSelection()` | unpack selected archives alongside |
 | `OpenExtractDialog` | `void OpenExtractDialog()` | The context menu's Extract: the same overlay dialog as Compress, editing the destination folder name (default: the archive's name without its suffix). The icon can be dragged onto a folder to retarget where the archives unpack; several selected archives each unpack into their own subfolder of the named folder. |
