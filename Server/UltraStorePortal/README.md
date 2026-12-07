@@ -288,8 +288,10 @@ form, command or test saved them (`App.save`, `Screenshot.save`,
 `ProductImage.save`):
 
 - the upload is replaced by a **WebP master** of the same name - upright,
-  sRGB, without metadata, at most 1024 px wide for an icon (lossless) and
-  2560 px for a screenshot or a shop's picture (quality 90); a screenshot
+  sRGB, without metadata, fitted into its **largest size**: 1024 x 1024 px
+  for an icon (lossless), `MAX_PICTURE_WIDTH` x `MAX_PICTURE_HEIGHT` -
+  1920 x 1440 px unless set - for a screenshot or a shop's picture
+  (quality 90), the size of its detail view; a screenshot
   or a product shown on white loses a transparent ground, an icon keeps
   its alpha. The PNG or JPEG that came in is removed;
 - beside it the **variants**, `<stem>-<width>.avif` (quality 60) and
@@ -300,8 +302,8 @@ form, command or test saved them (`App.save`, `Screenshot.save`,
   | Kind | Widths | The slots (portal.css) |
   |---|---|---|
   | icon | 48, 64, 72, 96, 128, 144, 160, 192, 320, 480, 640, 1024 | the console's lists 48, the cards 64, the basket 72, the listing 96, an app's page 160, a shop's card and hero |
-  | screenshot | the widths of 130, 220, 260, 340, 440 and 680 px high, and 640, 960, 1280, 1920, 2560 wide | the console's thumbnails 130 high; the strip on an app's page 340 high (220 under 800 px); the front page's hero; the **detail view** |
-  | shop picture | 72, 144, 320, 480, 640, 960, 1280, 1920, 2560 | the gallery's thumbnails 72, its main picture ~520, the detail view |
+  | screenshot | the widths of 130, 220, 260, 340, 440 and 680 px high, and 640, 960, 1280, 1920 wide | the console's thumbnails 130 high; the strip on an app's page 340 high (220 under 800 px); the front page's hero; the **detail view** |
+  | shop picture | 72, 144, 320, 480, 640, 960, 1280, 1920 | the gallery's thumbnails 72, its main picture ~520, the detail view |
 
   Two widths closer than 6 % are one file. AVIF is written when the
   server's Pillow has it (the wheels since 11.2); WebP always;
@@ -323,7 +325,7 @@ listing and in the operator's review, and a shop's picture in its gallery,
 is a link (`{% zoom %}`) to the largest WebP - what a browser without the
 script opens. With the script (`portal.js`) the link opens the picture in a
 viewer at the window's size, the browser choosing among the detail sizes up
-to 2560 px; the arrow keys, a swipe and the buttons go to the other
+to the largest size; the arrow keys, a swipe and the buttons go to the other
 pictures of the strip, Escape or a click beside the picture closes it. In a
 shop's gallery a thumbnail makes its picture the main one, and the main one
 opens the viewer.
@@ -1518,6 +1520,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `DB` | `mysql://…` (production), `postgresql://…`, `sqlite:///path` |
 | `DATA_DIR` | the folder of *What is where on disk* |
 | `MAX_PACKAGE_MB` (512), `MAX_IMAGE_MB` (8), `MAX_SCREENSHOTS` (8) | |
+| `MAX_PICTURE_WIDTH` (1920), `MAX_PICTURE_HEIGHT` (1440) | the largest picture published - a screenshot's and a shop picture's detail view (*The pictures*) |
 | `SMTP_URL`, `MAIL_FROM` | the mail; without `SMTP_URL` it goes to the log |
 | `SIGNING_SEED`, `TRUSTED_KEYS`, `SEQUENCE_FLOOR` | the catalog's key, keys being rotated in, the sequence to count on from |
 | `PAYMENT_PROVIDER` | `skrill`, `test` (with `DEBUG` only), or empty: nothing is sold |

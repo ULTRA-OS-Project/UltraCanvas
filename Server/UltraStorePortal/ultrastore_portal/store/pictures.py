@@ -5,15 +5,16 @@ An icon, a screenshot or a shop's picture is converted when it is saved
 (App.save, Screenshot.save, ProductImage.save call `prepare`):
 
 - the upload itself is replaced by a **WebP master** beside it - the same
-  name with `.webp` - oriented, in sRGB, without metadata, at most
-  `MASTER_MAX` px wide (lossless for an icon, quality 90 otherwise), and the
-  PNG or JPEG that came in is removed: nothing under media/ is a PNG;
+  name with `.webp` - oriented, in sRGB, without metadata, fitted into the
+  kind's largest size, `max_size(kind)` (lossless for an icon, quality 90
+  otherwise), and the PNG or JPEG that came in is removed: nothing under
+  media/ is a PNG;
 - the **variants** are written beside the master, `<stem>-<width>.avif` and
-  `<stem>-<width>.webp` (the master itself is the widest WebP), at the widths of `widths(kind, ...)`: the slots the
-  pages draw the picture in, at 1x and 2x, and for a screenshot and a
-  shop's picture the **detail view** a click opens, up to 2560 px. Never
-  wider than the master: a smaller upload gives the sizes it has, and its
-  own width once;
+  `<stem>-<width>.webp` (the master itself is the widest WebP), at the
+  widths of `widths(kind, ...)`: the slots the pages draw the picture in, at
+  1x and 2x, and for a screenshot and a shop's picture the **detail view** a
+  click opens, whose largest file is the master. Never wider than the
+  master: a smaller upload gives the sizes it has, and its own width once;
 - what was written is kept on the record (`icon_variants`, `variants`):
   `{"of": master name, "width", "height", "files": [{"format", "width",
   "height", "name"}]}`, smallest first. A record whose `of` is not its
@@ -40,10 +41,20 @@ log = logging.getLogger(__name__)
 
 ICON, SHOT, PICTURE = "icon", "shot", "picture"
 
-# The widest master of a kind: an icon is never shown above 640 px (a
-# shop's cover in its hero at 2x), a screenshot's detail view fills a
-# 1280 px wide window at 2x.
-MASTER_MAX = {ICON: 1024, SHOT: 2560, PICTURE: 2560}
+# The largest size of a kind, the box the master is fitted into (never
+# enlarged): an icon is never shown above 640 px (a shop's cover in its
+# hero at 2x), so 1024 x 1024; a screenshot's or a shop picture's detail
+# view is the settings' MAX_PICTURE_WIDTH x MAX_PICTURE_HEIGHT, by default
+# 1920 x 1440 - a full-HD window filled, a portrait picture no taller than
+# a large window shows it.
+ICON_MAX = (1024, 1024)
+
+
+def max_size(kind: str) -> tuple[int, int]:
+    if kind == ICON:
+        return ICON_MAX
+    from django.conf import settings
+    return (int(getattr(settings, "MAX_PICTURE_WIDTH", 1920)), int(getattr(settings, "MAX_PICTURE_HEIGHT", 1440)))
 
 # The slots (static/portal/portal.css), each at 1x and 2x:
 #   icon     48 (console lists), 64 (cards), 72 (basket, gallery thumbs),
@@ -51,13 +62,13 @@ MASTER_MAX = {ICON: 1024, SHOT: 2560, PICTURE: 2560}
 #            cover (~300) and hero (~520)
 #   shot     the strip on an app's page: 340 px high, 220 under 800 px; the
 #            console's thumbnails 130 high; the front page's hero ~600 wide;
-#            the detail view 1280, 1920, 2560 wide
+#            the detail view 1280 and 1920 wide (within max_size)
 #   picture  a product's gallery: the thumbs 72, the main picture ~520 wide,
 #            the detail view
 ICON_WIDTHS = (48, 64, 72, 96, 128, 144, 160, 192, 320, 480, 640, 1024)
 SHOT_HEIGHTS = (130, 220, 260, 340, 440, 680)
-SHOT_WIDTHS = (640, 960, 1280, 1920, 2560)
-PICTURE_WIDTHS = (72, 144, 320, 480, 640, 960, 1280, 1920, 2560)
+SHOT_WIDTHS = (640, 960, 1280, 1920)
+PICTURE_WIDTHS = (72, 144, 320, 480, 640, 960, 1280, 1920)
 
 # Two widths closer than this are one file: the larger serves both.
 CLOSE = 0.06
@@ -149,6 +160,16 @@ def _encode(image, fmt: str, *, lossless: bool = False, quality: int = WEBP_QUAL
     return out.getvalue()
 
 
+def _fit(image, box: tuple[int, int]):
+    """The picture fitted into the box, its shape kept; a smaller one as it is."""
+    from PIL import Image
+    scale = min(1.0, box[0] / image.width, box[1] / image.height)
+    if scale >= 1.0:
+        return image
+    size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
+    return image.resize(size, Image.LANCZOS)
+
+
 def _resize(image, width: int):
     from PIL import Image
     if width >= image.width:
@@ -186,7 +207,7 @@ def convert(field, kind: str, remaster: bool = True) -> dict:
         log.warning("picture %s: not converted (%s)", name, error)
         return {}
     image = _normalise(image, kind)
-    image = _resize(image, MASTER_MAX[kind])
+    image = _fit(image, max_size(kind))
     stem = _stem(name)
     lossless = kind == ICON
     if not remaster and name.lower().endswith(".webp") and image.size == Image.open(io.BytesIO(data)).size:

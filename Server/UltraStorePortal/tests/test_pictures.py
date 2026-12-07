@@ -11,6 +11,7 @@ from pathlib import Path
 
 from django.core.files.base import ContentFile
 from django.core.management import call_command
+from django.test import override_settings
 from PIL import Image, features
 
 from ultrastore_portal.shops.models import ProductImage
@@ -33,8 +34,8 @@ class WidthTests(PortalCase):
         # A small icon: the slots below it and its own width; 192 is close to 200 and left out.
         self.assertEqual(pictures.widths(pictures.ICON, 200, 200), [48, 64, 72, 96, 128, 144, 160, 200])
         # A 16:10 screenshot: the strip's heights as widths, the hero's and the detail view's widths.
-        shot = pictures.widths(pictures.SHOT, 2560, 1600)
-        self.assertEqual(shot[-1], 2560)
+        shot = pictures.widths(pictures.SHOT, 1920, 1200)
+        self.assertEqual(shot[-1], 1920)
         for height in pictures.SHOT_HEIGHTS:   # each strip height has a file within the closeness of its width
             wanted = round(height * 1.6)
             self.assertTrue(any(wanted <= w <= wanted / (1 - pictures.CLOSE) for w in shot), (height, shot))
@@ -85,13 +86,24 @@ class ConvertTests(PortalCase):
             self.assertEqual(image.getbands(), ("R", "G", "B"))
             self.assertEqual(image.convert("RGB").getpixel((0, 0)), (255, 255, 255))   # shown on white
 
-    def test_a_large_screenshot_is_capped_and_has_its_detail_sizes(self):
+    def test_a_large_screenshot_is_fitted_into_the_largest_size_and_has_its_detail_sizes(self):
         app = self.make_app(self.publisher)
         shot = app.screenshots.create(position=2)
-        shot.image.save("big.png", picture(3200, 2000), save=True)
-        self.assertEqual((shot.variants["width"], shot.variants["height"]), (2560, 1600))
+        shot.image.save("big.png", picture(3840, 2400), save=True)
+        self.assertEqual((shot.variants["width"], shot.variants["height"]), (1920, 1200))   # 1920 x 1440 at most
         widths = {f["width"] for f in shot.variants["files"]}
-        self.assertTrue({1280, 1920, 2560} <= widths, widths)
+        self.assertTrue({1280, 1920} <= widths, widths)
+        self.assertEqual(max(f["height"] for f in shot.variants["files"]), 1200)
+        # A portrait picture is bounded by the height.
+        tall = app.screenshots.create(position=3)
+        tall.image.save("tall.png", picture(1440, 3120), save=True)
+        self.assertEqual((tall.variants["width"], tall.variants["height"]), (665, 1440))
+        with override_settings(MAX_PICTURE_WIDTH=1280, MAX_PICTURE_HEIGHT=800):
+            small = app.screenshots.create(position=4)
+            small.image.save("small.png", picture(3840, 2400), save=True)
+        self.assertEqual((small.variants["width"], small.variants["height"]), (1280, 800))
+        with Image.open(self.media / small.image.name) as master:
+            self.assertEqual(master.size, (1280, 800))
 
     def test_a_file_that_does_not_decode_is_left_as_it_is(self):
         app = self.make_app(self.publisher)

@@ -1,7 +1,7 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
-Version: 0.20.0 - the template library portal_pictures (web/pictures.py)
+Version: 0.20.0 - the template library portal_pictures (web/pictures.py); MAX_PICTURE_WIDTH, MAX_PICTURE_HEIGHT
 Version: 0.19.0 - the team's applications sign in at the portal (OPERATOR_SESSION_HOURS); FEEDBACK_OPERATOR_SESSION_SECRET went
 Version: 0.18.0 - the feedback board (FEEDBACK_STAFF_TOKEN, FEEDBACK_MAX_ATTACHMENT_MB, FEEDBACK_MAX_ATTACHMENTS,
                   FEEDBACK_ITEMS_PER_HOUR, FEEDBACK_COMMENTS_PER_HOUR)
@@ -271,6 +271,11 @@ FEEDBACK_DIR = DATA_DIR / "feedback"
 
 MAX_PACKAGE_MB = int(env("MAX_PACKAGE_MB", "512"))
 MAX_IMAGE_MB = int(env("MAX_IMAGE_MB", "8"))
+# The largest picture published (store/pictures.py): a screenshot's and a
+# shop picture's detail view is fitted into this box; the upload itself is
+# never served.
+MAX_PICTURE_WIDTH = int(env("MAX_PICTURE_WIDTH", "1920"))
+MAX_PICTURE_HEIGHT = int(env("MAX_PICTURE_HEIGHT", "1440"))
 MAX_SCREENSHOTS = int(env("MAX_SCREENSHOTS", "8"))
 # Requests carrying no file stay small; an upload is streamed to disk.
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
