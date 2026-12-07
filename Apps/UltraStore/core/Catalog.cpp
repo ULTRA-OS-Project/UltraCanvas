@@ -114,6 +114,8 @@ std::vector<MediaVariant> ReadVariants(const JSONValue& v) {
         m.format = e.Get("format").GetString();
         m.width = static_cast<int>(e.Get("width").GetInteger(0));
         m.url = e.Get("url").GetString();
+        m.height = static_cast<int>(e.Get("height").GetInteger(0));
+        if (m.height < 0) m.height = 0;
         if (m.format.empty() || m.width <= 0 || m.url.empty()) continue;
         out.push_back(std::move(m));
     }
@@ -127,6 +129,7 @@ JSONValue WriteVariants(const std::vector<MediaVariant>& items) {
         o.Set("format", m.format);
         o.Set("width", static_cast<int64_t>(m.width));
         o.Set("url", m.url);
+        if (m.height > 0) o.Set("height", static_cast<int64_t>(m.height));
         a.Append(o);
     }
     return a;

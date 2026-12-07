@@ -71,7 +71,53 @@ bool CopyIfNeeded(const fs::path& from, const fs::path& to, std::string& error) 
     return true;
 }
 
+// The largest WebP of a variant list, "" without one: what the catalog
+// names in place of the file imported.
+std::string LargestWebp(const std::vector<UltraStore::MediaVariant>& variants) {
+    const UltraStore::MediaVariant* best = nullptr;
+    for (const UltraStore::MediaVariant& v : variants) {
+        if (v.format == "webp" && (!best || v.width > best->width)) best = &v;
+    }
+    return best ? best->url : std::string();
+}
+
 } // namespace
+
+size_t RefreshMediaVariants(AdminDatabase& db, const std::string& mediaRootUtf8, std::vector<std::string>& warnings) {
+    if (mediaRootUtf8.empty()) return 0;
+    const auto components = db.Components();
+    if (!components) return 0;
+    size_t refreshed = 0;
+    for (Component c : components.Value()) {
+        bool changed = false;
+        // A picture in the component's own media folder, there, with
+        // variants from before: written again beside it.
+        auto refresh = [&](const std::string& relative, std::vector<UltraStore::MediaVariant>& variants, MediaKind kind) {
+            if (relative.empty() || IsAbsoluteUrl(relative) || MediaVariantsCurrent(variants)) return;
+            if (relative.rfind("media/" + c.id + "/", 0) != 0) return;
+            std::error_code ec;
+            const fs::path file = UltraCanvas::PathFromUtf8(mediaRootUtf8) / UltraCanvas::PathFromUtf8(relative);
+            if (!fs::is_regular_file(file, ec)) return;   // copyMedia warns about a missing picture
+            const auto made = ImportMediaVariants(UltraCanvas::PathToUtf8(file), mediaRootUtf8, c.id, kind);
+            if (!made) {
+                warnings.push_back(c.id + ": " + relative + ": " + made.error.message);
+                return;
+            }
+            for (const std::string& w : made.Value().warnings) warnings.push_back(c.id + ": " + w);
+            if (made.Value().variants.empty()) return;   // does not decode here: what it had stays
+            variants = made.Value().variants;
+            changed = true;
+            ++refreshed;
+        };
+        refresh(c.icon, c.iconVariants, MediaKind::Icon);
+        if (c.screenshotVariants.size() < c.screenshots.size()) c.screenshotVariants.resize(c.screenshots.size());
+        for (size_t i = 0; i < c.screenshots.size(); ++i) refresh(c.screenshots[i], c.screenshotVariants[i], MediaKind::Screenshot);
+        if (changed) {
+            if (const auto saved = db.PutComponent(c); !saved) warnings.push_back(c.id + ": the new picture sizes were not saved: " + saved.error.message);
+        }
+    }
+    return refreshed;
+}
 
 std::string PublishedPackagePath(const PackageFile& file) {
     return (file.access == "restricted" ? "restricted/" : "packages/") + file.sha256 + "." + file.format;
@@ -151,6 +197,12 @@ Result<Catalog> BuildCatalog(const AdminDatabase& db, const PublishOptions& opti
         }
         c.releases.erase(std::remove_if(c.releases.begin(), c.releases.end(),
                                         [](const UltraStore::Release& r) { return r.packages.empty(); }), c.releases.end());
+        // The pictures by their largest WebP: the PNG or JPEG imported is
+        // neither named nor copied (the variants are; PackageStore.h).
+        if (const std::string webp = LargestWebp(c.iconVariants); !webp.empty()) c.icon = webp;
+        for (size_t i = 0; i < c.screenshots.size() && i < c.screenshotVariants.size(); ++i) {
+            if (const std::string webp = LargestWebp(c.screenshotVariants[i]); !webp.empty()) c.screenshots[i] = webp;
+        }
         if (c.releases.empty()) {
             warn.push_back(c.id + ": no release with a package, left out");
             continue;
@@ -200,6 +252,7 @@ Result<PublishReport> Publish(AdminDatabase& db, int64_t keyId, const std::strin
     if (!seed) return R::Failure(seed.error.code, seed.error.message, seed.error.detail);
 
     PublishReport report;
+    report.mediaRefreshed = RefreshMediaVariants(db, options.mediaRootUtf8, report.warnings);
     const auto built = BuildCatalog(db, options, &report.warnings);
     if (!built) return R::Failure(built.error.code, built.error.message, built.error.detail);
     const Catalog& catalog = built.Value();
@@ -242,8 +295,11 @@ Result<PublishReport> Publish(AdminDatabase& db, int64_t keyId, const std::strin
         if (const auto marks = CopyPageMarks(options.outDirUtf8); !marks) return R::Failure(marks.error.code, marks.error.message, marks.error.detail);
         if (!options.mediaRootUtf8.empty()) {
             const fs::path media = UltraCanvas::PathFromUtf8(options.mediaRootUtf8);
+            // The catalog's icon is one of its variants (the largest WebP):
+            // each file copied, and counted, once.
+            std::set<std::string> copied;
             auto copyMedia = [&](const Component& c, const std::string& relative) -> bool {
-                if (relative.empty() || IsAbsoluteUrl(relative)) return true;
+                if (relative.empty() || IsAbsoluteUrl(relative) || !copied.insert(relative).second) return true;
                 const fs::path from = media / UltraCanvas::PathFromUtf8(relative);
                 if (!fs::is_regular_file(from, ec)) {
                     report.warnings.push_back(c.id + ": the picture is missing: " + relative);

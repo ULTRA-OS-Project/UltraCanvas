@@ -1,6 +1,7 @@
 // Apps/UltraStoreAdmin/core/WebStoreHtml.cpp
 // The web store as HTML + JavaScript (WebStoreHtml.h): the catalog's apps
 // as UltraSite routes, in every language of the catalog's texts.
+// Version: 0.2.0 - pictures: srcset in widths for the slot, WebP fallback, the zoom module (a screenshot's detail view)
 // Version: 0.1.1 - web.navigation "swap": the swap navigation; the install module starts again on us:page
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -106,6 +107,19 @@ const char* kStoreCss = R"CSS(
 .store-shots { display: flex; gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .5rem; margin: 0 0 2.5rem; }
 .store-shots a { flex: none; scroll-snap-align: start; }
 .store-shots img { display: block; width: auto; height: min(22rem, 56vw); max-width: none; border-radius: 14px; background: var(--us-soft); }
+.store-shots a { cursor: zoom-in; }
+.store-zoom { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: #fff; overflow: hidden; }
+.store-zoom[open] { display: grid; place-items: center; }
+.store-zoom::backdrop { background: rgb(10 14 24 / .92); }
+.store-zoom figure { margin: 0; display: grid; justify-items: center; gap: .5rem; }
+.store-zoom img { display: block; width: auto; height: auto; max-width: 92vw; max-height: 86vh; border-radius: 12px; background: #fff; box-shadow: 0 20px 60px rgb(0 0 0 / .45); }
+.store-zoom figcaption { font-size: .875rem; opacity: .8; min-height: 1.25rem; }
+.store-zoom button { position: absolute; display: grid; place-items: center; width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: rgb(255 255 255 / .14); color: #fff; font-size: 2rem; line-height: 1; cursor: pointer; }
+.store-zoom button:hover, .store-zoom button:focus-visible { background: rgb(255 255 255 / .28); }
+.store-zoom button[hidden] { display: none; }
+.store-zoom-close { top: 1rem; right: 1rem; }
+.store-zoom-step { left: 1rem; top: calc(50% - 1.5rem); }
+.store-zoom-next { left: auto; right: 1rem; }
 .store-columns { display: grid; gap: 2.5rem; }
 @media (min-width: 60rem) { .store-columns { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 .store-columns p { color: var(--us-body); }
@@ -141,6 +155,116 @@ function start() {
 start();
 document.addEventListener('us:page', start);
 )JS";
+
+// The detail view (`zoom`): a screenshot's link opens the picture at the
+// window's size in a <dialog>, the browser picking among its files; the
+// arrow keys, a swipe and the buttons step through the strip's pictures,
+// Escape, the close button or a click beside the picture close it. Without
+// the module the link opens the largest WebP. The words are the strip's
+// (data-close, data-previous, data-next).
+const char* kZoomJs = R"JS(// UltraStore zoom module: a screenshot's detail view.
+function viewer() {
+  let dialog = document.getElementById('us-zoom');
+  if (dialog) return dialog;
+  dialog = document.createElement('dialog');
+  dialog.id = 'us-zoom';
+  dialog.className = 'store-zoom';
+  dialog.innerHTML = '<button type="button" class="store-zoom-close" data-step="0">&times;</button>' +
+    '<button type="button" class="store-zoom-step" data-step="-1">&#8249;</button>' +
+    '<figure><picture><source type="image/avif"><source type="image/webp"><img alt=""></picture><figcaption></figcaption></figure>' +
+    '<button type="button" class="store-zoom-step store-zoom-next" data-step="1">&#8250;</button>';
+  document.body.appendChild(dialog);
+  dialog.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-step]');
+    const step = button ? Number(button.dataset.step) : 0;
+    if (step) show(dialog, dialog.usIndex + step);
+    else if (button || !event.target.closest('img')) dialog.close();
+  });
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      show(dialog, dialog.usIndex + (event.key === 'ArrowRight' ? 1 : -1));
+      event.preventDefault();
+    }
+  });
+  let startX = null;
+  dialog.addEventListener('touchstart', (event) => { startX = event.touches.length === 1 ? event.touches[0].clientX : null; }, { passive: true });
+  dialog.addEventListener('touchend', (event) => {
+    if (startX === null || !event.changedTouches.length) return;
+    const dx = event.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 50) show(dialog, dialog.usIndex + (dx < 0 ? 1 : -1));
+    startX = null;
+  });
+  dialog.addEventListener('close', () => {
+    const link = dialog.usLinks && dialog.usLinks[dialog.usIndex];
+    if (link) link.focus();
+  });
+  return dialog;
+}
+
+function show(dialog, index) {
+  const links = dialog.usLinks;
+  dialog.usIndex = (index + links.length) % links.length;
+  const link = links[dialog.usIndex];
+  const [avif, webp] = dialog.querySelectorAll('source');
+  const img = dialog.querySelector('img');
+  const width = Number(link.dataset.zoomWidth) || 0;
+  const height = Number(link.dataset.zoomHeight) || 0;
+  // The width the picture takes in the window: what the browser picks the file for.
+  let shown = Math.round(window.innerWidth * 0.92);
+  if (width && height) shown = Math.min(shown, Math.round(window.innerHeight * 0.86 * width / height), width);
+  const sizes = shown + 'px';
+  avif.srcset = link.dataset.zoomAvif || '';
+  webp.srcset = link.dataset.zoomWebp || '';
+  avif.sizes = webp.sizes = img.sizes = sizes;
+  img.src = link.href;
+  if (width && height) { img.width = width; img.height = height; }
+  const inner = link.querySelector('img');
+  img.alt = inner ? inner.alt : '';
+  dialog.querySelector('figcaption').textContent = links.length > 1 ? (dialog.usIndex + 1) + ' / ' + links.length : '';
+  for (const step of dialog.querySelectorAll('.store-zoom-step')) step.hidden = links.length < 2;
+}
+
+function start() {
+  if (typeof HTMLDialogElement === 'undefined') return;
+  for (const strip of document.querySelectorAll('[data-us~="zoom"]')) {
+    if (strip.usZoom) continue;
+    strip.usZoom = true;
+    strip.addEventListener('click', (event) => {
+      const link = event.target.closest('a[data-zoom]');
+      if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const dialog = viewer();
+      const [close, previous, next] = dialog.querySelectorAll('button');
+      close.setAttribute('aria-label', strip.dataset.close || 'Close');
+      previous.setAttribute('aria-label', strip.dataset.previous || 'Previous');
+      next.setAttribute('aria-label', strip.dataset.next || 'Next');
+      dialog.usLinks = Array.from(strip.querySelectorAll('a[data-zoom]'));
+      show(dialog, dialog.usLinks.indexOf(link));
+      if (!dialog.open) dialog.showModal();
+    });
+  }
+}
+
+start();
+document.addEventListener('us:page', start);
+)JS";
+
+// The screenshot strip's height on an app's page at its largest (22rem,
+// kStoreCss): the slot a screenshot's files are picked for.
+constexpr int kStripHeight = 352;
+
+// A picture's size as its variants say it: the widest with a height; 0 x 0
+// for a catalog whose variants name no height.
+struct MediaShape {
+    int width = 0, height = 0;
+};
+MediaShape ShapeOf(const std::vector<MediaVariant>& variants) {
+    MediaShape shape;
+    for (const MediaVariant& v : variants) {
+        if (v.height > 0 && v.width > shape.width) shape = {v.width, v.height};
+    }
+    return shape;
+}
 
 // The store's words in one language: its own catalogue over the standard
 // set, English where neither has the text.
@@ -256,24 +380,72 @@ struct View {
         return app.pricing.trialDays > 0 ? words("Try") : words("Buy");
     }
 
-    // A picture as <picture>: the AVIF and WebP the catalog names at the
-    // slot's width and twice it, the original as the <img>.
-    std::string Picture(const std::string& original, const std::vector<MediaVariant>& variants, int width, int height,
-                        const std::string& alt, const std::string& cssClass, bool first) const {
+    // Every file of a format as a srcset in widths: "a-64.webp 64w, ...".
+    std::string Srcset(const std::vector<MediaVariant>& variants, const char* format) const {
+        std::vector<const MediaVariant*> of;
+        for (const MediaVariant& v : variants) if (v.format == format) of.push_back(&v);
+        std::sort(of.begin(), of.end(), [](const MediaVariant* a, const MediaVariant* b) { return a->width < b->width; });
+        std::string out;
+        for (const MediaVariant* v : of) out += (out.empty() ? "" : ", ") + Media(v->url) + " " + std::to_string(v->width) + "w";
+        return out;
+    }
+
+    // A picture as <picture>: the AVIF and the WebP the catalog names, every
+    // width of each, the browser picking for `sizes` - the slot the layout
+    // gives the picture - at the screen's density; the <img> the WebP
+    // closest above `slot` px, the file imported only for a catalog without
+    // variants. `width` x `height`, the box the page reserves.
+    std::string Picture(const std::string& original, const std::vector<MediaVariant>& variants, const std::string& sizes, int slot,
+                        int width, int height, const std::string& alt, const std::string& cssClass, bool first) const {
         if (original.empty()) return "<span class=\"" + cssClass + "\"></span>";
         std::string html = "<picture>";
         for (const char* format : {"avif", "webp"}) {
-            const MediaVariant* one = VariantFor(variants, format, width);
-            const MediaVariant* two = VariantFor(variants, format, width * 2);
-            if (!one) continue;
-            std::string srcset = Esc(Media(one->url)) + " 1x";
-            if (two && two != one) srcset += ", " + Esc(Media(two->url)) + " 2x";
-            html += "<source type=\"image/" + std::string(format) + "\" srcset=\"" + srcset + "\">";
+            const std::string srcset = Srcset(variants, format);
+            if (srcset.empty()) continue;
+            html += "<source type=\"image/" + std::string(format) + "\" srcset=\"" + Esc(srcset) + "\" sizes=\"" + Esc(sizes) + "\">";
         }
-        html += "<img class=\"" + cssClass + "\" src=\"" + Esc(Media(original)) + "\" alt=\"" + Esc(alt) + "\"";
+        const MediaVariant* fallback = VariantFor(variants, "webp", slot);
+        html += "<img class=\"" + cssClass + "\" src=\"" + Esc(Media(fallback ? fallback->url : original)) + "\" alt=\"" + Esc(alt) + "\"";
         if (width > 0 && height > 0) html += " width=\"" + std::to_string(width) + "\" height=\"" + std::to_string(height) + "\"";
         html += first ? " fetchpriority=\"high\" decoding=\"async\"" : " loading=\"lazy\" decoding=\"async\"";
         return html + "></picture>";
+    }
+
+    // An icon in a square slot of `px` CSS pixels.
+    std::string Icon(const Component& app, int px, const std::string& cssClass, bool first) const {
+        return Picture(app.icon, app.iconVariants, std::to_string(px) + "px", px, px, px, "", cssClass, first);
+    }
+
+    // A screenshot in the strip of an app's page: as high as the strip
+    // (min(22rem, 56vw), kStoreCss), as wide as its shape makes it.
+    std::string StripShot(const std::string& original, const std::vector<MediaVariant>& variants, const std::string& alt) const {
+        const MediaShape shape = ShapeOf(variants);
+        if (!shape.width || !shape.height) {
+            return Picture(original, variants, "560px", 560, 0, 0, alt, "store-shot-img", false);
+        }
+        const double aspect = static_cast<double>(shape.width) / shape.height;
+        const int wide = static_cast<int>(std::lround(kStripHeight * aspect));
+        // 56vw is below 22rem (352 px) under 628 px: the width follows the window there.
+        const int tenths = static_cast<int>(std::lround(560.0 * aspect));   // 56vw x aspect, in tenths of a vw
+        const std::string narrow = std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + "vw";
+        const std::string sizes = "(max-width: 628px) " + narrow + ", " + std::to_string(wide) + "px";
+        return Picture(original, variants, sizes, wide, wide, kStripHeight, alt, "store-shot-img", false);
+    }
+
+    // A link that opens the picture in the detail view (the `zoom` module):
+    // the largest WebP as the address - what a browser without the script
+    // opens - and every file for the viewer to pick from at the window's size.
+    std::string ZoomLink(const std::string& original, const std::vector<MediaVariant>& variants, const std::string& label) const {
+        const MediaVariant* largest = nullptr;
+        for (const MediaVariant& v : variants) if (v.format == "webp" && (!largest || v.width > largest->width)) largest = &v;
+        std::string html = "<a href=\"" + Esc(Media(largest ? largest->url : original)) + "\" data-zoom";
+        for (const char* format : {"avif", "webp"}) {
+            const std::string srcset = Srcset(variants, format);
+            if (!srcset.empty()) html += " data-zoom-" + std::string(format) + "=\"" + Esc(srcset) + "\"";
+        }
+        const MediaShape shape = ShapeOf(variants);
+        if (shape.width && shape.height) html += " data-zoom-width=\"" + std::to_string(shape.width) + "\" data-zoom-height=\"" + std::to_string(shape.height) + "\"";
+        return html + " title=\"" + Esc(label) + "\">";
     }
 
     // Install / Try / Buy - the page's main action when `main` - and, with
@@ -295,7 +467,7 @@ struct View {
         const std::vector<std::string> categories = CategoriesOf(app);
         if (!categories.empty()) meta += " \xC2\xB7 " + Category(categories.front());
         return "<li class=\"store-card\"><div class=\"store-card-head\">" +
-               Picture(app.icon, app.iconVariants, 64, 64, "", "store-icon", false) + "<div><a href=\"" + Esc(Page("/app/" + app.id + "/")) +
+               Icon(app, 64, "store-icon", false) + "<div><a href=\"" + Esc(Page("/app/" + app.id + "/")) +
                "\">" + Esc(app.name) + "</a><div class=\"store-meta\">" + Esc(meta) + "</div></div></div><p>" +
                Esc(Text(app.summary, app)) + "</p><div class=\"store-card-foot\"><span class=\"store-price" +
                std::string(Free(app) ? " free" : "") + "\">" + Esc(Price(app)) + "</span><a class=\"store-button\" href=\"ultrastore://app/" +
@@ -410,6 +582,7 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
     }
     UltraSite::Builder builder(config);
     builder.AddScript("install", kInstallJs, true);
+    builder.AddScript("zoom", kZoomJs, true);
     auto url = [&builder](const std::string& path) { return builder.Url(path); };
 
     const std::vector<const Component*> listed = ListedApps(catalog);
@@ -445,15 +618,18 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
             if (hero) {
                 const UltraStore::Release* release = NewestOf(*hero);
                 body += "<section class=\"store-hero\"><div><p class=\"store-eyebrow\">" + Esc(words("Featured app")) + "</p><h2>" +
-                        view.Picture(hero->icon, hero->iconVariants, 72, 72, "", "store-icon store-icon-hero", true) + "<a href=\"" +
+                        view.Icon(*hero, 72, "store-icon store-icon-hero", true) + "<a href=\"" +
                         Esc(view.Page("/app/" + hero->id + "/")) + "\">" + Esc(hero->name) + "</a></h2><p class=\"store-meta\">" +
                         Esc(view.Publisher(*hero)) + (release ? " \xC2\xB7 " + Esc(release->version) : std::string()) + "</p><p>" +
                         Esc(view.Text(hero->summary, *hero)) + "</p>" + view.Actions(*hero, true, false) + "</div>";
                 if (!hero->screenshots.empty()) {
                     const std::vector<MediaVariant> none;
+                    const std::vector<MediaVariant>& variants = hero->screenshotVariants.empty() ? none : hero->screenshotVariants.front();
+                    const MediaShape shape = ShapeOf(variants);
+                    const int height = shape.width ? static_cast<int>(std::lround(560.0 * shape.height / shape.width)) : 0;
                     body += "<div class=\"store-shot\">" +
-                            view.Picture(hero->screenshots.front(), hero->screenshotVariants.empty() ? none : hero->screenshotVariants.front(),
-                                         560, 0, hero->name, "store-shot-img", false) + "</div>";
+                            view.Picture(hero->screenshots.front(), variants, "(min-width: 60rem) 560px, calc(100vw - 5rem)", 560, height ? 560 : 0,
+                                         height, hero->name, "store-shot-img", false) + "</div>";
                 }
                 body += "</section>\n";
             }
@@ -532,11 +708,11 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
             route.kind = "website";
             route.searchable = Listed(app);
             route.noindex = !Listed(app);
-            const MediaVariant* preview = VariantFor(app.iconVariants, "png", 256);
+            const MediaVariant* preview = VariantFor(app.iconVariants, "webp", 256);   // a link's preview picture: WebP too
             route.image = base + "/" + (preview ? preview->url : app.icon);
             if (app.icon.empty() && !preview) route.image.clear();
             std::string body = "<article class=\"store-app\"><div class=\"store-app-head\">" +
-                               view.Picture(app.icon, app.iconVariants, 112, 112, "", "store-icon store-icon-large", true) + "<div>";
+                               view.Icon(app, 112, "store-icon store-icon-large", true) + "<div>";
             body += "<h1>" + Esc(app.name) + "</h1>";
             if (!summary.empty()) body += "<p class=\"store-summary\">" + Esc(summary) + "</p>";
             body += "<p class=\"store-meta\">" + Esc(view.Publisher(app)) + "</p><ul class=\"store-badges\">";
@@ -563,12 +739,15 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
             }
             body += "</div>\n";
             if (!app.screenshots.empty()) {
-                body += "<h2 class=\"us-visually-hidden\">" + Esc(words("Screenshots")) + "</h2><div class=\"store-shots\">";
+                // Each a link to its detail view (the zoom module); the
+                // viewer's words on the strip.
+                body += "<h2 class=\"us-visually-hidden\">" + Esc(words("Screenshots")) + "</h2><div class=\"store-shots\" data-us=\"zoom\" data-close=\"" +
+                        Esc(words("Close")) + "\" data-previous=\"" + Esc(words("Previous")) + "\" data-next=\"" + Esc(words("Next")) + "\">";
                 for (size_t i = 0; i < app.screenshots.size(); ++i) {
                     const std::vector<MediaVariant> none;
-                    body += "<a href=\"" + Esc(view.Media(app.screenshots[i])) + "\">" +
-                            view.Picture(app.screenshots[i], i < app.screenshotVariants.size() ? app.screenshotVariants[i] : none, 560, 0,
-                                         app.name + " " + std::to_string(i + 1), "store-shot-img", false) + "</a>";
+                    const std::vector<MediaVariant>& variants = i < app.screenshotVariants.size() ? app.screenshotVariants[i] : none;
+                    const std::string alt = app.name + " " + std::to_string(i + 1);
+                    body += view.ZoomLink(app.screenshots[i], variants, alt) + view.StripShot(app.screenshots[i], variants, alt) + "</a>";
                 }
                 body += "</div>\n";
             }
