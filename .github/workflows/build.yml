@@ -2687,7 +2687,8 @@ jobs:
             TextAreaAutoCompleteTest TextAreaDetachedTest
             TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
-            TextAreaSyntaxStateTest TextMetricsScreenshotTest
+            TextAreaSyntaxStateTest TextAreaUndoStepsTest
+            TextMetricsScreenshotTest
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchScrollTest
             VideoTimelineElementTest WindowCurrentDesktopTest

@@ -154,7 +154,7 @@ int main() {
         auto area = Fresh(*window, "one two one");
         area->SetTextToFind("one", true);
         area->FindFirst();
-        area->ReplaceText("one", "three", false);
+        area->ReplaceText("one", "three", false);   // win32-name-ok: the test includes no <windows.h> and calls the name UltraCanvasTextArea.h declares
         auto steps = area->GetUndoSteps();
         TEST("Replace is one step", steps.size() == 1 && steps[0].kind == TextEditKind::Replace);
         TEST("...naming both texts", !steps.empty() && steps[0].text == "one" && steps[0].replacement == "three");
