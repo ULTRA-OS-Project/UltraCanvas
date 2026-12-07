@@ -1,5 +1,6 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
+// Version: 2.14.1 - Go to Line brings the status bar's Line / Col up to date
 // Version: 2.14.0 - View > Navigator (F5): the document navigator at the left of a word-processing tab
 // Version: 2.13.0 - a document saved as .odp / .otp / .fodp is laid out as a deck too
 // Version: 2.12.0 - a document saved as .pptx is laid out as a deck (a slide per first-level heading);
@@ -4217,6 +4218,9 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             auto doc = GetActiveDocument();
             if (doc && doc->textArea) {
                 doc->textArea->GoToLine(lineNumber - 1); // -1 for 0-based index
+                // A caret moved from code reports to no one: the status bar's
+                // Line / Col are brought up to date here.
+                UpdateStatusBar();
             }
         };
 

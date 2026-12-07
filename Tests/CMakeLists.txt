@@ -6986,6 +6986,27 @@ else()
     message(STATUS "  TextAreaAutoCompleteTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TEXTAREA UNDO STEPS TEST =====
+# One action is one undo step, typing a step per word, and each step names
+# its kind and text (GetUndoSteps / GetRedoSteps). Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaUndoStepsTest...")
+    add_executable(TextAreaUndoStepsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaUndoStepsTest.cpp
+    )
+    target_include_directories(TextAreaUndoStepsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaUndoStepsTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaUndoStepsTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaUndoStepsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaUndoStepsTest COMMAND TextAreaUndoStepsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaUndoStepsTest")
+else()
+    message(STATUS "  TextAreaUndoStepsTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXTAREA DETACHED TEST =====
 # A text area outside any window has no render context: SetText + ScrollTo on
 # it (the media viewer's Details panel) must not build layouts. Skips without
