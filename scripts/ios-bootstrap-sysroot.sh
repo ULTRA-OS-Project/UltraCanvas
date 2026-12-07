@@ -7,8 +7,12 @@
 # .github/workflows/ios-build.yml runs this on GitHub's macOS runner and
 # checks that every archive was built for the platform it names.
 #
-# Usage: scripts/ios-bootstrap-sysroot.sh [--with-net] [--with-gl] [simulator|device]
-#   simulator (default)  arm64-ios-simulator-ultracanvas: the iphonesimulator SDK
+# Usage: scripts/ios-bootstrap-sysroot.sh [--with-net] [--with-gl] [simulator|simulator-x86_64|device]
+#   simulator (default)  arm64-ios-simulator-ultracanvas: the iphonesimulator
+#                        SDK, for the simulator of an Apple-silicon Mac
+#   simulator-x86_64     x64-ios-simulator-ultracanvas: the same SDK, for the
+#                        simulator of an Intel Mac (or of a macOS virtual
+#                        machine on a PC)
 #   device               arm64-ios-ultracanvas: the iphoneos SDK
 #   --with-net           also OpenSSL, c-ares and curl (the manifest's net
 #                        feature), for UltraNet
@@ -44,14 +48,15 @@ for arg in "$@"; do
     case "$arg" in
         --with-net) with_net=1 ;;
         --with-gl) with_gl=1 ;;
-        simulator|device) kind="$arg" ;;
-        -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+        simulator|simulator-x86_64|device) kind="$arg" ;;
+        -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
         *) echo "ios-bootstrap-sysroot: unknown argument: $arg" >&2; exit 2 ;;
     esac
 done
 
 case "$kind" in
     simulator) triplet="arm64-ios-simulator-ultracanvas"; sdk="iphonesimulator" ;;
+    simulator-x86_64) triplet="x64-ios-simulator-ultracanvas"; sdk="iphonesimulator" ;;
     device)    triplet="arm64-ios-ultracanvas";           sdk="iphoneos" ;;
 esac
 
