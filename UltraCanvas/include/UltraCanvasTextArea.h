@@ -2,7 +2,8 @@
 // Advanced text area component with syntax highlighting and full UTF-8 support
 // Version: 3.25.0 - 2026-12-07 - one action is one undo step (typing over a selection, Replace, a spelling
 //                  correction were two or three); typing and deleting join into a step per word; each
-//                  step knows its kind and text: GetUndoSteps / GetRedoSteps, Undo(n) / Redo(n)
+//                  step knows its kind and text: GetUndoSteps / GetRedoSteps, Undo(n) / Redo(n);
+//                  Undo / Redo report the caret where they put it (onCursorPositionChanged)
 // Version: 3.24.0 - 2026-12-05 - ApplyDarkTheme and ApplyTheme colour punctuation, assembly and
 //                 registers: left at TokenStyle's black, ',' ';' '?' ':' vanished on a dark ground;
 //                 ApplyLightTheme puts them and the default colour back after the dark preset

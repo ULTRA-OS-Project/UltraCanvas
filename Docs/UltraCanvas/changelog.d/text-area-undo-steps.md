@@ -10,3 +10,7 @@
   `Indent`, `Outdent`, `Edit`), and `Undo(n)` / `Redo(n)` take several at
   once, setting the text once - what an Undo / Redo history list needs.
   Tested by `Tests/TextAreaUndoStepsTest.cpp`.
+- **`UltraCanvasTextArea`: Undo and Redo report the caret where they put it.**
+  `onCursorPositionChanged` last heard of the caret from the text being set
+  back, at the start of a line, so a status bar's Line / Col were wrong after
+  every Undo and Redo.

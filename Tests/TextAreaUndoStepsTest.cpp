@@ -4,7 +4,8 @@
 //   - typing joins into a step per word, a run of Backspace into one step;
 //   - Replace (and a spelling correction's ReplaceTextRange) is one step;
 //   - GetUndoSteps / GetRedoSteps name each step's kind and text;
-//   - Undo(n) / Redo(n) take several back at once.
+//   - Undo(n) / Redo(n) take several back at once;
+//   - Undo / Redo report the caret where they put it.
 // Runs headless under Xvfb; skips when there is no display.
 // Version: 1.0.0
 // Last Modified: 2026-12-07
@@ -176,6 +177,22 @@ int main() {
         auto steps = area->GetUndoSteps();
         TEST("A long text is cut to 60 characters and an ellipsis",
              steps.size() == 1 && steps[0].text == std::string(60, 'x') + "\xE2\x80\xA6");
+        window->RemoveChild(area);
+    }
+
+    // ===== THE CARET IS REPORTED WHERE UNDO PUTS IT =====
+    {
+        auto area = Fresh(*window, "first line\nsecond");
+        Type(*area, "word");
+        LineColumnIndex reported{-1, -1};
+        area->SetOnCursorPositionChanged([&reported](const LineColumnIndex& pos) { reported = pos; });
+        area->Undo();
+        TEST("Undo reports the caret where it put it",
+             reported.lineIndex == 1 && reported.columnIndex == 6);
+        area->Redo();
+        TEST("Redo reports the caret where it put it",
+             reported.lineIndex == 1 && reported.columnIndex == 10);
+        area->SetOnCursorPositionChanged(nullptr);
         window->RemoveChild(area);
     }
 

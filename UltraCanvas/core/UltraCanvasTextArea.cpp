@@ -3487,6 +3487,9 @@ namespace UltraCanvas {
         SetCursorPosition(current.cursorPosition);
         selectionStart = current.selectionStart;
         selectionEnd   = current.selectionEnd;
+        // SetText reported the caret at the start; a status bar's Line / Col
+        // follow the caret to where it was put back.
+        if (onCursorPositionChanged) onCursorPositionChanged(cursorPosition);
         RequestRedraw();
     }
 
@@ -3512,6 +3515,9 @@ namespace UltraCanvas {
         SetCursorPosition(current.cursorPosition);
         selectionStart = current.selectionStart;
         selectionEnd   = current.selectionEnd;
+        // SetText reported the caret at the start; a status bar's Line / Col
+        // follow the caret to where it was put back.
+        if (onCursorPositionChanged) onCursorPositionChanged(cursorPosition);
         RequestRedraw();
     }
 
