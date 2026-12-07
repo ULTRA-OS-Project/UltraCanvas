@@ -377,6 +377,30 @@ TEST(the_fixture_store_as_html_within_its_budget) {
     if (std::find(report.languages.begin(), report.languages.end(), "de") != report.languages.end()) {
         const std::string german = ReadFile(Join(out, "de/index.html"));
         REQUIRE(german.find("Entdecken") != std::string::npos);   // Discover, from the store's own German catalogue
+        // The detail view's words from the standard set.
+        const std::string app = ReadFile(Join(out, "de/app/org.ultraos.ultravideo/index.html"));
+        REQUIRE(app.find("data-close=\"Schließen\" data-previous=\"Zurück\" data-next=\"Weiter\"") != std::string::npos);
+    }
+
+    // The screenshots (the fixture's UltraVideo has two, 1400 x 900): the
+    // strip 352 px high, each picture's width from its shape (548), the WebP
+    // closest above it as the img; each a link to its detail view - the
+    // largest WebP, the files and the size for the zoom module, which the
+    // page loads. Nothing on the page is the PNG imported.
+    const std::string video = ReadFile(Join(out, "app/org.ultraos.ultravideo/index.html"));
+    REQUIRE(video.find("<div class=\"store-shots\" data-us=\"zoom\"") != std::string::npos);
+    REQUIRE(video.find("<a href=\"/v1/media/org.ultraos.ultravideo/shot-timeline-1400.webp\" data-zoom data-zoom-avif=\"") != std::string::npos ||
+            video.find("<a href=\"/v1/media/org.ultraos.ultravideo/shot-timeline-1400.webp\" data-zoom data-zoom-webp=\"") != std::string::npos);
+    REQUIRE(video.find("/v1/media/org.ultraos.ultravideo/shot-grading-1400.webp\" data-zoom") != std::string::npos);
+    REQUIRE(video.find("data-zoom-width=\"1400\" data-zoom-height=\"900\"") != std::string::npos);
+    REQUIRE(video.find("/v1/media/org.ultraos.ultravideo/shot-timeline-1280.webp 1280w") != std::string::npos);   // a detail-view size
+    REQUIRE(video.find("src=\"/v1/media/org.ultraos.ultravideo/shot-timeline-560.webp\" alt=\"UltraVideo 1\" width=\"548\" height=\"352\"") != std::string::npos);
+    REQUIRE(video.find("sizes=\"(max-width: 628px) 87.1vw, 548px\"") != std::string::npos);
+    REQUIRE(video.find("/v1/assets/js/uc-zoom.") != std::string::npos);
+    REQUIRE(video.find(".png") == std::string::npos);
+    REQUIRE(home.find("/v1/media/org.ultraos.ultravideo/UltraVideo-") != std::string::npos && home.find("UltraVideo.png") == std::string::npos);
+    for (const char* file : {"shot-timeline-1400.webp", "shot-timeline-560.webp", "UltraVideo-64.webp"}) {
+        REQUIRE(std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(Join(out, std::string("media/org.ultraos.ultravideo/") + file))));
     }
 
     // Discover's first visit without its pictures: the page, the stylesheet
@@ -393,6 +417,22 @@ TEST(the_fixture_store_as_html_within_its_budget) {
     REQUIRE(measured == 4);   // the stylesheet and the three modules, under their uc- names
     std::printf("         %zu languages; Discover without its pictures: %zu bytes compressed\n", report.languages.size(), total);
     REQUIRE(total > 0 && total <= 60 * 1024);
+    // A store with a Brazilian text: pt-BR's own words where it has them
+    // (Next), Portuguese's for the rest (Close, Previous).
+    {
+        UltraStore::Catalog brazil = catalog;
+        for (UltraStore::Component& app : brazil.apps) {
+            if (app.id == "org.ultraos.ultravideo") app.summary.byLanguage["pt-BR"] = "Corte e edite vídeo.";
+        }
+        const std::string outBr = Join(dir, "out-br");
+        std::filesystem::create_directories(UltraCanvas::PathFromUtf8(outBr), ec);
+        std::filesystem::copy(UltraCanvas::PathFromUtf8(Join(fixture, "media")), UltraCanvas::PathFromUtf8(Join(outBr, "media")),
+                              std::filesystem::copy_options::recursive, ec);
+        const auto br = WriteWebSite(brazil, outBr, web);
+        REQUIRE(br.Ok());
+        const std::string page = ReadFile(Join(outBr, "pt-BR/app/org.ultraos.ultravideo/index.html"));
+        REQUIRE(page.find("data-close=\"Fechar\" data-previous=\"Anterior\" data-next=\"Próximo\"") != std::string::npos);
+    }
     // ULTRASTORE_HTML_FIXTURE_OUT=<folder> keeps the store there, to look at in a browser.
     if (const char* keep = std::getenv("ULTRASTORE_HTML_FIXTURE_OUT")) {
         std::filesystem::copy(UltraCanvas::PathFromUtf8(out), UltraCanvas::PathFromUtf8(keep),

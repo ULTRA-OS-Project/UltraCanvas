@@ -1,6 +1,7 @@
 // Apps/UltraStoreAdmin/core/WebStoreHtml.cpp
 // The web store as HTML + JavaScript (WebStoreHtml.h): the catalog's apps
 // as UltraSite routes, in every language of the catalog's texts.
+// Version: 0.2.1 - the viewer's Previous / Next from the standard set; a regional language falls back to its parent (pt-BR to pt)
 // Version: 0.2.0 - pictures: srcset in widths for the slot, WebP fallback, the zoom module (a screenshot's detail view)
 // Version: 0.1.1 - web.navigation "swap": the swap navigation; the install module starts again on us:page
 // Version: 0.1.0
@@ -270,15 +271,22 @@ MediaShape ShapeOf(const std::vector<MediaVariant>& variants) {
 // set, English where neither has the text.
 class Words {
 public:
+    // A regional variant over its parent language, as the runtime's
+    // fallback walk does: pt-BR's words where it has them, pt's for the rest.
     Words(const std::string& folder, const std::string& language) {
         if (folder.empty() || language == "en") return;
-        for (const char* set : {"Standard", "UltraStore"}) {
-            UltraCanvas::LocalisationCatalogue catalogue;
-            std::string error;
-            const std::string path = folder + "/" + language + "/" + set + ".json";
-            if (UltraCanvas::UltraLocalisation::ReadCatalogue(path, catalogue, error)) {
-                for (const auto& [key, value] : catalogue.entries) {
-                    if (!value.empty()) entries[key] = value;
+        std::vector<std::string> tags;
+        if (const size_t dash = language.find('-'); dash != std::string::npos && dash > 0) tags.push_back(language.substr(0, dash));
+        tags.push_back(language);
+        for (const std::string& tag : tags) {
+            for (const char* set : {"Standard", "UltraStore"}) {
+                UltraCanvas::LocalisationCatalogue catalogue;
+                std::string error;
+                const std::string path = folder + "/" + tag + "/" + set + ".json";
+                if (UltraCanvas::UltraLocalisation::ReadCatalogue(path, catalogue, error)) {
+                    for (const auto& [key, value] : catalogue.entries) {
+                        if (!value.empty()) entries[key] = value;
+                    }
                 }
             }
         }
