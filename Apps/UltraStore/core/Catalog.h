@@ -4,6 +4,7 @@
 // one shape - releases with packages per target - and a release names the
 // component versions it was built against (depends), so an install is the
 // app plus whatever of those the machine does not have yet.
+// Version: 0.8.1 - MediaVariant::height (a variant's "height", optional)
 // Version: 0.8.0 - icon_variants / screenshot_variants: a picture at fixed sizes and browser formats, for the web store
 // Version: 0.7.2 - account_url: the account service the store signs in to
 // Version: 0.7.1 - market_url: the marketplace service the app page reports a problem to
@@ -126,10 +127,13 @@ Result<void> CheckCategories(const std::vector<std::string>& categories);
 // web store asks the browser which format it decodes (AVIF, WebP) and picks
 // the smallest width at or above its slot, the native store keeps the
 // original. The url is relative to the catalog like every media path.
+// `height` (optional in the catalog, 0 when not said) gives the picture's
+// shape, so a page can size a slot of fixed height before it loads.
 struct MediaVariant {
     std::string format;    // "avif", "webp", "png", "jpeg"
     int width = 0;         // pixels
     std::string url;
+    int height = 0;        // pixels, 0: not said
 };
 
 // A game's facts (the catalog's "game" object on an app in the Games
