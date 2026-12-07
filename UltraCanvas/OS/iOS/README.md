@@ -18,6 +18,14 @@ iOS build, Run workflow, on a branch), not on pull requests: a pull request
 that changes this directory or its sysroot runs it by hand. What it does not
 drive yet: the keyboards, composition and the document picker.
 
+Every run leaves the apps it built as artifacts - for the simulator, for a
+device unsigned, and signed `.ipa` files when the repository has the signing
+secrets: [The packages a CI run leaves](#the-packages-a-ci-run-leaves) says
+how to run each, [Signed packages from CI](#signed-packages-from-ci) what to
+set. **DemoApp is the only application built for iOS so far**: the others
+(UltraFiler, Texter and the rest) reach Android inside MobilePC, which is an
+Android app, and have no iOS target yet.
+
 ## What is here
 
 | File | Role |
@@ -72,6 +80,176 @@ modal window over the first and requires the taps to follow the screen.
 Written and compiled against stand-in UIKit headers on Linux; **not yet built
 with Xcode or run on a simulator** - the iOS workflow runs on `main` and by
 hand, not on pull requests.
+
+## The packages a CI run leaves
+
+On the run's page (Actions, *iOS build*, the run, *Artifacts*). GitHub wraps
+each artifact in a zip of its own, so a downloaded artifact is unzipped once
+for the files below, and a `.zip` among them once more for the `.app`.
+
+| Artifact | Holds | For |
+|---|---|---|
+| `UltraCanvas-ios-simulator-arm64` | `UltraCanvasDemo-simulator-arm64.zip` | the iOS simulator of an Apple-silicon Mac |
+| `UltraCanvas-ios-simulator-x86_64` | `UltraCanvasDemo-simulator-x86_64.zip` | the iOS simulator of an Intel Mac, which is also what a macOS virtual machine on a PC has. Built only when asked for (the *intel_simulator* box of *Run workflow*, or the variable `IOS_INTEL_SIMULATOR` = `true`), and without GL surfaces |
+| `UltraCanvas-ios-device-unsigned` | `UltraCanvasDemo-device-unsigned.zip` | an iPhone or iPad, once signed (`scripts/ios-sign-app.sh`, below) |
+| `UltraCanvas-ios-ipa` | `UltraCanvasDemo-development.ipa`, `-adhoc.ipa`, `-appstore.ipa` - one per kind of provisioning profile the secrets hold | the devices a development or ad hoc profile lists; App Store Connect and TestFlight for `-appstore` |
+| `UltraCanvasDemo-ios-simulator` | the screenshot and logs of the run's own simulator check | reading, not running |
+
+A simulator runs only apps of its Mac's architecture: `arm64` on Apple
+silicon, `x86_64` on an Intel Mac. The simulator needs iOS 16 or later, and
+no Apple account: a simulator runs an unsigned app.
+
+### On a simulator
+
+Start the Simulator app (`open -a Simulator`) and wait for the home screen,
+then install and start the app.
+
+```bash
+xcrun simctl install booted UltraCanvasDemo.app
+```
+
+```bash
+xcrun simctl launch booted org.ultraos.UltraCanvasDemo
+```
+
+Dragging `UltraCanvasDemo.app` onto the simulator's window installs it too.
+The app's log lines go to the unified log.
+
+```bash
+xcrun simctl spawn booted log stream --predicate 'process == "UltraCanvasDemo"'
+```
+
+### On an iPhone or iPad
+
+An iPhone runs only a signed app, and a signature needs an Apple developer
+account. There are three ways, the first needing the least on the Mac.
+
+- **TestFlight.** With the signing and App Store Connect secrets set, *Run
+  workflow* with the *testflight* box uploads the App Store package. Apple
+  processes it (some minutes), and it appears in the TestFlight app on the
+  phones of the testers App Store Connect names. Nothing is connected by
+  cable and no device is registered.
+- **A signed `.ipa` from CI.** `UltraCanvasDemo-development.ipa` (or
+  `-adhoc.ipa`) installs on the devices its profile lists. The phone needs
+  Developer Mode (Settings, Privacy & Security, Developer Mode), which iOS
+  offers once a development app has been installed or the phone has been
+  connected to Xcode. With the phone connected:
+
+  ```bash
+  xcrun devicectl list devices
+  ```
+
+  ```bash
+  xcrun devicectl device install app --device <identifier> UltraCanvasDemo-development.ipa
+  ```
+
+  Xcode's *Devices and Simulators* window (drop the `.ipa` on *Installed
+  Apps*) and Apple Configurator install it too.
+- **Sign the unsigned app yourself.** On a Mac whose keychain has your
+  certificate, with a profile for the app's bundle identifier:
+
+  ```bash
+  scripts/ios-sign-app.sh UltraCanvasDemo.app auto ~/Downloads/Development.mobileprovision
+  ```
+
+  ```bash
+  xcrun devicectl device install app --device <identifier> UltraCanvasDemo.app
+  ```
+
+  The profile must cover the identifier the app was built with: CI builds
+  with the variable `IOS_BUNDLE_PREFIX` (`org.ultraos` without it), so set
+  that to your own prefix, or use a wildcard profile of your team (`*`).
+
+### To the App Store
+
+`UltraCanvasDemo-appstore.ipa` is what App Store Connect takes: signed with
+an Apple Distribution certificate and an App Store profile, built with the
+current SDK, with the keys, the opaque icon and the privacy manifest an
+upload is checked for, and a build number of its own (the run's number). The
+*testflight* box uploads it; so does Transporter (the Mac app, drop the
+`.ipa` on it), or by hand:
+
+```bash
+xcrun altool --upload-app -f UltraCanvasDemo-appstore.ipa -t ios --apiKey <key id> --apiIssuer <issuer id>
+```
+
+An App Store package installs on no device directly: it comes back through
+TestFlight, and from there is submitted for review. What stays the app
+owner's in App Store Connect: the app's record (name, bundle identifier),
+the export compliance answer (the build carries OpenSSL for TLS), the
+screenshots, the description and the review itself.
+
+## Signed packages from CI
+
+Set in the repository's *Settings*, *Secrets and variables*, *Actions*.
+Without the three signing secrets the workflow stops at the unsigned app;
+nothing else changes.
+
+| Name | Kind | What |
+|---|---|---|
+| `IOS_BUNDLE_PREFIX` | variable | the prefix of the apps' bundle identifiers, e.g. `com.example`: DemoApp is then `com.example.UltraCanvasDemo`. It must be the prefix your profiles are for. Default `org.ultraos` |
+| `IOS_CERTIFICATES_P12` | secret | a `.p12` holding the signing certificates **with their private keys**, base64: an *Apple Development* one for development profiles, an *Apple Distribution* one for ad hoc and App Store profiles - either or both |
+| `IOS_CERTIFICATES_PASSWORD` | secret | the password the `.p12` was exported with |
+| `IOS_PROFILES` | secret | a provisioning profile (`.mobileprovision`), or a zip of several, base64. Each app is signed once per kind of profile that fits its bundle identifier |
+| `APPSTORE_API_KEY_ID` | secret | an App Store Connect API key's Key ID (for the *testflight* box only) |
+| `APPSTORE_API_ISSUER_ID` | secret | the Issuer ID shown above the keys |
+| `APPSTORE_API_PRIVATE_KEY` | secret | the contents of the key's `AuthKey_<Key ID>.p8` file |
+| `IOS_XCODE` | variable | optional: the Xcode the apps are built with, e.g. `26.3`. Without it, the newest the runner has. App Store Connect takes only apps built with the current SDK (iOS 26 since 2026-04-28) |
+| `IOS_INTEL_SIMULATOR` | variable | optional: `true` builds the x86_64 simulator app on every run, not only when the box is ticked (one more macOS runner per run) |
+
+Where each comes from, at [developer.apple.com/account](https://developer.apple.com/account)
+(*Certificates, IDs & Profiles*) with a paid Apple Developer Program
+membership:
+
+1. **Certificates.** In Keychain Access, *Certificate Assistant*, *Request a
+   Certificate From a Certificate Authority*, saved to disk. Under
+   *Certificates*, add an *Apple Development* and an *Apple Distribution*
+   certificate with that request, download both and open them: they join
+   their private key in the keychain. In Keychain Access, *My Certificates*,
+   select both, *Export 2 items* as a `.p12` with a password.
+
+   ```bash
+   base64 -i Certificates.p12 | pbcopy
+   ```
+
+   Paste as `IOS_CERTIFICATES_P12`; the password is
+   `IOS_CERTIFICATES_PASSWORD`.
+2. **Identifier.** Under *Identifiers*, an App ID for
+   `<prefix>.UltraCanvasDemo` (explicit - App Store Connect wants one per
+   app). Set the variable `IOS_BUNDLE_PREFIX` to `<prefix>`.
+3. **Devices.** Under *Devices*, each iPhone and iPad a development or ad hoc
+   build should install on, by its identifier (UDID: Finder shows it for a
+   connected phone, or `xcrun devicectl list devices`).
+4. **Profiles.** Under *Profiles*: *iOS App Development* (the App ID, the
+   development certificate, the devices) for a build that runs on your own
+   devices; *App Store Connect* (the App ID, the distribution certificate)
+   for TestFlight and the App Store; *Ad Hoc* for testers' registered devices
+   without TestFlight. Download them.
+
+   ```bash
+   zip -j profiles.zip *.mobileprovision
+   ```
+
+   ```bash
+   base64 -i profiles.zip | pbcopy
+   ```
+
+   Paste as `IOS_PROFILES`. A secret holds 48 KB: three or four profiles zip
+   into that; a wildcard development profile covers every app at once.
+5. **App Store Connect** ([appstoreconnect.apple.com](https://appstoreconnect.apple.com)).
+   *Apps*, *New App* with the bundle identifier, once. Under *Users and
+   Access*, *Integrations*, *App Store Connect API*, a team key with the
+   *App Manager* role: its Key ID, the Issuer ID above the list, and the
+   `.p8` file it lets you download once are the three `APPSTORE_API_*`
+   secrets.
+
+What a run did with them is in its summary: the Xcode and SDK it built with,
+each package made, and each profile it passed over (no profile for the
+bundle identifier, or its certificate not in the `.p12`).
+`scripts/ios-profile.py list <folder>` says what a profile is - its kind, the
+identifier it covers, its expiry - and `scripts/ios-make-ipas.sh <profiles>
+<out> <App.app>...` is the step CI runs, for a Mac with the certificates in
+its keychain.
 
 ## Building
 
@@ -152,8 +330,11 @@ PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" cmake --build 
 
 Ninja signs nothing; `scripts/ios-sign-app.sh` does what Xcode would. It
 copies the profile in as `embedded.mobileprovision` and signs the bundle
-with the entitlements the profile grants. It refuses a profile for another
-bundle identifier and a simulator binary.
+with the entitlements the profile grants, the app's own identifier in place
+of a wildcard. It refuses a profile for another bundle identifier and a
+simulator binary. The identity is named, or `auto`: the one in the keychain
+whose certificate the profile carries. The profile may be a folder of them,
+from which the best for the app is taken.
 
 ```bash
 scripts/ios-sign-app.sh build-ios-device/UltraCanvasDemo.app "Apple Development: Jane Doe (ABCDE12345)" ~/Downloads/Development.mobileprovision
@@ -171,10 +352,17 @@ scripts/ios-package-ipa.sh build-ios-device/UltraCanvasDemo.app UltraCanvasDemo.
 ```
 
 Every app gets its home screen icon after each link (`scripts/ios-app-icon.sh`):
-its `media/appicon` picture, fitted into a 1024-point square, compiled by
-`actool` into the bundle's `Assets.car` as Xcode would, with the icon keys
-merged into `Info.plist`. The App Store wants that picture opaque; an app that
-ships there gives its own.
+its `media/appicon` picture, fitted into a 1024-point square over white with
+no alpha channel (the App Store refuses one), compiled by `actool` into the
+bundle's `Assets.car` as Xcode would, with the icon keys merged into
+`Info.plist`.
+
+Every app also gets the `Info.plist` keys Xcode writes into what it builds
+(`scripts/ios-bundle-keys.sh`): the SDK and Xcode that built it, its
+platform, the oldest iOS it runs on. App Store Connect refuses an upload
+without them. `-DULTRACANVAS_IOS_BUILD_NUMBER=<n>` sets the build number
+(`CFBundleVersion`), which App Store Connect takes once per version; without
+it the build number is the version.
 
 Every app bundle carries `packaging/PrivacyInfo.xcprivacy`, the privacy
 manifest App Store Connect asks for. It explains the "required reason" APIs
@@ -192,8 +380,15 @@ its own.
 - **The audio codecs beyond miniaudio's own** (FLAC, Vorbis, Opus encode,
   AAC through FAAD2 / fdk-aac): not in the sysroot, so those formats are not
   offered. AVFoundation could decode AAC instead.
-- **A run on a device:** CI builds for devices but cannot sign or run that
-  build; nothing has been seen on an iPhone or iPad yet.
-- **The App Store:** an upload (Transporter or `altool`) and the export
-  compliance answer (`ITSAppUsesNonExemptEncryption`), which are the app
-  owner's: what an app encrypts, and with what, is theirs to declare.
+- **A run on a device:** CI builds for devices and signs with the
+  repository's secrets, but cannot run that build; nothing has been seen on
+  an iPhone or iPad yet.
+- **The other applications:** only DemoApp has an iOS target. UltraFiler,
+  Texter, UltraViewer, UltraPaint and ArtCreator run on Android inside
+  MobilePC, which stands on the Android backend's desktop mode; an iOS app
+  for any of them is its own piece of work (a bundle target, its resources,
+  and what a sandboxed phone lets a file manager see).
+- **The App Store:** the export compliance answer
+  (`ITSAppUsesNonExemptEncryption`) is the app owner's: what an app encrypts,
+  and with what, is theirs to declare. The x86_64 simulator build has only
+  been compiled, never run: the runners are Apple silicon.

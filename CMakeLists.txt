@@ -457,6 +457,32 @@ if(IOS)
                 "$<TARGET_BUNDLE_DIR:${target}>" "${_platform}" "${_minimum}"
             VERBATIM)
     endfunction()
+    # The build number of the iOS apps (CFBundleVersion). App Store Connect
+    # takes each number once per version, so CI gives every run its own
+    # (ios-build.yml); empty leaves it the version, which is right for a
+    # build that is not uploaded.
+    set(ULTRACANVAS_IOS_BUILD_NUMBER "" CACHE STRING
+        "Build number of the iOS apps (CFBundleVersion); empty: the version")
+    # The Info.plist keys Xcode writes into every app it builds and a Ninja
+    # build lacks - the SDK and Xcode that built it, its platform, the oldest
+    # iOS it runs on - after each link (scripts/ios-bundle-keys.sh): App
+    # Store Connect refuses an upload without them.
+    function(ultracanvas_ios_bundle_keys target)
+        if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
+            set(_platform iphonesimulator)
+        else()
+            set(_platform iphoneos)
+        endif()
+        set(_minimum "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+        if(NOT _minimum)
+            set(_minimum 16.0)
+        endif()
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND bash "${CMAKE_SOURCE_DIR}/scripts/ios-bundle-keys.sh"
+                "$<TARGET_BUNDLE_DIR:${target}>" "${_platform}" "${_minimum}"
+                "${ULTRACANVAS_IOS_BUILD_NUMBER}"
+            VERBATIM)
+    endfunction()
     set(BUILD_CHATCUBE OFF CACHE BOOL "Build the ChatCube messenger")
     set(BUILD_ULTRAPRESS OFF CACHE BOOL "Build the UltraPress engine and command line")
     set(BUILD_ULTRASITE OFF CACHE BOOL "Build the UltraSite module")
@@ -1710,6 +1736,7 @@ if(BUILD_DEMO_APP)
             media/fonts media/icons media/appicon media/images media/vector
             media/flags media/textsamples media/diagrams media/docs media/locale)
         ultracanvas_ios_privacy_manifest(UltraCanvasDemo)
+        ultracanvas_ios_bundle_keys(UltraCanvasDemo)
         ultracanvas_ios_app_icon(UltraCanvasDemo "${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/Demo.png")
         foreach(_uc_dir IN LISTS _uc_ios_demo_resources)
             if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_uc_dir}")
@@ -1998,6 +2025,7 @@ if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
             "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios/sample.mp3"
         VERBATIM)
     ultracanvas_ios_privacy_manifest(UltraCanvasIosCheck)
+    ultracanvas_ios_bundle_keys(UltraCanvasIosCheck)
     ultracanvas_ios_app_icon(UltraCanvasIosCheck "${CMAKE_SOURCE_DIR}/media/appicon/Demo.png")
     message(STATUS "  [✓] UltraCanvasIosCheck - the simulator's audio, video, GL and UI check")
 endif()

@@ -9,10 +9,11 @@
 # scale every icon from. actool compiles it into the bundle's Assets.car, and
 # the icon keys it reports (CFBundleIcons, CFBundleIcons~ipad) are merged into
 # the bundle's Info.plist. CMakeLists.txt runs this after each link of an iOS
-# app. The App Store wants that 1024 picture without transparency: an app
-# that ships there gives an opaque one of its own.
+# app. The square is opaque - the picture drawn over white, no alpha channel:
+# the home screen shows a transparent corner black, and App Store Connect
+# refuses an icon that has an alpha channel at all.
 #
-# Needs macOS with Xcode (sips, actool, PlistBuddy).
+# Needs macOS with Xcode (swift, sips, actool, PlistBuddy).
 set -euo pipefail
 
 icon="${1:?usage: ios-app-icon.sh <icon.png> <App.app> <iphoneos|iphonesimulator> <minimum iOS>}"
@@ -37,9 +38,52 @@ cat > "$set_dir/Contents.json" <<'JSON'
 }
 JSON
 
-# Fit within 1024 x 1024, then pad to the square.
-sips -Z 1024 "$icon" --out "$work/fitted.png" >/dev/null
-sips -p 1024 1024 --padColor FFFFFF "$work/fitted.png" --out "$set_dir/icon-1024.png" >/dev/null
+# Fit within 1024 x 1024, centred on a white square with no alpha channel.
+# CoreGraphics through a Swift script: sips fits and pads, but keeps the
+# picture's own transparency.
+cat > "$work/flatten.swift" <<'SWIFT'
+import CoreGraphics
+import Foundation
+import ImageIO
+
+let arguments = CommandLine.arguments
+guard arguments.count == 3,
+      let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: arguments[1]) as CFURL, nil),
+      let picture = CGImageSourceCreateImageAtIndex(source, 0, nil),
+      let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let context = CGContext(data: nil, width: 1024, height: 1024, bitsPerComponent: 8,
+                              bytesPerRow: 0, space: space,
+                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
+    exit(1)
+}
+let side = CGFloat(1024)
+context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+let scale = min(side / CGFloat(picture.width), side / CGFloat(picture.height))
+let width = CGFloat(picture.width) * scale
+let height = CGFloat(picture.height) * scale
+context.interpolationQuality = .high
+context.draw(picture, in: CGRect(x: (side - width) / 2, y: (side - height) / 2,
+                                 width: width, height: height))
+guard let flat = context.makeImage(),
+      let destination = CGImageDestinationCreateWithURL(
+          URL(fileURLWithPath: arguments[2]) as CFURL, "public.png" as CFString, 1, nil) else {
+    exit(1)
+}
+CGImageDestinationAddImage(destination, flat, nil)
+exit(CGImageDestinationFinalize(destination) ? 0 : 1)
+SWIFT
+flat="$set_dir/icon-1024.png"
+if ! xcrun --sdk macosx swift "$work/flatten.swift" "$icon" "$flat" ||
+   ! sips -g hasAlpha "$flat" 2>/dev/null | grep -q 'hasAlpha: no'; then
+    # The icon still shows on a device and in the simulator; only App Store
+    # Connect minds the alpha channel - so a build meant for it
+    # (UC_IOS_ICON_STRICT=1, as CI sets) stops here instead.
+    echo "ios-app-icon: warning: could not flatten '$icon' onto white (swift); the icon keeps its transparency, which App Store Connect refuses" >&2
+    [ "${UC_IOS_ICON_STRICT:-}" = "1" ] && exit 1
+    sips -Z 1024 "$icon" --out "$work/fitted.png" >/dev/null
+    sips -p 1024 1024 --padColor FFFFFF "$work/fitted.png" --out "$flat" >/dev/null
+fi
 
 xcrun actool "$work/Assets.xcassets" --compile "$app" \
     --platform "$platform" --minimum-deployment-target "$minimum" \
