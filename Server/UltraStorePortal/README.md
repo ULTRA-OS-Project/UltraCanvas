@@ -63,7 +63,9 @@ application send a person to register and get them back signed in (*One
 sign-in for every service*, *Which account*); 0.18.0 is the feedback
 board (*Feedback*); 0.19.0 is the operator's staff - the roles, two-factor
 sign-in and the sign-in of the team's applications (*The operator's
-staff*); *What comes next* names the rest.
+staff*); 0.20.0 publishes the pictures as WebP and AVIF at the sizes the
+pages show them, with a detail view (*The pictures*); *What comes next*
+names the rest.
 
 ## Decisions
 
@@ -276,6 +278,66 @@ is an addition to a page that works without it:
 | `POST /console/apps/<id>/releases/<n>/packages/` | a package uploaded |
 | `GET, POST .../packages/<n>/edit/` | a package's fields: the dialog's form for the script, a page of its own without it |
 | `POST .../packages/<n>/delete/` | a package and its archive removed |
+
+### The pictures
+
+**Nothing a page or the catalog publishes is the file that was uploaded,
+and nothing is a PNG** (0.20.0, `store/pictures.py`). An icon, a screenshot
+and a shop's picture are converted the moment they are saved, whichever
+form, command or test saved them (`App.save`, `Screenshot.save`,
+`ProductImage.save`):
+
+- the upload is replaced by a **WebP master** of the same name - upright,
+  sRGB, without metadata, at most 1024 px wide for an icon (lossless) and
+  2560 px for a screenshot or a shop's picture (quality 90); a screenshot
+  or a product shown on white loses a transparent ground, an icon keeps
+  its alpha. The PNG or JPEG that came in is removed;
+- beside it the **variants**, `<stem>-<width>.avif` (quality 60) and
+  `.webp` (quality 82; lossless for an icon), at the widths the layouts
+  draw the picture at, 1x and 2x, never above the master's own width (which
+  is always one of them, and whose WebP is the master itself):
+
+  | Kind | Widths | The slots (portal.css) |
+  |---|---|---|
+  | icon | 48, 64, 72, 96, 128, 144, 160, 192, 320, 480, 640, 1024 | the console's lists 48, the cards 64, the basket 72, the listing 96, an app's page 160, a shop's card and hero |
+  | screenshot | the widths of 130, 220, 260, 340, 440 and 680 px high, and 640, 960, 1280, 1920, 2560 wide | the console's thumbnails 130 high; the strip on an app's page 340 high (220 under 800 px); the front page's hero; the **detail view** |
+  | shop picture | 72, 144, 320, 480, 640, 960, 1280, 1920, 2560 | the gallery's thumbnails 72, its main picture ~520, the detail view |
+
+  Two widths closer than 6 % are one file. AVIF is written when the
+  server's Pillow has it (the wheels since 11.2); WebP always;
+- what was written is kept on the record (`App.icon_variants`,
+  `Screenshot.variants`, `ProductImage.variants`): the master's name, its
+  size and each file's format, width, height and name. A picture that does
+  not decode keeps its file and has no variants; its pages show the file.
+
+The pages draw a picture with `{% picture %}` (`web/pictures.py`, `{% load
+portal_pictures %}`): a `<picture>` with an AVIF and a WebP `<source>`, the
+`srcset` in widths and the slot's `sizes` - a fixed slot's width, or for the
+strip the width its height gives the picture's own shape - so the browser
+fetches the one file that fills the slot at the screen's density; the
+`<img>` is the WebP closest above the slot, with the picture's width and
+height so the page does not move while it loads.
+
+**The detail view.** A screenshot on an app's page, in the console's
+listing and in the operator's review, and a shop's picture in its gallery,
+is a link (`{% zoom %}`) to the largest WebP - what a browser without the
+script opens. With the script (`portal.js`) the link opens the picture in a
+viewer at the window's size, the browser choosing among the detail sizes up
+to 2560 px; the arrow keys, a swipe and the buttons go to the other
+pictures of the strip, Escape or a click beside the picture closes it. In a
+shop's gallery a thumbnail makes its picture the main one, and the main one
+opens the viewer.
+
+**The catalog** names the WebP as well: `icon` is the smallest WebP at
+least 256 px wide, each of `screenshots` the one at least 1920 px wide (or
+the widest), and every file is listed in `icon_variants` and
+`screenshot_variants` (`format`, `width`, `url`), the lists the native
+store's catalog already reads ([the store's README](../../Docs/UltraStore/README.md)).
+
+**What was uploaded before 0.20.0** is converted once by `ultrastore-portal
+pictures`, which publishes the catalog afterwards; it does nothing for a
+picture converted already, and `--again` makes every picture's variants
+anew (after the sizes changed), keeping the masters.
 
 ## Buying
 
@@ -1392,7 +1454,8 @@ Under `ULTRASTORE_PORTAL_DATA_DIR` (`./var` on a developer's machine):
 
 | | |
 |---|---|
-| `media/apps/<app id>/` | icons and screenshots; public |
+| `media/apps/<app id>/` | icons and screenshots: the WebP masters and their AVIF / WebP variants (*The pictures*); public |
+| `media/products/<app id>/` | a shop's pictures, the same way, and its samples; public |
 | `packages/<sha256>.<format>` | every uploaded package; **never served** |
 | `public/v1/` | the publish folder: `catalog.json`, `catalog.json.sig`, `packages/` (hard links into the package store), `restricted/` (a paid app's packages without a trial - served to a signed link only) |
 | `static/` | `collectstatic`'s output |
@@ -1428,6 +1491,7 @@ mysql -u root -e "CREATE DATABASE ultrastore_portal CHARACTER SET utf8mb4;
 # /etc/ultrastore-portal.env from deploy/ultrastore-portal.env.example, then:
 set -a; . /etc/ultrastore-portal.env; set +a
 ultrastore-portal migrate
+ultrastore-portal pictures                  # after an upgrade from before 0.20.0: the pictures as WebP and AVIF
 ultrastore-portal createsuperuser           # the first operator, an admin; the others are made operators in /admin/
 systemctl enable --now ultrastore-portal
 ```
@@ -1506,6 +1570,8 @@ ultrastore_portal/
                    Report, AuditEntry, CatalogSnapshot
     services.py    every change of state, each one audited: apply, decide, submit, review, suspend
     catalog.py     the catalog built, signed, counted and laid out
+    pictures.py    an uploaded picture as WebP and AVIF at the layouts' sizes
+    management/commands/pictures.py   what was uploaded before, converted
     packages.py    the package store: hashed on upload, checked, private
     queries.py     the one search the pages and the JSON service share
     constants.py   the fixed lists the catalog is written from (categories, systems, formats)
@@ -1522,7 +1588,7 @@ ultrastore_portal/
                    services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
                    products.json, reply_texts.json, mail_texts.json
   web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, forms.py,
-                   ui.py (a form's field with Bootstrap's classes)
+                   ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
                    operators.py (the team's applications signing in)
@@ -1585,7 +1651,7 @@ In the order the store needs it:
    the reviewer downloads the build and checks by hand.
 11. **Translations** of listings (the catalog carries a text per language;
    the portal stores the one the publisher wrote) and of the portal's own
-   pages; picture variants (`icon_variants`, `screenshot_variants`).
+   pages.
 12. Discount and affiliate codes (a `code` sent with a checkout is kept on
    the order and takes nothing off), strikes and notices to publishers, a
    hash chain over the audit log, statistics for publishers.

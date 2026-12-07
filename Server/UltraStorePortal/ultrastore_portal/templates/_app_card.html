@@ -1,5 +1,5 @@
-<a class="card app-card h-100" href="{{ app.get_absolute_url }}">
-  {% if app.icon %}<img class="app-icon" src="{{ app.icon.url }}" alt="" width="64" height="64" loading="lazy">{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
+{% load portal_pictures %}<a class="card app-card h-100" href="{{ app.get_absolute_url }}">
+  {% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 %}{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
   <span class="min-w-0">
     <span class="name d-block">{{ app.name }}</span>
     <span class="line">{{ app.summary }}</span>

@@ -1,6 +1,7 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
+Version: 0.20.0 - the template library portal_pictures (web/pictures.py)
 Version: 0.19.0 - the team's applications sign in at the portal (OPERATOR_SESSION_HOURS); FEEDBACK_OPERATOR_SESSION_SECRET went
 Version: 0.18.0 - the feedback board (FEEDBACK_STAFF_TOKEN, FEEDBACK_MAX_ATTACHMENT_MB, FEEDBACK_MAX_ATTACHMENTS,
                   FEEDBACK_ITEMS_PER_HOUR, FEEDBACK_COMMENTS_PER_HOUR)
@@ -173,7 +174,7 @@ TEMPLATES = [
                 "ultrastore_portal.web.context.portal",
             ],
             # {% load portal_ui %}: a form's field drawn with Bootstrap's classes (web/ui.py).
-            "libraries": {"portal_ui": "ultrastore_portal.web.ui"},
+            "libraries": {"portal_ui": "ultrastore_portal.web.ui", "portal_pictures": "ultrastore_portal.web.pictures"},
         },
     },
 ]

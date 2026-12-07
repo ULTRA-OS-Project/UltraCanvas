@@ -1,6 +1,6 @@
-{% with app=product.app %}
+{% load portal_pictures %}{% with app=product.app %}
 <a class="card product-card h-100{% if product.shop == 'video' %} wide{% elif product.shop == 'books' %} tall{% endif %}" href="{{ product.get_absolute_url }}">
-  {% if app.icon %}<img class="cover" src="{{ app.icon.url }}" alt="" loading="lazy">{% else %}<span class="cover">{{ app.name|slice:":2" }}</span>{% endif %}
+  {% if app.icon %}{% picture app.icon_picture "(min-width: 1400px) 264px, (min-width: 1200px) 25vw, (min-width: 768px) 33vw, 50vw" class="cover" %}{% else %}<span class="cover">{{ app.name|slice:":2" }}</span>{% endif %}
   <span class="body">
     <span class="d-flex align-items-start gap-2"><span class="name flex-grow-1">{{ app.name }}</span>{% if product.is_deal %}<span class="deal-badge">-{{ product.deal_percent }}%</span>{% endif %}</span>
     {% if product.creator %}<span class="small text-secondary">{{ product.creator }}</span>{% endif %}
