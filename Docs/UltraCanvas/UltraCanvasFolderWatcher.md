@@ -123,7 +123,7 @@ alive and a rescan covers them.
 Platform code lives under `UltraCanvas/OS/<Platform>/`; the core file holds no
 operating system calls at all. A platform is wired up by dropping its backend
 there and adding it to the `ULTRACANVAS_HAS_NATIVE_FOLDER_WATCH` condition in
-the **top-level** `CMakeLists.txt`. That decision has to be made above the
+`cmake/UltraCanvasPlatformFeatures.cmake`. That decision has to be made above the
 subdirectories because the library and `Tests/` both consume it: without the
 define the core file compiles a null-returning fallback, so the two scopes
 disagreeing is a duplicate symbol at link time in one direction and a missing

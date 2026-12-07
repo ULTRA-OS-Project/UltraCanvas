@@ -69,8 +69,7 @@ listed — which is why UltraFiler keeps the computers opened by name
 | Windows | `WNetOpenEnumW` / `WNetEnumResourceW` (the computers, and a server's folders when `NetShareEnum` is refused), Function Discovery's WS-Discovery provider (`IFunctionDiscovery`, the computers that announce themselves only that way; its interfaces are declared in the backend, because mingw-w64's `functiondiscoveryapi.h` has `IFunctionInstance`'s slots in the wrong order), `NetShareEnum` (the shares), the `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss` key (the distributions). `mpr.dll` and `netapi32.dll` are **loaded from System32 when first needed**, never imported: an installed package can carry an ImageMagick coder named `mpr.dll`, and Windows matches modules by base name — see `UltraCanvasCoderModuleRepair.h`. |
 | everything else | none — every list is empty. A Linux desktop mounts the shares it opens through GVFS ([`ListGvfsVolumes`](UltraCanvasVolumeMonitor.md#gvfs-places)); macOS mounts them under `/Volumes`. |
 
-Wired up by the `ULTRACANVAS_HAS_NETWORK_PLACES` condition in the top-level
-`CMakeLists.txt`; without it the core file compiles the empty lists.
+Wired up by the `ULTRACANVAS_HAS_NETWORK_PLACES` condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without it the core file compiles the empty lists.
 
 ## UltraFiler
 

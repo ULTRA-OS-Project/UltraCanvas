@@ -83,8 +83,7 @@ is rebuilt on every navigation. The mount table alone answers the question.
 Platform code lives under `UltraCanvas/OS/<Platform>/`; the core file's only
 operating system calls are the ones the mount test needs. A platform is wired up
 by dropping its backend there and adding it to the
-`ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR` condition in the **top-level**
-`CMakeLists.txt` — that decision is made above the subdirectories because the
+`ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR` condition in `cmake/UltraCanvasPlatformFeatures.cmake` — that decision is made above the subdirectories because the
 library and `Tests/` both consume it, and without the define the core file
 compiles null-returning fallbacks, so the two scopes disagreeing is a duplicate
 symbol at link time in one direction and a missing one in the other.

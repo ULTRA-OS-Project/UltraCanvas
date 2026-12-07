@@ -61,7 +61,7 @@
 #include "UltraCanvasListModel.h"
 #include "UltraCanvasListDelegate.h"
 #include "UltraCanvasTextEditorHelpers.h"
-#include "UltraCanvasTextEditorDialogs.h"
+#include "UltraCanvasGoToLineDialog.h"
 #include "UltraCanvasEncoding.h"
 #include "UltraCanvasNativeDialogs.h"
 #include "UltraCanvasRichTextPrint.h"

@@ -8396,6 +8396,26 @@ else()
     message(STATUS "  ToolbarThemeTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== GO TO LINE DIALOG TEST =====
+# What the Go to Line field reads: a line, or line:column.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building GoToLineDialogTest...")
+    add_executable(GoToLineDialogTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/GoToLineDialogTest.cpp
+    )
+    target_include_directories(GoToLineDialogTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(GoToLineDialogTest PRIVATE cxx_std_20)
+    target_link_libraries(GoToLineDialogTest PRIVATE UltraCanvas)
+    set_target_properties(GoToLineDialogTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME GoToLineDialogTest COMMAND GoToLineDialogTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: GoToLineDialogTest")
+else()
+    message(STATUS "  GoToLineDialogTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXT AREA SYNTAX COLOURS TEST =====
 # Every syntax colour of the text area's light and dark presets reads on its
 # ground, also after a switch from one to the other.

@@ -55,7 +55,7 @@ exclude each other, which is what the test relies on.
 | Android, WebAssembly | None: one process per application there anyway. `Acquire()` answers `Unsupported`. |
 
 The platform decision is the single `ULTRACANVAS_HAS_NATIVE_INSTANCE_LOCK`
-condition in the top-level `CMakeLists.txt`; the library and
+condition in `cmake/UltraCanvasPlatformFeatures.cmake`; the library and
 `Tests/InstanceLockTest.cpp` (ctest: `InstanceLockTest`) both follow it.
 
 ## Who uses it

@@ -70,7 +70,7 @@ once instead of two hundred times.
 
 Adding a platform means dropping a `NativeProbeFileLocks` implementation under
 `OS/<Platform>/` and adding it to the `ULTRACANVAS_HAS_NATIVE_FILE_LOCK`
-condition in the top-level `CMakeLists.txt`; nothing above the header changes.
+condition in `cmake/UltraCanvasPlatformFeatures.cmake`; nothing above the header changes.
 
 ## What it cannot see
 
