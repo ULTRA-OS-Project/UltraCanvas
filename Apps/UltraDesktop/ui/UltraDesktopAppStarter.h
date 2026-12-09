@@ -30,6 +30,9 @@
 // of time (Preload, a little after it starts), and a later Open shows that
 // list at once and reads it again behind it. One click starts an
 // application; a right click pins it to the taskbar or unpins it.
+// Version: 0.8.1 - in front and active when it opens, and when it is asked
+//                  for again while open (it came up behind the desktop on
+//                  Windows, and a minimised one stayed minimised)
 // Version: 0.8.0 - the tree beside a list is back, as a third display
 // Version: 0.7.0 - a second display: group boxes (Pinned, Recently used apps,
 //                  the ULTRA OS app suite, the categories in pairs), and the
@@ -128,7 +131,9 @@ public:
 
     void Open();
     void Raise();
-    bool IsOpen() const { return open_; }
+    // Open while its window is: a window destroyed without its close
+    // (the system took it down) opens anew rather than being raised.
+    bool IsOpen() const { return open_ && window_ && window_->IsCreated(); }
 
     // Show these applications in place of the ones the window read for
     // itself: the window's own loader calls this, and so does a host - or a
