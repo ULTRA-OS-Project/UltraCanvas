@@ -33,3 +33,9 @@
     as cut off although the wheel and the chevron reach it.
     `UltraCanvasToolbar::GetOverflowMode` is new for it.
   - Test: `MediaViewerFullScreenTest`.
+- **NetworkMonitorTests: the loopback filter check counts only loopback
+  sockets.** It asserted that no TCP socket on the machine had the test's
+  port numbers once loopback was filtered out, but the snapshot lists every
+  process's sockets, and another's connection to a non-loopback address can
+  share a local port number; on a CI runner running tests in parallel it did,
+  and the check failed with the filter working.
