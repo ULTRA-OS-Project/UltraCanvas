@@ -5,7 +5,8 @@
 //   - Replace (and a spelling correction's ReplaceTextRange) is one step;
 //   - GetUndoSteps / GetRedoSteps name each step's kind and text;
 //   - Undo(n) / Redo(n) take several back at once;
-//   - Undo / Redo report the caret where they put it.
+//   - Undo / Redo report the caret where they put it;
+//   - AppendText saves no step in a read-only area, one Edit step otherwise.
 // Runs headless under Xvfb; skips when there is no display.
 // Version: 1.0.0
 // Last Modified: 2026-12-07
@@ -193,6 +194,35 @@ int main() {
         TEST("Redo reports the caret where it put it",
              reported.lineIndex == 1 && reported.columnIndex == 10);
         area->SetOnCursorPositionChanged(nullptr);
+        window->RemoveChild(area);
+    }
+
+    // ===== APPENDED TEXT =====
+    {
+        // A read-only area - an output panel - keeps no undo history.
+        auto area = Fresh(*window, "");
+        Type(*area, "typed");
+        area->SetReadOnly(true);
+        area->AppendText("line 1\n");
+        area->AppendText("line 2\n");
+        TEST("Appending to a read-only area saves no undo step",
+             !area->CanUndo() && !area->CanRedo() && area->GetUndoSteps().empty());
+        TEST("...and appends all the same", area->GetText() == "typedline 1\nline 2\n");
+        window->RemoveChild(area);
+    }
+    {
+        // An editable area records an append as one Edit step.
+        auto area = Fresh(*window, "");
+        Type(*area, "abc");
+        area->AppendText(" and more");
+        auto steps = area->GetUndoSteps();
+        TEST("An append to an editable area is one Edit step",
+             steps.size() == 2 && steps[0].kind == TextEditKind::Edit && steps[0].text == " and more" &&
+             steps[1].kind == TextEditKind::Typing);
+        Type(*area, "x");
+        TEST("...and typing after it starts a step of its own", area->GetUndoSteps().size() == 3);
+        area->Undo(2);
+        TEST("Undo takes the typing and the append back", area->GetText() == "abc");
         window->RemoveChild(area);
     }
 

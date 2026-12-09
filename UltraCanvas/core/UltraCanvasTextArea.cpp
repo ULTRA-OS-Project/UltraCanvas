@@ -882,10 +882,26 @@ namespace UltraCanvas {
         // InsertText's incremental line-layout handling and cursor auto-scroll.
         bool wasReadOnly = isReadOnly;
         isReadOnly = false;
-        ClearSelection();
-        int last = std::max(0, GetLineCount() - 1);
-        cursorPosition = LineColumnIndex{last, GetLineVisibleLength(last)};
-        InsertText(text);
+        // Every undo step is a copy of the whole text: a log appended to line
+        // by line would copy itself a hundred times over. Nobody undoes in a
+        // read-only area, so it keeps no history. An editable one has to
+        // record the append - an Undo of an earlier edit puts back the whole
+        // text as it was then - as one step of its own, not as typing.
+        const bool wasSuspended = undoSuspended;
+        if (wasReadOnly) {
+            undoSuspended = true;
+            undoStack.clear();
+            redoStack.clear();
+            editRunOpen = false;
+        }
+        {
+            EditStep step(*this, TextEditKind::Edit, text);
+            ClearSelection();
+            int last = std::max(0, GetLineCount() - 1);
+            cursorPosition = LineColumnIndex{last, GetLineVisibleLength(last)};
+            InsertText(text);
+        }
+        undoSuspended = wasSuspended;
         isReadOnly = wasReadOnly;
     }
 
@@ -3417,6 +3433,7 @@ namespace UltraCanvas {
 
     void UltraCanvasTextArea::SaveState(TextEditKind kind, const std::string& text,
                                         const std::string& replacement) {
+        if (undoSuspended) return;
         if (editStepDepth > 0) {
             if (editStepSaved) return;            // this action has its step
             editStepSaved = true;

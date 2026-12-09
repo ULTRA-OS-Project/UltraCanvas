@@ -14,3 +14,8 @@
   `onCursorPositionChanged` last heard of the caret from the text being set
   back, at the start of a line, so a status bar's Line / Col were wrong after
   every Undo and Redo.
+- **`UltraCanvasTextArea::AppendText` on a read-only area saves no undo
+  step.** Every step is a copy of the whole text, so an output panel fed
+  line by line copied its log up to 100 times; a read-only area now keeps
+  no undo history. In an editable area an append is one step of its own
+  (`TextEditKind::Edit`) rather than typing.

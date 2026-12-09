@@ -401,6 +401,11 @@ into a step per word: a word typed after a space starts a new step, and a new
 line goes with the word before it. A run of Backspace or Delete is one step.
 Moving the caret, or an Undo, ends the run.
 
+Text a program adds with `AppendText` is no typing. A read-only area (an
+output panel, a log) keeps no undo history at all, since every step is a copy
+of the whole text. In an editable area an append is one step of its own
+(`TextEditKind::Edit`).
+
 Each step says what it did, for a history list beside an Undo button:
 
 | `TextEditStep` field | Meaning |

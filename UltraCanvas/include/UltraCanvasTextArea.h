@@ -4,6 +4,8 @@
 //                  correction were two or three); typing and deleting join into a step per word; each
 //                  step knows its kind and text: GetUndoSteps / GetRedoSteps, Undo(n) / Redo(n);
 //                  Undo / Redo report the caret where they put it (onCursorPositionChanged)
+//                  AppendText on a read-only area saves no undo step (a log copied its whole
+//                  text up to 100 times); on an editable one it is one Edit step
 // Version: 3.24.0 - 2026-12-05 - ApplyDarkTheme and ApplyTheme colour punctuation, assembly and
 //                 registers: left at TokenStyle's black, ',' ';' '?' ':' vanished on a dark ground;
 //                 ApplyLightTheme puts them and the default colour back after the dark preset
@@ -631,7 +633,10 @@ namespace UltraCanvas {
         // Text manipulation - now UTF-8 aware
         void SetText(const std::string& text, bool runNotifications = true);
         // Programmatic append at the end (works on read-only areas; used for
-        // console/log output). Auto-scrolls to the bottom.
+        // console/log output). Auto-scrolls to the bottom. A read-only area
+        // keeps no undo history: an append saves no step and drops any left
+        // from before. In an editable area it is one step (TextEditKind::Edit),
+        // as an Undo of an earlier edit puts the whole text back as it was.
         void AppendText(const std::string& text);
         std::string GetText() const;
         // Text with internal \n converted to the detected lineEndingType sequence
@@ -1581,6 +1586,7 @@ namespace UltraCanvas {
         // The EditStep being made (depth > 0) and the run of typing or
         // deleting the next keystroke may join.
         int editStepDepth = 0;
+        bool undoSuspended = false;     // AppendText on a read-only area: SaveState saves nothing
         bool editStepSaved = false;
         bool editStepJoin = false;
         bool editStepPrepend = false;
