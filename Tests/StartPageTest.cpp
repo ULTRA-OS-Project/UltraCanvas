@@ -6,6 +6,7 @@
 // margin at the height asked for or grows with the rows put in it, and
 // the status line takes the theme's error colour for an error and the
 // muted one otherwise. Headless.
+// Version: 1.5.0 - on Windows the process ends without its DLL unload
 // Version: 1.4.0 - StartPageRecentTiles: a name of the caller's under a tile
 // Version: 1.3.0 - AddActionBeside; the recent files in a scrolled box
 // Version: 1.2.0 - the title in a column at the left; the recent files and a choice as tiles
@@ -19,6 +20,7 @@
 #include "UltraCanvasStartPage.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTheme.h"
+#include "TestProcessExit.h"
 
 #include <cmath>
 #include <cstdio>
@@ -303,5 +305,6 @@ int main() {
     }
 
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
-    return g_failures == 0 ? 0 : 1;
+    // On Windows without the DLL unload that hung after the last line (TestProcessExit.h).
+    return UltraCanvasTest::EndTest(g_failures == 0 ? 0 : 1);
 }
