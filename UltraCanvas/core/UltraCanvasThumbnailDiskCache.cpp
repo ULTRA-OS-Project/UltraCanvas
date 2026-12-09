@@ -1,8 +1,10 @@
 // core/UltraCanvasThumbnailDiskCache.cpp
 // Thumbnails kept as files between runs. See UltraCanvasThumbnailDiskCache.h
 // for what is stored and why.
+// Version: 1.3.0 - CarryOver: a copied, moved or renamed file takes its thumbnails along (the
+//                  sizes asked for in this run are remembered for it)
 // Version: 1.2.0
-// Last Modified: 2026-10-09
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasThumbnailDiskCache.h"
@@ -13,6 +15,8 @@
 #include <cstring>
 #include <filesystem>
 #include <mutex>
+#include <set>
+#include <tuple>
 #include <vector>
 #include "UltraCanvasPathUtf8.h"
 
@@ -124,6 +128,21 @@ namespace {
     std::atomic<uint32_t> g_generationOverride{0};
     std::atomic<bool> g_swept{false};
 
+    // The sizes thumbnails were asked for at in this run (width, height,
+    // fit, quantised scale): what CarryOver looks for, since an entry's file
+    // name is a hash of its path and its size and cannot be found by path
+    // alone. A handful - one per view and tile size in use - bounded anyway.
+    using Geometry = std::tuple<int32_t, int32_t, int32_t, int32_t>;
+    constexpr size_t kMaxGeometries = 32;
+    std::mutex g_geometryMutex;
+    std::set<Geometry> g_geometries;
+
+    void RememberGeometry(const Request& request) {
+        const Geometry g{request.width, request.height, request.fit, Quantise(request.scale)};
+        std::lock_guard<std::mutex> lock(g_geometryMutex);
+        if (g_geometries.size() < kMaxGeometries || g_geometries.count(g)) g_geometries.insert(g);
+    }
+
     std::string ResolveDirectory() {
         std::string override;
         {
@@ -137,6 +156,9 @@ namespace {
         }
         return DiskCache::Directory(kDirectoryName);
     }
+
+    bool WriteEntry(const std::string& directory, const Request& request,
+                    const std::vector<uint8_t>& blob, const SourceStamp& madeFrom);
 
     std::string FilePathFor(const std::string& directory, const Request& request) {
         return directory + "/" + HexOf(HashRequest(request)) + ".ucth";
@@ -235,6 +257,7 @@ std::vector<uint8_t> Load(const Request& request) {
     const std::string directory = ResolveDirectory();
     if (directory.empty()) return {};
 
+    RememberGeometry(request);
     const SourceStamp source = StampSource(request.sourcePath);
     if (!source.valid) return {};
 
@@ -276,12 +299,20 @@ bool Store(const Request& request, const std::vector<uint8_t>& blob,
     const std::string directory = ResolveDirectory();
     if (directory.empty()) return false;
 
+    RememberGeometry(request);
     // The source moved on while the thumbnail was being made: the blob may
     // show what the file held before, and recording it would make that the
     // answer for what the file holds now. The tile asks again after the
     // change anyway (the folder watch rescans), and that decode stores.
     if (StampSource(request.sourcePath) != madeFrom) return false;
+    return WriteEntry(directory, request, blob, madeFrom);
+}
 
+namespace {
+
+// One entry written beside its final name and renamed into place.
+bool WriteEntry(const std::string& directory, const Request& request,
+                const std::vector<uint8_t>& blob, const SourceStamp& madeFrom) {
     Header header;
     header.blobSize = static_cast<uint32_t>(blob.size());
     header.sourceSize = madeFrom.size;
@@ -328,6 +359,97 @@ bool Store(const Request& request, const std::vector<uint8_t>& blob,
         return false;
     }
     return true;
+}
+
+// The entries of one file carried to another at every remembered size: the
+// file `to` holds the bytes `from` held when they were drawn. `fromBefore` is
+// `from` now (a copy) or invalid (a move: it is gone, and the copy's size
+// alone stands for it, as its time does when the move kept it).
+size_t CarryOverFile(const std::string& directory, const std::string& from,
+                     const std::string& to, bool moved,
+                     const std::vector<Geometry>& geometries) {
+    const SourceStamp target = StampSource(to);
+    if (!target.valid) return 0;
+    SourceStamp source;
+    if (!moved) {
+        source = StampSource(from);
+        if (!source.valid || source.size != target.size) return 0;
+    }
+    size_t carried = 0;
+    for (const Geometry& g : geometries) {
+        Request old;
+        old.sourcePath = from;
+        old.width = std::get<0>(g);
+        old.height = std::get<1>(g);
+        old.fit = std::get<2>(g);
+        // Half a step over, so Quantise truncates back to the same integer.
+        old.scale = (static_cast<float>(std::get<3>(g)) + 0.5f) / 100.0f;
+        const std::string oldFile = FilePathFor(directory, old);
+        std::vector<uint8_t> blob;
+        {
+            FileHandle handle(OpenFile(oldFile, "rb"));
+            if (!handle) continue;
+            Header header;
+            if (std::fread(&header, sizeof header, 1, handle.file) != 1) continue;
+            const bool sameRequest =
+                    header.magic == kMagic && header.version == kFormatVersion &&
+                    header.endian == kEndianTag && header.blobSize > 0 &&
+                    header.pathHash == HashText(from, 1469598103934665603ull) &&
+                    header.width == old.width && header.height == old.height &&
+                    header.fit == old.fit && header.scaleQ == std::get<3>(g) &&
+                    header.generation == RendererGeneration();
+            // Drawn from the bytes that went: the source as it is (a copy),
+            // or the bytes now at `to` (a move).
+            const bool sameBytes = moved
+                    ? header.sourceSize == target.size
+                    : header.sourceSize == source.size && header.sourceTime == source.time;
+            if (!sameRequest || !sameBytes) continue;
+            blob.resize(header.blobSize);
+            if (std::fread(blob.data(), 1, blob.size(), handle.file) != blob.size()) continue;
+        }
+        Request fresh = old;
+        fresh.sourcePath = to;
+        if (WriteEntry(directory, fresh, blob, target)) ++carried;
+        if (moved) {
+            std::error_code ec;
+            fs::remove(PathFromUtf8(oldFile), ec);   // nothing is left to show it
+        }
+    }
+    return carried;
+}
+
+} // namespace
+
+size_t CarryOver(const std::string& fromPath, const std::string& toPath, bool moved,
+                 size_t maxFiles) {
+    if (!g_enabled.load() || fromPath.empty() || toPath.empty() || fromPath == toPath) return 0;
+    std::vector<Geometry> geometries;
+    {
+        std::lock_guard<std::mutex> lock(g_geometryMutex);
+        geometries.assign(g_geometries.begin(), g_geometries.end());
+    }
+    if (geometries.empty()) return 0;   // no thumbnail asked for in this run, none to look for
+    const std::string directory = ResolveDirectory();
+    if (directory.empty()) return 0;
+
+    std::error_code ec;
+    const fs::path to = PathFromUtf8(toPath);
+    if (!fs::is_directory(fs::symlink_status(to, ec))) {
+        return CarryOverFile(directory, fromPath, toPath, moved, geometries);
+    }
+    // A folder: each file in the copy, from the file it was copied from.
+    const fs::path from = PathFromUtf8(fromPath);
+    size_t carried = 0, files = 0;
+    for (fs::recursive_directory_iterator it(to, fs::directory_options::skip_permission_denied, ec), end;
+         it != end && !ec; it.increment(ec)) {
+        std::error_code tec;
+        if (!it->is_regular_file(tec) || tec) continue;
+        if (++files > maxFiles) break;
+        const fs::path rel = it->path().lexically_relative(to);
+        carried += CarryOverFile(directory, PathToUtf8(from / rel), PathToUtf8(it->path()), moved,
+                                 geometries);
+    }
+    return carried;
 }
 
 void SweepOnce() {

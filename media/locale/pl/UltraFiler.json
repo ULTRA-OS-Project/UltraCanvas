@@ -3,13 +3,17 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "„Pokaż w podglądzie” zatrzymuje plik w UltraFiler, gdy tylko da się go pokazać – obrazy, dokumenty, arkusze kalkulacyjne, modele 3D, e-booki, czcionki, wideo, dźwięk i tekst – co jest szybsze niż uruchamianie programu, by zerknąć na plik.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "„Uruchom zarejestrowany program” to to, co robi dwukrotne kliknięcie w programach Explorer i Finder: plik otwiera się w programie, do którego przypisano jego typ, a UltraFiler pozostaje bez zmian.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "„{0}” już istnieje w „{1}” na {2}.",
+  "\"{0}\" could not be downloaded to {1}.": "Nie udało się pobrać „{0}” do {1}.",
   "\"{0}\" could not be fetched from the drive.": "Nie można pobrać „{0}” z dysku.",
+  "\"{0}\" could not be uploaded to {1}.": "Nie udało się przesłać „{0}” do {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "„{0}” to program, skrypt lub starter. UltraFiler nie uruchamia takich elementów bezpośrednio z dysku: najpierw skopiuj go na ten komputer i uruchom tam, jeśli mu ufasz.",
   "\"{0}\" is being downloaded from {1}.": "„{0}” jest pobierany z {1}.",
   "\"{0}\" is being uploaded to {1}.": "„{0}” jest przesyłany do {1}.",
   "\"{0}\" is no longer connected": "„{0}” nie jest już połączony",
   "\"{0}\" is no longer on the drive.": "„{0}” nie ma już na dysku.",
   "\"{0}\" is still being fetched from the drive": "„{0}” jest wciąż pobierany z dysku",
+  "\"{0}\" was not copied: {1}": "„{0}” nie został skopiowany: {1}",
   "(stopped at {0})": "(zatrzymano na {0})",
   "5 s clip": "Klip 5 s",
   "A download is still running — quit anyway?": "Pobieranie nadal trwa – zakończyć mimo to?",
@@ -19,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Plik jedynie otwarty w innym programie – co w tego rodzaju systemie niczego nie blokuje – jest oznaczany literą O i nie dostaje kłódki.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Ten przełącznik nie obejmuje plików, których system nie uznaje za ukryte – Sti_Trace.log, Thumbs.db, desktop.ini. Pomija je „Widok > Ignorowane pliki”.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Plik, dla którego ten system nie ma programu, i tak jest pokazywany w podglądzie, więc dwukrotne kliknięcie nigdy nie kończy się niczym. Niezależnie od wyboru polecenie „Otwórz za pomocą” z menu kontekstowego nadal uruchamia program, a plik, którego nie da się wyświetlić w podglądzie – program, instalator, typ pliku, którego UltraFiler nie odczytuje – zawsze trafia do systemu.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Folder „{0}” już istnieje w „{1}” na {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Trzymany plik ma kłódkę na ikonie i X wśród atrybutów, a pasek informacji o tym mówi – to właśnie odpowiedź na kopiowanie, zmianę nazwy lub usuwanie, które kończy się błędem „plik jest otwarty w innym programie”. Okno „Atrybuty” podaje nazwę tego programu.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Wyłączony rodzaj plików – lub pojedynczy odznaczony format – zachowuje ikonę swojego typu i w ogóle nie jest odczytywany. Wyszarzone formaty: nic w tej kompilacji ich nie renderuje.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Wyłączony rodzaj plików – lub pojedynczy odznaczony format – zostawia całą szerokość obszarowi plików. Wyszarzone formaty: ta kompilacja nie ma dla nich widoku.",
@@ -127,6 +132,7 @@
   "Display mode": "Tryb wyświetlania",
   "Display options": "Opcje wyświetlania",
   "Double-click (or Enter) on a file - what it does:": "Dwukrotne kliknięcie (lub Enter) na pliku – co robi:",
+  "Download failed": "Pobieranie nie powiodło się",
   "Downloading {0}": "Pobieranie {0}",
   "Downloading {0} to {1}...": "Pobieranie {0} do {1}...",
   "Drag & Drop": "Przeciągnij i upuść",
@@ -243,6 +249,7 @@
   "Its modification time (else the time it was packed)": "Czas modyfikacji (w przeciwnym razie czas spakowania)",
   "Its owner and group (else 0, without names)": "Właściciel i grupa (w przeciwnym razie 0, bez nazw)",
   "Its permissions (else 0644, folders 0755)": "Uprawnienia (w przeciwnym razie 0644, foldery 0755)",
+  "Keep both uploads this one as \"{0}\".": "Zachowaj oba prześle ten jako „{0}”.",
   "Keep thumbnails on disk between runs": "Przechowuj miniatury na dysku między uruchomieniami",
   "Keep UltraFiler open": "Nie zamykaj UltraFiler",
   "Large icons": "Duże ikony",
@@ -267,6 +274,7 @@
   "Media player": "Odtwarzacz multimedialny",
   "Medium icons": "Średnie ikony",
   "Merge into the existing folder": "Scal z istniejącym folderem",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Scal umieszcza jego pliki w folderze na dysku, zastępując pliki o tej samej nazwie. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Scalenie folderu umieszcza jego elementy w istniejącym folderze i pyta o każdą nazwę, która jest w nim już zajęta; „Zamień” najpierw usuwa istniejący folder. Dopóki nie otworzy się okno postępu, wskaźnik pokazuje, że praca trwa.",
   "Message log": "Dziennik komunikatów",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Nowoczesny – każda karta jako kapsułka unosząca się na pasku: otwarta biała z niebieskim obrysem, pozostałe jako zwykły tekst, dopóki nie najedzie się na nie wskaźnikiem",
@@ -302,6 +310,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Gdy UltraFiler przez tyle czasu nie odnotuje naciśnięcia klawisza, kliknięcia ani ruchu myszy, hasła zostają zapomniane, a plik pokazany po odblokowaniu wraca za „Odblokuj”. Zablokowanie ekranu robi to samo od razu, niezależnie od tego ustawienia; „Nigdy” pozostawia tylko to.",
   "Only in the Home folder": "Tylko w folderze domowym",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Tylko „+” stosuje się do tego. Karta otwarta na konkretnym folderze – folderze zawierającym wynik wyszukiwania, pozycji widoku „Historia” lub „Ulubione” – nadal otwiera się na tym folderze.",
+  "Only the first {0} files are uploaded.": "Przesyłanych jest tylko pierwszych {0} plików.",
   "Open a file from a drive": "Otwórz plik z dysku",
   "Open a section on the left and choose the page to set:": "Otwórz sekcję po lewej stronie i wybierz stronę do ustawienia:",
   "Open folder": "Otwórz folder",
@@ -326,8 +335,9 @@
   "Portable device": "Urządzenie przenośne",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Foldery predefiniowane: Pulpit, Dokumenty, Pobrane, Muzyka, Obrazy, Wideo – ustalane przez platformę, więc przekierowany lub zlokalizowany folder też się liczy.",
   "Print: \"{0}\" is too large ({1}).": "Drukowanie: „{0}” jest za duży ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Drukowanie: „{0}” nie został wydrukowany: {1}",
   "Print: cannot read \"{0}\".": "Drukowanie: nie można odczytać „{0}”.",
-  "Print: no text files selected - only text files can be printed yet.": "Drukowanie: nie zaznaczono plików tekstowych – na razie można drukować tylko pliki tekstowe.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Drukowanie: nie zaznaczono niczego, co można wydrukować – drukują się teksty, obrazy, rysunki, pliki PDF, dokumenty i prezentacje.",
   "Progress window - shown once the operation has been running for:": "Okno postępu – pokazywane, gdy operacja trwa dłużej niż:",
   "Projects": "Projekty",
   "Protected files": "Pliki chronione",
@@ -465,7 +475,9 @@
   "UltraViewer could not be started: {0}": "Nie można uruchomić UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer pokazuje obraz, plik dźwiękowy lub wideo w pełnym rozmiarze, a resztę folderu w zasięgu jednego naciśnięcia klawisza. Gdy UltraViewer nie jest zainstalowany lub ta opcja jest wyłączona, taki plik jest obsługiwany jak każdy inny, zgodnie z wyborem poniżej.",
   "Unlock the phone and allow file transfer": "Odblokuj telefon i zezwól na przesyłanie plików",
+  "Upload failed": "Przesyłanie nie powiodło się",
   "Upload: the name is already taken": "Przesyłanie: nazwa jest już zajęta",
+  "Uploaded: a folder": "Przesyłany: folder",
   "Uploaded: {0}": "Przesyłany: {0}",
   "Uploading {0}": "Przesyłanie {0}",
   "Uploading {0} to {1}...": "Przesyłanie {0} do {1}...",
@@ -555,6 +567,16 @@
     "few": "{n} ikony",
     "many": "{n} ikon"
   },
+  "{n} item not uploaded:": {
+    "one": "{n} element nieprzesłany:",
+    "few": "{n} elementy nieprzesłane:",
+    "many": "{n} elementów nieprzesłanych:"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "Pominięto {n} element, którego nie można wydrukować.",
+    "few": "Pominięto {n} elementy, których nie można wydrukować.",
+    "many": "Pominięto {n} elementów, których nie można wydrukować."
+  },
   "{n} result": {
     "one": "{n} wynik",
     "few": "{n} wyniki",
@@ -619,5 +641,10 @@
     "one": "{n} przesyłanie nadal czeka w kolejce – zakończyć mimo to?",
     "few": "{n} przesyłania nadal czekają w kolejce – zakończyć mimo to?",
     "many": "{n} przesyłań nadal czeka w kolejce – zakończyć mimo to?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "Porzucono {n} oczekujący transfer.",
+    "few": "Porzucono {n} oczekujące transfery.",
+    "many": "Porzucono {n} oczekujących transferów."
   }
 }

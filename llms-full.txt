@@ -2150,6 +2150,24 @@ engine; these classes hold the pixels being edited and hand them to it.
   PDF - Windows GDI, GutenPrint, IPP without PDF - which draw them instead of
   refusing the job. `IPrintPageTarget::GetRenderContext()` lets a source draw
   straight into a target's render context.
+- **Printing a picture or a PDF** (`UltraCanvasMediaPrint.h`) — what the
+  Media Viewer's *Print* (Ctrl+P) sends: `MakePicturePrintPdf(picture, page,
+  pdf, error)` puts a `PrintablePicture` (RGBA pixels, or a drawing as
+  vectors) on the page that fits it - the dialog's paper turned to the
+  picture, fitted inside the margins (`LayoutPictureOnPage`,
+  `PrepareOptionsForPicture`); `CreatePicturePrintPages(picture)` and
+  `CreatePdfPrintPages(pdf, error)` are the same as pages to draw for the
+  printers that cannot read a PDF (turned a quarter where they fit larger,
+  up to 300 dpi); `MakeDrawnPagesPdf(document, pdf, error)` draws an open
+  `IPDFDocument`'s pages into a new PDF with no password - a PDF opened with
+  its password prints that way. `PrintPictureWithDialog` /
+  `LoadPrintablePicture` print a picture in one call, and
+  `ClassifyPrintableFile` / `PrintFileWithDialog(path, parent)` print a file
+  by its type (picture, drawing, PDF, word-processing document, deck);
+  `PrintFileWithDialog(path, parent, password)` prints a protected PDF's
+  unlocked pages, `PrintNeedsPassword(result)` says one was refused for want
+  of it, and `PrintFileAskingForPassword(path, parent, done)` asks for it -
+  UltraFiler's *Print* uses them. Tested by `MediaPrintTest`.
 - **RichDocumentPrintPages** / `CreateRichDocumentPrintPages(editor)`
   (`UltraCanvasRichTextPrint.h`) — a word-processing document's pages as an
   `IPrintPageSource`, the pages `ExportToPdf` writes, laid out by a hidden
@@ -35826,6 +35844,20 @@ the same code (`UltraCanvasDiskCache.h`), that expires the "Open with" handler
 icons — two caches orphaned by the same kinds of event should not expire on
 two different rules.
 
+**A copy, a move or a rename takes the thumbnails along.** When the widget
+pastes (copy or cut) or renames an entry, it calls
+`ThumbnailDiskCache::CarryOver(from, to, moved)` once the file is in place.
+The cache writes what it holds for the old path again under the new one, so
+the copy shows at once instead of being decoded a second time. A folder
+carries every file in it, at most 5000. The entries carried are those of the
+sizes thumbnails were asked for at in this run (an entry is found by its path
+and its size). Only an entry drawn from the bytes that went is carried: for a
+copy, the source must be unchanged since the entry was made and the same size
+as the copy; for a move, the entry must be the size of the moved file, and
+the old entries go. The copy keeps its own modification time in its entry, so
+it stays valid as long as the file is not changed. A host with its own copy
+code (an archive extraction, a download) can call it the same way.
+
 | Call | Does |
 |---|---|
 | `SetThumbnailDiskCacheEnabled(bool)` | On by default. Off stops reading and writing; what is on disk is left to expire on its own, so switching back on costs nothing |
@@ -36240,10 +36272,13 @@ filer->remoteDownload = [drives](const std::string& folderPath,
 - **Each entry carries its own `isDirectory`**, which is what lets a backend
   pick the right call (FTP's `DELE` against `RMD`) without a probe per entry.
 - `remoteRename` takes a **bare name**: a rename in place, never a move.
-- A remote **new folder** cannot go straight into rename mode the way a local
-  one does — the entry does not exist until the server has answered and the
-  refresh has landed. The widget names it from the listing on screen
-  (`UniqueRemoteChildName`) and the user renames it afterwards.
+- A remote **new folder** goes into rename mode once it is on screen. The
+  entry does not exist until the server has answered and the refresh has
+  landed, so the widget names it from the listing on screen
+  (`UniqueRemoteChildName`), remembers that name, and starts the rename when
+  a listing of the same folder shows it — within 30 seconds, while the view
+  is still on that folder and no other rename is open. A drive that answers
+  later than that leaves the folder under its first name.
 - **Left unset, the matching command refuses** rather than reaching
   `std::filesystem` with a path that resolves to nothing, which would fail
   with an error about a missing file instead of an answer about where it was
@@ -36262,7 +36297,30 @@ filer->remoteDownload = [drives](const std::string& folderPath,
   skip every path `isRemotePath` claims: no decoder can open
   `ultracloud://...`, and a video grab would wait out its timeout before
   giving up. A thumbnail the host supplies as a local file
-  (`FilerEntry::thumbnailPath`) is still shown.
+  (`FilerEntry::thumbnailPath`) is still shown, and it is drawn - and cached
+  between runs - exactly as that local file is, so a host that names the file
+  an upload came from shows the picture already in the cache, without a
+  transfer. UltraFiler does that for every file it uploads
+  (`Apps/UltraFiler/UltraFilerRemoteThumbnails.h`) and for a file whose
+  preview copy was fetched before.
+
+- **Following files as they arrive.** A host that adds files to the folder
+  on screen one at a time - uploads to a drive landing, one every few
+  seconds - can have the display scroll to each:
+  `RevealWhenListed(path)` scrolls the entry into view once the next scan
+  lists it (the selection stays as it is), and `IsEntryOnScreen(path)` says
+  whether an entry is in the visible part of the view now, measured against
+  where a scroll glide in flight is heading. UltraFiler reveals each upload
+  that lands while the one it revealed before is still on screen, so a person
+  who scrolls elsewhere is left there:
+
+  ```cpp
+  if (followed.empty() || filer->IsEntryOnScreen(followed)) {
+      filer->RevealWhenListed(newFile);
+      followed = newFile;
+  }
+  filer->Refresh();   // the listing now holds newFile
+  ```
 
 UltraFiler's remote drives are built on these two hooks; see
 `Apps/UltraFiler/UltraFilerRemoteDrives.h`.
@@ -36899,6 +36957,8 @@ filer->DuplicateSelection();  // copy alongside with " (2)" style names
 filer->StartRename(entryIndex);  // inline rename editor (Enter commits, Esc cancels);
                                  // a taken name asks Replace (red) / Cancel with the
                                  // two entries side by side
+filer->IsRenaming();             // the editor is open
+filer->FinishRename(true);       // ends it as Enter does (false: as Esc)
 filer->CompressSelection();          // .zip alongside (default)
 filer->CompressSelection("tar.gz");  // pick the format via extension
 filer->ExtractSelection();           // into sibling folders; a taken folder
@@ -37868,6 +37928,18 @@ keeps the selection on the files that are still there — it is remembered by
 path, not by row index. Files that vanished drop out of it, which is reported
 through `onSelectionChanged`; every rescan also fires `onFolderRefreshed` so a
 host can refresh what it shows about the folder (item counts, status bar).
+
+**A name being typed is not thrown away.** While the inline rename editor is
+open, `Refresh()` is held: rescanning would rebuild the entries under the
+editor and close it, and the name typed so far went with it - every few
+seconds while uploads to a drive landed, each refreshing the folder, or
+whenever the folder watch noticed a change. The held refresh runs once the
+rename ends, whether it is committed (before the rename itself is carried
+out) or cancelled, and several held ones run as one. Opening the editor on
+another entry keeps it held; navigating to another folder or showing a file
+list rescans anyway, so nothing more is run. `IsRenaming()` tells a host the
+editor is open - UltraFiler does not follow uploads in such a display until
+the rename ends.
 
 ## Folder modifications
 
@@ -53812,7 +53884,7 @@ A comprehensive, self-contained media viewer widget
 (`include/UltraCanvasMediaViewer.h`, `core/UltraCanvasMediaViewer.cpp`).
 One widget displays every media kind the framework knows, chooses the right
 display view automatically from the file kind, and brings its own chrome: a
-folder breadcrumb, one compact toolbar (open / navigation / slideshow /
+folder breadcrumb, one compact toolbar (open / print / navigation / slideshow /
 transitions, then zoom / rotate / mirror / adjust / curves / save), an image
 adjustments panel and a bottom info bar with a Details panel.
 
@@ -53826,6 +53898,7 @@ caption, with the key where there is one:
 | Group | Icon | Tooltip |
 |---|---|---|
 | Browse | `folder-open` | Open a file or folder |
+| Browse | `print` | Print (Ctrl+P) - greyed where the file on show does not print, see [Printing](#printing) |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
 | Browse | `slideshow` (toggle) | Slideshow (Space) |
 | Browse | `repeat` (toggle) | Auto-replay: play every entry, then start the list again |
@@ -53838,7 +53911,7 @@ caption, with the key where there is one:
 | Edit | `curves` | Curves |
 | Edit | `save` | Save as… |
 
-The browse group is always there; the view and edit groups only as far as the
+The browse group is always there (Print greyed where it does not apply); the view and edit groups only as far as the
 file on show takes them - see
 [Tools per kind of file](#tools-per-kind-of-file). *Details* is not on the
 toolbar: its button sits at the right end of the info bar.
@@ -54061,6 +54134,9 @@ if (tools.colour) { /* the adjustments panel and Curves apply */ }
 password-protected and not unlocked yet - see *Password-protected files*.
 *Repair* (`tools.repair`) is there only while the shown video is damaged in a
 way a repair can put right - see *A damaged video*.
+*Print* (`tools.print`) is the one tool that is greyed rather than hidden:
+it stays next to *Open*, enabled for a bitmap image, a drawing, a PDF, a
+word-processing document and a presentation - see [Printing](#printing).
 Separators follow the groups, so none is left standing alone. Text,
 spreadsheet, font, 3D, video and audio views carry their own controls (the
 players' transport bar, the model's orbit and dolly), so the toolbar is down to
@@ -54086,6 +54162,82 @@ A drawing in the vector view or in a plugin's own element (CorelDRAW through
 libcdr) has no bitmap on the image surface; the info bar labels it
 `DRAWING (<EXT>)` with its file size and, in the vector view, its document size
 and zoom, and the Details panel calls it a *Vector drawing*.
+
+## Printing
+
+*Print* (the `print` icon next to *Open*, or **Ctrl+P** - **Cmd+P** on a
+Mac) shows the OS print dialog and prints to the printer it names:
+
+| Shown | Prints |
+|---|---|
+| Bitmap image | the picture as it is shown - its adjustments, curves, turn and mirror applied, as *Save as* writes it |
+| Drawing (an SVG on the image surface, a drawing in the vector view) | the drawing, as vectors - turned or mirrored, the picture as shown |
+| PDF | the file as it is |
+| PDF opened with its password | its pages as the viewer draws them, unlocked (see below) |
+| Word-processing document (odt, docx, doc) | the pages the document view shows |
+| Presentation (pptx, odp, ppt and kin) | one slide per page, as `PresentationPrintPages` lays it out - hidden slides left out |
+| Video, audio, 3D model, e-book, spreadsheet, text, font, `*.ucd`, a file still locked, nothing loaded | nothing: *Print* is greyed |
+
+A picture or a drawing goes on the page that fits it: the paper chosen in the
+dialog, turned so its long side lies along the picture's - a landscape photo
+prints across the sheet, never at half size - with the picture as large as
+the margins allow (the page setup's, else 10 mm), centred. Which way round the
+page is follows the picture, so the dialog's orientation does not apply to
+it.
+
+A PDF opened with its password cannot be handed to a printer as it is: its
+bytes stay encrypted, and the printer has no password. So, once it is
+unlocked, its pages are drawn at 300 dpi into a new PDF that carries no
+password (`MakeDrawnPagesPdf`), and that PDF goes to the printer, with the
+same pages to draw. Sending the drawn pages alone would not do: the CUPS /
+native path takes only documents, and it refuses a job that holds nothing
+but pages to draw. The printed text is a picture of the text, so it is
+as sharp as 300 dpi allows; it is not selectable in the printer's copy.
+
+Every job carries a PDF - the file, the document's pages, or one made of the
+picture - and the same document as pages to draw, for the printers that
+cannot read a PDF (the Windows GDI renderer, GutenPrint, an IPP printer
+without PDF). The pieces are the framework's, for any host to use:
+`MakePicturePrintPdf`, `CreatePicturePrintPages`, `CreatePdfPrintPages` and
+`MakeDrawnPagesPdf` (`UltraCanvasMediaPrint.h`), sent with `PrintDocumentWithSettings` /
+`PrintDocumentWithDialog`
+(`IODeviceManager/UltraCanvasIODevicePrintDialog.h`).
+
+A host prints the same way from a menu of its own:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasMediaViewer> viewer; -->
+```cpp
+if (viewer->GetAvailableTools().print) viewer->Print();
+```
+
+A host that has a file and no viewer prints it the same way, by its type -
+UltraFiler's *Print* does (`ClassifyPrintableFile`, `PrintFileWithDialog`).
+A password-protected PDF takes its password there too, and prints as its
+unlocked pages, drawn as above. Without the password, or with the wrong one,
+`PrintFileWithDialog` refuses it before the print dialog shows and
+`PrintNeedsPassword(result)` is true. `PrintFileAskingForPassword` asks for
+it (the Unlock dialog, again while it is not right) and then prints; its
+answer comes later, from the dialog:
+
+<!-- doc-check: std::string path; UltraCanvasWindowBase* window = nullptr; -->
+```cpp
+if (ClassifyPrintableFile(path) != PrintableFileKind::NotPrintable) {
+    PrintFileAskingForPassword(path, window, [](const IODeviceResult& result) {
+        if (!result.success && result.code != IODeviceResultCode::Cancelled) {
+            // result.message says why
+        }
+    });
+}
+```
+
+The password is used for that one print and dropped; it is not kept with
+the viewer's Unlock passwords. A deck or a document that is
+password-protected is still refused from a file.
+
+Sent, the info bar says so; a failure says why in a message and on the info
+bar; a cancelled dialog says nothing. Ctrl+P is the viewer's only while it
+shows its toolbar: a host that hides it (`SetTopBarsVisible(false)`, a preview
+pane) keeps the key for its own Print.
 
 ## Zooming the shown page
 
@@ -102523,7 +102675,7 @@ cmake -B build-ios-sim -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=ipho
 | 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. The safe area is done too (§3.3): the window is the area inside it and above the keyboard, with the status bar and home indicator shown. Autocorrection is written as well: the keyboard's document is the focused widget's text before its caret, and a correction is Backspaces then the new word. **Checked in the simulator** by `UltraCanvasIosCheck` (`Tests/iOS/UltraCanvasIosUiCheck.mm`), through the entry points UIKit calls: the window is the safe area; a tap clicks a button and focuses a field, which makes the view first responder with the field's traits (secure entry for a password, the email keyboard); `insertText:`, an autocorrection's `replaceRange:withText:`, a composition and `deleteBackward` reach the field, and the keyboard's document is the text before the caret; a trackpad scroll moves a list; the document picker is presented for opening and for saving, and cancelled. UIKit's own gesture and keyboard objects are not driven (that needs an XCUITest), and the window giving way to a docked keyboard is checked only where the simulator shows one. A finger's drag scrolls a scroll view: one finger is still the mouse, its events marked `fromTouch`, and the core turns a press that drags over a scroll view into scrolling. The check drags a list up with `HandleTouch` |
 | 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. **Audio and video written:** miniaudio on Core Audio, the AVFoundation backend, the audio session per stream, the microphone and camera usage strings, and `UltraCanvasIosCheck`, an app the workflow runs in the simulator, which plays a video and an MP3. Nothing records in CI (the simulator has no camera) |
 | 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render. **GL surfaces written** (§5, option 3): ANGLE on Metal from the overlay port, the EGL context manager Android has, the GLES branches of the GL code; `UltraCanvasIosCheck` renders through a GL context in the simulator and reads the pixel back. **iPad pointer and Pencil written:** a trackpad's or mouse's presses are mouse events with their buttons and iPadOS's click count (`UIApplicationSupportsIndirectInputEvents`); hover - a Pencil's too - moves the pointer with nothing pressed; two-finger scrolling and the wheel are wheel notches; the pointer is the I-beam over text and hidden for `NoCursor`. A Pencil's pressure was there already (each touch's force). No CI step can drive a pointer on the simulator. |
-| 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad. **Written:** `ios-build.yml`'s device job builds DemoApp for devices (unsigned) and checks its binary's platform and the manifest; `scripts/ios-sign-app.sh` signs a build with a profile (`OS/iOS/README.md`, "A device"); `PrivacyInfo.xcprivacy` in every app bundle; the bundle identifiers' prefix is `ULTRACANVAS_IOS_BUNDLE_PREFIX`; the home screen icon compiled by `actool` into every app (`scripts/ios-app-icon.sh`); `scripts/ios-package-ipa.sh` packs a signed app. Not yet run on a device |
+| 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad. **Written:** `ios-build.yml`'s device job builds DemoApp for devices (unsigned) and checks its binary's platform and the manifest; `scripts/ios-sign-app.sh` signs a build with a profile (`OS/iOS/README.md`, "A device"); `PrivacyInfo.xcprivacy` in every app bundle; the bundle identifiers' prefix is `ULTRACANVAS_IOS_BUNDLE_PREFIX`; the home screen icon compiled by `actool` into every app (`scripts/ios-app-icon.sh`); `scripts/ios-package-ipa.sh` packs a signed app. **Packages from CI:** every run uploads the simulator's app (arm64; x86_64 for Intel Macs and macOS virtual machines when asked for), the unsigned device app and, with the repository's signing secrets, one signed `.ipa` per kind of provisioning profile (`scripts/ios-make-ipas.sh`, `scripts/ios-profile.py`); a dispatch can upload the App Store one to App Store Connect. For that upload the apps are built with the runner's newest Xcode and carry the keys Xcode writes (`scripts/ios-bundle-keys.sh`), an opaque icon and a build number per run (`OS/iOS/README.md`, "The packages a CI run leaves" and "Signed packages from CI"). Not yet run on a device |
 
 Phase 1 is entirely build work and needs no UIKit. It also tells, early,
 whether glib and libvips are a day's work on iOS or a week's. Compiling the

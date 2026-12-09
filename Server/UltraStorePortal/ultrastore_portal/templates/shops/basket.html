@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load portal_pictures %}
 {% block title %}Basket - UltraStore{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Basket</h1>{% if groups %}<span class="text-secondary">{{ basket.count }} item{{ basket.count|pluralize }} from {{ groups|length }} seller{{ groups|length|pluralize }}</span>{% endif %}</div>
@@ -10,7 +11,7 @@
       <div class="d-flex flex-wrap align-items-baseline gap-2 mb-3"><b class="font-title">Sold by {{ group.seller.name }}</b>{% if group.missing %}<span class="small text-secondary">add {{ group.missing }} {{ group.currency }} more for free delivery</span>{% elif group.free_from %}<span class="small text-success">Free delivery</span>{% endif %}</div>
       {% for line in group.lines %}{% with product=line.product app=line.product.app %}
       <div class="d-flex gap-3 align-items-center basket-line py-2 border-top">
-        {% if app.icon %}<img class="cover" src="{{ app.icon.url }}" alt="">{% endif %}
+        {% if app.icon %}{% picture app.icon_picture "72px" class="cover" width=72 height=72 %}{% endif %}
         <div class="flex-grow-1 min-w-0"><a href="{{ product.get_absolute_url }}"><b>{{ app.name }}</b></a><div class="small text-secondary">{{ line.unit_price }} {{ app.currency }}{% if product.kind == 'offer' %} per {{ product.unit_name }}{% endif %}{% if product.kind == 'goods' %} · {{ product.delivery_label }}{% endif %}</div></div>
         <form method="post" action="{% url 'shops:basket_line' line.pk %}" class="d-flex align-items-center gap-2">{% csrf_token %}
           {% if product.kind == 'goods' or product.kind == 'offer' %}<input class="form-control" style="width:5.5em" type="number" name="quantity" min="1" value="{{ line.quantity }}" aria-label="Quantity"><button class="btn btn-outline-secondary btn-sm" name="action" value="set">Update</button>{% endif %}
@@ -43,7 +44,7 @@
   <div class="card"><div class="card-body">
   {% for line in saved %}{% with product=line.product app=line.product.app %}
   <div class="d-flex gap-3 align-items-center basket-line py-2{% if not forloop.first %} border-top{% endif %}">
-    {% if app.icon %}<img class="cover" src="{{ app.icon.url }}" alt="">{% endif %}
+    {% if app.icon %}{% picture app.icon_picture "72px" class="cover" width=72 height=72 %}{% endif %}
     <div class="flex-grow-1"><a href="{{ product.get_absolute_url }}"><b>{{ app.name }}</b></a><div class="small text-secondary">{{ app.price_label }}</div></div>
     <form method="post" action="{% url 'shops:basket_line' line.pk %}" class="d-flex gap-2">{% csrf_token %}<button class="btn btn-soft-primary btn-sm" name="action" value="move">Move to basket</button><button class="btn btn-outline-secondary btn-sm" name="action" value="remove">Remove</button></form>
   </div>

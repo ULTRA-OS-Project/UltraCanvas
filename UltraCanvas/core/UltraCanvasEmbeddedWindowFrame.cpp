@@ -1,8 +1,11 @@
 // core/UltraCanvasEmbeddedWindowFrame.cpp
 // The embedded window manager's title bar: a borderless window built from
 // an UltraCanvasLabel and three UltraCanvasButtons.
+// Version: 1.0.1 - the buttons click: a press was looked up at the pointer's
+//   place in the element it was being handed to, not in the window, so a press
+//   on minimize, maximize or close was taken for a press on the title
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEmbeddedWindowFrame.h"
@@ -119,8 +122,11 @@ namespace UltraCanvas {
 
     bool UltraCanvasEmbeddedWindowFrame::OnPointer(const UCEvent& event) {
         if (!window || event.button != UCMouseButton::Left) return false;
+        // In window coordinates: by the time a filter sees the event its
+        // `pointer` is local to the element the press is being handed to.
         UltraCanvasUIElement* hit = window->FindElementAtPoint(
-                Point2Df(static_cast<float>(event.pointer.x), static_cast<float>(event.pointer.y)), true);
+                Point2Df(static_cast<float>(event.pointerWindow.x),
+                         static_cast<float>(event.pointerWindow.y)), true);
         if (hit && dynamic_cast<UltraCanvasButton*>(hit)) return false;   // the button's own
         if (event.type == UCEventType::MouseDoubleClick) {
             if (maximizeButton && actions.toggleMaximize) actions.toggleMaximize();

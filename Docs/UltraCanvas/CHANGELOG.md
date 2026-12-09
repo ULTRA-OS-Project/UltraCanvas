@@ -1,3 +1,170 @@
+#### 2026-12-07 *0.9.664*
+- **The iOS build leaves apps to run, not only a screenshot.**
+  `ios-build.yml` uploaded the simulator check's screenshot and logs and
+  threw the apps away. Each run now keeps (`UltraCanvas/OS/iOS/README.md`,
+  *The packages a CI run leaves*):
+  - `UltraCanvas-ios-simulator-arm64`: DemoApp for the iOS simulator of an
+    Apple-silicon Mac - `xcrun simctl install booted UltraCanvasDemo.app`,
+    no Apple account needed;
+  - `UltraCanvas-ios-simulator-x86_64`: the same for an Intel Mac's
+    simulator, which is also what a macOS virtual machine on a PC has (a new
+    triplet, `x64-ios-simulator-ultracanvas`; no GL surfaces). Built when
+    asked for: the *intel_simulator* box of *Run workflow*, or the variable
+    `IOS_INTEL_SIMULATOR`;
+  - `UltraCanvas-ios-device-unsigned`: DemoApp for iPhone and iPad, for
+    whoever signs it themselves;
+  - `UltraCanvas-ios-ipa`: signed `.ipa` files, when the repository has the
+    signing secrets (`IOS_CERTIFICATES_P12`, `IOS_CERTIFICATES_PASSWORD`,
+    `IOS_PROFILES`, and the variable `IOS_BUNDLE_PREFIX`) - one per app and
+    per kind of provisioning profile that fits it: `-development` and
+    `-adhoc` install on the profile's devices, `-appstore` goes to App Store
+    Connect. *Run workflow* with the *testflight* box uploads that one
+    (`APPSTORE_API_KEY_ID`, `APPSTORE_API_ISSUER_ID`,
+    `APPSTORE_API_PRIVATE_KEY`); a push never uploads.
+- **An iOS app built here is one App Store Connect takes.** A Ninja build
+  lacked what Xcode adds, and an upload would have been refused four times
+  over:
+  - the `Info.plist` keys naming the SDK, the Xcode and the platform, and
+    `MinimumOSVersion` (`scripts/ios-bundle-keys.sh`, after each link);
+  - the icon had an alpha channel - DemoApp's picture has transparent
+    corners, which the home screen also shows black. It is drawn over white
+    into a square with no alpha (`scripts/ios-app-icon.sh`);
+  - the build number was the version, which App Store Connect takes once:
+    `-DULTRACANVAS_IOS_BUILD_NUMBER`, the run's number in CI;
+  - the runner's default Xcode builds with the iOS 18 SDK, and App Store
+    Connect has taken only the iOS 26 SDK since 2026-04-28. The apps (not
+    the sysroots, so vcpkg's cache still hits) are built with the newest
+    Xcode the runner has, or the one the variable `IOS_XCODE` names.
+- **Signing reads the profile itself.** `scripts/ios-profile.py` says what a
+  provisioning profile is - development, ad hoc, App Store or enterprise,
+  the bundle identifier it covers, its certificates, its expiry - and writes
+  the entitlements to sign with. `scripts/ios-sign-app.sh` now takes `auto`
+  for the identity (the one in the keychain whose certificate the profile
+  carries) and a folder of profiles (the best for the app: an exact
+  identifier before a wildcard, expired never), and signs with the app's own
+  identifier where the profile's is a wildcard - a signature that named
+  `TEAM.*` was the profile's text, not the app's.
+  `scripts/ios-make-ipas.sh` makes every package a folder of profiles
+  allows, from apps it leaves unsigned.
+
+#### 2026-12-06 *0.9.663*
+- **The Media Viewer prints.** A *Print* button next to *Open* on its
+  toolbar, and **Ctrl+P** (Cmd+P) while it shows its toolbar, open the OS
+  print dialog. A picture prints as it is shown, with its adjustments, curves,
+  turn and mirror applied. A drawing prints as vectors, a PDF as it is, and a
+  word-processing document as the pages the viewer shows. A deck prints
+  through `PresentationPrintPages` (one slide per page, hidden slides left
+  out). A PDF opened with its password prints from its unlocked pages, drawn
+  into a new PDF without a password (see `MakeDrawnPagesPdf` below). A picture
+  goes on the page that fits it: the paper chosen, turned so its long side
+  lies along the picture's, and as large as the margins allow. The button is
+  greyed for a video, a sound, a 3D model and every other kind it cannot
+  print yet (`MediaViewerTools::print`, `UltraCanvasMediaViewer::Print`).
+- **`UltraCanvasMediaPrint.h`: a picture or a PDF for any printer.**
+  `MakePicturePrintPdf` puts a picture or a drawing on that page as a PDF.
+  `CreatePicturePrintPages` and `CreatePdfPrintPages` give the same thing as
+  pages to draw, for printers that cannot read a PDF (the Windows GDI
+  renderer, GutenPrint, an IPP printer without PDF). They draw at up to
+  300 dpi and turn a quarter where the page fits larger that way.
+  `MakeDrawnPagesPdf` draws an open `IPDFDocument`'s pages into a new PDF
+  that has no password. The CUPS / native path refuses a job that holds only
+  pages to draw, so the unlocked pages travel as such a PDF.
+  `PrintPictureWithDialog` and `LoadPrintablePicture` print a picture in one
+  call. `ClassifyPrintableFile` and `PrintFileWithDialog` print a file by its
+  type, as the viewer would show it. A protected PDF takes its password there
+  too (`PrintFileWithDialog(path, parent, password)`, `PrintNeedsPassword`),
+  and `PrintFileAskingForPassword` asks for it in the Unlock dialog, again
+  while it is wrong. UltraFiler's *Print* uses them. Tested by
+  `MediaPrintTest`.
+- **A copied, moved or renamed file keeps its thumbnail.** The filer widget's
+  paste (copy and cut) and rename now take the file's thumbnails along in the
+  disk cache (`ThumbnailDiskCache::CarryOver`), so the copy shows at once
+  instead of being decoded again; a folder carries the files in it (at most
+  5000). Only an entry drawn from the same bytes is carried - an unchanged
+  source of the same size for a copy, the same size for a move - and a move
+  removes the old entries. A host's own copy code can call it too.
+- **A remote new folder goes into rename mode.** The filer widget starts the
+  rename of a folder made with `remoteMakeDirectory` once a listing of that
+  folder shows it (within 30 seconds), as a local new folder does.
+- **A remote entry's `thumbnailPath` draws like that local file.** The
+  thumbnail is looked up and cached under the local file, so a host that
+  names the file an upload came from shows the thumbnail already cached for it.
+- **A display can follow files as a host adds them.**
+  `UltraCanvasFilerWidget::RevealWhenListed` scrolls an entry into view once
+  the next scan lists it, and `IsEntryOnScreen` says whether an entry is in
+  view. UltraFiler uses them to follow uploads to a drive as they land
+  (`Tests/FilerFollowsUploadsTest.cpp`).
+- **A refresh no longer closes the rename editor.** `Refresh()` while a name
+  is being typed is held and runs once the rename is committed or cancelled,
+  so a host refreshing on its own schedule - uploads landing, the folder
+  watch, a copy finishing - no longer throws the typed name away.
+  `IsRenaming()` and `FinishRename(commit)` are public.
+
+#### 2026-12-06 *0.9.662*
+- **Android: a second window can be used - the demo's About window closes.**
+  An activity has one surface and every phone window fills it, but the first
+  window made received every touch, key and back press, whatever was shown
+  over it. With a modal window on top the core then discarded each tap as not
+  aimed at the modal window: UltraCanvas Demo drew its About window at start
+  and the OK button could not be pressed, nor could anything else.
+  - `UltraCanvasAndroidApplication` now keeps the phone windows as a stack
+    (`UltraCanvasScreenWindowStack`, a header in `UltraCanvas/include/` the
+    iOS backend shares; `Tests/ScreenWindowStackTest` checks its order on any
+    platform).
+    The topmost visible one is the screen: it alone presents, and
+    `GetPrimaryWindow()` returns it, so touches, keys, the IME's text and the
+    back button go to it. `Show()` and `RaiseAndFocus()` put a window on top;
+    hiding or closing it uncovers the one beneath, which is repainted and
+    given the focus. The back button so closes a dialog before the
+    application.
+  - A gesture stays with the window its press went to, and the surface's
+    lifecycle (created, destroyed, resized, rotated) reaches every phone
+    window, so one that was beneath has the right size when it is uncovered.
+  - The application's destructor destroys its windows before its own members
+    go, as the base class asks of every platform.
+  - `scripts/android-emulator-smoke.sh` had always started the demo with
+    `--no-about`, which is why this was not seen. Its last step now starts it
+    without, taps the OK button (the demo logs where it is) and requires the
+    tap to land on it and the main window to come back with a frame.
+  - Checked with the NDK's compiler and a dry run of the script against a
+    stand-in `adb`; not yet run on a device or an emulator. See *Phone mode:
+    one surface, a stack of windows* in `UltraCanvas/OS/Android/README.md`.
+- **The embedded window manager's title-bar buttons click.**
+  `UltraCanvasEmbeddedWindowFrame` tells a press on minimize, maximize or
+  close from a press on the title by the element under the pointer, and
+  looked that up at the event's `pointer` - which, by the time a window's
+  event filter runs, is local to the element the press is handed to. A press
+  on a button was looked up near the bar's top-left corner, found the title,
+  began a window move and was consumed: the button never saw it. It is looked
+  up at `pointerWindow` now. This is what kept MobilePC's windows on Android
+  from being closed, minimized or maximized. `Tests/EmbeddedWindowFrameTest`
+  sends presses through the application's dispatch and fails on the old code.
+- **iOS: a second window can be used.** The iOS backend had the fault found
+  on Android in UltraCanvas Demo's About window: the root view has one layer
+  and every window fills it, but the first window made received every touch,
+  key and pointer press, whatever was shown over it - and every window put
+  its frames into the layer, so one beneath could replace the one on top.
+  With a modal window on top the core discarded each tap as not aimed at it.
+  - `UltraCanvasiOSApplication` keeps its windows in the stack the Android
+    backend uses (`UltraCanvasScreenWindowStack`). The topmost visible one is
+    the screen: it alone presents, and `GetPrimaryWindow()` returns it, so
+    fingers, the pointer, keys and the keyboard's text go to it. `Show()` and
+    `RaiseAndFocus()` (a no-op before) put a window on top; hiding or closing
+    it uncovers the one beneath, which is repainted and given the focus.
+  - A finger's gesture and a trackpad's press stay with the window they began
+    in. The view's size changes and the background reach every window, not
+    only the one on screen. The margins' colour follows the window on screen.
+  - A window going away clears the layer only when no window is left to draw
+    into it, and the application's destructor destroys its windows before
+    its own members go, as the base class asks of every platform.
+  - `Tests/iOS/UltraCanvasIosUiCheck.mm` opens a modal window over the first
+    and requires the screen and the taps to follow it, and to come back when
+    it closes.
+  - Checked by compiling the two changed sources against stand-in UIKit
+    headers on Linux; not yet built with Xcode or run on a simulator (the iOS
+    workflow runs on `main` and by hand). See *One view, a stack of windows*
+    in `UltraCanvas/OS/iOS/README.md`.
+
 #### 2026-12-06 *0.9.661*
 - **VirtualFS: the archive provider and the decompressors are fuzzed.** Two
   new fuzz targets - `ArchiveReaderFuzz` (the libarchive

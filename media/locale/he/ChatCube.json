@@ -182,6 +182,7 @@
   "Food & drink": "אוכל ושתייה",
   "Getting this ID back": "החזרת המזהה הזה",
   "Give the group a name.": "יש לתת שם לקבוצה.",
+  "Go to the newest message": "מעבר להודעה החדשה ביותר",
   "Group - ChatCube": "קבוצה - ChatCube",
   "Group name": "שם הקבוצה",
   "Group settings…": "הגדרות הקבוצה…",
@@ -570,5 +571,11 @@
     "two": "{n} חברים",
     "many": "{n} חברים",
     "other": "{n} חברים"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} הודעה חדשה - מעבר אליה",
+    "two": "{n} הודעות חדשות - מעבר אליהן",
+    "many": "{n} הודעות חדשות - מעבר אליהן",
+    "other": "{n} הודעות חדשות - מעבר אליהן"
   }
 }

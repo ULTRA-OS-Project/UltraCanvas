@@ -1,12 +1,14 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
+// Version: 1.5.0 - the phone's windows are a stack (UltraCanvasScreenWindowStack): the top one presents and
+//                 takes the finger, the keys and the back button; a gesture stays with the window it began in
 // Version: 1.4.0 - a finger's mouse events are marked fromTouch, so its drag over a scroll view scrolls it
 // Version: 1.3.0 - desktop mode: input, the keyboard's window and the composite (UltraCanvasAndroidDesktop)
 // Version: 1.2.0 - the first tap is logged with the element it landed on
 // Version: 1.1.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
 // Version: 1.0.1 - InitializeNative marks the application initialized, so Run() runs
 // Version: 1.0.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -166,6 +168,17 @@ namespace UltraCanvas {
 
     UltraCanvasAndroidApplication::UltraCanvasAndroidApplication() {
         instance = this;
+        phoneWindows.onScreenChanged =
+                [this](UltraCanvasAndroidWindow* top) { OnPhoneScreenChanged(top); };
+    }
+
+    UltraCanvasAndroidApplication::~UltraCanvasAndroidApplication() {
+        // The windows first, while this application is still whole: each one
+        // takes itself out of the phone's stack as it goes
+        // (PhoneWindowDestroyed), which ~UltraCanvasApplicationBase would
+        // otherwise reach after the stack itself was destroyed.
+        DestroyWindows();
+        if (instance == this) instance = nullptr;
     }
 
     ANativeWindow* UltraCanvasAndroidApplication::GetNativeWindow() const {
@@ -177,8 +190,55 @@ namespace UltraCanvas {
         // window, if the application made one; the rest are the desktop's.
         UltraCanvasAndroidDesktop& desktop = UltraCanvasAndroidDesktop::Get();
         if (desktop.IsEnabled()) return desktop.GetPhoneWindow();
-        if (windows.empty()) return nullptr;
-        return static_cast<UltraCanvasAndroidWindow*>(windows.front().get());
+        // The window that has the screen. With none visible - the surface is
+        // gone and they wait for it, or none was shown yet - the topmost of
+        // those that wait, else the last made.
+        return phoneWindows.InputWindow(
+                [](const UltraCanvasAndroidWindow* win) { return win->WaitsForSurface(); });
+    }
+
+    // ===== THE PHONE'S WINDOWS =====
+
+    void UltraCanvasAndroidApplication::PhoneWindowCreated(UltraCanvasAndroidWindow* window) {
+        phoneWindows.Add(window);   // takes the screen once it is shown
+    }
+
+    void UltraCanvasAndroidApplication::PhoneWindowDestroyed(UltraCanvasAndroidWindow* window) {
+        if (gestureWindow == window) gestureWindow = nullptr;   // the rest of its gesture is nobody's
+        phoneWindows.Remove(window);
+    }
+
+    void UltraCanvasAndroidApplication::PhoneWindowRaised(UltraCanvasAndroidWindow* window) {
+        phoneWindows.Raise(window);
+    }
+
+    void UltraCanvasAndroidApplication::PhoneWindowHidden(UltraCanvasAndroidWindow* window) {
+        (void)window;   // it stays where it is in the stack; the top visible one may be another now
+        phoneWindows.Refresh();
+    }
+
+    bool UltraCanvasAndroidApplication::HasPhoneScreen(const UltraCanvasAndroidWindow* window) const {
+        // In desktop mode the phone has one window of its own, which knows
+        // when the desktop is on its screen instead (PresentSurface).
+        if (UltraCanvasAndroidDesktop::Get().IsEnabled()) return true;
+        return phoneWindows.HasScreen(window);
+    }
+
+    void UltraCanvasAndroidApplication::OnPhoneScreenChanged(UltraCanvasAndroidWindow* top) {
+        if (UltraCanvasAndroidDesktop::Get().IsEnabled()) return;
+
+        // Straight to logcat, like the first-frame line: the emulator test
+        // closes the demo's About window and waits for the main window here.
+        const std::string line = "phone screen: window '" + top->GetConfig().title + "'";
+        __android_log_write(ANDROID_LOG_INFO, "UltraCanvas", line.c_str());
+
+        // What it drew while another window covered it was never presented:
+        // the whole of it goes onto the surface again.
+        top->AddDirtyRectangle(Rect2Di(0, 0, top->GetConfig().width, top->GetConfig().height));
+        top->RequestWindowComposition();
+        // And it is the focused window: keys go to its focused element, and
+        // that element's caret shows again.
+        if (activityHasFocus) PushWindowEventTo(top, UCEventType::WindowFocus);
     }
 
     UltraCanvasAndroidWindow* UltraCanvasAndroidApplication::GetKeyboardWindow() {
@@ -411,7 +471,11 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasAndroidApplication::PushWindowEvent(UCEventType type) {
-        auto* win = GetPrimaryWindow();
+        PushWindowEventTo(GetPrimaryWindow(), type);
+    }
+
+    void UltraCanvasAndroidApplication::PushWindowEventTo(UltraCanvasAndroidWindow* win,
+                                                          UCEventType type) {
         if (!win) return;
         UCEvent event;
         event.type = type;
@@ -425,21 +489,29 @@ namespace UltraCanvas {
             case APP_CMD_INIT_WINDOW: {
                 // The display may have turned while there was no surface.
                 AndroidPermissions::DisplayRotationDegrees();
-                auto* win = GetPrimaryWindow();
-                if (win && androidApp->window) {
-                    win->HandleNativeSurfaceCreated(androidApp->window);
+                // Every window of the phone's draws onto this surface, not
+                // only the one on top: each adopts it, bottom first, so the
+                // ones shown again keep their order in the stack.
+                if (ANativeWindow* surface = androidApp->window) {
+                    phoneWindows.ForEach([surface](UltraCanvasAndroidWindow* win) {
+                        win->HandleNativeSurfaceCreated(surface);
+                    });
                 }
                 UltraCanvasAndroidDesktop::Get().PhoneSurfaceChanged(androidApp->window);
                 break;
             }
             case APP_CMD_TERM_WINDOW: {
-                auto* win = GetPrimaryWindow();
-                if (win) win->HandleNativeSurfaceDestroyed();
+                // Each of them holds the surface that is going: none may keep
+                // it, covered or not.
+                phoneWindows.ForEach([](UltraCanvasAndroidWindow* win) {
+                    win->HandleNativeSurfaceDestroyed();
+                });
                 UltraCanvasAndroidDesktop::Get().PhoneSurfaceChanged(nullptr);
                 // Backgrounding can swallow the gesture's final UP/CANCEL,
                 // which would otherwise leave the latch set and mouse
                 // synthesis dead for the rest of the process.
                 multiTouchGesture = false;
+                gestureWindow = nullptr;
                 break;
             }
             case APP_CMD_WINDOW_RESIZED:
@@ -448,16 +520,21 @@ namespace UltraCanvas {
                 // flip raises neither command; UltraCanvasActivity's display
                 // listener reports those.)
                 AndroidPermissions::DisplayRotationDegrees();
-                auto* win = GetPrimaryWindow();
-                if (win) win->HandleNativeSurfaceResized();
+                // The covered windows too: the one beneath is the next to be
+                // seen, and at the surface's new size.
+                phoneWindows.ForEach([](UltraCanvasAndroidWindow* win) {
+                    win->HandleNativeSurfaceResized();
+                });
                 UltraCanvasAndroidDesktop::Get().PhoneSurfaceChanged(androidApp->window);
                 break;
             }
             case APP_CMD_GAINED_FOCUS:
+                activityHasFocus = true;
                 if (UltraCanvasAndroidDesktop::Get().IsEnabled()) UltraCanvasAndroidDesktop::Get().ActivityFocusChanged(true);
                 else PushWindowEvent(UCEventType::WindowFocus);
                 break;
             case APP_CMD_LOST_FOCUS:
+                activityHasFocus = false;
                 if (UltraCanvasAndroidDesktop::Get().IsEnabled()) UltraCanvasAndroidDesktop::Get().ActivityFocusChanged(false);
                 else PushWindowEvent(UCEventType::WindowBlur);
                 break;
@@ -517,15 +594,43 @@ namespace UltraCanvas {
         PushEvent(event);
     }
 
+    UltraCanvasAndroidWindow* UltraCanvasAndroidApplication::WindowForMotion(int32_t maskedAction) {
+        switch (maskedAction) {
+            case AMOTION_EVENT_ACTION_DOWN:
+                // A gesture begins in the window that has the screen now.
+                gestureWindow = GetPrimaryWindow();
+                return gestureWindow;
+            case AMOTION_EVENT_ACTION_MOVE:
+            case AMOTION_EVENT_ACTION_UP:
+            case AMOTION_EVENT_ACTION_CANCEL:
+            case AMOTION_EVENT_ACTION_POINTER_DOWN:
+            case AMOTION_EVENT_ACTION_POINTER_UP:
+                // And stays in it, whichever window has the screen by now
+                // (PhoneWindowDestroyed forgets one that closed).
+                return gestureWindow;
+            default:
+                // A mouse's hover and wheel belong to no gesture.
+                return GetPrimaryWindow();
+        }
+    }
+
     int32_t UltraCanvasAndroidApplication::HandleMotionEvent(AInputEvent* motionEvent) {
         // Desktop mode takes the phone's touches while the desktop is on the
         // phone's screen, and a mouse always.
         if (UltraCanvasAndroidDesktop::Get().HandleMotionEvent(motionEvent)) return 1;
-        auto* win = GetPrimaryWindow();
-        if (!win) return 0;
 
         const int32_t action = AMotionEvent_getAction(motionEvent);
         const int32_t maskedAction = action & AMOTION_EVENT_ACTION_MASK;
+        UltraCanvasAndroidWindow* win = WindowForMotion(maskedAction);
+        if (!win) {
+            // No window, or the gesture's own closed under the finger: the
+            // rest of it is nobody's.
+            if (maskedAction == AMOTION_EVENT_ACTION_UP ||
+                maskedAction == AMOTION_EVENT_ACTION_CANCEL) {
+                multiTouchGesture = false;
+            }
+            return 0;
+        }
         const size_t pointerCount = AMotionEvent_getPointerCount(motionEvent);
         const size_t actionIndex =
                 static_cast<size_t>((action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK)

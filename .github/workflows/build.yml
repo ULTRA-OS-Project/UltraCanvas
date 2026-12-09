@@ -2726,8 +2726,9 @@ jobs:
             ColorPickerSaveSpaceTest ColorPickerTransparentTileTest
             ColorPickerModelDropdownTest DialogCloseAllTest DialogEscapeTest
             DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
+            EmbeddedWindowFrameTest
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
-            FilerRescanKeepsThumbnailsTest
+            FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest
             MediaViewerWordDocumentTest MouseClickBubblingTest

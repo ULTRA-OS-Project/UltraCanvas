@@ -1,8 +1,9 @@
 {% extends "console/base.html" %}
+{% load portal_pictures %}
 {% block title %}{{ campaign.name }} - Advertising{% endblock %}
 {% block content %}
 <div class="page-head">
-  {% if app.icon %}<img class="app-icon" src="{{ app.icon.url }}" alt="" width="64" height="64">{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
+  {% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 lazy=False %}{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
   <div><h1>{{ campaign.name }}</h1><span class="text-secondary">{{ sentence }}</span></div>
   <span class="badge">{{ word }}</span>
   <div class="ms-auto d-flex flex-wrap gap-2">

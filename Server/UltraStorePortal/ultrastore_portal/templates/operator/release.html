@@ -1,8 +1,9 @@
 {% extends "operator/base.html" %}
+{% load portal_pictures %}
 {% block title %}Review {{ app.name }} {{ release.version }} - Operator{% endblock %}
 {% block content %}
 <div class="page-head">
-  {% if app.icon %}<img class="app-icon" src="{{ app.icon.url }}" alt="" width="64" height="64">{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
+  {% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 lazy=False %}{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
   <div><h1>{{ app.name }} {{ release.version }}</h1><span class="font-monospace text-secondary">{{ app.app_id }}</span> - <a href="{% url 'operator:publisher' app.publisher.slug %}">{{ app.publisher.name }}</a></div>
   {% include "_state.html" with state=release.state label=release.get_state_display %}
 </div>
@@ -39,7 +40,7 @@
 <div class="card"><div class="card-body">
   <h2>The store listing</h2>
   <p><b>{{ app.name }}</b> - {{ app.summary }}</p>
-  <div class="thumbs mb-3">{% for shot in app.screenshots.all %}<img src="{{ shot.image.url }}" alt="Screenshot {{ forloop.counter }}">{% endfor %}</div>
+  <div class="thumbs mb-3" data-zoom-group>{% for shot in app.screenshots.all %}<a {% zoom shot.picture %}>{% picture shot.picture strip=130 alt="Screenshot" n=forloop.counter %}</a>{% endfor %}</div>
   <div class="prose">{{ app.description|linebreaks }}</div>
   <dl class="facts">
     <dt>Kind</dt><dd>{{ app.get_kind_display }}</dd>

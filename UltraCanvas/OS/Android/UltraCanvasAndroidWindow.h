@@ -2,16 +2,21 @@
 // Android window: a Cairo image surface presented onto the activity's
 // ANativeWindow (lock → row copy → unlockAndPost), following the Windows
 // backend's image-surface + blit model. The "window" always covers the whole
-// surface; desktop window-management calls are accepted no-ops.
+// surface; desktop window-management calls are accepted no-ops. An
+// application with more than one window has a stack of them on that surface
+// (UltraCanvasAndroidApplication::PhoneWindowRaised): the topmost visible one
+// presents and takes the input, Show() and RaiseAndFocus() bring a window to
+// the top, and closing or hiding it uncovers the one beneath.
 // In desktop mode (UltraCanvasAndroidDesktop) a window is instead one of the
 // embedded window manager's: an image surface of its own size, composited
 // onto the desktop's output, which it moves, resizes, stacks and decorates.
+// Version: 1.6.0 - phone mode: every window covers the surface, the top one of the stack presents
 // Version: 1.5.0 - desktop mode: a window of the embedded window manager
 // Version: 1.3.0 - a destructor, which releases the native half
 // Version: 1.2.0 - an in-place rotation resizes: the window's own size is re-read
 // Version: 1.1.0 - the surface is the window's real pixel size at any density
 // Version: 1.0.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -92,6 +97,9 @@ namespace UltraCanvas {
         void HandleNativeSurfaceDestroyed();
         // APP_CMD_WINDOW_RESIZED / APP_CMD_CONFIG_CHANGED.
         void HandleNativeSurfaceResized();
+        // Hidden only because the surface went (backgrounded): shown again
+        // when it comes back, and still the window the activity's focus is for.
+        bool WaitsForSurface() const { return autoHiddenBySurfaceLoss; }
 
         // ===== DESKTOP MODE (UltraCanvasAndroidDesktop) =====
         // One of the desktop's windows rather than the phone's surface.

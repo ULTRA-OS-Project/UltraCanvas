@@ -179,6 +179,7 @@
   "Food & drink": "食べ物と飲み物",
   "Getting this ID back": "この ID を取り戻す",
   "Give the group a name.": "グループに名前を付けてください。",
+  "Go to the newest message": "最新のメッセージへ移動",
   "Group - ChatCube": "グループ - ChatCube",
   "Group name": "グループ名",
   "Group settings…": "グループ設定…",
@@ -555,5 +556,8 @@
   },
   "{n} member": {
     "other": "{n} 人のメンバー"
+  },
+  "{n} new message - go to it": {
+    "other": "新着メッセージ {n} 件 - 移動"
   }
 }

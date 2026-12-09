@@ -1301,6 +1301,47 @@ else()
     message(STATUS "  EmbeddedWindowManagerTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== EMBEDDED WINDOW FRAME TEST =====
+# The embedded window manager's title bar (UltraCanvasEmbeddedWindowFrame):
+# its minimize, maximize and close buttons click - every press on one was
+# taken for a press on the title, so MobilePC's windows moved instead of
+# closing - and only the title moves the window or maximizes it on a double
+# click. Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building EmbeddedWindowFrameTest...")
+    add_executable(EmbeddedWindowFrameTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/EmbeddedWindowFrameTest.cpp
+    )
+    target_include_directories(EmbeddedWindowFrameTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(EmbeddedWindowFrameTest PRIVATE cxx_std_20)
+    target_link_libraries(EmbeddedWindowFrameTest PRIVATE UltraCanvas)
+    set_target_properties(EmbeddedWindowFrameTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME EmbeddedWindowFrameTest COMMAND EmbeddedWindowFrameTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: EmbeddedWindowFrameTest")
+else()
+    message(STATUS "  EmbeddedWindowFrameTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SCREEN WINDOW STACK TEST =====
+# UltraCanvasScreenWindowStack (header-only): which of a phone's windows has
+# the screen and the input - the stack the Android and iOS backends keep.
+# Needs no display and no library.
+message(STATUS "  Building ScreenWindowStackTest...")
+add_executable(ScreenWindowStackTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/ScreenWindowStackTest.cpp
+)
+target_include_directories(ScreenWindowStackTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(ScreenWindowStackTest PRIVATE cxx_std_20)
+set_target_properties(ScreenWindowStackTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME ScreenWindowStackTest COMMAND ScreenWindowStackTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: ScreenWindowStackTest")
+
 # ===== HOSTED APPS TEST =====
 # Applications hosted inside their program (UltraCanvasHostedApps): the
 # registry, the shortcut paths, and LaunchProgram starting the application that
@@ -6423,6 +6464,7 @@ add_executable(FilerRemoteCacheTest
 )
 target_include_directories(FilerRemoteCacheTest PRIVATE
     ${ULTRACANVAS_ROOT}/Apps/UltraFiler
+    ${ULTRACANVAS_ROOT}/UltraCanvas/include   # UltraCanvasPathUtf8.h, header-only
 )
 target_compile_features(FilerRemoteCacheTest PRIVATE cxx_std_20)
 set_target_properties(FilerRemoteCacheTest PROPERTIES
@@ -8235,6 +8277,31 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: RichTextPrintTest")
 else()
     message(STATUS "  RichTextPrintTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== MEDIA PRINT TEST =====
+# Printing what the Media Viewer shows (UltraCanvasMediaPrint.h): where a
+# picture lands on its page, the PDF made of it, the picture and a PDF's pages
+# drawn for a printer that cannot read a PDF - all without a printer.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building MediaPrintTest...")
+    add_executable(MediaPrintTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaPrintTest.cpp
+    )
+    target_include_directories(MediaPrintTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaPrintTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaPrintTest PRIVATE UltraCanvas)
+    # pdf-aes256-locked.pdf: a protected PDF printed with its password.
+    target_compile_definitions(MediaPrintTest PRIVATE
+        MEDIAPRINT_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    set_target_properties(MediaPrintTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaPrintTest COMMAND MediaPrintTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaPrintTest")
+else()
+    message(STATUS "  MediaPrintTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== RICH TEXT DIALOGS TEST =====

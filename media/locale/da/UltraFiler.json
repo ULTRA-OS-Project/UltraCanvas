@@ -3,13 +3,17 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "»Vis den i forhåndsvisningen« holder filen inde i UltraFiler, når den kan vises – billeder, dokumenter, regneark, 3D-modeller, e-bøger, skrifttyper, video, lyd og tekst – hvilket er hurtigere end at starte et program blot for at kigge på en fil.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "»Start det registrerede program« er det, et dobbeltklik gør i Explorer og Finder: Filen åbnes i det program, dens type er tilknyttet, og UltraFiler forbliver, som den er.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" findes allerede i \"{1}\" på {2}.",
+  "\"{0}\" could not be downloaded to {1}.": "\"{0}\" kunne ikke downloades til {1}.",
   "\"{0}\" could not be fetched from the drive.": "»{0}« kunne ikke hentes fra drevet.",
+  "\"{0}\" could not be uploaded to {1}.": "\"{0}\" kunne ikke uploades til {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "»{0}« er et program, et script eller en starter. UltraFiler starter ikke sådan et direkte fra et drev: kopiér det først til denne computer, og start det der, hvis du stoler på det.",
   "\"{0}\" is being downloaded from {1}.": "»{0}« hentes fra {1}.",
   "\"{0}\" is being uploaded to {1}.": "»{0}« uploades til {1}.",
   "\"{0}\" is no longer connected": "»{0}« er ikke længere forbundet",
   "\"{0}\" is no longer on the drive.": "»{0}« er ikke længere på drevet.",
   "\"{0}\" is still being fetched from the drive": "»{0}« hentes stadig fra drevet",
+  "\"{0}\" was not copied: {1}": "\"{0}\" blev ikke kopieret: {1}",
   "(stopped at {0})": "(stoppet ved {0})",
   "5 s clip": "5 s-klip",
   "A download is still running — quit anyway?": "En download kører stadig — afslut alligevel?",
@@ -19,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "En fil, der blot er åben et andet sted – hvilket på denne type system ikke blokerer noget – markeres i stedet med O og har ingen hængelås.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "En fil, som systemet ikke kalder skjult – Sti_Trace.log, Thumbs.db, desktop.ini – er ikke omfattet af denne kontakt. Det er Visning > Ignorerede filer, der udelader dem.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "En fil, som dette system ikke har noget program til, vises under alle omstændigheder i forhåndsvisningen, så dette får aldrig et dobbeltklik til at gøre ingenting. Uanset hvad der vælges, starter genvejsmenuens »Åbn med« stadig et program, og en fil, der ikke kan forhåndsvises – et program, et installationsprogram, en filtype, UltraFiler ikke læser – går altid til systemet.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "En mappe \"{0}\" findes allerede i \"{1}\" på {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "En fastholdt fil har en hængelås på sit ikon og et X blandt sine attributter, og infolinjen siger det – hvilket er svaret på en kopiering, en omdøbning eller en sletning, der mislykkes med »filen er åben i et andet program«. Dialogen Attributter nævner programmet.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "En type, der er slået fra – eller et enkelt format, der er fravalgt under den – beholder sit typesymbol og læses slet ikke. Nedtonede formater: Intet i denne udgave kan gengive dem.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "En type, der er slået fra – eller et enkelt format, der er fravalgt under den – overlader hele bredden til filvisningen. Nedtonede formater: Denne udgave har ingen visning til dem.",
@@ -123,6 +128,7 @@
   "Display mode": "Visningstilstand",
   "Display options": "Visningsindstillinger",
   "Double-click (or Enter) on a file - what it does:": "Dobbeltklik (eller Enter) på en fil – hvad det gør:",
+  "Download failed": "Download mislykkedes",
   "Downloading {0}": "Henter {0}",
   "Downloading {0} to {1}...": "Henter {0} til {1}...",
   "Drag & Drop": "Træk og slip",
@@ -239,6 +245,7 @@
   "Its modification time (else the time it was packed)": "Dens ændringstidspunkt (ellers tidspunktet, den blev pakket)",
   "Its owner and group (else 0, without names)": "Dens ejer og gruppe (ellers 0, uden navne)",
   "Its permissions (else 0644, folders 0755)": "Dens tilladelser (ellers 0644, mapper 0755)",
+  "Keep both uploads this one as \"{0}\".": "Behold begge uploader denne som \"{0}\".",
   "Keep thumbnails on disk between runs": "Behold miniaturer på disken mellem kørsler",
   "Keep UltraFiler open": "Hold UltraFiler åben",
   "Large icons": "Store ikoner",
@@ -263,6 +270,7 @@
   "Media player": "Medieafspiller",
   "Medium icons": "Mellemstore ikoner",
   "Merge into the existing folder": "Flet ind i den eksisterende mappe",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Flet lægger dens filer i mappen på drevet og erstatter filer med samme navn. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Fletning af en mappe lægger dens poster i den mappe, der allerede er der, og spørger om hvert navn, der er i brug i den; Erstat sletter først den eksisterende mappe. Indtil statusvinduet åbnes, viser markøren, at arbejdet er i gang.",
   "Message log": "Meddelelseslog",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Moderne – hver fane en kapsel, der svæver i linjen: den åbne hvid med blå kontur, de andre ren tekst, indtil markøren er over dem",
@@ -298,6 +306,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Når UltraFiler ikke har haft noget tastetryk, klik eller musebevægelse så længe, glemmes adgangskoderne, og en fil, der vises låst op, kommer tilbage bag »Lås op«. At låse skærmen gør det samme med det samme, uanset hvad der er angivet her; Aldrig efterlader kun det.",
   "Only in the Home folder": "Kun i hjemmemappen",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Kun »+« følger dette. En fane, der åbnes på en navngiven mappe – den mappe, der indeholder et søgeresultat, en post i visningen Historik eller Favoritter – åbnes stadig på den mappe.",
+  "Only the first {0} files are uploaded.": "Kun de første {0} filer uploades.",
   "Open a file from a drive": "Åbn en fil fra et drev",
   "Open a section on the left and choose the page to set:": "Åbn en sektion til venstre, og vælg den side, der skal indstilles:",
   "Open folder": "Åbn mappe",
@@ -322,8 +331,9 @@
   "Portable device": "Bærbar enhed",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Foruddefinerede mapper: Skrivebord, Dokumenter, Overførsler, Musik, Billeder, Videoer – fundet via platformen, så en omdirigeret eller lokaliseret mappe tæller med.",
   "Print: \"{0}\" is too large ({1}).": "Udskriv: »{0}« er for stor ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Udskriv: »{0}« blev ikke udskrevet: {1}",
   "Print: cannot read \"{0}\".": "Udskriv: kan ikke læse »{0}«.",
-  "Print: no text files selected - only text files can be printed yet.": "Udskriv: ingen tekstfiler markeret – indtil videre kan kun tekstfiler udskrives.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Udskriv: intet, der kan udskrives, er markeret – tekst, billeder, tegninger, PDF'er, dokumenter og præsentationer kan udskrives.",
   "Progress window - shown once the operation has been running for:": "Statusvindue – vises, når handlingen har kørt i:",
   "Projects": "Projekter",
   "Protected files": "Beskyttede filer",
@@ -460,7 +470,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer kunne ikke startes: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer viser billedet, lydfilen eller videoen i fuld størrelse med resten af mappen et tastetryk væk. Når UltraViewer ikke er installeret, eller dette er slået fra, håndteres en sådan fil som enhver anden, efter valget nedenfor.",
   "Unlock the phone and allow file transfer": "Lås telefonen op, og tillad filoverførsel",
+  "Upload failed": "Upload mislykkedes",
   "Upload: the name is already taken": "Upload: navnet er allerede i brug",
+  "Uploaded: a folder": "Uploadet: en mappe",
   "Uploaded: {0}": "Uploadet: {0}",
   "Uploading {0}": "Uploader {0}",
   "Uploading {0} to {1}...": "Uploader {0} til {1}...",
@@ -540,6 +552,14 @@
     "one": "{n} ikon",
     "other": "{n} ikoner"
   },
+  "{n} item not uploaded:": {
+    "one": "{n} element ikke uploadet:",
+    "other": "{n} elementer ikke uploadet:"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "{n} element, der ikke kan udskrives, blev sprunget over.",
+    "other": "{n} elementer, der ikke kan udskrives, blev sprunget over."
+  },
   "{n} result": {
     "one": "{n} resultat",
     "other": "{n} resultater"
@@ -591,5 +611,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} upload venter stadig — afslut alligevel?",
     "other": "{n} uploads venter stadig — afslut alligevel?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "{n} ventende overførsel blev droppet.",
+    "other": "{n} ventende overførsler blev droppet."
   }
 }

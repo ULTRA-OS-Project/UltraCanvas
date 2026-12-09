@@ -4,6 +4,8 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.8 - MessageListView: the messages' list view, which says when it was scrolled and
+//                  whether its last row's foot is in sight (onScrolled, IsAtEnd, ScrollToEnd)
 // Version: 0.2.7 - the conversation list says who is typing (SetTyping), in place of the last message
 // Version: 0.2.6 - a file on its way shows its progress (SetTransfer); a sound file is played as audio
 //                  (IsAudioMessage), with a note; the file name measured as drawn (bold)
@@ -17,7 +19,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -25,6 +27,7 @@
 
 #include "UltraCanvasListDelegate.h"
 #include "UltraCanvasListModel.h"
+#include "UltraCanvasListView.h"
 #include "UltraIM/UltraIMTypes.h"
 
 #include <functional>
@@ -163,6 +166,37 @@ private:
     std::string playing_;
     std::map<std::string, int> measured_;               // client id -> height at viewWidth_
     std::map<std::string, UltraCanvas::Rect2Di> media_; // client id -> what MediaRect answers
+};
+
+// The list the messages are shown in: an UltraCanvasListView that says when
+// its rows were scrolled - by the reader (the wheel, the scrollbar, a finger,
+// the keys) or by the code - so the window can tell whether the newest
+// message is in sight. A new message then follows the end only when the
+// reader was there, and a "Down" button stands in for it otherwise.
+class MessageListView : public UltraCanvas::UltraCanvasListView {
+public:
+    using UltraCanvas::UltraCanvasListView::UltraCanvasListView;
+
+    // How far above the end still counts as at the end, in pixels: the
+    // rows' last few pixels are not worth a button.
+    static constexpr int kEndSlack = 24;
+
+    // The rows were scrolled; atEnd: the last row's foot is in sight. Called
+    // after the paint that shows the new place (posted to the UI thread, so
+    // the handler may show and hide elements), once per new place.
+    std::function<void(bool atEnd)> onScrolled;
+
+    // The last row's foot is in sight (within kEndSlack), or there is
+    // nothing to scroll.
+    bool IsAtEnd() const;
+    // Scrolls to the foot of the last row, however tall it is; before the
+    // view has its size, once it has it.
+    void ScrollToEnd();
+
+    void Render(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Df& dirtyRect) override;
+
+private:
+    int reportedOffset_ = -1;   // the scroll offset onScrolled was last told of
 };
 
 // ============================================================================

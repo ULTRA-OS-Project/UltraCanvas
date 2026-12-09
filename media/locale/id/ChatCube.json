@@ -179,6 +179,7 @@
   "Food & drink": "Makanan & minuman",
   "Getting this ID back": "Mendapatkan kembali ID ini",
   "Give the group a name.": "Beri nama grup.",
+  "Go to the newest message": "Buka pesan terbaru",
   "Group - ChatCube": "Grup - ChatCube",
   "Group name": "Nama grup",
   "Group settings…": "Pengaturan grup…",
@@ -555,5 +556,8 @@
   },
   "{n} member": {
     "other": "{n} anggota"
+  },
+  "{n} new message - go to it": {
+    "other": "{n} pesan baru - buka"
   }
 }

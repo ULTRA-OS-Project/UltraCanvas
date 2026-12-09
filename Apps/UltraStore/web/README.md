@@ -76,7 +76,9 @@ Apps/UltraStore/web/
                          the one the test opens and CI uploads
   test/make-fixture.sh   makes test/fixture with the admin backend
   test/fixture/          a store published by the admin backend: the signed catalog, the
-                         pictures with their variants, the HTML pages, the test key's public half
+                         pictures as AVIF and WebP only (icons, and four 1400 x 900
+                         screenshots for UltraVideo, UltraPaint and UltraMail, each with
+                         its sizes), the HTML pages, the test key's public half
 ```
 
 What the build leaves under emcmake, `site/`, is what the admin backend's
