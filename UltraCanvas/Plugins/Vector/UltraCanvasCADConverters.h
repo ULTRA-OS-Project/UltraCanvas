@@ -24,16 +24,18 @@
 //                  (ULTRACANVAS_DXF2DWG or PATH): DWG has no public
 //                  specification and the only open implementation is GPL,
 //                  so it stays an optional external process; dwg2dxf is
-//                  likewise only a fallback for files the native decoder
-//                  declines. Without the tool the export warns and fails
+//                  likewise only a fallback for drawings older than the
+//                  native decoder reads (a damaged one goes to it only
+//                  when ULTRACANVAS_DWG2DXF names it). Without the tool the export warns and fails
 //                  cleanly - DXF is AutoCAD's own exchange format and opens
 //                  everywhere DWG does.
 //
 // DXF has no alpha channel that pre-2011 consumers honour, so style opacity
 // is reported through the warning callback and colours are written at full
 // strength.
+// Version: 1.3.1 - when dwg2dxf is tried (comments only)
 // Version: 1.3.0
-// Last Modified: 2026-09-16
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -111,7 +113,8 @@ namespace UltraCanvas {
             // ULTRACANVAS_DWG2DXF environment variables when set, otherwise
             // "dxf2dwg" / "dwg2dxf" found on PATH. Empty when neither
             // exists. dxf2dwg is what the export needs; dwg2dxf is only a
-            // fallback for files the native decoder declines.
+            // fallback for pre-R13 drawings, which the native decoder does
+            // not read - and for a damaged one when the variable names it.
             static std::string FindDxf2Dwg();
             static std::string FindDwg2Dxf();
 

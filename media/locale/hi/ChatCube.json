@@ -180,6 +180,7 @@
   "Food & drink": "खान-पान",
   "Getting this ID back": "यह ID वापस पाना",
   "Give the group a name.": "समूह को एक नाम दें।",
+  "Go to the newest message": "नवीनतम संदेश पर जाएँ",
   "Group - ChatCube": "समूह - ChatCube",
   "Group name": "समूह का नाम",
   "Group settings…": "समूह सेटिंग्स…",
@@ -560,5 +561,9 @@
   "{n} member": {
     "one": "{n} सदस्य",
     "other": "{n} सदस्य"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} नया संदेश - उस पर जाएँ",
+    "other": "{n} नए संदेश - उन पर जाएँ"
   }
 }

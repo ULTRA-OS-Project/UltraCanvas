@@ -561,6 +561,24 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
   General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+- **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
+  for the user, without an administrator, and taking it away again:
+  `InstallUserFontFile(source, options, result, error)` (`fileName` to install
+  under, `replaceExisting`, `makeAvailableHere` - registered in this program
+  too), `UninstallUserFontFile(path, error)` (only a file in the user's font
+  folder, never one reached through a link or `..`), `IsUserFontFile(path)`,
+  `GetUserFontFiles()`, `GetUserFontDirectory()`,
+  `UserFontInstallAvailable()`. Only TrueType and OpenType files FreeType
+  reads are installed (`.ttf`, `.otf`, `.ttc`, `.otc`). Backends:
+  `OS/Linux/UltraCanvasLinuxUserFonts.cpp` (`$XDG_DATA_HOME/fonts`, its
+  fontconfig cache rebuilt), `OS/MSWindows/UltraCanvasWindowsUserFonts.cpp`
+  (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, the HKCU `Fonts` value,
+  `AddFontResourceEx`, `WM_FONTCHANGE`; Windows 10 1809 and later) and
+  `OS/MacOS/UltraCanvasMacOSUserFonts.cpp` (`~/Library/Fonts`). Not available
+  in a Flatpak, a Snap, an MSIX package or an App Sandbox; Android, iOS and
+  WebAssembly get the fallback in `core/UltraCanvasUserFonts.cpp`
+  (`ULTRACANVAS_HAS_NATIVE_USER_FONTS` unset). For FontFinder. See
+  `Docs/UltraCanvas/UltraCanvasUserFonts.md`.
 - **UltraCanvasFileTimes** (`UltraCanvasFileTimes.h`) — a file's dates read,
   set, and carried to a copy. `FileTimes` (created / modified / accessed,
   nanoseconds since 1970, 0 = unknown), `GetFileTimes(path, out)`,
@@ -628,7 +646,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`cmake/UltraCanvasSingleInstance.cmake`) compiles
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
-  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
+  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
@@ -1466,6 +1484,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
 
+- **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
+  line at a width in screen pixels, for a line width field: the width at the
+  view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
+  `SetFieldColors`, `CreateStrokePreview`. See
+  `Docs/UltraCanvas/UltraCanvasStrokePreview.md`.
+
 - **UltraCanvasToolbar item badges, reordering and scrolling**
   (`UltraCanvasToolbar.h`, 1.6.0) — `SetItemBadge` / `SetItemBadgeCount` /
   `SetItemBadgeDot` / `ClearItemBadge` / `GetItemBadge` anchor an
@@ -1488,6 +1512,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `SetSlotShowsLastPicked` (adaptive: the tool last picked; static: always
   the first). `UltraCanvasToolbar::AddToolGroup` adds one with the toolbar's
   button look. See `Docs/UltraCanvas/UltraCanvasToolGroupButton.md`.
+
+- **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
+  size of a new table picked on a grid: the pointer lights rows × columns
+  from the top-left square, a label says "3 × 4 table", a click picks
+  (`onPick(rows, columns)`, else `onCancel`); the arrow keys, Enter and
+  Escape too. Starts 6 × 8 and grows at its last row or column up to
+  `SetMaximumSize` (15 × 20) and the window (`SetStartSize`, `SetHighlight`,
+  `Reset`, `Pick`). Shown as a popup under a button: `OpenBelow`, `Toggle`,
+  `Close`, `AttachTo(button)`. Themed (`TableSizePickerStyle::FromTheme`).
+  Core in `core/UltraCanvasTableSizePicker.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasTableSizePicker.md`.
 
 - **UltraCanvasVolumeMonitor** (`UltraCanvasVolumeMonitor.h`) — the mounted
   volumes of the machine, and a notification when that set changes: a USB
@@ -1917,6 +1952,24 @@ engine; these classes hold the pixels being edited and hand them to it.
   PDF - Windows GDI, GutenPrint, IPP without PDF - which draw them instead of
   refusing the job. `IPrintPageTarget::GetRenderContext()` lets a source draw
   straight into a target's render context.
+- **Printing a picture or a PDF** (`UltraCanvasMediaPrint.h`) — what the
+  Media Viewer's *Print* (Ctrl+P) sends: `MakePicturePrintPdf(picture, page,
+  pdf, error)` puts a `PrintablePicture` (RGBA pixels, or a drawing as
+  vectors) on the page that fits it - the dialog's paper turned to the
+  picture, fitted inside the margins (`LayoutPictureOnPage`,
+  `PrepareOptionsForPicture`); `CreatePicturePrintPages(picture)` and
+  `CreatePdfPrintPages(pdf, error)` are the same as pages to draw for the
+  printers that cannot read a PDF (turned a quarter where they fit larger,
+  up to 300 dpi); `MakeDrawnPagesPdf(document, pdf, error)` draws an open
+  `IPDFDocument`'s pages into a new PDF with no password - a PDF opened with
+  its password prints that way. `PrintPictureWithDialog` /
+  `LoadPrintablePicture` print a picture in one call, and
+  `ClassifyPrintableFile` / `PrintFileWithDialog(path, parent)` print a file
+  by its type (picture, drawing, PDF, word-processing document, deck);
+  `PrintFileWithDialog(path, parent, password)` prints a protected PDF's
+  unlocked pages, `PrintNeedsPassword(result)` says one was refused for want
+  of it, and `PrintFileAskingForPassword(path, parent, done)` asks for it -
+  UltraFiler's *Print* uses them. Tested by `MediaPrintTest`.
 - **RichDocumentPrintPages** / `CreateRichDocumentPrintPages(editor)`
   (`UltraCanvasRichTextPrint.h`) — a word-processing document's pages as an
   `IPrintPageSource`, the pages `ExportToPdf` writes, laid out by a hidden
@@ -2581,7 +2634,10 @@ bundler and FileLoader: `VirtualFS_CompressBuffer`,
 `VirtualFS_DecompressBuffer`, `VirtualFS_DetectCompressionMethod`,
 `VirtualFS_IsCompressionMethodAvailable`. Methods: `Store`, `Deflate`,
 `Zstd`, `LZ4` (frame format), `Brotli`, each subject to its
-`VIRTUALFS_USE_*` build option.
+`VIRTUALFS_USE_*` build option. A decompressed buffer, and an archive
+entry read into memory, grows with the bytes that arrive - not to the size
+its header announces - and stops at `VirtualFS_GetMaxDecompressedSize()`
+(`VirtualFS_SetMaxDecompressedSize`; 2 GiB by default) with `TooLarge`.
 
 **RAM discs** (`VirtualFSRamDisk.h`) — OS-visible scratch volumes, backed by
 each platform's own facility (`/dev/shm` tmpfs on Linux, `hdiutil

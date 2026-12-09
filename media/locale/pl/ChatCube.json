@@ -182,6 +182,7 @@
   "Food & drink": "Jedzenie i picie",
   "Getting this ID back": "Odzyskiwanie tego ID",
   "Give the group a name.": "Nadaj grupie nazwę.",
+  "Go to the newest message": "Przejdź do najnowszej wiadomości",
   "Group - ChatCube": "Grupa - ChatCube",
   "Group name": "Nazwa grupy",
   "Group settings…": "Ustawienia grupy…",
@@ -570,5 +571,11 @@
     "few": "{n} członków",
     "many": "{n} członków",
     "other": "{n} członka"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} nowa wiadomość - przejdź do niej",
+    "few": "{n} nowe wiadomości - przejdź do nich",
+    "many": "{n} nowych wiadomości - przejdź do nich",
+    "other": "{n} nowej wiadomości - przejdź do nich"
   }
 }

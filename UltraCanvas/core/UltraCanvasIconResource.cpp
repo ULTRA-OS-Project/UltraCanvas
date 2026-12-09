@@ -10,8 +10,12 @@
 // frame nearest the requested size is the one picked - upscaling a 16px
 // frame into a 128px tile looks like a mistake, while a 256px frame drawn
 // into a details row costs memory for detail nobody sees.
+// Version: 1.0.2 - only a PNG or a JPEG 2000 goes to the image pipeline: anything else was
+//                  taken for whatever format would have it
+// Version: 1.0.1 - a PNG (or other pipeline) frame larger than 4096 px a side is refused
+//                  before it is decoded (found by IconReaderFuzzer)
 // Version: 1.0.0
-// Last Modified: 2026-09-05
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 #include "UltraCanvasIconResource.h"
 
@@ -43,6 +47,9 @@ namespace UltraCanvas {
         // 1024 - and, separately, what a 0 in an .ico's one-byte size field
         // means, which is 256 and not "the biggest there is".
         constexpr int kMaxIconEdge = 1024;
+        // The largest frame decoded at all, PNG or DIB: a header claiming
+        // more is refused before anything is allocated for it.
+        constexpr int kMaxFrameEdge = 4096;
         constexpr int kIcoImpliedEdge = 256;
         // Resource trees are three levels deep (type / name / language); the
         // guard is against a file whose records point back at themselves.
@@ -135,8 +142,28 @@ namespace UltraCanvas {
         std::shared_ptr<UCPixmap> DecodePngFrame(const std::vector<uint8_t>& b,
                                                  size_t at, uint32_t size) {
             if (!InBounds(b, at, size)) return nullptr;
+            // Only what an icon holds goes to the image pipeline: a PNG, or
+            // in an .icns a JPEG 2000 (as a JP2 file or a bare codestream).
+            // The pipeline otherwise takes the bytes for whatever format
+            // will have them, and the loaders of last resort have no
+            // signature to refuse by - an element of noise was read as a
+            // Targa picture of the size its first bytes spelled, gigabytes
+            // of it, by a folder view drawing an icon.
+            static const uint8_t kPng[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+            static const uint8_t kJp2[12] = {0, 0, 0, 0x0C, 'j', 'P', ' ', ' ', 0x0D, 0x0A, 0x87, 0x0A};
+            static const uint8_t kJ2k[4] = {0xFF, 0x4F, 0xFF, 0x51};
+            const uint8_t* bytes = b.data() + at;
+            const bool known = (size >= 8 && std::memcmp(bytes, kPng, 8) == 0) ||
+                               (size >= 12 && std::memcmp(bytes, kJp2, 12) == 0) ||
+                               (size >= 4 && std::memcmp(bytes, kJ2k, 4) == 0);
+            if (!known) return nullptr;
             auto image = UCImage::LoadFromMemory(b.data() + at, size);
             if (!image || image->GetWidth() <= 0 || image->GetHeight() <= 0)
+                return nullptr;
+            // The header's size is only a claim, and decoding allocates for
+            // it: a 47-byte icns asked for 150 GB. No icon rendition is
+            // larger than the DIB frames' cap (found by IconReaderFuzzer).
+            if (image->GetWidth() > kMaxFrameEdge || image->GetHeight() > kMaxFrameEdge)
                 return nullptr;
             return image->GetPixmap(0, 0, ImageFitMode::Contain, 1.0f);
         }
@@ -155,7 +182,7 @@ namespace UltraCanvas {
             const uint16_t bitCount = U16(b, at + 14);
             const uint32_t compression = U32(b, at + 16);
             uint32_t paletteCount = U32(b, at + 32);
-            if (width <= 0 || width > 4096) return nullptr;
+            if (width <= 0 || width > kMaxFrameEdge) return nullptr;
             if (storedHeight <= 0 || storedHeight > 8192) return nullptr;
             // BI_RGB, plus BI_BITFIELDS at 32 bits - where the masks that
             // follow the header are the BGRA order this decodes anyway.

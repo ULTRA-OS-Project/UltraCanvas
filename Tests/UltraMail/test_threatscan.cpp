@@ -1273,6 +1273,8 @@ TEST(asking_for_a_recovery_phrase_is_a_scam) {
         "phrase to reactivate it."));
     REQUIRE(r.Has("crypto-wallet-secret"));
     REQUIRE(r.level == ThreatLevel::Scam);
+    // The reason names the secret in the reader's words, not the letter's ("12-word").
+    REQUIRE(r.Summary().find("recovery phrase") != std::string::npos);
     // Telling the reader never to share it is the opposite.
     REQUIRE(!ScanMessage(Letter("help@wallet.example", "Tip",
         "Keep your seed phrase offline. Never enter your seed phrase on a website."))
@@ -1421,6 +1423,38 @@ TEST(an_agency_in_the_senders_name_from_elsewhere_is_a_scam) {
     REQUIRE(r.Has("government-impersonation"));
     REQUIRE(r.level == ThreatLevel::Scam);
     REQUIRE(r.Summary().find("Interpol") != std::string::npos);
+}
+
+TEST(a_department_of_justice_is_the_us_one_only_when_the_letter_says_so) {
+    ScanInput us = Letter("office@gmail.com", "Notice", "Please contact us.");
+    us.fromName = "U.S. Department of Justice";
+    const ThreatReport r = ScanMessage(us);
+    REQUIRE(r.Has("government-impersonation"));
+    REQUIRE(r.Summary().find("the US Department of Justice") != std::string::npos);
+
+    ScanInput other = Letter("office@gmail.com", "Notice", "Please contact us.");
+    other.fromName = "Department of Justice Manila";
+    const ThreatReport o = ScanMessage(other);
+    REQUIRE(o.Has("government-impersonation"));
+    REQUIRE(o.Summary().find("a Department of Justice") != std::string::npos);
+    REQUIRE(o.Summary().find("the US Department") == std::string::npos);
+}
+
+TEST(a_ministry_of_justice_from_elsewhere_is_flagged_and_from_its_own_address_is_not) {
+    ScanInput in = Letter("office@gmail.com", "Notice", "Please contact us.");
+    in.fromName = "Ministry of Justice";
+    const ThreatReport r = ScanMessage(in);
+    REQUIRE(r.Has("government-impersonation"));
+    REQUIRE(r.Summary().find("a Ministry of Justice") != std::string::npos);
+
+    // Each from a government address of its own: the US department without
+    // "US" in its name, and a ministry.
+    ScanInput usdoj = Letter("press@justice.gov", "Notice", "Please contact us.");
+    usdoj.fromName = "Department of Justice";
+    REQUIRE(!ScanMessage(usdoj).Has("government-impersonation"));
+    ScanInput moj = Letter("noreply@justice.gov.uk", "Notice", "Please contact us.");
+    moj.fromName = "Ministry of Justice";
+    REQUIRE(!ScanMessage(moj).Has("government-impersonation"));
 }
 
 TEST(a_letter_in_an_agencys_name_about_your_money_is_flagged) {

@@ -13,8 +13,17 @@
 // well-known applications and words (Outlook -> Internet, Email; a shortcut
 // under "Windows Tools" -> System). What matches nothing goes to Tools.
 //
+// Two groups stand beside the categories: Pinned (the taskbar's pins, for
+// the group-box view) and the ULTRA OS app suite (the suite's own
+// applications that are installed: UltraFiler, UltraOffice, UltraPaint,
+// ArtCreator, UltraVideo, UltraClipboard, UltraToDo, UltraSnip, UltraStore,
+// UltraAI). Like Recent they show an application a second time and are no
+// target for a move.
+//
 // No UI in here: the window (UltraDesktopAppStarter) asks GroupApplications
-// for the groups and draws each as a card of tiles.
+// for the groups and draws each as a card of tiles or as a group box.
+// Version: 0.2.0 - the Pinned and ULTRA OS app suite groups (AppGroupingOptions::
+//                  pinned, ::suite; UltraOSSuiteIndex, IsCategoryGroup)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -30,8 +39,10 @@
 namespace UltraDesktop {
 
 // Folder: a Start-menu folder big enough to be a category of its own (see
-// AppGroupingOptions::folderGroupAt); not one of AppCategories().
-enum class AppCategory { Recent, Office, Internet, Graphics, Video, Audio, CAD, Games, Tools, System, Folder };
+// AppGroupingOptions::folderGroupAt); Pinned: the taskbar's pins; Suite: the
+// ULTRA OS app suite. None of the three is one of AppCategories().
+enum class AppCategory { Recent, Office, Internet, Graphics, Video, Audio, CAD, Games, Tools, System, Folder,
+                         Pinned, Suite };
 
 struct AppCategoryInfo {
     AppCategory category;
@@ -44,8 +55,22 @@ struct AppCategoryInfo {
 const std::vector<AppCategoryInfo>& AppCategories();
 const AppCategoryInfo& AppCategoryInfoOf(AppCategory category);
 // AppCategoryInfo::title in the person's language, for showing ("" for
-// Folder, whose name is the folder's own).
+// Folder, whose name is the folder's own; "Pinned apps" and "ULTRA OS app
+// suite" for the two groups that are no category).
 std::string AppCategoryDisplayName(AppCategory category);
+
+// A category an application can be moved to: not Recent, Pinned or the
+// suite, which only show applications that belong elsewhere.
+bool IsCategoryGroup(AppCategory category);
+
+// The ULTRA OS app suite, in the order its group shows it: the
+// applications' names ("UltraFiler", "UltraToDo", "UltraAI").
+const std::vector<std::string>& UltraOSSuite();
+// Where `entry` stands in UltraOSSuite(), -1 when it is not one of the
+// suite. Its name or its program's file name (without ".exe", any case:
+// "ultrastore", "UltraAIApp") is matched; an action of one ("Snip an area")
+// is none.
+int UltraOSSuiteIndex(const UltraCanvas::UCDesktopEntry& entry);
 
 // Where `entry` belongs. `subcategory` is a heading for people ("Web
 // browsers"), "" when nothing more specific is known.
@@ -112,10 +137,17 @@ struct AppGroupingOptions {
     // history key -> the group's key ("office", "folder:MAGIX"). A move to a
     // folder category that is no longer there is ignored.
     std::map<std::string, std::string> moved;
+    // The taskbar's pins (history keys, in the taskbar's order): a Pinned
+    // group first, when any of them is installed. Empty: no such group.
+    std::vector<std::string> pinned;
+    // The ULTRA OS app suite as a group of its own, after Recent, when any
+    // of it is installed.
+    bool suite = false;
 };
 
-// The groups to show, in AppCategories' order, empty ones left out, then the
-// folders' own categories by name. Recent
+// The groups to show: Pinned (with options.pinned), Recent, the suite (with
+// options.suite), then the categories in AppCategories' order, empty ones
+// left out, then the folders' own categories by name. Recent
 // holds the applications of the history that are still installed, up to
 // recentShown, in the order they were last started, and is never split.
 // Inside a split category the sections are sorted by title, "Other" last;

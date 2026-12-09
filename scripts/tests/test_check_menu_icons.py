@@ -95,6 +95,34 @@ class RealTree(unittest.TestCase):
                                          "FTP / SFTP server...", "Cloud storage...",
                                          "RAM disc...", "Connection log..."])
 
+    def test_new_document_kinds_have_their_own_icons(self):
+        # NewDocumentIconPath's table names files check_menu_icons.py does
+        # not read (no MenuIconPath("...") literal): each must exist, and
+        # each of the seven default "New >" kinds must find one of its own
+        # rather than the plain page every unknown extension gets.
+        text = (self.ROOT / "UltraCanvas/core/UltraCanvasFilerWidget.cpp").read_text(encoding="utf-8")
+        body = text[text.index("UltraCanvasFilerWidget::NewDocumentIconPath("):]
+        body = body[:body.index("return MenuIconPath(\"file.svg\")")]
+        table = dict(re.findall(r'\{"([a-z0-9]+)",\s*"([a-z0-9-]+\.svg)"\}', body))
+        self.assertTrue(table)
+        for icon in set(table.values()) | {"file.svg"}:
+            self.assertTrue((check.ICON_DIR / icon).is_file(), icon)
+        defaults = text[text.index("newDocumentTypes = {"):]
+        defaults = defaults[:defaults.index("};")]
+        extensions = re.findall(r'\{Tr\("[^"]+"\),\s*"([a-z0-9]+)"', defaults)
+        self.assertEqual(len(extensions), 7, extensions)
+        for ext in extensions:
+            self.assertIn(ext, table, f"New > {ext} falls back to the plain page")
+        self.assertEqual(len({table[e] for e in extensions}), 7, "two default kinds share an icon")
+
+    def test_open_with_entries_carry_icons(self):
+        self.assert_entries_carry_icons("UltraCanvas/core/UltraCanvasFilerWidget.cpp",
+                                        ["Other application…", "Open with", "New"])
+        text = (self.ROOT / "UltraCanvas/core/UltraCanvasFilerWidget.cpp").read_text(encoding="utf-8")
+        # An application without an icon of its own gets the plain window,
+        # in the system's list and in the host's alike.
+        self.assertEqual(text.count('app.iconPath.empty() ? MenuIconPath("application.svg") : app.iconPath'), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

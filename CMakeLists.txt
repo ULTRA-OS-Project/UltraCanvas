@@ -389,6 +389,7 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRANOTIFICATIONS OFF CACHE BOOL "Build the UltraNotifications application")
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
+    set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -456,6 +457,32 @@ if(IOS)
                 "$<TARGET_BUNDLE_DIR:${target}>" "${_platform}" "${_minimum}"
             VERBATIM)
     endfunction()
+    # The build number of the iOS apps (CFBundleVersion). App Store Connect
+    # takes each number once per version, so CI gives every run its own
+    # (ios-build.yml); empty leaves it the version, which is right for a
+    # build that is not uploaded.
+    set(ULTRACANVAS_IOS_BUILD_NUMBER "" CACHE STRING
+        "Build number of the iOS apps (CFBundleVersion); empty: the version")
+    # The Info.plist keys Xcode writes into every app it builds and a Ninja
+    # build lacks - the SDK and Xcode that built it, its platform, the oldest
+    # iOS it runs on - after each link (scripts/ios-bundle-keys.sh): App
+    # Store Connect refuses an upload without them.
+    function(ultracanvas_ios_bundle_keys target)
+        if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
+            set(_platform iphonesimulator)
+        else()
+            set(_platform iphoneos)
+        endif()
+        set(_minimum "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+        if(NOT _minimum)
+            set(_minimum 16.0)
+        endif()
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND bash "${CMAKE_SOURCE_DIR}/scripts/ios-bundle-keys.sh"
+                "$<TARGET_BUNDLE_DIR:${target}>" "${_platform}" "${_minimum}"
+                "${ULTRACANVAS_IOS_BUILD_NUMBER}"
+            VERBATIM)
+    endfunction()
     set(BUILD_CHATCUBE OFF CACHE BOOL "Build the ChatCube messenger")
     set(BUILD_ULTRAPRESS OFF CACHE BOOL "Build the UltraPress engine and command line")
     set(BUILD_ULTRASITE OFF CACHE BOOL "Build the UltraSite module")
@@ -492,6 +519,7 @@ if(IOS)
     set(BUILD_ULTRANOTIFICATIONS OFF CACHE BOOL "Build the UltraNotifications application")
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
+    set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -967,6 +995,15 @@ endif()
 option(BUILD_ULTRATODO "Build the UltraToDo application" ON)
 if(BUILD_ULTRATODO)
     add_subdirectory(Apps/UltraToDo)
+endif()
+
+# ===== FONTFINDER =====
+# Openly licensed fonts not yet on this computer, from our own signed font
+# mirror (Server/FontMirror): previewed, and installed for the user without
+# administrator rights (UltraCanvasUserFonts).
+option(BUILD_FONTFINDER "Build the FontFinder application" ON)
+if(BUILD_FONTFINDER)
+    add_subdirectory(Apps/FontFinder)
 endif()
 
 # ===== ULTRASNIP =====
@@ -1611,6 +1648,7 @@ if(BUILD_DEMO_APP)
             media/fonts media/icons media/appicon media/images media/vector
             media/flags media/textsamples media/diagrams media/docs media/locale)
         ultracanvas_ios_privacy_manifest(UltraCanvasDemo)
+        ultracanvas_ios_bundle_keys(UltraCanvasDemo)
         ultracanvas_ios_app_icon(UltraCanvasDemo "${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/Demo.png")
         foreach(_uc_dir IN LISTS _uc_ios_demo_resources)
             if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_uc_dir}")
@@ -1899,6 +1937,7 @@ if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
             "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios/sample.mp3"
         VERBATIM)
     ultracanvas_ios_privacy_manifest(UltraCanvasIosCheck)
+    ultracanvas_ios_bundle_keys(UltraCanvasIosCheck)
     ultracanvas_ios_app_icon(UltraCanvasIosCheck "${CMAKE_SOURCE_DIR}/media/appicon/Demo.png")
     message(STATUS "  [✓] UltraCanvasIosCheck - the simulator's audio, video, GL and UI check")
 endif()
@@ -3010,6 +3049,22 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # FontFinder's core: the catalogue's checks, its signature, a mirror in a
+    # folder (downloads checked against their hashes, a damaged one refused),
+    # the filters, and - on Linux, in a font folder of its own - a family
+    # installed and taken away again. Headless.
+    if(TARGET FontFinderCore)
+        add_executable(FontFinderTests Tests/FontFinderTests.cpp)
+        target_link_libraries(FontFinderTests PRIVATE FontFinderCore)
+        target_compile_definitions(FontFinderTests PRIVATE
+            ULTRACANVAS_TEST_FONTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media/fonts")
+        set_target_properties(FontFinderTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME FontFinderTests COMMAND FontFinderTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Authenticator vault: confidentiality on disk, wrong-password refusal,
     # tamper detection over the whole container, and durability of each
     # mutation. Links only UltraCrypt, so it runs headless.
@@ -3360,7 +3415,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin)
+            UltraDBAdmin FontFinder)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
         endif()
@@ -3453,6 +3508,13 @@ endif()
 # --installer, the installer from the same folder
 # (Windows/Installer/UltraCanvasSetup.nsi, scripts/build-windows-installer.sh).
 # Linux: package-linux.sh and appimage/. macOS: package-macos.sh.
+
+# ===== FILE READER FUZZING =====
+# CDR, XAR, ODG, EPS and icon readers: smoke runs with BUILD_TESTS, libFuzzer
+# binaries under the sanitizers with ULTRACANVAS_BUILD_FUZZERS (clang); see
+# Tests/Fuzz/README.md. The HTMLReader's own targets are in Tests/Fuzz.
+option(ULTRACANVAS_BUILD_FUZZERS "Build the libFuzzer targets with the sanitizers (clang)" OFF)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fuzz/ReaderFuzzers.cmake)
 
 # ===== FINAL CONFIGURATION SUMMARY =====
 message(STATUS "")

@@ -181,6 +181,7 @@
   "Food & drink": "Mâncare și băutură",
   "Getting this ID back": "Recuperarea acestui ID",
   "Give the group a name.": "Dați un nume grupului.",
+  "Go to the newest message": "Mergi la cel mai nou mesaj",
   "Group - ChatCube": "Grup - ChatCube",
   "Group name": "Nume grup",
   "Group settings…": "Setările grupului…",
@@ -565,5 +566,10 @@
     "one": "{n} membru",
     "few": "{n} membri",
     "other": "{n} de membri"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} mesaj nou - mergi la el",
+    "few": "{n} mesaje noi - mergi la ele",
+    "other": "{n} de mesaje noi - mergi la ele"
   }
 }

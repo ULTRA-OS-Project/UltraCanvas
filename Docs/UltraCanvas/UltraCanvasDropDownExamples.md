@@ -257,6 +257,18 @@ void SetAcceptsFocus(bool accept);  // false: out of the Tab order, mouse only
 ```cpp
 void SetStyle(const DropdownStyle& newStyle);
 const DropdownStyle& GetStyle() const;
+// The text's size (button and open list), kept when the theme changes
+void SetFontSize(float size);
+```
+
+`SetFontSize` is the way to give a dropdown that follows the theme a size of
+its own - to match the 11 pt labels of a tool panel, say. Unlike a
+`SetStyle`, it does not stop the following: a theme change brings the new
+colours and keeps the size.
+
+```cpp
+auto kind = CreateDropdown("kind", 0, 0, 120, 24);
+kind->SetFontSize(11.0f);
 ```
 
 ### Width from the Items

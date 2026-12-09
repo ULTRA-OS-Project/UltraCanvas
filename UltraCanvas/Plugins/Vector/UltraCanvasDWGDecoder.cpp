@@ -13,8 +13,14 @@
 //   5. Object decoding: common entity/object headers, the handle and string
 //      streams, table records and every supported entity
 //   6. Assembly of the DXF text (TABLES, BLOCKS, ENTITIES)
+// Version: 1.0.2 - every read checks its position without overflowing it (Fits): a string
+//                  stream placed before the start of a short object set the position past
+//                  the end of size_t's range and the next read ran wild (found by
+//                  DwgReaderFuzzer in CI)
+// Version: 1.0.1 - a count an object cannot hold (vertex ids, reactors, owned handles,
+//                  points, knots) is damage, not a number of times to read past its end
 // Version: 1.0.0
-// Last Modified: 2026-09-08
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDWGDecoder.h"
@@ -75,11 +81,19 @@ public:
     void SetPos(size_t bits) { pos = bits; }
     void Advance(long bits) { pos = static_cast<size_t>(static_cast<long>(pos) + bits); }
     bool Overrun() const { return overrun; }
+    // True when `count` more items of at least `bitsEach` bits are still
+    // there to read. A count is a number from the file: one that the rest of
+    // the object cannot hold is damage, and a loop that runs by it anyway
+    // reads zeros - four thousand million times for a count of 0xFFFFFFFF.
+    bool Fits(uint64_t count, unsigned bitsEach = 1) const {
+        const size_t total = size * 8;
+        return pos <= total && count <= (total - pos) / bitsEach;
+    }
     Ver Version() const { return ver; }
     bool Valid() const { return data != nullptr; }
 
     uint8_t B() {
-        if (pos + 1 > size * 8) { overrun = true; return 0; }
+        if (!Fits(1)) { overrun = true; return 0; }
         uint8_t v = (data[pos >> 3] >> (7 - (pos & 7))) & 1;
         ++pos;
         return v;
@@ -95,7 +109,7 @@ public:
         return static_cast<uint8_t>((a << 1) | b);
     }
     uint8_t RC() {
-        if (pos + 8 > size * 8) { overrun = true; pos = size * 8; return 0; }
+        if (!Fits(8)) { overrun = true; pos = size * 8; return 0; }
         size_t byte = pos >> 3;
         unsigned bit = pos & 7;
         uint8_t v;
@@ -262,7 +276,7 @@ public:
     }
     // Raw bytes.
     void Skip(size_t bytes) {
-        if (pos + bytes * 8 > size * 8) { overrun = true; pos = size * 8; return; }
+        if (!Fits(bytes, 8)) { overrun = true; pos = size * 8; return; }
         pos += bytes * 8;
     }
     std::string TV();              // code-page string, length BS
@@ -353,7 +367,7 @@ std::string Utf16ToUtf8(const std::vector<uint16_t>& w) {
 
 std::string BitReader::TV() {
     unsigned len = BS();
-    if (pos + static_cast<size_t>(len) * 8 > size * 8) { overrun = true; return {}; }
+    if (!Fits(len, 8)) { overrun = true; return {}; }
     std::string s;
     s.reserve(len);
     for (unsigned i = 0; i < len; ++i) s.push_back(static_cast<char>(RC()));
@@ -363,7 +377,7 @@ std::string BitReader::TV() {
 
 std::string BitReader::TU() {
     unsigned len = BS();
-    if (pos + static_cast<size_t>(len) * 16 > size * 8) { overrun = true; return {}; }
+    if (!Fits(len, 16)) { overrun = true; return {}; }
     std::vector<uint16_t> w(len);
     for (unsigned i = 0; i < len; ++i) w[i] = RS();
     return Utf16ToUtf8(w);
@@ -1425,7 +1439,7 @@ private:
         BitReader& h = s.hdl;
         if (colorHandle) h.H();
         if (e.entmode == 0) e.owner = Abs(h.H(), handle);
-        if (numReactors > 10000) { ++unreadable; return; }
+        if (numReactors > 10000 || !h.Fits(numReactors, 8)) { ++unreadable; return; }
         for (uint32_t i = 0; i < numReactors; ++i) h.H();
         if (ver < Ver::R2004 || !xdicMissing) h.H();
         if (ver <= Ver::R14) {
@@ -1593,6 +1607,8 @@ private:
                 o.Tag(44, d.BD());
                 o.Tag(45, d.BD());
             }
+            // Handles to read from the handle stream: no more than it holds.
+            if (!s.hdl.Fits(numOwned, 8)) return false;
             e.owned.resize(std::min<uint32_t>(numOwned, 100000));
         } else if (n == "LWPOLYLINE") {
             e.type = "LWPOLYLINE";
@@ -1608,7 +1624,8 @@ private:
             if (flag & 16) numBulges = d.BL();
             if (ver >= Ver::R2010 && (flag & 1024)) numIds = d.BL();
             if (flag & 32) numWidths = d.BL();
-            if (numPoints > 200000 || numBulges > numPoints || numWidths > numPoints || d.Overrun()) return false;
+            if (numPoints > 200000 || numBulges > numPoints || numWidths > numPoints || numIds > numPoints ||
+                d.Overrun() || !d.Fits(numPoints, 2)) return false;
             std::vector<double> xs(numPoints), ys(numPoints);
             if (ver <= Ver::R14) {
                 for (uint32_t i = 0; i < numPoints; ++i) { xs[i] = d.RD(); ys[i] = d.RD(); }
@@ -1645,7 +1662,11 @@ private:
             if (ew != 0) o.Tag(41, ew);
             if (curve) o.Tag(75, static_cast<int>(curve));
             ext(210);
-            if (ver >= Ver::R2004) e.owned.resize(std::min<uint32_t>(d.BL(), 1000000));
+            if (ver >= Ver::R2004) {
+                const uint32_t numOwned = d.BL();
+                if (!s.hdl.Fits(numOwned, 8)) return false;
+                e.owned.resize(std::min<uint32_t>(numOwned, 1000000));
+            }
         } else if (n == "POLYLINE_3D") {
             e.type = "POLYLINE";
             unsigned curve = d.RC();
@@ -1654,7 +1675,11 @@ private:
             o.Pt(10, 0.0, 0.0, 0.0);
             o.Tag(70, static_cast<int>(flag | 8));
             if (curve) o.Tag(75, static_cast<int>(curve));
-            if (ver >= Ver::R2004) e.owned.resize(std::min<uint32_t>(d.BL(), 1000000));
+            if (ver >= Ver::R2004) {
+                const uint32_t numOwned = d.BL();
+                if (!s.hdl.Fits(numOwned, 8)) return false;
+                e.owned.resize(std::min<uint32_t>(numOwned, 1000000));
+            }
         } else if (n == "POLYLINE_PFACE") {
             e.type = "POLYLINE";
             unsigned numVerts = d.BS();
@@ -1664,7 +1689,11 @@ private:
             o.Tag(70, 64);
             o.Tag(71, static_cast<int>(numVerts));
             o.Tag(72, static_cast<int>(numFaces));
-            if (ver >= Ver::R2004) e.owned.resize(std::min<uint32_t>(d.BL(), 1000000));
+            if (ver >= Ver::R2004) {
+                const uint32_t numOwned = d.BL();
+                if (!s.hdl.Fits(numOwned, 8)) return false;
+                e.owned.resize(std::min<uint32_t>(numOwned, 1000000));
+            }
         } else if (n == "POLYLINE_MESH") {
             e.type = "POLYLINE";
             unsigned flag = d.BS();
@@ -1677,7 +1706,11 @@ private:
             o.Tag(71, static_cast<int>(m));
             o.Tag(72, static_cast<int>(nn));
             if (curve) o.Tag(75, static_cast<int>(curve));
-            if (ver >= Ver::R2004) e.owned.resize(std::min<uint32_t>(d.BL(), 1000000));
+            if (ver >= Ver::R2004) {
+                const uint32_t numOwned = d.BL();
+                if (!s.hdl.Fits(numOwned, 8)) return false;
+                e.owned.resize(std::min<uint32_t>(numOwned, 1000000));
+            }
         } else if (n == "VERTEX_MESH" || n == "VERTEX_PFACE") {
             e.type = "VERTEX";
             d.RC();
@@ -1725,7 +1758,8 @@ private:
                 uint32_t numKnots = d.BL();
                 uint32_t numCtrl = d.BL();
                 bool weighted = d.B();
-                if (numKnots > 100000 || numCtrl > 100000 || d.Overrun()) return false;
+                if (numKnots > 100000 || numCtrl > 100000 || d.Overrun() ||
+                    !d.Fits(numKnots, 2) || !d.Fits(numCtrl, 6)) return false;
                 o.Tag(70, (closed ? 1 : 0) | (periodic ? 2 : 0) | (rational ? 4 : 0) | 8);
                 o.Tag(71, static_cast<int>(degree));
                 o.Tag(72, static_cast<int>(numKnots));
@@ -1744,7 +1778,7 @@ private:
                 tx = d.BD(); ty = d.BD(); tz = d.BD();
                 o.Pt(13, tx, ty, tz);
                 uint32_t numFit = d.BL();
-                if (numFit > 100000 || d.Overrun()) return false;
+                if (numFit > 100000 || d.Overrun() || !d.Fits(numFit, 6)) return false;
                 o.Tag(74, static_cast<int>(numFit));
                 for (uint32_t i = 0; i < numFit; ++i) pt3(11);
             }
@@ -1758,7 +1792,7 @@ private:
             o.Tag(73, static_cast<int>(d.BS()));   // annotation type
             o.Tag(72, static_cast<int>(d.BS()));   // path type
             uint32_t numPoints = d.BL();
-            if (numPoints > 10000 || d.Overrun()) return false;
+            if (numPoints > 10000 || d.Overrun() || !d.Fits(numPoints, 6)) return false;
             o.Tag(76, static_cast<int>(numPoints));
             for (uint32_t i = 0; i < numPoints; ++i) pt3(10);
         } else if (n.compare(0, 10, "DIMENSION_") == 0) {
@@ -1934,7 +1968,7 @@ private:
         bool solid = d.B();
         bool associative = d.B();
         uint32_t numPaths = d.BL();
-        if (numPaths > 10000 || d.Overrun()) return false;
+        if (numPaths > 10000 || d.Overrun() || !d.Fits(numPaths, 2)) return false;
         o.Pt(10, 0.0, 0.0, elevation);
         if (ex != 0 || ey != 0 || ez != 1) o.Pt(210, ex, ey, ez);
         o.Tag(2, OneLine(name));
@@ -1948,7 +1982,7 @@ private:
             o.Tag(92, static_cast<int>(flag));
             if (!(flag & 2)) {
                 uint32_t numSegs = d.BL();
-                if (numSegs > 10000 || d.Overrun()) return false;
+                if (numSegs > 10000 || d.Overrun() || !d.Fits(numSegs, 8)) return false;
                 o.Tag(93, static_cast<int>(numSegs));
                 for (uint32_t k = 0; k < numSegs; ++k) {
                     unsigned ct = d.RC();
@@ -1974,7 +2008,8 @@ private:
                         bool periodic = d.B();
                         uint32_t numKnots = d.BL();
                         uint32_t numCtrl = d.BL();
-                        if (numKnots > 10000 || numCtrl > 10000 || d.Overrun()) return false;
+                        if (numKnots > 10000 || numCtrl > 10000 || d.Overrun() ||
+                            !d.Fits(numKnots, 2) || !d.Fits(numCtrl, 128)) return false;
                         o.Tag(94, static_cast<int>(degree));
                         o.Tag(73, rational ? 1 : 0);
                         o.Tag(74, periodic ? 1 : 0);
@@ -1988,7 +2023,7 @@ private:
                         }
                         if (ver >= Ver::R2010) {
                             uint32_t numFit = d.BL();
-                            if (numFit > 10000) return false;
+                            if (numFit > 10000 || d.Overrun() || !d.Fits(numFit, 128)) return false;
                             o.Tag(97, static_cast<int>(numFit));
                             if (numFit) {
                                 for (uint32_t i = 0; i < numFit; ++i) { double x = d.RD(), y = d.RD(); o.Pt(11, x, y); }
@@ -2005,7 +2040,7 @@ private:
                 bool bulges = d.B();
                 bool closed = d.B();
                 uint32_t numVerts = d.BL();
-                if (numVerts > 200000 || d.Overrun()) return false;
+                if (numVerts > 200000 || d.Overrun() || !d.Fits(numVerts, 128)) return false;
                 o.Tag(72, bulges ? 1 : 0);
                 o.Tag(73, closed ? 1 : 0);
                 o.Tag(93, static_cast<int>(numVerts));
@@ -2088,6 +2123,7 @@ private:
 
         BitReader& h = s.hdl;
         h.H();                                        // owner
+        if (!h.Fits(numReactors, 8)) { ++unreadable; return; }
         for (uint32_t i = 0; i < numReactors; ++i) h.H();
         if (ver < Ver::R2004 || !xdicMissing) h.H();  // xdic
         h.H();                                        // xref
@@ -2171,6 +2207,7 @@ private:
                     B.last = Abs(h.H(), handle);
                 }
             } else {
+                if (!h.Fits(numOwned, 8)) { ++unreadable; return; }
                 B.entities.resize(numOwned);
                 for (auto& v : B.entities) v = Abs(h.H(), handle);
             }

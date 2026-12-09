@@ -1,3 +1,608 @@
+#### 2026-12-07 *0.9.664*
+- **The iOS build leaves apps to run, not only a screenshot.**
+  `ios-build.yml` uploaded the simulator check's screenshot and logs and
+  threw the apps away. Each run now keeps (`UltraCanvas/OS/iOS/README.md`,
+  *The packages a CI run leaves*):
+  - `UltraCanvas-ios-simulator-arm64`: DemoApp for the iOS simulator of an
+    Apple-silicon Mac - `xcrun simctl install booted UltraCanvasDemo.app`,
+    no Apple account needed;
+  - `UltraCanvas-ios-simulator-x86_64`: the same for an Intel Mac's
+    simulator, which is also what a macOS virtual machine on a PC has (a new
+    triplet, `x64-ios-simulator-ultracanvas`; no GL surfaces). Built when
+    asked for: the *intel_simulator* box of *Run workflow*, or the variable
+    `IOS_INTEL_SIMULATOR`;
+  - `UltraCanvas-ios-device-unsigned`: DemoApp for iPhone and iPad, for
+    whoever signs it themselves;
+  - `UltraCanvas-ios-ipa`: signed `.ipa` files, when the repository has the
+    signing secrets (`IOS_CERTIFICATES_P12`, `IOS_CERTIFICATES_PASSWORD`,
+    `IOS_PROFILES`, and the variable `IOS_BUNDLE_PREFIX`) - one per app and
+    per kind of provisioning profile that fits it: `-development` and
+    `-adhoc` install on the profile's devices, `-appstore` goes to App Store
+    Connect. *Run workflow* with the *testflight* box uploads that one
+    (`APPSTORE_API_KEY_ID`, `APPSTORE_API_ISSUER_ID`,
+    `APPSTORE_API_PRIVATE_KEY`); a push never uploads.
+- **An iOS app built here is one App Store Connect takes.** A Ninja build
+  lacked what Xcode adds, and an upload would have been refused four times
+  over:
+  - the `Info.plist` keys naming the SDK, the Xcode and the platform, and
+    `MinimumOSVersion` (`scripts/ios-bundle-keys.sh`, after each link);
+  - the icon had an alpha channel - DemoApp's picture has transparent
+    corners, which the home screen also shows black. It is drawn over white
+    into a square with no alpha (`scripts/ios-app-icon.sh`);
+  - the build number was the version, which App Store Connect takes once:
+    `-DULTRACANVAS_IOS_BUILD_NUMBER`, the run's number in CI;
+  - the runner's default Xcode builds with the iOS 18 SDK, and App Store
+    Connect has taken only the iOS 26 SDK since 2026-04-28. The apps (not
+    the sysroots, so vcpkg's cache still hits) are built with the newest
+    Xcode the runner has, or the one the variable `IOS_XCODE` names.
+- **Signing reads the profile itself.** `scripts/ios-profile.py` says what a
+  provisioning profile is - development, ad hoc, App Store or enterprise,
+  the bundle identifier it covers, its certificates, its expiry - and writes
+  the entitlements to sign with. `scripts/ios-sign-app.sh` now takes `auto`
+  for the identity (the one in the keychain whose certificate the profile
+  carries) and a folder of profiles (the best for the app: an exact
+  identifier before a wildcard, expired never), and signs with the app's own
+  identifier where the profile's is a wildcard - a signature that named
+  `TEAM.*` was the profile's text, not the app's.
+  `scripts/ios-make-ipas.sh` makes every package a folder of profiles
+  allows, from apps it leaves unsigned.
+
+#### 2026-12-06 *0.9.663*
+- **The Media Viewer prints.** A *Print* button next to *Open* on its
+  toolbar, and **Ctrl+P** (Cmd+P) while it shows its toolbar, open the OS
+  print dialog. A picture prints as it is shown, with its adjustments, curves,
+  turn and mirror applied. A drawing prints as vectors, a PDF as it is, and a
+  word-processing document as the pages the viewer shows. A deck prints
+  through `PresentationPrintPages` (one slide per page, hidden slides left
+  out). A PDF opened with its password prints from its unlocked pages, drawn
+  into a new PDF without a password (see `MakeDrawnPagesPdf` below). A picture
+  goes on the page that fits it: the paper chosen, turned so its long side
+  lies along the picture's, and as large as the margins allow. The button is
+  greyed for a video, a sound, a 3D model and every other kind it cannot
+  print yet (`MediaViewerTools::print`, `UltraCanvasMediaViewer::Print`).
+- **`UltraCanvasMediaPrint.h`: a picture or a PDF for any printer.**
+  `MakePicturePrintPdf` puts a picture or a drawing on that page as a PDF.
+  `CreatePicturePrintPages` and `CreatePdfPrintPages` give the same thing as
+  pages to draw, for printers that cannot read a PDF (the Windows GDI
+  renderer, GutenPrint, an IPP printer without PDF). They draw at up to
+  300 dpi and turn a quarter where the page fits larger that way.
+  `MakeDrawnPagesPdf` draws an open `IPDFDocument`'s pages into a new PDF
+  that has no password. The CUPS / native path refuses a job that holds only
+  pages to draw, so the unlocked pages travel as such a PDF.
+  `PrintPictureWithDialog` and `LoadPrintablePicture` print a picture in one
+  call. `ClassifyPrintableFile` and `PrintFileWithDialog` print a file by its
+  type, as the viewer would show it. A protected PDF takes its password there
+  too (`PrintFileWithDialog(path, parent, password)`, `PrintNeedsPassword`),
+  and `PrintFileAskingForPassword` asks for it in the Unlock dialog, again
+  while it is wrong. UltraFiler's *Print* uses them. Tested by
+  `MediaPrintTest`.
+- **A copied, moved or renamed file keeps its thumbnail.** The filer widget's
+  paste (copy and cut) and rename now take the file's thumbnails along in the
+  disk cache (`ThumbnailDiskCache::CarryOver`), so the copy shows at once
+  instead of being decoded again; a folder carries the files in it (at most
+  5000). Only an entry drawn from the same bytes is carried - an unchanged
+  source of the same size for a copy, the same size for a move - and a move
+  removes the old entries. A host's own copy code can call it too.
+- **A remote new folder goes into rename mode.** The filer widget starts the
+  rename of a folder made with `remoteMakeDirectory` once a listing of that
+  folder shows it (within 30 seconds), as a local new folder does.
+- **A remote entry's `thumbnailPath` draws like that local file.** The
+  thumbnail is looked up and cached under the local file, so a host that
+  names the file an upload came from shows the thumbnail already cached for it.
+- **A display can follow files as a host adds them.**
+  `UltraCanvasFilerWidget::RevealWhenListed` scrolls an entry into view once
+  the next scan lists it, and `IsEntryOnScreen` says whether an entry is in
+  view. UltraFiler uses them to follow uploads to a drive as they land
+  (`Tests/FilerFollowsUploadsTest.cpp`).
+- **A refresh no longer closes the rename editor.** `Refresh()` while a name
+  is being typed is held and runs once the rename is committed or cancelled,
+  so a host refreshing on its own schedule - uploads landing, the folder
+  watch, a copy finishing - no longer throws the typed name away.
+  `IsRenaming()` and `FinishRename(commit)` are public.
+
+#### 2026-12-06 *0.9.662*
+- **Android: a second window can be used - the demo's About window closes.**
+  An activity has one surface and every phone window fills it, but the first
+  window made received every touch, key and back press, whatever was shown
+  over it. With a modal window on top the core then discarded each tap as not
+  aimed at the modal window: UltraCanvas Demo drew its About window at start
+  and the OK button could not be pressed, nor could anything else.
+  - `UltraCanvasAndroidApplication` now keeps the phone windows as a stack
+    (`UltraCanvasScreenWindowStack`, a header in `UltraCanvas/include/` the
+    iOS backend shares; `Tests/ScreenWindowStackTest` checks its order on any
+    platform).
+    The topmost visible one is the screen: it alone presents, and
+    `GetPrimaryWindow()` returns it, so touches, keys, the IME's text and the
+    back button go to it. `Show()` and `RaiseAndFocus()` put a window on top;
+    hiding or closing it uncovers the one beneath, which is repainted and
+    given the focus. The back button so closes a dialog before the
+    application.
+  - A gesture stays with the window its press went to, and the surface's
+    lifecycle (created, destroyed, resized, rotated) reaches every phone
+    window, so one that was beneath has the right size when it is uncovered.
+  - The application's destructor destroys its windows before its own members
+    go, as the base class asks of every platform.
+  - `scripts/android-emulator-smoke.sh` had always started the demo with
+    `--no-about`, which is why this was not seen. Its last step now starts it
+    without, taps the OK button (the demo logs where it is) and requires the
+    tap to land on it and the main window to come back with a frame.
+  - Checked with the NDK's compiler and a dry run of the script against a
+    stand-in `adb`; not yet run on a device or an emulator. See *Phone mode:
+    one surface, a stack of windows* in `UltraCanvas/OS/Android/README.md`.
+- **The embedded window manager's title-bar buttons click.**
+  `UltraCanvasEmbeddedWindowFrame` tells a press on minimize, maximize or
+  close from a press on the title by the element under the pointer, and
+  looked that up at the event's `pointer` - which, by the time a window's
+  event filter runs, is local to the element the press is handed to. A press
+  on a button was looked up near the bar's top-left corner, found the title,
+  began a window move and was consumed: the button never saw it. It is looked
+  up at `pointerWindow` now. This is what kept MobilePC's windows on Android
+  from being closed, minimized or maximized. `Tests/EmbeddedWindowFrameTest`
+  sends presses through the application's dispatch and fails on the old code.
+- **iOS: a second window can be used.** The iOS backend had the fault found
+  on Android in UltraCanvas Demo's About window: the root view has one layer
+  and every window fills it, but the first window made received every touch,
+  key and pointer press, whatever was shown over it - and every window put
+  its frames into the layer, so one beneath could replace the one on top.
+  With a modal window on top the core discarded each tap as not aimed at it.
+  - `UltraCanvasiOSApplication` keeps its windows in the stack the Android
+    backend uses (`UltraCanvasScreenWindowStack`). The topmost visible one is
+    the screen: it alone presents, and `GetPrimaryWindow()` returns it, so
+    fingers, the pointer, keys and the keyboard's text go to it. `Show()` and
+    `RaiseAndFocus()` (a no-op before) put a window on top; hiding or closing
+    it uncovers the one beneath, which is repainted and given the focus.
+  - A finger's gesture and a trackpad's press stay with the window they began
+    in. The view's size changes and the background reach every window, not
+    only the one on screen. The margins' colour follows the window on screen.
+  - A window going away clears the layer only when no window is left to draw
+    into it, and the application's destructor destroys its windows before
+    its own members go, as the base class asks of every platform.
+  - `Tests/iOS/UltraCanvasIosUiCheck.mm` opens a modal window over the first
+    and requires the screen and the taps to follow it, and to come back when
+    it closes.
+  - Checked by compiling the two changed sources against stand-in UIKit
+    headers on Linux; not yet built with Xcode or run on a simulator (the iOS
+    workflow runs on `main` and by hand). See *One view, a stack of windows*
+    in `UltraCanvas/OS/iOS/README.md`.
+
+#### 2026-12-06 *0.9.661*
+- **VirtualFS: the archive provider and the decompressors are fuzzed.** Two
+  new fuzz targets - `ArchiveReaderFuzz` (the libarchive
+  provider: list, read, test, unpack) and `DecompressFuzz` (the buffer
+  decompressors of VirtualFS and of `UltraCanvasVirtualFSBridge`) - run
+  against the in-memory limit (`VirtualFS_SetMaxDecompressedSize`) and found:
+  - `ReadFile` crashed on a read error libarchive has no message for (a null
+    pointer into a `std::string`), and an entry dated beyond what the
+    calendar holds was formatted from a null `tm`.
+  - `ExtractAll` ended the whole extraction on a hard link that could not be
+    made (one that names itself, in a damaged archive): the entry's bytes
+    were written to a file that was never created. Such an entry is now
+    listed among those that failed, and the rest is unpacked. Each failed
+    extraction also leaked libarchive's owner-name caches; they are no longer
+    set up (owners were never restored).
+  - `Test` answered `Ok` for an archive with an entry whose data does not
+    read; it answers `ArchiveCorrupt`. It and `ExtractAll` (which answers
+    `ReadError`) stop at such an entry: going on to the next one crashed
+    inside libarchive 3.7.2's cabinet reader.
+  - `UltraCanvasVirtualFSBridge::ZstdDecompress` allocated the size a frame
+    announces - seventeen bytes could ask for exabytes - and failed on a
+    frame that records none; it goes through `VirtualFS_DecompressBuffer`
+    now, and so stops at the in-memory limit. `LZ4Decompress` refuses an
+    expected size over that limit.
+  - The unpack target also checks that nothing is ever written beside the
+    destination folder.
+- **Xara: the record reader is bounds-checked as a whole.** `ReadByte`,
+  `ReadUInt16` ... `ReadRelativeCoord` and the string readers indexed the
+  record with no check of their own - safe only as long as every one of some
+  sixty record handlers checked its record's length first. Each now checks
+  the read against the stream or the record it is taken from and answers
+  zero beyond it, so a handler that misjudges a length reads zeros instead of
+  the heap. The four sample drawings read without one refused read.
+- **EMF+: fuzzed on its own.** Measured with coverage, `EmfReaderFuzz`
+  reached 1.5 % of the EMF+ player's lines (12 of 787): the fuzzer has to
+  keep an EMF comment intact around every EMF+ byte it changes. The new
+  `EmfPlusFuzz` feeds the records directly, with seeds for every object and
+  drawing record, and reaches 98.7 %; two million inputs found nothing. An
+  `.emf` with EMF+ records in a comment is a seed of `EmfReaderFuzz` too
+  (61 % of the player from the seeds alone).
+- The *Fuzz* workflow runs the three new targets (`ArchiveReader`,
+  `Decompress`, `EmfPlus`): twelve in all.
+- **Fuzzing for the drawing readers: Adobe Illustrator, DXF, DWG and
+  CorelDRAW** (`Tests/Fuzz`, see its README). A drawing is somebody else's
+  file as much as a mail is, and three of these four readers are code of the
+  framework's own. `AiReaderFuzz`, `DxfReaderFuzz` and `DwgReaderFuzz` are
+  libFuzzer targets under AddressSanitizer and UndefinedBehaviorSanitizer,
+  built from the readers' sources alone (cairo and zlib are all they need),
+  and `html-fuzz.yml` - now named *Fuzz* - runs each for four minutes
+  whenever its reader changes and for forty on Sundays. CorelDRAW is fuzzed by
+  `CDRReaderFuzzer` (`Tests/Fuzz/ReaderFuzzers.cmake`). Every `BUILD_TESTS`
+  build runs the three as deterministic ctests (`AiReaderFuzzSmoke`,
+  `DxfReaderFuzzSmoke`, `DwgReaderFuzzSmoke`). Each has a seed corpus and a
+  dictionary. The first minutes of fuzzing found what follows.
+- **DXF: a damaged or hostile drawing could read past memory, never finish
+  opening, or take all the memory there is.**
+  - A spline of a higher degree than its control points can carry - as an
+    entity or as a hatch's edge - was evaluated anyway and read past the end
+    of them. It is now drawn as its control polygon.
+  - An arc, an ellipse or a hatch's arc edge between far-apart angles hung
+    the import: the end angle was brought past the start angle one turn at a
+    time, which is millions of steps for an angle of 1e9 and no end at all
+    for 1e300. The angle is computed, and an arc of many turns is drawn as
+    its first turn and the rest.
+  - A DIMENSION inside the block it is drawn through expanded that block
+    inside itself, seventeen levels deep: a 4 KB file asked for more than
+    2 GB. It is refused, as an INSERT of its own block already was, and the
+    import reports `DIMENSION(recursive)`. Block references as a whole now
+    have a budget of 250,000 records - some 20 times what the building
+    plan under `media/vector/DWG` needs - past which they draw nothing and
+    the import reports `INSERT(drawing too large)`.
+  - A `$INSUNITS` that is no unit code (9e71) is no unit, where it was
+    converted to an integer that cannot hold it.
+- **DWG: a count the object cannot hold is damage, where it was a number of
+  times to read.** A lightweight polyline's vertex-id count had no limit, so
+  one damaged object could be read four thousand million times; points,
+  knots, reactors and owned handles were read up to their caps past the end
+  of every damaged object. Intact drawings decode as before.
+- **Adobe Illustrator: a private data index or object number of more digits
+  than an integer holds no longer overflows it.**
+- **DXF: a layer colour or a polyface vertex index of -2147483648 is no
+  longer negated**, which no `int` can hold.
+- **DWG: every read checks its position without overflowing it.** A string
+  stream that a short object places before its own start put the read
+  position near the top of the integer's range; the bounds check then
+  wrapped and the read ran wild.
+- **DXF: a hatch's counts are limited to what its record holds.** A boundary
+  that claimed 65536 vertices, or a spline edge that many control points,
+  got them - all zeros - whether the record had the tags or not, and a block
+  drawn many times multiplied that into seconds and gigabytes. A long record
+  inside a block also spends more of the block-reference budget.
+- **A damaged CorelDRAW file could take a minute and a half to open.** In a
+  file from CorelDRAW X6 on, an object's record is a reference into one
+  stream shared by all objects, and libcdr limited a path's point count by
+  what was left of that whole stream - so in a damaged file one path took
+  everything up to the stream's end as its points, and so did each record
+  after it: a 98 KB sample with two bytes changed produced dozens of paths
+  of some 75,000 points each. The vendored libcdr now limits a path's points
+  to its own record (patch 4, `third_party/libcdr/README.md`, with an
+  upstream-style patch beside the other three). That file opens in 0.05 s;
+  the three samples under `media/vector/CDR` export byte for byte the SVG
+  they did.
+- **DWG: LibreDWG's converters are run without a shell, on files nobody else
+  can reach - and a damaged drawing is no longer handed to one by default.**
+  - `dxf2dwg` (DWG export) and `dwg2dxf` (the import fallback) were started
+    through `std::system` with a command pasted together from paths, and
+    their files were `/tmp/uc_dwg_<number>.dwg` / `.dxf`, the number an
+    address mixed with a size. Another user of the machine could predict the
+    name and plant it first - as a link, so the drawing was written over a
+    file of the victim's, or as the "converted" drawing that was then read
+    back. A converter under a path with a space in it (`Program Files`) did
+    not run at all.
+  - Both are now started directly with their arguments as a list
+    (`RunProcessCaptured`), on two files in a directory made for the one
+    call (`mkdtemp`: an unguessable name, the user's alone) and removed with
+    it. They are found by looking along `PATH`, not by asking a shell; an
+    empty `PATH` entry - the current directory - is not searched.
+  - The import fallback had every drawing the native decoder declined go to
+    whatever `dwg2dxf` was on `PATH`. A drawing older than the decoder reads
+    (pre-R13) still does. One of a version the decoder does read and has
+    just refused is a damaged file, and goes to `dwg2dxf` only when
+    `ULTRACANVAS_DWG2DXF` names the program; the import's warning says so.
+- **DXF: a whole number too long for an `int` is read as the largest one.**
+  Group values, layer colours and flags were read with `atoi` / `atol`, whose
+  result is undefined when the digits do not fit.
+- **Fuzzing for eight more readers** (`Tests/Fuzz`, see its README): EMF,
+  WMF, OpenDocument Drawing, Xara, EPS, icon files (.ico, .icns), QOI images
+  and the zip package reader every .odg, .docx, .xlsx, .pptx and .epub is
+  opened with. EMF, WMF, QOI and zip are libFuzzer targets of the standalone
+  project and deterministic ctests in every `BUILD_TESTS` build
+  (`EmfReaderFuzzSmoke`, `WmfReaderFuzzSmoke`, `QoiImageFuzzSmoke`,
+  `ZipPackageFuzzSmoke`), and the *Fuzz* workflow runs them like the others.
+  The readers that live in plug-ins and the core library (CorelDRAW, ODG,
+  Xara, EPS, icons) are fuzzed by `Tests/Fuzz/ReaderFuzzers.cmake`'s targets;
+  this adds seeds and dictionaries for them.
+  The standalone fuzz project now needs clang for C as well
+  (`-DCMAKE_C_COMPILER=clang`): the bundled miniz is instrumented too.
+  Every one of the eight had something to find:
+  - **EMF and WMF read past the end of the file.** A record names its own
+    length, and the counts and offsets inside it are the file's word too: a
+    polygon of 65535 points in a record of ten bytes was read out all the
+    same. Both readers now read a field only inside the record it belongs
+    to, and a point count is no more than the record holds. EMF also
+    subtracted the header's frame edges as `int`s, which overflowed.
+  - **QOI: a file of 22 bytes could ask for 1.6 GB** and the seconds it takes
+    to fill them - the decoder believed the header's width and height up to
+    400 million pixels. An image that claims more pixels than its data could
+    encode (62 a byte) is refused before anything is allocated. `qoi.h`
+    itself is unchanged.
+  - **Zip packages: an entry's size was believed.** A package of a few
+    hundred bytes could name an entry of four gigabytes and have a document
+    reader allocate them. `UCZipPackageReader::ReadEntry` refuses an entry
+    that claims more than deflate could make of its compressed bytes, or
+    more compressed bytes than the archive is long.
+  - **EPS: a file could end the application.** `exit` outside a loop and
+    `stop` outside `stopped` threw past the interpreter; both now end the
+    program, as in PostScript. `copy` between a dictionary and a string
+    dereferenced a null pointer. An arc between far-apart angles took a step
+    per turn. The execution budget was forty million operators - nine
+    seconds for a 1.5 KB file that only loops - and is ten million; a
+    program cut short is reported as before.
+  - **OpenDocument Drawing: an ellipse section with an end angle of -1e300
+    never finished opening**, and a modifier reference of `$1e308` was
+    converted to an index.
+  - **Icons: an `.icns` element of noise could take gigabytes.** Elements
+    went to the image pipeline to be recognised, and its loaders of last
+    resort recognise anything - here as a Targa picture of the size the
+    first bytes spelled. Only a PNG or a JPEG 2000 is passed on.
+  - **Xara: coordinate arithmetic overflowed** on a damaged file's values;
+    coordinates are kept within 2^30 millipoints (378 m) as they are read.
+- **Zip packages opened from memory read through the framework's own
+  callback.** miniz's added an offset taken from a damaged directory to the
+  buffer before checking it (undefined, though nothing was then copied).
+- **`check_pr_overlap.py --paths`: who else is working in these files, asked
+  when a task starts.** The script compared a finished branch with the other
+  open pull requests, which is the end of a task; two sessions built the same
+  decompression limit and fuzz targets for a day before one asked. `--paths
+  <file or folder> ...` lists the open pull requests, and the branches of the
+  last days that have none yet, that change those files - on a branch with no
+  change of its own. A new hook (`.claude/hooks/check-overlap.sh`) asks it the
+  first time a session edits each file and tells the assistant, without
+  blocking. The script also lists the open pull requests through the REST API
+  where `gh pr list` is refused, instead of falling back to guessing from
+  recent branches.
+- **A build without charts or without audio builds and passes its tests.**
+  `ChartElementBehaviourTest`, `RichTextEditElementTest`, `KanbanFileDropTest`
+  and `ElementPressTakenTest` use chart elements and failed to link with
+  `-DULTRACANVAS_ENABLE_CHARTS=OFF`; they are now left out there, as the other
+  chart tests are. `FileLoaderExtractTextTest` skips its recording checks in
+  a build whose format inventory has no audio
+  (`-DULTRACANVAS_ENABLE_AUDIO=OFF`), where a `.wav` is not a recording.
+
+#### 2026-12-06 *0.9.660*
+- **CI: the macOS Intel row may run for 360 minutes**, up from 300. That is
+  the most a job may run on a GitHub-hosted runner. The Intel runner is
+  about five times slower than the ARM one: when it has to build the
+  bundled libraries from source, it needs about 320 minutes, and it was
+  cut off in its last packaging step.
+
+#### 2026-12-06 *0.9.659*
+- **CI builds an app outside the standard build only when asked.** Each app
+  takes longer to build, so `.github/ci-apps.json` now lists the apps that
+  `build.yml` leaves out unless a pull request carries the label
+  `ci:<app>` (any case), or a manual run names it in its `apps` input. The
+  list holds UltraFIBU, which is no longer built or tested on every row:
+  label a pull request that changes it `ci:UltraFIBU`. Adding another app
+  is one entry (its name and the CMake options that build it).
+- **CI: the macOS disk image upload is retried once**. If the first upload
+  fails, a second step uploads the image again and overwrites what the
+  failed attempt left. A network timeout to the artifact service no longer
+  fails a macOS row that took up to five hours to build. A second failure
+  still fails the row.
+- **One in-memory limit for everything that inflates a file.** A few
+  kilobytes of crafted Deflate, Zstandard, LZ4 or Brotli - or a header that
+  only claims a size - used to make a reader allocate until the process
+  died. Everything below now stops at one process-wide limit, 2 GiB unless
+  set.
+  - **The limit**: `UltraCanvasFileLoader::SetMaxDecompressedSize` /
+    `GetMaxDecompressedSize` (and `VirtualFS_SetMaxDecompressedSize`
+    underneath). A program that opens files from strangers - a viewer, a
+    mail attachment preview - sets a lower one at start-up.
+  - **VirtualFS**: its buffer decoders (`VirtualFS_DecompressBuffer`) and an
+    archive entry read into memory (the libarchive provider's `ReadFile`, now
+    read in pieces rather than into the size the entry claims) stop with the
+    new `VirtualFSResult::TooLarge`.
+  - **`UltraCanvasFileLoader::LoadFile`**: a `.gz`, `.zst` or `.lz4` that
+    decompresses past the limit fails to load, with an error that names the
+    limit, rather than handing back the compressed bytes.
+  - **ZIP packages** (`UCZipPackageReader`: .odg, .docx and the other office
+    formats): an entry whose header claims more than the limit is refused
+    before miniz allocates for it (`SetMaxEntrySize`, which the file loader
+    sets).
+  - **The XAR reader**: a compressed section inflates to at most the limit.
+  - `DecompressLimitTest` covers the codecs, an archive entry and the file
+    loader.
+- **The file readers are fuzzed under the sanitizers.** CorelDRAW (the
+  patched libcdr and the CDR plug-in), Xara, OpenDocument Drawing (with the
+  ZIP package reader), EPS (the PostScript interpreter) and icons (.ico,
+  .icns, PE resources) each have a fuzz target (`Tests/Fuzz/*ReaderFuzz.cpp`,
+  `Tests/Fuzz/ReaderFuzzers.cmake`). Each target runs as a ctest smoke run
+  with `BUILD_TESTS`, and as a libFuzzer binary under AddressSanitizer and
+  UndefinedBehaviorSanitizer with `ULTRACANVAS_BUILD_FUZZERS`. The
+  `html-fuzz.yml` workflow's new `readers` job runs all five for four
+  minutes whenever one of the readers changes, and for forty on Sundays.
+  The first runs found:
+  - **XAR**: crafted coordinates overflowed `int` (undefined behaviour) in
+    a relative coordinate's delta, a page's size, the viewport, an object's
+    bounds and a radial fill's radius.
+  - **XAR**: a compressed section that ended early made the reader loop for
+    ever (124 bytes were enough).
+  - **ODG**: a ZIP entry whose header claimed 2.4 GB was allocated in full.
+  - **EPS**: an `arc` with a huge angle looped for ever, and an infinite
+    hue in `sethsbcolor` became an integer through NaN; every number a
+    program gives is now clamped before it becomes an integer.
+  - **CDR**: libcdr visited every pixel a bitmap's header claimed, data or
+    no data - an 840-byte file took a second to read. Patched in
+    `third_party/libcdr` (its README's fourth patch).
+  - **Icons**: a 47-byte .icns whose picture claimed a huge size made the
+    image pipeline allocate 150 GB.
+  - All of these are fixed, and their inputs are in the seed corpora.
+- **`ReadFromCHM` is gone from the VirtualFS bridge.** Nothing ever
+  defined `VIRTUALFS_HAS_LIBMSPACK`, so it was dead code on every build.
+  `LZXDecompress` now says so plainly: it returns false and points to
+  `ReadFromCAB`, which reads a cabinet's LZX through libarchive.
+
+#### 2026-12-05 *0.9.658*
+- **UltraCanvasRichTextEdit: a chart in a document can be selected and
+  changed.** `GetSelectedChartFrame` and `GetSelectedChart` say which chart is
+  selected (a click selects it as it selects a picture, with the same outline
+  and handles); `SelectChart(frameIndex)` selects one; `SetSelectedChart`
+  gives it another kind, title, legend or data in one undo step, and the
+  chart engine draws it anew; `RemoveSelectedChart` takes it out (as Delete
+  does); `InsertChart(..., select)` selects the chart it puts in. An undo or
+  redo makes the view's engine charts anew.
+- **UCRichDocumentEditor: `GetFrameIndexAt`, `FindFrame`, `GetChart`,
+  `SetChart`.** `SetChart` draws the frame's shapes again for the new chart
+  (its name and its run's alt text follow the title) and records the frame
+  in its undo step, so Undo and Redo give the chart back.
+- **Start page: a name of the application's under a recent tile.**
+  `UltraCanvasStartPage::SetRecentTiles` takes a `StartPageRecentTiles` with
+  every choice in one place: how many, how many to a row, the icon, the rows
+  seen before a scrollbar, and `nameFor`, the name under each tile. Without
+  it, a tile shows the file's name without its extension. UltraFIBU uses it
+  to tell two `buch.db` apart by their folders.
+- **A document table's lines have a line style you can set: solid, dashed,
+  dotted or double.** The model, the drawing and the DOCX, ODT and HTML
+  files already kept a style per cell side (`RichBorder::style`), but the
+  table's properties had no say in it. `RichTableProperties::borderStyle`
+  (`UltraCanvasRichDocumentEditor.h`) now carries it: `GetTableProperties`
+  reads it from the first line a cell draws, with `borderStyleMixed` set
+  when the lines are not all of it, and `SetTableProperties` gives it to
+  every line in the same undo step as the rest. Set back with the mixed flag
+  and the style as read - a header row turned on, the padding changed - each
+  line keeps its own style, so a Word table's double frame is no longer
+  flattened into one style by an unrelated change; a style given to a table
+  on the view's own grid changes nothing.
+- **The Table properties dialog has a Line style row** beside the line width
+  and colour (Solid, Dashed, Dotted, Double; *As they are* for a table whose
+  lines differ, which leaves each line its own).
+- **A web page's double cell border is kept.** The HTML reader's
+  `BorderLineStyle` has `Double` (border-style `double` read as solid
+  before; the element builder still draws it solid), and the rich document
+  importer (`ImportHTMLToRichDocument`, which a paste goes through) gives a
+  cell's border its dashed, dotted or double style instead of solid - the
+  HTML a document writes reads back with its lines' style.
+- **UltraCanvasTableSizePicker: a new table's size picked on a grid.** The
+  "Insert table" grid of a word processor as an element: the pointer lights
+  the rows and columns from the top-left square to the one under it, a label
+  under the grid says "3 × 4 table", and a click picks that size
+  (`onPick(rows, columns)`). The grid starts at 6 × 8 and grows by a row or a
+  column when the pointer or the keyboard reaches its last one, up to
+  `SetMaximumSize` (15 × 20) and what the window has room for. The arrow keys
+  move the lit corner, Enter picks, Escape cancels (`onCancel`). It opens as a
+  popup under a button (`OpenBelow`, `Toggle`, or `AttachTo(button)` in one
+  call), above it where there is no room below, takes the keyboard while it
+  is up and gives it back after. It follows the theme
+  (`TableSizePickerStyle::FromTheme`), and to assistive technology it is a
+  group whose value is the size lit. Doc:
+  `Docs/UltraCanvas/UltraCanvasTableSizePicker.md`; test:
+  `TableSizePickerTest` (among the framework window tests in CI).
+
+#### 2026-12-05 *0.9.657*
+- **Bold off in a heading left the text bold.** A heading is bold whatever
+  its runs say, so `UCRichDocumentEditor` read text that only the heading made
+  bold as not bold (the Bold button showed off, and pressing it set the runs
+  bold - no change), and bold off only cleared a run's own bold. The format
+  state now reads a heading's text as bold unless it is set regular
+  (`RichTextRun::notBold`), and bold off in a heading sets it regular; bold on
+  makes it bold again and clearing the formatting gives it back to the
+  heading. New: `UCRichDocumentEditor::CaretInBoldParagraph`.
+- **A regular word in a heading survives DOCX and ODT.** The writers put a
+  `RichTextRun::notBold` run in a heading as bold off (`<w:b w:val="0"/>`,
+  `fo:font-weight="normal"`), and the readers read bold off in a heading back
+  as `notBold`; before, it was written as plain text and came back bold.
+- UltraLocalisation: `TrNC("context", singular, plural, count)` - a plural text with a context, keyed "context|singular" in the catalogues, for a count that reads differently in one application than in the shared set. `extract_ui_strings.py` collects it.
+
+#### 2026-12-05 *0.9.656*
+- **Installing a font for the user (`UltraCanvasUserFonts.h`, new).**
+  `InstallUserFontFile` copies a TrueType or OpenType file into the user's
+  own font folder and tells the system, so every program started afterwards
+  finds it, and registers it in the calling program at once; no
+  administrator is asked. `UninstallUserFontFile` takes it away again - only
+  ever a file in that folder, never a system font or a file reached through
+  a link or a `..` out of it - and `IsUserFontFile`, `GetUserFontFiles`,
+  `GetUserFontDirectory` and `UserFontInstallAvailable` answer around them.
+  What the file is decides, not its name: a failed download saved as `.ttf`,
+  a web font, a Type 1 or a bitmap font is refused. Linux and the BSDs use
+  `$XDG_DATA_HOME/fonts` and rebuild its fontconfig cache; Windows 10 1809
+  and later the per-user `%LOCALAPPDATA%\Microsoft\Windows\Fonts` with its
+  HKCU `Fonts` value, `AddFontResourceEx` and `WM_FONTCHANGE`; macOS
+  `~/Library/Fonts`. Not available in a Flatpak, a Snap, an MSIX package or
+  an App Sandbox, nor on Android, iOS and WebAssembly. The first step
+  towards FontFinder, the font browser. `UserFontsTest` installs, replaces,
+  refuses and uninstalls in a private `XDG_DATA_HOME` and checks a fresh
+  fontconfig finding the font and losing it again.
+
+#### 2026-12-05 *0.9.655*
+- **`ConvertToPath` keeps the element's effects.** The path that replaces a
+  rectangle, ellipse, line or polygon now carries its shadow, feather,
+  contour and bevel (`VectorElement::Effects`) as well as its style and
+  transform; before, they were dropped.
+- **Dropdown, Spinner and Checkbox `SetFontSize`**: a text size set by hand
+  that a theme change keeps (a checkbox's `SetFont` family too), while the
+  colours still follow the theme - as a label's, a button's or a tree
+  view's already did. Before, a dropdown among 11 pt labels showed the
+  theme's 12 pt body size, a checkbox's `SetFontSize` was undone by the next
+  theme change, and a size written into a spinner's `GetStyle()` went back
+  to the theme's at the next change.
+- **"Report a problem" works from the Linux download.** The `UltraCanvas-Linux`
+  package had no UltraFeedback: `package-linux.sh` copies the programs its
+  `APPS` list names, the list never got that name, and Texter, ArtCreator,
+  UltraPaint and UltraClipboard - which start the report window by name from
+  the folder of their own executable - answered *UltraFeedback could not be
+  started*. Every CI run built it; nothing said it was left behind. The Windows
+  and macOS packages carried it already.
+  - `UltraFeedback` is in the package, with its launcher in the package root
+    like every app.
+  - The packager now reads the sources for the programs an app starts by name
+    (`UltraCanvasDesktopShell::LaunchProgram` / `FindProgram`) and stops with
+    an error when one of them was built and is not in the package, unless
+    `STARTED_BUT_NOT_PACKAGED` names it with the reason (UltraDesktop and
+    UltraSnip today).
+  - CI unpacks the finished archive away from the build tree and starts
+    `UltraFeedback --version` from it, beside the four apps that offer the
+    entry.
+- **`UltraCanvasStrokePreview`**: a sample of a line at a width in screen
+  pixels, for a line width field - the width at the view's zoom, in the
+  line's colour; a width below a pixel drawn as thin as it is, one wider than
+  the field marked with a "+". `SetStrokeWidth`, `SetStrokeColor`,
+  `SetFieldColors`, `CreateStrokePreview`
+  (`Docs/UltraCanvas/UltraCanvasStrokePreview.md`).
+- **SVG export writes a ClipView** as a `<clipPath>` of its keyholes and a
+  group clipped to it; it was left out with a warning, so a clip view (and
+  ArtCreator's cropped picture) vanished from the file.
+- **Pictures and crops reach PDF, EPS, EMF and WMF.** The Vector plugin's
+  PDF writer used to drop every picture (`VectorImage`) and every crop
+  (`VectorClipView`); the EPS, EMF and WMF writers dropped both too.
+  - **PDF**: a picture is an image XObject, stored once however often it is
+    placed. A JPEG is passed through unchanged (`DCTDecode`); anything else
+    is Flate RGB, with its transparency as a soft mask. A crop clips to its
+    keyholes' outlines.
+  - **EPS**: a picture is an ASCII85 `image` dictionary, with its
+    transparency flattened toward white (reported). A crop is a `clip`.
+  - **EMF**: an opaque picture is `STRETCHDIBITS`. One with transparency or
+    opacity is `ALPHABLEND`. A turned picture is resampled upright with
+    clear corners, because LibreOffice ignores a world transform on a bitmap.
+    A crop is the keyholes' clip path (`SELECTCLIPPATH`).
+  - **WMF**: a picture is `STRETCHDIB`. One with clear pixels is a mask
+    ANDed onto the page and then the picture ORed over it, so the page
+    shows through. LibreOffice and Windows both draw that pair. A turned
+    picture is resampled upright with clear corners. A crop clips to the
+    rectangle around its keyholes, because WMF cannot clip to a curve, and
+    the export reports it. Partly clear pixels are flattened toward white,
+    which is reported too.
+  - The shared code is `UltraCanvasVectorPictures.h`: a picture's bytes
+    (embedded, a `data:` URI or a file) and pixels, DIBs, ASCII85, keyhole
+    outlines and `TurnPicture`. The XAR writer's bitmaps now use it too.
+  - Decoding a picture and reading its file need the core, so they live in
+    `UltraCanvasVectorPictureDecode.cpp`. UltraFIBU builds the PDF writer
+    without the core, so it uses `UltraCanvasVectorPictureDecodeNone.cpp`
+    instead: a JPEG logo still goes into an invoice unchanged, and any other
+    picture is reported as skipped. UltraFIBU now links zlib, which the
+    writer compresses pictures with.
+  - `PDFVectorWriterTest`, `EPSWriterTest` and `MetafileWriterTest` each
+    export a page of pictures and crops (`Tests/VectorPictureFixture.h`). They
+    check it pixel by pixel in poppler or ghostscript and in the EPS
+    interpreter, and by area in LibreOffice.
+
+#### 2026-12-05 *0.9.654*
+- **The filer's New > and Open with > carry an icon on every entry.** New >
+  shows the folder and a line icon per document kind, picked by extension -
+  a text page, a document, a sheet, a picture, a curve, a note, a film, and a
+  plain page for an extension it does not know (new
+  `UltraCanvasFilerWidget::NewDocumentIconPath` and `NewFolderIconPath`,
+  static so a host's mirror of the submenu shows the same). In Open with >, an
+  application the system names no icon for shows a plain window and Other
+  application an app grid. Ten new icons in `media/icons/menu/`.
+
 #### 2026-12-05 *0.9.653*
 - **`UltraCanvasHardwareInfo` measures how busy the processors are.**
   `CPUInfo::utilizationPercent` is the share of time all the cores were busy

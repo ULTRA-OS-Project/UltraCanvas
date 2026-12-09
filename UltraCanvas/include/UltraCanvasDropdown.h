@@ -1,5 +1,6 @@
 // include/UltraCanvasDropdown.h
 // Interactive dropdown/combobox component with icon support and multi-selection
+// Version: 1.7.0 - 2026-12-05 - SetFontSize: a size set by hand, kept when the theme changes
 // Version: 1.6.0 - 2026-11-14 - an item's icon drawn as a mask in the item's text colour
 //                  (DropdownItem::iconAsMask, SetIconsAsMask for all): a black line icon shows in
 //                  the theme's ink on a dark dropdown
@@ -24,7 +25,7 @@
 //                  the list in a popup (the numbers from 1.0.1 on were given afterwards,
 //                  from the framework changelog)
 // Uses ListView popup for rendering dropdown items
-// Last Modified: 2026-11-14 - icons as masks
+// Last Modified: 2026-12-05 - SetFontSize
 #pragma once
 
 #include "UltraCanvasUIElement.h"
@@ -339,6 +340,9 @@ namespace UltraCanvas {
         // ===== STYLING =====
         void SetStyle(const DropdownStyle& newStyle);
         const DropdownStyle& GetStyle() const { return style; }
+        // The text's size (the button's and the open list's), kept when the
+        // theme changes while the colours still follow it - as a label's.
+        void SetFontSize(float size);
 
         // ===== WIDTH FROM THE ITEMS =====
         // On, the button is as wide as its widest item needs - icon, text and
@@ -382,9 +386,10 @@ namespace UltraCanvas {
 
         // ===== EVENT HANDLING =====
         bool OnEvent(const UCEvent& event) override;
-        void ApplyTheme(const UltraCanvasTheme& theme) override { SetStyle(DropdownStyle::FromTheme(theme, GetStyle())); }
+        void ApplyTheme(const UltraCanvasTheme& theme) override;
 
     private:
+        bool fontSizeByHand = false;     // SetFontSize: ApplyTheme keeps the size
         void CreatePopupListView();
         void WireListViewCallbacks();
         // Choose a row of the list - a click, or Return on the highlight:

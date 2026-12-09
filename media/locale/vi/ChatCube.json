@@ -179,6 +179,7 @@
   "Food & drink": "Đồ ăn & thức uống",
   "Getting this ID back": "Lấy lại ID này",
   "Give the group a name.": "Hãy đặt tên cho nhóm.",
+  "Go to the newest message": "Đến tin nhắn mới nhất",
   "Group - ChatCube": "Nhóm - ChatCube",
   "Group name": "Tên nhóm",
   "Group settings…": "Cài đặt nhóm…",
@@ -555,5 +556,8 @@
   },
   "{n} member": {
     "other": "{n} thành viên"
+  },
+  "{n} new message - go to it": {
+    "other": "{n} tin nhắn mới - đến xem"
   }
 }

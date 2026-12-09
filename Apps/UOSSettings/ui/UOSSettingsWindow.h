@@ -179,6 +179,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> filer_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> desktops_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> toolApps_;   // toolAppsOnTaskbar
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsDisplay_;  // the Apps window: cards or group boxes
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsSplit_;    // split a category above N
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> recentShown_;  // Recent's count
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> boardDisplay_;  // Sticker board: text / thumbnail / row

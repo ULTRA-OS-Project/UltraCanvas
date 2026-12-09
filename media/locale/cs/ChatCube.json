@@ -181,6 +181,7 @@
   "Food & drink": "Jídlo a pití",
   "Getting this ID back": "Získání tohoto ID zpět",
   "Give the group a name.": "Pojmenujte skupinu.",
+  "Go to the newest message": "Přejít na nejnovější zprávu",
   "Group - ChatCube": "Skupina - ChatCube",
   "Group name": "Název skupiny",
   "Group settings…": "Nastavení skupiny…",
@@ -565,5 +566,10 @@
     "one": "{n} člen",
     "few": "{n} členové",
     "other": "{n} členů"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} nová zpráva - přejít na ni",
+    "few": "{n} nové zprávy - přejít na ně",
+    "other": "{n} nových zpráv - přejít na ně"
   }
 }

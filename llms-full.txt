@@ -764,6 +764,24 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
   General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+- **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
+  for the user, without an administrator, and taking it away again:
+  `InstallUserFontFile(source, options, result, error)` (`fileName` to install
+  under, `replaceExisting`, `makeAvailableHere` - registered in this program
+  too), `UninstallUserFontFile(path, error)` (only a file in the user's font
+  folder, never one reached through a link or `..`), `IsUserFontFile(path)`,
+  `GetUserFontFiles()`, `GetUserFontDirectory()`,
+  `UserFontInstallAvailable()`. Only TrueType and OpenType files FreeType
+  reads are installed (`.ttf`, `.otf`, `.ttc`, `.otc`). Backends:
+  `OS/Linux/UltraCanvasLinuxUserFonts.cpp` (`$XDG_DATA_HOME/fonts`, its
+  fontconfig cache rebuilt), `OS/MSWindows/UltraCanvasWindowsUserFonts.cpp`
+  (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, the HKCU `Fonts` value,
+  `AddFontResourceEx`, `WM_FONTCHANGE`; Windows 10 1809 and later) and
+  `OS/MacOS/UltraCanvasMacOSUserFonts.cpp` (`~/Library/Fonts`). Not available
+  in a Flatpak, a Snap, an MSIX package or an App Sandbox; Android, iOS and
+  WebAssembly get the fallback in `core/UltraCanvasUserFonts.cpp`
+  (`ULTRACANVAS_HAS_NATIVE_USER_FONTS` unset). For FontFinder. See
+  `Docs/UltraCanvas/UltraCanvasUserFonts.md`.
 - **UltraCanvasFileTimes** (`UltraCanvasFileTimes.h`) — a file's dates read,
   set, and carried to a copy. `FileTimes` (created / modified / accessed,
   nanoseconds since 1970, 0 = unknown), `GetFileTimes(path, out)`,
@@ -831,7 +849,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`cmake/UltraCanvasSingleInstance.cmake`) compiles
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
-  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
+  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
@@ -1669,6 +1687,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
 
+- **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
+  line at a width in screen pixels, for a line width field: the width at the
+  view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
+  `SetFieldColors`, `CreateStrokePreview`. See
+  `Docs/UltraCanvas/UltraCanvasStrokePreview.md`.
+
 - **UltraCanvasToolbar item badges, reordering and scrolling**
   (`UltraCanvasToolbar.h`, 1.6.0) — `SetItemBadge` / `SetItemBadgeCount` /
   `SetItemBadgeDot` / `ClearItemBadge` / `GetItemBadge` anchor an
@@ -1691,6 +1715,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `SetSlotShowsLastPicked` (adaptive: the tool last picked; static: always
   the first). `UltraCanvasToolbar::AddToolGroup` adds one with the toolbar's
   button look. See `Docs/UltraCanvas/UltraCanvasToolGroupButton.md`.
+
+- **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
+  size of a new table picked on a grid: the pointer lights rows × columns
+  from the top-left square, a label says "3 × 4 table", a click picks
+  (`onPick(rows, columns)`, else `onCancel`); the arrow keys, Enter and
+  Escape too. Starts 6 × 8 and grows at its last row or column up to
+  `SetMaximumSize` (15 × 20) and the window (`SetStartSize`, `SetHighlight`,
+  `Reset`, `Pick`). Shown as a popup under a button: `OpenBelow`, `Toggle`,
+  `Close`, `AttachTo(button)`. Themed (`TableSizePickerStyle::FromTheme`).
+  Core in `core/UltraCanvasTableSizePicker.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasTableSizePicker.md`.
 
 - **UltraCanvasVolumeMonitor** (`UltraCanvasVolumeMonitor.h`) — the mounted
   volumes of the machine, and a notification when that set changes: a USB
@@ -2115,6 +2150,24 @@ engine; these classes hold the pixels being edited and hand them to it.
   PDF - Windows GDI, GutenPrint, IPP without PDF - which draw them instead of
   refusing the job. `IPrintPageTarget::GetRenderContext()` lets a source draw
   straight into a target's render context.
+- **Printing a picture or a PDF** (`UltraCanvasMediaPrint.h`) — what the
+  Media Viewer's *Print* (Ctrl+P) sends: `MakePicturePrintPdf(picture, page,
+  pdf, error)` puts a `PrintablePicture` (RGBA pixels, or a drawing as
+  vectors) on the page that fits it - the dialog's paper turned to the
+  picture, fitted inside the margins (`LayoutPictureOnPage`,
+  `PrepareOptionsForPicture`); `CreatePicturePrintPages(picture)` and
+  `CreatePdfPrintPages(pdf, error)` are the same as pages to draw for the
+  printers that cannot read a PDF (turned a quarter where they fit larger,
+  up to 300 dpi); `MakeDrawnPagesPdf(document, pdf, error)` draws an open
+  `IPDFDocument`'s pages into a new PDF with no password - a PDF opened with
+  its password prints that way. `PrintPictureWithDialog` /
+  `LoadPrintablePicture` print a picture in one call, and
+  `ClassifyPrintableFile` / `PrintFileWithDialog(path, parent)` print a file
+  by its type (picture, drawing, PDF, word-processing document, deck);
+  `PrintFileWithDialog(path, parent, password)` prints a protected PDF's
+  unlocked pages, `PrintNeedsPassword(result)` says one was refused for want
+  of it, and `PrintFileAskingForPassword(path, parent, done)` asks for it -
+  UltraFiler's *Print* uses them. Tested by `MediaPrintTest`.
 - **RichDocumentPrintPages** / `CreateRichDocumentPrintPages(editor)`
   (`UltraCanvasRichTextPrint.h`) — a word-processing document's pages as an
   `IPrintPageSource`, the pages `ExportToPdf` writes, laid out by a hidden
@@ -2779,7 +2832,10 @@ bundler and FileLoader: `VirtualFS_CompressBuffer`,
 `VirtualFS_DecompressBuffer`, `VirtualFS_DetectCompressionMethod`,
 `VirtualFS_IsCompressionMethodAvailable`. Methods: `Store`, `Deflate`,
 `Zstd`, `LZ4` (frame format), `Brotli`, each subject to its
-`VIRTUALFS_USE_*` build option.
+`VIRTUALFS_USE_*` build option. A decompressed buffer, and an archive
+entry read into memory, grows with the bytes that arrive - not to the size
+its header announces - and stops at `VirtualFS_GetMaxDecompressedSize()`
+(`VirtualFS_SetMaxDecompressedSize`; 2 GiB by default) with `TooLarge`.
 
 **RAM discs** (`VirtualFSRamDisk.h`) — OS-visible scratch volumes, backed by
 each platform's own facility (`/dev/shm` tmpfs on Linux, `hdiutil
@@ -19982,7 +20038,8 @@ mark or the dot in the accent (the element roles `checkbox.mark` and
 font at the body size and the focus ring from `LabeledToggleVisualStyle::FromTheme`.
 Under the theme policy a new control follows the theme by itself; a
 `SetVisualStyle` by hand stops that, `SetFollowTheme(true)` after it keeps
-both.
+both. A checkbox's `SetFont` and `SetFontSize` do not stop it: a theme change
+brings the new colours and keeps the family and size set.
 
 ```cpp
 auto agree = std::make_shared<UltraCanvasCheckbox>("agree", "I agree");
@@ -30331,6 +30388,18 @@ void SetAcceptsFocus(bool accept);  // false: out of the Tab order, mouse only
 ```cpp
 void SetStyle(const DropdownStyle& newStyle);
 const DropdownStyle& GetStyle() const;
+// The text's size (button and open list), kept when the theme changes
+void SetFontSize(float size);
+```
+
+`SetFontSize` is the way to give a dropdown that follows the theme a size of
+its own - to match the 11 pt labels of a tool panel, say. Unlike a
+`SetStyle`, it does not stop the following: a theme change brings the new
+colours and keeps the size.
+
+```cpp
+auto kind = CreateDropdown("kind", 0, 0, 120, 24);
+kind->SetFontSize(11.0f);
 ```
 
 ### Width from the Items
@@ -35775,6 +35844,20 @@ the same code (`UltraCanvasDiskCache.h`), that expires the "Open with" handler
 icons — two caches orphaned by the same kinds of event should not expire on
 two different rules.
 
+**A copy, a move or a rename takes the thumbnails along.** When the widget
+pastes (copy or cut) or renames an entry, it calls
+`ThumbnailDiskCache::CarryOver(from, to, moved)` once the file is in place.
+The cache writes what it holds for the old path again under the new one, so
+the copy shows at once instead of being decoded a second time. A folder
+carries every file in it, at most 5000. The entries carried are those of the
+sizes thumbnails were asked for at in this run (an entry is found by its path
+and its size). Only an entry drawn from the bytes that went is carried: for a
+copy, the source must be unchanged since the entry was made and the same size
+as the copy; for a move, the entry must be the size of the moved file, and
+the old entries go. The copy keeps its own modification time in its entry, so
+it stays valid as long as the file is not changed. A host with its own copy
+code (an archive extraction, a download) can call it the same way.
+
 | Call | Does |
 |---|---|
 | `SetThumbnailDiskCacheEnabled(bool)` | On by default. Off stops reading and writing; what is on disk is left to expire on its own, so switching back on costs nothing |
@@ -36189,10 +36272,13 @@ filer->remoteDownload = [drives](const std::string& folderPath,
 - **Each entry carries its own `isDirectory`**, which is what lets a backend
   pick the right call (FTP's `DELE` against `RMD`) without a probe per entry.
 - `remoteRename` takes a **bare name**: a rename in place, never a move.
-- A remote **new folder** cannot go straight into rename mode the way a local
-  one does — the entry does not exist until the server has answered and the
-  refresh has landed. The widget names it from the listing on screen
-  (`UniqueRemoteChildName`) and the user renames it afterwards.
+- A remote **new folder** goes into rename mode once it is on screen. The
+  entry does not exist until the server has answered and the refresh has
+  landed, so the widget names it from the listing on screen
+  (`UniqueRemoteChildName`), remembers that name, and starts the rename when
+  a listing of the same folder shows it — within 30 seconds, while the view
+  is still on that folder and no other rename is open. A drive that answers
+  later than that leaves the folder under its first name.
 - **Left unset, the matching command refuses** rather than reaching
   `std::filesystem` with a path that resolves to nothing, which would fail
   with an error about a missing file instead of an answer about where it was
@@ -36211,7 +36297,30 @@ filer->remoteDownload = [drives](const std::string& folderPath,
   skip every path `isRemotePath` claims: no decoder can open
   `ultracloud://...`, and a video grab would wait out its timeout before
   giving up. A thumbnail the host supplies as a local file
-  (`FilerEntry::thumbnailPath`) is still shown.
+  (`FilerEntry::thumbnailPath`) is still shown, and it is drawn - and cached
+  between runs - exactly as that local file is, so a host that names the file
+  an upload came from shows the picture already in the cache, without a
+  transfer. UltraFiler does that for every file it uploads
+  (`Apps/UltraFiler/UltraFilerRemoteThumbnails.h`) and for a file whose
+  preview copy was fetched before.
+
+- **Following files as they arrive.** A host that adds files to the folder
+  on screen one at a time - uploads to a drive landing, one every few
+  seconds - can have the display scroll to each:
+  `RevealWhenListed(path)` scrolls the entry into view once the next scan
+  lists it (the selection stays as it is), and `IsEntryOnScreen(path)` says
+  whether an entry is in the visible part of the view now, measured against
+  where a scroll glide in flight is heading. UltraFiler reveals each upload
+  that lands while the one it revealed before is still on screen, so a person
+  who scrolls elsewhere is left there:
+
+  ```cpp
+  if (followed.empty() || filer->IsEntryOnScreen(followed)) {
+      filer->RevealWhenListed(newFile);
+      followed = newFile;
+  }
+  filer->Refresh();   // the listing now holds newFile
+  ```
 
 UltraFiler's remote drives are built on these two hooks; see
 `Apps/UltraFiler/UltraFilerRemoteDrives.h`.
@@ -36848,6 +36957,8 @@ filer->DuplicateSelection();  // copy alongside with " (2)" style names
 filer->StartRename(entryIndex);  // inline rename editor (Enter commits, Esc cancels);
                                  // a taken name asks Replace (red) / Cancel with the
                                  // two entries side by side
+filer->IsRenaming();             // the editor is open
+filer->FinishRename(true);       // ends it as Enter does (false: as Esc)
 filer->CompressSelection();          // .zip alongside (default)
 filer->CompressSelection("tar.gz");  // pick the format via extension
 filer->ExtractSelection();           // into sibling folders; a taken folder
@@ -37187,6 +37298,23 @@ apart from them by a separator — bound to **Ctrl+F**. `CreateNewFolder()` is t
 same action programmatically: it creates `New folder` (numbered `New folder (2)`
 and so on when the name is taken) in the shown folder, reports the change to
 `onFolderModified` and opens the inline rename editor on it.
+
+Every New > entry carries a line icon of `media/icons/menu/`, picked by the
+kind's extension: `NewDocumentIconPath(type)` gives a text page, a document,
+a sheet, a picture, a curve, a note or a film, and a plain page for an
+extension it does not know; `NewFolderIconPath()` the folder. Both are static,
+so a host's mirror of the submenu shows the same pictures:
+
+```cpp
+for (const FilerNewDocumentType& t : filer->GetNewDocumentTypes())
+    menu->AddItem(MenuItemData::Action(t.label,
+            UltraCanvasFilerWidget::NewDocumentIconPath(t),
+            [filer, t]() { filer->CreateNewDocument(t); }));
+```
+
+In **Open with >**, an application shows its own icon where the system names
+one and a plain window where it does not, and **Other application…** an app
+grid, so the submenu keeps one icon column.
 
 ```cpp
 filer->CreateNewFolder();   // what New > Folder and Ctrl+F do
@@ -37800,6 +37928,18 @@ keeps the selection on the files that are still there — it is remembered by
 path, not by row index. Files that vanished drop out of it, which is reported
 through `onSelectionChanged`; every rescan also fires `onFolderRefreshed` so a
 host can refresh what it shows about the folder (item counts, status bar).
+
+**A name being typed is not thrown away.** While the inline rename editor is
+open, `Refresh()` is held: rescanning would rebuild the entries under the
+editor and close it, and the name typed so far went with it - every few
+seconds while uploads to a drive landed, each refreshing the folder, or
+whenever the folder watch noticed a change. The held refresh runs once the
+rename ends, whether it is committed (before the rename itself is carried
+out) or cancelled, and several held ones run as one. Opening the editor on
+another entry keeps it held; navigating to another folder or showing a file
+list rescans anyway, so nothing more is run. `IsRenaming()` tells a host the
+editor is open - UltraFiler does not follow uploads in such a display until
+the rename ends.
 
 ## Folder modifications
 
@@ -53744,7 +53884,7 @@ A comprehensive, self-contained media viewer widget
 (`include/UltraCanvasMediaViewer.h`, `core/UltraCanvasMediaViewer.cpp`).
 One widget displays every media kind the framework knows, chooses the right
 display view automatically from the file kind, and brings its own chrome: a
-folder breadcrumb, one compact toolbar (open / navigation / slideshow /
+folder breadcrumb, one compact toolbar (open / print / navigation / slideshow /
 transitions, then zoom / rotate / mirror / adjust / curves / save), an image
 adjustments panel and a bottom info bar with a Details panel.
 
@@ -53758,6 +53898,7 @@ caption, with the key where there is one:
 | Group | Icon | Tooltip |
 |---|---|---|
 | Browse | `folder-open` | Open a file or folder |
+| Browse | `print` | Print (Ctrl+P) - greyed where the file on show does not print, see [Printing](#printing) |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
 | Browse | `slideshow` (toggle) | Slideshow (Space) |
 | Browse | `repeat` (toggle) | Auto-replay: play every entry, then start the list again |
@@ -53770,7 +53911,7 @@ caption, with the key where there is one:
 | Edit | `curves` | Curves |
 | Edit | `save` | Save as… |
 
-The browse group is always there; the view and edit groups only as far as the
+The browse group is always there (Print greyed where it does not apply); the view and edit groups only as far as the
 file on show takes them - see
 [Tools per kind of file](#tools-per-kind-of-file). *Details* is not on the
 toolbar: its button sits at the right end of the info bar.
@@ -53993,6 +54134,9 @@ if (tools.colour) { /* the adjustments panel and Curves apply */ }
 password-protected and not unlocked yet - see *Password-protected files*.
 *Repair* (`tools.repair`) is there only while the shown video is damaged in a
 way a repair can put right - see *A damaged video*.
+*Print* (`tools.print`) is the one tool that is greyed rather than hidden:
+it stays next to *Open*, enabled for a bitmap image, a drawing, a PDF, a
+word-processing document and a presentation - see [Printing](#printing).
 Separators follow the groups, so none is left standing alone. Text,
 spreadsheet, font, 3D, video and audio views carry their own controls (the
 players' transport bar, the model's orbit and dolly), so the toolbar is down to
@@ -54018,6 +54162,82 @@ A drawing in the vector view or in a plugin's own element (CorelDRAW through
 libcdr) has no bitmap on the image surface; the info bar labels it
 `DRAWING (<EXT>)` with its file size and, in the vector view, its document size
 and zoom, and the Details panel calls it a *Vector drawing*.
+
+## Printing
+
+*Print* (the `print` icon next to *Open*, or **Ctrl+P** - **Cmd+P** on a
+Mac) shows the OS print dialog and prints to the printer it names:
+
+| Shown | Prints |
+|---|---|
+| Bitmap image | the picture as it is shown - its adjustments, curves, turn and mirror applied, as *Save as* writes it |
+| Drawing (an SVG on the image surface, a drawing in the vector view) | the drawing, as vectors - turned or mirrored, the picture as shown |
+| PDF | the file as it is |
+| PDF opened with its password | its pages as the viewer draws them, unlocked (see below) |
+| Word-processing document (odt, docx, doc) | the pages the document view shows |
+| Presentation (pptx, odp, ppt and kin) | one slide per page, as `PresentationPrintPages` lays it out - hidden slides left out |
+| Video, audio, 3D model, e-book, spreadsheet, text, font, `*.ucd`, a file still locked, nothing loaded | nothing: *Print* is greyed |
+
+A picture or a drawing goes on the page that fits it: the paper chosen in the
+dialog, turned so its long side lies along the picture's - a landscape photo
+prints across the sheet, never at half size - with the picture as large as
+the margins allow (the page setup's, else 10 mm), centred. Which way round the
+page is follows the picture, so the dialog's orientation does not apply to
+it.
+
+A PDF opened with its password cannot be handed to a printer as it is: its
+bytes stay encrypted, and the printer has no password. So, once it is
+unlocked, its pages are drawn at 300 dpi into a new PDF that carries no
+password (`MakeDrawnPagesPdf`), and that PDF goes to the printer, with the
+same pages to draw. Sending the drawn pages alone would not do: the CUPS /
+native path takes only documents, and it refuses a job that holds nothing
+but pages to draw. The printed text is a picture of the text, so it is
+as sharp as 300 dpi allows; it is not selectable in the printer's copy.
+
+Every job carries a PDF - the file, the document's pages, or one made of the
+picture - and the same document as pages to draw, for the printers that
+cannot read a PDF (the Windows GDI renderer, GutenPrint, an IPP printer
+without PDF). The pieces are the framework's, for any host to use:
+`MakePicturePrintPdf`, `CreatePicturePrintPages`, `CreatePdfPrintPages` and
+`MakeDrawnPagesPdf` (`UltraCanvasMediaPrint.h`), sent with `PrintDocumentWithSettings` /
+`PrintDocumentWithDialog`
+(`IODeviceManager/UltraCanvasIODevicePrintDialog.h`).
+
+A host prints the same way from a menu of its own:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasMediaViewer> viewer; -->
+```cpp
+if (viewer->GetAvailableTools().print) viewer->Print();
+```
+
+A host that has a file and no viewer prints it the same way, by its type -
+UltraFiler's *Print* does (`ClassifyPrintableFile`, `PrintFileWithDialog`).
+A password-protected PDF takes its password there too, and prints as its
+unlocked pages, drawn as above. Without the password, or with the wrong one,
+`PrintFileWithDialog` refuses it before the print dialog shows and
+`PrintNeedsPassword(result)` is true. `PrintFileAskingForPassword` asks for
+it (the Unlock dialog, again while it is not right) and then prints; its
+answer comes later, from the dialog:
+
+<!-- doc-check: std::string path; UltraCanvasWindowBase* window = nullptr; -->
+```cpp
+if (ClassifyPrintableFile(path) != PrintableFileKind::NotPrintable) {
+    PrintFileAskingForPassword(path, window, [](const IODeviceResult& result) {
+        if (!result.success && result.code != IODeviceResultCode::Cancelled) {
+            // result.message says why
+        }
+    });
+}
+```
+
+The password is used for that one print and dropped; it is not kept with
+the viewer's Unlock passwords. A deck or a document that is
+password-protected is still refused from a file.
+
+Sent, the info bar says so; a failure says why in a message and on the info
+bar; a cancelled dialog says nothing. Ctrl+P is the viewer's only while it
+shows its toolbar: a host that hides it (`SetTopBarsVisible(false)`, a preview
+pane) keeps the key for its own Print.
 
 ## Zooming the shown page
 
@@ -70859,6 +71079,8 @@ if (editor->GetTableProperties(table)) {         // the caret's table
     table.headerRow = true;
     table.borderWidthPt = 0.5f;                  // < 0: the editor's own grid; 0: no lines
     table.borderColor = "#808080";
+    table.borderStyle = RichBorderStyle::Dashed; // Solid, Dashed, Dotted or Double
+    table.borderStyleMixed = false;              // every line takes it
     table.cellPaddingPt = 4.0f;                  // < 0: the view's default
     editor->SetTableProperties(table);           // one undo step
 }
@@ -70871,6 +71093,18 @@ header row, and what every cell has in common - its lines, padding and
 vertical alignment. A border of the document's own (`borderWidthPt >= 0`) sets
 `tableBordersFromDocument`, so the cells' lines are drawn instead of the
 editor's grid.
+
+The lines' style - `borderStyle`, a `RichBorderStyle`: `Solid` (the default),
+`Dashed`, `Dotted` or `Double` - is read from the first line a cell draws, and
+`borderStyleMixed` says the cells' lines are not all of it (a Word table with
+a double frame and single lines inside). Set back with the mixed flag still
+on and the style as read - a header row turned on, the padding changed - each
+line keeps its own style; with the flag off every line takes `borderStyle`.
+On the view's own grid (`borderWidthPt < 0`) there are no lines to have a
+style, and a style given with it changes nothing. The view draws a dashed or
+dotted line with a dash pattern and a double one as two thin lines, and the
+DOCX (`w:tcBorders` `w:val`), ODT (`fo:border`) and HTML (`border-*`) writers
+and readers keep it.
 
 `GetEffectiveTableProperties` gives the same as the table is drawn: where
 the document states no lines, the width of the view's grid line (0.75 pt),
@@ -71249,8 +71483,9 @@ same charts an application uses as elements
 | `Stock` | `UltraCanvasEngineFinancialChart`: series in the order high, low, close - bars - or open, high, low, close - candles |
 
 The chart is laid out for the frame's own size and scaled into its place, so
-it prints and exports as vectors and keeps its proportions under zoom. It is
-shown, not edited: there is no dialog for its data yet.
+it prints and exports as vectors and keeps its proportions under zoom. There
+is no dialog for its data yet; its kind, title and legend are changed through
+the selection below.
 
 ```cpp
 #include "UltraCanvasRichDocumentChart.h"
@@ -71270,6 +71505,51 @@ charts) and the writer writes one back. So the chart is still a chart in
 Word and in Writer, and through a conversion between the two formats. The
 frame also holds the chart as drawn shapes (`RichTextFrame::shapes`, made by
 `UCRichDocument::ChartAsShapes`): what a consumer without the UI stack has.
+
+#### Selecting and changing a chart
+
+A chart is **selected like a picture**: a click on it selects it, the
+outline and handles are drawn round it, `HasSelectedImage` is true and its
+size and wrapping are set as a picture's are. What a host's Chart panel asks
+and changes:
+
+| Call | |
+|---|---|
+| `GetSelectedChartFrame()` | the selected chart's frame index; -1 when no chart is selected (nothing, a picture, a text frame or a drawing) |
+| `GetSelectedChart()` | its `RichChart`; null when none is selected |
+| `SelectChart(frameIndex)` | selects the chart of that frame where a run of the body stands for it |
+| `SetSelectedChart(chart)` | gives it another kind, title, legend or data: one undo step; the chart engine draws it anew and it stays selected. False when nothing changes |
+| `RemoveSelectedChart()` | takes it out of its line, one undo step - as Delete does |
+| `InsertChart(chart, widthPt, heightPt, select)` | `select`: the new chart is selected (the caret otherwise stands after it) |
+
+The editing core does the same by the frame's index: `GetFrameIndexAt(position)`
+(the frame a placeholder stands for), `FindFrame(frameIndex, position)`,
+`GetChart(frameIndex)` and `SetChart(frameIndex, chart)`, which draws the
+frame's shapes again for the new chart (its name and the run's alt text
+follow the title) and records the frame in its undo step, so Undo and Redo
+give the chart back as it was.
+
+```cpp
+// A chart of three categories, selected for a Chart panel.
+RichChart chart;
+chart.kind = RichChart::Kind::Column;
+chart.title = "Sales";
+chart.categories = {"North", "South", "West"};
+RichChartSeries sales;
+sales.name = "2026";
+sales.values = {4.0, 7.0, 5.0};
+chart.series.push_back(sales);
+editor->InsertChart(chart, /*widthPt*/ 360, /*heightPt*/ 216, /*select*/ true);
+
+// The panel's type list and legend toggle: each one undo step.
+if (const RichChart* selected = editor->GetSelectedChart()) {
+    RichChart changed = *selected;
+    changed.kind = RichChart::Kind::Bar;
+    changed.legend = true;
+    editor->SetSelectedChart(changed);
+}
+if (editor->GetSelectedChartFrame() >= 0) editor->RemoveSelectedChart();
+```
 
 ### Structure
 
@@ -79501,6 +79781,15 @@ count->SetStyle(SpinnerVisualStyle::FromTheme(UltraCanvasTheme::Current(), wide)
 count->SetFollowTheme(true);
 ```
 
+For only a different text size, `SetFontSize` keeps the following: a theme
+change brings the new colours and keeps the size. (A size written into
+`GetStyle()` lasts only until the next theme change.)
+
+```cpp
+auto radius = std::make_shared<UltraCanvasSpinner>("radius", 90, 24);
+radius->SetFontSize(11.0f);
+```
+
 ## Notes
 
 - In **List** mode `GetValue()` returns the selected index as a `double`; use
@@ -82319,7 +82608,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.3.0
+**Version**: 1.4.0
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 
@@ -82341,6 +82630,8 @@ page with their own words and their own "new" fields.
 - ✅ **More recent files in a scrolled box**: `SetRecentTiles`' `visibleRows`
   puts more rows than that in a box with a scrollbar (2.5: two rows and half
   of the third, which says there is more)
+- ✅ **A name of the application's under a tile** (`StartPageRecentTiles::nameFor`):
+  UltraFIBU tells two `buch.db` apart by their folders
 - ✅ **A second button beside the action** (`AddActionBeside`): "Show more
   recent files" at the right of "Open a file...", the action narrowed to
   make room
@@ -82372,6 +82663,9 @@ void SetRecentTiles(const std::string& heading, const std::vector<std::string>& 
                     std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6,
                     std::function<std::string(const std::string&)> iconFor = nullptr,
                     float visibleRows = 0.0f);              // more rows: a box that tall, scrolled
+void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
+                    std::function<void(const std::string&)> onPick,
+                    const StartPageRecentTiles& options);   // shown, perRow, iconFor, nameFor, visibleRows
 std::shared_ptr<UltraCanvasContainer> AddTiles(const std::string& heading, const std::vector<StartPageTile>& tiles,
                                                int perRow = 3);     // StartPageTile: text, icon, tooltip, onClick
 int TileWidth(int perRow) const;
@@ -82453,6 +82747,18 @@ std::vector<std::string> fifty;   // the application's recent list
 wide->SetRecentTiles("Recent", fifty, [](const std::string& path) { OpenSite(path); }, 50, 6, nullptr, 2.5f);
 wide->AddAction("Open a file...", []() { PickFolder(); });
 wide->AddActionBeside("Show fewer recent files", []() { /* build the page again with one row */ });
+```
+
+With every choice in one place - a name of the application's under each tile:
+
+```cpp
+UltraCanvas::StartPageRecentTiles tiles;
+tiles.shown = 5;
+tiles.perRow = 5;
+tiles.iconFor = [](const std::string&) { return std::string("media/appicon/UltraFIBU.svg"); };
+tiles.nameFor = [](const std::string& path) { return path; };   // e.g. the file's name and its folder's
+wide->SetRecentTiles("Zuletzt geöffnet", {"/home/erika/Kunden 2026/buch.db"},
+                     [](const std::string& path) { OpenSite(path); }, tiles);
 ```
 
 Why something could not be done goes on the status line:
@@ -82652,6 +82958,57 @@ wizard->SetFollowTheme(true);
   completed state is derived from the index, so you don't track it separately.
 - With marker-only mode (`SetShowLabels(false)`) plus `Dot` markers you get a
   compact progress indicator.
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasStrokePreview.md
+==============================================================================
+
+# UltraCanvasStrokePreview
+
+A sample of a line as it will be drawn: a stroke of a given width in screen
+pixels across a small field, in the line's colour. A drawing program puts one
+beside its line width field and hands it the width at the view's zoom, so the
+person sees how thick the line really is on screen - 0.25 pt at 400 % is one
+pixel, 8 pt at 25 % two.
+
+**Header:** `UltraCanvasStrokePreview.h` · **Base:** `UltraCanvasUIElement`
+
+<!-- doc-check: std::shared_ptr<UltraCanvasContainer> row; double zoom; Color lineColour; float widthPt; -->
+```cpp
+#include "UltraCanvasStrokePreview.h"
+
+auto preview = CreateStrokePreview("LineWidthPreview", 60, 24);
+preview->SetStrokeWidth(widthPt * static_cast<float>(zoom));   // document points at the view's zoom
+preview->SetStrokeColor(lineColour);
+row->AddChild(preview);
+```
+
+## What it shows
+
+- The line runs across the field, a few pixels in from either end, centred
+  vertically, as wide as `SetStrokeWidth` says. A width below one pixel is
+  drawn as thin as it is, antialiased, as the drawing shows it.
+- A width wider than the field is drawn as wide as the field, with a small
+  "+" at its right end that says the line is wider than shown.
+- The field is the page's white with a light grey frame by default;
+  `SetFieldColors(field, frame)` changes them (a transparent frame draws
+  none).
+
+It takes no events and no focus. Give it a size (or a flex basis) like any
+other element; it has no intrinsic size of its own.
+
+## API
+
+| Call | What it does |
+|---|---|
+| `UltraCanvasStrokePreview(identifier, x, y, w, h)` | The element. |
+| `CreateStrokePreview(identifier, w, h)` | The same at 0, 0. |
+| `SetStrokeWidth(float px)` / `GetStrokeWidth()` | The line's width in screen pixels (at least 0). |
+| `SetStrokeColor(const Color&)` / `GetStrokeColor()` | The line's colour. |
+| `SetFieldColors(field, frame)` | The colours behind the line and of the frame. |
+
+ArtCreator shows one beside every line width field (its shape tools and its
+Line card), updated when the width, the zoom or the line colour changes.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasSunburstChartExamples.md
@@ -84296,6 +84653,169 @@ The UltraCanvasTabbedContainer is **not** thread-safe. All operations should be 
 - **Linux:** Full support
 - **macOS:** Full support
 - **UltraOS:** Full support
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasTableSizePicker.md
+==============================================================================
+
+# UltraCanvas Table Size Picker
+
+## Contents
+
+- [Overview](#overview)
+- [Use](#use)
+- [Example](#example)
+- [Key API](#key-api)
+- [Following the theme](#following-the-theme)
+- [Notes](#notes)
+
+## Overview
+
+**UltraCanvasTableSizePicker** is the grid a new table's size is picked on -
+the *Insert table* grid of a word processor. Moving the pointer over its small
+squares lights the rows and columns from the top-left corner to the square
+under the pointer, a label under the grid says the size ("3 × 4 table", rows
+× columns), and a click picks it.
+
+The grid starts at 6 rows of 8 columns and grows by a row or a column
+whenever the pointer - or the keyboard - reaches its last one, up to 15 × 20
+and to what the window has room for. It is usually shown as a popup under a
+button, which is what `AttachTo` sets up in one call.
+
+**File Location**: `include/UltraCanvasTableSizePicker.h`
+**Version**: 1.0.0
+**Author**: UltraCanvas Framework
+
+## Use
+
+- The pointer over the grid lights a size; the gap after a square and the
+  padding round the grid count as that square, the label line as none.
+- A press and its release on the grid pick the size lit (`onPick`). A quick
+  second press counts as a press too.
+- The arrow keys move the lit corner - the first one lights 1 × 1 - and grow
+  the grid at its edge; Home lights 1 × 1; Enter or the keypad's Enter picks;
+  Escape cancels.
+- As a popup (`OpenBelow`, `Toggle`, `AttachTo`) it opens under its button,
+  at the button's left edge, and above it where the window has no room below;
+  it is reset each time (start size, nothing lit). It takes the keyboard while
+  it is up and gives it back to what had it when it goes. A pick closes it and
+  then fires `onPick`; Escape, a click outside it, the button clicked again
+  and `Close` close it and fire `onCancel`.
+- In a layout like any element: given no size it is as large as its grid
+  (`GetPreferredSize`) and follows it as the grid grows; given one, it keeps
+  it.
+
+## Example
+
+```cpp
+#include "UltraCanvasTableSizePicker.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasToolbar.h"
+using namespace UltraCanvas;
+
+// An "Insert table" tool: a click opens the grid under the button, and the
+// size picked there goes to the document.
+void AddInsertTable(UltraCanvasToolbar& bar, std::function<void(int rows, int columns)> insertTable) {
+    auto button = bar.AddButton("insert-table", "Table", "", nullptr);
+    button->SetAcceptsFocus(false);   // the document keeps the keyboard
+    auto picker = CreateTableSizePicker("insert-table-grid");
+    picker->onPick = [insertTable](int rows, int columns) { insertTable(rows, columns); };
+    picker->AttachTo(*button);        // the button keeps the picker
+}
+```
+
+Opened by hand, under any element, with a larger grid:
+
+```cpp
+#include "UltraCanvasTableSizePicker.h"
+using namespace UltraCanvas;
+
+std::shared_ptr<UltraCanvasTableSizePicker> MakeBigGrid() {
+    auto picker = CreateTableSizePicker("grid");
+    picker->SetMaximumSize(30, 30);
+    picker->SetStartSize(10, 10);
+    picker->onCancel = []() { /* nothing inserted */ };
+    return picker;
+}
+
+void ShowGrid(UltraCanvasTableSizePicker& picker, UltraCanvasUIElement& anchor) {
+    picker.OpenBelow(anchor);
+}
+```
+
+## Key API
+
+```cpp
+struct TableSizePickerStyle {
+    Color background, border, cellFill, cellBorder, litFill, litBorder, text;
+    FontStyle font;           // the label's
+    float cellSize = 18, cellGap = 2, padding = 6, labelHeight = 22;
+    float borderWidth = 1, cornerRadius = 6;
+    static TableSizePickerStyle FromTheme(const UltraCanvasTheme& theme, const TableSizePickerStyle& base);
+};
+
+class UltraCanvasTableSizePicker : public UltraCanvasUIElement {
+    // the grid
+    void SetStartSize(int rows, int columns);     // 6 x 8
+    void SetMaximumSize(int rows, int columns);   // 15 x 20
+    int GetGridRows() const;
+    int GetGridColumns() const;
+    void Reset();                                  // start size, nothing lit
+    // the size
+    void SetHighlight(int rows, int columns);     // 0, 0: none; grows the grid to hold it
+    int GetHighlightRows() const;
+    int GetHighlightColumns() const;
+    bool HasHighlight() const;
+    std::string GetSizeText() const;               // "3 × 4 table" / "Insert table"
+    bool Pick();                                   // as a click: closes, fires onPick
+    // as a popup
+    void OpenBelow(UltraCanvasUIElement& anchor);
+    void Close();
+    bool IsOpen() const;
+    void Toggle(UltraCanvasUIElement& anchor);
+    void AttachTo(UltraCanvasButton& button);      // the button's onClick toggles it
+    Size2Df GetPreferredSize() const;
+    // callbacks
+    std::function<void(int rows, int columns)> onPick;
+    std::function<void()> onCancel;
+    std::function<void(int rows, int columns)> onHighlightChanged;
+};
+
+std::shared_ptr<UltraCanvasTableSizePicker> CreateTableSizePicker(const std::string& identifier);
+```
+
+## Following the theme
+
+`TableSizePickerStyle::FromTheme` puts the theme's roles
+(`UltraCanvasTheme.md`) over a base style's metrics: a raised surface with
+the control border, the squares in the well with the control border, the lit
+ones in the accent's tint ringed by the accent, the label in ink in the
+theme's body font. Under the theme policy a new picker follows the theme by
+itself (`ApplyTheme`); a `SetStyle` by hand stops that, and
+`SetFollowTheme(true)` after it keeps both.
+
+```cpp
+auto picker = CreateTableSizePicker("grid");
+TableSizePickerStyle large = picker->GetStyle();
+large.cellSize = 24;
+picker->SetStyle(TableSizePickerStyle::FromTheme(UltraCanvasTheme::Current(), large));
+picker->SetFollowTheme(true);
+```
+
+## Notes
+
+- To assistive technology it is a group named "Insert table" (or its
+  `SetAccessibleName`), whose value is the size lit ("3 rows, 4 columns"); its
+  action picks that size.
+- `AttachTo` stores the picker in the button's `onClick`; the picker holds
+  the button by a weak reference only (the popup's owner), so there is no
+  ownership cycle. The picker must be owned by a `std::shared_ptr`
+  (`CreateTableSizePicker`).
+- The grid never shrinks while it is shown; the popup keeps the side of its
+  button it opened on as it grows.
+- UltraOffice's *Insert table* (a document's Insert, a deck's Table bar, and
+  the Insert panel of both) is the reference user
+  (`Apps/UltraOffice/UltraOfficeTools.h`, `ToolKind::TableSize`).
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTernaryChart.md
@@ -93837,6 +94357,7 @@ from an external "Show password" checkbox. See
 | Pick one (or several) of a row of chips - categories, filters, tags ([doc](UltraCanvasChipGroup.md)) | `UltraCanvasChipGroup` | `UltraCanvasChipGroup.h` |
 | A value on a range | `UltraCanvasSlider` | `UltraCanvasSlider.h` |
 | Which point of a box stays put - a 3 x 3 grid of corners, edge midpoints and centre, for a transform bar's scale / rotate / move ([doc](UltraCanvasReferencePointPicker.md)) | `UltraCanvasReferencePointPicker` | `UltraCanvasReferencePointPicker.h` |
+| The size of a new table - a grid of squares lit from the top-left to the pointer, "3 × 4 table" under it, a click picks; grows at its edge; a popup under its button (`AttachTo`) ([doc](UltraCanvasTableSizePicker.md)) | `UltraCanvasTableSizePicker` | `UltraCanvasTableSizePicker.h` |
 | A tone / mapping curve (Curves) | `UltraCanvasCurveEditor` | `UltraCanvasCurveEditor.h` |
 | The stops of a gradient (a colour ramp) | `UltraCanvasGradientEditor` | `UltraCanvasGradientEditor.h` |
 | A score out of N | `UltraCanvasRating` | `UltraCanvasRating.h` |
@@ -93896,6 +94417,7 @@ formats, and does not re-decode on every frame the way an ad-hoc
 | Several tools sharing one slot of a palette or toolbar - the slot shows one, a bar of the whole group folds out while the pointer rests on it, the slot then shows the tool last picked (or always the main one) ([doc](UltraCanvasToolGroupButton.md)) | `UltraCanvasToolGroupButton` (`UltraCanvasToolbar::AddToolGroup`) | `UltraCanvasToolGroupButton.h` |
 | A rule or a gap | `UltraCanvasSeparator`, `UltraCanvasSpacer` | matching `*.h` |
 | The S-curve between two groups on one bar (a taskbar's system group flowing into its running apps) — one group's colour up to the curve, the next group's after it ([doc](UltraCanvasWaveSeparator.md)) | `UltraCanvasWaveSeparator` | `UltraCanvasWaveSeparator.h` |
+| A sample of a line at a width in screen pixels, beside a line width field: the width at the view's zoom, in the line's colour ([doc](UltraCanvasStrokePreview.md)) | `UltraCanvasStrokePreview` | `UltraCanvasStrokePreview.h` |
 
 Positioning inside a container is the CSS layout engine's job (`layout` /
 `layoutItem` — see [CSSLayout.md](../CSSLayout.md)), not manual arithmetic on
@@ -94565,6 +95087,113 @@ QMP client. The header has nothing of the framework in it, so the modules
 that do not link the core can include it.
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasUserFonts.md
+==============================================================================
+
+# UltraCanvasUserFonts
+
+Installing a font for the person signed in - what a font manager's *Install*
+does - and taking it away again, on Linux and the BSDs, Windows and macOS. No
+administrator is asked: the font goes into the user's own font folder, where
+every program the user starts afterwards finds it, and is made available in
+the calling program straight away.
+
+```cpp
+#include "UltraCanvasUserFonts.h"
+
+// A download the program saved under its hash, installed under a real name.
+std::string downloadedPath = "/home/me/.cache/FontFinder/3f1c9a.ttf";
+
+UserFontInstallOptions options;
+options.fileName = "PlayfairDisplay-Regular.ttf";
+
+UserFontInstallResult installed;
+std::string error;
+if (!InstallUserFontFile(downloadedPath, options, installed, error)) {
+    // error: a short, user-readable reason; nothing was left half installed
+}
+// installed.installedPath - where it is now, for UninstallUserFontFile
+// installed.families      - {"Playfair Display"}
+
+if (!UninstallUserFontFile(installed.installedPath, error)) {
+    // error: not one of the user's fonts, or (Windows) a program holds it open
+}
+```
+
+FontFinder, the font browser, is the first user.
+
+## Calls
+
+| Call | Meaning |
+|---|---|
+| `UserFontInstallAvailable()` | Whether this platform, and this kind of install, can install fonts for the user. False on Android, iOS and WebAssembly, in a Flatpak or a Snap, in an MSIX package, in a macOS App Sandbox, and on Windows before 10 version 1809 - leave *Install* out, or show it disabled with a word on why. |
+| `GetUserFontDirectory()` | The user's font folder (UTF-8), whether or not it exists yet; empty where nothing is available. |
+| `InstallUserFontFile(source, options, result, error)` | Copies the file into the font folder and tells the system. False with a reason in `error` when it could not; a file the system refused is deleted again. |
+| `UninstallUserFontFile(path, error)` | Tells the system and deletes the file. Only a file in the user's font folder is ever taken away - not a system font, not a file elsewhere, not one reached through a link or a `..` out of the folder. False with a reason in `error`; the font is then still installed. |
+| `IsUserFontFile(path)` | Whether `path` is a font file in the user's font folder - one `UninstallUserFontFile` would take away. |
+| `GetUserFontFiles()` | Every font file in the user's font folder, subfolders included, sorted. |
+
+`UserFontInstallOptions`:
+
+| Field | Meaning |
+|---|---|
+| `fileName` | The file's name in the font folder, without a folder. Empty: the source's own name. One name in one folder on every platform: no `/`, `\`, `:` or other character Windows reserves, not starting with a dot, ending in `.ttf`, `.otf`, `.ttc` or `.otc`. |
+| `replaceExisting` | A different file of that name already installed is replaced; false (the default) refuses to. The same bytes already there are never an error. |
+| `makeAvailableHere` | The font is also registered in this program (`RegisterFontFile`, `UltraCanvasApplication.h`), where an application is running; true by default. |
+
+`UserFontInstallResult`:
+
+| Field | Meaning |
+|---|---|
+| `installedPath` | Where the font is now (UTF-8). |
+| `families` | The families the file brings, each once, from its name records. |
+| `alreadyInstalled` | The same file was installed already: nothing was copied, and the install only made sure the system and this program have it. |
+| `replaced` | A different file of that name was replaced. |
+
+## What is installed
+
+Only a font file every platform's font system takes: FreeType must read it
+(`ReadFontFileInfo`, `UltraCanvasFontFile.h`), and it must be TrueType or
+OpenType outlines - a single font (`.ttf`, `.otf`) or a collection (`.ttc`,
+`.otc`). What the file is decides, not its name: a page of HTML that a failed
+download saved as `.ttf` is refused, and so are a web font (WOFF, WOFF2), a
+Type 1 font and a bitmap font, so a font installed here is a font on every
+platform. The file is copied under a hidden temporary name in the font folder
+and renamed into place, so a program scanning the folder meanwhile never
+sees half a font.
+
+## Backends
+
+| Platform | Where the font goes |
+|---|---|
+| Linux, BSD | `$XDG_DATA_HOME/fonts` (`~/.local/share/fonts`), the folder fontconfig's standard configuration reads for the user. Nothing is registered - the font is installed by being there - and the folder's fontconfig cache is rebuilt after an install and an uninstall, so the next program finds the font from the cache. Not available in a Flatpak or a Snap, whose data folder is their own. |
+| Windows | `%LOCALAPPDATA%\Microsoft\Windows\Fonts` and a value naming the file under `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts` ("Playfair Display Regular (TrueType)"), the per-user install Explorer's *Install* performs and Windows loads at sign-in; then `AddFontResourceEx` for the running session and a posted `WM_FONTCHANGE`. Not available before Windows 10 version 1809 (build 17763), which reads no per-user fonts, nor in an MSIX package, whose writes to `HKCU` and `%LOCALAPPDATA%` stay inside the package. |
+| macOS | `~/Library/Fonts`, which the system's font service watches: a file put there is a font of every program, as with a font dragged in in the Finder. Not available in an App Sandbox. |
+| Android, iOS, WebAssembly | None: `UserFontInstallAvailable()` is false and the calls fail (the fallback in `core/UltraCanvasUserFonts.cpp`, `ULTRACANVAS_HAS_NATIVE_USER_FONTS` unset). |
+
+## Things to know
+
+- **Call from the UI thread.** Making the font available in this program
+  changes the text stack's global state, as `RegisterFontFile` does. The
+  files are small; a download belongs on a worker, the install does not
+  need one. A program that installs from a worker passes
+  `makeAvailableHere = false` and calls `RegisterFontFile` on the UI thread
+  itself.
+- **An uninstalled font lingers where it is in use.** A running text stack
+  cannot drop one file's faces, so this program - and on Linux and macOS any
+  program that has the font open - keeps drawing it until it is restarted;
+  `GetInstalledFontCatalogue()` keeps listing it here until then. A font
+  manager that shows what is installed keeps its own record of what it
+  installed and uninstalled.
+- **Windows: a font in use cannot be deleted.** When another program holds
+  the file open, `UninstallUserFontFile` puts the font's registration back
+  and answers that it is in use; it is still installed.
+- **The same font twice.** Two files of the same family under two names are
+  two installs; the system picks one. Install a family's files under stable
+  names (the font's own file names) and replace them with
+  `replaceExisting` rather than adding new ones beside them.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasVectorCanvas.md
 ==============================================================================
 
@@ -94731,7 +95360,7 @@ DeleteElements(els);
 auto copies = DuplicateElements(els, 10, 10); // above the originals, fresh Ids
 AlignElements(els, AlignMode::Left);          // to the selection, or a reference rect (the page)
 DistributeElements(els, DistributeMode::HorizontalCenters);
-auto path = ConvertToPath(el);                // rect / circle / ellipse / line / polygon → path, in place
+auto path = ConvertToPath(el);                // rect / circle / ellipse / line / polygon → path, in place, keeping style and effects
 auto made = CombineShapes(selection.Elements(), CombineOp::Subtract); // Xara's Combine Shapes: the front shape
                                               // cuts the others (Add / Intersect: one shape, the back one's style)
 ```
@@ -94948,14 +95577,14 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 |---|---|---|---|---|
 | SVG | `SVGConverter` | ✓ | ✓ | Lossless both ways — the storage model is SVG-shaped. Gradients keep all stops, `gradientTransform` and `spreadMethod`, transforms stay attributes, `fill-rule` is kept per shape (see *Fill rule* below), text keeps spans. Reading also takes `<clipPath>` / `clip-path` (as `VectorClipPath` definitions) and `<image>`s that are themselves SVG (`data:image/svg+xml`), which become editable groups rather than pixels. `<pattern>` fills are read (tile, `patternUnits`, `viewBox`, `patternTransform`, content, the `href` chain) and written, so a bitmap fill - `<pattern><image/></pattern>` - goes both ways; see *Bitmap fills* below. |
 | XAR | `XARConverter` | ✓ (XAR plugin) | ✓ | Spec-correct record grammar; native shape records when axis-aligned, paths otherwise; linear / radial / conical gradients with every stop (multistage records), flat and gradient transparency with Xara's mixes, line transparency, shadows (`TAG_SHADOWCONTROLLER`), feathers (`TAG_FEATHER`), dash patterns, text stories (a turned, scaled or skewed one as `TAG_TEXT_STORY_COMPLEX`, its matrix first with the story's start in e,f, read back as the text's `Transform`); clip views, contours, blends, moulds and bevels as Xara's own controller records (`TAG_CLIPVIEWCONTROLLER`, `TAG_CONTOURCONTROLLER`, `TAG_BLEND` with its blenders, `TAG_MOULD_ENVELOPE` / `_PERSPECTIVE` with the shape and sources, `TAG_BEVEL`) read back as the model's containers and effects; Xara's stock arrowheads as `TAG_ARROWHEAD` (start) / `TAG_ARROWTAIL` (end) line attributes with their reference and FIXED16 size, as Xara writes them, every other arrowhead, width profiles and brushes baked into plain shapes under a group carrying a `TAG_USERVALUE` marker (`UltraCanvas.LineGallery`) the reader rebuilds the stroke from. Reading is the XAR plugin's `XARDocument` (compressed files too) translated into the model — with `ULTRACANVAS_PLUGIN_XAR` off the converter only writes and `CanImport()` is false. Pictures go both ways as `TAG_DEFINEBITMAP_JPEG` / `_PNG` with `TAG_NODE_BITMAP` (a turned or skewed one keeps its turn as the image's `Transform`; a contone one is tinted), and bitmap and contone fills as `TAG_BITMAPFILL` - bitmap fills in the model, on the fill's parallelogram. Xara stores a PNG's transparency where PNG keeps opacity; the reader turns it round and the writer stores it Xara's way. Diamond fills read as diamond fills (`MakeDiamondFill`); three- and four-colour fills read as their first colour. Live effects, Xara brushes and pages are read as their contents or dropped, and reported; `TAG_DEFINEARROW` is a tag Xara never writes, and a reference to one reads as the straight arrow. |
-| EPS | `EPSConverter` | – | ✓ | PostScript program restricted to operators the EPS plugin's interpreter knows. Opacity flattens toward white; gradients blend end stops. Reading via the EPS plugin. |
+| EPS | `EPSConverter` | – | ✓ | PostScript program restricted to operators the EPS plugin's interpreter knows. Opacity flattens toward white; gradients blend end stops. Pictures are level-2 `image` dictionaries in ASCII85, their transparency flattened toward white; a crop is a `clip` to its keyholes inside `gsave` / `grestore`. Reading via the EPS plugin. |
 | CDR | `CDRConverter` | ✓ (CDR plugin) | ✓ | Writing: version-7 RIFF targeting libcdr's parser layouts (no public spec exists). Solid fills, outline state, fill opacity; text/bitmaps skipped. Reading: the CDR plugin's libcdr parse, turned into SVG by librevenge's generator and read by `SVGConverter`, first page only. libcdr is the patched copy in `third_party/libcdr` (see its README): it keeps bitmap transparency masks (drop shadows, cut-out overlays) and draws PowerClip contents clipped to their frames — both lost by upstream libcdr 0.1.7 and by LibreOffice. With only a system libcdr available the plugin links that instead; the converter then restores the masks itself from the file's raw bitmap records, and PowerClip contents stay missing. Built on Linux, macOS and Windows (MSYS2 CLANG64/CLANGARM64: librevenge, lcms2, ICU and Boost from MSYS2 packages). Without `ULTRACANVAS_PLUGIN_CDR`, or when librevenge is missing, `CanImport()` is false. |
-| PDF | `PDFVectorConverter` | ✓ ‡ | ✓ | Hand-assembled PDF 1.4: base-14 fonts, ExtGState opacity, dashes, verified xref. Reading (‡ only with MuPDF, `ULTRACANVAS_PDF_MUPDF`) goes through the PDF plugin: `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`) runs the first page through a MuPDF device that builds the document - the page format (crop box, `/Rotate`, `/UserUnit`) as `Size` and `ViewBox`, paths with fill and stroke merged, text as lines of positioned words (outlines when a font has no character codes), JPEG/PNG streams embedded unchanged and every other picture as PNG, clip paths and clipping text, transparency groups, tiling patterns repeated over their area; shadings as pictures, soft masks reported and dropped. Opened for editing only: `pdf` is the provider's `ImportExtensions`, not a previewed or graphics-registry format, so viewers keep their own PDF view. |
-| EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
-| WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
+| PDF | `PDFVectorConverter` | ✓ ‡ | ✓ | Hand-assembled PDF 1.4: base-14 fonts, ExtGState opacity, dashes, verified xref. Pictures are image XObjects, each stored once however often it is placed: a JPEG passed through as it is (`DCTDecode`), anything else as Flate RGB with its transparency as a soft mask (`/SMask`). A crop (`VectorClipView`) clips its contents to its keyholes' outlines (`W n`). Reading (‡ only with MuPDF, `ULTRACANVAS_PDF_MUPDF`) goes through the PDF plugin: `ImportPDFAsVectorDocument` (`UltraCanvasPDF.h`) runs the first page through a MuPDF device that builds the document - the page format (crop box, `/Rotate`, `/UserUnit`) as `Size` and `ViewBox`, paths with fill and stroke merged, text as lines of positioned words (outlines when a font has no character codes), JPEG/PNG streams embedded unchanged and every other picture as PNG, clip paths and clipping text, transparency groups, tiling patterns repeated over their area; shadings as pictures, soft masks reported and dropped. Opened for editing only: `pdf` is the provider's `ImportExtensions`, not a previewed or graphics-registry format, so viewers keep their own PDF view. |
+| EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. Pictures are the exception: an opaque one is `STRETCHDIBITS`, one with transparency or opacity `ALPHABLEND` (32-bit premultiplied, as GDI takes it; LibreOffice reads the pixels as straight colour, so a half-clear one shows darker there), a turned or sheared one resampled into the upright box around it with clear corners (LibreOffice stretches a bitmap upright whatever the world transform says). A crop selects its keyholes' outlines as the clip path (`SELECTCLIPPATH`, non-zero) inside `SAVEDC` / `RESTOREDC`. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
+| WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. Pictures are `STRETCHDIB` (24-bit). One with clear pixels is the classic pair GDI drew transparent bitmaps with: a mask ANDed onto the page (`SRCAND`), then the picture, black where clear, ORed over it (`SRCPAINT`), so the page shows through; LibreOffice joins the pair back into one masked picture. A pixel at least half opaque shows, its colour flattened toward white (reported). WMF has no world transform, so a turned picture is resampled into the upright box around it with clear corners. A crop clips to the rectangle around its keyholes (`INTERSECTCLIPRECT`, exact for an upright rectangle; any other keyhole is reported). The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
 | AI | `AIConverter` | ✓ | ✓ | Writing: modern `.ai` is PDF-based, so the output is the PDF writer's under the `.ai` extension — valid for Illustrator and every PDF consumer. Reading (`UltraCanvasAIReader.cpp`): a `.ai` saved *without* "Create PDF Compatible File" has an empty PDF page and keeps all of its artwork in the private `/AIPrivateData` streams, so a PDF engine renders it blank. The reader decodes those streams (ASCIIHex / ASCII85 / Flate) and interprets Illustrator's art language — path construction, painting with closepath on the lowercase operators, clipping (`W`), compound paths (`*u`/`*U`), groups, named layers, the graphics state, the grey/CMYK/RGB/spot colour operators and the AI9 transparency operator `Xy`. Legacy (v8 and earlier) EPS-based `.ai` files carry the same language in the open and read through the same parser; Illustrator's y-down ruler space and PostScript's y-up space both map onto the document page. Gradients and text are reported, not imported. A PDF-compatible `.ai` has no private data and is declined, so the caller falls back to the PDF plugin. **Render trap:** Ghostscript, poppler, ImageMagick and every PDF viewer show such a file as a blank page, correctly — never use them as the reference for a private-data `.ai`; see [UltraCanvasAIExamples](UltraCanvasAIExamples.md#render-trap-do-not-check-an-ai-against-a-pdf-renderer). |
-| DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. |
-| DWG | `DWGConverter` | ✓ | ✓* | Reading is native: `UltraCanvasDWGDecoder` decodes the R13–R2018 drawing database (AC1012–AC1032: bit-coded objects, the R2004+ encrypted header and LZ77-compressed pages, the R2007 Reed-Solomon pages, object map, CLASSES, block definitions) and renders it as DXF for the DXF reader — LINE/POINT/CIRCLE/ARC/ELLIPSE/LWPOLYLINE/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/TRACE/3DFACE/TEXT/ATTRIB/MTEXT/LEADER/INSERT+MINSERT/DIMENSION with the LAYER/LTYPE/STYLE tables, true colours, lineweights and visibility; 3D solids, images, proxies, tables and multileaders are reported and skipped. `DWGConverter::DecodeToDxf()` exposes the conversion. Writing delegates to GNU LibreDWG's `dxf2dwg` (`ULTRACANVAS_DXF2DWG` or PATH) — DWG has no public specification and the only open implementation is GPL, so it stays an optional external process; without it the export warns and declines (use DXF, AutoCAD's own exchange format). `dwg2dxf` is only a fallback for files the native decoder declines (pre-R13 drawings). The reader answers for the whole drawing family, not just `.dwg` — see [The DWG family](#the-dwg-family). |
+| DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. A damaged drawing is read as far as it makes sense and no further: a spline whose degree its control points cannot carry is drawn as its control polygon, an INSERT or a DIMENSION of the block it sits in is refused as recursive, and block references draw at most 250,000 records in all, after which the drawing is reported as too large - each through the warning callback. The readers of this row, DWG and AI are fuzzed (`Tests/Fuzz`). |
+| DWG | `DWGConverter` | ✓ | ✓* | Reading is native: `UltraCanvasDWGDecoder` decodes the R13–R2018 drawing database (AC1012–AC1032: bit-coded objects, the R2004+ encrypted header and LZ77-compressed pages, the R2007 Reed-Solomon pages, object map, CLASSES, block definitions) and renders it as DXF for the DXF reader — LINE/POINT/CIRCLE/ARC/ELLIPSE/LWPOLYLINE/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/TRACE/3DFACE/TEXT/ATTRIB/MTEXT/LEADER/INSERT+MINSERT/DIMENSION with the LAYER/LTYPE/STYLE tables, true colours, lineweights and visibility; 3D solids, images, proxies, tables and multileaders are reported and skipped. `DWGConverter::DecodeToDxf()` exposes the conversion. Writing delegates to GNU LibreDWG's `dxf2dwg` (`ULTRACANVAS_DXF2DWG` or PATH) — DWG has no public specification and the only open implementation is GPL, so it stays an optional external process; without it the export warns and declines (use DXF, AutoCAD's own exchange format). `dwg2dxf` (`ULTRACANVAS_DWG2DXF` or PATH) is only a fallback for drawings older than the native decoder reads (pre-R13); a drawing of a version the decoder does read and refuses is damaged, and goes to `dwg2dxf` only when `ULTRACANVAS_DWG2DXF` names the program. Both tools are started directly, without a shell, on files in a private temporary directory that is removed afterwards. The reader answers for the whole drawing family, not just `.dwg` — see [The DWG family](#the-dwg-family). |
 | ODG | `ODGConverter` | ✓ | ✓ | OpenDocument Drawing, LibreOffice Draw's format: the `.odg` package, the `.otg` template and the flat-XML `.fodg`. Reading takes the first page (others are reported): `draw:rect` / `ellipse` / `circle` (sections, cuts, arcs) / `line` / `polyline` / `polygon` / `path` / `regular-polygon` / `connector` / `measure` / `caption` / `frame` (pictures from `Pictures/` or inline, text boxes) / `g`, and `draw:custom-shape` by evaluating its `draw:enhanced-geometry` - every enhanced-path command (`M L C Q Z N F S T U A B W V X Y G`, the shading commands), the equations with their functions, the modifiers, stretch points and mirroring - so LibreOffice's basic shapes, stars, arrows, flowchart and callout shapes arrive as editable paths; the shading LibreOffice gives some stock shapes from its preset tables (a can's lid, a cube's faces, a bevel's sides) is applied by type. `draw:transform` in ODF's left-to-right order with LibreOffice's counter-clockwise rotation. Styles resolve through the default style, the parent chain and the automatic styles: solid fills, gradients (linear, axial and radial exactly, with LibreOffice's multi-colour stops; ellipsoid with its outline and angle - a radial gradient its `Transform` stretches and turns, written back as an ellipsoid - though LibreOffice narrows its middle to a line where a radial gradient's contours keep their shape; rectangular and square as the ellipse and the circle of their reach), hatches as lines clipped to the shape (a `VectorClipView`), bitmap fills (stretched, tiled or placed), fill opacity and opacity gradients (as `TransparencyData`), stroke colour / width / opacity / dashes / joins / caps, arrowheads mapped onto the model's gallery, shadows; shapes are filled even-odd (`VectorStyle::ShapeFillRule`), as LibreOffice fills them. Text in shapes and text boxes keeps its paragraphs, spans (font, size, weight, slant, colour, underline, strike-through), padding, alignment and LibreOffice's automatic font colour, wrapped to the frame on an estimate of the glyph widths. Layers keep their names, visibility and lock (one layer when their shapes interleave, to keep the stacking order); master-page objects are drawn beneath; page size, background and `meta.xml`'s title, description and author are read. Writing: one `draw:layer` per model layer, transforms folded into page coordinates (a turned rectangle or ellipse becomes a `draw:path`; a turned text or picture keeps a `draw:transform`), paths placed by their curve bounds and filled ones closed - LibreOffice fills a path only when every subpath is closed - text as auto-growing text boxes, pictures embedded under `Pictures/` (inline in `.fodg`), the page drawn 256 pixels on its long side as `Thumbnails/thumbnail.png` (what file managers and the Filer show without a reader), gradients with their stops moved onto ODF's axis, dashes, arrowheads (LibreOffice's marker names), flat and gradient transparency and shadows as named styles; straight lines in a clip view (a hatch read back) are clipped to the outline. Conical and mesh gradients, patterns, clip paths, masks, blends, moulds, width profiles and brushes are written as their nearest plain form and reported. |
 
 All writers share the same document walk: styles resolve by inheritance down the tree, transforms accumulate and (except in SVG) bake into the emitted coordinates, and path normalisation — every `PathCommandType` down to absolute move/line/cubic segments, SVG arcs via endpoint-to-centre conversion — lives in `DataFormats/UltraCanvasVectorPathOps.h`.
@@ -102046,7 +102675,7 @@ cmake -B build-ios-sim -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=ipho
 | 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. The safe area is done too (§3.3): the window is the area inside it and above the keyboard, with the status bar and home indicator shown. Autocorrection is written as well: the keyboard's document is the focused widget's text before its caret, and a correction is Backspaces then the new word. **Checked in the simulator** by `UltraCanvasIosCheck` (`Tests/iOS/UltraCanvasIosUiCheck.mm`), through the entry points UIKit calls: the window is the safe area; a tap clicks a button and focuses a field, which makes the view first responder with the field's traits (secure entry for a password, the email keyboard); `insertText:`, an autocorrection's `replaceRange:withText:`, a composition and `deleteBackward` reach the field, and the keyboard's document is the text before the caret; a trackpad scroll moves a list; the document picker is presented for opening and for saving, and cancelled. UIKit's own gesture and keyboard objects are not driven (that needs an XCUITest), and the window giving way to a docked keyboard is checked only where the simulator shows one. A finger's drag scrolls a scroll view: one finger is still the mouse, its events marked `fromTouch`, and the core turns a press that drags over a scroll view into scrolling. The check drags a list up with `HandleTouch` |
 | 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. **Audio and video written:** miniaudio on Core Audio, the AVFoundation backend, the audio session per stream, the microphone and camera usage strings, and `UltraCanvasIosCheck`, an app the workflow runs in the simulator, which plays a video and an MP3. Nothing records in CI (the simulator has no camera) |
 | 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render. **GL surfaces written** (§5, option 3): ANGLE on Metal from the overlay port, the EGL context manager Android has, the GLES branches of the GL code; `UltraCanvasIosCheck` renders through a GL context in the simulator and reads the pixel back. **iPad pointer and Pencil written:** a trackpad's or mouse's presses are mouse events with their buttons and iPadOS's click count (`UIApplicationSupportsIndirectInputEvents`); hover - a Pencil's too - moves the pointer with nothing pressed; two-finger scrolling and the wheel are wheel notches; the pointer is the I-beam over text and hidden for `NoCursor`. A Pencil's pressure was there already (each touch's force). No CI step can drive a pointer on the simulator. |
-| 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad. **Written:** `ios-build.yml`'s device job builds DemoApp for devices (unsigned) and checks its binary's platform and the manifest; `scripts/ios-sign-app.sh` signs a build with a profile (`OS/iOS/README.md`, "A device"); `PrivacyInfo.xcprivacy` in every app bundle; the bundle identifiers' prefix is `ULTRACANVAS_IOS_BUNDLE_PREFIX`; the home screen icon compiled by `actool` into every app (`scripts/ios-app-icon.sh`); `scripts/ios-package-ipa.sh` packs a signed app. Not yet run on a device |
+| 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad. **Written:** `ios-build.yml`'s device job builds DemoApp for devices (unsigned) and checks its binary's platform and the manifest; `scripts/ios-sign-app.sh` signs a build with a profile (`OS/iOS/README.md`, "A device"); `PrivacyInfo.xcprivacy` in every app bundle; the bundle identifiers' prefix is `ULTRACANVAS_IOS_BUNDLE_PREFIX`; the home screen icon compiled by `actool` into every app (`scripts/ios-app-icon.sh`); `scripts/ios-package-ipa.sh` packs a signed app. **Packages from CI:** every run uploads the simulator's app (arm64; x86_64 for Intel Macs and macOS virtual machines when asked for), the unsigned device app and, with the repository's signing secrets, one signed `.ipa` per kind of provisioning profile (`scripts/ios-make-ipas.sh`, `scripts/ios-profile.py`); a dispatch can upload the App Store one to App Store Connect. For that upload the apps are built with the runner's newest Xcode and carry the keys Xcode writes (`scripts/ios-bundle-keys.sh`), an opaque icon and a build number per run (`OS/iOS/README.md`, "The packages a CI run leaves" and "Signed packages from CI"). Not yet run on a device |
 
 Phase 1 is entirely build work and needs no UIKit. It also tells, early,
 whether glib and libvips are a day's work on iOS or a week's. Compiling the
@@ -112598,6 +113227,7 @@ built, and the element keeps the string it is given.
 std::string save = Tr("Save");                                    // "Speichern" on a German desktop
 std::string open = TrC("button", "Open");                         // the "button|Open" entry: "Öffnen"
 std::string files = TrN("{n} file", "{n} files", count);          // "3 Dateien": the language's plural rule
+std::string mails = TrNC("mail", "{n} message", "{n} messages", count);   // the "mail|{n} message" entry: a plural with a context
 std::string progress = TrF("Deleted {0} of {1}", done, count);    // "1 von 3 gelöscht"
 ```
 
@@ -118270,6 +118900,20 @@ option is enabled; query with `VirtualFS_IsCompressionMethodAvailable()`.
 `VirtualFS_DetectCompressionMethod()` identifies a stream by its magic
 bytes (Brotli excepted — it has none).
 
+Decompression held in memory stops at one process-wide limit, 2 GiB unless
+set: `VirtualFS_DecompressBuffer` and an archive entry read with `ReadFile`
+return `VirtualFSResult::TooLarge` past it, so a few kilobytes of crafted
+stream - or an entry that claims gigabytes - cannot make a reader allocate
+until the process dies. A program that opens files from strangers sets a
+lower one at start-up:
+
+```cpp
+VirtualFS_SetMaxDecompressedSize(size_t(256) << 20);   // 0 restores 2 GiB
+```
+
+In an UltraCanvas program call `UltraCanvasFileLoader::SetMaxDecompressedSize`
+instead: it sets this limit and the ZIP package reader's (`.odg`, `.docx`).
+
 Note on the UltraCanvas bridge: `UCVFSBridge::LZ4Compress` (in
 `UltraCanvasVirtualFSBridge`) predates this API and emits the LZ4
 *block* format, which has no header and is **not** readable by frame
@@ -119849,6 +120493,14 @@ id from the list (`app.<name>`, `lib.<name>`) or `other`.
 UltraOffice and UltraClipboard does exactly that, with the
 application and its version filled in.
 
+Those applications start `UltraFeedback` by name: beside their own executable
+first, then on the `PATH` (`UltraCanvasDesktopShell::LaunchProgram`). A
+package that carries one of them therefore carries UltraFeedback in the same
+folder, or the entry answers *UltraFeedback could not be started*.
+`package-linux.sh` refuses to make a package where a program started by name
+was built and left out; `package-win.sh` and `package-macos.sh` take it with
+the other applications.
+
 ## Hearing of an answer
 
 - **In the app**: the count beside *My items*, and the badge on each item.
@@ -120611,6 +121263,206 @@ change is kept in the settings folder and shows at the next start.
 | `main.cpp` | The command line and the single instance |
 
 ==============================================================================
+FILE: Docs/FontFinder/README.md
+==============================================================================
+
+# FontFinder
+
+FontFinder offers openly licensed fonts that are not installed on this
+computer yet. You can try each one with your own words and install it for
+yourself with one click. The fonts come from the ULTRA OS font mirror
+(`Server/FontMirror`), a copy of the Google Fonts collection on our own
+server. Only fonts under the SIL Open Font License, the Apache License 2.0
+or the Ubuntu Font Licence are on it. The font list is signed, and
+FontFinder checks every file it downloads against the list.
+
+## Contents
+
+- [Using it](#using-it)
+- [Trying a font](#trying-a-font)
+- [Goes well with](#goes-well-with)
+- [Side by side](#side-by-side)
+- [Installing and removing](#installing-and-removing)
+- [The font list](#the-font-list)
+- [Where things are kept](#where-things-are-kept)
+- [Command line](#command-line)
+- [Building](#building)
+
+## Using it
+
+| Part | What it does |
+|---|---|
+| *All fonts* (left) | every family on the list |
+| *Categories* | serif, sans serif, display, handwriting or monospace families only |
+| *Installed* | the families on this computer, with their count; the ones FontFinder installed can be removed here |
+| *Script* | families that cover one writing system (Latin, Cyrillic, Greek, Arabic and so on), the most common first |
+| *Order* | by name, or the newest families first |
+| *Variable* | only variable fonts: one file covers every weight |
+| *Hide installed* | leaves out the families already on this computer |
+| The search field (top right) | finds families by name or designer |
+| The sample field | your own text, shown in every font that can be drawn here; empty, each family shows its own name |
+| The slider | the sample's size, 12 to 96 px |
+
+Each family is a card. It has the name, the category, the number of styles
+(or *Variable*), the sample, an *Installed* mark when the family is on this
+computer, and an *Install* or *Remove* button. The cards share the window's
+width in columns of at least 280 px. The first 60 are shown; *Show 60 more*
+under them adds the next.
+
+A family that cannot be drawn here yet shows its name as a picture, drawn
+by the mirror (its *preview*) and tinted to the theme's text colour.
+
+## Trying a font
+
+A click on a card opens the family's page on the right. FontFinder
+downloads the regular style into its cache and draws your sample text in
+it, in the weights the family has (light, regular, bold, extra bold, and
+italic when there is one), and the alphabet. Nothing is installed: the font
+is only known to FontFinder while it runs. The page also gives the
+designers, the download size, the licence, the scripts and the family's
+description. *Read the licence* shows the licence text from the mirror.
+
+## Goes well with
+
+Under the samples, a family's page suggests up to four families to set
+beside it, each as a card with a sample in that family. Each card says
+what the partner is for:
+
+| Label | When |
+|---|---|
+| *For body text* | the family is a display or handwriting face; the partner is a serif or sans serif to set the text in |
+| *For headings* | the family is a text face; the partner is a display face for the headlines (one at most) |
+| *A contrasting companion* | a sans serif beside a serif, or the other way round; a text face beside a monospace one |
+
+and, when there is one, why it comes first: *Its sister family* (the same
+design in the other category, such as Liberation Sans for Liberation
+Serif, or Noto Sans JP for Noto Serif JP) or *By the same designer*. After
+those, text faces with italics, a regular and a bold, and several weights
+come first; two families with the same score go by name. A partner always
+covers the family's writing systems, so a Cyrillic or Japanese family is
+only paired with one that can set the same text. The suggestions come
+from the font list alone (`Apps/FontFinder/core/FontPairing.cpp`), so
+they work offline.
+
+A click on a card opens the partner's page; its *Compare* button puts the
+two families side by side.
+
+## Side by side
+
+*Compare* on a family's page adds the family to a comparison, up to four
+families; the button then reads *Comparing*, and a second click takes the
+family out again. A bar above the cards names the compared families:
+*Show side by side* replaces the cards with one column per family, *Back
+to all fonts* returns to them, and *Clear* empties the comparison.
+
+Each column shows your sample text (or a pangram in your language when the
+sample field is empty) in every weight of the family, its italic, and the
+alphabet, at the slider's size. A family that cannot be drawn yet shows
+its preview while FontFinder downloads it, as on its page. The columns
+share the window's width, at least 240 px each; *Open its page* opens the
+family's page beside them, and the ✕ on a column takes that family out.
+
+## Installing and removing
+
+*Install* downloads every file of the family, checks each against the
+signed list, and installs it for you alone, with
+`UltraCanvasUserFonts` (`Docs/UltraCanvas/UltraCanvasUserFonts.md`). No
+administrator password is needed. Other programs see the font when they
+next read the font list; most do so at their next start.
+
+| Platform | Where the font goes |
+|---|---|
+| Linux, BSD | `~/.local/share/fonts` (`$XDG_DATA_HOME/fonts`) |
+| Windows 10 1809 and later | `%LOCALAPPDATA%\Microsoft\Windows\Fonts`, registered for the user |
+| macOS | `~/Library/Fonts` |
+
+If a file fails, the files of that family already installed are taken out
+again, so a family is installed whole or not at all. When the list has a
+newer version of a family FontFinder installed, *Update* replaces it.
+
+*Remove* asks first, then uninstalls the files FontFinder installed. It
+never touches a font that something else installed: those show *Installed*
+without a button. FontFinder keeps its own record of what it installed
+(`installed.json`, below). A file deleted by hand is dropped from that
+record at the next start.
+
+Installing is not available where the platform has no per-user font folder
+the program can write: in a Flatpak or a Snap, in an MSIX package, in the
+macOS App Sandbox, or on Windows before 1809. FontFinder then says so on
+the family's page, and trying a font still works.
+
+## The font list
+
+The list (`catalog.json`) and its signature (`catalog.json.sig`, Ed25519)
+come from the mirror. FontFinder accepts the list only when one of the
+public keys it trusts signed it. Those keys are compiled in from
+`Apps/FontFinder/keys/*.pub` (see the README there). A list signed by no
+trusted key is refused with a message, and so is a list made for a newer
+FontFinder. A family on the list with a broken entry is left out; the rest
+are shown.
+
+At start FontFinder shows the list it downloaded last time, at once, and
+asks the server for a newer one in the background (with an ETag, so an
+unchanged list costs a few hundred bytes). Without the network the last
+list stays, with a notice that says from which day it is, and *Try again*.
+
+Several servers can be named (the build's `FONTFINDER_SERVERS`, the
+settings file's `sources`, `--mirror`): FontFinder takes the first that
+answers. A server can be a folder too, or a `file://` address: a mirror the
+builder wrote on this computer.
+
+## Where things are kept
+
+| What | Where |
+|---|---|
+| The settings: sample text, size, order, script, the two switches, extra `sources` | `settings.json` in FontFinder's data folder (`UltraCanvasDataFolder("FontFinder")`) |
+| What FontFinder installed: each family's id, version and files with their SHA-256 | `installed.json` in the same folder |
+| The list, its signature and when it was fetched; the previews, licences and tried fonts | FontFinder's cache folder (`DiskCache::Directory("FontFinder")`), `mirror/` under it; with `--mirror`, a `command-line` folder of its own |
+
+The cache can be deleted at any time; FontFinder downloads what it needs
+again.
+
+## Command line
+
+```bash
+FontFinder --mirror ~/fontmirror-test --trust-key 889feda6d71c44e0d9c0e0957d7e482b2aedd6105247e409ac287dfb038ae3cd
+```
+
+| Option | Meaning |
+|---|---|
+| `--mirror <URL or folder>` | try this mirror before the built-in servers (repeatable) |
+| `--trust-key <hex>` | also accept a list signed with this public key, 64 hex digits (repeatable) |
+| `-h`, `--help` | the options |
+| `-v`, `--version` | the version |
+
+One copy runs per user: a second start brings the running window forward.
+
+A test mirror for the command above:
+
+```bash
+cd Server/FontMirror && python3 -m fontmirror keygen > key.txt
+```
+
+```bash
+FONTMIRROR_SIGNING_SEED=… python3 -m fontmirror build --source ~/google-fonts --family manrope --out ~/fontmirror-test
+```
+
+## Building
+
+`BUILD_FONTFINDER`, on by default for the desktop platforms. It needs
+UltraCrypt with libsodium (the signature) and UltraNet (the downloads);
+without them the application is skipped with a message. The CMake cache
+variable `FONTFINDER_SERVERS` holds the built-in servers, separated by
+semicolons; the default is `https://fonts.ultraos.eu/v1`.
+
+The parts without a window are the library `FontFinderCore`
+(`Apps/FontFinder/core`): the list and its checks, the mirror client, the
+installer, the filters and the settings. `Tests/FontFinderTests.cpp` (with
+`BUILD_TESTS`) checks them against a small signed mirror built in the test.
+It covers the refused lists, a folder mirror and an HTTP one with its 304,
+and installing and removing on Linux into a temporary `XDG_DATA_HOME`.
+
+==============================================================================
 FILE: Docs/UltraToDo/README.md
 ==============================================================================
 
@@ -121255,6 +122107,17 @@ it is showing.
   tile; type in **Find an application…** to narrow the list, then click the
   tile. The window closes once the program starts; if it cannot start, the
   window stays open and says why.
+- The switch at the window's top left shows the programs three ways:
+  - **Group boxes** (the default): *Pinned apps* (your taskbar's pins, when you have any)
+    beside *Recently used apps*, the *ULTRA OS app suite* (UltraFiler,
+    UltraOffice, UltraPaint, ArtCreator, UltraVideo, UltraClipboard,
+    UltraToDo, UltraSnip, UltraStore and UltraAI - those that are installed),
+    then the categories two side by side;
+  - **Cards**: a card per category;
+  - **Tree**: the categories as a tree beside a list of the chosen one's
+    programs.
+  The window remembers the choice; UOS-Settings > Desktop > **Apps window**
+  sets it too.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
   where the Start menu would open.
@@ -122306,7 +123169,8 @@ UOS-Settings is followed within a second.
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
   - **Categories.** *Recent* (the last applications started - from this
-    window or a taskbar pin - eight by default), then *Office*, *Internet*,
+    window or a taskbar pin - eight by default), then the *ULTRA OS app
+    suite*, then *Office*, *Internet*,
     *Graphics*, *Video*, *Audio*, *CAD*, *Games*, *Tools* and *System*;
     an empty one is left out. The category is the one the application's
     desktop entry declares (`Categories=Network;WebBrowser` is Internet). A
@@ -122317,6 +123181,14 @@ UOS-Settings is followed within a second.
     The names come from a catalogue of about 2,400 well-known Windows,
     macOS and Linux applications (`UltraDesktopAppCatalogue.cpp`); on macOS
     a bundle's `LSApplicationCategoryType` is read as its category.
+  - **The ULTRA OS app suite.** The suite's own applications that are
+    installed - UltraFiler, UltraOffice, UltraPaint, ArtCreator, UltraVideo,
+    UltraClipboard, UltraToDo, UltraSnip, UltraStore and UltraAI, in that
+    order - as a group of their own. An application is recognised by its
+    name ("Ultra Store" too) or its program (`ultrastore`, `UltraAIApp.exe`),
+    not by one of its actions (*Snip an area*); it stays in its own category
+    as well, as it does in Recent. Like Recent the suite is no category to
+    move an application to.
   - **Folders.** On Windows a Start-menu folder holding five or more
     applications - a maker's folder such as MAGIX, Lenovo or LAV Filters - is
     a category of its own, after the others, named after the folder; on
@@ -122340,6 +123212,31 @@ UOS-Settings is followed within a second.
     it on two lines (then "…"; the tooltip has the whole name). A split
     category shows each sub-category's heading over its own tiles, inside
     the card.
+  - **Three displays.** The switch at the window's top left - *Group
+    boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
+    UOS-Settings > Desktop > *Apps window*; kept as `appsDisplay` in the
+    desktop's settings, the group boxes unless chosen otherwise; a settings
+    file from before 0.18.0 whose `appsView` was the tree opens on the tree).
+    *Cards* is the card per category above. *Tree* shows the groups as a
+    tree, a split category's sub-categories under it, beside a list of the
+    chosen one's applications (icon, name, what it is for); the group
+    chosen, the rows opened and the scroll position are kept while the
+    filter is typed in. An application is dragged from the list onto a
+    category's row. *Group boxes* shows each group as a titled
+    box (`UltraCanvasGroupBox`, the caption over its tiles): *Pinned apps* -
+    the taskbar's pins, in its order, only when there are any - beside
+    *Recently used apps*, then the *ULTRA OS app suite* across the window,
+    then the categories two side by side, the two of a row as high as each
+    other. Either of the first two alone, and the last category of an odd
+    number, takes the whole row. Dragging a tile onto a category's box moves
+    the application, as on the cards; pinning or unpinning one from its menu
+    updates *Pinned apps* at once.
+  - **Names and lines.** A name too long for its tile goes on two lines
+    after a space, `-`, `.` or `_`, or where a small letter meets a capital
+    (*Ultra / Clipboard*, *SmartHome / Center*). A resize that changes how
+    many tiles a line holds lays the tiles out again, so a group that no
+    longer fits on one line - the suite's, in a narrow window - takes
+    another.
   - **Sized to its content.** The window opens centred on the screen and as
     high as its cards need, staying at least one taskbar's thickness away
     from every edge of the screen; with more applications than that holds,
@@ -124711,7 +125608,8 @@ The "compensation for scam victims", "your ATM card" and "warrant for your
 arrest" letters write in the name of an agency or an international
 organisation. `government-impersonation` knows about twenty of them — the
 FBI, Interpol, the IMF, the United Nations, the World Bank, Europol, the CIA,
-Homeland Security, the Department of Justice, the US Treasury, the Federal
+Homeland Security, the US Department of Justice (and any other country's,
+named as "a Department of Justice" or "a Ministry of Justice"), the US Treasury, the Federal
 Reserve, the Secret Service, the IRS, the European Central Bank and
 Commission, the BKA, the Bundespolizei, Scotland Yard, the National Crime
 Agency, the Central Bank of Nigeria, ECOWAS — and flags a message that

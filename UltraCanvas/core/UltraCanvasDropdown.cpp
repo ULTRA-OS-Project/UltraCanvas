@@ -2,6 +2,7 @@
 // Interactive dropdown/combobox component with icon support and multi-selection
 // Uses ListView popup for rendering dropdown items
 // The history is in the header (include/UltraCanvasDropdown.h).
+// Version: 1.5.0 - SetFontSize: a size set by hand, kept through ApplyTheme
 // Version: 1.4.2 - SetSelectedIndex redraws the box: a choice set from outside showed the old one until another redraw
 // Version: 1.4.1 - the open list's scroll bar follows the theme (DropdownStyle::FromTheme)
 // Version: 1.4.0 - icons as masks in the item's text colour (DropdownItem::iconAsMask, SetIconsAsMask)
@@ -11,7 +12,7 @@
 // Version: 1.0.4 - type-ahead, the keyboard focus, Return chooses, DropdownItem::tooltip,
 //                  DropdownStyle::buttonShowsText
 // Version: 1.0.3 - DropdownStyle::FromTheme, ApplyTheme
-// Last Modified: 2026-11-10 - DropdownStyle::FromTheme
+// Last Modified: 2026-12-05 - SetFontSize
 #include "UltraCanvasDropdown.h"
 #include <algorithm>
 #include <cctype>
@@ -595,6 +596,20 @@ namespace UltraCanvas {
         ApplyStyleToListView();
         ItemsChangedWidth();
         RequestRedraw();
+    }
+
+    void UltraCanvasDropdown::SetFontSize(float size) {
+        if (!IsApplyingTheme()) fontSizeByHand = true;
+        style.fontSize = size;
+        ApplyStyleToListView();
+        ItemsChangedWidth();
+        RequestRedraw();
+    }
+
+    void UltraCanvasDropdown::ApplyTheme(const UltraCanvasTheme& theme) {
+        DropdownStyle themed = DropdownStyle::FromTheme(theme, GetStyle());
+        if (fontSizeByHand) themed.fontSize = style.fontSize;
+        SetStyle(themed);
     }
 
     // ===== WIDTH FROM THE ITEMS =====

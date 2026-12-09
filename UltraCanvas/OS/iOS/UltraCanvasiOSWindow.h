@@ -4,12 +4,16 @@
 // explicit present), not the macOS one: cairo's Quartz surface needs
 // ApplicationServices, which iOS lacks
 // (Docs/UltraCanvas/iOSPortInvestigation.md 3.3). The window always covers
-// the whole view; desktop window-management calls are accepted no-ops.
+// the whole view, so of an application's windows one is seen: the topmost
+// visible one of the application's stack (UltraCanvasiOSApplication,
+// include/UltraCanvasScreenWindowStack.h), which alone presents. The other
+// desktop window-management calls are accepted no-ops.
+// Version: 1.4.0 - one of the application's stack of windows: presents only while it has the screen
 // Version: 1.3.0 - the content layer inside the safe area, the margin colour
 // Version: 1.2.0 - SetiOSPointerCursor
 // Version: 1.1.0 - SetiOSKeyboardWanted
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -57,7 +61,6 @@ namespace UltraCanvas {
     class UltraCanvasiOSWindow : public UltraCanvasWindowBase {
     protected:
         void* rootView = nullptr;   // UIView*, borrowed: owned by the view controller
-        uint32_t marginColor = 0xFFFFFFFFu;   // the margins' 0xRRGGBB, none set yet
 
         bool CreateNative() override;
         void DestroyNative() override;
@@ -95,6 +98,9 @@ namespace UltraCanvas {
         // Backgrounded / back: no rendering while the app cannot be seen.
         void HandleEnteredBackground();
         void HandleEnteredForeground();
+        // Hidden on the way to the background, to be shown again on the way
+        // back: still the window input is meant for.
+        bool WaitsForForeground() const { return autoHiddenInBackground; }
 
     private:
         bool autoHiddenInBackground = false;

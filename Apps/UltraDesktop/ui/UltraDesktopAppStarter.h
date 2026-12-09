@@ -12,6 +12,17 @@
 // The window is as high as its cards need, up to the screen's height, and
 // scrolls past that.
 //
+// A switch at the window's top left shows the same groups two more ways:
+//   - Tree: the groups as a tree (a split category's sub-categories under
+//     it) beside a list of the chosen one's applications, the icon, the
+//     name and what it is for on each row;
+//   - Group boxes: a titled frame per group with its tiles inside, Pinned
+//     (the taskbar's pins; only when there are any) beside Recently used
+//     apps, then the ULTRA OS app suite across the window, then the
+//     categories two side by side.
+// The suite's group (UltraFiler, UltraOffice, UltraPaint ...) is in every
+// display. The choice is kept (DesktopSettings::appsDisplay).
+//
 // The list comes from UltraCanvasDesktopShell::ListApplications, which reads
 // the freedesktop entries (on Windows the Start menu) and takes a moment: the
 // window opens at once, says it is loading, and fills when the list is
@@ -19,6 +30,10 @@
 // of time (Preload, a little after it starts), and a later Open shows that
 // list at once and reads it again behind it. One click starts an
 // application; a right click pins it to the taskbar or unpins it.
+// Version: 0.8.0 - the tree beside a list is back, as a third display
+// Version: 0.7.0 - a second display: group boxes (Pinned, Recently used apps,
+//                  the ULTRA OS app suite, the categories in pairs), and the
+//                  switch between it and the cards; the suite's group
 // Version: 0.6.0 - a card per category (bar, name, count, tiles on plates), the
 //                  window as high as the cards need; the tree-and-list view
 //                  and the view switch are gone
@@ -44,6 +59,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -52,6 +68,10 @@ namespace UltraCanvas {
     class UltraCanvasMenu;
     class UltraCanvasTextInput;
     class UltraCanvasLabel;
+    class UltraCanvasListView;
+    class UltraCanvasSegmentedControl;
+    class UltraCanvasSimpleListModel;
+    class UltraCanvasTreeView;
     class UltraCanvasUIElement;
     struct UCEvent;
 }
@@ -77,6 +97,15 @@ public:
         std::function<std::vector<std::string>()> recent;
         size_t recentShown = 8;
         size_t splitAbove = 8;
+        // How the window shows the groups (DesktopSettings::appsDisplay):
+        // "groups" (group boxes, the default), "cards" or "tree" (a tree
+        // beside a list), and the person's switch between them, remembered
+        // for the next time.
+        std::string display = "groups";
+        std::function<void(const std::string& display)> setDisplay;
+        // The taskbar's pins (history keys, in the taskbar's order): the
+        // group boxes' Pinned group, shown only when there are any.
+        std::function<std::vector<std::string>()> pinned;
         // How far the window stays from every edge of the screen when it
         // opens, centred: the thickness of one of the desktop's bars, so the
         // window covers neither the taskbar nor the right bar.
@@ -109,8 +138,10 @@ public:
 
     // The window the page lives in, once Open() has made one: for a host
     // that places or raises it, and for a test that looks the page's
-    // elements up by their identifiers ("appsFilter", "appsTiles", a
-    // category's "appsCard:<key>", "appsTitle:<key>" and "appsCount:<key>").
+    // elements up by their identifiers ("appsFilter", "appsDisplay",
+    // "appsTree", "appsList", "appsTiles", a category's "appsCard:<key>", "appsTitle:<key>" and
+    // "appsCount:<key>"; in the group boxes a group's "appsBox:<key>" -
+    // "pinned", "recent", "suite", "office" - and a row's "appsRow:<n>").
     const std::shared_ptr<UltraCanvas::UltraCanvasWindow>& Window() const { return window_; }
 
     // Read the application list on a thread of its own and keep it, so the
@@ -123,9 +154,34 @@ private:
     // made again in the new colours.
     void ApplyLook();
     void Rebuild();
-    // The cards, one per group, into the scrolling area; returns the height
-    // they need at the width the window has.
+    // The groups into the scrolling area, as cards or as group boxes;
+    // returns the height they need at the width the window has.
     float BuildTiles(const std::vector<AppGroup>& groups);
+    float BuildCards(UltraCanvas::UltraCanvasContainer* scroll, const std::vector<AppGroup>& groups,
+                     float cardWidth);
+    float BuildGroupBoxes(UltraCanvas::UltraCanvasContainer* scroll, const std::vector<AppGroup>& groups,
+                          float pageWidth);
+    // A group's tiles into `into`, `perLine` to a line - a grid per section
+    // under its heading where the group is split, the sections side by side
+    // for as long as a line holds them. Returns their height.
+    float AddSections(UltraCanvas::UltraCanvasContainer* into, const AppGroup& group, int perLine);
+    // How many tiles a line holds at a window `windowWidth` wide, in the
+    // display shown (for the group boxes: a box across the window and one of
+    // two side by side, as one number). A resize that changes it lays the
+    // tiles out again.
+    int LineLayoutOf(int windowWidth) const;
+    // One application's tile: the plate, the button over it.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeTile(size_t index);
+    // "cards", "tree" or "groups": shown now and kept.
+    void SetDisplay(const std::string& display);
+    // Build the tree pane - the tree, the list beside it - once, and fill
+    // the tree's rows from `groups`. A rebuild that still shows the tree
+    // keeps the pane and calls FillTree alone, so the group chosen, the rows
+    // opened and the scroll position survive a keystroke in the filter box,
+    // a new list of applications or an application moved.
+    void BuildTreeAndList(const std::vector<AppGroup>& groups);
+    void FillTree(const std::vector<AppGroup>& groups);
+    void ShowListOf(const std::string& nodeId);
     // Make the window as high as the cards need (`cardsHeight`), no higher
     // than the screen, and centre it again. Once per opening, on the first
     // list shown: a window that changed its size with every keystroke in the
@@ -135,12 +191,13 @@ private:
     void ShowAppMenu(const UltraCanvas::UCDesktopEntry& entry, int windowX, int windowY);
 
     // ----- Dragging an application to another category -----
-    // The window's event filter: a press on a tile, a move of a few pixels,
-    // a release over a category's card. It only watches - every event still
-    // reaches its element - and the tile's click after a drag is ignored.
+    // The window's event filter: a press on a tile or a list row, a move of
+    // a few pixels, a release over a category (a card, a group box, a node
+    // of the tree). It only watches - every event still reaches its element
+    // - and the tile's click after a drag is ignored.
     bool OnPointerEvent(const UltraCanvas::UCEvent& event);
-    // The application under a window point (a tile), -1 none.
-    long AppAt(const UltraCanvas::Point2Df& point) const;
+    // The application under a window point (a tile, or a list row), -1 none.
+    long AppAt(const UltraCanvas::Point2Df& point, int* listRow = nullptr) const;
     // The category under a window point ("" none, never Recent).
     std::string GroupAt(const UltraCanvas::Point2Df& point) const;
     // Where its own categories (and its Start-menu folder) put `entry`.
@@ -154,13 +211,15 @@ private:
         bool pressed = false;
         bool dragging = false;
         long app = -1;
+        int listRow = -1;              // the press was on this list row
         UltraCanvas::Point2Di start;
         std::string target;            // the category under the pointer
     };
     Drag drag_;
     bool suppressClick_ = false;       // a drag just ended on a tile: no click
     std::vector<std::pair<UltraCanvas::UltraCanvasUIElement*, size_t>> tileApps_;      // tile -> application
-    std::vector<std::pair<UltraCanvas::UltraCanvasUIElement*, std::string>> dropZones_; // card -> category
+    std::vector<std::pair<UltraCanvas::UltraCanvasUIElement*, std::string>> dropZones_; // card or box -> category
+    std::map<std::string, std::string> nodeGroup_;    // tree node id -> category key
     // The scrolling area the cards sit in. Kept across rebuilds: a keystroke
     // in the filter box rebuilds the page, and an area built afresh each
     // time took the user's place in the list with it. The cards inside it
@@ -177,12 +236,31 @@ private:
     bool open_ = false;
     int themeHandler_ = 0;   // UltraCanvasTheme::AddChangeHandler's id, removed in the destructor
     std::string filter_;
+    std::string display_ = "cards";   // "cards" | "groups"
+    int tileNo_ = 0;                  // the next tile's number, for its identifiers
     bool fitted_ = false;    // FitWindow has sized this opening's window
+    int builtLines_ = 0;     // LineLayoutOf the width the tiles were laid out for
     AppList apps_;
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
+    std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> displaySwitch_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> filterBox_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> status_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> body_;
+    // The tree display: the group tree, the list beside it, and which
+    // applications each tree node stands for.
+    std::shared_ptr<UltraCanvas::UltraCanvasTreeView> tree_;
+    std::shared_ptr<UltraCanvas::UltraCanvasListView> list_;
+    std::shared_ptr<UltraCanvas::UltraCanvasSimpleListModel> listModel_;
+    std::map<std::string, std::vector<size_t>> nodeApps_;
+    std::vector<size_t> listed_;
+    std::string selectedNode_;
+    // The tree rows the user opened, by node id. The rows of a filled tree
+    // are new nodes, closed as they are created, so without this every
+    // rebuild closed the category the user was looking in.
+    std::set<std::string> expandedNodes_;
+    // The theme changed: the next rebuild makes the tree pane again (its
+    // list's colours are set as it is made) rather than keeping it.
+    bool lookChanged_ = false;
 };
 
 } // namespace UltraDesktop

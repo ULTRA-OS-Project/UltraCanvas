@@ -1814,6 +1814,16 @@ package_if_built "UltraSnip" build_app_bundle \
     "public.app-category.utilities" \
     ""
 
+# Package FontFinder: openly licensed fonts from the ULTRA OS font mirror,
+# tried and installed for the user (built only with libsodium and UltraNet)
+package_if_built "FontFinder" build_app_bundle \
+    "FontFinder" \
+    "FontFinder" \
+    "com.cloverleaf.FontFinder" \
+    "media/appicon/FontFinder.png" \
+    "public.app-category.graphics-design" \
+    ""
+
 # Document types for UltraVideo (the video editor): its own projects as the
 # editor, and the media it edits under "Open With" without claiming them.
 ULTRAVIDEO_DOC_TYPES='    <key>CFBundleDocumentTypes</key>

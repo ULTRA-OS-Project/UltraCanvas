@@ -3,13 +3,17 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“แสดงในการแสดงตัวอย่าง” จะเก็บไฟล์ไว้ภายใน UltraFiler ทุกครั้งที่แสดงได้ - รูปภาพ เอกสาร สเปรดชีต โมเดล 3 มิติ อีบุ๊ก แบบอักษร วิดีโอ เสียง และข้อความ - ซึ่งเร็วกว่าการเริ่มโปรแกรมเพียงเพื่อดูไฟล์",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“เริ่มโปรแกรมที่ลงทะเบียนไว้” คือสิ่งที่การดับเบิลคลิกทำใน Explorer และ Finder: ไฟล์จะเปิดในโปรแกรมที่กำหนดไว้สำหรับประเภทของไฟล์ และ UltraFiler ยังคงอยู่อย่างเดิม",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "มี \"{0}\" อยู่แล้วใน \"{1}\" บน {2}",
+  "\"{0}\" could not be downloaded to {1}.": "ไม่สามารถดาวน์โหลด \"{0}\" ไปยัง {1} ได้",
   "\"{0}\" could not be fetched from the drive.": "ดึง “{0}” จากไดรฟ์ไม่ได้",
+  "\"{0}\" could not be uploaded to {1}.": "ไม่สามารถอัปโหลด \"{0}\" ไปยัง {1} ได้",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "“{0}” เป็นโปรแกรม สคริปต์ หรือตัวเรียกใช้ UltraFiler จะไม่เริ่มโปรแกรมโดยตรงจากไดรฟ์ โปรดคัดลอกมาที่คอมพิวเตอร์เครื่องนี้ก่อน แล้วค่อยเริ่มที่นั่นหากคุณเชื่อถือ",
   "\"{0}\" is being downloaded from {1}.": "กำลังดาวน์โหลด “{0}” จาก {1}",
   "\"{0}\" is being uploaded to {1}.": "กำลังอัปโหลด “{0}” ไปยัง {1}",
   "\"{0}\" is no longer connected": "“{0}” ไม่ได้เชื่อมต่ออีกต่อไป",
   "\"{0}\" is no longer on the drive.": "“{0}” ไม่อยู่บนไดรฟ์แล้ว",
   "\"{0}\" is still being fetched from the drive": "กำลังดึง “{0}” จากไดรฟ์อยู่",
+  "\"{0}\" was not copied: {1}": "ไม่ได้คัดลอก \"{0}\": {1}",
   "(stopped at {0})": "(หยุดที่ {0})",
   "5 s clip": "คลิป 5 วินาที",
   "A download is still running — quit anyway?": "การดาวน์โหลดหนึ่งรายการยังทำงานอยู่ — ออกต่อไปหรือไม่",
@@ -19,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "ไฟล์ที่เพียงแค่เปิดอยู่ที่อื่น - ซึ่งบนระบบประเภทนี้ไม่ได้ปิดกั้นสิ่งใด - จะถูกทำเครื่องหมาย O แทน และไม่มีรูปกุญแจ",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "ไฟล์ที่ระบบไม่ได้ถือว่าซ่อนอยู่ - Sti_Trace.log, Thumbs.db, desktop.ini - ไม่อยู่ในขอบเขตของสวิตช์นี้ สิ่งที่ซ่อนไฟล์เหล่านั้นคือ การแสดงผล > ไฟล์ที่ถูกละเว้น",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "ไฟล์ที่ระบบนี้ไม่มีโปรแกรมรองรับจะแสดงในการแสดงตัวอย่างไม่ว่าในกรณีใด ดังนั้นการตั้งค่านี้จะไม่ทำให้การดับเบิลคลิกไม่เกิดผลใดๆ ไม่ว่าจะเลือกแบบใด “เปิดด้วย” ในเมนูบริบทยังคงเริ่มโปรแกรม และไฟล์ที่แสดงตัวอย่างไม่ได้ - โปรแกรม ตัวติดตั้ง ประเภทไฟล์ที่ UltraFiler อ่านไม่ได้ - จะส่งต่อให้ระบบเสมอ",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "มีโฟลเดอร์ \"{0}\" อยู่แล้วใน \"{1}\" บน {2}",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "ไฟล์ที่ถูกยึดไว้จะมีรูปกุญแจบนไอคอนและ X ในแอตทริบิวต์ และแถบข้อมูลก็จะบอกเช่นนั้น - ซึ่งเป็นคำตอบของการคัดลอก การเปลี่ยนชื่อ หรือการลบที่ล้มเหลวด้วยข้อความ “ไฟล์เปิดอยู่ในโปรแกรมอื่น” กล่องโต้ตอบแอตทริบิวต์จะระบุชื่อโปรแกรมนั้น",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "ประเภทที่ปิดไว้ - หรือรูปแบบหนึ่งที่ยกเลิกเครื่องหมายไว้ใต้ประเภทนั้น - จะคงสัญลักษณ์ประเภทไว้และจะไม่ถูกอ่านเลย รูปแบบที่เป็นสีเทา: ไม่มีสิ่งใดในบิลด์นี้ที่แสดงผลรูปแบบเหล่านั้นได้",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "ประเภทที่ปิดไว้ - หรือรูปแบบหนึ่งที่ยกเลิกเครื่องหมายไว้ใต้ประเภทนั้น - จะยกความกว้างทั้งหมดให้กับส่วนแสดงไฟล์ รูปแบบที่เป็นสีเทา: บิลด์นี้ไม่มีตัวแสดงสำหรับรูปแบบเหล่านั้น",
@@ -119,6 +124,7 @@
   "Display mode": "โหมดการแสดงผล",
   "Display options": "ตัวเลือกการแสดงผล",
   "Double-click (or Enter) on a file - what it does:": "ดับเบิลคลิก (หรือ Enter) ที่ไฟล์ - สิ่งที่จะเกิดขึ้น:",
+  "Download failed": "ดาวน์โหลดไม่สำเร็จ",
   "Downloading {0}": "กำลังดาวน์โหลด {0}",
   "Downloading {0} to {1}...": "กำลังดาวน์โหลด {0} ไปยัง {1}...",
   "Drag & Drop": "ลากและวาง",
@@ -235,6 +241,7 @@
   "Its modification time (else the time it was packed)": "เวลาที่แก้ไขของไฟล์ (หากไม่เลือก ใช้เวลาที่บีบอัด)",
   "Its owner and group (else 0, without names)": "เจ้าของและกลุ่มของไฟล์ (หากไม่เลือก ใช้ 0 โดยไม่มีชื่อ)",
   "Its permissions (else 0644, folders 0755)": "สิทธิ์ของไฟล์ (หากไม่เลือก ใช้ 0644, โฟลเดอร์ 0755)",
+  "Keep both uploads this one as \"{0}\".": "เก็บทั้งสองจะอัปโหลดรายการนี้เป็น \"{0}\"",
   "Keep thumbnails on disk between runs": "เก็บรูปขนาดย่อไว้ในดิสก์ระหว่างการใช้งานแต่ละครั้ง",
   "Keep UltraFiler open": "เปิด UltraFiler ไว้ต่อ",
   "Large icons": "ไอคอนใหญ่",
@@ -259,6 +266,7 @@
   "Media player": "เครื่องเล่นสื่อ",
   "Medium icons": "ไอคอนขนาดกลาง",
   "Merge into the existing folder": "ผสานลงในโฟลเดอร์ที่มีอยู่",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "ผสานจะใส่ไฟล์ของโฟลเดอร์นี้ลงในโฟลเดอร์บนไดรฟ์ และแทนที่ไฟล์ที่มีชื่อเดียวกัน ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "การผสานโฟลเดอร์จะนำรายการในโฟลเดอร์ไปใส่ในโฟลเดอร์ที่มีอยู่ และจะถามเมื่อพบชื่อที่ถูกใช้แล้วภายในนั้น “แทนที่” จะลบโฟลเดอร์ที่มีอยู่ก่อน จนกว่าหน้าต่างความคืบหน้าจะเปิดขึ้น ตัวชี้จะแสดงว่างานกำลังดำเนินอยู่",
   "Message log": "บันทึกข้อความ",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "โมเดิร์น - แต่ละแท็บเป็นแคปซูลลอยอยู่ในแถบ: แท็บที่เปิดอยู่เป็นสีขาวมีเส้นขอบสีน้ำเงิน แท็บอื่นเป็นข้อความธรรมดาจนกว่าตัวชี้จะอยู่เหนือแท็บนั้น",
@@ -294,6 +302,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "เมื่อ UltraFiler ไม่มีการกดแป้น การคลิก หรือการเลื่อนเมาส์นานเท่านี้ รหัสผ่านจะถูกลืม และไฟล์ที่แสดงแบบปลดล็อกจะกลับไปอยู่หลังปลดล็อกอีกครั้ง การล็อกหน้าจอจะทำเช่นเดียวกันทันที ไม่ว่าจะตั้งค่าไว้อย่างไร “ไม่เลย” จะเหลือไว้เพียงวิธีนั้น",
   "Only in the Home folder": "เฉพาะในโฟลเดอร์หลัก",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "เฉพาะ “+” ที่ทำตามการตั้งค่านี้ แท็บที่เปิดบนโฟลเดอร์ที่ระบุ - โฟลเดอร์ที่มีผลการค้นหา รายการในมุมมองประวัติหรือรายการโปรด - จะยังคงเปิดบนโฟลเดอร์นั้น",
+  "Only the first {0} files are uploaded.": "อัปโหลดเฉพาะ {0} ไฟล์แรกเท่านั้น",
   "Open a file from a drive": "เปิดไฟล์จากไดรฟ์",
   "Open a section on the left and choose the page to set:": "เปิดส่วนทางด้านซ้ายและเลือกหน้าที่จะตั้งค่า:",
   "Open folder": "เปิดโฟลเดอร์",
@@ -318,8 +327,9 @@
   "Portable device": "อุปกรณ์พกพา",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "โฟลเดอร์ที่กำหนดไว้ล่วงหน้า: เดสก์ท็อป เอกสาร ดาวน์โหลด เพลง รูปภาพ วิดีโอ - ระบุผ่านแพลตฟอร์ม ดังนั้นโฟลเดอร์ที่ถูกเปลี่ยนเส้นทางหรือแปลเป็นภาษาท้องถิ่นก็นับรวมด้วย",
   "Print: \"{0}\" is too large ({1}).": "พิมพ์: “{0}” ใหญ่เกินไป ({1})",
+  "Print: \"{0}\" was not printed: {1}": "พิมพ์: ไม่ได้พิมพ์ “{0}”: {1}",
   "Print: cannot read \"{0}\".": "พิมพ์: ไม่สามารถอ่าน “{0}”",
-  "Print: no text files selected - only text files can be printed yet.": "พิมพ์: ไม่ได้เลือกไฟล์ข้อความ - ขณะนี้พิมพ์ได้เฉพาะไฟล์ข้อความเท่านั้น",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "พิมพ์: ไม่ได้เลือกสิ่งที่พิมพ์ได้ - พิมพ์ได้ทั้งข้อความ รูปภาพ ภาพวาด PDF เอกสาร และงานนำเสนอ",
   "Progress window - shown once the operation has been running for:": "หน้าต่างความคืบหน้า - แสดงเมื่อการดำเนินการทำงานมาแล้วเป็นเวลา:",
   "Projects": "โปรเจกต์",
   "Protected files": "ไฟล์ที่ป้องกันไว้",
@@ -455,7 +465,9 @@
   "UltraViewer could not be started: {0}": "ไม่สามารถเริ่ม UltraViewer ได้: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer แสดงรูปภาพ ไฟล์เสียง หรือวิดีโอแบบเต็มขนาด โดยไฟล์อื่นในโฟลเดอร์อยู่ห่างไปเพียงการกดแป้นครั้งเดียว เมื่อไม่ได้ติดตั้ง UltraViewer หรือปิดตัวเลือกนี้ ไฟล์ดังกล่าวจะได้รับการจัดการเหมือนไฟล์อื่นๆ ตามตัวเลือกด้านล่าง",
   "Unlock the phone and allow file transfer": "ปลดล็อกโทรศัพท์และอนุญาตการโอนไฟล์",
+  "Upload failed": "อัปโหลดไม่สำเร็จ",
   "Upload: the name is already taken": "อัปโหลด: ชื่อนี้ถูกใช้แล้ว",
+  "Uploaded: a folder": "ที่อัปโหลด: โฟลเดอร์",
   "Uploaded: {0}": "ที่อัปโหลด: {0}",
   "Uploading {0}": "กำลังอัปโหลด {0}",
   "Uploading {0} to {1}...": "กำลังอัปโหลด {0} ไปยัง {1}...",
@@ -525,6 +537,12 @@
   "{n} icon": {
     "other": "{n} ไอคอน"
   },
+  "{n} item not uploaded:": {
+    "other": "{n} รายการไม่ได้อัปโหลด:"
+  },
+  "{n} item that does not print was skipped.": {
+    "other": "ข้าม {n} รายการที่พิมพ์ไม่ได้"
+  },
   "{n} result": {
     "other": "{n} ผลลัพธ์"
   },
@@ -563,5 +581,8 @@
   },
   "{n} upload is still waiting — quit anyway?": {
     "other": "การอัปโหลด {n} รายการยังรออยู่ — ออกต่อไปหรือไม่"
+  },
+  "{n} waiting transfer was dropped.": {
+    "other": "ยกเลิกการถ่ายโอนที่รออยู่ {n} รายการแล้ว"
   }
 }

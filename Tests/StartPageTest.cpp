@@ -6,6 +6,7 @@
 // margin at the height asked for or grows with the rows put in it, and
 // the status line takes the theme's error colour for an error and the
 // muted one otherwise. Headless.
+// Version: 1.4.0 - StartPageRecentTiles: a name of the caller's under a tile
 // Version: 1.3.0 - AddActionBeside; the recent files in a scrolled box
 // Version: 1.2.0 - the title in a column at the left; the recent files and a choice as tiles
 // Version: 1.1.0 - the rows a section is laid out with
@@ -286,6 +287,19 @@ int main() {
         auto narrowPage = std::make_shared<UltraCanvasStartPage>("short", 620);
         narrowPage->SetRecentTiles("Recent", {"/a.odt", "/b.odt"}, nullptr, 6, 6, nullptr, 2.5f);
         Check(!narrowPage->FindChildById("short.recent-scroll"), "rows that fit need no box");
+
+        // A name of the caller's under each tile.
+        auto named = std::make_shared<UltraCanvasStartPage>("named", 900, 220);
+        StartPageRecentTiles options;
+        options.shown = 5;
+        options.perRow = 5;
+        options.nameFor = [](const std::string& entry) { return entry == "/a/buch.db" ? std::string("Muster GmbH") : std::string(); };
+        named->SetRecentTiles("Recent", {"/a/buch.db", "/b/other.db"}, nullptr, options);
+        auto* first = dynamic_cast<UltraCanvasLabel*>(named->FindChildById("named.recent0.name"));
+        auto* card = dynamic_cast<UltraCanvasCard*>(named->FindChildById("named.recent0"));
+        Check(first && first->GetText() == "Muster GmbH" && card && card->GetTooltip() == "/a/buch.db" &&
+                  static_cast<int>(card->size.width.value) == named->TileWidth(5),
+              "nameFor names the tile; the tooltip keeps the whole entry");
     }
 
     std::printf("%d checks, %d failures\n", g_checks, g_failures);

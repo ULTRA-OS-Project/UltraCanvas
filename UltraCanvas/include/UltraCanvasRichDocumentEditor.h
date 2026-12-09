@@ -15,6 +15,11 @@
 // to ITextLayout, so layout hit-testing maps to these offsets with no
 // translation step.
 //
+// Version: 1.12.0 - a chart in a frame changed: GetFrameIndexAt, FindFrame, GetChart, SetChart (one undo
+//                   step: the frame is part of it, UndoStep::frameChanged)
+// Version: 1.11.0 - RichTableProperties::borderStyle / borderStyleMixed: the line style of a table's
+//                   borders (solid, dashed, dotted, double), read and set with the rest
+// Version: 1.10.0 - CaretInBoldParagraph
 // Version: 1.9.0 - RichCharFormatDelta::setNotBold / notBold
 // Version: 1.8.0 - what the tool panels show and set: GetEffectiveParagraphFormat (RichParagraphFormatState:
 //                  each value as it applies - the paragraph's, its style's, the view's - and where the
@@ -258,6 +263,13 @@ struct RichTableProperties {
     // document's), 0 = none, > 0 = lines this wide, in borderColor.
     float borderWidthPt = -1.0f;
     std::string borderColor;            // "#RRGGBB"; empty = automatic (black)
+    // How the lines are drawn: solid, dashed, dotted or double. Read from the
+    // first line a cell draws; borderStyleMixed when the cells' lines are not
+    // all of one style. Set with the mixed flag still on and the style as
+    // read, every line keeps its own style (a header row turned on does not
+    // flatten a table's double frame); otherwise every line takes this one.
+    RichBorderStyle borderStyle = RichBorderStyle::Solid;
+    bool borderStyleMixed = false;
     float cellPaddingPt = -1.0f;        // < 0 = the view's default
     RichVerticalAlign verticalAlign = RichVerticalAlign::Top;
     bool operator==(const RichTableProperties& other) const = default;
@@ -408,6 +420,8 @@ public:
     RichCharFormatState GetFormatState() const;
     // The run that owns `pos`, or a default-constructed run when there is none.
     RichTextRun FormatAt(const RichDocPosition& pos) const;
+    // The caret is in a paragraph that is bold of its own (a heading).
+    bool CaretInBoldParagraph() const;
     // Format armed for the next insertion, if any.
     bool HasPendingFormat() const { return pendingFormatValid; }
 
@@ -507,9 +521,10 @@ public:
     bool SetPageSetup(const RichPageSetup& page);
     // The properties of the table at `blockIndex`; false when it is none.
     bool GetTableProperties(int blockIndex, RichTableProperties& out) const;
-    // Sets them, one undo step. The border, padding and vertical alignment
-    // go to every cell; a border of the document's own (borderWidthPt >= 0)
-    // makes the table draw the cells' lines rather than the view's grid.
+    // Sets them, one undo step. The border (width, colour and line style),
+    // padding and vertical alignment go to every cell; a border of the
+    // document's own (borderWidthPt >= 0) makes the table draw the cells'
+    // lines rather than the view's grid.
     bool SetTableProperties(int blockIndex, const RichTableProperties& properties);
 
     // ===== HEADING SECTIONS =====
@@ -590,6 +605,26 @@ public:
     bool SetImageWrap(const RichDocPosition& image, RichTextRun::ImageWrap wrap,
                       RichTextAlign align = RichTextAlign::Left);
     bool GetImageWrap(const RichDocPosition& image, RichTextRun::ImageWrap& wrap, RichTextAlign& align) const;
+
+    // ===== CHARTS =====
+    // A chart lives in a frame (RichTextFrame::chart) a run stands for, as a
+    // text frame or a drawing does; it is addressed like a picture, by its
+    // placeholder's position, or by its frame's index.
+    // The frame the object at `object` is (its run's frameIndex), or -1
+    // when nothing is there or it is a picture.
+    int GetFrameIndexAt(const RichDocPosition& object) const;
+    // Where the first run standing for frame `frameIndex` is: a paragraph's
+    // line or a table cell's. False when no run of the body stands for it.
+    bool FindFrame(int frameIndex, RichDocPosition& out) const;
+    // The chart frame `frameIndex` holds; null when it holds none.
+    const RichChart* GetChart(int frameIndex) const;
+    // Gives frame `frameIndex` `chart` - another kind, title, legend or
+    // data - and draws its shapes again for it (the same chart as a drawing,
+    // for a reader without the chart engine; their words new frames of the
+    // document's). Its name and its run's alt text follow the title. One
+    // undo step, the frame part of it; false when the frame holds no chart,
+    // `chart` is none, or nothing changes.
+    bool SetChart(int frameIndex, const RichChart& chart);
     // Inserts a footnote or endnote reference at the caret, with a new note
     // holding one empty paragraph. Returns the note's index, or -1.
     int InsertNote(RichNote::Kind kind);
@@ -819,6 +854,9 @@ private:
         // Set when the step also changed the document's page (SetPageSetup).
         bool pageChanged = false;
         RichPageSetup pageBefore, pageAfter;
+        // The frame the step also changed (SetChart); -1 for none.
+        int frameChanged = -1;
+        RichTextFrame frameBefore, frameAfter;
     };
 
     // Records the blocks about to change, and on close records what they
@@ -838,12 +876,20 @@ private:
         std::vector<RichStyle> stylesBefore;
         bool capturePage = false;
         RichPageSetup pageBefore;
+        int captureFrame = -1;
+        RichTextFrame frameBefore;
         EditScope(UCRichDocumentEditor& e, int first, int count, bool isTyping = false);
         ~EditScope();
         // The step also records the named styles (a style edit).
         void CaptureStyles() { captureStyles = true; stylesBefore = ed.doc->styles; }
         // The step also records the page (a page setup edit).
         void CapturePage() { capturePage = true; pageBefore = ed.doc->page; }
+        // The step also records frame `index` (a chart changed).
+        void CaptureFrame(int index) {
+            if (index < 0 || index >= static_cast<int>(ed.doc->frames.size())) return;
+            captureFrame = index;
+            frameBefore = ed.doc->frames[static_cast<size_t>(index)];
+        }
     };
     friend struct EditScope;
 

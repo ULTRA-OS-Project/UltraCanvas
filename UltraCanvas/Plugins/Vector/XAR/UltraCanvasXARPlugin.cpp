@@ -1,5 +1,14 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.cpp
 // Xara XAR vector graphics format plugin implementation for UltraCanvas
+// Version: 2.7.2 - the binary readers (ReadByte ... ReadRelativeCoord, the strings) check
+//                  every read against the stream or the record it is taken from (Readable):
+//                  a handler that misjudges a record's length reads zeros, not past the
+//                  buffer; coordinates are kept within 2^30 millipoints (WithinCoordRange)
+// Version: 2.7.1 - a compressed section inflates to at most the in-memory limit
+//                  (UltraCanvasFileLoader::GetMaxDecompressedSize) instead of without a ceiling;
+//                  a relative coordinate's delta wraps in 32 bits, and a page's size is
+//                  clamped, instead of overflowing an int; a truncated compressed section
+//                  fails instead of looping for ever (all found by XARReaderFuzzer)
 // Version: 2.7.0 - a text's tab ruler (TAG_TEXT_RULER), its story-level left indent and the
 //                  tabs before each span (TAG_TEXT_TAB) read; a list line drawn on its tab
 //                  stops (XARLayoutTabbedLine, shared with the converter) instead of the fixed
@@ -15,16 +24,20 @@
 //                  position in the parent a second time, so a drawing anywhere but
 //                  the parent's top-left corner sat that far down and right, cut off
 // Version: 2.3.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasXARPlugin.h"
 #include "UltraCanvasFileError.h"
+#include "UltraCanvasFileLoader.h"   // GetMaxDecompressedSize: the inflate ceiling
 #include "UltraCanvasClipboardDib.h"   // EncodePng: XARBitmapToPng
 #include <fstream>
 #include <cstring>
+#include <cstdint>
 #include <cmath>
 #include <algorithm>
+#include <functional>
+#include <limits>
 #include <iostream>
 #include <zlib.h>
 #include <map>
@@ -1787,6 +1800,7 @@ namespace UltraCanvas {
     bool XARDocument::ParseHeader(StreamFrame& outer) {
         if (outer.offset + 8 > outer.size) return false;
         size_t off = outer.offset;
+        UseStream(outer.data, outer.size);
         uint32_t magic1 = ReadUInt32(outer.data, off);
         uint32_t magic2 = ReadUInt32(outer.data, off);
         if (magic1 != XARConstants::MAGIC_XARA || magic2 != XARConstants::MAGIC_SIGNATURE) {
@@ -1813,6 +1827,7 @@ namespace UltraCanvas {
                 break;
             }
 
+            UseStream(curData, curSize);
             XARTag tag = static_cast<XARTag>(ReadUInt32(curData, curOffset));
             uint32_t recSize = ReadUInt32(curData, curOffset);
 
@@ -1825,7 +1840,7 @@ namespace UltraCanvas {
 
             if (tag == XARTag::TAG_STARTCOMPRESSION) {
                 // Consume the 4-byte payload (3 BYTE version + 1 BYTE type)
-                if (curOffset + recSize > curSize) return false;
+                if (recSize > curSize - curOffset) return false;
                 curOffset += recSize;
 
                 // Inflate the rest of curData starting here. Xar uses raw
@@ -1865,7 +1880,7 @@ namespace UltraCanvas {
             XARRecord record;
             record.tag = tag;
             record.size = recSize;
-            if (curOffset + recSize > curSize) {
+            if (recSize > curSize - curOffset) {
                 Warn("Truncated record " + std::to_string(currentSequenceNumber) +
                      " (tag " + std::to_string(static_cast<uint32_t>(tag)) + ")");
                 return false;
@@ -1882,9 +1897,10 @@ namespace UltraCanvas {
 
     bool XARDocument::ReadRecord(XARRecord& record) {
         if (curOffset + 8 > curSize) return false;
+        UseStream(curData, curSize);
         record.tag = static_cast<XARTag>(ReadUInt32(curData, curOffset));
         record.size = ReadUInt32(curData, curOffset);
-        if (curOffset + record.size > curSize) return false;
+        if (record.size > curSize - curOffset) return false;
         if (record.size > 0) {
             record.data.assign(curData + curOffset, curData + curOffset + record.size);
             curOffset += record.size;
@@ -1895,7 +1911,12 @@ namespace UltraCanvas {
     bool XARDocument::DecompressZlib(const uint8_t* compressedData, size_t compressedSize,
                                      std::vector<uint8_t>& decompressedData,
                                      size_t& consumedCompressedBytes) {
-        decompressedData.resize(std::max<size_t>(compressedSize * 4, 65536));
+        // At most the in-memory limit (UltraCanvasFileLoader::
+        // SetMaxDecompressedSize, VirtualFS's): a few kilobytes of crafted
+        // deflate in a .xar would otherwise grow this buffer until the
+        // process dies.
+        const size_t limit = UltraCanvasFileLoader::GetMaxDecompressedSize();
+        decompressedData.resize(std::min(limit, std::max<size_t>(compressedSize * 4, 65536)));
         z_stream stream;
         std::memset(&stream, 0, sizeof(stream));
         stream.next_in = const_cast<uint8_t*>(compressedData);
@@ -1913,12 +1934,21 @@ namespace UltraCanvas {
             if (result == Z_BUF_ERROR || result == Z_OK) {
                 if (stream.avail_out == 0) {
                     size_t used = stream.total_out;
-                    decompressedData.resize(decompressedData.size() * 2);
+                    if (decompressedData.size() >= limit) {
+                        inflateEnd(&stream);
+                        Warn("A compressed section inflates to more than the in-memory limit (" +
+                             std::to_string(limit >> 20) + " MiB)");
+                        return false;
+                    }
+                    decompressedData.resize(decompressedData.size() > limit / 2 ? limit
+                                                                                : decompressedData.size() * 2);
                     stream.next_out = decompressedData.data() + used;
                     stream.avail_out = static_cast<uInt>(decompressedData.size() - used);
                 }
-                if (stream.avail_in == 0 && result == Z_OK) {
-                    // Need more input but none available
+                if (stream.avail_in == 0 && stream.avail_out != 0) {
+                    // The stream wants more input and there is none: a
+                    // truncated section. (Z_BUF_ERROR here too - zlib can
+                    // make no progress, and asking again never ends.)
                     inflateEnd(&stream);
                     return false;
                 }
@@ -1936,6 +1966,8 @@ namespace UltraCanvas {
 // ===== DISPATCH =====
 
     void XARDocument::ProcessRecord(const XARRecord& record) {
+        // What the binary readers may read from, until this record is done.
+        RecordScope reading(*this, record);
         switch (record.tag) {
             // Navigation. The Xar tree grammar is: object record, TAG_DOWN,
             // child records (an object's attributes, a container's members),
@@ -2286,7 +2318,7 @@ namespace UltraCanvas {
                 if (n >= 2) {
                     const uint16_t count = ReadUInt16(d, off);
                     for (uint16_t i = 0; i < count && off + 1 <= n; ++i) {
-                        const uint8_t kind = d[off++];
+                        const uint8_t kind = ReadByte(d, off);
                         off += 2 * (((kind & 0x04) ? 1 : 0) + ((kind & 0x08) ? 1 : 0));
                         if (off + 4 > n) break;
                         XARTabStop stop;
@@ -2547,9 +2579,9 @@ namespace UltraCanvas {
         const uint8_t* d = record.data.data();
         size_t off = 0;
         char ft[4] = {0};
-        ft[0] = static_cast<char>(d[off++]);
-        ft[1] = static_cast<char>(d[off++]);
-        ft[2] = static_cast<char>(d[off++]);
+        ft[0] = static_cast<char>(ReadByte(d, off));
+        ft[1] = static_cast<char>(ReadByte(d, off));
+        ft[2] = static_cast<char>(ReadByte(d, off));
         fileType = ft;
         fileSizeHint = ReadUInt32(d, off);
         ReadUInt32(d, off);                 // WebLink (always 0)
@@ -2617,8 +2649,14 @@ namespace UltraCanvas {
         }
         // If we don't have spread info yet, derive size from page coords
         if (!haveSpreadInfo) {
-            spreadWidthMP = page->topRight.x - page->bottomLeft.x;
-            spreadHeightMP = page->topRight.y - page->bottomLeft.y;
+            // In 64 bits and clamped: a crafted page's corners can lie
+            // further apart than an int32 holds.
+            auto span = [](int32_t from, int32_t to) {
+                const int64_t d = int64_t(to) - int64_t(from);
+                return static_cast<int32_t>(std::clamp<int64_t>(d, INT32_MIN, INT32_MAX));
+            };
+            spreadWidthMP = span(page->bottomLeft.x, page->topRight.x);
+            spreadHeightMP = span(page->bottomLeft.y, page->topRight.y);
             haveSpreadInfo = true;
             if (auto sp = std::dynamic_pointer_cast<XARSpreadNode>(CurrentNode())) {
                 sp->width = spreadWidthMP;
@@ -2636,8 +2674,8 @@ namespace UltraCanvas {
         Point2Di tr = ReadCoord(d, off);
         viewport.x = static_cast<float>(bl.x) * XARConstants::MILLIPOINTS_TO_PIXELS;
         viewport.y = static_cast<float>(bl.y) * XARConstants::MILLIPOINTS_TO_PIXELS;
-        viewport.width = static_cast<float>(tr.x - bl.x) * XARConstants::MILLIPOINTS_TO_PIXELS;
-        viewport.height = static_cast<float>(tr.y - bl.y) * XARConstants::MILLIPOINTS_TO_PIXELS;
+        viewport.width = (static_cast<float>(tr.x) - static_cast<float>(bl.x)) * XARConstants::MILLIPOINTS_TO_PIXELS;
+        viewport.height = (static_cast<float>(tr.y) - static_cast<float>(bl.y)) * XARConstants::MILLIPOINTS_TO_PIXELS;
         haveViewport = true;
     }
 
@@ -3346,7 +3384,7 @@ namespace UltraCanvas {
             fd.familyName = ReadUTF16String(d, off, record.data.size() - off);
             if (fd.familyName.empty()) fd.familyName = fd.fontName;
             for (int i = 0; i < 10 && off < record.data.size(); ++i) {
-                fd.panose[i] = d[off++];
+                fd.panose[i] = ReadByte(d, off);
             }
         }
         fonts[currentSequenceNumber] = std::move(fd);
@@ -3923,8 +3961,8 @@ namespace UltraCanvas {
         pendingObjectBounds = Rect2Dd(
             static_cast<float>(bl.x) * XARConstants::MILLIPOINTS_TO_PIXELS,
             static_cast<float>(bl.y) * XARConstants::MILLIPOINTS_TO_PIXELS,
-            static_cast<float>(tr.x - bl.x) * XARConstants::MILLIPOINTS_TO_PIXELS,
-            static_cast<float>(tr.y - bl.y) * XARConstants::MILLIPOINTS_TO_PIXELS);
+            (static_cast<float>(tr.x) - static_cast<float>(bl.x)) * XARConstants::MILLIPOINTS_TO_PIXELS,
+            (static_cast<float>(tr.y) - static_cast<float>(bl.y)) * XARConstants::MILLIPOINTS_TO_PIXELS);
         havePendingBounds = true;
     }
 
@@ -4010,18 +4048,53 @@ namespace UltraCanvas {
 
 // ===== BINARY READERS =====
 
-    uint8_t XARDocument::ReadByte(const uint8_t* d, size_t& o) { return d[o++]; }
+    size_t XARDocument::ReadableBytes(const uint8_t* d, size_t o) const {
+        if (!d) return 0;
+        // The buffer's own start first - what nearly every caller passes -
+        // then a pointer into one (std::less: the two may be unrelated).
+        const ReadSpan* spans[2] = {&recordSpan, &streamSpan};
+        const ReadSpan* found = nullptr;
+        for (const ReadSpan* span : spans) {
+            if (span->base == d) { found = span; break; }
+        }
+        if (!found) {
+            const std::less<const uint8_t*> before;
+            for (const ReadSpan* span : spans) {
+                if (!span->base) continue;
+                if (!before(d, span->base) && before(d, span->base + span->size)) { found = span; break; }
+            }
+        }
+        if (!found) return 0;
+        const size_t left = found->size - static_cast<size_t>(d - found->base);
+        return o < left ? left - o : 0;
+    }
+
+    bool XARDocument::Readable(const uint8_t* d, size_t o, size_t n) const {
+        return n <= ReadableBytes(d, o);
+    }
+
+    uint8_t XARDocument::ReadByte(const uint8_t* d, size_t& o) {
+        const uint8_t v = Readable(d, o, 1) ? d[o] : 0;
+        o += 1;
+        return v;
+    }
     uint16_t XARDocument::ReadUInt16(const uint8_t* d, size_t& o) {
-        uint16_t v = static_cast<uint16_t>(d[o] | (d[o + 1] << 8)); o += 2; return v;
+        uint16_t v = 0;
+        if (Readable(d, o, 2)) v = static_cast<uint16_t>(d[o] | (d[o + 1] << 8));
+        o += 2;
+        return v;
     }
     int16_t XARDocument::ReadInt16(const uint8_t* d, size_t& o) {
         return static_cast<int16_t>(ReadUInt16(d, o));
     }
     uint32_t XARDocument::ReadUInt32(const uint8_t* d, size_t& o) {
-        uint32_t v = static_cast<uint32_t>(d[o]) |
-                     (static_cast<uint32_t>(d[o + 1]) << 8) |
-                     (static_cast<uint32_t>(d[o + 2]) << 16) |
-                     (static_cast<uint32_t>(d[o + 3]) << 24);
+        uint32_t v = 0;
+        if (Readable(d, o, 4)) {
+            v = static_cast<uint32_t>(d[o]) |
+                (static_cast<uint32_t>(d[o + 1]) << 8) |
+                (static_cast<uint32_t>(d[o + 2]) << 16) |
+                (static_cast<uint32_t>(d[o + 3]) << 24);
+        }
         o += 4;
         return v;
     }
@@ -4029,14 +4102,14 @@ namespace UltraCanvas {
         return static_cast<int32_t>(ReadUInt32(d, o));
     }
     double XARDocument::ReadDouble(const uint8_t* d, size_t& o) {
-        double v;
-        std::memcpy(&v, d + o, 8);
+        double v = 0.0;
+        if (Readable(d, o, 8)) std::memcpy(&v, d + o, 8);
         o += 8;
         return v;
     }
     float XARDocument::ReadFloat(const uint8_t* d, size_t& o) {
-        float v;
-        std::memcpy(&v, d + o, 4);
+        float v = 0.0f;
+        if (Readable(d, o, 4)) std::memcpy(&v, d + o, 4);
         o += 4;
         return v;
     }
@@ -4045,7 +4118,8 @@ namespace UltraCanvas {
         // UTF-16LE null-terminated; convert to UTF-8 (BMP only — surrogate pairs
         // are passed through as replacement chars for simplicity).
         std::string out;
-        size_t end = o + maxBytes;
+        // No further than the buffer goes, whatever the caller allows.
+        size_t end = o + std::min(maxBytes, ReadableBytes(d, o));
         while (o + 2 <= end) {
             uint16_t ch = static_cast<uint16_t>(d[o] | (d[o + 1] << 8));
             o += 2;
@@ -4066,7 +4140,7 @@ namespace UltraCanvas {
 
     std::string XARDocument::ReadASCIIString(const uint8_t* d, size_t& o, size_t maxBytes) {
         std::string out;
-        size_t end = o + maxBytes;
+        size_t end = o + std::min(maxBytes, ReadableBytes(d, o));
         while (o < end) {
             uint8_t c = d[o++];
             if (c == 0) break;
@@ -4075,10 +4149,19 @@ namespace UltraCanvas {
         return out;
     }
 
+    // A coordinate is millipoints, and a drawing's are small: 2^30 of them
+    // is 378 metres. Kept inside that, the difference of any two fits an
+    // int - which is what every size and offset here is computed as, and
+    // what overflowed on a damaged file's coordinates.
+    static int32_t WithinCoordRange(int32_t v) {
+        constexpr int32_t kLimit = (1 << 30) - 1;
+        return std::clamp(v, -kLimit, kLimit);
+    }
+
     Point2Di XARDocument::ReadCoord(const uint8_t* d, size_t& o) {
         int32_t x = ReadInt32(d, o);
         int32_t y = ReadInt32(d, o);
-        return Point2Di(x, y);
+        return Point2Di(WithinCoordRange(x), WithinCoordRange(y));
     }
 
     XARMatrix XARDocument::ReadMatrix(const uint8_t* d, size_t& o) {
@@ -4107,8 +4190,10 @@ namespace UltraCanvas {
         // 8 bytes, byte-interleaved MSB-first (X = b0,b2,b4,b6 ;
         // Y = b1,b3,b5,b7). The first coordinate of a record is absolute;
         // subsequent ones store the reverse delta (previous minus current).
-        uint8_t b[8];
-        for (int i = 0; i < 8; ++i) b[i] = d[o + i];
+        uint8_t b[8] = {0};
+        if (Readable(d, o, 8)) {
+            for (int i = 0; i < 8; ++i) b[i] = d[o + i];
+        }
         o += 8;
         uint32_t xRaw = (uint32_t(b[0]) << 24) | (uint32_t(b[2]) << 16)
                       | (uint32_t(b[4]) << 8)  | uint32_t(b[6]);
@@ -4116,8 +4201,11 @@ namespace UltraCanvas {
                       | (uint32_t(b[5]) << 8)  | uint32_t(b[7]);
         int32_t vx = static_cast<int32_t>(xRaw);
         int32_t vy = static_cast<int32_t>(yRaw);
+        // The delta is 32-bit arithmetic that wraps, as Xara's own reader
+        // does it; in signed int a crafted delta would overflow.
         Point2Di abs = firstCoord ? Point2Di(vx, vy)
-                                  : Point2Di(last.x - vx, last.y - vy);
+                                  : Point2Di(static_cast<int32_t>(static_cast<uint32_t>(last.x) - xRaw),
+                                             static_cast<int32_t>(static_cast<uint32_t>(last.y) - yRaw));
         last = abs;
         return abs;
     }

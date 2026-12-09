@@ -12,11 +12,13 @@
 // into one text element with spans). WMF has no bezier record, so curves
 // arrive as the polylines the producer flattened them to. Unknown record
 // types are counted and reported through the warning callback.
+// Version: 1.2.1 - a field is read only inside its record and a point count is no more
+//          than the record holds
 // Version: 1.2.0 - a WMF that carries its EMF (META_ESCAPE_ENHANCED_METAFILE, as GDI+ writes
 //                  one) is read from that EMF: its EMF+ drawing keeps the alpha WMF cannot say
 // Version: 1.1.0 - SETPOLYFILLMODE read into ShapeFillRule (ALTERNATE, GDI's default, is even-odd)
 // Version: 1.0.0
-// Last Modified: 2026-11-20
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetafileConverters.h"
@@ -69,7 +71,7 @@ class WmfParser {
 public:
     WmfParser(const std::string& bytes, std::function<void(const std::string&)> warnFn)
             : data(reinterpret_cast<const uint8_t*>(bytes.data())),
-              size(bytes.size()), warn(std::move(warnFn)) {}
+              size(bytes.size()), limit(bytes.size()), warn(std::move(warnFn)) {}
 
     std::shared_ptr<VectorDocument> Parse() {
         size_t pos = 0;
@@ -102,10 +104,13 @@ public:
         while (pos + 6 <= size) {
             uint32_t words = U32(pos);
             uint16_t func = U16(pos + 4);
-            if (words < 3 || pos + words * 2 > size) break;
+            if (words < 3 || words > (size - pos) / 2) break;
             if (func == 0) break;   // META_EOF
-            Record(func, pos + 6, words * 2 - 6);
-            pos += words * 2;
+            const size_t bytes = static_cast<size_t>(words) * 2;
+            limit = pos + bytes;
+            Record(func, pos + 6, bytes - 6);
+            limit = size;
+            pos += bytes;
         }
         FlushChainedText();
 
@@ -140,6 +145,7 @@ public:
 private:
     const uint8_t* data;
     size_t size;
+    size_t limit;   // where the record being read ends (Has)
     std::function<void(const std::string&)> warn;
     double scale = 72.0 / 1440.0;
     double orgX = 0, orgY = 0;
@@ -161,16 +167,31 @@ private:
     std::shared_ptr<VectorText> chainedText;
     std::map<uint16_t, int> skipped;
 
+    // A field is read only where it lies inside the record being read
+    // (`limit`; the file while its headers are read). A record's counts are
+    // the file's word - a polygon of 65535 points in a record of ten bytes -
+    // and reading them out ran past the end of the file. A field that is
+    // not there reads as zero.
+    bool Has(size_t off, size_t bytes) const { return off <= limit && bytes <= limit - off; }
     uint16_t U16(size_t off) const {
+        if (!Has(off, 2)) return 0;
         uint16_t v;
         std::memcpy(&v, data + off, 2);
         return v;
     }
     int16_t I16(size_t off) const { return static_cast<int16_t>(U16(off)); }
     uint32_t U32(size_t off) const {
+        if (!Has(off, 4)) return 0;
         uint32_t v;
         std::memcpy(&v, data + off, 4);
         return v;
+    }
+    uint8_t U8(size_t off) const { return Has(off, 1) ? data[off] : 0; }
+    // A count of points (four bytes each) starting at `off`, no more than
+    // the record holds.
+    uint16_t Fit(uint16_t count, size_t off) const {
+        const size_t room = off <= limit ? (limit - off) / 4 : 0;
+        return count > room ? static_cast<uint16_t>(room) : count;
     }
 
     double PX(double x) const { return (x - orgX) * scale; }
@@ -228,7 +249,7 @@ private:
                 break;
             }
             case 0x0324: {   // POLYGON
-                uint16_t n = U16(b);
+                uint16_t n = Fit(U16(b), b + 2);
                 auto poly = std::make_shared<VectorPolygon>();
                 for (uint16_t i = 0; i < n; ++i) {
                     poly->Points.push_back(
@@ -245,7 +266,7 @@ private:
                 break;
             }
             case 0x0325: {   // POLYLINE
-                uint16_t n = U16(b);
+                uint16_t n = Fit(U16(b), b + 2);
                 auto poly = std::make_shared<VectorPolyline>();
                 for (uint16_t i = 0; i < n; ++i) {
                     poly->Points.push_back(
@@ -262,7 +283,7 @@ private:
                 auto path = std::make_shared<VectorPath>();
                 size_t at = pts;
                 for (uint16_t pi = 0; pi < nPolys; ++pi) {
-                    uint16_t n = U16(counts + 2 * pi);
+                    uint16_t n = Fit(U16(counts + 2 * pi), at);
                     for (uint16_t i = 0; i < n; ++i) {
                         Point2Dd v = P(I16(at), I16(at + 2));
                         at += 4;
@@ -345,9 +366,9 @@ private:
                 o.kind = WmfObject::Font;
                 o.font.sizeUnits = std::fabs(static_cast<double>(I16(b)));
                 o.font.bold = I16(b + 8) >= 600;
-                o.font.italic = data[b + 10] != 0;
-                o.font.underline = data[b + 11] != 0;
-                o.font.strike = data[b + 12] != 0;
+                o.font.italic = U8(b + 10) != 0;
+                o.font.underline = U8(b + 11) != 0;
+                o.font.strike = U8(b + 12) != 0;
                 for (size_t i = b + 18; i < b + len && data[i]; ++i) {
                     o.font.family.push_back(static_cast<char>(data[i]));
                 }
@@ -457,7 +478,7 @@ std::string EmbeddedEmf(const std::string& bytes) {
         if (func == 0x0626 && p + 38 <= end && u16(p) == 0x000F && u32(p + 4) == 0x43464D57 && u32(p + 8) == 1) {
             const uint32_t piece = u32(p + 26);
             const uint32_t total = u32(p + 34);
-            if (p + 38 + piece > end || total == 0 || (declared != 0 && total != declared)) return {};
+            if (piece > end - p - 38 || total == 0 || (declared != 0 && total != declared)) return {};
             declared = total;
             emf.append(reinterpret_cast<const char*>(d + p + 38), piece);
             if (emf.size() > declared) return {};

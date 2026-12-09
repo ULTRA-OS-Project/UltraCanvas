@@ -1,5 +1,7 @@
 // Plugins/Vector/XAR/UltraCanvasXARPlugin.h
 // Xara XAR vector graphics format plugin for UltraCanvas
+// Version: 2.7.1 - the binary readers are bounds-checked: ReadSpan, UseStream, RecordScope,
+//                 Readable / ReadableBytes
 // Version: 2.7.0 - a text's tab ruler (TAG_TEXT_RULER: XARTabStop), story-level left indent
 //                 and the tabs before each span (XARTextStringNode::tabsBefore) kept, so a
 //                 numbered list sets its number and its text on their tab stops;
@@ -19,7 +21,7 @@
 //                 a contone tint applied) for readers that hand it on
 // Version: 2.3.1 - the element draws at its own origin, not at its position in the parent
 // Version: 2.3.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 //
 // Tag values are taken verbatim from the Xar Format Specification, Appendix A
@@ -1444,7 +1446,35 @@ namespace UltraCanvas {
         void ParseObjectBoundsRecord(const XARRecord& record);
         void ParseDocumentInfoRecord(const XARRecord& record);
 
-        // Binary readers (operate on the active stream)
+        // Binary readers. Every one of them checks the bytes it takes against
+        // the buffer `d` points into - the stream being walked or the record
+        // being parsed, the two UseStream / RecordScope name - and answers
+        // zero (the offset still moves on) where the buffer ends or `d` is
+        // neither. A record handler's own length checks are therefore a
+        // matter of reading the right thing, not of memory safety.
+        struct ReadSpan {
+            const uint8_t* base = nullptr;
+            size_t size = 0;
+        };
+        ReadSpan streamSpan;
+        ReadSpan recordSpan;
+        void UseStream(const uint8_t* data, size_t size) { streamSpan = {data, size}; }
+        // The record a handler reads, for as long as it is being processed.
+        struct RecordScope {
+            XARDocument& document;
+            ReadSpan previous;
+            RecordScope(XARDocument& doc, const XARRecord& record)
+                : document(doc), previous(doc.recordSpan) {
+                doc.recordSpan = {record.data.data(), record.data.size()};
+            }
+            ~RecordScope() { document.recordSpan = previous; }
+            RecordScope(const RecordScope&) = delete;
+            RecordScope& operator=(const RecordScope&) = delete;
+        };
+        // True when `n` bytes at d + o lie inside the buffer d belongs to.
+        bool Readable(const uint8_t* d, size_t o, size_t n) const;
+        // The bytes left at d + o in that buffer (0 for a foreign pointer).
+        size_t ReadableBytes(const uint8_t* d, size_t o) const;
         uint8_t ReadByte(const uint8_t* d, size_t& o);
         uint16_t ReadUInt16(const uint8_t* d, size_t& o);
         int16_t ReadInt16(const uint8_t* d, size_t& o);

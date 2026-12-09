@@ -1,6 +1,8 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
+// Version: 1.18.0 - Set/GetMaxDecompressedSize (VirtualFS's in-memory limit, or one of its own
+//                  without VirtualFS); LoadFile fails a file that decompresses past it
 // Version: 1.17.0 - RepairVideoFile / CanRepairVideoFile: a movie header out of reach corrected in
 //                  place, else the packets rewrapped by the type's registered rewrapper (VideoFX)
 // Version: 1.16.0 - AddPresentationLoadTypes
@@ -30,7 +32,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -103,9 +105,19 @@ namespace UltraCanvas {
             if (method == VirtualFS::VirtualFSCompressionMethod::Auto) return;
 
             std::vector<uint8_t> plain;
-            if (VirtualFS::VirtualFS_DecompressBuffer(out.bytes.data(), out.bytes.size(),
-                                                      plain, method)
-                    == VirtualFS::VirtualFSResult::Ok) {
+            const auto decoded = VirtualFS::VirtualFS_DecompressBuffer(out.bytes.data(), out.bytes.size(),
+                                                                       plain, method);
+            if (decoded == VirtualFS::VirtualFSResult::TooLarge) {
+                // Not handed on compressed either: the caller asked for the
+                // payload, and this one is over the limit.
+                out.success = false;
+                out.error = "the file decompresses to more than the in-memory limit (" +
+                            std::to_string(VirtualFS::VirtualFS_GetMaxDecompressedSize() >> 20) + " MiB): " +
+                            out.sourceUri;
+                out.bytes.clear();
+                return;
+            }
+            if (decoded == VirtualFS::VirtualFSResult::Ok) {
                 // gzip and zlib both decode through Deflate; report gzip by
                 // its distinct magic so callers see the on-disk format
                 if (method == VirtualFS::VirtualFSCompressionMethod::Deflate &&
@@ -122,6 +134,35 @@ namespace UltraCanvas {
             (void)autoDecompress;
 #endif
         }
+    }
+
+#ifdef ULTRACANVAS_HAS_VIRTUALFS
+    static_assert(UltraCanvasFileLoader::DefaultMaxDecompressedSize ==
+                  VirtualFS::kVirtualFSDefaultMaxDecompressedSize,
+                  "the file loader's in-memory limit is VirtualFS's");
+#else
+    namespace {
+        std::atomic<size_t> maxDecompressedSize{UltraCanvasFileLoader::DefaultMaxDecompressedSize};
+    }
+#endif
+
+    void UltraCanvasFileLoader::SetMaxDecompressedSize(size_t bytes) {
+        // The package reader the office and drawing formats open (.odg,
+        // .docx, ...) keeps its own copy: it is compiled without the loader.
+        UCZipPackageReader::SetMaxEntrySize(bytes);
+#ifdef ULTRACANVAS_HAS_VIRTUALFS
+        VirtualFS::VirtualFS_SetMaxDecompressedSize(bytes);
+#else
+        maxDecompressedSize.store(bytes > 0 ? bytes : DefaultMaxDecompressedSize);
+#endif
+    }
+
+    size_t UltraCanvasFileLoader::GetMaxDecompressedSize() {
+#ifdef ULTRACANVAS_HAS_VIRTUALFS
+        return VirtualFS::VirtualFS_GetMaxDecompressedSize();
+#else
+        return maxDecompressedSize.load();
+#endif
     }
 
     bool UltraCanvasFileLoader::IsUrl(const std::string& s) {
