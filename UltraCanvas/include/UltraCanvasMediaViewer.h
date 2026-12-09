@@ -2,8 +2,9 @@
 // Comprehensive media / photo / document viewer widget for UltraCanvas.
 // Designed to be embedded (e.g. inside the future UltraFiler) as a single
 // reusable widget. Provides folder/selection browsing, next/previous
-// navigation (arrow keys or left/right mouse click — even while zoomed),
-// a timed slideshow with selectable transitions, manual + automatic zoom,
+// navigation (arrow keys or left/right mouse click — even while zoomed; the
+// right click opens the viewer's menu where it shows its own toolbar),
+// a timed slideshow with selectable transitions, full screen, manual + automatic zoom,
 // rotation, horizontal/vertical mirroring, gamma / brightness / per-channel
 // colour correction, auto-optimisation, sharpening, save-as in many formats,
 // a bottom information bar and a detailed info popup. Images are loaded and
@@ -87,6 +88,10 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.37.0 - full screen (SetFullScreen / IsFullScreen / ToggleFullScreen, onFullScreenChanged):
+//                  the toolbar's button, F11 and Display > Full screen in the new right-click menu
+//                  (ShowContextMenu), Escape ends it; the slideshow button shows pause while it
+//                  plays, and a click on the picture pauses it
 // Version: 1.36.0 - a damaged MP4 / MOV says how in the Details (File structure) and the info bar;
 //                  Repair (RepairVideo, info bar and toolbar) writes a copy that plays, through
 //                  FileLoader's RepairVideoFile, where the damage leaves something to repair
@@ -155,7 +160,7 @@
 // Version: 1.13.0 - one compact toolbar row (flat, 16 px icons, scrolls when
 //                   narrow); Details only in the info bar
 // Version: 1.12.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -185,6 +190,7 @@ namespace UltraCanvas {
 
 // Forward declarations of widgets we compose with.
 class UltraCanvasToolbar;
+class UltraCanvasMenu;               // the right-click menu
 class UltraCanvasButton;
 class UltraCanvasDropdown;
 class UltraCanvasLabel;
@@ -569,7 +575,9 @@ public:
     void PlaySlideshow();
     void PauseSlideshow();
     // Space and the toolbar toggle. Without Auto-replay, starting the
-    // slideshow on the last entry begins it at the first.
+    // slideshow on the last entry begins it at the first. While it plays the
+    // toolbar button shows a pause icon, and a click on the picture pauses it
+    // (the click does nothing else).
     void ToggleSlideshow();
     bool IsSlideshowPlaying() const { return slideshowPlaying; }
     void SetSlideshowIntervalSeconds(double sec);
@@ -613,6 +621,27 @@ public:
     bool StartPresenting(bool fromCurrentSlide = false);
     void StopPresenting();
     bool IsPresenting() const { return presenting; }
+
+    // ===== FULL SCREEN =====
+    // The file on show alone on the whole screen: the window goes full
+    // screen and the bars above and below the picture are put aside. The
+    // toolbar's full-screen button, F11 and Display > Full screen in the
+    // context menu (a right-click on the picture) toggle it; Escape ends it
+    // and restores the window as it was. Works for every kind of file; a
+    // viewer in no window yet only puts its bars aside.
+    void SetFullScreen(bool on);
+    bool IsFullScreen() const { return fullScreen; }
+    void ToggleFullScreen() { SetFullScreen(!fullScreen); }
+    // Full screen began or ended (by the user or SetFullScreen).
+    std::function<void(bool on)> onFullScreenChanged;
+
+    // ===== CONTEXT MENU =====
+    // A right-click on the picture (or the player, the drawing, the model...)
+    // opens the viewer's menu: Previous, Next, the slideshow, and Display
+    // with Full screen and the zoom. The document view, the spreadsheet and
+    // the text views keep the menus of their own. Public so a host and a
+    // test can open it at a point in the window.
+    void ShowContextMenu(const Point2Di& windowPoint);
 
     void SetTransition(MediaTransition t) { transition = t; }
     MediaTransition GetTransition() const { return transition; }
@@ -1047,7 +1076,10 @@ private:
     // Browsing / view keys, shared by OnEvent() (focus is on the widget or one
     // of its controls, so the event bubbles here) and by the window key filter
     // (focus is nowhere, or on a display view that would swallow the key).
+    // An Escape it takes on the way down, it takes on the way up as well
+    // (swallowEscapeRelease); the keys themselves are HandleViewerKeyDown's.
     bool HandleViewerKey(const UCEvent& event);
+    bool HandleViewerKeyDown(const UCEvent& event);
     bool HandleFilteredKey(const UCEvent& event);
     // The display-only text area under a window point - the open Details
     // panel's text, else the shown text view or note - or null. A press there
@@ -1091,6 +1123,23 @@ private:
     bool presenting = false;
     bool presentingRestoreTopBars = true, presentingRestoreInfoBar = true, presentingRestoreThumbs = true;
     bool presentingRestoreFullscreen = false;
+    // Full screen, and what it put aside (SetFullScreen).
+    bool fullScreen = false;
+    bool fullScreenRestoreTopBars = true, fullScreenRestoreInfoBar = true;
+    bool fullScreenRestoreWindow = false;   // the window was full screen already
+    // An Escape the viewer took on its way down (out of full screen, the
+    // slide show, the Details): its release is not passed on, or a host
+    // that closes on Escape - UltraCanvasMediaViewerWindow - closes too.
+    bool swallowEscapeRelease = false;
+    // The viewer's right-click menu while it is up.
+    std::shared_ptr<UltraCanvasMenu> contextMenu;
+    // A press at `windowPoint` lands on the display itself - not on the bars,
+    // the Details panel or a menu (the slideshow's click-to-pause, the
+    // context menu).
+    bool IsOnDisplayArea(const Point2Di& windowPoint) const;
+    // The slideshow button's icon and tooltip follow the state: play, pause.
+    void SyncPlayButton();
+    bool playButtonShowsPause = false;
     // A deck shown as its slides (not locked, not as its outline).
     bool ShowingSlides() const;
     bool topBarsVisible = true;    // breadcrumb + toolbars above the surface

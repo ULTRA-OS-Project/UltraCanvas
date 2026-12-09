@@ -1,6 +1,9 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.37.0 - full screen (SetFullScreen; the toolbar's button, F11, Display > Full screen in the
+//                   right-click menu ShowContextMenu; Escape ends it, its release swallowed); the
+//                   slideshow button shows pause while it plays; a click on the picture pauses it
 // Version: 1.36.0 - a damaged MP4 / MOV: what is wrong in the Details (File structure: the boxes,
 //                   the damage in plain words) and on the info bar; Repair (info bar, toolbar)
 //                   writes a copy that plays through FileLoader's RepairVideoFile, on the Save
@@ -90,7 +93,7 @@
 // Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
 //                  encryption line names the key source the spec defines
 // Version: 1.9.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-09
 // V1.9.0: Save image as offers FileLoader's types - every bitmap type this
 //   build writes - instead of six of its own; and another size in a bitmap
 //   type's Settings - the
@@ -127,6 +130,7 @@
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"   // PrintDocumentWith...
 #include "UltraCanvasFontViewer.h"
 #include "UltraCanvasToolbar.h"
+#include "UltraCanvasMenu.h"            // the right-click menu (ShowContextMenu)
 #include "UltraCanvasBreadcrumb.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasDropdown.h"
@@ -1960,9 +1964,11 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
                                 [this] { Next(); }),
              "Next file (Right)");
     toolbar->AddSeparator("mv_sep1");
+    // The icon and tooltip follow the slideshow: play, then pause while it
+    // runs (SyncPlayButton).
     playButton = IconOnly(toolbar->AddToggleButton("mv_play", "", ViewerIconPath("slideshow.svg"),
             [this](bool on) { if (on) StartSlideshowByUser(); else PauseSlideshow(); }),
-            "Slideshow (Space)");
+            Tr("Start the slideshow") + " (Space)");
     replayButton = IconOnly(toolbar->AddToggleButton("mv_replay", "", ViewerIconPath("repeat.svg"),
             [this](bool on) { SetAutoReplay(on); }),
             Tr("Auto-replay: play every entry, then start the list again"));
@@ -1994,6 +2000,11 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         dd->SetTooltip(Tr("Slideshow transition"));
         dd->SetSelectedIndex(1, false);      // Cross fade, the default
     }
+    // In the group that is always on the row: every kind of file goes full
+    // screen, the ones without a zoom too.
+    IconOnly(toolbar->AddButton("mv_fullscreen", "", ViewerIconPath("fullscreen.svg"),
+                                [this] { ToggleFullScreen(); }),
+             Tr("Full screen") + " (F11)");
     toolbar->AddSeparator("mv_sep2");
 
     IconOnly(toolbar->AddButton("mv_zoomout", "", ViewerIconPath("zoom-out.svg"),
@@ -6293,7 +6304,7 @@ void UltraCanvasMediaViewer::Arrange(const Rect2Df& finalRect,
 void UltraCanvasMediaViewer::PlaySlideshow() {
     slideshowPlaying = true;
     // Space and the API reach here too; the toolbar toggle shows the state.
-    if (playButton && !playButton->IsPressed()) playButton->SetPressed(true);
+    SyncPlayButton();
     auto* app = UltraCanvasApplication::GetInstance();
     if (!app) return;
     if (slideshowTimer) app->StopTimer(slideshowTimer);
@@ -6303,11 +6314,22 @@ void UltraCanvasMediaViewer::PlaySlideshow() {
 
 void UltraCanvasMediaViewer::PauseSlideshow() {
     slideshowPlaying = false;
-    if (playButton && playButton->IsPressed()) playButton->SetPressed(false);
+    SyncPlayButton();
     if (slideshowTimer) {
         if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(slideshowTimer);
         slideshowTimer = 0;
     }
+}
+
+void UltraCanvasMediaViewer::SyncPlayButton() {
+    if (!playButton) return;
+    if (playButton->IsPressed() != slideshowPlaying) playButton->SetPressed(slideshowPlaying);
+    // Loaded once per change of state, not on every tick of the slideshow.
+    if (playButtonShowsPause == slideshowPlaying) return;
+    playButtonShowsPause = slideshowPlaying;
+    playButton->SetIcon(ViewerIconPath(slideshowPlaying ? "slideshow-pause.svg" : "slideshow.svg"));
+    playButton->SetTooltip((slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow")) + " (Space)");
+    playButton->RequestRedraw();
 }
 
 void UltraCanvasMediaViewer::ToggleSlideshow() {
@@ -6419,6 +6441,86 @@ void UltraCanvasMediaViewer::StopPresenting() {
     UpdateInfoBar();
     RequestRedraw();
 #endif
+}
+
+// ===== FULL SCREEN =====
+
+void UltraCanvasMediaViewer::SetFullScreen(bool on) {
+    if (fullScreen == on) return;
+    // The slide show fills the screen already, and ends on Escape first.
+    if (on && presenting) return;
+    if (!on && presenting) StopPresenting();
+    fullScreen = on;
+    auto* win = GetWindow();
+    if (on) {
+        fullScreenRestoreTopBars = topBarsVisible;
+        fullScreenRestoreInfoBar = infoBarVisible;
+        SetTopBarsVisible(false);
+        SetInfoBarVisible(false);
+        if (win) {
+            fullScreenRestoreWindow = win->IsFullscreen();
+            if (!fullScreenRestoreWindow) win->SetFullscreen(true);
+        }
+        // The full-screen button that was clicked goes with the toolbar:
+        // the keys (Escape, F11, the arrows) come here.
+        FocusForKeyboard();
+    } else {
+        SetTopBarsVisible(fullScreenRestoreTopBars);
+        SetInfoBarVisible(fullScreenRestoreInfoBar);
+        if (win && !fullScreenRestoreWindow && win->IsFullscreen()) win->SetFullscreen(false);
+    }
+    UpdateInfoBar();
+    RequestRedraw();
+    if (onFullScreenChanged) onFullScreenChanged(on);
+}
+
+bool UltraCanvasMediaViewer::IsOnDisplayArea(const Point2Di& windowPoint) const {
+    const Point2Df p(static_cast<float>(windowPoint.x), static_cast<float>(windowPoint.y));
+    if (!GetBoundsInWindow().Contains(p)) return false;
+    // The bars around the display, and the Details panel floating over it.
+    const UltraCanvasUIElement* around[] = { breadcrumb.get(), toolbar.get(), adjustPanel.get(),
+                                             backdropBar.get(), bottomBar.get(), detailsView.get() };
+    for (const UltraCanvasUIElement* e : around)
+        if (e && e->IsVisible() && e->GetBoundsInWindow().Contains(p)) return false;
+    return true;
+}
+
+void UltraCanvasMediaViewer::ShowContextMenu(const Point2Di& windowPoint) {
+    auto* win = GetWindow();
+    if (!win) return;
+    contextMenu = std::make_shared<UltraCanvasMenu>(GetIdentifier() + "_ContextMenu", 0, 0, 200, 0);
+    contextMenu->SetMenuType(MenuType::PopupMenu);
+
+    // Key names as the toolbar's tooltips give them.
+    const bool several = playlist.size() > 1;
+    MenuItemData previous = MenuItemData::ActionWithShortcut(Tr("Previous"), "Left", [this] { Previous(); });
+    previous.enabled = several;
+    contextMenu->AddItem(previous);
+    MenuItemData next = MenuItemData::ActionWithShortcut(Tr("Next"), "Right", [this] { Next(); });
+    next.enabled = several;
+    contextMenu->AddItem(next);
+    contextMenu->AddItem(MenuItemData::Separator());
+    contextMenu->AddItem(MenuItemData::ActionWithShortcut(
+            slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow"), "Space",
+            [this] { ToggleSlideshow(); }));
+
+    std::vector<MenuItemData> display;
+    MenuItemData full = MenuItemData::Checkbox(Tr("Full screen"), fullScreen,
+                                               [this](bool on) { SetFullScreen(on); });
+    full.shortcut = "F11";
+    full.closesMenu = true;   // the screen changes under it
+    display.push_back(full);
+    if (tools.zoom) {
+        display.push_back(MenuItemData::Separator());
+        display.push_back(MenuItemData::ActionWithShortcut(Tr("Zoom In"), "+", [this] { ZoomInAction(); }));
+        display.push_back(MenuItemData::ActionWithShortcut(Tr("Zoom Out"), "-", [this] { ZoomOutAction(); }));
+        display.push_back(MenuItemData::Action(Tr("Fit"), [this] { ZoomFitAction(); }));
+    }
+    contextMenu->AddItem(MenuItemData::Submenu(Tr("Display"), display));
+
+    PopupElementSettings settings;
+    settings.popupOwner = weak_from_this();
+    contextMenu->OpenMenu(windowPoint, *win, settings);
 }
 
 void UltraCanvasMediaViewer::SetSlideshowIntervalSeconds(double sec) {
@@ -6635,7 +6737,8 @@ void UltraCanvasMediaViewer::InstallKeyFilter() {
                 lastActivity = std::chrono::steady_clock::now();
                 return HandleFilteredKey(e);
             },
-            { UCEventType::KeyDown, UCEventType::MouseDown, UCEventType::MouseMove, UCEventType::MouseWheel });
+            { UCEventType::KeyDown, UCEventType::KeyUp, UCEventType::MouseDown, UCEventType::MouseMove,
+              UCEventType::MouseWheel });
 }
 
 void UltraCanvasMediaViewer::RemoveKeyFilter() {
@@ -6715,12 +6818,32 @@ bool UltraCanvasMediaViewer::HandleFilteredKey(const UCEvent& event) {
         auto* win = GetWindow();
         if (!win || win->GetActivePopupElement()) return false;
         if (event.button != UCMouseButton::Left && event.button != UCMouseButton::Right) return false;
-        if (UltraCanvasTextArea* ta = SelectableTextAt(event.pointerWindow)) {
-            lastPressedText = ta;
+        UltraCanvasTextArea* text = SelectableTextAt(event.pointerWindow);
+        if (text) {
+            lastPressedText = text;
             if (!IsFocused()) FocusForKeyboard();
         }
-        return false;
+        if (!IsOnDisplayArea(event.pointerWindow)) return false;
+        // A click on the picture pauses a running slideshow, and that is all
+        // it does: the image surface would otherwise take it for Next.
+        if (event.button == UCMouseButton::Left) {
+            if (!slideshowPlaying) return false;
+            PauseSlideshow();
+            return true;
+        }
+        // The right button opens the viewer's menu, where the viewer has its
+        // own controls (not in a host's preview pane) and the view under the
+        // pointer has no menu of its own: the document view, the spreadsheet
+        // and the text views keep theirs.
+        if (!topBarsVisible && !fullScreen) return false;
+        if (text || activeKind == MediaKind::Document || activeKind == MediaKind::Sheet) return false;
+        if (activeKind == MediaKind::Text && !webShown) return false;
+        ShowContextMenu(event.pointerWindow);
+        return true;
     }
+    // The release of an Escape the viewer took on its way down.
+    if (event.type == UCEventType::KeyUp)
+        return event.virtualKey == UCKeys::Escape && HandleViewerKey(event);
     if (event.type != UCEventType::KeyDown) return false;
     if (!IsEffectivelyVisible()) return false;
     auto* win = GetWindow();
@@ -6738,6 +6861,24 @@ bool UltraCanvasMediaViewer::HandleFilteredKey(const UCEvent& event) {
 }
 
 bool UltraCanvasMediaViewer::HandleViewerKey(const UCEvent& event) {
+    // Escape ends full screen, the slide show or the Details on its way
+    // down; its release is the viewer's too, or a window that closes on
+    // Escape (UltraCanvasMediaViewerWindow) would close as well.
+    if (event.type == UCEventType::KeyUp) {
+        if (event.virtualKey != UCKeys::Escape || !swallowEscapeRelease) return false;
+        swallowEscapeRelease = false;
+        return true;
+    }
+    const bool escape = event.type == UCEventType::KeyDown && event.virtualKey == UCKeys::Escape;
+    // Only the viewer's own uses of Escape: a view that takes the key for
+    // itself leaves the release to the host, as before.
+    const bool ownEscape = escape && (presenting || fullScreen || IsDetailsVisible());
+    const bool taken = HandleViewerKeyDown(event);
+    if (escape) swallowEscapeRelease = ownEscape && taken;
+    return taken;
+}
+
+bool UltraCanvasMediaViewer::HandleViewerKeyDown(const UCEvent& event) {
     if (event.type != UCEventType::KeyDown) return false;
 
 #ifdef ULTRACANVAS_PLUGIN_PDF
@@ -6763,6 +6904,13 @@ bool UltraCanvasMediaViewer::HandleViewerKey(const UCEvent& event) {
         return true;
     }
 #endif
+    // F11: full screen, and back - while the viewer shows its own toolbar; a
+    // host that hides it (a preview pane) keeps the key.
+    if (event.virtualKey == UCKeys::F11 && !event.ctrl && !event.alt && !event.meta && !event.shift &&
+        (topBarsVisible || fullScreen)) {
+        ToggleFullScreen();
+        return true;
+    }
     // Ctrl+P (Cmd+P): Print - while the viewer shows its own toolbar; a host
     // that hides it (a preview pane) keeps the key for its own Print.
     if (event.virtualKey == UCKeys::P && (event.ctrl || event.meta) && !event.alt && !event.shift &&
@@ -6792,6 +6940,12 @@ bool UltraCanvasMediaViewer::HandleViewerKey(const UCEvent& event) {
             case UCKeys::PageDown: dv->ScrollDown(10);       return true;
             default: break;
         }
+    }
+
+    // Escape ends full screen (the Details, when open, close first).
+    if (fullScreen && event.virtualKey == UCKeys::Escape) {
+        SetFullScreen(false);
+        return true;
     }
 
     // File browsing. Alt+Left / Alt+Right browse even while the active view
