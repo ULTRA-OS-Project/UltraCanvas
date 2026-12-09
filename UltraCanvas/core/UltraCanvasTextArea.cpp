@@ -1,5 +1,7 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.18.1 - AppendText records no undo step and drops the history it made wrong: a
+//                  build log saved a full copy of its text per line appended, up to 100
 // Version: 3.18.0 - accessibility: in Markdown mode the text is read as rendered (markup gone,
 //                  list markers, cells between tabs, alt text), headings and list items as
 //                  attributes; spelling errors are misspelled runs; the text change is told
@@ -880,7 +882,16 @@ namespace UltraCanvas {
         ClearSelection();
         int last = std::max(0, GetLineCount() - 1);
         cursorPosition = LineColumnIndex{last, GetLineVisibleLength(last)};
+        // The program's text, not an edit of the person's: no undo step.
+        // InsertText saved one - a full copy of the text - for every line a
+        // log or a build output appended, up to 100 of them. A step from
+        // before the append would take the appended text away with it when
+        // undone, so the history goes as well (an output panel has none).
+        undoStack.clear();
+        redoStack.clear();
+        recordingUndo = false;
         InsertText(text);
+        recordingUndo = true;
         isReadOnly = wasReadOnly;
     }
 
@@ -3353,6 +3364,7 @@ namespace UltraCanvas {
 // ===== UNDO/REDO =====
 
     void UltraCanvasTextArea::SaveState() {
+        if (!recordingUndo) return;   // AppendText: the program's text
         TextState state;
         state.text           = textContent;
         state.cursorPosition = cursorPosition;

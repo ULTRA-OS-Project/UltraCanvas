@@ -7169,6 +7169,27 @@ else()
     message(STATUS "  TextAreaDetachedTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TEXTAREA APPEND UNDO TEST =====
+# AppendText (an output panel, a log) records no undo step: it saved a full
+# copy of the text per line appended. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaAppendUndoTest...")
+    add_executable(TextAreaAppendUndoTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaAppendUndoTest.cpp
+    )
+    target_include_directories(TextAreaAppendUndoTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaAppendUndoTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaAppendUndoTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaAppendUndoTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaAppendUndoTest COMMAND TextAreaAppendUndoTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaAppendUndoTest")
+else()
+    message(STATUS "  TextAreaAppendUndoTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== CLIPBOARD TARGETS TEST =====
 # Every format another program offers is seen: the X11 backend read a
 # TARGETS list (format 32, C longs) at 4 bytes an item and saw half of it.
