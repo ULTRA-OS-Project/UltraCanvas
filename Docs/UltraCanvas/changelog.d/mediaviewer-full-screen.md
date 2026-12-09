@@ -26,4 +26,10 @@
   - Localisation: *Full screen*, *Start the slideshow* and *Pause the
     slideshow* join the standard set in every language; *Full screen* leaves
     the Web base set for it.
+  - The demo's layout audit (`--audit-layout`) counts a toolbar that scrolls
+    its items (`ToolbarOverflowMode::Scroll` with its edge chevron) as
+    scrolling along its axis, as it counts a visible scrollbar: the viewer's
+    row, one button longer, ran past the demo page's width and was reported
+    as cut off although the wheel and the chevron reach it.
+    `UltraCanvasToolbar::GetOverflowMode` is new for it.
   - Test: `MediaViewerFullScreenTest`.
