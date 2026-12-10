@@ -156,7 +156,7 @@ jobs:
       ARCH: ${{ matrix.arch }}
       FEATURES: ${{ matrix.features }}
       # The apps packaged for people to run; the check apps are not.
-      IOS_APPS: UltraCanvasDemo
+      IOS_APPS: UltraCanvasDemo UltraFiler
       # Whether the repository has what signing needs (a step cannot test a
       # secret, an environment variable it can).
       HAVE_SIGNING: ${{ secrets.IOS_CERTIFICATES_P12 != '' && secrets.IOS_PROFILES != '' }}
@@ -304,16 +304,16 @@ jobs:
           echo "iOS SDK $(xcrun --sdk iphoneos --show-sdk-version), simulator SDK $(xcrun --sdk iphonesimulator --show-sdk-version)"
           echo "The apps are built with $(xcodebuild -version | tr '\n' ' ')- iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)" >> "$GITHUB_STEP_SUMMARY"
 
-      # ===== Phase 6: DemoApp for devices =====
+      # ===== Phase 6: the apps for devices =====
       # The same configure against the device sysroot and the iphoneos SDK:
-      # it proves the app compiles and links for an iPhone. The bundle
+      # it proves the apps (IOS_APPS) compile and link for an iPhone. The bundle
       # identifiers start with the variable IOS_BUNDLE_PREFIX (org.ultraos
       # without it): a provisioning profile names the identifier it signs.
       # The build number is the run's, so App Store Connect never sees one
       # twice. The app's binary must be a device one (LC_BUILD_VERSION
       # platform 2) and carry the privacy manifest, the icon and the keys an
       # upload is checked for.
-      - name: Configure and build DemoApp (device)
+      - name: Configure and build the apps (device)
         if: matrix.kind == 'device'
         env:
           BUNDLE_PREFIX: ${{ vars.IOS_BUNDLE_PREFIX || 'org.ultraos' }}
@@ -335,36 +335,39 @@ jobs:
             -DULTRACANVAS_IOS_BUNDLE_PREFIX="$BUNDLE_PREFIX" \
             -DULTRACANVAS_IOS_BUILD_NUMBER="$BUILD_NUMBER" \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build build-ios-device --target UltraCanvasDemo --parallel "$(sysctl -n hw.ncpu)" -- -k 0
-          app="$(find build-ios-device -maxdepth 3 -name UltraCanvasDemo.app -type d -print -quit)"
-          if [ -z "$app" ]; then
-            echo "::error::UltraCanvasDemo.app was not built for devices"
-            exit 1
-          fi
-          exe="$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
-          platforms="$(otool -l "$exe" | awk '/cmd LC_BUILD_VERSION/ {b=1; next} b && $1=="platform" {print $2; b=0}' | sort -u | tr '\n' ' ')"
-          echo "DemoApp for devices: $(du -sh "$app" | cut -f1), platform(s) $platforms"
-          if [ "${platforms% }" != "2" ]; then
-            echo "::error::$exe is built for platform(s) $platforms, not iOS devices (2)"
-            exit 1
-          fi
-          plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
-          # The home screen icon (scripts/ios-app-icon.sh): the compiled
-          # asset catalog, and the keys that name it.
-          test -f "$app/Assets.car" || { echo "::error::no Assets.car (app icon) in $app"; exit 1; }
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$app/Info.plist"
-          # What App Store Connect reads of the build (scripts/ios-bundle-keys.sh).
-          for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion \
-                     DTSDKName DTXcode DTXcodeBuild DTPlatformName; do
-            value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist" 2>/dev/null || true)"
-            if [ -z "$value" ]; then
-              echo "::error::$app/Info.plist has no $key"
+          # shellcheck disable=SC2086 # one target per app
+          cmake --build build-ios-device --target $IOS_APPS --parallel "$(sysctl -n hw.ncpu)" -- -k 0
+          for name in $IOS_APPS; do
+            app="$(find build-ios-device -maxdepth 3 -name "$name.app" -type d -print -quit)"
+            if [ -z "$app" ]; then
+              echo "::error::$name.app was not built for devices"
               exit 1
             fi
-            echo "$key = $value"
+            exe="$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+            platforms="$(otool -l "$exe" | awk '/cmd LC_BUILD_VERSION/ {b=1; next} b && $1=="platform" {print $2; b=0}' | sort -u | tr '\n' ' ')"
+            echo "$name for devices: $(du -sh "$app" | cut -f1), platform(s) $platforms"
+            if [ "${platforms% }" != "2" ]; then
+              echo "::error::$exe is built for platform(s) $platforms, not iOS devices (2)"
+              exit 1
+            fi
+            plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
+            # The home screen icon (scripts/ios-app-icon.sh): the compiled
+            # asset catalog, and the keys that name it.
+            test -f "$app/Assets.car" || { echo "::error::no Assets.car (app icon) in $app"; exit 1; }
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$app/Info.plist"
+            # What App Store Connect reads of the build (scripts/ios-bundle-keys.sh).
+            for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion \
+                       DTSDKName DTXcode DTXcodeBuild DTPlatformName; do
+              value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist" 2>/dev/null || true)"
+              if [ -z "$value" ]; then
+                echo "::error::$app/Info.plist has no $key"
+                exit 1
+              fi
+              echo "$key = $value"
+            done
+            sdk_in_binary="$(otool -l "$exe" | awk '/cmd LC_BUILD_VERSION/ {b=1; next} b && $1=="sdk" {print $2; b=0}' | sort -u | tr '\n' ' ')"
+            echo "The binary was linked with the iOS SDK ${sdk_in_binary}"
           done
-          sdk_in_binary="$(otool -l "$exe" | awk '/cmd LC_BUILD_VERSION/ {b=1; next} b && $1=="sdk" {print $2; b=0}' | sort -u | tr '\n' ' ')"
-          echo "The binary was linked with the iOS SDK ${sdk_in_binary}"
 
       # The device app as it was built, for whoever signs it themselves
       # (scripts/ios-sign-app.sh on a Mac with their certificate). Zipped by
@@ -535,21 +538,25 @@ jobs:
           export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig"
           cmake --build build-ios --target UltraCanvas --parallel "$(sysctl -n hw.ncpu)" -- -k 0
 
-      - name: Build DemoApp (simulator)
+      - name: Build the apps (simulator)
         if: matrix.sdk == 'iphonesimulator'
         run: |
           prefix="${{ steps.sysroot.outputs.prefix }}"
           export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig"
-          cmake --build build-ios --target UltraCanvasDemo --parallel "$(sysctl -n hw.ncpu)" -- -k 0
-          app="$(find build-ios -maxdepth 3 -name UltraCanvasDemo.app -type d -print -quit)"
-          if [ -z "$app" ]; then
-            echo "::error::UltraCanvasDemo.app was not built"
-            exit 1
-          fi
-          echo "APP=$app" >> "$GITHUB_ENV"
-          du -sh "$app"
-          plutil -p "$app/Info.plist"
-          lipo -archs "$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          # shellcheck disable=SC2086 # one target per app
+          cmake --build build-ios --target $IOS_APPS --parallel "$(sysctl -n hw.ncpu)" -- -k 0
+          for name in $IOS_APPS; do
+            app="$(find build-ios -maxdepth 3 -name "$name.app" -type d -print -quit)"
+            if [ -z "$app" ]; then
+              echo "::error::$name.app was not built"
+              exit 1
+            fi
+            du -sh "$app"
+            plutil -p "$app/Info.plist"
+            lipo -archs "$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          done
+          echo "APP=$(find build-ios -maxdepth 3 -name UltraCanvasDemo.app -type d -print -quit)" >> "$GITHUB_ENV"
+          echo "FILER_APP=$(find build-ios -maxdepth 3 -name UltraFiler.app -type d -print -quit)" >> "$GITHUB_ENV"
 
       # The simulator's app for people to run: unzip it on a Mac whose
       # simulator has this architecture, then `xcrun simctl install booted
@@ -631,6 +638,39 @@ jobs:
           # leaves it one colour (the root view's black).
           if ! python3 scripts/ios-check-screenshot.py ios-run/screenshot.png; then
             echo "::error::UltraCanvasDemo runs but its screen is empty (screenshot in the artifact)"
+            exit 1
+          fi
+
+      # UltraFiler on the same simulator: it opens its container (HOME) and
+      # must still be running, and drawing, after a while. Runs after a
+      # failed DemoApp too: the two say different things.
+      - name: Run UltraFiler on a simulator
+        if: (success() || failure()) && matrix.kind == 'simulator' && env.UDID != '' && env.FILER_APP != ''
+        timeout-minutes: 10
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          mkdir -p ios-run
+          xcrun simctl install "$UDID" "$FILER_APP"
+          xcrun simctl launch --terminate-running-process \
+            --stdout="$PWD/ios-run/ultrafiler-stdout.txt" --stderr="$PWD/ios-run/ultrafiler-stderr.txt" \
+            "$UDID" org.ultraos.UltraFiler
+          sleep 30
+          xcrun simctl io "$UDID" screenshot ios-run/ultrafiler-screenshot.png || true
+          services="$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null || true)"
+          running=0
+          if grep -q 'org.ultraos.UltraFiler' <<<"$services"; then running=1; fi
+          xcrun simctl spawn "$UDID" log show --last 2m --style compact \
+            --predicate 'process == "UltraFiler"' > ios-run/ultrafiler-system-log.txt 2>&1 || true
+          echo "--- stderr"; tail -n 40 ios-run/ultrafiler-stderr.txt || true
+          echo "--- system log (last 80 lines)"; tail -n 80 ios-run/ultrafiler-system-log.txt || true
+          if [ "$running" != 1 ]; then
+            echo "::error::UltraFiler is not running 30 s after launch (see the artifact's logs)"
+            cp ~/Library/Logs/DiagnosticReports/UltraFiler* ios-run/ 2>/dev/null || true
+            exit 1
+          fi
+          echo "UltraFiler is running"
+          if ! python3 scripts/ios-check-screenshot.py ios-run/ultrafiler-screenshot.png; then
+            echo "::error::UltraFiler runs but its screen is empty (screenshot in the artifact)"
             exit 1
           fi
 
