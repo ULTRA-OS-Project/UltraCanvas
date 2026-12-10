@@ -79,6 +79,7 @@ void SetOrientation(ToolbarOrientation orient);
 void SetToolbarPosition(ToolbarPosition pos);
 void SetAppearance(const ToolbarAppearance& app);
 void SetOverflowMode(ToolbarOverflowMode mode);
+ToolbarOverflowMode GetOverflowMode() const;
 void SetScrollHints(bool show);          // Scroll mode: the chevron at the edge (default on)
 bool ScrollHintsEnabled() const;
 void SetVisibility(ToolbarVisibility vis);
