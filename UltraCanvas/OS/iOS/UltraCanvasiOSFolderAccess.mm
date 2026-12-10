@@ -17,7 +17,8 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFolderAccess.h"
-#include "UltraCanvasiOSWindow.h"
+#include "UltraCanvasWindow.h"      // before the iOS window header, which builds on it
+#include "UltraCanvasiOSWindow.h"   // NoteiOSPickedFolder
 #include "UltraCanvasDebug.h"
 
 #import <Foundation/Foundation.h>
