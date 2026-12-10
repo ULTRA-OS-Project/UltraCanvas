@@ -34,6 +34,9 @@
 #                          are kept and looked for first (CI points it at a
 #                          directory it restores and saves between runs)
 #   MACOSX_DEPLOYMENT_TARGET  when set, must match the triplet's target
+#   UC_NET_ATTEMPTS        tries for each download of vcpkg itself (default 4)
+#   UC_NET_RETRY_DELAY     seconds before the second try, doubled for each
+#                          one after it (default 15)
 #
 # Needs Xcode's command line tools, git, and the build tools vcpkg's ports
 # expect on macOS: brew install autoconf autoconf-archive automake libtool nasm pkg-config
@@ -85,15 +88,40 @@ case "$INSTALL_ROOT/" in
         exit 1 ;;
 esac
 
+# Runs a download again when it fails: UC_NET_ATTEMPTS tries in all, waiting
+# UC_NET_RETRY_DELAY seconds before the second and twice as long before each
+# one after it (15 + 30 + 60 s by default). On pull request #1492 the macOS
+# Intel row stopped here at once on "fatal: unable to access
+# 'https://github.com/microsoft/vcpkg/': Could not resolve host: github.com" -
+# the runner's DNS was briefly down - and its only re-run then cost five
+# hours. Only the download of vcpkg itself is retried here: vcpkg retries its
+# own source downloads, and CI keeps those in its asset cache.
+retry() {
+    local attempts=${UC_NET_ATTEMPTS:-4} delay=${UC_NET_RETRY_DELAY:-15} n=1
+    until "$@"; do
+        if [ "$n" -ge "$attempts" ]; then
+            echo "macos-deps: failed $n time(s), giving up: $*" >&2
+            return 1
+        fi
+        echo "macos-deps: failed (try $n of $attempts), trying again in ${delay}s: $*" >&2
+        sleep "$delay"
+        n=$((n + 1))
+        delay=$((delay * 2))
+    done
+}
+
 # vcpkg at the pinned commit: a shallow fetch of that one commit, so the
-# checkout costs seconds rather than vcpkg's whole history.
+# checkout costs seconds rather than vcpkg's whole history. The bootstrap
+# downloads the vcpkg tool from GitHub with curl --retry, which tries again
+# after a timeout or a server error but not after a host that did not
+# resolve, so it is retried as well; it removes a partial download first.
 if [ ! -x "$VCPKG_ROOT/vcpkg" ] || [ "$(git -C "$VCPKG_ROOT" rev-parse HEAD 2>/dev/null)" != "$VCPKG_COMMIT" ]; then
     echo "macos-deps: checking out vcpkg $VCPKG_COMMIT into $VCPKG_ROOT" >&2
     mkdir -p "$VCPKG_ROOT"
     git -C "$VCPKG_ROOT" init -q
-    git -C "$VCPKG_ROOT" fetch -q --depth 1 https://github.com/microsoft/vcpkg "$VCPKG_COMMIT"
+    retry git -C "$VCPKG_ROOT" fetch -q --depth 1 https://github.com/microsoft/vcpkg "$VCPKG_COMMIT"
     git -C "$VCPKG_ROOT" checkout -q --force FETCH_HEAD
-    "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics >&2
+    retry "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics >&2
 fi
 
 args=(
