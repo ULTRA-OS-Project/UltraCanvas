@@ -1,3 +1,119 @@
+#### 2026-12-10 *0.9.665*
+- **The delivery hook no longer calls `main`'s commits unpushed.**
+  `.claude/hooks/check-delivery.sh` compared the branch with its copy on
+  origin. After a squash merge GitHub deletes the branch, the clone keeps the
+  stale copy, and a session restarting the branch from `main` (AGENTS.md,
+  rule 2) carries `main`'s merge commit, which the hook then listed as
+  "committed but not pushed" and blocked the turn on - as it did the commits
+  `main` gained before the next session started. A commit the default branch
+  holds is now delivered whatever the branch's copy says, and the
+  session-start form fetches `main` before it lists anything.
+  `scripts/tests/test_check_delivery.py` runs the hook on real repositories:
+  an unpushed commit, a pushed branch, a squash-merged and restarted branch,
+  and a branch restarted from a newer `main`.
+- **iOS: an app on an iPad is resizable, and no longer declares
+  `UIRequiresFullScreen`.** iPadOS 26 deprecates the key and will ignore it
+  ([TN3192](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key)),
+  and App Store Connect warns about it. `OS/iOS/packaging/Info.plist.in`
+  drops it, so Split View, Slide Over, Stage Manager and iPadOS 26's windows
+  resize the app; the backend already follows any size (`HandleViewResized`
+  reaches every window), and every iPad orientation was already listed. The
+  scene's smallest size is the smallest iPhone's, 320 x 480 points, which
+  every application is laid out for (`OS/iOS/UltraCanvasiOSMain.mm`).
+- **iOS: UltraFiler is built, packed and run beside the demo.** Root
+  `CMakeLists.txt`: `BUILD_ULTRAFILER_APP` is on for iOS and `UltraFiler.app`
+  a bundle like the demo's - the shared Info.plist, bundle identifier
+  `<prefix>.UltraFiler`, the privacy manifest, the App Store keys, its icon,
+  `share/` with the fonts, icons and catalogues - whose `Documents` folder
+  the Files app shows (`UIFileSharingEnabled`,
+  `LSSupportsOpeningDocumentsInPlace`). `.github/workflows/ios-build.yml`
+  builds, packs and signs it with the demo (`IOS_APPS`) for the simulator
+  and for devices, and launches it on the simulator, where it must be
+  running and drawing 30 s later. `UltraCanvas/OS/iOS/README.md` says which
+  artifacts hold it and which App ID its profile needs.
+- **One DNS failure on a macOS runner failed the whole row.**
+  `scripts/macos-deps.sh` fetched vcpkg from GitHub once, so a runner whose
+  DNS was down for a moment stopped at "Could not resolve host: github.com"
+  (pull request #1492's macOS Intel row, whose re-run then took five hours).
+  The fetch of the pinned vcpkg commit and the bootstrap's download of the
+  vcpkg tool are now tried up to four times, 15, 30 and 60 seconds apart
+  (`UC_NET_ATTEMPTS`, `UC_NET_RETRY_DELAY`). The bootstrap's own
+  `curl --retry` does not retry a host that did not resolve.
+- **Media Viewer: full screen, a right-click menu, and a slideshow button that
+  says pause.**
+  - **Full screen** (`SetFullScreen` / `IsFullScreen` / `ToggleFullScreen`,
+    `onFullScreenChanged`): a new button on the toolbar (`media/icons/fullscreen.svg`),
+    **F11**, or *Display > Full screen* in the right-click menu shows the file
+    on show alone on the whole screen - the window goes full screen and the
+    breadcrumb, toolbar, adjustments panel and info bar are put aside. Every
+    kind of file, not only pictures. **Escape** ends it and puts the bars and
+    the window back (with the Details open, the first Escape closes them).
+    A host that hides the viewer's toolbar (the UltraFiler preview) keeps F11
+    and gets no menu.
+  - **Right-click menu** (`ShowContextMenu`): Previous, Next, Start / Pause the
+    slideshow, and *Display* with Full screen (ticked while on) and, for a
+    file that zooms, Zoom In, Zoom Out and Fit. The document view, the
+    spreadsheet and the text views keep their own menus. On a picture the
+    right click used to step back a file; it does so still where the viewer
+    has no toolbar of its own.
+  - **The slideshow button shows a pause sign while the slideshow plays**
+    (`media/icons/slideshow-pause.svg`; tooltip *Pause the slideshow*), and a
+    **click on the picture pauses a running slideshow** - nothing else, where
+    the picture used to take the click for Next.
+  - **An Escape the viewer takes is taken with its release.** Ending full
+    screen, the slide show of a deck or the Details panel with Escape used to
+    close an `UltraCanvasMediaViewerWindow` too, which closes on the key's
+    release.
+  - Localisation: *Full screen*, *Start the slideshow* and *Pause the
+    slideshow* join the standard set in every language; *Full screen* leaves
+    the Web base set for it.
+  - The demo's layout audit (`--audit-layout`) counts a toolbar that scrolls
+    its items (`ToolbarOverflowMode::Scroll` with its edge chevron) as
+    scrolling along its axis, as it counts a visible scrollbar: the viewer's
+    row, one button longer, ran past the demo page's width and was reported
+    as cut off although the wheel and the chevron reach it.
+    `UltraCanvasToolbar::GetOverflowMode` is new for it.
+  - Test: `MediaViewerFullScreenTest`.
+- **NetworkMonitorTests: the loopback filter check counts only loopback
+  sockets.** It asserted that no TCP socket on the machine had the test's
+  port numbers once loopback was filtered out, but the snapshot lists every
+  process's sockets, and another's connection to a non-loopback address can
+  share a local port number; on a CI runner running tests in parallel it did,
+  and the check failed with the filter working.
+- **`UltraCanvasTextArea::AppendText` records no undo step.** It went through
+  `InsertText`, which saved a full copy of the text for every piece appended,
+  up to 100 copies: a long build log in an output panel copied and kept
+  megabytes for an undo the read-only panel had no use for - and Ctrl+Z took
+  the log's last lines away. The program's text is no edit of the person's:
+  nothing is saved for it, and the undo / redo history from before the append
+  goes, since an earlier step would take the appended text away with it.
+  Tested by `Tests/TextAreaAppendUndoTest.cpp` (in the CI's list of display
+  tests).
+- **Tests: StartPageTest, AppSettingsTest and ProxySettingsTest no longer
+  hang on Windows after their last line.** StartPageTest printed
+  "58 checks, 0 failures" and then never ended (PR #1480, again on PR #1503).
+  The hang report's debugger found one thread left: `ExitProcess` ->
+  `LdrShutdownProcess` -> KernelBase's own detach code, waiting on a one-time
+  initialisation (`RtlRunOnceExecuteOnce`) that a thread Windows had already
+  ended was inside. No UltraCanvas frame is on that stack and the tests start
+  no thread, so the three now end through `UltraCanvasTest::EndTest`
+  (`Tests/TestProcessExit.h`): the output flushed, then `TerminateProcess` on
+  the process itself with the test's code, which skips the DLL unload. On
+  other platforms it returns the code as before. The hang report stays round
+  them, for a hang before that point.
+- **`RaiseAndFocus` on Windows brings the window up even when Windows will
+  not give the program the foreground.** It called `SetForegroundWindow`
+  and `SetFocus` and nothing else: a minimised window was activated on the
+  taskbar and stayed minimised, and a program without the last input (a key
+  caught by a low-level hook, a window closed and the activation gone
+  elsewhere) was refused and its window stayed where it was - under other
+  windows, for UltraDesktop's Apps window under the desktop. It now
+  restores a minimised window, puts it on top of the others
+  (`SetWindowPos(HWND_TOP)`, never a `WindowType::Desktop` window, which
+  stays at the bottom), and when `SetForegroundWindow` is refused asks
+  again with its thread's input attached to the foreground window's thread
+  (`UltraCanvasWindowsWindow.cpp`).
+
 #### 2026-12-07 *0.9.664*
 - **The iOS build leaves apps to run, not only a screenshot.**
   `ios-build.yml` uploaded the simulator check's screenshot and logs and

@@ -1,3 +1,13 @@
+#### 2026-12-10 *1.0.19*
+- **Full screen.** The new button beside the slideshow controls, **F11**, or
+  *Display > Full screen* in the menu a right-click on the picture opens
+  shows the file alone on the whole screen, without the bars. **Escape**
+  ends it. The right-click menu also browses, starts and pauses the
+  slideshow, and zooms.
+- **The slideshow button turns into a pause button while the slideshow
+  plays**, and a click on the picture pauses it.
+  (Framework: the Media Viewer's full screen and context menu.)
+
 #### 2026-12-06 *1.0.18*
 - **Print.** The printer button next to *Open*, or **Ctrl+P**, prints the
   picture as it is shown (with its adjustments, turn and mirror), a drawing,
