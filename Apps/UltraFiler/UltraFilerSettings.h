@@ -7,6 +7,7 @@
 // every UltraCanvas application keeps its settings. The history, favorites,
 // folder views, folder icons and the remote drive list live beside it.
 // Settings are applied live by the settings dialog and saved on every change.
+// Version: 1.26.1 - iOS: no pre-1.72.4 settings folder to move
 // Version: 1.26.0 - Display > Favorite folders: favoriteHighlight (none, fill, border, shade),
 //                  favoriteHighlightColor and favoriteHeart; EffectiveFavoriteHighlightColor
 // Version: 1.25.0 - Display > Path bar: pathBarFolderColor / pathBarCurrentColor, the segments'
@@ -499,6 +500,9 @@ public:
 #if defined(_WIN32) || defined(_WIN64)
         if (const std::string appdata = GetEnvUtf8("APPDATA"); !appdata.empty())
             return PathFromUtf8(appdata) / "UltraFiler";
+        return {};
+#elif defined(ULTRACANVAS_IOS)
+        // UltraFiler came to iOS after 1.72.4: there is nothing to move.
         return {};
 #elif defined(__APPLE__)
         const std::string home = GetEnvUtf8("HOME");

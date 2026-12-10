@@ -2735,7 +2735,7 @@ jobs:
             PopupOwnWindowTest RichTextEditElementTest SessionLockTest
             TabPillStyleScreenshotTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
-            TextAreaAutoCompleteTest TextAreaDetachedTest
+            TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
             TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest

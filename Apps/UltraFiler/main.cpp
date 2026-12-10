@@ -4,6 +4,8 @@
 // + media preview (UltraCanvasMediaViewer) in a Windows Explorer style window.
 // One copy per user: a second start hands its folder to the running copy,
 // which opens it in a new tab, and quits (UltraCanvasSingleInstance.h).
+// Version: 0.16.0 - iOS: the body is ultracanvas_app_main, called by the framework's
+//                  main() once UIKit has launched (OS/iOS/UltraCanvasiOSMain.mm)
 // Version: 0.15.0 - VideoFX registered with FileLoader where it is built: the preview's
 //                  Repair of a damaged MP4 / MOV and a video's Save as, on FFmpeg
 // Version: 0.14.0 - --ram-disc: the RAM disc is shown, or the New RAM disc
@@ -91,7 +93,15 @@ static void PrintUsage(const char* programName) {
 }
 
 // ===== MAIN APPLICATION ENTRY POINT =====
+#ifdef ULTRACANVAS_IOS
+// On iOS main() is the framework's (OS/iOS/UltraCanvasiOSMain.mm): UIKit owns
+// the main thread, and this runs once the app has launched and its root view
+// is on screen - as in DemoApp. HOME is then the app's container, which is
+// the folder UltraFiler opens.
+extern "C" int ultracanvas_app_main(int argc, char* argv[]) {
+#else
 int main(int argc, char* argv[]) {
+#endif
     // Started by our own "Delete as administrator" retry? That is a second
     // copy of this executable, launched elevated through the UAC prompt with
     // the helper flag on its command line: it deletes what the user

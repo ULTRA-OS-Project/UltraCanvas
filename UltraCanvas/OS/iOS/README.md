@@ -22,9 +22,10 @@ Every run leaves the apps it built as artifacts - for the simulator, for a
 device unsigned, and signed `.ipa` files when the repository has the signing
 secrets: [The packages a CI run leaves](#the-packages-a-ci-run-leaves) says
 how to run each, [Signed packages from CI](#signed-packages-from-ci) what to
-set. **DemoApp is the only application built for iOS so far**: the others
-(UltraFiler, Texter and the rest) reach Android inside MobilePC, which is an
-Android app, and have no iOS target yet.
+set. **DemoApp and UltraFiler are the applications built for iOS so far**;
+UltraFiler is launched on the same simulator after the demo and must be
+running and drawing 30 s later. The others (Texter and the rest) reach
+Android inside MobilePC, which is an Android app, and have no iOS target yet.
 
 ## What is here
 
@@ -86,6 +87,10 @@ hand, not on pull requests.
 On the run's page (Actions, *iOS build*, the run, *Artifacts*). GitHub wraps
 each artifact in a zip of its own, so a downloaded artifact is unzipped once
 for the files below, and a `.zip` among them once more for the `.app`.
+Each holds two apps, DemoApp (`UltraCanvasDemo`) and UltraFiler
+(`UltraFiler`): the names below are DemoApp's, and UltraFiler's are the same
+with `UltraFiler` in front (`UltraFiler-simulator-arm64.zip`,
+`UltraFiler-development.ipa`, bundle identifier `org.ultraos.UltraFiler`).
 
 | Artifact | Holds | For |
 |---|---|---|
@@ -215,8 +220,11 @@ membership:
    Paste as `IOS_CERTIFICATES_P12`; the password is
    `IOS_CERTIFICATES_PASSWORD`.
 2. **Identifier.** Under *Identifiers*, an App ID for
-   `<prefix>.UltraCanvasDemo` (explicit - App Store Connect wants one per
-   app). Set the variable `IOS_BUNDLE_PREFIX` to `<prefix>`.
+   `<prefix>.UltraCanvasDemo` and one for `<prefix>.UltraFiler` (explicit -
+   App Store Connect wants one per app; a wildcard `<prefix>.*` development
+   profile signs both for your own devices). Set the variable
+   `IOS_BUNDLE_PREFIX` to `<prefix>`. An app no profile fits is left
+   unsigned and the run says so; the others are signed.
 3. **Devices.** Under *Devices*, each iPhone and iPad a development or ad hoc
    build should install on, by its identifier (UDID: Finder shows it for a
    connected phone, or `xcrun devicectl list devices`).
@@ -306,8 +314,14 @@ xcrun simctl install booted build-ios/UltraCanvasIosCheck.app
 xcrun simctl launch --console-pty booted org.ultraos.UltraCanvasIosCheck
 ```
 
-The root `CMakeLists.txt` builds DemoApp only, as `UltraCanvasDemo.app`. Its
-`share/` holds the fonts, icons, images and catalogues the pages read.
+The root `CMakeLists.txt` builds DemoApp as `UltraCanvasDemo.app` and
+UltraFiler as `UltraFiler.app` (`--target UltraFiler`). The demo's `share/`
+holds the fonts, icons, images and catalogues the pages read; UltraFiler's
+the fonts, icons, app icons and catalogues. UltraFiler opens the app's
+container; its `Documents` folder is the one the Files app shows under
+*On My iPhone > UltraFiler*, so that is where files reach it. Open prompt and
+Share by e-mail say that an iOS app cannot start another program, and the
+RAM disc is not offered.
 
 ## A device
 
@@ -383,11 +397,15 @@ its own.
 - **A run on a device:** CI builds for devices and signs with the
   repository's secrets, but cannot run that build; nothing has been seen on
   an iPhone or iPad yet.
-- **The other applications:** only DemoApp has an iOS target. UltraFiler,
+- **The other applications:** DemoApp and UltraFiler have iOS targets.
   Texter, UltraViewer, UltraPaint and ArtCreator run on Android inside
   MobilePC, which stands on the Android backend's desktop mode; an iOS app
-  for any of them is its own piece of work (a bundle target, its resources,
-  and what a sandboxed phone lets a file manager see).
+  for any of them is a bundle target and its resources, as UltraFiler's
+  (root `CMakeLists.txt`), and `main()` renamed `ultracanvas_app_main`.
+- **UltraFiler beyond its container:** it sees its own container only.
+  Folders elsewhere (iCloud Drive, another app's, a server the Files app
+  knows) need the document picker's security-scoped bookmarks, which it does
+  not ask for yet.
 - **The App Store:** the export compliance answer
   (`ITSAppUsesNonExemptEncryption`) is the app owner's: what an app encrypts,
   and with what, is theirs to declare. The x86_64 simulator build has only

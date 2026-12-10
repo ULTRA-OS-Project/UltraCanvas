@@ -1148,7 +1148,9 @@ now" must find it without reading the report.
    **This one is checked, not remembered.** `.claude/settings.json` (committed,
    so every clone has it) runs `.claude/hooks/check-delivery.sh` on `Stop`: a
    turn that would end with an uncommitted tracked file or an unpushed commit
-   is blocked once, with the offending paths and commits listed. Stopping
+   is blocked once, with the offending paths and commits listed (a commit
+   the default branch already has is never listed: after a squash merge the
+   restarted branch carries `main`'s merge commit, which is delivered). Stopping
    again is allowed — the check refuses silence, not unfinished work — so
    commit and push, or write the block and say what you are leaving behind.
    The same script runs on `SessionStart` with `--brief`, which restates the

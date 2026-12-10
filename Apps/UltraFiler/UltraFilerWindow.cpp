@@ -65,6 +65,7 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.59.1 - iOS: an .app is never a bundle to launch or hide (macOS only)
 // Version: 1.59.0 - FTP and the other drives: a pasted or dropped folder uploads as a tree; a
 //                  failed upload or download asks Retry / Skip / Skip all / Stop; a file
 //                  uploaded shows the thumbnail of the file it came from (or of a preview copy)
@@ -682,7 +683,7 @@ namespace {
     // Info.plist where a bundle keeps one) rather than a plist parse; a folder
     // that merely ends in ".app" has no Info.plist and stays a folder.
     bool IsTreeHiddenAppBundle(const fs::path& dir) {
-#ifdef __APPLE__
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
         if (!IsApplicationBundlePath(PathToUtf8(dir))) return false;
         std::error_code ec;
         return fs::is_regular_file(dir / "Contents" / "Info.plist", ec) && !ec;
@@ -1202,9 +1203,10 @@ namespace {
     // A macOS application bundle: a directory on disk that the file display
     // launches rather than enters - the same rule the widget applies on
     // activation (UltraCanvasFilerWidget, isBundle + Executable). macOS only,
-    // as there: everywhere else a Mac application is a folder to look into.
+    // as there: everywhere else - iOS included, where an app starts no other
+    // - a Mac application is a folder to look into.
     bool IsLaunchableBundle(const FilerEntry& e) {
-#ifdef __APPLE__
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
         return e.isDirectory && e.isBundle &&
                e.category == FilerFileCategory::Executable;
 #else
@@ -1218,7 +1220,7 @@ namespace {
     // widget answers it: the name says ".app" and its Info.plist says
     // application.
     bool IsLaunchableBundlePath(const std::string& path) {
-#ifdef __APPLE__
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
         if (!IsApplicationBundlePath(path)) return false;
         UCAppBundle bundle;
         return ReadApplicationBundle(path, bundle) && bundle.isApplication;

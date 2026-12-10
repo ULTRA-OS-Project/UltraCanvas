@@ -489,7 +489,9 @@ if(IOS)
     set(BUILD_ULTRAWEB_RUNTIME OFF CACHE BOOL "Build the UltraWeb runtime, extension and sample site for browsers")
     set(BUILD_ULTRALOCALISATION_DRAFT OFF CACHE BOOL "Build the ultralocalisation-draft tool")
     set(BUILD_TEXTER_APP OFF CACHE BOOL "Build the texter application")
-    set(BUILD_ULTRAFILER_APP OFF CACHE BOOL "Build the UltraFiler file manager application")
+    # UltraFiler is an iOS app too (UltraFiler.app, below): the files in its
+    # container and those the Files app hands it.
+    set(BUILD_ULTRAFILER_APP ON CACHE BOOL "Build the UltraFiler file manager application")
     set(BUILD_ULTRAVIEWER_APP OFF CACHE BOOL "Build the UltraViewer universal media viewer application")
     set(BUILD_ULTRAPAINT_APP OFF CACHE BOOL "Build the UltraPaint bitmap editor application")
     set(BUILD_ARTCREATOR_APP OFF CACHE BOOL "Build the ArtCreator vector drawing editor application")
@@ -2298,7 +2300,7 @@ if (BUILD_ULTRAFILER_APP)
     message(STATUS "")
     message(STATUS "── Building UltraFiler Application ──")
 
-    add_executable(UltraFiler
+    set(_uc_filer_sources
             Apps/UltraFiler/main.cpp
             Apps/UltraFiler/UltraFilerWindow.cpp
             Apps/UltraFiler/UltraFilerSettingsDialog.cpp
@@ -2314,11 +2316,23 @@ if (BUILD_ULTRAFILER_APP)
             Apps/UltraFiler/UltraFilerRamDisks.cpp
             Apps/UltraFiler/UltraFilerRamDiskDialog.cpp
     )
+    if(IOS)
+        # UltraFiler.app, as UltraCanvasDemo.app: main() is the framework's
+        # (OS/iOS/UltraCanvasiOSMain.mm), which calls main.cpp's body as
+        # ultracanvas_app_main() once UIKit has launched.
+        add_executable(UltraFiler MACOSX_BUNDLE ${_uc_filer_sources})
+    else()
+        add_executable(UltraFiler ${_uc_filer_sources})
+    endif()
+    unset(_uc_filer_sources)
     # One copy per user; a second start's folder opens here (UltraCanvasSingleInstance.h).
     ultracanvas_single_instance(UltraFiler)
     # Export dynamic symbols so on-demand plugin modules can resolve core
-    # symbols when the core is linked statically (see UltraCanvasDemo).
-    set_target_properties(UltraFiler PROPERTIES ENABLE_EXPORTS ON)
+    # symbols when the core is linked statically (see UltraCanvasDemo). Not
+    # on iOS, where nothing is loaded at run time (as for the demo).
+    if(NOT IOS)
+        set_target_properties(UltraFiler PROPERTIES ENABLE_EXPORTS ON)
+    endif()
 
     target_include_directories(UltraFiler PRIVATE
             ${ULTRACANVAS_INCLUDE_DIRS}
@@ -2345,8 +2359,9 @@ if (BUILD_ULTRAFILER_APP)
     # RAM discs ("+ Drive > RAM disc..."): VirtualFS's RAM disc API, which the
     # core library already links PUBLIC, so the define is all that is needed.
     # VirtualFS compiles a RAM disc back end only for Windows, macOS and other
-    # Unix systems; anywhere else the menu item stays disabled.
-    if(TARGET VirtualFS AND (WIN32 OR UNIX) AND NOT EMSCRIPTEN)
+    # Unix systems; anywhere else the menu item stays disabled. Not on iOS:
+    # an app there mounts nothing.
+    if(TARGET VirtualFS AND (WIN32 OR UNIX) AND NOT EMSCRIPTEN AND NOT IOS)
         target_compile_definitions(UltraFiler PRIVATE ULTRAFILER_HAS_RAMDISK=1)
         message(STATUS "  UltraFiler: RAM discs enabled (VirtualFS)")
     else()
@@ -2418,6 +2433,46 @@ if (BUILD_ULTRAFILER_APP)
     # awareness, common controls v6 and segment heap). A second RT_MANIFEST
     # id=1 resource is a hard error with lld (CLANGARM64), even though GNU ld
     # let the duplicate through silently.
+
+    # ===== UltraFiler as an iOS app (UltraCanvas/OS/iOS/README.md) =====
+    # The bundle the way the demo's is made: the shared Info.plist, the
+    # bundle identifier under ULTRACANVAS_IOS_BUNDLE_PREFIX, the privacy
+    # manifest, the keys App Store Connect checks, the home screen icon,
+    # and share/ with what the window reads (GetResourcesDir() is the
+    # bundle's share/). The settings, the bookmarks and the folder it opens
+    # first are in the app's container (HOME).
+    if(IOS)
+        set_target_properties(UltraFiler PROPERTIES
+            MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/OS/iOS/packaging/Info.plist.in"
+            MACOSX_BUNDLE_GUI_IDENTIFIER "${ULTRACANVAS_IOS_BUNDLE_PREFIX}.UltraFiler"
+            MACOSX_BUNDLE_BUNDLE_NAME "UltraFiler"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "${ULTRAFILER_VERSION}"
+            MACOSX_BUNDLE_BUNDLE_VERSION "${ULTRAFILER_VERSION}"
+            XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO")
+        ultracanvas_ios_privacy_manifest(UltraFiler)
+        ultracanvas_ios_bundle_keys(UltraFiler)
+        ultracanvas_ios_app_icon(UltraFiler "${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/UltraFiler.png")
+        # Its Documents folder is shown in the Files app (On My iPhone >
+        # UltraFiler), so files reach it and leave it there; and a document
+        # is opened where it lies rather than copied in.
+        foreach(_uc_key IN ITEMS UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace)
+            add_custom_command(TARGET UltraFiler POST_BUILD
+                COMMAND sh -c "/usr/libexec/PlistBuddy -c 'Add :${_uc_key} bool true' \"$1\" 2>/dev/null || /usr/libexec/PlistBuddy -c 'Set :${_uc_key} true' \"$1\""
+                    sh "$<TARGET_BUNDLE_DIR:UltraFiler>/Info.plist"
+                VERBATIM)
+        endforeach()
+        unset(_uc_key)
+        foreach(_uc_dir IN ITEMS media/fonts media/icons media/appicon media/locale)
+            if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_uc_dir}")
+                add_custom_command(TARGET UltraFiler POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_directory
+                        "${CMAKE_CURRENT_SOURCE_DIR}/${_uc_dir}"
+                        "$<TARGET_BUNDLE_DIR:UltraFiler>/share/${_uc_dir}"
+                    VERBATIM)
+            endif()
+        endforeach()
+        unset(_uc_dir)
+    endif()
 
     message(STATUS "  UltraFiler executable: UltraFiler")
 endif()

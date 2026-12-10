@@ -3,6 +3,8 @@
 // Version: 3.19.0 - 2026-12-05 - ApplyDarkTheme and ApplyTheme set the punctuation, assembly and
 //                 register colours (black, unreadable on a dark ground, until now); ApplyLightTheme
 //                 puts them and the default colour back to black after the dark preset
+// Version: 3.18.1 - AppendText records no undo step and drops the history it made wrong: a
+//                  build log saved a full copy of its text per line appended, up to 100
 // Version: 3.18.0 - accessibility: in Markdown mode the text is read as rendered (markup gone,
 //                  list markers, cells between tabs, alt text), headings and list items as
 //                  attributes; spelling errors are misspelled runs; the text change is told
@@ -882,26 +884,20 @@ namespace UltraCanvas {
         // InsertText's incremental line-layout handling and cursor auto-scroll.
         bool wasReadOnly = isReadOnly;
         isReadOnly = false;
-        // Every undo step is a copy of the whole text: a log appended to line
-        // by line would copy itself a hundred times over. Nobody undoes in a
-        // read-only area, so it keeps no history. An editable one has to
-        // record the append - an Undo of an earlier edit puts back the whole
-        // text as it was then - as one step of its own, not as typing.
-        const bool wasSuspended = undoSuspended;
-        if (wasReadOnly) {
-            undoSuspended = true;
-            undoStack.clear();
-            redoStack.clear();
-            editRunOpen = false;
-        }
-        {
-            EditStep step(*this, TextEditKind::Edit, text);
-            ClearSelection();
-            int last = std::max(0, GetLineCount() - 1);
-            cursorPosition = LineColumnIndex{last, GetLineVisibleLength(last)};
-            InsertText(text);
-        }
-        undoSuspended = wasSuspended;
+        ClearSelection();
+        int last = std::max(0, GetLineCount() - 1);
+        cursorPosition = LineColumnIndex{last, GetLineVisibleLength(last)};
+        // The program's text, not an edit of the person's: no undo step.
+        // InsertText saved one - a full copy of the text - for every line a
+        // log or a build output appended, up to 100 of them. A step from
+        // before the append would take the appended text away with it when
+        // undone, so the history goes as well (an output panel has none).
+        undoStack.clear();
+        redoStack.clear();
+        editRunOpen = false;   // no run to join across the append
+        recordingUndo = false;
+        InsertText(text);
+        recordingUndo = true;
         isReadOnly = wasReadOnly;
     }
 
@@ -3433,7 +3429,7 @@ namespace UltraCanvas {
 
     void UltraCanvasTextArea::SaveState(TextEditKind kind, const std::string& text,
                                         const std::string& replacement) {
-        if (undoSuspended) return;
+        if (!recordingUndo) return;   // AppendText: the program's text
         if (editStepDepth > 0) {
             if (editStepSaved) return;            // this action has its step
             editStepSaved = true;
