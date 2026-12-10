@@ -1,5 +1,7 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.23.1 - AppendText records no undo step (a full copy of the text per line appended,
+//                  up to 100, in a build log) and drops the history the append made wrong
 // Version: 3.23.0 - accessibility: a Markdown area reads as rendered, with headings, list items and
 //                  misspelled words as attributes; a text change is told at the end of the frame
 // Version: 3.22.0 - accessibility: role TextArea, named by SetAccessibleName() or the placeholder;
@@ -604,7 +606,9 @@ namespace UltraCanvas {
         // Text manipulation - now UTF-8 aware
         void SetText(const std::string& text, bool runNotifications = true);
         // Programmatic append at the end (works on read-only areas; used for
-        // console/log output). Auto-scrolls to the bottom.
+        // console/log output). Auto-scrolls to the bottom. Records no undo
+        // step, and drops the undo / redo history there was: an earlier step
+        // would take the appended text away with it.
         void AppendText(const std::string& text);
         std::string GetText() const;
         // Text with internal \n converted to the detected lineEndingType sequence
@@ -1521,6 +1525,9 @@ namespace UltraCanvas {
         std::vector<TextState> undoStack;
         std::vector<TextState> redoStack;
         const size_t maxUndoStackSize = 100;
+        // False while AppendText adds the program's text: SaveState records
+        // nothing (each step is a full copy of the text).
+        bool recordingUndo = true;
 
         // Line ending type
         LineEndingType lineEndingType = GetSystemDefaultLineEnding();
