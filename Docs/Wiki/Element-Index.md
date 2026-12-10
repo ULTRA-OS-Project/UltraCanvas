@@ -123,7 +123,7 @@ All 218 element classes, A-Z, with their group and header.
 | [`UltraCanvasMarkdownDisplay`](Elements/UltraCanvasMarkdownDisplay.md) | [Codes and documents](Groups/Codes-and-documents.md) | `UltraCanvas/include/Plugins/Text/UltraCanvasMarkdown.h` | 3 own, 5 inherited |
 | [`UltraCanvasMatrixDiagram`](Elements/UltraCanvasMatrixDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasMatrixDiagram.h` | 7 own, 6 inherited |
 | [`UltraCanvasMediaSurface`](Elements/UltraCanvasMediaSurface.md) | [Base classes and other elements](Groups/Base-And-Other-Elements.md) | `UltraCanvas/include/UltraCanvasMediaViewer.h` | 4 own, 5 inherited |
-| [`UltraCanvasMediaViewer`](Elements/UltraCanvasMediaViewer.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasMediaViewer.h` | 4 own, 8 inherited |
+| [`UltraCanvasMediaViewer`](Elements/UltraCanvasMediaViewer.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasMediaViewer.h` | 5 own, 8 inherited |
 | [`UltraCanvasMekkoChartElement`](Elements/UltraCanvasMekkoChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasMekkoChart.h` | 0 own, 6 inherited |
 | [`UltraCanvasMenu`](Elements/UltraCanvasMenu.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasMenu.h` | 4 own, 5 inherited |
 | [`UltraCanvasMessageCenter`](Elements/UltraCanvasMessageCenter.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/Plugins/UltraMessage/UltraCanvasMessageCenter.h` | 4 own, 8 inherited |

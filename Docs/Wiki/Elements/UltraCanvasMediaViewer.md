@@ -50,6 +50,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 |---|---|---|
 | `onCurrentFileChanged` | `std::function<void(const std::string& path)> onCurrentFileChanged` | The file on show changed: the path now shown, the one being loaded (see OpenFileWhenShown), or "" when nothing is. For a window title. |
 | `onAutoReplayChanged` | `std::function<void(bool on)> onAutoReplayChanged` | The toggle was flipped (by the user or SetAutoReplay) - for a host that keeps the choice in its settings. |
+| `onFullScreenChanged` | `std::function<void(bool on)> onFullScreenChanged` | Full screen began or ended (by the user or SetFullScreen). |
 | `onTransparentBackgroundChanged` | `std::function<void(TransparentImageBackground, const Color&)> onTransparentBackgroundChanged` | Fired whenever the backdrop changes through the strip, so a host can remember the choice (the UltraFiler saves it to its settings). |
 | `SetSettingsAction()` | `void SetSettingsAction(std::function<void()> action, const std::string& tooltip = "Settings")` | A gear at the right end of the info bar, beside Details, that runs `action` - the host's settings (UltraViewer's: how long before the passwords are forgotten). Hidden while no action is set; an empty one hides it again. |
 
@@ -70,6 +71,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetSlideshowIntervalSeconds` | `void SetSlideshowIntervalSeconds(double sec)` |  |
 | `SetAutoReplay` | `void SetAutoReplay(bool on)` | Play the whole list and start it again at the front (the repeat toggle on the toolbar). On: a video or a sound that ends moves on to the next entry by itself - slideshow or not - and the entry after the last is the first, so the list plays round for as long as it is left (a list of one replays that file). The … |
 | `SetPresentationOutline` | `void SetPresentationOutline(bool outline)` | A deck (.pptx, .odp ...) is shown as its slides, drawn as pages in the document view - zoom, the thumbnail strip, the page keys, search - its speaker notes on the info bar. With the outline chosen it is shown as the outline of its slides in the text view instead (the O key toggles). Builds without the PDF view always … |
+| `SetFullScreen` | `void SetFullScreen(bool on)` | The file on show alone on the whole screen: the window goes full screen and the bars above and below the picture are put aside. The toolbar's full-screen button, F11 and Display &gt; Full screen in the context menu (a right-click on the picture) toggle it; Escape ends it and restores the window as it was. Works for every … |
+| `ShowContextMenu` | `void ShowContextMenu(const Point2Di& windowPoint)` | A right-click on the picture (or the player, the drawing, the model...) opens the viewer's menu: Previous, Next, the slideshow, and Display with Full screen and the zoom. The document view, the spreadsheet and the text views keep the menus of their own. Public so a host and a test can open it at a point in the window. |
 | `SetTransition` | `void SetTransition(MediaTransition t)` |  |
 | `SetVideoPreviewMode` | `void SetVideoPreviewMode(VideoPreviewMode mode)` | Selects what happens when a video file is shown (see VideoPreviewMode). Changing the mode also applies it to a currently shown video: Autoplay resumes playback with sound, PreviewClip restarts the muted clip and Still pauses. |
 | `SetVideoPreviewClipSeconds` | `void SetVideoPreviewClipSeconds(float seconds)` | Length of the muted PreviewClip playback (default 5 s, like the UltraCanvasAlbum hover preview). |
@@ -103,6 +106,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetAutoReplay` | `bool GetAutoReplay() const` |  |
 | `GetPresentationOutline` | `bool GetPresentationOutline() const` |  |
 | `IsPresenting` | `bool IsPresenting() const` |  |
+| `IsFullScreen` | `bool IsFullScreen() const` |  |
 | `GetTransition` | `MediaTransition GetTransition() const` |  |
 | `GetVideoPreviewMode` | `VideoPreviewMode GetVideoPreviewMode() const` |  |
 | `GetVideoPreviewClipSeconds` | `float GetVideoPreviewClipSeconds() const` |  |
@@ -151,10 +155,11 @@ Everything that configures the element: appearance, behaviour and content.
 | `GoTo` | `void GoTo(size_t index, bool animated)` |  |
 | `PlaySlideshow` | `void PlaySlideshow()` |  |
 | `PauseSlideshow` | `void PauseSlideshow()` |  |
-| `ToggleSlideshow` | `void ToggleSlideshow()` | Space and the toolbar toggle. Without Auto-replay, starting the slideshow on the last entry begins it at the first. |
+| `ToggleSlideshow` | `void ToggleSlideshow()` | Space and the toolbar toggle. Without Auto-replay, starting the slideshow on the last entry begins it at the first. While it plays the toolbar button shows a pause icon, and a click on the picture pauses it (the click does nothing else). |
 | `AdvanceAfterEntryFinished` | `bool AdvanceAfterEntryFinished(bool mediaEnded)` | What the viewer does when the entry on show has finished - a clip or a sound ended (`mediaEnded`), or the slideshow interval passed (false). Returns true when it moved to another entry (or replayed the only one). Called by the players and the slideshow timer; public so a host with a player of its own, and a test, can … |
 | `StartPresenting` | `bool StartPresenting(bool fromCurrentSlide = false)` | The slide show: the deck's slides one at a time, the whole screen, no bars (F5 from the first slide, Shift+F5 from the one shown). The arrows, Space, Page Up / Down, Home and End move through the slides; Escape (or StopPresenting) ends it and restores the window. False when the shown file is no deck shown as its … |
 | `StopPresenting` | `void StopPresenting()` |  |
+| `ToggleFullScreen` | `void ToggleFullScreen()` |  |
 | `StopPlayback` | `void StopPlayback()` | Stop any running video / audio playback (and a pending PreviewClip timer). For hosts that hide or detach the viewer: without this the sound would keep playing while nothing is visible. |
 | `ContrastingBackdropFor` | `static Color ContrastingBackdropFor(const std::vector<Color>& pixels)` | The backdrop Auto would pick under `pixels` (straight, not premultiplied, alpha; fully transparent ones count for nothing): white, mid grey (153) or dark grey (51) - all in the strip's palette - whichever gives the most of the artwork a contrast of 4.5:1 or better, the brighter one on a tie. So black line art gets … |
 | `RepairVideo` | `void RepairVideo()` | A damaged MP4 / MOV (VideoFileInfo::damage) says what is wrong in the Details - a File structure section - and on the info bar. Where the damage leaves something to repair (UltraCanvasFileLoader:: CanRepairVideoFile: an index out of reach, or one that is there with a rewrapper registered - VideoFX's), a Repair button … |
