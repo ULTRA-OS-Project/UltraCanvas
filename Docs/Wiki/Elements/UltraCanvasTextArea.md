@@ -211,7 +211,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The theme's roles over the light or dark token colours: the well behind the text, ink, the hover fill for the current line, the accent behind a selection, faint ink for line numbers |
 | `Invalidate` | `void Invalidate()` |  |
 | `InvalidateAllLineLayouts` | `void InvalidateAllLineLayouts()` |  |
-| `AppendText` | `void AppendText(const std::string& text)` | Programmatic append at the end (works on read-only areas; used for console/log output). Auto-scrolls to the bottom. |
+| `AppendText` | `void AppendText(const std::string& text)` | Programmatic append at the end (works on read-only areas; used for console/log output). Auto-scrolls to the bottom. Records no undo step, and drops the undo / redo history there was: an earlier step would take the appended text away with it. |
 | `DeleteCharacterBackward` | `void DeleteCharacterBackward()` | Delete one grapheme cluster backward |
 | `DeleteCharacterForward` | `void DeleteCharacterForward()` | Delete one grapheme cluster forward |
 | `DeleteSelection` | `void DeleteSelection()` |  |

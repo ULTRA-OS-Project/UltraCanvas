@@ -34,6 +34,7 @@
 //                  after a switch from dark to light they kept a dark face under dark text
 // Version: 1.10.1 - re-applying the appearance keeps a button's useIconAsMask (an icon in its own colours stays
 //                  so) and an icon size the host set itself
+// Version: 1.16.0 - GetOverflowMode
 // Version: 1.15.1 - a dragged item is placed by where the items are drawn, not by where they
 //                  are in the list: a move changes the list at once and the rectangles only at
 //                  the next layout, so two drag steps inside one frame put the item back where
@@ -51,7 +52,7 @@
 // Version: 1.9.0 - ToolbarAppearance::IconPixelSize(); buttons use it
 // Version: 1.8.0 - AddToolGroup: several tools sharing one slot, with a fold-out bar
 // Version: 1.7.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -371,6 +372,7 @@ namespace UltraCanvas {
         void SetThickness(float px);
 
         ToolbarOrientation GetOrientation() const { return toolbarOrientation; }
+        ToolbarOverflowMode GetOverflowMode() const { return overflowMode; }
         ToolbarPosition GetPosition() const { return toolbarPosition; }
         const ToolbarAppearance& GetAppearance() const { return toolbarAppearance; }
 

@@ -108,6 +108,7 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `GetAccessibleRole` | `AccessibleRole GetAccessibleRole() const override` | A toolbar; its buttons are reached as its children. |
 | `GetOrientation` | `ToolbarOrientation GetOrientation() const` |  |
+| `GetOverflowMode` | `ToolbarOverflowMode GetOverflowMode() const` |  |
 | `GetPosition` | `ToolbarPosition GetPosition() const` |  |
 | `GetAppearance` | `const ToolbarAppearance& GetAppearance() const` |  |
 | `GetWidget` | `std::shared_ptr<UltraCanvasUIElement> GetWidget(const std::string& identifier)` | Widget access. GetWidget(id) returns the widget registered under id; GetWidgetAt(index) returns the child at the given position. |
