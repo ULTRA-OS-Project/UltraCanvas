@@ -28,26 +28,29 @@
 
 namespace {
 
+    // The tables are s_*, not g_*: GLib (reached through the core's headers)
+    // defines g_open as a macro for open().
+
     // Where the bookmarks are kept: an array of data, in the order they were
     // remembered.
     NSString* const kDefaultsKey = @"UltraCanvasFolderAccess";
 
     // The URLs the picker answered with this launch, by path (their access
     // started by SelectFolder).
-    NSMutableDictionary<NSString*, NSURL*>* g_picked = nil;
+    NSMutableDictionary<NSString*, NSURL*>* s_pickedFolders = nil;
     // The remembered folders: path -> URL with access started, path ->
     // bookmark, and the paths in order.
-    NSMutableDictionary<NSString*, NSURL*>* g_open = nil;
-    NSMutableDictionary<NSString*, NSData*>* g_bookmarks = nil;
-    NSMutableArray<NSString*>* g_order = nil;
-    bool g_restored = false;
+    NSMutableDictionary<NSString*, NSURL*>* s_openFolders = nil;
+    NSMutableDictionary<NSString*, NSData*>* s_bookmarks = nil;
+    NSMutableArray<NSString*>* s_order = nil;
+    bool s_restored = false;
 
     void EnsureTables() {
-        if (g_open) return;
-        g_picked = [NSMutableDictionary dictionary];
-        g_open = [NSMutableDictionary dictionary];
-        g_bookmarks = [NSMutableDictionary dictionary];
-        g_order = [NSMutableArray array];
+        if (s_openFolders) return;
+        s_pickedFolders = [NSMutableDictionary dictionary];
+        s_openFolders = [NSMutableDictionary dictionary];
+        s_bookmarks = [NSMutableDictionary dictionary];
+        s_order = [NSMutableArray array];
     }
 
     // The path as SelectFolder gives it (UTF-8, the file system's form).
@@ -76,8 +79,8 @@ namespace {
 
     void Save() {
         NSMutableArray<NSData*>* list = [NSMutableArray array];
-        for (NSString* path in g_order) {
-            NSData* data = g_bookmarks[path];
+        for (NSString* path in s_order) {
+            NSData* data = s_bookmarks[path];
             if (data) [list addObject:data];
         }
         [[NSUserDefaults standardUserDefaults] setObject:list forKey:kDefaultsKey];
@@ -92,7 +95,7 @@ namespace UltraCanvas {
             EnsureTables();
             NSURL* picked = (__bridge NSURL*)url;
             NSString* key = picked ? PathKey(picked) : nil;
-            if (key) g_picked[key] = picked;
+            if (key) s_pickedFolders[key] = picked;
         }
     }
 
@@ -104,8 +107,8 @@ namespace FolderAccess {
         @autoreleasepool {
             EnsureTables();
             NSString* key = ToNS(path);
-            if (g_bookmarks[key]) return true;   // remembered already
-            NSURL* url = g_picked[key] ?: g_open[key];
+            if (s_bookmarks[key]) return true;   // remembered already
+            NSURL* url = s_pickedFolders[key] ?: s_openFolders[key];
             if (!url) {
                 debugOutput << "UltraCanvas iOS: FolderAccess::Remember: " << path
                             << " was not picked in this launch" << std::endl;
@@ -113,9 +116,9 @@ namespace FolderAccess {
             }
             NSData* data = MakeBookmark(url);
             if (!data) return false;
-            g_bookmarks[key] = data;
-            g_open[key] = url;
-            [g_order addObject:key];
+            s_bookmarks[key] = data;
+            s_openFolders[key] = url;
+            [s_order addObject:key];
             Save();
             return true;
         }
@@ -125,13 +128,13 @@ namespace FolderAccess {
         @autoreleasepool {
             EnsureTables();
             NSString* key = ToNS(path);
-            NSURL* url = g_open[key] ?: g_picked[key];
+            NSURL* url = s_openFolders[key] ?: s_pickedFolders[key];
             if (url) [url stopAccessingSecurityScopedResource];
-            [g_open removeObjectForKey:key];
-            [g_picked removeObjectForKey:key];
-            const bool known = g_bookmarks[key] != nil;
-            [g_bookmarks removeObjectForKey:key];
-            [g_order removeObject:key];
+            [s_openFolders removeObjectForKey:key];
+            [s_pickedFolders removeObjectForKey:key];
+            const bool known = s_bookmarks[key] != nil;
+            [s_bookmarks removeObjectForKey:key];
+            [s_order removeObject:key];
             if (known) Save();
         }
     }
@@ -140,8 +143,8 @@ namespace FolderAccess {
         std::vector<std::string> paths;
         @autoreleasepool {
             EnsureTables();
-            if (!g_restored) {
-                g_restored = true;
+            if (!s_restored) {
+                s_restored = true;
                 bool changed = false;
                 NSArray* stored = [[NSUserDefaults standardUserDefaults] arrayForKey:kDefaultsKey];
                 for (id item in stored) {
@@ -163,7 +166,7 @@ namespace FolderAccess {
                         changed = true;
                         continue;
                     }
-                    if (g_bookmarks[key]) { changed = true; continue; }   // twice
+                    if (s_bookmarks[key]) { changed = true; continue; }   // twice
                     if (![url startAccessingSecurityScopedResource]) {
                         // Kept: a provider that is not ready (an account
                         // signed out, a server away) may answer next time.
@@ -174,13 +177,13 @@ namespace FolderAccess {
                         if (NSData* fresh = MakeBookmark(url)) data = fresh;
                         changed = true;
                     }
-                    g_open[key] = url;
-                    g_bookmarks[key] = data;
-                    [g_order addObject:key];
+                    s_openFolders[key] = url;
+                    s_bookmarks[key] = data;
+                    [s_order addObject:key];
                 }
                 if (changed) Save();
             }
-            for (NSString* key in g_order) paths.emplace_back(key.UTF8String);
+            for (NSString* key in s_order) paths.emplace_back(key.UTF8String);
         }
         return paths;
     }
