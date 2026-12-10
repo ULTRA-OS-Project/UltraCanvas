@@ -8,6 +8,7 @@
 // visible one of the application's stack (UltraCanvasiOSApplication,
 // include/UltraCanvasScreenWindowStack.h), which alone presents. The other
 // desktop window-management calls are accepted no-ops.
+// Version: 1.5.0 - NoteiOSPickedFolder: the folder the picker answered, for FolderAccess
 // Version: 1.4.0 - one of the application's stack of windows: presents only while it has the screen
 // Version: 1.3.0 - the content layer inside the safe area, the margin colour
 // Version: 1.2.0 - SetiOSPointerCursor
@@ -56,6 +57,10 @@ namespace UltraCanvas {
     // The pointer's shape over the view, an UCMouseCursor (iPad with a
     // trackpad or mouse: UIPointerInteraction, OS/iOS/UltraCanvasiOSMain.mm).
     void SetiOSPointerCursor(int cursor);
+    // The URL (an NSURL*, opaque here) the document picker answered
+    // SelectFolder with, its access started: what FolderAccess::Remember
+    // makes the folder's bookmark from (OS/iOS/UltraCanvasiOSFolderAccess.mm).
+    void NoteiOSPickedFolder(void* url);
 
     // ===== iOS WINDOW CLASS =====
     class UltraCanvasiOSWindow : public UltraCanvasWindowBase {
