@@ -113,7 +113,9 @@ std::shared_ptr<UltraCanvasContainer> AccountBar::Build(float x, float y,
     // No settings window here: the program's own look - System, Light or
     // Dark, whatever the desktop shows - is behind this button, at the end
     // of the second row (the first is full).
-    auto lookButton = CreateButton("ecTheme", width - 8 - 88, kRowY + kControlH + 5, 88, kControlH,
+    // The bar is 62 high: the button is a little lower than the row above
+    // it so that it ends inside the bar.
+    auto lookButton = CreateButton("ecTheme", width - 8 - 88, kRowY + kControlH + 4, 88, 22,
                                    AppLookCaption());
     lookButton->SetTooltip(AppLookNote());
     lookButton->onClick = [this]() { ShowAppLookDialog(root_ ? root_->GetWindow() : nullptr); };

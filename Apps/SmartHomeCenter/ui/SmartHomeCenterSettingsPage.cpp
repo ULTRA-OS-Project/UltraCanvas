@@ -122,7 +122,7 @@ std::shared_ptr<UltraCanvasContainer> SettingsPage::Build() {
     radioCard->AddChild(radios);
 
     // The application's own look, whatever the desktop shows.
-    auto lookCard = card("shcSetTheme", "THEME", 132);
+    auto lookCard = card("shcSetTheme", "THEME", 158);
     lookCard->AddChild(Paragraph("shcSetThemeNote", AppLookNote(), 13, kMuted, 2));
     auto look = CreateAppLookDropdown("shcSetThemeChoice", 200, 32);
     look->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);

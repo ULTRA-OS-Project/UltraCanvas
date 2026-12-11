@@ -212,7 +212,7 @@ bool UltraCleanerWindow::Initialize(const std::string& albumFolder) {
 
     // No settings window here: the program's own look - System, Light or
     // Dark, whatever the desktop shows - is behind this button.
-    auto lookButton = CreateButton("ucTheme", 712, 10, 90, 26, AppLookCaption());
+    auto lookButton = CreateButton("ucTheme", kWindowWidth - 16 - 90, 10, 90, 26, AppLookCaption());
     lookButton->SetTooltip(AppLookNote());
     lookButton->SetOnClick([this]() { ShowAppLookDialog(window_.get()); });
     window_->AddChild(lookButton);
