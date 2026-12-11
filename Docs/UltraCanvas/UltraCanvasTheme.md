@@ -202,7 +202,10 @@ theme at once and again whenever it changes: `ApplyTheme` puts the theme's
 colours and fonts over the element's own style
 (`FromTheme(theme, GetStyle())`), so a radius or a toolbar's icon size set
 before survive a switch. A container passes a change on to its children, a
-window to its whole tree.
+window to its whole tree. A toolbar styles the buttons it holds itself, which
+stops their own following, so on a change it puts the theme over each
+button's face, pressed fill and border (by its `ButtonVariant`) and then its
+appearance over them.
 
 Whether a new element follows is the application-wide default,
 `UltraCanvasUIElement::SetFollowThemeByDefault`: the policy turns it on

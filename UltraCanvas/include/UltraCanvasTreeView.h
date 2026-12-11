@@ -1,5 +1,11 @@
 // include/UltraCanvasTreeView.h
 // Hierarchical tree view with icons and text for each row
+// Version: 1.21.0 - 2026-12-05 - a row's text is plain text unless SetTextIsMarkup(true): it
+//                   was always parsed as Pango markup, so a name that happens to be markup
+//                   changed (a file "Q&amp;A.txt" showed as "Q&A.txt"). Under markup the
+//                   filter matches what a row shows, not its tags (made once per row
+//                   and text). SetSelectionTextColor's comment says what Transparent does. TreeNodeData::tooltip is
+//                   shown while the pointer is on the row; it was stored and never shown
 // Version: 1.20.0 - 2026-12-02 - a finger's drag scrolls the rows (CanScrollByTouch /
 //                   ScrollByTouch); a press on the visible scrollbar is the bar's
 // Version: 1.19.0 - 2026-12-02 - SetNodeVisible: a node (and its rows) shown or hidden with the
@@ -58,7 +64,7 @@
 //                  into the removed subtree
 // Version: 1.0.0 - the tree view: rows with icons and text, expanders, check flags, lines
 //                  (the numbers before 1.6.0 were given afterwards, from the framework changelog)
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-05
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"
@@ -187,7 +193,9 @@ struct TreeNodeData {
                                         // child, so the node itself stays selected.
     Color textColor = Colors::Black;     // Text color (ARGB)
     Color backgroundColor = Colors::Transparent; // Background color (transparent by default)
-    std::string tooltip;          // Tooltip text
+    std::string tooltip;          // Shown while the pointer is on the row, in place of
+                                  // the tree's own tooltip; plain text unless
+                                  // SetTextIsMarkup(true), like the row's text
     void* userData = nullptr;     // Custom user data
 
     // ----- Optional check flag (drawn only while SetShowCheckboxes(true)) -----
@@ -250,6 +258,11 @@ public:
     // Whether the node was expanded when the filter began - the state it
     // goes back to when the filter ends.
     bool expandedBeforeFilter = false;
+    // Under SetTextIsMarkup(true) the filter matches what the row shows:
+    // that text, and the data.text it was made from, so it is made again only
+    // when the text changes - not for every row on every keystroke.
+    std::string filterShownText;
+    std::string filterShownSource;
     int level;                    // Depth in tree (0 = root level)
     bool selected;
     bool hovered;
@@ -316,6 +329,14 @@ private:
     bool rootVisible = true;      // false: the root's children are the top level
     TreeSelectionMode selectionMode;
     TreeLineStyle lineStyle;
+    bool textIsMarkup = false;    // SetTextIsMarkup
+
+    // The tooltip of the row under the pointer (TreeNodeData::tooltip) stands
+    // in for the tree's own while the pointer is on that row: the row's text
+    // in force ("" for none) and the tree's own tooltip content, put back after.
+    std::string rowTooltipText;
+    std::shared_ptr<TooltipContent> ownTooltipContent;
+    void UpdateRowTooltip(const UCEvent& event, TreeNode* node);
     std::vector<TreeNode*> selectedNodes;
     TreeNode* hoveredNode;
     TreeNode* focusedNode;
@@ -631,6 +652,16 @@ public:
     
     void SetLineStyle(TreeLineStyle style) { lineStyle = style; }
     TreeLineStyle GetLineStyle() const { return lineStyle; }
+
+    // Whether the rows' text is Pango markup ("<b>New</b>", "Q&amp;A"): a
+    // node's text and tooltip, and in UltraCanvasColumnsTreeView a cell's
+    // text and a column's title. Off by default - the text is shown exactly
+    // as it is written, so a name with <, > or & in it (std::vector<int>,
+    // Order&, a file "Q&amp;A.txt") reads as it should. With it on, escape
+    // those three (&lt; &gt; &amp;) in any text that is not meant as markup;
+    // SetFilterText then matches what a row shows, not its tags.
+    void SetTextIsMarkup(bool markup);
+    bool GetTextIsMarkup() const { return textIsMarkup; }
     
     void SetShowExpandButtons(bool show) { showExpandButtons = show; RequestRedraw(); }
     bool GetShowExpandButtons() const { return showExpandButtons; }
@@ -699,8 +730,10 @@ public:
 
     // ===== COLOR PROPERTIES =====
     void SetSelectionColor(const Color &color) { selectionColor = color; }
-    // The text of a selected row; Colors::Transparent keeps the row's own
-    // text colour (a node's own colour wins either way)
+    // The text of a selected row - every cell of it, over a node's or a
+    // cell's own colour, so the whole row reads on the selection.
+    // Colors::Transparent, the default, picks white, or black on a selection
+    // too light for white (under 3:1) - see SelectedRowTextColor
     void SetSelectionTextColor(const Color &color) { selectionTextColor = color; RequestRedraw(); }
     Color GetSelectionTextColor() const { return selectionTextColor; }
     // The text colour a selected row is drawn in: the one set, else white,

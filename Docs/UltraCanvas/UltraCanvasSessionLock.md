@@ -75,7 +75,7 @@ gdbus emit --session --object-path /org/gnome/ScreenSaver \
 
 ## Building
 
-`ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` (top-level `CMakeLists.txt`) is set for
+`ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` (`cmake/UltraCanvasPlatformFeatures.cmake`) is set for
 Windows, macOS and desktop Unix, and is a PUBLIC define of the library. Without
 it `core/UltraCanvasSessionLock.cpp` compiles a backend that never starts. The
 backends are `OS/Linux/UltraCanvasLinuxSessionLock.cpp` (gio, which GTK

@@ -71,6 +71,7 @@
   "Close it and delete the folder from elsewhere.": "Feche-o e exclua a pasta a partir de outro local.",
   "Close the program that holds it, then try again. Administrator rights do not help: a file a running program has loaded cannot be deleted by anyone.": "Feche o programa em questão e tente novamente. Permissões de administrador não ajudam: ninguém consegue excluir um arquivo que um programa em execução tenha carregado.",
   "Colour picker design": "Aparência do seletor de cores",
+  "Line number:": "Número da linha:",
   "Dashed": "Tracejada",
   "Dotted": "Pontilhada",
   "Fonts cannot be installed on this computer.": "Não é possível instalar fontes neste computador.",
