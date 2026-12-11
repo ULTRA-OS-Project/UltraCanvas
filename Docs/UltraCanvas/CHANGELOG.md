@@ -1,3 +1,81 @@
+#### 2026-12-11 *0.9.666*
+- **`UltraCanvasGoToLineDialog`: Go to Line for any text editor.** Texter's
+  dialog moved into the library (`UltraCanvasGoToLineDialog.h`), so another
+  editor need not ask through the system's input box. "Line number:", a field
+  with the current line, Go and Cancel; Enter is Go, and the dialog centres
+  on the window it is opened over. Given a current column
+  (`Initialize(line, lines, column)`) the field reads `line:column` and takes
+  a column too (`27:5`, `27 5`, `27,5`); `onGoToLineColumn` reports both,
+  `onGoToLine` the line. An answer that is not a line keeps the dialog open.
+  `ParseLineColumn` is the reading on its own. Its texts ("Go to Line",
+  "Line number:", "Go") moved from UltraTexter's catalogues to the standard
+  set, with their translations. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`;
+  tested by `Tests/GoToLineDialogTest.cpp`.
+- **An application that adds the library directory on its own gets the
+  platform backends.** The `ULTRACANVAS_HAS_NATIVE_*` switches (folder watch,
+  file and instance locks, trash, volume monitor, session lock, launch at
+  login, file times) and `ULTRACANVAS_HAS_PORTABLE_DEVICES` /
+  `ULTRACANVAS_HAS_NETWORK_PLACES` were decided in the top-level
+  `CMakeLists.txt` only, so a program that did
+  `add_subdirectory(UltraCanvas/UltraCanvas)` compiled every fallback: no
+  trash, no folder watching, no single-instance lock. The decisions now live in
+  `cmake/UltraCanvasPlatformFeatures.cmake`, which the top-level file includes
+  above every subdirectory (as before, so the library and `Tests/` agree) and
+  `UltraCanvas/CMakeLists.txt` includes too; under the top-level build the
+  second include is a no-op.
+- **The dark text area hid punctuation.** `UltraCanvasTextArea::ApplyDarkTheme`
+  set most syntax colours but not punctuation, assembly or register, which
+  stayed at `TokenStyle`'s black. On the dark ground, the `,` `;` `?` and `:`
+  of every line of code disappeared, and so did a whole assembly listing. The dark preset now sets
+  them; `ApplyTheme` draws punctuation in the theme's ink, as it does plain
+  text; and `ApplyLightTheme` sets them and the default text colour back to black,
+  so a switch back from dark leaves no light grey on white.
+  `Tests/TextAreaSyntaxColoursTest.cpp` covers it.
+- **`UltraCanvasTextArea`: one action is one undo step, and each step says
+  what it did.** Typing over a selection took two Undos to put back (the
+  deletion and the typing were steps of their own), a Replace three and a
+  spelling correction two; each is one step now. Typing joins into a step
+  per word (a new line goes with the word before it) and a run of Backspace
+  or Delete into one step, where every keystroke was a step before. Each
+  step carries its kind and text: `GetUndoSteps()` (the most recent first) and
+  `GetRedoSteps()` list them as `TextEditStep { kind, text, replacement }`
+  (`TextEditKind::Typing`, `Delete`, `Paste`, `Cut`, `Replace`, `ReplaceAll`,
+  `Indent`, `Outdent`, `Edit`), and `Undo(n)` / `Redo(n)` take several at
+  once, setting the text once - what an Undo / Redo history list needs.
+  Tested by `Tests/TextAreaUndoStepsTest.cpp`.
+- **`UltraCanvasTextArea`: Undo and Redo report the caret where they put it.**
+  `onCursorPositionChanged` last heard of the caret from the text being set
+  back, at the start of a line, so a status bar's Line / Col were wrong after
+  every Undo and Redo.
+- **A toolbar's buttons kept the old theme's faces after a theme change.**
+  The toolbar styles each button it holds with `SetStyle`, which stops the
+  button following the theme, and its appearance sets only a button's hover,
+  text and disabled colours. A bar built under the dark theme and switched to
+  the light one kept its dark faces, pressed fills and borders under the
+  light theme's dark text, which was hard to read. `UltraCanvasToolbar::ApplyTheme` now
+  puts the theme over each button's face, pressed fill and border (by the
+  button's `ButtonVariant`) before applying the appearance. A button keeps
+  its shape and `useIconAsMask`; a flat bar's buttons stay flat.
+  `Tests/ToolbarThemeTest.cpp` covers it.
+- **A tree row's text was always parsed as Pango markup.**
+  `UltraCanvasTreeView` and `UltraCanvasColumnsTreeView` laid out every
+  node's text, cell text and column title as markup, which nothing
+  documented: a name that happens to be markup was shown changed (a file
+  named `Q&amp;A.txt` as `Q&A.txt`, `<b>draft</b>.txt` in bold), and every
+  row with a bare `<`, `>` or `&` (`std::vector<int>`, `Order&`) was parsed
+  as markup first. The text is now plain unless the new
+  `SetTextIsMarkup(true)` says it is markup (the convention
+  `UltraCanvasLabel` already follows). Under markup, `GetRequiredWidth`
+  measures a row as what it shows and `SetFilterText` matches what it shows:
+  searching "b" no longer finds every `<b>` row. That text is made once per
+  row and kept until the row's text changes, not parsed again on every
+  keystroke. `Tests/TreeViewFilterTest.cpp` covers the markup filter. The demo app's navigation
+  tree, whose entries use `&amp;`, turns markup on.
+- **`TreeNodeData::tooltip` is shown.** It was stored and never drawn; now
+  the row under the pointer shows its own tooltip in place of the tree's
+  (plain text, or markup under `SetTextIsMarkup(true)`), and a row without
+  one shows the tree's.
+
 #### 2026-12-10 *0.9.665*
 - **The delivery hook no longer calls `main`'s commits unpushed.**
   `.claude/hooks/check-delivery.sh` compared the branch with its copy on
