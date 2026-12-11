@@ -1755,7 +1755,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     / WebDAV share) as labelled volumes; part of `ListMountedVolumes`, watched
     by the Linux monitor every two seconds.
   Wired up per platform by the `ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR`
-  condition in the **top-level** `CMakeLists.txt`; without it the core file
+  condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without it the core file
   compiles null-returning fallbacks and the monitor polls.
   See `Docs/UltraCanvas/UltraCanvasVolumeMonitor.md`.
 
@@ -1802,7 +1802,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   registered; calls on the UI thread, once per change),
   `IsWatchingSessionLock`, `NotifySessionLockChanged` (what backends, hosts
   with a lock of their own and tests call). Wired up by
-  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in the **top-level** `CMakeLists.txt`;
+  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in `cmake/UltraCanvasPlatformFeatures.cmake`;
   without it nothing is reported. Used by `UltraCanvasMediaViewer` to forget
   Unlock's passwords, and by UltraPaint for the passwords of a drop. See
   `Docs/UltraCanvas/UltraCanvasSessionLock.md`.
@@ -2055,6 +2055,11 @@ engine; these classes hold the pixels being edited and hand them to it.
   is as wide as the widest caption in the form, so the controls line up and a
   translated caption widens the column rather than clipping. Doc:
   `Docs/UltraCanvas/UltraCanvasFormLayout.md`.
+- **UltraCanvasGoToLineDialog** (`UltraCanvasGoToLineDialog.h`) — Go to
+  Line for a text editor: "Line number:", a field, Go / Cancel;
+  `Initialize(line, lines, column)` takes `line:column` as well,
+  `onGoToLine` / `onGoToLineColumn`, `ParseLineColumn`. Used by Texter and
+  CoderBox. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`.
 - **UltraCanvasMetadataDialog** (`dialogs/UltraCanvasMetadataDialog.h`) —
   read-only popup listing a file's metadata in an `UltraCanvasTextArea`
   (Markdown tables or plain text) with Copy; `ShowMetadataDialog()`. The text
@@ -34429,7 +34434,7 @@ once instead of two hundred times.
 
 Adding a platform means dropping a `NativeProbeFileLocks` implementation under
 `OS/<Platform>/` and adding it to the `ULTRACANVAS_HAS_NATIVE_FILE_LOCK`
-condition in the top-level `CMakeLists.txt`; nothing above the header changes.
+condition in `cmake/UltraCanvasPlatformFeatures.cmake`; nothing above the header changes.
 
 ## What it cannot see
 
@@ -39709,7 +39714,7 @@ alive and a rescan covers them.
 Platform code lives under `UltraCanvas/OS/<Platform>/`; the core file holds no
 operating system calls at all. A platform is wired up by dropping its backend
 there and adding it to the `ULTRACANVAS_HAS_NATIVE_FOLDER_WATCH` condition in
-the **top-level** `CMakeLists.txt`. That decision has to be made above the
+`cmake/UltraCanvasPlatformFeatures.cmake`. That decision has to be made above the
 subdirectories because the library and `Tests/` both consume it: without the
 define the core file compiles a null-returning fallback, so the two scopes
 disagreeing is a duplicate symbol at link time in one direction and a missing
@@ -43152,6 +43157,62 @@ pans, middle-drag always pans, right-click on a commit fires
   general node/link diagrams
 - [`UltraCanvasGourceTreeExamples.md`](UltraCanvasGourceTreeExamples.md) —
   radial tree visualization
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasGoToLineDialog.md
+==============================================================================
+
+# UltraCanvasGoToLineDialog
+
+A small modal window that asks which line to go to: "Line number:", a field
+holding the current line, **Go** and **Cancel**. Enter is Go, Escape or Cancel
+closes it. It centres on the window it is opened over. The dialog only reports
+the answer; moving the caret is the caller's job.
+
+```cpp
+#include "UltraCanvasGoToLineDialog.h"
+```
+
+Texter and CoderBox both use it for Edit > Go to Line.
+
+## Example
+
+<!-- doc-check: std::shared_ptr<UltraCanvasTextArea> editor; std::shared_ptr<UltraCanvasGoToLineDialog> goToLine; UltraCanvasWindowBase* window; -->
+```cpp
+goToLine = CreateGoToLineDialog();          // keep it alive while it shows
+const LineColumnIndex at = editor->GetCursorPosition();
+goToLine->Initialize(at.lineIndex + 1, editor->GetLineCount(),
+                     at.columnIndex + 1);   // leave out for a line alone
+goToLine->onGoToLineColumn = [&](int line, int column) {
+    // column is 0 when only a line was typed
+    editor->SetCursorPosition(LineColumnIndex{line - 1, column > 0 ? column - 1 : 0});
+    editor->SetFocus(true);
+};
+goToLine->ShowModal(window);
+```
+
+## API
+
+| Call | Meaning |
+|---|---|
+| `CreateGoToLineDialog()` | A new dialog; call `Initialize` before showing it. |
+| `Initialize(currentLine, totalLines, currentColumn = 0)` | Lines count from 1. The field shows `currentLine`. With a `currentColumn` above 0 it shows `line:column` and takes a column as well; without one it is a number field. |
+| `ShowModal(parent)` | Opens the dialog over `parent` with the field's text selected, so typing replaces it. |
+| `onGoToLine(line)` | Go or Enter, with the line clamped to `1..totalLines`. |
+| `onGoToLineColumn(line, column)` | The same, with the column typed (0 when none was given). Set either callback or both. The caller clamps the column to its line. |
+| `onCancel()` | The Cancel button. |
+| `GetLineNumber()`, `GetColumn()` | The last answer (the column 0 when none). |
+| `SetLineNumber(line)`, `SetMaxLine(max)` | Change the field or the limit after `Initialize`. |
+| `ParseLineColumn(text, line, column)` | The field's reading on its own (static): `27`, `27:5`, `27 5` and `27,5`, spaces around allowed. False for anything else, and for a 0. |
+
+An answer that is not a line (letters, an empty field, a column when columns
+were not asked for) leaves the dialog open with the text selected.
+
+## Texts
+
+"Go to Line", "Line number:", "Go" and "Cancel" are in the standard
+catalogue (`media/locale/<lang>/Standard.json`), so every application has them
+translated.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasGourceTreeExamples.md
@@ -47192,7 +47253,7 @@ exclude each other, which is what the test relies on.
 | Android, WebAssembly | None: one process per application there anyway. `Acquire()` answers `Unsupported`. |
 
 The platform decision is the single `ULTRACANVAS_HAS_NATIVE_INSTANCE_LOCK`
-condition in the top-level `CMakeLists.txt`; the library and
+condition in `cmake/UltraCanvasPlatformFeatures.cmake`; the library and
 `Tests/InstanceLockTest.cpp` (ctest: `InstanceLockTest`) both follow it.
 
 ## Who uses it
@@ -58263,8 +58324,7 @@ listed — which is why UltraFiler keeps the computers opened by name
 | Windows | `WNetOpenEnumW` / `WNetEnumResourceW` (the computers, and a server's folders when `NetShareEnum` is refused), Function Discovery's WS-Discovery provider (`IFunctionDiscovery`, the computers that announce themselves only that way; its interfaces are declared in the backend, because mingw-w64's `functiondiscoveryapi.h` has `IFunctionInstance`'s slots in the wrong order), `NetShareEnum` (the shares), the `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss` key (the distributions). `mpr.dll` and `netapi32.dll` are **loaded from System32 when first needed**, never imported: an installed package can carry an ImageMagick coder named `mpr.dll`, and Windows matches modules by base name — see `UltraCanvasCoderModuleRepair.h`. |
 | everything else | none — every list is empty. A Linux desktop mounts the shares it opens through GVFS ([`ListGvfsVolumes`](UltraCanvasVolumeMonitor.md#gvfs-places)); macOS mounts them under `/Volumes`. |
 
-Wired up by the `ULTRACANVAS_HAS_NETWORK_PLACES` condition in the top-level
-`CMakeLists.txt`; without it the core file compiles the empty lists.
+Wired up by the `ULTRACANVAS_HAS_NETWORK_PLACES` condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without it the core file compiles the empty lists.
 
 ## UltraFiler
 
@@ -65199,8 +65259,7 @@ no backend. `Stop()` joins, so no callback runs after it returns.
 | Android, WebAssembly | none — `Available()` is false, `List()` is empty and every call says why. |
 
 A platform is wired up by dropping its backend under `UltraCanvas/OS/<Platform>/`
-and adding it to the `ULTRACANVAS_HAS_PORTABLE_DEVICES` condition in the
-**top-level** `CMakeLists.txt`; without the define the core file compiles the
+and adding it to the `ULTRACANVAS_HAS_PORTABLE_DEVICES` condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without the define the core file compiles the
 null backend. The backend object lives until the process ends on purpose: it
 owns the thread the devices were opened on, and releasing them from a static
 destructor, after that thread is gone, is how a program crashes on its way out.
@@ -76112,7 +76171,7 @@ gdbus emit --session --object-path /org/gnome/ScreenSaver \
 
 ## Building
 
-`ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` (top-level `CMakeLists.txt`) is set for
+`ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` (`cmake/UltraCanvasPlatformFeatures.cmake`) is set for
 Windows, macOS and desktop Unix, and is a PUBLIC define of the library. Without
 it `core/UltraCanvasSessionLock.cpp` compiles a backend that never starts. The
 backends are `OS/Linux/UltraCanvasLinuxSessionLock.cpp` (gio, which GTK
@@ -85209,6 +85268,7 @@ FILE: Docs/UltraCanvas/UltraCanvasTextAreaExamples.md
   - [Cursor Movement](#cursor-movement)
   - [Selection Management](#selection-management)
   - [Clipboard Operations](#clipboard-operations)
+  - [Undo and Redo](#undo-and-redo)
   - [Syntax Highlighting](#syntax-highlighting)
   - [Property Setters](#property-setters)
   - [Styling](#styling)
@@ -85249,8 +85309,8 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.23.0 - a Markdown area reads as shown; misspelled words  
-**Last Modified:** 2026-12-02  
+**Version:** 3.24.0 - every syntax colour set by both presets (dark punctuation showed black)  
+**Last Modified:** 2026-12-05  
 **Author:** UltraCanvas Framework  
 
 <!-- doc-check: void SendChatText(); void SaveNote(const std::string& text); std::vector<std::pair<size_t, size_t>> FindNoSpellRanges(const std::string& text); bool RangesOverlap(const std::vector<std::pair<size_t, size_t>>& ranges, size_t startByte, size_t byteLength); std::vector<std::string> lines; std::vector<size_t> matchOffsets; std::string term; -->
@@ -85574,6 +85634,53 @@ void PasteClipboard();
 ```
 Pastes clipboard content at cursor position.
 
+### Undo and Redo
+
+```cpp
+void Undo();
+void Redo();
+void Undo(int steps);    // several at once; the text is set once
+void Redo(int steps);
+bool CanUndo() const;
+bool CanRedo() const;
+std::vector<TextEditStep> GetUndoSteps(size_t maxSteps = 0) const;   // the most recent first
+std::vector<TextEditStep> GetRedoSteps(size_t maxSteps = 0) const;   // the next first
+```
+
+One action is one step: typing over a selection, Enter or Tab over one, a
+Replace (one match or all of them), a spelling correction
+(`ReplaceTextRange`), Cut and Paste each undo with a single Undo. Typing joins
+into a step per word: a word typed after a space starts a new step, and a new
+line goes with the word before it. A run of Backspace or Delete is one step.
+Moving the caret, or an Undo, ends the run.
+
+Text a program adds with `AppendText` is no step at all, and it drops the
+undo / redo history there was: an earlier step would take the appended text
+away with it.
+
+Each step says what it did, for a history list beside an Undo button:
+
+| `TextEditStep` field | Meaning |
+|---|---|
+| `kind` | `TextEditKind::Typing`, `Delete`, `Paste`, `Cut`, `Replace`, `ReplaceAll`, `Indent`, `Outdent`, or `Edit` for anything else |
+| `text` | What was typed, deleted, pasted, cut or replaced; at most 60 characters, cut with an ellipsis |
+| `replacement` | For `Replace` / `ReplaceAll`: what took its place |
+
+<!-- doc-check: std::shared_ptr<UltraCanvasTextArea> editor; std::vector<std::string> labels; -->
+```cpp
+for (const TextEditStep& step : editor->GetUndoSteps(20)) {
+    switch (step.kind) {
+        case TextEditKind::Typing: labels.push_back("Typing \"" + step.text + "\""); break;
+        case TextEditKind::Delete: labels.push_back("Delete \"" + step.text + "\""); break;
+        default:                   labels.push_back("Edit"); break;
+    }
+}
+editor->Undo(3);   // the three most recent steps, as choosing the third entry would
+```
+
+Hex mode keeps its own steps: `Undo` / `Redo` work there, `GetUndoSteps` and
+`GetRedoSteps` are empty.
+
 ### Syntax Highlighting
 
 #### SetHighlightSyntax
@@ -85780,7 +85887,9 @@ void SetCursorColor(const Color& color);
 ```cpp
 void ApplyDarkTheme();
 ```
-Applies dark color scheme with syntax highlighting.
+Applies dark color scheme with syntax highlighting. Every token colour is
+set, punctuation, assembly and registers included, so each one shows on the
+dark ground.
 
 #### ApplyTheme
 ```cpp
@@ -85789,7 +85898,8 @@ void ApplyTheme(const UltraCanvasTheme& theme);
 The light or dark preset by the theme's `dark` flag (the token colours),
 then the theme's roles for the surfaces and ink: the well behind the text,
 ink, the hover fill on the current line, the accent behind a selection,
-faint ink for the line numbers over the panel. A text area asked to follow
+faint ink for the line numbers over the panel; plain text and punctuation
+in the ink. A text area asked to follow
 the theme (`SetFollowTheme(true)`) does this on every theme change; see
 `Docs/UltraCanvas/UltraCanvasTheme.md`.
 
@@ -85797,7 +85907,9 @@ the theme (`SetFollowTheme(true)`) does this on every theme change; see
 ```cpp
 void ApplyLightTheme();
 ```
-Applies light color scheme with syntax highlighting.
+Applies light color scheme with syntax highlighting. It sets every token
+colour the dark preset sets, so calling it after `ApplyDarkTheme` leaves no
+light grey behind.
 
 ### Scrolling
 
@@ -86500,6 +86612,8 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.25.0** (2026-12-07): One action is one undo step (typing over a selection, Replace and a spelling correction were two or three); typing joins into a step per word, a run of Backspace / Delete into one; `TextEditStep` / `TextEditKind`, `GetUndoSteps()`, `GetRedoSteps()`, `Undo(n)`, `Redo(n)`
+- **3.24.0** (2026-12-05): `ApplyDarkTheme` sets the punctuation, assembly and register colours (they stayed black, unreadable on the dark ground); `ApplyTheme` draws punctuation in the ink; `ApplyLightTheme` puts them and the default colour back after the dark preset
 - **3.23.0** (2026-12-02): Accessibility in Markdown mode - the text as shown, mapped back to the source; headings and list items as attributes; words the spell checker flagged as `misspelled` runs; the text change told at the end of the frame
 - **3.22.0** (2026-12-02): Accessibility - role `TextArea`, named by the placeholder; `GetAccessibleTextInterface()` with the text, caret, selection, character boxes and drawn lines; the events when they change
 - **3.20.0** (2026-11-26): `MarkdownHybridStyle::styleCaretLine` and `markupColor` - the caret's line in Markdown mode is formatted like the rendered lines, its markup dimmed and a table row under its columns; a selection shows in table cells and over rules, pictures and formulas
@@ -88294,7 +88408,10 @@ theme at once and again whenever it changes: `ApplyTheme` puts the theme's
 colours and fonts over the element's own style
 (`FromTheme(theme, GetStyle())`), so a radius or a toolbar's icon size set
 before survive a switch. A container passes a change on to its children, a
-window to its whole tree.
+window to its whole tree. A toolbar styles the buttons it holds itself, which
+stops their own following, so on a change it puts the theme over each
+button's face, pressed fill and border (by its `ButtonVariant`) and then its
+appearance over them.
 
 Whether a new element follows is the application-wide default,
 `UltraCanvasUIElement::SetFollowThemeByDefault`: the policy turns it on
@@ -92928,7 +93045,7 @@ data.leftIcon.drawnInTextColor = true;   // light on a dark theme, dark on a lig
 ```cpp
 struct TreeNodeData {
     std::string nodeId;                    // Unique identifier
-    std::string text;                      // Display text
+    std::string text;                      // Display text (plain unless SetTextIsMarkup(true))
     TreeNodeIcon leftIcon;                 // Left-side icon
     TreeNodeIcon rightIcon;                // Right-side icon
     bool enabled = true;                   // Interaction enabled
@@ -92936,7 +93053,7 @@ struct TreeNodeData {
     bool showFirstChildOnExpand = true;    // false: opt out of "jump to first entry"
     Color textColor = Colors::Black;       // Text color
     Color backgroundColor = Colors::Transparent; // Background color
-    std::string tooltip;                   // Tooltip text
+    std::string tooltip;                   // Shown while the pointer is on the row
     void* userData = nullptr;              // Custom user data
 
     // Check flag — drawn only while the tree runs with SetShowCheckboxes(true).
@@ -92985,6 +93102,8 @@ one of two modes, switchable at runtime with `SetDisplayMode()`:
 - **Classic** — delegates to the base single-text layout (`data.text` per row).
 
 Hierarchy and expand/collapse work in both modes.
+Cell texts and column titles are plain text, like the rows' text, unless the tree is
+set to `SetTextIsMarkup(true)` (see *Text and Markup* below).
 
 ```cpp
 enum class TreeDisplayMode {
@@ -93354,6 +93473,13 @@ the expanded state it had before the filter began, and the selected row -
 perhaps one picked while filtering - is scrolled into view, its parents
 opened. Setting the same text again applies it again, to rows added since.
 
+Under `SetTextIsMarkup(true)` a row is matched against the text it shows,
+without its tags and with its entities decoded (`HTML::ExtractPlainText`).
+That text is made once per row and kept on the node (`TreeNode::filterShownText`)
+until the row's `data.text` changes, so each keystroke in a filter field costs
+a string compare per row, not a parse (20,000 rows: about 5 ms a keystroke
+after the first).
+
 The filter hides rows with its own flag (`TreeNode::hiddenByFilter`), apart
 from `TreeNodeData::visible`: a row the application hid neither matches nor
 comes back when the filter ends. `TreeNode::IsShown()` is both together.
@@ -93434,6 +93560,46 @@ child. Deeper levels keep the trunks of the ancestors that still have rows to
 come below. The stub ends at the child's expand button, or reaches its icon
 when the child has none. Lines are drawn over the row background, so they stay
 visible on the selected row, and take `SetLineColor` (default gray).
+
+#### Text and Markup
+```cpp
+void SetTextIsMarkup(bool markup);
+bool GetTextIsMarkup() const;
+```
+Whether the rows' text is Pango markup. Off by default: a node's text, its
+tooltip and, in `UltraCanvasColumnsTreeView`, a cell's text and a column's
+title are shown exactly as written: `std::vector<int>`, `Order&`, or a file
+named `Q&amp;A.txt` or `<b>draft</b>.txt`, reads as it is.
+
+With it on, the text is markup (`<b>`, `<i>`, `<span foreground="...">`) and
+every `<`, `>` and `&` that is not markup must be escaped as `&lt;`, `&gt;`
+and `&amp;` - a text that does not parse as markup is shown as written
+instead, but one that does is shown as markup. `GetRequiredWidth` measures
+what the markup shows, and `SetFilterText` matches it: searching "b" does not
+find every `<b>` row, and "Q&A" finds `Q&amp;A`.
+
+```cpp
+auto tree = std::make_shared<UltraCanvasTreeView>("typesTree");
+tree->SetRootNode(TreeNodeData("root", "Types"));
+tree->AddNode("root", TreeNodeData("vec", "std::vector<int>"));   // shown as written
+
+auto nav = std::make_shared<UltraCanvasTreeView>("navTree");
+nav->SetTextIsMarkup(true);
+nav->SetRootNode(TreeNodeData("root", "<b>Pages</b>"));
+nav->AddNode("root", TreeNodeData("qa", "Q&amp;A"));             // shows "Q&A"
+```
+
+#### Row Tooltips
+A node's `data.tooltip` is shown while the pointer is on its row, in place of
+the tree's own tooltip (`SetTooltip` / `SetTooltipContent`); a row without one
+shows the tree's own. The tooltip is plain text, or markup when
+`SetTextIsMarkup(true)`, like the row's text.
+
+```cpp
+TreeNodeData file("notes", "R&D <notes>.txt");
+file.tooltip = "/home/me/R&D <notes>.txt";
+tree->AddNode("root", file);
+```
 
 #### Expander Style
 ```cpp
@@ -94093,6 +94259,7 @@ public:
 | Text Padding | 8 pixels |
 | Selection Mode | Single |
 | Line Style | Dotted |
+| Text Is Markup | false |
 | Show Expand Buttons | true |
 | Show Root Lines | true |
 | Show Checkboxes | false |
@@ -94144,6 +94311,7 @@ The UltraCanvasTreeView integrates seamlessly with the UltraCanvas framework:
 | 1.2.1 | 2026-10-07 | Docs: columns API (`SetColumns`, `TreeViewColumn`, `data.cells`), real constructors and builder calls |
 | 1.3.0 | 2026-10-22 | `SetExpanderStyle`: the expand button as an arrow (`TreeExpanderStyle::Chevron`), `SetExpanderArrowColor` |
 | 1.4.0 | 2026-11-16 | `TreeNodeData::dimmed` and `SetDimmedTextColor`: a row drawn in the muted text colour |
+| 1.5.0 | 2026-12-05 | `SetTextIsMarkup`: rows are plain text by default (they were always markup); `TreeNodeData::tooltip` is shown on hover |
 
 ## See Also
 
@@ -97473,8 +97641,7 @@ is rebuilt on every navigation. The mount table alone answers the question.
 Platform code lives under `UltraCanvas/OS/<Platform>/`; the core file's only
 operating system calls are the ones the mount test needs. A platform is wired up
 by dropping its backend there and adding it to the
-`ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR` condition in the **top-level**
-`CMakeLists.txt` — that decision is made above the subdirectories because the
+`ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR` condition in `cmake/UltraCanvasPlatformFeatures.cmake` — that decision is made above the subdirectories because the
 library and `Tests/` both consume it, and without the define the core file
 compiles null-returning fallbacks, so the two scopes disagreeing is a duplicate
 symbol at link time in one direction and a missing one in the other.
@@ -123677,22 +123844,6 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/apps-window-in-front.md
-==============================================================================
-
-- **The Apps window opens in front, and comes back when asked for again.**
-  On Windows it could open behind the desktop - from the Win key, or after
-  it had been closed once - and the Apps button then seemed to do nothing.
-  It was shown without being raised or activated (the desktop's panels do
-  both), and Windows leaves a window shown by a program it does not count
-  as the foreground one where it was put. It is now raised and activated as
-  it opens (`UltraDesktopAppStarter::Open`), and the Apps button or the Win
-  key on an open one - minimised or under other windows - brings it back
-  with the filter box ready to type in. A window the system destroyed
-  without closing it no longer counts as open, so the next Apps opens a new
-  one.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

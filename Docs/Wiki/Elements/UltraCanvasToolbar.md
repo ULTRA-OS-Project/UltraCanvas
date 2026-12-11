@@ -140,7 +140,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `OpenOverflowMenu` | `void OpenOverflowMenu()` | Opens the menu below the chevron button (beside it, in a vertical bar), as a click on the button does. Does nothing while the menu is empty or the bar is in no window. |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
-| `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
+| `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The theme's colours over each button's own style (its variant's face, pressed fill and border), then the appearance from the theme over the bar and its items. The appearance styles a button with SetStyle, which stops the button following the theme itself. |
 | `BeginDrag` | `void BeginDrag(const Point2Di& startPosInWindow)` | Moving the bar itself (ToolbarDragMode::Movable / Both). Positions are in window coordinates: the bar moves under the pointer, so one local to it would shift with every step. |
 | `UpdateDrag` | `void UpdateDrag(const Point2Di& currentPosInWindow)` |  |
 | `EndDrag` | `void EndDrag()` |  |

@@ -10,10 +10,6 @@
 
 Multi-line text or code
 
-## Overview
-
-Text area control with integrated syntax highlighting and full UTF-8 support
-
 ## Guides and examples
 
 The component documentation with explained, compiled C++ examples:
@@ -159,6 +155,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetCurrentMatchIndex` | `int GetCurrentMatchIndex(const std::string& searchText, bool caseSensitive = false) const` | / Get the index (1-based) of the current match among all matches / @return Current match index (1-based), or 0 if no current match |
 | `CanUndo` | `bool CanUndo() const` |  |
 | `CanRedo` | `bool CanRedo() const` |  |
+| `GetUndoSteps` | `std::vector<TextEditStep> GetUndoSteps(size_t maxSteps = 0) const` | The steps Undo would take back, the most recent first, and those Redo would do again, the next first (none in hex mode). maxSteps 0: all of them. |
+| `GetRedoSteps` | `std::vector<TextEditStep> GetRedoSteps(size_t maxSteps = 0) const` |  |
 | `IsReadOnly` | `bool IsReadOnly() const` |  |
 | `IsCaretVisible` | `bool IsCaretVisible() const` |  |
 | `GetPlaceholder` | `const std::string& GetPlaceholder() const` |  |
@@ -247,8 +245,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `ReplaceText` | `void ReplaceText(const std::string& findText, const std::string& replaceText, bool all = false)` |  |
 | `HighlightMatches` | `void HighlightMatches(const std::string& searchText)` | Marks every match of searchText with style.searchHighlightColor. The marks follow edits (re-run on every text change) until ClearHighlights. |
 | `HighlightMatches` | `void HighlightMatches(const std::string& searchText, bool caseSensitive)` |  |
-| `Undo` | `void Undo()` | Undo/Redo (basic support) |
+| `Undo` | `void Undo()` | Undo/Redo. One action is one step: typing is joined into a step per word (a run of Backspace / Delete likewise), typing over a selection or a Replace is a single step. |
 | `Redo` | `void Redo()` |  |
+| `Undo` | `void Undo(int steps)` | that many at once (stops when none are left) |
+| `Redo` | `void Redo(int steps)` |  |
 | `MeasureContentHeight` | `float MeasureContentHeight()` | Lays the text out at the element's current width using its render context, then returns the total content height in pixels. Lets a parent size itself to fit the text (e.g. an auto-sizing dialog) before the first on-screen render. Requires the element to be attached to a window with a render context and to have a … |
 | `LineHasNewline` | `bool LineHasNewline(int lineIndex) const` | Each entry in 'lines' is either a "terminal" segment ending with '\n' (represents a real source-line break) or a "continuation" segment with no trailing '\n' (artificial shard of a long line). textContent is the simple concatenation of all segments. |
 | `DetectLineEnding` | `static LineEndingType DetectLineEnding(const std::string& text)` |  |
@@ -579,6 +579,38 @@ Inline styling run emitted by the markdown/plain-text parser and consumed by Mak
 | `endCp` | `int endCp = 0` |  |
 | `style` | `TokenStyle style` |  |
 
+### enum `TextEditKind`
+
+Text area control with integrated syntax highlighting and full UTF-8 support What an undo step did, for an Undo / Redo history list.
+
+| Value | Meaning |
+|---|---|
+| `Edit` | anything else (a Markdown prefix, a programmatic edit) |
+| `Typing` | typed text, a word at a time (a new line, a tab) |
+| `Delete` | Backspace / Delete, a run of them, or a selection |
+| `Paste` |  |
+| `Cut` |  |
+| `Replace` | one match, a spelling correction |
+| `ReplaceAll` |  |
+| `Indent` |  |
+| `Outdent` |  |
+
+### struct `TextEditStep`
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `kind` | `TextEditKind kind = TextEditKind::Edit` |  |
+| `text` | `std::string text` | what was typed, deleted, pasted, cut or replaced ("" for none); |
+| `replacement` | `std::string replacement` | at most 60 characters, cut with "..." (an ellipsis) Replace: what took its place |
+
+### struct `EditStep`
+
+One user action: everything it changes undoes as one step. With join, a Typing or Delete step continues the one before when the caret is where that left off (a new word starts a new step); prepend puts the text in front (Backspace).
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `area` | `UltraCanvasTextArea& area` |  |
+
 ### struct `InlineRun`
 
 Inline markdown run (produced by ParseInlineMarkdownRuns) — byte offsets are within the *visible* (markup-stripped) text, not the raw line.
@@ -621,6 +653,9 @@ Undo/Redo stacks. Positions are stored as LineColumnIndex (authoritative since S
 | `cursorPosition` | `LineColumnIndex cursorPosition{0, 0}` |  |
 | `selectionStart` | `LineColumnIndex selectionStart{-1, -1}` |  |
 | `selectionEnd` | `LineColumnIndex selectionEnd{-1, -1}` |  |
+| `kind` | `TextEditKind kind = TextEditKind::Edit` | The edit that follows this state (undo) or led to it (redo). |
+| `editText` | `std::string editText` |  |
+| `editReplacement` | `std::string editReplacement` |  |
 
 ### struct `Marker`
 
