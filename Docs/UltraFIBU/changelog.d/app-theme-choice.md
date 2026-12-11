@@ -1,0 +1,1 @@
+- **A theme of its own: System, Light or Dark.** Konfiguration > Theme in the menu bar. System follows the desktop, Light and Dark hold for UltraFIBU alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).

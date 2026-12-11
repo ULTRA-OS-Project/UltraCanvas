@@ -1,5 +1,7 @@
 // Apps/UltraClipboard/ui/ClipboardDialogs.cpp
 // The edit and settings dialogs. See ClipboardDialogs.h.
+// Version: 0.1.9 - Display has a Theme row: System, Light or Dark for UltraClipboard alone,
+//                  applied as it is chosen
 // Version: 0.1.8 - the text areas' borders and the security note from the theme
 //                  (UltraCanvasTheme roles), so a dark look keeps them readable
 // Version: 0.1.7 - Proxy settings at the foot of the settings dialog (the shared
@@ -11,6 +13,7 @@
 #include "ClipboardDialogs.h"
 
 #include "UltraCanvasAlert.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
@@ -241,7 +244,7 @@ void ShowSettingsDialog(UltraCanvasWindowBase* parent, UltraCanvasClipboardHisto
     config.showIcon = false;
     config.buttons = DialogButtons::NoButtons;
     config.width = static_cast<int>(kDialogWidth);
-    config.height = 720;
+    config.height = 756;
     auto dialog = UltraCanvasDialogManager::CreateDialog(config);
     dialog->SetIconVisible(false);
 
@@ -282,6 +285,16 @@ void ShowSettingsDialog(UltraCanvasWindowBase* parent, UltraCanvasClipboardHisto
         {Tr("Left of the item text"), static_cast<uint64_t>(ClipboardIconSide::Left)},
         {Tr("Right of the item text"), static_cast<uint64_t>(ClipboardIconSide::Right)}};
     auto icons = ChoiceRow(dialog, "cbs.icons", Tr("Icons"), iconChoices, static_cast<uint64_t>(policy.iconSide));
+    // UltraClipboard's own look, whatever the desktop shows. The
+    // application's, not part of the history's policy: it applies as it is
+    // chosen, and Cancel does not take it back.
+    auto lookRow = std::make_shared<UltraCanvasContainer>("cbs.theme.row", 0, 0, kContentWidth, 30);
+    lookRow->layout.SetFlexRow().SetFlexGap(12).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    auto lookLabel = CreateLabel("cbs.theme.label", 0, 0, 220, 24, AppLookCaption());
+    lookLabel->layoutItem.SetFlexShrink(0);
+    lookRow->AddChild(lookLabel);
+    lookRow->AddChild(CreateAppLookDropdown("cbs.theme", 200, 26));
+    dialog->AddDialogElement(lookRow);
 
     dialog->AddDialogElement(CreateLabel("cbs.excludedLabel", 0, 0, kContentWidth, 24,
                                          Tr("Never record copies from these programs (one per line):")));

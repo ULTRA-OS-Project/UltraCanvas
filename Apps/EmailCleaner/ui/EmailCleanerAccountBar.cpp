@@ -1,7 +1,11 @@
 // Apps/EmailCleaner/ui/EmailCleanerAccountBar.cpp
+// Version: 0.5.0 - a Theme button at the end of the second row: System, Light or Dark for
+//                  EmailCleaner alone
 // Version: 0.4.0 - Accounts… (own accounts beside UltraMail's)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerAccountBar.h"
+
+#include "UltraCanvasAppLookChoice.h"
 
 #include <string>
 
@@ -102,9 +106,18 @@ std::shared_ptr<UltraCanvasContainer> AccountBar::Build(float x, float y,
     root_->AddChild(search_);
 
     // The summary spans the second row, where it has room for a long sentence.
-    status_ = CreateLabel("ecStatus", 8, kRowY + kControlH + 8, width - 16, 20,
+    status_ = CreateLabel("ecStatus", 8, kRowY + kControlH + 8, width - 16 - 96, 20,
                           "No messages analysed yet");
     root_->AddChild(status_);
+
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button, at the end
+    // of the second row (the first is full).
+    auto lookButton = CreateButton("ecTheme", width - 8 - 88, kRowY + kControlH + 5, 88, kControlH,
+                                   AppLookCaption());
+    lookButton->SetTooltip(AppLookNote());
+    lookButton->onClick = [this]() { ShowAppLookDialog(root_ ? root_->GetWindow() : nullptr); };
+    root_->AddChild(lookButton);
     return root_;
 }
 

@@ -1,4 +1,5 @@
 // Apps/UltraCleaner/ui/UltraCleanerWindow.cpp
+// Version: 0.2.0 - a Theme button beside the title: System, Light or Dark for UltraCleaner alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCleanerWindow.h"
@@ -14,6 +15,7 @@
 #error "ULTRACLEANER_VERSION is not defined: build through CMake, which reads it from Docs/UltraCleaner/CHANGELOG.md"
 #endif
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasGroupBox.h"
@@ -207,6 +209,13 @@ bool UltraCleanerWindow::Initialize(const std::string& albumFolder) {
         std::string(ULTRACLEANER_VERSION) + " · " +
         PlatformName(CurrentPlatform()) + " · " + std::to_string(rules.size()) +
         " cleanup rules · nothing is removed until you say so"));
+
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto lookButton = CreateButton("ucTheme", 712, 10, 90, 26, AppLookCaption());
+    lookButton->SetTooltip(AppLookNote());
+    lookButton->SetOnClick([this]() { ShowAppLookDialog(window_.get()); });
+    window_->AddChild(lookButton);
 
     // The app opens on the drives, so that "does this machine need
     // cleaning?" is answered before the user is asked to choose what to

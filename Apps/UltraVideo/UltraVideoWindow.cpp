@@ -1,5 +1,7 @@
 // Apps/UltraVideo/UltraVideoWindow.cpp
 // The editor window (UltraVideoWindow.h).
+// Version: 0.16.0 - the eye opens the Theme choice - System, Light or Dark for UltraVideo alone
+//                  (the application's own look, kept across starts) - where it only flipped light and dark
 // Version: 0.7.0 - the theme under the Own policy: the provider picks the palette (the project's look or the desktop's) and takes the host's fonts; ApplyOwnLooks after the theme
 // Version: 0.15.0 - the text bar's font list (the framework's font picker): the project's title
 //                  fonts under "In this document", the recent fonts kept in the settings
@@ -28,6 +30,7 @@
 #include "VideoFXUltraCanvasText.h"
 
 #include "UltraCanvasAlert.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasAppSettings.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasPathUtf8.h"
@@ -192,9 +195,9 @@ UltraVideoWindow::~UltraVideoWindow() {
 // ============================================================================
 bool UltraVideoWindow::Create(const std::vector<std::string>& paths) {
     // The design's palette as the framework theme, under the application's
-    // Own policy: the provider picks the palette - the project's look once
-    // the eye chose one or a saved project brought one, the desktop's until
-    // then - and takes the host's fonts; the policy calls it now and on
+    // Own policy: the provider picks the palette - the look a saved project
+    // brought, else the application's own (the eye's choice: System, Light
+    // or Dark, which the host appearance carries) - and takes the host's fonts; the policy calls it now and on
     // every change of the desktop, and the change handler re-applies the
     // window's own looks after the elements that follow have re-styled.
     app_.SetThemePolicy(ThemePolicy::Own);
@@ -399,14 +402,9 @@ std::shared_ptr<UltraCanvasContainer> UltraVideoWindow::BuildAppBar() {
     story_ = MakeIconButton("uv.story", "image", "Make a story from photos and clips  Ctrl+Shift+N");
     story_->SetOnClick([this]() { MakeStory(); });
     appBar_->AddChild(story_);
-    theme_ = MakeIconButton("uv.theme", "eye", "Light or dark");
-    theme_->SetOnClick([this]() {
-        // The eye picks the project's look: from here it is the project's,
-        // whatever the desktop does
-        document_.view.dark = !dark_;
-        document_.view.darkChosen = true;
-        ApplyPalette();
-    });
+    theme_ = MakeIconButton("uv.theme", "eye", AppLookCaption());
+    // The eye opens the choice of UltraVideo's own look: System, Light or Dark
+    theme_->SetOnClick([this]() { ShowThemeMenu(); });
     appBar_->AddChild(theme_);
     export_ = MakeTextButton("uv.export", "Export", 96, true);
     export_->SetIcon(IconPath("export"));
@@ -854,6 +852,31 @@ std::shared_ptr<UltraCanvasContainer> UltraVideoWindow::BuildTimelineDock() {
     timeline_->onToolChanged = [this](TimelineTool) { RefreshToolbarLooks(); };
     dock_->AddChild(timeline_);
     return dock_;
+}
+
+// The eye's menu: the look of UltraVideo alone - System (the desktop's),
+// Light or Dark, whatever the desktop shows. The choice is the application's
+// (SetAppLook), so the next start has it. A project saved by a version whose
+// eye picked a look for the project still opens in that look; a choice made
+// here takes the project's look away, so what is chosen is what shows.
+void UltraVideoWindow::ShowThemeMenu() {
+    if (!window_ || !theme_) return;
+    menu_ = std::make_shared<UltraCanvasMenu>("uv.themeMenu", 0, 0, 200, 0);
+    menu_->SetMenuType(MenuType::PopupMenu);
+    menu_->SetFollowTheme(true);
+    menu_->AddItem(MenuItemData::Header(AppLookCaption()));
+    const std::string current = document_.view.darkChosen ? std::string(document_.view.dark ? "dark" : "light")
+                                                          : CurrentAppLook();
+    for (const std::string& look : AppLookNames()) {
+        menu_->AddItem(MenuItemData::Radio(AppLookLabel(look), 1, look == current, [this, look]() {
+            document_.view.darkChosen = false;
+            ChooseAppLook(look, window_.get());
+            ApplyPalette();   // the same look again still drops the project's
+        }));
+    }
+    const Rect2Df at = theme_->GetBoundsInWindow();
+    PopupElementSettings settings;
+    menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height + 2)), *window_, settings);
 }
 
 void UltraVideoWindow::ApplyPalette() {

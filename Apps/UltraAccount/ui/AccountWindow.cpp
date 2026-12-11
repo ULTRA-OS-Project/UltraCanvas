@@ -1,10 +1,12 @@
 // Apps/UltraAccount/ui/AccountWindow.cpp
+// Version: 0.4.0 - a Theme button beside the status line: System, Light or Dark for UltraAccount alone
 // Version: 0.3.0 - the two ways a browser sign-in starts (AccountWindow.h)
 // Version: 0.2.0 - sign-in through the browser (AccountWindow.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AccountWindow.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -76,10 +78,18 @@ bool AccountWindow::Create() {
         return true;
     };
 
-    status_ = std::make_shared<UltraCanvasLabel>("status", kMargin, kHeight - 44, kWidth - 2 * kMargin, 36, "");
+    status_ = std::make_shared<UltraCanvasLabel>("status", kMargin, kHeight - 44, kWidth - 2 * kMargin - 102, 36, "");
     status_->SetFont("Sans", 12.0f);
     status_->SetWrap(TextWrap::WrapWord);
     window_->AddChild(status_);
+
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button, on every page.
+    auto look = std::make_shared<UltraCanvasButton>("theme", kWidth - kMargin - 90, kHeight - 44, 90, 30);
+    look->SetText(AppLookCaption());
+    look->SetTooltip(AppLookNote());
+    look->onClick = [this]() { ShowAppLookDialog(window_.get()); };
+    window_->AddChild(look);
 
     BuildSignIn();
     BuildWaiting();

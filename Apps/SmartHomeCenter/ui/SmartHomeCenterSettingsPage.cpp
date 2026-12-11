@@ -1,10 +1,13 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterSettingsPage.cpp
+// Version: 0.3.0 - a Theme card: System, Light or Dark for SmartHome Center alone
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterPages.h"
 #include "SmartHomeCenterPaths.h"
 #include "SmartHomeCenterStyle.h"
 
+#include "UltraCanvasAppLookChoice.h"
+#include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"    // PathFromUtf8
@@ -117,6 +120,13 @@ std::shared_ptr<UltraCanvasContainer> SettingsPage::Build() {
     radios->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     radios->layoutItem.SetFlexShrink(0);
     radioCard->AddChild(radios);
+
+    // The application's own look, whatever the desktop shows.
+    auto lookCard = card("shcSetTheme", "THEME", 132);
+    lookCard->AddChild(Paragraph("shcSetThemeNote", AppLookNote(), 13, kMuted, 2));
+    auto look = CreateAppLookDropdown("shcSetThemeChoice", 200, 32);
+    look->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
+    lookCard->AddChild(look);
     return page;
 }
 
