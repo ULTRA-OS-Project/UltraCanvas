@@ -129,7 +129,8 @@ std::shared_ptr<UltraCanvasStartPage> StartWindow::BuildPage(const std::string& 
         if (onSiteGone) onSiteGone(dir);
     }, kRecentShown, kRecentShown, SitePicture);
     page_->AddAction(Tr("Open a site folder\xE2\x80\xA6"), [this]() { OpenExisting(); },
-                     // Two lines at the page's width: the note's box holds no third.
+                     // Kept to two lines at the page's width: a note's box is two lines
+                     // tall until the start page measures its texts.
                      Tr("A folder with a site.json, or the folder of a website that already exists: its HTML "
                         "pages are shown as they are, and their text is edited in place and saved back."));
 
