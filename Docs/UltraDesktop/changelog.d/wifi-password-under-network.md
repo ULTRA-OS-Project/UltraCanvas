@@ -13,3 +13,9 @@
   (`UltraDesktopPopupPanel::HoldOpen`), or over the desktop when the panel
   has closed. After a wrong password the field is back under the network
   for another try.
+- **A network's signal and state are no longer cut off beside its
+  buttons.** The line under a network's name ("82% signal · WPA2 ·
+  connected") shared the row with *Disconnect* and *Forget* and ended in
+  "co…" where they began. It now has a line of its own under the name and
+  the buttons, at the row's whole width, and the network being joined says
+  "connecting..." there until it is joined or has failed.

@@ -261,7 +261,9 @@ the right-hand monitor the primary.
   plugged in while the panel is open. Through UDisks2 on Linux,
   Windows' "Safely Remove Hardware", and Finder's Eject on macOS.
 - **Wi-Fi**: the Wi-Fi panel beside the bar - Wi-Fi on a switch, the network
-  joined, and the networks in reach with their signal and security. *Connect*
+  joined, and the networks in reach, each with its signal, security and
+  state on a line of its own under its name and buttons ("connecting..."
+  while it is being joined). *Connect*
   joins a saved or open network at once; on a new one that needs a password
   it opens the password field in the list, directly under that network's
   name, with *Join* and *Cancel* beside it (the password is kept only once

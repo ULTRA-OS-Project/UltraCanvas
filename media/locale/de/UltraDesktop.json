@@ -466,6 +466,7 @@
   "Wi-Fi is off.": "WLAN ist aus.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "WLAN ist aus: Der Funkschalter oder die Funktaste des Computers hat es ausgeschaltet.",
   "Wi-Fi network|connected": "verbunden",
+  "Wi-Fi network|connecting...": "Verbindung wird hergestellt …",
   "Wi-Fi network|open": "offen",
   "Wi-Fi network|saved": "gespeichert",
   "Wi-Fi: connected": "WLAN: verbunden",

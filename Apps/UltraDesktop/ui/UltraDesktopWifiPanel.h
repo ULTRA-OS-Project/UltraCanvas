@@ -1,7 +1,9 @@
 // Apps/UltraDesktop/ui/UltraDesktopWifiPanel.h
 // The Wi-Fi panel: what a click on the info panel's Wi-Fi icon opens. The
 // radio on a switch, the network joined, and the networks in reach - each
-// with Connect, Disconnect and Forget - through UltraCanvasWireless
+// with Connect, Disconnect and Forget, and under its name and buttons a line
+// of its own for its signal, security and state ("connecting..." while it
+// is being joined) - through UltraCanvasWireless
 // (NetworkManager on Linux, the Native Wifi API on Windows, CoreWLAN on
 // macOS). Connect on a network that needs a password and has none saved
 // opens the password field in the list, directly under that network's name;
@@ -11,6 +13,7 @@
 // has closed meanwhile), and a failed password is asked for again. Every
 // call runs off the UI thread (UltraDesktopPanelWork); the list is read
 // again every few seconds while the panel is open.
+// Version: 0.3.0 - A network's signal and state on a line of its own, under its name and buttons; "connecting..." in the row
 // Version: 0.2.0 - The password field under the network's name; a failure in a warning dialog
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -83,6 +86,8 @@ private:
     bool reading_ = false;
     bool loading_ = false;
     std::string passwordFor_;
+    // The network being joined, while it is: its row says "connecting...".
+    std::string joining_;
     std::string listSignature_;
     UltraCanvas::TimerId timer_ = 0;
     UltraCanvas::TimerId scrollTimer_ = 0;
