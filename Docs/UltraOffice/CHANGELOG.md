@@ -1,3 +1,22 @@
+#### 2026-12-12 *0.11.0*
+- **The Start tab shows the UltraOffice logo above the name.** The three
+  fanned-out pages of the application icon (`media/appicon/UltraOffice.svg`,
+  72 px) sit above "UltraOffice" in the title's column on a wide window, and
+  above the title on a narrow one. The page's `SetLogo` is the framework's
+  (`UltraCanvasStartPage` 1.5.0).
+- **The Start tab cut a recent file's name off after two lines, the second
+  one in half on Windows.** The name under each picture is now whole at any
+  length, in the theme's font and size like the rest of the interface; a
+  row of tiles is as tall as its longest name needs, and follows a change of
+  the text size while UltraOffice runs. The fix is the framework's
+  (`UltraCanvasStartPage` 1.6.0).
+- **The Start tab's texts are the theme's size.** The title, the overview,
+  the headings, the notes and the three "new" tiles no longer carry sizes of
+  their own: they match the rest of the interface (Segoe UI 9 on Windows,
+  the system's text size) and each part is as tall as its text needs, so a
+  long translation of a tile or of the tools note is not cut. (Framework:
+  `UltraCanvasStartPage` 1.7.1.)
+
 #### 2026-12-05 *0.10.0*
 - **A chart in a document has its Chart panel.** A click on a chart in the
   text selects it, and the Chart panel comes: *Chart type* (the kinds a
