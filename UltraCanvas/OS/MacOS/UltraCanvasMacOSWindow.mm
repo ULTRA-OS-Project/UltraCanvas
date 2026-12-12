@@ -1,5 +1,9 @@
 // OS/MacOS/UltraCanvasMacOSWindow.mm
 // Complete macOS window implementation with Cocoa and Cairo
+// Version: 2.15.0 - a window moved (SetWindowPosition) or shown asks for its display's backing
+//                   scale itself and makes its surface anew when it differs, not only when AppKit
+//                   says so: a window placed on another display before it is shown (the
+//                   screen-area picker on a second display) draws at that display's scale
 // Version: 2.14.0 - SetAlwaysOnTop: the floating level, or the normal one again, while the window lives;
 //                   one level above this application's screen overlay (WindowType::Overlay, the
 //                   screen-area picker) while that is on screen - a bar meant to lie over the
@@ -758,6 +762,9 @@ namespace UltraCanvas {
             } else {
                 [nsWindow makeKeyAndOrderFront:nil];
             }
+            // On screen now, on the display it was placed on: at that
+            // display's backing scale, should it have been made at another
+            OnWindowDidChangeBackingProperties();
 
             // Ensure the window is not miniaturized
             if ([nsWindow isMiniaturized]) {
@@ -1007,6 +1014,13 @@ namespace UltraCanvas {
                 // of the primary screen
                 [nsWindow setFrameTopLeftPoint:NSMakePoint(x, UCPrimaryScreenHeight() - y)];
             }
+            // Onto a display of another backing scale, perhaps: the surface
+            // is made anew for it now. AppKit says so itself
+            // (windowDidChangeBackingProperties) for a window on screen; one
+            // not shown yet - the screen-area picker, placed on the display
+            // it was captured from before it is shown - is not left waiting
+            // for that. Nothing happens when the scale is the same.
+            OnWindowDidChangeBackingProperties();
         }
     }
 

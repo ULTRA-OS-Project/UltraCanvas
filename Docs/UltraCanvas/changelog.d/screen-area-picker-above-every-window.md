@@ -66,3 +66,29 @@
   screen the open picker covers, in the units of `ListScreens` - for a
   window kept above the picker, which belongs on a monitor the picker
   covers (macOS: one display).
+- **The screen-area picker fits the screen at a display scale above 1.** On
+  X11 and Windows at 125 %, 150 % or 200 % the picker's window was given the
+  capture's physical pixel count where `SetWindowSize` takes logical pixels,
+  and the frozen picture was laid out at that count too: the window was the
+  scale times too large and the screen was shown that much magnified, so a
+  drag chose other pixels than the ones under the pointer.
+  `UltraCanvasScreenAreaPicker` 1.2.2 sizes the window to the capture (its
+  pixels over the device scale; at a scale that does not divide them, the
+  next size that still covers them) and shows the picture one capture pixel
+  to one screen pixel, on macOS too.
+- **macOS: a recording reads a stream of its area.** `CaptureScreenArea`
+  took a screenshot of the whole display and cut the rectangle out of it,
+  twenty times a second while UltraSnip records. Asked for the same
+  rectangle again within a second, it opens a ScreenCaptureKit stream of
+  that rectangle alone and returns its newest frame from then on; a single
+  call, the calls before the stream's first frame and every call after a
+  stream that failed take the screenshot as before. The stream closes
+  itself two seconds after the last call. The library links CoreMedia and
+  CoreVideo beside ScreenCaptureKit for it.
+- **macOS: a window asks for its display's backing scale when it is moved
+  or shown.** The drawing surface was made anew for another backing scale
+  when AppKit said the window's had changed. A window placed on another
+  display before it is shown - the screen-area picker on a second display
+  that is Retina where the main one is not, or the other way round - now
+  asks itself after `SetWindowPosition` and after `Show`, and makes its
+  surface anew when the scale differs.

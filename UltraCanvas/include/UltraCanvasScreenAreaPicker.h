@@ -42,6 +42,9 @@
 // Moved here from UltraSnip (Apps/UltraSnip/ui/UltraSnipOverlay.*,
 // UltraSnipCapture.*), which it serves along with ChatCube's screenshot
 // button. Docs: Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md
+// Version: 1.2.2 - X11, Windows: at a display scale above 1 (125 %, 150 %, 200 %) the picker is
+//                  the size of the capture and shows it one pixel to one; it was that many
+//                  times too large, and a drag chose other pixels than it showed
 // Version: 1.2.1 - macOS: the picker opens on the display the capture shows (any of them)
 // Version: 1.2.0 - GetPlacement: the screen rectangle the picker covers, in the units windows
 //                  are placed in (a bar kept above it goes onto a monitor it covers)

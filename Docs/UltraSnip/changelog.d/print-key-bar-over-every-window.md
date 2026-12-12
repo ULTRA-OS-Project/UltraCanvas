@@ -46,3 +46,12 @@
   from the capture's pixels where macOS places a window in points - at
   twice the distance from the corner, usually off the area. It is placed in
   points there now.
+- **The dimmed screen is no longer magnified at 125 %, 150 % or 200 %.**
+  With the display scaled (Windows' *Scale*, a HiDPI X11 desktop) the frozen
+  screen was shown that much too large and ran off the screen's right and
+  bottom edges, so what you dragged over was not what the snip held. It is
+  shown at its real size now, pixel for pixel.
+- **Recording on a Mac takes less of the processor.** Every frame of a
+  recording was a screenshot of the whole display, cut down to the area. A
+  recording now reads a stream of the area alone; its first frames, and all
+  of them where macOS refuses the stream, are taken as before.

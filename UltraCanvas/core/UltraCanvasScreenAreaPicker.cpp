@@ -1,5 +1,11 @@
 // core/UltraCanvasScreenAreaPicker.cpp
 // See the header.
+// Version: 1.2.2 - X11, Windows: the window is the capture's size at a display scale above 1
+//                  too. SetWindowSize takes logical pixels and was handed the capture's
+//                  physical ones: at 150 % the frozen screen was shown one and a half times
+//                  too large, running off the screen, and a drag chose other pixels than it showed.
+//                  The frozen picture is laid out in logical pixels on every platform (the
+//                  capture's over the scale; it was given the capture's pixel count)
 // Version: 1.2.1 - macOS: placed and scaled from the capture's own scale
 //                  (DesktopScreenImage::scale), on the display the capture shows
 // Version: 1.2.0 - GetPlacement
@@ -285,6 +291,25 @@ void UltraCanvasScreenAreaSelection::Render(IRenderContext* ctx, const Rect2Df&)
 
 // ===== THE OVERLAY WINDOW =====
 
+#if !defined(__APPLE__)
+namespace {
+
+// The logical size a window is given so that it is `pixels` physical pixels
+// across at `scale`: the pixels over the scale - at a fractional scale that
+// does not divide them, the smallest size that still covers them (a pixel
+// more, never one short of the screen's edge)
+int LogicalCovering(int pixels, float scale) {
+    if (scale <= 0.0f || pixels <= 0) return std::max(1, pixels);
+    auto physical = [scale](int logical) { return static_cast<int>(std::lround(logical * scale)); };
+    int logical = std::max(1, static_cast<int>(std::lround(pixels / scale)));
+    while (logical > 1 && physical(logical - 1) >= pixels) --logical;
+    while (physical(logical) < pixels) ++logical;
+    return logical;
+}
+
+} // namespace
+#endif
+
 UltraCanvasScreenAreaPicker::UltraCanvasScreenAreaPicker() = default;
 
 UltraCanvasScreenAreaPicker::~UltraCanvasScreenAreaPicker() {
@@ -357,8 +382,9 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     shotX_ = shot.x;
     shotY_ = shot.y;
     scale_ = window_->GetDeviceScale() > 0.0f ? window_->GetDeviceScale() : 1.0f;
-    // The window covers the capture's pixels exactly (SetWindowSize takes
-    // physical pixels, as the capture is)
+    // The window covers the capture's pixels: it is placed in physical
+    // pixels, as the capture is, and sized in logical ones (SetWindowSize
+    // gives the window system the logical size times the device scale)
 #if defined(__APPLE__)
     // ...except on macOS, where a window is placed and sized in points. A
     // logical pixel is a point there, so the capture's scale is the
@@ -369,13 +395,15 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     window_->SetWindowSize(config.width, config.height);
 #else
     window_->SetWindowPosition(shot.x, shot.y);
-    window_->SetWindowSize(shot.width, shot.height);
+    window_->SetWindowSize(LogicalCovering(shot.width, scale_), LogicalCovering(shot.height, scale_));
 #endif
 
     const CSSLayout::Position fill{CSSLayout::Dimension::Px(0), CSSLayout::Dimension::Px(0),
                                                CSSLayout::Dimension::Px(0), CSSLayout::Dimension::Px(0)};
-    picture_ = CreateImageElement("screen-area.picture", 0, 0, static_cast<float>(shot.width),
-                                  static_cast<float>(shot.height));
+    // The picture one capture pixel to one pixel of the screen: its size in
+    // logical pixels is the capture's over the scale
+    picture_ = CreateImageElement("screen-area.picture", 0, 0, static_cast<float>(shot.width) / scale_,
+                                  static_cast<float>(shot.height) / scale_);
     picture_->layoutItem.SetPositionType(CSSLayout::PositionType::Absolute).SetPositionInsets(fill);
     picture_->SetFitMode(ImageFitMode::Fill);
     picture_->LoadFromImage(picture);

@@ -11,7 +11,7 @@ screenshots and recordings with it, and ChatCube's screenshot button puts the
 chosen area into the message being written.
 
 **File Location**: `include/UltraCanvasScreenAreaPicker.h`, `core/UltraCanvasScreenAreaPicker.cpp`
-**Version**: 1.2.1 - `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
+**Version**: 1.2.2 - at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
 **Author**: UltraCanvas Framework
 
 ## Features
@@ -195,7 +195,7 @@ if (picker.GetPlacement(covered)) {
 
 | Platform | Placement |
 |---|---|
-| Linux (X11), BSD, Windows | A `WindowType::Borderless` window, kept above every other, at the capture's position and size, in physical pixels. Escape and Enter are held for the whole desktop while it is open. |
+| Linux (X11), BSD, Windows | A `WindowType::Borderless` window, kept above every other, at the capture's position and size, in physical pixels - at a display scale above 1 too: the window is given the capture's size over the device scale (`SetWindowSize` takes logical pixels) and the frozen picture is shown one capture pixel to one screen pixel. Escape and Enter are held for the whole desktop while it is open. |
 | Linux (Wayland) | The same; the capture comes from the desktop portal and there is no window list, so rectangles only. |
 | macOS | A `WindowType::Overlay` window - borderless, above the menu bar and the Dock, on every Space, given the keyboard - placed and sized in points: the capture's pixels over the capture's scale (`DesktopScreenImage::scale`). The capture is one display, the one the mouse pointer is on ([UltraCanvasDesktopShell](UltraCanvasDesktopShell.md)), and the picker opens on it - a second display too. A window put on top with `SetAlwaysOnTop(true)` while the picker is open lies one level above it. |
 | Android, WebAssembly | No capture (`CanCaptureScreen()` false). |
