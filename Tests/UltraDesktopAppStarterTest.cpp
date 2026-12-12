@@ -15,6 +15,7 @@
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where a
 // skip would pass for a run.
+// Version: 2.4.1 - an application's name on its tile is in the regular weight
 // Version: 2.4.0 - every tile on one grid of columns, in the cards and across
 //                  the group boxes; the icon's plate only where asked for;
 //                  SetOptions (what UOS-Settings changes while the desktop runs)
@@ -31,6 +32,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasSegmentedControl.h"
@@ -390,6 +392,9 @@ int main() {
         Frames(window);
         auto* button = window->FindChildById("app:0");
         TEST("a tile has its button", button != nullptr);
+        auto* named = dynamic_cast<UltraCanvasButton*>(button);
+        TEST("with the application's name in the regular weight, not bold",
+             named && named->GetStyle().fontWeight == FontWeight::Normal);
         TEST("and no plate behind the icon", window->FindChildById("appPlate:0") == nullptr);
         const float buttonLeft = button ? button->GetBoundsInWindow().x : 0;
 

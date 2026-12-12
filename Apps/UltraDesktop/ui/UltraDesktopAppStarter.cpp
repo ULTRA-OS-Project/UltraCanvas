@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
+// Version: 0.9.1 - an application's name on its tile in the regular weight,
+//                  not bold: bold is the headings'
 // Version: 0.9.0 - every tile on one grid of columns: a sub-category takes
 //                  its tiles' columns, and the group boxes share the columns
 //                  across the window; the icon's plate is a choice, off to
@@ -858,7 +860,9 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopAppStarter::MakeTile(size_t in
     style.borderWidth = 0;
     style.cornerRadius = kPlateRadius;
     style.fontSize = 11;
-    style.fontWeight = FontWeight::Bold;
+    // The regular weight: bold is the headings' (a category, a
+    // sub-category), and a windowful of bold names read as all headings.
+    style.fontWeight = FontWeight::Normal;
     // From the plate's foot to the name.
     style.iconSpacing = static_cast<int>((kPlate - kTileIcon) / 2 + 4);
     // The whole name, on the two lines the tile holds - a long word
