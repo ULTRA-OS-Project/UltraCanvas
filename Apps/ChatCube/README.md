@@ -110,15 +110,30 @@ a back arrow. Building, packaging and what is not there yet:
    end-to-end encrypted either way. A public group holds up to 256 people,
    and someone you take out of it cannot join again by themselves. Needs a
    relay of version 1.5.0 or later.
-   **Matrix account** signs in to a Matrix homeserver (`matrix.org`, or your
+   **Add messenger**, beside *Group*, connects another network. Its menu
+   lists, with logo and name, the messengers that are not connected yet -
+   Matrix, Telegram, Mastodon, Mattermost, Zulip, Signal, XMPP, IRC, those
+   whose module is installed - and the one you choose signs in in a window
+   of its own, over the main one; the window closes by itself once you are
+   signed in (also after the Telegram or Signal QR code was scanned), and
+   Escape or its close button puts it away before. A connected messenger
+   leaves the menu and has a row above the chat list instead: its logo and
+   name and, beside them, how many messages are new in how many of its chats
+   (*3 new messages · 2 chats*; *No new messages* otherwise). While one of
+   those messages is less than half an hour old the figures blink. A click
+   on the row opens its menu: *Open the newest unread chat*, *Sign out*,
+   and for Matrix the room keys. With every messenger connected the button
+   goes. A session that ended elsewhere says so in the status line, and the
+   messenger is back in the menu to sign in again.
+   **Matrix** signs in to a Matrix homeserver (`matrix.org`, or your
    own) with your user name and password; your Matrix rooms then sit in the
    same list, and a Matrix ID (`@name:server`) in *Add* or *New group* goes
    there. Encrypted rooms work as in Element, and the rooms ChatCube starts
    are encrypted (*end-to-end encrypted* under the name). Signed in, the
-   Matrix account button shows **Export keys** / **Import keys**: a
+   Matrix row's menu has **Export keys** / **Import keys**: a
    passphrase-protected file of the room keys, the one Element reads and
    writes, so a new device can read the messages from before it.
-   **Telegram account** signs in with your phone number: ChatCube asks for
+   **Telegram** signs in with your phone number: ChatCube asks for
    the code Telegram sends, then your two-step password if you have one (a
    new number asks for your name). Telegram also wants this application's
    API ID and hash from my.telegram.org: your relay hands them out when it
@@ -141,7 +156,7 @@ a back arrow. Building, packaging and what is not there yet:
    have one. Your
    Telegram chats join the list; `@username`, `t.me/name` or `+phone` in
    *Add* or *New group* goes to Telegram.
-   **Mastodon** (beside Telegram) asks for your server (`mastodon.social`,
+   **Mastodon** asks for your server (`mastodon.social`,
    or any other) and opens its own sign-in page in your browser: you sign
    in there and allow ChatCube, and ChatCube is signed in - your password
    never passes through it. Your direct messages (statuses "only for the
@@ -151,8 +166,7 @@ a back arrow. Building, packaging and what is not there yet:
    Messages are text, pictures, videos and sound - Mastodon takes no other
    file - and come every few seconds (ChatCube asks the server; Mastodon
    has no typing, read ticks or calls).
-   **Mattermost** and **Zulip**, the team chats, have the third row of
-   buttons: your server, your user name or e-mail (Zulip: the e-mail) and
+   **Mattermost** and **Zulip**, the team chats, ask for your server, your user name or e-mail (Zulip: the e-mail) and
    your password; a Mattermost account with two-factor sign-in then asks
    for the code from your authenticator app. Mattermost brings your direct
    and group messages and your teams' channels (`Town Square (Team A)`),
@@ -349,7 +363,7 @@ UltraIM, UltraRTC (OpenSSL) and UltraNet; the provider modules are built next
 to it in `<build>/Plugins/UltraIM/`. Only the modules in use are loaded:
 ChatCube Direct, and the networks signed in to (UltraIM keeps them in
 `ultraim-providers.txt` in ChatCube's data folder); another network's module
-is loaded when its button is pressed, and one signed out of is not loaded at
+is loaded when it is chosen under *Add messenger*, and one signed out of is not loaded at
 the next start. Matrix encryption needs a Rust toolchain
 (cargo) at build time; without one the Matrix module cannot open encrypted
 rooms. Telegram needs `libtdjson` from TDLib (Telegram Database Library) at
@@ -414,8 +428,9 @@ Xvfb: it starts a relay and Bob on this machine, drives ChatCube through
 XTest (`tools/xinput.c`, built once into the build directory) - sign in as
 Alice, add Bob, two messages each way, open Edit profile - and writes
 `signin.png`, `empty.png`, `chat.png`, `message-menu.png`, `reply-bar.png`,
-`reply.png`, `edit.png`, `edited.png`, `search.png` and `profile.png` (and the
-list's menus) to `<build>/chatcube-screenshots/<look>/`
+`reply.png`, `edit.png`, `edited.png`, `search.png`, `add-messenger.png` (the
+Add messenger menu), `account-window.png` (a messenger's sign-in window) and
+`profile.png` (and the list's menus) to `<build>/chatcube-screenshots/<look>/`
 (`--out` elsewhere). For looking at a change to the window by eye and for
 pictures in the docs. It needs `xvfb-run`, ImageMagick's `import`, a C
 compiler with the libX11 and libXtst headers, and the relay's `.venv`.

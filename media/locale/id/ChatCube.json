@@ -31,6 +31,7 @@
   "Add ChatCube to UltraAuthenticator to finish: scan the code in Edit profile.": "Tambahkan ChatCube ke UltraAuthenticator untuk menyelesaikan: pindai kode di Edit profil.",
   "Add members": "Tambah anggota",
   "Add members to {0}": "Tambah anggota ke {0}",
+  "Add messenger": "Tambah messenger",
   "Add the contact": "Tambahkan kontak",
   "Add to group": "Tambahkan ke grup",
   "Add your e-mail address and phone number: they are how you get your account back.": "Tambahkan alamat e-mail dan nomor telepon Anda: keduanya adalah cara Anda mendapatkan kembali akun.",
@@ -87,6 +88,7 @@
   "Confirm": "Konfirmasi",
   "Confirm your e-mail address first.": "Konfirmasikan alamat e-mail Anda terlebih dahulu.",
   "Confirmed": "Terkonfirmasi",
+  "Connect another messenger": "Hubungkan messenger lain",
   "connected": "terhubung",
   "Connected.": "Terhubung.",
   "Connecting to {0}…": "Menghubungkan ke {0}…",
@@ -220,10 +222,7 @@
   "Making your ChatCube ID…": "Membuat ChatCube ID Anda…",
   "Mark as read": "Tandai sudah dibaca",
   "Mark as unread": "Tandai belum dibaca",
-  "Mastodon account": "Akun Mastodon",
   "Mastodon: enter your server, e.g. mastodon.social.": "Mastodon: masukkan server Anda, mis. mastodon.social.",
-  "Mastodon: signed in as {0}": "Mastodon: masuk sebagai {0}",
-  "Matrix account": "Akun Matrix",
   "Matrix room keys": "Kunci ruang Matrix",
   "Matrix, Telegram and Mastodon join the same list. Each network is an UltraIM module beside the program (Plugins/UltraIM).": "Matrix, Telegram, dan Mastodon bergabung ke daftar yang sama. Setiap jaringan adalah modul UltraIM di samping program (Plugins/UltraIM).",
   "Matrix: could not write {0}": "Matrix: tidak dapat menulis {0}",
@@ -231,7 +230,6 @@
   "Matrix: exporting the room keys…": "Matrix: mengekspor kunci ruang…",
   "Matrix: importing the room keys…": "Matrix: mengimpor kunci ruang…",
   "Matrix: room keys saved to {0}": "Matrix: kunci ruang disimpan ke {0}",
-  "Matrix: signed in as {0}": "Matrix: masuk sebagai {0}",
   "Matrix: this ChatCube was built without end-to-end encryption.": "Matrix: ChatCube ini dibangun tanpa enkripsi end-to-end.",
   "Matrix: {0}": "Matrix: {0}",
   "Matrix: {n} room key imported": {
@@ -261,6 +259,7 @@
   "Nickname": "Nama panggilan",
   "No camera": "Tidak ada kamera",
   "No messages yet": "Belum ada pesan",
+  "No new messages": "Tidak ada pesan baru",
   "No password - this computer signs in by itself": "Tanpa kata sandi - komputer ini masuk dengan sendirinya",
   "No place chosen yet.": "Belum ada tempat yang dipilih.",
   "Nobody is blocked.": "Tidak ada yang diblokir.",
@@ -287,6 +286,7 @@
   "Only the group's owner changes a public group's name and description.": "Hanya pemilik yang mengubah nama dan deskripsi grup publik.",
   "Open a section on the left and choose the page to set:": "Buka bagian di sebelah kiri dan pilih halaman yang akan diatur:",
   "Open the folder": "Buka folder",
+  "Open the newest unread chat": "Buka obrolan belum dibaca terbaru",
   "Opening the chat…": "Membuka obrolan…",
   "Opening the key vault…": "Membuka brankas kunci…",
   "OpenStreetMap could not be reached. Check the connection.": "OpenStreetMap tidak dapat dijangkau. Periksa koneksi.",
@@ -395,9 +395,7 @@
   "Stickers: Cubes": "Stiker: Kubus",
   "System - the computer's look, light or dark": "Sistem - tampilan komputer, terang atau gelap",
   "Take {0} out of {1}?": "Keluarkan {0} dari {1}?",
-  "Telegram account": "Akun Telegram",
   "Telegram: enter your phone number with its country code, or sign in with a QR code.": "Telegram: masukkan nomor telepon Anda dengan kode negaranya, atau masuk dengan kode QR.",
-  "Telegram: signed in": "Telegram: sudah masuk",
   "Tell the other side while I am typing": "Beri tahu pihak lain saat saya sedang mengetik",
   "The 6-digit code UltraAuthenticator shows": "Kode 6 digit yang ditampilkan UltraAuthenticator",
   "The addresses of the people to add (@name:server), separated by commas:": "Alamat orang yang akan ditambahkan (@nama:server), dipisahkan koma:",
@@ -426,8 +424,6 @@
   "The key that sends what is typed in the message field:": "Tombol yang mengirim apa yang diketik di kolom pesan:",
   "The key to your ChatCube ID is encrypted with your password, so without it nobody can read the key - not even from a copy of the files. ChatCube asks for it at every start. Keep it safe: nobody can recover it for you.": "Kunci ChatCube ID Anda dienkripsi dengan kata sandi Anda, sehingga tanpa itu tidak ada yang dapat membaca kuncinya - bahkan dari salinan berkasnya. ChatCube memintanya setiap kali dijalankan. Simpan baik-baik: tidak ada yang dapat memulihkannya untuk Anda.",
   "the local network": "jaringan lokal",
-  "The Mastodon module was not found (Plugins/UltraIM).": "Modul Mastodon tidak ditemukan (Plugins/UltraIM).",
-  "The Matrix module was not found (Plugins/UltraIM).": "Modul Matrix tidak ditemukan (Plugins/UltraIM).",
   "The microphone could not be opened.": "Mikrofon tidak dapat dibuka.",
   "The microphone could not be opened: {0}": "Mikrofon tidak dapat dibuka: {0}",
   "The microphone: a voice message": "Mikrofon: pesan suara",
@@ -449,8 +445,8 @@
   "The screenshot could not be kept.": "Tangkapan layar tidak dapat disimpan.",
   "The send button beside the field sends either way, with the pictures and files waiting above it.": "Tombol kirim di samping kolom tetap mengirim, beserta gambar dan berkas yang menunggu di atasnya.",
   "the session ended - sign in again": "sesi berakhir - masuk lagi",
+  "The sign-in window could not be opened.": "Jendela masuk tidak dapat dibuka.",
   "The sticker could not be prepared.": "Stiker tidak dapat disiapkan.",
-  "The Telegram module was not found (Plugins/UltraIM).": "Modul Telegram tidak ditemukan (Plugins/UltraIM).",
   "The text is on the clipboard.": "Teks ada di papan klip.",
   "The two new passwords are not the same.": "Kedua kata sandi baru tidak sama.",
   "The two passwords are not the same.": "Kedua kata sandi tidak sama.",
@@ -549,13 +545,18 @@
   "{0}: enter the server and your nickname.": "{0}: masukkan server dan nama panggilan Anda.",
   "{0}: enter the server, your account and your password.": "{0}: masukkan server, akun, dan kata sandi Anda.",
   "{0}: enter your address and your password.": "{0}: masukkan alamat dan kata sandi Anda.",
-  "{0}: signed in as {1}": "{0}: masuk sebagai {1}",
   "{0}: {1}": "{0}: {1}",
+  "{n} chat": {
+    "other": "{n} obrolan"
+  },
   "{n} found": {
     "other": "{n} ditemukan"
   },
   "{n} member": {
     "other": "{n} anggota"
+  },
+  "{n} new message": {
+    "other": "{n} pesan baru"
   },
   "{n} new message - go to it": {
     "other": "{n} pesan baru - buka"

@@ -52,7 +52,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -64,6 +64,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasAudioPlayer.h"
 #include "UltraCanvasAudioRecorder.h"
+#include "UltraCanvasBadge.h"
 #include "UltraCanvasSupportedFormats.h"
 #include "UltraCanvasVideoFileInfo.h"
 #include "UltraCanvasVideoPlayerElement.h"
@@ -132,6 +133,16 @@ constexpr int64_t kTypingResendMs = 3000;
 constexpr unsigned kScreenshotSettleMs = 350;   // the hidden window has left the screen by then
 constexpr int   kJumpDownInset = 16;          // the Down button off the messages' bottom right corner
 constexpr unsigned kJumpDownBlinkMs = 600;    // each half of its blink
+// The account window: a network's sign-in form, its fields this wide (the
+// window with its padding still fits a phone held upright).
+constexpr int   kAccountFormWidth = 304;
+constexpr int   kAccountPadding = 18;
+constexpr int   kAccountWindowWidth = kAccountFormWidth + 2 * kAccountPadding;
+constexpr int   kAccountQrSide = 240;         // a QR code to scan, Telegram's and Signal's
+// A connected messenger's row: its new messages blink while one of them is
+// younger than this.
+constexpr int64_t  kFreshMessageMs = 30 * 60 * 1000;
+constexpr unsigned kNetworkBlinkMs = 600;     // each half of that blink
 
 int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -175,15 +186,6 @@ public:
 private:
     float fittedWidth_ = -1.0f;
 };
-
-// A network's button in the sidebar (Matrix, Telegram): always the network's
-// name, which is what fits the third of the sidebar it has - where the
-// account stands ("Matrix: signed in as @alice:matrix.org") is its tooltip.
-void SetNetworkButton(const std::shared_ptr<UltraCanvasButton>& button, const std::string& name,
-                      const std::string& tooltip) {
-    button->SetText(name);
-    button->SetTooltip(tooltip);
-}
 
 // What a file is sent as, by its extension: a photo, a video, or a file
 // (a GIF goes as a file: Telegram makes it an animation, where a photo
@@ -302,7 +304,9 @@ ChatCubeWindow::~ChatCubeWindow() {
         if (publicTimer_) app->StopTimer(publicTimer_);
         if (screenshotTimer_) app->StopTimer(screenshotTimer_);
         if (blinkTimer_) app->StopTimer(blinkTimer_);
+        if (networkBlinkTimer_) app->StopTimer(networkBlinkTimer_);
     }
+    CloseAccountWindow();
     if (mapTilesListener_) MapTiles::RemoveListener(mapTilesListener_);
     // A recording under way goes with the window, nothing sent.
     if (voiceRecorder_) {
@@ -610,220 +614,22 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     addRow->AddChild(add);
     sidebar->AddChild(addRow);
 
-    // The doors, two rows of two: a new group and a Matrix account, a
-    // Telegram and a Mastodon account (each name whole at half the sidebar).
+    // The doors: a new group, and one button for every other messenger -
+    // its menu lists those not connected yet (OpenAddMessengerMenu).
     auto doors = MakeRow("cc-doors", 6);
-    auto moreDoors = MakeRow("cc-doors-2", 6);
-    const int doorWidth = (kSidebarWidth - 16 - 6) / 2;
-    auto newGroup = MakeIconButton("cc-new-group", "group", Tr("Group"), doorWidth, false, false);
+    auto newGroup = MakeIconButton("cc-new-group", "group", Tr("Group"), 104, false, false);
     newGroup->SetTooltip(Tr("New group"));
     newGroup->SetOnClick([this]() { ToggleGroupForm(); });
-    newGroup->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     doors->AddChild(newGroup);
-    matrixToggle_ = MakeIconButton("cc-matrix", "matrix", "Matrix", doorWidth, false, false);
-    matrixToggle_->SetTooltip(Tr("Matrix account"));
-    matrixToggle_->SetOnClick([this]() { ToggleMatrixForm(); });
-    matrixToggle_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    doors->AddChild(matrixToggle_);
-    telegramToggle_ = MakeIconButton("cc-telegram", "telegram", "Telegram", doorWidth, false, false);
-    telegramToggle_->SetTooltip(Tr("Telegram account"));
-    telegramToggle_->SetOnClick([this]() { ToggleTelegramForm(); });
-    telegramToggle_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    moreDoors->AddChild(telegramToggle_);
-    mastodonToggle_ = MakeIconButton("cc-mastodon", "mastodon", "Mastodon", doorWidth, false, false);
-    mastodonToggle_->SetTooltip(Tr("Mastodon account"));
-    mastodonToggle_->SetOnClick([this]() { ToggleMastodonForm(); });
-    mastodonToggle_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    moreDoors->AddChild(mastodonToggle_);
-    // A third row: the networks signed in to with a server and an account.
-    auto lastDoors = MakeRow("cc-doors-3", 6);
-    for (AccountForm* f : {&mattermost_, &zulip_}) {
-        f->toggle = MakeIconButton("cc-" + f->providerId, f->providerId, f->name, doorWidth, false, false);
-        f->toggle->SetTooltip(TrF("{0} account", f->name));
-        f->toggle->SetOnClick([this, f]() { ToggleAccountForm(*f); });
-        f->toggle->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-        lastDoors->AddChild(f->toggle);
-    }
-    // A fourth row: Signal.
-    auto signalDoors = MakeRow("cc-doors-4", 6);
-    signalToggle_ = MakeIconButton("cc-signal", "signal", "Signal", doorWidth, false, false);
-    signalToggle_->SetTooltip(TrF("{0} account", std::string("Signal")));
-    signalToggle_->SetOnClick([this]() { ToggleSignalForm(); });
-    signalDoors->AddChild(signalToggle_);
-    xmpp_.toggle = MakeIconButton("cc-xmpp", "xmpp", xmpp_.name, doorWidth, false, false);
-    xmpp_.toggle->SetTooltip(TrF("{0} account", xmpp_.name));
-    xmpp_.toggle->SetOnClick([this]() { ToggleAccountForm(xmpp_); });
-    xmpp_.toggle->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    signalToggle_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    signalDoors->AddChild(xmpp_.toggle);
+    addMessenger_ = MakeIconButton("cc-add-messenger", "plus", Tr("Add messenger"),
+                                   kSidebarWidth - 16 - 6 - 104, false, false);
+    addMessenger_->SetTooltip(Tr("Connect another messenger"));
+    addMessenger_->SetOnClick([this]() { OpenAddMessengerMenu(); });
+    addMessenger_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    doors->AddChild(addMessenger_);
     sidebar->AddChild(doors);
-    sidebar->AddChild(moreDoors);
-    sidebar->AddChild(lastDoors);
-    sidebar->AddChild(signalDoors);
-    // A fifth row: IRC.
-    auto ircDoors = MakeRow("cc-doors-5", 6);
-    irc_.toggle = MakeIconButton("cc-irc", "irc", irc_.name, doorWidth, false, false);
-    irc_.toggle->SetTooltip(TrF("{0} account", irc_.name));
-    irc_.toggle->SetOnClick([this]() { ToggleAccountForm(irc_); });
-    ircDoors->AddChild(irc_.toggle);
-    sidebar->AddChild(ircDoors);
-    // Only the networks this build reaches: on Android, Telegram (TDLib) and
-    // Signal (signal-cli) are not there; the other button of a row then takes
-    // the row.
-    const std::pair<std::string, std::shared_ptr<UltraCanvasButton>> networkDoors[] = {
-        {matrixProviderId_, matrixToggle_}, {telegramProviderId_, telegramToggle_},
-        {mastodonProviderId_, mastodonToggle_}, {mattermost_.providerId, mattermost_.toggle},
-        {zulip_.providerId, zulip_.toggle}, {signalProviderId_, signalToggle_},
-        {xmpp_.providerId, xmpp_.toggle}, {irc_.providerId, irc_.toggle}};
-    for (const auto& door : networkDoors) {
-        if (door.second && !NetworkAvailable(door.first)) door.second->SetVisible(false);
-    }
-    for (const auto& row : {moreDoors, lastDoors, signalDoors, ircDoors}) {
-        bool anyShown = false;
-        for (const auto& child : row->GetChildren()) anyShown = anyShown || child->IsVisible();
-        if (!anyShown) row->SetVisible(false);
-    }
-
-    // A Matrix account next to ChatCube Direct.
-    matrixForm_ = std::make_shared<UltraCanvasContainer>("cc-matrix-form");
-    matrixForm_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    matrixForm_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    matrixServer_ = MakeInput("cc-matrix-server", Tr("Homeserver, e.g. matrix.org"), kSidebarWidth - 16);
-    matrixForm_->AddChild(matrixServer_);
-    matrixUser_ = MakeInput("cc-matrix-user", Tr("User name, or @name:server"), kSidebarWidth - 16);
-    matrixForm_->AddChild(matrixUser_);
-    matrixPassword_ = MakeInput("cc-matrix-password", Tr("Password"), kSidebarWidth - 16);
-    matrixPassword_->SetInputType(TextInputType::Password);
-    matrixPassword_->onEnterPressed = [this](const std::string&) { SignInToMatrix(false); return true; };
-    matrixForm_->AddChild(matrixPassword_);
-    matrixSignIn_ = MakeButton("cc-matrix-go", Tr("Sign in to Matrix"), kSidebarWidth - 16, true);
-    matrixSignIn_->SetOnClick([this]() { SignInToMatrix(false); });
-    matrixForm_->AddChild(matrixSignIn_);
-    matrixForm_->SetVisible(false);
-    sidebar->AddChild(matrixForm_);
-    // Signed in: the keys to the encrypted rooms, to keep or to move.
-    matrixKeysForm_ = MakeRow("cc-matrix-keys", 6);
-    auto exportKeys = MakeButton("cc-matrix-export", Tr("Export keys"), (kSidebarWidth - 22) / 2);
-    exportKeys->SetOnClick([this]() { ExportMatrixKeys(); });
-    matrixKeysForm_->AddChild(exportKeys);
-    auto importKeys = MakeButton("cc-matrix-import", Tr("Import keys"), (kSidebarWidth - 22) / 2);
-    importKeys->SetOnClick([this]() { ImportMatrixKeys(); });
-    matrixKeysForm_->AddChild(importKeys);
-    matrixKeysForm_->SetVisible(false);
-    sidebar->AddChild(matrixKeysForm_);
-
-    // A Mastodon account: the server; the sign-in itself is its own page,
-    // opened in the browser.
-    mastodonForm_ = std::make_shared<UltraCanvasContainer>("cc-mastodon-form");
-    mastodonForm_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    mastodonForm_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    mastodonServer_ = MakeInput("cc-mastodon-server", Tr("Server, e.g. mastodon.social"), kSidebarWidth - 16);
-    mastodonServer_->onEnterPressed = [this](const std::string&) { SignInToMastodon(false); return true; };
-    mastodonForm_->AddChild(mastodonServer_);
-    mastodonSignIn_ = MakeButton("cc-mastodon-go", Tr("Sign in in the browser"), kSidebarWidth - 16, true);
-    mastodonSignIn_->SetOnClick([this]() { SignInToMastodon(false); });
-    mastodonForm_->AddChild(mastodonSignIn_);
-    mastodonForm_->SetVisible(false);
-    sidebar->AddChild(mastodonForm_);
-
-    // Signal: this computer becomes a linked device of the phone's account -
-    // a QR code the phone's Signal scans, through signal-cli.
-    signalForm_ = std::make_shared<UltraCanvasContainer>("cc-signal-form");
-    signalForm_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    signalForm_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    signalDaemon_ = MakeInput("cc-signal-daemon", Tr("signal-cli daemon (empty: ChatCube starts one)"), kSidebarWidth - 16);
-    signalForm_->AddChild(signalDaemon_);
-    signalLink_ = MakeButton("cc-signal-go", Tr("Link with my phone"), kSidebarWidth - 16, true);
-    signalLink_->SetOnClick([this]() { SignInToSignal(false); });
-    signalForm_->AddChild(signalLink_);
-    signalHint_ = MakeLabel("cc-signal-hint", "", 9.0f, &Look::inkMuted);
-    signalHint_->SetWrap(TextWrap::WrapWord);
-    signalHint_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kSidebarWidth - 16));
-    signalHint_->SetVisible(false);
-    signalForm_->AddChild(signalHint_);
-    constexpr int signalQrSide = 200;
-    signalQr_ = std::make_shared<UltraCanvasQRCode>("cc-signal-qr", 0, 0, signalQrSide, signalQrSide);
-    signalQr_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Center);
-    signalQr_->size.width = CSSLayout::Dimension::Px(static_cast<float>(signalQrSide));
-    signalQr_->size.height = CSSLayout::Dimension::Px(static_cast<float>(signalQrSide));
-    signalQr_->SetForegroundColor(Colors::Black);
-    signalQr_->SetBackgroundColor(Colors::White);
-    signalQr_->SetQuietZoneModules(2);
-    signalQr_->SetVisible(false);
-    signalForm_->AddChild(signalQr_);
-    signalForm_->SetVisible(false);
-    sidebar->AddChild(signalForm_);
-
-    BuildAccountForm(mattermost_, *sidebar, Tr("Server, e.g. chat.example.org"), Tr("User name or e-mail address"));
-    BuildAccountForm(zulip_, *sidebar, Tr("Organization, e.g. chat.zulip.org"), Tr("E-mail address"));
-    BuildAccountForm(xmpp_, *sidebar, Tr("Server (empty: found from your address)"),
-                     Tr("Your address, e.g. erin@example.org"));
-    BuildAccountForm(irc_, *sidebar, Tr("Server, e.g. irc.libera.chat"), Tr("Nickname"));
-    irc_.password->SetPlaceholder(Tr("Password (only for a registered nickname)"));
-
-    // A Telegram account: the phone number, then the code, then the
-    // two-step password if there is one - one field at a time; or a QR code
-    // the phone's Telegram app scans, in place of the number and the code.
-    telegramForm_ = std::make_shared<UltraCanvasContainer>("cc-telegram-form");
-    telegramForm_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    telegramForm_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto next = [this](const std::string&) { SignInToTelegram(false); return true; };
-    telegramPhone_ = MakeInput("cc-telegram-phone", Tr("Phone number, e.g. +44 20 7946 0000"), kSidebarWidth - 16);
-    telegramPhone_->onEnterPressed = next;
-    telegramForm_->AddChild(telegramPhone_);
-    telegramApiId_ = MakeInput("cc-telegram-api-id", Tr("API ID (my.telegram.org; empty if built in)"), kSidebarWidth - 16);
-    telegramForm_->AddChild(telegramApiId_);
-    telegramApiHash_ = MakeInput("cc-telegram-api-hash", Tr("API hash"), kSidebarWidth - 16);
-    telegramForm_->AddChild(telegramApiHash_);
-    // Where the code went, in the form itself: the status line moves on,
-    // and a code that went to another Telegram app is easy to miss.
-    telegramHint_ = MakeLabel("cc-telegram-hint", "", 9.0f, &Look::inkMuted);
-    telegramHint_->SetWrap(TextWrap::WrapWord);
-    telegramHint_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    telegramForm_->AddChild(telegramHint_);
-    // The link Telegram gives, as a QR code for the phone's Telegram app to
-    // scan - black on white whatever the theme, which every scanner reads.
-    const int qrSide = kSidebarWidth - 16;
-    telegramQr_ = std::make_shared<UltraCanvasQRCode>("cc-telegram-qr", 0, 0, qrSide, qrSide);
-    telegramQr_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Center);
-    telegramQr_->size.width = CSSLayout::Dimension::Px(static_cast<float>(qrSide));
-    telegramQr_->size.height = CSSLayout::Dimension::Px(static_cast<float>(qrSide));
-    telegramQr_->SetForegroundColor(Colors::Black);
-    telegramQr_->SetBackgroundColor(Colors::White);
-    telegramQr_->SetQuietZoneModules(2);
-    telegramQr_->SetVisible(false);
-    telegramForm_->AddChild(telegramQr_);
-    telegramCode_ = MakeInput("cc-telegram-code", Tr("The code Telegram sent"), kSidebarWidth - 16);
-    telegramCode_->onEnterPressed = next;
-    telegramForm_->AddChild(telegramCode_);
-    // Telegram's other way of sending the code (SMS, a call), when it offers one.
-    telegramResend_ = MakeButton("cc-telegram-resend", Tr("Send it another way"), kSidebarWidth - 16);
-    telegramResend_->SetOnClick([this]() {
-        telegramResend_->SetDisabled(true);
-        SetProviderStatus(telegramProviderId_, Tr("asking Telegram for the code another way\xE2\x80\xA6"));
-        UltraIM_ResendAuthCode(telegramProviderId_, [this](const UltraIMResult& r) {
-            telegramResend_->SetDisabled(false);
-            if (!r) SetProviderStatus(telegramProviderId_, r.message);
-            UpdateTelegramForm();
-        });
-    });
-    telegramForm_->AddChild(telegramResend_);
-    telegramPassword_ = MakeInput("cc-telegram-password", Tr("Two-step verification password"), kSidebarWidth - 16);
-    telegramPassword_->SetInputType(TextInputType::Password);
-    telegramPassword_->onEnterPressed = next;
-    telegramForm_->AddChild(telegramPassword_);
-    telegramName_ = MakeInput("cc-telegram-name", Tr("Your name (a new account)"), kSidebarWidth - 16);
-    telegramName_->onEnterPressed = next;
-    telegramForm_->AddChild(telegramName_);
-    telegramNext_ = MakeButton("cc-telegram-go", Tr("Send me the code"), kSidebarWidth - 16, true);
-    telegramNext_->SetOnClick([this]() { SignInToTelegram(false); });
-    telegramForm_->AddChild(telegramNext_);
-    // The QR code instead - of the number, or of a code that never came.
-    telegramQrButton_ = MakeButton("cc-telegram-qr-go", Tr("Sign in with a QR code instead"), kSidebarWidth - 16);
-    telegramQrButton_->SetOnClick([this]() { SignInToTelegramByQrCode(); });
-    telegramForm_->AddChild(telegramQrButton_);
-    telegramForm_->SetVisible(false);
-    sidebar->AddChild(telegramForm_);
+    // Their sign-in forms: built here, shown in the account window.
+    BuildAccountForms();
 
     groupForm_ = std::make_shared<UltraCanvasContainer>("cc-group-form");
     groupForm_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -838,6 +644,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     groupForm_->AddChild(create);
     groupForm_->SetVisible(false);
     sidebar->AddChild(groupForm_);
+
+    // The connected messengers, one row each (UpdateNetworkRows).
+    networkRows_ = std::make_shared<UltraCanvasContainer>("cc-networks");
+    networkRows_->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    networkRows_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    networkRows_->SetVisible(false);
+    sidebar->AddChild(networkRows_);
 
     // People on the local network who are not contacts yet (filled by RefreshNearby).
     nearbyBox_ = std::make_shared<UltraCanvasContainer>("cc-nearby");
@@ -893,7 +706,160 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     marks_.Load();
     ApplyMarks();
     sidebar->AddChild(conversationList_);
+    UpdateNetworkRows();
     return sidebar;
+}
+
+// Every network's sign-in form, into the account window's page: the heading,
+// the forms - one shown at a time (ShowAccountForm) - and a status line.
+// Built once, with the sidebar; the page is put into the window when that
+// opens and taken out again when it closes.
+void ChatCubeWindow::BuildAccountForms() {
+    accountPage_ = std::make_shared<UltraCanvasContainer>("cc-account-page");
+    accountPage_->layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    accountPage_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    accountPage_->SetPadding(kAccountPadding, kAccountPadding, kAccountPadding, kAccountPadding);
+    accountHeading_ = MakeLabel("cc-account-heading", "", 13.0f);
+    accountHeading_->SetFontWeight(FontWeight::Bold);
+    accountPage_->AddChild(accountHeading_);
+
+    // A Matrix account next to ChatCube Direct.
+    matrixForm_ = std::make_shared<UltraCanvasContainer>("cc-matrix-form");
+    matrixForm_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    matrixForm_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    matrixServer_ = MakeInput("cc-matrix-server", Tr("Homeserver, e.g. matrix.org"), kAccountFormWidth);
+    matrixForm_->AddChild(matrixServer_);
+    matrixUser_ = MakeInput("cc-matrix-user", Tr("User name, or @name:server"), kAccountFormWidth);
+    matrixForm_->AddChild(matrixUser_);
+    matrixPassword_ = MakeInput("cc-matrix-password", Tr("Password"), kAccountFormWidth);
+    matrixPassword_->SetInputType(TextInputType::Password);
+    matrixPassword_->onEnterPressed = [this](const std::string&) { SignInToMatrix(false); return true; };
+    matrixForm_->AddChild(matrixPassword_);
+    matrixSignIn_ = MakeButton("cc-matrix-go", Tr("Sign in to Matrix"), kAccountFormWidth, true);
+    matrixSignIn_->SetOnClick([this]() { SignInToMatrix(false); });
+    matrixForm_->AddChild(matrixSignIn_);
+    matrixForm_->SetVisible(false);
+    accountPage_->AddChild(matrixForm_);
+
+    // A Mastodon account: the server; the sign-in itself is its own page,
+    // opened in the browser.
+    mastodonForm_ = std::make_shared<UltraCanvasContainer>("cc-mastodon-form");
+    mastodonForm_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    mastodonForm_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    mastodonServer_ = MakeInput("cc-mastodon-server", Tr("Server, e.g. mastodon.social"), kAccountFormWidth);
+    mastodonServer_->onEnterPressed = [this](const std::string&) { SignInToMastodon(false); return true; };
+    mastodonForm_->AddChild(mastodonServer_);
+    mastodonSignIn_ = MakeButton("cc-mastodon-go", Tr("Sign in in the browser"), kAccountFormWidth, true);
+    mastodonSignIn_->SetOnClick([this]() { SignInToMastodon(false); });
+    mastodonForm_->AddChild(mastodonSignIn_);
+    mastodonForm_->SetVisible(false);
+    accountPage_->AddChild(mastodonForm_);
+
+    // Signal: this computer becomes a linked device of the phone's account -
+    // a QR code the phone's Signal scans, through signal-cli.
+    signalForm_ = std::make_shared<UltraCanvasContainer>("cc-signal-form");
+    signalForm_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    signalForm_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    signalDaemon_ = MakeInput("cc-signal-daemon", Tr("signal-cli daemon (empty: ChatCube starts one)"), kAccountFormWidth);
+    signalForm_->AddChild(signalDaemon_);
+    signalLink_ = MakeButton("cc-signal-go", Tr("Link with my phone"), kAccountFormWidth, true);
+    signalLink_->SetOnClick([this]() { SignInToSignal(false); });
+    signalForm_->AddChild(signalLink_);
+    signalHint_ = MakeLabel("cc-signal-hint", "", 9.0f, &Look::inkMuted);
+    signalHint_->SetWrap(TextWrap::WrapWord);
+    signalHint_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kAccountFormWidth));
+    signalHint_->SetVisible(false);
+    signalForm_->AddChild(signalHint_);
+    constexpr int signalQrSide = kAccountQrSide;
+    signalQr_ = std::make_shared<UltraCanvasQRCode>("cc-signal-qr", 0, 0, signalQrSide, signalQrSide);
+    signalQr_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Center);
+    signalQr_->size.width = CSSLayout::Dimension::Px(static_cast<float>(signalQrSide));
+    signalQr_->size.height = CSSLayout::Dimension::Px(static_cast<float>(signalQrSide));
+    signalQr_->SetForegroundColor(Colors::Black);
+    signalQr_->SetBackgroundColor(Colors::White);
+    signalQr_->SetQuietZoneModules(2);
+    signalQr_->SetVisible(false);
+    signalForm_->AddChild(signalQr_);
+    signalForm_->SetVisible(false);
+    accountPage_->AddChild(signalForm_);
+
+    BuildAccountForm(mattermost_, *accountPage_, Tr("Server, e.g. chat.example.org"), Tr("User name or e-mail address"));
+    BuildAccountForm(zulip_, *accountPage_, Tr("Organization, e.g. chat.zulip.org"), Tr("E-mail address"));
+    BuildAccountForm(xmpp_, *accountPage_, Tr("Server (empty: found from your address)"),
+                     Tr("Your address, e.g. erin@example.org"));
+    BuildAccountForm(irc_, *accountPage_, Tr("Server, e.g. irc.libera.chat"), Tr("Nickname"));
+    irc_.password->SetPlaceholder(Tr("Password (only for a registered nickname)"));
+
+    // A Telegram account: the phone number, then the code, then the
+    // two-step password if there is one - one field at a time; or a QR code
+    // the phone's Telegram app scans, in place of the number and the code.
+    telegramForm_ = std::make_shared<UltraCanvasContainer>("cc-telegram-form");
+    telegramForm_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    telegramForm_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    auto next = [this](const std::string&) { SignInToTelegram(false); return true; };
+    telegramPhone_ = MakeInput("cc-telegram-phone", Tr("Phone number, e.g. +44 20 7946 0000"), kAccountFormWidth);
+    telegramPhone_->onEnterPressed = next;
+    telegramForm_->AddChild(telegramPhone_);
+    telegramApiId_ = MakeInput("cc-telegram-api-id", Tr("API ID (my.telegram.org; empty if built in)"), kAccountFormWidth);
+    telegramForm_->AddChild(telegramApiId_);
+    telegramApiHash_ = MakeInput("cc-telegram-api-hash", Tr("API hash"), kAccountFormWidth);
+    telegramForm_->AddChild(telegramApiHash_);
+    // Where the code went, in the form itself: the status line moves on,
+    // and a code that went to another Telegram app is easy to miss.
+    telegramHint_ = MakeLabel("cc-telegram-hint", "", 9.0f, &Look::inkMuted);
+    telegramHint_->SetWrap(TextWrap::WrapWord);
+    telegramHint_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kAccountFormWidth));
+    telegramForm_->AddChild(telegramHint_);
+    // The link Telegram gives, as a QR code for the phone's Telegram app to
+    // scan - black on white whatever the theme, which every scanner reads.
+    const int qrSide = kAccountQrSide;
+    telegramQr_ = std::make_shared<UltraCanvasQRCode>("cc-telegram-qr", 0, 0, qrSide, qrSide);
+    telegramQr_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Center);
+    telegramQr_->size.width = CSSLayout::Dimension::Px(static_cast<float>(qrSide));
+    telegramQr_->size.height = CSSLayout::Dimension::Px(static_cast<float>(qrSide));
+    telegramQr_->SetForegroundColor(Colors::Black);
+    telegramQr_->SetBackgroundColor(Colors::White);
+    telegramQr_->SetQuietZoneModules(2);
+    telegramQr_->SetVisible(false);
+    telegramForm_->AddChild(telegramQr_);
+    telegramCode_ = MakeInput("cc-telegram-code", Tr("The code Telegram sent"), kAccountFormWidth);
+    telegramCode_->onEnterPressed = next;
+    telegramForm_->AddChild(telegramCode_);
+    // Telegram's other way of sending the code (SMS, a call), when it offers one.
+    telegramResend_ = MakeButton("cc-telegram-resend", Tr("Send it another way"), kAccountFormWidth);
+    telegramResend_->SetOnClick([this]() {
+        telegramResend_->SetDisabled(true);
+        SetProviderStatus(telegramProviderId_, Tr("asking Telegram for the code another way\xE2\x80\xA6"));
+        UltraIM_ResendAuthCode(telegramProviderId_, [this](const UltraIMResult& r) {
+            telegramResend_->SetDisabled(false);
+            if (!r) SetProviderStatus(telegramProviderId_, r.message);
+            UpdateTelegramForm();
+        });
+    });
+    telegramForm_->AddChild(telegramResend_);
+    telegramPassword_ = MakeInput("cc-telegram-password", Tr("Two-step verification password"), kAccountFormWidth);
+    telegramPassword_->SetInputType(TextInputType::Password);
+    telegramPassword_->onEnterPressed = next;
+    telegramForm_->AddChild(telegramPassword_);
+    telegramName_ = MakeInput("cc-telegram-name", Tr("Your name (a new account)"), kAccountFormWidth);
+    telegramName_->onEnterPressed = next;
+    telegramForm_->AddChild(telegramName_);
+    telegramNext_ = MakeButton("cc-telegram-go", Tr("Send me the code"), kAccountFormWidth, true);
+    telegramNext_->SetOnClick([this]() { SignInToTelegram(false); });
+    telegramForm_->AddChild(telegramNext_);
+    // The QR code instead - of the number, or of a code that never came.
+    telegramQrButton_ = MakeButton("cc-telegram-qr-go", Tr("Sign in with a QR code instead"), kAccountFormWidth);
+    telegramQrButton_->SetOnClick([this]() { SignInToTelegramByQrCode(); });
+    telegramForm_->AddChild(telegramQrButton_);
+    telegramForm_->SetVisible(false);
+    accountPage_->AddChild(telegramForm_);
+
+    // What the network says while it signs in, and what a form misses.
+    accountStatus_ = MakeLabel("cc-account-status", "", 9.0f, &Look::inkMuted);
+    accountStatus_->SetWrap(TextWrap::WrapWord);
+    accountStatus_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kAccountFormWidth));
+    accountStatus_->SetVisible(false);
+    accountPage_->AddChild(accountStatus_);
 }
 
 std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
@@ -1595,6 +1561,25 @@ void ChatCubeWindow::SetProviderStatus(const std::string& providerId, const std:
     if (text.empty()) providerStatus_.erase(providerId);
     else providerStatus_[providerId] = text;
     RenderStatus();
+    // Under the form too, while that network signs in in the account
+    // window; and where its row stands, as the row's tooltip.
+    if (!accountNetwork_.empty() && providerId == accountNetwork_) SetAccountStatus(text);
+    for (NetworkRow& row : networkRowList_) {
+        if (row.providerId == providerId)
+            row.name->SetTooltip(text.empty() ? NetworkName(providerId) : TrF("{0}: {1}", NetworkName(providerId), text));
+    }
+}
+
+void ChatCubeWindow::SetAccountStatus(const std::string& text) {
+    if (!accountStatus_) return;
+    accountStatus_->SetText(text);
+    accountStatus_->SetVisible(!text.empty());
+    if (accountWindow_ && !accountClosed_) accountWindow_->RequestRedraw();
+}
+
+void ChatCubeWindow::SetFormStatus(const std::string& text) {
+    SetStatus(text);
+    SetAccountStatus(text);
 }
 
 std::vector<std::pair<std::string, const char*>> ChatCubeWindow::Networks() const {
@@ -1614,7 +1599,7 @@ std::string ChatCubeWindow::NetworkName(const std::string& providerId) const {
 
 bool ChatCubeWindow::LoadNetwork(const std::string& providerId, UltraIMProviderInfo& info) {
     // A network's module is loaded the first time it is asked for (UltraIM
-    // loads at start only those in use): its button opens its form.
+    // loads at start only those in use): "Add messenger" opens its form.
     const bool wasLoaded = UltraIM_GetProviderInfo(providerId, info);
     if (!wasLoaded && !UltraIM_LoadProvider(providerId)) return false;
     if (!UltraIM_GetProviderInfo(providerId, info)) return false;
@@ -1921,7 +1906,7 @@ void ChatCubeWindow::FetchTelegramCredentials(std::function<void()> then) {
             telegramRelayApiId_.clear();
             telegramRelayApiHash_.clear();
         }
-        if (telegramForm_->IsVisible()) UpdateTelegramForm();
+        UpdateTelegramForm();
         if (then) then();
     });
 }
@@ -1933,6 +1918,7 @@ void ChatCubeWindow::RefreshConversations() {
         const int row = conversations_->FindRow(activeConversation_);
         if (row >= 0) conversationList_->GetSelection()->Select(row);
         fillingList_ = false;
+        UpdateNetworkStats();
     });
 }
 
@@ -2090,6 +2076,7 @@ void ChatCubeWindow::UpsertConversation(const UltraIMConversation& conversation)
     if (row >= 0) conversationList_->GetSelection()->Select(row);
     fillingList_ = false;
     if (conversation.conversationId == activeConversation_) UpdateHeader();
+    UpdateNetworkStats();
 }
 
 void ChatCubeWindow::SetPinned(const std::string& conversationId, bool pinned) {
@@ -2445,35 +2432,312 @@ void ChatCubeWindow::AddContactOn(const std::string& provider, const std::string
     });
 }
 
-void ChatCubeWindow::ToggleMatrixForm() {
+// ============================================================ the messengers
+
+bool ChatCubeWindow::NetworkConnected(const std::string& providerId) const {
     UltraIMProviderInfo info;
-    if (!LoadNetwork(matrixProviderId_, info)) {
-        SetStatus(Tr("The Matrix module was not found (Plugins/UltraIM)."));
+    return UltraIM_GetProviderInfo(providerId, info) &&
+           (info.connectionState == UltraIMConnectionState::Connected ||
+            info.connectionState == UltraIMConnectionState::Reconnecting);
+}
+
+void ChatCubeWindow::OpenAddMessengerMenu() {
+    if (!window_ || !addMessenger_) return;
+    addMessengerMenu_ = std::make_shared<UltraCanvasMenu>("cc-add-messenger-menu", 0, 0, 220, 0);
+    addMessengerMenu_->SetMenuType(MenuType::PopupMenu);
+    int items = 0;
+    for (const auto& network : Networks()) {
+        const std::string id = network.first;
+        if (id == providerId_ || !NetworkAvailable(id) || NetworkConnected(id)) continue;
+        // After the menu has gone: the choice opens a window
+        addMessengerMenu_->AddItem(MenuItemData::Action(network.second, IconPath(id), [this, id]() {
+            if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
+                app->PostToUIThread([this, id, alive = std::weak_ptr<bool>(alive_)]() {
+                    if (auto a = alive.lock(); a && *a) AddMessenger(id);
+                });
+            }
+        }));
+        ++items;
+    }
+    if (items == 0) return;
+    addMessengerMenu_->OpenMenuAnchored(WindowRectOf(*addMessenger_), *window_, PopupElementSettings());
+}
+
+void ChatCubeWindow::AddMessenger(const std::string& providerId) {
+    UltraIMProviderInfo info;
+    if (!LoadNetwork(providerId, info)) {
+        SetStatus(TrF("The {0} module was not found (Plugins/UltraIM).", NetworkName(providerId)));
         return;
     }
-    // Signed in, the form is the keys' buttons; signed out, the sign-in.
-    if (info.connectionState == UltraIMConnectionState::Connected) {
-        matrixForm_->SetVisible(false);
-        const bool canExport = UltraIM_HasCapability(info.capabilities, UltraIMCapabilityFlags::E2EEncryption);
-        if (!canExport) SetStatus(Tr("Matrix: this ChatCube was built without end-to-end encryption."));
-        matrixKeysForm_->SetVisible(canExport && !matrixKeysForm_->IsVisible());
-    } else {
-        matrixKeysForm_->SetVisible(false);
-        matrixForm_->SetVisible(!matrixForm_->IsVisible());
+    // Connected meanwhile (a stored session that was still signing in): it
+    // has its row, and nothing to ask.
+    if (NetworkConnected(providerId)) {
+        UpdateNetworkRows();
+        return;
     }
+    ShowAccountForm(providerId);
+}
+
+std::vector<std::pair<std::string, std::shared_ptr<UltraCanvasContainer>>> ChatCubeWindow::AccountForms() const {
+    return {{matrixProviderId_, matrixForm_},       {telegramProviderId_, telegramForm_},
+            {mastodonProviderId_, mastodonForm_},   {mattermost_.providerId, mattermost_.form},
+            {zulip_.providerId, zulip_.form},       {signalProviderId_, signalForm_},
+            {xmpp_.providerId, xmpp_.form},         {irc_.providerId, irc_.form}};
+}
+
+void ChatCubeWindow::ShowAccountForm(const std::string& providerId) {
+    if (!window_ || !accountPage_) return;
+    const auto forms = AccountForms();
+    const bool known = std::any_of(forms.begin(), forms.end(),
+                                   [&](const auto& form) { return form.first == providerId && form.second; });
+    if (!known) return;
+    const std::string heading = TrF("{0} account", NetworkName(providerId));
+    const std::string title = heading + " - ChatCube";
+    const bool open = accountWindow_ && !accountClosed_;
+    if (!open) {
+        CloseAccountWindow();
+        WindowConfig wc;
+        wc.title = title;
+        // As wide as a form; as tall as the one shown, which the window
+        // follows by itself (a QR code makes it taller, the next step shorter).
+        wc.width = kAccountWindowWidth;
+        wc.minWidth = kAccountWindowWidth;
+        wc.maxWidth = kAccountWindowWidth;
+        wc.height = 260;
+        wc.minHeight = 120;
+        wc.autoResizeToContent = true;
+        wc.resizable = false;
+        wc.minimizable = false;
+        wc.maximizable = false;
+        wc.type = WindowType::Dialog;
+        wc.backgroundColor = L().ground;
+        wc.parentWindow = window_.get();
+        int hostX = 0, hostY = 0;
+        window_->GetWindowPosition(hostX, hostY);
+        wc.x = hostX + std::max(0, (static_cast<int>(window_->GetWidth()) - kAccountWindowWidth) / 2);
+        wc.y = hostY + 70;
+        accountWindow_ = CreateWindow(wc);
+        if (!accountWindow_ || !accountWindow_->IsCreated()) {
+            accountWindow_.reset();
+            SetStatus(Tr("The sign-in window could not be opened."));
+            return;
+        }
+        accountClosed_ = false;
+        OnLook(accountWindow_, [](UltraCanvasWindow& w) {
+            w.SetBackgroundColor(L().ground);
+            w.RequestRedraw();
+        });
+        accountWindow_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        accountWindow_->AddChild(accountPage_);
+        // Closed by its x, by Escape or with the main window: the forms
+        // stay (a sign-in under way goes on, and is shown again when the
+        // window is), out of a window that is going.
+        accountWindow_->onWindowClosed = [this]() {
+            accountClosed_ = true;
+            accountNetwork_.clear();
+            if (accountWindow_ && accountPage_) accountWindow_->RemoveChild(accountPage_);
+        };
+        accountWindow_->eventCallback = [this](const UCEvent& event) {
+            if (event.type == UCEventType::KeyUp && event.virtualKey == UCKeys::Escape) {
+                CloseAccountWindow();
+                return true;
+            }
+            return false;
+        };
+    }
+    // One form at a time, under the network's name.
+    for (const auto& form : forms) {
+        if (form.second) form.second->SetVisible(form.first == providerId);
+    }
+    accountNetwork_ = providerId;
+    accountHeading_->SetText(heading);
+    // What the network said last ("the session ended - sign in again").
+    const auto said = providerStatus_.find(providerId);
+    SetAccountStatus(said == providerStatus_.end() ? std::string() : said->second);
+    if (providerId == telegramProviderId_) UpdateTelegramForm();
+    accountPage_->InvalidateLayout();
+    if (open) {
+        accountWindow_->SetWindowTitle(title);
+        accountWindow_->RaiseAndFocus();
+    } else {
+        accountWindow_->Show();
+    }
+    accountWindow_->RequestRedraw();
+}
+
+void ChatCubeWindow::HideAccountForm(const std::string& providerId) {
+    if (!accountNetwork_.empty() && accountNetwork_ == providerId) CloseAccountWindow();
+}
+
+void ChatCubeWindow::CloseAccountWindow() {
+    if (accountWindow_) {
+        if (!accountClosed_) accountWindow_->Close();
+        // (onWindowClosed took the page out; a window that never told is asked to here.)
+        if (accountPage_) accountWindow_->RemoveChild(accountPage_);
+        accountWindow_.reset();
+    }
+    accountClosed_ = true;
+    accountNetwork_.clear();
+}
+
+void ChatCubeWindow::UpdateNetworkRows() {
+    if (!networkRows_ || !conversations_) return;
+    std::vector<std::pair<std::string, std::string>> connected;     // provider id, name
+    bool anyToAdd = false;
+    for (const auto& network : Networks()) {
+        if (network.first == providerId_) continue;
+        if (NetworkConnected(network.first)) connected.emplace_back(network.first, network.second);
+        else if (NetworkAvailable(network.first)) anyToAdd = true;
+    }
+    // Nothing left to add: the button goes, and the group's takes the row.
+    if (addMessenger_ && addMessenger_->IsVisible() != anyToAdd) {
+        addMessenger_->SetVisible(anyToAdd);
+        if (sidebar_) sidebar_->InvalidateLayout();
+    }
+    bool same = connected.size() == networkRowList_.size();
+    for (size_t i = 0; same && i < connected.size(); ++i) same = connected[i].first == networkRowList_[i].providerId;
+    if (!same) {
+        networkRows_->ClearChildren();
+        networkRowList_.clear();
+        for (const auto& [id, name] : connected) {
+            NetworkRow row;
+            row.providerId = id;
+            auto line = MakeRow("cc-network-" + id, 6);
+            row.name = MakeIconButton("cc-network-name-" + id, id, name, 160, false, true);
+            row.name->SetTextAlign(TextAlignment::Left);
+            row.name->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+            row.name->SetOnClick([this, id]() { ShowNetworkMenu(id); });
+            const auto said = providerStatus_.find(id);
+            row.name->SetTooltip(said == providerStatus_.end() ? name : TrF("{0}: {1}", name, said->second));
+            line->AddChild(row.name);
+            // How many messages are new, in how many chats: nothing while none is.
+            row.news = std::make_shared<UltraCanvasBadge>("cc-network-news-" + id);
+            row.news->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            BadgeStyle pill = row.news->GetStyle();
+            pill.height = 20.0f;
+            pill.paddingH = 8.0f;
+            pill.fontSize = 9.0f;
+            pill.borderWidth = 1.0f;
+            row.news->SetStyle(pill);
+            row.news->SetMargin(0, 6, 0, 0);
+            line->AddChild(row.news);
+            networkRows_->AddChild(line);
+            networkRowList_.push_back(row);
+        }
+        networkRows_->SetVisible(!networkRowList_.empty());
+        if (sidebar_) sidebar_->InvalidateLayout();
+    }
+    UpdateNetworkStats();
     if (window_) window_->RequestRedraw();
 }
 
-void ChatCubeWindow::ToggleTelegramForm() {
-    UltraIMProviderInfo info;
-    if (!LoadNetwork(telegramProviderId_, info)) {
-        SetStatus(Tr("The Telegram module was not found (Plugins/UltraIM)."));
-        return;
+void ChatCubeWindow::UpdateNetworkStats() {
+    if (!conversations_) return;
+    const int64_t now = NowMs();
+    bool anyFresh = false;
+    for (NetworkRow& row : networkRowList_) {
+        int unread = 0;
+        int chats = 0;
+        bool fresh = false;
+        for (const UltraIMConversation& c : conversations_->Conversations()) {
+            if (c.providerId != row.providerId || c.unreadCount <= 0) continue;
+            unread += c.unreadCount;
+            ++chats;
+            if (c.lastMessageTimeMs > 0 && now - c.lastMessageTimeMs < kFreshMessageMs) fresh = true;
+        }
+        if (unread != row.unread || chats != row.chats) {
+            row.unread = unread;
+            row.chats = chats;
+            row.news->SetText(unread > 0 ? TrN("{n} new message", "{n} new messages", unread) + " \xC2\xB7 " +
+                                               TrN("{n} chat", "{n} chats", chats)
+                                         : Tr("No new messages"));
+        }
+        row.fresh = fresh;
+        anyFresh = anyFresh || fresh;
     }
-    if (info.connectionState == UltraIMConnectionState::Connected) return;    // the status line says so
-    telegramForm_->SetVisible(!telegramForm_->IsVisible());
-    UpdateTelegramForm();
-    if (window_) window_->RequestRedraw();
+    // The blink runs while a pill has something fresh to show; every tick
+    // counts again, so it stops by itself once the half hour is over.
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (anyFresh && !networkBlinkTimer_ && app) {
+        networkBlinkOn_ = true;
+        networkBlinkTimer_ = app->StartTimer(kNetworkBlinkMs, true, [this](TimerId) {
+            networkBlinkOn_ = !networkBlinkOn_;
+            UpdateNetworkStats();
+        });
+    } else if (!anyFresh && networkBlinkTimer_) {
+        if (app) app->StopTimer(networkBlinkTimer_);
+        networkBlinkTimer_ = 0;
+        networkBlinkOn_ = false;
+    }
+    ColourNetworkRows();
+}
+
+// With nothing new the words are quiet, on the sidebar itself. A pill with
+// new messages is filled with the accent; one with a fresh message blinks
+// between that and its outline alone, the figures staying readable in both.
+void ChatCubeWindow::ColourNetworkRows() {
+    for (NetworkRow& row : networkRowList_) {
+        BadgeStyle& pill = row.news->GetStyle();
+        if (row.unread <= 0) {
+            pill.textColor = L().inkMuted;
+            pill.borderColor = L().sidebar;
+            row.news->SetColor(L().sidebar);
+            continue;
+        }
+        const bool lit = !row.fresh || networkBlinkOn_;
+        pill.textColor = lit ? L().onAccent : L().accent;
+        pill.borderColor = L().accent;
+        row.news->SetColor(lit ? L().accent : L().sidebar);
+    }
+}
+
+void ChatCubeWindow::ShowNetworkMenu(const std::string& providerId) {
+    if (!window_) return;
+    const auto found = std::find_if(networkRowList_.begin(), networkRowList_.end(),
+                                    [&](const NetworkRow& row) { return row.providerId == providerId; });
+    if (found == networkRowList_.end()) return;
+    UltraIMProviderInfo info;
+    UltraIM_GetProviderInfo(providerId, info);
+    // After the menu has gone: an action opens a dialog, or takes the row away
+    const auto later = [this](std::function<void()> action) {
+        return [action, alive = std::weak_ptr<bool>(alive_)]() {
+            if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
+                app->PostToUIThread([action, alive]() {
+                    if (auto a = alive.lock(); a && *a) action();
+                });
+            }
+        };
+    };
+    networkRowMenu_ = std::make_shared<UltraCanvasMenu>("cc-network-menu", 0, 0, 250, 0);
+    networkRowMenu_->SetMenuType(MenuType::PopupMenu);
+    networkRowMenu_->AddItem(MenuItemData::Header(NetworkName(providerId)));
+    if (found->unread > 0) {
+        networkRowMenu_->AddItem(MenuItemData::Action(Tr("Open the newest unread chat"),
+                                                      later([this, providerId]() { OpenNewestUnread(providerId); })));
+    }
+    // A Matrix account's keys to its encrypted rooms, to keep or to move -
+    // or why there are none.
+    if (providerId == matrixProviderId_) {
+        if (UltraIM_HasCapability(info.capabilities, UltraIMCapabilityFlags::E2EEncryption)) {
+            networkRowMenu_->AddItem(MenuItemData::Action(Tr("Export keys"), later([this]() { ExportMatrixKeys(); })));
+            networkRowMenu_->AddItem(MenuItemData::Action(Tr("Import keys"), later([this]() { ImportMatrixKeys(); })));
+        } else {
+            SetStatus(Tr("Matrix: this ChatCube was built without end-to-end encryption."));
+        }
+    }
+    networkRowMenu_->AddItem(MenuItemData::Separator());
+    networkRowMenu_->AddItem(MenuItemData::Action(Tr("Sign out"), later([this, providerId]() { SignOutOf(providerId); })));
+    networkRowMenu_->OpenMenuAnchored(WindowRectOf(*found->name), *window_, PopupElementSettings());
+}
+
+void ChatCubeWindow::OpenNewestUnread(const std::string& providerId) {
+    const UltraIMConversation* newest = nullptr;
+    for (const UltraIMConversation& c : conversations_->Conversations()) {
+        if (c.providerId != providerId || c.unreadCount <= 0) continue;
+        if (!newest || c.lastMessageTimeMs > newest->lastMessageTimeMs) newest = &c;
+    }
+    // A copy of the id: opening the chat changes the list it came from.
+    if (newest) OpenConversation(std::string(newest->conversationId));
 }
 
 void ChatCubeWindow::UpdateTelegramForm() {
@@ -2508,7 +2772,7 @@ void ChatCubeWindow::UpdateTelegramForm() {
     telegramNext_->SetText(start ? Tr("Send me the code") : scan ? Tr("Use my phone number instead") : Tr("Sign in to Telegram"));
     telegramQrButton_->SetVisible(start || step == UltraIMAuthStep::Code);
     telegramQrButton_->SetText(start ? Tr("Sign in with a QR code instead") : Tr("Scan a QR code instead"));
-    if (window_) window_->RequestRedraw();
+    if (accountWindow_ && !accountClosed_) accountWindow_->RequestRedraw();
 }
 
 void ChatCubeWindow::SignInToTelegram(bool stored) {
@@ -2533,7 +2797,7 @@ void ChatCubeWindow::SignInToTelegram(bool stored) {
                 credentials.apiId = Trim(telegramApiId_->GetText());
                 credentials.apiHash = Trim(telegramApiHash_->GetText());
                 if (credentials.phoneNumber.empty()) {
-                    SetStatus(Tr("Telegram: enter your phone number with its country code, or sign in with a QR code."));
+                    SetFormStatus(Tr("Telegram: enter your phone number with its country code, or sign in with a QR code."));
                     return;
                 }
                 break;
@@ -2567,8 +2831,14 @@ void ChatCubeWindow::SendTelegramSignIn(UltraIMCredentials credentials, bool sto
         telegramNext_->SetDisabled(false);
         telegramQrButton_->SetDisabled(false);
         if (r.code == UltraIMResultCode::NeedsInput) {
-            telegramForm_->SetVisible(true);
             UpdateTelegramForm();
+            // A stored session that asks again has ended: the status line
+            // says so, and "Add messenger" opens the form - no window opens
+            // by itself at the start.
+            if (stored) {
+                SetProviderStatus(telegramProviderId_, Tr("the session ended - sign in again"));
+                return;
+            }
             // The hint, except the QR code's: that is the link, with the
             // sign-in token in it, and the form shows it as the code.
             UltraIMProviderInfo info;
@@ -2580,14 +2850,13 @@ void ChatCubeWindow::SendTelegramSignIn(UltraIMCredentials credentials, bool sto
         }
         if (!r) {
             SetProviderStatus(telegramProviderId_, r.message);
-            if (stored) telegramForm_->SetVisible(true);
             UpdateTelegramForm();
             return;
         }
         // Nothing of the sign-in is kept here: TDLib keeps the session.
         telegramCode_->SetText("");
         telegramPassword_->SetText("");
-        telegramForm_->SetVisible(false);
+        HideAccountForm(telegramProviderId_);
         RefreshConversations();
     });
 }
@@ -2654,7 +2923,7 @@ void ChatCubeWindow::SignInToMatrix(bool stored) {
         credentials.username = Trim(matrixUser_->GetText());
         credentials.password = matrixPassword_->GetText();
         if (credentials.username.empty() || credentials.password.empty()) {
-            SetStatus(Tr("Matrix: enter your user name and password."));
+            SetFormStatus(Tr("Matrix: enter your user name and password."));
             return;
         }
         matrixSignIn_->SetDisabled(true);
@@ -2667,24 +2936,9 @@ void ChatCubeWindow::SignInToMatrix(bool stored) {
             return;
         }
         matrixPassword_->SetText("");      // not kept: the session token is
-        matrixForm_->SetVisible(false);
+        HideAccountForm(matrixProviderId_);
         RefreshConversations();
     });
-}
-
-void ChatCubeWindow::ToggleMastodonForm() {
-    UltraIMProviderInfo info;
-    if (!LoadNetwork(mastodonProviderId_, info)) {
-        SetStatus(Tr("The Mastodon module was not found (Plugins/UltraIM)."));
-        return;
-    }
-    if (info.connectionState == UltraIMConnectionState::Connected) {
-        mastodonForm_->SetVisible(false);
-        SetStatus(TrF("Mastodon: signed in as {0}", info.localUserId));
-    } else {
-        mastodonForm_->SetVisible(!mastodonForm_->IsVisible());
-    }
-    if (window_) window_->RequestRedraw();
 }
 
 void ChatCubeWindow::SignInToMastodon(bool stored) {
@@ -2693,7 +2947,7 @@ void ChatCubeWindow::SignInToMastodon(bool stored) {
     if (!stored) {
         credentials.server = Trim(mastodonServer_->GetText());
         if (credentials.server.empty()) {
-            SetStatus(Tr("Mastodon: enter your server, e.g. mastodon.social."));
+            SetFormStatus(Tr("Mastodon: enter your server, e.g. mastodon.social."));
             return;
         }
         mastodonSignIn_->SetDisabled(true);
@@ -2705,24 +2959,9 @@ void ChatCubeWindow::SignInToMastodon(bool stored) {
             SetProviderStatus(mastodonProviderId_, r.message);
             return;
         }
-        mastodonForm_->SetVisible(false);
+        HideAccountForm(mastodonProviderId_);
         RefreshConversations();
     });
-}
-
-void ChatCubeWindow::ToggleSignalForm() {
-    UltraIMProviderInfo info;
-    if (!LoadNetwork(signalProviderId_, info)) {
-        SetStatus(TrF("The {0} module was not found (Plugins/UltraIM).", std::string("Signal")));
-        return;
-    }
-    if (info.connectionState == UltraIMConnectionState::Connected) {
-        signalForm_->SetVisible(false);
-        SetStatus(TrF("{0}: signed in as {1}", std::string("Signal"), info.localUserId));
-    } else {
-        signalForm_->SetVisible(!signalForm_->IsVisible());
-    }
-    if (window_) window_->RequestRedraw();
 }
 
 void ChatCubeWindow::SignInToSignal(bool stored) {
@@ -2743,7 +2982,7 @@ void ChatCubeWindow::SignInToSignal(bool stored) {
             signalHint_->SetVisible(true);
             return;
         }
-        signalForm_->SetVisible(false);
+        HideAccountForm(signalProviderId_);
         RefreshConversations();
     });
 }
@@ -2757,11 +2996,10 @@ bool ChatCubeWindow::OnSignalEvent(const UltraIMEvent& e) {
                 UltraIMProviderInfo info;
                 UltraIM_GetProviderInfo(signalProviderId_, info);
                 SetProviderStatus(signalProviderId_, TrF("signed in as {0}", info.localUserId));
-                SetNetworkButton(signalToggle_, "Signal", TrF("{0}: signed in as {1}", std::string("Signal"), info.localUserId));
                 signalQr_->SetVisible(false);
                 signalQr_->SetContent(std::string());
                 signalHint_->SetVisible(false);
-                signalForm_->SetVisible(false);
+                HideAccountForm(signalProviderId_);
                 RefreshConversations();
             } else if (e.connectionState == UltraIMConnectionState::Error) {
                 SetProviderStatus(signalProviderId_, e.errorText);
@@ -2770,7 +3008,6 @@ bool ChatCubeWindow::OnSignalEvent(const UltraIMEvent& e) {
                 SetProviderStatus(signalProviderId_, Tr("connection lost - reconnecting\xE2\x80\xA6"));
             } else if (e.connectionState == UltraIMConnectionState::Disconnected) {
                 SetProviderStatus(signalProviderId_, Tr("signed out"));
-                SetNetworkButton(signalToggle_, "Signal", TrF("{0} account", std::string("Signal")));
             }
             return true;
         case UltraIMEventType::AuthStepChange:
@@ -2781,22 +3018,21 @@ bool ChatCubeWindow::OnSignalEvent(const UltraIMEvent& e) {
                 signalHint_->SetText(Tr("On your phone, open Signal: Settings > Linked devices > Link new device, "
                                         "and scan this code."));
                 signalHint_->SetVisible(true);
-                signalForm_->SetVisible(true);
                 SetProviderStatus(signalProviderId_, Tr("scan the code with Signal on your phone"));
-                if (window_) window_->RequestRedraw();
+                if (accountWindow_ && !accountClosed_) accountWindow_->RequestRedraw();
             }
             return true;
         case UltraIMEventType::AuthRequire:
+            // (On the status line; "Add messenger" has Signal again.)
             SetProviderStatus(signalProviderId_, Tr("this computer was unlinked - link it again"));
-            signalForm_->SetVisible(true);
-            SetNetworkButton(signalToggle_, "Signal", TrF("{0} account", std::string("Signal")));
+            UpdateNetworkRows();
             return true;
         default:
             return false;
     }
 }
 
-void ChatCubeWindow::BuildAccountForm(AccountForm& f, UltraCanvasContainer& sidebar, const std::string& serverHint,
+void ChatCubeWindow::BuildAccountForm(AccountForm& f, UltraCanvasContainer& page, const std::string& serverHint,
                                       const std::string& userHint) {
     const std::string id = "cc-" + f.providerId;
     f.form = std::make_shared<UltraCanvasContainer>(id + "-form");
@@ -2804,24 +3040,24 @@ void ChatCubeWindow::BuildAccountForm(AccountForm& f, UltraCanvasContainer& side
     f.form->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     AccountForm* form = &f;
     const auto go = [this, form](const std::string&) { SignInToAccount(*form, false); return true; };
-    f.server = MakeInput(id + "-server", serverHint, kSidebarWidth - 16);
+    f.server = MakeInput(id + "-server", serverHint, kAccountFormWidth);
     f.form->AddChild(f.server);
-    f.user = MakeInput(id + "-user", userHint, kSidebarWidth - 16);
+    f.user = MakeInput(id + "-user", userHint, kAccountFormWidth);
     f.form->AddChild(f.user);
-    f.password = MakeInput(id + "-password", Tr("Password"), kSidebarWidth - 16);
+    f.password = MakeInput(id + "-password", Tr("Password"), kAccountFormWidth);
     f.password->SetInputType(TextInputType::Password);
     f.password->onEnterPressed = go;
     f.form->AddChild(f.password);
     // The account's second step, when it has one (an authenticator's code).
-    f.code = MakeInput(id + "-code", Tr("The code from your authenticator app"), kSidebarWidth - 16);
+    f.code = MakeInput(id + "-code", Tr("The code from your authenticator app"), kAccountFormWidth);
     f.code->onEnterPressed = go;
     f.code->SetVisible(false);
     f.form->AddChild(f.code);
-    f.signIn = MakeButton(id + "-go", TrF("Sign in to {0}", f.name), kSidebarWidth - 16, true);
+    f.signIn = MakeButton(id + "-go", TrF("Sign in to {0}", f.name), kAccountFormWidth, true);
     f.signIn->SetOnClick([this, form]() { SignInToAccount(*form, false); });
     f.form->AddChild(f.signIn);
     f.form->SetVisible(false);
-    sidebar.AddChild(f.form);
+    page.AddChild(f.form);
 }
 
 ChatCubeWindow::AccountForm* ChatCubeWindow::AccountFormOf(const std::string& providerId) {
@@ -2830,25 +3066,6 @@ ChatCubeWindow::AccountForm* ChatCubeWindow::AccountFormOf(const std::string& pr
     if (providerId == xmpp_.providerId) return &xmpp_;
     if (providerId == irc_.providerId) return &irc_;
     return nullptr;
-}
-
-void ChatCubeWindow::ToggleAccountForm(AccountForm& f) {
-    UltraIMProviderInfo info;
-    if (!LoadNetwork(f.providerId, info)) {
-        SetStatus(TrF("The {0} module was not found (Plugins/UltraIM).", f.name));
-        return;
-    }
-    if (info.connectionState == UltraIMConnectionState::Connected) {
-        f.form->SetVisible(false);
-        AccountForm* form = &f;
-        UltraIM_FetchAccountProfile(f.providerId, [this, form, id = info.localUserId](const UltraIMResult& r,
-                                                                                    const UltraIMAccountProfile& p) {
-            SetStatus(TrF("{0}: signed in as {1}", form->name, r && !p.displayName.empty() ? p.displayName : id));
-        });
-    } else {
-        f.form->SetVisible(!f.form->IsVisible());
-    }
-    if (window_) window_->RequestRedraw();
 }
 
 void ChatCubeWindow::SignInToAccount(AccountForm& f, bool stored) {
@@ -2861,7 +3078,7 @@ void ChatCubeWindow::SignInToAccount(AccountForm& f, bool stored) {
             // The second step: the code alone (the provider kept the rest).
             credentials.otpCode = Trim(f.code->GetText());
             if (credentials.otpCode.empty()) {
-                SetStatus(TrF("{0}: enter the code from your authenticator app.", f.name));
+                SetFormStatus(TrF("{0}: enter the code from your authenticator app.", f.name));
                 return;
             }
         } else {
@@ -2870,9 +3087,9 @@ void ChatCubeWindow::SignInToAccount(AccountForm& f, bool stored) {
             credentials.password = f.password->GetText();
             if ((credentials.server.empty() && !f.serverOptional) || credentials.username.empty() ||
                 (credentials.password.empty() && !f.passwordOptional)) {
-                SetStatus(f.serverOptional    ? TrF("{0}: enter your address and your password.", f.name)
-                          : f.passwordOptional ? TrF("{0}: enter the server and your nickname.", f.name)
-                                               : TrF("{0}: enter the server, your account and your password.", f.name));
+                SetFormStatus(f.serverOptional    ? TrF("{0}: enter your address and your password.", f.name)
+                              : f.passwordOptional ? TrF("{0}: enter the server and your nickname.", f.name)
+                                                   : TrF("{0}: enter the server, your account and your password.", f.name));
                 return;
             }
         }
@@ -2896,7 +3113,7 @@ void ChatCubeWindow::SignInToAccount(AccountForm& f, bool stored) {
         form->password->SetText("");        // not kept: the session token is
         form->code->SetText("");
         form->code->SetVisible(false);
-        form->form->SetVisible(false);
+        HideAccountForm(form->providerId);
         RefreshConversations();
     });
 }
@@ -2911,13 +3128,11 @@ bool ChatCubeWindow::OnAccountEvent(const UltraIMEvent& e) {
                 UltraIMProviderInfo info;
                 UltraIM_GetProviderInfo(f->providerId, info);
                 SetProviderStatus(f->providerId, TrF("signed in as {0}", info.localUserId));
-                SetNetworkButton(f->toggle, f->name, TrF("{0}: signed in as {1}", f->name, info.localUserId));
                 // The account's name rather than its id, which means nothing to a person.
                 UltraIM_FetchAccountProfile(f->providerId, [this, f](const UltraIMResult& r,
                                                                      const UltraIMAccountProfile& profile) {
                     if (!r || profile.displayName.empty()) return;
                     SetProviderStatus(f->providerId, TrF("signed in as {0}", profile.displayName));
-                    SetNetworkButton(f->toggle, f->name, TrF("{0}: signed in as {1}", f->name, profile.displayName));
                 });
                 RefreshConversations();
                 // The next sign-in starts at the server again, not at a code.
@@ -2934,7 +3149,6 @@ bool ChatCubeWindow::OnAccountEvent(const UltraIMEvent& e) {
                 SetProviderStatus(f->providerId, Tr("signing in\xE2\x80\xA6"));
             } else if (e.connectionState == UltraIMConnectionState::Disconnected) {
                 SetProviderStatus(f->providerId, Tr("signed out"));
-                SetNetworkButton(f->toggle, f->name, TrF("{0} account", f->name));
             }
             return true;
         }
@@ -2944,17 +3158,13 @@ bool ChatCubeWindow::OnAccountEvent(const UltraIMEvent& e) {
             f->server->SetVisible(!code);
             f->user->SetVisible(!code);
             f->password->SetVisible(!code);
-            if (code) {
-                f->form->SetVisible(true);
-                if (!e.errorText.empty()) f->code->SetPlaceholder(e.errorText);
-            }
-            if (window_) window_->RequestRedraw();
+            if (code && !e.errorText.empty()) f->code->SetPlaceholder(e.errorText);
+            if (accountWindow_ && !accountClosed_) accountWindow_->RequestRedraw();
             return true;
         }
         case UltraIMEventType::AuthRequire:
             SetProviderStatus(f->providerId, Tr("the session ended - sign in again"));
-            f->form->SetVisible(true);
-            SetNetworkButton(f->toggle, f->name, TrF("{0} account", f->name));
+            UpdateNetworkRows();
             return true;
         default:
             return false;
@@ -4980,6 +5190,7 @@ void ChatCubeWindow::OpenSettings() {
 void ChatCubeWindow::ApplyLook() {
     RestyleForLook();
     UpdateHeader();
+    ColourNetworkRows();
     if (conversationList_) conversationList_->RequestRedraw();
     if (messageList_) messageList_->RequestRedraw();
     if (window_) window_->RequestRedraw();
@@ -5088,27 +5299,11 @@ void ChatCubeWindow::SignOutOf(const std::string& providerId) {
     }
     for (const std::string& id : gone) conversations_->Remove(id);
     if (activeProvider_ == providerId && !activeConversation_.empty()) CloseConversationView();
-    if (providerId == matrixProviderId_) {
-        SetNetworkButton(matrixToggle_, "Matrix", Tr("Matrix account"));
-        matrixKeysForm_->SetVisible(false);
-        SetProviderStatus(matrixProviderId_, Tr("signed out"));
-    } else if (providerId == telegramProviderId_) {
-        SetNetworkButton(telegramToggle_, "Telegram", Tr("Telegram account"));
-        telegramForm_->SetVisible(false);
-        SetProviderStatus(telegramProviderId_, Tr("signed out"));
-    } else if (providerId == mastodonProviderId_) {
-        SetNetworkButton(mastodonToggle_, "Mastodon", Tr("Mastodon account"));
-        mastodonForm_->SetVisible(false);
-        SetProviderStatus(mastodonProviderId_, Tr("signed out"));
-    } else if (providerId == signalProviderId_) {
-        SetNetworkButton(signalToggle_, "Signal", TrF("{0} account", std::string("Signal")));
-        signalForm_->SetVisible(false);
-        SetProviderStatus(signalProviderId_, Tr("signed out"));
-    } else if (AccountForm* f = AccountFormOf(providerId)) {
-        SetNetworkButton(f->toggle, f->name, TrF("{0} account", f->name));
-        f->form->SetVisible(false);
-        SetProviderStatus(f->providerId, Tr("signed out"));
-    }
+    // Its sign-in, if that was open, and its row go too; "Add messenger"
+    // has it again.
+    HideAccountForm(providerId);
+    SetProviderStatus(providerId, Tr("signed out"));
+    UpdateNetworkRows();
     if (conversationList_) conversationList_->RequestRedraw();
     if (window_) window_->RequestRedraw();
 }
@@ -5119,6 +5314,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
     if (e.providerId != providerId_ && e.providerId != matrixProviderId_ && e.providerId != telegramProviderId_ &&
         e.providerId != mastodonProviderId_ && e.providerId != signalProviderId_ && !AccountFormOf(e.providerId))
         return;
+    // A network connected or gone: its row above the chat list, and what
+    // "Add messenger" still offers.
+    if (e.type == UltraIMEventType::ConnectionStateChange) UpdateNetworkRows();
     if (OnAccountEvent(e) || OnSignalEvent(e)) return;
     const bool matrix = e.providerId == matrixProviderId_;
     const bool mastodon = e.providerId == mastodonProviderId_;
@@ -5231,7 +5429,16 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             if (telegram) {
                 if (e.connectionState == UltraIMConnectionState::Connected) {
                     SetProviderStatus(telegramProviderId_, Tr("signed in"));
-                    SetNetworkButton(telegramToggle_, "Telegram", Tr("Telegram: signed in"));
+                    // Signed in - also by the phone that scanned the QR
+                    // code, which answers no SignIn of ours (the one that
+                    // asked for the code was answered with it): the form has
+                    // done its work, and the link, which held the sign-in
+                    // token, goes.
+                    telegramQr_->SetContent(std::string());
+                    telegramCode_->SetText("");
+                    telegramPassword_->SetText("");
+                    UpdateTelegramForm();
+                    HideAccountForm(telegramProviderId_);
                     RefreshConversations();
                 } else if (e.connectionState == UltraIMConnectionState::Error) {
                     SetProviderStatus(telegramProviderId_, e.errorText);
@@ -5244,7 +5451,6 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                     SetProviderStatus(telegramProviderId_, (e.errorText.empty() ? Tr("signing in") : e.errorText) + "\xE2\x80\xA6");
                 } else if (e.connectionState == UltraIMConnectionState::Disconnected) {
                     SetProviderStatus(telegramProviderId_, Tr("signed out"));
-                    SetNetworkButton(telegramToggle_, "Telegram", Tr("Telegram account"));
                 }
                 break;
             }
@@ -5253,7 +5459,6 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                     UltraIMProviderInfo info;
                     UltraIM_GetProviderInfo(mastodonProviderId_, info);
                     SetProviderStatus(mastodonProviderId_, TrF("signed in as {0}", info.localUserId));
-                    SetNetworkButton(mastodonToggle_, "Mastodon", TrF("Mastodon: signed in as {0}", info.localUserId));
                     RefreshConversations();
                 } else if (e.connectionState == UltraIMConnectionState::Error) {
                     SetProviderStatus(mastodonProviderId_, e.errorText);
@@ -5262,7 +5467,6 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                     SetProviderStatus(mastodonProviderId_, Tr("signing in\xE2\x80\xA6"));
                 } else if (e.connectionState == UltraIMConnectionState::Disconnected) {
                     SetProviderStatus(mastodonProviderId_, Tr("signed out"));
-                    SetNetworkButton(mastodonToggle_, "Mastodon", Tr("Mastodon account"));
                 }
                 break;
             }
@@ -5272,7 +5476,6 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                     UltraIMProviderInfo info;
                     UltraIM_GetProviderInfo(matrixProviderId_, info);
                     SetProviderStatus(matrixProviderId_, TrF("signed in as {0}", info.localUserId));
-                    SetNetworkButton(matrixToggle_, "Matrix", TrF("Matrix: signed in as {0}", info.localUserId));
                     RefreshConversations();
                 } else if (e.connectionState == UltraIMConnectionState::Error) {
                     SetProviderStatus(matrixProviderId_, e.errorText);
@@ -5314,23 +5517,12 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             }
             break;
         case UltraIMEventType::AuthRequire:
-            if (telegram) {
-                SetProviderStatus(telegramProviderId_, Tr("the session ended - sign in again"));
-                telegramForm_->SetVisible(true);
-                SetNetworkButton(telegramToggle_, "Telegram", Tr("Telegram account"));
-                UpdateTelegramForm();
-                break;
-            }
-            if (mastodon) {
-                SetProviderStatus(mastodonProviderId_, Tr("the session ended - sign in again"));
-                mastodonForm_->SetVisible(true);
-                SetNetworkButton(mastodonToggle_, "Mastodon", Tr("Mastodon account"));
-                break;
-            }
-            if (matrix) {
-                SetProviderStatus(matrixProviderId_, Tr("the session ended - sign in again"));
-                matrixForm_->SetVisible(true);
-                SetNetworkButton(matrixToggle_, "Matrix", Tr("Matrix account"));
+            // Another messenger's session: the status line says so, and
+            // "Add messenger" has the network again.
+            if (telegram || mastodon || matrix) {
+                SetProviderStatus(e.providerId, Tr("the session ended - sign in again"));
+                if (telegram) UpdateTelegramForm();
+                UpdateNetworkRows();
                 break;
             }
             SetSignInStatus(Tr("The connection ended - sign in again."));
@@ -5340,6 +5532,10 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
         default:
             break;
     }
+    // The chat list changed: the messengers' rows count their new messages again.
+    if (e.type == UltraIMEventType::MessageReceive || e.type == UltraIMEventType::ConversationUpdate ||
+        e.type == UltraIMEventType::ConversationRemove)
+        UpdateNetworkStats();
 }
 
 } // namespace ChatCube
