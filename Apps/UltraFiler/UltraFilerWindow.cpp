@@ -65,11 +65,6 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
-// Version: 1.60.0 - a folder opened in the folder preview takes the window one level down: the
-//                  folder display moves to the folder the pane showed, the opened one selected
-//                  in it, and the pane shows the opened folder (OpenFolderFromPreview); the
-//                  path bar's parent folders are #D0D2D4 by default; Home, Computer, split view,
-//                  History and Favorites draw their icons as tall as Reload's
 // Version: 1.59.1 - iOS: an .app is never a bundle to launch or hide (macOS only)
 // Version: 1.59.0 - FTP and the other drives: a pasted or dropped folder uploads as a tree; a
 //                  failed upload or download asks Retry / Skip / Skip all / Stop; a file

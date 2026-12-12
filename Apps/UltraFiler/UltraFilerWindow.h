@@ -81,10 +81,6 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
-// Version: 1.48.0 - OpenFolderFromPreview: a folder opened in the folder preview moves the folder
-//                  display to the folder the pane showed, the opened one selected in it - the
-//                  path bar, Back / Forward and the folder tree follow - and the pane on to
-//                  the opened folder (FinishPendingPreviewStep where a drive lists later)
 // Version: 1.47.0 - a folder uploads as a tree (QueueRemoteFolderUpload; merged into a folder on
 //                  the drive, a subfolder is made only when the drive does not list it); a failed transfer asks
 //                  Retry / Skip / Skip all / Stop (AskAboutFailedTransfer); the drives' files
