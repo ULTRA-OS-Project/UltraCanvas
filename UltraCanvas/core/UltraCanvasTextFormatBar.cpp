@@ -1,5 +1,7 @@
 // core/UltraCanvasTextFormatBar.cpp
 // The text formatting bar: see include/UltraCanvasTextFormatBar.h.
+// Version: 1.2.1 - the line-spacing and letter-spacing icons show under a dark theme: a mask in the
+//                  muted ink there (a tint cannot lighten dark line art)
 // Version: 1.2.0 - the Font list is an UltraCanvasFontPicker: the document's fonts, the recent
 //                  ones, every family with its format icon, the styles list; a style chosen
 //                  is the family (its face's own name) with Bold and Italic; AddTextFormatFonts
@@ -517,8 +519,14 @@ void UltraCanvasTextFormatBar::ApplyTheme(const UltraCanvasTheme& theme) {
         st.separatorColor = r.line;
         alignSwitch->SetStyle(st);
     }
-    for (auto* image : { lineSpacingIcon.get(), letterSpacingIcon.get() })
-        if (image) image->SetTintColor(r.inkMuted);
+    // The two spacing icons are dark line art. A tint multiplies, so it
+    // leaves them dark on a dark bar: there they are drawn as a mask in the
+    // muted ink. Under a light theme they stay as they were, tinted.
+    for (auto* image : { lineSpacingIcon.get(), letterSpacingIcon.get() }) {
+        if (!image) continue;
+        image->SetTintColor(r.inkMuted);
+        image->SetMaskColor(theme.dark ? r.inkMuted : Colors::Transparent);
+    }
     for (auto& rule : rules) rule->SetColor(r.line);
     RequestRedraw();
 }
