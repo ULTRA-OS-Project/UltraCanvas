@@ -1,6 +1,9 @@
 // core/UltraNet/UltraNetHttpEasy.cpp
 // Shared libcurl easy-handle plumbing: callbacks, option-setting,
 // finalisation. Used by both the sync and the async HTTP code paths.
+// Version: 0.5.4 - Android: libcurl trusts the platform's roots (CAINFO_BLOB);
+//                  ApplyCaTrust shared with the WebSocket; a failed transfer
+//                  says curl's specific reason, not only its error class
 // Version: 0.5.3 - iOS: no CA file, so libcurl verifies against the system's
 //                  trust store (SecTrust)
 // Version: 0.5.2 - the proxy through UltraNet_ResolveProxy (the system's by
@@ -15,7 +18,7 @@
 // Version: 0.4.0 - OpenBodyFile / ApplyBodyFile: a request body read from a file as it is sent
 // Version: 0.3.2 - a synchronous transfer ends when its thread's abort check
 //                  says so (UltraNet_SetThreadAbortCheck)
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNetHttpEasy.h"
@@ -39,6 +42,9 @@
 #ifndef _WIN32
 #include <sys/stat.h>
 #include <sys/utsname.h>
+#if defined(__ANDROID__)
+#include <dirent.h>
+#endif
 #else
 #include <windows.h>
 #endif
@@ -105,7 +111,64 @@ namespace {
     struct CaTrust {
         std::string bundle;   // CURLOPT_CAINFO
         std::string dir;      // CURLOPT_CAPATH
+        std::string pem;      // CURLOPT_CAINFO_BLOB (Android: the system's roots)
+        std::string pemFrom;  // where `pem` was read, for diagnostics
     };
+
+#if defined(__ANDROID__)
+    // Android's system roots, as one PEM text for CURLOPT_CAINFO_BLOB.
+    //
+    // libcurl for Android is cross-compiled, so its CMake never looks for a CA
+    // bundle (it does not on a cross build) and CURL_CA_FALLBACK is off: with
+    // no CAINFO / CAPATH its OpenSSL store is EMPTY and every https:// request
+    // fails with "SSL peer certificate or SSH remote key was not OK" (CURLE_
+    // PEER_FAILED_VERIFICATION) - on every host, whatever its certificate. An
+    // app sandbox has no /etc/ssl either. The platform's roots are one PEM file
+    // per certificate in the directories below - the same ones UltraNet's own
+    // TLS reads (OS/Linux/UltraNetTlsImpl.cpp, AndroidSystemRoots). Not handed
+    // over as CAPATH: Android names the files by the pre-1.0 subject hash,
+    // which OpenSSL's hash-directory lookup no longer computes, so it would
+    // find nothing. Each file holds the PEM block followed by a text dump;
+    // only the blocks are kept. The first directory with roots wins.
+    std::string AndroidSystemRootsPem(std::string& from) {
+        static const char* const kDirs[] = {
+            "/apex/com.android.conscrypt/cacerts",   // Android 14+: the updatable store
+            "/system/etc/security/cacerts",          // the classic location
+        };
+        static const std::string kBegin = "-----BEGIN CERTIFICATE-----";
+        static const std::string kEnd   = "-----END CERTIFICATE-----";
+        for (const char* dir : kDirs) {
+            DIR* handle = opendir(dir);
+            if (!handle) continue;
+            std::string pem;
+            while (dirent* entry = readdir(handle)) {
+                if (entry->d_name[0] == '.') continue;
+                const std::string path = std::string(dir) + "/" + entry->d_name;
+                std::FILE* f = UltraCanvas::OpenFileUtf8(path.c_str(), "rb");
+                if (!f) continue;
+                std::string text;
+                char buf[4096];
+                std::size_t n = 0;
+                while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) text.append(buf, n);
+                std::fclose(f);
+                for (std::size_t at = text.find(kBegin); at != std::string::npos;
+                     at = text.find(kBegin, at)) {
+                    const std::size_t end = text.find(kEnd, at);
+                    if (end == std::string::npos) break;
+                    pem.append(text, at, end + kEnd.size() - at);
+                    pem += '\n';
+                    at = end + kEnd.size();
+                }
+            }
+            closedir(handle);
+            if (!pem.empty()) {
+                from = std::string("the Android system store (") + dir + ")";
+                return pem;
+            }
+        }
+        return {};
+    }
+#endif
 
     const CaTrust& DiscoverCaTrust() {
         static const CaTrust trust = [] {
@@ -130,6 +193,12 @@ namespace {
             // the Mac's file system, where the probe below would find the
             // Mac's /etc/ssl/cert.pem and test something a device never does.
             return t;
+#endif
+
+#if defined(__ANDROID__)
+            // Android: the platform's roots, in memory (AndroidSystemRootsPem).
+            t.pem = AndroidSystemRootsPem(t.pemFrom);
+            if (!t.pem.empty()) return t;
 #endif
 
 #ifdef _WIN32
@@ -556,6 +625,38 @@ UltraNetResultCode MapCurlError(CURLcode rc, long httpStatus) {
     }
 }
 
+void ApplyCaTrust(CURL* easy, const std::string& caBundlePath) {
+    if (!caBundlePath.empty()) {
+        curl_easy_setopt(easy, CURLOPT_CAINFO, caBundlePath.c_str());
+    } else {
+        // No application-supplied bundle: point libcurl at the trust anchors
+        // this system actually has (see DiscoverCaTrust above). When nothing
+        // is found, libcurl's own defaults stay in effect.
+        const CaTrust& trust = DiscoverCaTrust();
+        if (!trust.bundle.empty()) {
+            curl_easy_setopt(easy, CURLOPT_CAINFO, trust.bundle.c_str());
+        }
+        if (!trust.dir.empty()) {
+            curl_easy_setopt(easy, CURLOPT_CAPATH, trust.dir.c_str());
+        }
+#if LIBCURL_VERSION_NUM >= 0x074D00 /* 7.77.0: CURLOPT_CAINFO_BLOB */
+        if (!trust.pem.empty()) {
+            // The text lives as long as the process (DiscoverCaTrust's
+            // static); libcurl copies the blob struct, not the bytes.
+            curl_blob blob{};
+            blob.data  = const_cast<char*>(trust.pem.data());
+            blob.len   = trust.pem.size();
+            blob.flags = CURL_BLOB_NOCOPY;
+            curl_easy_setopt(easy, CURLOPT_CAINFO_BLOB, &blob);
+        }
+#endif
+    }
+    // Windows: trust the system certificate store (auto-updated roots) on top
+    // of any bundle above, and check revocation the way browsers do (see
+    // UltraNetCurlTls.h). No-op elsewhere.
+    ultranet_curltls::Apply(easy);
+}
+
 curl_slist* ConfigureEasyHandle(CURL* easy,
                                 const UltraNetHttpRequest& request,
                                 const UltraNetConfig& cfg,
@@ -656,24 +757,14 @@ curl_slist* ConfigureEasyHandle(CURL* easy,
         curl_easy_setopt(easy, CURLOPT_SSL_VERIFYHOST, 2L);
     }
     if (opt.capturePeerCertificate) curl_easy_setopt(easy, CURLOPT_CERTINFO, 1L);
-    if (!cfg.caBundlePath.empty()) {
-        curl_easy_setopt(easy, CURLOPT_CAINFO, cfg.caBundlePath.c_str());
-    } else {
-        // No application-supplied bundle: point libcurl at the trust anchors
-        // this system actually has (see DiscoverCaTrust above). When nothing
-        // is found, libcurl's own defaults stay in effect.
-        const CaTrust& trust = DiscoverCaTrust();
-        if (!trust.bundle.empty()) {
-            curl_easy_setopt(easy, CURLOPT_CAINFO, trust.bundle.c_str());
-        }
-        if (!trust.dir.empty()) {
-            curl_easy_setopt(easy, CURLOPT_CAPATH, trust.dir.c_str());
-        }
+    ApplyCaTrust(easy, cfg.caBundlePath);
+    // curl's specific reason for a failure ("SSL certificate problem: unable
+    // to get local issuer certificate", "schannel: ... untrusted root"), read
+    // by FinalizeFromEasy; curl_easy_strerror names only the error class.
+    if (sink) {
+        sink->curlError[0] = '\0';
+        curl_easy_setopt(easy, CURLOPT_ERRORBUFFER, sink->curlError);
     }
-    // Windows: trust the system certificate store (auto-updated roots) on top
-    // of any bundle above, and check revocation the way browsers do (see
-    // UltraNetCurlTls.h). No-op elsewhere.
-    ultranet_curltls::Apply(easy);
 
     // The request's own proxy, else the module-wide one (the operating
     // system's by default); a direct connection keeps libcurl from reading
@@ -747,6 +838,9 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
                                 const std::string& url,
                                 UltraNetResponse& response,
                                 const WriteSink& sink) {
+    // The transfer is over: the handle must not point at the sink's error
+    // buffer once the sink is gone (it is read below).
+    curl_easy_setopt(easy, CURLOPT_ERRORBUFFER, static_cast<char*>(nullptr));
     const bool exceededLimit = sink.exceededLimit;
     long status = 0;
     curl_easy_getinfo(easy, CURLINFO_RESPONSE_CODE, &status);
@@ -848,7 +942,13 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
     } else {
         result.code    = MapCurlError(rc, status);
         result.success = false;
-        result.message = curl_easy_strerror(rc);
+        // curl's own reason when it left one (the error buffer), else the
+        // name of the error class.
+        std::string detail(sink.curlError);
+        while (!detail.empty() &&
+               (detail.back() == '\n' || detail.back() == '\r' || detail.back() == ' '))
+            detail.pop_back();
+        result.message = detail.empty() ? std::string(curl_easy_strerror(rc)) : detail;
         response.transferError = result.message;
         // The connection chain - which address, TLS, library versions, trust
         // roots - as an FTP failure carries it, for whoever shows the
@@ -989,6 +1089,7 @@ std::string UltraNet_DescribeTrustRoots() {
     std::string roots;
     if (!trust.bundle.empty()) roots = trust.bundle;
     if (!trust.dir.empty()) roots += (roots.empty() ? "" : " and ") + trust.dir;
+    if (!trust.pemFrom.empty()) roots += (roots.empty() ? "" : " and ") + trust.pemFrom;
 #ifdef _WIN32
     // Every UltraNet handle sets CURLSSLOPT_NATIVE_CA (UltraNetCurlTls.h), and
     // Schannel is given no file at all (DiscoverCaTrust).

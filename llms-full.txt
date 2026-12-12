@@ -114986,6 +114986,21 @@ backend (`UltraCanvas/OS/` holds Linux, Android, BSD, Windows, macOS and
 WASM), so ULTRA OS inherits the Linux row above; a native backend remains
 planned (see the status table below).
 
+**Trust roots.** Every libcurl handle UltraNet opens for HTTP or a WebSocket
+gets its trust anchors from one place (`ApplyCaTrust`,
+`core/UltraNet/UltraNetHttpEasy.cpp`): `UltraNetConfig::caBundlePath` when set,
+otherwise what the system has. That is the distribution's CA file or
+directory on Linux, the Windows certificate store under Schannel (with
+best-effort revocation), and SecTrust on iOS. On Android it is the platform's
+own roots from `/apex/com.android.conscrypt/cacerts` or
+`/system/etc/security/cacerts`, handed to libcurl in memory. libcurl for
+Android is cross-compiled with no CA bundle, so without them its store is
+empty and every `https://` / `wss://` fails with "SSL peer certificate or SSH
+remote key was not OK". `UltraNet_DescribeTrustRoots()` names which one is in
+use, and a failed transfer reports libcurl's own reason (for example "SSL
+certificate problem: unable to get local issuer certificate", or "schannel:
+... untrusted root"), not only its error class.
+
 ---
 
 ## Protocols at a glance
@@ -117557,12 +117572,6 @@ failures and their meaning:
 The answer file (`GenerateAutounattendXml`) and first-boot orchestration
 are deliberately marked experimental until this run has passed; iteration
 happens against these logs.
-
-==============================================================================
-FILE: Docs/Modules/UltraWin/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** A Theme button beside the title of UltraWin Manager opens the choice. System follows the desktop, Light and Dark hold for UltraWin Manager alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 
 ==============================================================================
 FILE: Docs/Modules/Vectorizer/README.md
@@ -120635,12 +120644,6 @@ honestly and ultimately solved by ULTRA OS's per-app isolation and a
 secure-window compositor hint, for which this app is an ideal first customer.
 
 ==============================================================================
-FILE: Docs/UltraAuthenticator/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** A Theme row under Display in Settings. System follows the desktop, Light and Dark hold for UltraAuthenticator alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
-
-==============================================================================
 FILE: Docs/UltraAccount/README.md
 ==============================================================================
 
@@ -120813,12 +120816,6 @@ UltraAuthenticator (the printed recovery code keeps working meanwhile).
   browser has, here too.
 
 ==============================================================================
-FILE: Docs/UltraAccount/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** A Theme button beside the status line, on every page, opens the choice. System follows the desktop, Light and Dark hold for UltraAccount alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
-
-==============================================================================
 FILE: Docs/UltraFeedback/README.md
 ==============================================================================
 
@@ -120942,12 +120939,6 @@ the other applications.
 Drafts kept while offline, and a notification while UltraFeedback is not
 running (the email covers that). The team's side is
 [UltraFeedback Admin](../UltraFeedbackAdmin/README.md).
-
-==============================================================================
-FILE: Docs/UltraFeedback/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** A Theme button in the top bar opens the choice. System follows the desktop, Light and Dark hold for UltraFeedback alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 
 ==============================================================================
 FILE: Docs/UltraFeedbackAdmin/README.md
@@ -121131,12 +121122,6 @@ beyond its status, new-item notifications on the desktop, saved filters,
 and a link from an item to a GitHub issue.
 
 ==============================================================================
-FILE: Docs/UltraFeedbackAdmin/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** A Theme button in the top bar opens the choice. System follows the desktop, Light and Dark hold for UltraFeedback Admin alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
-
-==============================================================================
 FILE: Docs/UltraPassword/README.md
 ==============================================================================
 
@@ -121291,12 +121276,6 @@ framework is built. `-DBUILD_TESTS=ON` adds `UltraPasswordTests`, which checks
 the model, the payload round trip, the vault file and its exports, wrong
 passwords and tampering, the unlock back-off, CSV in and out (Chrome and
 Bitwarden layouts included) and the generator.
-
-==============================================================================
-FILE: Docs/UltraPassword/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** A Theme button in the toolbar opens the choice. System follows the desktop, Light and Dark hold for UltraPassword alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 
 ==============================================================================
 FILE: Docs/UltraClipboard/README.md
@@ -121473,12 +121452,6 @@ encryption does not protect against that; leaving such programs' copies out,
 or pausing the recording, does.
 
 ==============================================================================
-FILE: Docs/UltraClipboard/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** A Theme row under Display in the settings dialog. System follows the desktop, Light and Dark hold for UltraClipboard alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
-
-==============================================================================
 FILE: Docs/UltraNotifications/README.md
 ==============================================================================
 
@@ -121562,12 +121535,6 @@ UltraNotifications --version | --help
 `BUILD_ULTRANOTIFICATIONS` (on by default) builds it wherever the
 `UltraMessageCenter` library is built. It is packaged with the other
 applications on Linux, Windows and macOS.
-
-==============================================================================
-FILE: Docs/UltraNotifications/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** A Theme button in the footer opens the choice. System follows the desktop, Light and Dark hold for UltraNotifications alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 
 ==============================================================================
 FILE: Docs/UltraSnip/README.md
@@ -121716,12 +121683,6 @@ change is kept in the settings folder and shows at the next start.
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
-
-==============================================================================
-FILE: Docs/UltraSnip/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** Settings > Display > Theme. System follows the desktop, Light and Dark hold for UltraSnip alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 
 ==============================================================================
 FILE: Docs/FontFinder/README.md
@@ -121924,12 +121885,6 @@ It covers the refused lists, a folder mirror and an HTTP one with its 304,
 and installing and removing on Linux into a temporary `XDG_DATA_HOME`.
 
 ==============================================================================
-FILE: Docs/FontFinder/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** Display > Theme under the filters in the left column. System follows the desktop, Light and Dark hold for FontFinder alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
-
-==============================================================================
 FILE: Docs/UltraToDo/README.md
 ==============================================================================
 
@@ -122113,12 +122068,6 @@ alarms are shown in the window alone. The task model and the store
 reminders and the store.
 
 ==============================================================================
-FILE: Docs/UltraToDo/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** A Theme section in the settings dialog (which grew to hold it). System follows the desktop, Light and Dark hold for UltraToDo alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
-
-==============================================================================
 FILE: Docs/UltraPaint/FeatureGapAnalysis.md
 ==============================================================================
 
@@ -122211,12 +122160,6 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
-
-==============================================================================
-FILE: Docs/UltraPaint/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** Edit > Settings > Display > Theme; Restore defaults on that page goes back to System. System follows the desktop, Light and Dark hold for UltraPaint alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -122458,12 +122401,6 @@ asks, one printer after another, and the answer follows its other sections:
 | A network printer never appears | DNS-SD does not cross routers: name it in `ULTRACANVAS_IPP_PRINTERS=ipp://<address>/ipp/print`. A printer that offers only `ipps://` with a self-signed certificate, or asks for a password, is not supported yet. |
 | *Could not ask the printer* | The printer did not answer the status request: switched off, unreachable, or (CUPS) the queue was deleted. The reason line says which. |
 | A printer shows no *Supplies* | It reported none — common for printers that have no level sensors. On Windows it also happens when the driver does not report levels *and* the printer cannot be asked over IPP: it is connected by USB, it does not speak IPP, or a firewall blocks port 631. |
-
-==============================================================================
-FILE: Docs/DeviceExplorer/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** A Theme button in the toolbar opens the choice (the panel's new `AddToolbarElement`; the demo page, which hosts the same panel, has none). System follows the desktop, Light and Dark hold for DeviceExplorer alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 
 ==============================================================================
 FILE: Docs/UltraDesktop/Manual.md
@@ -124483,12 +124420,6 @@ The version is the first line of `Docs/UltraCanvasStart/CHANGELOG.md`, read by
 to the application gets a new entry there.
 
 ==============================================================================
-FILE: Docs/UltraCanvasStart/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** A Theme button in the header, beside Guide and Report, opens the choice. System follows the desktop, Light and Dark hold for UltraCanvasStart alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
-
-==============================================================================
 FILE: Docs/UltraMail/AccountSetup.md
 ==============================================================================
 
@@ -126333,12 +126264,6 @@ folder.
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
 
 ==============================================================================
-FILE: Docs/UltraMail/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **A theme of its own: System, Light or Dark.** Settings > Display > Theme, the first page under Display. System follows the desktop, Light and Dark hold for UltraMail alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
-
-==============================================================================
 FILE: Docs/UltraVideo/README.md
 ==============================================================================
 
@@ -126654,17 +126579,6 @@ headless, the player part skips itself without GStreamer plugins).
 ## Not yet
 
 The proposal's roadmap (§11) has the order.
-
-==============================================================================
-FILE: Docs/UltraVideo/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **The eye opens a Theme choice: System, Light or Dark for UltraVideo alone.** It only flipped
-  between light and dark, the choice belonged to the project, and a new project went back to the
-  desktop's look. The choice is now UltraVideo's own (`Appearance.UltraVideo.conf`, the framework's
-  `SetAppLook`): it applies at once, holds for every project and is kept for the next start; System
-  follows the desktop again. A project saved with a look of its own still opens in it until a look is
-  chosen from the menu.
 
 ==============================================================================
 FILE: Docs/UltraPress/README.md
@@ -127101,16 +127015,6 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
-
-==============================================================================
-FILE: Docs/UltraPress/changelog.d/app-theme-choice.md
-==============================================================================
-
-- **The look is chosen from three: System, Light or Dark.** The side column's button only flipped
-  between light and dark, and once pressed there was no way back to following the desktop. It now
-  opens the Theme choice; the look is UltraPress's own (`Appearance.UltraPress.conf`, the framework's
-  `SetAppLook`), applies at once and is kept for the next start. A light or dark look kept in
-  `settings.json` by 0.9 is taken over on the first start, so nobody's choice is lost.
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/README.md
