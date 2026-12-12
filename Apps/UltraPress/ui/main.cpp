@@ -6,9 +6,18 @@
 // page rendered on real elements in the middle, the selected block's
 // properties on the right (ui/UltraPressWindow.h). The renderer is the one
 // that becomes the published page under Emscripten.
+// A folder that holds no site.json but HTML pages - a website that already
+// exists - opens in the website editor instead (ui/UltraPressHtmlSiteWindow.h):
+// its pages as a visitor sees them, walked by their own links, their text
+// edited in place and saved back into the same files. (That came with
+// 0.10; its history line is left out of the list below on purpose, where
+// the look's change of the same version adds its own - two lines added at
+// one place are a merge conflict.)
 //
 //   UltraPress                       the start window: open a site folder, or create a site
 //   UltraPress <site-dir>            open a site folder in the editor
+//   UltraPress <website-dir>         open an existing website's folder (or one of
+//                                    its .html files) to edit its text
 //   UltraPress <site-dir> --check    render every page without a window and
 //                                    print the element counts and warnings
 //   UltraPress <command> ...         new, check, page, publish, import, hosts, media, help
@@ -20,6 +29,8 @@
 // UltraFIBU, started with nothing it opens a window rather than printing
 // its usage: a double-click on Windows gave that usage a console that
 // closed before it could be read, which looked like a crash.
+// Version: 0.11.0 - the application initialised by its name, not argv[0], so that its catalogue
+//                   (media/locale/<language>/UltraPress.json) is found; the window's texts through Tr
 // Version: 0.10.0 - the look is the application's own (SetAppLook, Appearance.UltraPress.conf): System,
 //                   Light or Dark; a look kept in settings.json by 0.9 is taken over once
 // Version: 0.9.0 - the theme under the Own policy: ThemeFor over the settings' look and the desktop, the host's fonts
@@ -33,10 +44,12 @@
 // Version: 0.4.1 - one program: the commands and the window
 // Version: 0.3.0 - editing: blocks added, moved, removed and their properties changed; Save
 // Version: 0.2.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressBlocks.h"
 #include "UltraPressCli.h"
+#include "UltraPressHtmlSite.h"
+#include "UltraPressHtmlSiteWindow.h"
 #include "UltraPressModel.h"
 #include "UltraPressRender.h"
 #include "UltraPressSettings.h"
@@ -48,12 +61,15 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -71,6 +87,7 @@ int Usage() {
                  "UltraPress %s\n"
                  "  UltraPress                      the start window: open a site folder, or create a site\n"
                  "  UltraPress <site-dir>           open a site folder in the editor\n"
+                 "  UltraPress <website-dir>        open an existing website's folder (or one of its .html files) to edit its text\n"
                  "  UltraPress <site-dir> --check   render every page without a window, print what was built\n"
                  "  UltraPress <command> ...        new, check, page, publish, import, hosts, media; `UltraPress help` lists them\n"
                  "  UltraPress --version\n",
@@ -109,12 +126,13 @@ int RunCheck(const UltraPress::Site& site, const std::string& siteDir) {
 // The site folder's errors as one line for the start window.
 std::string FirstError(const std::vector<std::string>& errors, const std::string& siteDir) {
     for (const std::string& error : errors) std::fprintf(stderr, "%s\n", error.c_str());
-    return errors.empty() ? "\"" + siteDir + "\" could not be opened as a site." : errors.front();
+    return errors.empty() ? TrF("\"{0}\" could not be opened as a site.", siteDir) : errors.front();
 }
 
 // Static lifetime: under Emscripten Run() never returns and unwinds
 // main()'s frame while the loop keeps ticking.
 std::unique_ptr<UltraPress::EditorWindow> g_editor;
+std::unique_ptr<UltraPress::HtmlSiteWindow> g_website;
 UltraPress::StartWindow g_start;
 // The program's settings, read once at the start and written when they
 // change: the recent list as the start window changes it, the look and the
@@ -135,7 +153,7 @@ std::string OpenEditor(const std::string& siteDir, UltraPress::Site site) {
     cfg.height = g_settings.windowHeight >= 600 ? g_settings.windowHeight : 920;
     cfg.backgroundColor = UltraCanvasTheme::Current().roles.ground;
     auto window = CreateWindow(cfg);
-    if (!window) return "The editor window could not be created.";
+    if (!window) return Tr("The editor window could not be created.");
     // The size is read off the window as it closes, and the settings are
     // written once then: the size and the look the editor ended in. The
     // window is captured raw: it owns the callback, so a shared_ptr here
@@ -153,6 +171,63 @@ std::string OpenEditor(const std::string& siteDir, UltraPress::Site site) {
     g_editor = std::make_unique<UltraPress::EditorWindow>(std::move(site), siteDir);
     g_editor->SetDark(UltraCanvasTheme::Current().dark);
     g_editor->Build(window);
+#if defined(__EMSCRIPTEN__)
+    window->Maximize();
+#endif
+    window->Show();
+    return std::string();
+}
+
+// Whether `path` is a website that already exists rather than a site of
+// UltraPress's own: an HTML file, or a folder with HTML pages and no
+// site.json.
+bool IsWebsite(const std::string& path) {
+    std::error_code ec;
+    const std::filesystem::path fsPath = PathFromUtf8(path);
+    if (std::filesystem::is_regular_file(fsPath, ec)) return UltraPress::HtmlSite::IsPageFile(path);
+    if (std::filesystem::is_regular_file(fsPath / "site.json", ec)) return false;
+    return UltraPress::HtmlSite::HoldsPages(path);
+}
+
+// Opens an existing website - its folder, or one of its HTML files, whose
+// folder is then the site and which is the page shown first - in the
+// website editor. Why not, as one line, or an empty string.
+std::string OpenWebsite(const std::string& path) {
+    std::error_code ec;
+    std::filesystem::path folder = PathFromUtf8(path);
+    std::string firstPage;
+    if (std::filesystem::is_regular_file(folder, ec)) {
+        firstPage = PathToUtf8(folder.filename());
+        folder = folder.parent_path();
+        if (folder.empty()) folder = ".";
+    }
+    UltraPress::HtmlSite site;
+    std::string error;
+    if (!site.Open(PathToUtf8(folder), error)) return error;
+    WindowConfig cfg;
+    cfg.title = site.Name() + " - UltraPress " ULTRAPRESS_VERSION;
+    cfg.width = g_settings.windowWidth >= 900 ? g_settings.windowWidth : 1500;
+    cfg.height = g_settings.windowHeight >= 600 ? g_settings.windowHeight : 920;
+    cfg.backgroundColor = UltraCanvasTheme::Current().roles.ground;
+    auto window = CreateWindow(cfg);
+    if (!window) return Tr("The editor window could not be created.");
+    // As the block editor's window: the size is read off as it closes and
+    // the settings written once; the window captured raw (it owns the
+    // callback).
+    UltraCanvasWindow* raw = window.get();
+    window->onWindowClosed = [raw]() {
+        int width = 0, height = 0;
+        raw->GetWindowSize(width, height);
+        if (width > 0 && height > 0) {
+            g_settings.windowWidth = width;
+            g_settings.windowHeight = height;
+        }
+        g_settings.Save(g_settingsDir);
+    };
+    g_website = std::make_unique<UltraPress::HtmlSiteWindow>(std::move(site));
+    g_website->SetDark(UltraCanvasTheme::Current().dark);
+    g_website->Build(window);
+    if (!firstPage.empty() && g_website->Site().HasPage(firstPage)) g_website->ShowPage(firstPage);
 #if defined(__EMSCRIPTEN__)
     window->Maximize();
 #endif
@@ -192,7 +267,10 @@ int main(int argc, char* argv[]) {
     }
 
     static UltraCanvasApplication app;
-    if (!app.Initialize(argv[0])) return 1;
+    // By name, not argv[0]: the name is also the one the application's
+    // catalogue is looked up by (media/locale/<language>/UltraPress.json),
+    // and a path finds none.
+    if (!app.Initialize("UltraPress")) return 1;
 
     // The settings - the look chosen last, or the desktop's - before any
     // window is built, so that every element that follows the theme is born
@@ -217,11 +295,21 @@ int main(int argc, char* argv[]) {
     });
     UltraCanvasTheme::AddChangeHandler([](const UltraCanvasTheme& theme) {
         if (g_editor && g_editor->IsDark() != theme.dark) g_editor->SetDark(theme.dark);
+        if (g_website && g_website->IsDark() != theme.dark) g_website->SetDark(theme.dark);
     });
 
-    // Open a site folder in the editor; why not, or an empty string. A site
-    // that opened is remembered for the start window's list.
+    // Open a site folder in the editor - or an existing website in the
+    // website editor; why not, or an empty string. A site that opened is
+    // remembered for the start window's list.
     auto open = [](const std::string& dir) -> std::string {
+        if (IsWebsite(dir)) {
+            const std::string error = OpenWebsite(dir);
+            if (error.empty()) {
+                g_settings.RememberSite(dir);
+                g_settings.Save(g_settingsDir);
+            }
+            return error;
+        }
         UltraPress::Site site;
         std::vector<std::string> errors;
         if (!UltraPress::LoadSite(dir, site, errors)) return FirstError(errors, dir);
@@ -238,7 +326,7 @@ int main(int argc, char* argv[]) {
     // offers to open or create one.
     std::string hint;
     if (siteDir.empty()) {
-        hint = "No site is open yet. Open a site folder, or create a new site.";
+        hint = Tr("No site is open yet. Open a site folder or an existing website's folder, or create a new site.");
     } else {
         const std::string error = open(siteDir);
         if (error.empty()) {

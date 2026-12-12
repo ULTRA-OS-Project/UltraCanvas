@@ -8,6 +8,8 @@
 // (BuildOptions::mediaFactory).
 // The CSSLayout engine then does all measurement and layout natively —
 // there is no separate HTML layout engine.
+// Version: 1.21.0 - BuildResult::textRuns: every label with the nodes it shows,
+//                   for an editor that changes a text in place (HTMLSourceText.h)
 // Version: 1.20.0 - BuildOptions::onLinkedImageContextMenu: a right-click on a
 //                   linked picture, with its href (Copy link)
 // Version: 1.19.0 - BuildOptions::mediaFactory and MediaRequest: <video> and
@@ -41,13 +43,14 @@
 // Version: 1.3.0 - background-position
 // Version: 1.2.0 - viewport width for @media; background images; margin: auto
 // Version: 1.1.0 - tables on the CSSLayout table engine; inline-block boxes
-// Last Modified: 2026-10-24
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "HTMLReader/HTMLDocument.h"
 #include "HTMLReader/HTMLForms.h"
 #include "HTMLReader/HTMLParser.h"
+#include "HTMLReader/HTMLSourceText.h"
 #include "HTMLReader/HTMLStyleResolver.h"
 
 #include "UltraCanvasContainer.h"
@@ -166,6 +169,18 @@ struct BuildOptions {
     std::function<std::shared_ptr<UltraCanvasUIElement>(const MediaRequest& request)> mediaFactory;
 };
 
+// One label of the built tree and what it shows: the element whose inline
+// content it is and, in order, the text nodes, <br>s and inline pictures the
+// label drew (an inline element hidden by CSS is not among them). With the
+// document's source, HTML::SourceText turns `parts` into the text a field
+// edits and the edit back into the source - a click on the label can open
+// an editor over exactly that text.
+struct BuiltTextRun {
+    std::shared_ptr<UltraCanvasLabel> label;
+    const Node* block = nullptr;
+    std::vector<SourceTextPart> parts;
+};
+
 struct BuildResult {
     std::shared_ptr<UltraCanvasContainer> root;
     std::string title;
@@ -185,6 +200,11 @@ struct BuildResult {
     // there are any). Keep them: they hold the radio groups, and Save /
     // Restore carry what was typed across a rebuild.
     std::vector<std::shared_ptr<FormController>> forms;
+
+    // Every label built from inline content, in document order, with the
+    // nodes it shows (BuiltTextRun). The nodes are the document's: they
+    // live as long as it does.
+    std::vector<BuiltTextRun> textRuns;
 };
 
 class ElementBuilder {
@@ -212,6 +232,10 @@ private:
     // markup (same bytes the text layout reports from hit testing) and the
     // link ranges found in it.
     std::string runPlain;
+    // The nodes the run shows, in order (BuiltTextRun::parts), and the runs
+    // of the build so far.
+    std::vector<SourceTextPart> runParts;
+    std::vector<BuiltTextRun> builtRuns;
     std::vector<LabelTextLink> runLinks;
     // Of those, the hrefs whose link asks for another window
     // (onLinkActivatedNewWindow). By href: should one run link the same

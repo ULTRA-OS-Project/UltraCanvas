@@ -4,13 +4,17 @@
 // accordion opens and closes, a form hands its fields to the callback, the
 // theme's colours reach the palette, and the example site renders with no
 // warning but its missing pictures.
+// Version: 0.6.0 - the website editor without a window: an existing website walked by its links, its text
+//                  edited where it is shown, saved into its files; the start window opens such a folder
 // Version: 0.5.0 - the start window: the title column, the sites opened last as tiles
 // Version: 0.4.0 - the look setting is system, light or dark
 // Version: 0.3.0 - the start window's page, built without a window
 // Version: 0.2.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressBlocks.h"
+#include "UltraPressHtmlSite.h"
+#include "UltraPressHtmlSiteWindow.h"
 #include "UltraPressModel.h"
 #include "UltraPressPublish.h"
 #include "UltraPressRender.h"
@@ -26,6 +30,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTheme.h"
 
@@ -601,10 +606,184 @@ static void TestStartWindow() {
     Check(refusedStatus != nullptr && refusedStatus->GetText() == "written by a newer UltraPress",
           "what the editor answers is shown on the page");
 
+    // A folder of HTML pages - a website that already exists - is opened too.
+    const fs::path web = dir / "old-site";
+    fs::create_directories(web, ec);
+    WriteTextFile(UltraCanvas::PathToUtf8(web / "index.html"), "<html><body><p>Hello</p></body></html>\n");
+    const std::string webDir = UltraCanvas::PathToUtf8(web);
+    StartWindow existing;
+    std::vector<std::string> opened, dropped;
+    existing.onSiteChosen = [&opened](const std::string& siteDir) { opened.push_back(siteDir); return std::string(); };
+    existing.onSiteGone = [&dropped](const std::string& siteDir) { dropped.push_back(siteDir); };
+    auto existingPage = existing.BuildPage("x", "", {webDir});
+    std::shared_ptr<UltraCanvas::UltraCanvasCard> webTile;
+    Walk(existingPage, [&](const auto& element) {
+        if (auto card = std::dynamic_pointer_cast<UltraCanvas::UltraCanvasCard>(element)) {
+            if (card->GetTooltip() == webDir) webTile = card;
+        }
+    });
+    if (webTile && webTile->onClick) webTile->onClick();
+    Check(opened == std::vector<std::string>{webDir} && dropped.empty(), "a folder of HTML pages is handed over like a site");
+
     StartWindow suggested;
     auto suggestedPage = suggested.BuildPage("\"" + shopDir + "\" holds no site.", shopDir);
     Check(suggestedPage != nullptr && suggested.SiteName() == "My shop" && suggestedPage->PreferredHeight() < page->PreferredHeight(),
           "a folder given names the new site, and without a recent list the page is shorter");
+    fs::remove_all(dir, ec);
+}
+
+// The website editor, without a window: an existing website's page built on
+// real elements, walked by its links, a line of it edited through the field
+// and without one, undone, and saved into the files - which differ from
+// what they were by the words changed and nothing else.
+static void TestWebsiteEditor() {
+    namespace fs = std::filesystem;
+    std::printf("The website editor without a window\n");
+    std::error_code ec;
+    const fs::path dir = fs::temp_directory_path() /
+        ("ultrapress-website-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    fs::create_directories(dir / "css", ec);
+    const std::string index =
+        "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title>Miller &amp; Sons</title>\n"
+        "  <link rel=\"stylesheet\" href=\"css/style.css\">\n</head>\n<body>\n"
+        "  <nav>\n    <a href=\"index.html\">Home</a>\n    <a href=\"about.html\">About us</a>\n"
+        "    <a href=\"https://example.org/shop\">Shop</a>\n  </nav>\n"
+        "  <h1 id=\"welcome\">Welcome to our bakery</h1>\n"
+        "  <p>We bake <b>fresh bread</b> every morning &mdash; since 1921.</p>\n"
+        "  <p id=\"hours\">Mon&ndash;Fri 6&ndash;18<br>Sat 7&ndash;13</p>\n</body>\n</html>\n";
+    const std::string about =
+        "<html><head><title>About us</title></head><body>\n<h1>About us</h1>\n<p>Four generations of bakers.</p>\n"
+        "<p><a href=\"index.html#hours\">Our hours</a></p>\n</body></html>\n";
+    const std::string japanese = "<html><head><meta charset=\"shift_jis\"></head><body><p>\x93\xFA\x96\x7B</p></body></html>";
+    auto write = [](const fs::path& file, const std::string& bytes) {
+        std::ofstream out(file, std::ios::binary);
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    };
+    auto read = [](const fs::path& file) {
+        std::ifstream in(file, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+    write(dir / "index.html", index);
+    write(dir / "about.html", about);
+    write(dir / "japanese.html", japanese);
+    write(dir / "css" / "style.css", "h1 { color: #1d3557; font-size: 30px; }\nnav a { font-weight: bold; }\n");
+
+    HtmlSite site;
+    std::string error;
+    Check(site.Open(UltraCanvas::PathToUtf8(dir), error), "the folder opens: " + error);
+    HtmlSiteWindow editor(std::move(site));
+    std::vector<std::string> outside;
+    editor.onExternalLink = [&outside](const std::string& url) { outside.push_back(url); };
+
+    // ----- the page, on real elements -----
+    Check(editor.ShowPage("index.html") && editor.CurrentPage() == "index.html" && editor.Page() != nullptr,
+          "the front page is shown");
+    Check(editor.TextCount() >= 4, "its lines of text are there: " + std::to_string(editor.TextCount()));
+    const int heading = editor.IndexOfText("Welcome to our bakery");
+    const int paragraph = editor.IndexOfText("We bake fresh bread every morning \xE2\x80\x94 since 1921.");
+    const int hours = editor.IndexOfText("Mon\xE2\x80\x93" "Fri 6\xE2\x80\x93" "18\nSat 7\xE2\x80\x93" "13");
+    const int menu = editor.IndexOfText("Home About us Shop");
+    Check(heading >= 0 && paragraph >= 0 && hours >= 0 && menu >= 0,
+          "each line reads as a field shows it: entities read, a <br> a line, the menu one line");
+    Check(editor.FollowsLinks() && !editor.CanGoBack() && !editor.CanGoForward() && editor.ModifiedPages().empty(),
+          "links are followed, nothing is changed, there is nowhere to go back to");
+
+    // ----- a line edited through the field -----
+    editor.BeginTextEdit(heading);
+    Check(editor.IsEditingText(), "a click on a line opens the field");
+    Check(!editor.CommitTextEdit("Welcome to our bakery") && !editor.IsEditingText() && editor.ModifiedPages().empty(),
+          "the same text kept changes nothing");
+    editor.BeginTextEdit(heading);
+    editor.CancelTextEdit();
+    Check(!editor.IsEditingText() && editor.IndexOfText("Welcome to our bakery") == heading, "Escape drops the field");
+    editor.BeginTextEdit(heading);
+    Check(editor.CommitTextEdit("Welcome to Miller & Sons") && !editor.IsEditingText(), "Enter keeps the text");
+    Check(editor.IndexOfText("Welcome to Miller & Sons") >= 0 && editor.IndexOfText("Welcome to our bakery") < 0,
+          "the page is shown again with it");
+    Check(editor.ModifiedPages() == std::vector<std::string>{"index.html"} && read(dir / "index.html") == index,
+          "the page is changed, its file not yet");
+    // ... and without one; a field left open is kept by the next thing done.
+    Check(editor.SetText(editor.IndexOfText("We bake fresh bread every morning \xE2\x80\x94 since 1921."),
+                         "We bake fresh rolls every morning \xE2\x80\x94 since 1921."), "a line set without a field");
+    editor.BeginTextEdit(editor.IndexOfText("Mon\xE2\x80\x93" "Fri 6\xE2\x80\x93" "18\nSat 7\xE2\x80\x93" "13"));
+    Check(editor.IsEditingText(), "a field is open");
+
+    // ----- walking the site by its links -----
+    editor.FollowLink("about.html");
+    Check(editor.CurrentPage() == "about.html" && !editor.IsEditingText() && editor.CanGoBack(),
+          "the menu's link shows the page it leads to");
+    Check(editor.IndexOfText("Four generations of bakers.") >= 0, "... its text on labels");
+    Check(editor.SetText(editor.IndexOfText("About us"), "Our story"), "a line of the second page is changed");
+    editor.FollowLink("https://example.org/shop");
+    editor.FollowLink("mailto:anna@example.org");
+    editor.FollowLink("javascript:alert(1)");
+    Check(outside == std::vector<std::string>({"https://example.org/shop", "mailto:anna@example.org"}) &&
+              editor.CurrentPage() == "about.html",
+          "an address outside the folder goes to the system, a script nowhere");
+    editor.FollowLink("gone.html");
+    Check(editor.CurrentPage() == "about.html" && editor.StatusLine().find("not in the folder") != std::string::npos,
+          "a link to nothing is said: " + editor.StatusLine());
+    editor.FollowLink("index.html#hours");
+    Check(editor.CurrentPage() == "index.html" && editor.IndexOfText("Welcome to Miller & Sons") >= 0,
+          "back on the first page, its unsaved change is still there");
+    editor.GoBack();
+    Check(editor.CurrentPage() == "about.html" && editor.CanGoForward() && editor.IndexOfText("Our story") >= 0, "Back goes back");
+    editor.GoForward();
+    Check(editor.CurrentPage() == "index.html" && !editor.CanGoForward(), "Forward goes forward");
+    Check(editor.ModifiedPages() == std::vector<std::string>({"about.html", "index.html"}), "two pages are changed");
+
+    // A click on a link: followed, or - the menu's words - edited.
+    auto linkLabels = [&]() {
+        int withLinks = 0, following = 0;
+        Walk(editor.PageRoot(), [&](const auto& element) {
+            if (auto label = std::dynamic_pointer_cast<UltraCanvas::UltraCanvasLabel>(element)) {
+                if (label->GetTextLinks().empty()) return;
+                ++withLinks;
+                if (label->onLinkActivated) ++following;
+            }
+        });
+        return std::make_pair(withLinks, following);
+    };
+    Check(linkLabels().first >= 1 && linkLabels().first == linkLabels().second, "every link is followed on a click");
+    editor.SetFollowLinks(false);
+    Check(linkLabels().second == 0, "... or none, and the click edits its text");
+    Check(editor.SetText(editor.IndexOfText("Home About us Shop"), "Home About Shop"), "the menu's words are edited");
+    editor.SetFollowLinks(true);
+
+    // ----- undo, the title, save -----
+    Check(editor.Undo() && editor.IndexOfText("Home About us Shop") >= 0, "Undo takes the last change of the page back");
+    Check(editor.Redo() && editor.IndexOfText("Home About Shop") >= 0, "Redo brings it back");
+    Check(editor.SetPageTitle("Miller & Sons, bakers") && editor.Page()->Title() == "Miller & Sons, bakers", "the title is changed");
+    Check(!editor.SetPageTitle("Miller & Sons, bakers"), "the same title changes nothing");
+    Check(editor.IndexOfText("Welcome to Miller & Sons") >= 0, "the lines are still the page's after its title changed");
+    Check(editor.Save() && editor.ModifiedPages().empty(), "Save writes every changed page: " + editor.StatusLine());
+    std::string expected = index;
+    auto swap = [&expected](const std::string& from, const std::string& to) {
+        const size_t at = expected.find(from);
+        if (at != std::string::npos) expected.replace(at, from.size(), to);
+    };
+    swap("<title>Miller &amp; Sons</title>", "<title>Miller &amp; Sons, bakers</title>");
+    swap(">About us</a>", ">About</a>");
+    swap("Welcome to our bakery", "Welcome to Miller &amp; Sons");
+    swap("<b>fresh bread</b>", "<b>fresh rolls</b>");
+    Check(read(dir / "index.html") == expected, "the file differs by the words changed and nothing else");
+    std::string expectedAbout = about;
+    expectedAbout.replace(expectedAbout.find("<h1>About us</h1>"), 17, "<h1>Our story</h1>");
+    Check(read(dir / "about.html") == expectedAbout, "... and so does the second page's");
+    Check(editor.StatusLine().find("2") != std::string::npos, "the status says how many: " + editor.StatusLine());
+
+    // Read again from its file, a page drops what was not saved.
+    Check(editor.SetText(editor.IndexOfText("Welcome to Miller & Sons"), "Changed and dropped"), "one more change");
+    editor.ReloadPage();
+    Check(editor.ModifiedPages().empty() && editor.IndexOfText("Welcome to Miller & Sons") >= 0, "the file read again drops it");
+
+    // A page in a charset that cannot be written back is shown, not edited.
+    Check(editor.ShowPage("japanese.html") && !editor.Page()->CanEdit() &&
+              editor.StatusLine().find("shift_jis") != std::string::npos,
+          "a Shift_JIS page is shown, and said to be read-only: " + editor.StatusLine());
+    Check(editor.TextCount() == 1 && !editor.SetText(0, "x") && !editor.IsEditingText() && editor.ModifiedPages().empty(),
+          "... and no field opens on it");
+    Check(!editor.ShowPage("nowhere.html") && editor.CurrentPage() == "japanese.html", "a page that is not there is not shown");
     fs::remove_all(dir, ec);
 }
 
@@ -619,6 +798,7 @@ int main() {
     TestLook();
     TestEditor();
     TestStartWindow();
+    TestWebsiteEditor();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }
