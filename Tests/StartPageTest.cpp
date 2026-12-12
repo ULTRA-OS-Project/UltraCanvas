@@ -19,6 +19,7 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasStartPage.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTheme.h"
@@ -26,6 +27,8 @@
 
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -309,6 +312,14 @@ int main() {
     std::printf("The logo above the title\n");
     {
         const int margin = UltraCanvasStartPage::Margin();
+        // A picture of the test's own: SVG, which the framework draws itself.
+        const std::filesystem::path file = std::filesystem::temp_directory_path() / "ultracanvas-startpage-logo.svg";
+        {
+            std::ofstream out(file, std::ios::binary | std::ios::trunc);
+            out << "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\">"
+                   "<rect width=\"16\" height=\"16\" fill=\"#2e66bf\"/></svg>";
+        }
+        const std::string picture = PathToUtf8(file);
         // Beside the content: the title's column alone moves down.
         auto wide = std::make_shared<UltraCanvasStartPage>("logo", 1100, 260);
         wide->SetTitle("UltraOffice");
@@ -319,7 +330,10 @@ int main() {
         const int titleY = title ? static_cast<int>(title->GetY()) : -1;
         const int hintY = hint ? static_cast<int>(hint->GetY()) : -1;
         const int heightBefore = wide->PreferredHeight();
-        auto logo = wide->SetLogo("no-such-logo.svg", 72);
+        Check(wide->SetLogo(PathToUtf8(file.parent_path() / "no-such-logo.svg"), 72) == nullptr &&
+                  wide->PreferredHeight() == heightBefore && title && static_cast<int>(title->GetY()) == titleY,
+              "a picture that is not there adds nothing");
+        auto logo = wide->SetLogo(picture, 72);
         Check(logo && wide->FindChildById("logo.logo") == logo.get() && static_cast<int>(logo->GetX()) == margin &&
                   static_cast<int>(logo->GetY()) == margin && static_cast<int>(logo->GetWidth()) == 72 &&
                   static_cast<int>(logo->GetHeight()) == 72,
@@ -333,7 +347,7 @@ int main() {
               "the content beside them stays at the top; the page grew by the title's column");
         wide->SetTitle("UltraOffice 2");
         Check(logo && logo->GetAccessibleName() == "UltraOffice 2", "a later title renames it");
-        auto smaller = wide->SetLogo("no-such-logo.svg", 48);
+        auto smaller = wide->SetLogo(picture, 48);
         Check(smaller && title && static_cast<int>(title->GetY()) == titleY + 48 + 12 &&
                   wide->PreferredHeight() == heightBefore + 48 + 12 && ChildrenOf<UltraCanvasImageElement>(wide).size() == 1,
               "a second logo replaces the first");
@@ -346,11 +360,13 @@ int main() {
         auto open = narrow->AddAction("Open a file", [] {});
         const int openY = static_cast<int>(open->GetY());
         const int narrowBefore = narrow->PreferredHeight();
-        narrow->SetLogo("no-such-logo.svg");
+        narrow->SetLogo(picture);
         Check(static_cast<int>(open->GetY()) == openY + 64 + 12 && narrow->PreferredHeight() == narrowBefore + 64 + 12,
               "without a side column the parts added before move down too, by the default 64 px and the gap");
         auto next = narrow->AddAction("Another", [] {}, "", false);
         Check(next && next->GetY() > open->GetY(), "and the next part goes under them");
+        std::error_code ec;
+        std::filesystem::remove(file, ec);
     }
 
     std::printf("%d checks, %d failures\n", g_checks, g_failures);

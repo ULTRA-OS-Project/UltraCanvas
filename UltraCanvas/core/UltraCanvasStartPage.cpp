@@ -148,7 +148,11 @@ void UltraCanvasStartPage::SetTitle(const std::string& text) {
 
 std::shared_ptr<UltraCanvasImageElement> UltraCanvasStartPage::SetLogo(const std::string& imagePath, int size) {
     size = std::max(kLogoSmallest, size);
-    const int taken = imagePath.empty() ? 0 : size + kLogoGap;
+    // A picture that is not there takes no room: the title stays at the top
+    // rather than under an empty square.
+    std::error_code ec;
+    const bool there = !imagePath.empty() && std::filesystem::is_regular_file(PathFromUtf8(imagePath), ec);
+    const int taken = there ? size + kLogoGap : 0;
     const int delta = taken - logoHeight_;
     if (logo_) {
         RemoveChild(logo_);

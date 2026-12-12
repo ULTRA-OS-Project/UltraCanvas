@@ -126,8 +126,9 @@ namespace UltraCanvas {
         // (an SVG or an image) in a square `size` px wide at the margin, the
         // title and the hint moved down by it - and, on a page without a side
         // column, every part added so far. It is named after the title for a
-        // screen reader. An empty path takes the logo away again. Returns the
-        // image; null without one.
+        // screen reader. An empty path, or one with no file at it, takes the
+        // logo away again and leaves the title at the top. Returns the image;
+        // null without one.
         std::shared_ptr<UltraCanvasImageElement> SetLogo(const std::string& imagePath, int size = 64);
 
         // The entries opened last, the first one first, each a button that

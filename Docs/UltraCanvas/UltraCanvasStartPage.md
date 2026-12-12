@@ -198,7 +198,8 @@ page->Say("Creating the site\xE2\x80\xA6", false);                        // mut
   the title and the hint move down, on a page without one every part added
   so far moves with them. The logo is fitted into its square whole
   (`ImageFitMode::Contain`) and carries the title as its accessible name; a
-  second call replaces it.
+  second call replaces it, and a path with no file at it adds nothing - the
+  title stays at the top rather than under an empty square.
 - The page is a container with absolute children; add it to a window at
   (0, 0) and size the window to `Width()` by `PreferredHeight()`.
 - The hint has room for three lines of 14 px text: a folder's full path and
