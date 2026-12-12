@@ -74,6 +74,46 @@ static int UCTopLeftY(NSRect rect) {
     return static_cast<int>(std::lround(UCPrimaryScreenHeight() - NSMaxY(rect)));
 }
 
+// ===== FILES DRAGGED IN FROM ANOTHER PROGRAM =====
+// What a drag from the Finder (or any program that drags files) holds: file
+// URLs on its pasteboard. A drag of text, of a picture's bytes or of a file
+// promise holds none and is not taken.
+static NSDictionary* UCFileUrlsOnly() {
+    return @{NSPasteboardURLReadingFileURLsOnlyKey: @YES};
+}
+
+static BOOL UCDragHoldsFiles(id<NSDraggingInfo> sender) {
+    NSPasteboard* pasteboard = sender ? [sender draggingPasteboard] : nil;
+    return pasteboard && [pasteboard canReadObjectForClasses:@[[NSURL class]] options:UCFileUrlsOnly()];
+}
+
+// The dragged files as UTF-8 paths, in the order they were dragged.
+static std::vector<std::string> UCDraggedFilePaths(id<NSDraggingInfo> sender) {
+    std::vector<std::string> paths;
+    NSPasteboard* pasteboard = sender ? [sender draggingPasteboard] : nil;
+    if (!pasteboard) return paths;
+    NSArray* urls = [pasteboard readObjectsForClasses:@[[NSURL class]] options:UCFileUrlsOnly()];
+    for (NSURL* url in urls) {
+        if (![url isFileURL]) continue;
+        // The Finder hands out file-reference URLs (file:///.file/id=...);
+        // the path is what the application opens.
+        NSURL* byPath = [url filePathURL];
+        NSString* path = byPath ? [byPath path] : [url path];
+        const std::string utf8 = UCUtf8(path);
+        if (!utf8.empty()) paths.push_back(utf8);
+    }
+    return paths;
+}
+
+// What the source is told the drop will be: a copy - the files stay where
+// they are, the window opens or inserts them - when the source allows one.
+static NSDragOperation UCFileDragOperation(id<NSDraggingInfo> sender) {
+    const NSDragOperation allowed = [sender draggingSourceOperationMask];
+    if (allowed & NSDragOperationCopy) return NSDragOperationCopy;
+    if (allowed & NSDragOperationGeneric) return NSDragOperationGeneric;
+    return NSDragOperationNone;
+}
+
 @interface UltraCanvasView : NSView <NSTextInputClient> {
     UltraCanvas::UltraCanvasMacOSWindow* ultraCanvasWindow;
     cairo_surface_t* nativeSurface;
@@ -103,6 +143,8 @@ static int UCTopLeftY(NSRect rect) {
         if (self.layer) {
             self.layer.contentsScale = self.window ? [self.window backingScaleFactor] : 1.0;
         }
+        // Files dragged in from the Finder (the dragging methods below).
+        [self registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
     }
     return self;
 }
@@ -275,6 +317,56 @@ static int UCTopLeftY(NSRect rect) {
     if (ultraCanvasWindow) {
         ultraCanvasWindow->OnWindowDidChangeBackingProperties();
     }
+}
+
+// ===== FILES DRAGGED IN FROM ANOTHER PROGRAM =====
+// NSDraggingDestination, which every NSView answers informally once it has
+// registered for dragged types (initWithFrame:). The window gets DragEnter,
+// DragOver and DragLeave while files are dragged over it and Drop with
+// their paths when they are let go, as on X11, Wayland and Windows.
+
+// Where the drag is, in the window's coordinates: this view's, which is
+// flipped and fills the content (points, y down).
+- (UltraCanvas::Point2Di)ucDragPoint:(id<NSDraggingInfo>)sender {
+    const NSPoint point = [self convertPoint:[sender draggingLocation] fromView:nil];
+    return UltraCanvas::Point2Di(static_cast<int>(std::floor(point.x)), static_cast<int>(std::floor(point.y)));
+}
+
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
+    if (!ultraCanvasWindow || !UCDragHoldsFiles(sender)) return NSDragOperationNone;
+    const NSDragOperation operation = UCFileDragOperation(sender);
+    if (operation == NSDragOperationNone) return operation;
+    ultraCanvasWindow->OnFileDrag(UltraCanvas::UCEventType::DragEnter, [self ucDragPoint:sender]);
+    return operation;
+}
+
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
+    if (!ultraCanvasWindow || !UCDragHoldsFiles(sender)) return NSDragOperationNone;
+    const NSDragOperation operation = UCFileDragOperation(sender);
+    if (operation == NSDragOperationNone) return operation;
+    ultraCanvasWindow->OnFileDrag(UltraCanvas::UCEventType::DragOver, [self ucDragPoint:sender]);
+    return operation;
+}
+
+// DragOver when the pointer moves, not on a timer while it rests.
+- (BOOL)wantsPeriodicDraggingUpdates { return NO; }
+
+// `sender` may be nil here: the drag left, or its source ended it.
+- (void)draggingExited:(id<NSDraggingInfo>)sender {
+    (void)sender;
+    if (ultraCanvasWindow) ultraCanvasWindow->OnFileDragLeft();
+}
+
+- (BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender {
+    return ultraCanvasWindow && UCDragHoldsFiles(sender);
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
+    if (!ultraCanvasWindow) return NO;
+    const std::vector<std::string> paths = UCDraggedFilePaths(sender);
+    if (paths.empty()) return NO;
+    ultraCanvasWindow->OnFilesDropped(paths, [self ucDragPoint:sender]);
+    return YES;
 }
 
 
@@ -1305,6 +1397,47 @@ namespace UltraCanvas {
         }
         // No caret to be had: the whole element.
         return focused->GetBoundsInWindow();
+    }
+
+    // ===== FILES DRAGGED IN FROM ANOTHER PROGRAM =====
+    void UltraCanvasMacOSWindow::OnFileDrag(UCEventType type, const Point2Di& pointer) {
+        auto* application = UltraCanvasApplication::GetInstance();
+        if (!_created || !application) return;
+        fileDragPoint = pointer;
+        UCEvent event;
+        event.type = type;
+        event.targetWindow = GetWindowWeakPtr();
+        event.nativeWindowHandle = GetNativeHandle();
+        event.pointerWindow = pointer;
+        event.pointer = pointer;
+        application->PushEvent(event);
+    }
+
+    void UltraCanvasMacOSWindow::OnFileDragLeft() {
+        // Where the drag was last seen: AppKit says that it left, not where.
+        OnFileDrag(UCEventType::DragLeave, fileDragPoint);
+    }
+
+    void UltraCanvasMacOSWindow::OnFilesDropped(const std::vector<std::string>& paths, const Point2Di& pointer) {
+        auto* application = UltraCanvasApplication::GetInstance();
+        if (!_created || !application || paths.empty()) return;
+        fileDragPoint = pointer;
+        UCEvent event;
+        event.type = UCEventType::Drop;
+        event.targetWindow = GetWindowWeakPtr();
+        event.nativeWindowHandle = GetNativeHandle();
+        event.pointerWindow = pointer;
+        event.pointer = pointer;
+        event.droppedFiles = paths;
+        event.dragMimeType = "text/uri-list";
+        // The paths a line each, for a handler that reads dragData.
+        std::string joined;
+        for (const std::string& path : paths) {
+            if (!joined.empty()) joined += "\n";
+            joined += path;
+        }
+        event.dragData = joined;
+        application->PushEvent(event);
     }
 } // namespace UltraCanvas
 

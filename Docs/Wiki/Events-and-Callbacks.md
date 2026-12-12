@@ -237,4 +237,13 @@ Elements receive `DragEnter` / `DragOver` / `DragLeave` / `Drop` with the
 payload in `dragData` / `droppedFiles`. Dragging files *out* of the
 application is `window->StartNativeFileDrag(paths, onFinished)`.
 
+Files dragged in from another program arrive on every desktop platform:
+XDND on X11, the data device on Wayland, OLE on Windows, and the content
+view's `NSDraggingDestination` on macOS (files from the Finder or any
+program that drags file URLs). `Drop` carries their UTF-8 paths in
+`droppedFiles` and the pointer in window coordinates; it goes to the element
+under the pointer and up through its parents, and a window's
+`InstallEventFilter(id, fn, {UCEventType::Drop})` sees it before any of them.
+Dragging files *out* has no macOS implementation yet.
+
 Next: [Styling and themes](Styling-And-Themes.md)

@@ -367,10 +367,10 @@ that Word, PowerPoint and LibreOffice show the saved file's pictures. A file
 whose name ends like a picture's and is none adds nothing.
 
 Not yet: a drop that mixes documents and pictures opens the documents and
-leaves the pictures; a spreadsheet takes no pictures (its model has none);
-and on macOS nothing can be dropped on any UltraCanvas window - the
-platform layer delivers no file drops there - so pictures come in by paste
-and *Insert > Picture*, files by *Open...*.
+leaves the pictures; a spreadsheet takes no pictures (its model has none).
+On macOS files dragged from the Finder are taken as on Linux and Windows; a
+picture dragged out of a program that hands over no file (a web page's
+picture in Safari, a photo in Photos) is not, so that one comes in by paste.
 `Tests/OfficeClipboardTest.cpp`, `Tests/SlideEditElementTest.cpp`,
 `Tests/RichTextEditElementTest.cpp` and
 `Tests/UltraOfficeTemplateWindowTest.cpp` (files dropped on the window) hold
