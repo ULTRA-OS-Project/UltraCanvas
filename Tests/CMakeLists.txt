@@ -7147,6 +7147,27 @@ else()
     message(STATUS "  TextAreaAutoCompleteTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TEXTAREA UNDO STEPS TEST =====
+# One action is one undo step, typing a step per word, and each step names
+# its kind and text (GetUndoSteps / GetRedoSteps). Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaUndoStepsTest...")
+    add_executable(TextAreaUndoStepsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaUndoStepsTest.cpp
+    )
+    target_include_directories(TextAreaUndoStepsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaUndoStepsTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaUndoStepsTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaUndoStepsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaUndoStepsTest COMMAND TextAreaUndoStepsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaUndoStepsTest")
+else()
+    message(STATUS "  TextAreaUndoStepsTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXTAREA DETACHED TEST =====
 # A text area outside any window has no render context: SetText + ScrollTo on
 # it (the media viewer's Details panel) must not build layouts. Skips without
@@ -8582,6 +8603,90 @@ else()
     message(STATUS "  ToolbarThicknessTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TOOLBAR THEME TEST =====
+# A theme change reaches a toolbar's buttons whole: their faces, pressed fills
+# and borders, which the toolbar's own styling of them used to leave behind.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ToolbarThemeTest...")
+    add_executable(ToolbarThemeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ToolbarThemeTest.cpp
+    )
+    target_include_directories(ToolbarThemeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ToolbarThemeTest PRIVATE cxx_std_20)
+    target_link_libraries(ToolbarThemeTest PRIVATE UltraCanvas)
+    set_target_properties(ToolbarThemeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ToolbarThemeTest COMMAND ToolbarThemeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ToolbarThemeTest")
+else()
+    message(STATUS "  ToolbarThemeTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== APP LOOK CHOICE TEST =====
+# An application's own look: SetAppLook over the host (Appearance.<App>.conf,
+# the theme and the handlers following at once) and the controls for it - the
+# dropdown, the segmented control, the menu's radio items. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AppLookChoiceTest...")
+    add_executable(AppLookChoiceTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/AppLookChoiceTest.cpp
+    )
+    target_include_directories(AppLookChoiceTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(AppLookChoiceTest PRIVATE cxx_std_20)
+    target_link_libraries(AppLookChoiceTest PRIVATE UltraCanvas)
+    set_target_properties(AppLookChoiceTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AppLookChoiceTest COMMAND AppLookChoiceTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: AppLookChoiceTest")
+else()
+    message(STATUS "  AppLookChoiceTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== GO TO LINE DIALOG TEST =====
+# What the Go to Line field reads: a line, or line:column.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building GoToLineDialogTest...")
+    add_executable(GoToLineDialogTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/GoToLineDialogTest.cpp
+    )
+    target_include_directories(GoToLineDialogTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(GoToLineDialogTest PRIVATE cxx_std_20)
+    target_link_libraries(GoToLineDialogTest PRIVATE UltraCanvas)
+    set_target_properties(GoToLineDialogTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME GoToLineDialogTest COMMAND GoToLineDialogTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: GoToLineDialogTest")
+else()
+    message(STATUS "  GoToLineDialogTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXT AREA SYNTAX COLOURS TEST =====
+# Every syntax colour of the text area's light and dark presets reads on its
+# ground, also after a switch from one to the other.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaSyntaxColoursTest...")
+    add_executable(TextAreaSyntaxColoursTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaSyntaxColoursTest.cpp
+    )
+    target_include_directories(TextAreaSyntaxColoursTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaSyntaxColoursTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaSyntaxColoursTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaSyntaxColoursTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaSyntaxColoursTest COMMAND TextAreaSyntaxColoursTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaSyntaxColoursTest")
+else()
+    message(STATUS "  TextAreaSyntaxColoursTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TOOLBAR ITEM REORDER TEST =====
 # EnableItemReordering: an item dragged past its neighbours takes their place
 # and the drop says where it ended up - including when two drag steps fall
@@ -9117,6 +9222,28 @@ if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "    Test registered: MediaViewerAutoReplayTest")
 else()
     message(STATUS "  MediaViewerAutoReplayTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# ===== MEDIA VIEWER FULL SCREEN TEST =====
+# Full screen (SetFullScreen, F11, Escape) puts the bars aside and back, the
+# Escape's release is swallowed, and the slideshow button says pause while it
+# plays.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerFullScreenTest...")
+    add_executable(MediaViewerFullScreenTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerFullScreenTest.cpp
+    )
+    target_include_directories(MediaViewerFullScreenTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerFullScreenTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerFullScreenTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerFullScreenTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerFullScreenTest COMMAND MediaViewerFullScreenTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerFullScreenTest")
+else()
+    message(STATUS "  MediaViewerFullScreenTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
 # ===== MEDIA VIEWER DETAILS FACTS TEST =====

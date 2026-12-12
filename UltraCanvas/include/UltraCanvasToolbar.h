@@ -29,8 +29,12 @@
 // fills it from a ToolbarLayout - groups of command ids - and a command
 // registry, and RefreshCommandStates re-reads each command's enabled, checked
 // and label state into its button.
+// Version: 1.16.0 - 2026-12-05 - a theme change re-styles the buttons' faces, pressed fills and
+//                  borders too: the toolbar's own SetStyle on them stops their following, and
+//                  after a switch from dark to light they kept a dark face under dark text
 // Version: 1.10.1 - re-applying the appearance keeps a button's useIconAsMask (an icon in its own colours stays
 //                  so) and an icon size the host set itself
+// Version: 1.16.0 - GetOverflowMode
 // Version: 1.15.1 - a dragged item is placed by where the items are drawn, not by where they
 //                  are in the list: a move changes the list at once and the rectangles only at
 //                  the next layout, so two drag steps inside one frame put the item back where
@@ -48,7 +52,7 @@
 // Version: 1.9.0 - ToolbarAppearance::IconPixelSize(); buttons use it
 // Version: 1.8.0 - AddToolGroup: several tools sharing one slot, with a fold-out bar
 // Version: 1.7.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -368,6 +372,7 @@ namespace UltraCanvas {
         void SetThickness(float px);
 
         ToolbarOrientation GetOrientation() const { return toolbarOrientation; }
+        ToolbarOverflowMode GetOverflowMode() const { return overflowMode; }
         ToolbarPosition GetPosition() const { return toolbarPosition; }
         const ToolbarAppearance& GetAppearance() const { return toolbarAppearance; }
 
@@ -500,7 +505,11 @@ namespace UltraCanvas {
         // ===== RENDERING =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
-        void ApplyTheme(const UltraCanvasTheme& theme) override { SetAppearance(ToolbarAppearance::FromTheme(theme, GetAppearance())); }
+        // The theme's colours over each button's own style (its variant's
+        // face, pressed fill and border), then the appearance from the theme
+        // over the bar and its items. The appearance styles a button with
+        // SetStyle, which stops the button following the theme itself.
+        void ApplyTheme(const UltraCanvasTheme& theme) override;
         // The reorder drag watches the window's pointer events (an item's
         // button consumes the press before this container would see it), so
         // the watch is installed when the toolbar reaches a window.

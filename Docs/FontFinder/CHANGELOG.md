@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.1.2*
+- **A theme of its own: System, Light or Dark.** Display > Theme under the filters in the left column. System follows the desktop, Light and Dark hold for FontFinder alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-06 *0.1.1*
 - **Goes well with**: a family's page suggests up to four families to set
   beside it. A display or handwriting face gets text faces for the body; a

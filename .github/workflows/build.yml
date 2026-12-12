@@ -2720,6 +2720,7 @@ jobs:
         run: |
           set -eu
           tests=(
+            AppLookChoiceTest
             CaretStackingTest ClipboardIncrTest ClipboardTargetsTest
             ColorPaletteManagerTest ColorPickerAutoHeightTest
             ColorPickerDesignSelectorTest ColorPickerDragTest
@@ -2738,7 +2739,8 @@ jobs:
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
             TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
-            TextAreaSyntaxStateTest TextMetricsScreenshotTest
+            TextAreaSyntaxStateTest TextAreaUndoStepsTest
+            TextMetricsScreenshotTest
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchScrollTest
             VideoTimelineElementTest WindowCurrentDesktopTest

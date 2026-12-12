@@ -1,3 +1,242 @@
+#### 2026-12-12 *0.9.668*
+- **UltraNet on Android: every `https://` and `wss://` request failed its
+  certificate check.** The error was "SSL peer certificate or SSH remote key
+  was not OK" on every host, whatever its certificate. libcurl for Android is
+  cross-compiled, so its build never looks for a CA bundle and has no
+  fallback: with no CAINFO / CAPATH its OpenSSL store was empty. Only
+  UltraNet's own TLS (`UltraNet_TlsWrap`) read the platform's roots. The HTTP
+  client now reads the same roots too, from
+  `/apex/com.android.conscrypt/cacerts` (Android 14+) or
+  `/system/etc/security/cacerts`, and passes them to libcurl in memory
+  (`CURLOPT_CAINFO_BLOB`). `UltraNet_DescribeTrustRoots()` names the store.
+- **The libcurl WebSocket now trusts what the HTTP client trusts.** Before,
+  `UltraNet_WebSocketConnect` set no trust anchors at all, so it had no CA
+  file on Android. On Windows it had neither the system store
+  (`CURLSSLOPT_NATIVE_CA`) nor best-effort revocation. Both now go through
+  one `ApplyCaTrust`.
+- **A failed HTTP transfer or WebSocket connect reports libcurl's specific
+  reason.** Before, it gave only the error class. "SSL peer certificate or SSH
+  remote key was not OK" is now, for example, "SSL certificate problem: unable
+  to get local issuer certificate" or "schannel: ... untrusted root". The
+  reason comes from `CURLOPT_ERRORBUFFER`, in `UltraNetResponse::transferError`,
+  `UltraNetResult::message` and the WebSocket's `onError`.
+
+#### 2026-12-12 *0.9.667*
+- **An application's own look: System, Light or Dark, whatever the desktop shows.** The theme followed
+  the desktop (and `Appearance.conf` over it) and nothing let one application differ. Now
+  `UltraCanvasApplication::SetAppLook("system" | "light" | "dark")` / `GetAppLook()` keep one
+  application's look in `Appearance.<App>.conf` beside `Appearance.conf` - `<App>` the name given to
+  `Initialize`, a path (`argv[0]`) counted by its last part - and the application applies it over the host
+  on every read: after `Appearance.conf`, before the `ULTRACANVAS_HOST_APPEARANCE` override, the source
+  gaining `+app`. So the theme policy, an `Own` provider, the elements that follow the theme and the host
+  appearance handlers all take it with no code in the application; a choice re-styles every window at
+  once, the file is watched (a second instance follows), and "system" removes the file.
+  - `AppearanceSettings::FileNameFor` / `FilePathFor` / `LoadFor` / `SaveFor`; `ApplyTo(host, mark)`.
+  - **The control for it** (`UltraCanvasAppLookChoice.h`): `CreateAppLookDropdown`,
+    `CreateAppLookSegments`, `AppLookMenuItem` (a "Theme" submenu of three radio items),
+    `MakeAppLookPage` / `MakeAppLookRow` for a SettingsPageKit settings window, and `ShowAppLookDialog`
+    for an application with no settings screen. Each shows the look in force, applies a choice at once and
+    follows a change made elsewhere; a look that cannot be saved is said, with the system's reason.
+  - The words are in the standard set for all 30 languages ("look|Theme", "look|Light", "look|Dark" and
+    the three sentences), so no application's catalogue grows.
+  - `HostAppearanceTest`: the file's name, `+app` over the desktop's choice, the round trip, the file
+    gone at System. Docs: `UltraCanvasAppLookChoice.md`, *The application's own look* in
+    `UltraCanvasTheme.md` and `UltraCanvasHostAppearance.md`.
+
+#### 2026-12-11 *0.9.666*
+- **`UltraCanvasGoToLineDialog`: Go to Line for any text editor.** Texter's
+  dialog moved into the library (`UltraCanvasGoToLineDialog.h`), so another
+  editor need not ask through the system's input box. "Line number:", a field
+  with the current line, Go and Cancel; Enter is Go, and the dialog centres
+  on the window it is opened over. Given a current column
+  (`Initialize(line, lines, column)`) the field reads `line:column` and takes
+  a column too (`27:5`, `27 5`, `27,5`); `onGoToLineColumn` reports both,
+  `onGoToLine` the line. An answer that is not a line keeps the dialog open.
+  `ParseLineColumn` is the reading on its own. Its texts ("Go to Line",
+  "Line number:", "Go") moved from UltraTexter's catalogues to the standard
+  set, with their translations. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`;
+  tested by `Tests/GoToLineDialogTest.cpp`.
+- **An application that adds the library directory on its own gets the
+  platform backends.** The `ULTRACANVAS_HAS_NATIVE_*` switches (folder watch,
+  file and instance locks, trash, volume monitor, session lock, launch at
+  login, file times) and `ULTRACANVAS_HAS_PORTABLE_DEVICES` /
+  `ULTRACANVAS_HAS_NETWORK_PLACES` were decided in the top-level
+  `CMakeLists.txt` only, so a program that did
+  `add_subdirectory(UltraCanvas/UltraCanvas)` compiled every fallback: no
+  trash, no folder watching, no single-instance lock. The decisions now live in
+  `cmake/UltraCanvasPlatformFeatures.cmake`, which the top-level file includes
+  above every subdirectory (as before, so the library and `Tests/` agree) and
+  `UltraCanvas/CMakeLists.txt` includes too; under the top-level build the
+  second include is a no-op.
+- **The dark text area hid punctuation.** `UltraCanvasTextArea::ApplyDarkTheme`
+  set most syntax colours but not punctuation, assembly or register, which
+  stayed at `TokenStyle`'s black. On the dark ground, the `,` `;` `?` and `:`
+  of every line of code disappeared, and so did a whole assembly listing. The dark preset now sets
+  them; `ApplyTheme` draws punctuation in the theme's ink, as it does plain
+  text; and `ApplyLightTheme` sets them and the default text colour back to black,
+  so a switch back from dark leaves no light grey on white.
+  `Tests/TextAreaSyntaxColoursTest.cpp` covers it.
+- **`UltraCanvasTextArea`: one action is one undo step, and each step says
+  what it did.** Typing over a selection took two Undos to put back (the
+  deletion and the typing were steps of their own), a Replace three and a
+  spelling correction two; each is one step now. Typing joins into a step
+  per word (a new line goes with the word before it) and a run of Backspace
+  or Delete into one step, where every keystroke was a step before. Each
+  step carries its kind and text: `GetUndoSteps()` (the most recent first) and
+  `GetRedoSteps()` list them as `TextEditStep { kind, text, replacement }`
+  (`TextEditKind::Typing`, `Delete`, `Paste`, `Cut`, `Replace`, `ReplaceAll`,
+  `Indent`, `Outdent`, `Edit`), and `Undo(n)` / `Redo(n)` take several at
+  once, setting the text once - what an Undo / Redo history list needs.
+  Tested by `Tests/TextAreaUndoStepsTest.cpp`.
+- **`UltraCanvasTextArea`: Undo and Redo report the caret where they put it.**
+  `onCursorPositionChanged` last heard of the caret from the text being set
+  back, at the start of a line, so a status bar's Line / Col were wrong after
+  every Undo and Redo.
+- **A toolbar's buttons kept the old theme's faces after a theme change.**
+  The toolbar styles each button it holds with `SetStyle`, which stops the
+  button following the theme, and its appearance sets only a button's hover,
+  text and disabled colours. A bar built under the dark theme and switched to
+  the light one kept its dark faces, pressed fills and borders under the
+  light theme's dark text, which was hard to read. `UltraCanvasToolbar::ApplyTheme` now
+  puts the theme over each button's face, pressed fill and border (by the
+  button's `ButtonVariant`) before applying the appearance. A button keeps
+  its shape and `useIconAsMask`; a flat bar's buttons stay flat.
+  `Tests/ToolbarThemeTest.cpp` covers it.
+- **A tree row's text was always parsed as Pango markup.**
+  `UltraCanvasTreeView` and `UltraCanvasColumnsTreeView` laid out every
+  node's text, cell text and column title as markup, which nothing
+  documented: a name that happens to be markup was shown changed (a file
+  named `Q&amp;A.txt` as `Q&A.txt`, `<b>draft</b>.txt` in bold), and every
+  row with a bare `<`, `>` or `&` (`std::vector<int>`, `Order&`) was parsed
+  as markup first. The text is now plain unless the new
+  `SetTextIsMarkup(true)` says it is markup (the convention
+  `UltraCanvasLabel` already follows). Under markup, `GetRequiredWidth`
+  measures a row as what it shows and `SetFilterText` matches what it shows:
+  searching "b" no longer finds every `<b>` row. That text is made once per
+  row and kept until the row's text changes, not parsed again on every
+  keystroke. `Tests/TreeViewFilterTest.cpp` covers the markup filter. The demo app's navigation
+  tree, whose entries use `&amp;`, turns markup on.
+- **`TreeNodeData::tooltip` is shown.** It was stored and never drawn; now
+  the row under the pointer shows its own tooltip in place of the tree's
+  (plain text, or markup under `SetTextIsMarkup(true)`), and a row without
+  one shows the tree's.
+
+#### 2026-12-10 *0.9.665*
+- **The delivery hook no longer calls `main`'s commits unpushed.**
+  `.claude/hooks/check-delivery.sh` compared the branch with its copy on
+  origin. After a squash merge GitHub deletes the branch, the clone keeps the
+  stale copy, and a session restarting the branch from `main` (AGENTS.md,
+  rule 2) carries `main`'s merge commit, which the hook then listed as
+  "committed but not pushed" and blocked the turn on - as it did the commits
+  `main` gained before the next session started. A commit the default branch
+  holds is now delivered whatever the branch's copy says, and the
+  session-start form fetches `main` before it lists anything.
+  `scripts/tests/test_check_delivery.py` runs the hook on real repositories:
+  an unpushed commit, a pushed branch, a squash-merged and restarted branch,
+  and a branch restarted from a newer `main`.
+- **iOS: an app on an iPad is resizable, and no longer declares
+  `UIRequiresFullScreen`.** iPadOS 26 deprecates the key and will ignore it
+  ([TN3192](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key)),
+  and App Store Connect warns about it. `OS/iOS/packaging/Info.plist.in`
+  drops it, so Split View, Slide Over, Stage Manager and iPadOS 26's windows
+  resize the app; the backend already follows any size (`HandleViewResized`
+  reaches every window), and every iPad orientation was already listed. The
+  scene's smallest size is the smallest iPhone's, 320 x 480 points, which
+  every application is laid out for (`OS/iOS/UltraCanvasiOSMain.mm`).
+- **iOS: UltraFiler is built, packed and run beside the demo.** Root
+  `CMakeLists.txt`: `BUILD_ULTRAFILER_APP` is on for iOS and `UltraFiler.app`
+  a bundle like the demo's - the shared Info.plist, bundle identifier
+  `<prefix>.UltraFiler`, the privacy manifest, the App Store keys, its icon,
+  `share/` with the fonts, icons and catalogues - whose `Documents` folder
+  the Files app shows (`UIFileSharingEnabled`,
+  `LSSupportsOpeningDocumentsInPlace`). `.github/workflows/ios-build.yml`
+  builds, packs and signs it with the demo (`IOS_APPS`) for the simulator
+  and for devices, and launches it on the simulator, where it must be
+  running and drawing 30 s later. `UltraCanvas/OS/iOS/README.md` says which
+  artifacts hold it and which App ID its profile needs.
+- **One DNS failure on a macOS runner failed the whole row.**
+  `scripts/macos-deps.sh` fetched vcpkg from GitHub once, so a runner whose
+  DNS was down for a moment stopped at "Could not resolve host: github.com"
+  (pull request #1492's macOS Intel row, whose re-run then took five hours).
+  The fetch of the pinned vcpkg commit and the bootstrap's download of the
+  vcpkg tool are now tried up to four times, 15, 30 and 60 seconds apart
+  (`UC_NET_ATTEMPTS`, `UC_NET_RETRY_DELAY`). The bootstrap's own
+  `curl --retry` does not retry a host that did not resolve.
+- **Media Viewer: full screen, a right-click menu, and a slideshow button that
+  says pause.**
+  - **Full screen** (`SetFullScreen` / `IsFullScreen` / `ToggleFullScreen`,
+    `onFullScreenChanged`): a new button on the toolbar (`media/icons/fullscreen.svg`),
+    **F11**, or *Display > Full screen* in the right-click menu shows the file
+    on show alone on the whole screen - the window goes full screen and the
+    breadcrumb, toolbar, adjustments panel and info bar are put aside. Every
+    kind of file, not only pictures. **Escape** ends it and puts the bars and
+    the window back (with the Details open, the first Escape closes them).
+    A host that hides the viewer's toolbar (the UltraFiler preview) keeps F11
+    and gets no menu.
+  - **Right-click menu** (`ShowContextMenu`): Previous, Next, Start / Pause the
+    slideshow, and *Display* with Full screen (ticked while on) and, for a
+    file that zooms, Zoom In, Zoom Out and Fit. The document view, the
+    spreadsheet and the text views keep their own menus. On a picture the
+    right click used to step back a file; it does so still where the viewer
+    has no toolbar of its own.
+  - **The slideshow button shows a pause sign while the slideshow plays**
+    (`media/icons/slideshow-pause.svg`; tooltip *Pause the slideshow*), and a
+    **click on the picture pauses a running slideshow** - nothing else, where
+    the picture used to take the click for Next.
+  - **An Escape the viewer takes is taken with its release.** Ending full
+    screen, the slide show of a deck or the Details panel with Escape used to
+    close an `UltraCanvasMediaViewerWindow` too, which closes on the key's
+    release.
+  - Localisation: *Full screen*, *Start the slideshow* and *Pause the
+    slideshow* join the standard set in every language; *Full screen* leaves
+    the Web base set for it.
+  - The demo's layout audit (`--audit-layout`) counts a toolbar that scrolls
+    its items (`ToolbarOverflowMode::Scroll` with its edge chevron) as
+    scrolling along its axis, as it counts a visible scrollbar: the viewer's
+    row, one button longer, ran past the demo page's width and was reported
+    as cut off although the wheel and the chevron reach it.
+    `UltraCanvasToolbar::GetOverflowMode` is new for it.
+  - Test: `MediaViewerFullScreenTest`.
+- **NetworkMonitorTests: the loopback filter check counts only loopback
+  sockets.** It asserted that no TCP socket on the machine had the test's
+  port numbers once loopback was filtered out, but the snapshot lists every
+  process's sockets, and another's connection to a non-loopback address can
+  share a local port number; on a CI runner running tests in parallel it did,
+  and the check failed with the filter working.
+- **`UltraCanvasTextArea::AppendText` records no undo step.** It went through
+  `InsertText`, which saved a full copy of the text for every piece appended,
+  up to 100 copies: a long build log in an output panel copied and kept
+  megabytes for an undo the read-only panel had no use for - and Ctrl+Z took
+  the log's last lines away. The program's text is no edit of the person's:
+  nothing is saved for it, and the undo / redo history from before the append
+  goes, since an earlier step would take the appended text away with it.
+  Tested by `Tests/TextAreaAppendUndoTest.cpp` (in the CI's list of display
+  tests).
+- **Tests: StartPageTest, AppSettingsTest and ProxySettingsTest no longer
+  hang on Windows after their last line.** StartPageTest printed
+  "58 checks, 0 failures" and then never ended (PR #1480, again on PR #1503).
+  The hang report's debugger found one thread left: `ExitProcess` ->
+  `LdrShutdownProcess` -> KernelBase's own detach code, waiting on a one-time
+  initialisation (`RtlRunOnceExecuteOnce`) that a thread Windows had already
+  ended was inside. No UltraCanvas frame is on that stack and the tests start
+  no thread, so the three now end through `UltraCanvasTest::EndTest`
+  (`Tests/TestProcessExit.h`): the output flushed, then `TerminateProcess` on
+  the process itself with the test's code, which skips the DLL unload. On
+  other platforms it returns the code as before. The hang report stays round
+  them, for a hang before that point.
+- **`RaiseAndFocus` on Windows brings the window up even when Windows will
+  not give the program the foreground.** It called `SetForegroundWindow`
+  and `SetFocus` and nothing else: a minimised window was activated on the
+  taskbar and stayed minimised, and a program without the last input (a key
+  caught by a low-level hook, a window closed and the activation gone
+  elsewhere) was refused and its window stayed where it was - under other
+  windows, for UltraDesktop's Apps window under the desktop. It now
+  restores a minimised window, puts it on top of the others
+  (`SetWindowPos(HWND_TOP)`, never a `WindowType::Desktop` window, which
+  stays at the bottom), and when `SetForegroundWindow` is refused asks
+  again with its thread's input attached to the foreground window's thread
+  (`UltraCanvasWindowsWindow.cpp`).
+
 #### 2026-12-07 *0.9.664*
 - **The iOS build leaves apps to run, not only a screenshot.**
   `ios-build.yml` uploaded the simulator check's screenshot and logs and

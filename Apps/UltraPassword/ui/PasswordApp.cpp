@@ -1,4 +1,5 @@
 // Apps/UltraPassword/ui/PasswordApp.cpp
+// Version: 0.3.0 - a Theme button in the toolbar: System, Light or Dark for UltraPassword alone
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -12,6 +13,7 @@
 #include "core/CsvExchange.h"
 
 #include "UltraCanvasAlert.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasFileLoader.h"
@@ -205,6 +207,13 @@ std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildToolbar() {
     auto master = Theme::MakeButton("upwMaster", Tr("Master password…"), 120);
     master->onClick = [this]() { ChangeMasterPassword(); };
     bar->AddChild(master);
+
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto look = Theme::MakeButton("upwTheme", AppLookCaption(), 60);
+    look->SetTooltip(AppLookNote());
+    look->onClick = [this]() { ShowAppLookDialog(window_.get()); };
+    bar->AddChild(look);
 
     auto lock = Theme::MakeButton("upwLock", Tr("Lock"), 60);
     lock->onClick = [this]() { Lock("Locked."); };

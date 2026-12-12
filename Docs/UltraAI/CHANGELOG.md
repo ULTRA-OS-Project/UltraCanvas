@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.1.35*
+- **A theme of its own: System, Light or Dark.** Settings > Display > Theme in the dashboard's settings window. System follows the desktop, Light and Dark hold for the UltraAI dashboard alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-02 *0.1.34*
 - **Gemma 4 for local translation.** The built-in catalogue (and the model
   server's seed) offers Gemma 4 E2B, E4B and 12B (Apache-2.0, Q4_0) in the

@@ -20,9 +20,10 @@ caption, with the key where there is one:
 | Browse | `folder-open` | Open a file or folder |
 | Browse | `print` | Print (Ctrl+P) - greyed where the file on show does not print, see [Printing](#printing) |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
-| Browse | `slideshow` (toggle) | Slideshow (Space) |
+| Browse | `slideshow` (toggle; `slideshow-pause` while it plays) | Start the slideshow (Space); Pause the slideshow (Space) while it plays |
 | Browse | `repeat` (toggle) | Auto-replay: play every entry, then start the list again |
 | Browse | text dropdowns | Slideshow interval (`5 s` …), Slideshow transition (`Cross fade` …) |
+| Browse | `fullscreen` | Full screen (F11; Escape ends it) - see [Full screen and the context menu](#full-screen-and-the-context-menu) |
 | View | `zoom-out`, `zoom-in`, `zoom-fit` | Zoom out (-), Zoom in (+), Fit to window |
 | View | text dropdown | Zoom level (`Fit`, `25%` … `400%`) |
 | View | `rotate-left`, `rotate-right` | Rotate left, Rotate right |
@@ -39,7 +40,10 @@ toolbar: its button sits at the right end of the info bar.
 The three dropdowns stay text because a value picker shows its value; the
 interval and transition ones start on the defaults. The Slideshow toggle
 follows the state however it changed: Space and `PlaySlideshow()` /
-`PauseSlideshow()` press and release it too.
+`PauseSlideshow()` press and release it too, and while the slideshow plays
+its icon is a pause sign (`slideshow-pause`) and its tooltip says *Pause the
+slideshow*. A click on the picture while the slideshow plays pauses it, and
+does nothing else (the image surface would otherwise take it for Next).
 The repeat toggle follows `SetAutoReplay()` the same way - see
 [Auto-replay](#auto-replay).
 
@@ -796,8 +800,9 @@ pane). `ClassifyFile(path)` (static) says which view a path opens in -
 `MediaKind::Image`, `Vector`, `Model`, `Video`, ... - from its name alone;
 an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
-FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or left / right mouse click on the picture)
-browse, Space toggles the slideshow; the widget claims the window keyboard
+FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
+where the viewer shows its own toolbar the right click opens its menu instead)
+browse, Space toggles the slideshow, F11 full screen; the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.
 
@@ -810,6 +815,42 @@ selects all of the area last pressed in. Embedded in a host such as
 UltraFiler, this is what keeps Ctrl+C from reaching the file display (which
 would copy the files) after text was selected in the preview. A right-click
 on the text opens Copy / Select All (`UltraCanvasTextArea`'s read-only menu).
+
+### Full screen and the context menu
+
+`SetFullScreen(true)` - the toolbar's `fullscreen` button, **F11**, or
+*Display > Full screen* in the right-click menu - shows the file on show alone
+on the whole screen: the window goes full screen and the breadcrumb, the
+toolbar, the adjustments panel and the info bar are put aside. It works for
+every kind of file, not only pictures. **Escape** (or F11 again, or the menu)
+ends it and puts the bars and the window back as they were; a window that was
+full screen already stays so. With the Details panel open, the first Escape
+closes the panel. The slide show of a deck (F5) can start from full screen,
+and its Escape comes back to it.
+
+```cpp
+viewer->SetFullScreen(true);              // also ToggleFullScreen()
+bool full = viewer->IsFullScreen();
+viewer->onFullScreenChanged = [](bool on) { /* a host's own chrome */ };
+```
+
+A **right-click** on the display opens the viewer's menu
+(`ShowContextMenu(windowPoint)`):
+
+| Item | Does |
+|---|---|
+| Previous (Left), Next (Right) | browse; greyed with one file |
+| Start the slideshow / Pause the slideshow (Space) | `ToggleSlideshow` |
+| Display > Full screen (F11) | ticked while full screen; `SetFullScreen` |
+| Display > Zoom In (+), Zoom Out (-), Fit | where the file on show zooms |
+
+The document view (PDF, slides, word-processing documents), the spreadsheet
+and the text views keep the right-click menus of their own, and a host that
+hides the viewer's toolbar (`SetTopBarsVisible(false)`, the UltraFiler
+preview) gets no menu and no F11: its window is the host's. An Escape the
+viewer takes - out of full screen, the slide show or the Details - is taken
+with its release too, so [UltraCanvasMediaViewerWindow](UltraCanvasMediaViewerWindow.md),
+which closes on Escape, stays open.
 
 ## Video preview behaviour
 

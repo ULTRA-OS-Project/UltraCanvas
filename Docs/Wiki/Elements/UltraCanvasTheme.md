@@ -14,10 +14,10 @@ The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasTheme](../../UltraCanvas/UltraCanvasTheme.md)
 - [UltraCanvasHostAppearance](../../UltraCanvas/UltraCanvasHostAppearance.md)
+- [UltraCanvasAppLookChoice](../../UltraCanvas/UltraCanvasAppLookChoice.md)
 - [UltraCanvasButtonExamples](../../UltraCanvas/UltraCanvasButtonExamples.md)
 - [UltraCanvasListViewExamples](../../UltraCanvas/UltraCanvasListViewExamples.md)
 - [UltraCanvasSegmentedControlExamples](../../UltraCanvas/UltraCanvasSegmentedControlExamples.md)
-- [UltraCanvasLabelExamples](../../UltraCanvas/UltraCanvasLabelExamples.md)
 
 ## Callbacks
 

@@ -15,6 +15,7 @@
   - [Cursor Movement](#cursor-movement)
   - [Selection Management](#selection-management)
   - [Clipboard Operations](#clipboard-operations)
+  - [Undo and Redo](#undo-and-redo)
   - [Syntax Highlighting](#syntax-highlighting)
   - [Property Setters](#property-setters)
   - [Styling](#styling)
@@ -55,8 +56,8 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.23.0 - a Markdown area reads as shown; misspelled words  
-**Last Modified:** 2026-12-02  
+**Version:** 3.24.0 - every syntax colour set by both presets (dark punctuation showed black)  
+**Last Modified:** 2026-12-05  
 **Author:** UltraCanvas Framework  
 
 <!-- doc-check: void SendChatText(); void SaveNote(const std::string& text); std::vector<std::pair<size_t, size_t>> FindNoSpellRanges(const std::string& text); bool RangesOverlap(const std::vector<std::pair<size_t, size_t>>& ranges, size_t startByte, size_t byteLength); std::vector<std::string> lines; std::vector<size_t> matchOffsets; std::string term; -->
@@ -380,6 +381,53 @@ void PasteClipboard();
 ```
 Pastes clipboard content at cursor position.
 
+### Undo and Redo
+
+```cpp
+void Undo();
+void Redo();
+void Undo(int steps);    // several at once; the text is set once
+void Redo(int steps);
+bool CanUndo() const;
+bool CanRedo() const;
+std::vector<TextEditStep> GetUndoSteps(size_t maxSteps = 0) const;   // the most recent first
+std::vector<TextEditStep> GetRedoSteps(size_t maxSteps = 0) const;   // the next first
+```
+
+One action is one step: typing over a selection, Enter or Tab over one, a
+Replace (one match or all of them), a spelling correction
+(`ReplaceTextRange`), Cut and Paste each undo with a single Undo. Typing joins
+into a step per word: a word typed after a space starts a new step, and a new
+line goes with the word before it. A run of Backspace or Delete is one step.
+Moving the caret, or an Undo, ends the run.
+
+Text a program adds with `AppendText` is no step at all, and it drops the
+undo / redo history there was: an earlier step would take the appended text
+away with it.
+
+Each step says what it did, for a history list beside an Undo button:
+
+| `TextEditStep` field | Meaning |
+|---|---|
+| `kind` | `TextEditKind::Typing`, `Delete`, `Paste`, `Cut`, `Replace`, `ReplaceAll`, `Indent`, `Outdent`, or `Edit` for anything else |
+| `text` | What was typed, deleted, pasted, cut or replaced; at most 60 characters, cut with an ellipsis |
+| `replacement` | For `Replace` / `ReplaceAll`: what took its place |
+
+<!-- doc-check: std::shared_ptr<UltraCanvasTextArea> editor; std::vector<std::string> labels; -->
+```cpp
+for (const TextEditStep& step : editor->GetUndoSteps(20)) {
+    switch (step.kind) {
+        case TextEditKind::Typing: labels.push_back("Typing \"" + step.text + "\""); break;
+        case TextEditKind::Delete: labels.push_back("Delete \"" + step.text + "\""); break;
+        default:                   labels.push_back("Edit"); break;
+    }
+}
+editor->Undo(3);   // the three most recent steps, as choosing the third entry would
+```
+
+Hex mode keeps its own steps: `Undo` / `Redo` work there, `GetUndoSteps` and
+`GetRedoSteps` are empty.
+
 ### Syntax Highlighting
 
 #### SetHighlightSyntax
@@ -586,7 +634,9 @@ void SetCursorColor(const Color& color);
 ```cpp
 void ApplyDarkTheme();
 ```
-Applies dark color scheme with syntax highlighting.
+Applies dark color scheme with syntax highlighting. Every token colour is
+set, punctuation, assembly and registers included, so each one shows on the
+dark ground.
 
 #### ApplyTheme
 ```cpp
@@ -595,7 +645,8 @@ void ApplyTheme(const UltraCanvasTheme& theme);
 The light or dark preset by the theme's `dark` flag (the token colours),
 then the theme's roles for the surfaces and ink: the well behind the text,
 ink, the hover fill on the current line, the accent behind a selection,
-faint ink for the line numbers over the panel. A text area asked to follow
+faint ink for the line numbers over the panel; plain text and punctuation
+in the ink. A text area asked to follow
 the theme (`SetFollowTheme(true)`) does this on every theme change; see
 `Docs/UltraCanvas/UltraCanvasTheme.md`.
 
@@ -603,7 +654,9 @@ the theme (`SetFollowTheme(true)`) does this on every theme change; see
 ```cpp
 void ApplyLightTheme();
 ```
-Applies light color scheme with syntax highlighting.
+Applies light color scheme with syntax highlighting. It sets every token
+colour the dark preset sets, so calling it after `ApplyDarkTheme` leaves no
+light grey behind.
 
 ### Scrolling
 
@@ -1306,6 +1359,8 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.25.0** (2026-12-07): One action is one undo step (typing over a selection, Replace and a spelling correction were two or three); typing joins into a step per word, a run of Backspace / Delete into one; `TextEditStep` / `TextEditKind`, `GetUndoSteps()`, `GetRedoSteps()`, `Undo(n)`, `Redo(n)`
+- **3.24.0** (2026-12-05): `ApplyDarkTheme` sets the punctuation, assembly and register colours (they stayed black, unreadable on the dark ground); `ApplyTheme` draws punctuation in the ink; `ApplyLightTheme` puts them and the default colour back after the dark preset
 - **3.23.0** (2026-12-02): Accessibility in Markdown mode - the text as shown, mapped back to the source; headings and list items as attributes; words the spell checker flagged as `misspelled` runs; the text change told at the end of the frame
 - **3.22.0** (2026-12-02): Accessibility - role `TextArea`, named by the placeholder; `GetAccessibleTextInterface()` with the text, caret, selection, character boxes and drawn lines; the events when they change
 - **3.20.0** (2026-11-26): `MarkdownHybridStyle::styleCaretLine` and `markupColor` - the caret's line in Markdown mode is formatted like the rendered lines, its markup dimmed and a table row under its columns; a selection shows in table cells and over rules, pictures and formulas

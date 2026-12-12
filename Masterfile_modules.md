@@ -1173,6 +1173,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   UOS-Settings, UltraClipboard and UltraStore offer it.
   See `Docs/UltraCanvas/UltraCanvasProxySettings.md`.
 
+  One application's own look, whatever the desktop shows
+  (`UltraCanvasApplication::GetAppLook` / `SetAppLook`: "system", "light" or
+  "dark", kept in `Appearance.<App>.conf` - `AppearanceSettings::LoadFor` /
+  `SaveFor` - and applied over the host after `Appearance.conf`, the source
+  gaining `+app`). The control for it is `UltraCanvasAppLookChoice.h`:
+  `CreateAppLookDropdown`, `CreateAppLookSegments`, `AppLookMenuItem`,
+  `MakeAppLookPage` / `MakeAppLookRow` for a settings window and
+  `ShowAppLookDialog` for an application with no settings screen; every
+  application under `Apps/` that follows the desktop offers it.
+  See `Docs/UltraCanvas/UltraCanvasAppLookChoice.md`.
+
   A click on an application's notification that reaches it outside the bus
   - on Windows a toast clicked in the Action Center after the broker host
   quit, or with the application closed, which Windows then starts - comes to
@@ -1562,7 +1573,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     / WebDAV share) as labelled volumes; part of `ListMountedVolumes`, watched
     by the Linux monitor every two seconds.
   Wired up per platform by the `ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR`
-  condition in the **top-level** `CMakeLists.txt`; without it the core file
+  condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without it the core file
   compiles null-returning fallbacks and the monitor polls.
   See `Docs/UltraCanvas/UltraCanvasVolumeMonitor.md`.
 
@@ -1609,7 +1620,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   registered; calls on the UI thread, once per change),
   `IsWatchingSessionLock`, `NotifySessionLockChanged` (what backends, hosts
   with a lock of their own and tests call). Wired up by
-  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in the **top-level** `CMakeLists.txt`;
+  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in `cmake/UltraCanvasPlatformFeatures.cmake`;
   without it nothing is reported. Used by `UltraCanvasMediaViewer` to forget
   Unlock's passwords, and by UltraPaint for the passwords of a drop. See
   `Docs/UltraCanvas/UltraCanvasSessionLock.md`.
@@ -1862,6 +1873,11 @@ engine; these classes hold the pixels being edited and hand them to it.
   is as wide as the widest caption in the form, so the controls line up and a
   translated caption widens the column rather than clipping. Doc:
   `Docs/UltraCanvas/UltraCanvasFormLayout.md`.
+- **UltraCanvasGoToLineDialog** (`UltraCanvasGoToLineDialog.h`) — Go to
+  Line for a text editor: "Line number:", a field, Go / Cancel;
+  `Initialize(line, lines, column)` takes `line:column` as well,
+  `onGoToLine` / `onGoToLineColumn`, `ParseLineColumn`. Used by Texter and
+  CoderBox. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`.
 - **UltraCanvasMetadataDialog** (`dialogs/UltraCanvasMetadataDialog.h`) —
   read-only popup listing a file's metadata in an `UltraCanvasTextArea`
   (Markdown tables or plain text) with Copy; `ShowMetadataDialog()`. The text

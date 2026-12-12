@@ -627,98 +627,10 @@ if(BUILD_DEMO_APP)
         "Selectable charts linked into the library: 'all', empty, or a ;-list of keys")
 endif()
 
-# Which platforms ship a native folder-watch backend (UltraCanvasFolderWatcher:
-# inotify / ReadDirectoryChangesW / FSEvents). Decided HERE, above every add_subdirectory,
-# because the library and Tests/ are sibling scopes and both must agree: the
-# core file compiles a null-returning fallback unless this is set, so a
-# disagreement is either a duplicate symbol or a missing one at link time.
-# Adding a platform means dropping its backend under OS/<Platform>/ and adding
-# it to the condition below.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_FOLDER_WATCH ON)
-endif()
-
-# Which platforms can answer "is this file in use by another program"
-# (UltraCanvasFileLock: Windows share-mode probe + Restart Manager, Linux
-# /proc). Decided here for the same reason as the folder watch above: the core
-# file compiles a null-returning fallback unless this is set, and the library
-# and Tests/ must agree about which side defines the backend.
-if(WIN32 OR (UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN))
-    set(ULTRACANVAS_HAS_NATIVE_FILE_LOCK ON)
-endif()
-
-# Which platforms can reach phones, cameras and players that are not a drive
-# (UltraCanvasPortableDevices: Windows Portable Devices - MTP / PTP; on macOS
-# Image Capture - an iPhone's photos and a camera's card, read-only). Same
-# reason as above: the core file compiles a null-returning fallback unless this
-# is set. Linux desktops mount such devices themselves (gvfs).
-if(WIN32 OR (APPLE AND NOT IOS))
-    set(ULTRACANVAS_HAS_PORTABLE_DEVICES ON)
-endif()
-
-# Which platforms can list the network's computers and shares and the WSL
-# distributions (UltraCanvasNetworkPlaces: WNetOpenEnum, NetShareEnum, the Lxss
-# registry key). Windows only; elsewhere the core file compiles empty lists.
-if(WIN32)
-    set(ULTRACANVAS_HAS_NETWORK_PLACES ON)
-endif()
-
-# Which platforms can hold a single-instance lock (UltraCanvasInstanceLock:
-# flock() on Linux, the BSDs and macOS, LockFileEx on Windows). Same reason as
-# above: the core file compiles an "Unsupported" fallback unless this is set,
-# and the library and Tests/ must agree about which side defines the backend.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_INSTANCE_LOCK ON)
-endif()
-
-# Which platforms have a trash UltraCanvasTrash can move files into: the
-# Recycle Bin (Windows), the Finder's Trash (macOS) and the freedesktop.org
-# trash (Linux, the BSDs). Android and WebAssembly have none; there the core
-# file compiles a fallback that always fails, and TrashAvailable() is false.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_TRASH ON)
-endif()
-
-# Same decision, same reasons, for the volume monitor (UltraCanvasVolumeMonitor:
-# WM_DEVICECHANGE / poll() on /proc/self/mountinfo / NSWorkspace mount
-# notifications). macOS is included here where it is absent above, because a
-# workspace notification needs no API the folder watcher was missing. Without
-# the define the core file compiles a null-returning fallback and the monitor
-# polls the volume list instead - correct, just slower to notice.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR ON)
-endif()
-
-# And for the session lock (UltraCanvasSessionLock: WTS session notifications /
-# logind and the screensaver over D-Bus / the loginwindow's distributed
-# notifications). Without the define the core file compiles a backend that
-# never starts: nothing is reported, and a listener keeps its own idle timeout.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_SESSION_LOCK ON)
-endif()
-
-# And for starting a program at sign-in (UltraCanvasLaunchAtLogin: an XDG
-# autostart entry / the HKCU Run key / a LaunchAgent). Without the define the
-# core file compiles a fallback: LaunchAtLoginAvailable() is false.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN ON)
-endif()
-
-# And for installing a font for the user (UltraCanvasUserFonts: the
-# XDG fonts folder and its fontconfig cache / the per-user Windows fonts
-# folder and its HKCU value / ~/Library/Fonts). Without the define the core
-# file compiles a fallback: UserFontInstallAvailable() is false.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_USER_FONTS ON)
-endif()
-
-# Which platforms can give a copy its original's dates (UltraCanvasFileTimes:
-# SetFileTime on Windows, setattrlist + utimensat on macOS, utimensat on Linux
-# and the BSDs). Elsewhere the core file copies the modification date through
-# std::filesystem.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_FILE_TIMES ON)
-endif()
+# Which platform backends the library compiles (ULTRACANVAS_HAS_NATIVE_* and
+# friends). Decided HERE, above every add_subdirectory, because the library and
+# Tests/ are sibling scopes and both must agree - see the module.
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/UltraCanvasPlatformFeatures.cmake")
 
 # A build machine's private OAuth settings (the sign-in service UltraNet is
 # built with), kept out of the repository - see cmake/oauth.local.cmake.example.
@@ -2299,7 +2211,6 @@ if (BUILD_TEXTER_APP)
             Apps/Texter/UltraCanvasTextEditorTranslate.cpp
             Apps/Texter/UltraCanvasTextEditor.cpp
             Apps/Texter/UltraCanvasTextEditorHelpers.cpp
-            Apps/Texter/UltraCanvasTextEditorDialogs.cpp
             Apps/Texter/UltraCanvasTextEditorInfoFileStatistics.cpp
             Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp
             Apps/Texter/UltraCanvasMarkdownSpellRanges.cpp

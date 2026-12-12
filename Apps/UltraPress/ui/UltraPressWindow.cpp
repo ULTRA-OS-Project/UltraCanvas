@@ -1,5 +1,7 @@
 // Apps/UltraPress/ui/UltraPressWindow.cpp
 // The editor window: lists, preview and the property pane from the registry.
+// Version: 0.10.0 - the side column's look button opens the Theme choice: System, Light or Dark
+//                   (the framework's dialog), where it only flipped light and dark
 // Version: 0.9.0 - the look is the policy's theme (no SetCurrent here); the toggle goes through onLookChosen
 // Version: 0.8.7 - the host dialog's sign-in reported on the console, step by step
 // Version: 0.8.6 - SetDark writes no file
@@ -25,6 +27,7 @@
 #include "UltraPressPublish.h"
 #include "UltraPressSite.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
@@ -876,15 +879,20 @@ void EditorWindow::RebuildSide() {
     settings->SetFont(kFont, 12);
     settings->onClick = [this]() { Later([this]() { ShowSiteSettings(); }); };
     side->AddChild(settings);
-    auto lookToggle = SideButton("Look", dark ? "Light look" : "Dark look", false);
-    lookToggle->SetFont(kFont, 12);
-    lookToggle->onClick = [this]() {
+    // The look of UltraPress alone: System (the desktop's), Light or Dark,
+    // in the framework's dialog. The choice is the application's
+    // (SetAppLook): the policy's theme is built again from it and the change
+    // handler in ui/main.cpp hands it to SetDark.
+    auto lookChoice = SideButton("Look", AppLookCaption(), false);
+    lookChoice->SetFont(kFont, 12);
+    lookChoice->SetTooltip(AppLookNote());
+    lookChoice->onClick = [this]() {
         Later([this]() {
-            if (onLookChosen) onLookChosen(!dark);   // the program writes the choice and re-applies the policy
-            else SetDark(!dark);
+            std::shared_ptr<UltraCanvasWindow> window = windowRef.lock();
+            ShowAppLookDialog(window.get());
         });
     };
-    side->AddChild(lookToggle);
+    side->AddChild(lookChoice);
 
     side->AddChild(Gap(18));
     side->AddChild(SideCaption("PagesTitle", "PAGES", look.accent));

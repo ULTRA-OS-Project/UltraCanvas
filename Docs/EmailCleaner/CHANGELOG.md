@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.4.17*
+- **A theme of its own: System, Light or Dark.** A Theme button at the end of the account bar's second row opens the choice. System follows the desktop, Light and Dark hold for EmailCleaner alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-11-29 *0.4.16*
 - **Sizes as you write them.** A mailbox's and a message's sizes follow the
   system's regional settings ("1,5 MB" in German), and a whole number of

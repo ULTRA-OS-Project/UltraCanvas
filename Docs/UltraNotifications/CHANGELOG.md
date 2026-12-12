@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.1.6*
+- **A theme of its own: System, Light or Dark.** A Theme button in the footer opens the choice. System follows the desktop, Light and Dark hold for UltraNotifications alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-05 *0.1.5*
 - **A newer UltraNotifications takes over from an older one.** Starting a
   new build while an older copy ran - the one the desktop started at

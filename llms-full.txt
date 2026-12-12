@@ -1366,6 +1366,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   UOS-Settings, UltraClipboard and UltraStore offer it.
   See `Docs/UltraCanvas/UltraCanvasProxySettings.md`.
 
+  One application's own look, whatever the desktop shows
+  (`UltraCanvasApplication::GetAppLook` / `SetAppLook`: "system", "light" or
+  "dark", kept in `Appearance.<App>.conf` - `AppearanceSettings::LoadFor` /
+  `SaveFor` - and applied over the host after `Appearance.conf`, the source
+  gaining `+app`). The control for it is `UltraCanvasAppLookChoice.h`:
+  `CreateAppLookDropdown`, `CreateAppLookSegments`, `AppLookMenuItem`,
+  `MakeAppLookPage` / `MakeAppLookRow` for a settings window and
+  `ShowAppLookDialog` for an application with no settings screen; every
+  application under `Apps/` that follows the desktop offers it.
+  See `Docs/UltraCanvas/UltraCanvasAppLookChoice.md`.
+
   A click on an application's notification that reaches it outside the bus
   - on Windows a toast clicked in the Action Center after the broker host
   quit, or with the application closed, which Windows then starts - comes to
@@ -1755,7 +1766,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     / WebDAV share) as labelled volumes; part of `ListMountedVolumes`, watched
     by the Linux monitor every two seconds.
   Wired up per platform by the `ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR`
-  condition in the **top-level** `CMakeLists.txt`; without it the core file
+  condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without it the core file
   compiles null-returning fallbacks and the monitor polls.
   See `Docs/UltraCanvas/UltraCanvasVolumeMonitor.md`.
 
@@ -1802,7 +1813,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   registered; calls on the UI thread, once per change),
   `IsWatchingSessionLock`, `NotifySessionLockChanged` (what backends, hosts
   with a lock of their own and tests call). Wired up by
-  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in the **top-level** `CMakeLists.txt`;
+  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in `cmake/UltraCanvasPlatformFeatures.cmake`;
   without it nothing is reported. Used by `UltraCanvasMediaViewer` to forget
   Unlock's passwords, and by UltraPaint for the passwords of a drop. See
   `Docs/UltraCanvas/UltraCanvasSessionLock.md`.
@@ -2055,6 +2066,11 @@ engine; these classes hold the pixels being edited and hand them to it.
   is as wide as the widest caption in the form, so the controls line up and a
   translated caption widens the column rather than clipping. Doc:
   `Docs/UltraCanvas/UltraCanvasFormLayout.md`.
+- **UltraCanvasGoToLineDialog** (`UltraCanvasGoToLineDialog.h`) — Go to
+  Line for a text editor: "Line number:", a field, Go / Cancel;
+  `Initialize(line, lines, column)` takes `line:column` as well,
+  `onGoToLine` / `onGoToLineColumn`, `ParseLineColumn`. Used by Texter and
+  CoderBox. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`.
 - **UltraCanvasMetadataDialog** (`dialogs/UltraCanvasMetadataDialog.h`) —
   read-only popup listing a file's metadata in an `UltraCanvasTextArea`
   (Markdown tables or plain text) with Copy; `ShowMetadataDialog()`. The text
@@ -12354,6 +12370,141 @@ if (img->IsAnimated()) {
 `GetFrameCount()` is available directly on the image (from the header
 metadata) without decoding the frames; `GetAnimation()` is what triggers the
 full decode.
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasAppLookChoice.md
+==============================================================================
+
+# UltraCanvas App Look Choice Documentation
+
+## Overview
+
+**UltraCanvasAppLookChoice** is the choice every UltraCanvas application
+offers for its own look - the theme of this one application, whatever the
+desktop says:
+
+```
+Theme   [ System v ]        System | Light | Dark
+```
+
+**System** follows the desktop (and `Appearance.conf` over it); **Light** and
+**Dark** hold for this application alone. The setting itself is the
+application's - `UltraCanvasApplication::GetAppLook` / `SetAppLook`, kept in
+`Appearance.<App>.conf` and applied over the host, so the theme policy and
+every element that follows the theme take it without the application doing
+anything else (*The application's own look* in
+[`UltraCanvasTheme.md`](UltraCanvasTheme.md)). What is here is the control for
+it, in the forms a settings screen comes in.
+
+**File Location**: `include/UltraCanvasAppLookChoice.h`
+**Version**: 1.0.0
+**Author**: UltraCanvas Framework
+
+## Features
+
+- ✅ **One line in an application**: a dropdown, a segmented control, a menu
+  entry, a settings page or a dialog - each complete, nothing to wire
+- ✅ **Applied at once**: every window re-styles as the choice is made, and
+  the next start begins with it
+- ✅ **For this application alone**: the desktop and the other applications
+  stay as they are
+- ✅ **Never out of step**: each control shows the look in force and follows
+  a change made elsewhere - another of these controls, a second instance of
+  the application (the file is watched)
+- ✅ **Translated**: Theme, System, Light, Dark and the note are in the
+  standard set of every language; an application's catalogue needs nothing
+- ✅ **A failure is said**: a look that cannot be saved still holds for the
+  run, and a dialog says why it will not survive it
+
+## The setting
+
+```cpp
+UltraCanvas::UltraCanvasApplication* app = UltraCanvas::UltraCanvasApplication::GetInstance();
+std::string look = app->GetAppLook();          // "system", "light" or "dark"
+std::string why;
+bool saved = app->SetAppLook("dark", &why);    // applied at once; false: not saved, `why` says so
+```
+
+`SetAppLook` writes the `look` line of `Appearance.<App>.conf` in the
+UltraCanvas settings folder - `<App>` is the name the application gave
+`Initialize` - and re-reads the host, so the change reaches the theme policy
+(`FollowHost` and an `Own` provider alike), the elements that follow the
+theme and the host appearance handlers. `"system"` removes the file. The
+`ULTRACANVAS_HOST_APPEARANCE` override still wins for one run. An application
+fixed at `ThemePolicy::Light` or `Dark` is not changed by it.
+
+## The controls
+
+| Function | What it gives | For |
+|---|---|---|
+| `CreateAppLookDropdown(id, width, height)` | a dropdown of the three looks | a form row beside a "Theme" label |
+| `CreateAppLookSegments(id, width, height)` | a segmented control: System \| Light \| Dark | a toolbar or a wide row |
+| `AppLookMenuItem()` | a "Theme" submenu of three radio items | a menu bar or a popup menu |
+| `AppLookMenuItems()` | the three radio items alone | a menu of the application's own |
+| `MakeAppLookPage(id)` | a whole page: title, three radio choices, a note | a `SettingsPageKit` settings window |
+| `MakeAppLookRow(id)` | "Theme  [dropdown]" on one line, in the kit's look | a kit page that has other controls |
+| `ShowAppLookDialog(parent)` | a small dialog with the three choices and Close | an application with no settings screen |
+
+```cpp
+std::shared_ptr<UltraCanvas::UltraCanvasContainer> row = UltraCanvas::CreateContainer("row", 0, 0, 400, 32);
+row->AddChild(UltraCanvas::CreateAppLookDropdown("my-theme"));          // System | Light | Dark, applied at once
+row->AddChild(UltraCanvas::CreateAppLookSegments("my-theme-segments"));
+
+std::vector<UltraCanvas::MenuItemData> viewItems;
+viewItems.push_back(UltraCanvas::AppLookMenuItem());                    // View > Theme > System / Light / Dark
+
+UltraCanvas::UltraCanvasWindowBase* window = nullptr;
+UltraCanvas::ShowAppLookDialog(window);                                 // the dialog, over the window
+```
+
+In a settings window built with the kit, the page goes under the
+application's Display section:
+
+```cpp
+std::shared_ptr<UltraCanvas::UltraCanvasContainer> page = UltraCanvas::MakeAppLookPage("my-set-theme");
+std::shared_ptr<UltraCanvas::UltraCanvasContainer> line = UltraCanvas::MakeAppLookRow("my-set-theme-row");
+```
+
+## A control of the application's own design
+
+An application that lays the choice out in its own look - radio buttons in
+its own colours, a card on its settings page - uses the words and the two
+calls the controls above are made of, so it behaves as they do:
+
+```cpp
+const std::vector<std::string>& looks = UltraCanvas::AppLookNames();     // "system", "light", "dark"
+std::string caption = UltraCanvas::AppLookCaption();                     // "Theme"
+std::string label = UltraCanvas::AppLookLabel("dark");                   // "Dark"
+std::string intro = UltraCanvas::AppLookIntro();                         // "The colours of this application:"
+std::string note = UltraCanvas::AppLookNote();                           // what System means
+std::string now = UltraCanvas::CurrentAppLook();                         // the look in force
+UltraCanvas::ChooseAppLook("light");                                     // SetAppLook, a failure said in a dialog
+```
+
+UltraPaint's settings window (`Apps/UltraPaint/UltraPaintSettingsDialog.cpp`,
+Display > Theme) and UltraVideo's eye menu are built this way.
+
+## Which control an application uses
+
+- A settings window with a tree of pages: `MakeAppLookPage` under Display
+  (UltraMail, UltraSnip, UltraAI).
+- A settings dialog or page with rows: `CreateAppLookDropdown` in a row of
+  the application's own, captioned `AppLookCaption()` (UltraViewer,
+  UltraClipboard, UltraStore, UltraSocial).
+- A menu bar: `AppLookMenuItem()` in View or the configuration menu
+  (UltraTexter, UltraFIBU).
+- No settings screen: a button captioned `AppLookCaption()` that calls
+  `ShowAppLookDialog(window)` (UltraWeb, UltraNetMonitor, UltraPassword).
+
+An application whose look is a setting of its own design (UltraFiler's
+display mode, UltraOffice's theme, ChatCube's Look) keeps it; the desktop-wide
+look is UOS-Settings > Appearance > Look, which writes `Appearance.conf`.
+
+## Related
+
+- [`UltraCanvasTheme.md`](UltraCanvasTheme.md) — the theme, the policy, *The application's own look*
+- [`UltraCanvasHostAppearance.md`](UltraCanvasHostAppearance.md) — the host value the look is applied over (`+app`)
+- [`UltraCanvasProxySettings.md`](UltraCanvasProxySettings.md) — the other shared setting with a dialog and a settings page of its own
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasAppSettings.md
@@ -34429,7 +34580,7 @@ once instead of two hundred times.
 
 Adding a platform means dropping a `NativeProbeFileLocks` implementation under
 `OS/<Platform>/` and adding it to the `ULTRACANVAS_HAS_NATIVE_FILE_LOCK`
-condition in the top-level `CMakeLists.txt`; nothing above the header changes.
+condition in `cmake/UltraCanvasPlatformFeatures.cmake`; nothing above the header changes.
 
 ## What it cannot see
 
@@ -39709,7 +39860,7 @@ alive and a rescan covers them.
 Platform code lives under `UltraCanvas/OS/<Platform>/`; the core file holds no
 operating system calls at all. A platform is wired up by dropping its backend
 there and adding it to the `ULTRACANVAS_HAS_NATIVE_FOLDER_WATCH` condition in
-the **top-level** `CMakeLists.txt`. That decision has to be made above the
+`cmake/UltraCanvasPlatformFeatures.cmake`. That decision has to be made above the
 subdirectories because the library and `Tests/` both consume it: without the
 define the core file compiles a null-returning fallback, so the two scopes
 disagreeing is a duplicate symbol at link time in one direction and a missing
@@ -43154,6 +43305,62 @@ pans, middle-drag always pans, right-click on a commit fires
   radial tree visualization
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasGoToLineDialog.md
+==============================================================================
+
+# UltraCanvasGoToLineDialog
+
+A small modal window that asks which line to go to: "Line number:", a field
+holding the current line, **Go** and **Cancel**. Enter is Go, Escape or Cancel
+closes it. It centres on the window it is opened over. The dialog only reports
+the answer; moving the caret is the caller's job.
+
+```cpp
+#include "UltraCanvasGoToLineDialog.h"
+```
+
+Texter and CoderBox both use it for Edit > Go to Line.
+
+## Example
+
+<!-- doc-check: std::shared_ptr<UltraCanvasTextArea> editor; std::shared_ptr<UltraCanvasGoToLineDialog> goToLine; UltraCanvasWindowBase* window; -->
+```cpp
+goToLine = CreateGoToLineDialog();          // keep it alive while it shows
+const LineColumnIndex at = editor->GetCursorPosition();
+goToLine->Initialize(at.lineIndex + 1, editor->GetLineCount(),
+                     at.columnIndex + 1);   // leave out for a line alone
+goToLine->onGoToLineColumn = [&](int line, int column) {
+    // column is 0 when only a line was typed
+    editor->SetCursorPosition(LineColumnIndex{line - 1, column > 0 ? column - 1 : 0});
+    editor->SetFocus(true);
+};
+goToLine->ShowModal(window);
+```
+
+## API
+
+| Call | Meaning |
+|---|---|
+| `CreateGoToLineDialog()` | A new dialog; call `Initialize` before showing it. |
+| `Initialize(currentLine, totalLines, currentColumn = 0)` | Lines count from 1. The field shows `currentLine`. With a `currentColumn` above 0 it shows `line:column` and takes a column as well; without one it is a number field. |
+| `ShowModal(parent)` | Opens the dialog over `parent` with the field's text selected, so typing replaces it. |
+| `onGoToLine(line)` | Go or Enter, with the line clamped to `1..totalLines`. |
+| `onGoToLineColumn(line, column)` | The same, with the column typed (0 when none was given). Set either callback or both. The caller clamps the column to its line. |
+| `onCancel()` | The Cancel button. |
+| `GetLineNumber()`, `GetColumn()` | The last answer (the column 0 when none). |
+| `SetLineNumber(line)`, `SetMaxLine(max)` | Change the field or the limit after `Initialize`. |
+| `ParseLineColumn(text, line, column)` | The field's reading on its own (static): `27`, `27:5`, `27 5` and `27,5`, spaces around allowed. False for anything else, and for a 0. |
+
+An answer that is not a line (letters, an empty field, a column when columns
+were not asked for) leaves the dialog open with the text selected.
+
+## Texts
+
+"Go to Line", "Line number:", "Go" and "Cancel" are in the standard
+catalogue (`media/locale/<lang>/Standard.json`), so every application has them
+translated.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasGourceTreeExamples.md
 ==============================================================================
 
@@ -45848,6 +46055,26 @@ AppearanceSettings settings = AppearanceSettings::Parse("look=dark\nscale=1.25\n
 bool applied = settings.ApplyTo(host);                 // dark, scale 1.25, source "default+settings"
 ```
 
+### One application's own file
+
+`Appearance.<App>.conf` beside it holds the same choices for one application
+alone - in practice its `look` (`UltraCanvasApplication::SetAppLook`, the
+control of [`UltraCanvasAppLookChoice.md`](UltraCanvasAppLookChoice.md)).
+The application applies it after `Appearance.conf` and before the override,
+so the order is the host, `Appearance.conf`, `Appearance.<App>.conf`,
+`ULTRACANVAS_HOST_APPEARANCE`; the source gains `+app`
+(`linux:gsettings+app`, `default+settings+app+override`). `<App>` is the name
+given to `Initialize`; a path (`argv[0]`) counts by its last part, without
+`.exe`. The file is watched like `Appearance.conf`.
+
+```cpp
+HostAppearance host = DefaultHostAppearance();
+AppearanceSettings own = AppearanceSettings::LoadFor("UltraMail");   // Appearance.UltraMail.conf, or the defaults
+own.look = "dark";
+bool applied = own.ApplyTo(host, "+app");                            // dark, source "default+app"
+std::string name = AppearanceSettings::FileNameFor("UltraMail");     // "Appearance.UltraMail.conf"
+```
+
 ## The pure half
 
 The header holds what a test can hold without a desktop: the value, the
@@ -47192,7 +47419,7 @@ exclude each other, which is what the test relies on.
 | Android, WebAssembly | None: one process per application there anyway. `Acquire()` answers `Unsupported`. |
 
 The platform decision is the single `ULTRACANVAS_HAS_NATIVE_INSTANCE_LOCK`
-condition in the top-level `CMakeLists.txt`; the library and
+condition in `cmake/UltraCanvasPlatformFeatures.cmake`; the library and
 `Tests/InstanceLockTest.cpp` (ctest: `InstanceLockTest`) both follow it.
 
 ## Who uses it
@@ -53900,9 +54127,10 @@ caption, with the key where there is one:
 | Browse | `folder-open` | Open a file or folder |
 | Browse | `print` | Print (Ctrl+P) - greyed where the file on show does not print, see [Printing](#printing) |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
-| Browse | `slideshow` (toggle) | Slideshow (Space) |
+| Browse | `slideshow` (toggle; `slideshow-pause` while it plays) | Start the slideshow (Space); Pause the slideshow (Space) while it plays |
 | Browse | `repeat` (toggle) | Auto-replay: play every entry, then start the list again |
 | Browse | text dropdowns | Slideshow interval (`5 s` …), Slideshow transition (`Cross fade` …) |
+| Browse | `fullscreen` | Full screen (F11; Escape ends it) - see [Full screen and the context menu](#full-screen-and-the-context-menu) |
 | View | `zoom-out`, `zoom-in`, `zoom-fit` | Zoom out (-), Zoom in (+), Fit to window |
 | View | text dropdown | Zoom level (`Fit`, `25%` … `400%`) |
 | View | `rotate-left`, `rotate-right` | Rotate left, Rotate right |
@@ -53919,7 +54147,10 @@ toolbar: its button sits at the right end of the info bar.
 The three dropdowns stay text because a value picker shows its value; the
 interval and transition ones start on the defaults. The Slideshow toggle
 follows the state however it changed: Space and `PlaySlideshow()` /
-`PauseSlideshow()` press and release it too.
+`PauseSlideshow()` press and release it too, and while the slideshow plays
+its icon is a pause sign (`slideshow-pause`) and its tooltip says *Pause the
+slideshow*. A click on the picture while the slideshow plays pauses it, and
+does nothing else (the image surface would otherwise take it for Next).
 The repeat toggle follows `SetAutoReplay()` the same way - see
 [Auto-replay](#auto-replay).
 
@@ -54676,8 +54907,9 @@ pane). `ClassifyFile(path)` (static) says which view a path opens in -
 `MediaKind::Image`, `Vector`, `Model`, `Video`, ... - from its name alone;
 an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
-FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or left / right mouse click on the picture)
-browse, Space toggles the slideshow; the widget claims the window keyboard
+FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
+where the viewer shows its own toolbar the right click opens its menu instead)
+browse, Space toggles the slideshow, F11 full screen; the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.
 
@@ -54690,6 +54922,42 @@ selects all of the area last pressed in. Embedded in a host such as
 UltraFiler, this is what keeps Ctrl+C from reaching the file display (which
 would copy the files) after text was selected in the preview. A right-click
 on the text opens Copy / Select All (`UltraCanvasTextArea`'s read-only menu).
+
+### Full screen and the context menu
+
+`SetFullScreen(true)` - the toolbar's `fullscreen` button, **F11**, or
+*Display > Full screen* in the right-click menu - shows the file on show alone
+on the whole screen: the window goes full screen and the breadcrumb, the
+toolbar, the adjustments panel and the info bar are put aside. It works for
+every kind of file, not only pictures. **Escape** (or F11 again, or the menu)
+ends it and puts the bars and the window back as they were; a window that was
+full screen already stays so. With the Details panel open, the first Escape
+closes the panel. The slide show of a deck (F5) can start from full screen,
+and its Escape comes back to it.
+
+```cpp
+viewer->SetFullScreen(true);              // also ToggleFullScreen()
+bool full = viewer->IsFullScreen();
+viewer->onFullScreenChanged = [](bool on) { /* a host's own chrome */ };
+```
+
+A **right-click** on the display opens the viewer's menu
+(`ShowContextMenu(windowPoint)`):
+
+| Item | Does |
+|---|---|
+| Previous (Left), Next (Right) | browse; greyed with one file |
+| Start the slideshow / Pause the slideshow (Space) | `ToggleSlideshow` |
+| Display > Full screen (F11) | ticked while full screen; `SetFullScreen` |
+| Display > Zoom In (+), Zoom Out (-), Fit | where the file on show zooms |
+
+The document view (PDF, slides, word-processing documents), the spreadsheet
+and the text views keep the right-click menus of their own, and a host that
+hides the viewer's toolbar (`SetTopBarsVisible(false)`, the UltraFiler
+preview) gets no menu and no F11: its window is the host's. An Escape the
+viewer takes - out of full screen, the slide show or the Details - is taken
+with its release too, so [UltraCanvasMediaViewerWindow](UltraCanvasMediaViewerWindow.md),
+which closes on Escape, stays open.
 
 ## Video preview behaviour
 
@@ -55035,7 +55303,10 @@ replaces what is in it. That is deliberate: a user double-clicking through a
 folder gets one window that keeps up, not a window per file. An application that
 wants several open at once holds several instances.
 
-**Escape closes it**, as it does in every other viewer window in the framework.
+**Escape closes it**, as it does in every other viewer window in the framework -
+unless the viewer takes it first: out of full screen (F11, the toolbar's
+full-screen button), the slide show of a deck or the open Details panel. That
+Escape ends only those, and the next one closes the window.
 
 ## A file the viewer cannot show
 
@@ -58219,8 +58490,7 @@ listed — which is why UltraFiler keeps the computers opened by name
 | Windows | `WNetOpenEnumW` / `WNetEnumResourceW` (the computers, and a server's folders when `NetShareEnum` is refused), Function Discovery's WS-Discovery provider (`IFunctionDiscovery`, the computers that announce themselves only that way; its interfaces are declared in the backend, because mingw-w64's `functiondiscoveryapi.h` has `IFunctionInstance`'s slots in the wrong order), `NetShareEnum` (the shares), the `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss` key (the distributions). `mpr.dll` and `netapi32.dll` are **loaded from System32 when first needed**, never imported: an installed package can carry an ImageMagick coder named `mpr.dll`, and Windows matches modules by base name — see `UltraCanvasCoderModuleRepair.h`. |
 | everything else | none — every list is empty. A Linux desktop mounts the shares it opens through GVFS ([`ListGvfsVolumes`](UltraCanvasVolumeMonitor.md#gvfs-places)); macOS mounts them under `/Volumes`. |
 
-Wired up by the `ULTRACANVAS_HAS_NETWORK_PLACES` condition in the top-level
-`CMakeLists.txt`; without it the core file compiles the empty lists.
+Wired up by the `ULTRACANVAS_HAS_NETWORK_PLACES` condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without it the core file compiles the empty lists.
 
 ## UltraFiler
 
@@ -65155,8 +65425,7 @@ no backend. `Stop()` joins, so no callback runs after it returns.
 | Android, WebAssembly | none — `Available()` is false, `List()` is empty and every call says why. |
 
 A platform is wired up by dropping its backend under `UltraCanvas/OS/<Platform>/`
-and adding it to the `ULTRACANVAS_HAS_PORTABLE_DEVICES` condition in the
-**top-level** `CMakeLists.txt`; without the define the core file compiles the
+and adding it to the `ULTRACANVAS_HAS_PORTABLE_DEVICES` condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without the define the core file compiles the
 null backend. The backend object lives until the process ends on purpose: it
 owns the thread the devices were opened on, and releasing them from a static
 destructor, after that thread is gone, is how a program crashes on its way out.
@@ -76068,7 +76337,7 @@ gdbus emit --session --object-path /org/gnome/ScreenSaver \
 
 ## Building
 
-`ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` (top-level `CMakeLists.txt`) is set for
+`ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` (`cmake/UltraCanvasPlatformFeatures.cmake`) is set for
 Windows, macOS and desktop Unix, and is a PUBLIC define of the library. Without
 it `core/UltraCanvasSessionLock.cpp` compiles a backend that never starts. The
 backends are `OS/Linux/UltraCanvasLinuxSessionLock.cpp` (gio, which GTK
@@ -85165,6 +85434,7 @@ FILE: Docs/UltraCanvas/UltraCanvasTextAreaExamples.md
   - [Cursor Movement](#cursor-movement)
   - [Selection Management](#selection-management)
   - [Clipboard Operations](#clipboard-operations)
+  - [Undo and Redo](#undo-and-redo)
   - [Syntax Highlighting](#syntax-highlighting)
   - [Property Setters](#property-setters)
   - [Styling](#styling)
@@ -85205,8 +85475,8 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.23.0 - a Markdown area reads as shown; misspelled words  
-**Last Modified:** 2026-12-02  
+**Version:** 3.24.0 - every syntax colour set by both presets (dark punctuation showed black)  
+**Last Modified:** 2026-12-05  
 **Author:** UltraCanvas Framework  
 
 <!-- doc-check: void SendChatText(); void SaveNote(const std::string& text); std::vector<std::pair<size_t, size_t>> FindNoSpellRanges(const std::string& text); bool RangesOverlap(const std::vector<std::pair<size_t, size_t>>& ranges, size_t startByte, size_t byteLength); std::vector<std::string> lines; std::vector<size_t> matchOffsets; std::string term; -->
@@ -85530,6 +85800,53 @@ void PasteClipboard();
 ```
 Pastes clipboard content at cursor position.
 
+### Undo and Redo
+
+```cpp
+void Undo();
+void Redo();
+void Undo(int steps);    // several at once; the text is set once
+void Redo(int steps);
+bool CanUndo() const;
+bool CanRedo() const;
+std::vector<TextEditStep> GetUndoSteps(size_t maxSteps = 0) const;   // the most recent first
+std::vector<TextEditStep> GetRedoSteps(size_t maxSteps = 0) const;   // the next first
+```
+
+One action is one step: typing over a selection, Enter or Tab over one, a
+Replace (one match or all of them), a spelling correction
+(`ReplaceTextRange`), Cut and Paste each undo with a single Undo. Typing joins
+into a step per word: a word typed after a space starts a new step, and a new
+line goes with the word before it. A run of Backspace or Delete is one step.
+Moving the caret, or an Undo, ends the run.
+
+Text a program adds with `AppendText` is no step at all, and it drops the
+undo / redo history there was: an earlier step would take the appended text
+away with it.
+
+Each step says what it did, for a history list beside an Undo button:
+
+| `TextEditStep` field | Meaning |
+|---|---|
+| `kind` | `TextEditKind::Typing`, `Delete`, `Paste`, `Cut`, `Replace`, `ReplaceAll`, `Indent`, `Outdent`, or `Edit` for anything else |
+| `text` | What was typed, deleted, pasted, cut or replaced; at most 60 characters, cut with an ellipsis |
+| `replacement` | For `Replace` / `ReplaceAll`: what took its place |
+
+<!-- doc-check: std::shared_ptr<UltraCanvasTextArea> editor; std::vector<std::string> labels; -->
+```cpp
+for (const TextEditStep& step : editor->GetUndoSteps(20)) {
+    switch (step.kind) {
+        case TextEditKind::Typing: labels.push_back("Typing \"" + step.text + "\""); break;
+        case TextEditKind::Delete: labels.push_back("Delete \"" + step.text + "\""); break;
+        default:                   labels.push_back("Edit"); break;
+    }
+}
+editor->Undo(3);   // the three most recent steps, as choosing the third entry would
+```
+
+Hex mode keeps its own steps: `Undo` / `Redo` work there, `GetUndoSteps` and
+`GetRedoSteps` are empty.
+
 ### Syntax Highlighting
 
 #### SetHighlightSyntax
@@ -85736,7 +86053,9 @@ void SetCursorColor(const Color& color);
 ```cpp
 void ApplyDarkTheme();
 ```
-Applies dark color scheme with syntax highlighting.
+Applies dark color scheme with syntax highlighting. Every token colour is
+set, punctuation, assembly and registers included, so each one shows on the
+dark ground.
 
 #### ApplyTheme
 ```cpp
@@ -85745,7 +86064,8 @@ void ApplyTheme(const UltraCanvasTheme& theme);
 The light or dark preset by the theme's `dark` flag (the token colours),
 then the theme's roles for the surfaces and ink: the well behind the text,
 ink, the hover fill on the current line, the accent behind a selection,
-faint ink for the line numbers over the panel. A text area asked to follow
+faint ink for the line numbers over the panel; plain text and punctuation
+in the ink. A text area asked to follow
 the theme (`SetFollowTheme(true)`) does this on every theme change; see
 `Docs/UltraCanvas/UltraCanvasTheme.md`.
 
@@ -85753,7 +86073,9 @@ the theme (`SetFollowTheme(true)`) does this on every theme change; see
 ```cpp
 void ApplyLightTheme();
 ```
-Applies light color scheme with syntax highlighting.
+Applies light color scheme with syntax highlighting. It sets every token
+colour the dark preset sets, so calling it after `ApplyDarkTheme` leaves no
+light grey behind.
 
 ### Scrolling
 
@@ -86456,6 +86778,8 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.25.0** (2026-12-07): One action is one undo step (typing over a selection, Replace and a spelling correction were two or three); typing joins into a step per word, a run of Backspace / Delete into one; `TextEditStep` / `TextEditKind`, `GetUndoSteps()`, `GetRedoSteps()`, `Undo(n)`, `Redo(n)`
+- **3.24.0** (2026-12-05): `ApplyDarkTheme` sets the punctuation, assembly and register colours (they stayed black, unreadable on the dark ground); `ApplyTheme` draws punctuation in the ink; `ApplyLightTheme` puts them and the default colour back after the dark preset
 - **3.23.0** (2026-12-02): Accessibility in Markdown mode - the text as shown, mapped back to the source; headings and list items as attributes; words the spell checker flagged as `misspelled` runs; the text change told at the end of the frame
 - **3.22.0** (2026-12-02): Accessibility - role `TextArea`, named by the placeholder; `GetAccessibleTextInterface()` with the text, caret, selection, character boxes and drawn lines; the events when they change
 - **3.20.0** (2026-11-26): `MarkdownHybridStyle::styleCaretLine` and `markupColor` - the caret's line in Markdown mode is formatted like the rendered lines, its markup dimmed and a table row under its columns; a selection shows in table cells and over rules, pictures and formulas
@@ -88085,6 +88409,7 @@ those elements, the tabbed container and the text area
   - [The stock blue is the accent](#the-stock-blue-is-the-accent)
 - [The policy](#the-policy)
 - [The setting](#the-setting)
+  - [The application's own look](#the-applications-own-look)
 - [Related](#related)
 
 ## Status
@@ -88250,7 +88575,10 @@ theme at once and again whenever it changes: `ApplyTheme` puts the theme's
 colours and fonts over the element's own style
 (`FromTheme(theme, GetStyle())`), so a radius or a toolbar's icon size set
 before survive a switch. A container passes a change on to its children, a
-window to its whole tree.
+window to its whole tree. A toolbar styles the buttons it holds itself, which
+stops their own following, so on a change it puts the theme over each
+button's face, pressed fill and border (by its `ButtonVariant`) and then its
+appearance over them.
 
 Whether a new element follows is the application-wide default,
 `UltraCanvasUIElement::SetFollowThemeByDefault`: the policy turns it on
@@ -88565,8 +88893,35 @@ HostAppearance host = app->GetHostAppearance();                  // the host wit
 bool fromSettings = host.source.find("+settings") != std::string::npos;
 ```
 
+### The application's own look
+
+One application may differ from the desktop: its own `look`, kept in
+`Appearance.<App>.conf` beside `Appearance.conf` (`<App>` the name the
+application gave `Initialize`), read with `AppearanceSettings::LoadFor` and
+written with `SaveFor`. The application applies it after `Appearance.conf`
+and before the override - the order is the host, `Appearance.conf`,
+`Appearance.<App>.conf`, `ULTRACANVAS_HOST_APPEARANCE` - and the source gains
+`+app`, so a person who keeps a light desktop reads their mail dark. Nothing
+in the application has to read it: under `FollowHost` the theme is built
+from the result, an `Own` provider is handed it as the host, and the file is
+watched like `Appearance.conf`.
+
+`UltraCanvasApplication::SetAppLook("system" | "light" | "dark")` is the
+choice and `GetAppLook()` what is in force; `"system"` removes the file. The
+control an application's settings show for it - a dropdown, a menu entry, a
+settings page, a dialog - is
+[`UltraCanvasAppLookChoice.md`](UltraCanvasAppLookChoice.md).
+
+```cpp
+UltraCanvasApplication* app = UltraCanvasApplication::GetInstance();
+bool saved = app->SetAppLook("dark");                            // this application alone, at once and from the next start
+std::string look = app->GetAppLook();                            // "dark"
+bool own = app->GetHostAppearance().source.find("+app") != std::string::npos;
+```
+
 ## Related
 
+- [`UltraCanvasAppLookChoice.md`](UltraCanvasAppLookChoice.md) — the System / Light / Dark control an application's settings show
 - `Docs/UltraCanvas/UltraCanvasVideoTimeline.md`, `UltraCanvasTimecodeField.md` — the two readers with element roles of their own
 - `Docs/UltraCanvas/UltraCanvasTooltipManager.md` — `TooltipStyle::FromTheme`, the manager's style
 - `Apps/UltraVideo/UltraVideoTheme.h` — a design's tokens mapped onto the theme (`ThemeFor`)
@@ -91099,6 +91454,7 @@ void SetOrientation(ToolbarOrientation orient);
 void SetToolbarPosition(ToolbarPosition pos);
 void SetAppearance(const ToolbarAppearance& app);
 void SetOverflowMode(ToolbarOverflowMode mode);
+ToolbarOverflowMode GetOverflowMode() const;
 void SetScrollHints(bool show);          // Scroll mode: the chevron at the edge (default on)
 bool ScrollHintsEnabled() const;
 void SetVisibility(ToolbarVisibility vis);
@@ -92883,7 +93239,7 @@ data.leftIcon.drawnInTextColor = true;   // light on a dark theme, dark on a lig
 ```cpp
 struct TreeNodeData {
     std::string nodeId;                    // Unique identifier
-    std::string text;                      // Display text
+    std::string text;                      // Display text (plain unless SetTextIsMarkup(true))
     TreeNodeIcon leftIcon;                 // Left-side icon
     TreeNodeIcon rightIcon;                // Right-side icon
     bool enabled = true;                   // Interaction enabled
@@ -92891,7 +93247,7 @@ struct TreeNodeData {
     bool showFirstChildOnExpand = true;    // false: opt out of "jump to first entry"
     Color textColor = Colors::Black;       // Text color
     Color backgroundColor = Colors::Transparent; // Background color
-    std::string tooltip;                   // Tooltip text
+    std::string tooltip;                   // Shown while the pointer is on the row
     void* userData = nullptr;              // Custom user data
 
     // Check flag — drawn only while the tree runs with SetShowCheckboxes(true).
@@ -92940,6 +93296,8 @@ one of two modes, switchable at runtime with `SetDisplayMode()`:
 - **Classic** — delegates to the base single-text layout (`data.text` per row).
 
 Hierarchy and expand/collapse work in both modes.
+Cell texts and column titles are plain text, like the rows' text, unless the tree is
+set to `SetTextIsMarkup(true)` (see *Text and Markup* below).
 
 ```cpp
 enum class TreeDisplayMode {
@@ -93309,6 +93667,13 @@ the expanded state it had before the filter began, and the selected row -
 perhaps one picked while filtering - is scrolled into view, its parents
 opened. Setting the same text again applies it again, to rows added since.
 
+Under `SetTextIsMarkup(true)` a row is matched against the text it shows,
+without its tags and with its entities decoded (`HTML::ExtractPlainText`).
+That text is made once per row and kept on the node (`TreeNode::filterShownText`)
+until the row's `data.text` changes, so each keystroke in a filter field costs
+a string compare per row, not a parse (20,000 rows: about 5 ms a keystroke
+after the first).
+
 The filter hides rows with its own flag (`TreeNode::hiddenByFilter`), apart
 from `TreeNodeData::visible`: a row the application hid neither matches nor
 comes back when the filter ends. `TreeNode::IsShown()` is both together.
@@ -93389,6 +93754,46 @@ child. Deeper levels keep the trunks of the ancestors that still have rows to
 come below. The stub ends at the child's expand button, or reaches its icon
 when the child has none. Lines are drawn over the row background, so they stay
 visible on the selected row, and take `SetLineColor` (default gray).
+
+#### Text and Markup
+```cpp
+void SetTextIsMarkup(bool markup);
+bool GetTextIsMarkup() const;
+```
+Whether the rows' text is Pango markup. Off by default: a node's text, its
+tooltip and, in `UltraCanvasColumnsTreeView`, a cell's text and a column's
+title are shown exactly as written: `std::vector<int>`, `Order&`, or a file
+named `Q&amp;A.txt` or `<b>draft</b>.txt`, reads as it is.
+
+With it on, the text is markup (`<b>`, `<i>`, `<span foreground="...">`) and
+every `<`, `>` and `&` that is not markup must be escaped as `&lt;`, `&gt;`
+and `&amp;` - a text that does not parse as markup is shown as written
+instead, but one that does is shown as markup. `GetRequiredWidth` measures
+what the markup shows, and `SetFilterText` matches it: searching "b" does not
+find every `<b>` row, and "Q&A" finds `Q&amp;A`.
+
+```cpp
+auto tree = std::make_shared<UltraCanvasTreeView>("typesTree");
+tree->SetRootNode(TreeNodeData("root", "Types"));
+tree->AddNode("root", TreeNodeData("vec", "std::vector<int>"));   // shown as written
+
+auto nav = std::make_shared<UltraCanvasTreeView>("navTree");
+nav->SetTextIsMarkup(true);
+nav->SetRootNode(TreeNodeData("root", "<b>Pages</b>"));
+nav->AddNode("root", TreeNodeData("qa", "Q&amp;A"));             // shows "Q&A"
+```
+
+#### Row Tooltips
+A node's `data.tooltip` is shown while the pointer is on its row, in place of
+the tree's own tooltip (`SetTooltip` / `SetTooltipContent`); a row without one
+shows the tree's own. The tooltip is plain text, or markup when
+`SetTextIsMarkup(true)`, like the row's text.
+
+```cpp
+TreeNodeData file("notes", "R&D <notes>.txt");
+file.tooltip = "/home/me/R&D <notes>.txt";
+tree->AddNode("root", file);
+```
 
 #### Expander Style
 ```cpp
@@ -94048,6 +94453,7 @@ public:
 | Text Padding | 8 pixels |
 | Selection Mode | Single |
 | Line Style | Dotted |
+| Text Is Markup | false |
 | Show Expand Buttons | true |
 | Show Root Lines | true |
 | Show Checkboxes | false |
@@ -94099,6 +94505,7 @@ The UltraCanvasTreeView integrates seamlessly with the UltraCanvas framework:
 | 1.2.1 | 2026-10-07 | Docs: columns API (`SetColumns`, `TreeViewColumn`, `data.cells`), real constructors and builder calls |
 | 1.3.0 | 2026-10-22 | `SetExpanderStyle`: the expand button as an arrow (`TreeExpanderStyle::Chevron`), `SetExpanderArrowColor` |
 | 1.4.0 | 2026-11-16 | `TreeNodeData::dimmed` and `SetDimmedTextColor`: a row drawn in the muted text colour |
+| 1.5.0 | 2026-12-05 | `SetTextIsMarkup`: rows are plain text by default (they were always markup); `TreeNodeData::tooltip` is shown on hover |
 
 ## See Also
 
@@ -94461,6 +94868,7 @@ Positioning inside a container is the CSS layout engine's job (`layout` /
 | Native OS file, message and print dialog | `UltraCanvasNativeDialogs` ([doc](UltraCanvasSystemDialogs.md)) | `UltraCanvasNativeDialogs.h` |
 | The icon of a file about to be saved, dragged onto a folder of the window to choose where it goes (the RISC OS save box's icon; the Save dialog has a big one left of its name and type, "Drag to Folder" under it) | `UltraCanvasFileDragIcon` (`CreateFileDragIcon`; [doc](UltraCanvasFileDialog.md#the-file-icon)) | `UltraCanvasFileDragIcon.h` |
 | The proxy every application connects through - the system's (the default), none, or HTTP / SOCKS with exceptions and a sign-in, Check connection; one setting (`Proxy.conf`) for every application ([doc](UltraCanvasProxySettings.md)); `MakeProxySettingsPage` is its page for a settings window | `ShowProxySettingsDialog`, `MakeProxySettingsPage` (`ProxySettings`, the setting without UI) | `UltraCanvasProxySettingsDialog.h` |
+| The theme of one application - System (the desktop's), Light or Dark, whatever the desktop shows - applied at once and kept for the next start (`UltraCanvasApplication::SetAppLook`, `Appearance.<App>.conf`); as a dropdown, a segmented control, a "Theme" submenu, a settings page or a dialog ([doc](UltraCanvasAppLookChoice.md)) | `CreateAppLookDropdown`, `CreateAppLookSegments`, `AppLookMenuItem`, `MakeAppLookPage`, `MakeAppLookRow`, `ShowAppLookDialog` | `UltraCanvasAppLookChoice.h` |
 | One file format's save settings (JPEG quality, PNG compression, TIFF codec ...), kept for every application - and, for a picture, the size to write it at this once | `UltraCanvasFileLoader::ShowSaveSettingsDialog` ([doc](UltraCanvasFileDialog.md#save-settings)) | `UltraCanvasFileLoader.h` |
 | Edit an image's tone curves (per channel, over a histogram) | `UltraCanvasCurvesDialog` | `dialogs/UltraCanvasCurvesDialog.h` |
 | Save a bitmap with per-format options - opened on the format's save settings (and the format the file name has), which Save stores back | `UltraCanvasImageExportDialog` ([save settings](UltraCanvasFileDialog.md#save-settings)) | `dialogs/UltraCanvasImageExportDialog.h` |
@@ -97428,8 +97836,7 @@ is rebuilt on every navigation. The mount table alone answers the question.
 Platform code lives under `UltraCanvas/OS/<Platform>/`; the core file's only
 operating system calls are the ones the mount test needs. A platform is wired up
 by dropping its backend there and adding it to the
-`ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR` condition in the **top-level**
-`CMakeLists.txt` — that decision is made above the subdirectories because the
+`ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR` condition in `cmake/UltraCanvasPlatformFeatures.cmake` — that decision is made above the subdirectories because the
 library and `Tests/` both consume it, and without the define the core file
 compiles null-returning fallbacks, so the two scopes disagreeing is a duplicate
 symbol at link time in one direction and a missing one in the other.
@@ -114578,6 +114985,21 @@ is purely a libcurl build option. There is no separate ULTRA OS platform
 backend (`UltraCanvas/OS/` holds Linux, Android, BSD, Windows, macOS and
 WASM), so ULTRA OS inherits the Linux row above; a native backend remains
 planned (see the status table below).
+
+**Trust roots.** Every libcurl handle UltraNet opens for HTTP or a WebSocket
+gets its trust anchors from one place (`ApplyCaTrust`,
+`core/UltraNet/UltraNetHttpEasy.cpp`): `UltraNetConfig::caBundlePath` when set,
+otherwise what the system has. That is the distribution's CA file or
+directory on Linux, the Windows certificate store under Schannel (with
+best-effort revocation), and SecTrust on iOS. On Android it is the platform's
+own roots from `/apex/com.android.conscrypt/cacerts` or
+`/system/etc/security/cacerts`, handed to libcurl in memory. libcurl for
+Android is cross-compiled with no CA bundle, so without them its store is
+empty and every `https://` / `wss://` fails with "SSL peer certificate or SSH
+remote key was not OK". `UltraNet_DescribeTrustRoots()` names which one is in
+use, and a failed transfer reports libcurl's own reason (for example "SSL
+certificate problem: unable to get local issuer certificate", or "schannel:
+... untrusted root"), not only its error class.
 
 ---
 
