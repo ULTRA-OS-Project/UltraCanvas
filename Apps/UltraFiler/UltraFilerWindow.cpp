@@ -65,6 +65,9 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.61.0 - the previewed file zooms from the keyboard wherever the focus is: Ctrl++ /
+//                  Ctrl+- step, Ctrl+0 fits (the "ufl-preview-zoom" filter, PreviewZoomKeyOf); a
+//                  preview that was clicked into keeps + / - / 0 / 1 from the type-ahead
 // Version: 1.60.0 - iOS: "+ Drive > Folder from the Files app..." picks a folder outside the
 //                  container; the "Files app" section keeps it across launches
 // Version: 1.59.1 - iOS: an .app is never a bundle to launch or hide (macOS only)
@@ -198,7 +201,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -1377,6 +1380,36 @@ namespace {
         return best;
     }
 
+    // The preview's zoom keys. Both the key code and the character are read,
+    // because the platforms differ on which of the two carries a shifted
+    // symbol such as "+" - and "+" is its own key on some layouts, Shift+"="
+    // on others, and on the numeric keypad on all of them.
+    enum class PreviewZoomKey { NoKey, In, Out, Fit };
+
+    PreviewZoomKey PreviewZoomKeyOf(const UCEvent& e) {
+        switch (e.virtualKey) {
+            case UCKeys::Plus: case UCKeys::Equal: case UCKeys::NumPadPlus:
+                return PreviewZoomKey::In;
+            case UCKeys::Minus: case UCKeys::Underscore: case UCKeys::NumPadMinus:
+                return PreviewZoomKey::Out;
+            case UCKeys::Key0: case UCKeys::NumPad0:
+                return PreviewZoomKey::Fit;
+            default: break;
+        }
+        switch (e.character) {
+            case '+': case '=': return PreviewZoomKey::In;
+            case '-': case '_': return PreviewZoomKey::Out;
+            case '0':           return PreviewZoomKey::Fit;
+            default:            return PreviewZoomKey::NoKey;
+        }
+    }
+
+    // The characters a focused preview zooms with on its own: + / - step, 0
+    // fits, 1 shows the actual size (the image surface and the PDF view).
+    bool IsPreviewZoomCharacter(char32_t c) {
+        return c == '+' || c == '=' || c == '-' || c == '_' || c == '0' || c == '1';
+    }
+
 } // namespace
 
 // ===== INITIALIZATION =====
@@ -1552,6 +1585,11 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         // own type-ahead in its OnEvent.
         if (dynamic_cast<UltraCanvasTextInput*>(focused)) return false;
         if (dynamic_cast<UltraCanvasFilerWidget*>(focused)) return false;
+        // A preview that was clicked into zooms with + / - / 0 / 1: those
+        // stay its own, or "1" would jump to a file called "1.pdf" instead
+        // of showing the page at its actual size.
+        if (IsPreviewZoomCharacter(e.character) && PreviewZooms() && PreviewHasKeyboard())
+            return false;
         UltraCanvasFilerWidget* f = VisibleFiler();
         if (!f) return false;
         if (f->WantsEscapeKey()) return false;  // rename / drag / dialog run
@@ -1565,6 +1603,28 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         if (!e.ctrl || e.alt || e.shift || e.virtualKey != UCKeys::L) return false;
         if (window->GetActivePopupElement()) return false;
         PromptForLocation();
+        return true;
+    }, { UCEventType::KeyDown });
+
+    // Ctrl++ / Ctrl+- / Ctrl+0 (Cmd on a Mac) zoom the previewed file in,
+    // out and back to its fit, wherever the focus is - the keys a browser and
+    // a PDF reader zoom with. The focus stays in the file display after the
+    // click that selected the file, so the preview's own + / - / 0 reach it
+    // only once it has been clicked into. Left alone while nothing that
+    // zooms is previewed, and while a menu or a text field has the keyboard.
+    window->InstallEventFilter("ufl-preview-zoom",
+            [this](const UCEvent& e) -> bool {
+        if (!(e.ctrl || e.meta) || e.alt) return false;
+        const PreviewZoomKey key = PreviewZoomKeyOf(e);
+        if (key == PreviewZoomKey::NoKey || !PreviewZooms()) return false;
+        if (window->GetActivePopupElement()) return false;
+        if (dynamic_cast<UltraCanvasTextInput*>(window->GetFocusedElement())) return false;
+        switch (key) {
+            case PreviewZoomKey::In:  preview->ZoomIn();    break;
+            case PreviewZoomKey::Out: preview->ZoomOut();   break;
+            case PreviewZoomKey::Fit: preview->ZoomToFit(); break;
+            case PreviewZoomKey::NoKey: break;
+        }
         return true;
     }, { UCEventType::KeyDown });
 
@@ -10186,6 +10246,21 @@ void UltraFilerWindow::CancelFolderPreviewTimer() {
     if (auto* app = UltraCanvasApplication::GetInstance())
         app->StopTimer(folderPreviewDelayTimer);
     folderPreviewDelayTimer = InvalidTimerId;
+}
+
+bool UltraFilerWindow::PreviewZooms() const {
+    return previewShown && !previewShowsFolder && preview &&
+           preview->GetAvailableTools().zoom;
+}
+
+bool UltraFilerWindow::PreviewHasKeyboard() const {
+    if (!window || !preview) return false;
+    // The viewer itself, or the view inside it that the click focused.
+    for (const UltraCanvasUIElement* e = window->GetFocusedElement(); e;
+         e = e->GetParentContainer()) {
+        if (e == preview.get()) return true;
+    }
+    return false;
 }
 
 void UltraFilerWindow::OpenPreviewFile(const std::string& path, bool asCopy) {

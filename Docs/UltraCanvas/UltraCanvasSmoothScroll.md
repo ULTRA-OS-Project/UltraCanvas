@@ -206,6 +206,45 @@ For a zoom that steps **additively** rather than multiplicatively (as
 zoom level and re-solve the pan from a document anchor captured once at the start
 of the gesture.
 
+### A touchpad is not a wheel
+
+A wheel notch is one zoom step. A touchpad's two-finger scroll is not notches,
+but every platform delivers it as if it were: a dense stream of wheel events,
+dozens a second, each counted as a whole notch (X11 and Wayland turn a few
+pixels of finger travel into one, Win32 and AppKit send one per frame of the
+gesture). A short swipe therefore zoomed several times further than the wheel
+it was mistaken for.
+
+The event carries nothing that tells the two apart, so
+`UltraCanvasWheelZoomStep` goes by what both have: the time since the wheel
+event before (`UCEvent::timestamp`). Events a notch's interval apart or more
+(`kNotchIntervalMs`, 60 ms) are notches and count in full; closer together
+they are a stream, and each counts for its share of that interval, down to a
+third of a notch (`kStreamWeight`). A zoom keeps one of these and raises its
+notch factor to the weight:
+
+```cpp
+class MySteppedZoomView : public UltraCanvasUIElement {
+    UltraCanvasWheelZoomStep wheelZoomStep;
+    double zoomLevel = 1.0;
+
+public:
+    using UltraCanvasUIElement::UltraCanvasUIElement;
+
+    bool OnEvent(const UCEvent& event) override {
+        if (event.type != UCEventType::MouseWheel) return UltraCanvasUIElement::OnEvent(event);
+        // 1.1 for a notch, its cube root in the middle of a touchpad's stream
+        const double factor = wheelZoomStep.Factor(1.1, event.timestamp);
+        zoomLevel = event.wheelDelta > 0 ? zoomLevel * factor : zoomLevel / factor;
+        RequestRedraw();
+        return true;
+    }
+};
+```
+
+`Weight(when)` alone returns the share, for a zoom that is not a factor. The
+media viewer's image surface and `UltraCanvasPDFView` zoom this way.
+
 ---
 
 ## See also

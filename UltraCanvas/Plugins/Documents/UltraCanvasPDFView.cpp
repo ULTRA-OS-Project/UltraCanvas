@@ -1,11 +1,16 @@
 // Plugins/Documents/UltraCanvasPDFView.cpp
 // UI element rendering a PDF document via the IPDFDocument backend.
+// Version: 1.11.0 - Ctrl+wheel zooms whatever the plain wheel does; where the plain wheel
+//                   zooms (WheelAction::Zoom), Shift+wheel scrolls; a touchpad's stream of
+//                   wheel events zooms by a third of a notch each (UltraCanvasWheelZoomStep);
+//                   zoom steps that arrive between two frames add up (GetPendingZoom); the
+//                   page is drawn on whole pixels (it was blurred at every other zoom step)
 // Version: 1.10.0 - LoadFromPath records why it failed (GetLastOpenError) and does not
 //                   retry a password refusal as a stream
 // Version: 1.9.1 - a press of a button other than left or right leaves the
 //                  focus where it is and goes on to the elements around
 // Version: 1.9.0
-// Last Modified: 2026-10-17
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "Plugins/Documents/UltraCanvasPDFView.h"
@@ -195,17 +200,25 @@ void UltraCanvasPDFView::SetZoomMode(ZoomMode mode) {
     Repaint();
 }
 
-// Zoom in/out around the current effective scale so the step is continuous even
-// when leaving a fit mode.
-void UltraCanvasPDFView::ZoomIn()  { SetZoom(effectiveZoom_ * kZoomStep); }
-void UltraCanvasPDFView::ZoomOut() { SetZoom(effectiveZoom_ / kZoomStep); }
+// effectiveZoom_ is the scale of the last frame. A zoom asked for since then
+// is in userZoom_ until the next frame resolves it, and a step that started
+// from the frame's scale again would replace it instead of adding to it - a
+// key held down, or a touchpad's wheel events, come several to a frame.
+float UltraCanvasPDFView::GetPendingZoom() const {
+    return zoomMode_ == ZoomMode::Custom ? userZoom_ : effectiveZoom_;
+}
+
+// Zoom in/out around the current scale so the step is continuous even when
+// leaving a fit mode.
+void UltraCanvasPDFView::ZoomIn()  { SetZoom(GetPendingZoom() * kZoomStep); }
+void UltraCanvasPDFView::ZoomOut() { SetZoom(GetPendingZoom() / kZoomStep); }
 
 void UltraCanvasPDFView::ZoomInAt(const Point2Di& local) {
-    SetZoomAt(effectiveZoom_ * kWheelZoomStep, local);
+    SetZoomAt(GetPendingZoom() * kWheelZoomStep, local);
 }
 
 void UltraCanvasPDFView::ZoomOutAt(const Point2Di& local) {
-    SetZoomAt(effectiveZoom_ / kWheelZoomStep, local);
+    SetZoomAt(GetPendingZoom() / kWheelZoomStep, local);
 }
 
 // Zoom so the page point under `local` stays under `local`. The page is drawn
@@ -213,9 +226,12 @@ void UltraCanvasPDFView::ZoomOutAt(const Point2Di& local) {
 // so holding a point still is a matter of solving that placement for the new
 // page size and turning the result back into a scroll offset.
 void UltraCanvasPDFView::SetZoomAt(float scale, const Point2Di& local) {
+    // The page as the last frame drew it (pageRect_, at effectiveZoom_) is
+    // what the pointer is over, so the anchor is read from that frame even
+    // when a zoom asked for since is still pending.
     const float oldZoom = effectiveZoom_;
     const float newZoom = std::clamp(scale, kMinZoom, kMaxZoom);
-    if (std::abs(newZoom - oldZoom) < 0.0001f) return;
+    if (std::abs(newZoom - GetPendingZoom()) < 0.0001f) return;
 
     const Rect2Di area = PageContentArea();
     float oldW = 0.0f, oldH = 0.0f, newW = 0.0f, newH = 0.0f;
@@ -852,10 +868,14 @@ Rect2Df UltraCanvasPDFView::ComputePageDrawRect(int pageW, int pageH,
     // Centered, with style_.pageMargin padding.
     const int innerW = std::max(1, contentArea.width  - 2 * style_.pageMargin);
     const int innerH = std::max(1, contentArea.height - 2 * style_.pageMargin);
-    const float x = contentArea.x + style_.pageMargin +
-                    (innerW - pageW) * 0.5f - scrollX_;
-    const float y = contentArea.y + style_.pageMargin +
-                    (innerH - pageH) * 0.5f - scrollY_;
+    // On whole pixels: the page is a bitmap rendered at exactly this size,
+    // and centring it leaves half a pixel over whenever the page and the view
+    // differ by an odd number - drawn there, every line of text is smeared
+    // across two rows of pixels. Half the zoom steps landed on such a size.
+    const float x = std::floor(contentArea.x + style_.pageMargin +
+                               (innerW - pageW) * 0.5f - scrollX_);
+    const float y = std::floor(contentArea.y + style_.pageMargin +
+                               (innerH - pageH) * 0.5f - scrollY_);
     return Rect2Df(x, y, pageW, pageH);
 }
 
@@ -1316,12 +1336,21 @@ bool UltraCanvasPDFView::OnEvent(const UCEvent& event) {
                 ScrollThumbsBy(event.wheelDelta > 0 ? -40 : 40);
                 return true;
             }
-            // Over the page: the configured action, with Ctrl selecting the
-            // other one, so zooming and scrolling are both always reachable.
-            const bool zooming = (wheelAction_ == WheelAction::Zoom) != event.ctrl;
+            // Over the page: Ctrl+wheel (Cmd+wheel) zooms whatever the plain
+            // wheel does - it is the gesture every document viewer and browser
+            // zooms with, so it must never do nothing. Where the plain wheel
+            // zooms as well, Shift+wheel is the one that scrolls, so both
+            // stay reachable either way.
+            const bool zooming = event.ctrl || event.meta ||
+                    (wheelAction_ == WheelAction::Zoom && !event.shift);
             if (zooming) {
-                if (event.wheelDelta > 0) ZoomInAt(event.pointer);
-                else                      ZoomOutAt(event.pointer);
+                // A notch of a wheel is one step; a touchpad's stream of
+                // events is a share of one each (UltraCanvasWheelZoomStep).
+                const float step = static_cast<float>(
+                        wheelZoomStep_.Factor(kWheelZoomStep, event.timestamp));
+                SetZoomAt(event.wheelDelta > 0 ? GetPendingZoom() * step
+                                               : GetPendingZoom() / step,
+                          event.pointer);
             } else {
                 ScrollBy(0, event.wheelDelta > 0 ? -40 : 40);
             }

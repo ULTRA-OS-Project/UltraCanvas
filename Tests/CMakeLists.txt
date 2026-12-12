@@ -9227,6 +9227,33 @@ else()
     message(STATUS "  MediaViewerToolsTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# ===== PDF VIEW WHEEL ZOOM TEST =====
+# The wheel over a PDF page: Ctrl+wheel zooms whatever the plain wheel does,
+# Shift+wheel scrolls where the plain wheel zooms, a touchpad's stream of
+# wheel events zooms by a third of a notch each (UltraCanvasWheelZoomStep),
+# steps between two frames add up, and the media viewer's ZoomIn / ZoomOut /
+# ZoomToFit reach the PDF view. Headless; without the PDF plug-in only the
+# step weighting is checked.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building PDFViewWheelZoomTest...")
+    add_executable(PDFViewWheelZoomTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/PDFViewWheelZoomTest.cpp
+    )
+    target_include_directories(PDFViewWheelZoomTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(PDFViewWheelZoomTest PRIVATE cxx_std_20)
+    target_compile_definitions(PDFViewWheelZoomTest PRIVATE
+        UC_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    target_link_libraries(PDFViewWheelZoomTest PRIVATE UltraCanvas)
+    set_target_properties(PDFViewWheelZoomTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME PDFViewWheelZoomTest COMMAND PDFViewWheelZoomTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: PDFViewWheelZoomTest")
+else()
+    message(STATUS "  PDFViewWheelZoomTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
 # ===== MEDIA VIEWER AUTO-REPLAY TEST =====
 # Auto-replay: a finished entry moves the list on and the list starts again at
 # the front; off, the slideshow stops on the last entry. Headless.
