@@ -7,11 +7,13 @@
 // Appearance.conf, the file UOS-Settings' Look page writes over the host.
 // The page re-reads itself on every theme change, so a pick here, a change
 // of the desktop, or a save on the Look page shows at once.
+// Version: 1.1.0 - the application's own look: the System / Light / Dark choice (UltraCanvasAppLookChoice.h)
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 #include "UltraCanvasDemo.h"
 #include "UltraCanvasDemoPageKit.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasAppearanceSettings.h"
 #include "UltraCanvasButton.h"
@@ -107,6 +109,22 @@ std::shared_ptr<UltraCanvasUIElement> UltraCanvasDemoApplication::CreateThemeExa
     DemoKit::AddFixed(policyRow, state->policyPick);
     state->themeText = DemoKit::AddText(policyCard, "ThemeCurrentText", "");
     state->hostText = DemoKit::AddCaption(policyCard, "ThemeHostText", "");
+
+    // ===== THE APPLICATION'S OWN LOOK =====
+    // The choice an application's settings show (UltraCanvasAppLookChoice.h):
+    // kept for this application alone, applied over the host.
+    auto lookCard = DemoKit::AddCard(page, "ThemeAppLookCard", Tr("The application's own look"),
+        Tr("One application may differ from the desktop: System follows it, Light and Dark hold for "
+        "this application alone and are kept for the next start. It shows while the theme follows "
+        "the host. The button opens the same choice as the dialog an application without a settings "
+        "screen shows."));
+    auto lookRow = DemoKit::AddRow(lookCard, "ThemeAppLookRow", 10.0f);
+    DemoKit::AddText(lookRow, "ThemeAppLookCaption", AppLookCaption());
+    DemoKit::AddFixed(lookRow, CreateAppLookSegments("ThemeAppLookPick", 330, 28));
+    auto lookButton = std::make_shared<UltraCanvasButton>("ThemeAppLookDialog", 0, 0, 150, 28, Tr("As a dialog"));
+    UltraCanvasButton* lookButtonRaw = lookButton.get();   // the button's own handler: reached raw
+    lookButton->onClick = [lookButtonRaw]() { ShowAppLookDialog(lookButtonRaw->GetWindow()); };
+    DemoKit::AddFixed(lookRow, lookButton);
 
     // ===== THE ROLES =====
     auto rolesCard = DemoKit::AddCard(page, "ThemeRolesCard", Tr("The roles"),

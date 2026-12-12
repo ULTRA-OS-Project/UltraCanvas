@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.1.18*
+- **A theme of its own: System, Light or Dark.** A Theme row under Display in the settings dialog. System follows the desktop, Light and Dark hold for UltraClipboard alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-03 *0.1.17*
 - **Report a problem** in the *More* menu opens UltraFeedback's error report
   with UltraClipboard and its version filled in.

@@ -1,5 +1,6 @@
 // Apps/UltraNotifications/ui/UltraNotificationsWindow.cpp
 // UltraNotifications' main window. See the header.
+// Version: 0.1.4 - a Theme button in the footer: System, Light or Dark for UltraNotifications alone
 // Version: 0.1.3 - Open falls back to the centre's OpenDefault (the application in front); the
 //                  centre names its Delete button itself
 // Version: 0.1.2 - no chip row; a row goes only by "Delete message" while it runs
@@ -12,6 +13,7 @@
 #include "UltraNotificationsWindow.h"
 
 #include "Plugins/UltraMessage/UltraCanvasMessageCenter.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
@@ -83,7 +85,18 @@ bool UltraNotificationsWindow::Create() {
     quit_->layoutItem.SetFlexShrink(0.0f).SetFlexGrow(0.0f);
     quit_->SetMargin(0, 0, 0, 8);
     quit_->SetVisible(keepRunning_);
-    if (auto footer = center_->GetFooter()) footer->AddChild(quit_);
+    // UltraNotifications has no settings window: its own look - System,
+    // Light or Dark, whatever the desktop shows - is behind this button.
+    auto look = CreateButton("notifications.theme", 0, 0, 72, 22, AppLookCaption());
+    look->SetThemeVariant(ButtonVariant::Ghost);
+    look->SetTooltip(AppLookNote());
+    look->onClick = [this]() { ShowAppLookDialog(window_.get()); };
+    look->layoutItem.SetFlexShrink(0.0f).SetFlexGrow(0.0f);
+    look->SetMargin(0, 0, 0, 8);
+    if (auto footer = center_->GetFooter()) {
+        footer->AddChild(look);
+        footer->AddChild(quit_);
+    }
     ApplyLook();
     themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
 

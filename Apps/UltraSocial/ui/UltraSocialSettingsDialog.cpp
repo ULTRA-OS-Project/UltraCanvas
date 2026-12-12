@@ -1,12 +1,15 @@
 // Apps/UltraSocial/ui/UltraSocialSettingsDialog.cpp
+// Version: 0.2.0 - Display > Theme: System, Light or Dark for UltraSocial alone
 // Version: 0.1.0 - sign-in settings set as standard, editable here
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialSettingsDialog.h"
 #include "UltraSocialTheme.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasDropdown.h"
 #include "UltraCanvasFormLayout.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"
@@ -26,7 +29,7 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
     DialogConfig config;
     config.title      = "Settings";
     config.width      = 540;
-    config.height     = 470;
+    config.height     = 540;
     config.dialogType = DialogType::Custom;
     config.buttons    = DialogButtons::NoButtons;
 
@@ -82,6 +85,16 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
     auto linkedInSecret = field("stLinkedInSecret", "LinkedIn client secret",
                                 current.linkedInClientSecret,
                                 "from your LinkedIn app", true);
+
+    // UltraSocial's own look, whatever the desktop shows. The application's,
+    // not one of the sign-in settings: it applies as it is chosen.
+    heading("stDisplay", "Display");
+    auto look = CreateAppLookDropdown("stTheme", 0, 28);
+    Theme::StyleDropdown(look);
+    auto lookLabel = CreateFormCaption("stThemeLabel", AppLookCaption());
+    lookLabel->SetFontSize(Theme::kSizeBody);
+    lookLabel->SetTextColor(Theme::kTextSecondary);
+    AddFormRow(form, lookLabel, look);
     dialog->AddChild(form);
 
     // Where the registrations come from, for anyone using their own.

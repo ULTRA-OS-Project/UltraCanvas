@@ -1,3 +1,10 @@
+#### 2026-12-12 *0.8.14*
+- **The look is chosen from three: System, Light or Dark.** The side column's button only flipped
+  between light and dark, and once pressed there was no way back to following the desktop. It now
+  opens the Theme choice; the look is UltraPress's own (`Appearance.UltraPress.conf`, the framework's
+  `SetAppLook`), applies at once and is kept for the next start. A light or dark look kept in
+  `settings.json` by 0.9 is taken over on the first start, so nobody's choice is lost.
+
 #### 2026-12-05 *0.8.13*
 - **Bold off works in a heading.** The Bold button shows a heading's text as
   bold, and turning it off sets the selected words regular.

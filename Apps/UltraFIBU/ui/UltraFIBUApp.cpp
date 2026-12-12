@@ -1,12 +1,14 @@
 // Apps/UltraFIBU/ui/UltraFIBUApp.cpp
 // The window and the four screens. See the header for why they are read-only
 // apart from posting and printing.
+// Version: 0.2.0 - Konfiguration > Theme: System, Light or Dark for UltraFIBU alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUApp.h"
 
 #include <ctime>
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
 
@@ -143,6 +145,10 @@ std::shared_ptr<UltraCanvasWindow> FibuApp::FensterBauen() {
             MenuItemData::Separator(),
             MenuItemData::Action("Mitgelieferte Sätze übernehmen",
                                  [this]() { EuSaetzeUebernehmen(); }),
+            // The program's own look - System, Light or Dark, whatever the
+            // desktop shows. The framework's words, in the user's language.
+            MenuItemData::Separator(),
+            AppLookMenuItem(),
         };
         menue_->AddItem(konfiguration);
     }

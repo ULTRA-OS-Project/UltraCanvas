@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.1.41*
+- **A theme of its own: System, Light or Dark.** Settings > Display > Theme. System follows the desktop, Light and Dark hold for UltraStore alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-05 *0.1.40*
 - **The feedback board is part of the portal** (`Server/UltraStorePortal` 0.18.0, its README's *Feedback*). UltraFeedback's address has always been the store's - `https://store.ultraos.eu/feedback` - but behind it stood a service of its own (`Server/UltraFeedback`, FastAPI, its own database, settings, unit and nginx location) that asked the portal over HTTP whose token it had been handed. The portal answers `/feedback/` itself now, and that service is removed with its workflow.
   - **The same JSON service** under `/feedback/v1/…` (`api/feedback.py`): the products, the board, an item with its thread, the roadmap, a person's own items, votes, follows, what is unread, attachments, and the team's calls - so the UltraFeedback and UltraFeedback Admin applications speak to it as they are.

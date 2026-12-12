@@ -37,6 +37,7 @@ those elements, the tabbed container and the text area
   - [The stock blue is the accent](#the-stock-blue-is-the-accent)
 - [The policy](#the-policy)
 - [The setting](#the-setting)
+  - [The application's own look](#the-applications-own-look)
 - [Related](#related)
 
 ## Status
@@ -520,8 +521,35 @@ HostAppearance host = app->GetHostAppearance();                  // the host wit
 bool fromSettings = host.source.find("+settings") != std::string::npos;
 ```
 
+### The application's own look
+
+One application may differ from the desktop: its own `look`, kept in
+`Appearance.<App>.conf` beside `Appearance.conf` (`<App>` the name the
+application gave `Initialize`), read with `AppearanceSettings::LoadFor` and
+written with `SaveFor`. The application applies it after `Appearance.conf`
+and before the override - the order is the host, `Appearance.conf`,
+`Appearance.<App>.conf`, `ULTRACANVAS_HOST_APPEARANCE` - and the source gains
+`+app`, so a person who keeps a light desktop reads their mail dark. Nothing
+in the application has to read it: under `FollowHost` the theme is built
+from the result, an `Own` provider is handed it as the host, and the file is
+watched like `Appearance.conf`.
+
+`UltraCanvasApplication::SetAppLook("system" | "light" | "dark")` is the
+choice and `GetAppLook()` what is in force; `"system"` removes the file. The
+control an application's settings show for it - a dropdown, a menu entry, a
+settings page, a dialog - is
+[`UltraCanvasAppLookChoice.md`](UltraCanvasAppLookChoice.md).
+
+```cpp
+UltraCanvasApplication* app = UltraCanvasApplication::GetInstance();
+bool saved = app->SetAppLook("dark");                            // this application alone, at once and from the next start
+std::string look = app->GetAppLook();                            // "dark"
+bool own = app->GetHostAppearance().source.find("+app") != std::string::npos;
+```
+
 ## Related
 
+- [`UltraCanvasAppLookChoice.md`](UltraCanvasAppLookChoice.md) — the System / Light / Dark control an application's settings show
 - `Docs/UltraCanvas/UltraCanvasVideoTimeline.md`, `UltraCanvasTimecodeField.md` — the two readers with element roles of their own
 - `Docs/UltraCanvas/UltraCanvasTooltipManager.md` — `TooltipStyle::FromTheme`, the manager's style
 - `Apps/UltraVideo/UltraVideoTheme.h` — a design's tokens mapped onto the theme (`ThemeFor`)

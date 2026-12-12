@@ -56,6 +56,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetJumpToLastWindowMouseButton` | `void SetJumpToLastWindowMouseButton(UCMouseButton button)` | Binds a mouse button (typically UCMouseButton::Back or ::Forward, the side/thumb buttons) that triggers JumpToLastWindow() on MouseDown. Pass UCMouseButton::NoneButton to disable. |
 | `AddHostAppearanceHandler` | `int AddHostAppearanceHandler(HostAppearanceHandler handler)` |  |
 | `RemoveHostAppearanceHandler` | `void RemoveHostAppearanceHandler(int id)` |  |
+| `SetAppLook` | `bool SetAppLook(const std::string& look, std::string* error = nullptr)` |  |
 | `SetThemePolicy` | `void SetThemePolicy(ThemePolicy policy)` | What the theme follows: FollowHost (the default) builds UltraCanvasTheme::FromHost(GetHostAppearance()) at start and again on every host change; Light and Dark take the framework's preset with the host's fonts; Own leaves the theme to the application, with the provider - a function from the host to the application's … |
 | `SetSystemFontStyle` | `void SetSystemFontStyle(const FontStyle& style)` |  |
 | `SetDefaultMonospacedFontStyle` | `void SetDefaultMonospacedFontStyle(const FontStyle& style)` |  |
@@ -83,6 +84,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `FindWindow` | `UltraCanvasWindow* FindWindow(NativeWindowHandle nativeHandle)` |  |
 | `GetCurrentEvent` | `const UCEvent& GetCurrentEvent()` |  |
 | `GetHostAppearance` | `const HostAppearance& GetHostAppearance()` | What the desktop says now - dark or light, high contrast, reduced motion, its accent, its interface and monospace fonts, its text scale (UltraCanvasHostAppearance.h) - read on the first call and kept; the platform's change event (WM_SETTINGCHANGE, AppKit's effectiveAppearance) reads it again. … |
+| `GetAppLook` | `std::string GetAppLook() const` | Light or dark for this application alone, whatever the desktop and Appearance.conf say: "system" (the default: what they say), "light" or "dark". It is the look line of the application's own appearance file, Appearance.&lt;App&gt;.conf in the settings folder (UltraCanvasAppearanceSettings.h), applied over the host after … |
 | `GetThemePolicy` | `ThemePolicy GetThemePolicy() const` |  |
 | `GetSystemFontStyle` | `FontStyle GetSystemFontStyle()` | System font detection: the desktop's interface and monospace fonts, the host appearance's uiFont and monoFont. SetSystemFontStyle / SetDefaultMonospacedFontStyle pin them instead - for a program that brings its own, or a test that measures text and must not depend on whatever font the machine has (the demo's layout … |
 | `GetDefaultMonospacedFontStyle` | `FontStyle GetDefaultMonospacedFontStyle()` |  |

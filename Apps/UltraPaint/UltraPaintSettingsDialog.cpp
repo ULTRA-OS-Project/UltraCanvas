@@ -5,14 +5,16 @@
 // notes block at the foot that says what the setting does. The tree's root
 // row is hidden, so Display is the top level; selecting it moves on to its
 // first page.
+// Version: 1.4.0 - Display > Theme: the look of UltraPaint alone - System, Light or Dark (SetAppLook)
 // Version: 1.3.0 - the choices wrap a longer translation onto another line (SetLabelWrap)
 // Version: 1.2.0 - every text in the person's language (Tr); the bottom buttons size to their text
 // Version: 1.1.0 - Display > Tool palette: an adaptive or a static toolbar
 // Version: 1.0.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 #include "UltraPaintSettingsDialog.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasButton.h"
 #include "UltraPaintDialogs.h"   // UltraPaintDialogParts::SizeButtonToText
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -39,6 +41,7 @@ namespace {
     constexpr const char* kPageDisplay   = "display";
     constexpr const char* kPageMagnifier = "display/magnifier";
     constexpr const char* kPagePalette   = "display/palette";
+    constexpr const char* kPageTheme     = "display/theme";
 
     std::shared_ptr<UltraCanvasLabel> MakeLabel(const std::string& id, const std::string& text,
                                                 float fontSize = kTextFontSize, const Color& color = kTextColor) {
@@ -125,6 +128,10 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
     palette.nodeId = kPagePalette;
     palette.text = Tr("Tool palette");
     tree->AddNode(kPageDisplay, palette);
+    TreeNodeData theme;
+    theme.nodeId = kPageTheme;
+    theme.text = AppLookCaption();
+    tree->AddNode(kPageDisplay, theme);
     // After the nodes: hiding the root promotes its children to the top
     // level, which it can only do once they exist.
     tree->SetRootVisible(false);
@@ -144,6 +151,10 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
     palettePage->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     pages[kPagePalette] = palettePage;
     pageArea->AddChild(palettePage);
+    auto themePage = BuildThemePage();
+    themePage->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    pages[kPageTheme] = themePage;
+    pageArea->AddChild(themePage);
     AddChild(content);
 
     // ----- bottom bar: [Restore defaults]            [Close] -----
@@ -160,6 +171,13 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
     // The page shown goes back to its defaults; the other pages keep theirs.
     restore->onClick = [this]() {
         if (!settings) return;
+        if (currentPage == kPageTheme) {
+            // The look is the application's own, kept beside the desktop's
+            // (Appearance.UltraPaint.conf), not in these settings.
+            ChooseAppLook("system", this);
+            UpdateThemeControls();
+            return;
+        }
         if (currentPage == kPagePalette) {
             settings->RestorePaletteDefaults();
             UpdatePaletteControls();
@@ -386,6 +404,66 @@ std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildPalettePage
 
     UpdatePaletteControls();
     return page;
+}
+
+// Display > Theme: the look of UltraPaint alone. System follows the desktop;
+// Light and Dark hold for this application whatever the desktop shows. The
+// page keeps this window's own colours, like its two neighbours.
+std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildThemePage() {
+    const std::string id = "ups-page-theme";
+    auto page = std::make_shared<UltraCanvasContainer>(id);
+    page->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
+
+    auto title = MakeLabel(id + "-title", AppLookCaption(), kTitleFontSize);
+    title->SetFontWeight(FontWeight::Bold);
+    page->AddChild(title);
+    auto caption = MakeText(id + "-caption", AppLookIntro());
+    caption->SetMargin(6, 0, 0, 0);
+    page->AddChild(caption);
+
+    auto body = std::make_shared<UltraCanvasContainer>(id + "-body");
+    body->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    body->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    body->SetMargin(14, 0, 0, 0);
+    const std::string look = CurrentAppLook();
+    const std::vector<std::string>& names = AppLookNames();
+    for (size_t i = 0; i < 3 && i < names.size(); ++i) {
+        themeRadios[i] = MakeChoice(id + "-" + names[i], AppLookLabel(names[i]), names[i] == look);
+        themeGroup.AddRadioButton(themeRadios[i]);
+        body->AddChild(themeRadios[i]);
+    }
+    themeGroup.onSelectionChanged = [this](std::shared_ptr<UltraCanvasRadio> selected) {
+        if (syncing || !selected) return;
+        const std::vector<std::string>& lookNames = AppLookNames();
+        for (size_t i = 0; i < 3 && i < lookNames.size(); ++i)
+            if (selected == themeRadios[i]) ChooseAppLook(lookNames[i], this);
+    };
+    page->AddChild(body);
+
+    auto spacer = std::make_shared<UltraCanvasContainer>(id + "-spacer");
+    spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    spacer->size.height = CSSLayout::Dimension::Px(24);
+    page->AddChild(spacer);
+
+    auto notes = std::make_shared<UltraCanvasContainer>(id + "-notes");
+    notes->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    notes->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    notes->SetBackgroundColor(kNoteBackground);
+    notes->SetBorderLeft(3, kNoteAccent);
+    notes->SetPadding(10, 12, 10, 12);
+    notes->AddChild(MakeText(id + "-note1", AppLookNote(), kTextWidth - 10, kNoteFontSize, kNoteTextColor));
+    page->AddChild(notes);
+    return page;
+}
+
+void UltraPaintSettingsDialog::UpdateThemeControls() {
+    const std::string look = CurrentAppLook();
+    const std::vector<std::string>& names = AppLookNames();
+    syncing = true;
+    for (size_t i = 0; i < 3 && i < names.size(); ++i)
+        if (themeRadios[i] && names[i] == look) themeGroup.SelectButton(themeRadios[i]);
+    syncing = false;
 }
 
 void UltraPaintSettingsDialog::ShowPage(const std::string& pageId) {
