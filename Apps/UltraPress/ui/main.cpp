@@ -9,7 +9,10 @@
 // A folder that holds no site.json but HTML pages - a website that already
 // exists - opens in the website editor instead (ui/UltraPressHtmlSiteWindow.h):
 // its pages as a visitor sees them, walked by their own links, their text
-// edited in place and saved back into the same files.
+// edited in place and saved back into the same files. (That came with
+// 0.10; its history line is left out of the list below on purpose, where
+// the look's change of the same version adds its own - two lines added at
+// one place are a merge conflict.)
 //
 //   UltraPress                       the start window: open a site folder, or create a site
 //   UltraPress <site-dir>            open a site folder in the editor
@@ -26,7 +29,6 @@
 // UltraFIBU, started with nothing it opens a window rather than printing
 // its usage: a double-click on Windows gave that usage a console that
 // closed before it could be read, which looked like a crash.
-// Version: 0.10.0 - a folder of HTML pages, or one HTML file, opens in the website editor
 // Version: 0.9.0 - the theme under the Own policy: ThemeFor over the settings' look and the desktop, the host's fonts
 // Version: 0.8.6 - the settings read once, written once as the editor closes
 // Version: 0.8.4 - the settings in one file; the editor window's size remembered
