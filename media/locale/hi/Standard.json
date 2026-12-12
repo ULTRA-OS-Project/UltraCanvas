@@ -517,7 +517,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "वे कक्ष जिनका पिवट तालिका सारांश बनाती है, पहली पंक्ति में फ़ील्ड के नाम (जैसे Sheet1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "कोड की पुष्टि नहीं हुई, या वह गलत टाइप किया गया। फिर से प्रयास करें।",
   "The colours of this application:": "इस एप्लिकेशन के रंग:",
-  "The computer could not be suspended.": "कंप्यूटर निलंबित नहीं किया जा सका।",
+  "The computer could not be suspended.": "कंप्यूटर को स्लीप मोड में नहीं डाला जा सका।",
   "The device could not be connected.": "डिवाइस को कनेक्ट नहीं किया जा सका।",
   "The device could not be disconnected.": "डिवाइस को डिस्कनेक्ट नहीं किया जा सका।",
   "The device could not be paired.": "डिवाइस को पेयर नहीं किया जा सका।",

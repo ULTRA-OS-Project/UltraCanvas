@@ -517,7 +517,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "A kimutatás által összegzett cellák, első sorukban a mezőnevekkel (például Munka1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "A kód nem lett megerősítve, vagy hibásan lett beírva. Próbálja újra.",
   "The colours of this application:": "Az alkalmazás színei:",
-  "The computer could not be suspended.": "A számítógépet nem sikerült felfüggeszteni.",
+  "The computer could not be suspended.": "A számítógépet nem sikerült alvó állapotba helyezni.",
   "The device could not be connected.": "Az eszközt nem sikerült csatlakoztatni.",
   "The device could not be disconnected.": "Az eszközt nem sikerült leválasztani.",
   "The device could not be paired.": "Az eszközt nem sikerült párosítani.",

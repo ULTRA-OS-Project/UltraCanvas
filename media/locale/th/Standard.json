@@ -512,7 +512,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "เซลล์ที่ PivotTable สรุป โดยแถวแรกเป็นชื่อเขตข้อมูล (เช่น Sheet1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "รหัสไม่ได้รับการยืนยัน หรือพิมพ์ผิด ลองอีกครั้ง",
   "The colours of this application:": "สีของแอปพลิเคชันนี้:",
-  "The computer could not be suspended.": "ไม่สามารถพักเครื่องคอมพิวเตอร์ได้",
+  "The computer could not be suspended.": "ไม่สามารถทำให้คอมพิวเตอร์เข้าสู่โหมดสลีปได้",
   "The device could not be connected.": "ไม่สามารถเชื่อมต่ออุปกรณ์ได้",
   "The device could not be disconnected.": "ไม่สามารถตัดการเชื่อมต่ออุปกรณ์ได้",
   "The device could not be paired.": "ไม่สามารถจับคู่อุปกรณ์ได้",

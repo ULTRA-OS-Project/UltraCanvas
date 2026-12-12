@@ -512,7 +512,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "数据透视表汇总的单元格，首行为字段名（例如 Sheet1!A1:D40）：",
   "The code was not confirmed, or was typed wrongly. Try again.": "代码未确认，或输入有误。请重试。",
   "The colours of this application:": "此应用程序的配色：",
-  "The computer could not be suspended.": "无法挂起计算机。",
+  "The computer could not be suspended.": "无法让计算机进入睡眠状态。",
   "The device could not be connected.": "无法连接设备。",
   "The device could not be disconnected.": "无法断开设备。",
   "The device could not be paired.": "无法配对设备。",

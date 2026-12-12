@@ -522,7 +522,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "Клітинки, які підсумовує зведена таблиця, з іменами полів у першому рядку (наприклад Аркуш1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "Код не підтверджено або введено неправильно. Спробуйте ще раз.",
   "The colours of this application:": "Кольори цієї програми:",
-  "The computer could not be suspended.": "Не вдалося перевести комп'ютер у режим очікування.",
+  "The computer could not be suspended.": "Не вдалося перевести комп'ютер у режим сну.",
   "The device could not be connected.": "Не вдалося підключити пристрій.",
   "The device could not be disconnected.": "Пристрій не вдалося відключити.",
   "The device could not be paired.": "Не вдалося створити пару з пристроєм.",

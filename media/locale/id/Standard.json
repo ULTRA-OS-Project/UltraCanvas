@@ -512,7 +512,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "Sel yang diringkas tabel pivot, dengan nama bidang di baris pertama (misalnya Sheet1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "Kode tidak dikonfirmasi, atau salah diketik. Coba lagi.",
   "The colours of this application:": "Warna aplikasi ini:",
-  "The computer could not be suspended.": "Komputer tidak dapat ditangguhkan.",
+  "The computer could not be suspended.": "Komputer tidak dapat dialihkan ke mode tidur.",
   "The device could not be connected.": "Perangkat tidak dapat dihubungkan.",
   "The device could not be disconnected.": "Koneksi perangkat tidak dapat diputuskan.",
   "The device could not be paired.": "Perangkat tidak dapat disandingkan.",

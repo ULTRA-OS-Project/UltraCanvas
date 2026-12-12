@@ -522,7 +522,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "Ячейки, которые обобщает сводная таблица, с именами полей в первой строке (например Лист1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "Код не подтверждён или введён неверно. Повторите попытку.",
   "The colours of this application:": "Цвета этого приложения:",
-  "The computer could not be suspended.": "Не удалось перевести компьютер в ждущий режим.",
+  "The computer could not be suspended.": "Не удалось перевести компьютер в спящий режим.",
   "The device could not be connected.": "Не удалось подключить устройство.",
   "The device could not be disconnected.": "Устройство не удалось отключить.",
   "The device could not be paired.": "Не удалось выполнить сопряжение с устройством.",

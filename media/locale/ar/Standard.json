@@ -537,7 +537,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "الخلايا التي يلخّصها الجدول المحوري، وصفها الأول يسمّي الحقول (مثل Sheet1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "لم يُؤكَّد الرمز، أو كُتب خطأً. حاول مرة أخرى.",
   "The colours of this application:": "ألوان هذا التطبيق:",
-  "The computer could not be suspended.": "تعذّر تعليق الحاسوب.",
+  "The computer could not be suspended.": "تعذّر إدخال الحاسوب في وضع السكون.",
   "The device could not be connected.": "تعذر الاتصال بالجهاز.",
   "The device could not be disconnected.": "تعذر قطع الاتصال بالجهاز.",
   "The device could not be paired.": "تعذر إقران الجهاز.",

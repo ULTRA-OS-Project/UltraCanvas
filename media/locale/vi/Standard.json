@@ -512,7 +512,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "Các ô mà bảng tổng hợp tóm tắt, hàng đầu tiên là tên trường (ví dụ Sheet1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "Mã chưa được xác nhận, hoặc đã nhập sai. Hãy thử lại.",
   "The colours of this application:": "Màu sắc của ứng dụng này:",
-  "The computer could not be suspended.": "Không thể tạm ngưng máy tính.",
+  "The computer could not be suspended.": "Không thể đưa máy tính vào chế độ ngủ.",
   "The device could not be connected.": "Không kết nối được thiết bị.",
   "The device could not be disconnected.": "Không ngắt kết nối được thiết bị.",
   "The device could not be paired.": "Không ghép đôi được thiết bị.",

@@ -517,7 +517,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "Cellerna som pivottabellen sammanfattar, där första raden namnger fälten (till exempel Blad1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "Koden bekräftades inte eller skrevs in fel. Försök igen.",
   "The colours of this application:": "Färgerna i det här programmet:",
-  "The computer could not be suspended.": "Datorn kunde inte försättas i vänteläge.",
+  "The computer could not be suspended.": "Datorn kunde inte försättas i strömsparläge.",
   "The device could not be connected.": "Det gick inte att ansluta enheten.",
   "The device could not be disconnected.": "Enheten kunde inte kopplas från.",
   "The device could not be paired.": "Det gick inte att parkoppla enheten.",

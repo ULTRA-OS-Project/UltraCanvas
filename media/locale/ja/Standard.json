@@ -512,7 +512,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "ピボットテーブルで集計するセル。先頭行がフィールド名です (例: Sheet1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "コードが確認されなかったか、正しく入力されませんでした。もう一度お試しください。",
   "The colours of this application:": "このアプリケーションの配色:",
-  "The computer could not be suspended.": "コンピューターをサスペンドできませんでした。",
+  "The computer could not be suspended.": "コンピューターをスリープ状態にできませんでした。",
   "The device could not be connected.": "デバイスを接続できませんでした。",
   "The device could not be disconnected.": "デバイスを切断できませんでした。",
   "The device could not be paired.": "デバイスをペアリングできませんでした。",

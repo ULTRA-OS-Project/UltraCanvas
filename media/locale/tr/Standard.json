@@ -517,7 +517,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "Özet tablonun özetlediği hücreler, ilk satırları alan adlarını içerir (örneğin Sayfa1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "Kod onaylanmadı veya yanlış yazıldı. Yeniden deneyin.",
   "The colours of this application:": "Bu uygulamanın renkleri:",
-  "The computer could not be suspended.": "Bilgisayar askıya alınamadı.",
+  "The computer could not be suspended.": "Bilgisayar uyku moduna alınamadı.",
   "The device could not be connected.": "Aygıt bağlanamadı.",
   "The device could not be disconnected.": "Aygıtın bağlantısı kesilemedi.",
   "The device could not be paired.": "Aygıt eşleştirilemedi.",

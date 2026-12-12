@@ -512,7 +512,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "樞紐分析表摘要的儲存格，第一列為欄位名稱（例如 Sheet1!A1:D40）：",
   "The code was not confirmed, or was typed wrongly. Try again.": "代碼未確認，或輸入有誤。請再試一次。",
   "The colours of this application:": "此應用程式的配色：",
-  "The computer could not be suspended.": "無法暫停電腦。",
+  "The computer could not be suspended.": "無法讓電腦進入睡眠狀態。",
   "The device could not be connected.": "無法連線至裝置。",
   "The device could not be disconnected.": "無法中斷裝置的連線。",
   "The device could not be paired.": "無法配對裝置。",
