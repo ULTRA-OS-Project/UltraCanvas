@@ -65,6 +65,19 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.59.1 - iOS: an .app is never a bundle to launch or hide (macOS only)
+// Version: 1.59.0 - FTP and the other drives: a pasted or dropped folder uploads as a tree; a
+//                  failed upload or download asks Retry / Skip / Skip all / Stop; a file
+//                  uploaded shows the thumbnail of the file it came from (or of a preview copy)
+//                  without anything being fetched; New Folder on a drive goes into rename;
+//                  each upload shows in the display as it lands, which scrolls to follow it
+//                  (not while a name is being typed in it: that refresh waits for the rename)
+// Version: 1.58.0 - Print asks for a password-protected PDF's password and prints its unlocked
+//                  pages (PrintProtectedFiles, PrintFileAskingForPassword), instead of sending
+//                  the user to UltraViewer
+// Version: 1.57.0 - Print prints pictures, drawings, PDFs, word-processing documents and decks
+//                  too, as the Media Viewer prints them (PrintFileWithDialog,
+//                  UltraCanvasMediaPrint.h); plain text as before
 // Version: 1.56.5 - the toolbar's New menu carries the filer's New > icons (NewFolderIconPath,
 //                  NewDocumentIconPath)
 // Version: 1.56.4 - the folder tree's context menu and the Add drive menu carry icons
@@ -205,6 +218,7 @@
 #include "UltraCanvasMacBundle.h"      // a pinned application bundle, by path
 #include "UltraCanvasFontFile.h"        // IsFontFileExtension, for the double-click rule
 #include "UltraCanvasNativeDialogs.h"
+#include "UltraCanvasMediaPrint.h"      // Print: a picture, a drawing, a PDF, a document, a deck
 #include "UltraCanvasSupportedFormats.h"  // its image formats
 #include "UltraCanvasTooltipManager.h"  // the promote button's tooltip outlives it
 #include "UltraCanvasUtils.h"
@@ -669,7 +683,7 @@ namespace {
     // Info.plist where a bundle keeps one) rather than a plist parse; a folder
     // that merely ends in ".app" has no Info.plist and stays a folder.
     bool IsTreeHiddenAppBundle(const fs::path& dir) {
-#ifdef __APPLE__
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
         if (!IsApplicationBundlePath(PathToUtf8(dir))) return false;
         std::error_code ec;
         return fs::is_regular_file(dir / "Contents" / "Info.plist", ec) && !ec;
@@ -1074,7 +1088,7 @@ namespace {
     }
 
     // The path bar: the arrow shape in the colours of Settings > Display >
-    // Path bar - the folders on the way (#E4E6E9 by default) and the folder
+    // Path bar - the folders on the way (#D0D2D4 by default) and the folder
     // shown (#0078D7, white on it), as the arrow bar was before it took the
     // theme's grey and soft accent. The text on each is white or dark,
     // whichever reads. Under a dark theme the default light grey would glare
@@ -1189,9 +1203,10 @@ namespace {
     // A macOS application bundle: a directory on disk that the file display
     // launches rather than enters - the same rule the widget applies on
     // activation (UltraCanvasFilerWidget, isBundle + Executable). macOS only,
-    // as there: everywhere else a Mac application is a folder to look into.
+    // as there: everywhere else - iOS included, where an app starts no other
+    // - a Mac application is a folder to look into.
     bool IsLaunchableBundle(const FilerEntry& e) {
-#ifdef __APPLE__
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
         return e.isDirectory && e.isBundle &&
                e.category == FilerFileCategory::Executable;
 #else
@@ -1205,7 +1220,7 @@ namespace {
     // widget answers it: the name says ".app" and its Info.plist says
     // application.
     bool IsLaunchableBundlePath(const std::string& path) {
-#ifdef __APPLE__
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
         if (!IsApplicationBundlePath(path)) return false;
         UCAppBundle bundle;
         return ReadApplicationBundle(path, bundle) && bundle.isApplication;
@@ -1571,8 +1586,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // a second filer widget in small-thumbnail mode. It is for looking, so
     // the hover icon menu stays off (the context menu still offers
     // everything); activating a file in it opens that file with the OS
-    // default application, and a double-clicked subfolder is entered right
-    // in the pane.
+    // default application, and a subfolder opened in it takes the whole
+    // window one level down (OpenFolderFromPreview): the folder display
+    // moves to the folder the pane showed and the pane to the subfolder.
     folderPreview = CreateFilerWidget("ufl-folder-preview", 0, 0, 0, 0);
     // Selecting a folder on a remote drive previews it like a local one;
     // without this the pane would ask the local filesystem and show nothing.
@@ -1602,6 +1618,13 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     folderPreview->onFileActivated = [this](const FilerEntry& entry) {
         if (OpenInUltraViewer(entry)) return;
         if (folderPreview) folderPreview->OpenEntryWithOS(entry);
+    };
+    // A folder opened in the pane is a step of the whole window, not of the
+    // pane alone: left to itself the pane moved on while the folder display,
+    // the path bar and the folder tree stayed where they were, and nothing
+    // on screen said where the pane had got to.
+    folderPreview->onFolderActivated = [this](const FilerEntry& entry) {
+        return OpenFolderFromPreview(entry);
     };
     // Work done through the pane's context menu (a paste, a delete, ...) is
     // work done in that folder, exactly as in the main folder display - the
@@ -1933,28 +1956,50 @@ void UltraFilerWindow::OpenFolders(const std::vector<std::string>& paths) {
 // ===== EXTRAS (context menu: Print / Share / Attributes / Access) =====
 
 void UltraFilerWindow::HandlePrint(const std::vector<FilerEntry>& targets) {
-    // Plain text goes through the OS print dialog; other file kinds have no
-    // renderer yet and are skipped with a note.
-    constexpr uint64_t kMaxPrintBytes = 4ull * 1024 * 1024;
+    // Pictures, drawings, PDFs, word-processing documents and decks print as
+    // the Media Viewer prints them (PrintFileWithDialog); plain text goes
+    // through the OS print dialog as text. Anything else is skipped with a
+    // note.
+    constexpr uint64_t kMaxPrintBytes = 4ull * 1024 * 1024;   // plain text
     constexpr size_t   kMaxPrintJobs  = 5;   // one dialog per file
 
     std::vector<FilerEntry> printable;
     size_t skipped = 0;
     for (const FilerEntry& e : targets) {
         if (e.isDirectory) continue;
-        if (e.category == FilerFileCategory::Text) printable.push_back(e);
-        else ++skipped;
+        if (ClassifyPrintableFile(e.path) != PrintableFileKind::NotPrintable ||
+            e.category == FilerFileCategory::Text)
+            printable.push_back(e);
+        else
+            ++skipped;
     }
     if (printable.empty()) {
         if (statusLabel)
-            statusLabel->SetText(Tr("Print: no text files selected - only text "
-                                    "files can be printed yet."));
+            statusLabel->SetText(Tr("Print: nothing printable is selected - text, pictures, drawings, "
+                                    "PDFs, documents and presentations print."));
         return;
     }
 
     size_t printed = 0;
-    for (size_t i = 0; i < printable.size() && i < kMaxPrintJobs; ++i) {
+    std::string printedName;   // the one sent, when one was
+    std::vector<FilerEntry> locked;   // protected PDFs: asked for once the rest are sent
+    bool cancelled = false;
+    for (size_t i = 0; i < printable.size() && i < kMaxPrintJobs && !cancelled; ++i) {
         const FilerEntry& e = printable[i];
+        if (ClassifyPrintableFile(e.path) != PrintableFileKind::NotPrintable) {
+            const IODeviceResult result = PrintFileWithDialog(e.path, window.get());
+            if (result.success) {
+                ++printed;
+                printedName = e.name;
+            } else if (PrintNeedsPassword(result)) {
+                locked.push_back(e);
+            } else if (result.code == IODeviceResultCode::Cancelled) {
+                cancelled = true;   // a cancelled dialog cancels the remaining queue too
+            } else if (statusLabel) {
+                statusLabel->SetText(TrF("Print: \"{0}\" was not printed: {1}", e.name, result.message));
+            }
+            continue;
+        }
         if (e.size > kMaxPrintBytes) {
             if (statusLabel)
                 statusLabel->SetText(TrF("Print: \"{0}\" is too large ({1}).", e.name, FormatFileSize(e.size)));
@@ -1968,23 +2013,45 @@ void UltraFilerWindow::HandlePrint(const std::vector<FilerEntry>& targets) {
         }
         std::ostringstream buffer;
         buffer << in.rdbuf();
-        // A cancelled dialog cancels the remaining queue too.
         if (!UltraCanvasNativeDialogs::ShowPrintDialog(e.name, buffer.str(),
                                                        window.get()))
-            break;
-        ++printed;
+            cancelled = true;
+        else {
+            ++printed;
+            printedName = e.name;
+        }
     }
 
     if (printed > 0 && statusLabel) {
         std::string text = printed == 1
-                ? TrF("Sent \"{0}\" to the printer.", printable.front().name)
+                ? TrF("Sent \"{0}\" to the printer.", printedName)
                 : TrF("Sent {0} files to the printer.", printed);
         if (printable.size() > kMaxPrintJobs)
             text += " " + TrF("First {0} of {1} only.", kMaxPrintJobs, printable.size());
         if (skipped > 0)
-            text += " " + std::to_string(skipped) + " non-text item(s) skipped.";
+            text += " " + TrN("{n} item that does not print was skipped.",
+                              "{n} items that do not print were skipped.", static_cast<long long>(skipped));
         statusLabel->SetText(text);
     }
+    if (!cancelled) PrintProtectedFiles(std::move(locked));
+}
+
+void UltraFilerWindow::PrintProtectedFiles(std::vector<FilerEntry> queue) {
+    if (queue.empty()) return;
+    const FilerEntry e = queue.front();
+    queue.erase(queue.begin());
+    // The password dialog answers later; the dialogs belong to this window,
+    // so `this` outlives them.
+    PrintFileAskingForPassword(e.path, window.get(),
+        [this, e, queue = std::move(queue)](const IODeviceResult& result) mutable {
+            if (result.code == IODeviceResultCode::Cancelled) return;   // and the rest with it
+            if (statusLabel) {
+                statusLabel->SetText(result.success
+                        ? TrF("Sent \"{0}\" to the printer.", e.name)
+                        : TrF("Print: \"{0}\" was not printed: {1}", e.name, result.message));
+            }
+            PrintProtectedFiles(std::move(queue));
+        });
 }
 
 void UltraFilerWindow::HandleShare(const std::vector<FilerEntry>& targets) {
@@ -3046,6 +3113,19 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // No new-tab button here: the tab strip above carries its own "+" at the
     // end of the tab list.
 
+    // The icons of the row's flat buttons - Home, Computer, the split view,
+    // History and Favorites - come out as tall as Reload's, 15 px. A tool
+    // button draws its icon in a 15 px box, which Reload's drawing fills;
+    // the house, the monitor and the heart leave a margin inside theirs
+    // (18 to 19 of its 24 units drawn), so at 15 px they stood 11 to 12 px
+    // tall beside it. Their boxes are sized for the drawing to reach 15 px.
+    // The clock and the split screen do fill their box - they were Reload's
+    // height all along - but in hairlines half as heavy, which is what made
+    // them read smaller: the row uses their heavier copies (*-bold.svg).
+    constexpr int kNavIconHouse = 19;     // 19 of 24 units drawn
+    constexpr int kNavIconMonitor = 19;   // 18 of 24, its lines 2 wide
+    constexpr int kNavIconHeart = 19;     // 19.3 of 24
+
     // Home and Computer lead the row: the two places every walk through the
     // folders starts from. Both are flat, unlike the framed arrow buttons
     // that step through the history and the folders.
@@ -3056,6 +3136,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
         const std::string dir = UserHomeDir();
         if (!dir.empty()) NavigateTo(dir);
     });
+    home->SetIconSize(kNavIconHouse, kNavIconHouse);
     home->SetTooltip(Tr("Home folder"));
     StyleFlatToolButton(home);
     row->AddChild(home);
@@ -3065,6 +3146,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // leading node open it.
     auto computer = MakeToolButton("ufl-computer", "", "computer.svg", 30,
             [this]() { SetComputerPageVisible(true); });
+    computer->SetIconSize(kNavIconMonitor, kNavIconMonitor);
     computer->SetTooltip(Tr("Computer: drives and main folders"));
     StyleFlatToolButton(computer);
     row->AddChild(computer);
@@ -3103,7 +3185,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // The split screen: two folder displays side by side in place of the
     // tree and the one display, each with a tree button and a breadcrumb of
     // its own (SetSplitViewVisible). Pressed while on.
-    splitViewButton = MakeToolButton("ufl-split-view", "", "split-screen.svg", 30,
+    splitViewButton = MakeToolButton("ufl-split-view", "", "split-screen-bold.svg", 30,
             [this]() { SetSplitViewVisible(!splitViewShown); });
     splitViewButton->SetTooltip(Tr("Split view: two folder displays side by side"));
     StyleToggleButton(splitViewButton, splitViewShown);
@@ -3111,7 +3193,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
 
     // The clock: shows the History view (Files / Folders / Apps) in place of
     // the folder tree and folder display, and hides it again.
-    historyButton = MakeToolButton("ufl-history", "", "clock-five.svg", 30,
+    historyButton = MakeToolButton("ufl-history", "", "clock-five-bold.svg", 30,
             [this]() { SetHistoryVisible(!historyShown); });
     historyButton->SetTooltip(Tr("History"));
     StyleToggleButton(historyButton, historyShown);
@@ -3121,6 +3203,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // place of the folder tree and folder display, and hides it again.
     favoritesButton = MakeToolButton("ufl-favorites", "", "rating-heart-on.svg", 30,
             [this]() { SetFavoritesVisible(!favoritesShown); });
+    favoritesButton->SetIconSize(kNavIconHeart, kNavIconHeart);
     favoritesButton->SetTooltip(Tr("Favorites"));
     StyleToggleButton(favoritesButton, favoritesShown);
     row->AddChild(favoritesButton);
@@ -4120,7 +4203,9 @@ void UltraFilerWindow::WireRemoteDriveHooks(UltraCanvasFilerWidget* widget) {
     widget->remoteListing = [this](const std::string& path,
                                    std::vector<FilerEntry>& out,
                                    std::string& error) {
-        return remoteDrives->List(path, out, error);
+        if (!remoteDrives->List(path, out, error)) return false;
+        AttachRemoteThumbnails(out);
+        return true;
     };
     // What that fetch is waiting for - queued behind other requests, or on
     // the server - while the display slides its bar along the foot. A tab's
@@ -4169,8 +4254,13 @@ void UltraFilerWindow::WireRemoteDriveHooks(UltraCanvasFilerWidget* widget) {
                                   const std::string& newName,
                                   std::string& error) {
         // The entry's own kind does not matter to a rename; false is fine.
-        return remoteDrives->Submit(RemoteOperation::Rename, path, newName,
-                                    false, error);
+        if (!remoteDrives->Submit(RemoteOperation::Rename, path, newName, false, error))
+            return false;
+        // Its thumbnail source goes with it (a failed rename leaves the file
+        // without one until it is uploaded again - nothing worse).
+        if (remoteThumbnails.Rename(path, RemoteFilerChild(RemoteFilerParent(path), newName)))
+            SaveRemoteThumbnailSources();
+        return true;
     };
     widget->remoteMakeDirectory = [this](const std::string& folderPath,
                                          const std::string& name,
@@ -5140,6 +5230,35 @@ void UltraFilerWindow::BuildFolderTree() {
         alert.parent = window.get();
         UltraCanvasAlert::Show(alert);
     };
+    // An upload went through: the displays showing its folder follow it -
+    // the refresh onOperationFinished does next shows the file, and scrolls
+    // to it - for as long as the file they scrolled to before is still on
+    // screen. Scrolled away from it, the person is looking at something else,
+    // and the display is left where they put it until the next upload.
+    remoteDrives->onUploadLanded = [this](const std::string& folder, const std::string& file) {
+        for (FilerTabState* tab : FolderDisplayStates()) {
+            UltraCanvasFilerWidget* display = tab->filer.get();
+            if (!display || display->IsShowingFileList() || display->GetPath() != folder) continue;
+            // A name being typed there: its refresh waits for the rename
+            // (UltraCanvasFilerWidget::Refresh), and so does following - the
+            // file it would scroll to is not listed until then.
+            if (display->IsRenaming()) continue;
+            std::string& followed = uploadsFollowed[display];
+            if (followed.empty() || RemoteFilerParent(followed) != folder ||
+                display->IsEntryOnScreen(followed)) {
+                display->RevealWhenListed(file);
+                followed = file;
+            }
+        }
+    };
+    // A failed upload or download asks whether to try it again.
+    remoteDrives->onTransferFailed = [this](const RemoteFailedTransfer& failed) {
+        return AskAboutFailedTransfer(failed);
+    };
+    // The drives' thumbnails: which local file each upload came from, as
+    // recorded in earlier runs, and where the preview copies are.
+    remoteThumbnails.Load(RemoteThumbnailSourcesFile());
+    remotePreviewDirectory = UltraFilerRemoteDrives::PreviewCacheDirectory();
     if (std::string driveError; !remoteDrives->Reload(driveError)) {
         debugOutput << "UltraFiler: remote drives unavailable: "
                     << driveError << std::endl;
@@ -5276,8 +5395,8 @@ bool UltraFilerWindow::DropFilesOnTreeNode(TreeNode* target,
     // A remote drive's row: the files are uploaded into that folder, one
     // request each, and the drive's own reply (a refresh of the folder, or
     // the server's refusal) comes back through onOperationFinished. Local
-    // files only, and files only: a folder is not one transfer, and a
-    // remote entry has no local file to send.
+    // entries only - a remote entry has no local file to send; a folder goes
+    // up as a tree (QueueRemoteFolderUpload).
     if (IsRemoteFilerPath(dest)) {
         if (!remoteDrives) return false;
         std::string why;
@@ -5388,7 +5507,7 @@ int UltraFilerWindow::UploadToRemoteFolder(const std::string& folder,
     if (statusLabel) {
         RemoteDrive drive;
         std::string where = remoteDrives->Find(RemoteFilerAccountId(folder), drive)
-                                    ? drive.displayName : std::string("the drive");
+                                    ? drive.displayName : Tr("the drive");
         const std::string sub = RemoteFilerName(folder);
         if (!sub.empty()) where += " / " + sub;
         statusLabel->SetText(TrF("Looking in {0} for names already taken...", where));
@@ -5411,19 +5530,23 @@ int UltraFilerWindow::PlanRemoteUploads(const std::string& folder,
     };
 
     std::vector<std::pair<std::string, std::string>> now;
+    std::set<std::string> merge;   // folders uploaded into the folder of their name there
     std::error_code ec;
     for (const std::string& f : files) {
         const std::string name = PathToUtf8(PathFromUtf8(f).filename());
         const FilerEntry* existing = findThere(name);
-        // Nothing in the way - or nothing that is an upload at all (a folder,
-        // a remote path), which the drives refuse with their own reason.
-        if (!existing || IsRemoteFilerPath(f) || fs::is_directory(PathFromUtf8(f), ec)) {
+        // Nothing in the way - or nothing that is an upload at all (a remote
+        // path), which the drives refuse with their own reason.
+        if (!existing || IsRemoteFilerPath(f)) {
             now.emplace_back(f, std::string());
             continue;
         }
+        const bool localFolder = fs::is_directory(PathFromUtf8(f), ec);
         FilerConflictPolicy policy = settings.conflictPolicy;
-        // A file cannot replace a folder: beside it, then.
-        if (existing->isDirectory && policy == FilerConflictPolicy::Replace)
+        // A file cannot replace a folder, nor a folder a file: beside it,
+        // then. A folder onto a folder is merged into it ("Replace" of the
+        // files in it of the same name).
+        if (existing->isDirectory != localFolder && policy == FilerConflictPolicy::Replace)
             policy = FilerConflictPolicy::KeepBoth;
         switch (policy) {
             case FilerConflictPolicy::KeepBoth: {
@@ -5434,6 +5557,7 @@ int UltraFilerWindow::PlanRemoteUploads(const std::string& folder,
                 break;
             }
             case FilerConflictPolicy::Replace:
+                if (localFolder) merge.insert(name);
                 now.emplace_back(f, std::string());
                 break;
             case FilerConflictPolicy::Skip:
@@ -5443,7 +5567,7 @@ int UltraFilerWindow::PlanRemoteUploads(const std::string& folder,
                 break;
         }
     }
-    const int queued = now.empty() ? 0 : QueueRemoteUploads(folder, now, firstRefusal);
+    const int queued = now.empty() ? 0 : QueueRemoteUploads(folder, now, firstRefusal, merge);
     if (!run->files.empty()) AskRemoteUploadConflict(run);
     return queued + static_cast<int>(run->files.size());
 }
@@ -5460,7 +5584,11 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
             run->taken.insert(free);
             QueueRemoteUploads(run->folder, {{f, free}}, why);
         } else if (answer == Replace) {
-            QueueRemoteUploads(run->folder, {{f, std::string()}}, why);
+            // A folder onto a folder: merged into it.
+            std::error_code ec;
+            std::set<std::string> merge;
+            if (fs::is_directory(PathFromUtf8(f), ec)) merge.insert(name);
+            QueueRemoteUploads(run->folder, {{f, std::string()}}, why, merge);
         }
     };
 
@@ -5470,8 +5598,12 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
         const FilerEntry* existing = nullptr;
         for (const FilerEntry& e : run->there)
             if (e.name == name) { existing = &e; break; }
-        // "Apply to all" - except Replace onto a folder, which cannot be.
-        if (run->applyToAll && !(run->applied == Replace && existing && existing->isDirectory)) {
+        std::error_code fec;
+        const bool localIsFolder = fs::is_directory(PathFromUtf8(f), fec);
+        // Replace - a merge, for two folders - needs two of a kind.
+        const bool canReplace = existing && existing->isDirectory == localIsFolder;
+        // "Apply to all" - except a Replace this one cannot take.
+        if (run->applyToAll && !(run->applied == Replace && !canReplace)) {
             ++run->next;
             apply(run->applied, f);
             continue;
@@ -5481,7 +5613,7 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
         RemoteDrive drive;
         const std::string driveName =
                 remoteDrives && remoteDrives->Find(RemoteFilerAccountId(run->folder), drive)
-                        ? drive.displayName : std::string("the drive");
+                        ? drive.displayName : Tr("the drive");
         std::string folderName = RemoteFilerName(run->folder);
         if (folderName.empty()) folderName = driveName;
         const bool isFolder = existing && existing->isDirectory;
@@ -5500,18 +5632,22 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
         details += isFolder ? Tr("Existing: a folder") + "\n"
                             : TrF("Existing: {0}", DescribeForConflict(existing ? existing->size : 0,
                                                                         existing ? existing->modifiedTime : 0)) + "\n";
-        details += TrF("Uploaded: {0}", DescribeForConflict(ec ? 0 : localSize, localModified)) + "\n\n";
-        details += isFolder ? Tr("A file cannot replace a folder. ")
-                            : Tr("Replace overwrites the file on the drive. ");
-        details += "Keep both uploads this one as \"" + keepBothName + "\".";
+        details += localIsFolder
+                ? Tr("Uploaded: a folder") + "\n\n"
+                : TrF("Uploaded: {0}", DescribeForConflict(ec ? 0 : localSize, localModified)) + "\n\n";
+        details += localIsFolder && isFolder
+                ? Tr("Merge puts its files into the folder on the drive, replacing files of the same name. ")
+                : isFolder ? Tr("A file cannot replace a folder. ")
+                           : localIsFolder ? std::string()
+                                           : Tr("Replace overwrites the file on the drive. ");
+        details += TrF("Keep both uploads this one as \"{0}\".", keepBothName);
 
         DialogConfig cfg;
         cfg.title = Tr("Upload: the name is already taken");
         cfg.dialogType = DialogType::Question;
-        cfg.message = isFolder ? "A folder \"" + name + "\" already exists in \"" + folderName +
-                                         "\" on " + driveName + "."
-                               : "\"" + name + "\" already exists in \"" + folderName +
-                                         "\" on " + driveName + ".";
+        cfg.message = isFolder
+                ? TrF("A folder \"{0}\" already exists in \"{1}\" on {2}.", name, folderName, driveName)
+                : TrF("\"{0}\" already exists in \"{1}\" on {2}.", name, folderName, driveName);
         cfg.details = details;
         cfg.buttons = DialogButtons::NoButtons;   // the answers are added below
         cfg.width = 560;
@@ -5541,9 +5677,9 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
         auto chosen = std::make_shared<std::optional<std::size_t>>();
         dialog->AddCustomButton(Tr("Keep both"), DialogResult::Yes, DialogButtonRole::Default,
                                 [chosen]() { *chosen = KeepBoth; });
-        if (!isFolder)
-            dialog->AddCustomButton(Tr("Replace"), DialogResult::Yes, DialogButtonRole::Normal,
-                                    [chosen]() { *chosen = Replace; });
+        if (canReplace)
+            dialog->AddCustomButton(localIsFolder ? Tr("Merge") : Tr("Replace"), DialogResult::Yes,
+                                    DialogButtonRole::Normal, [chosen]() { *chosen = Replace; });
         dialog->AddCustomButton(Tr("Skip"), DialogResult::Yes, DialogButtonRole::Normal,
                                 [chosen]() { *chosen = Skip; });
         dialog->AddCustomButton(Tr("Stop"), DialogResult::Cancel, DialogButtonRole::Cancel,
@@ -5567,15 +5703,37 @@ void UltraFilerWindow::AskRemoteUploadConflict(const std::shared_ptr<RemoteUploa
 
 int UltraFilerWindow::QueueRemoteUploads(
         const std::string& folder, const std::vector<std::pair<std::string, std::string>>& items,
-        std::string& firstRefusal) {
+        std::string& firstRefusal, const std::set<std::string>& mergeInto) {
     firstRefusal.clear();
     if (!remoteDrives || items.empty()) return 0;
+    skipTransferFailures = false;   // a new transfer: its failures are asked about again
+    uploadsFollowed.clear();        // ... and the displays follow its files from the first
     int queued = 0, skipped = 0;
+    std::size_t budget = kMaxFolderUploadFiles;
     for (const auto& [f, remoteName] : items) {
         std::string why;
-        if (remoteDrives->Upload(folder, f, why, remoteName)) ++queued;
-        else { ++skipped; if (firstRefusal.empty()) firstRefusal = why; }
+        std::error_code ec;
+        if (!IsRemoteFilerPath(f) && fs::is_directory(fs::symlink_status(PathFromUtf8(f), ec))) {
+            // A folder: made on the drive, then filled.
+            const std::string name =
+                    remoteName.empty() ? PathToUtf8(PathFromUtf8(f).filename()) : remoteName;
+            const int files = QueueRemoteFolderUpload(
+                    folder, f, name,
+                    mergeInto.count(name) > 0 ? RemoteFolderThere::Yes : RemoteFolderThere::No, why,
+                    budget);
+            queued += files;
+            if (!why.empty()) { ++skipped; if (firstRefusal.empty()) firstRefusal = why; }
+            continue;
+        }
+        if (remoteDrives->Upload(folder, f, why, remoteName)) {
+            ++queued;
+            RecordRemoteUpload(folder, f, remoteName);
+        } else {
+            ++skipped;
+            if (firstRefusal.empty()) firstRefusal = why;
+        }
     }
+    SaveRemoteThumbnailSources();
     if (statusLabel) {
         // Where they are going, as the user knows it: the drive's name, and
         // the folder on it when it is not the drive's root.
@@ -5583,15 +5741,15 @@ int UltraFilerWindow::QueueRemoteUploads(
         RemoteDrive drive;
         if (remoteDrives->Find(RemoteFilerAccountId(folder), drive))
             where = drive.displayName;
-        if (where.empty()) where = "the drive";
+        if (where.empty()) where = Tr("the drive");
         const std::string sub = RemoteFilerName(folder);
         if (!sub.empty()) where += " / " + sub;
         std::string line;
         if (queued > 0)
             line = TrF("Uploading {0} to {1}...", TrN("{n} file", "{n} files", queued), where);
         if (skipped > 0)
-            line += (line.empty() ? "" : "  ") + std::to_string(skipped) +
-                    (skipped == 1 ? " item not uploaded: " : " items not uploaded: ") +
+            line += (line.empty() ? "" : "  ") +
+                    TrN("{n} item not uploaded:", "{n} items not uploaded:", skipped) + " " +
                     firstRefusal;
         statusLabel->SetText(line);
         // Kept, because the activity line takes the status strip over as
@@ -5603,11 +5761,220 @@ int UltraFilerWindow::QueueRemoteUploads(
     return queued;
 }
 
+int UltraFilerWindow::QueueRemoteFolderUpload(const std::string& parent, const std::string& localDir,
+                                              const std::string& name, RemoteFolderThere there,
+                                              std::string& firstRefusal, std::size_t& budget) {
+    if (!remoteDrives || name.empty()) return 0;
+    // The folder first: the drive runs its queue in order, so the files
+    // queued after it go into a folder that is there by then. One that may
+    // be there already is looked for on the drive by the worker, when its
+    // turn comes, and made only if it is missing: the cache can be out of
+    // date or never have seen the folder, and the server refuses to make a
+    // folder twice.
+    std::string why;
+    if (there != RemoteFolderThere::Yes &&
+        !remoteDrives->Submit(RemoteOperation::MakeDirectory, parent, name, true, why,
+                              there == RemoteFolderThere::Maybe)) {
+        if (firstRefusal.empty()) firstRefusal = why;
+        return 0;
+    }
+    const std::string remoteDir = RemoteFilerChild(parent, name);
+    // Its subfolders: in a new folder none is there; in one that is (or may
+    // be), any may be - asked of the drive, not of the cache, which can miss
+    // a folder or still show one deleted since.
+    const RemoteFolderThere subThere =
+            there == RemoteFolderThere::No ? RemoteFolderThere::No : RemoteFolderThere::Maybe;
+    // Files, then subfolders, each by name: the order they show in.
+    std::vector<fs::path> files, folders;
+    std::error_code ec;
+    for (fs::directory_iterator it(PathFromUtf8(localDir), fs::directory_options::skip_permission_denied, ec), end;
+         it != end && !ec; it.increment(ec)) {
+        std::error_code tec;
+        const fs::file_status st = it->symlink_status(tec);
+        if (tec) continue;
+        if (fs::is_directory(st)) folders.push_back(it->path());   // a link to one is not followed
+        else if (fs::is_regular_file(it->status(tec)) && !tec) files.push_back(it->path());
+    }
+    std::sort(files.begin(), files.end());
+    std::sort(folders.begin(), folders.end());
+    int queued = 0;
+    for (const fs::path& file : files) {
+        if (budget == 0) {
+            if (firstRefusal.empty())
+                firstRefusal = TrF("Only the first {0} files are uploaded.", kMaxFolderUploadFiles);
+            return queued;
+        }
+        const std::string local = PathToUtf8(file);
+        if (remoteDrives->Upload(remoteDir, local, why)) {
+            --budget;
+            ++queued;
+            RecordRemoteUpload(remoteDir, local, std::string());
+        } else if (firstRefusal.empty()) {
+            firstRefusal = why;
+        }
+    }
+    for (const fs::path& folder : folders) {
+        const std::string sub = PathToUtf8(folder.filename());
+        queued += QueueRemoteFolderUpload(remoteDir, PathToUtf8(folder), sub, subThere,
+                                          firstRefusal, budget);
+    }
+    return queued;
+}
+
+std::string UltraFilerWindow::RemoteThumbnailSourcesFile() {
+    const std::string directory = DiskCache::Directory("remote-thumbnails");
+    return directory.empty() ? std::string() : directory + "/sources.txt";
+}
+
+void UltraFilerWindow::RecordRemoteUpload(const std::string& folder, const std::string& localFile,
+                                          const std::string& remoteName) {
+    std::error_code ec;
+    const auto size = fs::file_size(PathFromUtf8(localFile), ec);
+    if (ec) return;
+    const std::string name =
+            remoteName.empty() ? PathToUtf8(PathFromUtf8(localFile).filename()) : remoteName;
+    remoteThumbnails.Record(RemoteFilerChild(folder, name), localFile, static_cast<uint64_t>(size));
+}
+
+void UltraFilerWindow::SaveRemoteThumbnailSources() {
+    const std::string file = RemoteThumbnailSourcesFile();
+    if (!file.empty()) remoteThumbnails.Save(file);
+}
+
+void UltraFilerWindow::AttachRemoteThumbnails(std::vector<FilerEntry>& entries) const {
+    for (FilerEntry& e : entries) {
+        if (e.isDirectory || !e.thumbnailPath.empty()) continue;
+        // The file it was uploaded from, while that is still the same size;
+        // else a preview copy fetched for the preview pane before.
+        std::string local = remoteThumbnails.Find(e.path, e.size);
+        if (local.empty())
+            local = RemotePreviewCopyPath(remotePreviewDirectory, e.path,
+                                          e.name.empty() ? RemoteFilerName(e.path) : e.name,
+                                          e.size, e.modifiedTime);
+        e.thumbnailPath = std::move(local);
+    }
+}
+
+bool UltraFilerWindow::AskAboutFailedTransfer(const RemoteFailedTransfer& failed) {
+    // A file fetched to be opened (OpenRemoteFile) says why on its own.
+    if (!failed.upload) {
+        const std::string landing = PathToUtf8(PathFromUtf8(failed.localFile).parent_path());
+        if (remoteOpensWaiting.count(landing)) return false;
+    }
+    const std::string name = failed.upload
+            ? (failed.remoteName.empty() ? PathToUtf8(PathFromUtf8(failed.localFile).filename())
+                                         : failed.remoteName)
+            : RemoteFilerName(failed.remoteFile);
+    if (skipTransferFailures) {
+        // Skip all: said on the status line, not asked.
+        if (statusLabel) statusLabel->SetText(TrF("\"{0}\" was not copied: {1}", name, failed.message));
+        return true;
+    }
+    transferFailures.push_back(failed);
+    if (!askingAboutTransferFailure) ShowNextTransferFailure();
+    return true;
+}
+
+void UltraFilerWindow::ShowNextTransferFailure() {
+    if (transferFailures.empty()) { askingAboutTransferFailure = false; return; }
+    askingAboutTransferFailure = true;
+    const RemoteFailedTransfer failed = transferFailures.front();
+    const std::string name = failed.upload
+            ? (failed.remoteName.empty() ? PathToUtf8(PathFromUtf8(failed.localFile).filename())
+                                         : failed.remoteName)
+            : RemoteFilerName(failed.remoteFile);
+    std::string where;
+    if (failed.upload) {
+        RemoteDrive drive;
+        where = remoteDrives && remoteDrives->Find(RemoteFilerAccountId(failed.remoteFolder), drive)
+                ? drive.displayName : std::string();
+        const std::string sub = RemoteFilerName(failed.remoteFolder);
+        if (!sub.empty()) where += (where.empty() ? "" : " / ") + sub;
+    } else {
+        where = PathToUtf8(PathFromUtf8(failed.localFile).parent_path().filename());
+    }
+
+    enum Answer : int { Retry = 0, Skip = 1, SkipAll = 2, Stop = 3 };
+    DialogConfig cfg;
+    cfg.title = failed.upload ? Tr("Upload failed") : Tr("Download failed");
+    cfg.dialogType = DialogType::Warning;
+    cfg.message = failed.upload ? TrF("\"{0}\" could not be uploaded to {1}.", name, where)
+                                : TrF("\"{0}\" could not be downloaded to {1}.", name, where);
+    cfg.details = failed.message;
+    cfg.buttons = DialogButtons::NoButtons;
+    cfg.width = 520;
+    cfg.height = 220;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
+    if (!dialog) {   // no dialogs: said where the other errors go
+        transferFailures.pop_front();
+        askingAboutTransferFailure = false;
+        if (statusLabel) statusLabel->SetText(TrF("\"{0}\" was not copied: {1}", name, failed.message));
+        return;
+    }
+    // The buttons record the answer; it is carried out once the dialog has
+    // closed, so the next question never stacks on this one.
+    auto chosen = std::make_shared<int>(Stop);
+    dialog->AddCustomButton(Tr("Retry"), DialogResult::Yes, DialogButtonRole::Default,
+                            [chosen]() { *chosen = Retry; });
+    dialog->AddCustomButton(Tr("Skip"), DialogResult::Yes, DialogButtonRole::Normal,
+                            [chosen]() { *chosen = Skip; });
+    dialog->AddCustomButton(Tr("Skip All"), DialogResult::Yes, DialogButtonRole::Normal,
+                            [chosen]() { *chosen = SkipAll; });
+    dialog->AddCustomButton(Tr("Stop"), DialogResult::Cancel, DialogButtonRole::Cancel,
+                            [chosen]() { *chosen = Stop; });
+    dialog->onResult = [this, chosen, failed](DialogResult) {
+        // Escape and the close box are Stop.
+        if (!transferFailures.empty()) transferFailures.pop_front();
+        std::string why;
+        switch (*chosen) {
+            case Retry:
+                if (failed.upload) {
+                    if (remoteDrives &&
+                        remoteDrives->Upload(failed.remoteFolder, failed.localFile, why, failed.remoteName)) {
+                        RecordRemoteUpload(failed.remoteFolder, failed.localFile, failed.remoteName);
+                        SaveRemoteThumbnailSources();
+                    }
+                } else if (remoteDrives) {
+                    std::string savedAs;
+                    remoteDrives->Download(failed.remoteFile,
+                                           PathToUtf8(PathFromUtf8(failed.localFile).parent_path()),
+                                           savedAs, why);
+                }
+                if (!why.empty() && statusLabel) statusLabel->SetText(why);
+                break;
+            case Skip:
+                break;
+            case SkipAll:
+                // This batch's other failures, those already in and those to
+                // come, go by without a question.
+                skipTransferFailures = true;
+                transferFailures.clear();
+                break;
+            case Stop:
+            default: {
+                transferFailures.clear();
+                const std::size_t dropped = remoteDrives ? remoteDrives->DropQueuedTransfers() : 0;
+                if (dropped > 0 && statusLabel)
+                    statusLabel->SetText(TrN("{n} waiting transfer was dropped.",
+                                             "{n} waiting transfers were dropped.",
+                                             static_cast<long long>(dropped)));
+                break;
+            }
+        }
+        auto next = [this]() { ShowNextTransferFailure(); };
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(next);
+        else next();
+    };
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window.get());
+}
+
 int UltraFilerWindow::DownloadToLocalFolder(const std::string& folder,
                                             const std::vector<std::string>& files,
                                             std::string& firstRefusal) {
     firstRefusal.clear();
     if (!remoteDrives || files.empty()) return 0;
+    skipTransferFailures = false;   // a new transfer: its failures are asked about again
+    uploadsFollowed.clear();        // ... and the displays follow its files from the first
     int queued = 0, skipped = 0;
     // The name a collision forced, worth saying only when there is one file
     // to say it about: "Downloading 5 files ... as something else" answers
@@ -6930,6 +7297,27 @@ void UltraFilerWindow::PasteIntoFolder(const std::string& folder) {
     if (UltraCanvasClipboard* cb = GetClipboard()) cb->GetFiles(paths, cut);
     if (paths.empty()) return;
 
+    // A drive's folder takes them as an upload - folders as trees - the way
+    // a paste into it shown in the display does; the local paste below would
+    // only say it is not a folder of this computer.
+    if (IsRemoteFilerPath(folder)) {
+        std::string why;
+        for (const std::string& p : paths) {
+            if (IsRemoteFilerPath(p)) {
+                why = Tr("Moving or copying within a drive is not supported "
+                         "yet - copy the files to this computer first.");
+                break;
+            }
+        }
+        if (why.empty() && remoteDrives && remoteDrives->CanUpload(folder)) {
+            UploadToRemoteFolder(folder, paths, why);
+        } else if (why.empty()) {
+            why = Tr("Cannot upload to this drive.");
+        }
+        if (!why.empty() && statusLabel) statusLabel->SetText(why);
+        return;
+    }
+
     if (!filer) return;
     // The filer widget runs the paste, so name conflicts go through its
     // Keep both / Replace / Skip dialog exactly like a paste in the view.
@@ -7227,7 +7615,10 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
     // A drive's folder being fetched, or fetched again: what it waits for is
     // said on the status bar, not over the files.
     tab->filer->onListingPendingChanged = [this, tab](const std::string&) {
-        if (IsActiveTab(tab)) UpdateStatusBar();
+        if (!IsActiveTab(tab)) return;
+        UpdateStatusBar();
+        // The listing a folder opened in the folder preview waited for.
+        FinishPendingPreviewStep();
     };
     tab->filer->onFolderRefreshed = [this, tab]() {
         // The folder listing changed (a file operation, a drop, a rename):
@@ -7241,6 +7632,10 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
             searchInput->SetText(tab->filer->GetNameFilter());
         }
         UpdateStatusBar();
+        // A folder opened in the folder preview whose parent this display
+        // has only now listed (a drive) is selected here, which is what
+        // brings the pane up on it.
+        FinishPendingPreviewStep();
         UpdatePreviewPane();
     };
     tab->filer->onFileActivated = [this, tab](const FilerEntry& entry) {
@@ -9894,8 +10289,92 @@ void UltraFilerWindow::PromoteFolderPreview() {
     }
 }
 
+bool UltraFilerWindow::OpenFolderFromPreview(const FilerEntry& entry) {
+    if (!filer || !folderPreview || !previewShown || !previewShowsFolder) return false;
+    // A folder selected in the folder display is what the pane previews; an
+    // archive selected there is not, so the pane could not follow it - it
+    // is browsed in the pane, as before.
+    if (!entry.isDirectory || entry.path.empty()) return false;
+    // Copies: the navigation below re-lists both displays, and `entry` is
+    // the pane's.
+    const std::string parent = folderPreview->GetPath();
+    const std::string opened = entry.path;
+    if (parent.empty() || parent == opened) return false;
+
+    pendingPreviewStepParent.clear();
+    pendingPreviewStepFolder.clear();
+    CancelFolderPreviewTimer();
+
+    // The folder display one level down - Back / Forward, the path bar and
+    // the folder tree follow it (HandlePathChanged) - and the opened folder
+    // selected in it. The pane is left alone meanwhile.
+    previewStepInProgress = true;
+    NavigateTo(parent);
+    const bool arrived = filer && filer->GetPath() == parent;
+    const bool selected = arrived && filer->SelectPath(opened);
+    previewStepInProgress = false;
+
+    if (!arrived) {
+        // The display went elsewhere (or nowhere): the pane shows whatever
+        // is selected there now, and enters the folder itself.
+        UpdatePreviewPane();
+        return false;
+    }
+    // The tree has selected the folder the display moved to. Elsewhere it
+    // leaves its scroll position to the user, who navigates in the display
+    // and sees it move; this step was made in the pane, and a tree whose
+    // selected row is out of view would look as though it had not followed.
+    if (folderTree && TreeFollowsActiveDisplay())
+        folderTree->ScrollTo(folderTree->FindNode(parent));
+    if (selected) {
+        // This IS the double-click, so the wait that keeps a double-click
+        // in the folder display from flashing a preview does not apply: the
+        // pane moves on to the opened folder at once.
+        folderPreviewReadyPath = opened;
+        UpdatePreviewPane();
+        return true;
+    }
+    // The display does not list the folder yet: a drive's folder arrives
+    // later, and the pane has nothing selected to show until it does. The
+    // selection is made when the listing is in (FinishPendingPreviewStep).
+    pendingPreviewStepParent = parent;
+    pendingPreviewStepFolder = opened;
+    UpdatePreviewPane();
+    FinishPendingPreviewStep();   // the listing may be complete after all
+    return true;
+}
+
+void UltraFilerWindow::FinishPendingPreviewStep() {
+    if (pendingPreviewStepFolder.empty() || previewStepInProgress) return;
+    // Taken off the books first: the selection made below reports itself
+    // (onSelectionChanged), and nothing it starts may find the step still
+    // owed.
+    const std::string parent = std::move(pendingPreviewStepParent);
+    const std::string opened = std::move(pendingPreviewStepFolder);
+    pendingPreviewStepParent.clear();
+    pendingPreviewStepFolder.clear();
+    // The display moved on, or something was chosen in it meanwhile: the
+    // step is the user's no longer.
+    if (!filer || filer->GetPath() != parent || !filer->GetSelectionIndices().empty())
+        return;
+    // Ready before the selection is made: the selection is what brings the
+    // pane up (onSelectionChanged -> UpdatePreviewPane), and it does so
+    // without the double-click wait.
+    folderPreviewReadyPath = opened;
+    if (filer->SelectPath(opened)) return;
+    folderPreviewReadyPath.clear();
+    // Not listed. Fetched, and the folder is not in it: nothing to wait
+    // for. Still being fetched: the next listing comes back here.
+    if (filer->GetListingPendingStatus().empty()) return;
+    pendingPreviewStepParent = parent;
+    pendingPreviewStepFolder = opened;
+}
+
 void UltraFilerWindow::UpdatePreviewPane() {
     if (!split || !preview || !folderPreview) return;
+    // A folder opened in the pane is moving the folder display: the pane is
+    // brought up to date once, when that is done (OpenFolderFromPreview).
+    if (previewStepInProgress) return;
     // What the selection calls for: a single media file fills the pane with
     // the media viewer, a single folder with the folder preview filer
     // (showing that folder's content), anything else folds the pane away.

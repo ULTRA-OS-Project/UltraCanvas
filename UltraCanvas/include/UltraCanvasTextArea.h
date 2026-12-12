@@ -1,5 +1,14 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.25.0 - 2026-12-07 - one action is one undo step (typing over a selection, Replace, a spelling
+//                  correction were two or three); typing and deleting join into a step per word; each
+//                  step knows its kind and text: GetUndoSteps / GetRedoSteps, Undo(n) / Redo(n);
+//                  Undo / Redo report the caret where they put it (onCursorPositionChanged)
+// Version: 3.24.0 - 2026-12-05 - ApplyDarkTheme and ApplyTheme colour punctuation, assembly and
+//                 registers: left at TokenStyle's black, ',' ';' '?' ':' vanished on a dark ground;
+//                 ApplyLightTheme puts them and the default colour back after the dark preset
+// Version: 3.23.1 - AppendText records no undo step (a full copy of the text per line appended,
+//                  up to 100, in a build log) and drops the history the append made wrong
 // Version: 3.23.0 - accessibility: a Markdown area reads as rendered, with headings, list items and
 //                  misspelled words as attributes; a text change is told at the end of the frame
 // Version: 3.22.0 - accessibility: role TextArea, named by SetAccessibleName() or the placeholder;
@@ -530,6 +539,26 @@ namespace UltraCanvas {
     };
 
     // Text area control with integrated syntax highlighting and full UTF-8 support
+    // What an undo step did, for an Undo / Redo history list.
+    enum class TextEditKind {
+        Edit,         // anything else (a Markdown prefix, a programmatic edit)
+        Typing,       // typed text, a word at a time (a new line, a tab)
+        Delete,       // Backspace / Delete, a run of them, or a selection
+        Paste,
+        Cut,
+        Replace,      // one match, a spelling correction
+        ReplaceAll,
+        Indent,
+        Outdent
+    };
+
+    struct TextEditStep {
+        TextEditKind kind = TextEditKind::Edit;
+        std::string text;          // what was typed, deleted, pasted, cut or replaced ("" for none);
+                                   // at most 60 characters, cut with "..." (an ellipsis)
+        std::string replacement;   // Replace: what took its place
+    };
+
     class UltraCanvasTextArea : public UltraCanvasUIElement {
     public:
         // Constructor and destructor
@@ -604,7 +633,9 @@ namespace UltraCanvas {
         // Text manipulation - now UTF-8 aware
         void SetText(const std::string& text, bool runNotifications = true);
         // Programmatic append at the end (works on read-only areas; used for
-        // console/log output). Auto-scrolls to the bottom.
+        // console/log output). Auto-scrolls to the bottom. Records no undo
+        // step, and drops the undo / redo history there was: an earlier step
+        // would take the appended text away with it.
         void AppendText(const std::string& text);
         std::string GetText() const;
         // Text with internal \n converted to the detected lineEndingType sequence
@@ -764,11 +795,20 @@ namespace UltraCanvas {
         /// @return Current match index (1-based), or 0 if no current match
         int GetCurrentMatchIndex(const std::string& searchText, bool caseSensitive = false) const;
 
-        // Undo/Redo (basic support)
+        // Undo/Redo. One action is one step: typing is joined into a step
+        // per word (a run of Backspace / Delete likewise), typing over a
+        // selection or a Replace is a single step.
         void Undo();
         void Redo();
+        void Undo(int steps);      // that many at once (stops when none are left)
+        void Redo(int steps);
         bool CanUndo() const;
         bool CanRedo() const;
+        // The steps Undo would take back, the most recent first, and those
+        // Redo would do again, the next first (none in hex mode). maxSteps 0:
+        // all of them.
+        std::vector<TextEditStep> GetUndoSteps(size_t maxSteps = 0) const;
+        std::vector<TextEditStep> GetRedoSteps(size_t maxSteps = 0) const;
 
         // Properties
         void SetReadOnly(bool readOnly) {
@@ -1131,8 +1171,25 @@ namespace UltraCanvas {
         bool IsNeedVerticalScrollbar();
         bool IsNeedHorizontalScrollbar();
 
-        // State management
-        void SaveState();
+        // State management: an undo step before an edit. Inside an EditStep the
+        // first call records the step (with the EditStep's kind) and the rest
+        // do nothing, so one action is one step.
+        void SaveState(TextEditKind kind = TextEditKind::Edit, const std::string& text = {},
+                       const std::string& replacement = {});
+
+        // One user action: everything it changes undoes as one step. With
+        // join, a Typing or Delete step continues the one before when the
+        // caret is where that left off (a new word starts a new step);
+        // prepend puts the text in front (Backspace).
+        struct EditStep {
+            EditStep(UltraCanvasTextArea& area, TextEditKind kind, const std::string& text = {},
+                     const std::string& replacement = {}, bool join = false, bool prepend = false);
+            ~EditStep();
+            EditStep(const EditStep&) = delete;
+            EditStep& operator=(const EditStep&) = delete;
+            UltraCanvasTextArea& area;
+        };
+        friend struct EditStep;
 
 
         // parse the line text and create/update line layout
@@ -1517,10 +1574,30 @@ namespace UltraCanvas {
             LineColumnIndex cursorPosition{0, 0};
             LineColumnIndex selectionStart{-1, -1};
             LineColumnIndex selectionEnd{-1, -1};
+            // The edit that follows this state (undo) or led to it (redo).
+            TextEditKind kind = TextEditKind::Edit;
+            std::string editText;
+            std::string editReplacement;
         };
         std::vector<TextState> undoStack;
         std::vector<TextState> redoStack;
         const size_t maxUndoStackSize = 100;
+        // The EditStep being made (depth > 0) and the run of typing or
+        // deleting the next keystroke may join.
+        int editStepDepth = 0;
+        bool editStepSaved = false;
+        bool editStepJoin = false;
+        bool editStepPrepend = false;
+        TextEditKind editStepKind = TextEditKind::Edit;
+        std::string editStepText;
+        std::string editStepReplacement;
+        bool editRunOpen = false;
+        size_t editRunStackSize = 0;
+        LineColumnIndex editRunEnd{-1, -1};
+        TextState CurrentState() const;
+        // False while AppendText adds the program's text: SaveState records
+        // nothing (each step is a full copy of the text).
+        bool recordingUndo = true;
 
         // Line ending type
         LineEndingType lineEndingType = GetSystemDefaultLineEnding();

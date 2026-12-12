@@ -546,7 +546,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (tolerant HTML/XHTML: unclosed elements, void and self-closing tags,
   comments, CDATA, doctype and `quirksMode`, entities, raw-text `<style>` /
   `<script>`; `Errors()` lists repairs; inside an inline `<svg>` / `<math>`
-  the names keep their vocabulary's case, `linearGradient`, `viewBox`).
+  the names keep their vocabulary's case, `linearGradient`, `viewBox`;
+  every node read from the text carries `sourceStart` / `sourceEnd`, its
+  byte range there).
   `Node` (one struct per node; HTML tag and attribute names lower-case,
   attribute lookup exact then case-insensitive) with `GetAttribute`, `HasClass`,
   `ClassList`, `TextContent`, `FindFirst`, `ForEachElement`; `Document` with
@@ -562,6 +564,15 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `<br>`, table rows and cells, list items, `<pre>` - and leaves out hidden
   content; `ExtractPlainText(const Node&)` the single line for a parsed
   element).
+- **HTMLSourceText** (`HTMLReader/HTMLSourceText.h`) — a line of text edited
+  in the HTML source and nowhere else: `SourceText(source, parts)` maps the
+  nodes one line shows (`SourceTextPart`; the element builder's
+  `BuildResult::textRuns` lists them per label) onto the bytes they were
+  read from, `Text()` is the line as a field shows it, `EditsFor(edited)`
+  the fewest `SourceEdit`s that make it read `edited` (word-level diff,
+  entities and markup kept, typed text escaped, a newline the line's own
+  `<br>`, `asciiOnly` for files that are not UTF-8); `ApplySourceEdits`,
+  `EscapeSourceText`. Used by UltraPress's website editor.
 - **CSSStyleSheet** (`HTMLReader/CSSStyleSheet.h`) — `StyleSheet::ParseAppend`
   (rules with specificity and source order, `@media` against
   `SetMediaWidth`, comments), `ParseDeclarationList` (a `style=""` value),
@@ -1366,6 +1377,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   UOS-Settings, UltraClipboard and UltraStore offer it.
   See `Docs/UltraCanvas/UltraCanvasProxySettings.md`.
 
+  One application's own look, whatever the desktop shows
+  (`UltraCanvasApplication::GetAppLook` / `SetAppLook`: "system", "light" or
+  "dark", kept in `Appearance.<App>.conf` - `AppearanceSettings::LoadFor` /
+  `SaveFor` - and applied over the host after `Appearance.conf`, the source
+  gaining `+app`). The control for it is `UltraCanvasAppLookChoice.h`:
+  `CreateAppLookDropdown`, `CreateAppLookSegments`, `AppLookMenuItem`,
+  `MakeAppLookPage` / `MakeAppLookRow` for a settings window and
+  `ShowAppLookDialog` for an application with no settings screen; every
+  application under `Apps/` that follows the desktop offers it.
+  See `Docs/UltraCanvas/UltraCanvasAppLookChoice.md`.
+
   A click on an application's notification that reaches it outside the bus
   - on Windows a toast clicked in the Action Center after the broker host
   quit, or with the application closed, which Windows then starts - comes to
@@ -1755,7 +1777,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     / WebDAV share) as labelled volumes; part of `ListMountedVolumes`, watched
     by the Linux monitor every two seconds.
   Wired up per platform by the `ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR`
-  condition in the **top-level** `CMakeLists.txt`; without it the core file
+  condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without it the core file
   compiles null-returning fallbacks and the monitor polls.
   See `Docs/UltraCanvas/UltraCanvasVolumeMonitor.md`.
 
@@ -1802,7 +1824,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   registered; calls on the UI thread, once per change),
   `IsWatchingSessionLock`, `NotifySessionLockChanged` (what backends, hosts
   with a lock of their own and tests call). Wired up by
-  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in the **top-level** `CMakeLists.txt`;
+  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in `cmake/UltraCanvasPlatformFeatures.cmake`;
   without it nothing is reported. Used by `UltraCanvasMediaViewer` to forget
   Unlock's passwords, and by UltraPaint for the passwords of a drop. See
   `Docs/UltraCanvas/UltraCanvasSessionLock.md`.
@@ -2055,6 +2077,11 @@ engine; these classes hold the pixels being edited and hand them to it.
   is as wide as the widest caption in the form, so the controls line up and a
   translated caption widens the column rather than clipping. Doc:
   `Docs/UltraCanvas/UltraCanvasFormLayout.md`.
+- **UltraCanvasGoToLineDialog** (`UltraCanvasGoToLineDialog.h`) — Go to
+  Line for a text editor: "Line number:", a field, Go / Cancel;
+  `Initialize(line, lines, column)` takes `line:column` as well,
+  `onGoToLine` / `onGoToLineColumn`, `ParseLineColumn`. Used by Texter and
+  CoderBox. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`.
 - **UltraCanvasMetadataDialog** (`dialogs/UltraCanvasMetadataDialog.h`) —
   read-only popup listing a file's metadata in an `UltraCanvasTextArea`
   (Markdown tables or plain text) with Copy; `ShowMetadataDialog()`. The text
@@ -2150,6 +2177,24 @@ engine; these classes hold the pixels being edited and hand them to it.
   PDF - Windows GDI, GutenPrint, IPP without PDF - which draw them instead of
   refusing the job. `IPrintPageTarget::GetRenderContext()` lets a source draw
   straight into a target's render context.
+- **Printing a picture or a PDF** (`UltraCanvasMediaPrint.h`) — what the
+  Media Viewer's *Print* (Ctrl+P) sends: `MakePicturePrintPdf(picture, page,
+  pdf, error)` puts a `PrintablePicture` (RGBA pixels, or a drawing as
+  vectors) on the page that fits it - the dialog's paper turned to the
+  picture, fitted inside the margins (`LayoutPictureOnPage`,
+  `PrepareOptionsForPicture`); `CreatePicturePrintPages(picture)` and
+  `CreatePdfPrintPages(pdf, error)` are the same as pages to draw for the
+  printers that cannot read a PDF (turned a quarter where they fit larger,
+  up to 300 dpi); `MakeDrawnPagesPdf(document, pdf, error)` draws an open
+  `IPDFDocument`'s pages into a new PDF with no password - a PDF opened with
+  its password prints that way. `PrintPictureWithDialog` /
+  `LoadPrintablePicture` print a picture in one call, and
+  `ClassifyPrintableFile` / `PrintFileWithDialog(path, parent)` print a file
+  by its type (picture, drawing, PDF, word-processing document, deck);
+  `PrintFileWithDialog(path, parent, password)` prints a protected PDF's
+  unlocked pages, `PrintNeedsPassword(result)` says one was refused for want
+  of it, and `PrintFileAskingForPassword(path, parent, done)` asks for it -
+  UltraFiler's *Print* uses them. Tested by `MediaPrintTest`.
 - **RichDocumentPrintPages** / `CreateRichDocumentPrintPages(editor)`
   (`UltraCanvasRichTextPrint.h`) — a word-processing document's pages as an
   `IPrintPageSource`, the pages `ExportToPdf` writes, laid out by a hidden
@@ -2814,7 +2859,10 @@ bundler and FileLoader: `VirtualFS_CompressBuffer`,
 `VirtualFS_DecompressBuffer`, `VirtualFS_DetectCompressionMethod`,
 `VirtualFS_IsCompressionMethodAvailable`. Methods: `Store`, `Deflate`,
 `Zstd`, `LZ4` (frame format), `Brotli`, each subject to its
-`VIRTUALFS_USE_*` build option.
+`VIRTUALFS_USE_*` build option. A decompressed buffer, and an archive
+entry read into memory, grows with the bytes that arrive - not to the size
+its header announces - and stops at `VirtualFS_GetMaxDecompressedSize()`
+(`VirtualFS_SetMaxDecompressedSize`; 2 GiB by default) with `TooLarge`.
 
 **RAM discs** (`VirtualFSRamDisk.h`) — OS-visible scratch volumes, backed by
 each platform's own facility (`/dev/shm` tmpfs on Linux, `hdiutil
@@ -12333,6 +12381,141 @@ if (img->IsAnimated()) {
 `GetFrameCount()` is available directly on the image (from the header
 metadata) without decoding the frames; `GetAnimation()` is what triggers the
 full decode.
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasAppLookChoice.md
+==============================================================================
+
+# UltraCanvas App Look Choice Documentation
+
+## Overview
+
+**UltraCanvasAppLookChoice** is the choice every UltraCanvas application
+offers for its own look - the theme of this one application, whatever the
+desktop says:
+
+```
+Theme   [ System v ]        System | Light | Dark
+```
+
+**System** follows the desktop (and `Appearance.conf` over it); **Light** and
+**Dark** hold for this application alone. The setting itself is the
+application's - `UltraCanvasApplication::GetAppLook` / `SetAppLook`, kept in
+`Appearance.<App>.conf` and applied over the host, so the theme policy and
+every element that follows the theme take it without the application doing
+anything else (*The application's own look* in
+[`UltraCanvasTheme.md`](UltraCanvasTheme.md)). What is here is the control for
+it, in the forms a settings screen comes in.
+
+**File Location**: `include/UltraCanvasAppLookChoice.h`
+**Version**: 1.0.0
+**Author**: UltraCanvas Framework
+
+## Features
+
+- ✅ **One line in an application**: a dropdown, a segmented control, a menu
+  entry, a settings page or a dialog - each complete, nothing to wire
+- ✅ **Applied at once**: every window re-styles as the choice is made, and
+  the next start begins with it
+- ✅ **For this application alone**: the desktop and the other applications
+  stay as they are
+- ✅ **Never out of step**: each control shows the look in force and follows
+  a change made elsewhere - another of these controls, a second instance of
+  the application (the file is watched)
+- ✅ **Translated**: Theme, System, Light, Dark and the note are in the
+  standard set of every language; an application's catalogue needs nothing
+- ✅ **A failure is said**: a look that cannot be saved still holds for the
+  run, and a dialog says why it will not survive it
+
+## The setting
+
+```cpp
+UltraCanvas::UltraCanvasApplication* app = UltraCanvas::UltraCanvasApplication::GetInstance();
+std::string look = app->GetAppLook();          // "system", "light" or "dark"
+std::string why;
+bool saved = app->SetAppLook("dark", &why);    // applied at once; false: not saved, `why` says so
+```
+
+`SetAppLook` writes the `look` line of `Appearance.<App>.conf` in the
+UltraCanvas settings folder - `<App>` is the name the application gave
+`Initialize` - and re-reads the host, so the change reaches the theme policy
+(`FollowHost` and an `Own` provider alike), the elements that follow the
+theme and the host appearance handlers. `"system"` removes the file. The
+`ULTRACANVAS_HOST_APPEARANCE` override still wins for one run. An application
+fixed at `ThemePolicy::Light` or `Dark` is not changed by it.
+
+## The controls
+
+| Function | What it gives | For |
+|---|---|---|
+| `CreateAppLookDropdown(id, width, height)` | a dropdown of the three looks | a form row beside a "Theme" label |
+| `CreateAppLookSegments(id, width, height)` | a segmented control: System \| Light \| Dark | a toolbar or a wide row |
+| `AppLookMenuItem()` | a "Theme" submenu of three radio items | a menu bar or a popup menu |
+| `AppLookMenuItems()` | the three radio items alone | a menu of the application's own |
+| `MakeAppLookPage(id)` | a whole page: title, three radio choices, a note | a `SettingsPageKit` settings window |
+| `MakeAppLookRow(id)` | "Theme  [dropdown]" on one line, in the kit's look | a kit page that has other controls |
+| `ShowAppLookDialog(parent)` | a small dialog with the three choices and Close | an application with no settings screen |
+
+```cpp
+std::shared_ptr<UltraCanvas::UltraCanvasContainer> row = UltraCanvas::CreateContainer("row", 0, 0, 400, 32);
+row->AddChild(UltraCanvas::CreateAppLookDropdown("my-theme"));          // System | Light | Dark, applied at once
+row->AddChild(UltraCanvas::CreateAppLookSegments("my-theme-segments"));
+
+std::vector<UltraCanvas::MenuItemData> viewItems;
+viewItems.push_back(UltraCanvas::AppLookMenuItem());                    // View > Theme > System / Light / Dark
+
+UltraCanvas::UltraCanvasWindowBase* window = nullptr;
+UltraCanvas::ShowAppLookDialog(window);                                 // the dialog, over the window
+```
+
+In a settings window built with the kit, the page goes under the
+application's Display section:
+
+```cpp
+std::shared_ptr<UltraCanvas::UltraCanvasContainer> page = UltraCanvas::MakeAppLookPage("my-set-theme");
+std::shared_ptr<UltraCanvas::UltraCanvasContainer> line = UltraCanvas::MakeAppLookRow("my-set-theme-row");
+```
+
+## A control of the application's own design
+
+An application that lays the choice out in its own look - radio buttons in
+its own colours, a card on its settings page - uses the words and the two
+calls the controls above are made of, so it behaves as they do:
+
+```cpp
+const std::vector<std::string>& looks = UltraCanvas::AppLookNames();     // "system", "light", "dark"
+std::string caption = UltraCanvas::AppLookCaption();                     // "Theme"
+std::string label = UltraCanvas::AppLookLabel("dark");                   // "Dark"
+std::string intro = UltraCanvas::AppLookIntro();                         // "The colours of this application:"
+std::string note = UltraCanvas::AppLookNote();                           // what System means
+std::string now = UltraCanvas::CurrentAppLook();                         // the look in force
+UltraCanvas::ChooseAppLook("light");                                     // SetAppLook, a failure said in a dialog
+```
+
+UltraPaint's settings window (`Apps/UltraPaint/UltraPaintSettingsDialog.cpp`,
+Display > Theme) and UltraVideo's eye menu are built this way.
+
+## Which control an application uses
+
+- A settings window with a tree of pages: `MakeAppLookPage` under Display
+  (UltraMail, UltraSnip, UltraAI).
+- A settings dialog or page with rows: `CreateAppLookDropdown` in a row of
+  the application's own, captioned `AppLookCaption()` (UltraViewer,
+  UltraClipboard, UltraStore, UltraSocial).
+- A menu bar: `AppLookMenuItem()` in View or the configuration menu
+  (UltraTexter, UltraFIBU).
+- No settings screen: a button captioned `AppLookCaption()` that calls
+  `ShowAppLookDialog(window)` (UltraWeb, UltraNetMonitor, UltraPassword).
+
+An application whose look is a setting of its own design (UltraFiler's
+display mode, UltraOffice's theme, ChatCube's Look) keeps it; the desktop-wide
+look is UOS-Settings > Appearance > Look, which writes `Appearance.conf`.
+
+## Related
+
+- [`UltraCanvasTheme.md`](UltraCanvasTheme.md) — the theme, the policy, *The application's own look*
+- [`UltraCanvasHostAppearance.md`](UltraCanvasHostAppearance.md) — the host value the look is applied over (`+app`)
+- [`UltraCanvasProxySettings.md`](UltraCanvasProxySettings.md) — the other shared setting with a dialog and a settings page of its own
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasAppSettings.md
@@ -34408,7 +34591,7 @@ once instead of two hundred times.
 
 Adding a platform means dropping a `NativeProbeFileLocks` implementation under
 `OS/<Platform>/` and adding it to the `ULTRACANVAS_HAS_NATIVE_FILE_LOCK`
-condition in the top-level `CMakeLists.txt`; nothing above the header changes.
+condition in `cmake/UltraCanvasPlatformFeatures.cmake`; nothing above the header changes.
 
 ## What it cannot see
 
@@ -34810,6 +34993,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
+- [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
 - [Callbacks](#callbacks)
 - [Styling](#styling)
 - [Demo](#demo)
@@ -35823,6 +36007,20 @@ the same code (`UltraCanvasDiskCache.h`), that expires the "Open with" handler
 icons — two caches orphaned by the same kinds of event should not expire on
 two different rules.
 
+**A copy, a move or a rename takes the thumbnails along.** When the widget
+pastes (copy or cut) or renames an entry, it calls
+`ThumbnailDiskCache::CarryOver(from, to, moved)` once the file is in place.
+The cache writes what it holds for the old path again under the new one, so
+the copy shows at once instead of being decoded a second time. A folder
+carries every file in it, at most 5000. The entries carried are those of the
+sizes thumbnails were asked for at in this run (an entry is found by its path
+and its size). Only an entry drawn from the bytes that went is carried: for a
+copy, the source must be unchanged since the entry was made and the same size
+as the copy; for a move, the entry must be the size of the moved file, and
+the old entries go. The copy keeps its own modification time in its entry, so
+it stays valid as long as the file is not changed. A host with its own copy
+code (an archive extraction, a download) can call it the same way.
+
 | Call | Does |
 |---|---|
 | `SetThumbnailDiskCacheEnabled(bool)` | On by default. Off stops reading and writing; what is on disk is left to expire on its own, so switching back on costs nothing |
@@ -36237,10 +36435,13 @@ filer->remoteDownload = [drives](const std::string& folderPath,
 - **Each entry carries its own `isDirectory`**, which is what lets a backend
   pick the right call (FTP's `DELE` against `RMD`) without a probe per entry.
 - `remoteRename` takes a **bare name**: a rename in place, never a move.
-- A remote **new folder** cannot go straight into rename mode the way a local
-  one does — the entry does not exist until the server has answered and the
-  refresh has landed. The widget names it from the listing on screen
-  (`UniqueRemoteChildName`) and the user renames it afterwards.
+- A remote **new folder** goes into rename mode once it is on screen. The
+  entry does not exist until the server has answered and the refresh has
+  landed, so the widget names it from the listing on screen
+  (`UniqueRemoteChildName`), remembers that name, and starts the rename when
+  a listing of the same folder shows it — within 30 seconds, while the view
+  is still on that folder and no other rename is open. A drive that answers
+  later than that leaves the folder under its first name.
 - **Left unset, the matching command refuses** rather than reaching
   `std::filesystem` with a path that resolves to nothing, which would fail
   with an error about a missing file instead of an answer about where it was
@@ -36259,7 +36460,30 @@ filer->remoteDownload = [drives](const std::string& folderPath,
   skip every path `isRemotePath` claims: no decoder can open
   `ultracloud://...`, and a video grab would wait out its timeout before
   giving up. A thumbnail the host supplies as a local file
-  (`FilerEntry::thumbnailPath`) is still shown.
+  (`FilerEntry::thumbnailPath`) is still shown, and it is drawn - and cached
+  between runs - exactly as that local file is, so a host that names the file
+  an upload came from shows the picture already in the cache, without a
+  transfer. UltraFiler does that for every file it uploads
+  (`Apps/UltraFiler/UltraFilerRemoteThumbnails.h`) and for a file whose
+  preview copy was fetched before.
+
+- **Following files as they arrive.** A host that adds files to the folder
+  on screen one at a time - uploads to a drive landing, one every few
+  seconds - can have the display scroll to each:
+  `RevealWhenListed(path)` scrolls the entry into view once the next scan
+  lists it (the selection stays as it is), and `IsEntryOnScreen(path)` says
+  whether an entry is in the visible part of the view now, measured against
+  where a scroll glide in flight is heading. UltraFiler reveals each upload
+  that lands while the one it revealed before is still on screen, so a person
+  who scrolls elsewhere is left there:
+
+  ```cpp
+  if (followed.empty() || filer->IsEntryOnScreen(followed)) {
+      filer->RevealWhenListed(newFile);
+      followed = newFile;
+  }
+  filer->Refresh();   // the listing now holds newFile
+  ```
 
 UltraFiler's remote drives are built on these two hooks; see
 `Apps/UltraFiler/UltraFilerRemoteDrives.h`.
@@ -36896,6 +37120,8 @@ filer->DuplicateSelection();  // copy alongside with " (2)" style names
 filer->StartRename(entryIndex);  // inline rename editor (Enter commits, Esc cancels);
                                  // a taken name asks Replace (red) / Cancel with the
                                  // two entries side by side
+filer->IsRenaming();             // the editor is open
+filer->FinishRename(true);       // ends it as Enter does (false: as Esc)
 filer->CompressSelection();          // .zip alongside (default)
 filer->CompressSelection("tar.gz");  // pick the format via extension
 filer->ExtractSelection();           // into sibling folders; a taken folder
@@ -37804,7 +38030,9 @@ filer->onSelectionChanged = [&](const std::vector<FilerEntry>& selected) {
 };
 ```
 Double-clicking an entry with the **left** button opens/activates it (folders
-and archives are entered, files fire `onFileActivated`); the right and middle
+and archives are entered — unless the host's `onFolderActivated` takes the
+step, see [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder) —
+files fire `onFileActivated`); the right and middle
 buttons do not, although Windows reports a double-click for those too — a
 second right-click on an entry is aimed at the context menu. A single click on the **name** of the entry that
 is already the only selected one starts an inline rename after a short delay
@@ -37865,6 +38093,18 @@ keeps the selection on the files that are still there — it is remembered by
 path, not by row index. Files that vanished drop out of it, which is reported
 through `onSelectionChanged`; every rescan also fires `onFolderRefreshed` so a
 host can refresh what it shows about the folder (item counts, status bar).
+
+**A name being typed is not thrown away.** While the inline rename editor is
+open, `Refresh()` is held: rescanning would rebuild the entries under the
+editor and close it, and the name typed so far went with it - every few
+seconds while uploads to a drive landed, each refreshing the folder, or
+whenever the folder watch noticed a change. The held refresh runs once the
+rename ends, whether it is committed (before the rename itself is carried
+out) or cancelled, and several held ones run as one. Opening the editor on
+another entry keeps it held; navigating to another folder or showing a file
+list rescans anyway, so nothing more is run. `IsRenaming()` tells a host the
+editor is open - UltraFiler does not follow uploads in such a display until
+the rename ends.
 
 ## Folder modifications
 
@@ -38124,11 +38364,42 @@ types only shows **"No files of the chosen type"** rather than "Folder is
 empty!". The [hidden-items notice](#hidden-items-notice) is not involved: it
 reports what the system hides, not what the host asked for.
 
+## A host that takes over an opened folder
+
+A display that is one part of a larger one does not always want to enter a
+folder by itself. UltraFiler's folder preview shows the content of the folder
+selected in the folder display beside it; a folder opened in the preview is a
+step of the whole window — the folder display moves to the folder the preview
+showed, with the opened folder selected, and the preview moves on to the
+opened folder — so the path bar and the folder tree say where the user is.
+`onFolderActivated` is asked before the widget enters a folder (double-click
+or Enter), and the host answers whether it took the step:
+
+<!-- doc-check: std::shared_ptr<UltraCanvas::UltraCanvasFilerWidget> display; std::shared_ptr<UltraCanvas::UltraCanvasFilerWidget> peek; -->
+```cpp
+// `display` shows a folder, `peek` the content of the folder selected in it.
+peek->onFolderActivated = [display = display.get(), peek = peek.get()](const FilerEntry& opened) {
+    if (!opened.isDirectory) return false;      // an archive: browse it in place
+    const std::string parent = peek->GetPath(); // copies - both displays re-list below
+    const std::string folder = opened.path;
+    display->SetPath(parent);                   // the display one level down
+    if (!display->SelectPath(folder)) return false;
+    peek->SetPath(folder);                      // and the peek on to the opened folder
+    return true;                                // the widget leaves its path alone
+};
+```
+
+The entry handed over is a copy, so the host may re-point and re-list the
+widget from inside the callback. Returning `false` (or installing no
+callback) keeps the built-in behaviour: the widget enters the folder and
+`onPathChanged` reports it. A file never asks — it goes to `onFileActivated`.
+
 ## Callbacks
 
 | Callback | Fired |
 |---|---|
 | `onFileActivated(entry)` | Double-click / Enter on a file — never on one a [type filter](#file-type-filter-load--save-dialogs) dims |
+| `onFolderActivated(entry)` → `bool` | Double-click / Enter on a folder, or on an archive the widget can browse (`entry.isArchive`), before it is entered. Return `true` when the host did the navigating itself: the widget then stays where it is — or where the host put it from inside the callback. `false`, or no callback, and the widget enters it. A shortcut to a folder is followed without asking — see [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder) |
 | `onPathChanged(path)` | After `SetPath` / entering a folder or archive |
 | `onSelectionChanged(entries)` | Selection changed |
 | `onFolderRefreshed()` | After every (re)scan of the shown folder — the listing changed (file operation, drop, rename, `Refresh()`) |
@@ -39634,7 +39905,7 @@ alive and a rescan covers them.
 Platform code lives under `UltraCanvas/OS/<Platform>/`; the core file holds no
 operating system calls at all. A platform is wired up by dropping its backend
 there and adding it to the `ULTRACANVAS_HAS_NATIVE_FOLDER_WATCH` condition in
-the **top-level** `CMakeLists.txt`. That decision has to be made above the
+`cmake/UltraCanvasPlatformFeatures.cmake`. That decision has to be made above the
 subdirectories because the library and `Tests/` both consume it: without the
 define the core file compiles a null-returning fallback, so the two scopes
 disagreeing is a duplicate symbol at link time in one direction and a missing
@@ -43079,6 +43350,62 @@ pans, middle-drag always pans, right-click on a commit fires
   radial tree visualization
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasGoToLineDialog.md
+==============================================================================
+
+# UltraCanvasGoToLineDialog
+
+A small modal window that asks which line to go to: "Line number:", a field
+holding the current line, **Go** and **Cancel**. Enter is Go, Escape or Cancel
+closes it. It centres on the window it is opened over. The dialog only reports
+the answer; moving the caret is the caller's job.
+
+```cpp
+#include "UltraCanvasGoToLineDialog.h"
+```
+
+Texter and CoderBox both use it for Edit > Go to Line.
+
+## Example
+
+<!-- doc-check: std::shared_ptr<UltraCanvasTextArea> editor; std::shared_ptr<UltraCanvasGoToLineDialog> goToLine; UltraCanvasWindowBase* window; -->
+```cpp
+goToLine = CreateGoToLineDialog();          // keep it alive while it shows
+const LineColumnIndex at = editor->GetCursorPosition();
+goToLine->Initialize(at.lineIndex + 1, editor->GetLineCount(),
+                     at.columnIndex + 1);   // leave out for a line alone
+goToLine->onGoToLineColumn = [&](int line, int column) {
+    // column is 0 when only a line was typed
+    editor->SetCursorPosition(LineColumnIndex{line - 1, column > 0 ? column - 1 : 0});
+    editor->SetFocus(true);
+};
+goToLine->ShowModal(window);
+```
+
+## API
+
+| Call | Meaning |
+|---|---|
+| `CreateGoToLineDialog()` | A new dialog; call `Initialize` before showing it. |
+| `Initialize(currentLine, totalLines, currentColumn = 0)` | Lines count from 1. The field shows `currentLine`. With a `currentColumn` above 0 it shows `line:column` and takes a column as well; without one it is a number field. |
+| `ShowModal(parent)` | Opens the dialog over `parent` with the field's text selected, so typing replaces it. |
+| `onGoToLine(line)` | Go or Enter, with the line clamped to `1..totalLines`. |
+| `onGoToLineColumn(line, column)` | The same, with the column typed (0 when none was given). Set either callback or both. The caller clamps the column to its line. |
+| `onCancel()` | The Cancel button. |
+| `GetLineNumber()`, `GetColumn()` | The last answer (the column 0 when none). |
+| `SetLineNumber(line)`, `SetMaxLine(max)` | Change the field or the limit after `Initialize`. |
+| `ParseLineColumn(text, line, column)` | The field's reading on its own (static): `27`, `27:5`, `27 5` and `27,5`, spaces around allowed. False for anything else, and for a 0. |
+
+An answer that is not a line (letters, an empty field, a column when columns
+were not asked for) leaves the dialog open with the text selected.
+
+## Texts
+
+"Go to Line", "Line number:", "Go" and "Cancel" are in the standard
+catalogue (`media/locale/<lang>/Standard.json`), so every application has them
+translated.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasGourceTreeExamples.md
 ==============================================================================
 
@@ -44086,8 +44413,11 @@ and plain-text view (`PlainTextLayout::Lines`), EmailCleaner's matching, the
 Filer's `.html` preview and UltraCloud's WebDAV client, and, from its pull
 request 696 on, the Vector plugin's SVG reader (`HTML::StyleSheet` for
 `<style>` sheets; its own copy of the selector matcher is to become a Traits
-type for the shared one, below), and UltraWeb's web pages (`HTML::PageLoader`
-and `UltraCanvasWebView`, below).
+type for the shared one, below), UltraWeb's web pages (`HTML::PageLoader`
+and `UltraCanvasWebView`, below), and UltraPress's website editor, which
+shows an existing website's pages with `HTML::ElementBuilder` and writes a
+changed line of text back into the file with `HTML::SourceText` (*Text
+edited in the source*, below).
 
 **The rule** (AGENTS.md, *Core conventions*): HTML, CSS and HTML entities are
 read through this module. Do not write another tag stripper, entity table,
@@ -44101,6 +44431,7 @@ next caller finds it. `scripts/check_html_reuse.py` flags new ones.
 #include "HTMLReader/HTMLElementBuilder.h"  // ElementBuilder (needs the UI library)
 #include "HTMLReader/HTMLRichDocumentImporter.h"
 #include "HTMLReader/HTMLPageLoader.h"      // PageLoader: a URL to a page
+#include "HTMLReader/HTMLSourceText.h"      // SourceText: a line of text edited in the source
 using namespace UltraCanvas;
 ```
 
@@ -44113,6 +44444,7 @@ Everything but the importer lives in `namespace UltraCanvas::HTML`.
 | HTML text | something to show on screen | `HTML::ElementBuilder::Build` → a container tree, hosted in a scroll view |
 | A URL | the page, shown and browsable | `UltraCanvasWebView` (an element), or `HTML::PageLoader` to load it yourself |
 | HTML text | text to edit in `UltraCanvasRichTextEdit` | `ImportHTMLToRichDocument` / `AppendHTMLToRichDocument` |
+| An HTML file | one line of its text changed, every other byte of the file kept | `HTML::SourceText` over the parsed nodes (`Node::sourceStart`), `ApplySourceEdits` |
 | HTML text | its words, for a list or a search index (one line), or to read or quote (`PlainTextLayout::Lines`) | `HTML::ExtractPlainText` |
 | A string with `&amp;`, `&#233;`, `&nbsp;` | the characters | `HTML::DecodeEntities` |
 | HTML text | the links, images, headings or any other elements | `HTML::Parser::Parse`, then walk the `Document` or use `HTML::Matches` with a selector |
@@ -44768,6 +45100,78 @@ UCRichDocument reply = ImportHTMLToRichDocument(message.htmlBody, options);
 
 `UCRichDocument::ToHTML` is the writer for the other direction.
 
+## Text edited in the source
+
+An editor of existing HTML files - UltraPress's website editor - changes a
+heading's or a paragraph's words and has to leave the rest of the file as it
+was: the indentation, the attributes, the entities the author wrote, the
+scripts. Writing the DOM out again cannot do that. This does: the parser
+says where it read each node, and `HTML::SourceText` maps a line of text as
+it is shown back onto those bytes.
+
+**Where a node was read.** `Node::sourceStart` / `sourceEnd` are byte
+offsets into the text given to `Parser::Parse`: for a Text node its
+characters as they are written (entities not decoded, the file's own white
+space), for an Element its start tag from `<` to past `>`. A node that is
+not in the text - the `html` / `head` / `body` the parser supplies, a node
+made by hand - has `Node::kNoSource`; `HasSource()` asks.
+
+**A line, as a field shows it.** `SourceText(source, parts)` takes the nodes
+one line of inline content shows, in order - its Text nodes and `<br>`s -
+and gives `Text()`: white space collapsed as a browser collapses it,
+entities read, a `<br>` a newline. The element builder hands those nodes
+out: `BuildResult::textRuns` lists every label it built from inline content
+with the block it belongs to and its `parts`, so a click on a label leads
+straight to the nodes it shows.
+
+**The edit.** `EditsFor(edited)` compares the line with what the field holds
+now and returns the source ranges to rewrite, as few bytes as it takes:
+
+- the texts are compared word by word, so two words changed in one line are
+  two small edits and what lies between them is not written again;
+- text typed inside or at the end of a `<b>` or a link goes into that
+  element; typed after the full stop behind it, after it;
+- what is typed is escaped (`&`, `<`, `>`); an entity already there is one
+  character - kept as written, or deleted whole;
+- a new line is written as the line's own `<br>` spelling (`<br>`, `<br/>`,
+  `<br />`), or `SourceEditOptions::lineBreak` where the line has none; in
+  preserved white space (`<pre>`) it stays a line break;
+- a word taken out goes with the space on the side that leaves the markup
+  alone (`About us` loses ` us` inside its link, not the line end between
+  that link and the next);
+- with `SourceEditOptions::asciiOnly` a character outside ASCII is written
+  as a numeric reference (`&#233;`) - for a file that is not UTF-8.
+
+`ApplySourceEdits(source, edits)` writes them into the text; the caller
+parses it again (the nodes are new after that). `Editable()` is false when
+a part is not in the source as the document has it; such a line is shown,
+never rewritten.
+
+```cpp
+std::string source = "<p>\n  We bake <b>fresh bread</b> &mdash; since 1921.\n</p>";
+HTML::Parser parser;
+HTML::Document document = parser.Parse(source);
+
+// The line's nodes: here by hand; from the builder, BuildResult::textRuns[i].parts.
+std::vector<HTML::SourceTextPart> parts;
+HTML::Node* paragraph = document.root->FindFirst("p");
+for (const HTML::NodePtr& child : paragraph->children) {
+    if (child->IsText()) parts.push_back({child.get(), false});
+    else for (const HTML::NodePtr& inner : child->children) parts.push_back({inner.get(), false});
+}
+
+HTML::SourceText line(source, parts);
+// line.Text() == "We bake fresh bread \u2014 since 1921."
+if (line.Editable()) {
+    HTML::ApplySourceEdits(source, line.EditsFor("We bake fresh rolls \xE2\x80\x94 since 1921."));
+    // source == "<p>\n  We bake <b>fresh rolls</b> &mdash; since 1921.\n</p>"
+}
+```
+
+What it does not do: change the markup. A line keeps its elements - text
+deleted from a link leaves the link, empty - and no bold is added or taken
+away. Formatting is the rich-text importer's side (above).
+
 ## What is still implemented elsewhere
 
 Nothing: `scripts/html_reuse_baseline.txt` lists no site. The last ones -
@@ -44799,12 +45203,13 @@ blocks new ones.
 | `include/HTMLReader/HTMLParser.h` | `Parser`, `ParseOptions` |
 | `include/HTMLReader/CSSStyleSheet.h` | `CssColor`, `CssLength`, `Declaration`, `Selector`, `Rule`, `StyleSheet`, the matcher templates |
 | `include/HTMLReader/HTMLStyleResolver.h` | `ComputedStyle`, `ResolverOptions`, `StyleResolver`, `NodeSelectorTraits`, `Matches` |
-| `include/HTMLReader/HTMLElementBuilder.h` | `BuildOptions`, `BuildResult`, `ElementBuilder`, `BuildElementsFromHTML`, `MediaRequest`, `MediaSource` |
+| `include/HTMLReader/HTMLElementBuilder.h` | `BuildOptions`, `BuildResult`, `BuiltTextRun`, `ElementBuilder`, `BuildElementsFromHTML`, `MediaRequest`, `MediaSource` |
 | `include/HTMLReader/HTMLRichDocumentImporter.h` | `ImportHTMLToRichDocument`, `AppendHTMLToRichDocument`, `HTMLRichImportOptions` |
 | `include/HTMLReader/HTMLPageLoader.h` | `PageLoader`, `PageLoaderServices`, `PageLoaderLimits`, `FetchResult`, `LoadedPage`, `PageKind` |
 | `include/HTMLReader/HTMLForms.h` | `FormSubmission`, `FormController` (forms with real widgets) |
+| `include/HTMLReader/HTMLSourceText.h` | `SourceText`, `SourceTextPart`, `SourceEdit`, `SourceEditOptions`, `EscapeSourceText`, `ApplySourceEdits` |
 | `include/UltraCanvasWebView.h` | `UltraCanvasWebView`, the element that shows pages from URLs |
-| `Tests/HTMLReaderTest.cpp` | parser, CSS, matcher and resolver, without the UI library |
+| `Tests/HTMLReaderTest.cpp` | parser, CSS, matcher, resolver and source text, without the UI library |
 | `Tests/HTMLRichImportTest.cpp`, `HTMLTableLayoutTest.cpp`, `HTMLImageAlignTest.cpp`, `HTMLFlexGridLayoutTest.cpp`, `HTMLInlineBoxTest.cpp`, `HTMLFormsTest.cpp`, `HTMLMediaTest.cpp`, `EBookViewerTest.cpp` | importer, tables, images, flex and grid, inline boxes, forms, video and audio, the viewer |
 | `Tests/Fuzz/` | fuzz targets for the parser, the CSS, and the builder with the layout ([README](../../Tests/Fuzz/README.md)) |
 
@@ -45771,6 +46176,26 @@ desktop, the file is the host.
 HostAppearance host = DefaultHostAppearance();
 AppearanceSettings settings = AppearanceSettings::Parse("look=dark\nscale=1.25\n");
 bool applied = settings.ApplyTo(host);                 // dark, scale 1.25, source "default+settings"
+```
+
+### One application's own file
+
+`Appearance.<App>.conf` beside it holds the same choices for one application
+alone - in practice its `look` (`UltraCanvasApplication::SetAppLook`, the
+control of [`UltraCanvasAppLookChoice.md`](UltraCanvasAppLookChoice.md)).
+The application applies it after `Appearance.conf` and before the override,
+so the order is the host, `Appearance.conf`, `Appearance.<App>.conf`,
+`ULTRACANVAS_HOST_APPEARANCE`; the source gains `+app`
+(`linux:gsettings+app`, `default+settings+app+override`). `<App>` is the name
+given to `Initialize`; a path (`argv[0]`) counts by its last part, without
+`.exe`. The file is watched like `Appearance.conf`.
+
+```cpp
+HostAppearance host = DefaultHostAppearance();
+AppearanceSettings own = AppearanceSettings::LoadFor("UltraMail");   // Appearance.UltraMail.conf, or the defaults
+own.look = "dark";
+bool applied = own.ApplyTo(host, "+app");                            // dark, source "default+app"
+std::string name = AppearanceSettings::FileNameFor("UltraMail");     // "Appearance.UltraMail.conf"
 ```
 
 ## The pure half
@@ -47117,7 +47542,7 @@ exclude each other, which is what the test relies on.
 | Android, WebAssembly | None: one process per application there anyway. `Acquire()` answers `Unsupported`. |
 
 The platform decision is the single `ULTRACANVAS_HAS_NATIVE_INSTANCE_LOCK`
-condition in the top-level `CMakeLists.txt`; the library and
+condition in `cmake/UltraCanvasPlatformFeatures.cmake`; the library and
 `Tests/InstanceLockTest.cpp` (ctest: `InstanceLockTest`) both follow it.
 
 ## Who uses it
@@ -53809,7 +54234,7 @@ A comprehensive, self-contained media viewer widget
 (`include/UltraCanvasMediaViewer.h`, `core/UltraCanvasMediaViewer.cpp`).
 One widget displays every media kind the framework knows, chooses the right
 display view automatically from the file kind, and brings its own chrome: a
-folder breadcrumb, one compact toolbar (open / navigation / slideshow /
+folder breadcrumb, one compact toolbar (open / print / navigation / slideshow /
 transitions, then zoom / rotate / mirror / adjust / curves / save), an image
 adjustments panel and a bottom info bar with a Details panel.
 
@@ -53823,10 +54248,12 @@ caption, with the key where there is one:
 | Group | Icon | Tooltip |
 |---|---|---|
 | Browse | `folder-open` | Open a file or folder |
+| Browse | `print` | Print (Ctrl+P) - greyed where the file on show does not print, see [Printing](#printing) |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
-| Browse | `slideshow` (toggle) | Slideshow (Space) |
+| Browse | `slideshow` (toggle; `slideshow-pause` while it plays) | Start the slideshow (Space); Pause the slideshow (Space) while it plays |
 | Browse | `repeat` (toggle) | Auto-replay: play every entry, then start the list again |
 | Browse | text dropdowns | Slideshow interval (`5 s` …), Slideshow transition (`Cross fade` …) |
+| Browse | `fullscreen` | Full screen (F11; Escape ends it) - see [Full screen and the context menu](#full-screen-and-the-context-menu) |
 | View | `zoom-out`, `zoom-in`, `zoom-fit` | Zoom out (-), Zoom in (+), Fit to window |
 | View | text dropdown | Zoom level (`Fit`, `25%` … `400%`) |
 | View | `rotate-left`, `rotate-right` | Rotate left, Rotate right |
@@ -53835,7 +54262,7 @@ caption, with the key where there is one:
 | Edit | `curves` | Curves |
 | Edit | `save` | Save as… |
 
-The browse group is always there; the view and edit groups only as far as the
+The browse group is always there (Print greyed where it does not apply); the view and edit groups only as far as the
 file on show takes them - see
 [Tools per kind of file](#tools-per-kind-of-file). *Details* is not on the
 toolbar: its button sits at the right end of the info bar.
@@ -53843,7 +54270,10 @@ toolbar: its button sits at the right end of the info bar.
 The three dropdowns stay text because a value picker shows its value; the
 interval and transition ones start on the defaults. The Slideshow toggle
 follows the state however it changed: Space and `PlaySlideshow()` /
-`PauseSlideshow()` press and release it too.
+`PauseSlideshow()` press and release it too, and while the slideshow plays
+its icon is a pause sign (`slideshow-pause`) and its tooltip says *Pause the
+slideshow*. A click on the picture while the slideshow plays pauses it, and
+does nothing else (the image surface would otherwise take it for Next).
 The repeat toggle follows `SetAutoReplay()` the same way - see
 [Auto-replay](#auto-replay).
 
@@ -54058,6 +54488,9 @@ if (tools.colour) { /* the adjustments panel and Curves apply */ }
 password-protected and not unlocked yet - see *Password-protected files*.
 *Repair* (`tools.repair`) is there only while the shown video is damaged in a
 way a repair can put right - see *A damaged video*.
+*Print* (`tools.print`) is the one tool that is greyed rather than hidden:
+it stays next to *Open*, enabled for a bitmap image, a drawing, a PDF, a
+word-processing document and a presentation - see [Printing](#printing).
 Separators follow the groups, so none is left standing alone. Text,
 spreadsheet, font, 3D, video and audio views carry their own controls (the
 players' transport bar, the model's orbit and dolly), so the toolbar is down to
@@ -54083,6 +54516,82 @@ A drawing in the vector view or in a plugin's own element (CorelDRAW through
 libcdr) has no bitmap on the image surface; the info bar labels it
 `DRAWING (<EXT>)` with its file size and, in the vector view, its document size
 and zoom, and the Details panel calls it a *Vector drawing*.
+
+## Printing
+
+*Print* (the `print` icon next to *Open*, or **Ctrl+P** - **Cmd+P** on a
+Mac) shows the OS print dialog and prints to the printer it names:
+
+| Shown | Prints |
+|---|---|
+| Bitmap image | the picture as it is shown - its adjustments, curves, turn and mirror applied, as *Save as* writes it |
+| Drawing (an SVG on the image surface, a drawing in the vector view) | the drawing, as vectors - turned or mirrored, the picture as shown |
+| PDF | the file as it is |
+| PDF opened with its password | its pages as the viewer draws them, unlocked (see below) |
+| Word-processing document (odt, docx, doc) | the pages the document view shows |
+| Presentation (pptx, odp, ppt and kin) | one slide per page, as `PresentationPrintPages` lays it out - hidden slides left out |
+| Video, audio, 3D model, e-book, spreadsheet, text, font, `*.ucd`, a file still locked, nothing loaded | nothing: *Print* is greyed |
+
+A picture or a drawing goes on the page that fits it: the paper chosen in the
+dialog, turned so its long side lies along the picture's - a landscape photo
+prints across the sheet, never at half size - with the picture as large as
+the margins allow (the page setup's, else 10 mm), centred. Which way round the
+page is follows the picture, so the dialog's orientation does not apply to
+it.
+
+A PDF opened with its password cannot be handed to a printer as it is: its
+bytes stay encrypted, and the printer has no password. So, once it is
+unlocked, its pages are drawn at 300 dpi into a new PDF that carries no
+password (`MakeDrawnPagesPdf`), and that PDF goes to the printer, with the
+same pages to draw. Sending the drawn pages alone would not do: the CUPS /
+native path takes only documents, and it refuses a job that holds nothing
+but pages to draw. The printed text is a picture of the text, so it is
+as sharp as 300 dpi allows; it is not selectable in the printer's copy.
+
+Every job carries a PDF - the file, the document's pages, or one made of the
+picture - and the same document as pages to draw, for the printers that
+cannot read a PDF (the Windows GDI renderer, GutenPrint, an IPP printer
+without PDF). The pieces are the framework's, for any host to use:
+`MakePicturePrintPdf`, `CreatePicturePrintPages`, `CreatePdfPrintPages` and
+`MakeDrawnPagesPdf` (`UltraCanvasMediaPrint.h`), sent with `PrintDocumentWithSettings` /
+`PrintDocumentWithDialog`
+(`IODeviceManager/UltraCanvasIODevicePrintDialog.h`).
+
+A host prints the same way from a menu of its own:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasMediaViewer> viewer; -->
+```cpp
+if (viewer->GetAvailableTools().print) viewer->Print();
+```
+
+A host that has a file and no viewer prints it the same way, by its type -
+UltraFiler's *Print* does (`ClassifyPrintableFile`, `PrintFileWithDialog`).
+A password-protected PDF takes its password there too, and prints as its
+unlocked pages, drawn as above. Without the password, or with the wrong one,
+`PrintFileWithDialog` refuses it before the print dialog shows and
+`PrintNeedsPassword(result)` is true. `PrintFileAskingForPassword` asks for
+it (the Unlock dialog, again while it is not right) and then prints; its
+answer comes later, from the dialog:
+
+<!-- doc-check: std::string path; UltraCanvasWindowBase* window = nullptr; -->
+```cpp
+if (ClassifyPrintableFile(path) != PrintableFileKind::NotPrintable) {
+    PrintFileAskingForPassword(path, window, [](const IODeviceResult& result) {
+        if (!result.success && result.code != IODeviceResultCode::Cancelled) {
+            // result.message says why
+        }
+    });
+}
+```
+
+The password is used for that one print and dropped; it is not kept with
+the viewer's Unlock passwords. A deck or a document that is
+password-protected is still refused from a file.
+
+Sent, the info bar says so; a failure says why in a message and on the info
+bar; a cancelled dialog says nothing. Ctrl+P is the viewer's only while it
+shows its toolbar: a host that hides it (`SetTopBarsVisible(false)`, a preview
+pane) keeps the key for its own Print.
 
 ## Zooming the shown page
 
@@ -54521,8 +55030,9 @@ pane). `ClassifyFile(path)` (static) says which view a path opens in -
 `MediaKind::Image`, `Vector`, `Model`, `Video`, ... - from its name alone;
 an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
-FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or left / right mouse click on the picture)
-browse, Space toggles the slideshow; the widget claims the window keyboard
+FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
+where the viewer shows its own toolbar the right click opens its menu instead)
+browse, Space toggles the slideshow, F11 full screen; the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.
 
@@ -54535,6 +55045,42 @@ selects all of the area last pressed in. Embedded in a host such as
 UltraFiler, this is what keeps Ctrl+C from reaching the file display (which
 would copy the files) after text was selected in the preview. A right-click
 on the text opens Copy / Select All (`UltraCanvasTextArea`'s read-only menu).
+
+### Full screen and the context menu
+
+`SetFullScreen(true)` - the toolbar's `fullscreen` button, **F11**, or
+*Display > Full screen* in the right-click menu - shows the file on show alone
+on the whole screen: the window goes full screen and the breadcrumb, the
+toolbar, the adjustments panel and the info bar are put aside. It works for
+every kind of file, not only pictures. **Escape** (or F11 again, or the menu)
+ends it and puts the bars and the window back as they were; a window that was
+full screen already stays so. With the Details panel open, the first Escape
+closes the panel. The slide show of a deck (F5) can start from full screen,
+and its Escape comes back to it.
+
+```cpp
+viewer->SetFullScreen(true);              // also ToggleFullScreen()
+bool full = viewer->IsFullScreen();
+viewer->onFullScreenChanged = [](bool on) { /* a host's own chrome */ };
+```
+
+A **right-click** on the display opens the viewer's menu
+(`ShowContextMenu(windowPoint)`):
+
+| Item | Does |
+|---|---|
+| Previous (Left), Next (Right) | browse; greyed with one file |
+| Start the slideshow / Pause the slideshow (Space) | `ToggleSlideshow` |
+| Display > Full screen (F11) | ticked while full screen; `SetFullScreen` |
+| Display > Zoom In (+), Zoom Out (-), Fit | where the file on show zooms |
+
+The document view (PDF, slides, word-processing documents), the spreadsheet
+and the text views keep the right-click menus of their own, and a host that
+hides the viewer's toolbar (`SetTopBarsVisible(false)`, the UltraFiler
+preview) gets no menu and no F11: its window is the host's. An Escape the
+viewer takes - out of full screen, the slide show or the Details - is taken
+with its release too, so [UltraCanvasMediaViewerWindow](UltraCanvasMediaViewerWindow.md),
+which closes on Escape, stays open.
 
 ## Video preview behaviour
 
@@ -54880,7 +55426,10 @@ replaces what is in it. That is deliberate: a user double-clicking through a
 folder gets one window that keeps up, not a window per file. An application that
 wants several open at once holds several instances.
 
-**Escape closes it**, as it does in every other viewer window in the framework.
+**Escape closes it**, as it does in every other viewer window in the framework -
+unless the viewer takes it first: out of full screen (F11, the toolbar's
+full-screen button), the slide show of a deck or the open Details panel. That
+Escape ends only those, and the next one closes the window.
 
 ## A file the viewer cannot show
 
@@ -58064,8 +58613,7 @@ listed — which is why UltraFiler keeps the computers opened by name
 | Windows | `WNetOpenEnumW` / `WNetEnumResourceW` (the computers, and a server's folders when `NetShareEnum` is refused), Function Discovery's WS-Discovery provider (`IFunctionDiscovery`, the computers that announce themselves only that way; its interfaces are declared in the backend, because mingw-w64's `functiondiscoveryapi.h` has `IFunctionInstance`'s slots in the wrong order), `NetShareEnum` (the shares), the `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss` key (the distributions). `mpr.dll` and `netapi32.dll` are **loaded from System32 when first needed**, never imported: an installed package can carry an ImageMagick coder named `mpr.dll`, and Windows matches modules by base name — see `UltraCanvasCoderModuleRepair.h`. |
 | everything else | none — every list is empty. A Linux desktop mounts the shares it opens through GVFS ([`ListGvfsVolumes`](UltraCanvasVolumeMonitor.md#gvfs-places)); macOS mounts them under `/Volumes`. |
 
-Wired up by the `ULTRACANVAS_HAS_NETWORK_PLACES` condition in the top-level
-`CMakeLists.txt`; without it the core file compiles the empty lists.
+Wired up by the `ULTRACANVAS_HAS_NETWORK_PLACES` condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without it the core file compiles the empty lists.
 
 ## UltraFiler
 
@@ -65000,8 +65548,7 @@ no backend. `Stop()` joins, so no callback runs after it returns.
 | Android, WebAssembly | none — `Available()` is false, `List()` is empty and every call says why. |
 
 A platform is wired up by dropping its backend under `UltraCanvas/OS/<Platform>/`
-and adding it to the `ULTRACANVAS_HAS_PORTABLE_DEVICES` condition in the
-**top-level** `CMakeLists.txt`; without the define the core file compiles the
+and adding it to the `ULTRACANVAS_HAS_PORTABLE_DEVICES` condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without the define the core file compiles the
 null backend. The backend object lives until the process ends on purpose: it
 owns the thread the devices were opened on, and releasing them from a static
 destructor, after that thread is gone, is how a program crashes on its way out.
@@ -75913,7 +76460,7 @@ gdbus emit --session --object-path /org/gnome/ScreenSaver \
 
 ## Building
 
-`ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` (top-level `CMakeLists.txt`) is set for
+`ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` (`cmake/UltraCanvasPlatformFeatures.cmake`) is set for
 Windows, macOS and desktop Unix, and is a PUBLIC define of the library. Without
 it `core/UltraCanvasSessionLock.cpp` compiles a backend that never starts. The
 backends are `OS/Linux/UltraCanvasLinuxSessionLock.cpp` (gio, which GTK
@@ -85010,6 +85557,7 @@ FILE: Docs/UltraCanvas/UltraCanvasTextAreaExamples.md
   - [Cursor Movement](#cursor-movement)
   - [Selection Management](#selection-management)
   - [Clipboard Operations](#clipboard-operations)
+  - [Undo and Redo](#undo-and-redo)
   - [Syntax Highlighting](#syntax-highlighting)
   - [Property Setters](#property-setters)
   - [Styling](#styling)
@@ -85050,8 +85598,8 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.23.0 - a Markdown area reads as shown; misspelled words  
-**Last Modified:** 2026-12-02  
+**Version:** 3.24.0 - every syntax colour set by both presets (dark punctuation showed black)  
+**Last Modified:** 2026-12-05  
 **Author:** UltraCanvas Framework  
 
 <!-- doc-check: void SendChatText(); void SaveNote(const std::string& text); std::vector<std::pair<size_t, size_t>> FindNoSpellRanges(const std::string& text); bool RangesOverlap(const std::vector<std::pair<size_t, size_t>>& ranges, size_t startByte, size_t byteLength); std::vector<std::string> lines; std::vector<size_t> matchOffsets; std::string term; -->
@@ -85375,6 +85923,53 @@ void PasteClipboard();
 ```
 Pastes clipboard content at cursor position.
 
+### Undo and Redo
+
+```cpp
+void Undo();
+void Redo();
+void Undo(int steps);    // several at once; the text is set once
+void Redo(int steps);
+bool CanUndo() const;
+bool CanRedo() const;
+std::vector<TextEditStep> GetUndoSteps(size_t maxSteps = 0) const;   // the most recent first
+std::vector<TextEditStep> GetRedoSteps(size_t maxSteps = 0) const;   // the next first
+```
+
+One action is one step: typing over a selection, Enter or Tab over one, a
+Replace (one match or all of them), a spelling correction
+(`ReplaceTextRange`), Cut and Paste each undo with a single Undo. Typing joins
+into a step per word: a word typed after a space starts a new step, and a new
+line goes with the word before it. A run of Backspace or Delete is one step.
+Moving the caret, or an Undo, ends the run.
+
+Text a program adds with `AppendText` is no step at all, and it drops the
+undo / redo history there was: an earlier step would take the appended text
+away with it.
+
+Each step says what it did, for a history list beside an Undo button:
+
+| `TextEditStep` field | Meaning |
+|---|---|
+| `kind` | `TextEditKind::Typing`, `Delete`, `Paste`, `Cut`, `Replace`, `ReplaceAll`, `Indent`, `Outdent`, or `Edit` for anything else |
+| `text` | What was typed, deleted, pasted, cut or replaced; at most 60 characters, cut with an ellipsis |
+| `replacement` | For `Replace` / `ReplaceAll`: what took its place |
+
+<!-- doc-check: std::shared_ptr<UltraCanvasTextArea> editor; std::vector<std::string> labels; -->
+```cpp
+for (const TextEditStep& step : editor->GetUndoSteps(20)) {
+    switch (step.kind) {
+        case TextEditKind::Typing: labels.push_back("Typing \"" + step.text + "\""); break;
+        case TextEditKind::Delete: labels.push_back("Delete \"" + step.text + "\""); break;
+        default:                   labels.push_back("Edit"); break;
+    }
+}
+editor->Undo(3);   // the three most recent steps, as choosing the third entry would
+```
+
+Hex mode keeps its own steps: `Undo` / `Redo` work there, `GetUndoSteps` and
+`GetRedoSteps` are empty.
+
 ### Syntax Highlighting
 
 #### SetHighlightSyntax
@@ -85581,7 +86176,9 @@ void SetCursorColor(const Color& color);
 ```cpp
 void ApplyDarkTheme();
 ```
-Applies dark color scheme with syntax highlighting.
+Applies dark color scheme with syntax highlighting. Every token colour is
+set, punctuation, assembly and registers included, so each one shows on the
+dark ground.
 
 #### ApplyTheme
 ```cpp
@@ -85590,7 +86187,8 @@ void ApplyTheme(const UltraCanvasTheme& theme);
 The light or dark preset by the theme's `dark` flag (the token colours),
 then the theme's roles for the surfaces and ink: the well behind the text,
 ink, the hover fill on the current line, the accent behind a selection,
-faint ink for the line numbers over the panel. A text area asked to follow
+faint ink for the line numbers over the panel; plain text and punctuation
+in the ink. A text area asked to follow
 the theme (`SetFollowTheme(true)`) does this on every theme change; see
 `Docs/UltraCanvas/UltraCanvasTheme.md`.
 
@@ -85598,7 +86196,9 @@ the theme (`SetFollowTheme(true)`) does this on every theme change; see
 ```cpp
 void ApplyLightTheme();
 ```
-Applies light color scheme with syntax highlighting.
+Applies light color scheme with syntax highlighting. It sets every token
+colour the dark preset sets, so calling it after `ApplyDarkTheme` leaves no
+light grey behind.
 
 ### Scrolling
 
@@ -86301,6 +86901,8 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.25.0** (2026-12-07): One action is one undo step (typing over a selection, Replace and a spelling correction were two or three); typing joins into a step per word, a run of Backspace / Delete into one; `TextEditStep` / `TextEditKind`, `GetUndoSteps()`, `GetRedoSteps()`, `Undo(n)`, `Redo(n)`
+- **3.24.0** (2026-12-05): `ApplyDarkTheme` sets the punctuation, assembly and register colours (they stayed black, unreadable on the dark ground); `ApplyTheme` draws punctuation in the ink; `ApplyLightTheme` puts them and the default colour back after the dark preset
 - **3.23.0** (2026-12-02): Accessibility in Markdown mode - the text as shown, mapped back to the source; headings and list items as attributes; words the spell checker flagged as `misspelled` runs; the text change told at the end of the frame
 - **3.22.0** (2026-12-02): Accessibility - role `TextArea`, named by the placeholder; `GetAccessibleTextInterface()` with the text, caret, selection, character boxes and drawn lines; the events when they change
 - **3.20.0** (2026-11-26): `MarkdownHybridStyle::styleCaretLine` and `markupColor` - the caret's line in Markdown mode is formatted like the rendered lines, its markup dimmed and a table row under its columns; a selection shows in table cells and over rules, pictures and formulas
@@ -87930,6 +88532,7 @@ those elements, the tabbed container and the text area
   - [The stock blue is the accent](#the-stock-blue-is-the-accent)
 - [The policy](#the-policy)
 - [The setting](#the-setting)
+  - [The application's own look](#the-applications-own-look)
 - [Related](#related)
 
 ## Status
@@ -88095,7 +88698,10 @@ theme at once and again whenever it changes: `ApplyTheme` puts the theme's
 colours and fonts over the element's own style
 (`FromTheme(theme, GetStyle())`), so a radius or a toolbar's icon size set
 before survive a switch. A container passes a change on to its children, a
-window to its whole tree.
+window to its whole tree. A toolbar styles the buttons it holds itself, which
+stops their own following, so on a change it puts the theme over each
+button's face, pressed fill and border (by its `ButtonVariant`) and then its
+appearance over them.
 
 Whether a new element follows is the application-wide default,
 `UltraCanvasUIElement::SetFollowThemeByDefault`: the policy turns it on
@@ -88410,8 +89016,35 @@ HostAppearance host = app->GetHostAppearance();                  // the host wit
 bool fromSettings = host.source.find("+settings") != std::string::npos;
 ```
 
+### The application's own look
+
+One application may differ from the desktop: its own `look`, kept in
+`Appearance.<App>.conf` beside `Appearance.conf` (`<App>` the name the
+application gave `Initialize`), read with `AppearanceSettings::LoadFor` and
+written with `SaveFor`. The application applies it after `Appearance.conf`
+and before the override - the order is the host, `Appearance.conf`,
+`Appearance.<App>.conf`, `ULTRACANVAS_HOST_APPEARANCE` - and the source gains
+`+app`, so a person who keeps a light desktop reads their mail dark. Nothing
+in the application has to read it: under `FollowHost` the theme is built
+from the result, an `Own` provider is handed it as the host, and the file is
+watched like `Appearance.conf`.
+
+`UltraCanvasApplication::SetAppLook("system" | "light" | "dark")` is the
+choice and `GetAppLook()` what is in force; `"system"` removes the file. The
+control an application's settings show for it - a dropdown, a menu entry, a
+settings page, a dialog - is
+[`UltraCanvasAppLookChoice.md`](UltraCanvasAppLookChoice.md).
+
+```cpp
+UltraCanvasApplication* app = UltraCanvasApplication::GetInstance();
+bool saved = app->SetAppLook("dark");                            // this application alone, at once and from the next start
+std::string look = app->GetAppLook();                            // "dark"
+bool own = app->GetHostAppearance().source.find("+app") != std::string::npos;
+```
+
 ## Related
 
+- [`UltraCanvasAppLookChoice.md`](UltraCanvasAppLookChoice.md) — the System / Light / Dark control an application's settings show
 - `Docs/UltraCanvas/UltraCanvasVideoTimeline.md`, `UltraCanvasTimecodeField.md` — the two readers with element roles of their own
 - `Docs/UltraCanvas/UltraCanvasTooltipManager.md` — `TooltipStyle::FromTheme`, the manager's style
 - `Apps/UltraVideo/UltraVideoTheme.h` — a design's tokens mapped onto the theme (`ThemeFor`)
@@ -90944,6 +91577,7 @@ void SetOrientation(ToolbarOrientation orient);
 void SetToolbarPosition(ToolbarPosition pos);
 void SetAppearance(const ToolbarAppearance& app);
 void SetOverflowMode(ToolbarOverflowMode mode);
+ToolbarOverflowMode GetOverflowMode() const;
 void SetScrollHints(bool show);          // Scroll mode: the chevron at the edge (default on)
 bool ScrollHintsEnabled() const;
 void SetVisibility(ToolbarVisibility vis);
@@ -92728,7 +93362,7 @@ data.leftIcon.drawnInTextColor = true;   // light on a dark theme, dark on a lig
 ```cpp
 struct TreeNodeData {
     std::string nodeId;                    // Unique identifier
-    std::string text;                      // Display text
+    std::string text;                      // Display text (plain unless SetTextIsMarkup(true))
     TreeNodeIcon leftIcon;                 // Left-side icon
     TreeNodeIcon rightIcon;                // Right-side icon
     bool enabled = true;                   // Interaction enabled
@@ -92736,7 +93370,7 @@ struct TreeNodeData {
     bool showFirstChildOnExpand = true;    // false: opt out of "jump to first entry"
     Color textColor = Colors::Black;       // Text color
     Color backgroundColor = Colors::Transparent; // Background color
-    std::string tooltip;                   // Tooltip text
+    std::string tooltip;                   // Shown while the pointer is on the row
     void* userData = nullptr;              // Custom user data
 
     // Check flag — drawn only while the tree runs with SetShowCheckboxes(true).
@@ -92785,6 +93419,8 @@ one of two modes, switchable at runtime with `SetDisplayMode()`:
 - **Classic** — delegates to the base single-text layout (`data.text` per row).
 
 Hierarchy and expand/collapse work in both modes.
+Cell texts and column titles are plain text, like the rows' text, unless the tree is
+set to `SetTextIsMarkup(true)` (see *Text and Markup* below).
 
 ```cpp
 enum class TreeDisplayMode {
@@ -93154,6 +93790,13 @@ the expanded state it had before the filter began, and the selected row -
 perhaps one picked while filtering - is scrolled into view, its parents
 opened. Setting the same text again applies it again, to rows added since.
 
+Under `SetTextIsMarkup(true)` a row is matched against the text it shows,
+without its tags and with its entities decoded (`HTML::ExtractPlainText`).
+That text is made once per row and kept on the node (`TreeNode::filterShownText`)
+until the row's `data.text` changes, so each keystroke in a filter field costs
+a string compare per row, not a parse (20,000 rows: about 5 ms a keystroke
+after the first).
+
 The filter hides rows with its own flag (`TreeNode::hiddenByFilter`), apart
 from `TreeNodeData::visible`: a row the application hid neither matches nor
 comes back when the filter ends. `TreeNode::IsShown()` is both together.
@@ -93234,6 +93877,46 @@ child. Deeper levels keep the trunks of the ancestors that still have rows to
 come below. The stub ends at the child's expand button, or reaches its icon
 when the child has none. Lines are drawn over the row background, so they stay
 visible on the selected row, and take `SetLineColor` (default gray).
+
+#### Text and Markup
+```cpp
+void SetTextIsMarkup(bool markup);
+bool GetTextIsMarkup() const;
+```
+Whether the rows' text is Pango markup. Off by default: a node's text, its
+tooltip and, in `UltraCanvasColumnsTreeView`, a cell's text and a column's
+title are shown exactly as written: `std::vector<int>`, `Order&`, or a file
+named `Q&amp;A.txt` or `<b>draft</b>.txt`, reads as it is.
+
+With it on, the text is markup (`<b>`, `<i>`, `<span foreground="...">`) and
+every `<`, `>` and `&` that is not markup must be escaped as `&lt;`, `&gt;`
+and `&amp;` - a text that does not parse as markup is shown as written
+instead, but one that does is shown as markup. `GetRequiredWidth` measures
+what the markup shows, and `SetFilterText` matches it: searching "b" does not
+find every `<b>` row, and "Q&A" finds `Q&amp;A`.
+
+```cpp
+auto tree = std::make_shared<UltraCanvasTreeView>("typesTree");
+tree->SetRootNode(TreeNodeData("root", "Types"));
+tree->AddNode("root", TreeNodeData("vec", "std::vector<int>"));   // shown as written
+
+auto nav = std::make_shared<UltraCanvasTreeView>("navTree");
+nav->SetTextIsMarkup(true);
+nav->SetRootNode(TreeNodeData("root", "<b>Pages</b>"));
+nav->AddNode("root", TreeNodeData("qa", "Q&amp;A"));             // shows "Q&A"
+```
+
+#### Row Tooltips
+A node's `data.tooltip` is shown while the pointer is on its row, in place of
+the tree's own tooltip (`SetTooltip` / `SetTooltipContent`); a row without one
+shows the tree's own. The tooltip is plain text, or markup when
+`SetTextIsMarkup(true)`, like the row's text.
+
+```cpp
+TreeNodeData file("notes", "R&D <notes>.txt");
+file.tooltip = "/home/me/R&D <notes>.txt";
+tree->AddNode("root", file);
+```
 
 #### Expander Style
 ```cpp
@@ -93893,6 +94576,7 @@ public:
 | Text Padding | 8 pixels |
 | Selection Mode | Single |
 | Line Style | Dotted |
+| Text Is Markup | false |
 | Show Expand Buttons | true |
 | Show Root Lines | true |
 | Show Checkboxes | false |
@@ -93944,6 +94628,7 @@ The UltraCanvasTreeView integrates seamlessly with the UltraCanvas framework:
 | 1.2.1 | 2026-10-07 | Docs: columns API (`SetColumns`, `TreeViewColumn`, `data.cells`), real constructors and builder calls |
 | 1.3.0 | 2026-10-22 | `SetExpanderStyle`: the expand button as an arrow (`TreeExpanderStyle::Chevron`), `SetExpanderArrowColor` |
 | 1.4.0 | 2026-11-16 | `TreeNodeData::dimmed` and `SetDimmedTextColor`: a row drawn in the muted text colour |
+| 1.5.0 | 2026-12-05 | `SetTextIsMarkup`: rows are plain text by default (they were always markup); `TreeNodeData::tooltip` is shown on hover |
 
 ## See Also
 
@@ -94306,6 +94991,7 @@ Positioning inside a container is the CSS layout engine's job (`layout` /
 | Native OS file, message and print dialog | `UltraCanvasNativeDialogs` ([doc](UltraCanvasSystemDialogs.md)) | `UltraCanvasNativeDialogs.h` |
 | The icon of a file about to be saved, dragged onto a folder of the window to choose where it goes (the RISC OS save box's icon; the Save dialog has a big one left of its name and type, "Drag to Folder" under it) | `UltraCanvasFileDragIcon` (`CreateFileDragIcon`; [doc](UltraCanvasFileDialog.md#the-file-icon)) | `UltraCanvasFileDragIcon.h` |
 | The proxy every application connects through - the system's (the default), none, or HTTP / SOCKS with exceptions and a sign-in, Check connection; one setting (`Proxy.conf`) for every application ([doc](UltraCanvasProxySettings.md)); `MakeProxySettingsPage` is its page for a settings window | `ShowProxySettingsDialog`, `MakeProxySettingsPage` (`ProxySettings`, the setting without UI) | `UltraCanvasProxySettingsDialog.h` |
+| The theme of one application - System (the desktop's), Light or Dark, whatever the desktop shows - applied at once and kept for the next start (`UltraCanvasApplication::SetAppLook`, `Appearance.<App>.conf`); as a dropdown, a segmented control, a "Theme" submenu, a settings page or a dialog ([doc](UltraCanvasAppLookChoice.md)) | `CreateAppLookDropdown`, `CreateAppLookSegments`, `AppLookMenuItem`, `MakeAppLookPage`, `MakeAppLookRow`, `ShowAppLookDialog` | `UltraCanvasAppLookChoice.h` |
 | One file format's save settings (JPEG quality, PNG compression, TIFF codec ...), kept for every application - and, for a picture, the size to write it at this once | `UltraCanvasFileLoader::ShowSaveSettingsDialog` ([doc](UltraCanvasFileDialog.md#save-settings)) | `UltraCanvasFileLoader.h` |
 | Edit an image's tone curves (per channel, over a histogram) | `UltraCanvasCurvesDialog` | `dialogs/UltraCanvasCurvesDialog.h` |
 | Save a bitmap with per-format options - opened on the format's save settings (and the format the file name has), which Save stores back | `UltraCanvasImageExportDialog` ([save settings](UltraCanvasFileDialog.md#save-settings)) | `dialogs/UltraCanvasImageExportDialog.h` |
@@ -95428,8 +96114,8 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 | EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. Pictures are the exception: an opaque one is `STRETCHDIBITS`, one with transparency or opacity `ALPHABLEND` (32-bit premultiplied, as GDI takes it; LibreOffice reads the pixels as straight colour, so a half-clear one shows darker there), a turned or sheared one resampled into the upright box around it with clear corners (LibreOffice stretches a bitmap upright whatever the world transform says). A crop selects its keyholes' outlines as the clip path (`SELECTCLIPPATH`, non-zero) inside `SAVEDC` / `RESTOREDC`. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
 | WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. Pictures are `STRETCHDIB` (24-bit). One with clear pixels is the classic pair GDI drew transparent bitmaps with: a mask ANDed onto the page (`SRCAND`), then the picture, black where clear, ORed over it (`SRCPAINT`), so the page shows through; LibreOffice joins the pair back into one masked picture. A pixel at least half opaque shows, its colour flattened toward white (reported). WMF has no world transform, so a turned picture is resampled into the upright box around it with clear corners. A crop clips to the rectangle around its keyholes (`INTERSECTCLIPRECT`, exact for an upright rectangle; any other keyhole is reported). The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
 | AI | `AIConverter` | ✓ | ✓ | Writing: modern `.ai` is PDF-based, so the output is the PDF writer's under the `.ai` extension — valid for Illustrator and every PDF consumer. Reading (`UltraCanvasAIReader.cpp`): a `.ai` saved *without* "Create PDF Compatible File" has an empty PDF page and keeps all of its artwork in the private `/AIPrivateData` streams, so a PDF engine renders it blank. The reader decodes those streams (ASCIIHex / ASCII85 / Flate) and interprets Illustrator's art language — path construction, painting with closepath on the lowercase operators, clipping (`W`), compound paths (`*u`/`*U`), groups, named layers, the graphics state, the grey/CMYK/RGB/spot colour operators and the AI9 transparency operator `Xy`. Legacy (v8 and earlier) EPS-based `.ai` files carry the same language in the open and read through the same parser; Illustrator's y-down ruler space and PostScript's y-up space both map onto the document page. Gradients and text are reported, not imported. A PDF-compatible `.ai` has no private data and is declined, so the caller falls back to the PDF plugin. **Render trap:** Ghostscript, poppler, ImageMagick and every PDF viewer show such a file as a blank page, correctly — never use them as the reference for a private-data `.ai`; see [UltraCanvasAIExamples](UltraCanvasAIExamples.md#render-trap-do-not-check-an-ai-against-a-pdf-renderer). |
-| DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. |
-| DWG | `DWGConverter` | ✓ | ✓* | Reading is native: `UltraCanvasDWGDecoder` decodes the R13–R2018 drawing database (AC1012–AC1032: bit-coded objects, the R2004+ encrypted header and LZ77-compressed pages, the R2007 Reed-Solomon pages, object map, CLASSES, block definitions) and renders it as DXF for the DXF reader — LINE/POINT/CIRCLE/ARC/ELLIPSE/LWPOLYLINE/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/TRACE/3DFACE/TEXT/ATTRIB/MTEXT/LEADER/INSERT+MINSERT/DIMENSION with the LAYER/LTYPE/STYLE tables, true colours, lineweights and visibility; 3D solids, images, proxies, tables and multileaders are reported and skipped. `DWGConverter::DecodeToDxf()` exposes the conversion. Writing delegates to GNU LibreDWG's `dxf2dwg` (`ULTRACANVAS_DXF2DWG` or PATH) — DWG has no public specification and the only open implementation is GPL, so it stays an optional external process; without it the export warns and declines (use DXF, AutoCAD's own exchange format). `dwg2dxf` is only a fallback for files the native decoder declines (pre-R13 drawings). The reader answers for the whole drawing family, not just `.dwg` — see [The DWG family](#the-dwg-family). |
+| DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. A damaged drawing is read as far as it makes sense and no further: a spline whose degree its control points cannot carry is drawn as its control polygon, an INSERT or a DIMENSION of the block it sits in is refused as recursive, and block references draw at most 250,000 records in all, after which the drawing is reported as too large - each through the warning callback. The readers of this row, DWG and AI are fuzzed (`Tests/Fuzz`). |
+| DWG | `DWGConverter` | ✓ | ✓* | Reading is native: `UltraCanvasDWGDecoder` decodes the R13–R2018 drawing database (AC1012–AC1032: bit-coded objects, the R2004+ encrypted header and LZ77-compressed pages, the R2007 Reed-Solomon pages, object map, CLASSES, block definitions) and renders it as DXF for the DXF reader — LINE/POINT/CIRCLE/ARC/ELLIPSE/LWPOLYLINE/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/TRACE/3DFACE/TEXT/ATTRIB/MTEXT/LEADER/INSERT+MINSERT/DIMENSION with the LAYER/LTYPE/STYLE tables, true colours, lineweights and visibility; 3D solids, images, proxies, tables and multileaders are reported and skipped. `DWGConverter::DecodeToDxf()` exposes the conversion. Writing delegates to GNU LibreDWG's `dxf2dwg` (`ULTRACANVAS_DXF2DWG` or PATH) — DWG has no public specification and the only open implementation is GPL, so it stays an optional external process; without it the export warns and declines (use DXF, AutoCAD's own exchange format). `dwg2dxf` (`ULTRACANVAS_DWG2DXF` or PATH) is only a fallback for drawings older than the native decoder reads (pre-R13); a drawing of a version the decoder does read and refuses is damaged, and goes to `dwg2dxf` only when `ULTRACANVAS_DWG2DXF` names the program. Both tools are started directly, without a shell, on files in a private temporary directory that is removed afterwards. The reader answers for the whole drawing family, not just `.dwg` — see [The DWG family](#the-dwg-family). |
 | ODG | `ODGConverter` | ✓ | ✓ | OpenDocument Drawing, LibreOffice Draw's format: the `.odg` package, the `.otg` template and the flat-XML `.fodg`. Reading takes the first page (others are reported): `draw:rect` / `ellipse` / `circle` (sections, cuts, arcs) / `line` / `polyline` / `polygon` / `path` / `regular-polygon` / `connector` / `measure` / `caption` / `frame` (pictures from `Pictures/` or inline, text boxes) / `g`, and `draw:custom-shape` by evaluating its `draw:enhanced-geometry` - every enhanced-path command (`M L C Q Z N F S T U A B W V X Y G`, the shading commands), the equations with their functions, the modifiers, stretch points and mirroring - so LibreOffice's basic shapes, stars, arrows, flowchart and callout shapes arrive as editable paths; the shading LibreOffice gives some stock shapes from its preset tables (a can's lid, a cube's faces, a bevel's sides) is applied by type. `draw:transform` in ODF's left-to-right order with LibreOffice's counter-clockwise rotation. Styles resolve through the default style, the parent chain and the automatic styles: solid fills, gradients (linear, axial and radial exactly, with LibreOffice's multi-colour stops; ellipsoid with its outline and angle - a radial gradient its `Transform` stretches and turns, written back as an ellipsoid - though LibreOffice narrows its middle to a line where a radial gradient's contours keep their shape; rectangular and square as the ellipse and the circle of their reach), hatches as lines clipped to the shape (a `VectorClipView`), bitmap fills (stretched, tiled or placed), fill opacity and opacity gradients (as `TransparencyData`), stroke colour / width / opacity / dashes / joins / caps, arrowheads mapped onto the model's gallery, shadows; shapes are filled even-odd (`VectorStyle::ShapeFillRule`), as LibreOffice fills them. Text in shapes and text boxes keeps its paragraphs, spans (font, size, weight, slant, colour, underline, strike-through), padding, alignment and LibreOffice's automatic font colour, wrapped to the frame on an estimate of the glyph widths. Layers keep their names, visibility and lock (one layer when their shapes interleave, to keep the stacking order); master-page objects are drawn beneath; page size, background and `meta.xml`'s title, description and author are read. Writing: one `draw:layer` per model layer, transforms folded into page coordinates (a turned rectangle or ellipse becomes a `draw:path`; a turned text or picture keeps a `draw:transform`), paths placed by their curve bounds and filled ones closed - LibreOffice fills a path only when every subpath is closed - text as auto-growing text boxes, pictures embedded under `Pictures/` (inline in `.fodg`), the page drawn 256 pixels on its long side as `Thumbnails/thumbnail.png` (what file managers and the Filer show without a reader), gradients with their stops moved onto ODF's axis, dashes, arrowheads (LibreOffice's marker names), flat and gradient transparency and shadows as named styles; straight lines in a clip view (a hatch read back) are clipped to the outline. Conical and mesh gradients, patterns, clip paths, masks, blends, moulds, width profiles and brushes are written as their nearest plain form and reported. |
 
 All writers share the same document walk: styles resolve by inheritance down the tree, transforms accumulate and (except in SVG) bake into the emitted coordinates, and path normalisation — every `PathCommandType` down to absolute move/line/cubic segments, SVG arcs via endpoint-to-centre conversion — lives in `DataFormats/UltraCanvasVectorPathOps.h`.
@@ -97273,8 +97959,7 @@ is rebuilt on every navigation. The mount table alone answers the question.
 Platform code lives under `UltraCanvas/OS/<Platform>/`; the core file's only
 operating system calls are the ones the mount test needs. A platform is wired up
 by dropping its backend there and adding it to the
-`ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR` condition in the **top-level**
-`CMakeLists.txt` — that decision is made above the subdirectories because the
+`ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR` condition in `cmake/UltraCanvasPlatformFeatures.cmake` — that decision is made above the subdirectories because the
 library and `Tests/` both consume it, and without the define the core file
 compiles null-returning fallbacks, so the two scopes disagreeing is a duplicate
 symbol at link time in one direction and a missing one in the other.
@@ -102520,7 +103205,7 @@ cmake -B build-ios-sim -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=ipho
 | 3 | text input with composition, clipboard, message dialogs, document picker open and `SaveContent`, host appearance, language | a text field takes input from the software keyboard in the simulator; a document opens and saves through the picker. **Partly written:** the software keyboard (now `UITextInput`), the hardware keyboard, host appearance and opening through the picker. Saving (`SaveContent` through the picker's export mode), `SelectFolder` and composition (`UITextInput` marked text as `TextComposition`) are written too. The safe area is done too (§3.3): the window is the area inside it and above the keyboard, with the status bar and home indicator shown. Autocorrection is written as well: the keyboard's document is the focused widget's text before its caret, and a correction is Backspaces then the new word. **Checked in the simulator** by `UltraCanvasIosCheck` (`Tests/iOS/UltraCanvasIosUiCheck.mm`), through the entry points UIKit calls: the window is the safe area; a tap clicks a button and focuses a field, which makes the view first responder with the field's traits (secure entry for a password, the email keyboard); `insertText:`, an autocorrection's `replaceRange:withText:`, a composition and `deleteBackward` reach the field, and the keyboard's document is the text before the caret; a trackpad scroll moves a list; the document picker is presented for opening and for saving, and cancelled. UIKit's own gesture and keyboard objects are not driven (that needs an XCUITest), and the window giving way to a docked keyboard is checked only where the simulator shows one. A finger's drag scrolls a scroll view: one finger is still the mouse, its events marked `fromTouch`, and the core turns a press that drags over a scroll view into scrolling. The check drags a list up with `HandleTouch` |
 | 4 | UltraNet (OpenSSL TLS with system roots, c-ares), audio (session category), AVFoundation video | a TLS fetch succeeds; a video plays. **UltraNet written:** the sysroot's net feature in CI, UltraNet in the iOS build (`-DULTRACANVAS_ENABLE_NET=ON`, its plug-ins off), and `UltraNetIosCheck` run in the simulator: a lookup, HTTPS through libcurl and a handshake on UltraNet's own socket, each also refused for a server's wrong name. **Audio and video written:** miniaudio on Core Audio, the AVFoundation backend, the audio session per stream, the microphone and camera usage strings, and `UltraCanvasIosCheck`, an app the workflow runs in the simulator, which plays a video and an MP3. Nothing records in CI (the simulator has no camera) |
 | 5 | GL surfaces through ANGLE/Metal (§5 option 3); option B run loop if frame pacing is wanted; iPad pointer and Pencil | the GL demo pages render. **GL surfaces written** (§5, option 3): ANGLE on Metal from the overlay port, the EGL context manager Android has, the GLES branches of the GL code; `UltraCanvasIosCheck` renders through a GL context in the simulator and reads the pixel back. **iPad pointer and Pencil written:** a trackpad's or mouse's presses are mouse events with their buttons and iPadOS's click count (`UIApplicationSupportsIndirectInputEvents`); hover - a Pencil's too - moves the pointer with nothing pressed; two-finger scrolling and the wheel are wheel notches; the pointer is the I-beam over text and hidden for `NoCursor`. A Pencil's pressure was there already (each touch's force). No CI step can drive a pointer on the simulator. |
-| 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad. **Written:** `ios-build.yml`'s device job builds DemoApp for devices (unsigned) and checks its binary's platform and the manifest; `scripts/ios-sign-app.sh` signs a build with a profile (`OS/iOS/README.md`, "A device"); `PrivacyInfo.xcprivacy` in every app bundle; the bundle identifiers' prefix is `ULTRACANVAS_IOS_BUNDLE_PREFIX`; the home screen icon compiled by `actool` into every app (`scripts/ios-app-icon.sh`); `scripts/ios-package-ipa.sh` packs a signed app. Not yet run on a device |
+| 6 | a device build, signing documented, the privacy manifest | runs on an iPhone and an iPad. **Written:** `ios-build.yml`'s device job builds DemoApp for devices (unsigned) and checks its binary's platform and the manifest; `scripts/ios-sign-app.sh` signs a build with a profile (`OS/iOS/README.md`, "A device"); `PrivacyInfo.xcprivacy` in every app bundle; the bundle identifiers' prefix is `ULTRACANVAS_IOS_BUNDLE_PREFIX`; the home screen icon compiled by `actool` into every app (`scripts/ios-app-icon.sh`); `scripts/ios-package-ipa.sh` packs a signed app. **Packages from CI:** every run uploads the simulator's app (arm64; x86_64 for Intel Macs and macOS virtual machines when asked for), the unsigned device app and, with the repository's signing secrets, one signed `.ipa` per kind of provisioning profile (`scripts/ios-make-ipas.sh`, `scripts/ios-profile.py`); a dispatch can upload the App Store one to App Store Connect. For that upload the apps are built with the runner's newest Xcode and carry the keys Xcode writes (`scripts/ios-bundle-keys.sh`), an opaque icon and a build number per run (`OS/iOS/README.md`, "The packages a CI run leaves" and "Signed packages from CI"). Not yet run on a device |
 
 Phase 1 is entirely build work and needs no UIKit. It also tells, early,
 whether glib and libvips are a day's work on iOS or a week's. Compiling the
@@ -114424,6 +115109,21 @@ backend (`UltraCanvas/OS/` holds Linux, Android, BSD, Windows, macOS and
 WASM), so ULTRA OS inherits the Linux row above; a native backend remains
 planned (see the status table below).
 
+**Trust roots.** Every libcurl handle UltraNet opens for HTTP or a WebSocket
+gets its trust anchors from one place (`ApplyCaTrust`,
+`core/UltraNet/UltraNetHttpEasy.cpp`): `UltraNetConfig::caBundlePath` when set,
+otherwise what the system has. That is the distribution's CA file or
+directory on Linux, the Windows certificate store under Schannel (with
+best-effort revocation), and SecTrust on iOS. On Android it is the platform's
+own roots from `/apex/com.android.conscrypt/cacerts` or
+`/system/etc/security/cacerts`, handed to libcurl in memory. libcurl for
+Android is cross-compiled with no CA bundle, so without them its store is
+empty and every `https://` / `wss://` fails with "SSL peer certificate or SSH
+remote key was not OK". `UltraNet_DescribeTrustRoots()` names which one is in
+use, and a failed transfer reports libcurl's own reason (for example "SSL
+certificate problem: unable to get local issuer certificate", or "schannel:
+... untrusted root"), not only its error class.
+
 ---
 
 ## Protocols at a glance
@@ -126024,7 +126724,11 @@ JavaScript, through UltraSite (styled pages, the default), or WebAssembly,
 whose renderer release follows
 ([`UltraPressDesignProposal.md`](../Research/UltraPressDesignProposal.md),
 [`UltraSiteStaticSitesProposal.md`](../Research/UltraSiteStaticSitesProposal.md)).
-**Last Modified:** 2026-11-17
+A website that already exists - a folder of HTML files - opens too, as it
+is: its pages are shown as a visitor sees them, walked by their own links,
+and their text is edited in place and saved back into the same files (*An
+existing website* below).
+**Last Modified:** 2026-12-12
 **Author:** UltraCanvas Framework / ULTRA OS
 
 UltraPress is the website and shop builder of ULTRA OS: a WordPress-class
@@ -126046,6 +126750,7 @@ This app versions itself: [`CHANGELOG.md`](CHANGELOG.md).
 UltraPress                    # the start window: open a site folder, or create a new site in one
 UltraPress mysite             # the editor: pages and blocks on the left, the page in the middle, properties on the right
 UltraPress mysite --check     # render every page without a window; element counts and warnings
+UltraPress ~/Sites/bakery     # a folder of HTML files: an existing website, its text edited in place (below)
 ```
 
 `UltraPress` is one program: a command word first (`new`, `check`, `page`,
@@ -126111,6 +126816,20 @@ the editor window's size - in
 `<settings folder>/UltraPress/settings.json` (`ui/UltraPressSettings.h`)
 and read before the window opens.
 
+The window speaks the desktop's language. Every text a person reads - the
+captions, buttons and tooltips of the block editor, the start window, the
+media library and the website editor, the status line, and the messages
+the engine reports - goes through `Tr` (`UltraLocalisation`), with the
+English catalogue in `media/locale/en/UltraPress.json` on the base sets
+*Web* and *Text*; a translation is `media/locale/<language>/UltraPress.json`
+(`scripts/translate_catalogue.py` drafts one). A block type's title and
+description, a page's status and the sample text of a block just added
+are shown in that language; the names in the site's files (`hero`,
+`draft`) are not words of the interface and stay. So do the command
+line and the console's diagnostics, which a script may read, and the
+starter site and whatever is written into a published page, which are
+the site's and in the site's language.
+
 The page is rendered on real UltraCanvas elements by the block renderer
 (`Apps/UltraPress/render/UltraPressRender.h`, target `UltraPressRender`),
 built the way the ultraos.eu front page demo is: bands whose centred
@@ -126125,6 +126844,75 @@ colours (`accent`, `ink`, `inkSoft`, `paper`, `paperSoft`, `rule`,
 `night`, `nightSoft`, `onDark`, `tile`) and `fontFamily` reach it through
 `PaletteFromTheme`. Under Emscripten the same renderer is the published
 page; on the desktop it is the editor's preview, pixel for pixel.
+
+## An existing website
+
+```bash
+UltraPress ~/Sites/bakery             # a folder of HTML files: the website editor
+UltraPress ~/Sites/bakery/about.html  # one of its pages: its folder is the site, that page is shown first
+```
+
+A folder that holds no `site.json` but HTML pages is a website that already
+exists - written by hand, by another tool, downloaded from its host.
+UltraPress does not convert it. It opens it as it is
+(`Apps/UltraPress/ui/UltraPressHtmlSiteWindow.h`,
+`engine/UltraPressHtmlSite.h`): *Open a site folder…* in the start window
+takes such a folder as it takes a site, and it is remembered under *Opened
+last* the same way.
+
+**What you see.** The page in the middle, built by the framework's HTML
+reader into real elements with the site's own style sheets and pictures -
+what a visitor sees, without scripts. The pages of the folder are listed at
+the left (every `.html`, `.htm` and `.xhtml` file, folder by folder; hidden
+folders and `node_modules` are left out); a changed page carries a dot until
+it is saved.
+
+**Walking the site.** A click on a link shows the page it leads to - the
+menu works as it does in a browser - and *Back* / *Forward* (Alt+Left,
+Alt+Right) go where a browser's do. A link's address is read as a web
+server would: relative to the page, from the root with a leading `/`,
+against a `<base href>`, a folder as its `index.html`, `about` as
+`about.html`. A `#fragment` scrolls to its place. A link that leaves the
+folder - a web address, `mailto:`, `tel:` - is handed to the system; one
+that leads to a file that is not there is said in the status line under the
+page, which also names where the link under the pointer leads.
+
+**Editing text.** A click on any text that is no link puts a field where
+the text stood, in its font and colour. Type; **Enter** keeps the change,
+**Shift+Enter** starts a new line (a `<br>`), **Escape** drops it; a click
+elsewhere keeps it too. To change the words of a link - the menu's - switch
+*A click on a link* from *Follows it* to *Edits its text*. The page's title
+(the browser tab, search results) is a field in the side column.
+
+**What is written.** Only the characters that differ. The change goes into
+the page's source where the words stand: the markup around them, the
+attributes, the indentation, the entities the author wrote (`&mdash;`), the
+comments and the scripts are byte for byte what they were, and so are the
+file's line ends. Text typed inside bold words or a link stays bold or part
+of the link; what is typed is escaped. *Undo* / *Redo* (Ctrl+Z, Ctrl+Y) go
+through a page's changes step by step. **Save** (Ctrl+S) writes every
+changed page to its file - beside it first, then moved into place - and
+refuses a file that another program changed since it was opened (*Read the
+file again* takes that version). Closing the window over unsaved changes
+asks first. Nothing is uploaded: the folder is yours to publish as before.
+
+**Charsets.** UTF-8 pages are written as they are. A page in Windows-1252 or
+ISO-8859-1 (named in its `<meta>`, or not UTF-8 and unnamed, as browsers
+take it) keeps its bytes; what you type that is not ASCII goes in as a
+numeric reference (`&#233;`), which reads the same whatever the file is
+taken for. A page in another charset (Shift_JIS, ISO-8859-2, UTF-16 ...)
+is shown and walked but not edited; the status line says so.
+
+**Limits.** No JavaScript runs, so what a script builds is not on the page;
+*Show in the browser* opens the saved file in the system's browser for
+that. The page is drawn by the HTML reader, whose CSS is a large subset
+(`Docs/UltraCanvas/UltraCanvasHTMLReader.md`, *Limits*) - a complex layout
+may look simpler than in a browser, and its text is edited all the same.
+Text is what is edited: no formatting is added or removed, no pictures,
+links' addresses, pages or menus are changed, and text deleted from a link
+leaves the link, empty. Style sheets and pictures a page takes from other
+sites are fetched once each (*Styles and pictures from the web: Left out*
+stops that).
 
 ## The two outputs
 

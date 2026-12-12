@@ -3,13 +3,17 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“Önizlemede göster”, dosyayı gösterebildiği her durumda UltraFiler içinde tutar - resimler, belgeler, elektronik tablolar, 3B modeller, e-kitaplar, yazı tipleri, video, ses ve metin -; bu, bir dosyaya göz atmak için program başlatmaktan daha hızlıdır.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“Kayıtlı programı başlat”, Explorer ve Finder'da çift tıklamanın yaptığı şeydir: dosya, türünün atandığı programda açılır ve UltraFiler olduğu gibi kalır.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\", {2} üzerinde \"{1}\" içinde zaten var.",
+  "\"{0}\" could not be downloaded to {1}.": "\"{0}\", {1} konumuna indirilemedi.",
   "\"{0}\" could not be fetched from the drive.": "“{0}” sürücüden getirilemedi.",
+  "\"{0}\" could not be uploaded to {1}.": "\"{0}\", {1} konumuna yüklenemedi.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "“{0}” bir program, betik veya başlatıcıdır. UltraFiler bunu doğrudan bir sürücüden başlatmaz: önce bu bilgisayara kopyalayın ve güveniyorsanız orada başlatın.",
   "\"{0}\" is being downloaded from {1}.": "“{0}”, {1} konumundan indiriliyor.",
   "\"{0}\" is being uploaded to {1}.": "“{0}”, {1} konumuna yükleniyor.",
   "\"{0}\" is no longer connected": "“{0}” artık bağlı değil",
   "\"{0}\" is no longer on the drive.": "“{0}” artık sürücüde değil.",
   "\"{0}\" is still being fetched from the drive": "“{0}” hâlâ sürücüden getiriliyor",
+  "\"{0}\" was not copied: {1}": "\"{0}\" kopyalanmadı: {1}",
   "(stopped at {0})": "({0} sonuçta durduruldu)",
   "5 s clip": "5 sn klip",
   "A download is still running — quit anyway?": "Bir indirme işlemi hâlâ sürüyor — yine de çıkılsın mı?",
@@ -19,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Yalnızca başka bir yerde açık olan bir dosya - bu tür bir sistemde bu hiçbir şeyi engellemez - bunun yerine O ile işaretlenir ve asma kilit taşımaz.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Sistemin gizli saymadığı bir dosya - Sti_Trace.log, Thumbs.db, desktop.ini - bu anahtarın kapsamında değildir. Bunları dışarıda bırakan Görünüm > Yok sayılan dosyalar sayfasıdır.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Bu sistemde programı olmayan bir dosya her durumda önizlemede gösterilir, bu nedenle çift tıklama asla hiçbir şey yapmamaya dönüşmez. Hangisi seçilirse seçilsin, bağlam menüsündeki “Birlikte aç” yine bir program başlatır ve önizlenemeyen bir dosya - bir program, bir yükleyici, UltraFiler'ın okumadığı bir dosya türü - her zaman sisteme gider.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" klasörü, {2} üzerinde \"{1}\" içinde zaten var.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Tutulan bir dosyanın simgesinde bir asma kilit ve öznitelikleri arasında bir X bulunur, bilgi çubuğu da bunu belirtir - “dosya başka bir programda açık” hatasıyla başarısız olan bir kopyalama, yeniden adlandırma veya silmenin yanıtı budur. Öznitelikler iletişim kutusu o programın adını verir.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Kapatılan bir tür - veya altında işareti kaldırılan bir biçim - tür simgesini korur ve hiç okunmaz. Soluk biçimler: bu derlemede onları işleyen hiçbir şey yok.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Kapatılan bir tür - veya altında işareti kaldırılan bir biçim - tüm genişliği dosya paneline bırakır. Soluk biçimler: bu derlemede onlar için bir görünüm yok.",
@@ -123,6 +128,7 @@
   "Display mode": "Görünüm modu",
   "Display options": "Görüntüleme seçenekleri",
   "Double-click (or Enter) on a file - what it does:": "Bir dosyaya çift tıklama (veya Enter) - ne yapar:",
+  "Download failed": "İndirme başarısız oldu",
   "Downloading {0}": "{0} indiriliyor",
   "Downloading {0} to {1}...": "{0}, {1} konumuna indiriliyor...",
   "Drag & Drop": "Sürükle ve Bırak",
@@ -239,6 +245,7 @@
   "Its modification time (else the time it was packed)": "Değiştirilme zamanı (yoksa paketlendiği zaman)",
   "Its owner and group (else 0, without names)": "Sahibi ve grubu (yoksa adsız olarak 0)",
   "Its permissions (else 0644, folders 0755)": "İzinleri (yoksa 0644, klasörler için 0755)",
+  "Keep both uploads this one as \"{0}\".": "İkisini de koru, bunu \"{0}\" adıyla yükler.",
   "Keep thumbnails on disk between runs": "Küçük resimleri çalıştırmalar arasında diskte tut",
   "Keep UltraFiler open": "UltraFiler açık kalsın",
   "Large icons": "Büyük simgeler",
@@ -263,6 +270,7 @@
   "Media player": "Medya oynatıcı",
   "Medium icons": "Orta simgeler",
   "Merge into the existing folder": "Mevcut klasörle birleştir",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Birleştir, dosyalarını sürücüdeki klasöre koyar ve aynı adlı dosyaları değiştirir. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Bir klasörü birleştirmek, girdilerini orada bulunan klasöre koyar ve içinde zaten kullanılan her ad için sorar; Değiştir ise önce mevcut klasörü siler. İlerleme penceresi açılana kadar işaretçi, işin sürdüğünü gösterir.",
   "Message log": "İleti günlüğü",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Modern - her sekme şeritte yüzen bir kapsül: açık olan mavi çerçeveli beyaz, diğerleri işaretçi üzerlerine gelene kadar düz metin",
@@ -298,6 +306,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "UltraFiler bu süre boyunca hiçbir tuş basışı, tıklama veya fare hareketi almadığında parolalar unutulur ve kilidi açık gösterilen bir dosya yeniden Kilidi aç'ın arkasına döner. Ekranı kilitlemek, burada ne ayarlanmış olursa olsun aynısını hemen yapar; Asla yalnızca bunu bırakır.",
   "Only in the Home folder": "Yalnızca Kişisel klasörde",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Bunu yalnızca “+” izler. Belirli bir klasörde açılan bir sekme - bir arama sonucunun bulunduğu klasör, Geçmiş veya Sık Kullanılanlar görünümünün bir girdisi - yine o klasörde açılır.",
+  "Only the first {0} files are uploaded.": "Yalnızca ilk {0} dosya yüklenir.",
   "Open a file from a drive": "Bir sürücüden dosya aç",
   "Open a section on the left and choose the page to set:": "Soldan bir bölüm açın ve ayarlanacak sayfayı seçin:",
   "Open folder": "Klasörü aç",
@@ -322,8 +331,9 @@
   "Portable device": "Taşınabilir aygıt",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Önceden tanımlı klasörler: Masaüstü, Belgeler, İndirilenler, Müzik, Resimler, Videolar - platform üzerinden çözümlenir, böylece yeniden yönlendirilmiş veya yerelleştirilmiş bir klasör de sayılır.",
   "Print: \"{0}\" is too large ({1}).": "Yazdır: “{0}” çok büyük ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Yazdır: “{0}” yazdırılmadı: {1}",
   "Print: cannot read \"{0}\".": "Yazdır: “{0}” okunamıyor.",
-  "Print: no text files selected - only text files can be printed yet.": "Yazdır: hiçbir metin dosyası seçilmedi - şimdilik yalnızca metin dosyaları yazdırılabilir.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Yazdır: yazdırılabilir bir şey seçilmedi - metinler, resimler, çizimler, PDF'ler, belgeler ve sunular yazdırılabilir.",
   "Progress window - shown once the operation has been running for:": "İlerleme penceresi - işlem şu süre boyunca çalıştıktan sonra gösterilir:",
   "Projects": "Projeler",
   "Protected files": "Korumalı dosyalar",
@@ -460,7 +470,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer başlatılamadı: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer resmi, ses dosyasını veya videoyu tam boyutta gösterir; klasörün geri kalanı bir tuş uzaklıktadır. UltraViewer yüklü değilse veya bu seçenek kapalıysa, böyle bir dosya altındaki seçime göre diğer dosyalar gibi işlenir.",
   "Unlock the phone and allow file transfer": "Telefonun kilidini açın ve dosya aktarımına izin verin",
+  "Upload failed": "Yükleme başarısız oldu",
   "Upload: the name is already taken": "Karşıya yükleme: ad zaten kullanılıyor",
+  "Uploaded: a folder": "Yüklenen: bir klasör",
   "Uploaded: {0}": "Yüklenen: {0}",
   "Uploading {0}": "{0} karşıya yükleniyor",
   "Uploading {0} to {1}...": "{0}, {1} konumuna yükleniyor...",
@@ -540,6 +552,14 @@
     "one": "{n} simge",
     "other": "{n} simge"
   },
+  "{n} item not uploaded:": {
+    "one": "{n} öğe yüklenmedi:",
+    "other": "{n} öğe yüklenmedi:"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "Yazdırılamayan {n} öğe atlandı.",
+    "other": "Yazdırılamayan {n} öğe atlandı."
+  },
   "{n} result": {
     "one": "{n} sonuç",
     "other": "{n} sonuç"
@@ -591,5 +611,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} yükleme işlemi hâlâ bekliyor — yine de çıkılsın mı?",
     "other": "{n} yükleme işlemi hâlâ bekliyor — yine de çıkılsın mı?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "Bekleyen {n} aktarım iptal edildi.",
+    "other": "Bekleyen {n} aktarım iptal edildi."
   }
 }

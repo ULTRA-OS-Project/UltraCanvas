@@ -180,6 +180,7 @@
   "Food & drink": "Φαγητό και ποτό",
   "Getting this ID back": "Επαναφορά αυτού του ID",
   "Give the group a name.": "Δώστε ένα όνομα στην ομάδα.",
+  "Go to the newest message": "Μετάβαση στο νεότερο μήνυμα",
   "Group - ChatCube": "Ομάδα - ChatCube",
   "Group name": "Όνομα ομάδας",
   "Group settings…": "Ρυθμίσεις ομάδας…",
@@ -560,5 +561,9 @@
   "{n} member": {
     "one": "{n} μέλος",
     "other": "{n} μέλη"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} νέο μήνυμα - μετάβαση σε αυτό",
+    "other": "{n} νέα μηνύματα - μετάβαση σε αυτά"
   }
 }

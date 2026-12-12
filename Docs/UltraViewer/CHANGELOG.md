@@ -1,3 +1,26 @@
+#### 2026-12-12 *1.0.20*
+- **A theme of its own: System, Light or Dark.** A Theme row in the settings dialog behind the viewer's gear. System follows the desktop, Light and Dark hold for UltraViewer alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
+#### 2026-12-10 *1.0.19*
+- **Full screen.** The new button beside the slideshow controls, **F11**, or
+  *Display > Full screen* in the menu a right-click on the picture opens
+  shows the file alone on the whole screen, without the bars. **Escape**
+  ends it. The right-click menu also browses, starts and pauses the
+  slideshow, and zooms.
+- **The slideshow button turns into a pause button while the slideshow
+  plays**, and a click on the picture pauses it.
+  (Framework: the Media Viewer's full screen and context menu.)
+
+#### 2026-12-06 *1.0.18*
+- **Print.** The printer button next to *Open*, or **Ctrl+P**, prints the
+  picture as it is shown (with its adjustments, turn and mirror), a drawing,
+  a PDF, a Word / OpenDocument text document or a presentation. A picture
+  fills the page it prints on, turned to suit it. A presentation prints one
+  slide per page and leaves out hidden slides. A PDF opened with its password
+  prints too, from the pages you unlocked. The button is greyed for videos,
+  sounds, 3D models and the other kinds UltraViewer cannot print yet.
+  (Framework: the Media Viewer's *Print*.)
+
 #### 2026-12-02 *1.0.17*
 - **Auto-replay.** The repeat button beside Slideshow plays the whole list
   and starts it again at the front - videos and sounds move on when they

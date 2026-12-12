@@ -457,13 +457,41 @@ if(IOS)
                 "$<TARGET_BUNDLE_DIR:${target}>" "${_platform}" "${_minimum}"
             VERBATIM)
     endfunction()
+    # The build number of the iOS apps (CFBundleVersion). App Store Connect
+    # takes each number once per version, so CI gives every run its own
+    # (ios-build.yml); empty leaves it the version, which is right for a
+    # build that is not uploaded.
+    set(ULTRACANVAS_IOS_BUILD_NUMBER "" CACHE STRING
+        "Build number of the iOS apps (CFBundleVersion); empty: the version")
+    # The Info.plist keys Xcode writes into every app it builds and a Ninja
+    # build lacks - the SDK and Xcode that built it, its platform, the oldest
+    # iOS it runs on - after each link (scripts/ios-bundle-keys.sh): App
+    # Store Connect refuses an upload without them.
+    function(ultracanvas_ios_bundle_keys target)
+        if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
+            set(_platform iphonesimulator)
+        else()
+            set(_platform iphoneos)
+        endif()
+        set(_minimum "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+        if(NOT _minimum)
+            set(_minimum 16.0)
+        endif()
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND bash "${CMAKE_SOURCE_DIR}/scripts/ios-bundle-keys.sh"
+                "$<TARGET_BUNDLE_DIR:${target}>" "${_platform}" "${_minimum}"
+                "${ULTRACANVAS_IOS_BUILD_NUMBER}"
+            VERBATIM)
+    endfunction()
     set(BUILD_CHATCUBE OFF CACHE BOOL "Build the ChatCube messenger")
     set(BUILD_ULTRAPRESS OFF CACHE BOOL "Build the UltraPress engine and command line")
     set(BUILD_ULTRASITE OFF CACHE BOOL "Build the UltraSite module")
     set(BUILD_ULTRAWEB_RUNTIME OFF CACHE BOOL "Build the UltraWeb runtime, extension and sample site for browsers")
     set(BUILD_ULTRALOCALISATION_DRAFT OFF CACHE BOOL "Build the ultralocalisation-draft tool")
     set(BUILD_TEXTER_APP OFF CACHE BOOL "Build the texter application")
-    set(BUILD_ULTRAFILER_APP OFF CACHE BOOL "Build the UltraFiler file manager application")
+    # UltraFiler is an iOS app too (UltraFiler.app, below): the files in its
+    # container and those the Files app hands it.
+    set(BUILD_ULTRAFILER_APP ON CACHE BOOL "Build the UltraFiler file manager application")
     set(BUILD_ULTRAVIEWER_APP OFF CACHE BOOL "Build the UltraViewer universal media viewer application")
     set(BUILD_ULTRAPAINT_APP OFF CACHE BOOL "Build the UltraPaint bitmap editor application")
     set(BUILD_ARTCREATOR_APP OFF CACHE BOOL "Build the ArtCreator vector drawing editor application")
@@ -599,98 +627,10 @@ if(BUILD_DEMO_APP)
         "Selectable charts linked into the library: 'all', empty, or a ;-list of keys")
 endif()
 
-# Which platforms ship a native folder-watch backend (UltraCanvasFolderWatcher:
-# inotify / ReadDirectoryChangesW / FSEvents). Decided HERE, above every add_subdirectory,
-# because the library and Tests/ are sibling scopes and both must agree: the
-# core file compiles a null-returning fallback unless this is set, so a
-# disagreement is either a duplicate symbol or a missing one at link time.
-# Adding a platform means dropping its backend under OS/<Platform>/ and adding
-# it to the condition below.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_FOLDER_WATCH ON)
-endif()
-
-# Which platforms can answer "is this file in use by another program"
-# (UltraCanvasFileLock: Windows share-mode probe + Restart Manager, Linux
-# /proc). Decided here for the same reason as the folder watch above: the core
-# file compiles a null-returning fallback unless this is set, and the library
-# and Tests/ must agree about which side defines the backend.
-if(WIN32 OR (UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN))
-    set(ULTRACANVAS_HAS_NATIVE_FILE_LOCK ON)
-endif()
-
-# Which platforms can reach phones, cameras and players that are not a drive
-# (UltraCanvasPortableDevices: Windows Portable Devices - MTP / PTP; on macOS
-# Image Capture - an iPhone's photos and a camera's card, read-only). Same
-# reason as above: the core file compiles a null-returning fallback unless this
-# is set. Linux desktops mount such devices themselves (gvfs).
-if(WIN32 OR (APPLE AND NOT IOS))
-    set(ULTRACANVAS_HAS_PORTABLE_DEVICES ON)
-endif()
-
-# Which platforms can list the network's computers and shares and the WSL
-# distributions (UltraCanvasNetworkPlaces: WNetOpenEnum, NetShareEnum, the Lxss
-# registry key). Windows only; elsewhere the core file compiles empty lists.
-if(WIN32)
-    set(ULTRACANVAS_HAS_NETWORK_PLACES ON)
-endif()
-
-# Which platforms can hold a single-instance lock (UltraCanvasInstanceLock:
-# flock() on Linux, the BSDs and macOS, LockFileEx on Windows). Same reason as
-# above: the core file compiles an "Unsupported" fallback unless this is set,
-# and the library and Tests/ must agree about which side defines the backend.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_INSTANCE_LOCK ON)
-endif()
-
-# Which platforms have a trash UltraCanvasTrash can move files into: the
-# Recycle Bin (Windows), the Finder's Trash (macOS) and the freedesktop.org
-# trash (Linux, the BSDs). Android and WebAssembly have none; there the core
-# file compiles a fallback that always fails, and TrashAvailable() is false.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_TRASH ON)
-endif()
-
-# Same decision, same reasons, for the volume monitor (UltraCanvasVolumeMonitor:
-# WM_DEVICECHANGE / poll() on /proc/self/mountinfo / NSWorkspace mount
-# notifications). macOS is included here where it is absent above, because a
-# workspace notification needs no API the folder watcher was missing. Without
-# the define the core file compiles a null-returning fallback and the monitor
-# polls the volume list instead - correct, just slower to notice.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR ON)
-endif()
-
-# And for the session lock (UltraCanvasSessionLock: WTS session notifications /
-# logind and the screensaver over D-Bus / the loginwindow's distributed
-# notifications). Without the define the core file compiles a backend that
-# never starts: nothing is reported, and a listener keeps its own idle timeout.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_SESSION_LOCK ON)
-endif()
-
-# And for starting a program at sign-in (UltraCanvasLaunchAtLogin: an XDG
-# autostart entry / the HKCU Run key / a LaunchAgent). Without the define the
-# core file compiles a fallback: LaunchAtLoginAvailable() is false.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN ON)
-endif()
-
-# And for installing a font for the user (UltraCanvasUserFonts: the
-# XDG fonts folder and its fontconfig cache / the per-user Windows fonts
-# folder and its HKCU value / ~/Library/Fonts). Without the define the core
-# file compiles a fallback: UserFontInstallAvailable() is false.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_USER_FONTS ON)
-endif()
-
-# Which platforms can give a copy its original's dates (UltraCanvasFileTimes:
-# SetFileTime on Windows, setattrlist + utimensat on macOS, utimensat on Linux
-# and the BSDs). Elsewhere the core file copies the modification date through
-# std::filesystem.
-if(NOT IOS AND (WIN32 OR APPLE OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)))
-    set(ULTRACANVAS_HAS_NATIVE_FILE_TIMES ON)
-endif()
+# Which platform backends the library compiles (ULTRACANVAS_HAS_NATIVE_* and
+# friends). Decided HERE, above every add_subdirectory, because the library and
+# Tests/ are sibling scopes and both must agree - see the module.
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/UltraCanvasPlatformFeatures.cmake")
 
 # A build machine's private OAuth settings (the sign-in service UltraNet is
 # built with), kept out of the repository - see cmake/oauth.local.cmake.example.
@@ -1710,6 +1650,7 @@ if(BUILD_DEMO_APP)
             media/fonts media/icons media/appicon media/images media/vector
             media/flags media/textsamples media/diagrams media/docs media/locale)
         ultracanvas_ios_privacy_manifest(UltraCanvasDemo)
+        ultracanvas_ios_bundle_keys(UltraCanvasDemo)
         ultracanvas_ios_app_icon(UltraCanvasDemo "${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/Demo.png")
         foreach(_uc_dir IN LISTS _uc_ios_demo_resources)
             if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_uc_dir}")
@@ -1998,6 +1939,7 @@ if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
             "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios/sample.mp3"
         VERBATIM)
     ultracanvas_ios_privacy_manifest(UltraCanvasIosCheck)
+    ultracanvas_ios_bundle_keys(UltraCanvasIosCheck)
     ultracanvas_ios_app_icon(UltraCanvasIosCheck "${CMAKE_SOURCE_DIR}/media/appicon/Demo.png")
     message(STATUS "  [✓] UltraCanvasIosCheck - the simulator's audio, video, GL and UI check")
 endif()
@@ -2269,7 +2211,6 @@ if (BUILD_TEXTER_APP)
             Apps/Texter/UltraCanvasTextEditorTranslate.cpp
             Apps/Texter/UltraCanvasTextEditor.cpp
             Apps/Texter/UltraCanvasTextEditorHelpers.cpp
-            Apps/Texter/UltraCanvasTextEditorDialogs.cpp
             Apps/Texter/UltraCanvasTextEditorInfoFileStatistics.cpp
             Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp
             Apps/Texter/UltraCanvasMarkdownSpellRanges.cpp
@@ -2359,7 +2300,7 @@ if (BUILD_ULTRAFILER_APP)
     message(STATUS "")
     message(STATUS "── Building UltraFiler Application ──")
 
-    add_executable(UltraFiler
+    set(_uc_filer_sources
             Apps/UltraFiler/main.cpp
             Apps/UltraFiler/UltraFilerWindow.cpp
             Apps/UltraFiler/UltraFilerSettingsDialog.cpp
@@ -2375,11 +2316,23 @@ if (BUILD_ULTRAFILER_APP)
             Apps/UltraFiler/UltraFilerRamDisks.cpp
             Apps/UltraFiler/UltraFilerRamDiskDialog.cpp
     )
+    if(IOS)
+        # UltraFiler.app, as UltraCanvasDemo.app: main() is the framework's
+        # (OS/iOS/UltraCanvasiOSMain.mm), which calls main.cpp's body as
+        # ultracanvas_app_main() once UIKit has launched.
+        add_executable(UltraFiler MACOSX_BUNDLE ${_uc_filer_sources})
+    else()
+        add_executable(UltraFiler ${_uc_filer_sources})
+    endif()
+    unset(_uc_filer_sources)
     # One copy per user; a second start's folder opens here (UltraCanvasSingleInstance.h).
     ultracanvas_single_instance(UltraFiler)
     # Export dynamic symbols so on-demand plugin modules can resolve core
-    # symbols when the core is linked statically (see UltraCanvasDemo).
-    set_target_properties(UltraFiler PROPERTIES ENABLE_EXPORTS ON)
+    # symbols when the core is linked statically (see UltraCanvasDemo). Not
+    # on iOS, where nothing is loaded at run time (as for the demo).
+    if(NOT IOS)
+        set_target_properties(UltraFiler PROPERTIES ENABLE_EXPORTS ON)
+    endif()
 
     target_include_directories(UltraFiler PRIVATE
             ${ULTRACANVAS_INCLUDE_DIRS}
@@ -2406,8 +2359,9 @@ if (BUILD_ULTRAFILER_APP)
     # RAM discs ("+ Drive > RAM disc..."): VirtualFS's RAM disc API, which the
     # core library already links PUBLIC, so the define is all that is needed.
     # VirtualFS compiles a RAM disc back end only for Windows, macOS and other
-    # Unix systems; anywhere else the menu item stays disabled.
-    if(TARGET VirtualFS AND (WIN32 OR UNIX) AND NOT EMSCRIPTEN)
+    # Unix systems; anywhere else the menu item stays disabled. Not on iOS:
+    # an app there mounts nothing.
+    if(TARGET VirtualFS AND (WIN32 OR UNIX) AND NOT EMSCRIPTEN AND NOT IOS)
         target_compile_definitions(UltraFiler PRIVATE ULTRAFILER_HAS_RAMDISK=1)
         message(STATUS "  UltraFiler: RAM discs enabled (VirtualFS)")
     else()
@@ -2479,6 +2433,46 @@ if (BUILD_ULTRAFILER_APP)
     # awareness, common controls v6 and segment heap). A second RT_MANIFEST
     # id=1 resource is a hard error with lld (CLANGARM64), even though GNU ld
     # let the duplicate through silently.
+
+    # ===== UltraFiler as an iOS app (UltraCanvas/OS/iOS/README.md) =====
+    # The bundle the way the demo's is made: the shared Info.plist, the
+    # bundle identifier under ULTRACANVAS_IOS_BUNDLE_PREFIX, the privacy
+    # manifest, the keys App Store Connect checks, the home screen icon,
+    # and share/ with what the window reads (GetResourcesDir() is the
+    # bundle's share/). The settings, the bookmarks and the folder it opens
+    # first are in the app's container (HOME).
+    if(IOS)
+        set_target_properties(UltraFiler PROPERTIES
+            MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/OS/iOS/packaging/Info.plist.in"
+            MACOSX_BUNDLE_GUI_IDENTIFIER "${ULTRACANVAS_IOS_BUNDLE_PREFIX}.UltraFiler"
+            MACOSX_BUNDLE_BUNDLE_NAME "UltraFiler"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "${ULTRAFILER_VERSION}"
+            MACOSX_BUNDLE_BUNDLE_VERSION "${ULTRAFILER_VERSION}"
+            XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO")
+        ultracanvas_ios_privacy_manifest(UltraFiler)
+        ultracanvas_ios_bundle_keys(UltraFiler)
+        ultracanvas_ios_app_icon(UltraFiler "${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/UltraFiler.png")
+        # Its Documents folder is shown in the Files app (On My iPhone >
+        # UltraFiler), so files reach it and leave it there; and a document
+        # is opened where it lies rather than copied in.
+        foreach(_uc_key IN ITEMS UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace)
+            add_custom_command(TARGET UltraFiler POST_BUILD
+                COMMAND sh -c "/usr/libexec/PlistBuddy -c 'Add :${_uc_key} bool true' \"$1\" 2>/dev/null || /usr/libexec/PlistBuddy -c 'Set :${_uc_key} true' \"$1\""
+                    sh "$<TARGET_BUNDLE_DIR:UltraFiler>/Info.plist"
+                VERBATIM)
+        endforeach()
+        unset(_uc_key)
+        foreach(_uc_dir IN ITEMS media/fonts media/icons media/appicon media/locale)
+            if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_uc_dir}")
+                add_custom_command(TARGET UltraFiler POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_directory
+                        "${CMAKE_CURRENT_SOURCE_DIR}/${_uc_dir}"
+                        "$<TARGET_BUNDLE_DIR:UltraFiler>/share/${_uc_dir}"
+                    VERBATIM)
+            endif()
+        endforeach()
+        unset(_uc_dir)
+    endif()
 
     message(STATUS "  UltraFiler executable: UltraFiler")
 endif()

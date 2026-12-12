@@ -1301,6 +1301,47 @@ else()
     message(STATUS "  EmbeddedWindowManagerTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== EMBEDDED WINDOW FRAME TEST =====
+# The embedded window manager's title bar (UltraCanvasEmbeddedWindowFrame):
+# its minimize, maximize and close buttons click - every press on one was
+# taken for a press on the title, so MobilePC's windows moved instead of
+# closing - and only the title moves the window or maximizes it on a double
+# click. Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building EmbeddedWindowFrameTest...")
+    add_executable(EmbeddedWindowFrameTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/EmbeddedWindowFrameTest.cpp
+    )
+    target_include_directories(EmbeddedWindowFrameTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(EmbeddedWindowFrameTest PRIVATE cxx_std_20)
+    target_link_libraries(EmbeddedWindowFrameTest PRIVATE UltraCanvas)
+    set_target_properties(EmbeddedWindowFrameTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME EmbeddedWindowFrameTest COMMAND EmbeddedWindowFrameTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: EmbeddedWindowFrameTest")
+else()
+    message(STATUS "  EmbeddedWindowFrameTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SCREEN WINDOW STACK TEST =====
+# UltraCanvasScreenWindowStack (header-only): which of a phone's windows has
+# the screen and the input - the stack the Android and iOS backends keep.
+# Needs no display and no library.
+message(STATUS "  Building ScreenWindowStackTest...")
+add_executable(ScreenWindowStackTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/ScreenWindowStackTest.cpp
+)
+target_include_directories(ScreenWindowStackTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(ScreenWindowStackTest PRIVATE cxx_std_20)
+set_target_properties(ScreenWindowStackTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME ScreenWindowStackTest COMMAND ScreenWindowStackTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: ScreenWindowStackTest")
+
 # ===== HOSTED APPS TEST =====
 # Applications hosted inside their program (UltraCanvasHostedApps): the
 # registry, the shortcut paths, and LaunchProgram starting the application that
@@ -6423,6 +6464,7 @@ add_executable(FilerRemoteCacheTest
 )
 target_include_directories(FilerRemoteCacheTest PRIVATE
     ${ULTRACANVAS_ROOT}/Apps/UltraFiler
+    ${ULTRACANVAS_ROOT}/UltraCanvas/include   # UltraCanvasPathUtf8.h, header-only
 )
 target_compile_features(FilerRemoteCacheTest PRIVATE cxx_std_20)
 set_target_properties(FilerRemoteCacheTest PROPERTIES
@@ -7105,6 +7147,27 @@ else()
     message(STATUS "  TextAreaAutoCompleteTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TEXTAREA UNDO STEPS TEST =====
+# One action is one undo step, typing a step per word, and each step names
+# its kind and text (GetUndoSteps / GetRedoSteps). Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaUndoStepsTest...")
+    add_executable(TextAreaUndoStepsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaUndoStepsTest.cpp
+    )
+    target_include_directories(TextAreaUndoStepsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaUndoStepsTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaUndoStepsTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaUndoStepsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaUndoStepsTest COMMAND TextAreaUndoStepsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaUndoStepsTest")
+else()
+    message(STATUS "  TextAreaUndoStepsTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXTAREA DETACHED TEST =====
 # A text area outside any window has no render context: SetText + ScrollTo on
 # it (the media viewer's Details panel) must not build layouts. Skips without
@@ -7125,6 +7188,27 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TextAreaDetachedTest")
 else()
     message(STATUS "  TextAreaDetachedTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXTAREA APPEND UNDO TEST =====
+# AppendText (an output panel, a log) records no undo step: it saved a full
+# copy of the text per line appended. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaAppendUndoTest...")
+    add_executable(TextAreaAppendUndoTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaAppendUndoTest.cpp
+    )
+    target_include_directories(TextAreaAppendUndoTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaAppendUndoTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaAppendUndoTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaAppendUndoTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaAppendUndoTest COMMAND TextAreaAppendUndoTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaAppendUndoTest")
+else()
+    message(STATUS "  TextAreaAppendUndoTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== CLIPBOARD TARGETS TEST =====
@@ -8237,6 +8321,31 @@ else()
     message(STATUS "  RichTextPrintTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== MEDIA PRINT TEST =====
+# Printing what the Media Viewer shows (UltraCanvasMediaPrint.h): where a
+# picture lands on its page, the PDF made of it, the picture and a PDF's pages
+# drawn for a printer that cannot read a PDF - all without a printer.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building MediaPrintTest...")
+    add_executable(MediaPrintTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaPrintTest.cpp
+    )
+    target_include_directories(MediaPrintTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaPrintTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaPrintTest PRIVATE UltraCanvas)
+    # pdf-aes256-locked.pdf: a protected PDF printed with its password.
+    target_compile_definitions(MediaPrintTest PRIVATE
+        MEDIAPRINT_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    set_target_properties(MediaPrintTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaPrintTest COMMAND MediaPrintTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaPrintTest")
+else()
+    message(STATUS "  MediaPrintTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== RICH TEXT DIALOGS TEST =====
 # What the document dialogs of UltraCanvasRichTextEdit apply (page setup,
 # paragraph, styles, table, picture, contents, caption, cross-reference,
@@ -8492,6 +8601,90 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: ToolbarThicknessTest")
 else()
     message(STATUS "  ToolbarThicknessTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TOOLBAR THEME TEST =====
+# A theme change reaches a toolbar's buttons whole: their faces, pressed fills
+# and borders, which the toolbar's own styling of them used to leave behind.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ToolbarThemeTest...")
+    add_executable(ToolbarThemeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ToolbarThemeTest.cpp
+    )
+    target_include_directories(ToolbarThemeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ToolbarThemeTest PRIVATE cxx_std_20)
+    target_link_libraries(ToolbarThemeTest PRIVATE UltraCanvas)
+    set_target_properties(ToolbarThemeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ToolbarThemeTest COMMAND ToolbarThemeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ToolbarThemeTest")
+else()
+    message(STATUS "  ToolbarThemeTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== APP LOOK CHOICE TEST =====
+# An application's own look: SetAppLook over the host (Appearance.<App>.conf,
+# the theme and the handlers following at once) and the controls for it - the
+# dropdown, the segmented control, the menu's radio items. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AppLookChoiceTest...")
+    add_executable(AppLookChoiceTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/AppLookChoiceTest.cpp
+    )
+    target_include_directories(AppLookChoiceTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(AppLookChoiceTest PRIVATE cxx_std_20)
+    target_link_libraries(AppLookChoiceTest PRIVATE UltraCanvas)
+    set_target_properties(AppLookChoiceTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AppLookChoiceTest COMMAND AppLookChoiceTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: AppLookChoiceTest")
+else()
+    message(STATUS "  AppLookChoiceTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== GO TO LINE DIALOG TEST =====
+# What the Go to Line field reads: a line, or line:column.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building GoToLineDialogTest...")
+    add_executable(GoToLineDialogTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/GoToLineDialogTest.cpp
+    )
+    target_include_directories(GoToLineDialogTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(GoToLineDialogTest PRIVATE cxx_std_20)
+    target_link_libraries(GoToLineDialogTest PRIVATE UltraCanvas)
+    set_target_properties(GoToLineDialogTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME GoToLineDialogTest COMMAND GoToLineDialogTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: GoToLineDialogTest")
+else()
+    message(STATUS "  GoToLineDialogTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXT AREA SYNTAX COLOURS TEST =====
+# Every syntax colour of the text area's light and dark presets reads on its
+# ground, also after a switch from one to the other.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaSyntaxColoursTest...")
+    add_executable(TextAreaSyntaxColoursTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaSyntaxColoursTest.cpp
+    )
+    target_include_directories(TextAreaSyntaxColoursTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaSyntaxColoursTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaSyntaxColoursTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaSyntaxColoursTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaSyntaxColoursTest COMMAND TextAreaSyntaxColoursTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaSyntaxColoursTest")
+else()
+    message(STATUS "  TextAreaSyntaxColoursTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== TOOLBAR ITEM REORDER TEST =====
@@ -9029,6 +9222,28 @@ if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "    Test registered: MediaViewerAutoReplayTest")
 else()
     message(STATUS "  MediaViewerAutoReplayTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# ===== MEDIA VIEWER FULL SCREEN TEST =====
+# Full screen (SetFullScreen, F11, Escape) puts the bars aside and back, the
+# Escape's release is swallowed, and the slideshow button says pause while it
+# plays.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerFullScreenTest...")
+    add_executable(MediaViewerFullScreenTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerFullScreenTest.cpp
+    )
+    target_include_directories(MediaViewerFullScreenTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerFullScreenTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerFullScreenTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerFullScreenTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerFullScreenTest COMMAND MediaViewerFullScreenTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerFullScreenTest")
+else()
+    message(STATUS "  MediaViewerFullScreenTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
 # ===== MEDIA VIEWER DETAILS FACTS TEST =====

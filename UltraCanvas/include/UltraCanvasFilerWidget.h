@@ -104,6 +104,12 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.66.0 - onFolderActivated: a host can take a double-click / Enter on a folder over
+//                   (UltraFiler's folder preview hands the step to the display beside it)
+// Version: 1.65.0 - New Folder on a remote drive puts the folder up for renaming once the server
+//                  has made it; a paste, a move and a rename carry the thumbnails along
+//                  (ThumbnailDiskCache::CarryOver); RevealWhenListed, IsEntryOnScreen; Refresh
+//                  waits for a rename being typed (IsRenaming, FinishRename)
 // Version: 1.64.0 - NewDocumentIconPath, NewFolderIconPath: the menu icons of New's entries;
 //                  New > and Open with > carry an icon on every entry
 // Version: 1.63.0 - onClipboardSet: entries went to the clipboard (Copy / Cut), for a confirmation
@@ -981,7 +987,17 @@ namespace UltraCanvas {
         // onPathChanged reports it). A folder whose volume went with it (a
         // USB stick pulled out, a share dropped) is waited for instead: the
         // display stays on it and re-lists itself when the volume returns.
+        // While a name is being typed in the inline rename editor the rescan
+        // is held, and runs once the rename ends - committed or cancelled -
+        // so a host that refreshes on its own schedule (uploads to a drive
+        // landing, a folder watch, a copy finishing) does not throw the name
+        // away. Several held refreshes run as one.
         void Refresh();
+        // True while the inline rename editor is open.
+        bool IsRenaming() const { return renamingIndex >= 0; }
+        // Ends the inline rename as Enter (`commit`) or Escape does; nothing
+        // when no rename is open.
+        void FinishRename(bool commit);
 
         // ===== FILE LIST (SEARCH RESULTS) =====
         // Display an explicit list of paths (e.g. search results) instead of
@@ -1878,6 +1894,14 @@ namespace UltraCanvas {
                                         FilerDeleteMode preferred) const;
         void DuplicateSelection(); // copy alongside with a unique name
         void StartRename(size_t entryIndex);   // inline rename editor
+        // Scrolls the entry `path` into view once the next scan of the folder
+        // on screen lists it - a file the host has just added there, such as
+        // an upload to a drive that has landed. Dropped when that scan does
+        // not list it. The selection is left as it is.
+        void RevealWhenListed(const std::string& path);
+        // Whether some of the entry `path` is in the visible part of the view
+        // now. False when it is not listed or is scrolled out of sight.
+        bool IsEntryOnScreen(const std::string& path);
         // What a delete that wipes out the whole selection leaves selected.
         // Off (default): nothing — the selection is simply gone. On: the entry
         // that took the deleted one's place becomes the selection (the next
@@ -1999,6 +2023,16 @@ namespace UltraCanvas {
 
         // ===== CALLBACKS =====
         std::function<void(const FilerEntry&)> onFileActivated;   // double-click / Enter on a file
+        // Double-click / Enter on an entry the widget would enter: a folder,
+        // or an archive it can browse (entry.isArchive). Return true when the
+        // host has done the navigating itself - the widget then stays where
+        // it is; false, or no callback, and it enters the entry as it always
+        // did (SetPath). For a display that is one part of a larger one:
+        // UltraFiler's folder preview hands the step to the folder display
+        // beside it, which moves to the previewed folder while the preview
+        // moves on to the one opened. A shortcut to a folder is followed by
+        // the widget and does not ask.
+        std::function<bool(const FilerEntry&)> onFolderActivated;
         std::function<void(const std::string&)> onPathChanged;    // after SetPath / folder entered
         std::function<void(const std::vector<FilerEntry>&)> onSelectionChanged;
         // After every (re)scan of the shown folder — the listing changed
@@ -2380,6 +2414,15 @@ namespace UltraCanvas {
         // (now gone) old selection — one selection change, none of it empty.
         bool selectNextAfterDelete = false;
         std::string selectAfterScanPath;
+        // A folder New Folder asked a drive for (CreateNewFolder): put up for
+        // renaming by the first ScanFolder of `renameWhenListedFolder` that
+        // lists it, within kRenameWhenListedFor of the request.
+        std::string renameWhenListedFolder;
+        std::string renameWhenListedName;
+        std::chrono::steady_clock::time_point renameWhenListedSince{};
+        static constexpr std::chrono::seconds kRenameWhenListedFor{30};
+        // RevealWhenListed: the entry the next ScanFolder scrolls into view.
+        std::string revealWhenListedPath;
         // A committed rename, so the rescan can follow the entry from its old
         // path to its new one: the selection is restored by path, and without
         // this the renamed entry would drop out of it (leaving nothing
@@ -3821,6 +3864,14 @@ namespace UltraCanvas {
         // path must not steal the focus back from whatever just took it.
         void CommitRename(bool restoreFocus = true);
         void CancelRename(bool restoreFocus = true);
+        // CancelRename without running a refresh held for the rename: for a
+        // caller that rescans next anyway (SetPath) or opens another editor
+        // on an entry index it holds (StartRename).
+        void CloseRenameEditor(bool restoreFocus = true);
+        // A Refresh() asked for while the rename editor was open, run now
+        // that it is closed.
+        void RunRefreshHeldForRename();
+        bool refreshHeldForRename = false;
         // The name-field rectangle the rename editor covers (content space).
         Rect2Di RenameFieldRect(const ItemLayout& item) const;
         // Moves the rename editor onto the renamed item (widget-local, scroll

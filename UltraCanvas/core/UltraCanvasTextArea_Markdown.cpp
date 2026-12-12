@@ -2664,7 +2664,7 @@ namespace UltraCanvas {
         endLine   = std::min(endLine, static_cast<int>(lines.size()) - 1);
         if (startLine > endLine) return;
 
-        SaveState();
+        SaveState(TextEditKind::Edit, prefix);
 
         // Prefixes used by the markdown toolbar are ASCII ("- ", "1. ", "> ", "# "
         // and friends), so byte length equals codepoint length. Match the existing

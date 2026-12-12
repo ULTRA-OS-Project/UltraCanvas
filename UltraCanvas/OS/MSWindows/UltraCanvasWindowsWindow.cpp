@@ -1,5 +1,8 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.cpp
 // Complete Windows window implementation with Cairo rendering
+// Version: 1.15.0 - RaiseAndFocus restores a minimised window and puts it on top of the others
+//                   even where Windows refuses this program the foreground, then asks for the
+//                   foreground through the foreground window's thread
 // Version: 1.14.0 - hiding or destroying a window takes down the system's tooltip of its caption
 //                   buttons ("Maximise", "Close"), which Windows otherwise leaves on the screen
 // Version: 1.13.0 - a popup's own window with a parent is owned by it and not topmost: a window put
@@ -863,9 +866,35 @@ namespace {
     }
 
     void UltraCanvasWindowsWindow::RaiseAndFocus() {
-        if (!_created) return;
+        if (!_created || !hwnd) return;
 
-        SetForegroundWindow(hwnd);
+        // A minimised window comes back first: SetForegroundWindow activates
+        // it where it is - on the taskbar - and the window stays out of sight.
+        if (IsIconic(hwnd)) Restore();
+
+        // On top of the other windows whether or not Windows lets this
+        // program take the foreground. It refuses a program that has not had
+        // the last input (a key caught by a low-level hook, a start handed on
+        // by another instance, a window that was closed and took the
+        // activation elsewhere), and a window shown then stays where it was
+        // put - under the window in the foreground, under the desktop's own
+        // window too. Not the desktop window, which is held at the bottom.
+        if (config_.type != WindowType::Desktop) {
+            SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+
+        if (!SetForegroundWindow(hwnd)) {
+            // Refused: asked again with this thread's input attached to the
+            // foreground window's thread, whose foreground it then is to give.
+            HWND foreground = GetForegroundWindow();
+            const DWORD foregroundThread = foreground ? GetWindowThreadProcessId(foreground, nullptr) : 0;
+            const DWORD ownThread = GetCurrentThreadId();
+            if (foregroundThread != 0 && foregroundThread != ownThread &&
+                AttachThreadInput(ownThread, foregroundThread, TRUE)) {
+                SetForegroundWindow(hwnd);
+                AttachThreadInput(ownThread, foregroundThread, FALSE);
+            }
+        }
         SetFocus(hwnd);
     }
 

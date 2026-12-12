@@ -42,6 +42,10 @@ include("${CMAKE_CURRENT_LIST_DIR}/../cmake/UltraCanvasVersion.cmake")
 # Where the macOS dependency libraries are (Homebrew's, or CI's vcpkg prefix);
 # a no-op include when the root CMakeLists.txt already did it.
 include("${CMAKE_CURRENT_LIST_DIR}/../cmake/UltraCanvasMacOSDeps.cmake")
+# Which platform backends this library compiles (ULTRACANVAS_HAS_NATIVE_* and
+# friends); a no-op include when the root CMakeLists.txt already decided, and
+# the decision for an application that adds this directory on its own.
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/UltraCanvasPlatformFeatures.cmake")
 set(ULTRACANVAS_LIB_NAME "UltraCanvas")
 
 message(STATUS "")
@@ -869,6 +873,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # by UltraNet), and the dialog that sets it.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProxySettings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProxySettingsDialog.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAppLookChoice.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAppearanceSettings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSettingsWatcher.cpp
         # Whether the computer has a font for a text, by script.
@@ -883,6 +888,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileSaveSettingsDialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileDragIcon.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProgressDialog.cpp
+        # Go to Line (a text editor's line / line:column question).
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasGoToLineDialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFolderWatcher.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPortableDevices.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasNetworkPlaces.cpp
@@ -964,6 +971,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # plugin's SVG reader use it. Docs/UltraCanvas/UltraCanvasHTMLReader.md.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLDocument.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLParser.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLSourceText.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/CSSStyleSheet.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLStyleResolver.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLElementBuilder.cpp
@@ -1368,6 +1376,9 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextFormatBar.cpp
         # Its pages, for the printers that draw rather than take its PDF.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRichTextPrint.cpp
+        # A picture or a drawing on one page, and a PDF's pages, for printing
+        # (the Media Viewer's Print).
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaPrint.cpp
         # Word-processing formats: ODT/DOCX/DOC readers and writers
         # (used by FileLoader::OpenTextDocument and Texter)
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Documents/Word/UltraCanvasWordDocumentIO.cpp

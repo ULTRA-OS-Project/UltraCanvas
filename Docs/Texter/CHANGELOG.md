@@ -1,3 +1,19 @@
+#### 2026-12-12 *1.99*
+- **View > Theme: System, Light or Dark for UltraTexter alone.** The theme followed the desktop, and
+  Toggle Theme wrote the desktop-wide `Appearance.conf` - it switched every UltraCanvas application.
+  The new submenu and Toggle Theme now set UltraTexter's own look (`Appearance.UltraTexter.conf`, the
+  framework's `SetAppLook`): it applies at once, is kept for the next start and leaves the other
+  applications as they are. System goes back to following the desktop.
+
+#### 2026-12-11 *1.98*
+- **Go to Line is the library's dialog.** It looks and works as before, with
+  one difference: an answer that is not a line number (letters, or nothing)
+  leaves the dialog open with the text selected, where it used to go to line
+  1. Texter's own dialogs file (`UltraCanvasTextEditorDialogs`) is gone; the
+  dialog is `UltraCanvasGoToLineDialog` in the framework.
+- **Go to Line brings the status bar up to date.** The caret moved to the
+  line asked for, but the status bar kept showing the line it came from.
+
 #### 2026-12-05 *1.97*
 - **Info > About UltraTexter no longer cuts off its feature list** when a
   translation runs longer than the English (German wrapped a line, and the

@@ -77,7 +77,10 @@ replaces what is in it. That is deliberate: a user double-clicking through a
 folder gets one window that keeps up, not a window per file. An application that
 wants several open at once holds several instances.
 
-**Escape closes it**, as it does in every other viewer window in the framework.
+**Escape closes it**, as it does in every other viewer window in the framework -
+unless the viewer takes it first: out of full screen (F11, the toolbar's
+full-screen button), the slide show of a deck or the open Details panel. That
+Escape ends only those, and the next one closes the window.
 
 ## A file the viewer cannot show
 

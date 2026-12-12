@@ -1,5 +1,6 @@
 // core/HTMLReader/HTMLParser.cpp
 // Tolerant HTML/XHTML parser implementation.
+// Version: 1.7.0 - text nodes and elements record where they were read (Node::sourceStart / sourceEnd)
 // Version: 1.6.0 - ParseOptions::cdataAsText: a CDATA section is the text of its element
 //                  (a news feed's <title><![CDATA[...]]>), not dropped
 // Version: 1.5.1 - the SVG / MathML name tables are built once, thread-safely:
@@ -12,7 +13,7 @@
 //                  resumes at foreignObject / desc / title / annotation-xml / mi...
 // Version: 1.2.0 - <!DOCTYPE> recorded; quirks mode decided from it
 // Version: 1.1.0 - <style media="..."> becomes an @media block
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLParser.h"
@@ -296,6 +297,9 @@ void Parser::SkipUntil(const char* s) {
 
 void Parser::ParseNodes(Node* /*parent*/, std::vector<Node*>& openStack) {
     std::string pendingText;
+    // Where the pending text began: it is one stretch of the input, up to
+    // the '<' that ends it (Node::sourceStart / sourceEnd).
+    size_t pendingStart = pos;
 
     auto flushText = [&]() {
         if (pendingText.empty()) return;
@@ -304,8 +308,13 @@ void Parser::ParseNodes(Node* /*parent*/, std::vector<Node*>& openStack) {
         for (Node* n : openStack) {
             if (n->IsElement("pre")) { inPre = true; break; }
         }
-        AddText(top, std::move(pendingText), inPre);
+        AddText(top, std::move(pendingText), inPre, pendingStart, pos);
         pendingText.clear();
+    };
+    auto takeChar = [&]() {
+        if (pendingText.empty()) pendingStart = pos;
+        pendingText += Cur();
+        ++pos;
     };
 
     while (!AtEnd()) {
@@ -326,6 +335,8 @@ void Parser::ParseNodes(Node* /*parent*/, std::vector<Node*>& openStack) {
                         auto textNode = std::make_shared<Node>();
                         textNode->type = NodeType::Text;
                         textNode->text = std::move(data);
+                        textNode->sourceStart = start;
+                        textNode->sourceEnd = start + textNode->text.size();
                         textNode->parent = openStack.back();
                         openStack.back()->children.push_back(textNode);
                     }
@@ -345,13 +356,11 @@ void Parser::ParseNodes(Node* /*parent*/, std::vector<Node*>& openStack) {
                 continue;
             }
             // A bare '<' in text.
-            pendingText += Cur();
-            ++pos;
+            takeChar();
             continue;
         }
 
-        pendingText += Cur();
-        ++pos;
+        takeChar();
     }
     flushText();
 }
@@ -427,6 +436,7 @@ Parser::Content Parser::ContentOf(const std::vector<Node*>& openStack) {
 
 void Parser::ParseTag(Node* /*parent*/, std::vector<Node*>& openStack) {
     // Assumes input[pos] == '<'.
+    const size_t tagStart = pos;
     ++pos;
 
     bool closing = false;
@@ -481,6 +491,8 @@ void Parser::ParseTag(Node* /*parent*/, std::vector<Node*>& openStack) {
         ++pos;
     }
     if (Cur() == '>') ++pos;
+    element->sourceStart = tagStart;
+    element->sourceEnd = pos;
 
     Node* top = openStack.back();
     element->parent = top;
@@ -586,6 +598,8 @@ void Parser::ParseRawText(Node& element) {
         auto textNode = std::make_shared<Node>();
         textNode->type = NodeType::Text;
         textNode->text = content;   // raw: no entity decoding inside style/script
+        textNode->sourceStart = start;
+        textNode->sourceEnd = pos;
         textNode->parent = &element;
         element.children.push_back(textNode);
     }
@@ -597,7 +611,7 @@ void Parser::ParseRawText(Node& element) {
     }
 }
 
-void Parser::AddText(Node* parent, std::string text, bool inPre) {
+void Parser::AddText(Node* parent, std::string text, bool inPre, size_t start, size_t end) {
     if (!inPre && !opts.keepWhitespaceNodes && IsWhitespaceOnly(text)) {
         // Preserve a single separating space between inline content so
         // "<b>a</b> <i>b</i>" keeps its word break.
@@ -618,6 +632,8 @@ void Parser::AddText(Node* parent, std::string text, bool inPre) {
     auto textNode = std::make_shared<Node>();
     textNode->type = NodeType::Text;
     textNode->text = DecodeEntities(text);
+    textNode->sourceStart = start;
+    textNode->sourceEnd = end;
     textNode->parent = parent;
     parent->children.push_back(textNode);
 }

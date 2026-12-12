@@ -180,6 +180,7 @@
   "Food & drink": "Yiyecek ve içecek",
   "Getting this ID back": "Bu kimliği geri almak",
   "Give the group a name.": "Gruba bir ad verin.",
+  "Go to the newest message": "En yeni mesaja git",
   "Group - ChatCube": "Grup - ChatCube",
   "Group name": "Grup adı",
   "Group settings…": "Grup ayarları…",
@@ -560,5 +561,9 @@
   "{n} member": {
     "one": "{n} üye",
     "other": "{n} üye"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} yeni mesaj - ona git",
+    "other": "{n} yeni mesaj - onlara git"
   }
 }

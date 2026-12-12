@@ -1,13 +1,14 @@
 // Apps/UltraPaint/UltraPaintSettingsDialog.h
 // UltraPaint's settings window (Edit > Settings...): a tree of settings
-// pages on the left - Display > Mouse pointer magnification glass and
-// Display > Tool palette - and the selected page on the right. A change applies to the running editor at
+// pages on the left - Display > Mouse pointer magnification glass,
+// Display > Tool palette and Display > Theme - and the selected page on the right. A change applies to the running editor at
 // once through onChanged and is saved right away; the window has only a
 // Close button. Built out of framework elements like the other dialogs and
 // shown through UltraPaintWindow::ShowDialog.
+// Version: 1.2.0 - Display > Theme: System, Light or Dark for UltraPaint alone
 // Version: 1.1.0 - Display > Tool palette: an adaptive or a static toolbar
 // Version: 1.0.0
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -40,9 +41,11 @@ public:
 private:
     std::shared_ptr<UltraCanvasContainer> BuildMagnifierPage();
     std::shared_ptr<UltraCanvasContainer> BuildPalettePage();
+    std::shared_ptr<UltraCanvasContainer> BuildThemePage();
     void ShowPage(const std::string& pageId);
     void UpdateMagnifierControls();
     void UpdatePaletteControls();
+    void UpdateThemeControls();
     void Changed();
 
     UltraPaintSettings* settings;
@@ -66,6 +69,10 @@ private:
     // Display > Tool palette
     std::shared_ptr<UltraCanvasRadio>    adaptiveRadio, staticRadio;
     UltraCanvasRadioGroup                paletteGroup;
+
+    // Display > Theme: System, Light, Dark - the look of UltraPaint alone
+    std::shared_ptr<UltraCanvasRadio>    themeRadios[3];
+    UltraCanvasRadioGroup                themeGroup;
 };
 
 } // namespace UltraCanvas

@@ -3,9 +3,11 @@
 // the given files attached. Windows goes through Simple MAPI (the same
 // mechanism as Explorer's "Send to > Mail recipient"), macOS hands the files
 // to Mail.app, Linux uses xdg-email, which forwards to the desktop's default
-// mail client.
+// mail client. An iOS app starts no other program, so there it says it
+// cannot share by e-mail.
+// Version: 1.1.0 - iOS: no e-mail program to start (Mail.app is macOS only here)
 // Version: 1.0.0
-// Last Modified: 2026-08-17
+// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework
 
 #include "UltraFilerShare.h"
@@ -19,7 +21,7 @@
 #include "UltraCanvasUtils.h"   // Utf8ToWide
 
 #include <windows.h>
-#else
+#elif !defined(ULTRACANVAS_IOS)
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
@@ -72,7 +74,7 @@ namespace {
     constexpr ULONG kMapiDialog     = 0x00000008;   // MAPI_DIALOG
     constexpr ULONG kMapiUserAbort  = 1;            // MAPI_E_USER_ABORT
 
-#else
+#elif !defined(ULTRACANVAS_IOS)
 
     // Is `command` runnable? A bare command name is looked up along $PATH the
     // way execvp would (same logic as UltraFilerPrompt).
@@ -186,6 +188,11 @@ bool ShareByEmail(const std::vector<std::string>& paths, std::string& outError) 
     if (rc == 0 || rc == kMapiUserAbort) return true;
     outError = "The e-mail client could not be opened (MAPI error " +
                std::to_string(rc) + ").";
+    return false;
+
+#elif defined(ULTRACANVAS_IOS)
+    // No fork/exec in an iOS app's sandbox, and no Mail.app to hand files to.
+    outError = "An iOS app cannot hand files to an e-mail program.";
     return false;
 
 #elif defined(__APPLE__)

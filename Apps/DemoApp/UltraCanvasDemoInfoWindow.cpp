@@ -1,7 +1,8 @@
 // UltraCanvasDemoInfoWindow.cpp
 // Implementation of info window shown at application startup
+// Version: 1.0.4 - Android: says where its OK button is, for the emulator test
 // Version: 1.0.3 - event.targetWindow read via weak_ptr lock()
-// Last Modified: 2026-07-02
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -340,6 +341,28 @@ namespace UltraCanvas {
         infoWindow->CenterOnParent(mainWindow.get());
 
         infoWindowShown = true;
+
+#ifdef __ANDROID__
+        // The emulator test (scripts/android-emulator-smoke.sh) taps OK to
+        // close this window - the second on the phone's one surface, over the
+        // main window: say where the button is, once it has been laid out.
+        if (auto* app = UltraCanvasApplication::GetInstance()) {
+            app->StartTimer(250, true, [this, app](TimerId id) {
+                UltraCanvasUIElement* ok = infoWindow ? infoWindow->FindChildById("OkButton") : nullptr;
+                if (!ok) {
+                    app->StopTimer(id);   // closed before it was ever laid out
+                    return;
+                }
+                const Rect2Df bounds = ok->GetBoundsInWindow();
+                if (bounds.width <= 0 || bounds.height <= 0) return;
+                debugOutput << "Demo: About OK button at "
+                            << static_cast<int>(bounds.x) << "," << static_cast<int>(bounds.y) << " "
+                            << static_cast<int>(bounds.width) << "x" << static_cast<int>(bounds.height)
+                            << std::endl;
+                app->StopTimer(id);
+            });
+        }
+#endif
     }
 
     void UltraCanvasDemoApplication::CloseInfoWindow() {

@@ -20,10 +20,12 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
 
-from . import constants
+from . import constants, pictures
 
 SLUG_VALIDATOR = RegexValidator(r"^[a-z0-9]+(-[a-z0-9]+)*$", "Lower-case letters, digits and single hyphens: ultra-os-project")
 APP_ID_VALIDATOR = RegexValidator(constants.APP_ID_PATTERN, "A reverse-DNS id in lower case: org.example.myapp")
@@ -169,6 +171,9 @@ class App(models.Model):
     tags = models.CharField(max_length=200, blank=True, help_text="Search words, separated by commas.")
     license = models.CharField(max_length=60, blank=True, help_text="MIT, GPL-3.0-or-later, Proprietary")
     icon = models.ImageField(upload_to=icon_path, blank=True, help_text="A square PNG, JPEG or WebP, 256 px or more.")
+    # The icon as the pages and the catalog publish it: a WebP master in
+    # place of the upload, AVIF and WebP at the layouts' sizes (pictures.py).
+    icon_variants = models.JSONField(default=dict, blank=True, editable=False)
     homepage = models.URLField(blank=True)
     support_url = models.URLField(blank=True)
     privacy_url = models.URLField("privacy policy", blank=True)
@@ -219,6 +224,14 @@ class App(models.Model):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.app_id})"
+
+    def save(self, *args, **kwargs) -> None:
+        super().save(*args, **kwargs)
+        pictures.prepare(self, "icon", "icon_variants", pictures.ICON)
+
+    @property
+    def icon_picture(self) -> pictures.Picture:
+        return pictures.Picture(self.icon, self.icon_variants)
 
     def get_absolute_url(self) -> str:
         if self.kind not in constants.SOFTWARE:   # a shop's product has its page in its shop (shops/)
@@ -330,6 +343,7 @@ class App(models.Model):
 class Screenshot(models.Model):
     app = models.ForeignKey(App, on_delete=models.CASCADE, related_name="screenshots")
     image = models.ImageField(upload_to=screenshot_path)
+    variants = models.JSONField(default=dict, blank=True, editable=False)   # pictures.py
     position = models.PositiveIntegerField(default=0)
     created = models.DateTimeField(auto_now_add=True)
 
@@ -338,6 +352,14 @@ class Screenshot(models.Model):
 
     def __str__(self) -> str:
         return f"{self.app.app_id} screenshot {self.position}"
+
+    def save(self, *args, **kwargs) -> None:
+        super().save(*args, **kwargs)
+        pictures.prepare(self, "image", "variants", pictures.SHOT)
+
+    @property
+    def picture(self) -> pictures.Picture:
+        return pictures.Picture(self.image, self.variants)
 
 
 class Release(models.Model):
@@ -517,3 +539,11 @@ class Setting(models.Model):
 
     def __str__(self) -> str:
         return self.key
+
+
+@receiver(post_delete, sender=Screenshot)
+def screenshot_files_removed(sender, instance: Screenshot, **kwargs) -> None:
+    """A screenshot removed takes its file and its variants along."""
+    pictures.remove_files(instance.variants)
+    if instance.image:
+        instance.image.delete(save=False)

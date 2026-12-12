@@ -160,6 +160,7 @@
   "Fetching {0}…": "Buscando {0}…",
   "Getting this ID back": "Recuperar este ID",
   "Give the group a name.": "Dê um nome ao grupo.",
+  "Go to the newest message": "Ir para a mensagem mais recente",
   "Group - ChatCube": "Grupo - ChatCube",
   "Group name": "Nome do grupo",
   "Group settings…": "Configurações do grupo…",
@@ -512,5 +513,9 @@
   "{n} member": {
     "one": "{n} membro",
     "other": "{n} membros"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} mensagem nova - ir até ela",
+    "other": "{n} mensagens novas - ir até elas"
   }
 }

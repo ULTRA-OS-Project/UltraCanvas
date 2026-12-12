@@ -1,6 +1,8 @@
 // Tests/HTMLReaderTest.cpp
 // Unit tests for the HTMLReader module (parser, CSS subset, style resolver).
 // Framework-independent: builds against the HTMLReader sources only.
+// Version: 1.23.0 - where a node was read (sourceStart / sourceEnd); SourceText: a line's text mapped back
+//                  onto the source, and the fewest bytes rewritten for an edit
 // Version: 1.22.0 - several threads parse inline <svg> / <math> at once (UltraFiler's
 //                  thumbnail workers crashed in the foreign-name tables)
 // Version: 1.21.0 - nesting depth capped (kMaxTreeDepth); flex and grid properties: display, the flex shorthand, alignment,
@@ -31,10 +33,11 @@
 // Version: 1.3.0 - @media, <style media>, background layers, margin: auto
 // Version: 1.2.0 - every HTML 4 entity; mail table attributes; a:link
 // Version: 1.1.0 - CSS number shapes (exponents, leading dot, sign)
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLParser.h"
+#include "HTMLReader/HTMLSourceText.h"
 #include "HTMLReader/CSSStyleSheet.h"
 #include "HTMLReader/HTMLStyleResolver.h"
 
@@ -1658,6 +1661,169 @@ static void TestGridLines() {
     CHECK(s.gridRowStart.value == 2);
 }
 
+// ============================================================================
+// SOURCE POSITIONS AND SOURCE TEXT
+// ============================================================================
+
+// The parser says where it read each node.
+static void TestSourceOffsets() {
+    const std::string html =
+        "<!DOCTYPE html>\n<html><body>\n  <p class=\"a\">Fish &amp; chips<br/>to go</p>\n"
+        "<script>if (a < b) {}</script><!-- note --></body></html>";
+    Parser parser;
+    Document doc = parser.Parse(html);
+    Node* p = doc.root->FindFirst("p");
+    CHECK(p != nullptr);
+    if (!p) return;
+    CHECK(p->HasSource());
+    CHECK_EQ(html.substr(p->sourceStart, p->sourceEnd - p->sourceStart), std::string("<p class=\"a\">"));
+    CHECK_EQ(p->children.size(), size_t(3));
+    if (p->children.size() != 3) return;
+    const Node& first = *p->children[0];
+    CHECK(first.IsText());
+    CHECK_EQ(first.text, std::string("Fish & chips"));                   // decoded
+    CHECK_EQ(html.substr(first.sourceStart, first.sourceEnd - first.sourceStart), std::string("Fish &amp; chips"));
+    const Node& br = *p->children[1];
+    CHECK_EQ(html.substr(br.sourceStart, br.sourceEnd - br.sourceStart), std::string("<br/>"));
+    const Node& last = *p->children[2];
+    CHECK_EQ(html.substr(last.sourceStart, last.sourceEnd - last.sourceStart), std::string("to go"));
+    // Raw text: a script's characters are its source as they are.
+    Node* script = doc.root->FindFirst("script");
+    CHECK(script != nullptr && script->children.size() == 1);
+    if (script && script->children.size() == 1) {
+        const Node& code = *script->children[0];
+        CHECK_EQ(html.substr(code.sourceStart, code.sourceEnd - code.sourceStart), std::string("if (a < b) {}"));
+    }
+    // What the parser supplies itself is nowhere in the text.
+    Document bare = parser.Parse("<p>x</p>");
+    CHECK(bare.Body() != nullptr);
+    if (bare.Body()) CHECK(!bare.Body()->HasSource());
+    Node made;
+    CHECK(!made.HasSource());
+}
+
+// The parts of a line as the element builder hands them out: the text nodes
+// and <br>s under `block`, in order.
+static void CollectParts(const Node& node, bool pre, std::vector<SourceTextPart>& parts) {
+    for (const NodePtr& child : node.children) {
+        if (child->IsText()) parts.push_back(SourceTextPart{child.get(), pre});
+        else if (child->IsElement("br") || child->IsElement("img")) parts.push_back(SourceTextPart{child.get(), false});
+        else if (child->IsElement()) CollectParts(*child, pre, parts);
+    }
+}
+
+// Parses `html`, edits the first <tag>'s line to `edited`, and returns the
+// source after it. `shown` receives the line as a field shows it.
+static std::string EditLine(const std::string& html, const std::string& tag, const std::string& edited,
+                            std::string* shown = nullptr, const SourceEditOptions& options = {}, bool pre = false) {
+    Parser parser;
+    Document doc = parser.Parse(html);
+    Node* block = doc.root->FindFirst(tag);
+    if (!block) return "<no " + tag + ">";
+    std::vector<SourceTextPart> parts;
+    CollectParts(*block, pre, parts);
+    SourceText line(html, parts);
+    if (shown) *shown = line.Text();
+    if (!line.Editable()) return "<not editable>";
+    std::string source = html;
+    if (!ApplySourceEdits(source, line.EditsFor(edited, options))) return "<edits do not apply>";
+    return source;
+}
+
+static void TestSourceText() {
+    std::string shown;
+
+    // The line as shown: white space collapsed, entities read, <br> a line.
+    const std::string page =
+        "<body>\n  <p>\n    We bake <b>fresh bread</b> every morning &mdash; since 1921.\n"
+        "    Come   and <a href=\"c.html\">visit us</a>.\n  </p>\n</body>";
+    CHECK_EQ(EditLine(page, "p", "We bake fresh bread every morning \xE2\x80\x94 since 1921. Come and visit us.", &shown), page);
+    CHECK_EQ(shown, std::string("We bake fresh bread every morning \xE2\x80\x94 since 1921. Come and visit us."));
+
+    // One word changed: only its bytes; the indentation, the entity, the
+    // doubled spaces and the markup stay.
+    CHECK_EQ(EditLine(page, "p", "We bake fresh bread every evening \xE2\x80\x94 since 1921. Come and visit us."),
+             std::string("<body>\n  <p>\n    We bake <b>fresh bread</b> every evening &mdash; since 1921.\n"
+                         "    Come   and <a href=\"c.html\">visit us</a>.\n  </p>\n</body>"));
+    // Inside the bold words: the change stays bold.
+    CHECK_EQ(EditLine(page, "p", "We bake fresh rye bread every morning \xE2\x80\x94 since 1921. Come and visit us."),
+             std::string("<body>\n  <p>\n    We bake <b>fresh rye bread</b> every morning &mdash; since 1921.\n"
+                         "    Come   and <a href=\"c.html\">visit us</a>.\n  </p>\n</body>"));
+    // Typed at the end of the link's words: part of the link; after the
+    // full stop: after it.
+    CHECK_EQ(EditLine(page, "p", "We bake fresh bread every morning \xE2\x80\x94 since 1921. Come and visit us today."),
+             std::string("<body>\n  <p>\n    We bake <b>fresh bread</b> every morning &mdash; since 1921.\n"
+                         "    Come   and <a href=\"c.html\">visit us today</a>.\n  </p>\n</body>"));
+    CHECK_EQ(EditLine(page, "p", "We bake fresh bread every morning \xE2\x80\x94 since 1921. Come and visit us. Soon!"),
+             std::string("<body>\n  <p>\n    We bake <b>fresh bread</b> every morning &mdash; since 1921.\n"
+                         "    Come   and <a href=\"c.html\">visit us</a>. Soon!\n  </p>\n</body>"));
+    // Two words changed in one go are two changes: what lies between them -
+    // the bold, the entity, the line end - is not written again.
+    CHECK_EQ(EditLine(page, "p", "We bake fresh rolls every morning \xE2\x80\x94 since 1921. Come & visit us."),
+             std::string("<body>\n  <p>\n    We bake <b>fresh rolls</b> every morning &mdash; since 1921.\n"
+                         "    Come   &amp; <a href=\"c.html\">visit us</a>.\n  </p>\n</body>"));
+    // A word taken out between two that stay, a word put in elsewhere.
+    CHECK_EQ(EditLine(page, "p", "We bake bread every morning \xE2\x80\x94 since 1921. Come and visit us all."),
+             std::string("<body>\n  <p>\n    We bake <b>bread</b> every morning &mdash; since 1921.\n"
+                         "    Come   and <a href=\"c.html\">visit us all</a>.\n  </p>\n</body>"));
+    // A word taken out takes the space on the side that leaves the markup
+    // alone: the one inside its own element, not the one between two.
+    CHECK_EQ(EditLine("<nav>\n  <a href=\"a\">About us</a>\n  <a href=\"s\">Shop</a>\n</nav>", "nav", "About Shop"),
+             std::string("<nav>\n  <a href=\"a\">About</a>\n  <a href=\"s\">Shop</a>\n</nav>"));
+    CHECK_EQ(EditLine("<p>one two three</p>", "p", "one three"), std::string("<p>one three</p>"));
+    // What is typed is escaped; characters outside ASCII go in as they are.
+    CHECK_EQ(EditLine("<p>Prices</p>", "p", "Prices < 5 \xE2\x82\xAC & \"more\""),
+             std::string("<p>Prices &lt; 5 \xE2\x82\xAC &amp; \"more\"</p>"));
+    // ... or, for a file that is not UTF-8, as numeric references.
+    SourceEditOptions ascii;
+    ascii.asciiOnly = true;
+    CHECK_EQ(EditLine("<p>Caf&eacute;</p>", "p", "Caf\xC3\xA9 \xC3\xA0 la carte", &shown, ascii),
+             std::string("<p>Caf&eacute; &#224; la carte</p>"));
+    CHECK_EQ(shown, std::string("Caf\xC3\xA9"));
+    // An entity is one character: deleted whole, kept whole.
+    CHECK_EQ(EditLine("<p>Miller &amp; Sons</p>", "p", "Miller  Sons"), std::string("<p>Miller  Sons</p>"));
+    CHECK_EQ(EditLine("<p>Miller &amp; Sons</p>", "p", "Miller & Sons Ltd"), std::string("<p>Miller &amp; Sons Ltd</p>"));
+
+    // Line breaks: shown as lines; a new one is written as the line's own <br>.
+    const std::string hours = "<p>Mon 6-18<br />Sat 7-13</p>";
+    CHECK_EQ(EditLine(hours, "p", "Mon 6-18\nSat 7-13\nSun closed", &shown), std::string("<p>Mon 6-18<br />Sat 7-13<br />Sun closed</p>"));
+    CHECK_EQ(shown, std::string("Mon 6-18\nSat 7-13"));
+    // ... joined lines lose theirs; a line with none takes the option's.
+    CHECK_EQ(EditLine(hours, "p", "Mon 6-18, Sat 7-13"), std::string("<p>Mon 6-18, Sat 7-13</p>"));
+    CHECK_EQ(EditLine("<p>One</p>", "p", "One\r\nTwo"), std::string("<p>One<br>Two</p>"));
+    SourceEditOptions xhtml;
+    xhtml.lineBreak = "<br />";
+    CHECK_EQ(EditLine("<p>One</p>", "p", "One\nTwo", nullptr, xhtml), std::string("<p>One<br />Two</p>"));
+
+    // Preserved white space: every space and line break is a character.
+    CHECK_EQ(EditLine("<pre>a  b\n  c</pre>", "pre", "a  b\n  c\nd", &shown, {}, true), std::string("<pre>a  b\n  c\nd</pre>"));
+    CHECK_EQ(shown, std::string("a  b\n  c"));
+
+    // All of the text gone: the elements stay, empty.
+    CHECK_EQ(EditLine("<h1>Old <i>title</i></h1>", "h1", ""), std::string("<h1><i></i></h1>"));
+    // Everything replaced: the new text takes the first words' place.
+    CHECK_EQ(EditLine("<h1>Old <i>title</i></h1>", "h1", "New"), std::string("<h1>New<i></i></h1>"));
+    // A text in UTF-8 is cut between characters, never inside one.
+    CHECK_EQ(EditLine("<p>\xC3\xA4\xC3\xB6</p>", "p", "\xC3\xA4\xC3\xBC"), std::string("<p>\xC3\xA4\xC3\xBC</p>"));
+
+    // A node that is not in the source cannot be edited - and is not.
+    Node made;
+    made.type = NodeType::Text;
+    made.text = "by hand";
+    SourceText handmade("<p>by hand</p>", {SourceTextPart{&made, false}});
+    CHECK(!handmade.Editable());
+    CHECK(handmade.EditsFor("other").empty());
+
+    // Edits that overlap or reach past the end are refused, the source kept.
+    std::string source = "abcdef";
+    CHECK(!ApplySourceEdits(source, {SourceEdit{1, 4, "x"}, SourceEdit{3, 5, "y"}}));
+    CHECK(!ApplySourceEdits(source, {SourceEdit{4, 9, "x"}}));
+    CHECK_EQ(source, std::string("abcdef"));
+    CHECK(ApplySourceEdits(source, {SourceEdit{4, 5, "E"}, SourceEdit{0, 1, "A"}}));
+    CHECK_EQ(source, std::string("AbcdEf"));
+    CHECK_EQ(EscapeSourceText("a<b>&\xC3\xA9", ascii), std::string("a&lt;b&gt;&amp;&#233;"));
+}
+
 int main() {
     TestParserForeignContentOnThreads();
     TestSelectorMatchingOnForeignTree();
@@ -1694,6 +1860,8 @@ int main() {
     TestFlexProperties();
     TestGridProperties();
     TestGridLines();
+    TestSourceOffsets();
+    TestSourceText();
 
     std::printf("%s: %d checks, %d failures\n",
                 failures == 0 ? "PASS" : "FAIL", checks, failures);

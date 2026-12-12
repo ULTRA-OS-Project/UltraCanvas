@@ -24,6 +24,33 @@ name: iOS build
 # Phase 6: the device job also builds DemoApp for devices, unsigned, and
 # checks its binary is a device one with the privacy manifest beside it.
 #
+# The packages a run leaves (UltraCanvas/OS/iOS/README.md, "The packages a CI
+# run leaves", says how each is run):
+#   UltraCanvas-ios-simulator-arm64   the simulator's .app, zipped: for the
+#                                     simulator of an Apple-silicon Mac
+#   UltraCanvas-ios-simulator-x86_64  the same for an Intel Mac's simulator
+#                                     (or a macOS virtual machine's), built
+#                                     without GL surfaces - only when asked
+#                                     for: the dispatch's intel_simulator
+#                                     box, or the variable IOS_INTEL_SIMULATOR
+#   UltraCanvas-ios-device-unsigned   the device's .app, zipped, unsigned:
+#                                     scripts/ios-sign-app.sh signs it on a
+#                                     Mac with a developer certificate
+#   UltraCanvas-ios-ipa               signed .ipa files, one per kind of
+#                                     provisioning profile the repository's
+#                                     secrets hold: -development / -adhoc
+#                                     install on the profile's devices,
+#                                     -appstore goes to App Store Connect
+# Signing needs the secrets IOS_CERTIFICATES_P12, IOS_CERTIFICATES_PASSWORD
+# and IOS_PROFILES, and the variable IOS_BUNDLE_PREFIX (the prefix the
+# profiles' bundle identifiers have); without them the device job stops at
+# the unsigned app. A dispatch with the testflight box uploads the -appstore
+# packages to App Store Connect, with the secrets APPSTORE_API_KEY_ID,
+# APPSTORE_API_ISSUER_ID and APPSTORE_API_PRIVATE_KEY. The apps (not the
+# sysroots) are built with the newest Xcode the runner has, or the one the
+# variable IOS_XCODE names: App Store Connect takes only what the current
+# SDK built.
+#
 # Phase 4 (UltraNet): the sysroots carry the manifest's net feature (OpenSSL,
 # c-ares, curl), the core is configured with UltraNet, and
 # Tests/UltraNet/UltraNetIosCheck.cpp - a command-line program - runs inside
@@ -57,6 +84,9 @@ on:
       - 'scripts/ios-sign-app.sh'
       - 'scripts/ios-app-icon.sh'
       - 'scripts/ios-package-ipa.sh'
+      - 'scripts/ios-make-ipas.sh'
+      - 'scripts/ios-profile.py'
+      - 'scripts/ios-bundle-keys.sh'
       - 'UltraCanvas/OS/iOS/**'
       - 'UltraCanvas/core/UltraNet/**'
       - 'UltraCanvas/OS/Linux/UltraNetTlsImpl.cpp'
@@ -73,6 +103,15 @@ on:
       - 'CMakeLists.txt'
       - 'UltraCanvas/CMakeLists.txt'
   workflow_dispatch:
+    inputs:
+      intel_simulator:
+        description: "Also build the simulator app for Intel Macs and macOS virtual machines (x86_64; a cold sysroot build takes an hour or more)"
+        type: boolean
+        default: false
+      testflight:
+        description: "Upload the App Store packages to App Store Connect (TestFlight); needs the signing and APPSTORE_API_* secrets"
+        type: boolean
+        default: false
 
 # A newer push cancels a pull request's run in progress; on main nothing is
 # cancelled (as android-build.yml).
@@ -92,12 +131,19 @@ jobs:
     strategy:
       # One SDK failing says nothing about the other; let both finish.
       fail-fast: false
+      # The simulator for Apple silicon and the device always; the Intel
+      # simulator (x86_64, what a macOS virtual machine on a PC has) when the
+      # dispatch asks for it or the variable IOS_INTEL_SIMULATOR is "true".
+      # Its sysroot has no ANGLE (gl OFF): one port fewer to carry for a
+      # build that mostly runs where there is no Metal to draw with.
       matrix:
-        include:
-          - kind: simulator
-            triplet: arm64-ios-simulator-ultracanvas
-          - kind: device
-            triplet: arm64-ios-ultracanvas
+        include: >-
+          ${{ fromJSON(format('[{0},{1}{2}]',
+          '{"kind":"simulator","triplet":"arm64-ios-simulator-ultracanvas","sdk":"iphonesimulator","arch":"arm64","features":"--with-net --with-gl","gl":"ON"}',
+          '{"kind":"device","triplet":"arm64-ios-ultracanvas","sdk":"iphoneos","arch":"arm64","features":"--with-net --with-gl","gl":"ON"}',
+          (inputs.intel_simulator || vars.IOS_INTEL_SIMULATOR == 'true')
+          && ',{"kind":"simulator-x86_64","triplet":"x64-ios-simulator-ultracanvas","sdk":"iphonesimulator","arch":"x86_64","features":"--with-net","gl":"OFF"}'
+          || '')) }}
     # bash -eo pipefail (GitHub's `shell: bash`), not the default bash -e: a
     # step that pipes the sysroot script into `tail` must fail when the
     # script does - without it a failed build passed with an empty prefix.
@@ -107,6 +153,15 @@ jobs:
     env:
       KIND: ${{ matrix.kind }}
       TRIPLET: ${{ matrix.triplet }}
+      ARCH: ${{ matrix.arch }}
+      FEATURES: ${{ matrix.features }}
+      # The apps packaged for people to run; the check apps are not.
+      IOS_APPS: UltraCanvasDemo UltraFiler
+      # Whether the repository has what signing needs (a step cannot test a
+      # secret, an environment variable it can).
+      HAVE_SIGNING: ${{ secrets.IOS_CERTIFICATES_P12 != '' && secrets.IOS_PROFILES != '' }}
+      # The icon must flatten: a transparent one is refused by the App Store.
+      UC_IOS_ICON_STRICT: "1"
       VCPKG_CACHE: ${{ github.workspace }}/.vcpkg/binary-cache
       VCPKG_DOWNLOADS: ${{ github.workspace }}/.vcpkg/downloads
     steps:
@@ -120,6 +175,7 @@ jobs:
           brew install pkg-config autoconf autoconf-archive automake libtool nasm ninja
           xcrun --sdk iphonesimulator --show-sdk-version
           xcrun --sdk iphoneos --show-sdk-version
+          ls -d /Applications/Xcode*.app
 
       # vcpkg's binary cache, keyed by the manifest, the triplets, the libvips
       # overlay and the script (which pins the vcpkg commit); restore-keys
@@ -153,7 +209,8 @@ jobs:
           # from inside the source tree.
           UC_IOS_SYSROOT: ${{ runner.temp }}/ios-sysroot
         run: |
-          prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net --with-gl "$KIND" | tail -n 1)
+          # shellcheck disable=SC2086  # FEATURES is a list of options
+          prefix=$(scripts/ios-bootstrap-sysroot.sh $FEATURES "$KIND" | tail -n 1)
           echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
           echo "Libraries for $KIND in $prefix"
 
@@ -172,7 +229,8 @@ jobs:
           key: ios-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/iOS/packaging/**', 'MacOS/deps/ports/libvips/**', 'scripts/ios-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Check the sysroot
-        run: scripts/ios-check-sysroot.sh "${{ steps.sysroot.outputs.prefix }}" "$KIND" --with-net --with-gl
+        # shellcheck disable=SC2086  # FEATURES is a list of options
+        run: scripts/ios-check-sysroot.sh "${{ steps.sysroot.outputs.prefix }}" "$KIND" $FEATURES
 
       # What is in it, for the run's summary: each library's pkg-config
       # version, so a later phase can see what it links against.
@@ -219,15 +277,47 @@ jobs:
             .vcpkg/vcpkg/buildtrees/*/*.log
           if-no-files-found: ignore
 
-      # ===== Phase 6: DemoApp for devices, unsigned =====
+      # The apps are built with the newest Xcode the runner has (not a beta
+      # or a release candidate), or the one the variable IOS_XCODE names
+      # ("26.3"): App Store Connect takes only apps built with the current
+      # SDK - iOS 26 since 2026-04-28 - and the runner's default Xcode is an
+      # older one. The sysroot above keeps the default, so vcpkg's binary
+      # cache keeps hitting; static libraries built with one SDK link into an
+      # app built with a newer one. Both jobs switch, so the simulator runs
+      # what the device package is.
+      - name: Select the Xcode the apps are built with
+        env:
+          WANT: ${{ vars.IOS_XCODE }}
+        run: |
+          if [ -n "$WANT" ]; then
+            xcode="/Applications/Xcode_$WANT.app"
+          else
+            xcode="$(ls -d /Applications/Xcode_[0-9]*.app | grep -viE 'beta|candidate|_rc' | sort -V | tail -n 1)"
+          fi
+          if [ ! -d "$xcode" ]; then
+            echo "::error::no Xcode at '$xcode' (the variable IOS_XCODE is '$WANT'); the runner has:"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          echo "iOS SDK $(xcrun --sdk iphoneos --show-sdk-version), simulator SDK $(xcrun --sdk iphonesimulator --show-sdk-version)"
+          echo "The apps are built with $(xcodebuild -version | tr '\n' ' ')- iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)" >> "$GITHUB_STEP_SUMMARY"
+
+      # ===== Phase 6: the apps for devices =====
       # The same configure against the device sysroot and the iphoneos SDK:
-      # it proves the app compiles and links for an iPhone. Signing needs a
-      # team's identity and profile, which CI has not
-      # (scripts/ios-sign-app.sh signs it by hand, OS/iOS/README.md). The
-      # app's binary must be a device one (LC_BUILD_VERSION platform 2) and
-      # carry the privacy manifest.
-      - name: Configure and build DemoApp (device)
+      # it proves the apps (IOS_APPS) compile and link for an iPhone. The bundle
+      # identifiers start with the variable IOS_BUNDLE_PREFIX (org.ultraos
+      # without it): a provisioning profile names the identifier it signs.
+      # The build number is the run's, so App Store Connect never sees one
+      # twice. The app's binary must be a device one (LC_BUILD_VERSION
+      # platform 2) and carry the privacy manifest, the icon and the keys an
+      # upload is checked for.
+      - name: Configure and build the apps (device)
         if: matrix.kind == 'device'
+        env:
+          BUNDLE_PREFIX: ${{ vars.IOS_BUNDLE_PREFIX || 'org.ultraos' }}
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
         run: |
           prefix="${{ steps.sysroot.outputs.prefix }}"
           sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
@@ -242,33 +332,187 @@ jobs:
             -DPKG_CONFIG_ARGN=--static \
             -DULTRACANVAS_ENABLE_NET=ON \
             -DULTRACANVAS_ENABLE_GL=ON \
+            -DULTRACANVAS_IOS_BUNDLE_PREFIX="$BUNDLE_PREFIX" \
+            -DULTRACANVAS_IOS_BUILD_NUMBER="$BUILD_NUMBER" \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build build-ios-device --target UltraCanvasDemo --parallel "$(sysctl -n hw.ncpu)" -- -k 0
-          app="$(find build-ios-device -maxdepth 3 -name UltraCanvasDemo.app -type d -print -quit)"
-          if [ -z "$app" ]; then
-            echo "::error::UltraCanvasDemo.app was not built for devices"
+          # shellcheck disable=SC2086 # one target per app
+          cmake --build build-ios-device --target $IOS_APPS --parallel "$(sysctl -n hw.ncpu)" -- -k 0
+          for name in $IOS_APPS; do
+            app="$(find build-ios-device -maxdepth 3 -name "$name.app" -type d -print -quit)"
+            if [ -z "$app" ]; then
+              echo "::error::$name.app was not built for devices"
+              exit 1
+            fi
+            exe="$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+            platforms="$(otool -l "$exe" | awk '/cmd LC_BUILD_VERSION/ {b=1; next} b && $1=="platform" {print $2; b=0}' | sort -u | tr '\n' ' ')"
+            echo "$name for devices: $(du -sh "$app" | cut -f1), platform(s) $platforms"
+            if [ "${platforms% }" != "2" ]; then
+              echo "::error::$exe is built for platform(s) $platforms, not iOS devices (2)"
+              exit 1
+            fi
+            plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
+            # The home screen icon (scripts/ios-app-icon.sh): the compiled
+            # asset catalog, and the keys that name it.
+            test -f "$app/Assets.car" || { echo "::error::no Assets.car (app icon) in $app"; exit 1; }
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$app/Info.plist"
+            # What App Store Connect reads of the build (scripts/ios-bundle-keys.sh).
+            for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion \
+                       DTSDKName DTXcode DTXcodeBuild DTPlatformName; do
+              value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist" 2>/dev/null || true)"
+              if [ -z "$value" ]; then
+                echo "::error::$app/Info.plist has no $key"
+                exit 1
+              fi
+              echo "$key = $value"
+            done
+            sdk_in_binary="$(otool -l "$exe" | awk '/cmd LC_BUILD_VERSION/ {b=1; next} b && $1=="sdk" {print $2; b=0}' | sort -u | tr '\n' ' ')"
+            echo "The binary was linked with the iOS SDK ${sdk_in_binary}"
+          done
+
+      # The device app as it was built, for whoever signs it themselves
+      # (scripts/ios-sign-app.sh on a Mac with their certificate). Zipped by
+      # ditto first: an artifact does not keep the executable bit.
+      - name: Pack the unsigned device apps
+        if: matrix.kind == 'device'
+        run: |
+          mkdir -p ios-packages/unsigned
+          for name in $IOS_APPS; do
+            app="$(find build-ios-device -maxdepth 3 -name "$name.app" -type d -print -quit)"
+            ditto -c -k --sequesterRsrc --keepParent "$app" "ios-packages/unsigned/$name-device-unsigned.zip"
+          done
+          ls -lh ios-packages/unsigned
+          {
+            echo "### iOS device apps"
+            echo
+            echo "\`UltraCanvas-ios-device-unsigned\`: $IOS_APPS for iPhone and iPad, unsigned (\`scripts/ios-sign-app.sh\` signs one)."
+            if [ "$HAVE_SIGNING" != true ]; then
+              echo
+              echo "No signed packages: the repository has no signing secrets (\`IOS_CERTIFICATES_P12\`, \`IOS_CERTIFICATES_PASSWORD\`, \`IOS_PROFILES\`) - \`UltraCanvas/OS/iOS/README.md\`, *Signed packages from CI*."
+            fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the unsigned device apps
+        if: matrix.kind == 'device'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraCanvas-ios-device-unsigned
+          path: ios-packages/unsigned/
+          retention-days: 30
+
+      # ===== Signed packages, when the repository has the secrets =====
+      # A keychain of its own, made for this job and deleted at its end,
+      # holds the certificates; codesign finds them through the search list.
+      - name: Import the signing certificates
+        if: matrix.kind == 'device' && env.HAVE_SIGNING == 'true'
+        env:
+          CERTIFICATES_P12: ${{ secrets.IOS_CERTIFICATES_P12 }}
+          CERTIFICATES_PASSWORD: ${{ secrets.IOS_CERTIFICATES_PASSWORD }}
+          PROFILES: ${{ secrets.IOS_PROFILES }}
+        run: |
+          keychain="$RUNNER_TEMP/ultracanvas-signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          printf '%s' "$CERTIFICATES_P12" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/certificates.p12"
+          security import "$RUNNER_TEMP/certificates.p12" -P "$CERTIFICATES_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          rm -f "$RUNNER_TEMP/certificates.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" >/dev/null
+          # In front of the keychains already searched.
+          # shellcheck disable=SC2046  # one word per keychain
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "The identities to sign with:"
+          security find-identity -v -p codesigning "$keychain"
+
+          # IOS_PROFILES: one .mobileprovision, or a zip of several, base64.
+          profiles="$RUNNER_TEMP/ios-profiles"
+          mkdir -p "$profiles"
+          printf '%s' "$PROFILES" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/profiles.bin"
+          if [ "$(head -c 2 "$RUNNER_TEMP/profiles.bin")" = "PK" ]; then
+            unzip -q -j -o "$RUNNER_TEMP/profiles.bin" -d "$profiles"
+            find "$profiles" -name '._*' -delete
+          else
+            cp "$RUNNER_TEMP/profiles.bin" "$profiles/profile.mobileprovision"
+          fi
+          rm -f "$RUNNER_TEMP/profiles.bin"
+          echo "IOS_PROFILES_DIR=$profiles" >> "$GITHUB_ENV"
+
+      # One .ipa per app and per kind of profile that fits it
+      # (scripts/ios-make-ipas.sh); the run's summary lists them.
+      - name: Sign and pack the device apps
+        if: matrix.kind == 'device' && env.HAVE_SIGNING == 'true'
+        run: |
+          apps=()
+          for name in $IOS_APPS; do
+            apps+=("$(find build-ios-device -maxdepth 3 -name "$name.app" -type d -print -quit)")
+          done
+          scripts/ios-make-ipas.sh "$IOS_PROFILES_DIR" ios-packages/ipa "${apps[@]}"
+          ls -lh ios-packages/ipa
+
+      - name: Upload the signed packages
+        if: matrix.kind == 'device' && env.HAVE_SIGNING == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraCanvas-ios-ipa
+          path: ios-packages/ipa/
+          retention-days: 30
+
+      # Only when a person asks (the dispatch's testflight box), never on a
+      # push: an upload is a build in App Store Connect, which nothing takes
+      # back. The app's record must exist there (its bundle identifier), and
+      # each upload needs a build number of its own - the run's. altool
+      # checks the package as it uploads.
+      - name: Upload to App Store Connect (TestFlight)
+        if: matrix.kind == 'device' && inputs.testflight
+        env:
+          API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        run: |
+          if [ -z "$API_KEY_ID" ] || [ -z "$API_ISSUER_ID" ] || [ -z "$API_PRIVATE_KEY" ]; then
+            echo "::error::an upload needs the secrets APPSTORE_API_KEY_ID, APPSTORE_API_ISSUER_ID and APPSTORE_API_PRIVATE_KEY (UltraCanvas/OS/iOS/README.md, 'Signed packages from CI')"
             exit 1
           fi
-          exe="$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
-          platforms="$(otool -l "$exe" | awk '/cmd LC_BUILD_VERSION/ {b=1; next} b && $1=="platform" {print $2; b=0}' | sort -u | tr '\n' ' ')"
-          echo "DemoApp for devices: $(du -sh "$app" | cut -f1), platform(s) $platforms"
-          if [ "${platforms% }" != "2" ]; then
-            echo "::error::$exe is built for platform(s) $platforms, not iOS devices (2)"
+          shopt -s nullglob
+          ipas=(ios-packages/ipa/*-appstore.ipa)
+          if [ "${#ipas[@]}" -eq 0 ]; then
+            echo "::error::there is no App Store package to upload: IOS_PROFILES needs an App Store profile for the app, and IOS_CERTIFICATES_P12 its Apple Distribution certificate"
             exit 1
           fi
-          plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
-          # The home screen icon (scripts/ios-app-icon.sh): the compiled
-          # asset catalog, and the keys that name it.
-          test -f "$app/Assets.car" || { echo "::error::no Assets.car (app icon) in $app"; exit 1; }
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$app/Info.plist"
+          # altool looks for the key by its name in this folder.
+          keys="$HOME/.appstoreconnect/private_keys"
+          key="$keys/AuthKey_$API_KEY_ID.p8"
+          mkdir -p "$keys"
+          trap 'rm -f "$key"' EXIT
+          if grep -q "BEGIN PRIVATE KEY" <<<"$API_PRIVATE_KEY"; then
+            printf '%s\n' "$API_PRIVATE_KEY" > "$key"
+          else
+            printf '%s' "$API_PRIVATE_KEY" | tr -d '[:space:]' | base64 --decode > "$key"
+          fi
+          chmod 600 "$key"
+          for ipa in "${ipas[@]}"; do
+            echo "Uploading $ipa"
+            xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$API_KEY_ID" --apiIssuer "$API_ISSUER_ID"
+            echo "Uploaded \`$(basename "$ipa")\` to App Store Connect as build ${{ github.run_number }}.${{ github.run_attempt }}; it shows under TestFlight once Apple has processed it." >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Delete the signing keychain
+        if: always() && matrix.kind == 'device' && env.SIGNING_KEYCHAIN != ''
+        run: |
+          security delete-keychain "$SIGNING_KEYCHAIN" || true
+          rm -rf "$IOS_PROFILES_DIR"
 
       # ===== Phase 2: the core and DemoApp, on the simulator =====
       # pkg-config sees the sysroot only (PKG_CONFIG_LIBDIR, not _PATH), so
       # nothing can fall back to a library Homebrew installed on the runner,
       # and asks for the static link lists (the sysroot is static). Libraries
       # found with find_library come from the sysroot or the SDK only.
+      # Both simulator rows build (arm64, and x86_64 when asked for); only
+      # the arm64 one is run below - the runner is an Apple-silicon Mac.
       - name: Configure (simulator)
-        if: matrix.kind == 'simulator'
+        if: matrix.sdk == 'iphonesimulator'
         run: |
           prefix="${{ steps.sysroot.outputs.prefix }}"
           sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
@@ -276,38 +520,72 @@ jobs:
           cmake -G Ninja -B build-ios \
             -DCMAKE_SYSTEM_NAME=iOS \
             -DCMAKE_OSX_SYSROOT=iphonesimulator \
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_ARCHITECTURES="$ARCH" \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
             -DCMAKE_FIND_ROOT_PATH="$prefix;$sdk" \
             -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
             -DPKG_CONFIG_ARGN=--static \
             -DULTRACANVAS_ENABLE_NET=ON \
-            -DULTRACANVAS_ENABLE_GL=ON \
+            -DULTRACANVAS_ENABLE_GL=${{ matrix.gl }} \
             -DCMAKE_BUILD_TYPE=Release
 
       # -k 0: past a failing source, so one run lists every one (the core
       # had never been compiled for iOS before this workflow).
       - name: Build the core library (simulator)
-        if: matrix.kind == 'simulator'
+        if: matrix.sdk == 'iphonesimulator'
         run: |
           prefix="${{ steps.sysroot.outputs.prefix }}"
           export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig"
           cmake --build build-ios --target UltraCanvas --parallel "$(sysctl -n hw.ncpu)" -- -k 0
 
-      - name: Build DemoApp (simulator)
-        if: matrix.kind == 'simulator'
+      - name: Build the apps (simulator)
+        if: matrix.sdk == 'iphonesimulator'
         run: |
           prefix="${{ steps.sysroot.outputs.prefix }}"
           export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig"
-          cmake --build build-ios --target UltraCanvasDemo --parallel "$(sysctl -n hw.ncpu)" -- -k 0
-          app="$(find build-ios -maxdepth 3 -name UltraCanvasDemo.app -type d -print -quit)"
-          if [ -z "$app" ]; then
-            echo "::error::UltraCanvasDemo.app was not built"
-            exit 1
-          fi
-          echo "APP=$app" >> "$GITHUB_ENV"
-          du -sh "$app"
-          plutil -p "$app/Info.plist"
+          # shellcheck disable=SC2086 # one target per app
+          cmake --build build-ios --target $IOS_APPS --parallel "$(sysctl -n hw.ncpu)" -- -k 0
+          for name in $IOS_APPS; do
+            app="$(find build-ios -maxdepth 3 -name "$name.app" -type d -print -quit)"
+            if [ -z "$app" ]; then
+              echo "::error::$name.app was not built"
+              exit 1
+            fi
+            du -sh "$app"
+            plutil -p "$app/Info.plist"
+            lipo -archs "$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          done
+          echo "APP=$(find build-ios -maxdepth 3 -name UltraCanvasDemo.app -type d -print -quit)" >> "$GITHUB_ENV"
+          echo "FILER_APP=$(find build-ios -maxdepth 3 -name UltraFiler.app -type d -print -quit)" >> "$GITHUB_ENV"
+
+      # The simulator's app for people to run: unzip it on a Mac whose
+      # simulator has this architecture, then `xcrun simctl install booted
+      # UltraCanvasDemo.app` (OS/iOS/README.md). A simulator runs an unsigned
+      # app, so this needs no account. Zipped by ditto first: an artifact
+      # does not keep the executable bit.
+      - name: Pack the simulator apps
+        if: matrix.sdk == 'iphonesimulator'
+        run: |
+          mkdir -p ios-packages/simulator
+          for name in $IOS_APPS; do
+            app="$(find build-ios -maxdepth 3 -name "$name.app" -type d -print -quit)"
+            ditto -c -k --sequesterRsrc --keepParent "$app" "ios-packages/simulator/$name-simulator-$ARCH.zip"
+          done
+          ls -lh ios-packages/simulator
+          {
+            echo "### iOS simulator apps ($ARCH)"
+            echo
+            echo "\`UltraCanvas-ios-simulator-$ARCH\`: $IOS_APPS for the iOS simulator of $( [ "$ARCH" = arm64 ] && echo "an Apple-silicon Mac" || echo "an Intel Mac or a macOS virtual machine (no GL surfaces)" ). Unzip, then \`xcrun simctl install booted <App>.app\`."
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the simulator apps
+        if: matrix.sdk == 'iphonesimulator'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraCanvas-ios-simulator-${{ matrix.arch }}
+          path: ios-packages/simulator/
+          retention-days: 30
 
       # The first iPhone simulator the runner's Xcode has, booted, the app
       # installed and launched with its output in a file; after a while it
@@ -360,6 +638,39 @@ jobs:
           # leaves it one colour (the root view's black).
           if ! python3 scripts/ios-check-screenshot.py ios-run/screenshot.png; then
             echo "::error::UltraCanvasDemo runs but its screen is empty (screenshot in the artifact)"
+            exit 1
+          fi
+
+      # UltraFiler on the same simulator: it opens its container (HOME) and
+      # must still be running, and drawing, after a while. Runs after a
+      # failed DemoApp too: the two say different things.
+      - name: Run UltraFiler on a simulator
+        if: (success() || failure()) && matrix.kind == 'simulator' && env.UDID != '' && env.FILER_APP != ''
+        timeout-minutes: 10
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          mkdir -p ios-run
+          xcrun simctl install "$UDID" "$FILER_APP"
+          xcrun simctl launch --terminate-running-process \
+            --stdout="$PWD/ios-run/ultrafiler-stdout.txt" --stderr="$PWD/ios-run/ultrafiler-stderr.txt" \
+            "$UDID" org.ultraos.UltraFiler
+          sleep 30
+          xcrun simctl io "$UDID" screenshot ios-run/ultrafiler-screenshot.png || true
+          services="$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null || true)"
+          running=0
+          if grep -q 'org.ultraos.UltraFiler' <<<"$services"; then running=1; fi
+          xcrun simctl spawn "$UDID" log show --last 2m --style compact \
+            --predicate 'process == "UltraFiler"' > ios-run/ultrafiler-system-log.txt 2>&1 || true
+          echo "--- stderr"; tail -n 40 ios-run/ultrafiler-stderr.txt || true
+          echo "--- system log (last 80 lines)"; tail -n 80 ios-run/ultrafiler-system-log.txt || true
+          if [ "$running" != 1 ]; then
+            echo "::error::UltraFiler is not running 30 s after launch (see the artifact's logs)"
+            cp ~/Library/Logs/DiagnosticReports/UltraFiler* ios-run/ 2>/dev/null || true
+            exit 1
+          fi
+          echo "UltraFiler is running"
+          if ! python3 scripts/ios-check-screenshot.py ios-run/ultrafiler-screenshot.png; then
+            echo "::error::UltraFiler runs but its screen is empty (screenshot in the artifact)"
             exit 1
           fi
 

@@ -1,11 +1,14 @@
 // Apps/UltraAIServerAdmin/ui/ServerAdminWindow.cpp
 // UltraAI ServerAdmin's window (ServerAdminWindow.h).
+// Version: 0.2.0 - Connection > Display > Theme: System, Light or Dark for this program alone
 // Version: 0.1.0
 // Author: UltraAI Module
 
 #include "ServerAdminWindow.h"
 
 #include "UltraCanvasAlert.h"
+#include "UltraCanvasAppLookChoice.h"
+#include "UltraCanvasDropdown.h"
 #include "UltraCanvasDataFolder.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
@@ -335,6 +338,15 @@ void ServerAdminWindow::BuildConnectionPage() {
         "withdrawn model stays installed where it is, but is offered no more. The token is never stored by this "
         "tool; ULTRAAI_SERVER_TOKEN in the environment fills it in.")));
     body->AddChild(help);
+
+    // This program's own look, whatever the desktop shows: there is no
+    // settings page, and Connection is the one every start opens on.
+    auto display = Theme::Surface("saC.display", Theme::kInnerGap);
+    display->AddChild(Theme::Text("saC.display.title", Tr("Display"), 14.0f, FontWeight::Bold));
+    display->AddChild(Theme::Field("saC.themeRow", AppLookCaption(),
+                                   Theme::Pin(CreateAppLookDropdown("saC.theme", 200, Theme::kControlHeight))));
+    display->AddChild(Theme::Caption("saC.themeHint", AppLookNote()));
+    body->AddChild(display);
 }
 
 void ServerAdminWindow::LoadConnectionSettings() {

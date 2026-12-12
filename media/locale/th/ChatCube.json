@@ -179,6 +179,7 @@
   "Food & drink": "อาหารและเครื่องดื่ม",
   "Getting this ID back": "การนำ ID นี้กลับมา",
   "Give the group a name.": "ตั้งชื่อให้กลุ่ม",
+  "Go to the newest message": "ไปยังข้อความล่าสุด",
   "Group - ChatCube": "กลุ่ม - ChatCube",
   "Group name": "ชื่อกลุ่ม",
   "Group settings…": "การตั้งค่ากลุ่ม…",
@@ -555,5 +556,8 @@
   },
   "{n} member": {
     "other": "สมาชิก {n} คน"
+  },
+  "{n} new message - go to it": {
+    "other": "ข้อความใหม่ {n} ข้อความ - ไปที่ข้อความ"
   }
 }

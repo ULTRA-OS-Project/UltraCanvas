@@ -343,7 +343,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (tolerant HTML/XHTML: unclosed elements, void and self-closing tags,
   comments, CDATA, doctype and `quirksMode`, entities, raw-text `<style>` /
   `<script>`; `Errors()` lists repairs; inside an inline `<svg>` / `<math>`
-  the names keep their vocabulary's case, `linearGradient`, `viewBox`).
+  the names keep their vocabulary's case, `linearGradient`, `viewBox`;
+  every node read from the text carries `sourceStart` / `sourceEnd`, its
+  byte range there).
   `Node` (one struct per node; HTML tag and attribute names lower-case,
   attribute lookup exact then case-insensitive) with `GetAttribute`, `HasClass`,
   `ClassList`, `TextContent`, `FindFirst`, `ForEachElement`; `Document` with
@@ -359,6 +361,15 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `<br>`, table rows and cells, list items, `<pre>` - and leaves out hidden
   content; `ExtractPlainText(const Node&)` the single line for a parsed
   element).
+- **HTMLSourceText** (`HTMLReader/HTMLSourceText.h`) — a line of text edited
+  in the HTML source and nowhere else: `SourceText(source, parts)` maps the
+  nodes one line shows (`SourceTextPart`; the element builder's
+  `BuildResult::textRuns` lists them per label) onto the bytes they were
+  read from, `Text()` is the line as a field shows it, `EditsFor(edited)`
+  the fewest `SourceEdit`s that make it read `edited` (word-level diff,
+  entities and markup kept, typed text escaped, a newline the line's own
+  `<br>`, `asciiOnly` for files that are not UTF-8); `ApplySourceEdits`,
+  `EscapeSourceText`. Used by UltraPress's website editor.
 - **CSSStyleSheet** (`HTMLReader/CSSStyleSheet.h`) — `StyleSheet::ParseAppend`
   (rules with specificity and source order, `@media` against
   `SetMediaWidth`, comments), `ParseDeclarationList` (a `style=""` value),
@@ -1163,6 +1174,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   UOS-Settings, UltraClipboard and UltraStore offer it.
   See `Docs/UltraCanvas/UltraCanvasProxySettings.md`.
 
+  One application's own look, whatever the desktop shows
+  (`UltraCanvasApplication::GetAppLook` / `SetAppLook`: "system", "light" or
+  "dark", kept in `Appearance.<App>.conf` - `AppearanceSettings::LoadFor` /
+  `SaveFor` - and applied over the host after `Appearance.conf`, the source
+  gaining `+app`). The control for it is `UltraCanvasAppLookChoice.h`:
+  `CreateAppLookDropdown`, `CreateAppLookSegments`, `AppLookMenuItem`,
+  `MakeAppLookPage` / `MakeAppLookRow` for a settings window and
+  `ShowAppLookDialog` for an application with no settings screen; every
+  application under `Apps/` that follows the desktop offers it.
+  See `Docs/UltraCanvas/UltraCanvasAppLookChoice.md`.
+
   A click on an application's notification that reaches it outside the bus
   - on Windows a toast clicked in the Action Center after the broker host
   quit, or with the application closed, which Windows then starts - comes to
@@ -1552,7 +1574,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     / WebDAV share) as labelled volumes; part of `ListMountedVolumes`, watched
     by the Linux monitor every two seconds.
   Wired up per platform by the `ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR`
-  condition in the **top-level** `CMakeLists.txt`; without it the core file
+  condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without it the core file
   compiles null-returning fallbacks and the monitor polls.
   See `Docs/UltraCanvas/UltraCanvasVolumeMonitor.md`.
 
@@ -1599,7 +1621,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   registered; calls on the UI thread, once per change),
   `IsWatchingSessionLock`, `NotifySessionLockChanged` (what backends, hosts
   with a lock of their own and tests call). Wired up by
-  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in the **top-level** `CMakeLists.txt`;
+  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in `cmake/UltraCanvasPlatformFeatures.cmake`;
   without it nothing is reported. Used by `UltraCanvasMediaViewer` to forget
   Unlock's passwords, and by UltraPaint for the passwords of a drop. See
   `Docs/UltraCanvas/UltraCanvasSessionLock.md`.
@@ -1852,6 +1874,11 @@ engine; these classes hold the pixels being edited and hand them to it.
   is as wide as the widest caption in the form, so the controls line up and a
   translated caption widens the column rather than clipping. Doc:
   `Docs/UltraCanvas/UltraCanvasFormLayout.md`.
+- **UltraCanvasGoToLineDialog** (`UltraCanvasGoToLineDialog.h`) — Go to
+  Line for a text editor: "Line number:", a field, Go / Cancel;
+  `Initialize(line, lines, column)` takes `line:column` as well,
+  `onGoToLine` / `onGoToLineColumn`, `ParseLineColumn`. Used by Texter and
+  CoderBox. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`.
 - **UltraCanvasMetadataDialog** (`dialogs/UltraCanvasMetadataDialog.h`) —
   read-only popup listing a file's metadata in an `UltraCanvasTextArea`
   (Markdown tables or plain text) with Copy; `ShowMetadataDialog()`. The text
@@ -1947,6 +1974,24 @@ engine; these classes hold the pixels being edited and hand them to it.
   PDF - Windows GDI, GutenPrint, IPP without PDF - which draw them instead of
   refusing the job. `IPrintPageTarget::GetRenderContext()` lets a source draw
   straight into a target's render context.
+- **Printing a picture or a PDF** (`UltraCanvasMediaPrint.h`) — what the
+  Media Viewer's *Print* (Ctrl+P) sends: `MakePicturePrintPdf(picture, page,
+  pdf, error)` puts a `PrintablePicture` (RGBA pixels, or a drawing as
+  vectors) on the page that fits it - the dialog's paper turned to the
+  picture, fitted inside the margins (`LayoutPictureOnPage`,
+  `PrepareOptionsForPicture`); `CreatePicturePrintPages(picture)` and
+  `CreatePdfPrintPages(pdf, error)` are the same as pages to draw for the
+  printers that cannot read a PDF (turned a quarter where they fit larger,
+  up to 300 dpi); `MakeDrawnPagesPdf(document, pdf, error)` draws an open
+  `IPDFDocument`'s pages into a new PDF with no password - a PDF opened with
+  its password prints that way. `PrintPictureWithDialog` /
+  `LoadPrintablePicture` print a picture in one call, and
+  `ClassifyPrintableFile` / `PrintFileWithDialog(path, parent)` print a file
+  by its type (picture, drawing, PDF, word-processing document, deck);
+  `PrintFileWithDialog(path, parent, password)` prints a protected PDF's
+  unlocked pages, `PrintNeedsPassword(result)` says one was refused for want
+  of it, and `PrintFileAskingForPassword(path, parent, done)` asks for it -
+  UltraFiler's *Print* uses them. Tested by `MediaPrintTest`.
 - **RichDocumentPrintPages** / `CreateRichDocumentPrintPages(editor)`
   (`UltraCanvasRichTextPrint.h`) — a word-processing document's pages as an
   `IPrintPageSource`, the pages `ExportToPdf` writes, laid out by a hidden

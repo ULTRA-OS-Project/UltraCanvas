@@ -51,6 +51,13 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.67.0 - onFolderActivated: a folder opened in the display (double-click / Enter) asks
+//                  the host first, which may take the step over (ActivateEntry)
+// Version: 1.66.0 - New Folder on a remote drive goes into rename once the server has made it
+//                  and it is listed; a pasted, moved or renamed entry takes its thumbnails along
+//                  (ThumbnailDiskCache::CarryOver) instead of having them decoded again;
+//                  RevealWhenListed / IsEntryOnScreen, for a host following files as they land;
+//                  a Refresh while a name is being typed waits for the rename to end
 // Version: 1.65.0 - New > and Open with > carry an icon on every entry: Folder and each
 //                   document kind (NewDocumentIconPath), an application without an icon of
 //                   its own a plain window, Other application an app grid
@@ -2633,7 +2640,7 @@ namespace UltraCanvas {
         filterAllEntries.clear();
         CancelScrollAnimations();   // the new folder starts at the top, at once
         scrollOffsetX = scrollOffsetY = 0;
-        CancelRename();
+        CloseRenameEditor();   // a refresh held for it is the scan below
         CancelPendingRename();
         ClearSelection();
         // A navigation may serve the listing straight from the prefetch cache.
@@ -2653,7 +2660,7 @@ namespace UltraCanvas {
         fileListEmptyMessage.clear();
         CancelScrollAnimations();
         scrollOffsetX = scrollOffsetY = 0;
-        CancelRename();
+        CloseRenameEditor();   // a refresh held for it is the scan below
         CancelPendingRename();
         ClearSelection();
         ScanFolder();
@@ -2732,6 +2739,13 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasFilerWidget::Refresh() {
+        // A name being typed: the rescan would rebuild the entries under the
+        // editor and close it, losing what was typed. Held until the rename
+        // ends (RunRefreshHeldForRename).
+        if (renamingIndex >= 0) {
+            refreshHeldForRename = true;
+            return;
+        }
         CancelRename();
         CancelPendingRename();
         // The folder itself may be what changed: deleted from the other pane
@@ -2915,7 +2929,9 @@ namespace UltraCanvas {
         for (size_t idx : selection)
             if (idx < entries.size()) selectedPaths.insert(entries[idx].path);
 
-        CancelRename();
+        // A refresh held for the rename runs at the end, on the filtered
+        // listing: run here it would rebuild what this is swapping.
+        CloseRenameEditor();
         CancelPendingRename();
         hoveredIndex = -1;
         lastClickedIndex = -1;
@@ -2949,6 +2965,7 @@ namespace UltraCanvas {
         // What is listed changed — hosts refresh their folder description
         // (item counts, status bar) from it, like after a rescan.
         if (onFolderRefreshed) onFolderRefreshed();
+        RunRefreshHeldForRename();
     }
 
     void UltraCanvasFilerWidget::SetFilterEmptyAction(const std::string& label,
@@ -3777,6 +3794,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasFilerWidget::ScanFolder(bool usePrefetched) {
+        refreshHeldForRename = false;   // this is the rescan it was waiting for
         // `selection` indexes `entries`, which is rebuilt below — remember what
         // is selected by path so a rescan (Refresh after a file operation, a
         // drop, ...) keeps the same files selected instead of whatever ends up
@@ -4194,6 +4212,64 @@ namespace UltraCanvas {
         // The listing itself changed (entries added / removed / renamed) —
         // hosts use this to refresh what they show about the folder.
         if (onFolderRefreshed) onFolderRefreshed();
+
+        // A folder New Folder asked a drive for: once the server has made it
+        // and it is listed, its name is put up for editing, as a local new
+        // folder's is at once. Only in the folder it was made in, and not
+        // after the user has had time to move on to other things.
+        if (!renameWhenListedName.empty()) {
+            const bool expired = std::chrono::steady_clock::now() - renameWhenListedSince >
+                                 kRenameWhenListedFor;
+            if (expired || currentPath != renameWhenListedFolder || fileListMode) {
+                renameWhenListedName.clear();
+            } else {
+                for (size_t i = 0; i < entries.size(); ++i) {
+                    if (!entries[i].isDirectory || entries[i].name != renameWhenListedName) continue;
+                    renameWhenListedName.clear();
+                    if (renamingIndex < 0) StartRename(i);
+                    break;
+                }
+            }
+        }
+
+        // A file the host asked to see as soon as it is listed: scrolled to
+        // once the layout of this listing is built (EnsureLayout).
+        if (!revealWhenListedPath.empty()) {
+            const std::string wanted = std::move(revealWhenListedPath);
+            revealWhenListedPath.clear();
+            for (size_t i = 0; i < entries.size(); ++i) {
+                if (entries[i].path != wanted) continue;
+                pendingRevealEntry = static_cast<int>(i);
+                break;
+            }
+        }
+    }
+
+    void UltraCanvasFilerWidget::RevealWhenListed(const std::string& path) {
+        revealWhenListedPath = path;
+    }
+
+    bool UltraCanvasFilerWidget::IsEntryOnScreen(const std::string& path) {
+        if (path.empty()) return false;
+        EnsureLayout();   // the items below are of the entries as listed now
+        auto b = GetLocalBounds();
+        const bool horizontal = IsHorizontal();
+        // The band a file can be seen in, as CaptureScrollAnchor measures it.
+        const int viewLead = (!horizontal && viewType == FilerViewType::Details)
+                                ? detailsHeaderHeight : 0;
+        const int viewEnd  = horizontal ? static_cast<int>(b.width)
+                                        : static_cast<int>(b.height) - InfoBarHeight();
+        // Where a glide in flight is heading, as ScrollEntryIntoView measures:
+        // an entry just revealed counts as on screen before it has arrived.
+        const int scroll = static_cast<int>(std::lround(
+                horizontal ? scrollAnimX.PendingValue() : scrollAnimY.PendingValue()));
+        for (const ItemLayout& it : items) {
+            if (it.entryIndex >= entries.size() || entries[it.entryIndex].path != path) continue;
+            const int lead = (horizontal ? it.rect.x : it.rect.y) - scroll;
+            const int size = horizontal ? it.rect.width : it.rect.height;
+            return lead + size > viewLead && lead < viewEnd;
+        }
+        return false;
     }
 
     void UltraCanvasFilerWidget::SortEntries() {
@@ -7395,6 +7471,9 @@ namespace UltraCanvas {
             const std::string vacated = PathToUtf8(from.parent_path());
             if (!vacated.empty()) pp.vacatedFolders.push_back(vacated);
         }
+        // The copy shows the thumbnails the original already had, rather
+        // than having them decoded over again.
+        ThumbnailDiskCache::CarryOver(src, dest, pp.cut);
         pp.changed = true;
         return true;
     }
@@ -8991,7 +9070,9 @@ namespace UltraCanvas {
         }
         if (entryIndex >= entries.size()) return;
         CancelPendingRename();   // the editor opens now; drop any armed click
-        if (renamingIndex >= 0) CancelRename();   // only one editor at a time
+        // Only one editor at a time. A refresh held for the one open stays
+        // held for this one: run now, it would move `entryIndex`.
+        if (renamingIndex >= 0) CloseRenameEditor();
         renamingIndex = static_cast<int>(entryIndex);
         EnsureVisible(entryIndex);
 
@@ -9058,6 +9139,7 @@ namespace UltraCanvas {
         if (renamingIndex < 0 || renamingIndex >= (int)entries.size()) {
             renamingIndex = -1;
             DestroyRenameInput(restoreFocus);
+            RunRefreshHeldForRename();
             return;
         }
         // Copies: Refresh() below rebuilds `entries`.
@@ -9066,6 +9148,10 @@ namespace UltraCanvas {
         std::string newName = renameInput ? renameInput->GetText() : std::string();
         renamingIndex = -1;
         DestroyRenameInput(restoreFocus);
+        // What changed in the folder while the name was typed is listed now,
+        // before the rename itself: everything below works from the copies
+        // above, and the entry renamed is still there by its old path.
+        RunRefreshHeldForRename();
         // The field opened on the decoded spelling of a legacy-encoded name
         // (StartRename): committing that unedited is no rename either.
         if (newName.empty() || newName == oldName ||
@@ -9136,6 +9222,7 @@ namespace UltraCanvas {
             // selection back on it rather than leaving the user with none.
             if (wasOnlySelection) selectAfterScanPath = oldPath;
         } else {
+            ThumbnailDiskCache::CarryOver(oldPath, targetPath, /*moved=*/true);
             if (wasOnlySelection) selectAfterScanPath = targetPath;
             // The rescan restores the selection by path, and the renamed
             // entry's old path is gone — without this substitution it drops
@@ -9224,9 +9311,27 @@ namespace UltraCanvas {
 
     void UltraCanvasFilerWidget::CancelRename(bool restoreFocus) {
         if (renamingIndex == -1 && !renameInput) return;
+        CloseRenameEditor(restoreFocus);
+        RunRefreshHeldForRename();
+    }
+
+    void UltraCanvasFilerWidget::CloseRenameEditor(bool restoreFocus) {
+        if (renamingIndex == -1 && !renameInput) return;
         renamingIndex = -1;
         DestroyRenameInput(restoreFocus);
         RequestRedraw();
+    }
+
+    void UltraCanvasFilerWidget::RunRefreshHeldForRename() {
+        if (!refreshHeldForRename || renamingIndex >= 0) return;
+        refreshHeldForRename = false;
+        Refresh();
+    }
+
+    void UltraCanvasFilerWidget::FinishRename(bool commit) {
+        if (renamingIndex < 0) return;
+        if (commit) CommitRename();
+        else CancelRename();
     }
 
     void UltraCanvasFilerWidget::DestroyRenameInput(bool restoreFocus) {
@@ -11316,7 +11421,7 @@ namespace UltraCanvas {
         // picked from the listing on screen rather than by asking a
         // filesystem, and the entry cannot be put straight into rename mode
         // the way the local one is: it does not exist until the server has
-        // answered and the refresh has landed. Renaming it afterwards works.
+        // answered and the refresh has landed. It goes into rename mode then.
         if (ShowingRemoteFolder()) {
             if (!remoteMakeDirectory) {
                 ReportError(Tr("Cannot create a folder on this drive."));
@@ -11327,7 +11432,12 @@ namespace UltraCanvas {
             if (!remoteMakeDirectory(currentPath, name, error)) {
                 ReportError(error.empty() ? Tr("Cannot create a folder on this drive.")
                                           : error);
+                return;
             }
+            // Put up for renaming as soon as the listing shows it (ScanFolder).
+            renameWhenListedFolder = currentPath;
+            renameWhenListedName = name;
+            renameWhenListedSince = std::chrono::steady_clock::now();
             return;
         }
         if (RefuseWriteHere(Tr("Cannot create a folder on a drive: there is no single server operation for it."))) return;
@@ -12981,7 +13091,17 @@ namespace UltraCanvas {
         // "ultracloud://...", and a video grab waits out its timeout before
         // it gives up - on a background worker that a closing tab has to join.
         // Only a local copy the host supplied is read.
-        if (IsRemoteEntryPath(e.path)) return e.thumbnailPath;
+        // That copy - the local file a remote one was uploaded from, or a
+        // preview copy fetched before - is then treated as the file itself:
+        // what it would show here is what the remote file shows, by the same
+        // rules (Display > Thumbnails included), without a byte from the drive.
+        if (IsRemoteEntryPath(e.path)) {
+            if (e.thumbnailPath.empty() || IsRemoteEntryPath(e.thumbnailPath)) return {};
+            FilerEntry local = e;
+            local.path = e.thumbnailPath;
+            local.thumbnailPath.clear();
+            return ThumbSourceFor(local);
+        }
         if ((!e.isDirectory || e.isBundle) && e.thumbnailPath.empty() &&
             NativeFileIconAvailable(e.path))
             return e.path;
@@ -17225,6 +17345,10 @@ namespace UltraCanvas {
             enters = false;
 #endif
         if (enters) {
+            // A host that shows this display beside another may take the
+            // step over (onFolderActivated); otherwise the folder is entered
+            // here.
+            if (onFolderActivated && onFolderActivated(e)) return;
             SetPath(e.path);
             return;
         }

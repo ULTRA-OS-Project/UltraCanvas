@@ -179,6 +179,7 @@
   "Food & drink": "飲食",
   "Getting this ID back": "取回這個 ID",
   "Give the group a name.": "請為群組命名。",
+  "Go to the newest message": "前往最新訊息",
   "Group - ChatCube": "群組 - ChatCube",
   "Group name": "群組名稱",
   "Group settings…": "群組設定…",
@@ -555,5 +556,8 @@
   },
   "{n} member": {
     "other": "{n} 位成員"
+  },
+  "{n} new message - go to it": {
+    "other": "{n} 則新訊息 - 前往"
   }
 }

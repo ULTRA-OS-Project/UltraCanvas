@@ -21,6 +21,7 @@ made on the first publish and kept in the database); its public half is
 what a store compiles in (Apps/UltraStore/keys/) or learns from
 trusted_keys.
 
+Version: 0.2.0 - the pictures as WebP, with icon_variants and screenshot_variants (pictures.py)
 Version: 0.1.0
 """
 
@@ -43,6 +44,10 @@ from .models import App, AuditEntry, CatalogSnapshot, Package, Release, Setting
 from .packages import package_path
 
 SCHEMA = 2
+# The widths of the picture the catalog names as `icon` and `screenshots`
+# (the smallest WebP at least this wide).
+CATALOG_ICON_WIDTH = 256
+CATALOG_SHOT_WIDTH = 1920
 log = logging.getLogger(__name__)
 
 
@@ -146,11 +151,19 @@ def app_object(app: App) -> dict:
         out["tags"] = app.tag_list
     if app.license:
         out["license"] = app.license
-    if app.icon:
-        out["icon"] = absolute(app.icon.url)
-    shots = [absolute(s.image.url) for s in app.screenshots.all()]
+    # The pictures as WebP, never the upload (pictures.py): the icon at the
+    # native store's largest slot at 2x, a screenshot at its detail size;
+    # every size and format beside them for the stores that pick.
+    icon = app.icon_picture
+    if icon:
+        out["icon"] = absolute(icon.best(CATALOG_ICON_WIDTH))
+        if icon.variants:
+            out["icon_variants"] = [dict(v, url=absolute(v["url"])) for v in icon.catalog()]
+    shots = [s.picture for s in app.screenshots.all()]
     if shots:
-        out["screenshots"] = shots
+        out["screenshots"] = [absolute(p.best(CATALOG_SHOT_WIDTH)) for p in shots]
+        if any(p.variants for p in shots):
+            out["screenshot_variants"] = [[dict(v, url=absolute(v["url"])) for v in p.catalog()] for p in shots]
     pricing = {"model": app.pricing_model}
     if not app.is_free:
         pricing.update({"price": f"{app.price:.2f}", "currency": app.currency.upper()})

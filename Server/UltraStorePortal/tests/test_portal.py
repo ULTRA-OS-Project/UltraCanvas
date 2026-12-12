@@ -211,7 +211,7 @@ class PublishingTests(PortalCase):
         self.assertRedirects(self.post("/console/apps/org.acme.myapp/icon/", {"icon": picture()}), "/console/apps/org.acme.myapp/listing/")
         self.post("/console/apps/org.acme.myapp/screenshots/", {"image": picture(640, 400, name="shot.png")})
         app = App.objects.get(app_id="org.acme.myapp")
-        self.assertTrue(app.icon.name.endswith(".png"))
+        self.assertTrue(app.icon.name.endswith(".webp"))   # the upload is kept as WebP, never as the PNG it came as
         self.assertEqual(app.screenshots.count(), 1)
 
         response = self.client.post("/console/apps/org.acme.myapp/releases/new/", {"version": "1.0.0", "channel": "stable", "notes": "First.", "depends_text": ""})

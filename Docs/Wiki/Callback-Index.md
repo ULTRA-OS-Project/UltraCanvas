@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 872 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 874 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -276,6 +276,7 @@ Every callback of every element - 872 in all - A-Z by name. A callback is a publ
 | `onFocusGained` | [`UltraCanvasTextInput`](Elements/UltraCanvasTextInput.md) | `std::function<void()> onFocusGained` |
 | `onFocusLost` | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | `std::function<void()> onFocusLost` |
 | `onFocusLost` | [`UltraCanvasTextInput`](Elements/UltraCanvasTextInput.md) | `std::function<void()> onFocusLost` |
+| `onFolderActivated` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<bool(const FilerEntry&)> onFolderActivated` |
 | `onFolderChangedOnDisk` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(const std::string& folderPath)> onFolderChangedOnDisk` |
 | `onFolderModified` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(const std::string& folderPath)> onFolderModified` |
 | `onFolderRefreshed` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void()> onFolderRefreshed` |
@@ -289,6 +290,7 @@ Every callback of every element - 872 in all - A-Z by name. A callback is a publ
 | `onFragmentClick` | [`UltraCanvasSequenceDiagram`](Elements/UltraCanvasSequenceDiagram.md) | `std::function<void(const std::string&)> onFragmentClick` |
 | `onFrameChanged` | [`UltraCanvasProfilePictureCropper`](Elements/UltraCanvasProfilePictureCropper.md) | `std::function<void(const ProfilePictureFrame&)> onFrameChanged` |
 | `onFrameRendered` | [`UltraCanvasWindowBase`](Elements/UltraCanvasWindowBase.md) | `std::function<void(const WindowFrameTiming&)> onFrameRendered` |
+| `onFullScreenChanged` | [`UltraCanvasMediaViewer`](Elements/UltraCanvasMediaViewer.md) | `std::function<void(bool on)> onFullScreenChanged` |
 | `onGaugeValueChange` | [`UltraCanvasGaugeDiagramElement`](Elements/UltraCanvasGaugeDiagramElement.md) | `std::function<void(double)> onGaugeValueChange` |
 | `onGlyphActivated` | [`UltraCanvasFontViewer`](Elements/UltraCanvasFontViewer.md) | `std::function<void(size_t entry)> onGlyphActivated` |
 | `onGlyphSelected` | [`UltraCanvasFontViewer`](Elements/UltraCanvasFontViewer.md) | `std::function<void(size_t entry)> onGlyphSelected` |

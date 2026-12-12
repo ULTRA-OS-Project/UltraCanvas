@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.10.106*
+- **A theme of its own: System, Light or Dark.** Settings > Display > Theme, the first page under Display. System follows the desktop, Light and Dark hold for UltraMail alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-05 *0.10.105*
 - The message list's title counts "messages" and "unread" in mail's own words again in every language (Chinese "封邮件", Vietnamese "thư") instead of the wording shared with chat-style applications.
 

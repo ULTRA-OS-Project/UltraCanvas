@@ -1,0 +1,202 @@
+// Tests/EmbeddedWindowFrameTest.cpp
+// The embedded window manager's title bar (UltraCanvasEmbeddedWindowFrame):
+// its buttons click, and only the title moves the window.
+//
+// The title bar tells a press on a button from a press on the title by the
+// element under the pointer. It looked that up at the pointer's place in the
+// element the press was being handed to - a button's own top-left corner
+// counted from the window's - so it never found a button there: every press
+// on minimize, maximize and close was taken for a press on the title, the
+// window began to move, and the button never saw the press. MobilePC's
+// windows could not be closed, minimized or maximized from their title bars.
+// Each press here goes through the application's own dispatch, as the
+// Android desktop mode's do.
+//
+// Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
+// without a DISPLAY.
+// Version: 1.0.0
+// Last Modified: 2026-12-06
+// Author: UltraCanvas Framework
+
+#include "DisplayTestSupport.h"
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasEmbeddedWindowFrame.h"
+#include "UltraCanvasWindow.h"
+
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <string>
+
+using namespace UltraCanvas;
+
+static int testCount = 0;
+static int failCount = 0;
+
+#define TEST(name, condition)                                                 \
+    do {                                                                      \
+        bool passed = (condition);                                            \
+        std::cerr << (passed ? "PASS" : "FAIL") << ": " << name << std::endl; \
+        if (!passed) failCount++;                                             \
+        testCount++;                                                          \
+    } while (0)
+
+#define SKIP_ALL(reason)                                                      \
+    do {                                                                      \
+        if (UltraCanvas::DisplayTest::DisplayRequired()) {                    \
+            std::cerr << "FAIL: a display was required, and " << reason       \
+                      << std::endl;                                           \
+            return 1;                                                         \
+        }                                                                     \
+        std::cerr << "SKIP: whole suite (" << reason << ")" << std::endl;     \
+        return 0;                                                             \
+    } while (0)
+
+namespace {
+
+struct Counts {
+    int moves = 0, minimizes = 0, maximizes = 0, closes = 0;
+    bool operator==(const Counts&) const = default;
+};
+
+struct Harness {
+    UltraCanvasApplication& app;
+    UltraCanvasWindowBase* window;
+
+    void Send(UCEventType type, Point2Di inWindow, UCMouseButton button = UCMouseButton::Left) {
+        UCEvent e;
+        e.type = type;
+        e.button = button;
+        e.targetWindow = window->GetWindowWeakPtr();
+        e.nativeWindowHandle = window->GetNativeHandle();
+        e.pointerWindow = inWindow;
+        e.pointer = inWindow;
+        app.DispatchEvent(e);
+    }
+
+    // A press and its release at one place, as a click or a tap arrives.
+    void Click(Point2Di inWindow, UCEventType press = UCEventType::MouseDown,
+               UCMouseButton button = UCMouseButton::Left) {
+        Send(UCEventType::MouseMove, inWindow, UCMouseButton::NoneButton);
+        Send(press, inWindow, button);
+        Send(UCEventType::MouseUp, inWindow, button);
+    }
+
+    // The middle of the element with this identifier, in window coordinates;
+    // (-1,-1) when the title bar has no such element.
+    Point2Di MiddleOf(const std::string& id) {
+        UltraCanvasUIElement* element = window->FindChildById(id);
+        if (!element) return Point2Di(-1, -1);
+        const Rect2Df b = element->GetBoundsInWindow();
+        return Point2Di(static_cast<int>(b.x + b.width / 2), static_cast<int>(b.y + b.height / 2));
+    }
+};
+
+} // namespace
+
+int main() {
+    std::cerr << "========================================" << std::endl;
+    std::cerr << "   Embedded Window Frame Suite"          << std::endl;
+    std::cerr << "========================================" << std::endl;
+
+    if (!std::getenv("DISPLAY")) SKIP_ALL("no DISPLAY");
+
+    UltraCanvasApplication app;
+    if (!app.Initialize("EmbeddedWindowFrameTest")) SKIP_ALL("application would not initialise");
+
+    Counts counts;
+    UltraCanvasEmbeddedWindowFrame::Actions actions;
+    actions.beginMove = [&counts]() { ++counts.moves; };
+    actions.minimize = [&counts]() { ++counts.minimizes; };
+    actions.toggleMaximize = [&counts]() { ++counts.maximizes; };
+    actions.close = [&counts]() { ++counts.closes; };
+
+    // The size the Android desktop mode gives a title bar: the window's
+    // width, the window manager's titleBarHeight.
+    auto frame = UltraCanvasEmbeddedWindowFrame::Create("A window", 480, 32, true, true, true, actions);
+    if (!frame || !frame->GetWindow()) SKIP_ALL("the title bar's window could not be created");
+    UltraCanvasWindowBase* window = frame->GetWindow();
+    window->Show();   // UpdateAndRender() is a no-op on an unmapped window
+    for (int i = 0; i < 2; ++i) {
+        window->RequestRedraw();
+        window->UpdateAndRender();   // lays the bar out
+    }
+
+    Harness h{app, window};
+    const Point2Di minimize = h.MiddleOf("FrameMinimize");
+    const Point2Di maximize = h.MiddleOf("FrameMaximize");
+    const Point2Di close = h.MiddleOf("FrameClose");
+    const Point2Di title(60, 16);
+
+    // The buttons stand at the right end, away from the corner where a
+    // button-local pointer would land: the case that failed.
+    TEST("the title bar has its three buttons", minimize.x > 0 && maximize.x > 0 && close.x > 0);
+    TEST("the buttons stand right of the title", minimize.x > 200 && minimize.x < maximize.x &&
+                                                 maximize.x < close.x);
+
+    h.Click(close);
+    TEST("a click on close asks the window to close, and does not move it",
+         (counts == Counts{0, 0, 0, 1}));
+
+    counts = Counts{};
+    h.Click(minimize);
+    TEST("a click on minimize minimizes, and does not move the window",
+         (counts == Counts{0, 1, 0, 0}));
+
+    counts = Counts{};
+    h.Click(maximize);
+    TEST("a click on maximize maximizes, and does not move the window",
+         (counts == Counts{0, 0, 1, 0}));
+
+    // A second tap soon after the first arrives as a double click: on a
+    // button it is the button's press, not the title's "maximize".
+    counts = Counts{};
+    h.Click(close, UCEventType::MouseDoubleClick);
+    TEST("a double click on close closes, and does not maximize",
+         (counts == Counts{0, 0, 0, 1}));
+
+    counts = Counts{};
+    h.Send(UCEventType::MouseMove, title, UCMouseButton::NoneButton);
+    h.Send(UCEventType::MouseDown, title);
+    TEST("a press on the title takes the window", (counts == Counts{1, 0, 0, 0}));
+    h.Send(UCEventType::MouseUp, title);
+    TEST("its release does nothing more", (counts == Counts{1, 0, 0, 0}));
+
+    counts = Counts{};
+    h.Click(title, UCEventType::MouseDoubleClick);
+    TEST("a double click on the title maximizes", (counts == Counts{0, 0, 1, 0}));
+
+    counts = Counts{};
+    h.Click(title, UCEventType::MouseDown, UCMouseButton::Right);
+    TEST("the right button on the title does nothing", (counts == Counts{}));
+
+    // Without a maximize button a double click on the title does nothing.
+    counts = Counts{};
+    auto fixedFrame = UltraCanvasEmbeddedWindowFrame::Create("A dialog", 480, 32, false, false, true, actions);
+    if (fixedFrame && fixedFrame->GetWindow()) {
+        UltraCanvasWindowBase* fixed = fixedFrame->GetWindow();
+        fixed->Show();
+        for (int i = 0; i < 2; ++i) {
+            fixed->RequestRedraw();
+            fixed->UpdateAndRender();
+        }
+        Harness d{app, fixed};
+        TEST("a dialog's title bar has only the close button",
+             d.MiddleOf("FrameMinimize").x < 0 && d.MiddleOf("FrameMaximize").x < 0 &&
+             d.MiddleOf("FrameClose").x > 0);
+        d.Click(title, UCEventType::MouseDoubleClick);
+        TEST("a double click on its title does not maximize", counts.maximizes == 0);
+        counts = Counts{};
+        d.Click(d.MiddleOf("FrameClose"));
+        TEST("its close button closes", (counts == Counts{0, 0, 0, 1}));
+        fixedFrame->Close();
+    } else {
+        TEST("a second title bar could be created", false);
+    }
+
+    frame->Close();
+
+    std::cerr << "========================================" << std::endl;
+    std::cerr << testCount - failCount << "/" << testCount << " passed" << std::endl;
+    return failCount == 0 ? 0 : 1;
+}

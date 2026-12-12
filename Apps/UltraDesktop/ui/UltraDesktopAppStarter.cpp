@@ -329,6 +329,11 @@ void UltraDesktopAppStarter::Open() {
     // and read again behind it when it is old; without one, the list is
     // read on a thread of its own.
     window_->Show();
+    // In front and active, as the desktop's panels are: shown alone, a
+    // window from a program Windows does not count as the foreground one
+    // (the Win key, caught by a hook; the activation gone elsewhere when
+    // this window was last closed) came up under the desktop's own window.
+    window_->RaiseAndFocus();
     filterBox_->SetFocus(true);
     // The look changes while the window is open (the desktop's Theme menu,
     // UOS-Settings, the host): the framework re-styles the elements that
@@ -391,7 +396,11 @@ void UltraDesktopAppStarter::SetDisplay(const std::string& display) {
 }
 
 void UltraDesktopAppStarter::Raise() {
-    if (window_) window_->RaiseAndFocus();
+    if (!window_) return;
+    // Minimised or under other windows, it comes back (RaiseAndFocus
+    // restores a minimised window), with the filter box ready to type in.
+    window_->RaiseAndFocus();
+    if (filterBox_) filterBox_->SetFocus(true);
 }
 
 void UltraDesktopAppStarter::ShowApps(AppList apps) {

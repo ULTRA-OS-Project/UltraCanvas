@@ -2284,14 +2284,16 @@ jobs:
       # delete pending, a mapped file) and checks only a refusal of the
       # access list is taken for a permission problem; the elevated-operations
       # test runs the administrator helper's delete on them, and the
-      # vanished-folder test checks a display whose folder is deleted moves up.
+      # vanished-folder test checks a display whose folder is deleted moves up,
+      # and the folder-activated test that a host can take over a folder
+      # opened in a display (UltraFiler's folder preview).
       # ULTRACANVAS_BUILD_FILER_TESTS builds
       # them without the Linux-only BUILD_TESTS; Linux runs them in the full
       # pass.
       - name: Run Filer tests (Windows)
         if: runner.os == 'Windows'
         working-directory: build
-        run: ctest --output-on-failure --no-tests=error -R "^(FilerFolderPreviewTest|FilerNameEncodingTest|FilerHostIconsTest|FilerShortcutEntryTest|FilerHistoryTest|FilerRetireTest|FileRemovalTest|ElevatedFileOperationsTest|FilerVanishedFolderTest)$"
+        run: ctest --output-on-failure --no-tests=error -R "^(FilerFolderPreviewTest|FilerNameEncodingTest|FilerHostIconsTest|FilerShortcutEntryTest|FilerHistoryTest|FilerRetireTest|FileRemovalTest|ElevatedFileOperationsTest|FilerVanishedFolderTest|FilerFolderActivatedTest)$"
 
       # The bundled emoji fonts on Windows, where emoji drew as boxes of hex
       # digits: the emoji setting's file under %APPDATA%, the generic font
@@ -2720,24 +2722,27 @@ jobs:
         run: |
           set -eu
           tests=(
+            AppLookChoiceTest
             CaretStackingTest ClipboardIncrTest ClipboardTargetsTest
             ColorPaletteManagerTest ColorPickerAutoHeightTest
             ColorPickerDesignSelectorTest ColorPickerDragTest
             ColorPickerSaveSpaceTest ColorPickerTransparentTileTest
             ColorPickerModelDropdownTest DialogCloseAllTest DialogEscapeTest
             DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
+            EmbeddedWindowFrameTest
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
-            FilerRescanKeepsThumbnailsTest
+            FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             PopupOwnWindowTest RichTextEditElementTest SessionLockTest
             TabPillStyleScreenshotTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
-            TextAreaAutoCompleteTest TextAreaDetachedTest
+            TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
             TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
-            TextAreaSyntaxStateTest TextMetricsScreenshotTest
+            TextAreaSyntaxStateTest TextAreaUndoStepsTest
+            TextMetricsScreenshotTest
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchScrollTest
             VideoTimelineElementTest WindowCurrentDesktopTest

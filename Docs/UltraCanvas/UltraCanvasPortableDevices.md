@@ -90,8 +90,7 @@ no backend. `Stop()` joins, so no callback runs after it returns.
 | Android, WebAssembly | none — `Available()` is false, `List()` is empty and every call says why. |
 
 A platform is wired up by dropping its backend under `UltraCanvas/OS/<Platform>/`
-and adding it to the `ULTRACANVAS_HAS_PORTABLE_DEVICES` condition in the
-**top-level** `CMakeLists.txt`; without the define the core file compiles the
+and adding it to the `ULTRACANVAS_HAS_PORTABLE_DEVICES` condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without the define the core file compiles the
 null backend. The backend object lives until the process ends on purpose: it
 owns the thread the devices were opened on, and releasing them from a static
 destructor, after that thread is gone, is how a program crashes on its way out.

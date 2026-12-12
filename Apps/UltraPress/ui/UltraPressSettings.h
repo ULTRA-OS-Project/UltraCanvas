@@ -21,8 +21,10 @@
 namespace UltraPress {
 
 struct UltraPressSettings {
-    // The look: "system" (the desktop's, light or dark, and UOS-Settings'
-    // Look page over it), "light" or "dark" once chosen in the editor.
+    // The look as 0.9 kept it here: "light" or "dark" once chosen in the
+    // editor. Since 0.10 the look is the application's own (SetAppLook,
+    // Appearance.UltraPress.conf); ui/main.cpp takes a value found here over
+    // once and leaves "system".
     std::string look = "system";
     bool DarkFor(bool hostDark) const { return look == "dark" || (look == "system" && hostDark); }
     std::vector<std::string> recentSites;   // last opened first

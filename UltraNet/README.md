@@ -62,6 +62,21 @@ backend (`UltraCanvas/OS/` holds Linux, Android, BSD, Windows, macOS and
 WASM), so ULTRA OS inherits the Linux row above; a native backend remains
 planned (see the status table below).
 
+**Trust roots.** Every libcurl handle UltraNet opens for HTTP or a WebSocket
+gets its trust anchors from one place (`ApplyCaTrust`,
+`core/UltraNet/UltraNetHttpEasy.cpp`): `UltraNetConfig::caBundlePath` when set,
+otherwise what the system has. That is the distribution's CA file or
+directory on Linux, the Windows certificate store under Schannel (with
+best-effort revocation), and SecTrust on iOS. On Android it is the platform's
+own roots from `/apex/com.android.conscrypt/cacerts` or
+`/system/etc/security/cacerts`, handed to libcurl in memory. libcurl for
+Android is cross-compiled with no CA bundle, so without them its store is
+empty and every `https://` / `wss://` fails with "SSL peer certificate or SSH
+remote key was not OK". `UltraNet_DescribeTrustRoots()` names which one is in
+use, and a failed transfer reports libcurl's own reason (for example "SSL
+certificate problem: unable to get local issuer certificate", or "schannel:
+... untrusted root"), not only its error class.
+
 ---
 
 ## Protocols at a glance

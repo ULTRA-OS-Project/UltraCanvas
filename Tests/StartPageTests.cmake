@@ -24,6 +24,9 @@ endif()
 # on the way out of the process - StartPageTest's on PR #1480, after
 # "57 checks, 0 failures" - cannot be reported from inside it, and without
 # this cost ctest's 1500 s and said nothing about where it stood.
+# The tests now end through UltraCanvasTest::EndTest (TestProcessExit.h),
+# which skips that phase of the exit on Windows; the report stays for a
+# hang before it.
 if(WIN32)
     find_package(Python3 QUIET COMPONENTS Interpreter)
 endif()

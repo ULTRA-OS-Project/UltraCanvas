@@ -2,8 +2,9 @@
 // Comprehensive media / photo / document viewer widget for UltraCanvas.
 // Designed to be embedded (e.g. inside the future UltraFiler) as a single
 // reusable widget. Provides folder/selection browsing, next/previous
-// navigation (arrow keys or left/right mouse click — even while zoomed),
-// a timed slideshow with selectable transitions, manual + automatic zoom,
+// navigation (arrow keys or left/right mouse click — even while zoomed; the
+// right click opens the viewer's menu where it shows its own toolbar),
+// a timed slideshow with selectable transitions, full screen, manual + automatic zoom,
 // rotation, horizontal/vertical mirroring, gamma / brightness / per-channel
 // colour correction, auto-optimisation, sharpening, save-as in many formats,
 // a bottom information bar and a detailed info popup. Images are loaded and
@@ -87,6 +88,10 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.37.0 - full screen (SetFullScreen / IsFullScreen / ToggleFullScreen, onFullScreenChanged):
+//                  the toolbar's button, F11 and Display > Full screen in the new right-click menu
+//                  (ShowContextMenu), Escape ends it; the slideshow button shows pause while it
+//                  plays, and a click on the picture pauses it
 // Version: 1.36.0 - a damaged MP4 / MOV says how in the Details (File structure) and the info bar;
 //                  Repair (RepairVideo, info bar and toolbar) writes a copy that plays, through
 //                  FileLoader's RepairVideoFile, where the damage leaves something to repair
@@ -137,6 +142,11 @@
 //                   now too); the zoom box shows the zoom; a drawing in the info bar
 // Version: 1.17.0 - SetSettingsAction: a host's settings, behind a gear at the right
 //                   end of the info bar
+// Version: 1.17.0 - Print... (Ctrl+P) on the toolbar: a picture as shown, a drawing, a PDF
+//                   (one opened with its password as the pages it shows), a
+//                   word-processing document or a deck through the print dialog
+//                   (MediaViewerTools::print, Print, UltraCanvasMediaPrint.h); greyed for
+//                   anything else - video, audio, 3D models among them
 // Version: 1.16.0 - Unlock's passwords are forgotten - and an unlocked file shown locked
 //                   again - when the desktop session locks or the window has had no
 //                   input for a while (SetForgetPasswordsAfterIdle); IsUnlocked, and
@@ -150,7 +160,7 @@
 // Version: 1.13.0 - one compact toolbar row (flat, 16 px icons, scrolls when
 //                   narrow); Details only in the info bar
 // Version: 1.12.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -180,6 +190,7 @@ namespace UltraCanvas {
 
 // Forward declarations of widgets we compose with.
 class UltraCanvasToolbar;
+class UltraCanvasMenu;               // the right-click menu
 class UltraCanvasButton;
 class UltraCanvasDropdown;
 class UltraCanvasLabel;
@@ -280,6 +291,10 @@ struct MediaAdjustments {
 //                         (UltraCanvasFileLoader::CanRepairVideoFile)
 //   everything else       nothing: text, spreadsheet, font and 3D model
 //                         views bring their own controls
+// Print is the one tool that stays on the toolbar for every file, greyed
+// where it does not apply: a bitmap or a drawing, a PDF, a word-processing
+// document and a deck shown as its slides print (not while one waits for
+// Unlock) - not a video, a sound, a 3D model, or anything else yet.
 struct MediaViewerTools {
     bool zoom      = false;   // zoom out / zoom level / zoom in / fit
     bool transform = false;   // rotate left / right, mirror horizontally / vertically
@@ -287,6 +302,7 @@ struct MediaViewerTools {
     bool save      = false;   // Save as... (a picture with its edits, a drawing, a recording, a video)
     bool unlock    = false;   // Unlock... (a password-protected file not unlocked yet)
     bool repair    = false;   // Repair... (a damaged video whose damage leaves something to repair)
+    bool print     = false;   // Print... (a picture as shown, a drawing, a PDF, a word-processing document, a deck)
 };
 
 // What UltraCanvasMediaViewer::UnlockWithPassword made of a password.
@@ -352,6 +368,12 @@ public:
     // on failure.
     bool SaveProcessed(const std::string& path, const FileSaveImageSize& size, std::string& error);
     bool SaveProcessed(const std::string& path, std::string& error);
+    // The same picture in memory - what Print puts on paper: 8-bit RGBA, not
+    // premultiplied, top-down, width * 4 bytes per row; shrunk to `maxEdge`
+    // pixels on its long side when that is given and it is larger. False,
+    // with `error`, without an image (or without libvips).
+    bool GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height, std::string& error,
+                            int maxEdge = 0) const;
 
     void SetCanvasColor(const Color& c) { canvasColor = c; RequestRedraw(); }
 
@@ -553,7 +575,9 @@ public:
     void PlaySlideshow();
     void PauseSlideshow();
     // Space and the toolbar toggle. Without Auto-replay, starting the
-    // slideshow on the last entry begins it at the first.
+    // slideshow on the last entry begins it at the first. While it plays the
+    // toolbar button shows a pause icon, and a click on the picture pauses it
+    // (the click does nothing else).
     void ToggleSlideshow();
     bool IsSlideshowPlaying() const { return slideshowPlaying; }
     void SetSlideshowIntervalSeconds(double sec);
@@ -597,6 +621,27 @@ public:
     bool StartPresenting(bool fromCurrentSlide = false);
     void StopPresenting();
     bool IsPresenting() const { return presenting; }
+
+    // ===== FULL SCREEN =====
+    // The file on show alone on the whole screen: the window goes full
+    // screen and the bars above and below the picture are put aside. The
+    // toolbar's full-screen button, F11 and Display > Full screen in the
+    // context menu (a right-click on the picture) toggle it; Escape ends it
+    // and restores the window as it was. Works for every kind of file; a
+    // viewer in no window yet only puts its bars aside.
+    void SetFullScreen(bool on);
+    bool IsFullScreen() const { return fullScreen; }
+    void ToggleFullScreen() { SetFullScreen(!fullScreen); }
+    // Full screen began or ended (by the user or SetFullScreen).
+    std::function<void(bool on)> onFullScreenChanged;
+
+    // ===== CONTEXT MENU =====
+    // A right-click on the picture (or the player, the drawing, the model...)
+    // opens the viewer's menu: Previous, Next, the slideshow, and Display
+    // with Full screen and the zoom. The document view, the spreadsheet and
+    // the text views keep the menus of their own. Public so a host and a
+    // test can open it at a point in the window.
+    void ShowContextMenu(const Point2Di& windowPoint);
 
     void SetTransition(MediaTransition t) { transition = t; }
     MediaTransition GetTransition() const { return transition; }
@@ -751,6 +796,22 @@ public:
     void RepairVideo();
     // Whether the shown file is a video Repair can work on.
     bool CanRepairShownVideo();
+
+    // ===== PRINTING =====
+    // Print... on the toolbar (Ctrl+P while the viewer shows its toolbar):
+    // the OS print dialog, then the printer it names. A picture prints as it
+    // is shown - its adjustments, turn and mirror applied, as Save writes it -
+    // and a drawing as vectors, each on the page that fits it: the paper
+    // chosen, turned to the picture, the picture as large as the margins
+    // allow (UltraCanvasMediaPrint.h). A PDF prints as it is - one opened
+    // with its password as the pages it was unlocked to show, drawn into a
+    // PDF without one (MakeDrawnPagesPdf) - a word-processing document as the
+    // pages the viewer shows and a deck as its slides (PresentationPrintPages,
+    // hidden slides left out). Each also goes
+    // as pages to draw, for the printers that cannot read a PDF. Does nothing
+    // where GetAvailableTools().print is false; a failure says why in a
+    // message and on the info bar, a cancelled dialog says nothing.
+    void Print();
     // Asks for the password in a dialog over the viewer's window - again
     // when it is not right - and shows the file whole once it is.
     void Unlock();
@@ -951,6 +1012,9 @@ private:
     // writes - SaveVectorDocument) or a recording (every audio type it
     // encodes - ConvertAudioFile).
     void ShowSaveDialog();
+    // The PDF of the word-processing document on show - the pages the
+    // document view shows, kept for Print; empty for anything else.
+    std::vector<uint8_t> shownDocumentPdf;
     void ShowImageSaveDialog();
     void ShowDrawingSaveDialog(std::shared_ptr<VectorStorage::VectorDocument> drawing);
     void ShowAudioSaveDialog();
@@ -1012,7 +1076,10 @@ private:
     // Browsing / view keys, shared by OnEvent() (focus is on the widget or one
     // of its controls, so the event bubbles here) and by the window key filter
     // (focus is nowhere, or on a display view that would swallow the key).
+    // An Escape it takes on the way down, it takes on the way up as well
+    // (swallowEscapeRelease); the keys themselves are HandleViewerKeyDown's.
     bool HandleViewerKey(const UCEvent& event);
+    bool HandleViewerKeyDown(const UCEvent& event);
     bool HandleFilteredKey(const UCEvent& event);
     // The display-only text area under a window point - the open Details
     // panel's text, else the shown text view or note - or null. A press there
@@ -1056,6 +1123,23 @@ private:
     bool presenting = false;
     bool presentingRestoreTopBars = true, presentingRestoreInfoBar = true, presentingRestoreThumbs = true;
     bool presentingRestoreFullscreen = false;
+    // Full screen, and what it put aside (SetFullScreen).
+    bool fullScreen = false;
+    bool fullScreenRestoreTopBars = true, fullScreenRestoreInfoBar = true;
+    bool fullScreenRestoreWindow = false;   // the window was full screen already
+    // An Escape the viewer took on its way down (out of full screen, the
+    // slide show, the Details): its release is not passed on, or a host
+    // that closes on Escape - UltraCanvasMediaViewerWindow - closes too.
+    bool swallowEscapeRelease = false;
+    // The viewer's right-click menu while it is up.
+    std::shared_ptr<UltraCanvasMenu> contextMenu;
+    // A press at `windowPoint` lands on the display itself - not on the bars,
+    // the Details panel or a menu (the slideshow's click-to-pause, the
+    // context menu).
+    bool IsOnDisplayArea(const Point2Di& windowPoint) const;
+    // The slideshow button's icon and tooltip follow the state: play, pause.
+    void SyncPlayButton();
+    bool playButtonShowsPause = false;
     // A deck shown as its slides (not locked, not as its outline).
     bool ShowingSlides() const;
     bool topBarsVisible = true;    // breadcrumb + toolbars above the surface

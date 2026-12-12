@@ -1,9 +1,10 @@
 {% extends "pay/base.html" %}
+{% load portal_pictures %}
 {% block title %}Your purchase of {{ order.app_name }} - UltraStore{% endblock %}
 {% block content %}
 <div class="narrow" style="max-width:760px">
   <div class="d-flex flex-wrap align-items-center gap-3">
-    {% if app.icon %}<img class="app-icon" src="{{ app.icon.url }}" alt="" width="64" height="64">{% endif %}
+    {% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 lazy=False %}{% endif %}
     <div><h1>{{ order.app_name }}</h1><span class="text-secondary">{{ amount }} {{ order.currency }}{% if order.cycle %} every {{ order.cycle }}{% endif %}</span></div>
     {% include "_state.html" with state=order.status label=order.get_status_display %}
   </div>

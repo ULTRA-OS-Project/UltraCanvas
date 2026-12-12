@@ -520,8 +520,17 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   pane; double-click / Enter opens it there too. **Clicking a folder shows
   that folder's content in the same pane** — a small-thumbnail folder
   listing instead of a file preview, so a folder can be peeked into without
-  leaving the one on display. The peek is live: double-clicking a subfolder
-  in it descends further, a file activated in it opens with its OS default
+  leaving the one on display. The peek is live: **opening a subfolder in it
+  (double-click or Enter) takes the whole window one level down** — the
+  folder display moves to the folder the pane was showing, with the opened
+  subfolder selected in it, and the pane shows the opened subfolder. The
+  path bar, Back / Forward and the folder tree follow the folder display as
+  for any navigation (the tree also scrolls its newly selected folder into
+  view), so they always say where the pane is looking: one level below the
+  folder on display. Opening another subfolder in the pane
+  repeats the step, and **Back** undoes one. (An archive opened in the pane
+  is browsed in the pane, as the folder display does not preview archives.)
+  A file activated in it opens with its OS default
   application (a picture, audio file or video with UltraViewer), files can be dropped into it, and its context menu offers
   the usual file commands (only the hover icon menu stays off). Selecting
   more files with **Ctrl** held (Ctrl+click, a Ctrl marquee, Ctrl+A) leaves

@@ -5,11 +5,13 @@
 // forgotten again, UltraNet following the file (UseSharedProxySettings) -
 // also a change written by "another application" - and the connection check
 // through a one-shot proxy on 127.0.0.1. Headless.
+// Version: 1.1.0 - on Windows the process ends without its DLL unload
 // Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasProxySettings.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSettingsFolder.h"
+#include "TestProcessExit.h"
 
 #include <chrono>
 #include <cstdio>
@@ -247,5 +249,6 @@ int main() {
 
     fs::remove_all(dir, ec);
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
-    return g_failures == 0 ? 0 : 1;
+    // On Windows without the DLL unload that hung after the last line (TestProcessExit.h).
+    return UltraCanvasTest::EndTest(g_failures == 0 ? 0 : 1);
 }

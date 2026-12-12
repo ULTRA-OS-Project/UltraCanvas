@@ -1,5 +1,7 @@
 // include/UltraCanvasToolbar.cpp
 // Implementation of comprehensive toolbar component
+// Version: 1.13.0 - 2026-12-05 - ApplyTheme puts the theme over each button's face, pressed fill
+//                  and border before the appearance: they kept the theme the button was built under
 // Version: 1.10.1 - a re-styling (SetAppearance, ApplyTheme, SetOrientation) keeps each button's
 //                  useIconAsMask - an application's icon no longer turns into a black silhouette -
 //                  and an icon size the host set; buttons still at the toolbar's size follow it
@@ -662,6 +664,22 @@ namespace UltraCanvas {
         const bool atToolbarSize = button->GetIconWidth() == previousIconSize.width &&
                                    button->GetIconHeight() == previousIconSize.height;
         if (added || atToolbarSize) button->SetIconSize(icon.width, icon.height);
+    }
+
+    void UltraCanvasToolbar::ApplyTheme(const UltraCanvasTheme& theme) {
+        // A button the toolbar styled (ApplyButtonAppearance's SetStyle) no
+        // longer follows the theme, and the appearance sets only its hover,
+        // text and disabled colours: its face, pressed fill and border stayed
+        // those of the theme it was built under - a dark face under the light
+        // theme's dark text after a switch. So the theme's colours go over
+        // each button's own style first (its shape and its useIconAsMask
+        // kept), and the appearance over them as before.
+        for (auto& c : Children()) {
+            if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(c)) {
+                button->SetStyle(ButtonStyle::FromTheme(theme, button->GetStyle(), button->GetThemeVariant()));
+            }
+        }
+        SetAppearance(ToolbarAppearance::FromTheme(theme, GetAppearance()));
     }
 
     void UltraCanvasToolbar::ApplyAppearanceToChildren(Size2Di previousIconSize) {

@@ -226,6 +226,7 @@
   "General - whether ChatCube starts when the computer does, or only when you open it.": "General - whether ChatCube starts when the computer does, or only when you open it.",
   "Getting this ID back": "Getting this ID back",
   "Give the group a name.": "Give the group a name.",
+  "Go to the newest message": "Go to the newest message",
   "Group - ChatCube": "Group - ChatCube",
   "Group name": "Group name",
   "Group settings…": "Group settings…",
@@ -614,5 +615,9 @@
   "{n} member": {
     "one": "{n} member",
     "other": "{n} members"
+  },
+  "{n} new message - go to it": {
+    "one": "{n} new message - go to it",
+    "other": "{n} new messages - go to them"
   }
 }

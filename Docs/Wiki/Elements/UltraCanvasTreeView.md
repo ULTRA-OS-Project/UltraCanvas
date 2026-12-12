@@ -76,6 +76,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetFontSize` | `void SetFontSize(float size)` | A size set here is the tree's own: ApplyTheme keeps it while the colours follow the theme. |
 | `SetSelectionMode` | `void SetSelectionMode(TreeSelectionMode mode)` |  |
 | `SetLineStyle` | `void SetLineStyle(TreeLineStyle style)` |  |
+| `SetTextIsMarkup` | `void SetTextIsMarkup(bool markup)` | Whether the rows' text is Pango markup ("&lt;b&gt;New&lt;/b&gt;", "Q&amp;A"): a node's text and tooltip, and in UltraCanvasColumnsTreeView a cell's text and a column's title. Off by default - the text is shown exactly as it is written, so a name with &lt;, &gt; or & in it (std::vector&lt;int&gt;, Order&, a file "Q&amp;A.txt") reads as it … |
 | `SetShowExpandButtons` | `void SetShowExpandButtons(bool show)` |  |
 | `SetExpanderStyle` | `void SetExpanderStyle(TreeExpanderStyle style)` | The expand button's look: Box, + or - in a square (the default), or Chevron, an arrow pointing right on a closed row and down on an open one, drawn in the arrow colour. A click on it acts the same either way. |
 | `SetExpanderArrowColor` | `void SetExpanderArrowColor(const Color& color)` |  |
@@ -89,7 +90,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetShowFirstChildOnExpand` | `void SetShowFirstChildOnExpand(bool show)` | "Jump to first entry": expanding a parent - by its button, a double click or Enter - selects its first child, and so does a single click on a parent that is already open; the arrow keys step over open parents. For a tree whose headings have no content of their own (a settings tree, where a heading shows its first sub … |
 | `SetAutoExpandSelectedNode` | `void SetAutoExpandSelectedNode(bool expand)` |  |
 | `SetSelectionColor` | `void SetSelectionColor(const Color &color)` |  |
-| `SetSelectionTextColor` | `void SetSelectionTextColor(const Color &color)` | The text of a selected row; Colors::Transparent keeps the row's own text colour (a node's own colour wins either way) |
+| `SetSelectionTextColor` | `void SetSelectionTextColor(const Color &color)` | The text of a selected row - every cell of it, over a node's or a cell's own colour, so the whole row reads on the selection. Colors::Transparent, the default, picks white, or black on a selection too light for white (under 3:1) - see SelectedRowTextColor |
 | `SetHoverColor` | `void SetHoverColor(const Color &color)` |  |
 | `SetFocusRingColor` | `void SetFocusRingColor(const Color &color)` | The focus ring's colour; Colors::Transparent restores the automatic choice (white on a selected row, the selection colour elsewhere). |
 | `SetLoadingBarColor` | `void SetLoadingBarColor(const Color &color)` | The bar a loading row (TreeNodeData::loading) slides along its foot. |
@@ -132,6 +133,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetFontSize` | `float GetFontSize() const` |  |
 | `GetSelectionMode` | `TreeSelectionMode GetSelectionMode() const` |  |
 | `GetLineStyle` | `TreeLineStyle GetLineStyle() const` |  |
+| `GetTextIsMarkup` | `bool GetTextIsMarkup() const` |  |
 | `GetShowExpandButtons` | `bool GetShowExpandButtons() const` |  |
 | `GetExpanderStyle` | `TreeExpanderStyle GetExpanderStyle() const` |  |
 | `GetExpanderArrowColor` | `const Color& GetExpanderArrowColor() const` |  |
@@ -182,7 +184,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SortNodeChildren` | `void SortNodeChildren(const std::string& nodeId, bool recursive = false, bool ascending = true)` | On-demand sort of a specified node's children (no-op if not found / null). |
 | `SortNodeChildren` | `void SortNodeChildren(TreeNode* node, bool recursive = false, bool ascending = true)` |  |
 | `SortAllNodes` | `void SortAllNodes(bool ascending = true)` | Convenience: sort the entire tree from the root, recursively. |
-| `ScrollTo` | `void ScrollTo(TreeNode* node)` | Scroll `node`'s row into view, by the shortest move that shows it whole. A row with no place on screen - under a collapsed parent, hidden by the application or by a filter - is left alone, since no scroll position shows it; ScrollToSelection() opens the parents of the selected row first and is what reveals one. |
+| `ScrollTo` | `void ScrollTo(TreeNode* node)` | Scroll `node`'s row into view, by the shortest move that shows it whole. A row with no place on screen - under a collapsed parent, hidden by the application or by a filter - is left alone, since no scroll position shows it; ScrollToSelection() opens the parents of the selected row first and is what reveals one. The … |
 | `ScrollBy` | `void ScrollBy(int deltaY)` |  |
 | `ScrollToTop` | `void ScrollToTop()` | Jump back to the first row (animated when the scrollbar has smooth scrolling on). |
 | `ScrollToSelection` | `void ScrollToSelection()` | Bring the first selected node into the middle of the view, expanding its collapsed ancestors first (animated when the scrollbar has smooth scrolling on). Does nothing without a selection. |
@@ -307,8 +309,8 @@ One cell value for a column tree view (see UltraCanvasColumnsTreeView). The tree
 | `showFirstChildOnExpand` | `bool showFirstChildOnExpand = true` | Per-node override of the tree's "jump to |
 | `textColor` | `Color textColor = Colors::Black` | first entry" behaviour: when false, selecting /expanding this node does not jump to its first child, so the node itself stays selected. Text color (ARGB) |
 | `backgroundColor` | `Color backgroundColor = Colors::Transparent` | Background color (transparent by default) |
-| `tooltip` | `std::string tooltip` | Tooltip text |
-| `userData` | `void* userData = nullptr` | Custom user data |
+| `tooltip` | `std::string tooltip` | Shown while the pointer is on the row, in place of |
+| `userData` | `void* userData = nullptr` | the tree's own tooltip; plain text unless SetTextIsMarkup(true), like the row's text Custom user data |
 | `checkState` | `TreeCheckState checkState = TreeCheckState::Unchecked` |  |
 | `showCheckbox` | `bool showCheckbox = true` | false: the row keeps the slot but draws no box |
 | `cells` | `std::map<std::string, TreeCellData> cells` | The base tree renders a single line from `text`. A column tree view treats `text` as the tree/name column and reads `cells` (keyed by column id) for every other column. `cells` is ignored by the base tree, so setting it is always safe. per-column values, keyed by TreeViewColumn::id |
