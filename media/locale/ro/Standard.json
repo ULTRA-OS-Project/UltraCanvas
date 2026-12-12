@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "Elementul „{0}” nu a putut fi copiat.",
   "\"{0}\" could not be deleted even with administrator permission.": "Elementul „{0}” nu a putut fi șters nici cu permisiunea de administrator.",
   "\"{0}\" could not be deleted.": "Elementul „{0}” nu a putut fi șters.",
+  "\"{0}\" could not be downloaded: {1}": "Elementul „{0}” nu a putut fi descărcat: {1}",
   "\"{0}\" could not be installed.": "„{0}” nu a putut fi instalat.",
   "\"{0}\" could not be moved to the Recycle Bin.": "Elementul „{0}” nu a putut fi mutat în Coșul de reciclare.",
   "\"{0}\" could not be moved to the Trash.": "Elementul „{0}” nu a putut fi mutat în Coșul de gunoi.",

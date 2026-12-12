@@ -319,7 +319,11 @@ UltraFiler as `UltraFiler.app` (`--target UltraFiler`). The demo's `share/`
 holds the fonts, icons, images and catalogues the pages read; UltraFiler's
 the fonts, icons, app icons and catalogues. UltraFiler opens the app's
 container; its `Documents` folder is the one the Files app shows under
-*On My iPhone > UltraFiler*, so that is where files reach it. Open prompt and
+*On My iPhone > UltraFiler*, so that is where files reach it. A folder
+anywhere else - iCloud Drive, another app's, a server the Files app knows -
+is added with *+ Drive > Folder from the Files app...* (the document
+picker); it is listed under the tree's *Files app* section and comes back
+at every start (`UltraCanvasFolderAccess`, a security-scoped bookmark). Open prompt and
 Share by e-mail say that an iOS app cannot start another program, and the
 RAM disc is not offered.
 
@@ -402,10 +406,12 @@ its own.
   MobilePC, which stands on the Android backend's desktop mode; an iOS app
   for any of them is a bundle target and its resources, as UltraFiler's
   (root `CMakeLists.txt`), and `main()` renamed `ultracanvas_app_main`.
-- **UltraFiler beyond its container:** it sees its own container only.
-  Folders elsewhere (iCloud Drive, another app's, a server the Files app
-  knows) need the document picker's security-scoped bookmarks, which it does
-  not ask for yet.
+- **UltraFiler's folders from the Files app, driven:** *+ Drive > Folder
+  from the Files app...* and the bookmarks that bring them back
+  (`UltraCanvasFolderAccess`) are compiled, but no CI step can pick a folder
+  in the simulator's picker, so they have not been seen working yet. Nor has
+  the download of an iCloud file on open (`FolderAccess::Download`): the
+  simulator has no iCloud account in CI.
 - **The App Store:** the export compliance answer
   (`ITSAppUsesNonExemptEncryption`) is the app owner's: what an app encrypts,
   and with what, is theirs to declare. The x86_64 simulator build has only

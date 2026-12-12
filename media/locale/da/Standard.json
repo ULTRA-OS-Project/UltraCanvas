@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "»{0}« kunne ikke kopieres.",
   "\"{0}\" could not be deleted even with administrator permission.": "»{0}« kunne ikke slettes, heller ikke med administratortilladelse.",
   "\"{0}\" could not be deleted.": "»{0}« kunne ikke slettes.",
+  "\"{0}\" could not be downloaded: {1}": "»{0}« kunne ikke hentes: {1}",
   "\"{0}\" could not be installed.": "»{0}« kunne ikke installeres.",
   "\"{0}\" could not be moved to the Recycle Bin.": "»{0}« kunne ikke flyttes til papirkurven.",
   "\"{0}\" could not be moved to the Trash.": "»{0}« kunne ikke flyttes til papirkurven.",

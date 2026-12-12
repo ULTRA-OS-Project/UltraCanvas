@@ -65,6 +65,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.60.0 - iOS: "+ Drive > Folder from the Files app..." picks a folder outside the
+//                  container; the "Files app" section keeps it across launches
 // Version: 1.59.1 - iOS: an .app is never a bundle to launch or hide (macOS only)
 // Version: 1.59.0 - FTP and the other drives: a pasted or dropped folder uploads as a tree; a
 //                  failed upload or download asks Retry / Skip / Skip all / Stop; a file
@@ -218,6 +220,7 @@
 #include "UltraCanvasMacBundle.h"      // a pinned application bundle, by path
 #include "UltraCanvasFontFile.h"        // IsFontFileExtension, for the double-click rule
 #include "UltraCanvasNativeDialogs.h"
+#include "UltraCanvasFolderAccess.h"
 #include "UltraCanvasMediaPrint.h"      // Print: a picture, a drawing, a PDF, a document, a deck
 #include "UltraCanvasSupportedFormats.h"  // its image formats
 #include "UltraCanvasTooltipManager.h"  // the promote button's tooltip outlives it
@@ -303,6 +306,11 @@ namespace {
     // of its own because a RAM disc is not a drive the machine came with: it
     // is ejected from UltraFiler, and everything on it goes with it.
     constexpr const char* kRamNodeId = "ufl-ram-discs";
+    // "Files app" (iOS): the folders picked with the document picker through
+    // "+ Drive > Folder from the Files app..." - outside the app's container,
+    // reachable only through what the picker granted, kept across launches
+    // by FolderAccess. Only where FolderAccess::Supported().
+    constexpr const char* kFilesAppNodeId = "ufl-files-app";
     // "Computer": the section Home, Cloud Storage and the drives hang under -
     // and the entry that opens the Computer page (BuildComputerPage).
     constexpr const char* kComputerNodeId = "ufl-computer";
@@ -3326,12 +3334,16 @@ void UltraFilerWindow::UpdateAddDriveButton() {
     if (!addDriveButton) return;
     const bool remote = UltraFilerRemoteDrives::Available();
     const bool ram = RamDisksOffered();
+    // iOS: a folder of the Files app, whatever else the build has.
+    const bool files = FolderAccess::Supported();
     addDriveButton->SetTooltip(
-            remote && ram ? Tr("Add a drive: an FTP / SFTP server, a cloud account or a RAM disc")
-            : remote      ? Tr("Add a drive: an FTP / SFTP server or a cloud account")
-            : ram         ? Tr("Add a drive: a RAM disc (FTP and cloud drives need UltraCloud)")
-                          : Tr("Add a drive - not available in this build"));
-    addDriveButton->SetDisabled(!remote && !ram);
+            files && remote ? Tr("Add a drive: a folder from the Files app, an FTP / SFTP server or a cloud account")
+            : files         ? Tr("Add a folder from the Files app")
+            : remote && ram ? Tr("Add a drive: an FTP / SFTP server, a cloud account or a RAM disc")
+            : remote        ? Tr("Add a drive: an FTP / SFTP server or a cloud account")
+            : ram           ? Tr("Add a drive: a RAM disc (FTP and cloud drives need UltraCloud)")
+                            : Tr("Add a drive - not available in this build"));
+    addDriveButton->SetDisabled(!remote && !ram && !files);
 }
 
 bool UltraFilerWindow::RamDisksOffered() const {
@@ -3387,7 +3399,8 @@ void UltraFilerWindow::ShowAddDriveMenu() {
     if (!window || !addDriveButton) return;
     const bool remote = UltraFilerRemoteDrives::Available();
     const bool ram = RamDisksOffered();
-    if (!remote && !ram) {
+    const bool files = FolderAccess::Supported();
+    if (!remote && !ram && !files) {
         // The button is disabled in such a build, so this is belt and braces -
         // but saying why beats a button that does nothing.
         UltraCanvasAlert::Info(Tr("This build of UltraFiler can add no drives: it "
@@ -3401,6 +3414,14 @@ void UltraFilerWindow::ShowAddDriveMenu() {
     addDriveMenu = std::make_shared<UltraCanvasMenu>("ufl-add-drive-menu", 0, 0, 260, 0);
     addDriveMenu->SetMenuType(MenuType::PopupMenu);
     addDriveMenu->SetStyle(style);
+    // iOS: a folder outside the app's container, through the document
+    // picker - first, since on iOS it is what the button is mostly for.
+    if (files) {
+        addDriveMenu->AddItem(MenuItemData::Action(
+                Tr("Folder from the Files app..."), MenuIconPath("folder.svg"),
+                [this]() { AddFilesAppFolder(); }));
+        addDriveMenu->AddItem(MenuItemData::Separator());
+    }
     // Two kinds, because the two are configured differently: a server you
     // type a host and a password for, against an account you sign in to.
     // Shown disabled rather than left out when the build lacks them, so the
@@ -3693,6 +3714,81 @@ void UltraFilerWindow::ConfirmEjectRamDisk(const std::string& mountPath) {
         if (statusLabel) statusLabel->SetText(TrF("RAM disc \"{0}\" ejected", name));
     };
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window.get());
+}
+
+// ===== FOLDERS FROM THE FILES APP (iOS) =====
+
+void UltraFilerWindow::AddFilesAppFolder() {
+    if (!window || !FolderAccess::Supported()) return;
+    const std::string path = UltraCanvasNativeDialogs::SelectFolder(
+            Tr("Folder from the Files app"), "", window.get());
+    if (path.empty()) return;   // cancelled
+    const bool kept = FolderAccess::Remember(path);
+    if (std::find(filesAppFolders.begin(), filesAppFolders.end(), path) ==
+        filesAppFolders.end())
+        filesAppFolders.push_back(path);
+    RefreshFilesAppNodes();
+    NavigateTo(path);
+    // Without a bookmark it is open until UltraFiler quits, and the row
+    // goes with it; better said now than found out at the next start.
+    if (!kept && statusLabel)
+        statusLabel->SetText(Tr("The folder is open until UltraFiler closes: "
+                                "iOS did not let it be kept for later."));
+}
+
+void UltraFilerWindow::RefreshFilesAppNodes() {
+    if (!folderTree) return;
+    TreeNode* section = folderTree->FindNode(kFilesAppNodeId);
+    if (!section) return;
+    // Only what changed, like ApplyRamDiskList: rebuilding every row would
+    // collapse a folder the user has open.
+    std::vector<std::string> gone;
+    for (const std::string& id : treeFilesAppNodeIds)
+        if (std::find(filesAppFolders.begin(), filesAppFolders.end(), id) ==
+            filesAppFolders.end())
+            gone.push_back(id);
+    for (const std::string& id : gone) {
+        DropTreeSubtree(id);
+        treeFilesAppNodeIds.erase(
+                std::remove(treeFilesAppNodeIds.begin(), treeFilesAppNodeIds.end(), id),
+                treeFilesAppNodeIds.end());
+    }
+    for (const std::string& path : filesAppFolders) {
+        if (std::find(treeFilesAppNodeIds.begin(), treeFilesAppNodeIds.end(), path) !=
+            treeFilesAppNodeIds.end())
+            continue;
+        // One row per path - the node id is the path - so a folder inside
+        // another one already shown keeps the row it has.
+        if (folderTree->FindNode(path)) continue;
+        std::string label = PathToUtf8(PathFromUtf8(path).filename());
+        if (label.empty()) label = path;
+        AddTreeFolderNode(kFilesAppNodeId, path, label, "folder-brown.svg");
+        if (folderTree->FindNode(path)) treeFilesAppNodeIds.push_back(path);
+    }
+    const bool any = !treeFilesAppNodeIds.empty();
+    folderTree->SetNodeVisible(section, any);
+    if (any) folderTree->ExpandNode(section);
+    folderTree->RequestRedraw();
+    ScheduleTreeFit();
+    SyncPinnedTreeRows();
+}
+
+void UltraFilerWindow::RemoveFilesAppFolder(const std::string& path) {
+    // Displays inside it leave first: once its access ends nothing there
+    // can be listed any more.
+    const std::string home = UserHomeDir();
+    for (FilerTabState* state : FolderDisplayStates()) {
+        if (!state->filer) continue;
+        if (!IsPathInside(state->filer->GetPath(), path)) continue;
+        if (!home.empty()) state->filer->SetPath(home);
+    }
+    FolderAccess::Forget(path);
+    filesAppFolders.erase(std::remove(filesAppFolders.begin(), filesAppFolders.end(), path),
+                          filesAppFolders.end());
+    RefreshFilesAppNodes();
+    if (statusLabel)
+        statusLabel->SetText(TrF("\"{0}\" removed from the list - the folder is unchanged",
+                                 PathToUtf8(PathFromUtf8(path).filename())));
 }
 
 void UltraFilerWindow::AddTreeRemoteDriveNode(const RemoteDrive& drive) {
@@ -5085,6 +5181,19 @@ void UltraFilerWindow::BuildFolderTree() {
         ram->data.visible = false;
     // Its rows come from the start-up probe (StartRamDiskProbe), which lists
     // the discs off the UI thread and applies them when it has them.
+
+    // "Files app" (iOS): the folders picked from the Files app in earlier
+    // runs, their access opened again (FolderAccess::Restore). Empty stays
+    // hidden, like the sections above.
+    if (FolderAccess::Supported()) {
+        folderTree->AddNode(kComputerNodeId,
+                MakeFolderNodeData(kFilesAppNodeId, Tr("Files app"), "folder-open.svg"));
+        treeChildrenLoaded.insert(kFilesAppNodeId);
+        if (TreeNode* files = folderTree->FindNode(kFilesAppNodeId))
+            files->data.visible = false;
+        filesAppFolders = FolderAccess::Restore();
+        RefreshFilesAppNodes();
+    }
 
     // ListMountedVolumes() reads the mount table in one pass (the drive
     // letters on Windows, the directories volumes are mounted under
@@ -7086,7 +7195,7 @@ std::string UltraFilerWindow::TreeNodeTargetPath(const TreeNode* node) const {
     const std::string& id = node->data.nodeId;
     if (id == kTreeRootNodeId || id == kComputerNodeId || id == kPinnedNodeId ||
         id == kCloudNodeId || id == kRemoteNodeId || id == kRamNodeId ||
-        id == kWslNodeId || id == kNetworkNodeId)
+        id == kFilesAppNodeId || id == kWslNodeId || id == kNetworkNodeId)
         return {};
     if (id.compare(0, kPinnedChildPrefixLen, kPinnedChildPrefix) == 0)
         return id.substr(kPinnedChildPrefixLen);
@@ -7145,7 +7254,12 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
             (node->parent->data.nodeId == kComputerNodeId ||
              node->parent->data.nodeId == kCloudNodeId ||
              node->parent->data.nodeId == kRemoteNodeId ||
-             node->parent->data.nodeId == kRamNodeId);
+             node->parent->data.nodeId == kRamNodeId ||
+             node->parent->data.nodeId == kFilesAppNodeId);
+    // A folder picked from the Files app (iOS): its row can be taken off the
+    // list, which forgets the access and leaves the folder as it is.
+    const bool isFilesAppRow = isTopLevelRoot &&
+            node->parent->data.nodeId == kFilesAppNodeId;
     // ... except a remote drive's own row, where Delete means the drive, not
     // what is on it: UltraFiler forgets the drive's settings and password,
     // and the server keeps every file. It is the one way to be rid of a
@@ -7266,6 +7380,11 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
         ConfirmEjectRamDisk(target);
     });
 
+    MenuItemData removeFilesApp = MenuItemData::Action(Tr("Remove from the list"),
+            MenuIconPath("unpin.svg"), [this, target]() {
+        RemoveFilesAppFolder(target);
+    });
+
     // Every entry carries an icon of media/icons/menu/ (MenuIconPath), the
     // set of the file display's context menu: Copy, Delete, Paste, Pin and
     // Unpin show the same pictures in both.
@@ -7287,6 +7406,7 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
     // Only on a RAM disc's row: on any other row it could only be disabled,
     // and a disabled Eject on every folder suggests folders can be ejected.
     if (isRamDisc) treeContextMenu->AddItem(ejectRamDisk);
+    if (isFilesAppRow) treeContextMenu->AddItem(removeFilesApp);
     treeContextMenu->AddItem(refreshDrives);
     treeContextMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
 }

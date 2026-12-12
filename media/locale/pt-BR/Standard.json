@@ -4,6 +4,7 @@
   "@translated-by": "machine draft 2026-11-03, reviewed by -",
   "\"{0}\" could not be deleted even with administrator permission.": "Não foi possível excluir \"{0}\", nem mesmo com permissão de administrador.",
   "\"{0}\" could not be deleted.": "Não foi possível excluir \"{0}\".",
+  "\"{0}\" could not be downloaded: {1}": "Não foi possível baixar \"{0}\": {1}",
   "\"{0}\" could not be moved to the Recycle Bin.": "Não foi possível mover \"{0}\" para a Lixeira.",
   "\"{0}\" could not be moved to the Trash.": "Não foi possível mover \"{0}\" para a Lixeira.",
   "\"{0}\" holds the {1} you are using right now.": "\"{0}\" contém {1}, que você está usando agora.",

@@ -81,6 +81,8 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.48.0 - iOS: "+ Drive > Folder from the Files app..." and the tree's "Files app"
+//                  section, kept across launches (FolderAccess)
 // Version: 1.47.0 - a folder uploads as a tree (QueueRemoteFolderUpload; merged into a folder on
 //                  the drive, a subfolder is made only when the drive does not list it); a failed transfer asks
 //                  Retry / Skip / Skip all / Stop (AskAboutFailedTransfer); the drives' files
@@ -553,6 +555,21 @@ private:
     // Home first, and its row leaves the tree. Everything on it is lost,
     // which is why the question names the disc.
     void ConfirmEjectRamDisk(const std::string& mountPath);
+    // ===== FOLDERS FROM THE FILES APP (iOS) =====
+    // "+ Drive > Folder from the Files app...": the document picker
+    // (UltraCanvasNativeDialogs::SelectFolder) for a folder outside the
+    // app's container - iCloud Drive, On My iPhone, another app's, a server
+    // the Files app knows - remembered (FolderAccess::Remember), shown under
+    // the tree's "Files app" section and opened. Only where
+    // FolderAccess::Supported().
+    void AddFilesAppFolder();
+    // Brings the "Files app" rows in line with `filesAppFolders`, and hides
+    // the section while there are none.
+    void RefreshFilesAppNodes();
+    // "Remove from the list" on such a row: forgets the folder
+    // (FolderAccess::Forget) - nothing in it is touched. Displays inside it
+    // go to the home folder first, as nothing there can be read any more.
+    void RemoveFilesAppFolder(const std::string& path);
     // Adds one drive row. Unlike AddTreeFolderNode this queues no subfolder
     // probe: that probe reads the local filesystem, which has nothing to say
     // about a path on a server. The row's expand button comes from the
@@ -1636,6 +1653,10 @@ private:
     std::vector<std::string> treeDeviceNodeIds;
     // Node ids (the mount paths) of the "RAM Discs" rows.
     std::vector<std::string> treeRamDiskNodeIds;
+    // The folders picked from the Files app and remembered (iOS), in the
+    // order they were added, and the "Files app" rows shown for them.
+    std::vector<std::string> filesAppFolders;
+    std::vector<std::string> treeFilesAppNodeIds;
     // The RAM discs as last listed (ApplyRamDiskList), for the Computer page.
     std::vector<UltraFilerRamDisks::RamDisc> knownRamDiscs;
     // The start-up probe (StartRamDiskProbe) and what it answered. Both
