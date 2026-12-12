@@ -189,12 +189,8 @@ bool UltraSnipWindow::Create() {
     window->InstallEventFilter("ultrasnip-keys", [this](const UCEvent& event) { return OnKey(event); },
                                {UCEventType::KeyDown});
     // The bar moved while the screen is dimmed: the hint under it and the
-    // magnification glass beside it follow (nothing while it is not). X11
-    // tells a move as a resize of the same size (ConfigureNotify), which
-    // onWindowMove does not hear
+    // magnification glass beside it follow (nothing while it is not)
     window->onWindowMove = [this](int, int) { PlaceHintUnderBar(); };
-    window->InstallEventFilter("ultrasnip-moved", [this](const UCEvent&) { PlaceHintUnderBar(); return false; },
-                               {UCEventType::WindowResize, UCEventType::WindowMove});
     window->onWindowClosing = [this]() {
         Disarm();
         if (recorder_ && recorder_->IsRecording()) StopRecording();

@@ -1,5 +1,7 @@
 // include/UltraCanvasWindowBase.h
 // Enhanced abstract base window interface inheriting from UltraCanvasContainer
+// Version: 2.18.1 - onWindowMove is told a move on X11 too (TellMoveWithResize: the backend's hook,
+//                   called once a resize event has been taken)
 // Version: 2.18.0 - SetAlwaysOnTop: WindowConfig::alwaysOnTop changed while the window lives (a bar
 //                   over the screen-area picker, which is itself kept above every window)
 // Version: 2.17.0 - HandlePopupEscapeKey: Escape closes one popup per press, and its release
@@ -344,6 +346,9 @@ namespace UltraCanvas {
         std::function<bool()> onWindowClosing;
         std::function<void()> onWindowClosed;
         std::function<void(int, int)> onWindowResize;
+        // The window was moved, by the person or by the program: its new
+        // position as GetWindowPosition gives it. Not on Wayland, where a
+        // window is not told where it is
         std::function<void(int, int)> onWindowMove;
         std::function<void()> onWindowFocus;
         std::function<void()> onWindowBlur;
@@ -658,8 +663,8 @@ namespace UltraCanvas {
 
         /// Get the actual screen position of the window in native screen
         /// coordinates. Platform backends override this to query the live
-        /// geometry (the cached config position can be stale on platforms that
-        /// don't report window moves, e.g. X11); the default returns the last
+        /// geometry (X11 tells a move to onWindowMove but leaves the cached
+        /// config position as it was set); the default returns the last
         /// configured position.
         virtual void GetWindowPosition(int& x, int& y) const {
             x = config_.x;
@@ -775,6 +780,11 @@ namespace UltraCanvas {
 //        virtual void HandleCloseEvent();
         void HandleResizeEvent(int width, int height);
         void HandleMoveEvent(int x, int y);
+        // For a backend that learns a move with the resize event (X11's
+        // ConfigureNotify, a move and a resize alike): called once that
+        // event has been taken, it tells onWindowMove when the window is
+        // somewhere else than at the event before
+        virtual void TellMoveWithResize() {}
 
         // ===== PROTECTED HELPER METHODS =====
         // Puts the drop shadow `pe`'s popup asks for (GetPopupShadow) on the

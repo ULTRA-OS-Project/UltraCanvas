@@ -148,7 +148,7 @@
   "Deleted the chat with {0}.": "{0} とのチャットを削除しました。",
   "Delivered - on their device, not read yet": "配信済み – 相手の端末に届きましたが未読です",
   "Description - what the group is about (up to {0} characters)": "説明 - グループの内容 ({0} 文字まで)",
-  "Display - which feature icons are beside the message field and which behind its + button.": "表示 - メッセージ入力欄の横に置く機能アイコンと、+ ボタンの中に入れるアイコンを選びます。",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "表示 - メッセージ入力欄の横に置く機能アイコンと、+ ボタンの中に入れるアイコン、およびスクリーンショットの範囲選択で使う拡大鏡を設定します。",
   "do not disturb": "応答不可",
   "Drop the files on a chat, or open one first.": "ファイルをチャットにドロップするか、先にチャットを開いてください。",
   "E-mail address": "メールアドレス",

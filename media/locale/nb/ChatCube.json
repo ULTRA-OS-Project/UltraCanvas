@@ -149,7 +149,7 @@
   "Deleted the chat with {0}.": "Slettet chatten med {0}.",
   "Delivered - on their device, not read yet": "Levert – på enheten deres, ikke lest ennå",
   "Description - what the group is about (up to {0} characters)": "Beskrivelse - hva gruppen handler om (opptil {0} tegn)",
-  "Display - which feature icons are beside the message field and which behind its + button.": "Visning – hvilke funksjonsikoner som står ved meldingsfeltet og hvilke som ligger bak +-knappen.",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "Visning – hvilke funksjonsikoner som står ved meldingsfeltet og hvilke som ligger bak +-knappen, og forstørrelsesglasset for området til et skjermbilde.",
   "do not disturb": "ikke forstyrr",
   "Drop the files on a chat, or open one first.": "Slipp filene på en chat, eller åpne en først.",
   "E-mail address": "E-postadresse",

@@ -5,6 +5,8 @@
 // notes block at the foot that says what the setting does. The tree's root
 // row is hidden, so Display is the top level; selecting it moves on to its
 // first page.
+// Version: 1.5.1 - the note on the pixel grid gives the rule (magnification times the view's zoom,
+//                  from 8x) rather than 4x alone; the window taller for it
 // Version: 1.5.0 - the magnification glass: 5x and 6x beside 2x, 3x and 4x; the window taller for them
 // Version: 1.4.0 - Display > Theme: the look of UltraPaint alone - System, Light or Dark (SetAppLook)
 // Version: 1.3.0 - the choices wrap a longer translation onto another line (SetLabelWrap)
@@ -88,7 +90,9 @@ namespace {
 
 UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : UltraCanvasWindow(), settings(s) {
     config_.title = Tr("UltraPaint - Settings");
-    config_.width = 700; config_.height = 540;   // five magnifications above the notes
+    // Five magnifications above the notes, whose longer translations take
+    // a line or two more than the English
+    config_.width = 700; config_.height = 590;
     config_.minWidth = 600; config_.minHeight = 400;
     config_.resizable = true;
     config_.type = WindowType::Dialog;
@@ -347,8 +351,8 @@ std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildMagnifierPa
                "centre pixel clear: that pixel is the one under the pointer."),
             kTextWidth - 10, kNoteFontSize, kNoteTextColor));
     notes->AddChild(MakeText(id + "-note2",
-            Tr("The pixel grid appears in the glass from 8x, so at 4x it shows the pixel edges "
-               "whenever the view itself is at 200 % or more."),
+            Tr("The pixel grid appears in the glass from 8x in all - the magnification times the "
+               "view's own zoom: at 2x with the view at 400 %, at 4x at 200 %, at 6x from 134 %."),
             kTextWidth - 10, kNoteFontSize, kNoteTextColor));
     page->AddChild(notes);
 

@@ -1,5 +1,6 @@
 // OS/Linux/UltraCanvasX11Window.h
 // Linux platform implementation for UltraCanvas Framework
+// Version: 1.5.1 - TellMoveWithResize: onWindowMove hears a move (ConfigureNotify)
 // Version: 1.5.0 - SetAlwaysOnTop (_NET_WM_STATE_ABOVE while the window lives)
 // Version: 1.4.0 - IsOnCurrentDesktop / MoveToCurrentDesktop (_NET_WM_DESKTOP)
 // Version: 1.3.0 - a destructor, which releases the native half
@@ -157,6 +158,11 @@ namespace UltraCanvas {
         // USPosition size hint so it honors the position instead of applying
         // its own placement policy.
         bool hasExplicitPosition = false;
+        // Where the window was at the last ConfigureNotify (GetWindowPosition),
+        // once one has come: a move is a change of it (TellMoveWithResize)
+        Point2Di positionSeen_;
+        bool positionKnown_ = false;
+        void TellMoveWithResize() override;
 //        void SetWindowDecorations();
 
         // ===== STATE MANAGEMENT =====

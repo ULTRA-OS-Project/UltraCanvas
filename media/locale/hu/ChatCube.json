@@ -149,7 +149,7 @@
   "Deleted the chat with {0}.": "A csevegés törölve: {0}.",
   "Delivered - on their device, not read yet": "Kézbesítve – az eszközükön, még nem olvasták",
   "Description - what the group is about (up to {0} characters)": "Leírás - miről szól a csoport (legfeljebb {0} karakter)",
-  "Display - which feature icons are beside the message field and which behind its + button.": "Megjelenítés – mely funkcióikonok vannak az üzenetmező mellett, és melyek a + gombja mögött.",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "Megjelenítés – mely funkcióikonok vannak az üzenetmező mellett, és melyek a + gombja mögött, valamint a képernyőkép területéhez tartozó nagyító.",
   "do not disturb": "ne zavarjanak",
   "Drop the files on a chat, or open one first.": "Húzza a fájlokat egy csevegésre, vagy előbb nyisson meg egyet.",
   "E-mail address": "E-mail-cím",

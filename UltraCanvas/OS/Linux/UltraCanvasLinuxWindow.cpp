@@ -1,5 +1,7 @@
 // OS/Linux/UltraCanvasLinuxWindow.cpp
 // Complete Linux window implementation with all methods
+// Version: 1.12.1 - a move is told to onWindowMove (TellMoveWithResize): X11 reports it with
+//                   ConfigureNotify, which was taken as a resize alone, so the callback never ran
 // Version: 1.12.0 - SetAlwaysOnTop: _NET_WM_STATE_ABOVE added or removed while the window lives - asked
 //                   of the window manager when the window is mapped, written to the property it reads
 //                   at the next map when it is not
@@ -1491,6 +1493,19 @@ namespace UltraCanvas {
         XTranslateCoordinates(app->GetDisplay(), xWindow,
                               DefaultRootWindow(app->GetDisplay()),
                               0, 0, &outX, &outY, &child);
+    }
+
+    void UltraCanvasLinuxWindow::TellMoveWithResize() {
+        if (!_created) return;
+        // The live position: a ConfigureNotify of a window inside a window
+        // manager's frame carries the place within that frame
+        Point2Di now;
+        GetWindowPosition(now.x, now.y);
+        // The first one says where the window appeared, which is not a move
+        const bool moved = positionKnown_ && now != positionSeen_;
+        positionSeen_ = now;
+        positionKnown_ = true;
+        if (moved && onWindowMove) onWindowMove(now.x, now.y);
     }
 
     void UltraCanvasLinuxWindow::GetScreenSize(int& width, int& height) const {

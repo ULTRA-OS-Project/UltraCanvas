@@ -5,3 +5,6 @@
   (2x to 6x) and how large it is, and *Restore defaults* brings the three
   back. The settings window is 100 pixels wider, for the page's name in the
   tree. In all 31 languages.
+- **The settings' overview names the glass.** Its line for *Display* said
+  only where the feature icons are; it now also names the magnification
+  glass for a screenshot's area.

@@ -339,7 +339,7 @@
   "The last layer cannot be deleted": "No se puede eliminar la última capa",
   "The password given before does not open this one.": "La contraseña introducida antes no abre este archivo.",
   "The picture on the clipboard as a new image (Ctrl+V)": "La imagen del portapapeles como imagen nueva (Ctrl+V)",
-  "The pixel grid appears in the glass from 8x, so at 4x it shows the pixel edges whenever the view itself is at 200 % or more.": "La cuadrícula de píxeles aparece en la lupa desde 8x, así que a 4x muestra los bordes de los píxeles siempre que la propia vista esté al 200 % o más.",
+  "The pixel grid appears in the glass from 8x in all - the magnification times the view's own zoom: at 2x with the view at 400 %, at 4x at 200 %, at 6x from 134 %.": "La cuadrícula de píxeles aparece en la lupa desde 8x en total: el aumento multiplicado por el zoom de la propia vista. A 2x con la vista al 400 %, a 4x al 200 %, a 6x desde el 134 %.",
   "The text is unchanged": "El texto no ha cambiado",
   "The text layer is locked": "La capa de texto está bloqueada",
   "The text was emptied, so its layer was removed": "El texto se vació, así que se eliminó su capa",

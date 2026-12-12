@@ -149,7 +149,7 @@
   "Deleted the chat with {0}.": "Chatten med {0} har tagits bort.",
   "Delivered - on their device, not read yet": "Levererat – på deras enhet, inte läst än",
   "Description - what the group is about (up to {0} characters)": "Beskrivning - vad gruppen handlar om (upp till {0} tecken)",
-  "Display - which feature icons are beside the message field and which behind its + button.": "Visning – vilka funktionsikoner som finns bredvid meddelandefältet och vilka bakom +-knappen.",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "Visning – vilka funktionsikoner som finns bredvid meddelandefältet och vilka bakom +-knappen, samt förstoringsglaset för området i en skärmbild.",
   "do not disturb": "stör ej",
   "Drop the files on a chat, or open one first.": "Släpp filerna på en chatt, eller öppna en först.",
   "E-mail address": "E-postadress",

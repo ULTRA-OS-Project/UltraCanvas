@@ -151,7 +151,7 @@
   "Deleted the chat with {0}.": "Чат з {0} видалено.",
   "Delivered - on their device, not read yet": "Доставлено — на їхньому пристрої, ще не прочитано",
   "Description - what the group is about (up to {0} characters)": "Опис - про що група (до {0} символів)",
-  "Display - which feature icons are beside the message field and which behind its + button.": "Показ - які значки функцій розташовано біля поля повідомлення, а які за кнопкою +.",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "Показ - які значки функцій розташовано біля поля повідомлення, а які за кнопкою +, і лупа для області знімка екрана.",
   "do not disturb": "не турбувати",
   "Drop the files on a chat, or open one first.": "Перетягніть файли на чат або спершу відкрийте його.",
   "E-mail address": "Адреса електронної пошти",

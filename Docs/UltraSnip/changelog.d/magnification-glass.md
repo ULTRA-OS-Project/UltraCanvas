@@ -12,7 +12,9 @@
   the corner itself, and goes below the bar only where the bar reaches that
   far (a narrow screen, a large display scale); it follows when the bar is
   moved. On Linux the hint line under the bar follows a moved bar too - a
-  move was not heard there.
+  move was not told to the bar there (the framework's `onWindowMove`, now
+  told on X11 as well).
 - **The glass's settings page in every language.** Its texts were in
   English and German only; the other 29 languages have machine drafts, as
-  the rest of their catalogues.
+  the rest of their catalogues. Greek and Danish write pixels the way their
+  catalogues do everywhere else.

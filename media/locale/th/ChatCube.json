@@ -148,7 +148,7 @@
   "Deleted the chat with {0}.": "ลบแชทกับ {0} แล้ว",
   "Delivered - on their device, not read yet": "ส่งถึงแล้ว – อยู่บนอุปกรณ์ของผู้รับ ยังไม่ได้อ่าน",
   "Description - what the group is about (up to {0} characters)": "คำอธิบาย - กลุ่มนี้เกี่ยวกับอะไร (ไม่เกิน {0} ตัวอักษร)",
-  "Display - which feature icons are beside the message field and which behind its + button.": "การแสดงผล - ไอคอนฟีเจอร์ใดอยู่ข้างช่องข้อความ และไอคอนใดอยู่หลังปุ่ม +",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "การแสดงผล - ไอคอนฟีเจอร์ใดอยู่ข้างช่องข้อความ และไอคอนใดอยู่หลังปุ่ม + รวมถึงแว่นขยายสำหรับพื้นที่ของภาพหน้าจอ",
   "do not disturb": "ห้ามรบกวน",
   "Drop the files on a chat, or open one first.": "วางไฟล์ลงบนแชต หรือเปิดแชตก่อน",
   "E-mail address": "ที่อยู่อีเมล",

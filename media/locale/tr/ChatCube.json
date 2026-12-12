@@ -149,7 +149,7 @@
   "Deleted the chat with {0}.": "{0} ile sohbet silindi.",
   "Delivered - on their device, not read yet": "Teslim edildi – cihazlarında, henüz okunmadı",
   "Description - what the group is about (up to {0} characters)": "Açıklama - grubun konusu (en fazla {0} karakter)",
-  "Display - which feature icons are beside the message field and which behind its + button.": "Görünüm: hangi özellik simgelerinin ileti alanının yanında, hangilerinin + düğmesinin arkasında olduğu.",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "Görünüm: hangi özellik simgelerinin ileti alanının yanında, hangilerinin + düğmesinin arkasında olduğu ve ekran görüntüsü alanı için büyüteç.",
   "do not disturb": "rahatsız etmeyin",
   "Drop the files on a chat, or open one first.": "Dosyaları bir sohbetin üzerine bırakın veya önce bir sohbet açın.",
   "E-mail address": "E-posta adresi",

@@ -148,7 +148,7 @@
   "Deleted the chat with {0}.": "已删除与 {0} 的聊天。",
   "Delivered - on their device, not read yet": "已送达 – 已到对方设备，尚未阅读",
   "Description - what the group is about (up to {0} characters)": "描述 - 群组的主题（最多 {0} 个字符）",
-  "Display - which feature icons are beside the message field and which behind its + button.": "显示 - 哪些功能图标显示在消息输入框旁，哪些放在其 + 按钮后。",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "显示 - 哪些功能图标显示在消息输入框旁，哪些放在其 + 按钮后，以及截图选区的放大镜。",
   "do not disturb": "请勿打扰",
   "Drop the files on a chat, or open one first.": "请将文件拖放到聊天上，或先打开一个聊天。",
   "E-mail address": "电子邮件地址",

@@ -148,7 +148,7 @@
   "Deleted the chat with {0}.": "已刪除與 {0} 的聊天。",
   "Delivered - on their device, not read yet": "已送達 – 已到對方裝置，尚未閱讀",
   "Description - what the group is about (up to {0} characters)": "描述 - 群組的主題（最多 {0} 個字元）",
-  "Display - which feature icons are beside the message field and which behind its + button.": "顯示 - 哪些功能圖示放在訊息欄位旁，哪些放在其 + 按鈕後方。",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "顯示 - 哪些功能圖示放在訊息欄位旁，哪些放在其 + 按鈕後方，以及螢幕擷圖選取區域的放大鏡。",
   "do not disturb": "勿擾",
   "Drop the files on a chat, or open one first.": "請將檔案拖放到聊天上，或先開啟一個聊天。",
   "E-mail address": "電子郵件地址",

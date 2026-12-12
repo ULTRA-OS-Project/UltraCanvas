@@ -153,7 +153,7 @@
   "Deleted the chat with {0}.": "تم حذف الدردشة مع {0}.",
   "Delivered - on their device, not read yet": "تم التسليم – على جهازهم، لم تُقرأ بعد",
   "Description - what the group is about (up to {0} characters)": "الوصف - موضوع المجموعة (حتى {0} حرف)",
-  "Display - which feature icons are beside the message field and which behind its + button.": "العرض - أي أيقونات الميزات تظهر بجانب حقل الرسالة وأيها خلف زر +.",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "العرض - أي أيقونات الميزات تظهر بجانب حقل الرسالة وأيها خلف زر +، وعدسة التكبير لمنطقة لقطة الشاشة.",
   "do not disturb": "عدم الإزعاج",
   "Drop the files on a chat, or open one first.": "أفلت الملفات على محادثة، أو افتح محادثة أولاً.",
   "E-mail address": "عنوان البريد الإلكتروني",

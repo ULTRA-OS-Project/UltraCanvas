@@ -20,7 +20,8 @@
 //
 // Version: 0.5.2 - Display > Mouse pointer magnification glass: the glass of the screenshot's
 //                  selection - shown or not, 2x to 6x, its size
-//                  (the tree is 280 wide for the page's name, the window 820)
+//                  (the tree is 280 wide for the page's name, the window 820); the overview
+//                  names it under Display
 // Version: 0.5.1 - General > Startup: manually, or when the computer starts (in the background)
 // Version: 0.4.8 - the XMPP note: TLS on its own, WebSocket only where that is all
 // Version: 0.4.7 - a note on the IRC account
@@ -992,7 +993,8 @@ std::shared_ptr<UltraCanvasContainer> BuildStartPage() {
     AddNote(parts, "cc-set-start-note1",
             Tr("Appearance - the light or the dark look, and how times and dates are written."));
     AddNote(parts, "cc-set-start-note-display",
-            Tr("Display - which feature icons are beside the message field and which behind its + button."));
+            Tr("Display - which feature icons are beside the message field and which behind its + button, "
+               "and the magnification glass for a screenshot's area."));
     AddNote(parts, "cc-set-start-note2",
             Tr("Messages - the key that sends, and whether typing is shown, to the other side and to you."));
     AddNote(parts, "cc-set-start-note3",

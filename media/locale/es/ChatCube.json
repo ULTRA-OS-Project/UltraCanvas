@@ -149,7 +149,7 @@
   "Deleted the chat with {0}.": "Se ha eliminado el chat con {0}.",
   "Delivered - on their device, not read yet": "Entregado: en su dispositivo, aún sin leer",
   "Description - what the group is about (up to {0} characters)": "Descripción - de qué trata el grupo (hasta {0} caracteres)",
-  "Display - which feature icons are beside the message field and which behind its + button.": "Pantalla: qué iconos de función van junto al campo de mensaje y cuáles tras su botón +.",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "Pantalla: qué iconos de función van junto al campo de mensaje y cuáles tras su botón +, y la lupa para el área de una captura de pantalla.",
   "do not disturb": "no molestar",
   "Drop the files on a chat, or open one first.": "Suelte los archivos sobre un chat o abra uno primero.",
   "E-mail address": "Dirección de correo electrónico",

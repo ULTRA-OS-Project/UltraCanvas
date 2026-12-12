@@ -149,7 +149,7 @@
   "Deleted the chat with {0}.": "Keskustelu käyttäjän {0} kanssa poistettiin.",
   "Delivered - on their device, not read yet": "Toimitettu – heidän laitteellaan, ei vielä luettu",
   "Description - what the group is about (up to {0} characters)": "Kuvaus - mistä ryhmässä on kyse (enintään {0} merkkiä)",
-  "Display - which feature icons are beside the message field and which behind its + button.": "Näyttö – mitkä toimintokuvakkeet ovat viestikentän vieressä ja mitkä sen +-painikkeen takana.",
+  "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "Näyttö – mitkä toimintokuvakkeet ovat viestikentän vieressä ja mitkä sen +-painikkeen takana, sekä suurennuslasi näyttökuvan alueen valintaan.",
   "do not disturb": "älä häiritse",
   "Drop the files on a chat, or open one first.": "Pudota tiedostot keskusteluun tai avaa ensin jokin keskustelu.",
   "E-mail address": "Sähköpostiosoite",
