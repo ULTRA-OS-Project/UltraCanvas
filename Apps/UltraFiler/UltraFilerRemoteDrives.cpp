@@ -1,4 +1,5 @@
 // Apps/UltraFiler/UltraFilerRemoteDrives.cpp
+// Version: 1.17.0 - Submit puts a change ahead of the transfers waiting (ChangeQueuePositionLocked)
 // Version: 1.16.0 - onTransferFailed (a failed upload or download, to try again); DropQueuedTransfers;
 //                  a MakeDirectory that may exist looks at the drive first; an upload that went
 //                  through goes into its folder's listing at once (onUploadLanded), and the
@@ -30,7 +31,7 @@
 //                   under a name of its own; CachedListing, Revalidate
 // Version: 1.9.0 - a running preview copy can be called off (CancelActivePreviewLocked)
 // Version: 1.8.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #include "UltraFilerRemoteDrives.h"
 #include "UltraFilerRemoteCache.h"
@@ -44,6 +45,7 @@
 #include "UltraNet/UltraNetFtp.h"    // the FTP session log a job records
 
 #include <algorithm>
+#include <iterator>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -980,12 +982,74 @@ bool UltraFilerRemoteDrives::Submit(RemoteOperation operation,
         job.argument = argument;
         job.isDirectory = isDirectory;
         job.mayExist = mayExist && operation == RemoteOperation::MakeDirectory;
-        queue_.push_back(std::move(job));
+        queue_.insert(ChangeQueuePositionLocked(job), std::move(job));
         CancelActivePreviewLocked(PreviewYield);   // the user's request first
         EnsureWorker();
     }
     cond_.notify_one();
     return true;
+}
+
+namespace {
+
+// Whether one drive path is the other or inside it, either way round: a
+// change to one of them can change what happens to the other.
+bool RemotePathsTouch(const std::string& a, const std::string& b) {
+    const auto inside = [](const std::string& inner, const std::string& outer) {
+        if (inner.size() <= outer.size()) return inner == outer;
+        if (inner.compare(0, outer.size(), outer) != 0) return false;
+        return outer.back() == '/' || inner[outer.size()] == '/';
+    };
+    return !a.empty() && !b.empty() && (inside(a, b) || inside(b, a));
+}
+
+}   // namespace
+
+// Where a change (a rename, a delete, a new folder) goes in the queue: ahead
+// of the uploads and downloads waiting behind the last change. A name typed
+// while a large copy is on its way is carried out once the file being sent
+// is in, not after the last of hundreds - and a copy's own folders are made
+// first, with the files after them. It never passes another change, so the
+// changes keep the order they were asked in (a folder before what is made
+// or renamed in it), nor a listing, nor a transfer whose file it touches: a
+// folder deleted or renamed while files are still going into it, or the
+// file a download is still to fetch, waits for them as before.
+std::deque<UltraFilerRemoteDrives::Job>::iterator
+UltraFilerRemoteDrives::ChangeQueuePositionLocked(const Job& change) {
+    std::vector<std::string> changed;
+    switch (change.operation) {
+        case RemoteOperation::Rename:
+            changed = {change.path,
+                       RemoteFilerChild(RemoteFilerParent(change.path), change.argument)};
+            break;
+        case RemoteOperation::Delete:
+            changed = {change.path};
+            break;
+        case RemoteOperation::MakeDirectory:
+            changed = {RemoteFilerChild(change.path, change.argument)};
+            break;
+        case RemoteOperation::Upload:
+        case RemoteOperation::Download:
+            return queue_.end();   // transfers keep their order
+    }
+    auto at = queue_.end();
+    while (at != queue_.begin()) {
+        const Job& before = *std::prev(at);
+        if (before.isListing) break;
+        std::string moved;
+        if (before.operation == RemoteOperation::Upload)
+            moved = RemoteFilerChild(before.path, UploadedName(before.argument, before.remoteName));
+        else if (before.operation == RemoteOperation::Download)
+            moved = before.path;
+        else
+            break;   // a change
+        if (std::any_of(changed.begin(), changed.end(), [&](const std::string& c) {
+                return RemotePathsTouch(c, moved);
+            }))
+            break;
+        --at;
+    }
+    return at;
 }
 
 bool UltraFilerRemoteDrives::CanUpload(const std::string& path) const {
