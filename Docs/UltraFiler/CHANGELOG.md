@@ -1,3 +1,36 @@
+#### 2026-12-12 *1.107.44*
+- **A folder opened in the folder preview takes the whole window with it.**
+  The pane on the right shows the content of the folder selected in the
+  folder display. Double-clicking a subfolder there (or Enter on it) used to
+  move only the pane: the folder display, the path bar and the folder tree
+  stayed where they were, and nothing on screen said where the pane had got
+  to. Now the folder display moves to the folder the pane was showing, with
+  the opened subfolder selected in it, and the pane shows the opened
+  subfolder - one level down in both. The path bar, Back / Forward and the
+  folder tree follow the folder display as for any navigation - the tree
+  also scrolls its newly selected folder into view, since the step was made
+  in the pane - every further subfolder opened in the pane repeats the step,
+  and Back undoes one. On a
+  drive whose folder arrives a moment later, the subfolder is selected - and
+  the pane comes back up on it - as soon as the listing is in. An archive
+  opened in the pane is still browsed in the pane, since the folder display
+  does not preview archives.
+- **The navigation row's icons are all one height.** Home, Computer, the
+  split view, History and Favorites looked smaller than Back and Reload
+  beside them. The house, the monitor and the heart were: their drawings
+  leave a margin inside the icon box, so they stood 11 to 12 px tall next to
+  Reload's 15 px, and are now drawn at 15 px. The clock and the split screen
+  were already that tall but drawn in hairlines half as heavy, which read as
+  smaller; the row now uses heavier copies of the same drawings
+  (`clock-five-bold.svg`, `split-screen-bold.svg`).
+- **The path bar's parent folders are a shade darker by default: `#D0D2D4`**
+  (was `#E4E6E9`), so the segments stand out from the row they sit on.
+  *Settings > Display > Path bar > Restore defaults* gives the new colour. A
+  settings file that still holds the old default - every one written since
+  the path bar had colours does, chosen or not - takes the new one; a colour
+  of your own is kept. Under a dark theme the parent folders are the theme's
+  dark grey as before.
+
 #### 2026-12-10 *1.107.43*
 - **iOS: UltraFiler runs as an iOS app.** On iOS `main()` is
   `ultracanvas_app_main`, which the framework calls once UIKit has launched,
