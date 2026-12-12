@@ -3030,15 +3030,17 @@ whole display when it is its own folder — exactly as a drag from another
 application is framed (see [Drops from elsewhere](#drops-from-elsewhere)).
 
 **Leaving the window** hands the same set over to the native OS drag (XDND on
-Linux, OLE `DoDragDrop` on Windows), so it can be dropped on any other
-application — an external file manager, an editor, another window of this
-application, … There the drop target performs the copy or move itself; when it
-reports a move the source folder is rescanned automatically. During that part
-of the drag the cursor shows whether the target accepts a copy or a move (hold
-Shift to suggest a move on Linux, Ctrl/Shift on Windows) and Escape cancels.
-On a platform with no native drag implementation (currently macOS) the
-window-wide drag simply keeps running instead of being dropped, so the gesture
-is never lost — it just cannot reach another application there.
+Linux, OLE `DoDragDrop` on Windows, an AppKit dragging session on macOS), so
+it can be dropped on any other application — an external file manager, an
+editor, another window of this application, … There the drop target performs
+the copy or move itself; when it reports a move the source folder is rescanned
+automatically. During that part of the drag the cursor shows whether the
+target accepts a copy or a move (hold Shift to suggest a move on Linux,
+Ctrl/Shift on Windows; on macOS the Finder moves within a volume and copies
+across volumes, Option makes it a copy) and Escape cancels. Where the native
+drag cannot start (no implementation on the platform, or the system refuses
+it) the window-wide drag simply keeps running instead of being dropped, so the
+gesture is never lost — it just cannot reach another application then.
 
 ### Drops from elsewhere
 

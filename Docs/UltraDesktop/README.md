@@ -361,7 +361,8 @@ already.
   moves the selected icons together (kept in `desktopIcons` by the entries'
   names) until the pointer is over another program's window (the windows
   the Task Manager lists, read when the drag starts): the icons go back and
-  the files continue as a native file drag (XDND on X11, OLE on Windows),
+  the files continue as a native file drag (XDND on X11, OLE on Windows, an
+  AppKit dragging session on macOS),
   which that program takes; one that moved them makes their icons go. A
   right click offers, for the whole selection, *Open*, *Show in the file
   manager*, *Rename* (one icon), *Delete* (into the trash, after one

@@ -244,6 +244,18 @@ program that drags file URLs). `Drop` carries their UTF-8 paths in
 `droppedFiles` and the pointer in window coordinates; it goes to the element
 under the pointer and up through its parents, and a window's
 `InstallEventFilter(id, fn, {UCEventType::Drop})` sees it before any of them.
-Dragging files *out* has no macOS implementation yet.
+
+On macOS a program may drag a file it only *promises* - a picture out of
+Safari or Photos, an attachment out of Mail. Such files are written into a
+folder of the drop's own in the user's temporary folder first, and `Drop`
+follows when they are there (at the latest 30 seconds after the drop, with
+those that arrived), so a handler sees paths like any other; the system
+empties that folder in its own time, so a handler that wants to keep a file
+copies it.
+
+`StartNativeFileDrag` is implemented on X11, Wayland, Windows and macOS;
+`onFinished(accepted, moved)` says whether a target took the files and
+whether it moved them. `StartNativeSaveDrag` (a file still to be saved) has
+no macOS implementation.
 
 Next: [Styling and themes](Styling-And-Themes.md)

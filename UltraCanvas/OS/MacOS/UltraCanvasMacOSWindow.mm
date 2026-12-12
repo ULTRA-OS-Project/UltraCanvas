@@ -42,6 +42,8 @@
 #include <algorithm>
 #include <vector>
 #include <cmath>
+#include <memory>
+#include <mutex>
 #include "UltraCanvasDebug.h"
 
 // The plain string of what an input method hands NSTextInputClient: an
@@ -75,16 +77,79 @@ static int UCTopLeftY(NSRect rect) {
 }
 
 // ===== FILES DRAGGED IN FROM ANOTHER PROGRAM =====
-// What a drag from the Finder (or any program that drags files) holds: file
-// URLs on its pasteboard. A drag of text, of a picture's bytes or of a file
-// promise holds none and is not taken.
+// What a drag holds that a window takes: file URLs on its pasteboard (the
+// Finder, any program that drags files), or file promises - a program that
+// has no file yet and writes one where it is told to when the drop comes: a
+// picture dragged out of Safari or Photos, an attachment out of Mail. A
+// drag of text or of a picture's bytes alone holds neither and is not taken.
 static NSDictionary* UCFileUrlsOnly() {
     return @{NSPasteboardURLReadingFileURLsOnlyKey: @YES};
 }
 
 static BOOL UCDragHoldsFiles(id<NSDraggingInfo> sender) {
     NSPasteboard* pasteboard = sender ? [sender draggingPasteboard] : nil;
-    return pasteboard && [pasteboard canReadObjectForClasses:@[[NSURL class]] options:UCFileUrlsOnly()];
+    if (!pasteboard) return NO;
+    return [pasteboard canReadObjectForClasses:@[[NSURL class]] options:UCFileUrlsOnly()] ||
+           [pasteboard canReadObjectForClasses:@[[NSFilePromiseReceiver class]] options:nil];
+}
+
+// The queue promised files are received on: their source writes them, and
+// that is not the main thread's to wait for.
+static NSOperationQueue* UCFilePromiseQueue() {
+    static NSOperationQueue* queue = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        queue = [[NSOperationQueue alloc] init];
+        [queue setQualityOfService:NSQualityOfServiceUserInitiated];
+    });
+    return queue;
+}
+
+// A folder of its own for one drop's promised files, in the user's temporary
+// folder (which the system empties): two drops of "image.png" keep both.
+static NSURL* UCNewFilePromiseFolder() {
+    NSString* name = [NSString stringWithFormat:@"UltraCanvasDrop-%@", [[NSUUID UUID] UUIDString]];
+    NSURL* folder = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]
+                        URLByAppendingPathComponent:name isDirectory:YES];
+    if (!folder) return nil;
+    if (![[NSFileManager defaultManager] createDirectoryAtURL:folder
+                                  withIntermediateDirectories:YES
+                                                   attributes:nil
+                                                        error:nil]) {
+        return nil;
+    }
+    return folder;
+}
+
+// One drop whose files are still being written by the program they were
+// dragged from. The window gets its Drop once, with every file there is:
+// when the last promised file has arrived, or - should the source never
+// write one - after kPromisedDropPatience seconds with those that did.
+struct UCPromisedDrop {
+    std::mutex mutex;
+    std::vector<std::string> paths;          // the promised files, as they arrive
+    long outstanding = 0;                    // promised files not yet arrived
+    bool allAsked = false;                   // every receiver has been asked for its files
+    bool delivered = false;
+    UltraCanvas::Point2Di point;
+    std::weak_ptr<UltraCanvas::UltraCanvasWindowBase> window;
+};
+static const int64_t kPromisedDropPatience = 30;
+
+// Hands the drop to its window, on the main thread, if the window is still
+// there. The caller has set `delivered` under the lock, so this runs once.
+// (By value: a block keeps a reference parameter as a reference.)
+static void UCDeliverPromisedDrop(std::shared_ptr<UCPromisedDrop> drop) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        std::vector<std::string> paths;
+        {
+            std::lock_guard<std::mutex> lock(drop->mutex);
+            paths = drop->paths;
+        }
+        const std::shared_ptr<UltraCanvas::UltraCanvasWindowBase> window = drop->window.lock();
+        if (!window || paths.empty()) return;
+        static_cast<UltraCanvas::UltraCanvasMacOSWindow*>(window.get())->OnFilesDropped(paths, drop->point);
+    });
 }
 
 // The dragged files as UTF-8 paths, in the order they were dragged.
@@ -114,7 +179,7 @@ static NSDragOperation UCFileDragOperation(id<NSDraggingInfo> sender) {
     return NSDragOperationNone;
 }
 
-@interface UltraCanvasView : NSView <NSTextInputClient> {
+@interface UltraCanvasView : NSView <NSTextInputClient, NSDraggingSource> {
     UltraCanvas::UltraCanvasMacOSWindow* ultraCanvasWindow;
     cairo_surface_t* nativeSurface;
 }
@@ -143,8 +208,10 @@ static NSDragOperation UCFileDragOperation(id<NSDraggingInfo> sender) {
         if (self.layer) {
             self.layer.contentsScale = self.window ? [self.window backingScaleFactor] : 1.0;
         }
-        // Files dragged in from the Finder (the dragging methods below).
-        [self registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
+        // Files dragged in from the Finder, and files another program
+        // promises to write (the dragging methods below).
+        [self registerForDraggedTypes:[[NSFilePromiseReceiver readableDraggedTypes]
+                                          arrayByAddingObject:NSPasteboardTypeFileURL]];
     }
     return self;
 }
@@ -363,10 +430,100 @@ static NSDragOperation UCFileDragOperation(id<NSDraggingInfo> sender) {
 
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
     if (!ultraCanvasWindow) return NO;
+    const UltraCanvas::Point2Di point = [self ucDragPoint:sender];
+    // Files that are there: the Drop at once. A source that offers a file
+    // and a promise of the same file is taken at its file.
     const std::vector<std::string> paths = UCDraggedFilePaths(sender);
-    if (paths.empty()) return NO;
-    ultraCanvasWindow->OnFilesDropped(paths, [self ucDragPoint:sender]);
+    if (!paths.empty()) {
+        ultraCanvasWindow->OnFilesDropped(paths, point);
+        return YES;
+    }
+
+    // Files that are promised: their source writes them into a folder of
+    // this drop's own, and the Drop follows when they are there.
+    NSArray* receivers = [[sender draggingPasteboard] readObjectsForClasses:@[[NSFilePromiseReceiver class]]
+                                                                   options:nil];
+    if ([receivers count] == 0) return NO;
+    NSURL* folder = UCNewFilePromiseFolder();
+    if (!folder) return NO;
+
+    auto drop = std::make_shared<UCPromisedDrop>();
+    drop->point = point;
+    drop->window = ultraCanvasWindow->GetWindowWeakPtr();
+    for (NSFilePromiseReceiver* receiver in receivers) {
+        [receiver receivePromisedFilesAtDestination:folder
+                                            options:@{}
+                                     operationQueue:UCFilePromiseQueue()
+                                             reader:^(NSURL* fileURL, NSError* error) {
+            // Once for each promised file, on the queue.
+            const std::string path = (!error && fileURL) ? UCUtf8([fileURL path]) : std::string();
+            bool deliver = false;
+            {
+                std::lock_guard<std::mutex> lock(drop->mutex);
+                if (!path.empty()) drop->paths.push_back(path);
+                --drop->outstanding;
+                deliver = drop->allAsked && drop->outstanding <= 0 && !drop->delivered;
+                if (deliver) drop->delivered = true;
+            }
+            if (deliver) UCDeliverPromisedDrop(drop);
+        }];
+        // How many files this one promised is known once it was asked. A
+        // file that arrived before this line has counted itself off already,
+        // which is why the count may pass through below zero.
+        const NSUInteger named = [[receiver fileNames] count];
+        const NSUInteger promised = named > 0 ? named : std::max<NSUInteger>(1, [[receiver fileTypes] count]);
+        std::lock_guard<std::mutex> lock(drop->mutex);
+        drop->outstanding += static_cast<long>(promised);
+    }
+    bool deliver = false;
+    {
+        std::lock_guard<std::mutex> lock(drop->mutex);
+        drop->allAsked = true;
+        deliver = drop->outstanding <= 0 && !drop->delivered;
+        if (deliver) drop->delivered = true;
+    }
+    if (deliver) {
+        UCDeliverPromisedDrop(drop);
+    } else {
+        // A source that never writes what it promised must not keep the
+        // files that did arrive from the window for ever.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, static_cast<int64_t>(kPromisedDropPatience * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            bool late = false;
+            {
+                std::lock_guard<std::mutex> lock(drop->mutex);
+                late = !drop->delivered;
+                if (late) drop->delivered = true;
+            }
+            if (late) UCDeliverPromisedDrop(drop);
+        });
+    }
     return YES;
+}
+
+// ===== FILES DRAGGED OUT TO ANOTHER PROGRAM =====
+// NSDraggingSource, for the session UltraCanvasMacOSWindow::StartNativeFileDrag
+// begins with this view as its source.
+
+// What the target may do with the files: copy them, move them (the Finder
+// does on the same volume, as Explorer does on Windows - the target moves,
+// the window only hears of it), or link to them.
+- (NSDragOperation)draggingSession:(NSDraggingSession*)session
+    sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
+    (void)session;
+    (void)context;
+    return NSDragOperationCopy | NSDragOperationMove | NSDragOperationGeneric | NSDragOperationLink;
+}
+
+- (void)draggingSession:(NSDraggingSession*)session
+           endedAtPoint:(NSPoint)screenPoint
+              operation:(NSDragOperation)operation {
+    (void)session;
+    (void)screenPoint;
+    if (ultraCanvasWindow) {
+        ultraCanvasWindow->OnFileDragSourceEnded(operation != NSDragOperationNone,
+                                                 (operation & NSDragOperationMove) != 0);
+    }
 }
 
 
@@ -521,6 +678,14 @@ namespace UltraCanvas {
                 (void)CFBridgingRelease(windowDelegate);
                 windowDelegate = nullptr;
             }
+
+            // The content view can outlive this object while AppKit holds it
+            // (a drag it is the source of): it calls nothing here any more.
+            if (contentView) {
+                ((UltraCanvasView*)contentView).ultraCanvasWindow = nullptr;
+            }
+            fileDragSourceActive = false;
+            fileDragFinished = nullptr;
 
             // Close and release window - out of its parent's child windows
             // first, and with none of its own: a closed window neither holds
@@ -1438,6 +1603,83 @@ namespace UltraCanvas {
         }
         event.dragData = joined;
         application->PushEvent(event);
+    }
+
+    // ===== FILES DRAGGED OUT TO ANOTHER PROGRAM =====
+    bool UltraCanvasMacOSWindow::StartNativeFileDrag(const std::vector<std::string>& filePaths,
+                                                     std::function<void(bool accepted, bool moved)> onFinished) {
+        if (!_created || !nsWindow || !contentView || filePaths.empty() || fileDragSourceActive) return false;
+        @autoreleasepool {
+            // A drag belongs to a held button: AppKit follows the pointer
+            // until that button is let go.
+            if (([NSEvent pressedMouseButtons] & 1u) == 0) return false;
+
+            // The session starts from a mouse event of this window. The one
+            // being handled is that when the gesture's own press or move is;
+            // when something else came after it, one is made for where the
+            // pointer is now.
+            NSEvent* event = [NSApp currentEvent];
+            const bool usable = event && [event window] == nsWindow &&
+                                ([event type] == NSEventTypeLeftMouseDown || [event type] == NSEventTypeLeftMouseDragged);
+            if (!usable) {
+                event = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDragged
+                                           location:[nsWindow mouseLocationOutsideOfEventStream]
+                                      modifierFlags:[NSEvent modifierFlags]
+                                          timestamp:[[NSProcessInfo processInfo] systemUptime]
+                                       windowNumber:[nsWindow windowNumber]
+                                            context:nil
+                                        eventNumber:0
+                                         clickCount:1
+                                           pressure:1.0f];
+            }
+            if (!event) return false;
+
+            // Each file an item of the drag, its icon under the pointer -
+            // the first few a little apart, as a pile; the rest ride along
+            // without a picture of their own.
+            const NSPoint at = [contentView convertPoint:[event locationInWindow] fromView:nil];
+            constexpr NSUInteger kIconsShown = 8;
+            constexpr CGFloat kIconSize = 32.0;
+            NSMutableArray<NSDraggingItem*>* items = [NSMutableArray arrayWithCapacity:filePaths.size()];
+            for (const std::string& path : filePaths) {
+                NSString* nsPath = path.empty() ? nil : [NSString stringWithUTF8String:path.c_str()];
+                if (!nsPath || [nsPath length] == 0) continue;
+                NSURL* url = [NSURL fileURLWithPath:nsPath];
+                if (!url) continue;
+                NSDraggingItem* item = [[NSDraggingItem alloc] initWithPasteboardWriter:url];
+                const NSUInteger index = [items count];
+                const CGFloat step = 3.0 * static_cast<CGFloat>(std::min<NSUInteger>(index, kIconsShown));
+                NSImage* icon = index < kIconsShown ? [[NSWorkspace sharedWorkspace] iconForFile:nsPath] : nil;
+                [item setDraggingFrame:NSMakeRect(at.x - kIconSize / 2 + step, at.y - kIconSize / 2 + step,
+                                                  kIconSize, kIconSize)
+                              contents:icon];
+                [items addObject:item];
+            }
+            if ([items count] == 0) return false;
+
+            fileDragFinished = std::move(onFinished);
+            fileDragSourceActive = true;
+            NSDraggingSession* session = [contentView beginDraggingSessionWithItems:items
+                                                                              event:event
+                                                                             source:(UltraCanvasView*)contentView];
+            if (!session) {
+                fileDragSourceActive = false;
+                fileDragFinished = nullptr;
+                return false;
+            }
+            // Let go over nothing that takes them, the icons go back.
+            [session setAnimatesToStartingPositionsOnCancelOrFail:YES];
+        }
+        return true;
+    }
+
+    void UltraCanvasMacOSWindow::OnFileDragSourceEnded(bool accepted, bool moved) {
+        if (!fileDragSourceActive) return;
+        fileDragSourceActive = false;
+        // Out of the member first: the callback may start the next drag.
+        std::function<void(bool, bool)> finished = std::move(fileDragFinished);
+        fileDragFinished = nullptr;
+        if (finished) finished(accepted, moved);
     }
 } // namespace UltraCanvas
 
