@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWifiPanel.cpp
 // The Wi-Fi panel. See the header.
+// Version: 0.5.0 - A network's signal as a bar of four sections under its Connect / Disconnect button
 // Version: 0.4.0 - The status line grows with its text (two lines to five); the rows and the warning dialog shared with the Bluetooth panel
 // Version: 0.3.0 - A network's signal and state on a line of its own, under its name and buttons; "connecting..." in the row
 // Version: 0.2.0 - The password field under the network's name; a failure in a warning dialog
@@ -245,7 +246,8 @@ void UltraDesktopWifiPanel::RebuildList() {
     signature << busy_ << '|' << status_.enabled << '|' << status_.connectedSsid << '|' << passwordFor_ << '|'
               << joining_ << '\n';
     for (const WirelessNetwork& n : status_.networks) {
-        signature << n.ssid << '|' << n.signalPercent / 10 << '|' << n.known << '|' << n.connected << '\n';
+        signature << n.ssid << '|' << n.signalPercent / 10 << '|' << SignalSections(n.signalPercent) << '|' << n.known
+                  << '|' << n.connected << '\n';
     }
     if (signature.str() == listSignature_) return;
     listSignature_ = signature.str();
@@ -277,6 +279,9 @@ void UltraDesktopWifiPanel::RebuildList() {
             if (joining) made.detail->SetTextColor(PanelColors().text);
 
             const WirelessNetwork copy = network;
+            // Every row is as tall as one with the signal's bar: the one
+            // asked for its password has no button to put it under.
+            MakeRoomForSignal(made);
             if (network.connected) {
                 auto leave = SmallButton(id + ".leave", Tr("Disconnect"), 84);
                 leave->onClick = [this]() {
@@ -289,14 +294,14 @@ void UltraDesktopWifiPanel::RebuildList() {
                     });
                 };
                 leave->SetDisabled(busy_);
-                line->AddChild(leave);
+                AddButtonOverSignal(made, id + ".signal", leave, network.signalPercent);
             } else if (!asking) {
                 // (Asked for its password, the network has Join beside the
                 // password field instead.)
                 auto join = SmallButton(id + ".join", Tr("Connect"), 72);
                 join->onClick = [this, copy]() { Later([this, copy]() { Connect(copy); }); };
                 join->SetDisabled(busy_);
-                line->AddChild(join);
+                AddButtonOverSignal(made, id + ".signal", join, network.signalPercent);
             }
             if (network.known) {
                 auto forget = SmallButton(id + ".forget", Tr("Forget"), 60);
@@ -371,8 +376,8 @@ void UltraDesktopWifiPanel::ShowPasswordRow(int index) {
     scrollTimer_ = app->StartTimer(30, false, [this, index](TimerId) {
         scrollTimer_ = 0;
         if (!list_ || !password_) return;
-        const int top = index * (kPanelRowHeight + kPanelRowGap);
-        const int bottom = top + kPanelRowHeight + kEntryHeight + kEntryBelow + 2;   // and the card's frame
+        const int top = index * (kSignalRowHeight + kPanelRowGap);
+        const int bottom = top + kSignalRowHeight + kEntryHeight + kEntryBelow + 2;   // and the card's frame
         const int shown = list_->GetContentArea().height;
         const int scrolled = list_->GetVerticalScrollPosition();
         if (top < scrolled) list_->ScrollToVertical(top);

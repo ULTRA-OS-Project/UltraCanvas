@@ -269,7 +269,9 @@ the right-hand monitor the primary.
 - **Wi-Fi**: the Wi-Fi panel beside the bar - Wi-Fi on a switch, the network
   joined, and the networks in reach, each with its signal, security and
   state on a line of its own under its name and buttons ("connecting..."
-  while it is being joined). *Connect*
+  while it is being joined), and the signal again as a bar of four
+  sections under its *Connect* / *Disconnect* button: one section lit for
+  each quarter of the signal's strength, to be read at a glance. *Connect*
   joins a saved or open network at once; on a new one that needs a password
   it opens the password field in the list, directly under that network's
   name, with *Join* and *Cancel* beside it (the password is kept only once

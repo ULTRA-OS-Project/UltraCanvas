@@ -7,6 +7,7 @@
 //   Beside the buttons that line was cut off where they began;
 // - the status line at the panel's foot: as tall as its text, from two
 //   lines up to five, so a longer reason is not cut after the second.
+// Version: 0.2.0 - A signal's strength as a bar of four sections under a row's button
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -17,6 +18,7 @@
 namespace UltraCanvas {
     class UltraCanvasContainer;
     class UltraCanvasLabel;
+    class UltraCanvasUIElement;
 }
 
 namespace UltraDesktop {
@@ -37,6 +39,22 @@ struct PanelRow {
 // `highlighted`: the joined network, the connected device - the
 // highlighted ground and the name in bold.
 PanelRow MakePanelRow(const std::string& id, const std::string& name, const std::string& detail, bool highlighted);
+
+// A signal's strength (0..100) as a bar of four sections under a button of
+// the row, as wide as the button: how many of the four are lit says how
+// good the signal is, at a glance and without reading the percentage.
+constexpr int kSignalBarHeight = 4;
+constexpr int kSignalBarGap = 2;   // between the button and the bar
+// A row with such a bar is taller by it.
+constexpr int kSignalRowHeight = kPanelRowHeight + kSignalBarGap + kSignalBarHeight;
+// The sections lit: none without a signal, else one for each quarter begun.
+int SignalSections(int percent);
+// Makes the row kSignalRowHeight tall. The name and the row's other
+// buttons keep their place, level with the button over the bar.
+void MakeRoomForSignal(const PanelRow& row);
+// Adds `button` to the row's line with the bar under it.
+void AddButtonOverSignal(const PanelRow& row, const std::string& id,
+                         const std::shared_ptr<UltraCanvas::UltraCanvasUIElement>& button, int percent);
 
 // The status line, `width` wide, empty.
 std::shared_ptr<UltraCanvas::UltraCanvasLabel> MakePanelMessage(const std::string& id, int width);
