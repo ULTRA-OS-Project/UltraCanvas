@@ -67,7 +67,8 @@
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
 // Version: 1.60.0 - a folder opened in the folder preview takes the window one level down: the
 //                  folder display moves to the folder the pane showed, the opened one selected
-//                  in it, and the pane shows the opened folder (OpenFolderFromPreview)
+//                  in it, and the pane shows the opened folder (OpenFolderFromPreview); the
+//                  path bar's parent folders are #D0D2D4 by default
 // Version: 1.59.1 - iOS: an .app is never a bundle to launch or hide (macOS only)
 // Version: 1.59.0 - FTP and the other drives: a pasted or dropped folder uploads as a tree; a
 //                  failed upload or download asks Retry / Skip / Skip all / Stop; a file
@@ -1091,7 +1092,7 @@ namespace {
     }
 
     // The path bar: the arrow shape in the colours of Settings > Display >
-    // Path bar - the folders on the way (#E4E6E9 by default) and the folder
+    // Path bar - the folders on the way (#D0D2D4 by default) and the folder
     // shown (#0078D7, white on it), as the arrow bar was before it took the
     // theme's grey and soft accent. The text on each is white or dark,
     // whichever reads. Under a dark theme the default light grey would glare
