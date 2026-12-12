@@ -6,6 +6,9 @@
 // focus, on Escape, and on request. The clock panel and the volume panel
 // are built on it; the clipboard panel predates it and keeps its own copy
 // of the arrangement, since its keyboard handling is the larger part.
+// A panel that shows a dialog of its own holds itself open meanwhile
+// (HoldOpen): the dialog takes the focus, which would close the panel under it.
+// Version: 0.3.0 - HoldOpen and ParentWindow, for a panel's own dialog
 // Version: 0.2.1 - Width
 // Version: 0.2.0 - SetParentWindow: the desktop window, which places the panel on Wayland
 // Version: 0.1.1 - SetScreenArea: kept on the desktop's own monitor
@@ -55,6 +58,13 @@ protected:
     virtual bool OnKey(const UltraCanvas::UCEvent& event);
     // Closing from inside the window's own event waits for that event to end.
     void CloseSoon();
+    // While held, losing the focus does not close the panel: a dialog the
+    // panel shows takes the focus. Letting go gives an open panel the focus
+    // back, so that the next click elsewhere closes it as before.
+    void HoldOpen(bool hold);
+    // The desktop window (SetParentWindow), for a dialog shown once the
+    // panel itself has closed.
+    UltraCanvas::UltraCanvasWindowBase* ParentWindow() const { return parent_; }
 
     UltraCanvas::UltraCanvasWindow* Window() const { return window_.get(); }
 
@@ -67,6 +77,7 @@ private:
     UltraCanvas::UltraCanvasWindowBase* parent_ = nullptr;
     bool open_ = false;
     bool closing_ = false;
+    bool held_ = false;
 };
 
 } // namespace UltraDesktop

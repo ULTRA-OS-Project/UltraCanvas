@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopPopupPanel.cpp
 // The bars' popup panels' shared window. See the header.
+// Version: 0.3.0 - HoldOpen: the panel stays under a dialog of its own
 // Version: 0.2.0 - SetParentWindow (the desktop window places the panel on Wayland)
 // Version: 0.1.1 - SetScreenArea
 // Version: 0.1.0
@@ -71,13 +72,17 @@ void UltraDesktopPopupPanel::Open(int rightX, int topY) {
     Build(*window_);
     open_ = true;
     closing_ = false;
+    held_ = false;
     window_->onWindowClosed = [this]() {
         open_ = false;
         Unbuild();
         window_.reset();
     };
     // Gone when something else is chosen, like a menu or another window.
-    window_->onWindowBlur = [this]() { CloseSoon(); };
+    // Not while a dialog of the panel's own has the focus.
+    window_->onWindowBlur = [this]() {
+        if (!held_) CloseSoon();
+    };
     window_->InstallEventFilter("popup-panel-keys", [this](const UCEvent& event) { return OnKey(event); },
                                 {UCEventType::KeyDown});
     window_->Show();
@@ -105,6 +110,12 @@ void UltraDesktopPopupPanel::CloseSoon() {
         closing_ = false;
         Close();
     });
+}
+
+void UltraDesktopPopupPanel::HoldOpen(bool hold) {
+    if (held_ == hold) return;
+    held_ = hold;
+    if (!hold && IsOpen()) window_->RaiseAndFocus();
 }
 
 bool UltraDesktopPopupPanel::OnKey(const UCEvent& event) {

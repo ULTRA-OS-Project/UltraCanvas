@@ -262,11 +262,18 @@ the right-hand monitor the primary.
   Windows' "Safely Remove Hardware", and Finder's Eject on macOS.
 - **Wi-Fi**: the Wi-Fi panel beside the bar - Wi-Fi on a switch, the network
   joined, and the networks in reach with their signal and security. *Connect*
-  joins a saved or open network at once and asks for the password of a new
-  one (kept only once the network has been joined, so a mistyped password is
-  not saved); *Disconnect* leaves the network, *Forget* deletes its saved
-  password, *Scan* looks again, *Traffic* opens UltraNetMonitor. The list is
-  read again every five seconds while the panel is open. Through
+  joins a saved or open network at once; on a new one that needs a password
+  it opens the password field in the list, directly under that network's
+  name, with *Join* and *Cancel* beside it (the password is kept only once
+  the network has been joined, so a mistyped one is not saved). *Disconnect*
+  leaves the network, *Forget* deletes its saved password, *Scan* looks
+  again, *Traffic* opens UltraNetMonitor. Whatever fails - a wrong password,
+  a network out of reach, a switch that does not move - says why in a
+  warning dialog over the panel, which stays open under it; after a wrong
+  password the field is back under the network for another try, and a
+  failure that comes after the panel was closed still shows its dialog. The
+  list is read again every five seconds while the panel is open (it stands
+  still while a password is typed). Through
   NetworkManager on Linux, Windows' Wi-Fi service, and CoreWLAN on macOS,
   which shows network names only once Location Services allows UltraDesktop
   (the panel says so until then). On Windows and macOS *System settings*
