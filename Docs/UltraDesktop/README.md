@@ -316,7 +316,11 @@ the right-hand monitor the primary.
   with *Connect* / *Disconnect* and *Remove* (unpair), the device's kind and,
   where it reports it, its battery on a line of their own under its name and
   buttons, and *Add device*, which looks for devices in pairing mode for a
-  minute and lists them with *Pair* (pair, trust, connect). The row of a
+  minute and lists them with *Pair* (pair, trust, connect). Where the
+  system reports how strongly a device is received (BlueZ on Linux, while
+  it looks for devices), the device's first button has the same bar of five
+  sections under it as a Wi-Fi network's, and every row is as tall while
+  any has one. The row of a
   device being paired, connected, disconnected or removed says so in that
   line ("Keyboard · connecting..."). Whatever fails -
   a pairing, a connection, the switch - says why in a warning dialog over the

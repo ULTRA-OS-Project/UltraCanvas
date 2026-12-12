@@ -38,7 +38,7 @@
   "Bluetooth device|connecting...": "接続中...",
   "Bluetooth device|disconnecting...": "切断中...",
   "Bluetooth device|pairing...": "ペアリング中...",
-  "Bluetooth device|removing...": "取り外し中...",
+  "Bluetooth device|removing...": "削除中...",
   "Bluetooth is off.": "Bluetooth はオフです。",
   "Bluetooth: no adapter": "Bluetooth: アダプターなし",
   "Bluetooth: off": "Bluetooth: オフ",

@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopBluetoothPanel.cpp
 // The Bluetooth panel. See the header.
+// Version: 0.6.0 - a device's signal as the bar of five sections under its
+//   first button, where the backend reports one (rssiDbm)
 // Version: 0.5.0 - the row of the device being paired, connected,
 //   disconnected or removed says so in its info line, as the Wi-Fi row of
 //   the network being joined does
@@ -26,6 +28,7 @@
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
 #include <chrono>
 #include <future>
 #include <mutex>
@@ -52,6 +55,13 @@ std::string Detail(const WirelessBluetoothDevice& device, const std::string& act
     if (device.batteryPercent) text += " · " + TrF("battery {0}%", *device.batteryPercent);
     if (!device.paired && device.rssiDbm) text += " · " + std::to_string(*device.rssiDbm) + " dBm";
     return text;
+}
+
+// A device's signal as the 0..100 the rows' bar takes: -40 dBm (beside the
+// computer) and better is all of it, -100 dBm none - but a device that is
+// seen at all has some.
+int SignalPercent(int rssiDbm) {
+    return std::clamp((rssiDbm + 100) * 100 / 60, 1, 100);
 }
 
 std::shared_ptr<UltraCanvasButton> SmallButton(const std::string& id, const std::string& text, int width) {
@@ -469,13 +479,21 @@ void UltraDesktopBluetoothPanel::AddSectionLabel(const std::string& id, const st
     list_->AddChild(label);
 }
 
-void UltraDesktopBluetoothPanel::AddDeviceRow(const WirelessBluetoothDevice& device, int index) {
+void UltraDesktopBluetoothPanel::AddDeviceRow(const WirelessBluetoothDevice& device, int index, bool signals) {
     const std::string id = "bt.dev" + std::to_string(index);
     const std::string acting = device.address == acting_ ? actingText_ : std::string();
     const PanelRow made = MakePanelRow(id, device.name, Detail(device, acting), device.connected);
     const auto& row = made.row;
     const auto& line = made.line;
     made.name->SetTooltip(device.address);
+    // The device's first button, with its signal under it where the
+    // backend reports one (BlueZ while it looks for devices). While any
+    // row has the bar every row is as tall, so the list stays even.
+    if (signals) MakeRoomForSignal(made);
+    const auto addFirst = [&](const std::shared_ptr<UltraCanvasButton>& button) {
+        if (device.rssiDbm) AddButtonOverSignal(made, id + ".signal", button, SignalPercent(*device.rssiDbm));
+        else line->AddChild(button);
+    };
 
     const std::string address = device.address;
     const std::string label = device.name;
@@ -491,7 +509,7 @@ void UltraDesktopBluetoothPanel::AddDeviceRow(const WirelessBluetoothDevice& dev
             });
         };
         pair->SetDisabled(busy_ || !status_.powered);
-        line->AddChild(pair);
+        addFirst(pair);
     } else {
         const bool connected = device.connected;
         auto toggle = SmallButton(id + ".link", connected ? Tr("Disconnect") : Tr("Connect"), connected ? 84 : 72);
@@ -507,7 +525,7 @@ void UltraDesktopBluetoothPanel::AddDeviceRow(const WirelessBluetoothDevice& dev
             });
         };
         toggle->SetDisabled(busy_ || !status_.powered);
-        line->AddChild(toggle);
+        addFirst(toggle);
         auto remove = SmallButton(id + ".remove", Tr("Remove"), 64);
         remove->SetTooltip(Tr("Unpair: the device has to be paired again to be used"));
         remove->onClick = [this, address, label]() {
@@ -530,9 +548,12 @@ void UltraDesktopBluetoothPanel::RebuildList() {
     std::ostringstream signature;
     signature << busy_ << '|' << status_.powered << '|' << status_.discovering << '|' << acting_ << '|' << actingText_
               << '\n';
+    bool signals = false;   // a device reports its signal's strength
     for (const WirelessBluetoothDevice& d : status_.devices) {
         signature << d.address << '|' << d.name << '|' << d.paired << '|' << d.connected << '|'
-                  << d.batteryPercent.value_or(-1) << '\n';
+                  << d.batteryPercent.value_or(-1) << '|'
+                  << (d.rssiDbm ? SignalSections(SignalPercent(*d.rssiDbm)) : -1) << '\n';
+        signals = signals || d.rssiDbm.has_value();
     }
     if (signature.str() == listSignature_) return;
     listSignature_ = signature.str();
@@ -544,13 +565,13 @@ void UltraDesktopBluetoothPanel::RebuildList() {
         if (!device.paired) continue;
         if (!anyPaired) AddSectionLabel("bt.paired", Tr("My devices"));
         anyPaired = true;
-        AddDeviceRow(device, index++);
+        AddDeviceRow(device, index++, signals);
     }
     for (const WirelessBluetoothDevice& device : status_.devices) {
         if (device.paired) continue;
         if (!anyFound) AddSectionLabel("bt.found", Tr("Found nearby - put a device in pairing mode, then Pair"));
         anyFound = true;
-        AddDeviceRow(device, index++);
+        AddDeviceRow(device, index++, signals);
     }
     if (!anyPaired && !anyFound && status_.adapterPresent) {
         auto none = CreateLabel("bt.none", 0, 0, kInnerWidth - 20, 40,

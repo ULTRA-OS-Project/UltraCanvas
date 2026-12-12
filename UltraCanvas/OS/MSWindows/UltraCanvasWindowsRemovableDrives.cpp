@@ -14,6 +14,7 @@
 //     device or the card reader, the node Windows ejects. Windows refuses
 //     ("vetoes") while a program has a file open there, and the error says
 //     which program where Windows names it.
+// Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
 // Last Modified: 2026-10-31
 // Author: UltraCanvas Framework
@@ -24,6 +25,7 @@
 #endif
 
 #include "UltraCanvasRemovableDrivesBackend.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <map>
 #include <string>
@@ -207,8 +209,8 @@ namespace {
     std::string BusName(STORAGE_BUS_TYPE bus) {
         switch (bus) {
             case BusTypeUsb:  return "USB";
-            case BusTypeSd:   return "SD card";
-            case BusTypeMmc:  return "SD card";
+            case BusTypeSd:   return TrC("drive connection", "SD card");
+            case BusTypeMmc:  return TrC("drive connection", "SD card");
             case BusType1394: return "FireWire";
             default:          return "";
         }
@@ -259,7 +261,7 @@ bool SafelyRemove(const std::string& id, std::string& error) {
     std::wstring instance = Utf8ToWide(id);
     DEVINST disk = 0;
     if (::CM_Locate_DevNodeW(&disk, instance.data(), CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS) {
-        error = "The drive is no longer plugged in.";
+        error = Tr("The drive is no longer plugged in.");
         return false;
     }
     // Flush its volumes first.
@@ -291,11 +293,13 @@ bool SafelyRemove(const std::string& id, std::string& error) {
     }
     const std::string who = WideToUtf8(vetoName);
     if (veto == PNP_VetoOutstandingOpen || veto == PNP_VetoDevice || veto == PNP_VetoLegacyDevice) {
-        error = "A program still has a file open on the drive" +
-                (who.empty() || who.find('\\') != std::string::npos ? std::string(".") : " (" + who + ").") +
-                " Close it and try again.";
+        // (A device path says nothing to a person: only a program's name is named.)
+        error = who.empty() || who.find('\\') != std::string::npos
+                        ? Tr("A program still has a file open on the drive. Close it and try again.")
+                        : TrF("A program still has a file open on the drive ({0}). Close it and try again.", who);
     } else {
-        error = "Windows did not let the drive be removed" + (who.empty() ? std::string(".") : " (" + who + ").");
+        error = who.empty() ? Tr("Windows did not let the drive be removed.")
+                            : TrF("Windows did not let the drive be removed ({0}).", who);
     }
     return false;
 }

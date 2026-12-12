@@ -14,6 +14,7 @@
 // A change that fails - a pairing, a connection, the switch - says why in a
 // warning dialog over the panel (UltraDesktopPopupPanel::Warn), except a
 // pairing the person refused in the prompt.
+// Version: 0.6.0 - AddDeviceRow: the signal bar under a device's first button
 // Version: 0.5.0 - a row says what is being done to its device
 // Version: 0.4.0 - the info line under the name and buttons; what failed in a warning dialog
 // Version: 0.3.0 - requestOpen: pairings and connections a device starts
@@ -59,7 +60,8 @@ private:
     void Refresh();
     void Apply(const UltraCanvas::WirelessBluetoothStatus& status);
     void RebuildList();
-    void AddDeviceRow(const UltraCanvas::WirelessBluetoothDevice& device, int index);
+    // `signals`: a device of the list reports its signal, so every row has room for the bar.
+    void AddDeviceRow(const UltraCanvas::WirelessBluetoothDevice& device, int index, bool signals);
     void AddSectionLabel(const std::string& id, const std::string& text);
     // `device` and `deviceText`: the address of the device the change is
     // about and what its row says meanwhile ("connecting..."); "" for a
