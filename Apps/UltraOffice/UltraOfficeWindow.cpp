@@ -2,6 +2,7 @@
 // The UltraOffice window: tabs, the Start tab, the per-document panes, the
 // File menu, opening, saving, closing, and the recovery copies.
 //
+// Version: 0.15.0 - the Start tab: the UltraOffice logo above the name
 // Version: 0.14.0 - File > Open recent ends with "More recent files...": the Start tab with all of them shown
 // Version: 0.13.0 - "Show more recent files" beside Open a file: all the recent files kept (up to 50) in a
 //                   scrolled box; File > Open recent the first 12
@@ -26,7 +27,7 @@
 // Version: 0.3.0 - recovered documents offered on the Start tab, so the window never waits on the question
 // Version: 0.2.0 - autosave every minute and crash recovery
 // Version: 0.1.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeWindow.h"
 #include "UltraOfficeSettingsDialog.h"
@@ -61,6 +62,7 @@ constexpr int kStatusHeight = 26;
 // narrow; from kStartSideFrom on, the title and its overview in a column
 // at the left and the choices beside them, at most kStartContentWidth wide.
 constexpr int kStartPageWidth = 620;
+constexpr int kStartLogoSize = 72;
 constexpr int kStartSideFrom = 900;
 constexpr int kStartContentWidth = 780;
 constexpr int kRecentPerRow = 6;
@@ -235,6 +237,8 @@ void UltraOfficeWindow::BuildStartPage() {
     startLayout_ = StartLayout(static_cast<int>(GetWidth()));
     auto page = std::make_shared<UltraCanvasStartPage>("office-start", startLayout_.first, startLayout_.second);
     page->SetTitle("UltraOffice");
+    // The application's logo above its name.
+    page->SetLogo(NormalizePath(GetResourcesDir() + "media/appicon/UltraOffice.svg"), kStartLogoSize);
     page->SetHint(Tr("Documents, spreadsheets and presentations in one window. Each opens in a tab of its own, "
                      "with the tools for its kind."));
     std::vector<std::string> recent;

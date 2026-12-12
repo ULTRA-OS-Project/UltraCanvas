@@ -17,7 +17,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.4.0
+**Version**: 1.5.0
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 
@@ -33,6 +33,8 @@ page with their own words and their own "new" fields.
   stay), the whole entry as the tooltip
 - ✅ On a wide page, the **title and the hint in a column of their own** at
   the left (the constructor's `sideWidth`), the parts beside them from the top
+- ✅ The **application's logo above the title** (`SetLogo`): an SVG or an
+  image in a square at the margin, the title and the hint under it
 - ✅ **Recent files as tiles** (`SetRecentTiles`): a picture of each file
   from the file preview providers, drawn one per tick after the page shows
   (an icon of the caller's until then), the name under it, a row of six
@@ -66,6 +68,7 @@ explicit UltraCanvasStartPage(const std::string& identifier, int width, int side
 
 void SetTitle(const std::string& text);
 void SetHint(const std::string& text);                       // up to three lines
+std::shared_ptr<UltraCanvasImageElement> SetLogo(const std::string& imagePath, int size = 64);   // above the title
 void SetRecent(const std::string& heading, const std::vector<std::string>& entries,
                std::function<void(const std::string&)> onPick, int shown = 5);
 void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries,
@@ -148,6 +151,13 @@ wide->AddTiles("Start something new",
                3);
 ```
 
+The application's logo above the title - in the title's column on a wide
+page, above everything on a narrow one:
+
+```cpp
+wide->SetLogo("media/appicon/UltraOffice.svg", 72);          // 72 px square; "" takes it away again
+```
+
 All the recent files - up to fifty - in a box two and a half rows tall, and
 the button that shows them beside the action:
 
@@ -184,6 +194,11 @@ page->Say("Creating the site\xE2\x80\xA6", false);                        // mut
   pictures are kept while a file is unchanged, so the page rebuilt shows
   them at once.
 
+- `SetLogo` can be called at any time: on a page with a side column only
+  the title and the hint move down, on a page without one every part added
+  so far moves with them. The logo is fitted into its square whole
+  (`ImageFitMode::Contain`) and carries the title as its accessible name; a
+  second call replaces it.
 - The page is a container with absolute children; add it to a window at
   (0, 0) and size the window to `Width()` by `PreferredHeight()`.
 - The hint has room for three lines of 14 px text: a folder's full path and

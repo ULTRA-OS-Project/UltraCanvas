@@ -1,5 +1,6 @@
 // UltraCanvas/core/UltraCanvasStartPage.cpp
 // See include/UltraCanvasStartPage.h.
+// Version: 1.5.0 - SetLogo: the application's logo above the title
 // Version: 1.4.0 - SetRecentTiles with StartPageRecentTiles (nameFor)
 // Version: 1.3.0 - AddActionBeside; recent tiles in a scrolled box past visibleRows
 // Version: 1.2.0 - the title and hint in a column at the left; SetRecentTiles (pictures drawn one per tick), AddTiles
@@ -34,6 +35,8 @@ const int kSideHintHeight = 160;   // eight lines of 15 px in a column of its ow
 const int kTileNameHeight = 40;    // two lines of 12 px under a recent file's picture
 const int kTileTextHeight = 40;    // two lines of 13 px under a tile's icon
 const int kTileIcon = 40;
+const int kLogoGap = 12;           // between the logo and the title under it
+const int kLogoSmallest = 16;
 
 // The pictures of the recent files, kept while the file is unchanged.
 struct CachedPicture {
@@ -138,7 +141,47 @@ int UltraCanvasStartPage::GrowSection(int height) {
     return y;
 }
 
-void UltraCanvasStartPage::SetTitle(const std::string& text) { title_->SetText(text); }
+void UltraCanvasStartPage::SetTitle(const std::string& text) {
+    title_->SetText(text);
+    if (logo_) logo_->SetAccessibleName(text);
+}
+
+std::shared_ptr<UltraCanvasImageElement> UltraCanvasStartPage::SetLogo(const std::string& imagePath, int size) {
+    size = std::max(kLogoSmallest, size);
+    const int taken = imagePath.empty() ? 0 : size + kLogoGap;
+    const int delta = taken - logoHeight_;
+    if (logo_) {
+        RemoveChild(logo_);
+        logo_.reset();
+    }
+    if (delta != 0) {
+        const auto move = [delta](const std::shared_ptr<UltraCanvasUIElement>& part) {
+            part->SetElementAbsolutePosition(Point2Df(part->GetX(), part->GetY() + static_cast<float>(delta)));
+        };
+        if (sideWidth_ > 0) {
+            // The title's column alone: the content beside it stays at the top.
+            move(title_);
+            move(hint_);
+            sideBottom_ += delta;
+        } else {
+            // One column: everything under the logo moves with the title.
+            for (const auto& part : GetChildren()) move(part);
+            y_ += delta;
+        }
+    }
+    logoHeight_ = taken;
+    if (taken > 0) {
+        logo_ = std::make_shared<UltraCanvasImageElement>(GetIdentifier() + ".logo", static_cast<float>(Margin()),
+                                                          static_cast<float>(Margin()), static_cast<float>(size),
+                                                          static_cast<float>(size));
+        logo_->SetFitMode(ImageFitMode::Contain);
+        logo_->SetAccessibleName(title_->GetText());
+        logo_->LoadFromFile(imagePath);
+        AddChild(logo_);
+    }
+    Grow(0);
+    return logo_;
+}
 void UltraCanvasStartPage::SetHint(const std::string& text) { hint_->SetText(text); }
 
 void UltraCanvasStartPage::SetRecent(const std::string& heading, const std::vector<std::string>& entries,

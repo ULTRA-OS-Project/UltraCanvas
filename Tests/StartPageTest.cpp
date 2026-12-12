@@ -6,6 +6,7 @@
 // margin at the height asked for or grows with the rows put in it, and
 // the status line takes the theme's error colour for an error and the
 // muted one otherwise. Headless.
+// Version: 1.6.0 - SetLogo: the logo above the title
 // Version: 1.5.0 - on Windows the process ends without its DLL unload
 // Version: 1.4.0 - StartPageRecentTiles: a name of the caller's under a tile
 // Version: 1.3.0 - AddActionBeside; the recent files in a scrolled box
@@ -16,6 +17,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCard.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasStartPage.h"
 #include "UltraCanvasTextInput.h"
@@ -302,6 +304,53 @@ int main() {
         Check(first && first->GetText() == "Muster GmbH" && card && card->GetTooltip() == "/a/buch.db" &&
                   static_cast<int>(card->size.width.value) == named->TileWidth(5),
               "nameFor names the tile; the tooltip keeps the whole entry");
+    }
+
+    std::printf("The logo above the title\n");
+    {
+        const int margin = UltraCanvasStartPage::Margin();
+        // Beside the content: the title's column alone moves down.
+        auto wide = std::make_shared<UltraCanvasStartPage>("logo", 1100, 260);
+        wide->SetTitle("UltraOffice");
+        wide->AddAction("Open a file", [] {});
+        auto* title = dynamic_cast<UltraCanvasLabel*>(wide->FindChildById("logo.title"));
+        auto* hint = dynamic_cast<UltraCanvasLabel*>(wide->FindChildById("logo.hint"));
+        auto* action = dynamic_cast<UltraCanvasButton*>(wide->FindChildById("logo.action0"));
+        const int titleY = title ? static_cast<int>(title->GetY()) : -1;
+        const int hintY = hint ? static_cast<int>(hint->GetY()) : -1;
+        const int heightBefore = wide->PreferredHeight();
+        auto logo = wide->SetLogo("no-such-logo.svg", 72);
+        Check(logo && wide->FindChildById("logo.logo") == logo.get() && static_cast<int>(logo->GetX()) == margin &&
+                  static_cast<int>(logo->GetY()) == margin && static_cast<int>(logo->GetWidth()) == 72 &&
+                  static_cast<int>(logo->GetHeight()) == 72,
+              "the logo is an image at the margin where the title was, as large as asked");
+        Check(logo && logo->GetAccessibleName() == "UltraOffice", "named after the title");
+        Check(title && hint && static_cast<int>(title->GetY()) == titleY + 72 + 12 &&
+                  static_cast<int>(hint->GetY()) == hintY + 72 + 12,
+              "the title and the hint are under it, a gap lower");
+        Check(action && static_cast<int>(action->GetY()) == margin && wide->PreferredHeight() == heightBefore + 72 + 12 &&
+                  static_cast<int>(wide->GetHeight()) == wide->PreferredHeight(),
+              "the content beside them stays at the top; the page grew by the title's column");
+        wide->SetTitle("UltraOffice 2");
+        Check(logo && logo->GetAccessibleName() == "UltraOffice 2", "a later title renames it");
+        auto smaller = wide->SetLogo("no-such-logo.svg", 48);
+        Check(smaller && title && static_cast<int>(title->GetY()) == titleY + 48 + 12 &&
+                  wide->PreferredHeight() == heightBefore + 48 + 12 && ChildrenOf<UltraCanvasImageElement>(wide).size() == 1,
+              "a second logo replaces the first");
+        Check(wide->SetLogo("") == nullptr && title && static_cast<int>(title->GetY()) == titleY &&
+                  wide->PreferredHeight() == heightBefore && !wide->FindChildById("logo.logo"),
+              "an empty path takes it away, the page as it was");
+
+        // In one column: every part moves down with the title.
+        auto narrow = std::make_shared<UltraCanvasStartPage>("one", 620);
+        auto open = narrow->AddAction("Open a file", [] {});
+        const int openY = static_cast<int>(open->GetY());
+        const int narrowBefore = narrow->PreferredHeight();
+        narrow->SetLogo("no-such-logo.svg");
+        Check(static_cast<int>(open->GetY()) == openY + 64 + 12 && narrow->PreferredHeight() == narrowBefore + 64 + 12,
+              "without a side column the parts added before move down too, by the default 64 px and the gap");
+        auto next = narrow->AddAction("Another", [] {}, "", false);
+        Check(next && next->GetY() > open->GetY(), "and the next part goes under them");
     }
 
     std::printf("%d checks, %d failures\n", g_checks, g_failures);

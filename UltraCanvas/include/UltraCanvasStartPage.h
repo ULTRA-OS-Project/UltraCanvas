@@ -58,6 +58,15 @@
 //                  {{"New document", "media/icons/office/document.svg", "", [] {}},
 //                   {"New spreadsheet", "media/icons/office/spreadsheet.svg", "", [] {}}});
 //
+// The application's logo goes above the title (SetLogo), in the title's
+// column on a wide page:
+//
+// doc-check: example
+//   auto branded = std::make_shared<UltraCanvas::UltraCanvasStartPage>("start", 1100, 260);
+//   branded->SetTitle("UltraOffice");
+//   branded->SetLogo("media/appicon/UltraOffice.svg", 72);
+//
+// Version: 1.5.0 - SetLogo: the application's logo above the title
 // Version: 1.4.0 - StartPageRecentTiles: SetRecentTiles with a name of the caller's under each tile (nameFor)
 // Version: 1.3.0 - AddActionBeside; SetRecentTiles' visibleRows: more rows in a box with a scrollbar
 // Version: 1.2.0 - the title and hint in a column at the left (sideWidth); SetRecentTiles, AddTiles
@@ -77,6 +86,8 @@
 #include <vector>
 
 namespace UltraCanvas {
+
+    class UltraCanvasImageElement;
 
     // One tile of AddTiles: an icon above its text, the whole tile a button.
     struct StartPageTile {
@@ -110,6 +121,14 @@ namespace UltraCanvas {
         // this page is showing (up to three lines).
         void SetTitle(const std::string& text);
         void SetHint(const std::string& text);
+
+        // The application's logo above the title: the picture at `imagePath`
+        // (an SVG or an image) in a square `size` px wide at the margin, the
+        // title and the hint moved down by it - and, on a page without a side
+        // column, every part added so far. It is named after the title for a
+        // screen reader. An empty path takes the logo away again. Returns the
+        // image; null without one.
+        std::shared_ptr<UltraCanvasImageElement> SetLogo(const std::string& imagePath, int size = 64);
 
         // The entries opened last, the first one first, each a button that
         // shows its last path part and the whole entry (shortened in the
@@ -213,6 +232,8 @@ namespace UltraCanvas {
         int next_ = 0;   // the next part's number, for the identifiers
         std::shared_ptr<UltraCanvasLabel> title_;
         std::shared_ptr<UltraCanvasLabel> hint_;
+        std::shared_ptr<UltraCanvasImageElement> logo_;
+        int logoHeight_ = 0;   // the logo and the gap under it; 0 without one
         std::shared_ptr<UltraCanvasLabel> status_;
         std::shared_ptr<UltraCanvasContainer> section_;   // the one added last, while it is the last part
         std::shared_ptr<UltraCanvasButton> lastAction_;    // the action added last, while it is the last part
