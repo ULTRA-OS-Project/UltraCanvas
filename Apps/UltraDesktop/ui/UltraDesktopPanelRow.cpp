@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopPanelRow.cpp
 // The Wi-Fi and Bluetooth panels' rows and status line. See the header.
+// Version: 0.3.0 - The signal's bar has five sections
 // Version: 0.2.0 - A signal's strength as a bar of four sections under a row's button
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -24,8 +25,8 @@ constexpr int kRowBetween = 2;
 constexpr int kRowDetail = 16;
 static_assert(kPanelRowHeight == 2 * kRowPadding + kRowLine + kRowBetween + kRowDetail, "the row's parts make its height");
 
-constexpr int kSignalSections = 4;
-constexpr int kSignalQuarter = 100 / kSignalSections;   // the percent a section stands for
+constexpr int kSignalSections = 5;
+constexpr int kSignalStep = 100 / kSignalSections;   // the percent a section stands for
 constexpr int kSignalSectionGap = 2;
 
 constexpr int kMessageLines = 2;      // kept free, so the foot does not jump when a text comes
@@ -68,7 +69,7 @@ PanelRow MakePanelRow(const std::string& id, const std::string& name, const std:
 
 int SignalSections(int percent) {
     if (percent <= 0) return 0;
-    return std::clamp((percent + kSignalQuarter - 1) / kSignalQuarter, 1, kSignalSections);
+    return std::clamp((percent + kSignalStep - 1) / kSignalStep, 1, kSignalSections);
 }
 
 void MakeRoomForSignal(const PanelRow& row) {
