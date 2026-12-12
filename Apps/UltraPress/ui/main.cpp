@@ -29,6 +29,8 @@
 // UltraFIBU, started with nothing it opens a window rather than printing
 // its usage: a double-click on Windows gave that usage a console that
 // closed before it could be read, which looked like a crash.
+// Version: 0.11.0 - the application initialised by its name, not argv[0], so that its catalogue
+//                   (media/locale/<language>/UltraPress.json) is found; the window's texts through Tr
 // Version: 0.10.0 - the look is the application's own (SetAppLook, Appearance.UltraPress.conf): System,
 //                   Light or Dark; a look kept in settings.json by 0.9 is taken over once
 // Version: 0.9.0 - the theme under the Own policy: ThemeFor over the settings' look and the desktop, the host's fonts
@@ -63,6 +65,7 @@
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdio>
 #include <cstring>
@@ -123,7 +126,7 @@ int RunCheck(const UltraPress::Site& site, const std::string& siteDir) {
 // The site folder's errors as one line for the start window.
 std::string FirstError(const std::vector<std::string>& errors, const std::string& siteDir) {
     for (const std::string& error : errors) std::fprintf(stderr, "%s\n", error.c_str());
-    return errors.empty() ? "\"" + siteDir + "\" could not be opened as a site." : errors.front();
+    return errors.empty() ? TrF("\"{0}\" could not be opened as a site.", siteDir) : errors.front();
 }
 
 // Static lifetime: under Emscripten Run() never returns and unwinds
@@ -150,7 +153,7 @@ std::string OpenEditor(const std::string& siteDir, UltraPress::Site site) {
     cfg.height = g_settings.windowHeight >= 600 ? g_settings.windowHeight : 920;
     cfg.backgroundColor = UltraCanvasTheme::Current().roles.ground;
     auto window = CreateWindow(cfg);
-    if (!window) return "The editor window could not be created.";
+    if (!window) return Tr("The editor window could not be created.");
     // The size is read off the window as it closes, and the settings are
     // written once then: the size and the look the editor ended in. The
     // window is captured raw: it owns the callback, so a shared_ptr here
@@ -207,7 +210,7 @@ std::string OpenWebsite(const std::string& path) {
     cfg.height = g_settings.windowHeight >= 600 ? g_settings.windowHeight : 920;
     cfg.backgroundColor = UltraCanvasTheme::Current().roles.ground;
     auto window = CreateWindow(cfg);
-    if (!window) return "The editor window could not be created.";
+    if (!window) return Tr("The editor window could not be created.");
     // As the block editor's window: the size is read off as it closes and
     // the settings written once; the window captured raw (it owns the
     // callback).
@@ -264,7 +267,10 @@ int main(int argc, char* argv[]) {
     }
 
     static UltraCanvasApplication app;
-    if (!app.Initialize(argv[0])) return 1;
+    // By name, not argv[0]: the name is also the one the application's
+    // catalogue is looked up by (media/locale/<language>/UltraPress.json),
+    // and a path finds none.
+    if (!app.Initialize("UltraPress")) return 1;
 
     // The settings - the look chosen last, or the desktop's - before any
     // window is built, so that every element that follows the theme is born
@@ -320,7 +326,7 @@ int main(int argc, char* argv[]) {
     // offers to open or create one.
     std::string hint;
     if (siteDir.empty()) {
-        hint = "No site is open yet. Open a site folder or an existing website's folder, or create a new site.";
+        hint = Tr("No site is open yet. Open a site folder or an existing website's folder, or create a new site.");
     } else {
         const std::string error = open(siteDir);
         if (error.empty()) {

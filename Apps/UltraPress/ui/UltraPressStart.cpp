@@ -1,6 +1,7 @@
 // Apps/UltraPress/ui/UltraPressStart.cpp
 // See UltraPressStart.h.
-// Version: 0.10.0 - a folder of HTML pages - a website that already exists - is opened like a site
+// Version: 0.10.0 - a folder of HTML pages - a website that already exists - is opened like a site;
+//                   every text of the window goes through Tr (UltraLocalisation)
 // Version: 0.9.0 - the title and the hint in a column at the left; the sites opened last as tiles, each with a
 //                  picture of the site (its front page's social card or first picture) and its folder's name
 // Version: 0.8.6 - the form's rows laid out by the page (AddField, AddButton, AddNote)
@@ -21,6 +22,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasUtils.h"   // NormalizePath
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <filesystem>
 #include <functional>
@@ -86,7 +88,7 @@ std::string SitePicture(const std::string& dir) {
 // The site's name from its folder's name, for a new site: "my-shop" is "My shop".
 std::string NameFromFolder(const std::string& dir) {
     std::string name = PathToUtf8(PathFromUtf8(dir).filename());
-    if (name.empty()) return "My site";
+    if (name.empty()) return Tr("My site");
     for (char& c : name) if (c == '-' || c == '_') c = ' ';
     if (name[0] >= 'a' && name[0] <= 'z') name[0] = static_cast<char>(name[0] - 'a' + 'A');
     return name;
@@ -115,30 +117,30 @@ std::shared_ptr<UltraCanvasStartPage> StartWindow::BuildPage(const std::string& 
     page_ = std::make_shared<UltraCanvasStartPage>("Start", kWidth, kSideWidth);
     page_->SetTitle("UltraPress");
     page_->SetHint(hint);
-    page_->SetRecentTiles("Opened last", recent, [this](const std::string& dir) {
+    page_->SetRecentTiles(Tr("Opened last"), recent, [this](const std::string& dir) {
         if (CanOpen(dir)) {
             HandOver(dir);
             return;
         }
         // Gone since: said here, and dropped from the list for next time.
-        Say("\"" + dir + "\" holds no site any more.", true);
+        Say(TrF("\"{0}\" holds no site any more.", dir), true);
         if (onSiteGone) onSiteGone(dir);
     }, kRecentShown, kRecentShown, SitePicture);
-    page_->AddAction("Open a site folder\xE2\x80\xA6", [this]() { OpenExisting(); },
-                     "A folder with a site.json - one made by UltraPress, or by `ultrapress new` - or the folder "
-                     "of a website that already exists: its HTML pages are shown as they are, and their text is "
-                     "edited in place and saved back into the same files.");
+    page_->AddAction(Tr("Open a site folder\xE2\x80\xA6"), [this]() { OpenExisting(); },
+                     // Two lines at the page's width: the note's box holds no third.
+                     Tr("A folder with a site.json, or the folder of a website that already exists: its HTML "
+                        "pages are shown as they are, and their text is edited in place and saved back."));
 
     // ---- a new site: its name, and the folder it goes into ----
-    page_->AddSection("A new site");
+    page_->AddSection(Tr("A new site"));
     name_ = CreateTextInput("StartName", 0, 0, 0, 0);
     name_->SetFontSize(14);
     name_->SetFollowTheme(true);
-    name_->SetText(suggestion.empty() ? std::string("My site") : NameFromFolder(suggestion));
-    page_->AddField("Site name", name_, 96);
-    page_->AddButton("Create it in a folder\xE2\x80\xA6", [this]() { CreateNew(); }, 300);
-    page_->AddNote("The starter site - a front page, an about page, a contact form - goes into the "
-                   "folder you choose; an empty or a new folder, so nothing there is overwritten.");
+    name_->SetText(suggestion.empty() ? Tr("My site") : NameFromFolder(suggestion));
+    page_->AddField(Tr("Site name"), name_, 96);
+    page_->AddButton(Tr("Create it in a folder\xE2\x80\xA6"), [this]() { CreateNew(); }, 300);
+    page_->AddNote(Tr("The starter site - a front page, an about page, a contact form - goes into the "
+                      "folder you choose; an empty or a new folder, so nothing there is overwritten."));
     page_->AddStatusLine();
     return page_;
 }
@@ -155,13 +157,13 @@ void StartWindow::Say(const std::string& text, bool error) {
 
 void StartWindow::OpenExisting() {
     FileDialogOptions opts;
-    opts.SetTitle("Open a site folder").SetRegisterAsRecent(false).SetParentWindow(window_.get());
+    opts.SetTitle(Tr("Open a site folder")).SetRegisterAsRecent(false).SetParentWindow(window_.get());
     if (!suggestion_.empty()) opts.SetInitialDirectory(suggestion_);
     UltraCanvasFileLoader::SelectFolderDialog(opts, [this](DialogResult result, const std::string& dir) {
         if (result != DialogResult::OK || dir.empty()) return;
         if (!CanOpen(dir)) {
             // Said here, with the way on: the form below makes a site there.
-            Say("\"" + dir + "\" holds no site (no site.json, no HTML pages). A new site can be created in it below.", true);
+            Say(TrF("\"{0}\" holds no site (no site.json, no HTML pages). A new site can be created in it below.", dir), true);
             suggestion_ = dir;
             if (name_) name_->SetText(NameFromFolder(dir));
             return;
@@ -172,21 +174,21 @@ void StartWindow::OpenExisting() {
 
 void StartWindow::CreateNew() {
     FileDialogOptions opts;
-    opts.SetTitle("The folder for the new site").SetRegisterAsRecent(false).SetParentWindow(window_.get());
+    opts.SetTitle(Tr("The folder for the new site")).SetRegisterAsRecent(false).SetParentWindow(window_.get());
     if (!suggestion_.empty()) opts.SetInitialDirectory(suggestion_);
     UltraCanvasFileLoader::SelectFolderDialog(opts, [this](DialogResult result, const std::string& dir) {
         if (result != DialogResult::OK || dir.empty()) return;
         if (CanOpen(dir)) {
-            Say("\"" + dir + "\" already holds a site; open it instead.", true);
+            Say(TrF("\"{0}\" already holds a site; open it instead.", dir), true);
             return;
         }
         std::string name = name_ ? name_->GetText() : std::string();
         if (name.empty()) name = NameFromFolder(dir);
-        Say("Creating the site\xE2\x80\xA6", false);
+        Say(Tr("Creating the site\xE2\x80\xA6"), false);
         const Site site = CreateStarterSite(name, "https://example.org");
         std::vector<std::string> errors;
         if (!SaveSite(dir, site, errors)) {
-            Say(errors.empty() ? "The site could not be written to " + dir : errors.front(), true);
+            Say(errors.empty() ? TrF("The site could not be written to {0}", dir) : errors.front(), true);
             return;
         }
         HandOver(dir);

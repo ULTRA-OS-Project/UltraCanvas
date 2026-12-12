@@ -107,6 +107,20 @@ the editor window's size - in
 `<settings folder>/UltraPress/settings.json` (`ui/UltraPressSettings.h`)
 and read before the window opens.
 
+The window speaks the desktop's language. Every text a person reads - the
+captions, buttons and tooltips of the block editor, the start window, the
+media library and the website editor, the status line, and the messages
+the engine reports - goes through `Tr` (`UltraLocalisation`), with the
+English catalogue in `media/locale/en/UltraPress.json` on the base sets
+*Web* and *Text*; a translation is `media/locale/<language>/UltraPress.json`
+(`scripts/translate_catalogue.py` drafts one). A block type's title and
+description, a page's status and the sample text of a block just added
+are shown in that language; the names in the site's files (`hero`,
+`draft`) are not words of the interface and stay. So do the command
+line and the console's diagnostics, which a script may read, and the
+starter site and whatever is written into a published page, which are
+the site's and in the site's language.
+
 The page is rendered on real UltraCanvas elements by the block renderer
 (`Apps/UltraPress/render/UltraPressRender.h`, target `UltraPressRender`),
 built the way the ultraos.eu front page demo is: bands whose centred

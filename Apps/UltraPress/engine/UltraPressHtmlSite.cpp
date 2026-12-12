@@ -1,6 +1,7 @@
 // Apps/UltraPress/engine/UltraPressHtmlSite.cpp
 // See UltraPressHtmlSite.h: an existing website's folder, its links, and a
 // page's text edited in its source.
+// Version: 1.0.1 - the reasons a folder or a page cannot be opened, edited or saved through Tr
 // Version: 1.0.0
 // Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
@@ -14,6 +15,7 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTextUtils.h"        // IsWellFormedUtf8
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -192,12 +194,12 @@ bool HtmlSite::Open(const std::string& dir, std::string& error) {
     std::error_code ec;
     const fs::path root = PathFromUtf8(dir);
     if (dir.empty() || !fs::is_directory(root, ec)) {
-        error = "\"" + dir + "\" is not a folder.";
+        error = TrF("\"{0}\" is not a folder.", dir);
         return false;
     }
     fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
     if (ec) {
-        error = "\"" + dir + "\" cannot be read: " + ec.message();
+        error = TrF("\"{0}\" cannot be read: {1}", dir, ec.message());
         return false;
     }
     for (; it != end; it.increment(ec)) {
@@ -215,7 +217,7 @@ bool HtmlSite::Open(const std::string& dir, std::string& error) {
         if (pages.size() >= kMaxPages) break;
     }
     if (pages.empty()) {
-        error = "\"" + dir + "\" holds no HTML page (no .html or .htm file).";
+        error = TrF("\"{0}\" holds no HTML page (no .html or .htm file).", dir);
         return false;
     }
     // Folder by folder, the folder's own pages before its subfolders', an
@@ -377,7 +379,7 @@ std::vector<uint8_t> HtmlSite::LoadResource(const std::string& fromPage, const s
 bool HtmlPage::Load(const std::string& path, std::string& error) {
     FileBytesResult loaded = UltraCanvasFileLoader::LoadFile(path, /*autoDecompress=*/false);
     if (!loaded.success) {
-        error = loaded.error.empty() ? "\"" + path + "\" cannot be read." : loaded.error;
+        error = loaded.error.empty() ? TrF("\"{0}\" cannot be read.", path) : loaded.error;
         return false;
     }
     LoadBytes(loaded.bytes, path);
@@ -404,7 +406,7 @@ void HtmlPage::LoadBytes(const std::vector<uint8_t>& bytes, const std::string& p
     if (declared.rfind("utf-16", 0) == 0) {
         charset = declared;
         source = CSVDecodeToUtf8(text, declared == "utf-16be" ? Csv::UTF16BE : Csv::UTF16LE);
-        readOnlyReason = "This page is written in UTF-16; UltraPress edits pages in UTF-8 and in the Western charsets.";
+        readOnlyReason = Tr("This page is written in UTF-16; UltraPress edits pages in UTF-8 and in the Western charsets.");
     } else if (IsWellFormedUtf8(text)) {
         // UTF-8, or plain ASCII under any name: the bytes are the text. In a
         // file that names another charset, new text is written in ASCII.
@@ -426,8 +428,7 @@ void HtmlPage::LoadBytes(const std::vector<uint8_t>& bytes, const std::string& p
     } else {
         charset = declared;
         source = CSVDecodeToUtf8(text, Csv::Latin1);
-        readOnlyReason = "This page is written in " + declared +
-                         "; UltraPress edits pages in UTF-8 and in the Western charsets.";
+        readOnlyReason = TrF("This page is written in {0}; UltraPress edits pages in UTF-8 and in the Western charsets.", declared);
     }
     savedSource = source;
     Parse();
@@ -528,7 +529,7 @@ bool HtmlPage::Save(std::string& error) {
         return false;
     }
     if (filePath.empty()) {
-        error = "The page has no file to be written to.";
+        error = Tr("The page has no file to be written to.");
         return false;
     }
     // Someone else's change to the file is not overwritten unseen.
@@ -536,7 +537,7 @@ bool HtmlPage::Save(std::string& error) {
     if (std::filesystem::exists(PathFromUtf8(filePath), ec)) {
         const FileBytesResult onDisk = UltraCanvasFileLoader::LoadFile(filePath, /*autoDecompress=*/false);
         if (onDisk.success && onDisk.bytes != fileBytes) {
-            error = "The file was changed by another program since it was opened. Reload the page, then edit it again.";
+            error = Tr("The file was changed by another program since it was opened. Reload the page, then edit it again.");
             return false;
         }
     }
