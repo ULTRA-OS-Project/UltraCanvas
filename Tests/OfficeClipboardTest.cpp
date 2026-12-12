@@ -9,6 +9,10 @@
 //  - the slide editor's Ctrl+V: its own shapes while the clipboard holds
 //    their copy; else a document's selection as a text box, plain text as a
 //    text box, tab-separated text as a table, a picture as a picture;
+//  - pictures (OfficePicture): which files are pictures, a picture kept in
+//    its type or stored as PNG, a file that is no picture refused; a
+//    clipboard image and copied picture files pasted into a document and
+//    onto a slide, text beside an image pasted as the text;
 //  - a chart copied from the grid: on the office clipboard while the system
 //    clipboard holds its picture and data, pasted as a chart into a
 //    document and onto a slide, gone once something else is copied.
@@ -18,7 +22,9 @@
 
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasClipboardDib.h"
+#include "UltraCanvasImage.h"
 #include "UltraCanvasOfficeClipboard.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRichDocumentEditor.h"
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasSlideEdit.h"
@@ -27,6 +33,8 @@
 
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -47,9 +55,10 @@ struct FakeState {
     std::string html;
     std::vector<uint8_t> image;
     std::string imageFormat;
+    std::vector<std::string> files;
 };
 
-// A platform clipboard with text, HTML and image flavours; setting one
+// A platform clipboard with text, HTML, image and file flavours; setting one
 // flavour replaces the others, as a new owner does.
 class FakeBackend : public UltraCanvasClipboardBackend {
 public:
@@ -83,8 +92,17 @@ public:
         state_->imageFormat = format;
         return true;
     }
-    bool GetClipboardFiles(std::vector<std::string>&) override { return false; }
-    bool SetClipboardFiles(const std::vector<std::string>&) override { return false; }
+    bool GetClipboardFiles(std::vector<std::string>& files) override {
+        files = state_->files;
+        return !files.empty();
+    }
+    bool SetClipboardFiles(const std::vector<std::string>& files) override {
+        *state_ = FakeState();
+        state_->files = files;
+        // A file manager's copy says the paths as text too.
+        for (const std::string& file : files) state_->text += file + "\n";
+        return true;
+    }
     bool HasClipboardChanged() override { return false; }
     void ResetChangeState() override {}
     std::vector<std::string> GetAvailableFormats() override { return {"text/plain", "text/html", "image/png"}; }
@@ -93,6 +111,31 @@ public:
 private:
     std::shared_ptr<FakeState> state_;
 };
+
+std::string WriteFile(const std::filesystem::path& folder, const std::string& name, const std::vector<uint8_t>& bytes) {
+    const std::filesystem::path path = folder / PathFromUtf8(name);
+    std::ofstream out(path, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    return PathToUtf8(path);
+}
+
+size_t PictureRuns(const UCRichDocument& document) {
+    size_t count = 0;
+    for (const RichDocBlock& block : document.blocks) {
+        if (block.type == RichBlockType::Image) ++count;
+        for (const RichTextRun& run : block.runs)
+            if (run.IsInlineImage()) ++count;
+    }
+    return count;
+}
+
+std::string AllText(const UCRichDocument& document) {
+    std::string text;
+    for (const RichDocBlock& block : document.blocks)
+        for (const RichTextRun& run : block.runs)
+            if (!run.IsInlineImage()) text += run.text;
+    return text;
+}
 
 const PptxShape* LastShape(const UCSlideDeckEditor& editor) {
     const PptxSlide* slide = editor.CurrentSlide();
@@ -320,6 +363,163 @@ int main() {
         } else {
             std::printf("skip: this cairo writes no PNG\n");
         }
+    }
+
+    // ----- pictures -----
+    std::printf("\n-- pictures: files, the clipboard's image, copied files --\n");
+    {
+        ClipboardDib::RgbaImage image;
+        image.width = 40;
+        image.height = 20;
+        image.pixels.assign(40 * 20 * 4, 200);
+        std::vector<uint8_t> png;
+        const bool havePng = ClipboardDib::EncodePng(image, png);
+        // A 3x2 picture in a type no office file keeps (PPM).
+        std::vector<uint8_t> ppm;
+        {
+            const std::string head = "P6\n3 2\n255\n";
+            ppm.assign(head.begin(), head.end());
+            for (int i = 0; i < 3 * 2; ++i) {
+                ppm.push_back(static_cast<uint8_t>(40 * i));
+                ppm.push_back(120);
+                ppm.push_back(200);
+            }
+        }
+        const std::string words = "Not a picture, just words.";
+        const std::vector<uint8_t> wordBytes(words.begin(), words.end());
+
+        Check(IsOfficePictureFile("/home/me/Holiday Photo.JPG") && IsOfficePictureFile("drawing.svg") &&
+                  IsOfficePictureFile("scan.webp") && IsOfficePictureFile("C:\\Pictures\\logo.emf"),
+              "picture files by their names");
+        Check(!IsOfficePictureFile("report.docx") && !IsOfficePictureFile("notes.md") &&
+                  !IsOfficePictureFile("/folder.png/readme") && !IsOfficePictureFile(""),
+              "documents and files without an extension are no pictures");
+
+        OfficePicture picture;
+        Check(!MakeOfficePicture(wordBytes, "words.png", OfficePictureUse::Document, picture) && picture.bytes.empty(),
+              "bytes that are no picture are refused, whatever the name says");
+        Check(!MakeOfficePicture({}, "image/png", OfficePictureUse::Document, picture), "no bytes, no picture");
+
+        if (!havePng) {
+            std::printf("skip: this cairo writes no PNG\n");
+        } else {
+            Check(MakeOfficePicture(png, "holiday photo.png", OfficePictureUse::Slide, picture) && picture.bytes == png &&
+                      picture.mimeType == "image/png" && picture.widthPx == 40 && picture.heightPx == 20 &&
+                      picture.title == "holiday photo" && picture.name == "holiday photo.png",
+                  "a PNG file is kept as it is, named and titled after the file [" + picture.name + "]");
+            Check(MakeOfficePicture(png, "png", OfficePictureUse::Document, picture) && picture.title.empty() &&
+                      picture.name == "picture.png",
+                  "a clipboard image has no title [" + picture.name + "]");
+            // The bytes decide, not the name.
+            Check(MakeOfficePicture(png, "wrongly named.jpg", OfficePictureUse::Document, picture) &&
+                      picture.mimeType == "image/png" && picture.name == "wrongly named.png",
+                  "a PNG named .jpg is stored as the PNG it is");
+        }
+
+        const std::shared_ptr<UCImage> decoded = UCImage::LoadFromMemory(ppm);
+        const bool readsPpm = decoded && decoded->IsValid();
+        if (!readsPpm) {
+            std::printf("skip: this image pipeline reads no PPM\n");
+        } else {
+            Check(MakeOfficePicture(ppm, "chart export.ppm", OfficePictureUse::Slide, picture) &&
+                      picture.mimeType == "image/png" && picture.widthPx == 3 && picture.heightPx == 2 &&
+                      picture.bytes.size() > 8 && picture.bytes[1] == 'P' && picture.name == "chart export.png" &&
+                      picture.title == "chart export",
+                  "a type an office file does not keep is stored as PNG [" + picture.name + "]");
+            int width = 0, height = 0;
+            Check(UCRichDocument::SniffImagePixelSize(picture.bytes, width, height) && width == 3 && height == 2,
+                  "...a PNG of the picture's size");
+        }
+
+        // Files on disk.
+        std::error_code ec;
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / "office-clipboard-test";
+        std::filesystem::remove_all(folder, ec);
+        std::filesystem::create_directories(folder, ec);
+        const std::string wordsFile = WriteFile(folder, "words.txt", wordBytes);
+        const std::string fakeFile = WriteFile(folder, "fake.png", wordBytes);
+        Check(!LoadOfficePicture(wordsFile, OfficePictureUse::Document, picture) &&
+                  !LoadOfficePicture(fakeFile, OfficePictureUse::Document, picture) &&
+                  !LoadOfficePicture(PathToUtf8(folder), OfficePictureUse::Document, picture) &&
+                  !LoadOfficePicture(PathToUtf8(folder / "missing.png"), OfficePictureUse::Document, picture),
+              "LoadOfficePicture refuses text, a text named .png, a folder and a missing file");
+
+        if (havePng) {
+            // A name outside ASCII, as a person's pictures have.
+            const std::string photo = WriteFile(folder, "Fr\xC3\xBChst\xC3\xBC" "ck \xE0\xB8\xA0\xE0\xB8\xB2\xE0\xB8\x9E.png", png);
+            const std::string second = WriteFile(folder, "second.png", png);
+            Check(LoadOfficePicture(photo, OfficePictureUse::Document, picture) && picture.bytes == png &&
+                      picture.title == "Fr\xC3\xBChst\xC3\xBC" "ck \xE0\xB8\xA0\xE0\xB8\xB2\xE0\xB8\x9E",
+                  "LoadOfficePicture reads a picture whose name is not ASCII [" + picture.title + "]");
+
+            // --- into a document ---
+            auto page = std::make_shared<UltraCanvasRichTextEdit>("page", 0, 0, 700, 500);
+            page->SetDocument(std::make_shared<UCRichDocument>(UCRichDocument::FromMarkdown("Text\n")));
+            GetClipboard()->SetImage(png, "image/png");
+            page->Paste();
+            Check(PictureRuns(*page->GetDocument()) == 1 && page->GetDocument()->media.size() == 1 &&
+                      page->GetDocument()->media[0].data == png,
+                  "a clipboard image pasted into a document: a picture");
+            Check(page->CanUndo() && page->Undo() && PictureRuns(*page->GetDocument()) == 0, "...one undo step");
+
+            // Text and a picture of it (a spreadsheet's, a browser's copy): the text.
+            GetClipboard()->SetImage(png, "image/png");
+            state->text = "copied words";
+            page->Paste();
+            Check(PictureRuns(*page->GetDocument()) == 0 &&
+                      AllText(*page->GetDocument()).find("copied words") != std::string::npos,
+                  "text with a picture beside it pastes as the text");
+
+            // Picture files copied in a file manager, among other files.
+            GetClipboard()->SetFiles({photo, wordsFile, second});
+            Check(state->text.find("second.png") != std::string::npos, "(copied files say their paths as text)");
+            const size_t before = PictureRuns(*page->GetDocument());
+            page->Paste();
+            Check(PictureRuns(*page->GetDocument()) == before + 2 &&
+                      AllText(*page->GetDocument()).find("second.png") == std::string::npos,
+                  "copied picture files pasted into a document: the pictures, not their paths");
+
+            // Copied files that hold no picture: their paths, as before.
+            GetClipboard()->SetFiles({wordsFile});
+            page->Paste();
+            Check(PictureRuns(*page->GetDocument()) == before + 2 &&
+                      AllText(*page->GetDocument()).find("words.txt") != std::string::npos,
+                  "copied files without a picture paste as their paths");
+
+            // --- onto a slide ---
+            GetClipboard()->SetFiles({photo, wordsFile, second});
+            count = editor.CurrentSlide()->shapes.size();
+            slides->Paste();
+            const auto& shapes = editor.CurrentSlide()->shapes;
+            Check(shapes.size() == count + 2 && shapes[count].kind == PptxShapeKind::Picture &&
+                      shapes[count + 1].kind == PptxShapeKind::Picture,
+                  "copied picture files pasted onto a slide: a picture each");
+            if (shapes.size() == count + 2) {
+                Check(shapes[count + 1].x != shapes[count].x && shapes[count + 1].y != shapes[count].y,
+                      "...a step apart, so that neither hides the other");
+                Check(editor.GetSelection().size() == 2, "...both selected");
+            }
+
+            // Text beside the image: a text box.
+            GetClipboard()->SetImage(png, "image/png");
+            state->text = "words win";
+            slides->Paste();
+            pasted = LastShape(editor);
+            Check(pasted && pasted->kind == PptxShapeKind::Text && UCSlideDeckEditor::ShapeText(*pasted) == "words win",
+                  "text with a picture beside it pastes onto a slide as the text");
+
+            // InsertPictureAt: centred where it is asked, kept on the slide.
+            const int at = editor.InsertPictureAt(png, "png", 40, 20, editor.SlideWidth() / 4, editor.SlideHeight() / 4, "a dot");
+            const PptxShape* placed = at >= 0 ? &editor.CurrentSlide()->shapes[static_cast<size_t>(at)] : nullptr;
+            Check(placed && std::abs((placed->x + placed->width / 2) - editor.SlideWidth() / 4) <= 1 &&
+                      std::abs((placed->y + placed->height / 2) - editor.SlideHeight() / 4) <= 1,
+                  "InsertPictureAt centres the picture on the point");
+            const int corner = editor.InsertPictureAt(png, "png", 40, 20, 0, editor.SlideHeight(), "");
+            const PptxShape* kept = corner >= 0 ? &editor.CurrentSlide()->shapes[static_cast<size_t>(corner)] : nullptr;
+            Check(kept && kept->x == 0 && kept->y + kept->height == editor.SlideHeight(),
+                  "...and keeps it on the slide at a corner");
+        }
+        std::filesystem::remove_all(folder, ec);
     }
 
     // ----- a chart -----

@@ -248,7 +248,9 @@ On Windows the drag carries a private clipboard format that the target
 answers through `IDataObject::SetData`; on X11 it speaks XDS
 (`XdndDirectSave0`), so a file manager that does too names its folder the
 same way. A drop on anything that names no folder changes nothing. macOS has
-no native drag source yet: there the badge stops at the dialog's border.
+no such drag yet (`StartNativeSaveDrag`; files that exist are dragged out
+there, a file still to be saved is not): there the badge stops at the
+dialog's border.
 
 The icon is an element of its own, `UltraCanvasFileDragIcon`
 (`UltraCanvasFileDragIcon.h`), for any other save box that wants one. It

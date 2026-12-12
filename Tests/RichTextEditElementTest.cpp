@@ -1051,6 +1051,37 @@ int main() {
             return false;
         }());
         std::filesystem::remove(PathFromUtf8(file));
+
+        // A drop that holds no picture is not this element's: its parents
+        // and the window get it (a document dropped on an office window
+        // opens), and the text stays as it is.
+        auto pictures = [&]() {
+            int count = 0;
+            for (int b = 0; b < editor.GetBlockCount(); ++b) {
+                if (editor.GetBlock(b).type == RichBlockType::Image) ++count;
+                for (const auto& r : editor.GetBlock(b).runs) if (r.IsInlineImage()) ++count;
+            }
+            return count;
+        };
+        const int had = pictures();
+        const std::string notes = PathToUtf8(std::filesystem::temp_directory_path() / "rte-drop-notes.txt");
+        const std::string fake = PathToUtf8(std::filesystem::temp_directory_path() / "rte-drop-fake.png");
+        for (const std::string& path : {notes, fake}) {
+            std::ofstream out(PathFromUtf8(path), std::ios::binary);
+            out << "Words, no picture.";
+        }
+        UCEvent other = MouseEvent(UCEventType::Drop, 600, 18);
+        other.droppedFiles = {notes};
+        TEST("A dropped file that is no picture is left to the window", !edit->OnEvent(other) && pictures() == had);
+        other.droppedFiles = {fake};
+        TEST("A text file named .png adds no picture", [&]() {
+            edit->OnEvent(other);
+            return pictures() == had;
+        }());
+        TEST("InsertImageFromFile refuses a file that is no picture",
+             !edit->InsertImageFromFile(notes) && !edit->InsertImageFromFile(fake) && pictures() == had);
+        std::filesystem::remove(PathFromUtf8(notes));
+        std::filesystem::remove(PathFromUtf8(fake));
     }
 
     // ===== PICTURES: SELECT, RESIZE, ALT TEXT =====

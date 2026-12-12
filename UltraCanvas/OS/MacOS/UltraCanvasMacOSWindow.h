@@ -38,9 +38,11 @@ typedef struct CGContext* CGContextRef;
 #include <cairo/cairo-quartz.h>
 
 // ===== STANDARD INCLUDES =====
+#include <functional>
 #include <memory>
 #include <string>
 #include <mutex>
+#include <vector>
 
 namespace UltraCanvas {
 
@@ -191,6 +193,40 @@ namespace UltraCanvas {
         // different display). Recreates the Cairo surface at the new pixel
         // size so rendering stays crisp on the new screen.
         void OnWindowDidChangeBackingProperties();
+
+        // ===== FILES DRAGGED IN FROM ANOTHER PROGRAM =====
+        // The content view's NSDraggingDestination methods land here. Files
+        // dragged over the window from the Finder (or any program that drags
+        // files) arrive as DragEnter, DragOver and DragLeave, and as Drop
+        // with their UTF-8 paths in `droppedFiles` when they are let go - the
+        // events X11, Wayland and Windows deliver. `pointer` is in window
+        // coordinates: points, y down from the top of the content.
+        // Files the dragging program only promises (a picture out of Safari
+        // or Photos, an attachment out of Mail) are written into a folder of
+        // the drop's own in the user's temporary folder first; the Drop
+        // follows when they are there, with their paths.
+        void OnFileDrag(UCEventType type, const Point2Di& pointer);
+        void OnFileDragLeft();
+        void OnFilesDropped(const std::vector<std::string>& paths, const Point2Di& pointer);
+
+        // ===== FILES DRAGGED OUT TO ANOTHER PROGRAM =====
+        // An AppKit dragging session with the content view as its source:
+        // the files as file URLs, their icons under the pointer. The target
+        // may copy, move or link; onFinished says whether one took them and
+        // whether it moved them (the Finder does on the same volume).
+        // False when no button is held or a drag of this window is running.
+        bool StartNativeFileDrag(const std::vector<std::string>& filePaths,
+                                 std::function<void(bool accepted, bool moved)> onFinished = nullptr) override;
+        // The content view's NSDraggingSource end of that session.
+        void OnFileDragSourceEnded(bool accepted, bool moved);
+
+    private:
+        // Where a drag of files was last seen, for the DragLeave that
+        // follows: AppKit says that the drag left, not where.
+        Point2Di fileDragPoint{0, 0};
+        // The drag out of this window that is running, and who hears its end.
+        bool fileDragSourceActive = false;
+        std::function<void(bool accepted, bool moved)> fileDragFinished;
     };
 
 } // namespace UltraCanvas

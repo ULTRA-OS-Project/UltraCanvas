@@ -22,6 +22,7 @@
 //   editor.MoveSelection(914400, 0);                             // an inch to the right
 //   editor.Undo();
 //
+// Version: 1.5.0 - InsertPictureAt: a picture with its middle at a point of the slide (a dropped file)
 // Version: 1.4.0 - groups (GroupSelection, UngroupSelection, EnterGroup, whole groups selected, moved,
 //                  resized and turned as one: RotateSelection); AlignSelection, DistributeSelection;
 //                  picture crops (SetPictureCrop, ResetPictureCrop, PictureFullBox); a chart's data
@@ -192,10 +193,15 @@ public:
     // A chart at `box` showing `chart` (a static copy of its data: a chart
     // copied from a spreadsheet), selected; -1 when it has nothing to show.
     int InsertChart(const SlideBox& box, const RichChart& chart);
-    // A picture from its bytes, `mimeType` "image/png" ...; its box keeps
-    // `widthPx` x `heightPx`'s proportions, centred, at most half the slide.
+    // A picture from its bytes, `extension` its type's ("png", ".jpg" ...);
+    // its box keeps `widthPx` x `heightPx`'s proportions, centred, at most
+    // half the slide.
     int InsertPicture(const std::vector<uint8_t>& bytes, const std::string& extension, int widthPx, int heightPx,
                       const std::string& altText = std::string());
+    // The same picture with its middle at (`centreX`, `centreY`) - where it
+    // was dropped - moved no further than keeps it on the slide.
+    int InsertPictureAt(const std::vector<uint8_t>& bytes, const std::string& extension, int widthPx, int heightPx,
+                        int64_t centreX, int64_t centreY, const std::string& altText = std::string());
     // The shape's text as plain lines (a paragraph per line), the first run's
     // look kept for all of it.
     void SetShapeText(int shape, const std::string& text);
