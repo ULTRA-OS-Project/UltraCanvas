@@ -34,9 +34,12 @@ add_test(NAME UltraPressEngine COMMAND UltraPressEngineTests
 # The renderer: pages on real elements, built without a window.
 # The editor window's model side (ui/UltraPressWindow.cpp) is compiled in
 # too: without Build() it edits the site and saves, and that is tested; so
-# is the start window's page (ui/UltraPressStart.cpp, BuildPage).
+# is the start window's page (ui/UltraPressStart.cpp, BuildPage) and the
+# website editor (ui/UltraPressHtmlSiteWindow.cpp), which walks an existing
+# website and edits its text the same way.
 add_executable(UltraPressRenderTests UltraPressRenderTests.cpp
     ${CMAKE_SOURCE_DIR}/Apps/UltraPress/ui/UltraPressWindow.cpp
+    ${CMAKE_SOURCE_DIR}/Apps/UltraPress/ui/UltraPressHtmlSiteWindow.cpp
     ${CMAKE_SOURCE_DIR}/Apps/UltraPress/ui/UltraPressMediaDialog.cpp
     ${CMAKE_SOURCE_DIR}/Apps/UltraPress/ui/UltraPressTheme.cpp
     ${CMAKE_SOURCE_DIR}/Apps/UltraPress/ui/UltraPressSettings.cpp

@@ -343,7 +343,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (tolerant HTML/XHTML: unclosed elements, void and self-closing tags,
   comments, CDATA, doctype and `quirksMode`, entities, raw-text `<style>` /
   `<script>`; `Errors()` lists repairs; inside an inline `<svg>` / `<math>`
-  the names keep their vocabulary's case, `linearGradient`, `viewBox`).
+  the names keep their vocabulary's case, `linearGradient`, `viewBox`;
+  every node read from the text carries `sourceStart` / `sourceEnd`, its
+  byte range there).
   `Node` (one struct per node; HTML tag and attribute names lower-case,
   attribute lookup exact then case-insensitive) with `GetAttribute`, `HasClass`,
   `ClassList`, `TextContent`, `FindFirst`, `ForEachElement`; `Document` with
@@ -359,6 +361,15 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `<br>`, table rows and cells, list items, `<pre>` - and leaves out hidden
   content; `ExtractPlainText(const Node&)` the single line for a parsed
   element).
+- **HTMLSourceText** (`HTMLReader/HTMLSourceText.h`) — a line of text edited
+  in the HTML source and nowhere else: `SourceText(source, parts)` maps the
+  nodes one line shows (`SourceTextPart`; the element builder's
+  `BuildResult::textRuns` lists them per label) onto the bytes they were
+  read from, `Text()` is the line as a field shows it, `EditsFor(edited)`
+  the fewest `SourceEdit`s that make it read `edited` (word-level diff,
+  entities and markup kept, typed text escaped, a newline the line's own
+  `<br>`, `asciiOnly` for files that are not UTF-8); `ApplySourceEdits`,
+  `EscapeSourceText`. Used by UltraPress's website editor.
 - **CSSStyleSheet** (`HTMLReader/CSSStyleSheet.h`) — `StyleSheet::ParseAppend`
   (rules with specificity and source order, `@media` against
   `SetMediaWidth`, comments), `ParseDeclarationList` (a `style=""` value),
