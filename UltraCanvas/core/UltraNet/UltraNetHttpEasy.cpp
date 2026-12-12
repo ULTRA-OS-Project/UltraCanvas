@@ -144,7 +144,7 @@ namespace {
             while (dirent* entry = readdir(handle)) {
                 if (entry->d_name[0] == '.') continue;
                 const std::string path = std::string(dir) + "/" + entry->d_name;
-                std::FILE* f = std::fopen(path.c_str(), "rb");
+                std::FILE* f = UltraCanvas::OpenFileUtf8(path.c_str(), "rb");
                 if (!f) continue;
                 std::string text;
                 char buf[4096];
