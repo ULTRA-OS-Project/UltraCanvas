@@ -2743,7 +2743,7 @@ jobs:
             TextMetricsScreenshotTest
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchScrollTest
-            VideoTimelineElementTest WindowCurrentDesktopTest
+            VideoTimelineElementTest WindowCurrentDesktopTest WindowPositionX11Test
             UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
             UltraOfficeToolTableTest UltraOfficePanelsWindowTest
           )

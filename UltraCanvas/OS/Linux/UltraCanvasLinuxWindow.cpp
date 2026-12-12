@@ -1,5 +1,10 @@
 // OS/Linux/UltraCanvasLinuxWindow.cpp
 // Complete Linux window implementation with all methods
+// Version: 1.13.0 - GetWindowPosition is the corner of the window manager's frame (_NET_FRAME_EXTENTS
+//                   taken off the content's corner), as on Windows and macOS and as SetWindowPosition
+//                   takes it - a position read and set again no longer moves the window down by its
+//                   title bar; GetContentScreenOrigin answers the content's corner; a move brings
+//                   config_.x / config_.y along (they stayed where the window was made)
 // Version: 1.12.1 - a move is told to onWindowMove (TellMoveWithResize): X11 reports it with
 //                   ConfigureNotify, which was taken as a resize alone, so the callback never ran
 // Version: 1.12.0 - SetAlwaysOnTop: _NET_WM_STATE_ABOVE added or removed while the window lives - asked
@@ -1489,23 +1494,81 @@ namespace UltraCanvas {
             outY = config_.y;
             return;
         }
+        // The corner of the frame the window manager put round the window:
+        // what XMoveWindow places (SetWindowPosition), and what Windows and
+        // macOS answer. Without a frame it is the content's own corner
+        GetContentScreenOrigin(outX, outY);
+        int left = 0, top = 0;
+        GetFrameInsets(left, top);
+        outX -= left;
+        outY -= top;
+    }
+
+    void UltraCanvasLinuxWindow::GetContentScreenOrigin(int& x, int& y) const {
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!_created || !app) {
+            x = config_.x;
+            y = config_.y;
+            return;
+        }
+        // The live place on the screen: inside a window manager's frame the
+        // window's own x and y are its place within that frame
         Window child;
         XTranslateCoordinates(app->GetDisplay(), xWindow,
                               DefaultRootWindow(app->GetDisplay()),
-                              0, 0, &outX, &outY, &child);
+                              0, 0, &x, &y, &child);
+    }
+
+    void UltraCanvasLinuxWindow::GetFrameInsets(int& left, int& top) const {
+        left = 0;
+        top = 0;
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!_created || !app || !app->GetDisplay()) return;
+        Display* display = app->GetDisplay();
+        // left, right, top, bottom - written by the window manager once it
+        // has framed the window; absent without one, or for a window it
+        // does not manage (a popup, a tooltip)
+        static Atom extentsAtom = XInternAtom(display, "_NET_FRAME_EXTENTS", False);
+        Atom actualType = None;
+        int actualFormat = 0;
+        unsigned long items = 0, remaining = 0;
+        unsigned char* data = nullptr;
+        if (XGetWindowProperty(display, xWindow, extentsAtom, 0, 4, False, XA_CARDINAL,
+                               &actualType, &actualFormat, &items, &remaining, &data) == Success && data) {
+            if (actualType == XA_CARDINAL && actualFormat == 32 && items >= 4) {
+                const long* extents = reinterpret_cast<const long*>(data);
+                left = static_cast<int>(extents[0]);
+                top = static_cast<int>(extents[2]);
+            }
+            XFree(data);
+        }
+    }
+
+    void UltraCanvasLinuxWindow::RefreshConfigPosition() {
+        if (!_created) return;
+        // What a move is measured against (TellMoveWithResize)
+        GetContentScreenOrigin(positionSeen_.x, positionSeen_.y);
+        positionKnown_ = true;
+        // A popup's and a tooltip's own window are placed by
+        // SetWindowPosition, which keeps their config itself
+        if (config_.type == WindowType::Popup || config_.type == WindowType::Tooltip) return;
+        GetWindowPosition(config_.x, config_.y);
     }
 
     void UltraCanvasLinuxWindow::TellMoveWithResize() {
         if (!_created) return;
-        // The live position: a ConfigureNotify of a window inside a window
-        // manager's frame carries the place within that frame
+        // A move is a change of the content's place on the screen: the
+        // frame's corner changes too when the window manager frames the
+        // window, which is no move
         Point2Di now;
-        GetWindowPosition(now.x, now.y);
-        // The first one says where the window appeared, which is not a move
+        GetContentScreenOrigin(now.x, now.y);
+        // Before the window has appeared (RefreshConfigPosition, at
+        // MapNotify) it has no place to have moved from
         const bool moved = positionKnown_ && now != positionSeen_;
-        positionSeen_ = now;
-        positionKnown_ = true;
-        if (moved && onWindowMove) onWindowMove(now.x, now.y);
+        RefreshConfigPosition();
+        if (!moved || !onWindowMove) return;
+        if (config_.type == WindowType::Popup || config_.type == WindowType::Tooltip) return;
+        onWindowMove(config_.x, config_.y);
     }
 
     void UltraCanvasLinuxWindow::GetScreenSize(int& width, int& height) const {

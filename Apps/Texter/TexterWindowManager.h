@@ -4,8 +4,9 @@
 // one, the last window worked in), and the files a later start hands over.
 // Its own header so that a host carrying Texter in its process (MobilePC,
 // Apps/MobilePC/MobilePCHostedApps.cpp) keeps the windows as main() does.
+// Version: 1.0.1 - FindEditorAtScreenPoint measures from the window's content, not its frame
 // Version: 1.0.0 - out of main.cpp, unchanged
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -88,8 +89,10 @@ private:
         for (auto& ed : editors) {
             if (ed.get() == exclude) continue;
 
+            // The content's corner: the width and height below are the
+            // content's, and the window's position is its frame's corner
             int wx, wy;
-            ed->GetWindowPosition(wx, wy);
+            ed->GetContentScreenOrigin(wx, wy);
             int ww = ed->GetWidth();
             int wh = ed->GetHeight();
 

@@ -1,5 +1,8 @@
 // include/UltraCanvasWindowBase.h
 // Enhanced abstract base window interface inheriting from UltraCanvasContainer
+// Version: 2.18.2 - GetWindowPosition and onWindowMove give the outer frame's corner on X11 as on
+//                   Windows and macOS (the content's corner is GetContentScreenOrigin), and a
+//                   move brings GetConfig()'s x and y along there too
 // Version: 2.18.1 - onWindowMove is told a move on X11 too (TellMoveWithResize: the backend's hook,
 //                   called once a resize event has been taken)
 // Version: 2.18.0 - SetAlwaysOnTop: WindowConfig::alwaysOnTop changed while the window lives (a bar
@@ -347,7 +350,8 @@ namespace UltraCanvas {
         std::function<void()> onWindowClosed;
         std::function<void(int, int)> onWindowResize;
         // The window was moved, by the person or by the program: its new
-        // position as GetWindowPosition gives it. Not on Wayland, where a
+        // position as GetWindowPosition gives it - the outer frame's corner,
+        // which GetConfig()'s x and y hold by then. Not on Wayland, where a
         // window is not told where it is
         std::function<void(int, int)> onWindowMove;
         std::function<void()> onWindowFocus;
@@ -662,10 +666,11 @@ namespace UltraCanvas {
         std::string GetWindowTitle() const { return config_.title; }
 
         /// Get the actual screen position of the window in native screen
-        /// coordinates. Platform backends override this to query the live
-        /// geometry (X11 tells a move to onWindowMove but leaves the cached
-        /// config position as it was set); the default returns the last
-        /// configured position.
+        /// coordinates: the corner of its outer frame (the title bar's), the
+        /// position SetWindowPosition takes - one read here and set again
+        /// leaves the window where it is. Platform backends override this to
+        /// query the live geometry; the default returns the last configured
+        /// position.
         virtual void GetWindowPosition(int& x, int& y) const {
             x = config_.x;
             y = config_.y;
@@ -673,8 +678,8 @@ namespace UltraCanvas {
 
         /// Screen position, in native screen pixels, of the top-left corner of
         /// the window's CONTENT - where window coordinate (0, 0) is drawn.
-        /// Differs from GetWindowPosition() where that reports the outer frame
-        /// (Windows: the title bar and borders). Screen readers and other
+        /// Differs from GetWindowPosition(), which reports the outer frame
+        /// (the title bar and borders), by that frame. Screen readers and other
         /// assistive technology are told where elements are through this.
         virtual void GetContentScreenOrigin(int& x, int& y) const {
             GetWindowPosition(x, y);

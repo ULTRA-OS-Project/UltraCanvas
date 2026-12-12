@@ -1,5 +1,7 @@
 // OS/Linux/UltraCanvasX11Window.h
 // Linux platform implementation for UltraCanvas Framework
+// Version: 1.6.0 - GetWindowPosition is the frame's corner, GetContentScreenOrigin the content's;
+//                  RefreshConfigPosition keeps config_.x / config_.y with the window
 // Version: 1.5.1 - TellMoveWithResize: onWindowMove hears a move (ConfigureNotify)
 // Version: 1.5.0 - SetAlwaysOnTop (_NET_WM_STATE_ABOVE while the window lives)
 // Version: 1.4.0 - IsOnCurrentDesktop / MoveToCurrentDesktop (_NET_WM_DESKTOP)
@@ -95,7 +97,16 @@ namespace UltraCanvas {
         virtual void SetFullscreen(bool fullscreen) override;
         virtual void InvalidateWindowNative() override;
         virtual NativeWindowHandle GetNativeHandle() const override;
+        // The corner of the window manager's frame (the title bar's), as
+        // SetWindowPosition takes it; the content's corner is
+        // GetContentScreenOrigin
         virtual void GetWindowPosition(int& x, int& y) const override;
+        void GetContentScreenOrigin(int& x, int& y) const override;
+        // config_.x / config_.y from where the window is now, which is also
+        // the place its next move is measured from. The application calls
+        // it when the window has appeared (MapNotify) and when the window
+        // manager has framed it (_NET_FRAME_EXTENTS): neither is a move
+        void RefreshConfigPosition();
         void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects) override;
         void GetScreenSize(int& width, int& height) const override;
         // Bounds of the XRandR monitor this window is on (physical px, root
@@ -158,11 +169,14 @@ namespace UltraCanvas {
         // USPosition size hint so it honors the position instead of applying
         // its own placement policy.
         bool hasExplicitPosition = false;
-        // Where the window was at the last ConfigureNotify (GetWindowPosition),
-        // once one has come: a move is a change of it (TellMoveWithResize)
+        // Where the window's content was when it appeared or at the last
+        // ConfigureNotify since: a move is a change of it (TellMoveWithResize)
         Point2Di positionSeen_;
         bool positionKnown_ = false;
         void TellMoveWithResize() override;
+        // The left and top of the frame the window manager put round the
+        // window (_NET_FRAME_EXTENTS); zero without one
+        void GetFrameInsets(int& left, int& top) const;
 //        void SetWindowDecorations();
 
         // ===== STATE MANAGEMENT =====
