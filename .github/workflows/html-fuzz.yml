@@ -199,6 +199,14 @@ jobs:
   readers:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    env:
+      # One libvips worker for every reader fuzzer that hands a picture to
+      # the image pipeline (icons, and the bitmaps inside drawings). A fuzzer
+      # has to be deterministic, and with several workers a picture that
+      # fails to decode can stop the pool while another worker is starting,
+      # which libvips answers with an assertion - seen once in this job, on
+      # an input that replays clean.
+      VIPS_CONCURRENCY: '1'
     steps:
       - uses: actions/checkout@v5
 

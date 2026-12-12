@@ -1,6 +1,9 @@
 // core/UltraCanvasSpreadsheetFileIO.cpp
 // Spreadsheet file I/O implementation (ODS, XLSX, CSV); LoadFromFile also
 // dispatches .xls to LoadXLS (UltraCanvasSpreadsheetXlsIO.cpp)
+// Version: 1.8.1 - a decrypted .ods package is read through UCZipReadMemory: miniz's own
+//                  in-memory callback adds an offset from a damaged directory to the
+//                  buffer unchecked
 // Version: 1.8.0 - .ods keeps pivot tables: table:data-pilot-tables read and written
 //                  (UltraCanvasSpreadsheetPivotIO.cpp)
 // Version: 1.7.0 - .ods array formulas: table:number-matrix-*-spanned read (a fixed array) and written
@@ -27,7 +30,7 @@
 // Version: 1.0.3 - CSV rows through CSVFormatRecord (UltraCanvasCSVImport.h); with "quote all fields"
 //                  an empty cell is written "" as every other field is
 // Version: 1.0.2
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include <stdexcept>   // predeclare std::runtime_error for libspecific/Cairo/ImageCairo.h
@@ -56,6 +59,7 @@
 // through UCZipPackageWriter for ODF-compliant archives (see ODSSaver).
 #include "miniz.h"
 #include "UltraCanvasZipPackage.h"
+#include "UltraCanvasZipMemoryRead.h"
 #include "UltraCanvasSpreadsheetChart.h"   // the sheets' charts
 #include "UltraCanvasSpreadsheetPivot.h"   // the sheets' pivot tables
 
@@ -884,7 +888,12 @@ public:
                 error_.clear();
                 break;
             case OfficeDecryptStatus::Decrypted:
-                if (!mz_zip_reader_init_mem(&zip_, decrypted_.data(), decrypted_.size(), 0)) {
+                // Through UCZipReadMemory, not mz_zip_reader_init_mem: miniz's own
+                // callback adds an offset from a damaged directory to the buffer
+                // unchecked.
+                zip_.m_pRead = UCZipReadMemory;
+                zip_.m_pIO_opaque = &decrypted_;
+                if (!mz_zip_reader_init(&zip_, decrypted_.size(), 0)) {
                     error_ = "The decrypted OpenDocument spreadsheet is not valid: " + filePath;
                     return false;
                 }

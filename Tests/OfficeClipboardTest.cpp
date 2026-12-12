@@ -24,6 +24,7 @@
 #include "UltraCanvasSlideEdit.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasRichDocumentChart.h"   // IsRichChartEngineKind: is there a chart engine
 
 #include <cmath>
 #include <cstdio>
@@ -333,7 +334,8 @@ int main() {
     Check(GetClipboardChart(held, width, height) && held.kind == RichChart::Kind::Column && width > 0 && height > 0,
           "Copy with a chart selected keeps the chart on the office clipboard");
     Check(state->text.find("Tea\t2.5") != std::string::npos, "...its data as text for other programs");
-    Check(state->html.find("data:image/png;base64,") != std::string::npos, "...and a picture of it as HTML");
+    // The picture is the chart engine's; a core built without it has none to offer.
+    Check(!IsRichChartEngineKind(RichChart::Kind::Column) || state->html.find("data:image/png;base64,") != std::string::npos, "...and a picture of it as HTML");
 
     count = editor.CurrentSlide()->shapes.size();
     slides->Paste();

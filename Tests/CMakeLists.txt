@@ -6225,18 +6225,24 @@ add_test(NAME SpreadsheetChartRoundTripTest COMMAND SpreadsheetChartRoundTripTes
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set_tests_properties(SpreadsheetChartRoundTripTest PROPERTIES TIMEOUT 300)
 message(STATUS "    Test registered: SpreadsheetChartRoundTripTest")
-message(STATUS "  Building SpreadsheetChartDrawTest...")
-add_executable(SpreadsheetChartDrawTest ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetChartDrawTest.cpp)
-target_include_directories(SpreadsheetChartDrawTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
-target_compile_features(SpreadsheetChartDrawTest PRIVATE cxx_std_20)
-target_link_libraries(SpreadsheetChartDrawTest PRIVATE UltraCanvas)
-set_target_properties(SpreadsheetChartDrawTest PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-)
-add_test(NAME SpreadsheetChartDrawTest COMMAND SpreadsheetChartDrawTest
-         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-set_tests_properties(SpreadsheetChartDrawTest PROPERTIES TIMEOUT 300)
-message(STATUS "    Test registered: SpreadsheetChartDrawTest")
+# Draws charts and counts their pixels: nothing to draw in a core built
+# without the chart engine (ULTRACANVAS_ENABLE_CHARTS=OFF).
+if(ULTRACANVAS_ENABLE_CHARTS)
+    message(STATUS "  Building SpreadsheetChartDrawTest...")
+    add_executable(SpreadsheetChartDrawTest ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetChartDrawTest.cpp)
+    target_include_directories(SpreadsheetChartDrawTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SpreadsheetChartDrawTest PRIVATE cxx_std_20)
+    target_link_libraries(SpreadsheetChartDrawTest PRIVATE UltraCanvas)
+    set_target_properties(SpreadsheetChartDrawTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SpreadsheetChartDrawTest COMMAND SpreadsheetChartDrawTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(SpreadsheetChartDrawTest PROPERTIES TIMEOUT 300)
+    message(STATUS "    Test registered: SpreadsheetChartDrawTest")
+else()
+    message(STATUS "  SpreadsheetChartDrawTest skipped (charts not present)")
+endif()
 # ===== SPREADSHEET PIVOT TEST =====
 # Pivot tables (UltraCanvasSpreadsheetPivot.h) without a display: sums,
 # counts, averages and the other summaries against hand-worked values;

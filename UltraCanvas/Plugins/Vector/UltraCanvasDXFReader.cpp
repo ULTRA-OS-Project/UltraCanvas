@@ -28,6 +28,10 @@
 // are off or frozen, invisible entities and paper-space entities (when the
 // model space has content) are not imported; unsupported entity types are
 // counted and reported, never dropped silently.
+// Version: 1.3.0 - the budget of block references counts what they draw - elements, points
+//                  and path commands - instead of records by their length in the file: 250,000
+//                  plain elements as before, or sixteen million points - a long polyline or
+//                  hatch inside a block costs about a fifth of what it did
 // Version: 1.2.4 - the budget of block references is 250,000 records, not two million
 //                  (a 1.3 KB file reached two gigabytes), and a long record spends
 //                  more of it; a hatch's path, edge, vertex, knot and control-point
@@ -42,7 +46,7 @@
 //                  took a step per turn (or never ended)
 // Version: 1.2.0 - a hatch is filled even-odd (odd parity), as CAD programs fill it
 // Version: 1.1.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCADConverters.h"
@@ -374,27 +378,60 @@ private:
         double penScale = 1.0;
     };
 
-    // What block references have made the drawing so far: one for each
-    // expansion and one for each record read out of a block definition. A
-    // block is written once and drawn wherever it is inserted, so a small
-    // file can ask for more than any memory holds - ten inserts of a block
-    // of ten inserts of a block of ten, sixteen deep, or a 64 x 64 array of
-    // such - and the depth limit alone does not stop that. Past the budget
-    // the rest of the references draw nothing and the import says so. The
-    // budget is some 20 times what media/vector/DWG's building plan needs; a
-    // record costs about a kilobyte of drawing, so it is also what keeps a
-    // file of one kilobyte from asking for more than a few hundred megabytes.
-    static constexpr size_t kMaxExpandedRecords = 250000;
-    size_t expandedRecords = 0;
+    // What block references have made of the drawing so far. A block is
+    // written once and drawn wherever it is inserted, so a small file can ask
+    // for more than any memory holds - ten inserts of a block of ten inserts
+    // of a block of ten, sixteen deep, or a 64 x 64 array of such - and the
+    // depth limit alone does not stop that. Past the budget the rest of the
+    // references draw nothing and the import says so.
+    //
+    // The budget is counted in what the references put into the drawing, not
+    // in records: a unit is some sixteen bytes of it. An element costs
+    // kElementCost whatever it is (the object, its style, its place in the
+    // tree - about a kilobyte), a polyline's point one unit, a path's command
+    // kCommandCost; reading a record out of a block costs a little too, so
+    // that records which draw nothing still come to an end. A record count
+    // charged by a record's length in the file instead, which made a long
+    // polyline or hatch several times as dear as what it draws. This allows
+    // 250,000 plain elements - some 20 times what media/vector/DWG's building
+    // plan needs - or sixteen million points. The elements set the ceiling:
+    // one is about a kilobyte, and DxfReaderFuzzer's limits (two gigabytes
+    // and ten seconds under the sanitizers) are met with room at this size
+    // and not at twice it.
+    static constexpr size_t kElementCost = 64;
+    static constexpr size_t kCommandCost = 8;
+    static constexpr size_t kRecordCost = 4;
+    static constexpr size_t kMaxExpansionCost = 16000000;
+    size_t expansionCost = 0;
 
-    // True while block references may still draw; counts `records` more.
-    bool SpendExpansion(size_t records) {
-        if (expandedRecords >= kMaxExpandedRecords) {
+    // True while block references may still draw; counts `units` more.
+    bool SpendExpansion(size_t units) {
+        if (expansionCost >= kMaxExpansionCost) {
             ++skipped["INSERT(drawing too large)"];
             return false;
         }
-        expandedRecords += records;
+        expansionCost += units;
         return true;
+    }
+
+    // What `el` itself adds to the drawing, in the budget's units (a group's
+    // children were counted as they were added to it).
+    static size_t ExpansionCostOf(const VectorElement& el) {
+        size_t cost = kElementCost;
+        switch (el.Type) {
+            case VectorElementType::Polyline:
+                cost += static_cast<const VectorPolyline&>(el).Points.size();
+                break;
+            case VectorElementType::Polygon:
+                cost += static_cast<const VectorPolygon&>(el).Points.size();
+                break;
+            case VectorElementType::Path:
+                cost += static_cast<const VectorPath&>(el).Path.commands.size() * kCommandCost;
+                break;
+            default:
+                break;
+        }
+        return cost;
     }
 
     void Warn(const std::string& msg) { if (!quiet) warn(msg); }
@@ -1044,9 +1081,8 @@ private:
             std::string type = tags[i].value;
             size_t recEnd = i + 1;
             while (recEnd < end && tags[recEnd].code != 0) ++recEnd;
-            // A long record (a hatch, a polyline of many vertices) costs
-            // what several short ones do.
-            if (ctx.depth > 0 && !SpendExpansion(1 + (recEnd - i) / 16)) return;
+            // Reading the record; what it draws is counted in AddTo.
+            if (ctx.depth > 0 && !SpendExpansion(kRecordCost + (recEnd - i) / 4)) return;
 
             // Legacy POLYLINE owns its VERTEX/SEQEND records.
             if (type == "POLYLINE") {
@@ -1133,6 +1169,9 @@ private:
     }
 
     void AddTo(const std::vector<Tag>& e, const Ctx& ctx, std::shared_ptr<VectorElement> el) {
+        // Inside a block reference: counted against the budget. The element
+        // is made already; the next record is where the budget stops.
+        if (ctx.depth > 0 && el) expansionCost += ExpansionCostOf(*el);
         if (ctx.parent) {
             ctx.parent->AddChild(std::move(el));
             return;
@@ -1759,7 +1798,7 @@ private:
     // (block -> world, DXF Y-up) into a group added for entity `e`.
     void ExpandBlock(const std::vector<Tag>& e, Ctx& ctx, const std::string& name,
                      const BlockDef& def, const Affine& T, const Color& byBlock) {
-        if (!SpendExpansion(1)) return;
+        if (!SpendExpansion(kRecordCost)) return;
         Affine pm = PageMap();
         Affine G = pm * T * pm.Inverse();
         auto group = std::make_shared<VectorGroup>();
