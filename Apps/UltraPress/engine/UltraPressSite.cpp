@@ -1,11 +1,12 @@
 // Apps/UltraPress/engine/UltraPressSite.cpp
 // The HTML + JavaScript output: a site's pages, menus and theme handed to
 // UltraSite, and the choice between the two outputs.
+// Version: 0.3.2 - the errors and warnings of a publish through Tr
 // Version: 0.3.1 - the swap navigation from site.json and DocsSiteOptions
 // Version: 0.3.0 - pictures through UltraSite::Picture, precompress, versioned_docs, the blog
 // Version: 0.2.0 - the site's docs/ (and its translations) through AddDocs, with search; PublishDocsFolder
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressSite.h"
 #include "UltraPressHtml.h"
@@ -13,6 +14,7 @@
 #include "DataFormats/UltraCanvasJSON.h"
 #include "HTMLReader/HTMLDocument.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #if ULTRAPRESS_HAS_ULTRASITE
 #include "UltraSite/UltraSite.h"
@@ -23,6 +25,8 @@
 #include <algorithm>
 
 namespace fs = std::filesystem;
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraPress {
 
@@ -211,7 +215,7 @@ void AddBlog(UltraSite::Builder& builder, const Site& site, bool includeDrafts, 
     }
     if (posts.empty()) return;
     if (site.FindPage("blog")) {
-        warnings.push_back("the site has a page called blog: the blog's index is left out");
+        warnings.push_back(Tr("the site has a page called blog: the blog's index is left out"));
         return;
     }
     std::stable_sort(posts.begin(), posts.end(), [](const Page* a, const Page* b) { return a->date > b->date; });
@@ -432,7 +436,7 @@ PublishResult PublishHtml(const Site& site, const std::string& siteDirectory,
     (void)siteDirectory;
     (void)outputDirectory;
     (void)options;
-    result.errors.push_back("this build has no UltraSite, so no HTML + JavaScript output: publish the WebAssembly output (--output wasm)");
+    result.errors.push_back(Tr("this build has no UltraSite, so no HTML + JavaScript output: publish the WebAssembly output (--output wasm)"));
 #endif
     return result;
 }
@@ -462,7 +466,7 @@ PublishResult PublishDocsFolder(const DocsSiteOptions& options, const std::strin
     if (!options.versionsFolder.empty()) {
         const fs::path versions = UltraCanvas::PathFromUtf8(options.versionsFolder);
         docs.versions = VersionsIn(versions, versions / "versions.json", "/");
-        if (docs.versions.empty()) result.warnings.push_back(options.versionsFolder + " holds no version folders");
+        if (docs.versions.empty()) result.warnings.push_back(TrF("{0} holds no version folders", options.versionsFolder));
     }
     const UltraSite::DocsReport report = builder.AddDocs(docs);
     result.errors = report.errors;
@@ -483,7 +487,7 @@ PublishResult PublishDocsFolder(const DocsSiteOptions& options, const std::strin
 #else
     (void)options;
     (void)outputDirectory;
-    result.errors.push_back("this build has no UltraSite, so no documentation sites");
+    result.errors.push_back(Tr("this build has no UltraSite, so no documentation sites"));
 #endif
     return result;
 }
@@ -494,7 +498,7 @@ PublishResult Publish(const Site& site, const std::string& siteDirectory,
     if (output == kOutputWasm) return PublishStatic(site, siteDirectory, outputDirectory, options);
     if (output != kOutputHtml) {
         PublishResult result;
-        result.errors.push_back("unknown output '" + output + "': html or wasm");
+        result.errors.push_back(TrF("unknown output '{0}': html or wasm", output));
         return result;
     }
     return PublishHtml(site, siteDirectory, outputDirectory, options);

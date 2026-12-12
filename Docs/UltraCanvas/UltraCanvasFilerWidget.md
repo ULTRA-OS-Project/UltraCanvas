@@ -110,6 +110,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
+- [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
 - [Callbacks](#callbacks)
 - [Styling](#styling)
 - [Demo](#demo)
@@ -3159,7 +3160,9 @@ filer->onSelectionChanged = [&](const std::vector<FilerEntry>& selected) {
 };
 ```
 Double-clicking an entry with the **left** button opens/activates it (folders
-and archives are entered, files fire `onFileActivated`); the right and middle
+and archives are entered — unless the host's `onFolderActivated` takes the
+step, see [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder) —
+files fire `onFileActivated`); the right and middle
 buttons do not, although Windows reports a double-click for those too — a
 second right-click on an entry is aimed at the context menu. A single click on the **name** of the entry that
 is already the only selected one starts an inline rename after a short delay
@@ -3491,11 +3494,42 @@ types only shows **"No files of the chosen type"** rather than "Folder is
 empty!". The [hidden-items notice](#hidden-items-notice) is not involved: it
 reports what the system hides, not what the host asked for.
 
+## A host that takes over an opened folder
+
+A display that is one part of a larger one does not always want to enter a
+folder by itself. UltraFiler's folder preview shows the content of the folder
+selected in the folder display beside it; a folder opened in the preview is a
+step of the whole window — the folder display moves to the folder the preview
+showed, with the opened folder selected, and the preview moves on to the
+opened folder — so the path bar and the folder tree say where the user is.
+`onFolderActivated` is asked before the widget enters a folder (double-click
+or Enter), and the host answers whether it took the step:
+
+<!-- doc-check: std::shared_ptr<UltraCanvas::UltraCanvasFilerWidget> display; std::shared_ptr<UltraCanvas::UltraCanvasFilerWidget> peek; -->
+```cpp
+// `display` shows a folder, `peek` the content of the folder selected in it.
+peek->onFolderActivated = [display = display.get(), peek = peek.get()](const FilerEntry& opened) {
+    if (!opened.isDirectory) return false;      // an archive: browse it in place
+    const std::string parent = peek->GetPath(); // copies - both displays re-list below
+    const std::string folder = opened.path;
+    display->SetPath(parent);                   // the display one level down
+    if (!display->SelectPath(folder)) return false;
+    peek->SetPath(folder);                      // and the peek on to the opened folder
+    return true;                                // the widget leaves its path alone
+};
+```
+
+The entry handed over is a copy, so the host may re-point and re-list the
+widget from inside the callback. Returning `false` (or installing no
+callback) keeps the built-in behaviour: the widget enters the folder and
+`onPathChanged` reports it. A file never asks — it goes to `onFileActivated`.
+
 ## Callbacks
 
 | Callback | Fired |
 |---|---|
 | `onFileActivated(entry)` | Double-click / Enter on a file — never on one a [type filter](#file-type-filter-load--save-dialogs) dims |
+| `onFolderActivated(entry)` → `bool` | Double-click / Enter on a folder, or on an archive the widget can browse (`entry.isArchive`), before it is entered. Return `true` when the host did the navigating itself: the widget then stays where it is — or where the host put it from inside the callback. `false`, or no callback, and the widget enters it. A shortcut to a folder is followed without asking — see [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder) |
 | `onPathChanged(path)` | After `SetPath` / entering a folder or archive |
 | `onSelectionChanged(entries)` | Selection changed |
 | `onFolderRefreshed()` | After every (re)scan of the shown folder — the listing changed (file operation, drop, rename, `Refresh()`) |

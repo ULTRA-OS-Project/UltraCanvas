@@ -26,8 +26,11 @@ and plain-text view (`PlainTextLayout::Lines`), EmailCleaner's matching, the
 Filer's `.html` preview and UltraCloud's WebDAV client, and, from its pull
 request 696 on, the Vector plugin's SVG reader (`HTML::StyleSheet` for
 `<style>` sheets; its own copy of the selector matcher is to become a Traits
-type for the shared one, below), and UltraWeb's web pages (`HTML::PageLoader`
-and `UltraCanvasWebView`, below).
+type for the shared one, below), UltraWeb's web pages (`HTML::PageLoader`
+and `UltraCanvasWebView`, below), and UltraPress's website editor, which
+shows an existing website's pages with `HTML::ElementBuilder` and writes a
+changed line of text back into the file with `HTML::SourceText` (*Text
+edited in the source*, below).
 
 **The rule** (AGENTS.md, *Core conventions*): HTML, CSS and HTML entities are
 read through this module. Do not write another tag stripper, entity table,
@@ -41,6 +44,7 @@ next caller finds it. `scripts/check_html_reuse.py` flags new ones.
 #include "HTMLReader/HTMLElementBuilder.h"  // ElementBuilder (needs the UI library)
 #include "HTMLReader/HTMLRichDocumentImporter.h"
 #include "HTMLReader/HTMLPageLoader.h"      // PageLoader: a URL to a page
+#include "HTMLReader/HTMLSourceText.h"      // SourceText: a line of text edited in the source
 using namespace UltraCanvas;
 ```
 
@@ -53,6 +57,7 @@ Everything but the importer lives in `namespace UltraCanvas::HTML`.
 | HTML text | something to show on screen | `HTML::ElementBuilder::Build` → a container tree, hosted in a scroll view |
 | A URL | the page, shown and browsable | `UltraCanvasWebView` (an element), or `HTML::PageLoader` to load it yourself |
 | HTML text | text to edit in `UltraCanvasRichTextEdit` | `ImportHTMLToRichDocument` / `AppendHTMLToRichDocument` |
+| An HTML file | one line of its text changed, every other byte of the file kept | `HTML::SourceText` over the parsed nodes (`Node::sourceStart`), `ApplySourceEdits` |
 | HTML text | its words, for a list or a search index (one line), or to read or quote (`PlainTextLayout::Lines`) | `HTML::ExtractPlainText` |
 | A string with `&amp;`, `&#233;`, `&nbsp;` | the characters | `HTML::DecodeEntities` |
 | HTML text | the links, images, headings or any other elements | `HTML::Parser::Parse`, then walk the `Document` or use `HTML::Matches` with a selector |
@@ -708,6 +713,78 @@ UCRichDocument reply = ImportHTMLToRichDocument(message.htmlBody, options);
 
 `UCRichDocument::ToHTML` is the writer for the other direction.
 
+## Text edited in the source
+
+An editor of existing HTML files - UltraPress's website editor - changes a
+heading's or a paragraph's words and has to leave the rest of the file as it
+was: the indentation, the attributes, the entities the author wrote, the
+scripts. Writing the DOM out again cannot do that. This does: the parser
+says where it read each node, and `HTML::SourceText` maps a line of text as
+it is shown back onto those bytes.
+
+**Where a node was read.** `Node::sourceStart` / `sourceEnd` are byte
+offsets into the text given to `Parser::Parse`: for a Text node its
+characters as they are written (entities not decoded, the file's own white
+space), for an Element its start tag from `<` to past `>`. A node that is
+not in the text - the `html` / `head` / `body` the parser supplies, a node
+made by hand - has `Node::kNoSource`; `HasSource()` asks.
+
+**A line, as a field shows it.** `SourceText(source, parts)` takes the nodes
+one line of inline content shows, in order - its Text nodes and `<br>`s -
+and gives `Text()`: white space collapsed as a browser collapses it,
+entities read, a `<br>` a newline. The element builder hands those nodes
+out: `BuildResult::textRuns` lists every label it built from inline content
+with the block it belongs to and its `parts`, so a click on a label leads
+straight to the nodes it shows.
+
+**The edit.** `EditsFor(edited)` compares the line with what the field holds
+now and returns the source ranges to rewrite, as few bytes as it takes:
+
+- the texts are compared word by word, so two words changed in one line are
+  two small edits and what lies between them is not written again;
+- text typed inside or at the end of a `<b>` or a link goes into that
+  element; typed after the full stop behind it, after it;
+- what is typed is escaped (`&`, `<`, `>`); an entity already there is one
+  character - kept as written, or deleted whole;
+- a new line is written as the line's own `<br>` spelling (`<br>`, `<br/>`,
+  `<br />`), or `SourceEditOptions::lineBreak` where the line has none; in
+  preserved white space (`<pre>`) it stays a line break;
+- a word taken out goes with the space on the side that leaves the markup
+  alone (`About us` loses ` us` inside its link, not the line end between
+  that link and the next);
+- with `SourceEditOptions::asciiOnly` a character outside ASCII is written
+  as a numeric reference (`&#233;`) - for a file that is not UTF-8.
+
+`ApplySourceEdits(source, edits)` writes them into the text; the caller
+parses it again (the nodes are new after that). `Editable()` is false when
+a part is not in the source as the document has it; such a line is shown,
+never rewritten.
+
+```cpp
+std::string source = "<p>\n  We bake <b>fresh bread</b> &mdash; since 1921.\n</p>";
+HTML::Parser parser;
+HTML::Document document = parser.Parse(source);
+
+// The line's nodes: here by hand; from the builder, BuildResult::textRuns[i].parts.
+std::vector<HTML::SourceTextPart> parts;
+HTML::Node* paragraph = document.root->FindFirst("p");
+for (const HTML::NodePtr& child : paragraph->children) {
+    if (child->IsText()) parts.push_back({child.get(), false});
+    else for (const HTML::NodePtr& inner : child->children) parts.push_back({inner.get(), false});
+}
+
+HTML::SourceText line(source, parts);
+// line.Text() == "We bake fresh bread \u2014 since 1921."
+if (line.Editable()) {
+    HTML::ApplySourceEdits(source, line.EditsFor("We bake fresh rolls \xE2\x80\x94 since 1921."));
+    // source == "<p>\n  We bake <b>fresh rolls</b> &mdash; since 1921.\n</p>"
+}
+```
+
+What it does not do: change the markup. A line keeps its elements - text
+deleted from a link leaves the link, empty - and no bold is added or taken
+away. Formatting is the rich-text importer's side (above).
+
 ## What is still implemented elsewhere
 
 Nothing: `scripts/html_reuse_baseline.txt` lists no site. The last ones -
@@ -739,12 +816,13 @@ blocks new ones.
 | `include/HTMLReader/HTMLParser.h` | `Parser`, `ParseOptions` |
 | `include/HTMLReader/CSSStyleSheet.h` | `CssColor`, `CssLength`, `Declaration`, `Selector`, `Rule`, `StyleSheet`, the matcher templates |
 | `include/HTMLReader/HTMLStyleResolver.h` | `ComputedStyle`, `ResolverOptions`, `StyleResolver`, `NodeSelectorTraits`, `Matches` |
-| `include/HTMLReader/HTMLElementBuilder.h` | `BuildOptions`, `BuildResult`, `ElementBuilder`, `BuildElementsFromHTML`, `MediaRequest`, `MediaSource` |
+| `include/HTMLReader/HTMLElementBuilder.h` | `BuildOptions`, `BuildResult`, `BuiltTextRun`, `ElementBuilder`, `BuildElementsFromHTML`, `MediaRequest`, `MediaSource` |
 | `include/HTMLReader/HTMLRichDocumentImporter.h` | `ImportHTMLToRichDocument`, `AppendHTMLToRichDocument`, `HTMLRichImportOptions` |
 | `include/HTMLReader/HTMLPageLoader.h` | `PageLoader`, `PageLoaderServices`, `PageLoaderLimits`, `FetchResult`, `LoadedPage`, `PageKind` |
 | `include/HTMLReader/HTMLForms.h` | `FormSubmission`, `FormController` (forms with real widgets) |
+| `include/HTMLReader/HTMLSourceText.h` | `SourceText`, `SourceTextPart`, `SourceEdit`, `SourceEditOptions`, `EscapeSourceText`, `ApplySourceEdits` |
 | `include/UltraCanvasWebView.h` | `UltraCanvasWebView`, the element that shows pages from URLs |
-| `Tests/HTMLReaderTest.cpp` | parser, CSS, matcher and resolver, without the UI library |
+| `Tests/HTMLReaderTest.cpp` | parser, CSS, matcher, resolver and source text, without the UI library |
 | `Tests/HTMLRichImportTest.cpp`, `HTMLTableLayoutTest.cpp`, `HTMLImageAlignTest.cpp`, `HTMLFlexGridLayoutTest.cpp`, `HTMLInlineBoxTest.cpp`, `HTMLFormsTest.cpp`, `HTMLMediaTest.cpp`, `EBookViewerTest.cpp` | importer, tables, images, flex and grid, inline boxes, forms, video and audio, the viewer |
 | `Tests/Fuzz/` | fuzz targets for the parser, the CSS, and the builder with the layout ([README](../../Tests/Fuzz/README.md)) |
 

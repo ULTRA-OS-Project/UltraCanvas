@@ -184,7 +184,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SortNodeChildren` | `void SortNodeChildren(const std::string& nodeId, bool recursive = false, bool ascending = true)` | On-demand sort of a specified node's children (no-op if not found / null). |
 | `SortNodeChildren` | `void SortNodeChildren(TreeNode* node, bool recursive = false, bool ascending = true)` |  |
 | `SortAllNodes` | `void SortAllNodes(bool ascending = true)` | Convenience: sort the entire tree from the root, recursively. |
-| `ScrollTo` | `void ScrollTo(TreeNode* node)` | Scroll `node`'s row into view, by the shortest move that shows it whole. A row with no place on screen - under a collapsed parent, hidden by the application or by a filter - is left alone, since no scroll position shows it; ScrollToSelection() opens the parents of the selected row first and is what reveals one. |
+| `ScrollTo` | `void ScrollTo(TreeNode* node)` | Scroll `node`'s row into view, by the shortest move that shows it whole. A row with no place on screen - under a collapsed parent, hidden by the application or by a filter - is left alone, since no scroll position shows it; ScrollToSelection() opens the parents of the selected row first and is what reveals one. The … |
 | `ScrollBy` | `void ScrollBy(int deltaY)` |  |
 | `ScrollToTop` | `void ScrollToTop()` | Jump back to the first row (animated when the scrollbar has smooth scrolling on). |
 | `ScrollToSelection` | `void ScrollToSelection()` | Bring the first selected node into the middle of the view, expanding its collapsed ancestors first (animated when the scrollbar has smooth scrolling on). Does nothing without a selection. |
