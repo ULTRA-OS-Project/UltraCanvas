@@ -11,7 +11,7 @@ screenshots and recordings with it, and ChatCube's screenshot button puts the
 chosen area into the message being written.
 
 **File Location**: `include/UltraCanvasScreenAreaPicker.h`, `core/UltraCanvasScreenAreaPicker.cpp`
-**Version**: 1.1.0 - above every window, with Escape and Enter held for it while it is open
+**Version**: 1.2.0 - `GetPlacement`: where the open picker lies, for a window kept above it
 **Author**: UltraCanvas Framework
 
 ## Features
@@ -104,7 +104,8 @@ private:
 | `SetMode(mode)` | The shape while it is open: `ScreenAreaMode::Rectangle` or `ScreenAreaMode::Window` (`FullScreen` is for the caller, which then takes the whole capture without the picker). |
 | `SetHintTop(top)` | Where the hint line starts from the top, in logical pixels - lower while something of the caller's sits over the top of the screen (UltraSnip's bar). |
 | `IsOpen()` | Whether it is on the screen. |
-| `onSelected(area)` | The chosen rectangle in screen pixels, as `ListScreens` and the capture count them. Called after the picker window has closed. |
+| `GetPlacement(area)` | The rectangle of the screen the open picker covers, in the units a window is placed in and `UltraCanvasDesktopShell::ListScreens` counts: the capture's pixels on X11 and Windows, points on macOS, where the capture is the main display alone. A window kept above the picker belongs on a monitor this touches (UltraSnip's bar). False while the picker is closed. |
+| `onSelected(area)` | The chosen rectangle in screen pixels, as the capture counts them (on X11 and Windows the pixels of `ListScreens` too; on macOS the main display's own pixels, while `ListScreens` counts points). Called after the picker window has closed. |
 | `onCancelled()` | Escape, a right click, or the window closed. |
 | `onReleased()` | A button went up over the picker while it is still open: a window kept above it (UltraSnip's bar) raises itself again. |
 
@@ -166,6 +167,28 @@ bar->SetAlwaysOnTop(false);
 
 A click on the picker raises it over that window again; `onReleased` is
 where the window raises itself back.
+
+Put that window on a monitor the picker covers. On X11 and Windows the
+picker covers every monitor; on macOS it covers the main display alone,
+which is all that is captured there. `GetPlacement` gives the picker's
+rectangle in the units of `UltraCanvasDesktopShell::ListScreens`, which
+`SetWindowPosition` takes:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasWindow> bar; UltraCanvasScreenAreaPicker picker; -->
+
+```cpp
+Rect2Di covered;
+if (picker.GetPlacement(covered)) {
+    for (const DesktopScreenInfo& screen : UltraCanvasDesktopShell::ListScreens()) {
+        const bool touches = screen.x < covered.x + covered.width && covered.x < screen.x + screen.width &&
+                             screen.y < covered.y + covered.height && covered.y < screen.y + screen.height;
+        if (touches) {
+            bar->SetWindowPosition(screen.x + 40, screen.y + 16);
+            break;
+        }
+    }
+}
+```
 
 ## Platforms
 

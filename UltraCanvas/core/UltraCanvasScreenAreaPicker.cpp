@@ -1,5 +1,6 @@
 // core/UltraCanvasScreenAreaPicker.cpp
 // See the header.
+// Version: 1.2.0 - GetPlacement
 // Version: 1.1.0 - the window kept above every other (alwaysOnTop); Escape and Enter held for the
 //                  whole desktop while it is open (Windows, X11)
 // Version: 1.0.0 - from UltraSnip's overlay 0.4.0 and its capture helpers;
@@ -484,6 +485,15 @@ void UltraCanvasScreenAreaPicker::SetMode(ScreenAreaMode mode) {
 
 void UltraCanvasScreenAreaPicker::SetHintTop(float top) {
     if (marquee_) marquee_->SetHintTop(top);
+}
+
+bool UltraCanvasScreenAreaPicker::GetPlacement(Rect2Di& area) const {
+    if (!IsOpen()) return false;
+    int x = 0, y = 0, width = 0, height = 0;
+    window_->GetWindowPosition(x, y);
+    window_->GetNativeWindowSize(width, height);
+    area = Rect2Di(x, y, width, height);
+    return width > 0 && height > 0;
 }
 
 void UltraCanvasScreenAreaPicker::Close() {

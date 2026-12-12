@@ -48,9 +48,13 @@ bar up at once, over the dimmed screen; should the running copy not answer
 own instead of saying that UltraSnip is already running.
 
 **From the window.** Start UltraSnip from the applications: its bar opens
-at the top centre of the screen the mouse pointer is on (on Wayland and macOS,
-which do not say where the pointer is, the primary screen), over the screen
-already dimmed. Until there is a snip its window is just its bar. Choose the shape and the kind (icons;
+at the top centre of the screen the mouse pointer is on, over the screen
+already dimmed. On Wayland, which does not say where the pointer is, that is
+the primary screen. On a Mac the main display - the one with the menu bar -
+is the one that is dimmed and chosen from, so the bar opens there; when the
+bar comes up without the dimmed screen (the screen could not be captured, a
+resident UltraSnip's window coming back) it is on the display the pointer is
+on. Until there is a snip its window is just its bar. Choose the shape and the kind (icons;
 each names itself in its tooltip) and the delay, and click *Start*
 (Ctrl+N):
 

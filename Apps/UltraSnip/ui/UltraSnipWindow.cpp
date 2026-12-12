@@ -1,5 +1,8 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.10.2 - while the screen is dimmed the bar opens on a screen the selection covers
+//                   (macOS dims the main display alone); macOS lists its displays and says
+//                   where the pointer is now, so the bar opens on the pointer's display there
 // Version: 0.10.1 - the bar and the hint are placed in the units the window is placed in (points
 //                   on macOS), and on the window's own screen where no screens are listed
 //                   (macOS): the bar opened where the system put it, not at the top centre
@@ -651,20 +654,38 @@ void UltraSnipWindow::LeaveArmed() {
 
 // Centred across the screen the mouse pointer is on, at its top - the
 // primary one (the first one without a primary) where the platform does not
-// say where the pointer is: in the pixels of ListScreens, which
-// SetWindowPosition takes. Where no screens are listed (macOS), the screen
-// the window is on, in the units the window is placed in (points there).
+// say where the pointer is: in the units of ListScreens, which
+// SetWindowPosition takes (pixels on X11 and Windows, points on macOS).
+// While the screen is dimmed the bar belongs over the dimmed picture: of
+// the screens the selection covers only - macOS captures the main display
+// alone, and a bar on the display beside it would stand apart from what it
+// chooses from. Where no screens are listed, the screen the window is on.
 void UltraSnipWindow::PlaceBarTopCentre() {
     if (!window_) return;
     int screenX = 0, screenY = 0, screenWidth = 0, screenHeight = 0;
-    const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
+    std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
+    Rect2Di dimmed;
+    if (armed_ && overlay_ && overlay_->GetPlacement(dimmed)) {
+        std::vector<DesktopScreenInfo> covered;
+        for (const DesktopScreenInfo& s : screens) {
+            if (s.x < dimmed.x + dimmed.width && dimmed.x < s.x + s.width && s.y < dimmed.y + dimmed.height &&
+                dimmed.y < s.y + s.height) {
+                covered.push_back(s);
+            }
+        }
+        if (!covered.empty()) screens = std::move(covered);
+    }
     if (screens.empty()) {
         window_->GetScreenBounds(screenX, screenY, screenWidth, screenHeight);
         if (screenWidth <= 0) return;
     } else {
         DesktopScreenInfo screen = screens.front();
-        for (const DesktopScreenInfo& s : screens)
-            if (s.primary) screen = s;
+        for (const DesktopScreenInfo& s : screens) {
+            if (s.primary) {
+                screen = s;
+                break;
+            }
+        }
         int px = 0, py = 0;
         if (UltraCanvasDesktopShell::GetPointerPosition(px, py)) {
             for (const DesktopScreenInfo& s : screens) {

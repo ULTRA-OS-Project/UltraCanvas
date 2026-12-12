@@ -32,3 +32,20 @@
   the application exists, `SetAlwaysOnTop(true)` puts the window one level
   above it; otherwise at the floating level, as before. The level is read
   when it is called, so it is called once the picker is open.
+- **macOS: `ListScreens`, `GetScreenSize` and `GetPointerPosition` answer.**
+  `UltraCanvasDesktopShell` listed no screens on a Mac and never said where
+  the pointer is, so a window placed from them - UltraSnip's bar on the
+  screen in use, a slide show on the second screen - got no place there.
+  They come from Quartz Display Services now
+  (`OS/MacOS/UltraCanvasMacOSScreens.cpp`,
+  `ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS`): the active displays, the one
+  with the menu bar the primary at 0,0, y down, a display left of or above
+  it at negative coordinates; no permission is asked and any thread may
+  call. The units are points - what a window is placed and sized in on
+  macOS - so a rectangle of `ListScreens` goes to `SetWindowPosition` as it
+  is on every platform. The capture there still counts the main display's
+  own pixels (its backing scale times as many on a Retina display).
+- **`UltraCanvasScreenAreaPicker::GetPlacement`**: the rectangle of the
+  screen the open picker covers, in the units of `ListScreens` - for a
+  window kept above the picker, which belongs on a monitor the picker
+  covers (macOS: the main display alone).

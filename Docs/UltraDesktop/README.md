@@ -748,7 +748,8 @@ on Linux and the BSDs, Win32 on Windows. Elsewhere (macOS) the desktop still
 runs — application list, launcher, pins, clock, settings, the Sticker board
 and the notes work — but the running-apps group stays empty, the Task
 Manager says so, and the lock, session and volume calls answer with a
-reason.
+reason. It is an ordinary window on the system's own desktop there, so a
+second display gets no wallpaper window of UltraDesktop's.
 
 ## On Windows
 

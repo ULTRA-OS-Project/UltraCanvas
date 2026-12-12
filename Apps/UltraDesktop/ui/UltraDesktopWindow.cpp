@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.10.5 - the other monitors get wallpaper windows only where the desktop shell has a
+//                  backend: macOS lists its displays now and has no desktop window to cover them with
 // Version: 0.10.4 - the widget board's system monitor shows the network's rates (WidgetBoardHooks::traffic)
 // Version: 0.10.3 - an info-bar icon's menu is titled with its name ("USB", "Wi-Fi") and has a switch
 //                  in the title that hides or shows the icon, the menu staying open; "Hide this icon" is gone
@@ -4153,8 +4155,13 @@ void UltraDesktopWindow::CoverOtherScreens() {
     // each gets a wallpaper window.
     const bool systemCovers = UltraCanvasDesktopShell::CanReplaceSystemDesktop() &&
                               UltraCanvasDesktopShell::IsSystemDesktopRunning();
+    // Without a backend (macOS) the desktop is an ordinary window on the
+    // system's own desktop, which has the other monitors: a window of
+    // WindowType::Desktop is an ordinary window there too, and would open
+    // as one more window, not as a monitor's wallpaper.
+    const bool ownDesktop = UltraCanvasDesktopShell::IsAvailable();
     std::vector<DesktopScreenInfo> others;
-    if (!systemCovers) {
+    if (!systemCovers && ownDesktop) {
         for (const DesktopScreenInfo& screen : UltraCanvasDesktopShell::ListScreens()) {
             const bool inside = screen.x >= area_.x && screen.y >= area_.y &&
                                 screen.x + screen.width <= area_.x + area_.width &&

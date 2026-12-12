@@ -26,7 +26,13 @@
 - **On a Mac the bar is over the dimmed screen, at the top centre.** The
   bar was behind the selection, which lies above the menu bar and the Dock
   there, and it opened where the system put a new window rather than at the
-  top centre: macOS lists no screens to the desktop module, and the bar was
+  top centre: macOS listed no screens to the desktop module, and the bar was
   then not placed at all. It is put one level above the selection while the
-  screen is dimmed, and placed on the screen its window is on, in points.
-  The hint under the bar is placed in points there too.
+  screen is dimmed and placed in points, as is the hint under it. The
+  desktop module lists the Mac's displays and says where the pointer is
+  now, so the bar opens on the display the pointer is on, as on Windows and
+  X11.
+- **The bar stays with the dimmed screen.** While the screen is dimmed the
+  bar opens on a screen the selection covers. On a Mac that is the main
+  display, the only one captured: with the pointer on a second display the
+  bar would have opened there, beside the picture it chooses from.

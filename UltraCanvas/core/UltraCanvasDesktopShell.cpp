@@ -6,6 +6,8 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.16.0 - macOS takes its displays and the mouse pointer from
+//                  OS/MacOS/UltraCanvasMacOSScreens.cpp (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
 // Version: 1.15.0 - KillProcess by process id; FindApplicationIcon
 // Version: 1.14.0 - GetPointerPosition
 // Version: 1.13.0 - CanCaptureScreen; macOS takes its screen capture from
@@ -25,7 +27,7 @@
 // Version: 1.4.0 - Microsoft Store applications launch (appUserModelId), ListScreens
 // Version: 1.3.0 - DesktopReplacement::Instead, the tray host's thread, EndSession
 // Version: 1.2.0 - the platform's own application list; shortcut entries launch
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -1249,6 +1251,7 @@ namespace DesktopShellBackend {
     bool SetVirtualDesktopCount(int) { return false; }
     bool MoveWindowToVirtualDesktop(uint64_t, int) { return false; }
 
+#ifndef ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS
     bool GetScreenSize(int& width, int& height) {
         if (EmbeddedHost* host = GetEmbeddedHost()) return host->GetScreenSize(width, height);
         return false;
@@ -1261,6 +1264,7 @@ namespace DesktopShellBackend {
         x = y = 0;
         return false;
     }
+#endif // !ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS
     bool ReserveScreenEdges(uint64_t id, int left, int right, int top, int bottom) {
         if (EmbeddedHost* host = GetEmbeddedHost()) return host->ReserveScreenEdges(id, left, right, top, bottom);
         return false;

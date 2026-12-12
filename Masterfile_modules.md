@@ -1313,7 +1313,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `UltraCanvasLinuxDesktopShellAudio.cpp` and `UltraCanvasLinuxTrayHost.cpp`;
   a null backend elsewhere - except the screen capture on macOS
   (ScreenCaptureKit, the main display) in
-  `OS/MacOS/UltraCanvasMacOSScreenCapture.mm`; `CanCaptureScreen` says
+  `OS/MacOS/UltraCanvasMacOSScreenCapture.mm` and its displays and mouse
+  pointer (Quartz Display Services, in points) in
+  `OS/MacOS/UltraCanvasMacOSScreens.cpp`; `CanCaptureScreen` says
   whether a build captures at all. On
   Windows also the standalone **UltraCanvasShellGuard** program
   (`OS/MSWindows/ShellGuard/`), what the sign-in starts when a desktop runs

@@ -45,6 +45,8 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.19.0 - macOS answers GetScreenSize, ListScreens and GetPointerPosition: its
+//                  displays and the pointer in points, the units its windows are placed in
 // Version: 1.18.0 - KillProcess: end a program by its process id (a newer copy of an
 //                  application ending an older one, UltraCanvasSingleInstance);
 //                  FindApplicationIcon: an application's icon from its id
@@ -78,7 +80,7 @@
 // Version: 1.4.0 - instead of the system's desktop (DesktopReplacement::Instead),
 //                  the notification area (UltraCanvasTrayHost), EndSession
 // Version: 1.3.0 - in place of the system's desktop (ReplaceSystemDesktop)
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -125,6 +127,13 @@ namespace UltraCanvas {
     // Physical pixels of the whole virtual screen. On Windows the primary
     // monitor's top-left corner is 0,0, and a monitor left of or above it
     // lies at negative coordinates; on X11 they are the root window's.
+    // On macOS they are points - what a window is placed and sized in there
+    // (SetWindowPosition), so a rectangle from here goes to a window as it
+    // is on every platform: the main display's top-left corner (the one
+    // with the menu bar) is 0,0, y runs down, and a display left of or
+    // above it lies at negative coordinates. The capture there counts the
+    // main display's own pixels, its backing scale times as many on a
+    // Retina display (CaptureScreenImage).
     struct DesktopScreenInfo {
         int  x = 0;
         int  y = 0;
@@ -147,7 +156,8 @@ namespace UltraCanvas {
     // scanner calls BGRA32 - so a row can be handed to either without a copy.
     struct DesktopScreenImage {
         int x = 0;                      // where the image's top-left corner lies on the
-        int y = 0;                      // screen, in the pixels of ListScreens (0,0 for the whole screen on X11)
+        int y = 0;                      // screen, in the pixels of ListScreens (0,0 for the whole screen on X11
+                                        // and for the main display on macOS, in its own pixels)
         int width  = 0;
         int height = 0;
         int stride = 0;                 // bytes between row starts, >= width * 4
@@ -341,15 +351,16 @@ namespace UltraCanvas {
         static bool GetScreenSize(int& width, int& height);
         // Every monitor, the primary first (Windows: EnumDisplayMonitors;
         // X11: RandR's monitors, where no primary chosen means the one at the
-        // origin). Where the platform tells none apart, the one screen
+        // origin; macOS: the active displays, the one with the menu bar the
+        // primary). Where the platform tells none apart, the one screen
         // GetScreenSize reports; empty where it reports none either.
         // A desktop covers the ones its own window does not with windows of
         // WindowType::Desktop and WindowConfig::desktopArea.
         static std::vector<DesktopScreenInfo> ListScreens();
-        // Where the mouse pointer is, in the pixels of ListScreens - to open
-        // a window on the monitor the person is working on. X11 and Windows
-        // say; false (with 0,0) on Wayland, which tells a client the pointer
-        // only over its own windows, and on macOS.
+        // Where the mouse pointer is, in the units of ListScreens - to open
+        // a window on the monitor the person is working on. X11, Windows and
+        // macOS say; false (with 0,0) on Wayland, which tells a client the
+        // pointer only over its own windows.
         static bool GetPointerPosition(int& x, int& y);
         // Reserve strips along the screen's edges for `windowId` - a desktop's
         // bars, a dock - so that maximised and tiled windows stop short of
@@ -385,7 +396,8 @@ namespace UltraCanvas {
         // False with the reason in `error`; `out` is then empty.
         static bool CaptureScreenImage(DesktopScreenImage& out, std::string* error = nullptr);
         // One rectangle of the screen - `x`, `y`, `width`, `height` in the
-        // pixels of ListScreens - as pixels in memory, the same layout as
+        // pixels of ListScreens (macOS: in the main display's own pixels,
+        // as CaptureScreenImage counts them) - as pixels in memory, the same layout as
         // CaptureScreenImage. The rectangle is clipped to the screen; `out.x`
         // and `out.y` say where the pixels came from. Cheaper than the whole
         // screen and a crop, which is what a screen recorder taking twenty

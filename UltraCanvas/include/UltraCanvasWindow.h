@@ -192,7 +192,9 @@ namespace UltraCanvas {
         // WindowType::Desktop only: the part of the screen it covers, in
         // physical pixels of the whole virtual screen - one monitor of
         // UltraCanvasDesktopShell::ListScreens(), say. Empty (the default):
-        // the primary monitor on Windows, the whole screen on X11.
+        // the primary monitor on Windows, the whole screen on X11. macOS has
+        // no desktop window: the type is an ordinary window there and the
+        // area is not used.
         Rect2Di desktopArea;
     };
 

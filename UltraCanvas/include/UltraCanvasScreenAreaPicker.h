@@ -32,13 +32,17 @@
 // UltraCanvasWindowBase::SetAlwaysOnTop(true) and raised after Open.
 //
 // Screen pixels are the pixels of UltraCanvasDesktopShell::ListScreens and
-// of the capture. On macOS windows are placed in points; the picker turns
-// one into the other with the window's backing scale and opens above the
-// menu bar and the Dock.
+// of the capture. On macOS windows are placed in points, which ListScreens
+// counts there too, and the capture is the main display in its own pixels;
+// the picker turns one into the other with the window's backing scale and
+// opens above the menu bar and the Dock. GetPlacement says where the picker
+// lies in the units of ListScreens on every platform.
 //
 // Moved here from UltraSnip (Apps/UltraSnip/ui/UltraSnipOverlay.*,
 // UltraSnipCapture.*), which it serves along with ChatCube's screenshot
 // button. Docs: Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md
+// Version: 1.2.0 - GetPlacement: the screen rectangle the picker covers, in the units windows
+//                  are placed in (a bar kept above it goes onto a monitor it covers)
 // Version: 1.1.0 - the picker's window is kept above every other, and Escape and Enter are held
 //                  for it while it is open: it answers after a key that no window had (the
 //                  Print Screen key through a hook), when the system leaves the keyboard elsewhere
@@ -180,8 +184,14 @@ public:
     void SetMode(ScreenAreaMode mode);
     void SetHintTop(float top);
     bool IsOpen() const { return window_ != nullptr && open_; }
+    // The rectangle of the screen the open picker covers, in the units a
+    // window is placed in and UltraCanvasDesktopShell::ListScreens counts:
+    // the capture's pixels on X11 and Windows, points on macOS, where the
+    // capture is the main display alone. A window kept above the picker
+    // belongs on a monitor this touches. False while the picker is closed.
+    bool GetPlacement(Rect2Di& area) const;
 
-    // The chosen rectangle in screen pixels (as ListScreens counts them).
+    // The chosen rectangle in screen pixels (the capture's).
     // Called after the picker window has closed; the picker may be destroyed
     // from a task posted to the UI thread, not from inside the callback.
     std::function<void(const Rect2Di&)> onSelected;
