@@ -1,12 +1,14 @@
 // Apps/UltraClaude/ui/UltraClaudeWindow.cpp
 // See UltraClaudeWindow.h.
+// Version: 0.2.0 - a Theme button in the toolbar: System, Light or Dark for UltraClaude alone
 // Version: 0.1.0
-// Last Modified: 2026-10-02
+// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraClaudeWindow.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasConfig.h"
@@ -445,6 +447,13 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildChatView() {
     browse_ = MakeButton("uc-folder-browse", "\xE2\x80\xA6", 30);
     browse_->SetOnClick([this]() { BrowseFolder(); });
     bar->AddChild(browse_);
+
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto look = MakeButton("uc-theme", AppLookCaption(), 64);
+    look->SetTooltip(AppLookNote());
+    look->SetOnClick([this]() { ShowAppLookDialog(window_.get()); });
+    bar->AddChild(look);
 
     auto logOut = MakeButton("uc-log-out", "Log out", 72);
     logOut->SetOnClick([this]() { LogOut(); });

@@ -1,6 +1,7 @@
 // Apps/UltraStoreAdmin/ui/AdminWindow.cpp
 // The shell, the store's pages (Overview, Settings, Keys, Publish) and the
 // worker thread; the component form is in AdminComponentPage.cpp.
+// Version: 0.8.0 - Settings > Display > Theme: System, Light or Dark for UltraStoreAdmin alone
 // Version: 0.7.0 - the Apps and components page
 // Version: 0.6.0 - the Overview as the dashboard
 // Version: 0.6.0 - the Marketplace page, the notices banner and Sync sales removed with the services they spoke to (2026-12-04)
@@ -23,6 +24,8 @@
 #include "Translation.h"
 
 #include "UltraCanvasAlert.h"
+#include "UltraCanvasAppLookChoice.h"
+#include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
@@ -839,6 +842,15 @@ void AdminWindow::BuildSettingsPage() {
     pubRow->AddChild(addPub);
     publishers->AddChild(pubRow);
     body->AddChild(publishers);
+
+    // This program's own look, whatever the desktop shows. The
+    // application's, not the store's: it applies as it is chosen.
+    auto display = Theme::Surface("uaS.display", Theme::kGap);
+    display->AddChild(Theme::Text("uaS.display.title", Tr("Display"), 14.0f, FontWeight::Bold));
+    display->AddChild(Theme::Field("uaS.themeRow", AppLookCaption(),
+                                   Theme::Pin(CreateAppLookDropdown("uaS.theme", 200, Theme::kControlHeight))));
+    display->AddChild(Theme::Caption("uaS.themeHint", AppLookNote()));
+    body->AddChild(display);
 }
 
 void AdminWindow::LoadSettingsPage() {

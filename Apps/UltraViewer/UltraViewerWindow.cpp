@@ -3,6 +3,7 @@
 // feeds it the command-line paths. Everything else — browsing, slideshow,
 // zoom, image adjustments, the per-kind display views and the audio/video
 // player transport controls — lives in the viewer widget.
+// Version: 1.5.0 - the settings dialog has a Theme row: System, Light or Dark for UltraViewer alone
 // Version: 1.4.0 - the viewer's Auto-replay toggle is kept in the settings
 // Version: 1.3.0 - the window shows at once with a loading ring and the file's name, and
 //                  opens the file after that; the title names the file on show
@@ -11,10 +12,11 @@
 // Version: 1.1.0 - ShowPaths / BringForward (what a second start hands over);
 //                  a folder is told apart through PathFromUtf8
 // Version: 1.0.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 
 #include "UltraViewerWindow.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"
@@ -119,7 +121,7 @@ void UltraViewerWindow::ShowSettings() {
     config.showIcon = false;
     config.buttons = DialogButtons::NoButtons;
     config.width = 480;
-    config.height = 260;
+    config.height = 300;
     auto dialog = UltraCanvasDialogManager::CreateDialog(config);
     dialog->SetIconVisible(false);
 
@@ -152,6 +154,15 @@ void UltraViewerWindow::ShowSettings() {
     };
     row->AddChild(dropdown);
     dialog->AddDialogElement(row);
+
+    // UltraViewer's own look, whatever the desktop shows; applied at once.
+    auto lookRow = std::make_shared<UltraCanvasContainer>("uvw-set-theme.row", 0, 0, 440, 30);
+    lookRow->layout.SetFlexRow().SetFlexGap(12).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    auto lookLabel = CreateLabel("uvw-set-theme.label", 0, 0, 200, 24, AppLookCaption() + ":");
+    lookLabel->layoutItem.SetFlexShrink(0);
+    lookRow->AddChild(lookLabel);
+    lookRow->AddChild(CreateAppLookDropdown("uvw-set-theme", 160, 26));
+    dialog->AddDialogElement(lookRow);
 
     dialog->AddCustomButton("Close", DialogResult::OK, DialogButtonRole::Default);
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window.get());

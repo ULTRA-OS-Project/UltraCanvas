@@ -2,6 +2,7 @@
 // See the header. The window, the page skeleton and the controls come from
 // the framework's UltraCanvasSettingsPageKit, which UltraFiler's settings
 // window is built on too, so the two read as one family.
+// Version: 0.6.0 - Display > Theme: System, Light or Dark for UltraSnip alone (MakeAppLookPage)
 // Version: 0.5.0 - the buttons and the unwritable-type line in the theme's colours; the window
 //                  built again, on the page it showed, when the theme changes while it is open
 // Version: 0.4.1 - the kit's colours and sizes as functions (UltraCanvasSettingsPageKit 1.2.0)
@@ -16,6 +17,7 @@
 
 #include "UltraSnipRecorder.h"
 
+#include "UltraCanvasAppLookChoice.h"   // the shared Theme page
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
@@ -58,6 +60,8 @@ constexpr const char* kPageVideos = "videos";
 constexpr const char* kPageRecording = "videos/recording";
 constexpr const char* kPageBehaviour = "behaviour";
 constexpr const char* kPageAfterSnip = "behaviour/after";
+constexpr const char* kPageDisplay = "display";
+constexpr const char* kPageTheme = "display/theme";
 constexpr const char* kPageStart = "start";
 
 // The one open settings window: the kit's shell with this window's controls
@@ -727,11 +731,16 @@ void BuildDialog(DialogState* d, UltraCanvasWindowBase* parent) {
     d->AddTreeNode(kPageVideos, kPageRecording, Tr("Recording"));
     d->AddSection(kPageBehaviour, Tr("Behaviour"));
     d->AddTreeNode(kPageBehaviour, kPageAfterSnip, Tr("After a snip"));
+    // Display > Theme: System, Light or Dark for UltraSnip alone - the
+    // application's own look, which the framework keeps and applies.
+    d->AddSection(kPageDisplay, Tr("Display"));
+    d->AddTreeNode(kPageDisplay, kPageTheme, AppLookCaption());
 
     d->AddPage(kPagePictureType, BuildPictureTypePage(d));
     d->AddPage(kPagePictureSaving, BuildPictureSavingPage(d));
     d->AddPage(kPageRecording, BuildRecordingPage(d));
     d->AddPage(kPageAfterSnip, BuildAfterSnipPage(d));
+    d->AddPage(kPageTheme, MakeAppLookPage("snip-set-theme"));
     d->AddPage(kPageStart, BuildStartPage(d));
     d->Finish(kPageStart);
 }

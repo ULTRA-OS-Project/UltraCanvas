@@ -1163,6 +1163,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   UOS-Settings, UltraClipboard and UltraStore offer it.
   See `Docs/UltraCanvas/UltraCanvasProxySettings.md`.
 
+  One application's own look, whatever the desktop shows
+  (`UltraCanvasApplication::GetAppLook` / `SetAppLook`: "system", "light" or
+  "dark", kept in `Appearance.<App>.conf` - `AppearanceSettings::LoadFor` /
+  `SaveFor` - and applied over the host after `Appearance.conf`, the source
+  gaining `+app`). The control for it is `UltraCanvasAppLookChoice.h`:
+  `CreateAppLookDropdown`, `CreateAppLookSegments`, `AppLookMenuItem`,
+  `MakeAppLookPage` / `MakeAppLookRow` for a settings window and
+  `ShowAppLookDialog` for an application with no settings screen; every
+  application under `Apps/` that follows the desktop offers it.
+  See `Docs/UltraCanvas/UltraCanvasAppLookChoice.md`.
+
   A click on an application's notification that reaches it outside the bus
   - on Windows a toast clicked in the Action Center after the broker host
   quit, or with the application closed, which Windows then starts - comes to
