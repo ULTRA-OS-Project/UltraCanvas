@@ -1,5 +1,7 @@
 // Apps/UltraPress/ui/UltraPressStart.cpp
 // See UltraPressStart.h.
+// Version: 0.9.1 - the window takes the page's height again when it changes (a larger text size while it
+//                  is open, a message of more lines)
 // Version: 0.9.0 - the title and the hint in a column at the left; the sites opened last as tiles, each with a
 //                  picture of the site (its front page's social card or first picture) and its folder's name
 // Version: 0.8.6 - the form's rows laid out by the page (AddField, AddButton, AddNote)
@@ -110,6 +112,11 @@ std::shared_ptr<UltraCanvasWindow> StartWindow::Build(const std::string& hint, c
     window_ = CreateWindow(config);
     if (!window_) return nullptr;
     window_->AddChild(page_);
+    // A larger text size while the window is open, a message of more lines:
+    // the page says its height changed, and the window takes it.
+    page_->onHeightChanged = [this]() {
+        if (window_ && page_) window_->SetWindowSize(page_->Width(), page_->PreferredHeight());
+    };
     return window_;
 }
 

@@ -102,6 +102,7 @@ struct LabelStyle {
     TextAlignment horizontalAlign = TextAlignment::Left;
     VerticalAlignment verticalAlign = VerticalAlignment::Middle;
     TextWrap wrap = TextWrap::WrapNone;    // WrapNone, WrapWord, WrapChar, WrapWordChar
+    bool insertHyphens = true;             // false: no hyphen where a word is broken across lines
     float lineHeightPx = 0.f;              // CSS line-height; 0 = the font's own
 
     bool hasShadow = false;                // the text drawn once more, offset, under it
@@ -220,7 +221,12 @@ void SetTextColor(const Color& color);
 void SetAlignment(TextAlignment horizontal,
                   VerticalAlignment vertical = VerticalAlignment::Middle);
 void SetWrap(TextWrap wrap);
+void SetInsertHyphens(bool insert);     // false: a word broken across lines reads as written
 ```
+
+A word too long for a line is broken inside (`WrapChar`, `WrapWordChar`)
+with a hyphen at the break. A file name, a code or an address must read as
+it is written: `SetInsertHyphens(false)` breaks it without one.
 
 Every setter that changes the text's size (font, wrap, text, markup)
 re-measures the label and redraws it; a colour only redraws it. A shadow is

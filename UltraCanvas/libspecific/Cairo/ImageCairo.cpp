@@ -1,5 +1,7 @@
 // libspecific/Cairo/ImageCairo.cpp
 // Cross-platform image loader implementation using PIMPL idiom
+// Version: 2.13.2 - the image library is started by the first image read where nothing started it (a
+//                  test, a tool, a library user): libvips called before its init crashed in its error path
 // Version: 2.13.1 - FinishImageMagickWarmUp: the warm-up thread is waited for before the process
 //                   exits (an exit handler on POSIX, the application's destructor), not detached -
 //                   a dlopen after libgomp's finaliser restarted libgomp and aborted the exit
@@ -984,7 +986,19 @@ namespace UltraCanvas {
         }
     }
 
+    // libvips before its init has no error buffer lock, no loader classes
+    // and no type system: the first file it then refuses (one that is not
+    // there, one that is no picture) crashes inside vips_error instead of
+    // failing. An application starts the library first thing; a test, a
+    // tool or a library user's process may reach an image without having
+    // done so, and the first read starts it then (a no-op once started).
+    static bool EnsureImageSubsystemStarted() {
+        static const bool started = UCImageRaster::InitializeImageSubsysterm(nullptr);
+        return started;
+    }
+
     vips::VImage UCImageRaster::GetVImage() {
+        if (!EnsureImageSubsystemStarted()) throw vips::VError("the image library could not be started");
         if (pixelSource) {
             // The surface's premultiplied ARGB32 back to straight R, G, B, A
             // rows, which libvips takes as an sRGB image with alpha
