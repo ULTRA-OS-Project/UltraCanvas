@@ -29,6 +29,8 @@
 // UltraFIBU, started with nothing it opens a window rather than printing
 // its usage: a double-click on Windows gave that usage a console that
 // closed before it could be read, which looked like a crash.
+// Version: 0.10.0 - the look is the application's own (SetAppLook, Appearance.UltraPress.conf): System,
+//                   Light or Dark; a look kept in settings.json by 0.9 is taken over once
 // Version: 0.9.0 - the theme under the Own policy: ThemeFor over the settings' look and the desktop, the host's fonts
 // Version: 0.8.6 - the settings read once, written once as the editor closes
 // Version: 0.8.4 - the settings in one file; the editor window's size remembered
@@ -165,13 +167,6 @@ std::string OpenEditor(const std::string& siteDir, UltraPress::Site site) {
     };
     g_editor = std::make_unique<UltraPress::EditorWindow>(std::move(site), siteDir);
     g_editor->SetDark(UltraCanvasTheme::Current().dark);
-    // The side column's toggle: the choice is written and the policy's
-    // theme built again from it; the change handler below hands it on.
-    g_editor->onLookChosen = [](bool dark) {
-        g_settings.look = dark ? "dark" : "light";
-        g_settings.Save(g_settingsDir);
-        if (UltraCanvasApplication* app = UltraCanvasApplication::GetInstance()) app->ApplyThemePolicy();
-    };
     g_editor->Build(window);
 #if defined(__EMSCRIPTEN__)
     window->Maximize();
@@ -278,6 +273,14 @@ int main(int argc, char* argv[]) {
     // host's fonts. The editor takes the look the theme has.
     g_settingsDir = UltraPress::UltraPressSettings::Directory();
     g_settings = UltraPress::UltraPressSettings::Load(g_settingsDir);
+    // The look is the application's own now (SetAppLook): System, Light or
+    // Dark, chosen in the side column. A light or dark kept in settings.json
+    // by 0.9 is taken over once, so nobody's choice is lost.
+    if (g_settings.look == "light" || g_settings.look == "dark") {
+        app.SetAppLook(g_settings.look);
+        g_settings.look = "system";
+        g_settings.Save(g_settingsDir);
+    }
     app.SetThemePolicy(ThemePolicy::Own);
     app.SetThemeProvider([](const HostAppearance& host) {
         UltraCanvasTheme theme = UltraPress::ThemeFor(g_settings.DarkFor(host.dark));

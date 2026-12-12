@@ -1,4 +1,5 @@
 // Apps/UltraFeedback/ui/FeedbackWindow.cpp
+// Version: 0.2.0 - a Theme button in the top bar: System, Light or Dark for UltraFeedback alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "FeedbackWindow.h"
@@ -6,6 +7,7 @@
 #include "FeedbackFiles.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasNotificationActivation.h"
 #include "UltraCanvasUtils.h"
 #ifdef ULTRAFEEDBACK_HAVE_ULTRAMESSAGE
@@ -201,6 +203,13 @@ std::shared_ptr<UltraCanvasContainer> FeedbackWindow::BuildTopBar() {
     add->SetTooltip(Tr("Report an error, wish for a feature, propose an app or a service, or ask about programming work"));
     add->onClick = [this]() { OpenForm(NewItemPreset{}); };
     bar->AddChild(add);
+
+    // UltraFeedback has no settings window: its own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto look = Ui::MakePill("fbTheme", AppLookCaption(), 80);
+    look->SetTooltip(AppLookNote());
+    look->onClick = [this]() { ShowAppLookDialog(window_.get()); };
+    bar->AddChild(look);
 
     account_ = Ui::MakePill("fbAccount", Tr("Sign in"), 110);
     account_->onClick = [this]() {

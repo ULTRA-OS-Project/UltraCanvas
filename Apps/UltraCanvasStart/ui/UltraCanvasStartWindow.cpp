@@ -1,4 +1,5 @@
 // Apps/UltraCanvasStart/ui/UltraCanvasStartWindow.cpp
+// Version: 0.6.0 - a Theme button in the header: System, Light or Dark for UltraCanvasStart alone
 // Version: 0.5.0 - the Framework step's "Newest SDK" row: the server's pub/LATEST
 //                  against the SDK in use, Download <version> for a newer one,
 //                  the matching UltraCanvasStart linked; Move a project...
@@ -43,6 +44,7 @@
 #error "ULTRACANVASSTART_VERSION is not defined: build through CMake, which reads it from Docs/UltraCanvasStart/CHANGELOG.md"
 #endif
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasFileLoader.h"
@@ -330,6 +332,12 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildHeader() {
     report->SetTooltip("The system, the checks, the plan and the notes as text");
     report->onClick = [this]() { ShowReportDialog(); };
     header->AddChild(report);
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto look = Theme::MakeButton("ucsThemeButton", AppLookCaption(), false, 70);
+    look->SetTooltip(AppLookNote());
+    look->onClick = [this]() { ShowAppLookDialog(window_.get()); };
+    header->AddChild(look);
     return header;
 }
 

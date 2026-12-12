@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.1.2*
+- **A theme of its own: System, Light or Dark.** A Theme button in the top bar opens the choice. System follows the desktop, Light and Dark hold for UltraFeedback alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-05 *0.1.1*
 - **The feedback service is part of the UltraStore portal** (`Server/UltraStorePortal`, its README's *Feedback*) and no longer a service of its own. The address is the same, `https://store.ultraos.eu/feedback`, and so is everything the window asks. The product list compiled into the app is read from `Server/UltraStorePortal/ultrastore_portal/feedback/products.json`.
 - The name others read beside what a person wrote is the one given to the UltraAccount; an account without a name shows as *User* and four characters, never as part of its email address.

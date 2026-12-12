@@ -8624,6 +8624,28 @@ else()
     message(STATUS "  ToolbarThemeTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== APP LOOK CHOICE TEST =====
+# An application's own look: SetAppLook over the host (Appearance.<App>.conf,
+# the theme and the handlers following at once) and the controls for it - the
+# dropdown, the segmented control, the menu's radio items. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AppLookChoiceTest...")
+    add_executable(AppLookChoiceTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/AppLookChoiceTest.cpp
+    )
+    target_include_directories(AppLookChoiceTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(AppLookChoiceTest PRIVATE cxx_std_20)
+    target_link_libraries(AppLookChoiceTest PRIVATE UltraCanvas)
+    set_target_properties(AppLookChoiceTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AppLookChoiceTest COMMAND AppLookChoiceTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: AppLookChoiceTest")
+else()
+    message(STATUS "  AppLookChoiceTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== GO TO LINE DIALOG TEST =====
 # What the Go to Line field reads: a line, or line:column.
 if(TARGET UltraCanvas)

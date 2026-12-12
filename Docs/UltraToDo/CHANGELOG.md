@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.1.4*
+- **A theme of its own: System, Light or Dark.** A Theme section in the settings dialog (which grew to hold it). System follows the desktop, Light and Dark hold for UltraToDo alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-11-26 *0.1.3*
 - **Every text in 29 languages.** The application had no translation, so
   it showed English whatever the language; its whole catalogue is now

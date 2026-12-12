@@ -8,6 +8,7 @@
 // block, the notes that explain the setting. A page's "Restore defaults"
 // button sits at the left end of the bottom bar, opposite Close. A page
 // taller than the window scrolls, vertically, as UOS-Settings' pages do.
+// Version: 0.6.0 - Display > Theme: System, Light or Dark for UltraAI alone (MakeAppLookPage)
 // Version: 0.5.0 - every page scrolls when it is taller than the window (the
 //                  Local models page lost its notes under the bottom bar); the
 //                  Endpoints form keeps to its width (its status wraps)
@@ -35,6 +36,7 @@
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasProxySettingsDialog.h"   // the shared Proxy page
+#include "UltraCanvasAppLookChoice.h"         // the shared Theme page
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasWindow.h"
@@ -80,6 +82,8 @@ namespace {
     constexpr const char* kPageProxy            = "services/proxy";
     constexpr const char* kPageAccounts         = "accounts";
     constexpr const char* kPageEndpointEditor   = "accounts/editor";
+    constexpr const char* kPageDisplay          = "display";
+    constexpr const char* kPageTheme            = "display/theme";
     constexpr const char* kPageStart            = "start";
 
     // Tree node ids for the Accounts > endpoint list. "New endpoint" is the
@@ -857,6 +861,10 @@ namespace {
         // Services > Proxy, last under Services: the proxy the providers are
         // reached through.
         AddTreeNode(d, kPageServices, kPageProxy, Tr("Proxy"));
+        // Display > Theme: System, Light or Dark for UltraAI alone - the
+        // application's own look, which the framework keeps and applies.
+        AddTreeNode(d, "settings", kPageDisplay, Tr("Display"));
+        AddTreeNode(d, kPageDisplay, kPageTheme, AppLookCaption());
 
         d->tree->SetRootVisible(false);
         content->AddChild(d->tree);
@@ -884,6 +892,7 @@ namespace {
         // Every provider is reached over UltraNet, so through this proxy; a
         // local model on this machine never is.
         AddPage(d, kPageProxy, MakeProxySettingsPage("uai-set-proxy", d->window.get()));
+        AddPage(d, kPageTheme, MakeAppLookPage("uai-set-theme"));
         AddPage(d, kPageEndpointEditor, BuildEndpointEditorPage(d));
         AddPage(d, kPageStart, BuildStartPage(d));
 
