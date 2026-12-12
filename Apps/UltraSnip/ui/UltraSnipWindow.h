@@ -98,6 +98,9 @@ private:
     // brought it up over a hidden window
     void CancelArmed();
     void PlaceBarTopCentre();
+    // The selection's hint line under the bar, wherever its content lies
+    // once the system has given the bar its title bar
+    void PlaceHintUnderBar();
     std::vector<SnipWindowBounds> ListPickableWindows() const;
     void OnAreaChosen(const UltraCanvas::Rect2Di& area);
     void OnCaptureCancelled();
@@ -165,6 +168,7 @@ private:
     std::string statusBeforeArm_;                       // the line of news the armed bar's hint replaced
     bool statusErrorBeforeArm_ = false;
     UltraCanvas::TimerId delayTimer_ = 0;
+    UltraCanvas::TimerId hintTimer_ = 0;                // PlaceHintUnderBar once the bar has its frame
     UltraCanvas::DesktopScreenImage shot_;              // the frozen screen
     UltraCanvas::Rect2Di screenBounds_;                 // where the shot lies
     std::unique_ptr<UltraCanvas::UltraCanvasScreenAreaPicker> overlay_;   // the dimmed screen

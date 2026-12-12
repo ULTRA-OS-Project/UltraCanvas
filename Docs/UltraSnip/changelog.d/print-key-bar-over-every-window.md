@@ -19,3 +19,7 @@
   where it was hidden, a snip that was on show on show again, the bar's line
   of news saying what it said. A cancelled selection used to leave "Drag an
   area on the screen now" on the bar.
+- **The selection's hint is under the bar, not behind it.** "Drag an area ·
+  Enter: the whole screen · Esc: cancel" was placed for a bar without a
+  title bar and lay behind the bar the system frames. It is placed below
+  where the bar's content really ends.

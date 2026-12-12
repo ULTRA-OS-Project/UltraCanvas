@@ -121,6 +121,7 @@ UltraSnipWindow::~UltraSnipWindow() {
     printKey_.Stop();   // no press reaches a window being taken down
     UltraSnipSettingsDialog::Shutdown();
     if (delayTimer_) app_.StopTimer(delayTimer_);
+    if (hintTimer_) app_.StopTimer(hintTimer_);
     if (recordingTimer_) app_.StopTimer(recordingTimer_);
     recordingBar_.reset();
     if (recorder_) recorder_->Stop();
@@ -562,8 +563,10 @@ void UltraSnipWindow::ArmNow() {
     }
     armed_ = true;
     // A snip on show (the Print Screen key over one): the bar alone while
-    // the screen is chosen from; LeaveArmed opens it out again
+    // the screen is chosen from, without that snip's actions, which would
+    // leave the hint no room; LeaveArmed brings both back
     SetCompact(true);
+    if (actions_) actions_->SetVisible(false);
     SetStatus(Tr("Drag an area on the screen now, or choose a delay and click Start."));
     overlay_->SetHintTop(static_cast<float>(kBarTopMargin + kBarHeight + 12));
     // The selection is above every window: so is the bar while it is up
@@ -571,6 +574,27 @@ void UltraSnipWindow::ArmNow() {
     PlaceBarTopCentre();
     Show();                // after the overlay, so the bar is raised above it
     PlaceBarTopCentre();   // again once mapped: a window manager may place a new window itself
+    // The hint below the bar's content, not behind it: now, and again when
+    // the window manager has framed the bar (X11 does that after the map)
+    PlaceHintUnderBar();
+    if (hintTimer_) app_.StopTimer(hintTimer_);
+    hintTimer_ = app_.StartTimer(kSettleMs, false, [this](TimerId) {
+        hintTimer_ = 0;
+        PlaceHintUnderBar();
+    });
+}
+
+// The bar's content begins under the title bar the system gives the window,
+// so the hint goes below where the content really ends - never higher than
+// under a bar without a frame
+void UltraSnipWindow::PlaceHintUnderBar() {
+    if (!armed_ || !overlay_ || !window_) return;
+    int x = 0, y = 0;
+    window_->GetContentScreenOrigin(x, y);
+    const float scale = window_->GetDeviceScale() > 0.0f ? window_->GetDeviceScale() : 1.0f;
+    const float unframed = static_cast<float>(kBarTopMargin + kBarHeight + 12);
+    const float below = static_cast<float>(y - screenBounds_.y) / scale + static_cast<float>(kBarHeight + 12);
+    overlay_->SetHintTop(std::max(unframed, below));
 }
 
 void UltraSnipWindow::Disarm() {
@@ -593,7 +617,10 @@ void UltraSnipWindow::CancelArmed() {
 void UltraSnipWindow::LeaveArmed() {
     if (!armed_) return;
     armed_ = false;
+    if (hintTimer_) app_.StopTimer(hintTimer_);
+    hintTimer_ = 0;
     if (window_) window_->SetAlwaysOnTop(false);
+    UpdateActions();
     if (result_ != ResultKind::Nothing) {
         // The snip that was on show, and what was said about it
         SetStatus(statusBeforeArm_, statusErrorBeforeArm_);
