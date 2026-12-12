@@ -546,7 +546,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (tolerant HTML/XHTML: unclosed elements, void and self-closing tags,
   comments, CDATA, doctype and `quirksMode`, entities, raw-text `<style>` /
   `<script>`; `Errors()` lists repairs; inside an inline `<svg>` / `<math>`
-  the names keep their vocabulary's case, `linearGradient`, `viewBox`).
+  the names keep their vocabulary's case, `linearGradient`, `viewBox`;
+  every node read from the text carries `sourceStart` / `sourceEnd`, its
+  byte range there).
   `Node` (one struct per node; HTML tag and attribute names lower-case,
   attribute lookup exact then case-insensitive) with `GetAttribute`, `HasClass`,
   `ClassList`, `TextContent`, `FindFirst`, `ForEachElement`; `Document` with
@@ -562,6 +564,15 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `<br>`, table rows and cells, list items, `<pre>` - and leaves out hidden
   content; `ExtractPlainText(const Node&)` the single line for a parsed
   element).
+- **HTMLSourceText** (`HTMLReader/HTMLSourceText.h`) — a line of text edited
+  in the HTML source and nowhere else: `SourceText(source, parts)` maps the
+  nodes one line shows (`SourceTextPart`; the element builder's
+  `BuildResult::textRuns` lists them per label) onto the bytes they were
+  read from, `Text()` is the line as a field shows it, `EditsFor(edited)`
+  the fewest `SourceEdit`s that make it read `edited` (word-level diff,
+  entities and markup kept, typed text escaped, a newline the line's own
+  `<br>`, `asciiOnly` for files that are not UTF-8); `ApplySourceEdits`,
+  `EscapeSourceText`. Used by UltraPress's website editor.
 - **CSSStyleSheet** (`HTMLReader/CSSStyleSheet.h`) — `StyleSheet::ParseAppend`
   (rules with specificity and source order, `@media` against
   `SetMediaWidth`, comments), `ParseDeclarationList` (a `style=""` value),
@@ -44368,8 +44379,11 @@ and plain-text view (`PlainTextLayout::Lines`), EmailCleaner's matching, the
 Filer's `.html` preview and UltraCloud's WebDAV client, and, from its pull
 request 696 on, the Vector plugin's SVG reader (`HTML::StyleSheet` for
 `<style>` sheets; its own copy of the selector matcher is to become a Traits
-type for the shared one, below), and UltraWeb's web pages (`HTML::PageLoader`
-and `UltraCanvasWebView`, below).
+type for the shared one, below), UltraWeb's web pages (`HTML::PageLoader`
+and `UltraCanvasWebView`, below), and UltraPress's website editor, which
+shows an existing website's pages with `HTML::ElementBuilder` and writes a
+changed line of text back into the file with `HTML::SourceText` (*Text
+edited in the source*, below).
 
 **The rule** (AGENTS.md, *Core conventions*): HTML, CSS and HTML entities are
 read through this module. Do not write another tag stripper, entity table,
@@ -44383,6 +44397,7 @@ next caller finds it. `scripts/check_html_reuse.py` flags new ones.
 #include "HTMLReader/HTMLElementBuilder.h"  // ElementBuilder (needs the UI library)
 #include "HTMLReader/HTMLRichDocumentImporter.h"
 #include "HTMLReader/HTMLPageLoader.h"      // PageLoader: a URL to a page
+#include "HTMLReader/HTMLSourceText.h"      // SourceText: a line of text edited in the source
 using namespace UltraCanvas;
 ```
 
@@ -44395,6 +44410,7 @@ Everything but the importer lives in `namespace UltraCanvas::HTML`.
 | HTML text | something to show on screen | `HTML::ElementBuilder::Build` → a container tree, hosted in a scroll view |
 | A URL | the page, shown and browsable | `UltraCanvasWebView` (an element), or `HTML::PageLoader` to load it yourself |
 | HTML text | text to edit in `UltraCanvasRichTextEdit` | `ImportHTMLToRichDocument` / `AppendHTMLToRichDocument` |
+| An HTML file | one line of its text changed, every other byte of the file kept | `HTML::SourceText` over the parsed nodes (`Node::sourceStart`), `ApplySourceEdits` |
 | HTML text | its words, for a list or a search index (one line), or to read or quote (`PlainTextLayout::Lines`) | `HTML::ExtractPlainText` |
 | A string with `&amp;`, `&#233;`, `&nbsp;` | the characters | `HTML::DecodeEntities` |
 | HTML text | the links, images, headings or any other elements | `HTML::Parser::Parse`, then walk the `Document` or use `HTML::Matches` with a selector |
@@ -45050,6 +45066,78 @@ UCRichDocument reply = ImportHTMLToRichDocument(message.htmlBody, options);
 
 `UCRichDocument::ToHTML` is the writer for the other direction.
 
+## Text edited in the source
+
+An editor of existing HTML files - UltraPress's website editor - changes a
+heading's or a paragraph's words and has to leave the rest of the file as it
+was: the indentation, the attributes, the entities the author wrote, the
+scripts. Writing the DOM out again cannot do that. This does: the parser
+says where it read each node, and `HTML::SourceText` maps a line of text as
+it is shown back onto those bytes.
+
+**Where a node was read.** `Node::sourceStart` / `sourceEnd` are byte
+offsets into the text given to `Parser::Parse`: for a Text node its
+characters as they are written (entities not decoded, the file's own white
+space), for an Element its start tag from `<` to past `>`. A node that is
+not in the text - the `html` / `head` / `body` the parser supplies, a node
+made by hand - has `Node::kNoSource`; `HasSource()` asks.
+
+**A line, as a field shows it.** `SourceText(source, parts)` takes the nodes
+one line of inline content shows, in order - its Text nodes and `<br>`s -
+and gives `Text()`: white space collapsed as a browser collapses it,
+entities read, a `<br>` a newline. The element builder hands those nodes
+out: `BuildResult::textRuns` lists every label it built from inline content
+with the block it belongs to and its `parts`, so a click on a label leads
+straight to the nodes it shows.
+
+**The edit.** `EditsFor(edited)` compares the line with what the field holds
+now and returns the source ranges to rewrite, as few bytes as it takes:
+
+- the texts are compared word by word, so two words changed in one line are
+  two small edits and what lies between them is not written again;
+- text typed inside or at the end of a `<b>` or a link goes into that
+  element; typed after the full stop behind it, after it;
+- what is typed is escaped (`&`, `<`, `>`); an entity already there is one
+  character - kept as written, or deleted whole;
+- a new line is written as the line's own `<br>` spelling (`<br>`, `<br/>`,
+  `<br />`), or `SourceEditOptions::lineBreak` where the line has none; in
+  preserved white space (`<pre>`) it stays a line break;
+- a word taken out goes with the space on the side that leaves the markup
+  alone (`About us` loses ` us` inside its link, not the line end between
+  that link and the next);
+- with `SourceEditOptions::asciiOnly` a character outside ASCII is written
+  as a numeric reference (`&#233;`) - for a file that is not UTF-8.
+
+`ApplySourceEdits(source, edits)` writes them into the text; the caller
+parses it again (the nodes are new after that). `Editable()` is false when
+a part is not in the source as the document has it; such a line is shown,
+never rewritten.
+
+```cpp
+std::string source = "<p>\n  We bake <b>fresh bread</b> &mdash; since 1921.\n</p>";
+HTML::Parser parser;
+HTML::Document document = parser.Parse(source);
+
+// The line's nodes: here by hand; from the builder, BuildResult::textRuns[i].parts.
+std::vector<HTML::SourceTextPart> parts;
+HTML::Node* paragraph = document.root->FindFirst("p");
+for (const HTML::NodePtr& child : paragraph->children) {
+    if (child->IsText()) parts.push_back({child.get(), false});
+    else for (const HTML::NodePtr& inner : child->children) parts.push_back({inner.get(), false});
+}
+
+HTML::SourceText line(source, parts);
+// line.Text() == "We bake fresh bread \u2014 since 1921."
+if (line.Editable()) {
+    HTML::ApplySourceEdits(source, line.EditsFor("We bake fresh rolls \xE2\x80\x94 since 1921."));
+    // source == "<p>\n  We bake <b>fresh rolls</b> &mdash; since 1921.\n</p>"
+}
+```
+
+What it does not do: change the markup. A line keeps its elements - text
+deleted from a link leaves the link, empty - and no bold is added or taken
+away. Formatting is the rich-text importer's side (above).
+
 ## What is still implemented elsewhere
 
 Nothing: `scripts/html_reuse_baseline.txt` lists no site. The last ones -
@@ -45081,12 +45169,13 @@ blocks new ones.
 | `include/HTMLReader/HTMLParser.h` | `Parser`, `ParseOptions` |
 | `include/HTMLReader/CSSStyleSheet.h` | `CssColor`, `CssLength`, `Declaration`, `Selector`, `Rule`, `StyleSheet`, the matcher templates |
 | `include/HTMLReader/HTMLStyleResolver.h` | `ComputedStyle`, `ResolverOptions`, `StyleResolver`, `NodeSelectorTraits`, `Matches` |
-| `include/HTMLReader/HTMLElementBuilder.h` | `BuildOptions`, `BuildResult`, `ElementBuilder`, `BuildElementsFromHTML`, `MediaRequest`, `MediaSource` |
+| `include/HTMLReader/HTMLElementBuilder.h` | `BuildOptions`, `BuildResult`, `BuiltTextRun`, `ElementBuilder`, `BuildElementsFromHTML`, `MediaRequest`, `MediaSource` |
 | `include/HTMLReader/HTMLRichDocumentImporter.h` | `ImportHTMLToRichDocument`, `AppendHTMLToRichDocument`, `HTMLRichImportOptions` |
 | `include/HTMLReader/HTMLPageLoader.h` | `PageLoader`, `PageLoaderServices`, `PageLoaderLimits`, `FetchResult`, `LoadedPage`, `PageKind` |
 | `include/HTMLReader/HTMLForms.h` | `FormSubmission`, `FormController` (forms with real widgets) |
+| `include/HTMLReader/HTMLSourceText.h` | `SourceText`, `SourceTextPart`, `SourceEdit`, `SourceEditOptions`, `EscapeSourceText`, `ApplySourceEdits` |
 | `include/UltraCanvasWebView.h` | `UltraCanvasWebView`, the element that shows pages from URLs |
-| `Tests/HTMLReaderTest.cpp` | parser, CSS, matcher and resolver, without the UI library |
+| `Tests/HTMLReaderTest.cpp` | parser, CSS, matcher, resolver and source text, without the UI library |
 | `Tests/HTMLRichImportTest.cpp`, `HTMLTableLayoutTest.cpp`, `HTMLImageAlignTest.cpp`, `HTMLFlexGridLayoutTest.cpp`, `HTMLInlineBoxTest.cpp`, `HTMLFormsTest.cpp`, `HTMLMediaTest.cpp`, `EBookViewerTest.cpp` | importer, tables, images, flex and grid, inline boxes, forms, video and audio, the viewer |
 | `Tests/Fuzz/` | fuzz targets for the parser, the CSS, and the builder with the layout ([README](../../Tests/Fuzz/README.md)) |
 
@@ -126601,7 +126690,11 @@ JavaScript, through UltraSite (styled pages, the default), or WebAssembly,
 whose renderer release follows
 ([`UltraPressDesignProposal.md`](../Research/UltraPressDesignProposal.md),
 [`UltraSiteStaticSitesProposal.md`](../Research/UltraSiteStaticSitesProposal.md)).
-**Last Modified:** 2026-11-17
+A website that already exists - a folder of HTML files - opens too, as it
+is: its pages are shown as a visitor sees them, walked by their own links,
+and their text is edited in place and saved back into the same files (*An
+existing website* below).
+**Last Modified:** 2026-12-12
 **Author:** UltraCanvas Framework / ULTRA OS
 
 UltraPress is the website and shop builder of ULTRA OS: a WordPress-class
@@ -126623,6 +126716,7 @@ This app versions itself: [`CHANGELOG.md`](CHANGELOG.md).
 UltraPress                    # the start window: open a site folder, or create a new site in one
 UltraPress mysite             # the editor: pages and blocks on the left, the page in the middle, properties on the right
 UltraPress mysite --check     # render every page without a window; element counts and warnings
+UltraPress ~/Sites/bakery     # a folder of HTML files: an existing website, its text edited in place (below)
 ```
 
 `UltraPress` is one program: a command word first (`new`, `check`, `page`,
@@ -126688,6 +126782,20 @@ the editor window's size - in
 `<settings folder>/UltraPress/settings.json` (`ui/UltraPressSettings.h`)
 and read before the window opens.
 
+The window speaks the desktop's language. Every text a person reads - the
+captions, buttons and tooltips of the block editor, the start window, the
+media library and the website editor, the status line, and the messages
+the engine reports - goes through `Tr` (`UltraLocalisation`), with the
+English catalogue in `media/locale/en/UltraPress.json` on the base sets
+*Web* and *Text*; a translation is `media/locale/<language>/UltraPress.json`
+(`scripts/translate_catalogue.py` drafts one). A block type's title and
+description, a page's status and the sample text of a block just added
+are shown in that language; the names in the site's files (`hero`,
+`draft`) are not words of the interface and stay. So do the command
+line and the console's diagnostics, which a script may read, and the
+starter site and whatever is written into a published page, which are
+the site's and in the site's language.
+
 The page is rendered on real UltraCanvas elements by the block renderer
 (`Apps/UltraPress/render/UltraPressRender.h`, target `UltraPressRender`),
 built the way the ultraos.eu front page demo is: bands whose centred
@@ -126702,6 +126810,75 @@ colours (`accent`, `ink`, `inkSoft`, `paper`, `paperSoft`, `rule`,
 `night`, `nightSoft`, `onDark`, `tile`) and `fontFamily` reach it through
 `PaletteFromTheme`. Under Emscripten the same renderer is the published
 page; on the desktop it is the editor's preview, pixel for pixel.
+
+## An existing website
+
+```bash
+UltraPress ~/Sites/bakery             # a folder of HTML files: the website editor
+UltraPress ~/Sites/bakery/about.html  # one of its pages: its folder is the site, that page is shown first
+```
+
+A folder that holds no `site.json` but HTML pages is a website that already
+exists - written by hand, by another tool, downloaded from its host.
+UltraPress does not convert it. It opens it as it is
+(`Apps/UltraPress/ui/UltraPressHtmlSiteWindow.h`,
+`engine/UltraPressHtmlSite.h`): *Open a site folder…* in the start window
+takes such a folder as it takes a site, and it is remembered under *Opened
+last* the same way.
+
+**What you see.** The page in the middle, built by the framework's HTML
+reader into real elements with the site's own style sheets and pictures -
+what a visitor sees, without scripts. The pages of the folder are listed at
+the left (every `.html`, `.htm` and `.xhtml` file, folder by folder; hidden
+folders and `node_modules` are left out); a changed page carries a dot until
+it is saved.
+
+**Walking the site.** A click on a link shows the page it leads to - the
+menu works as it does in a browser - and *Back* / *Forward* (Alt+Left,
+Alt+Right) go where a browser's do. A link's address is read as a web
+server would: relative to the page, from the root with a leading `/`,
+against a `<base href>`, a folder as its `index.html`, `about` as
+`about.html`. A `#fragment` scrolls to its place. A link that leaves the
+folder - a web address, `mailto:`, `tel:` - is handed to the system; one
+that leads to a file that is not there is said in the status line under the
+page, which also names where the link under the pointer leads.
+
+**Editing text.** A click on any text that is no link puts a field where
+the text stood, in its font and colour. Type; **Enter** keeps the change,
+**Shift+Enter** starts a new line (a `<br>`), **Escape** drops it; a click
+elsewhere keeps it too. To change the words of a link - the menu's - switch
+*A click on a link* from *Follows it* to *Edits its text*. The page's title
+(the browser tab, search results) is a field in the side column.
+
+**What is written.** Only the characters that differ. The change goes into
+the page's source where the words stand: the markup around them, the
+attributes, the indentation, the entities the author wrote (`&mdash;`), the
+comments and the scripts are byte for byte what they were, and so are the
+file's line ends. Text typed inside bold words or a link stays bold or part
+of the link; what is typed is escaped. *Undo* / *Redo* (Ctrl+Z, Ctrl+Y) go
+through a page's changes step by step. **Save** (Ctrl+S) writes every
+changed page to its file - beside it first, then moved into place - and
+refuses a file that another program changed since it was opened (*Read the
+file again* takes that version). Closing the window over unsaved changes
+asks first. Nothing is uploaded: the folder is yours to publish as before.
+
+**Charsets.** UTF-8 pages are written as they are. A page in Windows-1252 or
+ISO-8859-1 (named in its `<meta>`, or not UTF-8 and unnamed, as browsers
+take it) keeps its bytes; what you type that is not ASCII goes in as a
+numeric reference (`&#233;`), which reads the same whatever the file is
+taken for. A page in another charset (Shift_JIS, ISO-8859-2, UTF-16 ...)
+is shown and walked but not edited; the status line says so.
+
+**Limits.** No JavaScript runs, so what a script builds is not on the page;
+*Show in the browser* opens the saved file in the system's browser for
+that. The page is drawn by the HTML reader, whose CSS is a large subset
+(`Docs/UltraCanvas/UltraCanvasHTMLReader.md`, *Limits*) - a complex layout
+may look simpler than in a browser, and its text is edited all the same.
+Text is what is edited: no formatting is added or removed, no pictures,
+links' addresses, pages or menus are changed, and text deleted from a link
+leaves the link, empty. Style sheets and pictures a page takes from other
+sites are fetched once each (*Styles and pictures from the web: Left out*
+stops that).
 
 ## The two outputs
 
@@ -127015,6 +127192,56 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
+
+==============================================================================
+FILE: Docs/UltraPress/changelog.d/existing-website-editing.md
+==============================================================================
+
+- **An existing website opens, and its text is edited where it stands.** A
+  folder of HTML files - `UltraPress <folder>`, one of its `.html` files, or
+  *Open a site folder…* in the start window - opens in the new website
+  editor: the page is shown as a visitor sees it, with the site's own style
+  sheets and pictures (no scripts), and the folder's pages are listed at the
+  left.
+  - **The site is walked by its own links.** A click on a link - the menu -
+    shows the page it leads to; Back and Forward (Alt+Left, Alt+Right) work
+    as in a browser; `#fragments` scroll; a link out of the folder goes to
+    the system, a link to nothing is said in the status line.
+  - **A click on text edits it in place.** Enter keeps the change,
+    Shift+Enter starts a new line, Escape drops it. *A click on a link:
+    Edits its text* makes the menu's words editable too; the page's title is
+    a field in the side column.
+  - **Save writes only what changed.** The words go into the file's source
+    where they stand; the markup, attributes, indentation, entities,
+    comments, scripts and line ends are byte for byte what they were. Undo
+    and Redo per page (Ctrl+Z, Ctrl+Y), Save for all changed pages (Ctrl+S),
+    a question before closing over unsaved changes, and a file changed by
+    another program since it was opened is not overwritten.
+  - **Charsets.** UTF-8 as it is; Windows-1252 and ISO-8859-1 pages keep
+    their bytes and take new non-ASCII characters as numeric references;
+    pages in other charsets are shown but not edited.
+
+==============================================================================
+FILE: Docs/UltraPress/changelog.d/window-texts-translatable.md
+==============================================================================
+
+- **The whole program is translatable.** The block editor, the start window,
+  the media library and the messages the engine reports (a site that cannot
+  be opened, saved, published or uploaded; what a check finds; an import's
+  warnings) go through `Tr` like the website editor's: 255 texts in the
+  English catalogue `media/locale/en/UltraPress.json`, on the base sets
+  *Web* and *Text*, so that 44 of them - Publish, Draft, Hero, Bulleted
+  list, Cancel - are already translated in every language. A block type's
+  title and description, a page's status and a new block's sample text are
+  shown in the program's language; the names in the site's files (`hero`,
+  `draft`) stay as they are.
+  - The command line, the console's diagnostics, the starter site and
+    everything written into a published page stay as written: they are a
+    terminal's and the site's, not the window's.
+- **Fixed: UltraPress never found its catalogue.** The application started
+  its localisation under the path it was run by (`argv[0]`) where a name is
+  expected, so `media/locale/<language>/UltraPress.json` was looked for
+  under a name no file has. It starts as `UltraPress` now.
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/README.md
