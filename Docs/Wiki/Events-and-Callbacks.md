@@ -121,7 +121,8 @@ cancel the work when the element goes away.
 | `type` | the `UCEventType` (below) |
 | `pointer`, `pointerWindow`, `pointerGlobal` | position in element, window and screen coordinates |
 | `button` | `UCMouseButton::Left`, `Middle`, `Right` ... |
-| `wheelDelta` | wheel or zoom delta |
+| `wheelDelta` | wheel or zoom delta, in whole steps: never 0 on a wheel event |
+| `wheelNotches` | how far the wheel or the touchpad really moved, in notches and fractions of one, where the platform measures it (Windows, macOS); 0 elsewhere - go by `wheelDelta` then. For a handler that moves by an amount, such as a zoom ([`UltraCanvasWheelZoomStep`](../UltraCanvas/UltraCanvasSmoothScroll.md#a-touchpad-is-not-a-wheel)) |
 | `virtualKey`, `nativeKeyCode`, `character`, `text` | the key: cross-platform `UCKeys`, the platform code, the character, the typed / IME text |
 | `ctrl`, `shift`, `alt`, `meta` | modifier keys |
 | `compositionCursor` | IME pre-edit caret (with `TextComposition`) |

@@ -125,8 +125,9 @@ To open one file full size in a window of its own, see
   where the plain wheel zooms, Shift+wheel scrolls, so both stay reachable.
   The default is `WheelAction::Scroll`; `UltraCanvasMediaViewer` sets `Zoom`,
   matching its image surface, where the plain wheel has always zoomed. A
-  touchpad's dense stream of wheel events zooms by a third of a notch each
-  (`UltraCanvasWheelZoomStep`), and steps that arrive between two frames add
+  touchpad's dense stream of wheel events zooms by the travel each one
+  measured (`UCEvent::wheelNotches`: Windows, macOS) or, where the platform
+  gives none, by a third of a notch each (`UltraCanvasWheelZoomStep`), and steps that arrive between two frames add
   up (`GetPendingZoom`).
 - **Search**: case/whole-word/page-range options, hit overlays, active-hit
   highlight, next/prev stepping (F3 / Shift+F3).

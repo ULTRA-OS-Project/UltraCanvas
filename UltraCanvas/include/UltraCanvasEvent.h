@@ -1,8 +1,10 @@
 // include/UltraCanvasEvent.h - Enhanced Version
 // Event system for UltraCanvas Framework with Linux optimizations
+// Version: 2.5.0 - UCEvent::wheelNotches: how far the wheel or the touchpad really moved, in notches
+//                  and fractions of one, where the platform measures it (Windows, macOS)
 // Version: 2.4.0 - UCEvent::fromTouch: a mouse event a touch backend made from a finger
 // Version: 2.3.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #ifndef ULTRA_CANVAS_EVENT_H
@@ -311,6 +313,17 @@ namespace UltraCanvas {
         // Mouse/Touch specific
         UCMouseButton button = UCMouseButton::NoneButton;
         int wheelDelta = 0;                       // Wheel or zoom delta
+        // MouseWheel / MouseWheelHorizontal: how far the wheel or the
+        // touchpad really moved, in notches of a wheel and signed as
+        // wheelDelta - 1.0 for one detent, a fraction for a touchpad's or a
+        // free-spinning wheel's small step, which wheelDelta can only round
+        // up to a whole one. Set where the platform measures it (Windows:
+        // WM_MOUSEWHEEL's delta over WHEEL_DELTA; macOS: a trackpad's points);
+        // 0 where it reports whole steps only (X11's wheel buttons) or counts
+        // them itself (Wayland, the web), and on an event made by hand: the
+        // handler goes by wheelDelta then. A handler that moves by an amount
+        // (a zoom) reads this; one that moves by steps keeps to wheelDelta.
+        float wheelNotches = 0.0f;
         float pressure = 1.0f;               // Touch pressure (0.0-1.0)
 
         // Multi-touch: identifies WHICH finger this event belongs to, stable

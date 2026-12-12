@@ -550,8 +550,10 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   **Zooming the previewed file** - a PDF or another document shown as pages,
   a picture, a drawing: the **mouse wheel** over it zooms about the pointer,
   and so does **Ctrl+wheel**; over a PDF, **Shift+wheel** scrolls the page
-  and turns pages at its edges. A touchpad's two-finger scroll zooms in
-  steps down to a third the size of a wheel notch's. From the keyboard, **Ctrl++**
+  and turns pages at its edges. A touchpad's two-finger scroll zooms by
+  how far the fingers moved on Windows and macOS, and elsewhere in steps
+  down to a third the size of a wheel notch's. The zoom reached stands at
+  the right of the bar under the preview, beside Details. From the keyboard, **Ctrl++**
   and **Ctrl+-** step in and out and **Ctrl+0** goes back to the fit (Cmd on
   a Mac), wherever the focus is - it stays in the file display after the
   click that selected the file. Once the preview has been clicked into, the
