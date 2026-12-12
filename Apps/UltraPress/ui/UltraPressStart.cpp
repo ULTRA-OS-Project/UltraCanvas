@@ -1,7 +1,5 @@
 // Apps/UltraPress/ui/UltraPressStart.cpp
 // See UltraPressStart.h.
-// Version: 0.10.0 - a folder of HTML pages - a website that already exists - is opened like a site;
-//                   every text of the window goes through Tr (UltraLocalisation)
 // Version: 0.9.0 - the title and the hint in a column at the left; the sites opened last as tiles, each with a
 //                  picture of the site (its front page's social card or first picture) and its folder's name
 // Version: 0.8.6 - the form's rows laid out by the page (AddField, AddButton, AddNote)
@@ -11,6 +9,10 @@
 // Version: 0.8.2 - the sites opened last, offered first
 // Version: 0.8.1
 // Author: UltraCanvas Framework / ULTRA OS
+// (0.10: a folder of HTML pages - a website that already exists - is opened
+// like a site, and every text of the window goes through Tr. Said here and
+// not as a history line at the top, where the start page's text-size work
+// adds its own: two lines added at one place are a merge conflict.)
 #include "UltraPressStart.h"
 
 #include "UltraPressHtmlSite.h"
