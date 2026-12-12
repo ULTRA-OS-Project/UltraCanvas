@@ -17,7 +17,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.7.1
+**Version**: 1.7.2
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 

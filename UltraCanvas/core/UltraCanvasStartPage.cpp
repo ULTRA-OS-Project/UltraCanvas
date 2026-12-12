@@ -1,5 +1,6 @@
 // UltraCanvas/core/UltraCanvasStartPage.cpp
 // See include/UltraCanvasStartPage.h.
+// Version: 1.7.2 - the title set smaller for its column: a quarter point less until it fits
 // Version: 1.7.1 - a caption, a heading and a title too long for their line go on to more lines; the
 //                  hint, the notes and the status line break inside a word wider than their column
 // Version: 1.7.0 - the page keeps its parts and lays them out again: every text at the theme's size,
@@ -229,9 +230,18 @@ UltraCanvasStartPage::UltraCanvasStartPage(const std::string& identifier, int wi
         title_->SetWrap(TextWrap::WrapNone);
         int natural = MeasuredTextWidth(Measure(), title_->GetText(), title_->GetStyle().fontStyle);
         if (natural > columnWidth) {
-            size = std::max(Scaled(1.0), std::floor(size * static_cast<float>(columnWidth) / static_cast<float>(natural) * 4.0f) / 4.0f - 0.25f);
+            const float least = Scaled(1.0);
+            size = std::max(least, std::floor(size * static_cast<float>(columnWidth) / static_cast<float>(natural) * 4.0f) / 4.0f - 0.25f);
             title_->SetFontSize(size);
             natural = MeasuredTextWidth(Measure(), title_->GetText(), title_->GetStyle().fontStyle);
+            // That size is by proportion, and a font's widths are not quite
+            // in proportion to its size (each glyph sits on a whole pixel):
+            // a quarter point less until the title does fit.
+            while (natural > columnWidth && size > least) {
+                size = std::max(least, size - 0.25f);
+                title_->SetFontSize(size);
+                natural = MeasuredTextWidth(Measure(), title_->GetText(), title_->GetStyle().fontStyle);
+            }
             if (natural > columnWidth) title_->SetWrap(TextWrap::WrapWordChar);
         }
         return FitText(title_.get(), columnWidth, side ? kSideTitleHeight : kTitleHeight);

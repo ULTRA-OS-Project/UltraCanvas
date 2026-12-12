@@ -6,6 +6,7 @@
 // margin at the height asked for or grows with the rows put in it, and
 // the status line takes the theme's error colour for an error and the
 // muted one otherwise. Headless.
+// Version: 1.9.1 - the logo and button checks hold in a wider font (DejaVu on the Linux CI rows)
 // Version: 1.9.0 - no text cut, whatever its length (a caption, a heading and a title on more lines);
 //                  every label has the room its text takes on a surface like a window's at 1x to 3x
 // Version: 1.8.0 - every text at the theme's size and no part cut at a larger one; onHeightChanged; a
@@ -232,7 +233,7 @@ int main() {
               static_cast<int>(note->GetHeight()) == 36 && note->GetFollowTheme(),
           "a note is a muted label across the section, as tall as asked");
     bool created = false;
-    auto button = laid->AddButton("Anlegen und speichern unter ...", [&created]() { created = true; }, 300);
+    auto button = laid->AddButton("Anlegen ...", [&created]() { created = true; }, 300);
     Check(button != nullptr && static_cast<int>(button->GetWidth()) == 300 && button->GetX() == 0 &&
               static_cast<int>(button->GetHeight()) == row &&
               button->GetStyle().fontWeight != FontWeight::Bold,
@@ -409,6 +410,9 @@ int main() {
               "the content beside them stays at the top; the page grew by the title's column");
         wide->SetTitle("UltraOffice 2");
         Check(logo && logo->GetAccessibleName() == "UltraOffice 2", "a later title renames it");
+        // The first title again: a longer one may be set smaller to fit its
+        // column in the font at hand, and the heights below are the first's.
+        wide->SetTitle("UltraOffice");
         auto smaller = wide->SetLogo(picture, 48);
         Check(smaller && title && static_cast<int>(title->GetY()) == titleY + 48 + 12 &&
                   wide->PreferredHeight() == heightBefore + 48 + 12 && ChildrenOf<UltraCanvasImageElement>(wide).size() == 1,

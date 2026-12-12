@@ -73,6 +73,8 @@
 //   branded->SetTitle("UltraOffice");
 //   branded->SetLogo("media/appicon/UltraOffice.svg", 72);
 //
+// Version: 1.7.2 - the title set smaller for its column does fit it: a quarter point less until it does
+//                  (the size by proportion alone was a pixel or two wide in some fonts, and the title wrapped)
 // Version: 1.7.1 - no text cut, whatever its length: a field's caption that needs more than half its row,
 //                  a heading longer than the column and a title too long even at the body size go on to
 //                  more lines; the hint, the notes and the status line break inside a word wider than
