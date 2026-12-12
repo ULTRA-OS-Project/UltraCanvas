@@ -14,3 +14,7 @@
   The new window appeared wherever the system puts a new window; its
   frame's corner is now where the tab was let go (the window manager may
   still shift it to keep it on the screen).
+- **A tab dragged out and let go over its own window stays in it.** It
+  opened a new window even when it was dropped on the editor it came from;
+  it now keeps its place in the tab bar. Dropped on the window's title bar
+  or beside the window it still opens a new window.

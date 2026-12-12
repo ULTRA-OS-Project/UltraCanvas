@@ -4,6 +4,9 @@
 // one, the last window worked in), and the files a later start hands over.
 // Its own header so that a host carrying Texter in its process (MobilePC,
 // Apps/MobilePC/MobilePCHostedApps.cpp) keeps the windows as main() does.
+// Version: 1.0.3 - the drop point's conversion and the test for a window's content are the
+//                  editor's (ScreenPointFromEvent, ContentContainsScreenPoint): the editor
+//                  asks them of itself too, so that a tab let go over its own window stays
 // Version: 1.0.2 - a dragged-out tab's drop point is turned into the windows' own screen units
 //                  before it is compared with them (at a display scale above 1 the drop missed
 //                  the window under it on X11 and Windows), and the window made for a tab
@@ -51,7 +54,7 @@ private:
         editorPtr->onTabDraggedOut = [this, editorPtr](std::shared_ptr<DocumentTab> doc, int screenX, int screenY) {
             // The event gives the drop point in the dragging window's logical
             // units; the windows are placed and found in the screen's own
-            const Point2Di drop = ToNativeScreenPoint(*editorPtr, screenX, screenY);
+            const Point2Di drop = editorPtr->ScreenPointFromEvent(screenX, screenY);
             auto target = FindEditorAtScreenPoint(drop.x, drop.y, editorPtr);
             if (target) {
                 target->AcceptDocument(doc);
@@ -89,40 +92,14 @@ private:
         };
     }
 
-    // A point of the screen an event gave (UCEvent::pointerGlobal: the logical
-    // units of the window that got the event) in the units the windows'
-    // positions are in - physical pixels on X11 and Windows, points on macOS.
-    // The window's native size over its logical one is the step between them.
-    static Point2Di ToNativeScreenPoint(const UltraCanvasTextEditor& window, int x, int y) {
-        int logicalWidth = 0, logicalHeight = 0, nativeWidth = 0, nativeHeight = 0;
-        window.GetWindowSize(logicalWidth, logicalHeight);
-        window.GetNativeWindowSize(nativeWidth, nativeHeight);
-        if (logicalWidth <= 0 || logicalHeight <= 0 || nativeWidth <= 0 || nativeHeight <= 0) {
-            return Point2Di(x, y);
-        }
-        return Point2Di(
-            static_cast<int>(static_cast<long long>(x) * nativeWidth / logicalWidth),
-            static_cast<int>(static_cast<long long>(y) * nativeHeight / logicalHeight));
-    }
-
-    // Find which editor window (if any) is at the given point of the screen
-    // (native units, as ToNativeScreenPoint gives them), excluding the source
-    // editor.
+    // Find which editor window (if any) has its content at the given point of
+    // the screen (native units, as ScreenPointFromEvent gives them), excluding
+    // the source editor.
     std::shared_ptr<UltraCanvasTextEditor> FindEditorAtScreenPoint(int screenX, int screenY,
                                                                     UltraCanvasTextEditor* exclude) {
         for (auto& ed : editors) {
             if (ed.get() == exclude) continue;
-
-            // The content's corner and the content's size, both in the
-            // screen's units: the window's position is its frame's corner
-            int wx, wy, ww, wh;
-            ed->GetContentScreenOrigin(wx, wy);
-            ed->GetNativeWindowSize(ww, wh);
-
-            if (screenX >= wx && screenX < wx + ww &&
-                screenY >= wy && screenY < wy + wh) {
-                return ed;
-            }
+            if (ed->ContentContainsScreenPoint(screenX, screenY)) return ed;
         }
         return nullptr;
     }
