@@ -8,9 +8,11 @@
 // for byte, a file Mastodon does not take, search, read, a group, the
 // accounts' pictures (and none for the server's grey stand-in), leaving.
 // Skips without python3, unless ULTRAIM_TEST_MASTODON_REQUIRED is set.
+// Version: 0.1.2 - the browser sign-in's callback port is a free one below the
+//                  ephemeral range, and a failed sign-in prints its reason
 // Version: 0.1.1 - the accounts' pictures: fetched, on the chat, the contacts and the messages; missing.png none
 // Version: 0.1.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "MastodonProvider.h"
@@ -32,7 +34,10 @@
 #include <vector>
 
 #if !defined(_WIN32)
+#include <arpa/inet.h>
+#include <netinet/in.h>
 #include <signal.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -251,6 +256,25 @@ struct FakeServer {
         }
     }
 };
+
+// A loopback port nobody listens on, from the one given upwards (as in
+// DirectProviderTests.cpp). The browser sign-in's callback listens there
+// before it shows the consent page; when the bind fails, the sign-in fails
+// at once, with no browser step at all.
+int FreePort(int from) {
+    for (int port = from; port < from + 100; ++port) {
+        const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+        if (fd < 0) return port;
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        addr.sin_port = htons(static_cast<uint16_t>(port));
+        const bool isFree = ::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0;
+        ::close(fd);
+        if (isFree) return port;
+    }
+    return from;
+}
 
 std::string HostOf(const std::string& url) {
     return url.substr(url.find("://") + 3);
@@ -630,7 +654,11 @@ void TestBrowserSignIn(const std::string& url, const fs::path& base) {
     MastodonTimings fast;
     fast.pollMs = 300;
     fast.oauthTimeoutMs = 20000;
-    const std::string redirect = "http://127.0.0.1:" + std::to_string(30000 + ::getpid() % 20000) + "/callback";
+    // Below Linux's ephemeral range (32768-60999): the pid alone chose a port
+    // in 30000-49999 before, where another suite's outgoing connection - the
+    // build rows run many suites at once - held it now and then.
+    const int port = FreePort(20000 + static_cast<int>(::getpid() % 10000));
+    const std::string redirect = "http://127.0.0.1:" + std::to_string(port) + "/callback";
 
     Events events;
     auto dave = std::make_unique<MastodonProvider>();
@@ -664,6 +692,7 @@ void TestBrowserSignIn(const std::string& url, const fs::path& base) {
         }
     }, r);
     if (browser.joinable()) browser.join();
+    if (!r.success) std::fprintf(stderr, "browser sign-in failed: %s\n", r.message.c_str());
     CHECK(answered);
     CHECK(consent.rfind(url + "/oauth/authorize?", 0) == 0);
     CHECK(consent.find("code_challenge=") != std::string::npos);
