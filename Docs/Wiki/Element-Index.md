@@ -181,7 +181,7 @@ All 218 element classes, A-Z, with their group and header.
 | [`UltraCanvasSplitter`](Elements/UltraCanvasSplitter.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasSplitPane.h` | 0 own, 5 inherited |
 | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasSpreadsheet.h` | 24 own, 8 inherited |
 | [`UltraCanvasSpreadsheetPivotPanel`](Elements/UltraCanvasSpreadsheetPivotPanel.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasSpreadsheetPivotPanel.h` | 1 own, 8 inherited |
-| [`UltraCanvasStartPage`](Elements/UltraCanvasStartPage.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasStartPage.h` | 6 own, 8 inherited |
+| [`UltraCanvasStartPage`](Elements/UltraCanvasStartPage.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasStartPage.h` | 7 own, 8 inherited |
 | [`UltraCanvasStepper`](Elements/UltraCanvasStepper.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasStepper.h` | 2 own, 5 inherited |
 | [`UltraCanvasSTLElement`](Elements/UltraCanvasSTLElement.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/Plugins/Models/STL/UltraCanvasSTLElement.h` | 2 own, 5 inherited |
 | [`UltraCanvasStrokePreview`](Elements/UltraCanvasStrokePreview.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasStrokePreview.h` | 0 own, 5 inherited |
