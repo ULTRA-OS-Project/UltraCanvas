@@ -45,6 +45,8 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.21.0 - DesktopDeviceActivity::batterySecondsToEmpty and batterySecondsToFull: the
+//                  time the battery lasts or takes to fill, where the system says (-1 else)
 // Version: 1.20.0 - DesktopScreenInfo::scale and DesktopScreenImage::scale: capture pixels per
 //                  unit of ListScreens (1 except on macOS, a display's backing scale there);
 //                  macOS captures the display the mouse pointer is on, not always the main one
@@ -209,6 +211,12 @@ namespace UltraCanvas {
         bool batteryPresent = false;
         int  batteryPercent = -1;
         bool batteryCharging = false;
+        // How long the battery lasts at the rate it is drained right now,
+        // and how long until it is full at the rate it is charged, in
+        // seconds; -1 when the system does not say (no rate yet just after
+        // the plug was pulled; no time to full on Windows).
+        int  batterySecondsToEmpty = -1;
+        int  batterySecondsToFull = -1;
 
         std::string keyboardLayout;     // "us", "de", ... the layout in use; "" if unknown
 

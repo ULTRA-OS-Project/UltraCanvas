@@ -49,6 +49,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onEditChart` | `std::function<void(int shape)> onEditChart` | A chart's data is to be edited (double-click on a chart). |
 | `onModeChange` | `std::function<void()> onModeChange` | The view or crop mode changed (SetView, a double-click in the sorter, the end of cropping). |
 | `onContextMenu` | `std::function<void(bool inStrip, int slide, int shape, int windowX, int windowY)> onContextMenu` | Right-click: `slide` the slide under it in the strip (or the slide shown), `shape` the shape under it on the slide (-1: none, or in the strip); `windowX`, `windowY` where, for a menu. |
+| `onFilesDropped` | `std::function<bool(const std::vector<std::string>& paths)> onFilesDropped` | Files dropped from another program (UTF-8 paths). Return true to consume them; otherwise the picture files among them become pictures on the slide, where they were dropped. |
 
 **Inherited callbacks:**
 

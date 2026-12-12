@@ -7,6 +7,11 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.29.0 - Paste takes pictures: a clipboard image with no text beside it and picture files copied in a
+//                   file manager (GetClipboardPictures); a drop and InsertImageFromFile / InsertInlineImageFromFile
+//                   take every picture type this build reads, stored as PNG where the document formats do not
+//                   carry it (LoadOfficePicture), and refuse a file that is no picture; a drop holding no
+//                   picture is left to the host
 // Version: 1.28.0 - a selected chart: GetSelectedChartFrame, GetSelectedChart, SelectChart, SetSelectedChart (its
 //                   engine chart made again), RemoveSelectedChart; InsertChart selects the new chart on request;
 //                   an undo or redo makes the charts anew (a chart's data may have changed)
@@ -5574,11 +5579,19 @@ bool UltraCanvasRichTextEdit::HandleFileDrop(const UCEvent& event) {
         RequestRedraw();
         return true;
     }
+    // Every picture among them, of any type this build reads; a drop that
+    // holds none is not this element's (a document dropped on the window is
+    // its host's to open) and leaves the caret where it was.
+    bool pictures = false;
+    for (const std::string& path : event.droppedFiles) pictures = pictures || IsOfficePictureFile(path);
+    if (!pictures) {
+        RequestRedraw();
+        return false;
+    }
     bool inserted = false;
     editor.SetCaret(at, false);
     for (const std::string& path : event.droppedFiles) {
-        const std::string mime = UCRichDocument::MimeTypeForImageName(path);
-        if (mime.rfind("image/", 0) != 0) continue;
+        if (!IsOfficePictureFile(path)) continue;
         inserted = InsertInlineImageFromFile(path) || inserted;
     }
     if (!inserted) AfterSelectionChange();
@@ -6207,12 +6220,12 @@ void UltraCanvasRichTextEdit::Paste() {
         return;
     }
     std::string text;
-    if (!GetClipboardText(text)) return;
+    const bool haveText = GetClipboardText(text);
 
     // Formatting survives a copy/paste inside the application: the system
     // clipboard carries the plain text, and when it still matches what was
     // copied the richer payload is used instead.
-    if (!internalClipboard.empty() && text == internalClipboardText) {
+    if (haveText && !internalClipboard.empty() && text == internalClipboardText) {
         if (internalClipboardSource == editor.GetDocument().get()) {
             editor.InsertBlocks(internalClipboard);
         } else {
@@ -6223,6 +6236,20 @@ void UltraCanvasRichTextEdit::Paste() {
         AfterEdit();
         return;
     }
+    // Pictures: a clipboard image with no text beside it (a screenshot, a
+    // picture copied in a browser or a drawing program), or picture files
+    // copied in a file manager - the files, not their names, which is the
+    // text the clipboard holds beside them. Each goes into the line at the
+    // caret, as a dropped one does.
+    std::vector<OfficePicture> pictures;
+    if (GetClipboardPictures(OfficePictureUse::Document, pictures)) {
+        for (const OfficePicture& picture : pictures) {
+            editor.InsertInlineImage(picture.name, picture.mimeType, picture.bytes, std::string());
+        }
+        AfterEdit();
+        return;
+    }
+    if (!haveText) return;
     // From another application: its HTML, when it put some there.
     std::string html;
     if (GetClipboardHtml(html) && !html.empty()) {
@@ -6667,17 +6694,12 @@ int UltraCanvasRichTextEdit::GetCurrentHeadingLevel() const {
 bool UltraCanvasRichTextEdit::InsertInlineImageFromFile(const std::string& path,
                                                         const std::string& altText) {
     if (readOnly) return false;
-    // The path is UTF-8 on every platform (see UltraCanvasPathUtf8.h).
-    std::ifstream in(PathFromUtf8(path), std::ios::binary);
-    if (!in) return false;
-    std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)),
-                              std::istreambuf_iterator<char>());
-    if (data.empty()) return false;
-
-    std::string name = path;
-    size_t slash = name.find_last_of("/\\");
-    if (slash != std::string::npos) name = name.substr(slash + 1);
-    InsertInlineImageFromMemory(name, UCRichDocument::MimeTypeForImageName(name), data, altText);
+    // A picture of any type this build reads, kept in its type where the
+    // document formats carry it and stored as PNG where they do not (HEIC,
+    // AVIF, JPEG XL ...); a file that is no picture is refused.
+    OfficePicture picture;
+    if (!LoadOfficePicture(path, OfficePictureUse::Document, picture)) return false;
+    InsertInlineImageFromMemory(picture.name, picture.mimeType, picture.bytes, altText);
     return true;
 }
 
@@ -6718,17 +6740,10 @@ void UltraCanvasRichTextEdit::InsertImageFromMemory(const std::string& name,
 bool UltraCanvasRichTextEdit::InsertImageFromFile(const std::string& path,
                                                   const std::string& altText) {
     if (readOnly) return false;
-    // The path is UTF-8 on every platform (see UltraCanvasPathUtf8.h).
-    std::ifstream in(PathFromUtf8(path), std::ios::binary);
-    if (!in) return false;
-    std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)),
-                              std::istreambuf_iterator<char>());
-    if (data.empty()) return false;
-
-    std::string name = path;
-    size_t slash = name.find_last_of("/\\");
-    if (slash != std::string::npos) name = name.substr(slash + 1);
-    InsertImageFromMemory(name, UCRichDocument::MimeTypeForImageName(name), data, altText);
+    // As InsertInlineImageFromFile reads it.
+    OfficePicture picture;
+    if (!LoadOfficePicture(path, OfficePictureUse::Document, picture)) return false;
+    InsertImageFromMemory(picture.name, picture.mimeType, picture.bytes, altText);
     return true;
 }
 

@@ -54,7 +54,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onCommentActivated` | `std::function<void(int commentIndex)> onCommentActivated` | A comment's box was double-clicked: a host opens its editor (SetCommentText). Its text is selected already. |
 | `onFontLinkClicked` | `std::function<bool(const std::string& url)> onFontLinkClicked` | A link in the notice was clicked. Return true to consume it; otherwise the page is opened in the browser. (Unlike onLinkClicked these are the element's own links, never the document's.) |
 | `onFontReportChanged` | `std::function<void(const FontReport& report)> onFontReportChanged` | The report changed (also when it became empty). |
-| `onFilesDropped` | `std::function<bool(const std::vector<std::string>& paths, const RichDocPosition& at)> onFilesDropped` | Files dropped from another application, with the document position under the drop. Return true to consume them; otherwise image files are inserted there as pictures in the line and anything else is ignored. |
+| `onFilesDropped` | `std::function<bool(const std::vector<std::string>& paths, const RichDocPosition& at)> onFilesDropped` | Files dropped from another application, with the document position under the drop. Return true to consume them; otherwise the picture files among them (IsOfficePictureFile) are inserted there as pictures in the line. A drop that holds no picture is not handled, so it reaches the element's parents and the window - a … |
 | `onContextMenu` | `std::function<bool(const UCEvent& event)> onContextMenu` | Right-click, before the built-in spell popup. Return true to consume it, which is how a host puts the suggestions inside its own context menu. |
 | `onPrepareSpellCheck` | `std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck` | Called with a copy of the options and the text about to be checked, so a host can fill in SpellCheckOptions::shouldSkipRange for that text. THREADING: see SpellCheckOptions::shouldSkipRange — the hook it installs runs on the spell worker thread. |
 | `onSpellLanguageSuggested` | `std::function<void(const std::string& )> onSpellLanguageSuggested` | A finished check suggests another dictionary (automatic detection, see SpellLanguageDetectionOptions). The element does not switch: the language is shared, so the host decides. UI thread, outside the render pass. |
@@ -99,7 +99,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `InsertPageBreak` | `void InsertPageBreak()` |  |
 | `InsertPageNumberField` | `void InsertPageNumberField()` | A page number or page count field at the caret: in page view it shows the page it is on (or how many there are), and DOCX/ODT save it as a field, so a word processor numbers it too. |
 | `InsertPageCountField` | `void InsertPageCountField()` |  |
-| `InsertImageFromFile` | `bool InsertImageFromFile(const std::string& path, const std::string& altText = "")` |  |
+| `InsertImageFromFile` | `bool InsertImageFromFile(const std::string& path, const std::string& altText = "")` | A picture as a paragraph of its own, from a file (UTF-8 path) of any picture type this build reads: kept in its type where the document formats carry it (PNG, JPEG, GIF, BMP, TIFF, SVG, WebP, EMF, WMF), stored as PNG where they do not - HEIC, AVIF, JPEG XL ... (LoadOfficePicture, UltraCanvasOfficeClipboard.h). False … |
 | `InsertImageFromMemory` | `void InsertImageFromMemory(const std::string& name, const std::string& mimeType, const std::vector<uint8_t>& data, const std::string& altText = "")` |  |
 | `InsertInlineImageFromFile` | `bool InsertInlineImageFromFile(const std::string& path, const std::string& altText = "")` | The same two, but placing the picture INSIDE the line at the caret rather than as a paragraph of its own. |
 | `InsertInlineImageFromMemory` | `void InsertInlineImageFromMemory(const std::string& name, const std::string& mimeType, const std::vector<uint8_t>& data, const std::string& altText = "")` |  |
@@ -244,7 +244,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SelectAll` | `void SelectAll()` |  |
 | `Cut` | `void Cut()` |  |
 | `Copy` | `void Copy()` |  |
-| `Paste` | `void Paste()` |  |
+| `Paste` | `void Paste()` | What the clipboard holds, the first of: a chart copied from a spreadsheet; this editor's own copy, with its formatting; pictures - an image with no text beside it, or picture files copied in a file manager (GetClipboardPictures) - each in the line at the caret; another program's HTML; text. |
 | `DeleteSelection` | `void DeleteSelection()` |  |
 | `Undo` | `bool Undo()` |  |
 | `Redo` | `bool Redo()` |  |

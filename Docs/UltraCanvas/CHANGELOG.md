@@ -1,3 +1,172 @@
+#### 2026-12-12 *0.9.675*
+- **Why a drive was not removed is said in the person's language.** The
+  reasons `UltraCanvasRemovableDrives::SafelyRemove` and `List` give - a
+  program still has a file open, the drive is no longer plugged in, Windows
+  did not let it go, UDisks does not answer - were English in every
+  language, as were the labels *SD card*, *External* and *Removable drive*.
+  They go through `Tr` now (17 texts, translated in the 30 languages); what
+  the system itself answered stays as the system gave it.
+- **The Wi-Fi and Bluetooth texts were read a second time.** An independent
+  pass over the 99 wireless texts in the 30 languages corrected 65 entries:
+  "Bluetooth" left in English in running Chinese text, a paired device
+  "detached" instead of deleted in Japanese, two words for pairing in
+  Russian, "disconnect" readable as "decide" in Indonesian, Windows'
+  settings and its WLAN service under the names Windows shows in Spanish,
+  French, Italian and Portuguese, and single entries in Czech, German,
+  Hungarian, Romanian and Vietnamese. The desktop's own catalogue follows in
+  the same places.
+- **New: `UltraCanvasSystemPower`, for a desktop that has to save power
+  itself.** How long the person has been away (`GetIdleSeconds`), whether a
+  program asked for the screen to stay on (`IsIdleInhibited`: logind's idle
+  inhibitors, and `org.freedesktop.ScreenSaver.Inhibit` once
+  `ServeIdleInhibition` serves it), the screen's backlight
+  (`GetScreenBrightness`, `SetScreenBrightness`), `IsOnBattery`, and
+  `CanSuspend` / `Suspend`. `HasSystemPowerManager` says whether something
+  else already dims and suspends - Windows, macOS, or a desktop
+  environment's power manager on Linux - so a desktop only steps in where
+  nobody else does. Linux backend (the X server's idle counter or, in a
+  Wayland build, the compositor's `ext-idle-notify`; logind;
+  `/sys/class/backlight`). On X11 a program that suspends the X screen
+  saver to keep the screen on counts as an inhibition too. `SystemPowerProbe`
+  (with the tests) prints the readings on the computer it is run on and
+  tries the backlight and the suspend there.
+- **The battery reading says how long it lasts.**
+  `DesktopDeviceActivity::batterySecondsToEmpty` and `batterySecondsToFull`
+  (`UltraCanvasDesktopShell::ReadDeviceActivity`): the time at the rate of
+  the moment, from the battery's energy and power on Linux and from
+  Windows' own estimate (time to empty only), -1 while the system has none.
+  On Linux a wireless mouse's or keyboard's battery is no longer taken for
+  the computer's.
+- **Notification toasts have a dark look, and the stripe says what kind of
+  news it is.** `UltraCanvasNotificationToast` had one light style for every
+  notification, drawn light also beside a dark desktop's bars, and its stripe
+  was the accent colour for everything but a critical one.
+  `NotificationToastStyle::Dark()` is the second stock style beside
+  `Light()`, a style now holds the action and close buttons' colours too, and
+  `UltraCanvasNotificationToastHost::SetStyle` restyles the toasts already
+  on screen. The stripe is grey for a low-priority notification
+  (`lowAccent`), the accent for an ordinary one, amber for a warning
+  (`warningAccent`) and red for a critical one or an error - a warning or an
+  error being a category whose last part says so (`device.warning`,
+  freedesktop's `device.error`), read into `NotificationToastContent::tone`.
+- **A toast can be kept until closed.**
+  `UltraCanvasNotificationToastHost::Keep(id)` holds a toast until it is
+  closed, acted on or withdrawn, whatever its urgency - for a warning that
+  must not be missed and is not critical.
+- **`UltraCanvasWireless`: the reasons a call fails with are translated.**
+  Every `error` a Wi-Fi or Bluetooth call answers with, a status' `error`
+  and a Bluetooth device's `kind` were English text put together with `+`,
+  shown to the person as they were - English in every language. They now go
+  through `Tr` / `TrF` (99 texts in the standard catalogue,
+  `media/locale/<language>/Standard.json`, translated in all 30 languages),
+  with the network's name, the device's address and the system's own message
+  as placeholders ("Could not join {0} - is the password right?"), in the
+  shared half (`core/UltraCanvasWireless.cpp`) and the Linux, Windows and
+  macOS backends. What NetworkManager, BlueZ, Windows or macOS said itself
+  stays in the system's words.
+  - "Wi-Fi / Bluetooth could not be switched on / off" are four whole
+    sentences instead of one glued from halves.
+  - The backends no longer tell "no adapter" from "no answer" by comparing
+    the message text (which a translation would have broken) but by a flag
+    (`FindWifiDevice`, `ReadTree`, `OpenWlan`).
+  - "This build has no Wi-Fi / Bluetooth support" no longer names the header
+    that was missing at build time.
+  - "The system bus is not reachable" (`UltraCanvasLinuxSystemBus.h`), which
+    stands inside those sentences when NetworkManager, BlueZ or UDisks cannot
+    be asked at all, is translated too; only GLib's own message after it is
+    not.
+  - Where a language has one word for joining a network and connecting a
+    device (German, Greek, Spanish, Hungarian, Italian, Japanese, Korean,
+    Norwegian, Dutch, both Portuguese, Swedish, Vietnamese), the Wi-Fi
+    sentences name the network ("... mit dem Netzwerk {0} ..."), so they do
+    not read like the Bluetooth ones.
+
+#### 2026-12-12 *0.9.674*
+- **CI: the macOS Intel row installs its build tools again.** Homebrew builds
+  no bottles for x86_64 Macs any more, so *Install build tools (macOS)* had
+  begun compiling them: cmake from 4.4.3 to 4.5.1 (a ten-minute `./bootstrap`
+  alone) and ccache with fifteen dependencies, llvm and rust among them. The
+  step ran into its 15 minutes and `build (macos-15-intel)` went red before
+  a line of the project was compiled. On Intel the step now keeps every
+  formula the runner image already has at the version it has, installs only
+  the missing ones (autoconf-archive, automake, nasm), and takes ccache from
+  its own release - one universal binary, pinned by version and SHA-256 -
+  instead of from Homebrew. The arm64 row installs as before. Both rows
+  now end the step by checking that each tool the build calls is on `PATH`.
+- **macOS: files dragged from the Finder can be dropped on a window.** The
+  macOS layer never registered for dragged files, so no `DragEnter`,
+  `DragOver`, `DragLeave` or `Drop` event was ever produced there and
+  nothing could be dropped on any application - a document on UltraOffice,
+  a picture on a page or a slide, files on UltraFiler. The content view
+  (`UltraCanvasView`) now registers for file URLs and answers
+  `NSDraggingDestination`: the window gets the same four events X11, Wayland
+  and Windows deliver, `Drop` with the files' UTF-8 paths in `droppedFiles`
+  (a line each in `dragData`) and the pointer in window coordinates. The
+  source is told the drop is a copy. `DragOver` comes when the pointer
+  moves, not on a timer while it rests. A drag that holds no file - text, a
+  picture's bytes alone - is not taken.
+- **macOS: promised files are taken too.** A picture dragged out of Safari
+  or Photos, an attachment dragged out of Mail, is no file yet: the source
+  promises to write one where the drop tells it to. The view reads the
+  promises (`NSFilePromiseReceiver`), has them written into a folder of the
+  drop's own in the user's temporary folder, off the main thread, and posts
+  `Drop` with their paths when the last has arrived - or after 30 seconds
+  with those that did, should the source never write one. A drag that
+  offers real files is taken at those; the window may be closed while the
+  files arrive.
+- **macOS: files can be dragged out of a window** (`StartNativeFileDrag`,
+  which returned `false` there). An AppKit dragging session with the
+  content view as `NSDraggingSource`: the files as file URLs, the first
+  eight icons piled under the pointer. The target may copy, move or link;
+  `onFinished(accepted, moved)` reports what it did, so a file view rescans
+  its folder after the Finder moved files out of it. UltraFiler's and the
+  desktop's drags therefore reach the Finder and other applications; before,
+  the drag stopped at the window's border. The content view also forgets
+  its window when the window is destroyed, so a drag or a promise that ends
+  later calls nothing. `StartNativeSaveDrag` (the Save dialog's file badge)
+  is still not implemented on macOS.
+- **Pictures pasted and dropped into documents and slides.** A document
+  (`UltraCanvasRichTextEdit`) took a dropped picture file by its extension
+  only and no pasted picture at all; a slide (`UltraCanvasSlideEdit`) took a
+  pasted image and no file. Both now take pictures the same three ways,
+  through one new seam in `UltraCanvasOfficeClipboard.h`:
+  - `OfficePicture`, `IsOfficePictureFile`, `MakeOfficePicture`,
+    `LoadOfficePicture`, `GetClipboardPictures`. A picture is kept in its
+    type when an office file holds it (PNG, JPEG, GIF, BMP, TIFF, SVG, EMF,
+    WMF; WebP in a document) and stored as PNG otherwise (HEIC, AVIF, TGA,
+    QOI, a camera's raw file ...; WebP on a slide), no larger than 4096
+    pixels on its longer side. The bytes decide, not the name: a text file
+    named `.png` is refused, a PNG named `.jpg` is stored as PNG.
+  - **Paste** (`Paste()`, Ctrl+V) in both elements: picture files copied in
+    a file manager come in as the pictures - they pasted as their paths - and
+    an image with no text beside it (a screenshot, *Copy image*) as a
+    picture. `UltraCanvasRichTextEdit::Paste` returned without looking when
+    the clipboard held no text, so an image never reached it. Text with a
+    picture of it beside it still pastes as the text.
+  - **Drop** on a slide: `UltraCanvasSlideEdit` answers `DragEnter` /
+    `DragOver` / `Drop`. Picture files land with their middle where they
+    were let go (beside the slide: in its middle), several a quarter of an
+    inch apart and all selected, the file's name their alternative text;
+    `onFilesDropped` asks the host first. `UCSlideDeckEditor::InsertPictureAt`
+    places a picture's middle on a point and keeps it on the slide.
+  - **Drop** on a document: every picture type the build reads, not a
+    fixed list of extensions. A drop that holds no picture now returns `false` and leaves
+    the caret alone, so it reaches the window (a host opens a dropped
+    document); it was swallowed and moved the caret.
+  - `InsertImageFromFile` / `InsertInlineImageFromFile` read through
+    `LoadOfficePicture`: they stored any file's bytes as a picture, a text
+    file included, and a HEIC or TGA as bytes no word processor shows.
+  Covered in `OfficeClipboardTest`, `SlideEditElementTest` and
+  `RichTextEditElementTest`.
+- **X11: a clipboard that holds only a picture pasted as pages of garbage
+  text.** A program that answers every conversion request with its one
+  flavour (xclip given a PNG does) handed the picture's bytes to
+  `GetClipboardText`, `GetClipboardHtml` and `GetClipboardFiles`, typed
+  `image/png`; the backend took the bytes without looking at the type.
+  `UltraCanvasLinuxClipboard::ReadClipboardData` now refuses an `image/*`
+  answer to a request for anything else, so the text flavours say "no text"
+  and the picture is read as the picture. `ClipboardTargetsTest` holds it.
+
 #### 2026-12-12 *0.9.673*
 - **`UltraCanvasStartPage::SetLogo`: the application's logo above the title.**
   `SetLogo(imagePath, size = 64)` puts an SVG or an image in a square at the

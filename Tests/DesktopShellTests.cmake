@@ -53,6 +53,19 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${_DST_BIN_DIR})
     message(STATUS "    Test registered: DesktopShellTest")
 
+    # ===== SYSTEM POWER PROBE (by hand, on real hardware) =====
+    # What UltraCanvasSystemPower and the battery reading answer on the
+    # computer it is run on, with --dim, --watch and --suspend to try the
+    # backlight, the inhibitors and the suspend there. Not a registered
+    # test: a runner has no backlight and must not be suspended.
+    add_executable(SystemPowerProbe ${_DST_DIR}/SystemPowerProbe.cpp)
+    target_include_directories(SystemPowerProbe PRIVATE ${_DST_INCLUDE_DIR})
+    target_compile_features(SystemPowerProbe PRIVATE cxx_std_20)
+    target_link_libraries(SystemPowerProbe PRIVATE UltraCanvas)
+    set_target_properties(SystemPowerProbe PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_DST_BIN_DIR}
+    )
+
     # ===== THE NOTIFICATION AREA ON LINUX (DesktopShellTrayTest) =====
     # The StatusNotifierWatcher and host over D-Bus, driven by a fake
     # StatusNotifierItem the test exports itself through GDBus - so the test

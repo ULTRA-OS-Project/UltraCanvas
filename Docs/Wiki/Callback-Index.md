@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 875 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 876 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -264,6 +264,7 @@ Every callback of every element - 875 in all - A-Z by name. A callback is a publ
 | `onFilesDropped` | [`UltraCanvasMediaSurface`](Elements/UltraCanvasMediaSurface.md) | `std::function<void(const std::vector<std::string>&)> onFilesDropped` |
 | `onFilesDropped` | [`UltraCanvasPaintSurface`](Elements/UltraCanvasPaintSurface.md) | `std::function<void(const std::vector<std::string>&)> onFilesDropped` |
 | `onFilesDropped` | [`UltraCanvasRichTextEdit`](Elements/UltraCanvasRichTextEdit.md) | `std::function<bool(const std::vector<std::string>& paths, const RichDocPosition& at)> onFilesDropped` |
+| `onFilesDropped` | [`UltraCanvasSlideEdit`](Elements/UltraCanvasSlideEdit.md) | `std::function<bool(const std::vector<std::string>& paths)> onFilesDropped` |
 | `onFilesDropped` | [`UltraCanvasVectorCanvas`](Elements/UltraCanvasVectorCanvas.md) | `std::function<void(const std::vector<std::string>&)> onFilesDropped` |
 | `onFilesDropped` | [`UltraCanvasVideoTimeline`](Elements/UltraCanvasVideoTimeline.md) | `std::function<void(const std::vector<std::string>& files, const std::string& trackId, double seconds)> onFilesDropped` |
 | `onFilesDroppedAt` | [`UltraCanvasVectorCanvas`](Elements/UltraCanvasVectorCanvas.md) | `std::function<void(const std::vector<std::string>&, const Point2Dd&)> onFilesDroppedAt` |

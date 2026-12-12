@@ -169,7 +169,7 @@ All 218 element classes, A-Z, with their group and header.
 | [`UltraCanvasSeparator`](Elements/UltraCanvasSeparator.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasSeparator.h` | 0 own, 5 inherited |
 | [`UltraCanvasSequenceDiagram`](Elements/UltraCanvasSequenceDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasSequenceDiagram.h` | 4 own, 5 inherited |
 | [`UltraCanvasSidebarNavigation`](Elements/UltraCanvasSidebarNavigation.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasSidebarNavigation.h` | 3 own, 5 inherited |
-| [`UltraCanvasSlideEdit`](Elements/UltraCanvasSlideEdit.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasSlideEdit.h` | 7 own, 5 inherited |
+| [`UltraCanvasSlideEdit`](Elements/UltraCanvasSlideEdit.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasSlideEdit.h` | 8 own, 5 inherited |
 | [`UltraCanvasSlider`](Elements/UltraCanvasSlider.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasSlider.h` | 10 own, 5 inherited |
 | [`UltraCanvasSlideshow`](Elements/UltraCanvasSlideshow.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasSlideshow.h` | 1 own, 8 inherited |
 | [`UltraCanvasSlideShowPlayer`](Elements/UltraCanvasSlideShowPlayer.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasSlideShowPlayer.h` | 4 own, 5 inherited |

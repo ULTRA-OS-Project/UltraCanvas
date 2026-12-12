@@ -4,11 +4,20 @@
 // Audio, CAD, Games, Tools, System), each category a card of its own: a
 // coloured bar at its left edge, the category's name over the number of
 // applications in it, and to the right of that its applications as tiles -
-// the icon on a plate, the name under it.
+// the icon, the name under it. The icon stands on a plate (a light rounded
+// square, white in the light look) where the person chose that
+// (DesktopSettings::appsIconPlate, UOS-Settings > Launcher > Display); it
+// stands alone to begin with.
 // A category with more applications than the desktop's threshold
 // (DesktopSettings::appsSplitAbove, 8 by default) is split into its
 // sub-categories, each a heading over its own tiles inside the card. Recent
 // - the last applications started, eight by default - comes first.
+// Every tile of a display stands in one grid of columns: a sub-category
+// takes the columns its tiles stand in, so the tiles of one line stand
+// under those of the line above (its heading has those columns and the gap
+// after them, and ends in an ellipsis when it is longer); and the group
+// boxes share their columns across the window - a box across it holds
+// twice the columns of one of two side by side, at the same places.
 // The window is as high as its cards need, up to the screen's height, and
 // scrolls past that.
 //
@@ -30,6 +39,10 @@
 // of time (Preload, a little after it starts), and a later Open shows that
 // list at once and reads it again behind it. One click starts an
 // application; a right click pins it to the taskbar or unpins it.
+// Version: 0.9.0 - one grid of columns for every tile (a sub-category takes
+//                  its tiles' columns; the group boxes share them across the
+//                  window); the icon's plate is a choice (Hooks::iconPlate,
+//                  off to begin with); SetOptions
 // Version: 0.8.1 - in front and active when it opens, and when it is asked
 //                  for again while open (it came up behind the desktop on
 //                  Windows, and a minimised one stayed minimised)
@@ -106,6 +119,10 @@ public:
         // for the next time.
         std::string display = "groups";
         std::function<void(const std::string& display)> setDisplay;
+        // Each icon on a plate - a light rounded square behind it, white in
+        // the light look (DesktopSettings::appsIconPlate) - or, the default,
+        // the icon alone.
+        bool iconPlate = false;
         // The taskbar's pins (history keys, in the taskbar's order): the
         // group boxes' Pinned group, shown only when there are any.
         std::function<std::vector<std::string>()> pinned;
@@ -135,6 +152,13 @@ public:
     // (the system took it down) opens anew rather than being raised.
     bool IsOpen() const { return open_ && window_ && window_->IsCreated(); }
 
+    // What UOS-Settings changed while the desktop runs (Launcher > Display):
+    // the display, when a category is split, how many applications Recent
+    // shows and whether the icons stand on a plate. Kept for the next
+    // opening, and an open window is built again with them - nothing is
+    // told back to the desktop, which is where they come from.
+    void SetOptions(const std::string& display, size_t splitAbove, size_t recentShown, bool iconPlate);
+
     // Show these applications in place of the ones the window read for
     // itself: the window's own loader calls this, and so does a host - or a
     // test - that hands it a list (Hooks::applications). The page is built
@@ -146,7 +170,11 @@ public:
     // elements up by their identifiers ("appsFilter", "appsDisplay",
     // "appsTree", "appsList", "appsTiles", a category's "appsCard:<key>", "appsTitle:<key>" and
     // "appsCount:<key>"; in the group boxes a group's "appsBox:<key>" -
-    // "pinned", "recent", "suite", "office" - and a row's "appsRow:<n>").
+    // "pinned", "recent", "suite", "office" - and a row's "appsRow:<n>"; a
+    // group's sub-category "appsSection:<key>:<n>", its heading
+    // "appsSub:<key>:<n>" and its tiles "appsGrid:<key>:<n>"; the tiles
+    // "appTile:<n>" in the order they are made, each with its button
+    // "app:<n>" and, with Hooks::iconPlate, its plate "appPlate:<n>").
     const std::shared_ptr<UltraCanvas::UltraCanvasWindow>& Window() const { return window_; }
 
     // Read the application list on a thread of its own and keep it, so the
@@ -166,17 +194,23 @@ private:
                      float cardWidth);
     float BuildGroupBoxes(UltraCanvas::UltraCanvasContainer* scroll, const std::vector<AppGroup>& groups,
                           float pageWidth);
-    // A group's tiles into `into`, `perLine` to a line - a grid per section
-    // under its heading where the group is split, the sections side by side
-    // for as long as a line holds them. Returns their height.
-    float AddSections(UltraCanvas::UltraCanvasContainer* into, const AppGroup& group, int perLine);
-    // How many tiles a line holds at a window `windowWidth` wide, in the
-    // display shown (for the group boxes: a box across the window and one of
-    // two side by side, as one number). A resize that changes it lays the
-    // tiles out again.
+    // A group's tiles into `into`, in `perLine` columns `tileWidth` wide and
+    // `gap` apart - a grid per section under its heading where the group is
+    // split, the sections side by side for as long as a line holds them,
+    // each on the columns its tiles stand in. Returns their height.
+    float AddSections(UltraCanvas::UltraCanvasContainer* into, const AppGroup& group, float tileWidth,
+                      float gap, int perLine);
+    // How wide a card, or a row of group boxes, is in a window
+    // `windowWidth` wide.
+    float PageWidthOf(int windowWidth) const;
+    // What the tiles' lines depend on at a window `windowWidth` wide, in the
+    // display shown: how many tiles a card's line holds, and for the group
+    // boxes - whose tiles are as wide as the window lets them be - the width
+    // itself. A resize that changes it lays the tiles out again.
     int LineLayoutOf(int windowWidth) const;
-    // One application's tile: the plate, the button over it.
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeTile(size_t index);
+    // One application's tile, `width` wide: the plate where there is one,
+    // the button over it.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeTile(size_t index, float width);
     // "cards", "tree" or "groups": shown now and kept.
     void SetDisplay(const std::string& display);
     // Build the tree pane - the tree, the list beside it - once, and fill

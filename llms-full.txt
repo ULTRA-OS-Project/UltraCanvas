@@ -1685,6 +1685,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   unmountAndEjectDeviceAtURL`). See
   `Docs/UltraCanvas/UltraCanvasRemovableDrives.md`.
 
+- **UltraCanvasSystemPower** (`UltraCanvasSystemPower.h`) — what a desktop
+  needs to save power while nobody is at the computer, where it is the only
+  desktop in its session. `HasSystemPowerManager` (Windows, macOS, or a
+  desktop environment's power manager on the session bus: then the caller
+  keeps its hands off); `GetIdleSeconds`; `IsIdleInhibited` (logind's idle
+  inhibitors, and `org.freedesktop.ScreenSaver.Inhibit` once
+  `ServeIdleInhibition` serves it); `GetScreenBrightness` /
+  `SetScreenBrightness` (the backlight, 1..100); `IsOnBattery`;
+  `CanSuspend` / `Suspend`. Core in `core/UltraCanvasSystemPower.cpp`
+  (argument checks, the fallback that says "the system does it" on Windows
+  and macOS); backend `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
+  server's `IDLETIME` counter and its screen saver's state, or the
+  compositor's `ext-idle-notify` in a Wayland build; logind over GDBus,
+  `/sys/class/backlight`, `/sys/class/power_supply`); internal `UltraCanvasSystemPowerBackend.h`.
+  Used by UltraDesktop (dimming and suspend on idle) and UOS-Settings. See
+  `Docs/UltraCanvas/UltraCanvasSystemPower.md`.
+
 - **UltraCanvasClipboardHistory** (`UltraCanvasClipboardHistory.h`,
   `UltraCanvasClipboardHistoryView.h`; library `UltraClipboardHistory`) — the
   clipboard history of ULTRA OS: every copy (files, images, text with its
@@ -28488,7 +28505,8 @@ best-effort and `warnings` saying in words what could not be read:
 | `wifiPresent`, `wifiConnected`, `wifiSsid`, `lanConnected`, `vpnConnected`, `internetInterfaceUp` | `UltraCanvasHardwareInfo::ListNetworkInterfaces`; a tunnel is the `Tunnel` link type or a `tun`/`tap`/`wg`/`ppp`/`vpn`/`tailscale`… name | the same |
 | `bytesReceived`, `bytesSent` | running totals over every non-loopback interface — keep the previous reading and show the difference | the same |
 | `usbDeviceCount` | `UltraCanvasHardwareInfo::ListUSBDevices`, hubs not counted | the same |
-| `batteryPresent`, `batteryPercent`, `batteryCharging` | `/sys/class/power_supply/*` of type `Battery` | `GetSystemPowerStatus`; on the mains and full counts as charging, as Linux's `Full` does |
+| `batteryPresent`, `batteryPercent`, `batteryCharging` | `/sys/class/power_supply/*` of type `Battery` (a wireless mouse's or keyboard's, scope `Device`, is not the computer's) | `GetSystemPowerStatus`; on the mains and full counts as charging, as Linux's `Full` does |
+| `batterySecondsToEmpty`, `batterySecondsToFull` | how long the battery lasts at the rate it is drained right now, and how long until it is full at the rate it is charged: `energy_now` over `power_now` (or `charge_now` over `current_now`), and what is missing to `energy_full` over the same rate; `-1` while the battery reports no rate | `SYSTEM_POWER_STATUS::BatteryLifeTime` for the time to empty (`-1` while Windows has no estimate); no time to full |
 | `keyboardLayout` | the XKB layout list the server was configured with, indexed by the group in effect | the input locale of the window being typed into, as its lower-case country (`us`, `de`) |
 
 It costs one procfs/sysfs walk and one hardware listing; polling it every
@@ -34217,7 +34235,9 @@ On Windows the drag carries a private clipboard format that the target
 answers through `IDataObject::SetData`; on X11 it speaks XDS
 (`XdndDirectSave0`), so a file manager that does too names its folder the
 same way. A drop on anything that names no folder changes nothing. macOS has
-no native drag source yet: there the badge stops at the dialog's border.
+no such drag yet (`StartNativeSaveDrag`; files that exist are dragged out
+there, a file still to be saved is not): there the badge stops at the
+dialog's border.
 
 The icon is an element of its own, `UltraCanvasFileDragIcon`
 (`UltraCanvasFileDragIcon.h`), for any other save box that wants one. It
@@ -37943,15 +37963,17 @@ whole display when it is its own folder — exactly as a drag from another
 application is framed (see [Drops from elsewhere](#drops-from-elsewhere)).
 
 **Leaving the window** hands the same set over to the native OS drag (XDND on
-Linux, OLE `DoDragDrop` on Windows), so it can be dropped on any other
-application — an external file manager, an editor, another window of this
-application, … There the drop target performs the copy or move itself; when it
-reports a move the source folder is rescanned automatically. During that part
-of the drag the cursor shows whether the target accepts a copy or a move (hold
-Shift to suggest a move on Linux, Ctrl/Shift on Windows) and Escape cancels.
-On a platform with no native drag implementation (currently macOS) the
-window-wide drag simply keeps running instead of being dropped, so the gesture
-is never lost — it just cannot reach another application there.
+Linux, OLE `DoDragDrop` on Windows, an AppKit dragging session on macOS), so
+it can be dropped on any other application — an external file manager, an
+editor, another window of this application, … There the drop target performs
+the copy or move itself; when it reports a move the source folder is rescanned
+automatically. During that part of the drag the cursor shows whether the
+target accepts a copy or a move (hold Shift to suggest a move on Linux,
+Ctrl/Shift on Windows; on macOS the Finder moves within a volume and copies
+across volumes, Option makes it a copy) and Escape cancels. Where the native
+drag cannot start (no implementation on the platform, or the system refuses
+it) the window-wide drag simply keeps running instead of being dropped, so the
+gesture is never lost — it just cannot reach another application then.
 
 ### Drops from elsewhere
 
@@ -60392,8 +60414,8 @@ element on its own serves that host and previews such as the DemoApp page.
 
 - **`UltraCanvasNotificationToast`** — one notification as an element: the
   application's icon and name, the summary, the body, the notification's own
-  action buttons and a close button, with an accent stripe (red for a
-  critical one). Built from catalogue elements only: `UltraCanvasLabel`,
+  action buttons and a close button, with a stripe whose colour says how
+  much the notification matters (§1). Built from catalogue elements only: `UltraCanvasLabel`,
   `UltraCanvasButton`, `UltraCanvasImageElement` in an `UltraCanvasContainer`.
 - **`UltraCanvasNotificationToastHost`** — a client of the bus that shows each
   notification nothing else shows as a toast in its own
@@ -60440,6 +60462,34 @@ rather than an Alert
 A click on the summary or the body is the notification's `default` action;
 each other action is a button (at most three); × dismisses.
 
+**The stripe** on the left says what kind of news it is:
+
+| Notification | Stripe | `NotificationToastStyle` |
+|---|---|---|
+| urgency `low` | grey | `lowAccent` |
+| urgency `normal` | the theme's accent | `accent` |
+| a warning: a category whose last part is `.warning` (`device.warning`) | amber | `warningAccent` |
+| urgency `critical`, or an error: a category ending in `.error` (freedesktop's `device.error`, `transfer.error`) | red | `urgentAccent` |
+
+A warning or an error is said in the notification's `category`, which every
+notification already has, so an application needs no field of its own; critical
+is red whatever the category. `NotificationToastContent::tone` (`""`,
+`"warning"`, `"error"`) is what the toast read from it, and
+`NotificationToastStyle::AccentFor(content)` the colour that follows.
+
+**Two stock looks.** `NotificationToastStyle::Light()` - dark text on a light
+ground, what a default-constructed style is - and `NotificationToastStyle::Dark()`
+for a desktop whose bars are dark. A style also holds the action buttons'
+colours (`buttonColor`, `buttonHoverColor`, `buttonBorderColor`) and the close
+button's (`closeHoverColor`, `closePressedColor`), so a host can match its own
+panels:
+
+```cpp
+NotificationToastStyle style = NotificationToastStyle::Dark();
+style.background = Color(31, 31, 31);     // the desktop's panel colour
+toasts.SetStyle(style);                   // also restyles the toasts on screen
+```
+
 ## 2. Which notifications the host draws
 
 `ShouldShow(message)` is the whole rule: a live `system.notification` that is
@@ -60460,7 +60510,7 @@ the feed does not keep.
 |---|---|---|
 | A notification to draw arrives | shown on top of the stack; the oldest beyond the limit (4) goes | — |
 | The same id again, or one sent with `UltraMsgFlag_Replace` naming it | updated in place, its time starts again | — |
-| Its time is up (low 5 s, normal 8 s) | goes; a critical one stays until closed; the pointer resting on it holds it | — (the feed keeps the notification) |
+| Its time is up (low 5 s, normal 8 s) | goes; a critical one stays until closed, as does one the host was told to `Keep`; the pointer resting on it holds it | — (the feed keeps the notification) |
 | Click on the summary or body | goes | `system.notification.action` `{notificationId, actionId: "default"}` where the notification has a default action; otherwise nothing |
 | An action button | goes | `system.notification.action` `{notificationId, actionId}` |
 | × | goes | `system.notification.dismissed` `{notificationId, reason: "dismissed"}` |
@@ -60490,7 +60540,9 @@ if (!toasts.Connect())                            // hosts the broker when none 
 | `Ingest(message)` | What the subscription calls; a host or a test may feed messages itself. |
 | `Withdraw(id)`, `Dismiss(id)`, `InvokeAction(id, action)`, `ActivateBody(id)` | Take a toast away silently, or as its own controls do. |
 | `Tick(nowMs)`, `Hold(id, nowMs)`, `NowMs()` | Expiry and the pointer's hold; the host runs a timer, tests pass their own clock. |
-| `SetCorner`, `SetScreenMargins`, `SetMaxVisible`, `SetTimeouts(lowMs, normalMs)`, `SetStyle` | Placement and looks. |
+| `Keep(id)` | The toast stays until it is closed, acted on or withdrawn, whatever its urgency - a warning that must not be missed and is not critical (the desktop's first battery warning). A replacement is timed by its urgency again. |
+| `SetCorner`, `SetScreenMargins`, `SetMaxVisible`, `SetTimeouts(lowMs, normalMs)` | Placement and timing. |
+| `SetStyle(style)`, `GetStyle()` | The looks (§1); `SetStyle` restyles the toasts already on screen, so a host follows a theme change. |
 | `SetWindowsEnabled(false)` | No windows: tests, or a host that draws the toasts itself from `onShown`. |
 | `onShown`, `onAction`, `onDismissed` | Callbacks besides the bus posts. |
 | `GetToasts()`, `GetToastCount()`, `GetToastWindow(id)` | What is on screen, newest first. |
@@ -69636,8 +69688,8 @@ is the internal contract with the platform backends.
 
 | Call | What it does |
 |---|---|
-| `List(&error)` | The drives plugged in now, by name: `RemovableDrive { id, name, bus, sizeBytes, mountPoints, labels }`. `bus` is `"USB"`, `"SD card"`, `"FireWire"`, `"External"` or `""`; `labels[i]` names `mountPoints[i]`. A drive with nothing mounted (a blank card) is listed too. The system's own drive never is, even a USB disk the computer started from. `error` is set when the system service did not answer. |
-| `SafelyRemove(id, &error)` | Unmount the drive's volumes and power it off or eject it. False with a sentence for the person - most often that a program still has a file open on it. |
+| `List(&error)` | The drives plugged in now, by name: `RemovableDrive { id, name, bus, sizeBytes, mountPoints, labels }`. `bus` is `"USB"`, `"SD card"`, `"FireWire"`, `"External"` or `""` (*SD card* and *External* in the person's language, as is the name *Removable drive* of a drive that gives none); `labels[i]` names `mountPoints[i]`. A drive with nothing mounted (a blank card) is listed too. The system's own drive never is, even a USB disk the computer started from. `error` is set when the system service did not answer. |
+| `SafelyRemove(id, &error)` | Unmount the drive's volumes and power it off or eject it. False with a sentence for the person, in their language (`Tr`) - most often that a program still has a file open on it. What the system itself answered (UDisks' or macOS' own words, the name of the program Windows blames) stays as the system gave it. |
 | `GetBackendName()` | `"udisks2"`, `"win32"`, `"macos"` or `"null"`. |
 
 Both calls are synchronous. Listing is a quick system-service query; removing
@@ -72173,6 +72225,13 @@ editor->InsertInlineImageFromFile("/path/logo.png", "Logo");
 editor->InsertInlineImageFromMemory("icon.png", "image/png", bytes, "warning");
 ```
 
+The two `...FromFile` calls read the file through `LoadOfficePicture`
+(`UltraCanvasOfficeClipboard.h`): PNG, JPEG, GIF, BMP, TIFF, WebP, SVG, EMF
+and WMF are stored as they are; any other picture this build reads (HEIC,
+AVIF, TGA, QOI, a camera's raw ...) is stored as PNG, no larger than 4096
+pixels on its longer side; a file that is no picture is refused (`false`),
+whatever its name says.
+
 **A picture can sit in the text.** A run with `mediaIndex >= 0` *is* a picture -
 a logo mid-sentence, an icon in a heading - and its `text` is a single U+FFFC
 OBJECT REPLACEMENT CHARACTER. That placeholder gives the picture one character's
@@ -72496,10 +72555,14 @@ Automation on Windows (Narrator, NVDA, JAWS) and NSAccessibility on macOS
 Press inside the selection and drag: the text moves to where the drop caret
 shows, and stays selected; hold Ctrl at the drop to copy it instead. One undo
 step takes the move back. A press inside the selection that does not move is
-an ordinary click. Image files dropped from another application are inserted
-where they are dropped, as pictures in the line; `onFilesDropped` lets a host
-take other files (or all of them). `enableDragAndDrop = false` turns dragging
-the selection off. The editing core's `MoveRange(range, target, copy)` does the
+an ordinary click. Picture files dropped from another application are
+inserted where they are dropped, as pictures in the line - every type
+`IsOfficePictureFile` names, read as `InsertInlineImageFromFile` reads them;
+`onFilesDropped` lets a host take other files (or all of them). A drop that
+holds no picture is not handled (the event returns `false` and the caret
+stays where it was), so it reaches the element's parents and the window's
+event filters: UltraOffice opens a dropped document in a tab that way.
+`enableDragAndDrop = false` turns dragging the selection off. The editing core's `MoveRange(range, target, copy)` does the
 move.
 
 ## Find and replace
@@ -72582,6 +72645,13 @@ the text. The element also keeps the styled blocks in a process-local buffer:
 a paste whose clipboard text still matches what was copied uses them, so
 copy/paste **inside the application loses nothing** (between two documents the
 pictures come along; notes, comments and bookmarks stay behind).
+
+Pictures paste as pictures in the line at the caret
+(`GetClipboardPictures`, `UltraCanvasOfficeClipboard.h`): picture files
+copied in a file manager - the files, not their paths - and an image with no
+text beside it (a screenshot, a picture copied in a browser or a drawing
+program). Text with a picture of it beside it (a spreadsheet's cells, a
+browser's selection) pastes as the text.
 
 A paste from another application uses its HTML when it offers some
 (`UCRichDocument::FromHTML`, which reads it through the HTMLReader's
@@ -77347,6 +77417,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSlideEdit.md
 - [Pictures and charts](#pictures-and-charts)
 - [The slide sorter and the notes](#the-slide-sorter-and-the-notes)
 - [Copy and paste](#copy-and-paste)
+  - [Pictures from files](#pictures-from-files)
 - [Accessibility](#accessibility)
 - [Drawing and print](#drawing-and-print)
 - [Text and tables in place](#text-and-tables-in-place)
@@ -77408,7 +77479,7 @@ a step: `change` edits a copy of the slide.
 | Shapes | `MoveSelection`, `NudgeSelection`, `SetShapeBox`, `SetSelectionBox`, `SetShapeRotation`, `DeleteSelection`, `DuplicateSelection`, `BringToFront`, `SendToBack`, `BringForward`, `SendBackward`, `SetShapeText` |
 | Pictures | `SetPictureCropBox`, `SetPictureCrop`, `ResetPictureCrop`, `PictureFullBox` |
 | Charts | `SetShapeChart`, `ChartDataRows`, `ChartWithDataRows` |
-| Inserting | `InsertTextBox`, `InsertGeometry` (a preset outline), `InsertPicture` (bytes, kept in `deck.pictures`), `InsertShape`, `InsertTable` |
+| Inserting | `InsertTextBox`, `InsertGeometry` (a preset outline), `InsertPicture` (bytes, kept in `deck.pictures`; in the middle of the slide) and `InsertPictureAt` (its middle on a point, kept on the slide), `InsertShape`, `InsertTable` |
 | Text | `SetShapeText` (plain lines), `FormatSelectedText` (every run and paragraph of the selected shapes, table cells too), `AllSelectedText` (a toggle's state) |
 | Tables | `TableCellBox`, `TableCellAt`, `InsertTableRow`, `DeleteTableRow`, `InsertTableColumn`, `DeleteTableColumn` |
 | Clipboard | `CopySelection`, `CutSelection`, `Paste` (in place, or offset on the slide the shapes came from) |
@@ -77546,10 +77617,41 @@ came from. Anything copied since pastes through
 | a chart copied from a spreadsheet (the office clipboard) | a chart shape holding its data, as large as it was (`InsertChart`) |
 | cells: an HTML table that is the whole fragment, or tab-separated text | a table in the banded look holding the cells' text, a bold, italic or right-aligned cell kept (`InsertTable(box, cells)`) |
 | a document's selection (HTML) | a text box keeping bold, italic, underline, colour, size, alignment and list items (`InsertFormattedTextBox`) |
+| picture files copied in a file manager | a picture each - the files, not their paths - a quarter of an inch apart, all selected, the file's name the alternative text (`GetClipboardPictures`, `InsertPictureAt`) |
 | a picture (an image flavour and no text) | a picture, its proportions kept (`InsertPicture`) |
 | plain text | a text box, a paragraph a line, in the deck's body font |
 
 Each is one undo step and lands in the middle of the slide.
+
+### Pictures from files
+
+Picture files dropped on the element from another program become pictures
+on the slide being edited, their middle where they were let go (in the
+middle of the slide when they were let go beside it - on the strip, on the
+desk round the slide), several a quarter of an inch apart and all selected.
+`onFilesDropped(paths)` asks the host first; returning `true` takes the drop.
+A drop that holds no picture, and any drop on the slide sorter, is not
+handled, so it reaches the element's parents and the window (UltraOffice
+opens a dropped document in a tab).
+
+A picture comes in through `OfficePicture` (`UltraCanvasOfficeClipboard.h`)
+whichever way it arrives - a drop, a paste, a host's Insert picture:
+
+```cpp
+#include "UltraCanvasOfficeClipboard.h"
+OfficePicture picture;
+if (IsOfficePictureFile(path) && LoadOfficePicture(path, OfficePictureUse::Slide, picture))
+    edit->Editor().InsertPictureAt(picture.bytes, UCRichDocument::FileExtensionForMimeType(picture.mimeType),
+                                   picture.widthPx, picture.heightPx,
+                                   edit->Editor().SlideWidth() / 2, edit->Editor().SlideHeight() / 2, picture.title);
+```
+
+| Function | What it does |
+|---|---|
+| `IsOfficePictureFile(path)` | whether the name is a picture's: the types kept as they are, and every bitmap type `UltraCanvasFileLoader` reads |
+| `MakeOfficePicture(bytes, hint, use, picture)` | the bytes as a picture: PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF kept as they are (WebP too in a document; a deck gets it as PNG, which PowerPoint reads), anything else this build decodes stored as PNG, no larger than `kOfficePictureMaxSide` (4096) pixels; `false` for bytes that are no picture. `hint` is a file name (its stem becomes `title`) or a clipboard format |
+| `LoadOfficePicture(path, use, picture)` | the same from a file (a UTF-8 path) |
+| `GetClipboardPictures(use, pictures)` | what a paste takes as pictures: copied picture files, else the clipboard's image when no text is beside it |
 
 ```cpp
 #include "UltraCanvasOfficeClipboard.h"
@@ -77644,7 +77746,13 @@ row inserted under the header takes the body rows' look.
   with Ctrl+Shift+G; crop mode's left handle cropping half a picture (one
   step, drawn so); the sorter's click, Ctrl+click, Shift+click, a drag of two
   slides, Ctrl+D, Delete, a right-click and a double-click; a double-click on
-  a chart asking for its data.
+  a chart asking for its data; picture files dropped on the slide (where
+  they were let go, one undo step), beside it, among other files, with the
+  host asked first, and on the sorter.
+- `Tests/OfficeClipboardTest.cpp` - what pastes as what, and the pictures:
+  which files are pictures, a picture kept in its type or stored as PNG, a
+  file that is none refused, a clipboard image and copied picture files
+  pasted into a document and onto a slide, `InsertPictureAt`.
 - `Tests/PresentationPrintTest.cpp` - a slide drawn into a rectangle and
   nothing around it, prompt text, pages and the PDF.
 
@@ -84540,6 +84648,111 @@ bool region = LanguageTagsEqual("de", "de-AT");                                /
 - [`UltraCanvasSpellChecker.md`](UltraCanvasSpellChecker.md) - the first caller; its backend's `GetPreferredLanguageHint` is a tie-breaker after this
 - [`UltraCanvasLocalisationProposal.md`](UltraCanvasLocalisationProposal.md) - the language a catalogue is chosen by
 - [`UltraCanvasDesktopEntry.md`](UltraCanvasDesktopEntry.md) - reads the raw POSIX locale itself, because a `.desktop` file's `Name[de_DE@euro]` keys want the modifier the tag drops
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasSystemPower.md
+==============================================================================
+
+# UltraCanvasSystemPower
+
+<!-- doc-check: std::string error; -->
+
+What a desktop needs to save power while nobody is at the computer: how long
+the person has been away, whether a program asked that the screen stay on (a
+film playing), the screen's backlight, and suspending the computer.
+
+```cpp
+#include "UltraCanvasSystemPower.h"
+
+if (!UltraCanvasSystemPower::HasSystemPowerManager()) {
+    const int idle = UltraCanvasSystemPower::GetIdleSeconds();      // -1: not reported
+    if (idle >= 300 && !UltraCanvasSystemPower::IsIdleInhibited()) {
+        UltraCanvasSystemPower::SetScreenBrightness(20, &error);    // dim
+    }
+}
+```
+
+**Who needs it.** A desktop that is the only one in its session. The CPU's
+frequency and sleep states, the fans, and the shutdown when the battery is
+empty stay with the operating system whatever draws the desktop. Dimming the
+screen and suspending on idle are different: on Windows and macOS the system
+does them by its own power settings, but on Linux they are the desktop
+environment's job, and a session with no GNOME, Plasma or Xfce power manager
+has nobody doing it. `HasSystemPowerManager()` says which case this is, and
+the ULTRA OS desktop ([UltraDesktop](../UltraDesktop/README.md)) dims and
+suspends only where it answers false.
+
+Headers: `UltraCanvasSystemPower.h`; `UltraCanvasSystemPowerBackend.h` is the
+internal contract with the platform backend.
+
+## Calls
+
+Every call is static, synchronous and quick: a query to the X server, a file
+under `/sys`, one call on the system bus.
+
+| Call | What it answers |
+|---|---|
+| `HasSystemPowerManager(std::string* name = nullptr)` | Whether something else already dims the screen and suspends on idle: Windows or macOS itself, or on Linux a desktop environment's power manager on the session bus (`name`: "GNOME", "Plasma", "Xfce", "MATE", "Cinnamon"). A desktop does neither itself while this is true - two programs restoring the backlight after each other end at the wrong level. |
+| `GetIdleSeconds()` | Seconds since the last key press or pointer movement anywhere in the session; `-1` where the backend cannot tell. On Wayland the compositor says "idle" and "back", not a number: the time reads 0 for the first 5 seconds and while a window keeps the screen on, and counts from when the call noticed - so ask about once a second. |
+| `IsIdleInhibited(std::string* who = nullptr)` | Whether a program asked that the session not be treated as idle: a logind idle inhibitor (`systemd-inhibit --what=idle`), or - once `ServeIdleInhibition` runs - `org.freedesktop.ScreenSaver.Inhibit`, or on X11 a suspended X screen saver (`XScreenSaverSuspend`; `who` is "X screen saver", the server does not say which program). `who` is otherwise the program's own name for itself. |
+| `ServeIdleInhibition(std::string* error = nullptr)`, `StopServingIdleInhibition()` | Serve `org.freedesktop.ScreenSaver` (`Inhibit`, `UnInhibit`, on `/org/freedesktop/ScreenSaver` and `/ScreenSaver`) on the session bus, so that the programs that ask there - browsers, players - have somebody to ask. False when the name is taken (a screensaver serves it) or there is no session bus. A program that quits without `UnInhibit` loses its inhibition. On X11 the caller also becomes the X screen saver for as long (see *Notes*): with a bus or without. |
+| `GetScreenBrightness()` | The built-in screen's backlight, 0..100 of what the panel can do; `-1` where there is none to set (a desktop computer's monitor, a virtual machine). |
+| `SetScreenBrightness(int percent, std::string* error = nullptr)` | 1..100; 0 is refused, since on many panels it switches the light off altogether. False with the reason. |
+| `IsOnBattery()` | Whether the computer is running down its battery right now. False on mains power, with a battery held at a charge limit, and with no battery. |
+| `CanSuspend()`, `Suspend(std::string* error = nullptr)` | Suspend to RAM, as a desktop's "Suspend" does. `Suspend` returns when the system has accepted the request, not when the computer wakes again; false with the reason. |
+| `GetBackendName()` | `"logind+x11"`, `"logind+wayland"` (a Wayland build), or `"null"`. |
+
+## Backends
+
+| Platform | What answers |
+|---|---|
+| Linux | **Idle time:** the X server's `IDLETIME` counter (the SYNC extension), read on a connection of the module's own; a Wayland build asks the compositor (`ext-idle-notify-v1`, one notification of 5 seconds on a connection of the module's own) and reports `-1` where the compositor lacks the protocol. **Inhibitors:** logind's `ListInhibitors` ("idle" locks in "block" mode), the `org.freedesktop.ScreenSaver` service above, and on X11 the X screen saver's state (MIT-SCREEN-SAVER through `libXss`, loaded at run time where installed); on Wayland a window's `zwp_idle_inhibit` holds the compositor's notification back, so the idle time itself stays 0. **Backlight:** the firmware's or platform's device under `/sys/class/backlight` (else the first), written directly where the file is writable, else through logind's `Session.SetBrightness`. **On battery:** a power supply of type `Battery` - not a mouse's or keyboard's - that reports `Discharging`. **Suspend:** logind's `Manager.CanSuspend` and `Suspend`. **Power manager:** `org.gnome.SettingsDaemon.Power`, `org.kde.Solid.PowerManagement`, `org.xfce.PowerManager`, `org.mate.PowerManager`, `org.cinnamon.SettingsDaemon.Power` or `org.freedesktop.PowerManagement` owned on the session bus. |
+| Windows, macOS | `HasSystemPowerManager()` is true ("Windows", "macOS"): the system dims and suspends itself. The other calls say "not available" (`-1`, false). |
+| Elsewhere | Nothing is read: `-1` and false throughout. |
+
+## Trying it on a computer
+
+`SystemPowerProbe` (built with the tests, `Tests/SystemPowerProbe.cpp`) prints
+what the module and the battery reading answer on the computer it runs on -
+the place to look first on a laptop, since no automated test has a backlight
+or may suspend its runner:
+
+```
+SystemPowerProbe               # the readings, and the idle time over 3 s
+SystemPowerProbe --dim         # the screen to 30 % for 3 s, then back
+SystemPowerProbe --watch 60    # idle time and inhibition once a second
+SystemPowerProbe --suspend     # suspend the computer now
+```
+
+With `--watch` running, a film in a browser or a player must show as
+"kept awake by ...".
+
+## Notes
+
+- **Programs that keep the screen on through the X server alone.** One
+  that *resets* the screen saver every few seconds (`XResetScreenSaver`:
+  mpv, `xdg-screensaver reset`) sets the idle counter back to 0 with each
+  call, so `GetIdleSeconds` never grows for it. One that *suspends* the
+  saver (`XScreenSaverSuspend`: SDL games, older players) is told to nobody
+  by the server, but it shows: the saver's timeout passes and the saver is
+  still off. `IsIdleInhibited` reads that. For it to be readable before a
+  screen would dim, `ServeIdleInhibition` makes the caller the X screen
+  saver: a 1x1 window off the screen stands in for the blanking, and the
+  saver's timeout is 20 seconds - so the X server no longer blanks the
+  screen by itself while the caller runs. `StopServingIdleInhibition` puts
+  the user's timeout back; it is kept in a property on the root window
+  meanwhile (`_ULTRACANVAS_SCREEN_SAVER_BEFORE`), so a caller that dies
+  leaves the next one able to. Where another program is the saver already
+  (a locker such as xss-lock) nothing is taken, and its timeout is read the
+  same way. Without `libXss.so.1`, or with the saver switched off
+  (`xset s off`) and not taken, a suspension is not seen. A program that
+  suspends the saver while the person is already away is seen with the
+  next input, not before.
+- The reasons `SetScreenBrightness` and `Suspend` give go through `Tr`; what
+  the system itself answered stays inside them as the system gave it.
+- The battery's level and how long it lasts are part of
+  [UltraCanvasDesktopShell](UltraCanvasDesktopShell.md)'s device activity
+  (`batteryPercent`, `batterySecondsToEmpty`, `batterySecondsToFull`).
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTabExamples.md
@@ -100843,7 +101056,13 @@ std::thread([]() {
 ```
 
 Every call that changes something answers `false` with a sentence for the
-person in `error` ("Could not join HomeNet - is the password right?").
+person in `error` ("Could not join HomeNet - is the password right?"). The
+sentence is in the person's language (`Tr`, the standard catalogue
+`media/locale/<language>/Standard.json`), as are a status' `error` and a
+Bluetooth device's `kind` ("Headphones", "Keyboard"): show them as they
+are. Only what the system itself said - the part after the colon in
+"Could not connect: ..." (NetworkManager, BlueZ, Windows, macOS) - stays in
+the system's words.
 
 ## Wi-Fi
 
@@ -123005,8 +123224,10 @@ it is showing.
   - **Cards**: a card per category;
   - **Tree**: the categories as a tree beside a list of the chosen one's
     programs.
-  The window remembers the choice; UOS-Settings > Desktop > **Apps window**
-  sets it too.
+  The window remembers the choice; UOS-Settings > Launcher > Display >
+  **Apps window** sets it too. **App icons** on the same page puts each
+  icon on a light background plate; without it, the default, the icon
+  stands alone.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
   where the Start menu would open.
@@ -123218,8 +123439,12 @@ scrolls.
 
 On Linux, and on Windows when UltraDesktop runs instead of Explorer, the
 programs' **tray icons** (a chat program, a cloud drive, a VPN client)
-appear here too, above the services. A click opens the program, and a
-right-click opens its menu. On Linux UltraDesktop is then the tray every
+are reached from here too. They are not all put on the bar: the **Other**
+button, above the services, opens a list of them. A click on a program
+there is a click on its icon, a right-click opens its menu, and its switch
+**On the bar** gives the icon a place of its own on the info panel - switch
+it on for the programs you look at often, and leave the rest in the list.
+On the bar, a click opens the program, and a right-click opens its menu. On Linux UltraDesktop is then the tray every
 such program registers with, so another desktop's tray must not be running
 at the same time; the icons' menus are drawn by UltraDesktop, submenus and
 check marks included.
@@ -123458,8 +123683,9 @@ in again**.
 
 From then on, UltraDesktop is the whole desktop:
 
-- the programs' **tray icons** are on the info panel, and their balloons
-  appear as notifications;
+- the programs' **tray icons** are behind the info panel's **Other**
+  button (and on the bar, for those switched *On the bar* there), and their
+  balloons appear as notifications;
 - a tap of the **Win key** opens **Applications**;
 - **Win+V** opens UltraDesktop's clipboard history;
 - the **wallpaper** covers every monitor, and a monitor you plug in is covered
@@ -123609,8 +123835,9 @@ monitors: put the taskbar on the top or bottom edge, or make the right-hand
 monitor the primary.
 
 **I can't find the tray icons.** Beside Explorer they are in Explorer's
-taskbar; move the pointer to the bottom edge. Instead of Explorer they are on
-UltraDesktop's info panel.
+taskbar; move the pointer to the bottom edge. Instead of Explorer they are
+behind the **Other** button of UltraDesktop's info panel; a program's icon
+is on the bar itself once its switch *On the bar* is on in that list.
 
 **The taskbar shows no windows.** On macOS that is expected. On Linux, a window
 manager has to be running.
@@ -123731,7 +123958,8 @@ applications narrows the same way at both ends, and each wave starts 4 px
 from the icon next to it - as the right bar's wave does below the
 organiser.
 
-1. **System** — *ULTRA OS settings*, shown as the ULTRA OS logo, and the
+1. **System** — *ULTRA OS settings*, shown as the ULTRA OS logo with its
+   lettering under the emblem, and the
    *app starter*. *ULTRA OS settings* starts **UOS-Settings**, the system's settings application
    (`Docs/UOSSettings/README.md`), which opens on its *Desktop* page.
 2. **Running applications** — one button per application with open
@@ -123888,17 +124116,87 @@ the right-hand monitor the primary.
   | green dot | a link is up | Wi-Fi joined |
   | yellow dot | activity | loudspeaker playing, VPN up; download or upload traffic when `trafficIconColors` is off |
   | the icon in colour | traffic | the Download icon blue, the Upload icon orange while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else orange while something goes out |
-  | grey pill | a count or a value | Email unread (from UltraMail), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red below 25 %), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
+  | grey pill | a count or a value | Email unread (from UltraMail), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
   fill is as long as the battery is full, to the pixel (10 pixels, one per
   10 %; complete only at 100 %, at least one while any charge is left),
   drawn on the icon's own pixel grid so it stays sharp. Full: green inside
-  the white outline. Charging: green with a white bolt. Below 25 % on
-  battery: red.
+  the white outline. Charging: green with a white bolt. At the first
+  warning level or below (25 % unless changed) on battery: red.
   The percentage badge can be switched off - *Show the percentage* on the
   battery's right-click menu, or UOS-Settings > Desktop > Battery
   (`batteryPercent` in `desktop.json`); the tooltip still says it.
+
+  **Battery warnings.** When the battery, not charging, has fallen to the
+  first level (25 %) the desktop shows a notification with the amber stripe
+  of a warning - "Battery low: 25%", how long the battery still lasts
+  ("About 40 min left."), what to do, and *Battery details...*. At the
+  second level (5 %) it shows "Battery almost empty: 5%" in the first one's
+  place, with the red stripe of a critical notification. Neither goes by
+  itself: each stays until it is closed or the battery charges, so a
+  warning is not missed by whoever was not looking. A click on the text or
+  the button opens the battery panel, which then says the same; the panel
+  also says how long the battery lasts, or how long until it is full while
+  it charges ("Full in about 1 h 10 min."). The time is the system's
+  estimate from the rate of the moment and is left out while there is none
+  (just after the plug is pulled; no time to full on Windows). Each warning
+  comes once in a discharge: again only
+  after the battery has charged, or risen three percent above the level;
+  a battery already under both levels at the start gets the second only.
+  The two levels are UOS-Settings' *First battery warning* and *Second
+  battery warning* (Desktop; *Battery warnings...* on the battery's
+  right-click menu opens the page), each at one of a few levels or *Off* -
+  `batteryLowPercent` and `batteryCriticalPercent` in `desktop.json`, 0 for
+  off, else 1 to 99 with the second below the first. A running desktop
+  follows a change at once; the battery's icon is red from the first level
+  down (from 25 % while that warning is off). A hidden battery icon still
+  warns. Where the build has no notification toasts the warning is a
+  dialog. The warnings only say it: what the computer does when the
+  battery is empty - sleep, hibernate, shut down - and how the processor
+  saves power stay with the operating system (Windows' power plan, UPower
+  and systemd-logind on Linux), also where UltraDesktop is the shell.
+
+  **While nobody is at the computer.** Dimming the screen and suspending
+  on idle are the one part of power saving that, on Linux, is the desktop's
+  job. Where UltraDesktop is the only desktop in the session it does both:
+  after 5 minutes without a key press or a pointer movement the screen is
+  dimmed to 30 % of its brightness, and lit again the moment the person is
+  back; after 15 minutes on the battery the computer is suspended (on mains
+  power: never, unless chosen). The three times are UOS-Settings' *Dim the
+  screen after*, *Suspend on battery after* and *Suspend on mains power
+  after* (Desktop), each one of a few times or *Never* - `idleDimMinutes`,
+  `idleSuspendBatteryMinutes` and `idleSuspendMainsMinutes` in
+  `desktop.json`, 0 for never, else 1 to 1440 minutes; a running desktop
+  follows a change at once. Details:
+  - **A film keeps the screen on.** The desktop serves
+    `org.freedesktop.ScreenSaver`, which browsers and players ask for the
+    screen to stay on, and honours logind's idle inhibitors
+    (`systemd-inhibit --what=idle`). While a program asks, the screen is
+    neither dimmed nor the computer suspended; a program that quits loses
+    its say. On X11 a player that only tells the X server counts as well:
+    one that resets the X screen saver every few seconds never lets the
+    idle time grow, and one that suspends it is seen - for that the desktop
+    is the session's X screen saver while it runs (nothing is blanked by
+    the X server meanwhile; the X saver's own timeout is put back when the
+    desktop ends). On Wayland a window's idle inhibition is the
+    compositor's to honour: it reports no idle time while one is shown.
+  - **Not beside another power manager.** With GNOME's, Plasma's, Xfce's,
+    MATE's or Cinnamon's power manager in the session, and on Windows and
+    macOS, the system does this by its own settings and UltraDesktop leaves
+    it alone (`UltraCanvasSystemPower::HasSystemPowerManager`); UOS-Settings
+    says so on the three fields.
+  - **What it needs.** The idle time comes from the X server, or in a
+    Wayland session from the compositor (`ext-idle-notify`: sway, labwc,
+    KWin, Hyprland and the other wlroots compositors; with one that lacks
+    it nothing is dimmed or suspended); the
+    backlight is a laptop panel's - a monitor of its own has none, and is
+    left to the X server's display power management (DPMS, `xset dpms`); the suspend is logind's. A
+    brightness key pressed while the screen is dim is the person's choice
+    and is kept.
+  - **Once per stretch.** A computer that wakes without anybody touching
+    it is not sent back to sleep at once: the next suspend comes only
+    after somebody has used it again.
 
   The tooltip of every icon says it in words ("Wi-Fi: HomeNet", "Download:
   1.2 MB/s", "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
@@ -123928,25 +124226,51 @@ the right-hand monitor the primary.
   they are mounted, each with *Safely remove*: its volumes are unmounted once
   everything is written out and the drive is powered off, after which the
   panel says it can be pulled out - or that a program still has a file open
-  on it. Below them, the other USB devices. The list follows what is
+  on it, which it also says in a warning dialog (over the panel, or over the
+  desktop when the panel has closed meanwhile), so that a drive that is not
+  ready is not pulled out unnoticed. While one drive is being removed the
+  other *Safely remove* buttons are grey. A drive's size and mount point
+  stand on a line of their own under its name and button. Below them, the
+  other USB devices. The list follows what is
   plugged in while the panel is open. Through UDisks2 on Linux,
   Windows' "Safely Remove Hardware", and Finder's Eject on macOS.
 - **Wi-Fi**: the Wi-Fi panel beside the bar - Wi-Fi on a switch, the network
-  joined, and the networks in reach with their signal and security. *Connect*
-  joins a saved or open network at once and asks for the password of a new
-  one (kept only once the network has been joined, so a mistyped password is
-  not saved); *Disconnect* leaves the network, *Forget* deletes its saved
-  password, *Scan* looks again, *Traffic* opens UltraNetMonitor. The list is
-  read again every five seconds while the panel is open. Through
+  joined, and the networks in reach, each with its signal, security and
+  state on a line of its own under its name and buttons ("connecting..."
+  while it is being joined), and the signal again as a bar of five
+  sections under its *Connect* / *Disconnect* button: one section lit for
+  each fifth of the signal's strength, to be read at a glance. *Connect*
+  joins a saved or open network at once; on a new one that needs a password
+  it opens the password field in the list, directly under that network's
+  name, with *Join* and *Cancel* beside it (the password is kept only once
+  the network has been joined, so a mistyped one is not saved). *Disconnect*
+  leaves the network, *Forget* deletes its saved password, *Scan* looks
+  again, *Traffic* opens UltraNetMonitor. Whatever fails - a wrong password,
+  a network out of reach, a switch that does not move - says why in a
+  warning dialog over the panel, which stays open under it; after a wrong
+  password the field is back under the network for another try, and a
+  failure that comes after the panel was closed still shows its dialog. The
+  list is read again every five seconds while the panel is open (it stands
+  still while a password is typed). The status line at the panel's foot is
+  as tall as its text, up to five lines. Through
   NetworkManager on Linux, Windows' Wi-Fi service, and CoreWLAN on macOS,
   which shows network names only once Location Services allows UltraDesktop
   (the panel says so until then). On Windows and macOS *System settings*
   opens the system's own page.
 - **Bluetooth**: the Bluetooth panel - Bluetooth on a switch, *My devices*
   with *Connect* / *Disconnect* and *Remove* (unpair), the device's kind and,
-  where it reports it, its battery, and *Add device*, which looks for devices
-  in pairing mode for a minute and lists them with *Pair* (pair, trust,
-  connect). Through BlueZ on Linux, the Bluetooth API on Windows, IOBluetooth
+  where it reports it, its battery on a line of their own under its name and
+  buttons, and *Add device*, which looks for devices in pairing mode for a
+  minute and lists them with *Pair* (pair, trust, connect). Where the
+  system reports how strongly a device is received (BlueZ on Linux, while
+  it looks for devices), the device's first button has the same bar of five
+  sections under it as a Wi-Fi network's, and every row is as tall while
+  any has one. The row of a
+  device being paired, connected, disconnected or removed says so in that
+  line ("Keyboard · connecting..."). Whatever fails -
+  a pairing, a connection, the switch - says why in a warning dialog over the
+  panel, as in the Wi-Fi panel; a pairing refused in the panel's own prompt
+  does not. Through BlueZ on Linux, the Bluetooth API on Windows, IOBluetooth
   on macOS. Windows switches Bluetooth on and off only in its own settings,
   which *System settings* opens, and shows its own prompt when a device wants
   a code. On Linux and macOS the panel shows the code itself: the six digits
@@ -123963,10 +124287,17 @@ the right-hand monitor the primary.
   volume keys shows.
 - **Tray icons**: where the desktop hosts the notification area - as the
   shell on Windows, and on Linux, where it is the StatusNotifierWatcher the
-  tray programs register with - the programs' icons sit above the services.
-  A click opens the program; a right click opens its menu, which on Linux
-  the program hands over as data and the desktop draws itself, submenus
-  and check marks included.
+  tray programs register with - the programs' icons are reached from the
+  info panel. A program's icon is not on the bar by itself: a dozen programs
+  would fill it. They wait behind the **Other** button, the first of the
+  panel's icons, which opens a small panel with a row for each program: a
+  click on the row is a click on the icon, a right click opens the
+  program's menu, and the switch *On the bar* gives the icon a place of its
+  own on the info panel, above the services (`trayOnBar` in `desktop.json`),
+  or takes it back. The button shows only while an icon waits behind it. A
+  click on an icon on the bar opens the program; a right click opens its
+  menu, which on Linux the program hands over as data and the desktop draws
+  itself, submenus and check marks included.
 
   When the organiser leaves the panel short of room — five or more desktops
   on a 900 px screen — the panel scrolls rather than losing its last items:
@@ -124032,7 +124363,8 @@ already.
   moves the selected icons together (kept in `desktopIcons` by the entries'
   names) until the pointer is over another program's window (the windows
   the Task Manager lists, read when the drag starts): the icons go back and
-  the files continue as a native file drag (XDND on X11, OLE on Windows),
+  the files continue as a native file drag (XDND on X11, OLE on Windows, an
+  AppKit dragging session on macOS),
   which that program takes; one that moved them makes their icons go. A
   right click offers, for the whole selection, *Open*, *Show in the file
   manager*, *Rename* (one icon), *Delete* (into the trash, after one
@@ -124090,20 +124422,35 @@ UOS-Settings is followed within a second.
     desktop's settings); *Back to …* - or dragging it back - returns it to
     the category its own name gives it.
   - **Sub-categories.** A category with more than eight applications (UOS-
-    Settings > Desktop > *Sub-categories*) is split into its kinds - Web
+    Settings > Launcher > Display > *Sub-categories*) is split into its kinds - Web
     browsers, Email, Painting, Photos, Text editors; for Games 3D, Retro,
     Board games, Adventure, Strategy and Simulation - with *Other* last.
   - **A card per category.** Each category is a card: a coloured bar at its
     left edge (teal for Recent, Office, Graphics and CAD, red for Internet,
     Video and Audio, amber for Games, Tools, System and the folders), the
     category's name over the number of applications in it, and its
-    applications to the right as tiles - the icon on a plate, the name under
+    applications to the right as tiles - the icon, the name under
     it on two lines (then "…"; the tooltip has the whole name). A split
     category shows each sub-category's heading over its own tiles, inside
     the card.
+  - **One grid.** Every tile of a display stands in one grid of columns. A
+    sub-category takes the columns its tiles stand in and the next one
+    beside it starts on a column again, so the tiles of one line stand under
+    those of the line above whatever the headings' lengths. A heading has
+    its tiles' columns and the gap after them; a longer one ends in "…" and
+    its tooltip has it whole. The group boxes share their
+    columns across the window: a box across it holds twice the columns of
+    one of two side by side, at the same places, and between two tiles is
+    what lies between the last tile of the left box and the first of the
+    right one. The tiles of the group boxes take the width that leaves
+    (104 px at least); the cards' are 104 px wide.
+  - **Icons with or without a plate.** An icon stands alone, or on a plate -
+    a light rounded square behind it, white in the light look: UOS-Settings
+    > Launcher > Display > *App icons* (`appsIconPlate` in the desktop's
+    settings, off unless chosen). The icon is in the same place either way.
   - **Three displays.** The switch at the window's top left - *Group
     boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
-    UOS-Settings > Desktop > *Apps window*; kept as `appsDisplay` in the
+    UOS-Settings > Launcher > Display > *Apps window*; kept as `appsDisplay` in the
     desktop's settings, the group boxes unless chosen otherwise; a settings
     file from before 0.18.0 whose `appsView` was the tree opens on the tree).
     *Cards* is the card per category above. *Tree* shows the groups as a
@@ -124123,9 +124470,10 @@ UOS-Settings is followed within a second.
   - **Names and lines.** A name too long for its tile goes on two lines
     after a space, `-`, `.` or `_`, or where a small letter meets a capital
     (*Ultra / Clipboard*, *SmartHome / Center*). A resize that changes how
-    many tiles a line holds lays the tiles out again, so a group that no
-    longer fits on one line - the suite's, in a narrow window - takes
-    another.
+    many tiles a line holds - for the group boxes, whose tiles follow the
+    window's width, any change of that width - lays the tiles out again, so
+    a group that no longer fits on one line - the suite's, in a narrow
+    window - takes another.
   - **Sized to its content.** The window opens centred on the screen and as
     high as its cards need, staying at least one taskbar's thickness away
     from every edge of the screen; with more applications than that holds,
@@ -124227,8 +124575,15 @@ buttons and a close button, newest on top, four at most.
   opens the mail); a button does what it says; × dismisses it. The
   application is told either way.
 - A toast goes by itself after 8 seconds (5 for a low-priority one) - not
-  while the pointer rests on it - and a critical one (battery low) stays until
-  closed. Gone from the screen is not gone: the message feed keeps it.
+  while the pointer rests on it - and a critical one stays until closed, as
+  do both battery warnings. Gone from the screen is not gone: the message
+  feed keeps it.
+- The toasts wear the bars' theme - dark beside dark bars, light beside
+  light ones, in the colours of the panels the bars open - and follow a
+  change of theme, also the ones on screen. The stripe on the left says
+  what kind of news it is: grey for a low-priority one, the accent colour
+  for an ordinary one, amber for a warning, red for a critical one or an
+  error (`UltraCanvasNotificationToast`).
 - On a desktop with its own notification server (GNOME, Plasma, dunst, ...)
   that server draws them and the desktop draws nothing, so nothing appears
   twice.
@@ -124309,6 +124664,11 @@ earlier versions kept under `~/.config` is moved on the first start):
   "theme": "dark",
   "dropFilesOn": "board",
   "batteryPercent": true,
+  "batteryLowPercent": 25,
+  "batteryCriticalPercent": 5,
+  "idleDimMinutes": 5,
+  "idleSuspendBatteryMinutes": 15,
+  "idleSuspendMainsMinutes": 0,
   "trafficMinutes": 15,
   "trafficIconColors": true,
   "hiddenInfoItems": [ "vpn" ],
@@ -124521,6 +124881,257 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/apps-window-names-regular-weight.md
+==============================================================================
+
+- **The Apps window's application names are no longer bold.** Every tile
+  had its name in bold, like the headings of the categories and
+  sub-categories above them, so a window full of applications read as all
+  headings. The names are in the regular weight now; the headings stay bold.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/apps-window-one-grid-icon-plate.md
+==============================================================================
+
+- **The Apps window's icons stand in one grid.** In a category split into
+  its sub-categories each sub-category was as wide as its own content - at
+  least 140 px, for its heading - and 12 px from the next, so the icons of
+  one line stood between those of the line above: *Calendar*, *Databases*
+  and *Finance* at one set of places, *Planning* and *Presentations* under
+  them at another. A sub-category now takes the columns of one grid its
+  tiles stand in, and the next one beside it starts on a column again
+  (`UltraDesktopAppStarter::AddSections`, `TileGrid`). Its heading has those
+  columns and the gap after them; a longer one ends in "…" as before, and
+  its tooltip now has it whole.
+  - The group boxes share their columns across the window: a box across it
+    (*Recently used apps*, the *ULTRA OS app suite*) holds twice the columns
+    of one of two side by side, at the same places, so an icon up there
+    stands over the icons of the two boxes under it. Between two tiles is
+    what lies between the last tile of the left box and the first of the
+    right one, and the tiles take the width that leaves (104 px at least),
+    so a box is filled to its right edge rather than ending in a strip too
+    narrow for one more tile.
+  - The group boxes' tiles follow the window's width, so any change of it
+    lays them out again; the cards' still only when a line holds another
+    number of tiles.
+  - The width of a line was reckoned 16 px too wide - the scrolling area's
+    own scrollbar track was not counted - so a line could be given one tile
+    more than it held, which then went to the next line. It is counted now
+    (`PageWidthOf`).
+  - The cards and the group boxes reach to the scrollbar. Each kept 16 px
+    free at its right "for the scrollbar", which the scrolling area already
+    keeps clear of them itself, so a strip of nothing as wide as a second
+    scrollbar stood beside the first. They stop 6 px short of it now, enough
+    for their own right edge to show (`kScrollbarGap`), and a line has the
+    10 px more.
+- **The plate behind an icon is a choice, and off to begin with.** Each icon
+  stood on a light rounded square - white in the light look. It stands
+  alone now unless *App icons: On a background plate* is ticked in
+  UOS-Settings > Launcher > Display (`appsIconPlate` in the desktop's
+  settings, `Hooks::iconPlate`). The icon is in the same place either way.
+- **What UOS-Settings changes about the Apps window reaches a running
+  desktop.** The desktop took the taskbar, the wallpaper, the widgets and
+  the rest from the settings file within a second, but not the Apps
+  window's display, its *Sub-categories* or *Recent shows*: it kept its own
+  and wrote them back over the choice with its next save, so the three
+  fields only worked while no desktop ran. They, and the plate, are taken
+  over now, and an open Apps window is built again with them
+  (`UltraDesktopWindow::CheckSettingsFile`, `UltraDesktopAppStarter::
+  SetOptions`).
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/bar-logo-with-lettering.md
+==============================================================================
+
+- **The bar's ULTRA OS button shows the logo with its lettering.** The
+  settings button at the head of the taskbar (the dock layout's strip, the
+  panel layout's header) showed the emblem alone; it now shows the emblem
+  with "ULTRA OS" under it - white "ULTRA" and red "OS" on a dark bar, dark
+  "ULTRA" and dark red "OS" on a light one (`ultraos-logo-text-dark.png`,
+  `ultraos-logo-text-light.png` in `media/icons/desktop/`). The button uses
+  the whole width of a vertical bar and the height of a horizontal one, and
+  the lettering's strokes are drawn heavier than in the full-size logo, so
+  that it can still be read at the bar's size.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/battery-warnings.md
+==============================================================================
+
+- **The desktop warns when the battery runs low.** The battery's icon
+  turned red below 25 % and that was all: nothing said so, and UOS-Settings'
+  Info bar page promised a warning that did not exist. When the battery, not
+  charging, has fallen to 25 % a notification now says "Battery low: 25%"
+  with what to do and a *Battery details...* button; at 5 % a second,
+  "Battery almost empty: 5%", takes its place with the red stripe of a
+  critical notification and stays until it is closed or the battery
+  charges. Each comes once in a discharge, also with the battery's icon
+  hidden. The battery panel says the same while the battery is at a
+  warning level.
+- **The two warning levels can be chosen.** UOS-Settings > Desktop has
+  *First battery warning* and *Second battery warning*, each at one of a few
+  levels or *Off* (`batteryLowPercent`, `batteryCriticalPercent` in
+  `desktop.json`); *Battery warnings...* on the battery's right-click menu
+  opens the page, and a running desktop follows a change at once. The
+  battery's icon is red from the first level down - at 25 % itself, where it
+  was red only below it.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/bluetooth-panel-rows-warning.md
+==============================================================================
+
+- **The Bluetooth panel's device rows show their whole info line.** A
+  device's kind and battery ("Headphones · battery 80%") shared the row
+  with *Disconnect* and *Remove* and were cut off where the buttons began,
+  as the Wi-Fi panel's were. The line now stands under the name and the
+  buttons at the row's whole width; both panels build their rows from one
+  place (`MakePanelRow`, `UltraDesktopPanelRow`).
+- **A Bluetooth change that fails says so in a warning dialog.** A device
+  that did not pair or connect, Bluetooth that did not switch, a search that
+  did not start: the reason stood only in the small line at the foot of the
+  panel. It now comes in a warning dialog over the panel, which stays open
+  under it, or over the desktop when the panel has closed meanwhile
+  (`UltraDesktopPopupPanel::Warn`, which the Wi-Fi panel uses too). A
+  pairing the person refuses in the panel's own prompt raises none.
+- **The status line of the Wi-Fi and Bluetooth panels is no longer cut
+  after two lines.** It is as tall as its text, from two lines up to five,
+  and the list above gives it the room; a text longer still is also the
+  line's tooltip.
+- **"connecting..." in the Wi-Fi panel is translated** in every language
+  the desktop has, not only in German.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/bluetooth-row-state-usb-panel-warning.md
+==============================================================================
+
+- **The Bluetooth panel's row says what is being done to its device.** While
+  a device is paired, connected, disconnected or removed, its info line reads
+  "Keyboard · connecting..." (pairing..., disconnecting..., removing...), as
+  the Wi-Fi panel's row of the network being joined does; before, only the
+  status line at the foot of the panel said so. Translated in every language
+  the desktop has.
+- **A failed *Safely remove* says so in a warning dialog.** The USB panel
+  wrote the reason only into the small line at its foot, and dropped it when
+  the panel had closed before the drive answered - a drive that could not be
+  unmounted then looked removed. The reason now comes in a warning dialog
+  over the panel, or over the desktop when the panel has closed
+  (`UltraDesktopPopupPanel::Warn`, as in the Wi-Fi and Bluetooth panels).
+- **The USB panel's drive rows show their whole info line.** A drive's size
+  and mount point shared the row with *Safely remove* and were cut off where
+  the button began. They now stand under the name and the button at the row's
+  whole width (`MakePanelRow`), the status line grows with its text from two
+  lines up to five (`MakePanelMessage`), and while one drive is being removed
+  the other rows' buttons are grey.
+- **Wi-Fi and Bluetooth failures are in the desktop's language.** The reasons
+  the panels and their warning dialogs show ("Could not join HomeNet - is the
+  password right?") and a Bluetooth device's kind ("Headphones") came from
+  the framework in English whatever the language; they are translated now
+  (see the framework's changelog).
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/bluetooth-signal-bar.md
+==============================================================================
+
+- **The Bluetooth panel shows a device's signal as a bar.** Where the system
+  reports how strongly a device is received - BlueZ on Linux, while *Add
+  device* looks for devices - the device's *Pair* or *Connect* / *Disconnect*
+  button has the bar of five sections under it that a Wi-Fi network's
+  button has. While any device has one every row is as tall, so the list
+  stays even; with none the rows are as before.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/idle-dimming-suspend-toast-look.md
+==============================================================================
+
+- **The screen is dimmed and the computer suspended while nobody is at
+  it.** On Linux that is the desktop's job, and where UltraDesktop was the
+  only desktop in the session nobody did it. After 5 minutes without input
+  the screen is now dimmed to 30 % of its brightness and lit again the
+  moment the person is back; after 15 minutes on the battery the computer
+  is suspended (never on mains power unless chosen). A film keeps the
+  screen on: the desktop serves `org.freedesktop.ScreenSaver`, which
+  browsers and players ask, and honours logind's idle inhibitors - and a
+  player that only suspends or resets the X screen saver. In a Wayland
+  session the idle time comes from the compositor. Beside
+  another desktop's power manager, and on Windows and macOS, the system
+  does this itself and the desktop leaves it alone. The three times are in
+  UOS-Settings > Desktop (`idleDimMinutes`, `idleSuspendBatteryMinutes`,
+  `idleSuspendMainsMinutes` in `desktop.json`).
+- **Notifications wear the bars' theme.** The toasts were light also
+  beside dark bars; they are dark there now, in the colours of the panels
+  the bars open, and follow a change of theme.
+- **The first battery warning is amber and stays.** Its stripe was the
+  accent blue of any notification, and it left after 8 seconds, missed by
+  whoever was not looking. It has the amber stripe of a warning now and
+  stays, like the second, until it is closed or the battery charges.
+- **The battery warnings and the battery panel say how long it lasts.**
+  "About 40 min left." before the advice in a warning and in the panel,
+  "Full in about 1 h 10 min." while the battery charges - where the system
+  gives a time.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/tray-icons-behind-other-organiser-spacing.md
+==============================================================================
+
+- **The info bar no longer fills up with every program's tray icon.** Where
+  the desktop hosts the tray, each program that has an icon got a place on
+  the bar by itself. Now only the icons the person puts there are on the
+  bar; the others wait behind an **Other** button, the first of the info
+  panel's icons, which opens a small panel with a row for each program
+  (`UltraDesktopTrayPanel`): a click on the row is a click on the icon, a
+  right click opens the program's menu, and the switch *On the bar* gives
+  the icon a place of its own on the bar or takes it back (`trayOnBar` in
+  `desktop.json`). No icon is on the bar to begin with; the button shows
+  only while an icon waits behind it, and carries the marker of a balloon
+  such a program shows where no toast draws it.
+- **Tray icons on the bar stand above the services again when the Email
+  icon is hidden.** A new icon was put "before Email", so without that icon
+  it landed under the services, at the bar's foot. It now goes before the
+  first service that is shown.
+- **The organiser's icons stand closer together.** The desktops, the
+  Sticker board, the notes, the widgets, UltraClipboard, Snip and UltraToDo
+  were 6 px apart, the info panel's icons under them 2 px; the organiser's
+  are 2 px apart too, in every layout.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/wifi-password-under-network.md
+==============================================================================
+
+- **The Wi-Fi panel asks for a password under the network's name.** *Connect*
+  on a new network that needs a password opened the password field at the
+  foot of the panel, under the whole list and away from the network it was
+  for. The field now opens in the list, directly under that network's name,
+  in one frame with it, with *Join* and *Cancel* beside it; the list
+  scrolls so that it shows, and stands still while a password is typed.
+- **A Wi-Fi change that fails says so in a warning dialog.** A wrong
+  password, a network out of reach, Wi-Fi that did not switch on or off, a
+  network that was not left or forgotten: the reason stood only in the small
+  line at the foot of the panel, easy to miss, and was lost when the panel
+  had been closed while the network was still being joined. It now comes in
+  a warning dialog over the panel, which stays open under it
+  (`UltraDesktopPopupPanel::HoldOpen`), or over the desktop when the panel
+  has closed. After a wrong password the field is back under the network
+  for another try.
+- **A network's signal and state are no longer cut off beside its
+  buttons.** The line under a network's name ("82% signal · WPA2 ·
+  connected") shared the row with *Disconnect* and *Forget* and ended in
+  "co…" where they began. It now has a line of its own under the name and
+  the buttons, at the row's whole width, and the network being joined says
+  "connecting..." there until it is joined or has failed.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/wifi-signal-bar.md
+==============================================================================
+
+- **The Wi-Fi panel shows each network's signal as a bar.** The signal stood
+  only as a number in the line under the network's name ("82% signal"),
+  which has to be read row by row to find the strongest network. Under each
+  network's *Connect* or *Disconnect* button there is now a 4 px high bar of
+  five sections, as wide as the button: one section is lit for each fifth
+  of the signal's strength (up to 20 %, 40 %, 60 %, 80 %, 100 %), none without a
+  signal. The number stays in the line under the name. The rows are 6 px
+  taller for it.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
@@ -127570,18 +128181,6 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
-
-==============================================================================
-FILE: Docs/UltraPress/changelog.d/start-window-text-size.md
-==============================================================================
-
-- **The start window follows the text size.** Every text in it is the
-  theme's size, and the window takes the page's height again when that
-  changes - a larger text size while it is open, a message of more lines.
-  A field's caption is never cut: its column widens for it ("Site name" at
-  a large text size), and one too long for half the row - a longer wording
-  in another language - is on two lines. (Framework:
-  `UltraCanvasStartPage` 1.7.1, `onHeightChanged`.)
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/README.md

@@ -1077,6 +1077,13 @@ editor->InsertInlineImageFromFile("/path/logo.png", "Logo");
 editor->InsertInlineImageFromMemory("icon.png", "image/png", bytes, "warning");
 ```
 
+The two `...FromFile` calls read the file through `LoadOfficePicture`
+(`UltraCanvasOfficeClipboard.h`): PNG, JPEG, GIF, BMP, TIFF, WebP, SVG, EMF
+and WMF are stored as they are; any other picture this build reads (HEIC,
+AVIF, TGA, QOI, a camera's raw ...) is stored as PNG, no larger than 4096
+pixels on its longer side; a file that is no picture is refused (`false`),
+whatever its name says.
+
 **A picture can sit in the text.** A run with `mediaIndex >= 0` *is* a picture -
 a logo mid-sentence, an icon in a heading - and its `text` is a single U+FFFC
 OBJECT REPLACEMENT CHARACTER. That placeholder gives the picture one character's
@@ -1400,10 +1407,14 @@ Automation on Windows (Narrator, NVDA, JAWS) and NSAccessibility on macOS
 Press inside the selection and drag: the text moves to where the drop caret
 shows, and stays selected; hold Ctrl at the drop to copy it instead. One undo
 step takes the move back. A press inside the selection that does not move is
-an ordinary click. Image files dropped from another application are inserted
-where they are dropped, as pictures in the line; `onFilesDropped` lets a host
-take other files (or all of them). `enableDragAndDrop = false` turns dragging
-the selection off. The editing core's `MoveRange(range, target, copy)` does the
+an ordinary click. Picture files dropped from another application are
+inserted where they are dropped, as pictures in the line - every type
+`IsOfficePictureFile` names, read as `InsertInlineImageFromFile` reads them;
+`onFilesDropped` lets a host take other files (or all of them). A drop that
+holds no picture is not handled (the event returns `false` and the caret
+stays where it was), so it reaches the element's parents and the window's
+event filters: UltraOffice opens a dropped document in a tab that way.
+`enableDragAndDrop = false` turns dragging the selection off. The editing core's `MoveRange(range, target, copy)` does the
 move.
 
 ## Find and replace
@@ -1486,6 +1497,13 @@ the text. The element also keeps the styled blocks in a process-local buffer:
 a paste whose clipboard text still matches what was copied uses them, so
 copy/paste **inside the application loses nothing** (between two documents the
 pictures come along; notes, comments and bookmarks stay behind).
+
+Pictures paste as pictures in the line at the caret
+(`GetClipboardPictures`, `UltraCanvasOfficeClipboard.h`): picture files
+copied in a file manager - the files, not their paths - and an image with no
+text beside it (a screenshot, a picture copied in a browser or a drawing
+program). Text with a picture of it beside it (a spreadsheet's cells, a
+browser's selection) pastes as the text.
 
 A paste from another application uses its HTML when it offers some
 (`UCRichDocument::FromHTML`, which reads it through the HTMLReader's

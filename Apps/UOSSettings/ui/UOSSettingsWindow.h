@@ -15,6 +15,12 @@
 //       its place (found by name through Open-Meteo), °C or °F, how often the
 //       widgets read their sources, and where share prices come from - Yahoo
 //       Finance (no key) or Finnhub, whose key is kept in an encrypted vault.
+//   Launcher > Display
+//       The desktop's Apps window, which lists every installed application:
+//       as group boxes, cards or a tree beside a list; when a category is
+//       split into its sub-categories; how many applications Recent shows;
+//       and whether each icon stands alone (the default) or on a background
+//       plate. In UltraDesktop's settings file, as the Desktop page's.
 //   File dialogs > Last used folder
 //       One folder for every application (Global) or one per application
 //       (Individual); under Individual a table lists the applications, each
@@ -36,6 +42,11 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.22.0 - Desktop: when the screen is dimmed and the computer suspended while nobody
+//                  is at it (idleDim_, idleSuspendBattery_, idleSuspendMains_)
+// Version: 0.21.0 - Desktop: the battery warnings' levels (batteryLow_, batteryCritical_)
+// Version: 0.20.0 - Launcher > Display (BuildLauncherPage): the Apps window's rows, moved
+//                  from Desktop, and App icons (appsIconPlate_)
 // Version: 0.19.0 - Desktop > Widgets (BuildWidgetsPage): the weather's place, units and
 //                  refresh, the stocks source and the Finnhub key
 // Version: 0.18.0 - Desktop > Traffic graph (traffic_)
@@ -119,6 +130,11 @@ private:
     void BuildInfoBarPage();
     void RefreshInfoBarPage();
     void SaveInfoBarPage();
+    // Launcher > Display: the Apps window's display, sub-categories, Recent
+    // count and icon plate, written to the desktop's settings file.
+    void BuildLauncherPage();
+    void RefreshLauncherPage();
+    void SaveLauncherPage();
     // Desktop > Widgets: the desktop's weather and widget board, written to
     // its settings file; the Finnhub key to the widgets' vault
     // (UltraDesktop::SaveStocksKey), on a worker thread.
@@ -172,6 +188,14 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> theme_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> dropFiles_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> battery_;   // the percentage badge or the icon only
+    // The battery warnings' levels, or off (DesktopSettings::batteryLowPercent / batteryCriticalPercent).
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> batteryLow_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> batteryCritical_;
+    // After how many minutes without input the screen is dimmed and the computer suspended, or never
+    // (DesktopSettings::idleDimMinutes / idleSuspendBatteryMinutes / idleSuspendMainsMinutes).
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleDim_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleSuspendBattery_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleSuspendMains_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> trafficIcons_;   // coloured icons or the yellow dot
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> traffic_;   // the span of the traffic panel's graph
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> wallpaper_;
@@ -179,9 +203,6 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> filer_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> desktops_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> toolApps_;   // toolAppsOnTaskbar
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsDisplay_;  // the Apps window: cards or group boxes
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsSplit_;    // split a category above N
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> recentShown_;  // Recent's count
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> boardDisplay_;  // Sticker board: text / thumbnail / row
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> boardPreview_;  // Sticker board: hover preview size
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> systemDesktop_;   // only where the platform has the switch
@@ -192,6 +213,12 @@ private:
     // Desktop > Info bar: one per DesktopSettings::InfoItems(), by its id.
     std::vector<std::pair<std::string, std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>>> infoItems_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> infoBarStatus_;
+    // Launcher > Display.
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsDisplay_;  // the Apps window: group boxes, cards or a tree
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsSplit_;    // split a category above N
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> recentShown_;  // Recent's count
+    std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> appsIconPlate_; // each icon on a background plate
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> launcherStatus_;
     // Desktop > Widgets.
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> weatherOnBar_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> widgetPlace_;            // the place chosen

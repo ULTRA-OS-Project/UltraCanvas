@@ -14,12 +14,18 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.5.0 - dimming and suspending on idle: the three times and IdleWatch
+// Version: 1.4.0 - the battery warnings: the two levels and BatteryWatch
+// Version: 1.3.0 - trayOnBar: the tray icons with a place on the info bar
+// Version: 1.2.0 - appsIconPlate: off by default, kept across a save
 // Version: 1.1.0 - the Pinned and ULTRA OS app suite groups; appsDisplay
 // Version: 1.0.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopAppCategories.h"
+#include "UltraDesktopBatteryWatch.h"
+#include "UltraDesktopIdleWatch.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopTraffic.h"
 
@@ -448,6 +454,7 @@ void TestSettings() {
     settings.appsSplitAbove = 12;
     settings.recentAppsShown = 6;
     settings.appsDisplay = "groups";
+    settings.appsIconPlate = true;
 
     DesktopSettings loaded;
     Check(loaded.FromJson(settings.ToJson()), "the settings read back");
@@ -457,6 +464,11 @@ void TestSettings() {
           "the threshold and Recent's count survive a save");
     Check(loaded.appsDisplay == "groups", "the Apps window's display survives a save");
     Check(DesktopSettings().appsDisplay == "groups", "the Apps window shows group boxes by default");
+    Check(loaded.appsIconPlate, "the icons' plate survives a save");
+    Check(!DesktopSettings().appsIconPlate, "the Apps window's icons stand on no plate by default");
+    DesktopSettings before;
+    Check(before.FromJson(R"({"appsDisplay":"cards"})") && !before.appsIconPlate,
+          "a settings file from before the choice has no plate either");
 
     DesktopSettings odd;
     Check(odd.FromJson(R"({"appsView":"cards","appsSplitAbove":1,"recentAppsShown":99})"), "odd values read");
@@ -692,6 +704,166 @@ void TestBatteryAndRamDisc() {
     Check(doubled.FromJson(R"({"hiddenInfoItems":["mail","mail","future-thing"]})", &error) &&
               doubled.hiddenInfoItems == std::vector<std::string>({"mail", "future-thing"}),
           "a repeated id is read once; an id this desktop does not know is kept");
+
+    std::cout << "\nThe tray icons with a place on the info bar\n";
+    DesktopSettings tray;
+    Check(tray.trayOnBar.empty() && !tray.TrayIconOnBar("ChatCube"),
+          "no program's tray icon is on the bar by itself");
+    tray.SetTrayIconOnBar("ChatCube", true);
+    tray.SetTrayIconOnBar("ChatCube", true);
+    tray.SetTrayIconOnBar("Teams", true);
+    tray.SetTrayIconOnBar("", true);
+    Check(tray.trayOnBar == std::vector<std::string>({"ChatCube", "Teams"}), "put there once each, never a nameless one");
+    DesktopSettings trayAgain;
+    Check(trayAgain.FromJson(tray.ToJson(), &error) && trayAgain.TrayIconOnBar("ChatCube") &&
+              trayAgain.TrayIconOnBar("Teams") && !trayAgain.TrayIconOnBar("OneDrive"),
+          "the choice survives a save");
+    trayAgain.SetTrayIconOnBar("ChatCube", false);
+    Check(!trayAgain.TrayIconOnBar("ChatCube") && trayAgain.trayOnBar.size() == 1, "and an icon is taken off again");
+    Check(DesktopSettings::TrayProgram("ChatCube", "ChatCube: 2 unread") == "ChatCube" &&
+              DesktopSettings::TrayProgram("", "Backup") == "Backup",
+          "kept by the program's name, or by the tooltip of a program that gives none");
+}
+
+// The battery warnings: the two levels kept across a save, and when a
+// reading calls for a warning.
+void TestBatteryWarnings() {
+    std::cout << "\nThe battery warnings\n";
+    DesktopSettings settings;
+    Check(settings.batteryLowPercent == 25 && settings.batteryCriticalPercent == 5,
+          "a new settings file warns at 25 % and at 5 %");
+    settings.batteryLowPercent = 40;
+    settings.batteryCriticalPercent = 0;
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()) && loaded.batteryLowPercent == 40 && loaded.batteryCriticalPercent == 0,
+          "the levels, and a warning switched off, are kept across a save");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"batteryLowPercent":10,"batteryCriticalPercent":30})") && odd.batteryLowPercent == 10 &&
+                  odd.batteryCriticalPercent == 9,
+          "a second level above the first reads as just below it");
+    Check(odd.FromJson(R"({"batteryLowPercent":250,"batteryCriticalPercent":-4})") && odd.batteryLowPercent == 99 &&
+                  odd.batteryCriticalPercent == 0,
+          "a level out of range is brought into it");
+
+    const BatteryWarning none = BatteryWarning::NoWarning;
+    BatteryWatch watch;
+    Check(watch.Update(true, 60, false, 25, 5) == none, "a battery above both levels warns of nothing");
+    Check(watch.Update(true, 26, false, 25, 5) == none, "nor one percent above the first");
+    Check(watch.Update(true, 25, false, 25, 5) == BatteryWarning::Low, "reaching the first level is the first warning");
+    Check(watch.Update(true, 24, false, 25, 5) == none && watch.Update(true, 12, false, 25, 5) == none,
+          "given once, not at every reading below it");
+    Check(watch.Update(true, 26, false, 25, 5) == none && watch.Update(true, 25, false, 25, 5) == none,
+          "a reading wavering around the level does not warn again");
+    Check(watch.Update(true, 5, false, 25, 5) == BatteryWarning::Critical, "reaching the second level is the second warning");
+    Check(watch.Update(true, 4, false, 25, 5) == none && watch.Raised() == BatteryWarning::Critical,
+          "given once too, and still standing");
+    Check(watch.Update(true, 4, true, 25, 5) == none && watch.Raised() == none, "charging takes the warning away");
+    Check(watch.Update(true, 6, true, 25, 5) == none, "and nothing warns while charging");
+    Check(watch.Update(true, 6, false, 25, 5) == BatteryWarning::Low, "the plug pulled under the first level warns again");
+    Check(watch.Update(true, 28, false, 25, 5) == none && watch.Raised() == none &&
+                  watch.Update(true, 25, false, 25, 5) == BatteryWarning::Low,
+          "three percent above the level it is armed again");
+
+    BatteryWatch start;
+    Check(start.Update(true, 3, false, 25, 5) == BatteryWarning::Critical,
+          "a battery already under both levels gets the second warning only");
+    BatteryWatch firstOff;
+    Check(firstOff.Update(true, 20, false, 0, 5) == none && firstOff.Update(true, 5, false, 0, 5) == BatteryWarning::Critical,
+          "the first warning switched off leaves the second");
+    BatteryWatch secondOff;
+    Check(secondOff.Update(true, 20, false, 25, 0) == BatteryWarning::Low && secondOff.Update(true, 1, false, 25, 0) == none,
+          "the second switched off leaves the first");
+    BatteryWatch raisedLevel;
+    Check(raisedLevel.Update(true, 35, false, 25, 5) == none && raisedLevel.Update(true, 35, false, 40, 5) == BatteryWarning::Low,
+          "a level raised above the battery's warns at once");
+    BatteryWatch mains;
+    Check(mains.Update(false, -1, false, 25, 5) == none && mains.Update(true, -1, false, 25, 5) == none,
+          "no battery, or a level not read, warns of nothing");
+}
+
+// While nobody is at the computer: the three times kept across a save, and
+// what a reading of the idle time calls for.
+void TestIdleWatch() {
+    std::cout << "\nDimming and suspending on idle\n";
+    DesktopSettings settings;
+    Check(settings.idleDimMinutes == 5 && settings.idleSuspendBatteryMinutes == 15 &&
+                  settings.idleSuspendMainsMinutes == 0,
+          "a new settings file dims after 5 minutes, suspends after 15 on the battery, never on mains power");
+    settings.idleDimMinutes = 0;
+    settings.idleSuspendBatteryMinutes = 30;
+    settings.idleSuspendMainsMinutes = 120;
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()) && loaded.idleDimMinutes == 0 && loaded.idleSuspendBatteryMinutes == 30 &&
+                  loaded.idleSuspendMainsMinutes == 120,
+          "the times, and \"never\", are kept across a save");
+    Check(loaded.FromJson(R"({"idleDimMinutes":-3,"idleSuspendBatteryMinutes":99999})") && loaded.idleDimMinutes == 0 &&
+                  loaded.idleSuspendBatteryMinutes == kIdleLongestMinutes,
+          "a time out of range is brought into it");
+
+    Check(IdleDimmedBrightness(100) == 30 && IdleDimmedBrightness(50) == 15, "a dimmed screen keeps 30 % of its brightness");
+    Check(IdleDimmedBrightness(2) == 1 && IdleDimmedBrightness(1) == -1 && IdleDimmedBrightness(-1) == -1,
+          "never down to nothing, and not at all with no backlight");
+
+    const IdleAction none = IdleAction::NoAction;
+    {
+        IdleWatch watch;   // dim after 5, suspend after 15 on the battery, never on mains
+        Check(watch.Update(10, true, false, 5, 15, 0) == none && watch.Update(299, true, false, 5, 15, 0) == none,
+              "nothing happens before the dimming time");
+        Check(!watch.AboutToAct(299, true, 5, 15, 0) && watch.AboutToAct(300, true, 5, 15, 0),
+              "the inhibitors are only asked for once a time is reached");
+        Check(watch.Update(300, true, false, 5, 15, 0) == IdleAction::Dim && watch.Dimmed(), "the screen is dimmed at it");
+        Check(watch.Update(301, true, false, 5, 15, 0) == none && !watch.AboutToAct(600, true, 5, 15, 0),
+              "once, not at every reading after it");
+        Check(watch.Update(899, true, false, 5, 15, 0) == none, "nothing more before the suspend time");
+        Check(watch.Update(900, true, false, 5, 15, 0) == IdleAction::Suspend, "the computer is suspended at it");
+        Check(watch.Update(905, true, false, 5, 15, 0) == none && watch.Update(4000, true, false, 5, 15, 0) == none,
+              "a computer that woke untouched is not suspended again");
+        Check(watch.Update(2, true, false, 5, 15, 0) == IdleAction::Restore && !watch.Dimmed(),
+              "the person's return lights the screen again");
+        Check(watch.Update(3, true, false, 5, 15, 0) == none, "once");
+        Check(watch.Update(300, true, false, 5, 15, 0) == IdleAction::Dim &&
+                      watch.Update(900, true, false, 5, 15, 0) == IdleAction::Suspend,
+              "and the next stretch of idleness dims and suspends again");
+    }
+    {
+        IdleWatch watch;
+        Check(watch.Update(3600, false, false, 5, 15, 0) == IdleAction::Dim &&
+                      watch.Update(7200, false, false, 5, 15, 0) == none,
+              "on mains power, with \"never\" there, the screen is dimmed and the computer stays on");
+        Check(watch.Update(7201, true, false, 5, 15, 0) == IdleAction::Suspend,
+              "pulling the plug brings the battery's time into force");
+    }
+    {
+        IdleWatch watch;
+        Check(watch.Update(3600, false, false, 5, 15, 60) == IdleAction::Suspend, "mains power has its own time");
+        Check(watch.Update(3601, false, false, 5, 15, 60) == IdleAction::Dim,
+              "a first reading past both times suspends, then dims");
+    }
+    {
+        IdleWatch watch;
+        Check(watch.Update(1000, true, true, 5, 15, 0) == none && !watch.Dimmed(),
+              "a film playing: neither dimmed nor suspended");
+        Check(watch.Update(1001, true, false, 5, 15, 0) == IdleAction::Suspend, "until the film has ended");
+        watch = IdleWatch();
+        Check(watch.Update(300, true, false, 5, 15, 0) == IdleAction::Dim &&
+                      watch.Update(400, true, true, 5, 15, 0) == none && watch.Dimmed(),
+              "a screen already dimmed is not lit by a program's wish");
+        Check(watch.Update(1, true, true, 5, 15, 0) == IdleAction::Restore, "only by the person");
+    }
+    {
+        IdleWatch watch;
+        Check(watch.Update(5000, true, false, 0, 0, 0) == none && !watch.AboutToAct(5000, true, 0, 0, 0),
+              "everything set to \"never\": nothing is done");
+        Check(watch.Update(-1, true, false, 5, 15, 0) == none, "nor while the idle time is unknown");
+        Check(watch.Update(300, true, false, 5, 15, 0) == IdleAction::Dim &&
+                      watch.Update(301, true, false, 0, 15, 0) == IdleAction::Restore,
+              "dimming switched off while the screen is dim lights it again");
+        Check(watch.Update(300, true, false, 5, 15, 0) == IdleAction::Dim &&
+                      watch.Update(-1, true, false, 5, 15, 0) == IdleAction::Restore,
+              "as does an idle time that can no longer be read");
+        Check(watch.Update(200, true, false, 10, 3, 0) == IdleAction::Suspend && !watch.Dimmed(),
+              "a suspend time shorter than the dimming time suspends an undimmed screen");
+    }
 }
 
 int main() {
@@ -711,6 +883,8 @@ int main() {
     TestLayout();
     TestTraffic();
     TestBatteryAndRamDisc();
+    TestBatteryWarnings();
+    TestIdleWatch();
     std::cout << (g_failures == 0 ? "All passed\n" : std::to_string(g_failures) + " failed\n");
     return g_failures == 0 ? 0 : 1;
 }

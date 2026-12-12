@@ -1,3 +1,201 @@
+#### 2026-12-12 *0.4.37*
+- **The Apps window's application names are no longer bold.** Every tile
+  had its name in bold, like the headings of the categories and
+  sub-categories above them, so a window full of applications read as all
+  headings. The names are in the regular weight now; the headings stay bold.
+- **The Apps window's icons stand in one grid.** In a category split into
+  its sub-categories each sub-category was as wide as its own content - at
+  least 140 px, for its heading - and 12 px from the next, so the icons of
+  one line stood between those of the line above: *Calendar*, *Databases*
+  and *Finance* at one set of places, *Planning* and *Presentations* under
+  them at another. A sub-category now takes the columns of one grid its
+  tiles stand in, and the next one beside it starts on a column again
+  (`UltraDesktopAppStarter::AddSections`, `TileGrid`). Its heading has those
+  columns and the gap after them; a longer one ends in "…" as before, and
+  its tooltip now has it whole.
+  - The group boxes share their columns across the window: a box across it
+    (*Recently used apps*, the *ULTRA OS app suite*) holds twice the columns
+    of one of two side by side, at the same places, so an icon up there
+    stands over the icons of the two boxes under it. Between two tiles is
+    what lies between the last tile of the left box and the first of the
+    right one, and the tiles take the width that leaves (104 px at least),
+    so a box is filled to its right edge rather than ending in a strip too
+    narrow for one more tile.
+  - The group boxes' tiles follow the window's width, so any change of it
+    lays them out again; the cards' still only when a line holds another
+    number of tiles.
+  - The width of a line was reckoned 16 px too wide - the scrolling area's
+    own scrollbar track was not counted - so a line could be given one tile
+    more than it held, which then went to the next line. It is counted now
+    (`PageWidthOf`).
+  - The cards and the group boxes reach to the scrollbar. Each kept 16 px
+    free at its right "for the scrollbar", which the scrolling area already
+    keeps clear of them itself, so a strip of nothing as wide as a second
+    scrollbar stood beside the first. They stop 6 px short of it now, enough
+    for their own right edge to show (`kScrollbarGap`), and a line has the
+    10 px more.
+- **The plate behind an icon is a choice, and off to begin with.** Each icon
+  stood on a light rounded square - white in the light look. It stands
+  alone now unless *App icons: On a background plate* is ticked in
+  UOS-Settings > Launcher > Display (`appsIconPlate` in the desktop's
+  settings, `Hooks::iconPlate`). The icon is in the same place either way.
+- **What UOS-Settings changes about the Apps window reaches a running
+  desktop.** The desktop took the taskbar, the wallpaper, the widgets and
+  the rest from the settings file within a second, but not the Apps
+  window's display, its *Sub-categories* or *Recent shows*: it kept its own
+  and wrote them back over the choice with its next save, so the three
+  fields only worked while no desktop ran. They, and the plate, are taken
+  over now, and an open Apps window is built again with them
+  (`UltraDesktopWindow::CheckSettingsFile`, `UltraDesktopAppStarter::
+  SetOptions`).
+- **The bar's ULTRA OS button shows the logo with its lettering.** The
+  settings button at the head of the taskbar (the dock layout's strip, the
+  panel layout's header) showed the emblem alone; it now shows the emblem
+  with "ULTRA OS" under it - white "ULTRA" and red "OS" on a dark bar, dark
+  "ULTRA" and dark red "OS" on a light one (`ultraos-logo-text-dark.png`,
+  `ultraos-logo-text-light.png` in `media/icons/desktop/`). The button uses
+  the whole width of a vertical bar and the height of a horizontal one, and
+  the lettering's strokes are drawn heavier than in the full-size logo, so
+  that it can still be read at the bar's size.
+- **The desktop warns when the battery runs low.** The battery's icon
+  turned red below 25 % and that was all: nothing said so, and UOS-Settings'
+  Info bar page promised a warning that did not exist. When the battery, not
+  charging, has fallen to 25 % a notification now says "Battery low: 25%"
+  with what to do and a *Battery details...* button; at 5 % a second,
+  "Battery almost empty: 5%", takes its place with the red stripe of a
+  critical notification and stays until it is closed or the battery
+  charges. Each comes once in a discharge, also with the battery's icon
+  hidden. The battery panel says the same while the battery is at a
+  warning level.
+- **The two warning levels can be chosen.** UOS-Settings > Desktop has
+  *First battery warning* and *Second battery warning*, each at one of a few
+  levels or *Off* (`batteryLowPercent`, `batteryCriticalPercent` in
+  `desktop.json`); *Battery warnings...* on the battery's right-click menu
+  opens the page, and a running desktop follows a change at once. The
+  battery's icon is red from the first level down - at 25 % itself, where it
+  was red only below it.
+- **The Bluetooth panel's device rows show their whole info line.** A
+  device's kind and battery ("Headphones · battery 80%") shared the row
+  with *Disconnect* and *Remove* and were cut off where the buttons began,
+  as the Wi-Fi panel's were. The line now stands under the name and the
+  buttons at the row's whole width; both panels build their rows from one
+  place (`MakePanelRow`, `UltraDesktopPanelRow`).
+- **A Bluetooth change that fails says so in a warning dialog.** A device
+  that did not pair or connect, Bluetooth that did not switch, a search that
+  did not start: the reason stood only in the small line at the foot of the
+  panel. It now comes in a warning dialog over the panel, which stays open
+  under it, or over the desktop when the panel has closed meanwhile
+  (`UltraDesktopPopupPanel::Warn`, which the Wi-Fi panel uses too). A
+  pairing the person refuses in the panel's own prompt raises none.
+- **The status line of the Wi-Fi and Bluetooth panels is no longer cut
+  after two lines.** It is as tall as its text, from two lines up to five,
+  and the list above gives it the room; a text longer still is also the
+  line's tooltip.
+- **"connecting..." in the Wi-Fi panel is translated** in every language
+  the desktop has, not only in German.
+- **The Bluetooth panel's row says what is being done to its device.** While
+  a device is paired, connected, disconnected or removed, its info line reads
+  "Keyboard · connecting..." (pairing..., disconnecting..., removing...), as
+  the Wi-Fi panel's row of the network being joined does; before, only the
+  status line at the foot of the panel said so. Translated in every language
+  the desktop has.
+- **A failed *Safely remove* says so in a warning dialog.** The USB panel
+  wrote the reason only into the small line at its foot, and dropped it when
+  the panel had closed before the drive answered - a drive that could not be
+  unmounted then looked removed. The reason now comes in a warning dialog
+  over the panel, or over the desktop when the panel has closed
+  (`UltraDesktopPopupPanel::Warn`, as in the Wi-Fi and Bluetooth panels).
+- **The USB panel's drive rows show their whole info line.** A drive's size
+  and mount point shared the row with *Safely remove* and were cut off where
+  the button began. They now stand under the name and the button at the row's
+  whole width (`MakePanelRow`), the status line grows with its text from two
+  lines up to five (`MakePanelMessage`), and while one drive is being removed
+  the other rows' buttons are grey.
+- **Wi-Fi and Bluetooth failures are in the desktop's language.** The reasons
+  the panels and their warning dialogs show ("Could not join HomeNet - is the
+  password right?") and a Bluetooth device's kind ("Headphones") came from
+  the framework in English whatever the language; they are translated now
+  (see the framework's changelog).
+- **The Bluetooth panel shows a device's signal as a bar.** Where the system
+  reports how strongly a device is received - BlueZ on Linux, while *Add
+  device* looks for devices - the device's *Pair* or *Connect* / *Disconnect*
+  button has the bar of five sections under it that a Wi-Fi network's
+  button has. While any device has one every row is as tall, so the list
+  stays even; with none the rows are as before.
+- **The screen is dimmed and the computer suspended while nobody is at
+  it.** On Linux that is the desktop's job, and where UltraDesktop was the
+  only desktop in the session nobody did it. After 5 minutes without input
+  the screen is now dimmed to 30 % of its brightness and lit again the
+  moment the person is back; after 15 minutes on the battery the computer
+  is suspended (never on mains power unless chosen). A film keeps the
+  screen on: the desktop serves `org.freedesktop.ScreenSaver`, which
+  browsers and players ask, and honours logind's idle inhibitors - and a
+  player that only suspends or resets the X screen saver. In a Wayland
+  session the idle time comes from the compositor. Beside
+  another desktop's power manager, and on Windows and macOS, the system
+  does this itself and the desktop leaves it alone. The three times are in
+  UOS-Settings > Desktop (`idleDimMinutes`, `idleSuspendBatteryMinutes`,
+  `idleSuspendMainsMinutes` in `desktop.json`).
+- **Notifications wear the bars' theme.** The toasts were light also
+  beside dark bars; they are dark there now, in the colours of the panels
+  the bars open, and follow a change of theme.
+- **The first battery warning is amber and stays.** Its stripe was the
+  accent blue of any notification, and it left after 8 seconds, missed by
+  whoever was not looking. It has the amber stripe of a warning now and
+  stays, like the second, until it is closed or the battery charges.
+- **The battery warnings and the battery panel say how long it lasts.**
+  "About 40 min left." before the advice in a warning and in the panel,
+  "Full in about 1 h 10 min." while the battery charges - where the system
+  gives a time.
+- **The info bar no longer fills up with every program's tray icon.** Where
+  the desktop hosts the tray, each program that has an icon got a place on
+  the bar by itself. Now only the icons the person puts there are on the
+  bar; the others wait behind an **Other** button, the first of the info
+  panel's icons, which opens a small panel with a row for each program
+  (`UltraDesktopTrayPanel`): a click on the row is a click on the icon, a
+  right click opens the program's menu, and the switch *On the bar* gives
+  the icon a place of its own on the bar or takes it back (`trayOnBar` in
+  `desktop.json`). No icon is on the bar to begin with; the button shows
+  only while an icon waits behind it, and carries the marker of a balloon
+  such a program shows where no toast draws it.
+- **Tray icons on the bar stand above the services again when the Email
+  icon is hidden.** A new icon was put "before Email", so without that icon
+  it landed under the services, at the bar's foot. It now goes before the
+  first service that is shown.
+- **The organiser's icons stand closer together.** The desktops, the
+  Sticker board, the notes, the widgets, UltraClipboard, Snip and UltraToDo
+  were 6 px apart, the info panel's icons under them 2 px; the organiser's
+  are 2 px apart too, in every layout.
+- **The Wi-Fi panel asks for a password under the network's name.** *Connect*
+  on a new network that needs a password opened the password field at the
+  foot of the panel, under the whole list and away from the network it was
+  for. The field now opens in the list, directly under that network's name,
+  in one frame with it, with *Join* and *Cancel* beside it; the list
+  scrolls so that it shows, and stands still while a password is typed.
+- **A Wi-Fi change that fails says so in a warning dialog.** A wrong
+  password, a network out of reach, Wi-Fi that did not switch on or off, a
+  network that was not left or forgotten: the reason stood only in the small
+  line at the foot of the panel, easy to miss, and was lost when the panel
+  had been closed while the network was still being joined. It now comes in
+  a warning dialog over the panel, which stays open under it
+  (`UltraDesktopPopupPanel::HoldOpen`), or over the desktop when the panel
+  has closed. After a wrong password the field is back under the network
+  for another try.
+- **A network's signal and state are no longer cut off beside its
+  buttons.** The line under a network's name ("82% signal · WPA2 ·
+  connected") shared the row with *Disconnect* and *Forget* and ended in
+  "co…" where they began. It now has a line of its own under the name and
+  the buttons, at the row's whole width, and the network being joined says
+  "connecting..." there until it is joined or has failed.
+- **The Wi-Fi panel shows each network's signal as a bar.** The signal stood
+  only as a number in the line under the network's name ("82% signal"),
+  which has to be read row by row to find the strongest network. Under each
+  network's *Connect* or *Disconnect* button there is now a 4 px high bar of
+  five sections, as wide as the button: one section is lit for each fifth
+  of the signal's strength (up to 20 %, 40 %, 60 %, 80 %, 100 %), none without a
+  signal. The number stays in the line under the name. The rows are 6 px
+  taller for it.
+
 #### 2026-12-10 *0.4.36*
 - **The Apps window opens in front, and comes back when asked for again.**
   On Windows it could open behind the desktop - from the Win key, or after
