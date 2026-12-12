@@ -7,6 +7,10 @@
 // unchanged and without unsaved changes, so Save asks for a name. The
 // template file itself is left as it was.
 //
+// Files dropped on the window (HandleDroppedFiles): a document opens in a
+// tab, a template as a new untitled one; picture files are not the window's
+// (the document or slide under the pointer takes them) and open nothing.
+//
 // Opens a window: skips without a display, fails instead when
 // ULTRACANVAS_TEST_DISPLAY_REQUIRED is set (build.yml's framework window
 // tests). The settings folder is a temporary one (XDG_CONFIG_HOME), so the
@@ -131,6 +135,33 @@ int main() {
         Check(static_cast<int>(open.size()) == expected && open.back().path.empty(),
               t.name + ": opened by its name, untitled too");
         Check(Bytes(file) == before && fs::last_write_time(file, ec) == writtenBefore, t.name + ": the template is unchanged");
+    }
+
+    std::printf("\n=== Files dropped on the window ===\n");
+    {
+        const fs::path dropped = settings / "dropped";
+        fs::create_directories(dropped, ec);
+        const fs::path note = dropped / PathFromUtf8("Notiz f\xC3\xBCr morgen.md");
+        {
+            std::ofstream out(note, std::ios::binary);
+            out << "# A note\n\nDropped on the window.\n";
+        }
+        const size_t before = window->GetDocuments().size();
+        Check(!window->HandleDroppedFiles({}), "an empty drop is not the window's");
+        Check(!window->HandleDroppedFiles({PathToUtf8(dropped / "photo.png"), PathToUtf8(dropped / "scan.JPG")}) &&
+                  window->GetDocuments().size() == before,
+              "pictures are left to the document or slide they were dropped on");
+        Check(window->HandleDroppedFiles({PathToUtf8(note)}), "a dropped document is the window's");
+        auto open = window->GetDocuments();
+        Check(open.size() == before + 1 && open.back().kind == OfficeKind::Document &&
+                  open.back().path == PathToUtf8(note) && !open.back().modified,
+              "...and opens in a tab under its name");
+        // A document among pictures: the document opens.
+        if (!offered.empty()) {
+            Check(window->HandleDroppedFiles({PathToUtf8(dropped / "photo.png"), offered.front().path}) &&
+                      window->GetDocuments().size() == before + 2 && window->GetDocuments().back().path.empty(),
+                  "a dropped template among pictures opens as a new untitled document");
+        }
     }
 
     window->Close();

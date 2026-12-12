@@ -348,6 +348,34 @@ The **Start** tab opens a file, lists the recent ones, starts a new
 document, spreadsheet or presentation, shows the templates (below), and has
 a *Settings...* button with a gear.
 
+## Dropping and pasting files and pictures
+
+| What | Where | What happens |
+|---|---|---|
+| Documents, spreadsheets, presentations dragged from a file manager | anywhere on the window - the Start tab, the tabs, a toolbar, an open file | each opens in a tab of its kind, as from *Open...* (a template as a new untitled one; a file that is none of the three kinds with the reason said) |
+| Picture files dragged from a file manager | a document | pictures in the line where they were let go |
+| | a slide | pictures with their middle where they were let go (beside the slide: in its middle), a quarter of an inch apart, all selected |
+| Picture files copied in a file manager, then Ctrl+V | a document, a slide | the pictures - not their paths - at the caret, or in the middle of the slide |
+| A picture on the clipboard (a screenshot, *Copy image* in a browser, a selection in a drawing program), then Ctrl+V | a document, a slide | the picture |
+| Text with a picture of it beside it (a spreadsheet's cells, a browser's selection) | a document, a slide | the text |
+
+Pictures of every type this build reads are taken, by *Insert > Picture*
+too: PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF are stored as they are (WebP
+too in a document), anything else - HEIC, AVIF, TGA, a camera's raw file, and
+WebP on a slide - as PNG, no larger than 4096 pixels on its longer side, so
+that Word, PowerPoint and LibreOffice show the saved file's pictures. A file
+whose name ends like a picture's and is none adds nothing.
+
+Not yet: a drop that mixes documents and pictures opens the documents and
+leaves the pictures; a spreadsheet takes no pictures (its model has none);
+and on macOS nothing can be dropped on any UltraCanvas window - the
+platform layer delivers no file drops there - so pictures come in by paste
+and *Insert > Picture*, files by *Open...*.
+`Tests/OfficeClipboardTest.cpp`, `Tests/SlideEditElementTest.cpp`,
+`Tests/RichTextEditElementTest.cpp` and
+`Tests/UltraOfficeTemplateWindowTest.cpp` (files dropped on the window) hold
+it.
+
 ## New from template
 
 A template is an ordinary .ott / .dotx (documents), .ots / .xltx

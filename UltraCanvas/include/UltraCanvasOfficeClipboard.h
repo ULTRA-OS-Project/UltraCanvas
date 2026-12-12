@@ -20,6 +20,16 @@
 //                     other program. A document pastes it as a chart frame, a
 //                     slide as a chart shape - a static copy; a live link to
 //                     the cells is a later step.
+//   a picture         an image on the clipboard with no text beside it (a
+//                     screenshot, a picture copied in a browser or a drawing
+//                     program), or picture files copied in a file manager:
+//                     GetClipboardPictures. A document pastes each at the
+//                     caret, a slide as a picture shape.
+//
+// A picture comes into an office document three ways - pasted, dropped on it
+// as a file, chosen in a dialog - and all three read it here
+// (LoadOfficePicture, MakeOfficePicture), so each takes every picture type
+// this build decodes and stores it in a type the office file formats carry.
 //
 // Nothing here needs a window: the converters are plain functions, and the
 // office clipboard reads the system clipboard only to know whether it is
@@ -31,8 +41,10 @@
 //       PptxTableCells cells = PptxTableCellsFromRows(rows);   // a slide table's cells
 //   }
 //
+// Version: 1.1.0 - pictures: OfficePicture, IsOfficePictureFile, LoadOfficePicture, MakeOfficePicture,
+//                  GetClipboardPictures (a clipboard image, picture files copied in a file manager)
 // Version: 1.0.0 - tables, text and shapes between the flavours; the office clipboard's chart
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -105,5 +117,48 @@ bool CopyChartToClipboard(const RichChart& chart, int widthPx, int heightPx);
 // anything else was copied since, or none was copied.
 bool GetClipboardChart(RichChart& chart, int& widthPx, int& heightPx);
 void ClearClipboardChart();
+
+// ===== PICTURES =====
+// A picture on its way into an office document, in a type its file formats
+// carry.
+struct OfficePicture {
+    std::vector<uint8_t> bytes;
+    std::string mimeType;   // "image/png", "image/jpeg", "image/svg+xml" ...
+    std::string name;       // a file name ending in the type's extension: "photo.jpg", "picture.png"
+    std::string title;      // its file's name without the extension ("photo"); empty when it came without a file
+    int widthPx = 0;        // its size in pixels; 0 where the type states none
+    int heightPx = 0;       // (a metafile)
+};
+
+// Which office file takes the picture. Both keep PNG, JPEG, GIF, BMP, TIFF,
+// SVG, EMF and WMF as they are; a text document keeps WebP too, which
+// OpenDocument carries and a presentation's writers do not. Every other type
+// the image pipeline decodes - HEIC, AVIF, JPEG XL, TGA, ICO, a camera's raw
+// file ... - is stored as PNG, at most kOfficePictureMaxSide pixels on its
+// longer side (a 48-megapixel photo is a hundred megabytes as PNG).
+enum class OfficePictureUse { Document, Slide };
+constexpr int kOfficePictureMaxSide = 4096;
+
+// True when `path` (UTF-8) names a picture by its extension: one of the
+// types above or any bitmap type this build reads
+// (UltraCanvasFileLoader's inventory). Reads nothing.
+bool IsOfficePictureFile(const std::string& path);
+// `bytes` as an office picture. The bytes say which type they are; `hint` -
+// a file name, a MIME type ("image/png") or a bare subtype ("png"), as the
+// clipboard backends name an image - names the picture and settles what the
+// bytes leave open. False when they are not a picture this build reads.
+bool MakeOfficePicture(const std::vector<uint8_t>& bytes, const std::string& hint, OfficePictureUse use,
+                       OfficePicture& picture);
+// The picture file at `path` (UTF-8), read through UltraCanvasFileLoader (a
+// compressed .svgz as its SVG). False for a file that is missing, empty or
+// not a picture this build reads.
+bool LoadOfficePicture(const std::string& path, OfficePictureUse use, OfficePicture& picture);
+
+// The pictures the system clipboard holds for a paste: the picture files
+// among the files copied in a file manager (their names are on the clipboard
+// as text as well, and are not what to paste), else its image when there is
+// no text beside it - cells copied in a spreadsheet come with a picture of
+// themselves, and there the cells are pasted. False when it holds neither.
+bool GetClipboardPictures(OfficePictureUse use, std::vector<OfficePicture>& pictures);
 
 } // namespace UltraCanvas

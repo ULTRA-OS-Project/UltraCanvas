@@ -37,9 +37,16 @@
 // Paste takes the shapes copied here while the system clipboard still holds
 // what Copy put there (their text and HTML, for other programs); else what
 // the system clipboard holds, through UltraCanvasOfficeClipboard.h: a chart
-// copied from a spreadsheet as a chart, cells (an HTML table or tab-separated
-// text) as a table, a picture as a picture, a document's selection (HTML)
-// or plain text as a text box.
+// copied from a spreadsheet as a chart, pictures - an image with no text
+// beside it, or picture files copied in a file manager - as pictures, cells
+// (an HTML table or tab-separated text) as a table, a document's selection
+// (HTML) or plain text as a text box.
+//
+// Picture files dropped on the slide from another program become pictures
+// with their middle where they were dropped (several a step apart), of any
+// picture type this build reads (LoadOfficePicture); onFilesDropped sees a
+// drop first, and a drop holding no picture is not handled, so it reaches
+// the element's parents and the window.
 //
 // To assistive technology it is a canvas (AccessibleRole::Canvas) named by
 // the slide shown, whose parts are the slide strip ({0}: a list, a part per
@@ -54,6 +61,8 @@
 //   edit->SetDeck(deck);
 //   edit->onEditText = [edit](int shape) { /* ask for the text */ edit->Editor().SetShapeText(shape, "Hello"); };
 //
+// Version: 1.7.0 - picture files dropped on the slide become pictures there (onFilesDropped first); Paste
+//                  takes picture files copied in a file manager, and every picture type this build reads
 // Version: 1.6.0 - a finger's drag on the slide moves its shapes; it never scrolls the view around it
 // Version: 1.5.0 - groups (Ctrl+G, Ctrl+Shift+G, a double-click selects inside), a group framed and
 //                  turned as one; crop mode (SetCropMode); the slide sorter (SetView); onEditChart
@@ -137,6 +146,10 @@ public:
     // shown), `shape` the shape under it on the slide (-1: none, or in the
     // strip); `windowX`, `windowY` where, for a menu.
     std::function<void(bool inStrip, int slide, int shape, int windowX, int windowY)> onContextMenu;
+    // Files dropped from another program (UTF-8 paths). Return true to
+    // consume them; otherwise the picture files among them become pictures
+    // on the slide, where they were dropped.
+    std::function<bool(const std::vector<std::string>& paths)> onFilesDropped;
 
     // ===== ELEMENT =====
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
@@ -193,6 +206,7 @@ private:
     int announcedSlide_ = -1;
     void AnnounceAccessibleSelection();
     bool PasteFromSystemClipboard();
+    bool OnFileDrop(const UCEvent& event);
     int editingCellShape_ = -1, editingCellRow_ = -1, editingCellCol_ = -1;
 
     UCSlideDeckEditor editor_;

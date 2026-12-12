@@ -38,6 +38,8 @@
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasOfficeClipboard.h"   // IsOfficePictureFile
+#include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -152,6 +154,10 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
     layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     InstallEventFilter("office-shortcuts", [this](const UCEvent& event) { return HandleShortcut(event); },
                        {UCEventType::KeyDown});
+    // Files dropped anywhere on the window - the Start tab, the tab strip, a
+    // toolbar, an open document - before the element under them sees them.
+    InstallEventFilter("office-drop", [this](const UCEvent& event) { return HandleDroppedFiles(event.droppedFiles); },
+                       {UCEventType::Drop});
 
     tabs_ = std::make_shared<UltraCanvasTabbedContainer>("office-tabs");
     // The strip takes the keyboard when F6 brings it there (Left / Right go
@@ -650,6 +656,25 @@ void UltraOfficeWindow::NewFromTemplate(const std::string& path) {
 
 void UltraOfficeWindow::OpenPaths(const std::vector<std::string>& paths) {
     for (const std::string& path : paths) OpenPath(path);
+}
+
+// A drop from a file manager. What is not a picture opens, each file in a
+// tab of its kind, as from the Open dialog (a template as a new document, a
+// file that is none of the three kinds with the reason said). A drop of
+// pictures alone is not the window's: the document or the slide under it
+// takes them where they were dropped (UltraCanvasRichTextEdit,
+// UltraCanvasSlideEdit), so it is passed on.
+bool UltraOfficeWindow::HandleDroppedFiles(const std::vector<std::string>& paths) {
+    std::vector<std::string> open;
+    for (const std::string& path : paths) {
+        if (!path.empty() && !IsOfficePictureFile(path)) open.push_back(path);
+    }
+    if (open.empty()) return false;
+    // The tooltip of what the files were dragged over (a tile of the Start
+    // tab) would stay beside the tab that opens.
+    UltraCanvasTooltipManager::HideTooltipImmediately();
+    OpenPaths(open);
+    return true;
 }
 
 void UltraOfficeWindow::OpenPath(const std::string& given) {

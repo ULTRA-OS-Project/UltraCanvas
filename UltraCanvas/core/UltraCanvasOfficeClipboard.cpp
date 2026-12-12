@@ -1,8 +1,10 @@
 // core/UltraCanvasOfficeClipboard.cpp
 // Copy and paste between the office elements (include/UltraCanvasOfficeClipboard.h).
 //
+// Version: 1.1.0 - pictures: a file or a clipboard image as an office picture (kept in its type, or
+//                  stored as PNG), the clipboard's pictures for a paste
 // Version: 1.0.0 - tables, text and shapes between the flavours; the office clipboard's chart
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #include "UltraCanvasOfficeClipboard.h"
 
@@ -11,7 +13,9 @@
 #include "UltraCanvasCSVImport.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasClipboardDib.h"
+#include "UltraCanvasFileLoader.h"
 #include "UltraCanvasImage.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasRichDocumentChart.h"
 #include "UltraCanvasTextUtils.h"
@@ -19,6 +23,8 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cstring>
+#include <filesystem>
 #include <functional>
 #include <mutex>
 
@@ -505,6 +511,207 @@ void ClearClipboardChart() {
     office.hasChart = false;
     office.chart = RichChart();
     office.text.clear();
+}
+
+// ===== PICTURES =====
+
+namespace {
+
+std::string LowerAscii(std::string text) {
+    for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return text;
+}
+
+// "photo.JPG" -> "jpg"; "" without one.
+std::string ExtensionOf(const std::string& name) {
+    const size_t slash = name.find_last_of("/\\");
+    const size_t dot = name.rfind('.');
+    if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) return std::string();
+    return LowerAscii(name.substr(dot + 1));
+}
+
+// "folder/photo.heic" -> "photo".
+std::string StemOf(const std::string& name) {
+    const size_t slash = name.find_last_of("/\\");
+    std::string file = slash == std::string::npos ? name : name.substr(slash + 1);
+    const size_t dot = file.rfind('.');
+    if (dot != std::string::npos && dot > 0) file.erase(dot);
+    return file;
+}
+
+bool StartsWith(const std::vector<uint8_t>& bytes, const char* magic, size_t count, size_t at = 0) {
+    return bytes.size() >= at + count && std::memcmp(bytes.data() + at, magic, count) == 0;
+}
+
+// What the bytes are, for the types an office file keeps as they are; ""
+// for anything else.
+std::string SniffOfficePictureType(const std::vector<uint8_t>& bytes) {
+    if (StartsWith(bytes, "\x89PNG", 4)) return "image/png";
+    if (StartsWith(bytes, "\xFF\xD8", 2)) return "image/jpeg";
+    if (StartsWith(bytes, "GIF8", 4)) return "image/gif";
+    if (StartsWith(bytes, "II*\0", 4) || StartsWith(bytes, "MM\0*", 4)) return "image/tiff";
+    if (StartsWith(bytes, "RIFF", 4) && StartsWith(bytes, "WEBP", 4, 8)) return "image/webp";
+    // An enhanced metafile's header record says " EMF" at byte 40; a Windows
+    // metafile starts with the placeable header's key, or with its own
+    // header (type 1 or 2, a header of nine words).
+    if (StartsWith(bytes, "\x01\0\0\0", 4) && StartsWith(bytes, " EMF", 4, 40)) return "image/x-emf";
+    if (StartsWith(bytes, "\xD7\xCD\xC6\x9A", 4)) return "image/x-wmf";
+    if ((StartsWith(bytes, "\x01\0\x09\0", 4) || StartsWith(bytes, "\x02\0\x09\0", 4)) && bytes.size() >= 18) {
+        return "image/x-wmf";
+    }
+    // A bitmap: "BM", then the file's size, which a text starting with BM
+    // does not hold.
+    if (StartsWith(bytes, "BM", 2) && bytes.size() >= 26) {
+        const uint32_t stated = static_cast<uint32_t>(bytes[2]) | (static_cast<uint32_t>(bytes[3]) << 8) |
+                                (static_cast<uint32_t>(bytes[4]) << 16) | (static_cast<uint32_t>(bytes[5]) << 24);
+        if (stated == bytes.size() || stated == 0) return "image/bmp";
+    }
+    // SVG: its root element within the first kilobytes (after a declaration,
+    // a doctype, comments).
+    const size_t head = std::min<size_t>(bytes.size(), 4096);
+    const std::string start(reinterpret_cast<const char*>(bytes.data()), head);
+    if (start.find("<svg") != std::string::npos && start.find('\0') == std::string::npos) return "image/svg+xml";
+    return std::string();
+}
+
+bool KeptAsItIs(const std::string& mimeType, OfficePictureUse use) {
+    if (mimeType == "image/webp") return use == OfficePictureUse::Document;
+    return !mimeType.empty();
+}
+
+// The picture's size by a decode of its header, where the bytes do not say
+// it in a place SniffImagePixelSize reads.
+void MeasurePicture(OfficePicture& picture) {
+    if (UCRichDocument::SniffImagePixelSize(picture.bytes, picture.widthPx, picture.heightPx)) return;
+    picture.widthPx = picture.heightPx = 0;
+    if (picture.mimeType == "image/x-emf" || picture.mimeType == "image/x-wmf") return;
+    const std::shared_ptr<UCImage> image = UCImage::LoadFromMemory(picture.bytes);
+    if (image && image->IsValid()) {
+        picture.widthPx = image->GetWidth();
+        picture.heightPx = image->GetHeight();
+    }
+}
+
+// The decoded picture as PNG, no larger than kOfficePictureMaxSide on its
+// longer side. False when the image pipeline does not read the bytes.
+bool StoreAsPng(const std::vector<uint8_t>& bytes, OfficePicture& picture) {
+    const std::shared_ptr<UCImage> image = UCImage::LoadFromMemory(bytes);
+    if (!image || !image->IsValid() || image->GetWidth() <= 0 || image->GetHeight() <= 0) return false;
+    int width = image->GetWidth(), height = image->GetHeight();
+    const int longer = std::max(width, height);
+    if (longer > kOfficePictureMaxSide) {
+        const double scale = static_cast<double>(kOfficePictureMaxSide) / longer;
+        width = std::max(1, static_cast<int>(width * scale + 0.5));
+        height = std::max(1, static_cast<int>(height * scale + 0.5));
+    }
+    const auto pixmap = image->CreatePixmap(width, height, ImageFitMode::Fill);
+    if (!pixmap || !pixmap->IsValid()) return false;
+    pixmap->Flush();
+    const uint32_t* pixels = pixmap->GetPixelData();
+    const int rawWidth = pixmap->GetRawWidth(), rawHeight = pixmap->GetRawHeight();
+    if (!pixels || rawWidth <= 0 || rawHeight <= 0) return false;
+    const bool opaque = pixmap->IsOpaque();
+    ClipboardDib::RgbaImage rgba;
+    rgba.width = rawWidth;
+    rgba.height = rawHeight;
+    rgba.pixels.resize(static_cast<size_t>(rawWidth) * static_cast<size_t>(rawHeight) * 4);
+    for (size_t i = 0, count = static_cast<size_t>(rawWidth) * static_cast<size_t>(rawHeight); i < count; ++i) {
+        // Cairo's pixels are premultiplied; a PNG's are not.
+        const uint32_t p = pixels[i];
+        const uint32_t a = opaque ? 255u : (p >> 24) & 0xFFu;
+        uint32_t r = (p >> 16) & 0xFFu, g = (p >> 8) & 0xFFu, b = p & 0xFFu;
+        if (a > 0 && a < 255) {
+            r = std::min(255u, (r * 255u + a / 2) / a);
+            g = std::min(255u, (g * 255u + a / 2) / a);
+            b = std::min(255u, (b * 255u + a / 2) / a);
+        }
+        uint8_t* to = &rgba.pixels[i * 4];
+        to[0] = static_cast<uint8_t>(r);
+        to[1] = static_cast<uint8_t>(g);
+        to[2] = static_cast<uint8_t>(b);
+        to[3] = static_cast<uint8_t>(a);
+    }
+    if (!ClipboardDib::EncodePng(rgba, picture.bytes) || picture.bytes.empty()) return false;
+    picture.mimeType = "image/png";
+    picture.widthPx = rawWidth;
+    picture.heightPx = rawHeight;
+    return true;
+}
+
+} // namespace
+
+bool IsOfficePictureFile(const std::string& path) {
+    const std::string ext = ExtensionOf(path);
+    if (ext.empty()) return false;
+    static const char* const kKept[] = {"png", "jpg", "jpeg", "jfif", "gif", "bmp", "tif", "tiff",
+                                        "svg", "svgz", "webp", "emf", "wmf"};
+    for (const char* kept : kKept) {
+        if (ext == kept) return true;
+    }
+    for (const std::string& known : UltraCanvasFileLoader::GetSupportedLoadExtensions(MediaFormatCategory::Bitmap)) {
+        std::string bare = LowerAscii(known);
+        if (!bare.empty() && bare[0] == '.') bare.erase(0, 1);
+        if (bare == ext) return true;
+    }
+    return false;
+}
+
+bool MakeOfficePicture(const std::vector<uint8_t>& bytes, const std::string& hint, OfficePictureUse use,
+                       OfficePicture& picture) {
+    picture = OfficePicture();
+    if (bytes.empty()) return false;
+    // The hint as a file name: "photo.heic" has a stem; "image/png" and
+    // "png" name a type and no file.
+    const bool hintIsName = hint.find('.') != std::string::npos && hint.find('/') == std::string::npos;
+    const std::string stem = hintIsName ? StemOf(hint) : std::string();
+
+    std::string type = SniffOfficePictureType(bytes);
+    if (KeptAsItIs(type, use)) {
+        picture.bytes = bytes;
+        picture.mimeType = type;
+        MeasurePicture(picture);
+    } else if (!StoreAsPng(bytes, picture)) {
+        picture = OfficePicture();
+        return false;
+    }
+    picture.title = stem;
+    picture.name = (stem.empty() ? std::string("picture") : stem) + "." +
+                   UCRichDocument::FileExtensionForMimeType(picture.mimeType);
+    return true;
+}
+
+bool LoadOfficePicture(const std::string& path, OfficePictureUse use, OfficePicture& picture) {
+    picture = OfficePicture();
+    std::error_code ec;
+    if (path.empty() || !std::filesystem::is_regular_file(PathFromUtf8(path), ec)) return false;
+    FileBytesResult file = UltraCanvasFileLoader::LoadFile(path);
+    if (!file.success || file.bytes.empty()) return false;
+    return MakeOfficePicture(file.bytes, PathToUtf8(PathFromUtf8(path).filename()), use, picture);
+}
+
+bool GetClipboardPictures(OfficePictureUse use, std::vector<OfficePicture>& pictures) {
+    pictures.clear();
+    UltraCanvasClipboard* clipboard = GetClipboard();
+    if (!clipboard) return false;
+    // Picture files copied in a file manager: the files, not their names.
+    std::vector<std::string> files;
+    if (clipboard->GetFiles(files)) {
+        for (const std::string& file : files) {
+            OfficePicture picture;
+            if (IsOfficePictureFile(file) && LoadOfficePicture(file, use, picture)) pictures.push_back(std::move(picture));
+        }
+        if (!pictures.empty()) return true;
+    }
+    // An image with no text beside it.
+    std::string text;
+    if (clipboard->GetText(text) && !WithoutSpaces(text).empty()) return false;
+    std::vector<uint8_t> bytes;
+    std::string format;
+    if (!clipboard->GetImage(bytes, format) || bytes.empty()) return false;
+    OfficePicture picture;
+    if (!MakeOfficePicture(bytes, format, use, picture)) return false;
+    pictures.push_back(std::move(picture));
+    return true;
 }
 
 } // namespace UltraCanvas
