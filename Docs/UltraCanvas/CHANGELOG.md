@@ -1,3 +1,23 @@
+#### 2026-12-12 *0.9.670*
+- **`UltraCanvasFilerWidget::onFolderActivated`: a host can take over a
+  folder opened in a file display.** Double-click or Enter on a folder (or on
+  an archive the widget browses) asks the callback before the widget enters
+  it; `true` means the host did the navigating itself and the widget stays
+  where it is - or where the host put it from inside the callback - and
+  `false`, or no callback, keeps the built-in behaviour. For a display that
+  is one part of a larger one: UltraFiler's folder preview hands the step to
+  the folder display beside it. A shortcut to a folder is followed without
+  asking, and a file still goes to `onFileActivated`. Tested by
+  `FilerFolderActivatedTest` (Linux, macOS and Windows). Doc: *A host that
+  takes over an opened folder* in `UltraCanvasFilerWidget.md`.
+- **`UltraCanvasTreeView::ScrollTo` reaches a row that came on show since the
+  last frame.** The scroll range was the one the last frame measured, so a
+  row under a parent just opened through `TreeNode::Expand()` - which, unlike
+  `ExpandNode`, measures nothing - was stopped short of at the old end of the
+  list. `ScrollTo` measures the rows first. UltraFiler's folder tree opens
+  its branches that way when it follows the folder display. Tested by
+  `TreeViewRebuildScrollTest`.
+
 #### 2026-12-12 *0.9.669*
 - **HTMLReader: a line of text can be changed in the HTML source, and
   nothing else with it.** For editors of existing HTML files (UltraPress's
