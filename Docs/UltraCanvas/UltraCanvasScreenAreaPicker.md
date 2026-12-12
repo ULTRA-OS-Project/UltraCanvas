@@ -11,13 +11,17 @@ screenshots and recordings with it, and ChatCube's screenshot button puts the
 chosen area into the message being written.
 
 **File Location**: `include/UltraCanvasScreenAreaPicker.h`, `core/UltraCanvasScreenAreaPicker.cpp`
-**Version**: 1.2.2 - at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
+**Version**: 1.3.0 - the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
 **Author**: UltraCanvas Framework
 
 ## Features
 
 - ✅ The frozen screen, dimmed, with the dragged rectangle in full colour and
   its size in pixels beside it; a crosshair under the pointer
+- ✅ The **mouse pointer magnification glass**: a square in a corner showing
+  the capture's pixels around the pointer enlarged (four times unless set,
+  two to six), with a crosshair on the pointer's own pixel and the rectangle
+  being dragged drawn over them - see *The magnification glass*
 - ✅ **Window** mode: the window under the pointer is lit (the rest darker
   still) with its title and size; a click takes it, a drag still takes a
   rectangle
@@ -103,7 +107,8 @@ private:
 | `Open(shot, mode, windows, &error)` | Show `shot` (a `DesktopScreenImage` from `UltraCanvasDesktopShell::CaptureScreenImage`) over the screen and let the person choose. `windows` (screen pixels, bottom first) is what Window mode offers; empty, a click takes nothing and only rectangles are chosen. False with the reason when the picture could not be shown. |
 | `Close()` | Take the picker down without calling either callback. |
 | `SetMode(mode)` | The shape while it is open: `ScreenAreaMode::Rectangle` or `ScreenAreaMode::Window` (`FullScreen` is for the caller, which then takes the whole capture without the picker). |
-| `SetHintTop(top)` | Where the hint line starts from the top, in logical pixels - lower while something of the caller's sits over the top of the screen (UltraSnip's bar). |
+| `SetHintTop(top)` | Where the hint line starts from the top, in logical pixels - lower while something of the caller's sits over the top of the screen (UltraSnip's bar). The magnification glass's top corners start there too. |
+| `SetMagnifier(enabled, factor, size)` | The mouse pointer magnification glass: whether it shows, how many times the screen's size it enlarges (`ScreenArea::kMinMagnifierFactor` 2 to `kMaxMagnifierFactor` 6; `kDefaultMagnifierFactor` 4) and the square's side in logical pixels (`kMinMagnifierSize` 100 to `kMaxMagnifierSize` 400; `kDefaultMagnifierSize` 180). Values out of range are brought into it. Before `Open` or while open; without a call the glass shows at 4 times, 180 pixels across. |
 | `IsOpen()` | Whether it is on the screen. |
 | `GetPlacement(area)` | The rectangle of the screen the open picker covers, in the units a window is placed in and `UltraCanvasDesktopShell::ListScreens` counts: the capture's pixels on X11 and Windows, points on macOS, where the capture is one display. A window kept above the picker belongs on a monitor this touches (UltraSnip's bar). False while the picker is closed. |
 | `onSelected(area)` | The chosen rectangle in screen pixels, as the capture counts them (on X11 and Windows the pixels of `ListScreens` too; on macOS the captured display's own pixels, while `ListScreens` counts points). Called after the picker window has closed. |
@@ -190,6 +195,38 @@ if (picker.GetPlacement(covered)) {
     }
 }
 ```
+
+## The magnification glass
+
+Where a corner of the area has to sit on a pixel - the edge of a window, the
+last row of a table - the pointer alone is too coarse. The picker shows the
+glass UltraPaint has for its rectangle selection:
+
+- a square in a corner of the screen (the top right one first) with the
+  capture's pixels around the pointer enlarged, nearest-neighbour, so a
+  pixel reads as a pixel - the capture itself, undimmed;
+- the pointer's own pixel at its centre, marked by a crosshair along the
+  diagonals that leaves the pixel and its neighbours free;
+- the rectangle being dragged drawn over the pixels, its edges between the
+  ones it takes and the ones it leaves;
+- out of the pointer's way: when the pointer comes within 48 pixels of it,
+  the glass moves to the corner farthest from the pointer. It takes no
+  click; a drag passes beneath it.
+
+It shows while an area is placed to the pixel: in `Rectangle` mode, and
+during a drag in `Window` mode (a window is taken with a click anywhere on
+it). The factor is on top of the screen's own size: at four, a pixel of the
+capture is four physical pixels across, whatever the display's scale.
+
+```cpp
+UltraCanvasScreenAreaPicker picker;
+picker.SetMagnifier(true, 6);             // six times, the usual size
+picker.SetMagnifier(true, 3, 240);        // three times, a larger square
+picker.SetMagnifier(false);               // no glass
+```
+
+An application that keeps settings offers the three values to the person
+(UltraSnip: *Settings > Display > Mouse pointer magnification glass*).
 
 ## Platforms
 

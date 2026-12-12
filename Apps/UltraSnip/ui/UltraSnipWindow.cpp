@@ -1,5 +1,6 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.10.4 - the selection shows the mouse pointer magnification glass as the settings say
 // Version: 0.10.3 - what is placed from the capture's pixels (the hint, the recording bar) goes
 //                   through the capture's scale: right on a Mac's second display, which is
 //                   captured now when the pointer is on it
@@ -540,6 +541,7 @@ void UltraSnipWindow::ArmNow() {
     screenScale_ = shot_.scale > 0.0f ? shot_.scale : 1.0f;
     overlay_ = std::make_unique<UltraCanvasScreenAreaPicker>();
     overlay_->SetTitle("UltraSnip");
+    overlay_->SetMagnifier(settings_.magnifierEnabled, settings_.magnifierFactor, settings_.magnifierSize);
     overlay_->onSelected = [this](const Rect2Di& area) {
         app_.PostToUIThread([this, area]() {
             overlay_.reset();
@@ -761,6 +763,7 @@ void UltraSnipWindow::TakeScreen() {
     if (pending_.mode == SnipMode::Window) windows = ListPickableWindows();
     overlay_ = std::make_unique<UltraCanvasScreenAreaPicker>();
     overlay_->SetTitle("UltraSnip");
+    overlay_->SetMagnifier(settings_.magnifierEnabled, settings_.magnifierFactor, settings_.magnifierSize);
     overlay_->onSelected = [this](const Rect2Di& area) {
         app_.PostToUIThread([this, area]() {
             overlay_.reset();

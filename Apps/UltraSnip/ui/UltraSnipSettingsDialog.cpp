@@ -2,6 +2,8 @@
 // See the header. The window, the page skeleton and the controls come from
 // the framework's UltraCanvasSettingsPageKit, which UltraFiler's settings
 // window is built on too, so the two read as one family.
+// Version: 0.7.0 - Display > Mouse pointer magnification glass: shown or not, 2x to 6x, its size;
+//                  the tree wide enough for that page's name
 // Version: 0.6.0 - Display > Theme: System, Light or Dark for UltraSnip alone (MakeAppLookPage)
 // Version: 0.5.0 - the buttons and the unwritable-type line in the theme's colours; the window
 //                  built again, on the page it showed, when the theme changes while it is open
@@ -27,6 +29,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasLocalisationEditor.h"
 #include "UltraCanvasRadio.h"
+#include "UltraCanvasScreenAreaPicker.h"   // the glass's limits
 #include "UltraCanvasSettingsPageKit.h"
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasTheme.h"
@@ -62,6 +65,7 @@ constexpr const char* kPageBehaviour = "behaviour";
 constexpr const char* kPageAfterSnip = "behaviour/after";
 constexpr const char* kPageDisplay = "display";
 constexpr const char* kPageTheme = "display/theme";
+constexpr const char* kPageMagnifier = "display/magnifier";
 constexpr const char* kPageStart = "start";
 
 // The one open settings window: the kit's shell with this window's controls
@@ -95,6 +99,13 @@ struct DialogState : public UltraCanvasSettingsWindow {
     std::shared_ptr<UltraCanvasRadio> stayHiddenRadio;
     UltraCanvasRadioGroup afterGroup;
     std::shared_ptr<UltraCanvasCheckbox> printKeyBox;
+
+    // Display > Mouse pointer magnification glass
+    std::shared_ptr<UltraCanvasCheckbox> magnifierBox;
+    std::vector<std::pair<int, std::shared_ptr<UltraCanvasRadio>>> magnifierFactorRadios;
+    UltraCanvasRadioGroup magnifierFactorGroup;
+    std::shared_ptr<UltraCanvasSlider> magnifierSizeSlider;
+    std::shared_ptr<UltraCanvasLabel> magnifierSizeValue;
 
     UltraSnipSettings* settings = nullptr;
     std::function<void()> onChanged;
@@ -691,6 +702,87 @@ std::shared_ptr<UltraCanvasContainer> BuildAfterSnipPage(DialogState* d) {
     return parts.page;
 }
 
+// ===== DISPLAY > MOUSE POINTER MAGNIFICATION GLASS =====
+
+void UpdateMagnifierSizeLabel(DialogState* d) {
+    if (!d->settings || !d->magnifierSizeValue) return;
+    d->magnifierSizeValue->SetText(std::to_string(d->settings->magnifierSize) + " px");
+    d->magnifierSizeValue->RequestRedraw();
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildMagnifierPage(DialogState* d) {
+    PageParts parts = MakePage("snip-set-page-magnifier", Tr("Mouse pointer magnification glass"),
+                               Tr("While you choose an area of the dimmed screen, a small view in a corner shows the "
+                                  "pixels around the pointer enlarged, with a crosshair on the pointer's own pixel:"));
+    d->magnifierBox = MakeCheckbox("snip-set-magnifier", Tr("Show the magnification glass"), kTextWidth,
+                                   d->settings->magnifierEnabled, [d](bool on) {
+        if (!d->settings) return;
+        d->settings->magnifierEnabled = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->magnifierBox);
+
+    AddBodyCaption(parts, "snip-set-magnifier-factor-caption", Tr("Magnification:"));
+    // One choice for every factor the picker takes
+    const std::vector<std::string> factorTexts = {Tr("2x - twice the size"), Tr("3x - three times the size"),
+                                                  Tr("4x - four times the size"), Tr("5x - five times the size"),
+                                                  Tr("6x - six times the size")};
+    d->magnifierFactorRadios.clear();
+    for (int factor = ScreenArea::kMinMagnifierFactor; factor <= ScreenArea::kMaxMagnifierFactor; ++factor) {
+        const size_t index = static_cast<size_t>(factor - ScreenArea::kMinMagnifierFactor);
+        if (index >= factorTexts.size()) break;
+        auto radio = MakeChoice("snip-set-magnifier-factor-" + std::to_string(factor), factorTexts[index],
+                                d->settings->magnifierFactor == factor);
+        d->magnifierFactorGroup.AddRadioButton(radio);
+        d->magnifierFactorRadios.emplace_back(factor, radio);
+        parts.body->AddChild(radio);
+    }
+    d->magnifierFactorGroup.onSelectionChanged = [d](std::shared_ptr<UltraCanvasRadio> selected) {
+        if (!selected || !d->settings) return;
+        for (const auto& [factor, radio] : d->magnifierFactorRadios) {
+            if (radio != selected) continue;
+            d->settings->magnifierFactor = factor;
+            ApplyAndSave(d);
+            return;
+        }
+    };
+
+    d->magnifierSizeValue = MakeSliderValueLabel("snip-set-magnifier-size-value");
+    d->magnifierSizeSlider = MakeIntSlider("snip-set-magnifier-size", ScreenArea::kMinMagnifierSize,
+                                           ScreenArea::kMaxMagnifierSize, d->settings->magnifierSize, [d](int size) {
+        if (!d->settings) return;
+        d->settings->magnifierSize = size;
+        UpdateMagnifierSizeLabel(d);
+        ApplyAndSave(d);
+    });
+    d->magnifierSizeSlider->SetStep(10.0f);
+    auto sizeRow = MakeSliderRow("snip-set-magnifier-size-row", Tr("Window size:"), d->magnifierSizeSlider,
+                                 d->magnifierSizeValue);
+    sizeRow->SetMargin(10, 0, 0, 0);
+    parts.body->AddChild(sizeRow);
+    UpdateMagnifierSizeLabel(d);
+
+    d->resets[kPageMagnifier] = PageReset{Tr("Restore defaults"), 170, [d]() {
+        if (!d->settings) return;
+        d->settings->ResetMagnifier();
+        d->syncing = true;
+        if (d->magnifierBox) d->magnifierBox->SetChecked(d->settings->magnifierEnabled);
+        for (const auto& [factor, radio] : d->magnifierFactorRadios)
+            if (factor == d->settings->magnifierFactor) radio->SetChecked(true);
+        if (d->magnifierSizeSlider) d->magnifierSizeSlider->SetValue(static_cast<float>(d->settings->magnifierSize));
+        d->syncing = false;
+        UpdateMagnifierSizeLabel(d);
+        ApplyAndSave(d);
+    }};
+    AddNote(parts, "snip-set-magnifier-note1",
+            Tr("The glass shows while a rectangle is chosen, and while you drag an area with Window as the "
+               "shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes."));
+    AddNote(parts, "snip-set-magnifier-note2",
+            Tr("It keeps out of the pointer's way: when the pointer comes near, the glass moves to another "
+               "corner of the screen. A drag passes beneath it."));
+    return parts.page;
+}
+
 // ===== START PAGE =====
 
 std::shared_ptr<UltraCanvasContainer> BuildStartPage(DialogState* d) {
@@ -722,7 +814,16 @@ std::shared_ptr<UltraCanvasContainer> BuildStartPage(DialogState* d) {
 // ===== THE WINDOW =====
 
 void BuildDialog(DialogState* d, UltraCanvasWindowBase* parent) {
-    if (!d->Create(parent, Tr("UltraSnip - Settings"))) return;
+    // The tree wide enough for "Mouse pointer magnification glass", a
+    // page's name under Display, and the window that much wider for it;
+    // taller too, for that page's five factors above its notes
+    constexpr int kSnipTreeWidth = 280;
+    SettingsWindowOptions options;
+    options.treeWidth = kSnipTreeWidth;
+    options.width = kWindowWidth + (kSnipTreeWidth - kTreeWidth);
+    options.height = kWindowHeight + 40;
+    options.closeLabel = Tr("Close");
+    if (!d->Create(parent, Tr("UltraSnip - Settings"), options)) return;
     d->AddSection(kPagePictures, Tr("Pictures"));
     d->AddTreeNode(kPagePictures, kPagePictureType, Tr("File type"));
     // "Saving" as the page's name, not the standard set's "Saving..." in progress
@@ -735,12 +836,14 @@ void BuildDialog(DialogState* d, UltraCanvasWindowBase* parent) {
     // application's own look, which the framework keeps and applies.
     d->AddSection(kPageDisplay, Tr("Display"));
     d->AddTreeNode(kPageDisplay, kPageTheme, AppLookCaption());
+    d->AddTreeNode(kPageDisplay, kPageMagnifier, Tr("Mouse pointer magnification glass"));
 
     d->AddPage(kPagePictureType, BuildPictureTypePage(d));
     d->AddPage(kPagePictureSaving, BuildPictureSavingPage(d));
     d->AddPage(kPageRecording, BuildRecordingPage(d));
     d->AddPage(kPageAfterSnip, BuildAfterSnipPage(d));
     d->AddPage(kPageTheme, MakeAppLookPage("snip-set-theme"));
+    d->AddPage(kPageMagnifier, BuildMagnifierPage(d));
     d->AddPage(kPageStart, BuildStartPage(d));
     d->Finish(kPageStart);
 }

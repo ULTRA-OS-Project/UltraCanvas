@@ -4,8 +4,10 @@
 // settings.json): the last shape, kind and delay; for pictures the file
 // type they are written as, where, and whether they are saved and copied by
 // themselves; for videos the file type, the folder and the frame rate; what
-// happens after a snip; and the folder Save as used last. The settings
+// happens after a snip; the mouse pointer magnification glass of the
+// selection; and the folder Save as used last. The settings
 // window (UltraSnipSettingsDialog) edits them, the main window reads them.
+// Version: 0.4.0 - the mouse pointer magnification glass: shown or not, its factor and size
 // Version: 0.3.0 - takePrintKey: the Print Screen key starts a snip
 // Version: 0.2.0 - the picture and video file types and folders, the window
 //                  after a snip; the paths of a new snip; the defaults per page
@@ -43,6 +45,14 @@ struct UltraSnipSettings {
     // the system, so it is not Windows' Snipping Tool that opens
     bool takePrintKey = true;
 
+    // ---- display: the mouse pointer magnification glass ----
+    // The square in a corner of the dimmed screen that shows the pixels
+    // around the pointer enlarged while an area is chosen (the framework's
+    // UltraCanvasScreenAreaPicker draws it, and gives the limits)
+    bool magnifierEnabled = true;
+    int magnifierFactor = 4;            // 2..6 times the screen's size
+    int magnifierSize = 180;            // 100..400 logical pixels, the square's side
+
     std::string saveFolder;             // where Save as starts; "" = the default folder
 
     void Load();
@@ -52,6 +62,7 @@ struct UltraSnipSettings {
     void ResetPictures();
     void ResetVideos();
     void ResetBehaviour();
+    void ResetMagnifier();
 
     // The file a new picture / recording is written to: the default name
     // (Screenshot <date> <time>, Screen recording <date> <time>) in the
