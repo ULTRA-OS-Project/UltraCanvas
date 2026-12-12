@@ -55,6 +55,30 @@ cmake --build build
 UC_MACOS_DEPS_PREFIX="$prefix" MACOSX_DEPLOYMENT_TARGET=14.0 ./package-macos.sh --no-sign
 ```
 
+### The Intel build on an Apple silicon Mac
+
+An Apple silicon Mac builds the x86_64 suite as well; CI's Intel row is built
+this way, because GitHub's Intel runners end in 2027 and Homebrew has no
+bottles for them. Apple's compilers build either architecture and Rosetta
+runs the result, so the build is told the architecture and otherwise runs as
+on an Intel Mac:
+
+```bash
+export UC_MACOS_ARCH=x86_64                  # macos-deps.sh: the x64 triplet; package-macos.sh: the names
+prefix=$(scripts/macos-deps.sh)
+export CMAKE_APPLE_SILICON_PROCESSOR=x86_64  # CMake: an Intel Mac, in every project of the build
+rustup target add x86_64-apple-darwin        # the Vectorizer and Matrix crates
+cmake -B build-x86_64 -DULTRACANVAS_MACOS_DEPS_PREFIX="$prefix" ...
+cmake --build build-x86_64
+UC_MACOS_DEPS_PREFIX="$prefix" MACOSX_DEPLOYMENT_TARGET=14.0 ./package-macos.sh --build-dir build-x86_64 --no-sign
+```
+
+`scripts/macos-deps.sh` builds the libraries with the `x64-osx-ultracanvas`
+triplet and the tools some ports build for themselves for the Mac it runs on;
+`cmake/UltraCanvasRust.cmake` names cargo's target; `package-macos.sh`
+refuses to name an image for an architecture its binaries are not built for.
+Rosetta must be installed (`softwareupdate --install-rosetta`).
+
 The libraries install into `~/.cache/ultracanvas/vcpkg-installed/<triplet>`
 (`UC_DEPS_INSTALL_ROOT` moves it), and the script prints that prefix. It must
 lie outside the checkout and the build directory: the UltraCanvas package

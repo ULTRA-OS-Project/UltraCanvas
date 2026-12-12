@@ -211,12 +211,20 @@ jobs:
       # rows (the `labeled` event above), so the failure shows on the pull
       # request rather than on main.
       #
-      # NOTE: GitHub retired macos-13 (the last x86_64 image of the
-      # macos-NN series) in December 2025. `macos-15-intel` is its
-      # designated replacement label for Intel builds, supported until
-      # macOS 15 leaves Apple support (~2027). When that goes too, the
-      # options are: drop Intel builds, use self-hosted runners, or
-      # cross-compile universal binaries.
+      # The Intel row is built on the Apple silicon runner (since
+      # 2026-12-12): its `runner` is macos-15 and its `macos_arch` x86_64,
+      # and the step "Build for another architecture (macOS)" tells the
+      # compilers, CMake, vcpkg and cargo; Rosetta runs the tests. GitHub
+      # retired macos-13 (the last x86_64 image of the macos-NN series) in
+      # December 2025 and ends `macos-15-intel`, its replacement, in 2027;
+      # Homebrew stopped building bottles for Intel Macs in September 2026,
+      # and on that runner the row took 88 to 198 minutes. The row keeps
+      # its name - `build (macos-15-intel, Release)` is what its caches,
+      # branch protection and build-result.yml know it by. To build it on
+      # the Intel runner again while that exists, take `runner` and
+      # `macos_arch` out of its row: every step then finds an Intel Mac
+      # (scripts/ci-macos-tools.sh installs its tools there without
+      # compiling them).
       #
       # Both macOS legs name their macOS version, never macos-latest, so a
       # new runner image (and its Xcode and SDK) arrives by a change here and
@@ -242,7 +250,8 @@ jobs:
           import json, sys
           rows = [
               {"os": "macos-15",         "arch_label": "arm64"},
-              {"os": "macos-15-intel",   "arch_label": "x86_64"},
+              {"os": "macos-15-intel",   "arch_label": "x86_64",
+               "runner": "macos-15", "macos_arch": "x86_64"},
               {"os": "ubuntu-22.04",     "arch_label": "x86_64"},
               {"os": "ubuntu-22.04-arm", "arch_label": "arm64"},
               {"os": "windows-latest",   "arch_label": "x86_64",
@@ -360,7 +369,9 @@ jobs:
         build_type: [Release]
         include: ${{ fromJSON(needs.gate.outputs.include) }}
 
-    runs-on: ${{ matrix.os }}
+    # A row runs on the runner of its own name, unless it names another
+    # (`runner`): the macOS Intel row, which is built on Apple silicon.
+    runs-on: ${{ matrix.runner || matrix.os }}
 
     # Normal jobs finish in ~30 minutes. Without a cap, a hang burns the
     # default 6-hour job timeout (seen once: MSYS2 ldd deadlocking while
@@ -368,11 +379,14 @@ jobs:
     # The macOS legs get longer: the first run after MacOS/deps changes
     # builds every bundled library from source before the apps (the vcpkg
     # binary cache makes later runs restore them in a minute or two).
-    # macOS Intel gets 360, the most a job may run on a hosted runner: the
-    # Intel runner is about five times slower, and on 2026-12-06 a run that
-    # built the bundled libraries from source (2 h 10 min) and the apps
-    # (2 h 13 min), every test green, was cut off at 300 minutes in its
-    # packaging step (#1492); it needed about 320.
+    # macOS Intel gets 360, the most a job may run on a hosted runner. That
+    # was for GitHub's Intel runner, about five times slower: on 2026-12-06
+    # a run that built the bundled libraries from source (2 h 10 min) and
+    # the apps (2 h 13 min), every test green, was cut off at 300 minutes
+    # in its packaging step (#1492); it needed about 320. The row is built
+    # on the Apple silicon runner now and should need what the arm64 row
+    # needs plus its tests' time under Rosetta - bring this down to 300
+    # once a few of its runs say so.
     # Windows on ARM gets 180: its build alone takes an hour and its packaging
     # half an hour on the hosted ARM runner, and on 2026-11-24 a run whose
     # every step passed was cut off twice at 120 minutes, seconds before its
@@ -479,6 +493,55 @@ jobs:
             exit 1
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # ===== macOS: a row built for an architecture that is not its runner's
+      # (the Intel row, on Apple silicon - see the gate's `matrix` step).
+      # Nothing here cross-compiles in the sense of a toolchain file: Apple's
+      # compilers build either architecture, and Rosetta runs the result, so
+      # every step below is told the architecture and otherwise runs as it
+      # does on an Intel Mac.
+      #   UC_MACOS_ARCH                 scripts/macos-deps.sh (the vcpkg
+      #                                 triplet), package-macos.sh and the
+      #                                 store packagers (the archive names),
+      #                                 the Rust step (the cargo target)
+      #   CMAKE_APPLE_SILICON_PROCESSOR CMake's own switch for this: the
+      #                                 host and system processor read
+      #                                 x86_64 in every CMake project of the
+      #                                 job, the compilers are passed
+      #                                 -arch x86_64, and /opt/homebrew is
+      #                                 not searched for libraries
+      #   CMAKE_OSX_ARCHITECTURES       the same, said outright
+      # "The architecture that was built (macOS)" checks the result, and
+      # package-macos.sh refuses to name an image for another architecture
+      # than its binaries'.
+      - name: Build for another architecture (macOS)
+        if: runner.os == 'macOS' && matrix.macos_arch
+        shell: bash
+        run: |
+          set -eu
+          want="${{ matrix.macos_arch }}"
+          if [ "$(uname -m)" = "$want" ]; then
+            echo "This runner is $want itself: nothing to set."
+            exit 0
+          fi
+          if [ "$want" != x86_64 ]; then
+            echo "::error::a $(uname -m) runner cannot build for $want"
+            exit 1
+          fi
+          # Rosetta runs the tests, the tools the build makes for itself and
+          # CMake's try_run checks. GitHub's images carry it; install it
+          # where one does not.
+          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "No Rosetta on this runner: installing it."
+            sudo softwareupdate --install-rosetta --agree-to-license
+            arch -x86_64 /usr/bin/true
+          fi
+          {
+            echo "UC_MACOS_ARCH=$want"
+            echo "CMAKE_APPLE_SILICON_PROCESSOR=$want"
+            echo "CMAKE_OSX_ARCHITECTURES=$want"
+          } >> "$GITHUB_ENV"
+          echo "Building for $want on $(uname -m), macOS $(sw_vers -productVersion)."
 
       # ===== Windows: MSYS2/MinGW dependency management =====
       # The action only unpacks the MSYS2 release here: no package traffic.
@@ -723,76 +786,16 @@ jobs:
       # source tree. =====
       - name: Install build tools (macOS)
         if: runner.os == 'macOS'
-        # Normally under 30 s on arm64; Homebrew's own auto-update can add
-        # minutes, and the Intel row builds two small formulae from source.
+        # Normally under 30 s; Homebrew's own auto-update can add minutes.
         timeout-minutes: 15
         run: |
-          # The GitHub macOS runner image pre-taps aws/tap (for aws-sam-cli).
-          # Homebrew's tap-trust check prints a multi-line "not trusted"
-          # warning on *every* brew invocation while it is present. We install
-          # nothing from it, so drop the tap — that is Homebrew's own first
-          # suggestion, and it is preferable to `brew trust aws/tap` (grants
-          # blanket trust to a tap we never use) or
-          # HOMEBREW_NO_REQUIRE_TAP_TRUST=1 (deprecated, disables the check
-          # for taps we *do* use). Tolerate the tap being absent so a future
-          # runner image that drops it cannot fail this step.
-          brew untap aws/tap 2>/dev/null || true
           # Build tools only. The libraries the apps link and package-macos.sh
           # bundles come from vcpkg, two steps down, built for
           # MACOSX_DEPLOYMENT_TARGET; these are what its ports need on macOS.
-          if [ "$(uname -m)" = arm64 ]; then
-            brew install cmake pkg-config ccache autoconf autoconf-archive automake libtool nasm
-          else
-            # Intel. Homebrew stopped building bottles for x86_64 Macs in
-            # September 2026, so there `brew install` compiles whatever is
-            # missing or newer than the runner image has. On 2026-12-12 that
-            # was cmake (4.4.3 on the image, 4.5.1 in Homebrew: a ten-minute
-            # ./bootstrap before its make) and ccache with 15 dependencies,
-            # llvm, rust and openssl among them - the step ran into its
-            # 15 minutes and the row went red with no line of ours compiled.
-            #
-            # So: a formula the image already has is kept at the version it
-            # has, only a missing one is installed (autoconf-archive and
-            # automake, each a configure and a short make), and ccache does
-            # not come from Homebrew at all.
-            export HOMEBREW_NO_INSTALL_UPGRADE=1
-            export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
-            export HOMEBREW_NO_INSTALL_CLEANUP=1
-            missing=""
-            # (pkg-config by its formula's real name, which is what
-            # `brew list` knows it as.)
-            for formula in cmake pkgconf autoconf autoconf-archive automake libtool nasm; do
-              if brew list --versions "$formula" >/dev/null 2>&1; then
-                echo "kept: $(brew list --versions "$formula")"
-              else
-                missing="$missing $formula"
-              fi
-            done
-            if [ -n "$missing" ]; then
-              echo "installing:$missing"
-              # Unquoted on purpose: a list of formula names.
-              brew install $missing
-            fi
-            # ccache: the binary of its own release (one universal file that
-            # links libc++ and libSystem alone), pinned by version and
-            # checksum. A new version is a new pair of lines here.
-            ccache_version=4.14.4
-            ccache_sha256=de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72
-            ccache_dir="$RUNNER_TEMP/ccache-$ccache_version-darwin"
-            curl -fsSL --connect-timeout 20 --retry 5 --retry-all-errors --retry-delay 10 \
-              -o "$RUNNER_TEMP/ccache-darwin.tar.gz" \
-              "https://github.com/ccache/ccache/releases/download/v$ccache_version/ccache-$ccache_version-darwin.tar.gz"
-            echo "$ccache_sha256  $RUNNER_TEMP/ccache-darwin.tar.gz" | shasum -a 256 -c -
-            tar -xzf "$RUNNER_TEMP/ccache-darwin.tar.gz" -C "$RUNNER_TEMP"
-            # Run it once: a file that does not start is found here.
-            "$ccache_dir/ccache" --version
-            echo "$ccache_dir" >> "$GITHUB_PATH"
-          fi
-          # Every later step calls these by name; say here, not twenty
-          # minutes into the build, that one of them is not there.
-          for tool in cmake pkg-config autoconf automake glibtool nasm; do
-            command -v "$tool" >/dev/null || { echo "::error::$tool is not on PATH after the install"; exit 1; }
-          done
+          # The script keeps what the runner image has, installs what is
+          # missing, and compiles nothing where Homebrew has no bottle (an
+          # Intel Mac): see its header.
+          scripts/ci-macos-tools.sh cmake pkg-config ccache autoconf autoconf-archive automake libtool nasm
           # libcurl: use Apple's system libcurl (SecureTransport-family
           # backend) — already present on every macOS install, so we add
           # no extra dependency for UltraNet on this platform.
@@ -1483,6 +1486,12 @@ jobs:
           fi
           scripts/ci-retry.sh -- rustup toolchain install stable --profile minimal
           rustup default stable
+          # The macOS row built for x86_64 on Apple silicon: the crates are
+          # built for that target (cmake/UltraCanvasRust.cmake names it to
+          # Corrosion), whose standard library is a download of its own.
+          if [ "${UC_MACOS_ARCH:-}" = x86_64 ] && [ "$(uname -m)" != x86_64 ]; then
+            scripts/ci-retry.sh -- rustup target add x86_64-apple-darwin
+          fi
           rustc --version
           cargo --version
 
@@ -1807,6 +1816,36 @@ jobs:
 
       - name: Build
         run: cmake --build build --config ${{ matrix.build_type }} --parallel 2
+
+      # What the build and the bundled libraries are, read from the files:
+      # every program and library of the build tree, and every library of
+      # the vcpkg prefix, must be for the row's architecture. On the row
+      # built for x86_64 on Apple silicon a compiler that was not told the
+      # architecture produces arm64 code that links, runs and tests green
+      # on that runner - and would ship under an x86_64 name.
+      - name: The architecture that was built (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -eu
+          want="${UC_MACOS_ARCH:-$(uname -m)}"
+          checked=0
+          wrong=0
+          while IFS= read -r file; do
+            # lipo knows a Mach-O file; scripts and data are passed over.
+            archs=$(lipo -archs "$file" 2>/dev/null) || continue
+            checked=$((checked + 1))
+            # (A universal file that holds the architecture is fine.)
+            case " $archs " in
+              *" $want "*) ;;
+              *) wrong=$((wrong + 1))
+                 if [ "$wrong" -le 20 ]; then echo "::error::$file is built for $archs, not $want"; fi ;;
+            esac
+          done < <(find build/bin build/lib build/Plugins "$UC_MACOS_DEPS_PREFIX/lib" -type f \
+                     \( -perm -u+x -o -name '*.dylib' -o -name '*.so' \) 2>/dev/null)
+          echo "$checked programs and libraries read, $wrong not built for $want"
+          [ "$checked" -gt 0 ] || { echo "::error::found no program or library to read"; exit 1; }
+          [ "$wrong" -eq 0 ]
 
       # The installed CMake package is what an application outside this tree
       # builds against (Docs/GettingStarted.md, the out-of-tree route), and the

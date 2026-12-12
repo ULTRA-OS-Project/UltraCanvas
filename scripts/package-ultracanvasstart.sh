@@ -85,7 +85,9 @@ if [ "$OS" = "Windows" ]; then
     ARCH="${ARCH:-${MSYSTEM_CARCH:-x86_64}}"
     [ "$ARCH" = "aarch64" ] && ARCH="arm64"
 else
-    case "$(uname -m)" in
+    # UC_MACOS_ARCH: what a macOS build was made for when that is not this
+    # machine's architecture (CI builds x86_64 on Apple silicon).
+    case "${UC_MACOS_ARCH:-$(uname -m)}" in
         x86_64|amd64)   ARCH="${ARCH:-x86_64}" ;;
         aarch64|arm64)  ARCH="${ARCH:-arm64}"  ;;
         *)              ARCH="${ARCH:-$(uname -m)}" ;;

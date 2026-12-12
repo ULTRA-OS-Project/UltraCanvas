@@ -168,11 +168,12 @@ jobs:
       - uses: actions/checkout@v5
 
       # What vcpkg's ports build with on macOS besides Xcode's compilers (the
-      # same list build.yml's macOS rows install).
+      # same list build.yml's macOS rows install, and the same script: it
+      # keeps what the runner image has, installs what is missing, and says
+      # when a tool is not there afterwards).
       - name: Install host tools
         run: |
-          brew untap aws/tap 2>/dev/null || true
-          brew install pkg-config autoconf autoconf-archive automake libtool nasm ninja
+          scripts/ci-macos-tools.sh pkg-config autoconf autoconf-archive automake libtool nasm ninja
           xcrun --sdk iphonesimulator --show-sdk-version
           xcrun --sdk iphoneos --show-sdk-version
           ls -d /Applications/Xcode*.app
