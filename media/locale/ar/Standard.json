@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "تعذّر نسخ «{0}».",
   "\"{0}\" could not be deleted even with administrator permission.": "تعذّر حذف «{0}» حتى بإذن المسؤول.",
   "\"{0}\" could not be deleted.": "تعذّر حذف «{0}».",
+  "\"{0}\" could not be downloaded: {1}": "تعذّر تنزيل «{0}»: {1}",
   "\"{0}\" could not be installed.": "تعذّر تثبيت «{0}».",
   "\"{0}\" could not be moved to the Recycle Bin.": "تعذّر نقل «{0}» إلى سلة المحذوفات.",
   "\"{0}\" could not be moved to the Trash.": "تعذّر نقل «{0}» إلى سلة المهملات.",

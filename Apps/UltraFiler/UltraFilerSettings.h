@@ -7,6 +7,8 @@
 // every UltraCanvas application keeps its settings. The history, favorites,
 // folder views, folder icons and the remote drive list live beside it.
 // Settings are applied live by the settings dialog and saved on every change.
+// Version: 1.27.0 - the path bar's parent folders are #D0D2D4 by default (was #E4E6E9); a
+//                  settings file that still holds the old default takes the new one
 // Version: 1.26.1 - iOS: no pre-1.72.4 settings folder to move
 // Version: 1.26.0 - Display > Favorite folders: favoriteHighlight (none, fill, border, shade),
 //                  favoriteHighlightColor and favoriteHeart; EffectiveFavoriteHighlightColor
@@ -84,7 +86,11 @@ public:
     static inline const Color kDefaultTreeSelectedFolderColor{0, 120, 215, 255};
     // The path bar's segments: the folders on the way (a light grey) and the
     // folder shown (the strong blue, with white on it).
-    static inline const Color kDefaultPathBarFolderColor{228, 230, 233, 255};    // #E4E6E9
+    static inline const Color kDefaultPathBarFolderColor{208, 210, 212, 255};    // #D0D2D4
+    // What that default was until 1.107: every settings file written since
+    // the path bar had colours holds it, chosen or not, so Load reads it as
+    // "the default" and hands out the current one.
+    static inline const Color kFormerPathBarFolderColor{228, 230, 233, 255};     // #E4E6E9
     static inline const Color kDefaultPathBarCurrentColor{0, 120, 215, 255};     // #0078D7
 
     // Display > Treeview: the folder tree's width - the narrowest the tree
@@ -587,6 +593,10 @@ public:
         if (it != kv.end()) pathBarVolumeNames = ParseFlag(it->second);
         it = kv.find("display.pathbar.folders.color");
         if (it != kv.end()) ParseColor(it->second, pathBarFolderColor);
+        // The former default was written into every settings file, so it is
+        // no sign of a choice: it follows the default to its new colour.
+        if (pathBarFolderColor == kFormerPathBarFolderColor)
+            pathBarFolderColor = kDefaultPathBarFolderColor;
         it = kv.find("display.pathbar.current.color");
         if (it != kv.end()) ParseColor(it->second, pathBarCurrentColor);
         it = kv.find("display.favorites.highlight");

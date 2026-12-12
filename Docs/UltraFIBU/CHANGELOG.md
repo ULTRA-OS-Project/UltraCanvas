@@ -1,3 +1,13 @@
+#### 2026-12-12 *0.24.10*
+- **The start window follows the text size.** Every text in it is the
+  theme's size, and the window takes the page's height again when that
+  changes - a larger text size while it is open, a message of more lines.
+  A field's caption is never cut: its column widens for it, and one too
+  long for half the row ("Geschäftsjahr beginnt am" at twice the text size)
+  is on two lines.
+  The reason under the form has the room it needs. (Framework:
+  `UltraCanvasStartPage` 1.7.1, `onHeightChanged`.)
+
 #### 2026-12-12 *0.24.9*
 - **A theme of its own: System, Light or Dark.** Konfiguration > Theme in the menu bar. System follows the desktop, Light and Dark hold for UltraFIBU alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

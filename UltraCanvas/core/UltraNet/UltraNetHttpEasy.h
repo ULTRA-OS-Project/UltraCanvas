@@ -1,6 +1,7 @@
 // core/UltraNet/UltraNetHttpEasy.h
 // Private helpers shared by UltraNetHttp.cpp (sync) and
 // UltraNetHttpAsync.cpp (async). Not part of the public include surface.
+// Version: 0.6.0 - ApplyCaTrust (the WebSocket's trust too); WriteSink::curlError
 // Version: 0.5.0 - ThreadHttpShare / CloseKeptHttpPools: a per-thread HTTP
 //                  connection pool for the synchronous verbs
 // Version: 0.4.0 - BodyFileSource: a request body read from a file
@@ -17,6 +18,7 @@
 #include <cstdio>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace ultranet_internal {
@@ -58,6 +60,9 @@ namespace ultranet_internal {
         bool headersAborted = false;    // onHeaders returned false
         bool headersReported = false;
         bool writeFailed = false;       // a short fwrite: disk full, say
+        // CURLOPT_ERRORBUFFER: curl's specific reason for a failure, which
+        // FinalizeFromEasy reports instead of the bare error class.
+        char curlError[CURL_ERROR_SIZE] = {};
 
         // Closes the file when the sink owns it. Safe to call twice.
         void CloseFile();
@@ -108,6 +113,13 @@ namespace ultranet_internal {
     // Maps a libcurl error code (plus the HTTP status, if any) to an
     // UltraNetResultCode. Used by both sync and async finalisation.
     UltraNetResultCode MapCurlError(CURLcode rc, long httpStatus);
+
+    // The trust anchors for `easy`: `caBundlePath` when given (UltraNetConfig::
+    // caBundlePath), else what this system has (a CA file or directory, the
+    // Android system store in memory, nothing on iOS / Schannel), plus the
+    // Windows store and best-effort revocation (UltraNetCurlTls.h). Every
+    // libcurl handle UltraNet opens for HTTP or a WebSocket goes through it.
+    void ApplyCaTrust(CURL* easy, const std::string& caBundlePath);
 
     // Configures every option on `easy` from the request + global config
     // (method, headers, body, timeouts, TLS, proxy, auth, sink, callbacks).

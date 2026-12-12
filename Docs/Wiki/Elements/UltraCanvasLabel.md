@@ -82,6 +82,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetTextColor` | `void SetTextColor(const Color &color)` |  |
 | `SetAlignment` | `void SetAlignment(TextAlignment horizontal, VerticalAlignment vertical = VerticalAlignment::Middle)` |  |
 | `SetWrap` | `void SetWrap(TextWrap wrap)` |  |
+| `SetInsertHyphens` | `void SetInsertHyphens(bool insert)` | false: no hyphen where a word is broken across lines (LabelStyle::insertHyphens) |
 | `SetTextIsMarkup` | `void SetTextIsMarkup(bool markup)` |  |
 | `SetThemeVariant` | `void SetThemeVariant(LabelVariant variant)` | The label's part in the window for the theme (Body unless set); a following label re-styles at once |
 
@@ -151,6 +152,7 @@ A label's part in the window, which FromTheme maps the theme's ink onto: Body - 
 | `horizontalAlign` | `TextAlignment horizontalAlign = TextAlignment::Left` | Text alignment. Vertical defaults to Middle so labels line up with the text of neighbouring controls (buttons, checkboxes) in rows; for auto-sized labels the box hugs the text and Middle == Top. |
 | `verticalAlign` | `VerticalAlignment verticalAlign = VerticalAlignment::Middle` |  |
 | `wrap` | `TextWrap wrap = TextWrap::WrapNone` | Word wrapping |
+| `insertHyphens` | `bool insertHyphens = true` | A word broken across lines (WrapChar, WrapWordChar) gets a hyphen at the break; false leaves the text as written - a file name, a code, an address. |
 | `lineHeightPx` | `float lineHeightPx = 0.f` | Height of each line in px (CSS line-height), the text centred in it; 0: the font's own. A line holding a taller inline image still grows to hold it. |
 | `selectionColor` | `Color selectionColor = Color(51, 153, 255, 100)` | Behind the selected text of a selectable label (the text area's selection colour). |
 | `hasShadow` | `bool hasShadow = false` | Text effects |

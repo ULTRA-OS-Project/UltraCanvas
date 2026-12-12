@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "'{0}' kon niet worden gekopieerd.",
   "\"{0}\" could not be deleted even with administrator permission.": "'{0}' kon zelfs met beheerdersrechten niet worden verwijderd.",
   "\"{0}\" could not be deleted.": "'{0}' kon niet worden verwijderd.",
+  "\"{0}\" could not be downloaded: {1}": "'{0}' kon niet worden gedownload: {1}",
   "\"{0}\" could not be installed.": "'{0}' kon niet worden geïnstalleerd.",
   "\"{0}\" could not be moved to the Recycle Bin.": "'{0}' kon niet naar de Prullenbak worden verplaatst.",
   "\"{0}\" could not be moved to the Trash.": "'{0}' kon niet naar de prullenbak worden verplaatst.",

@@ -1,13 +1,15 @@
 // Apps/UltraPress/engine/UltraPressPublish.cpp
 // Static publishing and the starter site.
+// Version: 0.8.3 - the errors of a publish through Tr; the starter site and the .htaccess stay as written
 // Version: 0.8.2 - the output's paths through SitePathText
 // Version: 0.5.1 - the output mirrors the site: stale files removed
 // Version: 0.1.0
-// Last Modified: 2026-10-16
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressPublish.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -17,6 +19,7 @@
 
 namespace fs = std::filesystem;
 using UltraCanvas::JSONValue;
+using UltraCanvas::TrF;
 
 namespace UltraPress {
 
@@ -59,7 +62,7 @@ bool WriteOutput(const fs::path& outDir, const std::string& relative, const std:
     std::error_code ec;
     fs::create_directories(path.parent_path(), ec);
     if (!WriteTextFile(UltraCanvas::PathToUtf8(path), text)) {
-        result.errors.push_back("cannot write " + relative);
+        result.errors.push_back(TrF("cannot write {0}", relative));
         return false;
     }
     result.files.push_back(relative);
@@ -76,7 +79,7 @@ PublishResult PublishStatic(const Site& site, const std::string& siteDirectory,
     std::error_code ec;
     fs::create_directories(outDir, ec);
     if (ec) {
-        result.errors.push_back("cannot create " + outputDirectory + ": " + ec.message());
+        result.errors.push_back(TrF("cannot create {0}: {1}", outputDirectory, ec.message()));
         return result;
     }
     HtmlOptions html = options.html;
@@ -97,7 +100,7 @@ PublishResult PublishStatic(const Site& site, const std::string& siteDirectory,
     if (hasMedia) {
         fs::copy(media, outDir / "media", fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
         if (ec) {
-            result.errors.push_back("cannot copy media: " + ec.message());
+            result.errors.push_back(TrF("cannot copy media: {0}", ec.message()));
             ok = false;
         } else {
             result.files.push_back("media/");

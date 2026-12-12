@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UltraFiler's History button: clock-five.svg with its hairlines made
+     heavier (the same outline, stroked 0.8 units and scaled to stay in the
+     box), so at a tool button's 15 px it carries the weight of the Reload
+     and arrow icons beside it instead of reading as a smaller, fainter one. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <g transform="translate(12 12) scale(0.968) translate(-12 -12)">
+    <path d="M12,24C5.383,24,0,18.617,0,12S5.383,0,12,0s12,5.383,12,12-5.383,12-12,12ZM12,1C5.935,1,1,5.935,1,12s4.935,11,11,11,11-4.935,11-11S18.065,1,12,1Zm2.8,15.9c.221-.166,.266-.479,.101-.7l-2.9-3.867V5.5c0-.276-.224-.5-.5-.5s-.5,.224-.5,.5v7c0,.108,.035,.213,.1,.3l3,4c.099,.131,.249,.2,.4,.2,.104,0,.21-.033,.3-.1Z" stroke="currentColor" stroke-width="0.8" stroke-linejoin="round"/>
+  </g>
+</svg>

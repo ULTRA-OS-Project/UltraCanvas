@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "Δεν ήταν δυνατή η αντιγραφή του «{0}».",
   "\"{0}\" could not be deleted even with administrator permission.": "Δεν ήταν δυνατή η διαγραφή του «{0}» ακόμη και με άδεια διαχειριστή.",
   "\"{0}\" could not be deleted.": "Δεν ήταν δυνατή η διαγραφή του «{0}».",
+  "\"{0}\" could not be downloaded: {1}": "Δεν ήταν δυνατή η λήψη του «{0}»: {1}",
   "\"{0}\" could not be installed.": "Δεν ήταν δυνατή η εγκατάσταση του «{0}».",
   "\"{0}\" could not be moved to the Recycle Bin.": "Δεν ήταν δυνατή η μετακίνηση του «{0}» στον Κάδο Ανακύκλωσης.",
   "\"{0}\" could not be moved to the Trash.": "Δεν ήταν δυνατή η μετακίνηση του «{0}» στα Απορρίμματα.",

@@ -845,6 +845,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # applications with their real names and icons.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPropertyList.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMacBundle.cpp
+        # Folders the user picked, kept reachable across launches - a
+        # security-scoped bookmark on iOS (OS/iOS/UltraCanvasiOSFolderAccess.mm),
+        # nothing to keep elsewhere.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFolderAccess.cpp
         # Preview bitmaps vector documents (Xara, ZIP-based CorelDRAW)
         # carry inside themselves - what the filer thumbnails them from.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasEmbeddedPreview.cpp
@@ -976,6 +980,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # plugin's SVG reader use it. Docs/UltraCanvas/UltraCanvasHTMLReader.md.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLDocument.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLParser.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLSourceText.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/CSSStyleSheet.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLStyleResolver.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLElementBuilder.cpp

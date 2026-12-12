@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "ไม่สามารถคัดลอก “{0}” ได้",
   "\"{0}\" could not be deleted even with administrator permission.": "ไม่สามารถลบ “{0}” ได้แม้จะใช้สิทธิ์ผู้ดูแลระบบ",
   "\"{0}\" could not be deleted.": "ไม่สามารถลบ “{0}” ได้",
+  "\"{0}\" could not be downloaded: {1}": "ไม่สามารถดาวน์โหลด “{0}” ได้: {1}",
   "\"{0}\" could not be installed.": "ไม่สามารถติดตั้ง “{0}” ได้",
   "\"{0}\" could not be moved to the Recycle Bin.": "ไม่สามารถย้าย “{0}” ไปยังถังรีไซเคิลได้",
   "\"{0}\" could not be moved to the Trash.": "ไม่สามารถย้าย “{0}” ไปยังถังขยะได้",

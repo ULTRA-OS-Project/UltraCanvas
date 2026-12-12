@@ -5,6 +5,7 @@
 // and raw-text elements (<style>, <script>). A CDATA section is read past
 // and its text dropped, as a browser does in HTML; it is kept as text only
 // with ParseOptions::cdataAsText. Framework-independent.
+// Version: 1.5.0 - every node read from the text knows where (Node::sourceStart / sourceEnd)
 // Version: 1.4.1 - the head says CDATA's text is dropped unless cdataAsText
 // Version: 1.4.0 - ParseOptions::cdataAsText: CDATA sections kept as text (feeds, XML)
 // Version: 1.3.0 - kMaxTreeDepth: elements nest at most 128 deep
@@ -12,7 +13,7 @@
 //                  names take the case their vocabulary defines (linearGradient,
 //                  viewBox), as the HTML standard adjusts them
 // Version: 1.1.0 - records the doctype (Document::doctype / quirksMode)
-// Last Modified: 2026-10-08
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -84,7 +85,8 @@ private:
     std::string ParseAttributeValue();
     void ParseRawText(Node& element); // <style>/<script> content up to end tag
 
-    void AddText(Node* parent, std::string text, bool inPre);
+    // `start` and `end`: where the text stands in the input (Node::sourceStart).
+    void AddText(Node* parent, std::string text, bool inPre, size_t start, size_t end);
 
     static std::string Trimmed(const std::string& text);
 

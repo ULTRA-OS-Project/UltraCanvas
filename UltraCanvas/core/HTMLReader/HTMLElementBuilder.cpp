@@ -1,5 +1,6 @@
 // core/HTMLReader/HTMLElementBuilder.cpp
 // DOM + computed styles → native UltraCanvas element tree on CSSLayout.
+// Version: 1.38.0 - BuildResult::textRuns: every label with the nodes it shows
 // Version: 1.37.0 - text in the first installed font of its font-family list (FirstInstalledFamily):
 //                  "Helvetica Neue, Arial" is Arial where Helvetica Neue is missing
 // Version: 1.36.0 - a right-click on a linked picture: onLinkedImageContextMenu
@@ -829,6 +830,7 @@ BuildResult ElementBuilder::BuildDocument(Document& document, const BuildOptions
         if (Node* base = document.root->FindFirst("base"))
             if (base->HasAttribute("target")) baseTarget = base->GetAttribute("target");
     labelTargets = std::make_shared<LabelTargets>();
+    builtRuns.clear();
     builtForms.clear();
     formByNode.clear();
     formless.reset();
@@ -881,6 +883,8 @@ BuildResult ElementBuilder::BuildDocument(Document& document, const BuildOptions
     result.anchors = std::move(anchors);
     result.forms = std::move(builtForms);
     if (formless) result.forms.push_back(std::move(formless));
+    result.textRuns = std::move(builtRuns);
+    builtRuns.clear();
     builtForms.clear();
     formByNode.clear();
     currentDocument = nullptr;
@@ -1691,6 +1695,7 @@ std::shared_ptr<UltraCanvasLabel> ElementBuilder::BuildInlineRun(
 
     std::string markup;
     runPlain.clear();
+    runParts.clear();
     runLinks.clear();
     runNewWindowHrefs.clear();
     runImages.clear();
@@ -1859,6 +1864,7 @@ std::shared_ptr<UltraCanvasLabel> ElementBuilder::BuildInlineRun(
                                   [](const LabelTextBox& b) { return b.endByte <= b.startByte; }),
                    runBoxes.end());
     if (!runBoxes.empty()) label->SetTextBoxes(runBoxes);
+    builtRuns.push_back(BuiltTextRun{ label, blockNode, runParts });
     return label;
 }
 
@@ -1915,6 +1921,7 @@ void ElementBuilder::AppendInlineMarkup(const Node& node, const ComputedStyle& r
             : CollapseWhitespace(node.text, afterRoom ? std::string(1, runBeforeRoom) : runPlain);
         out += EscapeMarkup(plain);
         runPlain += plain;
+        runParts.push_back(SourceTextPart{ &node, preserveWhitespace });
         return;
     }
     if (node.type != NodeType::Element) return;
@@ -1925,9 +1932,11 @@ void ElementBuilder::AppendInlineMarkup(const Node& node, const ComputedStyle& r
     if (node.tag == "br") {
         out += '\n';
         runPlain += '\n';
+        runParts.push_back(SourceTextPart{ &node, false });
         return;
     }
     if (node.tag == "img" || node.tag == "image") {
+        runParts.push_back(SourceTextPart{ &node, false });
         // An image in running text: a U+FFFC placeholder the label reserves
         // the image's box on and draws it into (UltraCanvasLabel inline images).
         if (opts.enableImages && opts.resourceLoader) {

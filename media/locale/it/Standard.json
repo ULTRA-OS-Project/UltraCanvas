@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "Impossibile copiare «{0}».",
   "\"{0}\" could not be deleted even with administrator permission.": "Impossibile eliminare «{0}» anche con i permessi di amministratore.",
   "\"{0}\" could not be deleted.": "Impossibile eliminare «{0}».",
+  "\"{0}\" could not be downloaded: {1}": "Impossibile scaricare «{0}»: {1}",
   "\"{0}\" could not be installed.": "Impossibile installare «{0}».",
   "\"{0}\" could not be moved to the Recycle Bin.": "Impossibile spostare «{0}» nel Cestino.",
   "\"{0}\" could not be moved to the Trash.": "Impossibile spostare «{0}» nel cestino.",
